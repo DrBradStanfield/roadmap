@@ -1,8 +1,3 @@
-/**
- * US-63 AC6: the shared credential rules agent-channel.mjs and merge-batch.mjs refuse on. PATTERNS
- * (tools/secret-rules.mjs) and isSecretName (tools/secret-names.mjs), imported directly. Cases ported
- * from the retired tools/codex-review.test.ts (2026-11-30), with the fake values unchanged.
- */
 import { describe, expect, it, vi } from 'vitest';
 import { checkGitEnv, SplitRefusal } from './split-stories-guards.mjs';
 import { checkoutEnv, PATTERNS } from './secret-rules.mjs';
@@ -28,7 +23,6 @@ const SHAPES: Record<string, string> = {
   gitlab_token: j('gl', 'pat-', body(20)),
   meta_token: j('EA', 'A', body(60)),
 };
-/** The names of every PATTERNS shape found in the text. */
 const hits = (text: string) => Object.entries(PATTERNS).filter(([, re]) => new RegExp(re).test(text)).map(([name]) => name);
 
 describe('US-63 AC6: known credential shapes', () => {
@@ -78,7 +72,7 @@ describe('US-63 AC6: known credential shapes', () => {
       'Webhooks look like discord.com/api/webhooks/ and hooks.slack.com/services/ followed by ids.',
       j('-----BEGIN ', 'PRIVATE KEY-----'), '-----END PRIVATE KEY-----',
       j('data:image/png;base64,iVBOR+', 'EA', 'A', body(60)),
-      j('iVBOR/', 'AK', 'IA', 'AB3DE6GH9KAB3DE6', ' and x+', 'AI', 'za', body(35)), // the base64 guard stays for alphanumeric prefixes
+      j('iVBOR/', 'AK', 'IA', 'AB3DE6GH9KAB3DE6', ' and x+', 'AI', 'za', body(35)),
     ].join('\n');
     expect(hits(prose)).toEqual([]);
   });
@@ -91,8 +85,6 @@ describe('US-63 AC6: credential file names', () => {
     expect(isSecretPath('config/prod.env.js')).toBe(true);
     expect(isSecretPath('src/env.ts')).toBe(false);
   });
-  // `.env*` (.envrc, .env~), `*.env` (deploy/prod.env, a keys.env/ folder), `*.env.*` (secrets.env.bak),
-  // `env.<stage>`, and any case (x/.ENV.Local). The lists are the retired suite's, unchanged.
   const CREDENTIAL = ['.env~', '.env-old', '.env_backup', '.envrc', 'env.local', 'secrets.env.bak', 'cfg/env.production', 'x/.ENV.Local', 'deploy/prod.env', 'keys.env/inner.txt', 'env.local.bak'];
   const ORDINARY = ['environment.ts', 'env.ts', 'env.d.ts', 'vite-env.d.ts', 'env.test.ts', 'envelope.txt', 'dotenv.js', 'src/env/config.ts', 'my.environment.md'];
   it.each(CREDENTIAL)('%s is a credential file', (p) => expect(isSecretPath(p)).toBe(true));

@@ -1,26 +1,19 @@
-/// The reduce-alcohol card's Dismiss as one state (US-60 AC3, AC7): idle, asking the question,
-/// or telling why the card stays after "I still drink". SuggestionRow changes it only through
-/// `transition`. Each choice carries its own save, so the dialog's choice and its close may
-/// arrive in either order.
+// The dialog's choice and its close may arrive in either order.
+// Each choice must keep its own save because closing clears asking.
 enum AlcoholDismissFlow {
     case idle
-    /// The dialog is up; `save` records the answer against the screen seen at the tap.
+    // save records the answer against the screen seen at the tap.
     case asking(save: (MyData.Alcohol) -> Void)
-    /// "I still drink"'s line, shown in an alert once the dialog closes.
+    // The alert explaining why the card stays after "I still drink".
     case telling(String)
 
     enum Event {
-        /// Dismiss tapped: the question's save for this screen.
         case tap(save: (MyData.Alcohol) -> Void)
-        /// A dialog choice, with the line "I still drink" shows.
         case choose(AlcoholQuestion.Action, stillDrinks: String)
-        /// The dialog closed: cancelled, or after a choice.
         case dialogClosed
-        /// The person closed "I still drink"'s alert.
         case alertClosed
     }
 
-    /// The next state, and the answer to save, if any.
     static func transition(_ state: Self, _ event: Event) -> (state: Self, saves: MyData.Alcohol?) {
         switch (state, event) {
         case (.idle, .tap(let save)): return (.asking(save: save), nil)
@@ -34,7 +27,7 @@ enum AlcoholDismissFlow {
         }
     }
 
-    /// The open question's save, so its dialog's arrow points at this Dismiss.
+    // The open question's save anchors the dialog to the Dismiss button that was tapped.
     var asking: ((MyData.Alcohol) -> Void)? {
         if case .asking(let save) = self { return save }
         return nil

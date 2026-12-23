@@ -25,6 +25,7 @@ describe('renderAppBlock: the real app-block.liquid, filled as the storefront fi
     const root = doc.getElementById('health-tool-root')!;
     expect(root.dataset.skipEmailGate).toBe('true');
     expect(root.dataset.country).toBe('NZ');
+    expect(root.dataset.surface).toBe('doctor');
     expect(root.dataset.assistantName).toBe('Brad AI');
     expect(root.dataset.uploadUrl).toBeUndefined(); // US-12 AC34: the upload is a chunk of the entry
     expect(root.dataset.clarityMask).toBe('true');

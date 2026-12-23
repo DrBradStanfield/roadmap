@@ -17,6 +17,7 @@
  *
  * Each case also pins the full plan's difference before and after.
  */
+import { rawDose } from './mappings';
 import { describe, expect, it } from 'vitest';
 import type { ProposedMedicationEdit } from './chat-edits';
 import { chatMedicationChange } from './chat-edits-apply';
@@ -90,7 +91,7 @@ function applyChatMedication(file: RoadmapFile, edit: ProposedMedicationEdit): R
 function fullFormPath(file: RoadmapFile, answers: Array<[string, string]>): { file: RoadmapFile; keys: string[] } {
   const keys: string[] = [];
   const out = answers.reduce((f, [key, value]) => {
-    const writes = screeningWrites(derivePlanInputs(f, now).screenings, key, value);
+    const writes = screeningWrites(derivePlanInputs(f, rawDose, now).screenings, key, value);
     keys.push(...writes.map(([k]) => k));
     return writes.reduce((g, [k, v]) => setScreening(g, k, v, NOW), f);
   }, file);

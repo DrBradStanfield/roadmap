@@ -1,6 +1,3 @@
-// US-43: the weekly knowledge lint, deterministic half (knowledge-refresh plan
-// Phase 3 and decision 6). Every rule runs on fixtures here; the real corpus
-// run is the baseline in the build report, not a test.
 import { describe, it, expect } from 'vitest';
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -104,7 +101,6 @@ describe('ruleIdentifiers (AC7: DOI and PMID shape)', () => {
       '[PMC7539343](https://pmc.ncbi.nlm.nih.gov/articles/PMC7539344/)',
       '[https://www.a.org/x/](http://a.org/x) [PMC333](https://pmc.ncbi.nlm.nih.gov/articles/PMC333/) [PubMed](https://pubmed.ncbi.nlm.nih.gov/1/)',
       'Cited [3](https://b.org/study) and [2023](https://c.org/report).',
-      // First corrected run: a DOI linked to its PMC or PubMed page, and nested link text, are not mismatches.
       '[10.3390/nu7095388](https://pmc.ncbi.nlm.nih.gov/articles/PMC7749242/) [[https://x.org/a](https://x.org/a)](https://x.org/a)',
     ].join('\n'));
     expect(ruleIdentifiers(e).map(f => f.item)).toEqual([
@@ -164,7 +160,6 @@ describe('doseTokens (AC2 tokeniser rules)', () => {
     expect(keys('120 mmHg')).toEqual(keys('120 mm Hg'));
     expect(keys('20 pmol/L, 5 kg and 45%')).toEqual(['%:45', 'kg:5', 'pmol/l:20']);
     expect(keys('20-30% lower')).toEqual(['%:20', '%:30']);
-    // First corrected run: "thresholds at 110 and 170 pmol/L" read as 170 missing.
     expect(keys('thresholds at 110 and 170 pmol/L')).toEqual(['pmol/l:110', 'pmol/l:170']);
     expect(keys('45 percent')).toEqual(keys('45%'));
   });
@@ -288,7 +283,6 @@ describe('checkLinks (--check-links)', () => {
     expect(calls).toEqual(['https://doi.org/10.1000/ok', 'https://doi.org/10.1000/dead', 'https://pubmed.ncbi.nlm.nih.gov/123/']);
     expect(r.dead.map(f => f.item)).toEqual(['10.1000/dead']);
     expect(r).toMatchObject({ checked: 3, unchecked: 1 });
-    // Only a 2xx/3xx or a 404 is conclusive; the 503 never counts as checked (Codex round 3, finding 2).
     expect(r.conclusive).toEqual(['a|10.1000/ok', 'b|10.1000/ok', 'a|10.1000/dead', 'a|123']);
   });
   it('checks an identifier two entries share once, and reports a dead one against each entry (Codex review)', async () => {
@@ -316,7 +310,6 @@ describe('queueCovered (Codex round 2, finding 1)', () => {
     expect(appendFixQueue(file, [], '2026-10-11', queueCovered({ links: null })).counts.open).toBe(1);
     expect(item().last_checked).toBeUndefined();
     expect(appendFixQueue(file, [], '2026-10-18', queueCovered(links(['a|10.1000/other']))).counts.open).toBe(1);
-    // Codex round 3, finding 1: the same identifier checked for an entry in this slice resolves nothing for entry a.
     expect(appendFixQueue(file, [], '2026-10-20', queueCovered(links(['z|10.1000/dead']))).counts.open).toBe(1);
     expect(appendFixQueue(file, [], '2026-10-25', queueCovered(links(['a|10.1000/dead']))).counts.resolved).toBe(1);
     expect(item()).toMatchObject({ status: 'resolved', resolved: '2026-10-25', last_checked: '2026-10-25' });
@@ -420,7 +413,7 @@ describe('main on a scratch corpus', () => {
     expect(s0).toMatchObject({ cursor: 0, lastRun: null, pairs: {} });
     expect(Object.keys(s0.entries).sort()).toEqual(['p1', 'r1']);
     expect((await capture(['--init-state'], root)).code).toBe(1);
-    // --save-state is gone: advancing without the model answers would skip their pairs (Codex review).
+    // Advancing without the model answers would skip their pairs.
     await capture(['--save-state'], root);
     expect(JSON.parse(readFileSync(stateFile, 'utf8')).cursor).toBe(0);
     rmSync(root, { recursive: true });
@@ -435,7 +428,6 @@ describe('main on a scratch corpus', () => {
     expect(rows).toContain('2026-W40,lint_dose_mismatch,1,,,tools/knowledge-lint.ts,weekly lint');
     rmSync(root, { recursive: true });
   });
-  // Review A7: guide-shape is in RULE_ORDER, so the weekly report counts and details it and metrics.csv trends it.
   it('counts, details and trends guide-shape findings (US-70 AC1)', async () => {
     const root = setup();
     writeFileSync(join(root, 'docs/blog/index.json'), JSON.stringify([
@@ -473,7 +465,6 @@ describe('main on a scratch corpus', () => {
     expect(grok.detail).toMatch(/^1 reference entries/);
     grok.status = 'fixed abc123';
     writeFileSync(file, JSON.stringify(q));
-    // The dose now matches the summary, and a second Grokipedia entry appears.
     writeFileSync(join(root, 'docs/blog/r1.md'), '---\ntitle: "R1"\n---\nClaim [1]. More [2]. Take 5 mg.\n\n## References\n[1] Grokipedia. https://grokipedia.com/page/R1\n[2] Grokipedia. https://grokipedia.com/page/R2\n');
     const { out } = await capture(['--queue'], root);
     const q2 = JSON.parse(readFileSync(file, 'utf8'));

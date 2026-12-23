@@ -1,14 +1,8 @@
 import SwiftUI
 
-/// The Apple Health step's picture (Brad 2026-10-23: "needs some magic and
-/// delight"): the six things the app reads, eight with labs and medicines where Health Records
-/// works (US-72 AC20), light up one by one, each ticked as
-/// if filled in. Apple's sheet comes next and is the system's: an app cannot turn
-/// its switches on, so the page offers no switch of its own, only a hint above its
-/// button (OnboardingView). Loops; under Reduce Motion it shows everything ticked
-/// and still. VoiceOver reads the tiles as one list.
+/// An app cannot turn on the switches in Apple's Health permission sheet.
 struct HealthFillScene: View {
-    /// Health Records makes both clinical tiles available together.
+    /// Health Records makes Lab results and Medicines available together.
     var labResults = false
     @State private var filled = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -25,11 +19,10 @@ struct HealthFillScene: View {
             ("figure.arms.open", .purple, "Waist"),
             ("heart.fill", .red, "Blood pressure"),
         ]
-        // Blood tests' own symbol and tint (SectionTitle.bloodTests).
         return labResults ? vitals + [("drop.fill", Color.blue, "Lab results"), ("pills.fill", .teal, "Medicines")] : vitals
     }
 
-    /// VoiceOver's one sentence for the tiles, the count matching them.
+    /// The VoiceOver count must match the tiles.
     static func spoken(labResults: Bool) -> String {
         let names = items(labResults: labResults).map { $0.name.lowercased() }
         return "Apple Health fills in \(labResults ? "eight" : "six") things: \(names.joined(separator: ", "))."
@@ -78,13 +71,11 @@ struct HealthFillScene: View {
 
     static let spacing = 10.0
 
-    /// Fewer columns as the text grows, so no name is cut ("Blood p…" at accessibility
-    /// sizes in three columns, US-54 AC8b).
+    /// Three columns cut off “Blood pressure” at accessibility sizes.
     static func columns(at size: DynamicTypeSize) -> Int {
         size >= .accessibility3 ? 1 : size.isAccessibilitySize ? 2 : 3
     }
 
-    /// Ticks the tiles one by one, holds, then starts again.
     private func play() async {
         if reduceMotion {
             filled = items.count

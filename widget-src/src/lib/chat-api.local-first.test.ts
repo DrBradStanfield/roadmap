@@ -101,6 +101,17 @@ describe('chat-api on the local-first widget (US-15 AC7)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['left', 'a later build\'s word'])('never re-serves a reply marked Not saved (notSaved: %s): the resend reaches the server and its answer is returned (US-15 AC92a)', async (mark) => {
+    const history = [
+      { id: 'm1', role: 'user' as const, content: 'I stopped my statin', createdAt: now() },
+      { id: 'm2', role: 'assistant' as const, content: 'Done, removed your statin.', createdAt: now(), notSaved: mark },
+    ];
+    const { result, error } = await sendMessage('I stopped my statin', 'c1', null, history);
+    expect(error).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result?.content).toBe('fresh answer');
+  });
+
   it('does not re-serve a reply older than the 60 s window', async () => {
     const history = [
       { id: 'm1', role: 'user' as const, content: 'q', createdAt: '2026-09-01T00:00:00Z' },

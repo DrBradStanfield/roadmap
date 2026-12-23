@@ -1,21 +1,17 @@
 import Foundation
 import Security
 
-/// A Keychain copy of the update state's two watermarks, `highWater` (the highest
-/// version ever accepted) and `floor` (the highest `minVersion` seen) (US-25 AC18,
-/// review N5). state.json can be lost or corrupted; these cannot be lowered: each is
-/// only ever raised. This device only, readable after first unlock, so a backup or
-/// another phone never carries them.
+/// `highWater` is the highest version ever accepted. `floor` is the highest `minVersion` seen.
+/// Never lower either mark, even if state.json is lost or corrupted.
 struct EngineWatermark: Sendable {
     let service: String
     static let live = EngineWatermark(service: "com.drstanfield.healthroadmap.engine-watermark")
 
-    /// Both marks; 0 for one never set or not readable now.
+    /// Zero means the mark was never set or is unreadable now.
     func read() -> (highWater: Int, floor: Int) {
         (value("highWater"), value("floor"))
     }
 
-    /// Raises each mark to the given value if it is higher; never lowers one.
     func raise(highWater: Int, floor: Int) {
         set("highWater", highWater)
         set("floor", floor)
@@ -41,6 +37,7 @@ struct EngineWatermark: Sendable {
         if SecItemUpdate(query(account) as CFDictionary, update) == errSecItemNotFound {
             var add = query(account)
             add[kSecValueData as String] = data
+            // Keep the marks on this device so a backup or another phone never carries them.
             add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             SecItemAdd(add as CFDictionary, nil)
         }

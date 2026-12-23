@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: c1fbf94b8ecf389c
+// contractHash: 1e585fc0c6ee1d1c
 
 import Foundation
 
@@ -20,12 +20,6 @@ struct AlcoholWords: Decodable, Equatable, Sendable {
     let stillDrinks: String
     var choices: [AlcoholChoice]?
     var dismiss: String?
-}
-
-struct DocumentFile: Decodable, Hashable, Sendable {
-    let name: String
-    let mimeType: String
-    var previewName: String?
 }
 
 struct EgfrRow: Decodable, Hashable, Sendable {
@@ -196,6 +190,7 @@ struct MyData: Decodable, Equatable, Sendable {
     var documents: Lenient<ShelfDocuments>?
     var alcoholAnswers: Lenient<AlcoholAnswers>?
     var planRows: Lenient<PhonePlanRows>?
+    var topicLabels: Lenient<[TopicLabel]>?
 }
 
 struct MyDataProfile: Decodable, Equatable, Sendable {
@@ -227,7 +222,10 @@ struct PhonePlanRows: Decodable, Equatable, Sendable {
     var nonHdlOpens: String?
     var egfrOpens: String?
     var egfrHides: String?
+    var egfrOnPage: Lenient<String>?
     let tilePages: [String: [String]]
+    var listsPsa: Lenient<Bool>?
+    var offersPsa: Lenient<Bool>?
 }
 
 struct PlacedSuggestions: Decodable, Equatable, Sendable {
@@ -262,6 +260,7 @@ struct QuestionCard: Decodable, Equatable, Sendable {
     var intro: String?
     let sections: [LibrarySection]
     let sources: [LibrarySource]
+    var foldSources: Bool?
 }
 
 struct QuestionCards: Decodable, Equatable, Sendable {
@@ -290,6 +289,7 @@ struct RecordMedicineRow: Decodable, Hashable, Sendable {
     var summary: String?
     var drug: String?
     var dose: Double?
+    var doseUnit: String?
     let choices: [RecordMedicineChoice]
     let typedDose: Bool
 }
@@ -334,83 +334,6 @@ struct ScreenPlan: Equatable, Sendable {
     var questions: QuestionCards?
 }
 
-enum ShelfBlock: Codable, Equatable, Hashable, Sendable {
-    case heading(level: Int, text: String)
-    case paragraph(text: String)
-    case bullets(items: [String])
-    case numbered(items: [ShelfNumberedItem])
-    case table(rows: [[String]])
-    /// A case this build does not list (a later engine added it), by its tag.
-    case unknown(String)
-
-    private enum Key: String, CodingKey {
-        case kind, level, text, items, rows
-    }
-
-    init(from decoder: Decoder) throws {
-        let json = try decoder.container(keyedBy: Key.self)
-        switch try json.decode(String.self, forKey: .kind) {
-        case "heading":
-            self = try .heading(level: json.decode(Int.self, forKey: .level), text: json.decode(String.self, forKey: .text))
-        case "paragraph":
-            self = try .paragraph(text: json.decode(String.self, forKey: .text))
-        case "bullets":
-            self = try .bullets(items: json.decode([String].self, forKey: .items))
-        case "numbered":
-            self = try .numbered(items: json.decode([ShelfNumberedItem].self, forKey: .items))
-        case "table":
-            self = try .table(rows: json.decode([[String]].self, forKey: .rows))
-        case let tag:
-            self = .unknown(tag)
-        }
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var json = encoder.container(keyedBy: Key.self)
-        switch self {
-        case .heading(let level, let text):
-            try json.encode("heading", forKey: .kind)
-            try json.encode(level, forKey: .level)
-            try json.encode(text, forKey: .text)
-        case .paragraph(let text):
-            try json.encode("paragraph", forKey: .kind)
-            try json.encode(text, forKey: .text)
-        case .bullets(let items):
-            try json.encode("bullets", forKey: .kind)
-            try json.encode(items, forKey: .items)
-        case .numbered(let items):
-            try json.encode("numbered", forKey: .kind)
-            try json.encode(items, forKey: .items)
-        case .table(let rows):
-            try json.encode("table", forKey: .kind)
-            try json.encode(rows, forKey: .rows)
-        case .unknown(let tag):
-            try json.encode(tag, forKey: .kind)
-        }
-    }
-}
-
-struct ShelfDocument: Decodable, Hashable, Sendable {
-    let id: String
-    let title: String
-    let typeLabel: String
-    var day: String?
-    let content: String
-    var blocks: SentBlocks?
-    var sourceFileName: String?
-    var original: DocumentFile?
-}
-
-struct ShelfDocuments: Equatable, Sendable {
-    let scans: [ShelfDocument]
-    let others: [ShelfDocument]
-}
-
-struct ShelfNumberedItem: Codable, Hashable, Sendable {
-    let marker: String
-    let text: String
-}
-
 struct StatTile: Decodable, Equatable, Sendable {
     let key: String
     let label: String
@@ -453,16 +376,89 @@ struct SupplementEntry: Decodable, Equatable, Sendable {
     var stoppedDay: String?
 }
 
+struct SupplementInsideRow: Decodable, Equatable, Sendable {
+    let title: String
+    var card: Suggestion?
+    var note: String?
+}
+
+struct SupplementLayout: Decodable, Equatable, Sendable {
+    let order: [String]
+    let taking: String
+    let cards: String
+    let add: String
+}
+
+struct SupplementList: Decodable, Equatable, Sendable {
+    let words: SupplementListWords
+    let rows: [SupplementListRow]
+    var group: SupplementListGroup?
+    let others: [String]
+    let lines: [String]
+    var fdaLine: String?
+}
+
+struct SupplementListGroup: Decodable, Equatable, Sendable {
+    let title: String
+    let rows: [SupplementListRow]
+}
+
+struct SupplementListRow: Decodable, Equatable, Sendable {
+    let key: String
+    let name: String
+    let title: String
+    var line: String?
+    var card: Suggestion?
+    let dose: Bool
+    var product: SupplementProductCard?
+    let ticked: Bool
+    var savedName: String?
+    var savedKey: String?
+    var confirmInCard: Bool?
+}
+
+struct SupplementListWords: Decodable, Equatable, Sendable {
+    let inside: String
+    let whichOne: String
+    let placeholder: String
+    var confirm: String?
+}
+
+struct SupplementPoint: Decodable, Equatable, Sendable {
+    let text: String
+    let sources: [PlanReference]
+}
+
+struct SupplementProductCard: Decodable, Equatable, Sendable {
+    let product: String
+    var headline: String?
+    var subline: String?
+    let points: [SupplementPoint]
+    let lines: [String]
+    var link: PlanReference?
+    let inside: [SupplementInsideRow]
+    var image: String?
+    var safety: [String]?
+}
+
 struct SupplementsView: Decodable, Equatable, Sendable {
     let active: [SupplementEntry]
     let stopped: [SupplementEntry]
     let choices: [SupplementChoice]
     let units: [String]
     var takenNames: [String]?
+    var layout: Lenient<SupplementLayout>?
+    var list: Lenient<SupplementList>?
 }
 
 struct TileStatus: Decodable, Equatable, Sendable {
     let label: String
+}
+
+struct TopicLabel: Decodable, Equatable, Sendable {
+    let topic: String
+    let title: String
+    let shortcut: String
 }
 
 struct TopicLayout: Decodable, Equatable, Sendable {
@@ -476,7 +472,7 @@ struct TopicSection: Decodable, Equatable, Sendable {
     var ownershipLine: String?
 }
 
-struct USProduct: Equatable, Sendable {
+struct USProduct: Decodable, Equatable, Sendable {
     let name: String
     let line: String
     let url: URL

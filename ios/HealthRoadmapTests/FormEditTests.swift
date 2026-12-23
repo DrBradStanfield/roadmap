@@ -1,13 +1,9 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC8/AC9: the medication, screening and supplement questions and the
-/// value history, run in JavaScriptCore, decode in Swift and write through
-/// the web's own functions (ios/engine/my-data.test.ts holds the same cases in Node).
 final class FormEditTests: XCTestCase {
     private let now = try! Date("2026-10-21T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
 
-    /// A 60-year-old man, 180 cm, metric, with an ApoB over target: screening and the cholesterol cascade apply.
     private func man60(_ engine: HealthEngine) throws -> String {
         var record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
         for edit: RecordEdit in [.profile(sex: "male", birthYear: 1966, birthMonth: 1, height: 180), .add(metric: "apob", value: 1.3, day: "2026-10-01")] {
@@ -31,7 +27,6 @@ final class FormEditTests: XCTestCase {
         let start = try man60(engine)
         let data = try engine.blocking { [now] in try $0.myData(recordJSON: start, now: now, deviceId: "test") }
         XCTAssertEqual(data.screenings.first?.groups.map(\.id), ["colorectal", "lung", "prostate"])
-        // US-77 AC11: the record form asks both medicine sections of everyone, with no hint (ios/engine/my-data.test.ts).
         XCTAssertEqual(data.medications.map(\.title), ["Your cholesterol medications", "Weight & blood sugar medications"])
         guard case .choice(let key, let label, let options, _) = data.medications[0].groups[0].fields[0] else { return XCTFail("statin is a choice") }
         XCTAssertEqual(key, "statin")
@@ -80,8 +75,6 @@ final class FormEditTests: XCTestCase {
         XCTAssertEqual(data.supplements.stopped.first?.dose, 500)
     }
 
-    /// US-73 AC10b (break-test 2026-11-06): a stopped row says the phone's day it stopped, never
-    /// "Since" its start; an active one says since when, on the phone's day.
     func testAStoppedSupplementSaysTheDayItStopped_US73_AC10b() throws {
         let engine = try HealthEngine()
         var record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
@@ -99,7 +92,7 @@ final class FormEditTests: XCTestCase {
         XCTAssertEqual(noStopDay.dayLine(stopped: true), "Stopped", "an engine before stoppedDay, or no stop recorded")
     }
 
-    /// Adversary R1: a dose past Int's range (the schema has no upper bound) must print, not trap on every launch.
+    /// The schema has no upper bound. A dose past Int's range must not trap on every launch.
     func testAHugeDoseOrNumberPrintsWithoutTrapping() {
         XCTAssertEqual(SupplementSheet.doseText(5), "5")
         XCTAssertEqual(SupplementSheet.doseText(2.5), "2.5")
@@ -107,10 +100,7 @@ final class FormEditTests: XCTestCase {
         XCTAssertEqual(SupplementSheet.doseText(.infinity), "inf")
     }
 
-    /// US-58 AC4b, AC4c (S25): a failed read never says "No data yet" over values still in the
-    /// record, which invited a duplicate; it says so and offers Try again. With no value drawn there
-    /// is nothing to duplicate, so "No data yet" and Add sit beside Try again (Brad, 14 Nov). A read
-    /// that came back empty still says it, and it never flashes on a metric with readings while read.
+    /// Showing "No data yet" over values still in the record invites a duplicate.
     func testAFailedReadNeverSaysNoDataYet_US58() throws {
         let page = { (read: MetricRead.Read, hasReadings: Bool) in
             MetricReadTests.named(MetricRead.page(read, revision: 1, problem: nil, kept: nil, hasReadings: hasReadings, screenHasReading: hasReadings))
@@ -136,8 +126,6 @@ final class FormEditTests: XCTestCase {
         XCTAssertEqual(history.rows.map(\.current), [true, false])
     }
 
-    /// US-25 AC9b (Brad 2026-10-30): a statin start marks the LDL page as the web's chart does, on
-    /// its day, and widens the chart to it; a page no medication affects gets none.
     func testAStatinStartMarksTheCholesterolPagesOnly_US25AC9b() throws {
         let engine = try HealthEngine()
         var record = try saved(engine, .add(metric: "ldl", value: 3.4, day: "2026-09-01"), try man60(engine))
@@ -145,7 +133,6 @@ final class FormEditTests: XCTestCase {
         record = try saved(engine, .form(.medicationField(field: "statin", value: "atorvastatin")), record)
         let ldl = try engine.blocking { [now] in try $0.history(recordJSON: record, metric: "ldl", now: now, deviceId: "test") }
         XCTAssertEqual(ldl.medicationMarkers.map(\.label), ["Recorded start: Atorvastatin 10mg"])
-        // The change's day is this Mac's own day of `now`, in any zone (adversary R4).
         let day = DayText.iso(now)
         XCTAssertEqual(ldl.medicationMarkers.map(\.day), [day])
         let chart = ChartData(ldl)
@@ -158,8 +145,6 @@ final class FormEditTests: XCTestCase {
         }
     }
 
-    /// US-25 AC9b: markers are read leniently. An older engine sends none; a bad marker is left out;
-    /// a list that is not a list reads as none; the values still draw.
     func testMarkersDecodeLeniently_US25AC9b() throws {
         let base = #""metric":"ldl","label":"LDL","unit":"mmol/L","excluded":false,"rows":[{"id":"r","value":"3.4","day":"2026-09-01","status":"active","current":true,"correction":false}]"#
         let decode = { (extra: String) in try JSONDecoder().decode(MetricHistory.self, from: Data("{\(base)\(extra)}".utf8)) }
@@ -169,18 +154,14 @@ final class FormEditTests: XCTestCase {
         let bad = try decode(#","markers":"not a list""#)
         XCTAssertEqual(bad.medicationMarkers, [])
         XCTAssertEqual(bad.rows.map(\.value), ["3.4"])
-        // A day the app cannot read draws no rule.
         XCTAssertEqual(ChartData(try decode(#","markers":[{"id":"a","day":"soon","label":"L"}]"#)).markers, [])
     }
 
-    /// US-12 AC20: an LDL printed "< 2" on a lab report is saved as a limit. My data and the
-    /// history say it with its symbol, the card's trend leaves it out, and the chart plots it at
-    /// its bound, hollow, out of the line. The plan cannot grade "< 2" against 1.4, so it says so.
+    /// A lab report's "< 2" is a limit. The plan cannot grade it against 1.4.
     func testALabLimitReadsAsPrintedAndPlotsHollowAtItsBound_US12AC20() throws {
         let engine = try HealthEngine()
         var record = try saved(engine, .add(metric: "ldl", value: 3.1, day: "2026-09-01"), try man60(engine))
         record = try saved(engine, .add(metric: "ldl", value: 2.9, day: "2026-09-15"), record)
-        // The report's "< 2" as a saved upload holds it: a core lab row with its comparator.
         var file = try object(record)
         let limit: [String: Any] = ["id": "limit", "metricName": "ldl", "value": 2, "unit": "mmol/L", "referenceLow": NSNull(), "referenceHigh": NSNull(),
                                     "recordedAt": "2026-10-01", "createdAt": "2026-10-01T08:00:00Z", "source": "lab_import", "status": "active",
@@ -202,16 +183,14 @@ final class FormEditTests: XCTestCase {
         XCTAssertEqual(points.first?.label, "< 2.0", "VoiceOver reads it as printed")
     }
 
-    /// US-12 AC20, US-25 AC74: the chart plots only the engine's numbers. A limit with no bound and a row
-    /// with no number are left off, never read from their text, and the page still draws.
     func testARowWithoutTheEnginesNumberIsLeftOffTheChart_US12AC20() throws {
         let json = #"{"metric":"ldl","label":"LDL","unit":"mmol/L","excluded":false,"rows":[{"id":"l","value":"< 2.0","day":"2026-10-01","status":"active","current":true,"correction":false},{"id":"e","value":"2.9","number":2.9,"day":"2026-09-15","status":"active","current":false,"correction":false},{"id":"t","value":"3.1","day":"2026-09-01","status":"active","current":false,"correction":false}]}"#
         let history = try JSONDecoder().decode(MetricHistory.self, from: Data(json.utf8))
         XCTAssertEqual(ChartData(history).points.map(\.id), ["e"])
     }
 
-    /// US-07 AC1j: a month field carries the engine's `min` (colorectal's follow-up date: the last screening's
-    /// month); an older engine sends none. The picker's filter on it sits in FormFieldRow's view body, out of a test's reach.
+    /// For colorectal follow-up, `min` is the last screening's month.
+    /// The picker's filter in FormFieldRow is out of this test's reach.
     func testAMonthFieldDecodesItsMin_US07AC1j() throws {
         let decode = { (extra: String) in try JSONDecoder().decode(FormField.self, from: Data(#"{"kind":"month","key":"colorectal_followup_date","label":"Date","value":"","when":"past"\#(extra)}"#.utf8)) }
         XCTAssertEqual(try decode(#","min":"2025-11""#), .month(key: "colorectal_followup_date", label: "Date", value: "", future: false, min: "2025-11"))

@@ -1,10 +1,8 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC16f: once the store takes in an erase, the record it holds is the erased one, even
-/// when the engine cannot draw it. Every reader of the store's record or rows then reads the
-/// erased record, with no guard of its own. One test per reader, each through the store and
-/// the reader's own entry point, or the engine call it makes on the store's record (the chat's).
+/// Once the store takes in an erase, every reader must see the erased record,
+/// even when the engine cannot draw it.
 @MainActor
 final class EraseHeldUndrawnTests: XCTestCase {
     private var folder: URL!
@@ -19,8 +17,6 @@ final class EraseHeldUndrawnTests: XCTestCase {
         UnitChoices().save()
     }
 
-    /// The bundled engine, whose screen draw fails while `__screenFails` is set, and which counts
-    /// the cloud session's edits in `__cloudEdits`.
     private func engine() throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """
@@ -42,13 +38,9 @@ final class EraseHeldUndrawnTests: XCTestCase {
     private struct Erased {
         let store: RecordStore
         let engine: HealthEngine
-        /// The erased record the session handed over.
         let record: String
     }
 
-    /// A store holding a profile, a weight and an LDL, then a cloud erase whose draw fails. The
-    /// draw works again afterwards, so only the erase's own draw failed. `before` runs on the
-    /// filled store, before the erase.
     private func erasedUndrawn(before: (RecordStore, HealthEngine) async throws -> Void = { _, _ in }) async throws -> Erased {
         let engine = try engine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -73,7 +65,6 @@ final class EraseHeldUndrawnTests: XCTestCase {
         let now = try Date("2026-11-13T08:00:00.000Z", strategy: .iso8601)
         let erased = try await erasedUndrawn()
         let store = erased.store
-        // ChatView's read: the context it sends is built from the store's record.
         let context = try await erased.engine.chatContext(recordJSON: store.recordJSON, now: now, deviceId: store.deviceId)
         let expected = try await erased.engine.chatContext(recordJSON: erased.record, now: now, deviceId: store.deviceId)
         XCTAssertEqual(context, expected, "the chat is told only the erased record")
@@ -81,7 +72,6 @@ final class EraseHeldUndrawnTests: XCTestCase {
 
     func testTheExportIsTheErasedRecord_US25_AC16f() async throws {
         let erased = try await erasedUndrawn()
-        // RecordSection's Export: the file it shares.
         XCTAssertEqual(RecordExport(json: erased.store.recordJSON).json, erased.record)
     }
 
@@ -94,7 +84,6 @@ final class EraseHeldUndrawnTests: XCTestCase {
         let sync = AppleHealthSync(store: erased.store, engine: erased.engine, client: health, memory: HealthSyncMemory(defaults: defaults))
         await sync.connect()
         await sync.refresh()
-        // The pass ran to its end: writes were read, from the erased record, and none was due.
         guard case .upToDate = sync.status else { return XCTFail("status \(sync.status)") }
         XCTAssertTrue(health.saved.isEmpty, "no value from the record the erase replaced")
     }
@@ -117,8 +106,6 @@ final class EraseHeldUndrawnTests: XCTestCase {
         XCTAssertEqual(categories, expected.upcoming.map(\.category))
     }
 
-    /// A newer cloud record whose draw failed is never shown, so it never makes the older erase
-    /// stale (Codex R1): the erase is held, and the store's record and rows are the erased ones.
     func testANewerRecordThatFailedToDrawNeverMakesTheEraseStale_US25_AC16f() async throws {
         let engine = try engine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -135,8 +122,8 @@ final class EraseHeldUndrawnTests: XCTestCase {
         XCTAssertEqual(store.screenErasures, store.erasures)
     }
 
-    /// Codex R1 on the merge: an Apple Health pass cannot see an erase held with no drawing (its gate
-    /// reads the drawing), so the held record takes no edit until it is drawn; none reaches the session.
+    /// The Apple Health gate reads the drawing and cannot see an undrawn erase.
+    /// No edit may reach the session until the erased record is drawn.
     func testAnEraseHeldUndrawnTakesNoEdit_US25_AC16f() async throws {
         let erased = try await erasedUndrawn()
         let store = erased.store
@@ -157,8 +144,6 @@ final class EraseHeldUndrawnTests: XCTestCase {
         XCTAssertEqual(store.screenErasures, store.erasures, "the screen no longer shows a record from before the erase")
     }
 
-    /// US-25 AC16g (lead S46): an erase that finished after CloudSync moved on to another session
-    /// is counted, but never drawn over the record the store holds now, which is not the one erased.
     func testAnEraseFromASessionNoLongerShownIsCountedAndReplacesNothing_US25_AC16g() async throws {
         let engine = try engine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -174,8 +159,7 @@ final class EraseHeldUndrawnTests: XCTestCase {
         XCTAssertTrue(store.predatesErase, "not proven read after the erase: nothing is charted from it")
     }
 
-    /// US-25 AC16g: the same session, still held by the store, takes the erase even after
-    /// CloudSync moved on (a Disconnect whose phone read has not landed yet).
+    /// The same session still held by the store takes the erase even after CloudSync moves on.
     func testAnEraseOfTheSessionTheStoreStillHoldsIsHeld_US25_AC16g() async throws {
         let engine = try engine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -188,8 +172,7 @@ final class EraseHeldUndrawnTests: XCTestCase {
         XCTAssertNil(store.myData?.vitals.first { $0.metric == "weight" }?.latest)
     }
 
-    /// US-25 AC16g: an erase that came back with no record still counts; the record held is
-    /// marked as predating it, so nothing is charted from it.
+    /// An erase with no record still counts. Never chart from the record that predates it.
     func testAnEraseWithNoRecordIsCountedAndMarksTheRecordHeld_US25_AC16g() async throws {
         let engine = try engine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")

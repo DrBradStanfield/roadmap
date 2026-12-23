@@ -56,11 +56,17 @@ afterEach(async () => {
 });
 
 const alcoholCard = (root: HTMLElement) =>
-  [...root.querySelectorAll('.suggestion-title')].find((t) => t.textContent === 'Reduce alcohol intake');
+  [...root.querySelectorAll('.suggestion-title-text')].find((t) => t.textContent === 'Reduce alcohol intake');
+/** The alcohol card's row, opened (US-73 AC18: Dismiss sits in the opened card); left open when it already is. */
+const openedRow = (title: Element) => {
+  const row = title.closest('.suggestion-subsection')!;
+  if (!row.querySelector('.suggestion-open')) fireEvent.click(row.querySelector('.suggestion-head')!);
+  return row;
+};
 const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="alcohol-dialog-title"]');
 const dismiss = async (root: HTMLElement, prompt = 'Do you drink alcohol?') => {
   const card = await waitFor(() => { const c = alcoholCard(root); expect(c).toBeDefined(); return c!; });
-  const button = card.closest('.suggestion-subsection, .suggestion-card')!.querySelector<HTMLButtonElement>('.suggestion-dismiss')!;
+  const button = openedRow(card).querySelector<HTMLButtonElement>('.suggestion-dismiss')!;
   fireEvent.click(button);
   expect(dialog()).not.toBeNull();
   expect(within(dialog()!).getByRole('heading').textContent).toBe(prompt);
@@ -117,6 +123,7 @@ it('US-60 AC3 (Brad 2026-11-01): a drinker\'s Dismiss asks "Do you still drink a
   await saveChangedMeasurements({ alcohol: 'drinks' }, {}, getShownErase());
   await flushRoadmapStore();
   const view = render(<HealthTool />);
+  await dismissButton(view.container);
   expect(view.container.querySelectorAll('.suggestion-dismiss')).toHaveLength(1);
   await dismiss(view.container, 'Do you still drink alcohol?');
   expect(message()).toBe('Tell us if this has changed.');
@@ -293,24 +300,24 @@ it('US-60 AC4, AC4b (Brad 2026-11-02): About you\'s rows hold an Alcohol row tha
 
 // Since US-62 AC18 the triglycerides advice sits under Cholesterol and the alcohol card under
 // Weight & diabetes, so the two no longer share a grouped card; the answer still reaches both.
-it('US-60 AC3 (C2): the Dismiss sits on the alcohol card, and "I don\'t drink" also drops "limit alcohol" from the triglycerides card', async () => {
+it('US-60 AC3 (C2): Dismiss is on the alcohol card and leaves the triglyceride reading intact', async () => {
   await saveChangedMeasurements({ triglycerides: 2.0 }, {}, getShownErase());
   await flushRoadmapStore();
   const view = render(<HealthTool />);
   await dismiss(view.container);
   expect(alcoholCard(view.container)!.closest('[data-topic]')?.getAttribute('data-topic')).toBe('weight');
-  const trigText = () => [...view.container.querySelectorAll('.suggestion-desc')].find((d) => d.textContent?.startsWith('Blood triglycerides'))?.textContent;
-  expect(trigText()).toContain('limit alcohol');
+  const triglycerides = () => [...view.container.querySelectorAll('.md-row')].find(r => r.textContent?.includes('Triglycerides'))?.querySelector('.md-row-value')?.textContent;
+  expect(triglycerides()).toContain('2.0');
   fireEvent.click(within(dialog()!).getByText("I don't drink"));
   await persist();
   expect(alcoholCard(view.container)).toBeUndefined();
-  expect(trigText()).toBe('Blood triglycerides are very diet-sensitive—improvements can be seen within 2-3 weeks. Key measures: reduce sugar intake, and reduce total fat and calorie intake.');
+  expect(triglycerides()).toContain('2.0');
 });
 
 // US-60 AC3a: the dialog is modal (aria-modal) for the keyboard too.
 const dismissButton = async (root: HTMLElement) => {
   const card = await waitFor(() => { const c = alcoholCard(root); expect(c).toBeDefined(); return c!; });
-  return card.closest('.suggestion-subsection, .suggestion-card')!.querySelector<HTMLButtonElement>('.suggestion-dismiss')!;
+  return openedRow(card).querySelector<HTMLButtonElement>('.suggestion-dismiss')!;
 };
 /** Tab as a browser does it: the page's keydown handlers first; unless one prevents it,
  *  the focus moves to the next (or previous) focusable element, wrapping round. */

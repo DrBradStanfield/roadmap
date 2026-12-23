@@ -2,18 +2,9 @@
  * AdditionalLabRows (US-21 phase 1) — grouped, collapsed-by-default read-only
  * rows for stored labValues beyond the core 8. Sits inside `.section-card--bt`
  * (which zeros the card's own padding for the matrix above), so this block
- * supplies its own inset. Reuses the `.bt-unit-chip` look, so the `--bt-ink-*`
- * scale is redeclared here — this renders as a sibling of `.bt-timeline`, not
- * a descendant, so it can't inherit that scope's custom properties.
+ * supplies its own inset. Both matrices inherit the ink scale from .health-tool.
  * ============================================================================ */
 .alr-wrap {
-  --bt-ink-50: #f6f7f8;
-  --bt-ink-100: #eceef0;
-  --bt-ink-200: #d7dbdf;
-  --bt-ink-400: #7b858e;
-  --bt-ink-500: #5b6670;
-  --bt-ink-700: #2b3036;
-  --bt-warn: #c58b2a;
   border-top: 1px solid var(--bt-ink-100);
   /* Keep this inset FIXED (non-responsive): `.alr-matrix`'s -16px margin
      cancels it exactly so group matrices align with the core matrix. */
@@ -28,10 +19,10 @@
 }
 
 .alr-title {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.8px;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--bt-ink-400);
   padding: 12px 2px 2px;
 }
@@ -85,7 +76,7 @@
 }
 
 .alr-group-count {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--bt-ink-500);
   background: var(--bt-ink-50);
@@ -123,7 +114,7 @@
 
 /* Per-point unit beside the value, shown only when a series mixes units. */
 .alr-cell-unit {
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--bt-ink-400);
   margin-left: 3px;
@@ -134,13 +125,13 @@
   display: block;
   margin: 8px 0 2px;
   padding: 8px 12px;
-  min-height: 40px;
+  min-height: 44px;
   background: none;
   border: 1px dashed var(--bt-ink-200);
   border-radius: 10px;
   cursor: pointer;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--bt-ink-500);
   transition: background-color 0.15s ease, color 0.15s ease;
@@ -160,7 +151,7 @@
 .alr-add-fields {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: 8px;
 }
 .alr-add-select,
@@ -183,7 +174,7 @@
 
 .alr-add-notice {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--bt-warn);
 }
 
@@ -213,7 +204,7 @@
 .alr-add-save,
 .alr-add-cancel {
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   border-radius: 8px;
   padding: 7px 14px;
@@ -270,14 +261,7 @@
 .bt-vitals-bp-inputs {
   display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%;
 }
-/* The column cell centres [inputs + .bt-cell-foot] as one block, so the 14px
-   status-tick foot below the inputs drags the *visible* sys/dia group ~8px
-   above the cell midline. A normal saved cell hides this because its value is
-   short, but BP shows two prominent numbers and the offset reads as "not
-   centred". Balance the foot with an equal-height spacer above the inputs so
-   the sys/dia group sits on the cell's true vertical centre (foot/tick/
-   underline unchanged). Shares --bt-foot-h with .bt-cell-foot so they can't
-   drift apart. */
+/* Balance the space reserved for errors so the two inputs stay centered. */
 .bt-cell-value:has(> .bt-vitals-bp-inputs)::before {
   content: ''; order: -1; flex: 0 0 var(--bt-foot-h); width: 0;
 }
@@ -289,8 +273,8 @@
 
 /* --- BYOK chat key gate (standalone build; dead rules on Shopify) --- */
 .chat-key-gate {
-  flex: 1; display: flex; flex-direction: column; justify-content: center;
-  padding: 18px 20px; overflow-y: auto;
+  flex: 1; display: flex; flex-direction: column; justify-content: flex-start;
+  padding: 24px 20px; overflow-y: auto;
 }
 .chat-key-gate-title { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: #1c2b33; }
 .chat-key-gate-copy { font-size: 13px; line-height: 1.5; color: #44535b; margin: 0 0 10px; }
@@ -305,11 +289,11 @@
   font-size: 13px; font-weight: 600; padding: 9px 16px; cursor: pointer;
 }
 .chat-key-gate-form button:disabled { opacity: 0.5; cursor: default; }
-.chat-key-gate-error { color: #b91c1c; font-size: 12.5px; margin: 0 0 8px; }
-.chat-key-gate-fineprint { font-size: 12px; color: #5a6b73; margin: 0; }
+.chat-key-gate-error { color: #b91c1c; font-size: 13px; margin: 0 0 8px; }
+.chat-key-gate-fineprint { font-size: 13px; color: #5a6b73; margin: 0; }
 .chat-key-gate-fineprint a { color: var(--color-brand-text); }
 .chat-key-disconnect {
-  background: none; border: 0; color: #8aa0a9; font-size: 11.5px;
+  background: none; border: 0; color: #8aa0a9; font-size: 13px;
   text-decoration: underline; cursor: pointer; padding: 0;
 }
 
@@ -320,12 +304,12 @@
 }
 .doc-view-original-btn:hover { background: #f0faf8; }
 .doc-view-original-btn:disabled { opacity: 0.5; cursor: default; }
-.doc-view-original-error { color: #b91c1c; font-size: 12.5px; }
+.doc-view-original-error { color: #b91c1c; font-size: 13px; }
 
 /* US-09 AC5 — the storage promise, one line per surface. */
 .hr-storage-notice {
   color: #5a6b73;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
   margin: 8px 0 0;
 }
@@ -342,43 +326,16 @@
 }
 .hr-storage-link:hover { color: var(--color-brand-text-hover); }
 
-/* US-61: Brad's product at the foot of a US supplement card. Part of the card,
-   in its own quiet type, never a banner; the ownership line sits once below
-   the last Supplements card. Neither is printed (the PDF clone also drops
-   .no-print). */
-.us-product {
-  margin-top: var(--spacing-md);
-  padding-top: var(--spacing-sm);
-  border-top: 1px solid var(--color-gray-border);
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--color-gray-medium);
-}
-
-.us-product-line {
-  margin: 0 0 var(--spacing-xs);
-}
-
-.us-product-link {
-  font-weight: 600;
-  color: var(--color-brand-text);
-  text-decoration: none;
-}
-
-.us-product-link:hover {
-  color: var(--color-brand-text-hover);
-  text-decoration: underline;
-}
-
+/* The line under the US supplement list (US-80 AC14), never printed (the PDF clone also drops .no-print). */
 .us-ownership {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--color-gray-medium); /* #888 would fail AA contrast at 12px */
 }
 
 @media print {
-  .us-product,
+  .supplement-product,
   .us-ownership {
     display: none !important;
   }

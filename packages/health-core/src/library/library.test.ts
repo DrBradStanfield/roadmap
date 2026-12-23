@@ -10,7 +10,8 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES, VIEW_LABEL, libraryPage, type LibraryPage, type LibraryPageId } from './index';
-import { US_PRODUCTS } from '../us-products';
+import { libraryLinks } from './links';
+import { CAPSULES, DRINK, OMEGA3, POWDER, SLEEP } from '../us-product-cards';
 import {
   APOB_THRESHOLDS, BP_THRESHOLDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS, LDL_THRESHOLDS, LIPID_TREATMENT_TARGETS,
   LPA_THRESHOLDS, PSA_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS, WHTR_TARGET, bpTargetFor, fromCanonicalValue,
@@ -78,7 +79,7 @@ describe('library pages: what they must never say', () => {
   // Brand names: the US product cards, the products master (docs/products.md is untracked, so named here),
   // and the medicine brands the repo's guides and cards print.
   const brands = [
-    ...Object.values(US_PRODUCTS).map((pr) => (pr.name === 'Sleep' ? 'Sleep by Dr Brad' : pr.name)),
+    ...[POWDER, CAPSULES, SLEEP, OMEGA3, DRINK].map((pr) => (pr.name === 'Sleep' ? 'Sleep by Dr Brad' : pr.name)),
     'MicroVitamin', 'Potassium Fiber Drink', 'Nexletol', 'Nexlizet', 'Repatha', 'Praluent', 'Zetia', 'Leqvio', 'Lipitor',
     'Crestor', 'Ozempic', 'Wegovy', 'Mounjaro', 'Zepbound', 'Prolia', 'Reclast', 'Evenity', 'Forteo', 'Galleri',
   ];
@@ -113,6 +114,15 @@ describe('ABOUT_PAGE_FOR_METRIC', () => {
       else expect(ABOUT_PAGE_FOR_METRIC[r.id], r.id).toBeDefined();
     }
     for (const key of ['egfr', 'bmi', 'whtr', 'nonHdl', 'blood_pressure']) expect(ABOUT_PAGE_FOR_METRIC[key], key).toBeDefined();
+  });
+
+  // US-77 AC41: both apps open a screening's guide from this table alone, so the pairs are pinned here.
+  it('names each screening its own guide', () => {
+    const pages = Object.fromEntries(SCREENING_RULES.filter(r => r.id !== 'endometrial').map(r => [r.id, ABOUT_PAGE_FOR_METRIC[r.id]]));
+    expect(pages).toEqual({
+      colorectal: 'screening-colorectal', breast: 'screening-breast', cervical: 'screening-cervical',
+      lung: 'screening-lung', prostate: 'screening-prostate', dexa: 'screening-bone-density',
+    });
   });
 });
 
@@ -199,8 +209,13 @@ describe('the library imports no engine module', () => {
     });
     const inputs = Object.keys(result.metafile.inputs).map((path) => relative(ROOT, resolve(ROOT, path)));
     expect(inputs.length).toBeGreaterThan(1);
+    // Keep medication-form.ts on the list to catch its reintroduction into the bundle.
     const banned = ['suggestions.ts', 'plan.ts', 'calculations.ts', 'medication-form.ts', 'medication-cascades.ts', 'evidence-medicines.ts', 'evidence-flags.ts'];
     expect(inputs.filter((path) => banned.some((b) => path.endsWith(`/${b}`)))).toEqual([]);
     expect(inputs.filter((path) => !path.startsWith('packages/health-core/src/library/'))).toEqual([]);
   }, 30_000);
+});
+
+it('keeps every link id, title and group identical to its page', () => {
+  expect(libraryLinks).toEqual(Object.fromEntries(LIBRARY_PAGES.map(({ id, title, group }) => [id, { title, group }])));
 });

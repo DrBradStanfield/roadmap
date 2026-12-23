@@ -3,6 +3,7 @@
 // ("Health Roadma..."), and Apple wants it a recognisable short form of the
 // App Store name, "Health Roadmap by Dr Brad" (Brad 2026-11-23, ios/architecture.md D17).
 // Read from the project source, as lab-consent-wording.test.ts reads Swift.
+import { readCode } from '../../tests/source-code.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -36,7 +37,7 @@ describe('US-25 AC29: the home screen name', () => {
 // Option (a), Brad 2026-11-23: wherever iOS shows the app's name, the app's own words use the
 // same one. Settings lists the app, its notifications and its Health access under the display
 // name, so a direction naming any other name points at a row that is not there.
-const swift = (path: string) => readFileSync(join(__dirname, '../HealthRoadmap', path), 'utf8');
+const swift = (path: string) => readCode(join(__dirname, '../HealthRoadmap', path));
 const lineWith = (source: string, marker: string) => {
   const line = source.split('\n').find((l) => l.includes(marker));
   if (!line) throw new Error(`no line with ${marker}`);
@@ -59,7 +60,7 @@ const permissionPrompts: Record<string, string> = {
   NSCameraUsageDescription:
     "This app uses the camera to scan a paper lab report. With your agreement, the pages are sent to Dr Brad's server and an AI service to be read.",
   NSHealthShareUsageDescription:
-    'This app reads your sex, month and year of birth, weight, height, waist and blood pressure from Apple Health, so your record stays up to date without typing. It never keeps your day of birth. Those go only into your record, on this iPhone or in the Dropbox or Google Drive you connect. It also reads your resting heart rate, sleep, VO2 max and steps, which it shows you and keeps only on this iPhone, never in your record.',
+    'This app reads your sex, month and year of birth, weight, height, waist and blood pressure from Apple Health, so your record stays up to date without typing. It never keeps your day of birth. Those go only into your record, on this iPhone or in the Dropbox or Google Drive you connect. It also reads your resting heart rate, sleep, VO2 max and steps, which it shows you and keeps on this iPhone, never in your record. If you turn it on, it also saves them to your own Dropbox or Google Drive.',
   NSHealthUpdateUsageDescription:
     'This app saves the weight, waist and blood pressure you type into the app to Apple Health.',
   NSHealthClinicalHealthRecordsShareUsageDescription:
@@ -91,7 +92,7 @@ describe('US-25 AC29: the permission prompts open "This app"', () => {
 describe('US-25 AC29: the too-new-record message says "this app"', () => {
   it.each([
     ['the Sync screen (SyncProblem)', lineWith(swift('Sync/SyncProblem.swift'), 'case .tooNew:')],
-    ['the engine refusal (my-data TOO_NEW_RECORD)', lineWith(readFileSync(join(__dirname, 'my-data.ts'), 'utf8'), 'export const TOO_NEW_RECORD')],
+    ['the engine refusal (my-data TOO_NEW_RECORD)', lineWith(readCode(join(__dirname, 'my-data.ts')), 'export const TOO_NEW_RECORD')],
   ])('%s', (_, line) => {
     expect(line).toContain('A newer version of this app wrote this record.');
     expect(line).not.toContain('Health Roadmap');

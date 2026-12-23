@@ -1,38 +1,14 @@
-/**
- * Shared UI constants for the health widget
- */
 import { recordedTime } from '@roadmap/health-core/medication-annotations';
 import { ISO_DATE } from '@roadmap/health-core/measurement-history';
 import { SHORT_MONTHS } from '@roadmap/health-core/record-time';
 import { shortDay } from '@roadmap/health-core/chart-days';
 
-// Month arrays for date pickers
-export const MONTHS_FULL = [
-  { value: '01', label: 'January' },
-  { value: '02', label: 'February' },
-  { value: '03', label: 'March' },
-  { value: '04', label: 'April' },
-  { value: '05', label: 'May' },
-  { value: '06', label: 'June' },
-  { value: '07', label: 'July' },
-  { value: '08', label: 'August' },
-  { value: '09', label: 'September' },
-  { value: '10', label: 'October' },
-  { value: '11', label: 'November' },
-  { value: '12', label: 'December' },
-] as const;
+export { MONTHS_FULL } from '@roadmap/health-core/month-label';
 
 export const MONTHS_SHORT = SHORT_MONTHS.map((label, i) => ({ value: String(i + 1).padStart(2, '0'), label }));
 
-/**
- * Format a date string, Date or epoch ms to a short locale string (e.g., "Jan 15, 2024").
- *
- * A stored `recordedAt` for a dated row is a calendar SLOT widened to UTC
- * midnight — `2026-09-02T00:00:00.000Z` means "2 September", and dedup keys on
- * that day. Read through the reader's own timezone it renders a day early west
- * of Greenwich, so day-shaped input is formatted in UTC. A real instant is a
- * moment, and still renders in local time.
- */
+// Numbers are epoch ms. Dated rows deduplicate by calendar day.
+// Use UTC for date-only and UTC-midnight slots to avoid a day shift west of Greenwich.
 export function formatShortDate(date: string | Date | number): string {
   const slot = typeof date === 'string'
     ? ISO_DATE.test(date) || /T00:00:00(\.000)?Z$/.test(date)
@@ -41,17 +17,8 @@ export function formatShortDate(date: string | Date | number): string {
   return new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-/**
- * Epoch ms to PLOT a stored date at.
- *
- * A chart.js time axis renders its ticks through the reader's own timezone, so
- * a slot widened to UTC midnight labels the axis a day early west of Greenwich
- * while `formatShortDate` (UTC for slots) labels the tooltip correctly — the
- * same point named two different days. Anchoring a slot to LOCAL midnight of
- * its own day makes both read the day it is filed under. A real instant is a
- * moment and is plotted unchanged.
- */
+// Chart.js ticks use local time. Plot slots at local midnight in epoch ms
+// to match tooltip dates west of Greenwich. Other instants keep their timestamps.
 export function chartTimestamp(date: string): number {
-  // health-core's rule, shared with the medication markers and the iPhone (US-25 AC9b re-check N2).
   return recordedTime(date);
 }

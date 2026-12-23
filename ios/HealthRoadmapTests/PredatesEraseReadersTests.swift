@@ -1,10 +1,8 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Lead S52 (US-25 AC16f, AC16g, AC21): while the store holds a record an erase has since replaced,
-/// its draw failed (`predatesErase`), nothing outside the store reads it and nothing writes to it.
-/// Two ways into that window: an erase that came back with no record (`showErased(nil)`), and an
-/// erase that finished after CloudSync moved on to another session. The window ends with a good draw.
+/// While `predatesErase` holds, nothing outside the store reads the replaced record
+/// and nothing writes to it. The window ends with a good draw.
 @MainActor
 final class PredatesEraseReadersTests: XCTestCase {
     private var folder: URL!
@@ -22,8 +20,6 @@ final class PredatesEraseReadersTests: XCTestCase {
         UnitChoices().save()
     }
 
-    /// EraseHeldUndrawnTests' engine: its screen draw fails while `__screenFails` is set, it counts the cloud session's edits in `__cloudEdits`, and
-    /// keeps the record each shared upload step was given in `__stepRecords`.
     private func engine() throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """
@@ -50,14 +46,11 @@ final class PredatesEraseReadersTests: XCTestCase {
         try engine.blocking { try $0.evaluate("__cloudEdits").toInt32() }
     }
 
-    /// Every record the shared upload's steps were given, from the latest pick (`steps(from:)`).
     private func stepRecords(_ engine: HealthEngine) throws -> [String] {
         let text: String = try engine.blocking { try $0.evaluate("JSON.stringify(__stepRecords.splice(0))").toString() } ?? "[]"
         return (try? JSONDecoder().decode([String].self, from: Data(text.utf8))) ?? []
     }
 
-    /// A picture picked into the shared upload, held at its consent so nothing is sent: its steps
-    /// read the record as the sheet's session reads it. The session is ended.
     private func pickedUpload(_ w: Window) async throws -> [String] {
         _ = try stepRecords(w.engine)
         let upload = UploadSession(engine: w.engine, store: w.store, frame: .milliseconds(1))
@@ -77,14 +70,11 @@ final class PredatesEraseReadersTests: XCTestCase {
         let engine: HealthEngine
         /// The record the store held before the erase, and still holds.
         let filled: String
-        /// The same record erased, as the session would hand it over.
         let erased: String
-        /// The store's mark before the erase: what an in-flight chat edit carries.
+        /// The store's mark before the erase, carried by an in-flight chat edit.
         let asked: RecordStore.Mark
     }
 
-    /// A store holding a profile, a weight and an LDL, then an erase it holds no drawing of.
-    /// `before` runs on the filled store, before the erase.
     private func window(_ way: Way, before: (RecordStore, HealthEngine) async throws -> Void = { _, _ in }) async throws -> Window {
         let engine = try engine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -117,7 +107,6 @@ final class PredatesEraseReadersTests: XCTestCase {
 
     private struct NoRecord: Error {}
 
-    /// HealthRoadmapApp's reminders read, on `store`.
     private func scheduler(_ store: RecordStore, _ engine: HealthEngine, _ center: FakeNotificationCenter) -> ReminderScheduler {
         ReminderScheduler(center: center, folder: folder, erasures: { store.erasures }) { firstSeen in
             guard let json = store.readable?.json else { throw NoRecord() }
@@ -125,7 +114,6 @@ final class PredatesEraseReadersTests: XCTestCase {
         }
     }
 
-    // MARK: Readers
 
     func testNothingOutsideTheStoreReadsTheRecord_S52() async throws {
         for way in Way.allCases {
@@ -134,7 +122,6 @@ final class PredatesEraseReadersTests: XCTestCase {
             XCTAssertNil(w.store.myData, "\(way): My data and Settings say the record did not load")
             XCTAssertNil(w.store.plan, "\(way)")
             XCTAssertNil(w.store.topics, "\(way)")
-            // ChatView's read: no record, so it throws ContextRefused ("Your record could not be prepared for the chat.").
             XCTAssertNil(w.store.readable?.json, "\(way): the chat is told nothing")
             try FileManager.default.removeItem(at: folder)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -156,7 +143,7 @@ final class PredatesEraseReadersTests: XCTestCase {
             await reminders.refresh()
             XCTAssertNil(reminders.reminders, "\(way): no reminder from the record the erase replaced")
             XCTAssertEqual(center.pending, [], "\(way): none pending")
-            // The erase words say reminders are deleted: the opt-in ends though nothing could be read.
+            // The erase promises to delete reminders even when nothing can be read.
             XCTAssertFalse(reminders.optedIn, "\(way): the erase ends the opt-in")
             for name in ["reminders-opt-in", "reminders-first-seen"] {
                 XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appending(path: name).path(percentEncoded: false)), "\(way): \(name) is gone")
@@ -181,15 +168,12 @@ final class PredatesEraseReadersTests: XCTestCase {
         }
     }
 
-    /// DataEraser's steps after the record: Apple Health's erase records no erase it read from the
-    /// held record, and the units step sends the session nothing.
     func testTheEraserStepsReadNoRecord_S52() async throws {
         for way in Way.allCases {
             let w = try await window(way)
             let memory = try memory()
             let sync = AppleHealthSync(store: w.store, engine: w.engine, client: FakeHealthStore(), memory: memory)
             _ = await sync.erased(wasConnected: false)
-            // The erase is still marked as seen (US-72 AC10), with no epoch read from the record it replaced.
             let seen = way == .noRecord ? EraseSeen(epoch: 0, source: "phone") : nil
             XCTAssertEqual(memory.eraseSeen, seen, "\(way)")
             let edits = try cloudEdits(w.engine)
@@ -202,8 +186,6 @@ final class PredatesEraseReadersTests: XCTestCase {
         }
     }
 
-    /// The shared upload's steps are given no record in the window, so nothing dedups against the
-    /// record the erase replaced; its Save is refused (testNothingIsWritten_S52).
     func testALabUploadIsGivenNoRecord_S52() async throws {
         for way in Way.allCases {
             let w = try await window(way)
@@ -216,7 +198,6 @@ final class PredatesEraseReadersTests: XCTestCase {
         }
     }
 
-    // MARK: Writers
 
     func testNothingIsWritten_S52() async throws {
         for way in Way.allCases {
@@ -229,12 +210,10 @@ final class PredatesEraseReadersTests: XCTestCase {
             XCTAssertEqual(typed, refused, "\(way): a typed edit")
             let units = await store.apply(.units("conventional"))
             XCTAssertEqual(units, refused, "\(way): keepUnits")
-            // The shared upload's one Save: refused before the engine is asked, whatever the state.
             guard case .failure(let upload) = await store.saveUpload(state: "{}", originals: [:], read: { _ in nil }, as: store.screen) else {
                 return XCTFail("\(way): an upload save landed")
             }
             XCTAssertEqual(upload.message, RecordStore.recordChanged, "\(way): an upload save")
-            // A chat edit asked before the erase meets the moved mark; one asked in the window, the store's guard.
             let inFlight = await store.applyChatEdit(.add(metric: "weight", value: 71, day: "2026-11-13"), on: w.asked)
             guard case .refused = inFlight.result else { return XCTFail("\(way): an in-flight chat edit landed") }
             XCTAssertFalse(inFlight.changed)
@@ -248,7 +227,6 @@ final class PredatesEraseReadersTests: XCTestCase {
         }
     }
 
-    /// An Apple Health import is refused and keeps its anchor, so the batch comes again later.
     func testAnAppleHealthImportLandsNothingAndKeepsItsAnchor_S52() async throws {
         for way in Way.allCases {
             let w = try await window(way)
@@ -267,13 +245,8 @@ final class PredatesEraseReadersTests: XCTestCase {
         }
     }
 
-    // An erase held with no drawing is not the window: RedrawHeldEraseTests'
-    // testAnEraseHeldUndrawnStillTakesALabReportAndADocument_US25_AC16f shows a lab report and a
-    // document land there, on a real cloud session (lead S56).
 
-    // MARK: The window ends
 
-    /// A good draw ends the window: every reader reads the record drawn, and every writer reaches it.
     func testAGoodDrawEndsTheWindow_S52() async throws {
         let center = FakeNotificationCenter()
         var made: ReminderScheduler?
@@ -307,7 +280,6 @@ final class PredatesEraseReadersTests: XCTestCase {
         XCTAssertEqual(try cloudEdits(w.engine), edits + 1, "a typed edit reaches the session again")
     }
 
-    /// On the phone's file, the phone's own read ends it, and a typed edit saves.
     func testThePhonesReadEndsTheWindowAndAnEditSaves_S52() async throws {
         let w = try await window(.noRecord)
         await w.store.showPhone().value
@@ -316,12 +288,9 @@ final class PredatesEraseReadersTests: XCTestCase {
         await XCTAssertSaved(await w.store.apply(.add(metric: "weight", value: 70, day: "2026-11-13")))
     }
 
-    // MARK: Relaunch (finding)
 
-    /// Nothing in the store keeps the window across a relaunch: `erasures` and `screenErasures` both
-    /// start at 0, and the reopened store reads whatever the phone's file holds. What keeps a
-    /// pre-erase record out after a relaunch is the engine's cloud erase writing the erased record
-    /// to the phone's file (ios/engine/cloud.ts cloudErase), not this store.
+    /// The store's erase counters start at zero on relaunch. Only the engine writing the
+    /// erased record to the phone's file keeps the pre-erase record out.
     func testARelaunchStartsOutsideTheWindowOnThePhonesFile_S52() async throws {
         let w = try await window(.noRecord)
         let onDisk = try String(contentsOf: folder.appending(path: "health-roadmap.json"), encoding: .utf8)

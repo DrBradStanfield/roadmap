@@ -1,11 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-57: the tour after onboarding. Three tips in order, each shown once; closing one
-/// moves on, "Skip tour" ends it, and it never restarts. The tour is one state
-/// (`TourState`), changed only by its pure `transition`; a due tip shows when its anchor is
-/// on screen with the list at rest, never on a timer (AC2). TipKit, which keeps the step, is
-/// not configured under unit tests (AC10).
 final class TourTipsTests: XCTestCase {
     private typealias Row = (event: String, state: TourState, effects: [TourState.Effect])
 
@@ -34,41 +29,31 @@ final class TourTipsTests: XCTestCase {
         (.notStarted, unchanged(.notStarted, except: ["started": (.waiting(.snapshot), [])])),
         (.waiting(.foundation), unchanged(.waiting(.foundation), except: [
             "ended": (.finished, []),
-            // At rest with the card on screen: the tip shows.
             "looked 2 on": (.showing(.foundation), []),
-            // At rest with the card off screen: bring it in, and show the tip once it arrives.
             "looked 2 off": (.bringing(.foundation), [.bringIntoView(.foundation)]),
-            // No Weight & diabetes card: the step passes, with its closed event (review R4).
             "noAnchor 2": (.waiting(.bloodTests), [.logged(.foundation, skipped: false)]),
         ])),
         (.bringing(.foundation), unchanged(.bringing(.foundation), except: [
             "ended": (.finished, []),
-            // Arrived: the tip shows.
             "looked 2 on": (.showing(.foundation), []),
-            // Came to rest elsewhere (the person's or iOS's scroll): scroll again.
             "looked 2 off": (.bringing(.foundation), [.bringIntoView(.foundation)]),
             "noAnchor 2": (.waiting(.bloodTests), [.logged(.foundation, skipped: false)]),
         ])),
         (.showing(.foundation), unchanged(.showing(.foundation), except: [
             "ended": (.finished, []),
-            // Next or a tap outside: tip 3 waits for this popover to go.
             "closed 2": (.leaving(.foundation, then: .nextTip), [.logged(.foundation, skipped: false)]),
             "skipped 2": (.finished, [.logged(.foundation, skipped: true), .toTop, .tourEnded]),
-            // Gone without a close (the system took it): counted as closed, the tour moves on.
             "gone 2": (.waiting(.bloodTests), [.logged(.foundation, skipped: false)]),
         ])),
         (.showing(.bloodTests), unchanged(.showing(.bloodTests), except: [
             "ended": (.finished, []),
-            // Done ends the tour and opens nothing. Every end by a tip takes the page back to its top (AC13).
             "closed 3": (.finished, [.logged(.bloodTests, skipped: false), .toTop, .tourEnded]),
-            // "Add a lab report": the upload opens once the popover has gone.
             "acted 3": (.leaving(.bloodTests, then: .labUpload), [.logged(.bloodTests, skipped: false)]),
             "skipped 3": (.finished, [.logged(.bloodTests, skipped: true), .toTop, .tourEnded]),
             "gone 3": (.finished, [.logged(.bloodTests, skipped: false), .toTop, .tourEnded]),
         ])),
         (.leaving(.foundation, then: .nextTip), unchanged(.leaving(.foundation, then: .nextTip), except: [
             "ended": (.finished, []),
-            // A late dismissal ("closed 2") changes nothing; once gone, tip 3 is due.
             "gone 2": (.waiting(.bloodTests), []),
         ])),
         (.leaving(.bloodTests, then: .labUpload), unchanged(.leaving(.bloodTests, then: .labUpload), except: [
@@ -91,7 +76,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(rows, 112, "8 states by 14 events")
     }
 
-    /// The whole walk, from onboarding's end to Done: each tip's close event once, then the tour's end.
     func testTheThreeTipsInOrder_AC2() {
         var state = TourState.notStarted
         let walk: [TourState.Event] = [.started, .looked(.snapshot, onScreen: true), .closed(.snapshot), .gone(.snapshot),
@@ -107,8 +91,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(seen, [.logged(.snapshot, skipped: false), .logged(.foundation, skipped: false), .logged(.bloodTests, skipped: false), .toTop, .tourEnded])
     }
 
-    /// AC1: the step kept across launches. A closed tip is kept as passed even while its
-    /// popover goes, so it never shows again; a kept step resumes as due.
     func testTheKeptStepAndWhatItResumesAs_AC1() {
         XCTAssertEqual(TourState.notStarted.step, .notStarted)
         XCTAssertEqual(TourState.waiting(.foundation).step, .foundation)
@@ -121,8 +103,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual([TourState.notStarted, .waiting(.snapshot), .showing(.snapshot), .leaving(.snapshot, then: .nextTip), .finished].map(\.isRunning),
                        [false, true, true, true, false], "the rating prompt waits while a tip is due, up or going (AC8)")
     }
-
-    // MARK: What the list shows
 
     private static let screen = CGRect(x: 0, y: 62, width: 402, height: 700)
     private static let targets: [TourStep: TourTarget] = [.snapshot: TourTarget(id: "first", atTop: false), .foundation: TourTarget(id: "card", atTop: false),
@@ -159,8 +139,7 @@ final class TourTipsTests: XCTestCase {
     }
 
 
-    /// A scroll the app starts is not reported by the scroll phase: its end is read from where the
-    /// anchor sits (top or middle, as the scroll puts it) or the list's limit, never a clock.
+    // The scroll phase can miss the tour’s scroll. Check the anchor position or scroll limits.
     func testTheToursScrollEndsWhereItPutsTheAnchor_AC12() {
         var sight = TourSight(shown: true, bounds: Self.screen, targets: Self.targets)
         sight.scroll = TourScroll(offset: 1000, range: -62...3800)
@@ -193,8 +172,6 @@ final class TourTipsTests: XCTestCase {
                        "the person's scroll took it off screen: scroll again")
     }
 
-    // MARK: The guide, from what the list reports
-
     @MainActor
     private func makeGuide(at step: TourStep) -> (TourGuide, scrolls: () -> [String], kept: () -> [TourStep]) {
         var scrolls: [String] = []
@@ -206,13 +183,12 @@ final class TourTipsTests: XCTestCase {
         return (guide, { scrolls }, { kept })
     }
 
-    /// The failure this design replaces (docs/gotchas.md): the tap that closed tip 2 also
-    /// scrolled the list to the top. Tip 3 waits for rest, scrolls its heading back, and shows.
     @MainActor
     func testTheListMovingAwayNeverLosesTheDueTip_AC2() {
         let (guide, scrolls, kept) = makeGuide(at: .bloodTests)
         let heading = CGRect(x: 20, y: 62, width: 362, height: 48)
-        guide.listMoving(true)                      // iOS's scroll to the top, from the tap by the clock
+        // Tapping near the clock can dismiss a tip and scroll the list to the top.
+        guide.listMoving(true)
         guide.listShown(true)
         XCTAssertEqual(scrolls(), [], "nothing while the list moves")
         guide.anchor(.bloodTests, at: nil)
@@ -226,7 +202,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(kept(), [], "showing keeps the same step")
     }
 
-    /// The person scrolls away while tip 3 is due: the list is brought back when it stops.
     @MainActor
     func testScrollingAwayWhileATipIsDueBringsItBack_AC2() {
         let (guide, scrolls, _) = makeGuide(at: .bloodTests)
@@ -241,7 +216,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(guide.state, .showing(.bloodTests), "an anchor that comes on screen while at rest (no scroll animation) shows")
     }
 
-    /// A sheet or another tab holds a due tip; it shows once the list is back.
     @MainActor
     func testADueTipWaitsForTheListToBeOnScreen_AC2() {
         let (guide, scrolls, _) = makeGuide(at: .snapshot)
@@ -252,8 +226,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(scrolls(), [], "already on screen: no scroll")
     }
 
-    /// Review R2: a tip due while another sheet or alert is up in the window waits, never
-    /// presented behind it, and shows once it has gone and the list looks again.
     @MainActor
     func testADueTipWaitsForAnySheetInTheWindow_R2() {
         let (guide, _, _) = makeGuide(at: .snapshot)
@@ -268,7 +240,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(guide.state, .showing(.snapshot), "the sheet gone: the tip shows")
     }
 
-    /// Next on tip 1: tip 2 waits for tip 1's popover to go, then for its card.
     @MainActor
     func testTheNextTipWaitsForThePopoverToGo_AC2() {
         let (guide, scrolls, kept) = makeGuide(at: .snapshot)
@@ -283,7 +254,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(scrolls(), [])
     }
 
-    /// No Weight & diabetes card: tip 2 passes as closed and tip 3 is due (review R4).
     @MainActor
     func testAStepWithNoAnchorPassesOnceDue_R4() {
         let (guide, _, kept) = makeGuide(at: .foundation)
@@ -296,8 +266,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(kept(), [.bloodTests])
     }
 
-    /// AC11: every tip's card is as wide as the list allows, at most 440 points, whatever its
-    /// anchor row reports (tip 1's row reported its label's width at the largest text size).
     @MainActor
     func testATipCardTakesTheListsWidthNotItsRows_AC11() {
         let (guide, _, _) = makeGuide(at: .snapshot)
@@ -308,7 +276,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(guide.cardWidth, 440, "a narrow anchor changes nothing")
     }
 
-    /// AC3, AC7: Skip ends the tour from any tip; tip 3's action opens the upload once its popover has gone.
     @MainActor
     func testSkipEndsTheTourAndTheUploadOpensAfterThePopover_AC3_AC7() {
         for step in [TourStep.snapshot, .foundation, .bloodTests] {
@@ -336,8 +303,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(guide.state, .finished)
     }
 
-    /// AC13 (owner 2026-12-18): however a tip ends the tour (Done, a tap outside, Skip tour, the lab
-    /// upload), the list goes back to its top, once; the third own save ending it (R2b) does not move it.
     @MainActor
     func testEveryEndByATipTakesTheListToItsTop_AC13() {
         let ends: [(String, TourStep, [TourState.Event])] = [
@@ -345,7 +310,7 @@ final class TourTipsTests: XCTestCase {
             ("gone", .bloodTests, [.gone(.bloodTests)]),
             ("Skip tour on tip 1", .snapshot, [.skipped(.snapshot)]),
             ("Skip tour on tip 3", .bloodTests, [.skipped(.bloodTests)]),
-            ("Add a lab report", .bloodTests, [.acted(.bloodTests), .gone(.bloodTests)]),
+            ("Upload labs", .bloodTests, [.acted(.bloodTests), .gone(.bloodTests)]),
         ]
         for (name, step, events) in ends {
             let (guide, scrolls, _) = makeGuide(at: step)
@@ -363,8 +328,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(scrolls(), [], "a save ending the tour leaves the list where the person is")
     }
 
-    /// Onboarding ends over a list already drawn: what it reported before the start counts, so
-    /// tip 1 shows at once (a guide that dropped frames before the start left it waiting for good).
     @MainActor
     func testTheFirstTipShowsOverTheListDrawnBeforeTheStart_AC1() {
         let (guide, scrolls, _) = makeGuide(at: .notStarted)
@@ -375,8 +338,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(scrolls(), [])
     }
 
-    /// Owner ruling (review R6): a tip saved by an earlier build ends at the upgrade, once, and
-    /// shows nothing; a tour this build began and the app lost mid-way resumes at its tip.
     @MainActor
     func testAnEarlierBuildsTourEndsButThisBuildsResumes_R6() {
         var kept: [TourStep] = []
@@ -389,8 +350,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(TourGuide(step: .done, keptHere: false) { _ in }.state, .finished)
     }
 
-    /// Review R5: a hidden tour (`--ui-testing`, AC10) never starts, so it never sits due and the
-    /// rating prompt never waits on it.
     @MainActor
     func testAHiddenTourNeverStarts_R5() {
         let (guide, _, kept) = makeGuide(at: .notStarted)
@@ -415,9 +374,6 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(unstarted.state, .notStarted, "the third save never starts a tour that never ran")
     }
 
-    // MARK: The tips
-
-    /// Brad 2026-10-25: exactly three tips, one short line each, all on My health (US-73 AC11).
     func testThreeTipsOneShortLineEach_AC4_AC6_AC7() {
         XCTAssertEqual(TourStep.allCases.filter(\.isTip), [.snapshot, .foundation, .bloodTests])
         XCTAssertEqual([SnapshotTip.step, FoundationTip.step, BloodTestsTip.step], [.snapshot, .foundation, .bloodTests],
@@ -425,22 +381,18 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual(SnapshotTip.line, "Your numbers, grouped by topic. Tap any row for its history and what it means.")
         XCTAssertEqual(FoundationTip.line, "Each card comes with the reason and the evidence. Tap a card to read it.")
         XCTAssertEqual(BloodTestsTip.line, "The more data you add, the fuller your record. You can upload lab reports to fill these in for you.")
-        XCTAssertEqual(BloodTestsTip.actionTitle, "Add a lab report")
+        XCTAssertEqual(BloodTestsTip.actionTitle, "Upload labs")
     }
 
-    /// Brad 2026-10-25: every tip ends on one row, "Skip tour", "1/3", "Next"; the last
-    /// tip's "Next" reads "Done". Tip 3 keeps its lab upload above the row (AC2, AC3, AC7).
     func testEveryTipHasSkipACounterAndNext_AC2_AC3() {
         XCTAssertNil(SnapshotTip.actionTitle, "tips 1 and 2: the row alone")
         XCTAssertNil(FoundationTip.actionTitle)
-        XCTAssertEqual(BloodTestsTip.actionTitle, "Add a lab report", "tip 3's lab upload, above the row")
+        XCTAssertEqual(BloodTestsTip.actionTitle, "Upload labs", "tip 3's lab upload, above the row")
         XCTAssertEqual([SnapshotTip.counter, FoundationTip.counter, BloodTestsTip.counter], ["1/3", "2/3", "3/3"])
         XCTAssertEqual([SnapshotTip.spokenCounter, FoundationTip.spokenCounter, BloodTestsTip.spokenCounter],
                        ["Tip 1 of 3", "Tip 2 of 3", "Tip 3 of 3"], "what VoiceOver reads")
         XCTAssertEqual([SnapshotTip.nextTitle, FoundationTip.nextTitle, BloodTestsTip.nextTitle], ["Next", "Next", "Done"])
     }
-
-    // MARK: Launch arguments (AC10)
 
     func testUnitTestsNeverConfigureTipKit() {
         XCTAssertEqual(TourSetup.mode(environment: ["XCTestConfigurationFilePath": "x"], arguments: []), .none)
@@ -448,7 +400,6 @@ final class TourTipsTests: XCTestCase {
     }
 
     func testUITestsAndScreenshotsHideTheTips() {
-        // Both UI suites and app-store-shots.sh launch with --ui-testing (AC10).
         XCTAssertEqual(TourSetup.mode(environment: [:], arguments: ["HealthRoadmap", Analytics.uiTestingArgument]), .hidden)
     }
 

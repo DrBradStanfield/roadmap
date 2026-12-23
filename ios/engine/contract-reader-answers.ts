@@ -1,4 +1,3 @@
-// US-25 AC64. Only the generators need these declarations. The engine sends the same text.
 import * as z from '../../packages/health-core/src/zod';
 import { MOVE_TEST_ANSWER } from './contract-move-test';
 import { BP_ADVANCE_WORDS } from '../../packages/health-core/src/bp-advance';
@@ -8,7 +7,7 @@ import type { ChatFileMessage } from '../../packages/health-core/src/chat-histor
 import type { DoorName, EVENTS } from './contract';
 import { flag, number, text } from './contract-wire';
 import { sections } from './contract-required-answers';
-import { section, source } from './contract-library';
+import { libraryLink, section, source } from './contract-library';
 import { maybe } from './contract-upload-view';
 import type { EraseReason } from '../../packages/health-core/src/record-session';
 
@@ -21,17 +20,15 @@ const page = z.object({
 const view = z.object({
   record: text, erase: text, session: z.int(), eraseEpoch: maybe(z.int()),
 }).check(z.meta({ id: 'CloudRecordView' }));
-// US-11 AC19, US-25 AC16 (leads M6, S58a): why the erase stopped, typed, and the shared words for an
-// erase that did not land. Optional, so an older app reads the answer as before. Every reason, and no
-// other: `satisfies` fails the build when health-core's EraseReason gains or loses one.
 const ERASE_REASONS = { unreachable: true, 'not-saved': true, failed: true } satisfies Record<EraseReason, true>;
 const eraseReason = z.enum(Object.keys(ERASE_REASONS) as [EraseReason, ...EraseReason[]])
   .check(z.meta({ id: 'EraseReason', open: true }));
 const erase = z.object({
   success: flag, error: maybe(text), erased: flag, chatErased: maybe(flag), cloudChatErased: maybe(flag),
   cloudChatProblem: maybe(text), warning: maybe(text), view: maybe(view),
+  // Optional for compatibility. These explain why the erase did not land.
   reason: maybe(eraseReason), words: maybe(text),
-  // US-25 AC16c: the reminders tokens the app asks the server to stop. An older engine sends none.
+  // Reminder tokens for the app to cancel on the server; optional for older engines.
   cancel: maybe(z.array(text)),
 }).check(z.meta({ id: 'CloudEraseAnswer' }));
 
@@ -39,12 +36,12 @@ const write = z.object({
   syncId: text, version: z.int(), day: text, values: z.record(text, number),
 }).check(z.meta({ id: 'HealthWrite' }));
 
-/** A door that answers one bare word, read as an open enum. `names`: a case name for a value that cannot be one. */
+/** `names` maps wire values to Swift case names. */
 const word = (id: string, values: readonly string[], names?: Record<string, string>) =>
   z.enum(values).check(z.meta({ id, wire: 'word', open: true, ...(names && { names }) }));
 
-// Keep the fields tied to health-core. Swift accepts any role string and either boolean.
 type ChatFields<T> = { [K in keyof T]-?: T[K] extends string ? typeof text : T[K] extends true | undefined ? typeof fallback : never };
+// Swift accepts any role string and either boolean for isFallback.
 const fallback = maybe(flag);
 const conversation = z.object({
   id: text, title: text, createdAt: text, updatedAt: text,
@@ -73,7 +70,7 @@ export const readerAnswers = {
   chatRecordExchangeJson: z.object({ value: text, saved: maybe(flag) }).check(z.meta({ id: 'ChatRecorded', wire: 'whole' })),
   libraryIndexJson: z.object({ groups: z.array(group) }).check(z.meta({ id: 'LibraryIndex' })),
   libraryPageJson: z.nullable(page),
-  aboutPageFor: z.nullable(z.object({ id: text, title: text }).check(z.meta({ id: 'LibraryLink' }))),
+  aboutPageFor: z.nullable(libraryLink),
   cloudRefresh: word('CloudRefreshAnswer', cloudWords.cloudRefresh),
   cloudFlush: word('CloudFlushAnswer', cloudWords.cloudFlush),
   cloudClose: word('CloudCloseAnswer', cloudWords.cloudClose, { none: 'notOpen' }),
@@ -87,7 +84,7 @@ export const readerAnswers = {
 // The host uses its own words for a failure. It never reads the engine's detail.
 const problem = z.enum(FAILURE_KINDS).check(z.meta({ id: 'SyncFailureKind', open: true }));
 export const eventPayloads = {
-  // eraseHeldWords: US-10 AC23, the held-erase words, said in place of the kind's own.
+  // eraseHeldWords: shown in place of the failure kind's own words.
   failed: z.object({ kind: maybe(problem), eraseEpoch: maybe(z.int()), phase: maybe(text), eraseHeldWords: maybe(text) }).check(z.meta({ id: 'FailedEvent' })),
   synced: word('SyncedEvent', cloudWords.synced, { '': 'noRead' }),
 } satisfies Partial<Record<typeof EVENTS[number], z.ZodMiniType>>;

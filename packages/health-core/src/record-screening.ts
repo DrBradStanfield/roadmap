@@ -1,22 +1,14 @@
-// The record plan's screening (US-77): one row per screening the app has, each following a named authority's rule
-// by age and sex, as the repo records it (evidence-screening.ts, the rule book's section 8, the library pages). The
-// cards reuse today's words (screening-rules.ts) wherever they are true under that rule, and carry the authority as
-// their reason, tag and sources. Dr Brad's own view, where his rule differs, is a fixed note every user gets
-// (RECORD_SCREENING_VIEWS), never a card picked by age or sex. No card here is raised by a result or a symptom answer
-// (US-77 AC9, AC16). Imports: the screening table, the month label and the library's static pages; never
-// suggestions-screening.ts (record-plan-bundle.test.ts holds that).
+// No record card is raised by a result or a symptom answer.
 import { monthLabel, nextColonoscopyDue, onColonoscopySchedule } from './colonoscopy-schedule';
 import { getPostFollowupDueDate, getScreeningNextDueDate } from './followup-due';
-import { COLORECTAL_PAGE } from './library/screening-cancer';
-import { BONE_DENSITY_PAGE, LUNG_PAGE, PROSTATE_PAGE } from './library/screening-more';
-import { VIEW_LABEL, type LibraryPage } from './library/types';
+import { ACS, WOLF_2018, COLORECTAL_NOTE, WOLF_2023, ACS_PROSTATE, USPSTF_2025, USPSTF_SCREENING, LEBOFF_2022, BONE_DENSITY_NOTE } from './library/screening-shared';
+import { VIEW_LABEL } from './library/types';
 import {
   COLORECTAL_GUIDELINE_FROM, SCREENING_REFS, inAges, opensFollowup, ruleOf, screeningAge,
   type Ages, type CardText, type ScreeningId,
 } from './screening-rules';
 import type { ScreeningInputs, Suggestion, SuggestionReference } from './types';
 
-/** A named authority: its name, its guideline tag, its rule in its own words, and where it says so. */
 export interface Authority {
   readonly name: string;
   readonly tag: string;
@@ -24,21 +16,8 @@ export interface Authority {
   readonly references: readonly SuggestionReference[];
 }
 
-/** A source of a library page, by the start of its label (the URL lives once, on the page). */
-function sourceOf(page: LibraryPage, label: string): SuggestionReference {
-  const found = page.sources.find((s) => s.label.startsWith(label));
-  if (!found) throw new Error(`record-screening: no source "${label}" on ${page.id}`);
-  return { label: found.label, url: found.url };
-}
-
-const ACS = sourceOf(COLORECTAL_PAGE, 'American Cancer Society – Screening Guidelines');
-
-/**
- * One screening as the record plan reads it. `ages` and `sex` are the authority's; `methods` are the recorded
- * methods whose repeat interval is the authority's own, the only ones a due date is worked out for (their months
- * are the screening table's). A sexed `authority` gives one per sex (bone density). `smokers`: the authority's rule
- * also needs the recorded smoking history (lung).
- */
+// Ages and sex follow the authority's rule. Include only methods whose
+// repeat interval in the screening table is the authority's own.
 export interface RecordScreeningRow {
   readonly id: ScreeningId;
   readonly authority: Authority | { readonly female: Authority; readonly male: Authority };
@@ -51,7 +30,7 @@ export interface RecordScreeningRow {
 export const RECORD_SCREENING_ROWS: readonly RecordScreeningRow[] = [
   {
     id: 'colorectal', ages: [COLORECTAL_GUIDELINE_FROM, 75], methods: ['fit_annual', 'colonoscopy_10yr'],
-    authority: { name: 'American Cancer Society', tag: 'ACS 2018', references: [ACS, sourceOf(COLORECTAL_PAGE, 'Wolf 2018')],
+    authority: { name: 'American Cancer Society', tag: 'ACS 2018', references: [ACS, WOLF_2018],
       statement: 'The American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. It lists a stool test (FIT) every year and a colonoscopy every 10 years, among other tests, as equal options.' },
   },
   {
@@ -66,12 +45,12 @@ export const RECORD_SCREENING_ROWS: readonly RecordScreeningRow[] = [
   },
   {
     id: 'lung', ages: [50, 80], methods: ['annual_ldct'], smokers: true,
-    authority: { name: 'American Cancer Society', tag: 'ACS 2023', references: [ACS, sourceOf(LUNG_PAGE, 'Wolf 2023')],
+    authority: { name: 'American Cancer Society', tag: 'ACS 2023', references: [ACS, WOLF_2023],
       statement: 'The American Cancer Society (2023) recommends annual low-dose CT screening for adults aged 50–80 who smoke or used to smoke and have a smoking history of 20 pack-years or more, however long ago they quit.' },
   },
   {
     id: 'prostate', sex: 'male', ages: [45, 69], methods: [],
-    authority: { name: 'American Cancer Society', tag: 'ACS 2026', references: [ACS, sourceOf(PROSTATE_PAGE, 'American Cancer Society – Recommendations for Prostate')],
+    authority: { name: 'American Cancer Society', tag: 'ACS 2026', references: [ACS, ACS_PROSTATE],
       statement: 'The American Cancer Society (November 2026) recommends screening from 50 to 69 for men at average risk, and from 45 to 69 for Black men and men with a close relative (father, brother or son) who has had prostate cancer. The tool does not ask about these risks, so its suggestions do not depend on them.' },
   },
   {
@@ -82,58 +61,45 @@ export const RECORD_SCREENING_ROWS: readonly RecordScreeningRow[] = [
   {
     id: 'dexa', ages: { female: [65], male: [70] }, methods: [],
     authority: {
-      female: { name: 'US Preventive Services Task Force', tag: 'USPSTF 2025', references: [sourceOf(BONE_DENSITY_PAGE, 'USPSTF 2025'), sourceOf(BONE_DENSITY_PAGE, 'USPSTF – Osteoporosis')],
+      female: { name: 'US Preventive Services Task Force', tag: 'USPSTF 2025', references: [USPSTF_2025, USPSTF_SCREENING],
         statement: 'The USPSTF (2025) recommends screening women 65 and older, and postmenopausal women under 65 at increased risk.' },
-      male: { name: 'Bone Health and Osteoporosis Foundation', tag: 'BHOF 2022', references: [sourceOf(BONE_DENSITY_PAGE, 'LeBoff 2022')],
+      male: { name: 'Bone Health and Osteoporosis Foundation', tag: 'BHOF 2022', references: [LEBOFF_2022],
         statement: 'The Bone Health and Osteoporosis Foundation (2022) recommends testing men 70 and older, and men aged 50 to 69 with risk factors.' },
     },
   },
 ];
 
-/** The colorectal start card's words under the authority's rule (today's three name Dr Brad's sequence). */
 export const COLORECTAL_AUTHORITY_START: CardText = {
   title: 'Start colorectal cancer screening',
   description: 'The American Cancer Society recommends colorectal screening from 45 to 75 for people at average risk. It lists a stool test (FIT) every year and a colonoscopy every 10 years, among other tests, as equal options. Discuss with your doctor.',
 };
 
-/** Dr Brad's view where his rule differs: the library page's own view, without its result-driven intervals. */
 export interface ScreeningView { readonly screening: 'colorectal' | 'dexa'; readonly label: typeof VIEW_LABEL; readonly paragraphs: readonly string[] }
 
-function viewOf(page: LibraryPage, count: number): readonly string[] {
-  const block = page.sections.flatMap((s) => s.blocks).find((b) => b.kind === 'view');
-  if (block?.kind !== 'view') throw new Error(`record-screening: no view on ${page.id}`);
-  return block.paragraphs.slice(0, count);
-}
-
-/** The same for every user, on every record plan: never chosen by age, sex or any value. */
+// Dr Brad's views omit result-driven intervals. Never choose them by age, sex or any value.
 export const RECORD_SCREENING_VIEWS: readonly ScreeningView[] = [
-  { screening: 'colorectal', label: VIEW_LABEL, paragraphs: viewOf(COLORECTAL_PAGE, 2) },
-  { screening: 'dexa', label: VIEW_LABEL, paragraphs: viewOf(BONE_DENSITY_PAGE, 1) },
+  { screening: 'colorectal', label: VIEW_LABEL, paragraphs: COLORECTAL_NOTE },
+  { screening: 'dexa', label: VIEW_LABEL, paragraphs: BONE_DENSITY_NOTE },
 ];
 
-/** A record screening card: a plan card that names its authority. */
 export type RecordScreeningCard = Suggestion & { authority: string };
 
-/** The record's screening answers by their table key (`colorectal_method`), as text ('' when unanswered). */
 const answer = (s: ScreeningInputs, key: string): string => {
   const v = s[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];
   return v === undefined || v === null ? '' : String(v);
 };
 
-/** The authority for this person's sex, or none (a sexed authority needs a sex). */
 function authorityFor(row: RecordScreeningRow, sex: string | undefined): Authority | undefined {
   if ('name' in row.authority) return row.authority;
   return sex === 'female' || sex === 'male' ? row.authority[sex] : undefined;
 }
 
-/** Whether the authority's rule takes this person: its sex, its ages and, for lung, the smoking history. */
 export function recordScreeningApplies(row: RecordScreeningRow, age: number, sex: string | undefined, s: ScreeningInputs): boolean {
   if (row.sex && row.sex !== sex) return false;
   if (!inAges(row.ages, age, sex)) return false;
   return !row.smokers || (SCREENING_REFS.lungSmoker(s) && SCREENING_REFS.lungPackYears(s));
 }
 
-/** A row's start card text and priority, in today's words where they hold under the authority. */
 function startCard(row: RecordScreeningRow, age: number, sex: string | undefined, s: ScreeningInputs): CardText & { priority: Suggestion['priority'] } {
   const rule = ruleOf(row.id);
   switch (row.id) {
@@ -151,13 +117,11 @@ function startCard(row: RecordScreeningRow, age: number, sex: string | undefined
   }
 }
 
-/** A row's methods with their months, from the screening table. */
 export function methodMonths(row: RecordScreeningRow): Record<string, number> {
   const options = ruleOf(row.id).choice.options as ReadonlyArray<{ value: string; months?: number }>;
   return Object.fromEntries(row.methods.map((m) => [m, options.find((o) => o.value === m)!.months!]));
 }
 
-/** The screening cards for one person at `now`: none for an unknown age. In the table's order. */
 export function recordScreeningCards(born: { birthYear?: number; birthMonth?: number }, sex: string | undefined, s: ScreeningInputs, now: Date): RecordScreeningCard[] {
   const age = screeningAge(born, now);
   if (age === undefined) return [];
@@ -167,7 +131,6 @@ export function recordScreeningCards(born: { birthYear?: number; birthMonth?: nu
   });
 }
 
-/** A row's own card under its authority: the start card, else overdue or up to date by the authority's interval. */
 function routineCards(row: RecordScreeningRow, authority: Authority, age: number, sex: string | undefined, s: ScreeningInputs, now: Date): RecordScreeningCard[] {
   const rule = ruleOf(row.id);
   const named = { reason: authority.statement, guidelines: [authority.tag], references: [...authority.references], authority: authority.name };
@@ -176,17 +139,13 @@ function routineCards(row: RecordScreeningRow, authority: Authority, age: number
     const { priority, ...text } = startCard(row, age, sex, s);
     return [{ id: `screening-${row.id}`, category: 'screening', priority, ...text, ...named }];
   }
-  // A result that opens a follow-up: while the follow-up is open the record works out no date, so no routine card
-  // (the web shows the full plan's follow-up card). Once it is completed the due card shows again, dated as the
-  // schedule dates its reminder (reminder-schedule.ts): the colonoscopy schedule, else the earlier of the routine date
-  // and the post-follow-up date (US-77 AC9).
+  // After completion, the due date must match the reminder schedule.
   const result = rule.result ? answer(s, rule.result.key) : undefined;
   const status = answer(s, `${row.id}_followup_status`);
   const raised = opensFollowup(rule, result);
   if (raised && status !== 'completed') return [];
   const months = methodMonths(row)[method];
   const last = rule.dateKey ? answer(s, rule.dateKey) : '';
-  // The recorded month plus the method's months, as the full plan counts it; null without both.
   const routine = getScreeningNextDueDate(last, months);
   const after = raised && routine ? getPostFollowupDueDate(row.id, method, result, status, answer(s, `${row.id}_followup_date`)) : null;
   const due = raised && row.id === 'colorectal' && onColonoscopySchedule(s) ? nextColonoscopyDue(s) : after && routine && after < routine ? after : routine;

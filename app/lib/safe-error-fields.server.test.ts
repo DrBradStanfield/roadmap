@@ -6,7 +6,7 @@
  * console.error/warn lines outside the guest path log `safeErrorFields`, never
  * the raw error, whose message can echo an id or an email.
  */
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
 import { safeErrorFields } from './safe-error-fields.server';
 
@@ -59,7 +59,7 @@ const SITES = [
 
 describe('US-15 AC7e (issue #928): server logs name an error by safeErrorFields only', () => {
   it.each(SITES)('%s logs no raw error object', (file) => {
-    const source = readFileSync(file, 'utf8');
+    const source = readCode(file);
     // A console.error/warn with a bare error variable as any argument after the first.
     const raw = source.match(/console\.(?:error|warn)\([^;]*?,\s*(?:error|err|e)\s*[,)]/g) ?? [];
     expect(raw).toEqual([]);

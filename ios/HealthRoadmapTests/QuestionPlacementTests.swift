@@ -1,8 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC32: the app draws the question cards where the engine puts them (health-core placeQuestionCards, whose
-/// table test is library/question-cards.test.ts); it keeps no rule. Checked on the page model, not on pixels.
 final class QuestionPlacementTests: XCTestCase {
     private func card(_ id: String) -> String {
         #"{"id":"\#(id)","label":"L","lead":"P","sections":[],"sources":[]}"#
@@ -32,8 +30,6 @@ final class QuestionPlacementTests: XCTestCase {
         XCTAssertEqual(Array(HealthPage.Questions.placed(newer).keys), [.weight], "a topic this build does not know is left out")
     }
 
-    /// US-79 AC7 through the bundled engine: a record that knows its person is under 18 is offered protein alone, even
-    /// with no plan (no height), and protein sits after every Weight card.
     func testAKnownMinorWithNoPlanIsOfferedProteinAlone_US79_AC7() throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
         var record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])

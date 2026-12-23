@@ -80,12 +80,9 @@ describe('US-62 AC58: the theme\'s rules stay off the tool, and small controls a
     expect(placeholder).toMatch(/opacity:\s*1/);
   });
 
-  it('the unit pills and the small links take a press 44px tall and at least 44px wide, centred, on a phone', () => {
-    const areas = [
-      ...blocks(/\.unit-toggle-pill::after/),
-      ...blocks(/\.evidence-toggle::after/),
-    ];
-    expect(areas).toHaveLength(2);
+  it('the unit pills take a centred 44px press on a phone', () => {
+    const areas = blocks(/\.unit-toggle-pill::after/);
+    expect(areas).toHaveLength(1);
     for (const body of areas) {
       expect(body).toMatch(/position:\s*absolute/);
       expect(body).toMatch(/top:\s*calc\(50% - 22px\)/);
@@ -93,12 +90,7 @@ describe('US-62 AC58: the theme\'s rules stay off the tool, and small controls a
       expect(body).toMatch(/left:\s*min\(-?\d+px, calc\(50% - 22px\)\)/);
       expect(body).toMatch(/right:\s*min\(-?\d+px, calc\(50% - 22px\)\)/);
     }
-    // The four links share the area rule, and each is its positioned parent.
-    for (const link of ['.evidence-toggle', '.hr-storage-link', '.source-code-link', '.privacy-notice-link a']) {
-      expect(SOURCE).toContain(`.health-tool ${link}::after`);
-      const el = link === '.privacy-notice-link a' ? nest('health-tool', 'privacy-notice-link', 'a|') : nest('health-tool', `span|${link.slice(1)}`);
-      expect(at(el, 'position')).toBe('relative');
-    }
+    expect(at(nest('health-tool', 'a|source-code-link'), 'position')).toBe('relative');
   });
 
   it('"View source code" reaches 10px up, short of Send and Cancel 12px above it, and 44px down', () => {

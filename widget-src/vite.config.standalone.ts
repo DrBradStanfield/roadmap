@@ -33,11 +33,23 @@ function redirectAiToByok(): Plugin {
   };
 }
 
+// Even a discarded product callback can leave the catalogue in a published source map.
+// Keep the overlay out of the Pages module graph altogether.
+function withoutProducts(): Plugin {
+  const stub = '\0pages-without-products';
+  return {
+    name: 'pages-without-products',
+    enforce: 'pre',
+    resolveId: source => source === '@roadmap/health-core/us-products' ? stub : null,
+    load: id => id === stub ? 'export const productSupplementMenu = () => null; export const productLinkAllowed = () => false; export const eventProduct = () => null;' : null,
+  };
+}
+
 export default defineConfig(({ command }) => ({
   base: process.env.VITE_BASE ?? '/roadmap/',
   root: resolve(__dirname, 'standalone'),
   // Chunk names stay hashed (Pages caches for ten minutes); a retry asks for the real name (lazyChunkNames).
-  plugins: [redirectAiToByok(), react(), lazyChunkNames()],
+  plugins: [withoutProducts(), redirectAiToByok(), react(), lazyChunkNames()],
   // Local dev server (`npm run dev:pages`) for rapid iteration with HMR. Port is
   // pinned + strict so the Dropbox OAuth redirect URI stays stable at
   // http://localhost:5173/roadmap/ — register that in the Dropbox app's list.

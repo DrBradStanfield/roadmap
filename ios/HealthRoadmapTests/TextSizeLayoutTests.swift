@@ -2,21 +2,18 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// Views at the default and the largest accessibility text size (break-it pass 2026-10-30),
-/// measured as they lay out in a window at that size.
 @MainActor
 final class TextSizeLayoutTests: XCTestCase {
     private let largest = UIContentSizeCategory.accessibilityExtraExtraExtraLarge
     private let phone = CGSize(width: 402, height: 874)
 
-    /// The size `view` takes in a phone-wide window at `category`.
     private func measure(_ view: some View, at category: UIContentSizeCategory, width: CGFloat? = nil) throws -> CGSize {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: phone)
         window.traitOverrides.preferredContentSizeCategory = category
         let host = UIHostingController(rootView: view.fixedSize(horizontal: false, vertical: true))
-        host.safeAreaRegions = [] // the view alone, without the window's insets
+        host.safeAreaRegions = []
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
@@ -24,12 +21,10 @@ final class TextSizeLayoutTests: XCTestCase {
         return host.sizeThatFits(in: CGSize(width: width ?? .greatestFiniteMagnitude, height: .greatestFiniteMagnitude))
     }
 
-    /// US-52 AC6e: at the largest size the question box holds two lines, so a long question
-    /// leaves the conversation in view, and the empty box shows the whole placeholder; at
-    /// the default size it still grows with the question.
     func testTheQuestionBoxIsTwoLinesAtTheLargestSize_US52_AC6e() throws {
         let long = String(repeating: "How much protein should I eat on a training day? ", count: 4)
-        let width = phone.width - 100 // the composer's padding and Send
+        // The composer reserves 100 points for padding and Send.
+        let width = phone.width - 100
         let emptyLargest = try measure(QuestionHost(draft: ""), at: largest, width: width).height
         let longLargest = try measure(QuestionHost(draft: long), at: largest, width: width).height
         let emptyDefault = try measure(QuestionHost(draft: ""), at: .large, width: width).height
@@ -40,8 +35,6 @@ final class TextSizeLayoutTests: XCTestCase {
         XCTAssertGreaterThan(longDefault, emptyDefault * 3, "at the default size it grows to five lines")
     }
 
-    /// US-52 AC10b: a source row's icon column grows with the text, so at the largest size
-    /// the folder never runs into "A PDF, photo, ZIP or folder".
     func testASourceIconNeverTouchesItsWordsAtTheLargestSize_US52_AC10b() throws {
         let detail = "A PDF, photo, ZIP or folder"
         let row = try measure(SourceRow(title: "Files", symbol: "folder", detail: detail), at: largest).width
@@ -50,26 +43,18 @@ final class TextSizeLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(row, icon + 14 + words - 1)
     }
 
-    // MARK: Text that never truncates (break-it pass 2026-11-01, iPhone 17e)
-
-    /// The smallest supported iPhone (SE) and the iPhone 17e, with the insets of their
-    /// status bar and home indicator.
+    // Insets include the status bar and home indicator, in points.
     private let screens: [(name: String, size: CGSize, insets: CGFloat)] = [
         ("SE", CGSize(width: 375, height: 667), 20), ("17e", CGSize(width: 390, height: 844), 47 + 34),
     ]
     private let sizes: [UIContentSizeCategory] = [.large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,
                                                   .accessibilityMedium, .accessibilityExtraLarge, .accessibilityExtraExtraExtraLarge]
 
-    /// How `view`'s texts were drawn, once settled, in a window of `screen` at `category`:
-    /// the draws, those cut short with "…" (SwiftUI's own `Text.Layout.isTruncated`), and the
-    /// most lines one text took. `weight`, when set, overrides the system's Bold Text.
     @available(iOS 18.0, *)
     private func drawnTexts(in view: some View, at category: UIContentSizeCategory, screen: CGSize, weight: UILegibilityWeight? = nil) throws -> TruncationProbe.Log {
         try drawnTexts([(view, category, screen)], weight: weight)[0]
     }
 
-    /// `drawnTexts` for each case, every case in its own window, all settling together: one wait
-    /// for them all, each window as it would be alone.
     @available(iOS 18.0, *)
     private func drawnTexts<V: View>(_ cases: [(view: V, category: UIContentSizeCategory, screen: CGSize)], weight: UILegibilityWeight? = nil) throws -> [TruncationProbe.Log] {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
@@ -84,9 +69,8 @@ final class TextSizeLayoutTests: XCTestCase {
             return (window, probe)
         }
         defer { for (window, _) in shown { window.isHidden = true } }
-        // Long enough for `.task` to reveal a scene's rows and their springs to settle.
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 3))
-        // Then count the settled page only: dark mode redraws every text where it lies.
+        // Switching to dark mode makes SwiftUI redraw the settled text.
         for (window, probe) in shown {
             probe.log.reset()
             window.traitOverrides.userInterfaceStyle = .dark
@@ -95,8 +79,6 @@ final class TextSizeLayoutTests: XCTestCase {
         return shown.map(\.1.log)
     }
 
-    /// US-67 AC3: the chat's edit banners cut no words short at the largest accessibility size
-    /// on an SE, the Undo banner and the Save banner alike; the chat scrolls instead.
     func testTheChatEditBannersNeverCutTheirWords_US67_AC3() async throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let folder = FileManager.default.temporaryDirectory.appending(path: "Banner Text \(UUID().uuidString)")
@@ -115,15 +97,12 @@ final class TextSizeLayoutTests: XCTestCase {
         XCTAssertEqual(texts.cut, 0, "no words end in …")
     }
 
-    /// US-54 AC8b: the real Apple Health page cuts no words short, its tiles included,
-    /// on an SE and a 17e, from the default size to accessibility XL; the page scrolls instead.
     func testTheAppleHealthPageNeverCutsItsWords_US54_AC8b() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let page = NavigationStack { OnboardingView.healthPage(connecting: false, labResults: true, allow: {}) }
         let cases = screens.flatMap { screen in sizes.map { (screen, $0) } }
         let drawn = try drawnTexts(cases.map { (page, $0.1, $0.0.size) })
         for ((screen, category), texts) in zip(cases, drawn) {
-            // A guard that the page drew: five texts at the largest sizes since "Not now" went (2026-11-09).
             XCTAssertGreaterThanOrEqual(texts.drawn, 5, "\(screen.name) \(category.rawValue): the page drew its words")
             XCTAssertEqual(texts.cut, 0, "\(screen.name) \(category.rawValue): no words end in …")
         }
@@ -166,7 +145,6 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// Tall buttons can squeeze the scrolling grid off screen at accessibility sizes.
     func testTheAppleHealthPageKeepsRoomToScrollAboveItsButtons_US54_AC8() throws {
         for screen in screens {
             let room = CGSize(width: screen.size.width, height: screen.size.height - screen.insets)
@@ -202,7 +180,8 @@ final class TextSizeLayoutTests: XCTestCase {
             XCTAssertGreaterThan(try measure(HealthFillScene(labResults: true), at: largest, width: width).height, six.height)
             for category in sizes + [.accessibilityLarge, .accessibilityExtraExtraLarge] {
                 let columns = CGFloat(HealthFillScene.columns(at: DynamicTypeSize(category) ?? .large))
-                let tile = (screen.size.width - 48 - HealthFillScene.spacing * (columns - 1)) / columns // the page's margins
+                // The page margins take 48 points.
+                let tile = (screen.size.width - 48 - HealthFillScene.spacing * (columns - 1)) / columns
                 for item in HealthFillScene.items(labResults: true) {
                     let name = try measure(Text(item.name).font(.caption.weight(.medium)).fixedSize(), at: category).width
                     XCTAssertLessThanOrEqual(name * 0.8, tile, "\(screen.name) \(category.rawValue): \(item.name) fits \(Int(columns)) columns")
@@ -211,19 +190,17 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-54 AC8b: the welcome screen shows the story only where every scene fits its card
-    /// whole, each row on one line (a 17e at the default size); elsewhere the story's words
-    /// scroll above the buttons. Either way nothing is cut and Get started stays on screen.
     func testTheWelcomeScreenShowsTheStoryOnlyWhereItFits_US54_AC8b() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let cases = screens.flatMap { screen in sizes.map { (screen, $0) } }
         let drawn = try drawnTexts(cases.map { (WelcomeView(sync: nil, start: {}), $0.1, $0.0.size) })
         for ((screen, category), texts) in zip(cases, drawn) {
-            let card = screen.size.width - 56 // WelcomeView's margins
+            // WelcomeView’s margins take 56 points.
+            let card = screen.size.width - 56
             let room = CGSize(width: screen.size.width, height: screen.size.height - screen.insets)
             let welcome = WelcomeView(sync: nil, start: {})
             XCTAssertEqual(texts.cut, 0, "\(screen.name) \(category.rawValue): no words end in …")
-            // The words are one text of five lines or more; the story's texts take at most three.
+            // The scrolling words take at least five lines. Each story text takes at most three.
             let words = texts.lines > 4
             let needs = try measure(WelcomeStory.needs, at: category)
             let fits = needs.width <= card && needs.height <= WelcomeStory.height
@@ -233,12 +210,6 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-25 AC26 and AC17g (review R5): at the largest accessibility size My health's title, its
-    /// three pills and its topic headings are never cut short and never broken mid-word, on an
-    /// SE and a 17e. No text on the drawn 17e page ends in "…", and every word of them fits the row it
-    /// sits in (the inset list's margins and the rows' own insets), so no line breaks inside one:
-    /// a pill and a one-word heading may shrink to 0.7, as they are drawn; Blood tests' buttons go
-    /// under its title when they do not fit beside it.
     func testMyHealthsTitlePillsAndHeadingsNeverBreakAWord_US25_AC26() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let folder = FileManager.default.temporaryDirectory.appending(path: "My Health Text \(UUID().uuidString)")
@@ -249,11 +220,11 @@ final class TextSizeLayoutTests: XCTestCase {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         let page = MyHealthHost.view(store: store, engine: engine)
+        let drawn = HealthPage(store)
+        XCTAssertEqual(HealthTopic.allCases.filter { !drawn.title($0).title.isEmpty && !drawn.shortcut($0).isEmpty }, HealthTopic.allCases)
         let words = { (text: String) in text.split(separator: " ").map(String.init) }
         for (screen, texts) in zip(screens, try drawnTexts(screens.map { (page, largest, $0.size) })) {
             XCTAssertGreaterThanOrEqual(texts.drawn, 4, "\(screen.name): the page drew its words (a text that may shrink draws outside the probe, so the pills are measured below)")
-            // Only the 17e: on an SE one text further down the page (not the title, a pill or a
-            // heading, which the widths below pin) ends in "…" at this size; open, 2026-11-05.
             if screen.name == "17e" { XCTAssertEqual(texts.cut, 0, "\(screen.name): no words end in …") }
             let row = screen.size.width - 2 * 20 - 8
             for word in words("My health") {
@@ -261,14 +232,13 @@ final class TextSizeLayoutTests: XCTestCase {
                 XCTAssertLessThanOrEqual(width, row, "\(screen.name): \(word) fits the title's row")
             }
             for topic in HealthTopic.pills {
-                let pill = try measure(Button {} label: { Text(topic.title.title) }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).fixedSize(), at: largest).width
+                let pill = try measure(Button {} label: { Text(drawn.shortcut(topic)) }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small).fixedSize(), at: largest).width
                 XCTAssertLessThanOrEqual(pill * 0.7, screen.size.width - 2 * 20, "\(screen.name): the \(topic.rawValue) pill fits on one line")
             }
             for topic in HealthTopic.allCases {
-                let title = topic.title
+                let title = drawn.title(topic)
                 let scale = title.title.contains(" ") ? 1 : 0.7
                 for (index, word) in words(title.title).enumerated() {
-                    // The icon leads the first line only.
                     let font = Font.title3.weight(.semibold)
                     let width = index == 0 ? try measure(SectionTitle(title: word, symbol: title.symbol, tint: title.tint).font(font).fixedSize(), at: largest).width
                         : try measure(Text(word).font(font).fixedSize(), at: largest).width
@@ -278,11 +248,6 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-62 AC8a (Brad 2026-11-09): a My health row's trend is drawn over its label block's ink,
-    /// the title's cap height to the date line's baseline, its end dot never past either; at the
-    /// largest size before the row stacks, where the title wraps, it is capped at 0.8 x its width
-    /// and centred on that ink. Read from the drawn pixels: the trend's red line against the
-    /// words' grey and black ink.
     func testARowsTrendIsDrawnOverItsTitleAndDateLine_US62_AC8a() throws {
         for category in [UIContentSizeCategory.large, .extraExtraExtraLarge] {
             let row = ValueRow(label: "Waist-to-height", value: "0.53", unit: "", day: "2025-02-01",
@@ -301,8 +266,7 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// The rows (in points) holding `view`'s words (grey or black) and its red, and the red's
-    /// width, drawn in light mode at the window's top left at `category`; `weight`, when set, overrides the system's Bold Text.
+    // Rows of grey or black ink and red, and the red width, in points.
     private func inkAndRed(_ view: some View, at category: UIContentSizeCategory, weight: UILegibilityWeight? = nil) throws -> (ink: ClosedRange<CGFloat>?, red: ClosedRange<CGFloat>?, redWidth: CGFloat?) {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
@@ -316,8 +280,9 @@ final class TextSizeLayoutTests: XCTestCase {
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5)) // the label block is measured after the first layout
-        // Eight bits a channel: on a wide-colour screen the default is 16-bit extended range.
+        // The label block is measured after the first layout.
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+        // Wide-colour screens can default to 16 bits. The probe needs one byte per channel.
         let format = UIGraphicsImageRendererFormat(for: window.traitCollection)
         format.preferredRange = .standard
         let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
@@ -327,7 +292,8 @@ final class TextSizeLayoutTests: XCTestCase {
         XCTAssertEqual(cg.bitsPerComponent, 8, "read as one byte a channel")
         let bytes = try XCTUnwrap(CFDataGetBytePtr(cg.dataProvider?.data))
         let (stride, step) = (cg.bytesPerRow, cg.bitsPerPixel / 8)
-        let r = cg.bitmapInfo.contains(.byteOrder32Little) ? 2 : 0 // BGRA or RGBA
+        // The red byte is third in BGRA and first in RGBA.
+        let r = cg.bitmapInfo.contains(.byteOrder32Little) ? 2 : 0
         var ink: ClosedRange<Int>?, red: ClosedRange<Int>?, redX: ClosedRange<Int>?
         let widen = { (range: ClosedRange<Int>?, at: Int) in range.map { min($0.lowerBound, at)...max($0.upperBound, at) } ?? at...at }
         for y in 0..<cg.height {
@@ -341,10 +307,6 @@ final class TextSizeLayoutTests: XCTestCase {
         return (points(ink), points(red), points(redX).map { $0.upperBound - $0.lowerBound })
     }
 
-    /// US-62 AC8a (review F2, option A): at the largest size before the row stacks, on an SE, a
-    /// row whose label's longest word would not fit beside the trend drops the trend, so the word
-    /// keeps its line (Androstenedione); a short label keeps its trend (Weight). In an inset list,
-    /// as My health lays its rows; the trend is the red, the words are probed as drawn.
     func testALongWordDropsTheTrendRatherThanBreak_US62_AC8a() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let se = screens[0].size
@@ -361,12 +323,7 @@ final class TextSizeLayoutTests: XCTestCase {
         XCTAssertNotNil(try inkAndRed(long.frame(width: se.width, height: 240), at: .large, weight: .regular).red, "at the default size the trend stays")
     }
 
-    /// US-62 AC8a, #1002 R1: under Bold Text (the window's legibility trait, as the setting sets it)
-    /// the label is measured bold. On an SE at XXXL, Thyroglobulin fits beside the trend in regular but
-    /// not in bold: bold drops the trend and keeps the word on one line. Measured regular, the trend
-    /// stayed with less room than the bold word asks for. Testosterone, near the limit in bold, keeps
-    /// its trend and its line. (In this test window the trait makes the value heavier but leaves the
-    /// label's plain body text regular, so here the bold measurement errs wide, never short.)
+    // In this window the bold trait makes the value heavier but leaves the label regular.
     func testBoldTextMeasuresTheLabelBoldBeforeKeepingTheTrend_US62_AC8a() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let se = screens[0].size
@@ -384,11 +341,6 @@ final class TextSizeLayoutTests: XCTestCase {
         XCTAssertNotNil(try inkAndRed(row("Thyroglobulin").frame(width: se.width, height: 240), at: .extraExtraExtraLarge, weight: .regular).red, "regular: the trend fits")
     }
 
-    /// US-62 AC8a: a word that only just fits beside the trend keeps both. On an SE at XXXL, regular
-    /// Thyroglobulin is about 4 pt inside the limit; with and without a target line, it keeps its
-    /// trend and stays on one line. (A "Thyroglobu-lin" seen once came from a simulator whose system
-    /// Bold Text was on under a window forced to regular: drawn bold, measured regular. A real
-    /// phone's trait follows the setting.)
     func testAWordThatOnlyJustFitsKeepsItsTrendAndItsLine_US62_AC8a() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let se = screens[0].size
@@ -404,7 +356,6 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// The height `view` takes when offered `room`: more than `room` means it runs off screen.
     private func taken(by view: some View, in room: CGSize, at category: UIContentSizeCategory) throws -> CGSize {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
@@ -415,23 +366,17 @@ final class TextSizeLayoutTests: XCTestCase {
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3)) // the story's size is read after the first layout
+        // The story's size is read after the first layout.
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
         host.view.layoutIfNeeded()
         return host.sizeThatFits(in: room)
     }
 
-    // MARK: My health's banner and footer (US-73, build 12)
-
-    /// An iPhone 17, an SE, and an 11-inch iPad's width, each in light and dark, at the default and
-    /// the largest size. (The app is iPhone-only, so an iPad runs it in an iPhone-size window; the
-    /// wide one is the case to come.)
     private let looks: [(name: String, size: CGSize, regular: Bool)] = [("iPhone", CGSize(width: 402, height: 874), false),
                                                                         ("SE", CGSize(width: 375, height: 667), false),
                                                                         ("iPad", CGSize(width: 820, height: 1180), true)]
     private let styles: [UIUserInterfaceStyle] = [.light, .dark]
 
-    /// A store holding the sample record and today's crisis blood pressure. The record plan raises no card for it (US-77 AC15),
-    /// so My health draws no banner: the page is laid out as for any record.
     private func urgentStore() throws -> (RecordStore, HealthEngine) {
         let folder = FileManager.default.temporaryDirectory.appending(path: "My Health Banner \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -448,9 +393,7 @@ final class TextSizeLayoutTests: XCTestCase {
         return (try RecordStore(folder: folder, engine: engine, deviceId: "test"), engine)
     }
 
-    /// Each `view` in its own window of `size`, settled: `.task` has built the page and its springs have
-    /// stopped. The windows settle together, one wait for them all, each as it would alone.
-    /// The caller hides them.
+    /// Caller must hide the returned windows.
     private func settled<V: View>(_ cases: [(view: V, size: CGSize, regular: Bool, style: UIUserInterfaceStyle, category: UIContentSizeCategory)]) throws -> [UIWindow] {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let windows = cases.map { view, size, regular, style, category in
@@ -467,7 +410,7 @@ final class TextSizeLayoutTests: XCTestCase {
         return windows
     }
 
-    /// The window as drawn, one byte a channel: `rgb(x, y)` in pixels, `scale` pixels a point.
+    // rgb takes pixel coordinates. Scale is pixels per point, with one byte per channel.
     private struct Drawn {
         let data: Data, stride: Int, step: Int, red: Int, width: Int, height: Int, scale: CGFloat
         init(_ window: UIWindow) throws {
@@ -487,11 +430,6 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-73: a topic's Upload labs button is drawn whole wherever it sits. On an SE at the default size it goes under
-    /// the weight title, at the foot of the heading's row, and the row's rounded bottom corner cut the stem of its "U".
-    /// Read from the drawn green under the jump pills: the pills are rows with a faint green fill across a quarter of the
-    /// width or more; the first block of green words after them that sits on no such row is the button's words, and its
-    /// leftmost column (the U's stem) is drawn down most of their height. A crisis reading draws no red banner (US-77 AC15).
     func testUploadLabsIsDrawnWhole_US73() throws {
         let (store, engine) = try urgentStore()
         let cases = looks.flatMap { look in [UIContentSizeCategory.large, largest].map { (look, $0) } }
@@ -506,11 +444,9 @@ final class TextSizeLayoutTests: XCTestCase {
             let isGreen = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return p.g - p.r > 40 && p.g - p.b > 15 }
             let greens = { (y: Int) in (0..<drawn.width).filter { isGreen($0, y) } }
             XCTAssertNil((0..<drawn.height).first { y in (0..<drawn.width).filter { isRed($0, y) }.count > drawn.width / 2 }, "\(name): no banner")
-            // The pills' fill: the accent at 11% over the page, a faint green on a quarter of the row or more.
             let isFaint = { (x: Int, y: Int) in let p = drawn.rgb(x, y); return (8...40).contains(p.g - p.r) }
             let pillRow = (0..<drawn.height).map { y in (0..<drawn.width).filter { isFaint($0, y) }.count > drawn.width / 4 }
             let firstPill = try XCTUnwrap(pillRow.firstIndex(of: true), "\(name): the pills")
-            // Blocks of rows holding green words after the first pill row; the first that touches no pill row is Upload labs.
             var blocks: [ClosedRange<Int>] = []
             for y in firstPill..<drawn.height where !greens(y).isEmpty {
                 if let last = blocks.last, last.upperBound == y - 1 { blocks[blocks.count - 1] = last.lowerBound...y } else { blocks.append(y...y) }
@@ -525,9 +461,6 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
-    /// US-73 (build 12): at the hard end of My health's scroll the footer's last line ("Worked out
-    /// on this iPhone") ends clearly above the tab bar (on main, 7 pt over its frame). Read from the drawn
-    /// window: the lowest row of words above the bar's top edge.
     func testMyHealthsFooterEndsAboveTheTabBar_US73() throws {
         let (store, engine) = try urgentStore()
         let tabs = TabView {
@@ -542,8 +475,7 @@ final class TextSizeLayoutTests: XCTestCase {
         let lists = try zip(windows, names).map { window, name in
             try XCTUnwrap(all(window).compactMap { $0 as? UICollectionView }.max { $0.contentSize.height < $1.contentSize.height }, name)
         }
-        // The hard end, until it holds: rows drawn on the way down change the content's height.
-        // Each list steps alone; the lists still moving share each wait.
+        // Rows drawn on the way down can change the content height.
         var ends = lists.map { _ in -1.0 }
         for _ in 0..<30 {
             let moving = lists.indices.filter { ends[$0] != lists[$0].contentSize.height }
@@ -559,11 +491,10 @@ final class TextSizeLayoutTests: XCTestCase {
             XCTAssertEqual(end, list.contentSize.height, "\(name): the list reached its end")
             let tabBar = try XCTUnwrap(all(window).first { $0 is UITabBar }, "\(name): the tab bar")
             let bar = tabBar.convert(tabBar.bounds, to: window).minY
-            // On an iPad the bar can sit at the top; then the page ends at the safe area.
+            // On an iPad the bar can sit at the top. Then the page ends at the safe area.
             let floor = bar > window.bounds.midY ? bar : window.bounds.height - window.safeAreaInsets.bottom
             let drawn = try Drawn(window)
             let floorRow = Int(floor * drawn.scale) - 1
-            // A row with words: some pixel well inside the margins far from the row's own background.
             let words = { (y: Int) in
                 let bg = drawn.rgb(1, y)
                 return (drawn.width / 10..<drawn.width * 9 / 10).contains { let p = drawn.rgb($0, y); return abs(p.r - bg.r) + abs(p.g - bg.g) + abs(p.b - bg.b) > 150 }
@@ -575,7 +506,6 @@ final class TextSizeLayoutTests: XCTestCase {
     }
 }
 
-/// Draws text as usual, and logs the draws, those cut short, and the most lines a text took.
 @available(iOS 18.0, *)
 private struct TruncationProbe: TextRenderer {
     final class Log {
@@ -592,7 +522,6 @@ private struct TruncationProbe: TextRenderer {
     }
 }
 
-/// The question box with its own focus, as ChatView holds it.
 private struct QuestionHost: View {
     @State var draft: String
     @FocusState private var asking: Bool

@@ -1,37 +1,23 @@
-/**
- * Card words that state the published guideline first and label where Dr Brad's
- * view goes further (US-07 AC23 to AC27). Doses, strengths and brand names leave
- * the faces of the cards this file words. Each text is chosen by a predicate the
- * plan already uses, never by a new rule. Card faces stay short and plain; the
- * guideline's detail lives in the card's Sources (evidence.ts).
- */
 import type { LipidStep } from './medication-cascades';
 import { BMI_THRESHOLDS } from './bmi-thresholds';
 import { bpTargetFor } from './units';
 export { RETINOID_TEXT, proteinText } from './card-wording-general';
 
-// ---------------------------------------------------------------- Lipids (L1, L10, L11)
-
 type LipidKind = 'apoB' | 'nonHdl' | 'ldl';
 
-/** How Dr Brad's lipid target compares with guideline goals: LDL-c's 1.4 mmol/L
- *  equals the very-high-risk goal; ApoB's and non-HDL's are lower than any. */
+// Dr Brad's LDL-c target of 1.4 mmol/L equals the very-high-risk guideline goal.
 const lipidTargetVsGuideline = (kind: LipidKind) =>
   kind === 'ldl' ? 'the guideline goal for very high risk' : 'lower than guideline goals';
 
-/** L1: the sentence that opens every cholesterol medicine card and the form's intro. */
 export const lipidTargetText = (kind: LipidKind, label: string, value: string, target: string) =>
   `Your ${label} is ${value}. Guidelines set goals by heart risk. Dr Brad aims for below ${target}, ${lipidTargetVsGuideline(kind)}.`;
 
-/** L11: the Lp(a) checklist's note on whose lipid target it shows. */
 export const lpaLipidTargetNote = (kind: LipidKind, label: string) =>
   `The ${label} target is Dr Brad's, ${lipidTargetVsGuideline(kind)}.`;
 
-/** L10: the very high lipid cards. */
 export const LIPID_VERY_HIGH_RISK = 'Levels like this carry a much higher heart risk.';
 export const LIPID_INHERITED = 'Levels this high can be inherited (familial hypercholesterolemia); your doctor can check.';
 
-/** L9: the borderline lipid cards. Non-HDL's band sits far above Dr Brad's target, so it says so. */
 export function lipidBorderlineText(kind: LipidKind, value: string, target: string): string {
   switch (kind) {
     case 'apoB': return `Your ApoB of ${value} is borderline against Dr Brad's target of below ${target}, which is lower than guideline goals.`;
@@ -40,23 +26,16 @@ export function lipidBorderlineText(kind: LipidKind, value: string, target: stri
   }
 }
 
-// ---------------------------------------------------------------- Dose cards (L5)
-
-/** A dose card's text (US-06 AC8): `switchTo` names the next option at the
- *  highest dose; null when the highest dose moves on to the next medicine. */
+// `switchTo` names the next option at the highest dose. Null means moving on to the next medicine.
 export function doseCardText(kind: string, switchTo: string | null): string {
   return `Your ${kind} dose isn't recorded. ${switchTo
     ? `The next option to discuss with your doctor, a higher dose or ${switchTo}, depends on it. Add your dose to see which.`
     : 'Add it to see whether a higher dose is an option to discuss with your doctor.'}`;
 }
 
-// ---------------------------------------------------------------- Cholesterol medicines (L2 to L4, L6 to L8)
-
 const capitalised = (drug: string) => drug.charAt(0).toUpperCase() + drug.slice(1);
 
-/** Each cholesterol medicine card's title and text, after the L1 sentence. The
- *  pregnancy sentences are ruled words (US-07 AC14), passed in unchanged. The
- *  Ezetimibe card has one text for any statin dose and one for a statin not tolerated. */
+// Pass the pregnancy sentences through unchanged.
 export function lipidStepCard(step: LipidStep, statinDrug: string, switchesAtTop: boolean,
   pregnancy: { onStatin: string; unstudied: string }): [title: string, text: string] {
   const { onStatin, unstudied } = pregnancy;
@@ -78,21 +57,16 @@ export function lipidStepCard(step: LipidStep, statinDrug: string, switchesAtTop
   }
 }
 
-// ---------------------------------------------------------------- Weight medicines (W1, W2, W5, W6)
-
-/** The weight trigger's HbA1c reasons, in the plan's words (US-06 AC6). */
 export const HBA1C_DIABETES_REASON = 'an HbA1c in the diabetes range';
 export const HBA1C_PREDIABETES_REASON = 'an HbA1c in the prediabetes range';
-/** The licence and guideline line for weight medicines with a weight-related condition. */
 const BMI_LICENSED_WITH_CONDITION = 27;
 
-/** Which GLP-1 text shows: by BMI alone, unless the HbA1c is in the diabetes range. */
 type WeightBand = 'diabetes' | 'from30' | 'from27' | 'from25';
 const weightBand = (bmi: number, reasons: string[]): WeightBand =>
   reasons.includes(HBA1C_DIABETES_REASON) ? 'diabetes'
     : bmi >= BMI_THRESHOLDS.obese ? 'from30' : bmi >= BMI_LICENSED_WITH_CONDITION ? 'from27' : 'from25';
 
-/** W1: the GLP-1 card. `who` reads "a BMI of {bmi}{ and {reasons}}". */
+/** `who` reads "a BMI of {bmi}{ and {reasons}}". */
 export function glp1CardText(bmi: number, reasons: string[], who: string): string {
   switch (weightBand(bmi, reasons)) {
     case 'diabetes': return `With ${who}: Tirzepatide and Semaglutide are approved for type 2 diabetes at any weight. Consider discussing them with your doctor, alongside diet, exercise and sleep.`;
@@ -102,38 +76,14 @@ export function glp1CardText(bmi: number, reasons: string[], who: string): strin
   }
 }
 
-/** W2: the form's weight-medicine intro, by the same bands. */
-export function weightIntroText(bmi: number, reasons: string[], who: string): string {
-  switch (weightBand(bmi, reasons)) {
-    case 'diabetes': return `With ${who}, GLP-1 medicines are approved for type 2 diabetes. Ask your doctor.`;
-    case 'from30': return `At ${who}, guidelines consider weight medicines. Ask your doctor.`;
-    case 'from27': return `At ${who}, guidelines need a diagnosed health condition. Dr Brad raises weight medicines here. Ask your doctor.`;
-    case 'from25': return `At ${who}, Dr Brad raises weight medicines earlier than guidelines do. Ask your doctor.`;
-  }
-}
-
-/** W5: the SGLT2 inhibitor card, by today's HbA1c reason. */
 export const sglt2iText = (reasons: string[]) => reasons.includes(HBA1C_DIABETES_REASON)
   ? 'For type 2 diabetes with extra weight, guidelines list SGLT2 medicines, which also help with weight. Consider discussing Empagliflozin or Dapagliflozin with your doctor.'
   : 'SGLT2 medicines are approved for type 2 diabetes, heart failure and kidney disease, not weight loss alone. Dr Brad includes them here for their heart and kidney benefits. Consider discussing Empagliflozin or Dapagliflozin with your doctor.';
 
-/** W6: the Metformin card, by today's HbA1c reason. */
-export const metforminText = (reasons: string[]) => reasons.includes(HBA1C_DIABETES_REASON)
-  ? 'If type 2 diabetes is confirmed, Metformin is a long-used diabetes medicine. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.'
-  : reasons.includes(HBA1C_PREDIABETES_REASON)
-    ? 'Guidelines consider Metformin for some people with prediabetes to help prevent type 2 diabetes, and it is also a standard diabetes medicine. Consider discussing Metformin with your doctor.'
-    : 'Metformin is a diabetes medicine. For weight alone, including it here is Dr Brad\'s view. Extended-release forms may cause fewer stomach side effects. Consider discussing it with your doctor.';
-
-// ---------------------------------------------------------------- Blood pressure (B1)
-
-/** B1: the stage 1 card's goal sentence. */
 export const bpStage1Goal = (age: number | undefined) => age === undefined
   ? 'Dr Brad aims for below 120/80 under 65 and below 130/80 from 65. Add your birth year to see yours.'
   : `Dr Brad aims for below ${bpTargetFor(age)}/80. Ask your doctor what blood pressure goal is right for you.`;
 
-// ---------------------------------------------------------------- Weight medicines (W3, W4)
-
-/** W4: the GLP-1 increase card. */
 export const GLP1_INCREASE_TEXT = 'Consider discussing a higher dose of your GLP-1 medicine with your doctor, including its pros and cons.';
-/** W3: the switch card (SURMOUNT-5 tested Tirzepatide against Semaglutide only). */
+/** SURMOUNT-5 tested Tirzepatide against Semaglutide only. */
 export const GLP1_SWITCH_TEXT = 'In a head-to-head trial, people lost more weight on Tirzepatide than on Semaglutide. Consider discussing switching to Tirzepatide with your doctor.';

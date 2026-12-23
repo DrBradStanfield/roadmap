@@ -29,7 +29,7 @@ const props = (inputs: Partial<HealthInputs>, onChange: (field: keyof HealthInpu
   labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
   onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],
   onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-  hasApiResponse: true, onboarding: { stage: 1 as const, reached: 1 as const, fullForm: false, aboutYouLow: false }, planBasis: null, grading: {},
+  hasApiResponse: true, onboarding: { stage: 1 as const, reached: 1 as const, fullForm: false, aboutYouLow: false }, planBasis: null,
 }) as unknown as Parameters<typeof InputPanel>[0];
 
 /** The form's heights as sent, and a way to replace the whole form from outside it (an erase, a re-read). */

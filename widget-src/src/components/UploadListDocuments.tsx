@@ -1,8 +1,3 @@
-// The letters and documents an upload will save (US-14 AC11-13; web list PR 2), drawn from `uploadView().documents` as the
-// iPhone draws them (UploadReviewView.swift `documentsRow`): each with its file, title, kind, date and text, changed through the
-// engine's `{document: DocumentFix}`. The title is typed into the list's one draft (key `title:<fileId>`), so it commits
-// as a value does. "Document title", "Date:" and "Document date" are the old grid's words (ReviewFileSections.tsx, gone
-// with the mount). Each control is named with its letter's file, so two letters read apart.
 import { useId } from 'react';
 import type { DocumentFix } from '@roadmap/health-core/upload-choices';
 import type { ListPage } from '@roadmap/health-core/upload-list-page';
@@ -39,16 +34,15 @@ function Letter({ d, documents, fileName, title, page, editable, on, fix }: {
           value={d.day ?? ''} empty={!d.dateKnown} name="Document date" describedBy={fileId} disabled={!editable}
           shown={{ id: dateId, text: page?.pickerLine ?? '' }}
           onDay={(day) => fix({ date: day })}
-          // Cleared is unknown, the same change "Remove the date" sends (US-13 AC6, ReviewFileSections.tsx).
+          // Clearing the date marks it unknown.
           onClear={() => fix({ date: null })}
         />
         {d.dateKnown && documents.removeDate && (
           <button type="button" className="upload-list-remove-date" disabled={!editable} onClick={() => fix({ date: null })}>{documents.removeDate}</button>
         )}
       </span>
-      {/* The engine's preview of the reader's Markdown (the grid's cut), as plain text, never HTML, in the grid's box. */}
+      {/* Show the reader's Markdown as plain text, never HTML. */}
       {page && <div className="review-document-preview upload-list-letter-text">{page.preview}</div>}
-      {/* The letter's screening box, as the engine words and ticks it (US-13 AC6, web only, upload-screening.ts). */}
       {page?.screening && (
         <label className="review-screening-update">
           <input type="checkbox" checked={page.screening.checked} disabled={!editable || page.screening.disabled} aria-describedby={fileId} onChange={(e) => fix({ screening: e.target.checked })} />
@@ -61,11 +55,10 @@ function Letter({ d, documents, fileName, title, page, editable, on, fix }: {
 
 export function UploadListDocuments({ documents, names, letters, titleOf, editable, on, fix }: {
   documents: Letters;
-  /** Each letter's preview and date button words, from `uploadListPage().letters`. */
   letters: ListPage['letters'];
-  /** Each letter's file name by file id (`uploadView().files`): the documents carry none of their own. */
+  /** File name by file id. */
   names: ReadonlyMap<string, string>;
-  /** The title input's text: the draft while it names this letter, else the engine's title. */
+  /** Use the draft only while it names this letter. Otherwise use the engine's title. */
   titleOf: (fileId: string, title: string) => string;
   editable: boolean;
   on: RowEvents;

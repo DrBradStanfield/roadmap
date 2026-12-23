@@ -40,12 +40,12 @@
   `statsPeriod` shapes only `stats` (''/24h/14d): rank by summing buckets,
   test newness by `lastSeen` vs the ledger. Corrected 11-03: `/issues/<id>/events/`
   pages (`full=true`: 10 a page; 11-27): follow Link rel=next to the end, not just `latest`.
-- `[noise][server]` 2026-08-12 — youtube-bot `logTickError` (handled=yes,
+- `[noise][server]` 2026-08-12, again 12-18 (Supabase 525) — youtube-bot `logTickError` (handled=yes,
   tag `feature=youtube-bot`) relays upstream Google failures as the exception
   value: OAuth 500s, Cloudflare HTML pages, and (confirmed again 2026-09-08) a
   Data API 503 from `listReplies` in the follow-up pass. Catch topology: the
-  per-thread loops catch and `continue`; token refresh and the top-level list
-  abort the whole tick; a `processFollowUps` throw drops the rest of that pass.
+  per-thread loops catch and `continue`, a `claimComment` throw returns
+  pre-post (12-18); token refresh and the top-level list abort the tick; a `processFollowUps` throw drops the rest of that pass.
   Every direction is no-post and the next tick re-scans, so a single event is
   transient upstream → `wontfix` on sight. Grouping: HTML-page bodies once
   split one cause into two issues; the API paths now truncate to 200-300
@@ -75,7 +75,7 @@
   path; never a `/.well-known/*` miss on mcp (7V: a 405 POST to the served doc, MCP Accept). Ours: proxy path + browser UA (73: a real Chrome admin
   action read as a probe), or POST / or OPTIONS from one non-scanner UA repeating over days.
 - `[gap][sentry]` 2026-09-07 — Widget no-op days before 09-08 are lower bounds (PR #73); a `release` tag = side bundle, none = health-plan-v2; adapters put document titles in thrown messages: READ before quoting.
-- `[gotcha][chat]` 2026-11-06 — A chat fallback's raw `err.message` is in `chat_messages.error_detail` (+ `is_fallback`, `failure_mode`): read it before calling a Sentry `errorKind` indeterminate. Fast path: a rule-bearing `lastSeen` that moved is never a no-op (11-02 and 11-05 both missed 72's events). Every-run Supabase rules (test each, list each in the report): 7791728518 router (chat_match_events, a full 7-day window), 7768377301 openFailed (upload_outcome) and no_files (upload_extract_failed: no_files is not an upload_outcome key) (dropped 11-06..11-16 and 11-22). Sentry event lists truncate silently: follow the Link `results="true"` cursor to the end before counting (11-13 and 11-17 both under-counted 72).
+- `[gotcha][chat]` 2026-11-06 — A chat fallback's raw `err.message` is in `chat_messages.error_detail` (+ `is_fallback`, `failure_mode`): read it before calling a Sentry `errorKind` indeterminate. Fast path: a rule-bearing `lastSeen` that moved is never a no-op (11-02 and 11-05 both missed 72's events). Every-run Supabase rules (test each, list each in the report): 7791728518 router (chat_match_events, a full 7-day window), 7768377301 openFailed (upload_outcome) and no_files (upload_extract_failed: no_files is not an upload_outcome key) (dropped 11-06..11-16 and 11-22). Sentry event lists truncate silently: follow the Link `results="true"` cursor to the end before counting (11-13 and 11-17 both under-counted 72); `full=true` pages at 10, so never stop on a page count (12-19 capped at 7 pages and read 70 of 90; Discover `organizations/dr-brad-inc/events/?query=issue.id:<id>&dataset=errors` lists all).
 - `[base-rate][server]` 2026-10-14, met 10-16 — Router (Sonnet 5.5): 5 s a try, one
   retry on timeout; a double timeout reads `latencyMs` ~11 000, text in `router_error`
   (Supabase only; Sentry sees /api/chat alone). 104 turns 09-29..10-16: good p95 3.5 s;
@@ -142,7 +142,7 @@
   must be checked against the merge that brings it back (eraseEpoch, LWW,
   marker timing); a guest view for a signed-in user is a fork, not a fallback,
   and our tests proved only the fallback.
-- `[gotcha][supabase]` 2026-09-24, missed 10-15, 10-22..10-24, 10-26, 10-28, 11-09..11-12, 11-22, 11-24 (LEARNINGS read only in part: read it WHOLE) — `SUPABASE_PRODUCT_HEALTH_KEY` is a Bearer
+- `[gotcha][supabase]` 2026-09-24, missed 10-15, 10-22..10-24, 10-26, 10-28, 11-09..11-12, 11-22, 11-24, 12-18 (LEARNINGS read only in part: read it WHOLE) — `SUPABASE_PRODUCT_HEALTH_KEY` is a Bearer
   JWT, not an API key: send `apikey: $SUPABASE_ANON_KEY` (a publishable key)
   + `Authorization: Bearer $SUPABASE_PRODUCT_HEALTH_KEY` (role
   `product_health_ro`, valid to 2027-08-07; the product-health charter has

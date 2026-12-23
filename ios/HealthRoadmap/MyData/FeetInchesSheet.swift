@@ -1,22 +1,17 @@
 import SwiftUI
 
-/// A US height on two wheels, feet and inches (US-25 AC17), as the web's two
-/// fields take it (InputPanel.tsx). The engine converts it with health-core's
-/// `feetInchesToCm` and stores centimetres; the 50 to 250 cm range is its own.
 struct FeetInchesSheet: View {
     let current: MyData.FeetInches?
-    /// `current` as the web prints it (the engine's heightText); nil from an engine before it.
+    /// The engine's heightText for display. VoiceOver uses feet and inches.
     var currentText: String? = nil
     let save: (MyData.FeetInches) async -> RecordStore.ApplyResult
-    /// The feet and inches health-core's height range prints as, copied; pinned by
-    /// SharedConstantsTableTests (US-25 AC42).
+    // The engine stores centimetres and enforces the 50 to 250 cm range.
     static let feetRange = 1...8
     static let inchesRange = 0...11
 
     @Environment(\.dismiss) private var dismiss
     @State private var feet = 5
     @State private var inches = 7
-    /// The save (US-25 AC21e): its words show under the fields; Save, Cancel and swipe-down wait while busy.
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
@@ -31,7 +26,6 @@ struct FeetInchesSheet: View {
                     if let message = state.message {
                         Text(message).foregroundStyle(.red)
                     } else if let current {
-                        // The web's 5'10" when the engine sends it (US-25 AC45); VoiceOver says feet and inches.
                         Text("Now \(currentText ?? current.text)").accessibilityLabel("Now \(current.text)")
                     }
                 }

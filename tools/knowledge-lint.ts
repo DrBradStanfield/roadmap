@@ -1,42 +1,3 @@
-/**
- * Weekly knowledge lint, deterministic half (US-43; knowledge-refresh plan
- * Phase 3 and decision 6). No model, no network unless --check-links.
- *
- * Rules, over docs/blog (references and video articles) and docs/guideline,
- * every entry every week (they are cheap):
- *   unresolved-marker / uncited-reference / uncited-list   every [n] resolves (AC7)
- *   doi-shape / pmid-shape / id-mismatch / link-dead        identifiers (AC7)
- *   grokipedia                                             no body cites Grokipedia (AC7, F6)
- *   dose-mismatch       a number plus unit in index.json's summary the body never states (AC2 tokeniser)
- *   product-rise        product mentions above the stored baseline (AC7)
- *   Topic masters (US-50 AC7). Static, in test:all (tools/knowledge-lint-masters.test.ts): topic-no-master, master-front
- *   fail; master-gate, master-doi warn; master-key-points warns on a master with a view and no sound "## Key safety
- *   points" section (US-50 AC12; the batch checker's --key-safety-points fails it). guide-shape fails a `kind: condition`
- *   guideline with bad keys, over 35,000 characters, a missing or misordered template section, a non-bullet line in Get help now, or a red flag or any emergency-number list without the
- *   exact emergency line (US-70 AC1; guideErrors, shared with the checker's --guides). lint-allowlist.json waives them as it does every rule. Weekly only, dated:
- *   master-stale, source-stale, master-places, master-overlap (masters sharing a DOI: the pair goes to adversary review).
- * The selector picks what the model half (knowledge-lint-compare.ts) reads this
- * week: entries changed since the last run, entries whose algorithm topic
- * changed, and one of 13 hash buckets, so a full pass takes about a quarter.
- * docs/loops/chat-health/lint-allowlist.json holds deliberate divergences; every
- * rule consults it.
- *
- * Usage (from the repo root):
- *   npx tsx tools/knowledge-lint.ts                 all rules; the report to stdout
- *   npx tsx tools/knowledge-lint.ts --dry-run       the handles due this week, nothing else
- *     --out <file.md>         also write the report (at most 150 lines, LOOP.md)
- *     --json <file.json>      every finding, uncapped
- *     --check-links [--link-cap 500] [--link-delay-ms 1000]
- *                             HEAD the DOIs and PMIDs of this week's due entries
- *     --append-metrics <YYYY-Www>   append the counts to chat-health/metrics.csv
- *     --queue                 add each finding to lint-fix-queue.json (knowledge side, once)
- *     --write-master-hashes [--date YYYY-MM-DD]
- *                             write the masters section of lint-state.json (free; each batch's publish commit runs it);
- *                             exits 1 on an unwaived master-places finding and keeps that master's earlier hashes
- *     --init-state            write the first lint-state.json (refuses if one exists); after
- *                             that only knowledge-lint-compare.ts --run advances it
- *       --probe               with --init-state: say what it would do and write nothing (the CLI-guard pin, T20)
- */
 import { readFileSync, writeFileSync, existsSync, appendFileSync, realpathSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,11 +15,7 @@ export {
 } from './knowledge-lint-rules';
 export type { EntryType, Entry, RuleId, Finding, AllowEntry, Topic, LintState, DueItem, LinkId, LintResult } from './knowledge-lint-rules';
 
-// ---------------------------------------------------------------------------
-// Selector: changed since the last run, algorithm topics that changed, one slice
-// ---------------------------------------------------------------------------
 
-/** A heading (text after the #s) through to the next heading of the same or higher level. */
 export function algorithmExcerpt(algo: string, headings: string[]): string {
   const lines = algo.split('\n');
   return headings.map(h => {
@@ -88,7 +45,7 @@ export function selectDue(entries: Entry[], state: LintState | null, topics: Top
   return [...due].map(([handle, r]) => ({ handle, reasons: [...r] })).sort((a, b) => a.handle.localeCompare(b.handle));
 }
 
-/** The state after a run. Product baselines only ever fall, so a rise stays a finding until fixed or allow-listed. */
+// Product baselines only ever fall so a rise stays a finding until fixed or allow-listed.
 export function nextState(entries: Entry[], prev: LintState | null, topics: Topic[], algo: string, date: string, advance: boolean): LintState {
   const cursor = prev?.cursor ?? 0;
   return {
@@ -106,12 +63,8 @@ export function nextState(entries: Entry[], prev: LintState | null, topics: Topi
   };
 }
 
-// ---------------------------------------------------------------------------
-// Topic masters (US-50 AC7). A master is a reference with `reviewed:` or a view heading;
-// unrewritten references are exempt. Static checks take no date; weekly checks take today.
-// ---------------------------------------------------------------------------
 
-/** A text anchor in a place that must follow a master's current view: file plus a snippet, never a line number. */
+// Anchor a dependent place by file and text snippet, never a line number.
 export interface MasterPlace { topic: string; file: string; snippet: string }
 export interface MastersConfig { productIngredients: string[]; places: MasterPlace[] }
 type Read = (rel: string) => string | null;
@@ -126,7 +79,6 @@ const topicsOf = (e: Entry) => jsonList(e, 'topics').filter((t): t is string => 
 const isMaster = (e: Entry) => e.type === 'reference' && (fmValue(frontOf(e), 'reviewed') !== null || viewSection(e.body) !== null);
 const placeId = (p: MasterPlace) => `${p.file}: ${p.snippet}`;
 
-/** The "Current view (reviewed …)" or "Current evidence position" section, heading included. */
 export function viewSection(body: string): string | null {
   const lines = body.split('\n');
   const i = lines.findIndex(l => VIEW_HEADING.test(l));
@@ -134,9 +86,9 @@ export function viewSection(body: string): string | null {
   const j = lines.findIndex((l, k) => k > i && /^#{1,2}\s/.test(l));
   return lines.slice(i, j < 0 ? undefined : j).join('\n');
 }
-/** The view's hash ignores its heading, so a re-review that changes only the date is not a change of view. */
+// A review date change alone is no change of view.
 const viewHash = (section: string) => contentHash(normalise(section.split('\n').slice(1).join('\n')));
-/** The hash a master-places waiver names (`view`); "" for a master with no view section. */
+// A master-places waiver names this hash. "" means no view section.
 export const masterViewHash = (body: string) => { const sec = viewSection(body); return sec ? viewHash(sec) : ''; };
 
 export function staticMasterFindings(entries: Entry[], products: string, cfg: MastersConfig): { fails: Finding[]; warns: Finding[] } {
@@ -175,7 +127,6 @@ export function staticMasterFindings(entries: Entry[], products: string, cfg: Ma
 
 const readFrom = (root: string): Read => rel => existsSync(join(root, rel)) ? readFileSync(join(root, rel), 'utf8') : null;
 
-/** The static checks over the real files (the test:all half), less what lint-allowlist.json waives, matched as weekly. */
 export function staticMasterChecks(root: string) {
   const { entries, masters, allow } = loadInputs(root);
   const { fails, warns } = staticMasterFindings(entries, readFrom(root)('docs/products.md') ?? '', masters);
@@ -193,17 +144,13 @@ export function loadMastersConfig(raw: { productIngredients?: string[]; places?:
   return cfg;
 }
 
-/** Hash of the paragraph holding the snippet (so edits elsewhere in the file don't count); null when the anchor text is gone. */
 function placeHash(p: MasterPlace, read: Read): string | null {
   const text = read(p.file);
   const para = text?.split(/\n\s*\n/).find(x => normalise(x).includes(normalise(p.snippet)));
   return para === undefined ? null : contentHash(normalise(para));
 }
 
-/**
- * Each master's view hash and its places' hashes. A reference with registered places but no view yet is stored with
- * hash "", so its first rewrite compares against the places as they stood before it.
- */
+// Store "" for a reference without a view so its first rewrite compares against earlier places.
 export function masterHashes(entries: Entry[], cfg: MastersConfig, read: Read, date: string): NonNullable<LintState['masters']> {
   const out: NonNullable<LintState['masters']> = {};
   for (const e of entries.filter(x => x.type === 'reference')) {
@@ -215,7 +162,7 @@ export function masterHashes(entries: Entry[], cfg: MastersConfig, read: Read, d
 }
 
 const DAY = 864e5;
-/** Date-dependent; weekly only, never test:all. */
+// Date-dependent. Weekly only, never test:all.
 export function weeklyMasterFindings(entries: Entry[], today: string, state: LintState | null, cfg: MastersConfig, read: Read): Finding[] {
   const out: Finding[] = [];
   const posts = entries.filter(e => e.type === 'article');
@@ -225,11 +172,12 @@ export function weeklyMasterFindings(entries: Entry[], today: string, state: Lin
       .reduce<Entry | null>((a, p) => !a || publishedOf(p)! > publishedOf(a)! ? p : a, null);
     if (reviewed && newest && reviewed < publishedOf(newest)!) out.push({ rule: 'master-stale', handle: m.handle, item: newest.handle, detail: `reviewed ${reviewed}, ${newest.handle} published ${publishedOf(newest)}` });
     for (const src of jsonList(m, 'sources') as { name?: string; checked?: string }[]) {
-      if (src?.name === 'brad-video') continue; // dated by its post, not fetched
+      // Dated by its post, not fetched.
+      if (src?.name === 'brad-video') continue;
       const age = src?.checked && validDate(src.checked) ? Math.round((Date.parse(today) - Date.parse(src.checked)) / DAY) : 0;
       if (age > 35) out.push({ rule: 'source-stale', handle: m.handle, item: String(src.name), detail: `checked ${src.checked}, ${age} days ago` });
     }
-    // No stored hash (a first rewrite) counts as a change, and a place with no stored hash as unchanged: check it or waive it.
+    // No stored view hash counts as a change. No stored place hash counts as unchanged.
     const sec = viewSection(m.body), prior = state?.masters?.[m.handle];
     const view = sec ? viewHash(sec) : '', changed = !!sec && view !== prior?.hash;
     for (const p of cfg.places.filter(x => x.topic === m.handle)) {
@@ -241,7 +189,6 @@ export function weeklyMasterFindings(entries: Entry[], today: string, state: Lin
   return [...out, ...overlapFindings(entries.filter(isMaster))];
 }
 
-/** Masters that share a DOI may disagree about it: each pair goes to adversary review with both current views. */
 function overlapFindings(masters: Entry[]): Finding[] {
   const out: Finding[] = [];
   const dois = new Map(masters.map(m => [m.handle, new Set(extractIdentifiers(m.body).dois.map(d => d.toLowerCase()))]));
@@ -253,12 +200,8 @@ function overlapFindings(masters: Entry[]): Finding[] {
   return out;
 }
 
-/**
- * Store each master's current-view and place hashes (free; each batch's publish commit runs it). A master with an
- * unwaived master-places finding keeps its earlier view hash, so the drift is still there next week. Its flagged places
- * store their hash now, so a later edit clears them; its other places keep their earlier hash. It advances once every
- * flagged place changes or is waived for this view (a waiver names the view hash) in lint-allowlist.json.
- */
+// Keep the earlier view hash for unwaived findings so the drift persists next week.
+// Store flagged places' current hashes so a later edit clears them.
 export function writeMasterHashes(root: string, date: string, entries?: Entry[], cfg?: MastersConfig, allow?: AllowEntry[]) {
   const file = join(root, PATHS.state);
   if (!existsSync(file)) throw new Error(`${PATHS.state} missing; run --init-state first`);
@@ -278,9 +221,6 @@ export function writeMasterHashes(root: string, date: string, entries?: Entry[],
   return { written: Object.keys(next).length, findings, unwaived };
 }
 
-// ---------------------------------------------------------------------------
-// Run and report
-// ---------------------------------------------------------------------------
 
 export interface LintInputs { entries: Entry[]; state: LintState | null; allow: AllowEntry[]; topics: Topic[]; nouns: Record<string, string>; masters: MastersConfig; algo: string }
 
@@ -343,7 +283,6 @@ export function dueSummary(r: Pick<LintResult, 'due' | 'cursor' | 'stateMissing'
     (r.stateMissing ? '; no lint-state.json yet, so run --init-state before the first weekly run' : '');
 }
 
-/** Counts first, details after, never more than maxLines (LOOP.md report cap). */
 export function renderReport(r: LintResult, maxLines = 150): string {
   const s = r.stats;
   const byRule = (rule: RuleId) => r.findings.filter(f => f.rule === rule);
@@ -439,7 +378,7 @@ export async function main(argv: string[], root: string, log: (s: string) => voi
   }
 }
 
-// Node gives import.meta.url as the real path and argv[1] as typed, so both are resolved (US-32 AC56a).
+// Node gives import.meta.url as the real path and argv[1] as typed.
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
 if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');

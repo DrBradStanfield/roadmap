@@ -1,12 +1,7 @@
-/**
- * Evidence for the medicine cards: the weight and cholesterol medicine steps.
- * evidence.ts joins these maps into SUGGESTION_EVIDENCE in its key order.
- */
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
 import { GUIDELINES_LIPIDS, REFS_LDL_SAFETY, REFS_LIPID_GUIDELINES, REFS_PESA, REF_ESC_EAS_2019 } from './evidence-flags';
 
-/** The FDA and NICE on statins in pregnancy: med-statin, and every card that carries the on-a-statin
- *  pregnancy sentence (suggestions.ts `onStatinPregnancy`, US-07 AC14). */
+// Cite the FDA and NICE on every card with the on-a-statin pregnancy sentence.
 const REFS_STATIN_PREGNANCY: SuggestionReference[] = [
   { label: 'FDA 2021 – Statins in pregnancy: strongest warning removed, most patients should still stop', url: 'https://www.fda.gov/drugs/drug-safety-and-availability/fda-requests-removal-strongest-warning-against-using-cholesterol-lowering-statins-during-pregnancy' },
   { label: 'NICE NG238 – Cardiovascular disease: risk assessment and reduction, including lipid modification', url: 'https://www.nice.org.uk/guidance/ng238/chapter/Recommendations' },
@@ -17,13 +12,12 @@ const REFS_GLP1: SuggestionReference[] = [
   { label: 'Wilding 2022 – Weight regain after semaglutide withdrawal (Diabetes Obes Metab)', url: 'https://doi.org/10.1111/dom.14725' },
 ];
 
-/** Where the weight-medication trigger's cholesterol lines come from (Table 6, risk-enhancing factors). */
+// The weight-medication trigger uses the cholesterol risk-enhancing factors in Table 6.
 const REF_CHOLESTEROL_2018: SuggestionReference = {
   label: 'Grundy 2018 – AHA/ACC cholesterol guideline: risk-enhancing factors (Circulation)',
   url: 'https://doi.org/10.1161/CIR.0000000000000625',
 };
 
-/** When the plan suggests a weight medication, and how that differs from the guidelines (US-06 AC6). */
 const WEIGHT_MED_TRIGGER_NOTE = '\n\nWeight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same lines, names high blood pressure, dyslipidaemia, type 2 diabetes and obstructive sleep apnea as examples, and pairs the medicine with diet, exercise and behaviour change. This plan suggests discussing them at a BMI of 30 or more, above 28 unless your waist is in the healthy range, and from 25 when a marker is raised: HbA1c, blood pressure, triglycerides, cholesterol or waist size. The plan cannot see diagnoses such as sleep apnea, and one raised blood pressure reading is not a diagnosis. The Endocrine Society guideline does not support a BMI below 27, or 27 to 30 without a qualifying condition, and a doctor may not agree to prescribe below the licensed ones. The cholesterol lines (ApoB 130 mg/dL, LDL-C 160 mg/dL, non-HDL-C 190 mg/dL or more) are the risk-enhancing levels in the 2018 AHA/ACC cholesterol guideline, which uses them to guide statin decisions, not weight medication.';
 
 const REFS_SGLT2I: SuggestionReference[] = [
@@ -34,16 +28,13 @@ const REFS_SGLT2I: SuggestionReference[] = [
   { label: 'Neuen 2025 – SMART-C: SGLT2 inhibitors and kidney outcomes by GFR and albuminuria (JAMA)', url: 'https://doi.org/10.1001/jama.2025.20834' },
 ];
 
-/** L2, L3: the 2019 European order and Dr Brad's (US-07 AC23). */
 const EZETIMIBE_ORDER = 'The 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person\'s heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.';
 
-/** The weight-medicine guideline: licence lines, examples of weight-related conditions, Rec 3.1 (US-07 AC24). */
+// Rec 3.1 gives the licence thresholds and examples of weight-related conditions.
 const REF_ENDOCRINE_2015: SuggestionReference = { label: 'Apovian 2015 – Pharmacological management of obesity: Endocrine Society guideline (JCEM)', url: 'https://academic.oup.com/jcem/article/100/2/342/2813109' };
-/** The statin's own steps: its dose, a higher dose, a more potent statin. */
 const GUIDELINES_STATIN_STEPS = ['ESC/EAS 2019', 'BPAC 2021'];
 
 export const WEIGHT_MEDICINE_EVIDENCE: Record<string, SuggestionEvidence> = {
-  // ── Weight & Diabetes Medications ──────────────────────────
 
   'weight-med-glp1': {
     reason: 'GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant, sustained weight loss alongside improvements in blood sugar, blood pressure, and triglycerides. This plan lists Tirzepatide first because of its dual GIP/GLP-1 mechanism, which may provide greater weight loss. These medications work best alongside diet, exercise, and sleep optimisation.' + WEIGHT_MED_TRIGGER_NOTE,
@@ -75,17 +66,6 @@ export const WEIGHT_MEDICINE_EVIDENCE: Record<string, SuggestionEvidence> = {
     references: [...REFS_SGLT2I, REF_ENDOCRINE_2015],
   },
 
-  'weight-med-metformin': {
-    reason: 'Metformin has been used for decades to improve blood sugar control. The Diabetes Prevention Program (DPP) trial showed that Metformin reduced the move from prediabetes to diabetes by about a third versus placebo; lifestyle change did more. Extended-release formulations cause fewer gastrointestinal side effects. The Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight; for weight alone, this step is Dr Brad\'s.',
-    guidelines: ['ADA Standards of Care', 'Endocrine Society 2015'],
-    references: [
-      { label: 'ADA – Standards of Medical Care in Diabetes', url: 'https://diabetesjournals.org/care/issue/47/Supplement_1' },
-      REF_ENDOCRINE_2015,
-      { label: 'Knowler 2002 – Diabetes Prevention Program: lifestyle or metformin & incidence of type 2 diabetes (NEJM)', url: 'https://doi.org/10.1056/NEJMoa012512' },
-      { label: 'Lee 2021 – Metformin & mortality in Diabetes Prevention Program (Diabetes Care)', url: 'https://doi.org/10.2337/dc21-1046' },
-    ],
-  },
-
   'weight-glp1': {
     reason: 'GLP-1 receptor agonists like Tirzepatide and Semaglutide have been shown in large randomised trials to produce significant weight loss alongside improvements in metabolic health. These medications work best as part of a comprehensive approach including diet, exercise, and sleep.' + WEIGHT_MED_TRIGGER_NOTE,
     guidelines: ['Endocrine Society 2015'],
@@ -94,7 +74,6 @@ export const WEIGHT_MEDICINE_EVIDENCE: Record<string, SuggestionEvidence> = {
 };
 
 export const CHOLESTEROL_MEDICINE_EVIDENCE: Record<string, SuggestionEvidence> = {
-  // ── Cholesterol Medication Cascade ─────────────────────────
 
   'med-statin': {
     reason: 'Statins are the cornerstone of cholesterol-lowering therapy. Both the AHA/ACC and ESC/EAS guidelines recommend statins as first-line treatment when lipid levels exceed targets. Statins reduce LDL/ApoB by inhibiting cholesterol synthesis in the liver, and large clinical trials consistently show they reduce cardiovascular events and mortality.\n\nSome doctors use more aggressive on-treatment lipid targets (ApoB below 50 mg/dL, LDL below 55 mg/dL) based on the PESA study, which showed that even young, healthy adults develop subclinical atherosclerosis when exposed to elevated lipids over time. Multiple studies confirm that very low LDL levels are safe.\n\n' + EZETIMIBE_ORDER + '\n\nThe FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive.',

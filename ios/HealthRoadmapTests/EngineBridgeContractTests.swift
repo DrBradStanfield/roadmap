@@ -3,9 +3,6 @@ import JavaScriptCore
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC18: the Swift side of the native bridge matches ios/engine/bridge-contract.json,
-/// whose hash is the bridge id a downloaded engine must carry. The engine side:
-/// ios/engine/bridge.test.ts. The simulator reads the repo's files from the Mac.
 final class EngineBridgeContractTests: XCTestCase {
     private let ios = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 
@@ -16,10 +13,9 @@ final class EngineBridgeContractTests: XCTestCase {
         struct Door: Decodable { let args: [String] }
     }
 
-    /// Both-way additions that keep the bridge id (D14), never hashed.
+    /// These additions never enter the bridge hash.
     private struct Additions: Decodable {
         let doors: [String: Door]
-        /// Whole doors left out of the hash (2026-11-05): reached only through `optionalCall`.
         let optionalDoors: [String: OptionalDoor]
         struct Door: Decodable { let optionalArgs: [String]? }
         struct OptionalDoor: Decodable { let args: [String] }
@@ -59,11 +55,8 @@ final class EngineBridgeContractTests: XCTestCase {
         XCTAssertTrue(Set(extra.doors.keys).isSubset(of: contract.doors.keys))
     }
 
-    /// An optional door keeps the bridge id: an old app never calls it, and a new app reaches it
-    /// only through `optionalCall`, which reads a missing door as the feature unavailable. A new
-    /// app normally runs an engine at least as new as its bundled one (anti-rollback), but safety
-    /// rests on the nil, not on that. So: never in the contract or the self-test's list, in the
-    /// bundled engine with its arity, and called from the app only through `optionalCall`.
+    /// Reach optional doors only through `optionalCall`. Safety depends on nil for a missing door,
+    /// not on the engine version. Keep them out of the contract and self-test.
     func testAnOptionalDoorIsOutsideTheContractAndCalledOnlyThroughTheGuard() throws {
         let contract = try JSONDecoder().decode(Contract.self, from: contractBytes())
         let optional = try additions().optionalDoors
@@ -82,7 +75,6 @@ final class EngineBridgeContractTests: XCTestCase {
         }
     }
 
-    /// US-73 AC8: the search answers through the guard; a door the engine lacks is nil, not a crash.
     func testTheGuardReadsAMissingDoorAsUnavailable() throws {
         let engine = try HealthEngine()
         XCTAssertNil(try engine.blocking { try $0.optionalCall("noSuchOptionalDoor", []) })
@@ -92,8 +84,6 @@ final class EngineBridgeContractTests: XCTestCase {
         XCTAssertTrue(matches.first?.units.contains("ng/mL") ?? false)
     }
 
-    /// US-25 AC49: an answer that throws as it is read (a getter on `ok`, a toJSON on a failure) is
-    /// callFailed, and the exception is cleared, so the next call answers as usual.
     func testAnAnswerThatThrowsAsItIsReadIsCallFailedAndCleared_US25_AC49() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let stand = """
@@ -103,8 +93,7 @@ final class EngineBridgeContractTests: XCTestCase {
             });
             """
         let engine = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + stand, sourceURL: nil, session: StubHTTP.session())
-        // JavaScriptCore reads a throwing getter as no value (the answer then has no text); a toJSON that
-        // throws raises the exception, whose words come back.
+        // JavaScriptCore reads a throwing getter as no value. A throwing toJSON returns the exception message.
         for (door, words) in [("number", "the engine returned no text"), ("sections", "toJSON throws")] {
             XCTAssertThrowsError(try engine.blocking { try (door == "number" ? $0.doorNumberJson(text: "1") : $0.doorSectionsJson(planJson: "{}")) }) {
                 guard case HealthEngine.EngineError.callFailed(let message, .engineError) = $0 else { return XCTFail("\($0)") }
@@ -116,7 +105,6 @@ final class EngineBridgeContractTests: XCTestCase {
 
     func testCloudSyncHandlesEveryContractEvent() throws {
         let contract = try JSONDecoder().decode(Contract.self, from: contractBytes())
-        // Decoded on the engine's queue (`CloudNews`); CloudSync's switch over it is exhaustive.
         let source = try String(contentsOf: ios.appending(path: "HealthRoadmap/Engine/HealthEngine+Cloud.swift"), encoding: .utf8)
         for event in contract.events { XCTAssertTrue(source.contains("case \"\(event)\""), event) }
     }

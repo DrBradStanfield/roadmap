@@ -1,19 +1,3 @@
-/**
- * Discord bot — reuses the Health Roadmap chat pipeline to answer questions in
- * Brad's Discord server.
- *
- * Auto-starts on module import (same pattern as reminder-v2-cron.server.ts).
- * Gated by `DISCORD_BOT_TOKEN` AND (`FLY_APP_NAME` OR `DISCORD_FORCE_START=true`).
- * The `FLY_APP_NAME` gate prevents Remix dev hot-reloads from spawning duplicate
- * WebSocket connections during `npm run dev`.
- *
- * Split by concern (issue #429): discord-bot-config.server.ts (env, limits),
- * discord-bot-messages.server.ts (channel exclusion, replies, splitting),
- * discord-bot-history.server.ts (stored and thread history) and
- * discord-bot-persist.server.ts (chat-table writes). This file keeps the
- * start/stop and the message handler; import the split names from their own
- * module.
- */
 import {
   Client,
   Events,
@@ -68,10 +52,6 @@ import { safeErrorFields } from './safe-error-fields.server';
 
 const ERROR_REPLY = 'Something went wrong on my end. Please try again in a moment.';
 
-// ---------------------------------------------------------------------------
-// Module state
-// ---------------------------------------------------------------------------
-
 let client: Client | null = null;
 let isRunning = false;
 let activeLlmCalls = 0;
@@ -82,13 +62,7 @@ const checkUserRateLimit = createRateLimiter<PlainKey>(
   USER_RATE_LIMIT_CLEANUP_MS,
   { name: 'discord replies per user' },
 );
-// Per-user cooldown: at most 1 response per USER_COOLDOWN_MS. Reuses the
-// rate limiter factory so stale entries auto-evict — avoids an unbounded Map.
 const checkUserCooldown = createRateLimiter<PlainKey>(1, USER_COOLDOWN_MS, 5 * 60_000, { name: 'discord cooldown per user' });
-
-// ---------------------------------------------------------------------------
-// Startup / shutdown
-// ---------------------------------------------------------------------------
 
 export function startDiscordBot(): void {
   if (isRunning) {
@@ -107,8 +81,7 @@ export function startDiscordBot(): void {
     return;
   }
 
-  // Block auto-start during local `npm run dev` hot-reloads (would spawn dupe
-  // WebSocket connections). Developers can force-start with DISCORD_FORCE_START=true.
+  // Dev hot reloads can spawn duplicate WebSocket connections.
   if (!process.env.FLY_APP_NAME && process.env.DISCORD_FORCE_START !== 'true') {
     console.log('Discord bot: not on Fly.io and DISCORD_FORCE_START != "true" — skipping');
     return;
@@ -143,8 +116,7 @@ export function startDiscordBot(): void {
   });
 
   client.on(Events.MessageCreate, (message) => {
-    // Reached by a throw before the try, or a throw inside the catch (a throwing
-    // getter on the error): fixed words only, never the error (US-15 AC62).
+    // Fixed message only: never log or send the raw error.
     handleMessage(message).catch(() => {
       console.error('Discord message handler error: catch failed');
       Sentry.captureException(new DiscordHandleError(), { level: 'error', fingerprint: ['discord-handle', 'catch-failed', 'catch'],
@@ -179,20 +151,15 @@ export function stopDiscordBot(): void {
   isRunning = false;
 }
 
-// ---------------------------------------------------------------------------
-// Message handler
-// ---------------------------------------------------------------------------
-
 async function handleMessage(message: GuildMessage): Promise<void> {
-  // ----- Early exits (cheap, fall through as quickly as possible) -----
   if (message.author.bot) return;
-  if (message.guild?.id !== DISCORD_GUILD_ID) return;   // DMs (null guild) and other servers
-  if (message.system) return;                            // system / join messages
-  if (message.mentions.everyone) return;                 // @everyone / @here — server-wide broadcasts, never meant for the bot
-  if (isExcludedChannel(message)) return;                // explicitly blocked channels and their threads
+  if (message.guild?.id !== DISCORD_GUILD_ID) return;
+  if (message.system) return;
+  if (message.mentions.everyone) return;
+  if (isExcludedChannel(message)) return;
 
   const content = message.content?.trim() ?? '';
-  if (!content) return;                                  // attachment-only, stickers, etc.
+  if (!content) return;
 
   const clientUserId = client?.user?.id;
   if (!clientUserId) return;
@@ -202,15 +169,6 @@ async function handleMessage(message: GuildMessage): Promise<void> {
     ? message.mentions.users.has(DISCORD_BRAD_USER_ID)
     : false;
 
-  // ----- Determine whether the bot should respond -----
-  //
-  //   Dedicated channel + any user message             → respond
-  //   Bot @mentioned anywhere                          → respond
-  //   Reply to bot's own message (anywhere)            → respond (conversation continuation)
-  //   Brad's message / reply-to-Brad / mentioning Brad → do NOT respond unless bot is @mentioned
-  //
-  // Order matters: Brad-exclusions win over other triggers (bot stays out of
-  // conversations with Brad), but if the bot is explicitly @mentioned, respond.
   const isBradAuthor = DISCORD_BRAD_USER_ID
     ? message.author.id === DISCORD_BRAD_USER_ID
     : false;
@@ -222,8 +180,6 @@ async function handleMessage(message: GuildMessage): Promise<void> {
   if (isReplyToBrad && !isBotMentioned) return;
   if (isBradAuthor && !isBotMentioned) return;
 
-  // Allowlist: auto-respond in the dedicated AI channel (and its threads),
-  // on @mention, or on a reply to the bot's own message. Otherwise skip.
   const channel = message.channel;
   const parentIdIfThread = 'parentId' in channel ? channel.parentId : null;
   const isDedicatedChannel =
@@ -232,16 +188,14 @@ async function handleMessage(message: GuildMessage): Promise<void> {
       parentIdIfThread === DISCORD_DEDICATED_AI_CHANNEL_ID);
   if (!isDedicatedChannel && !isBotMentioned && !isReplyToBot) return;
 
-  // ----- Rate limits -----
   const authorId = message.author.id;
-  if (!checkUserCooldown(authorId)) return;              // silently ignore flooding (< 3s since last reply)
+  if (!checkUserCooldown(authorId)) return;
 
   if (!checkUserRateLimit(authorId)) {
     await safeReply(message, 'You are sending messages a bit quickly. Try again in a few minutes.');
     return;
   }
 
-  // ----- Concurrency gate -----
   if (activeLlmCalls >= CONCURRENCY_LIMIT) {
     if (waitingLlmCalls >= QUEUE_MAX_DEPTH) {
       await safeReply(message, 'Busy helping other people right now. Try again in a moment.');
@@ -257,35 +211,29 @@ async function handleMessage(message: GuildMessage): Promise<void> {
     }
   }
 
-  // ----- Load conversation history if this is a reply to the bot -----
   activeLlmCalls++;
   let typingInterval: NodeJS.Timeout | null = null;
-  // How far the turn got, for the outer catch's Sentry report (H47). Plain
-  // progress state inside one function, not a mode beside a union.
   let stage: 'prepare' | 'history' | 'ask' | 'send' | 'store' = 'prepare';
-  let release = (): void => undefined; // the turn claim's, once taken
+  let release = (): void => undefined;
 
   try {
     const strippedContent = stripBotMention(content, clientUserId);
     if (!strippedContent) return;
 
-    // Discord typing indicator lasts 10s — refresh it during long LLM calls
+    // Discord's typing indicator expires after 10s.
     try {
       if (message.channel.isTextBased() && 'sendTyping' in message.channel) {
         await message.channel.sendTyping();
         typingInterval = setInterval(() => {
           if (message.channel.isTextBased() && 'sendTyping' in message.channel) {
-            message.channel.sendTyping().catch(() => { /* ignore transient errors */ });
+            message.channel.sendTyping().catch(() => {});
           }
         }, 8_000);
       }
-    } catch { /* best-effort typing indicator */ }
+    } catch {}
 
     const truncatedInput = cutText(strippedContent, DISCORD_MAX_MESSAGE_CHARS);
 
-    // Explicit reply chain wins. Otherwise, outside a thread (threads carry their
-    // own history via loadThreadHistory), continue this user's recent conversation
-    // so channel follow-ups aren't each answered from scratch.
     stage = 'history';
     let dbResult = await loadConversationForReply(message, authorId);
     if (!dbResult.conversationId && !message.channel.isThread()) {
@@ -293,9 +241,7 @@ async function handleMessage(message: GuildMessage): Promise<void> {
     }
     const conversationId = dbResult.conversationId;
 
-    // Dedup and turn claim (shared with web, app/lib/chat-dedup.server.ts): re-serve a reply
-    // the DB history shows was just given, or say nothing while an identical turn still runs:
-    // its answer arrives anyway (US-15 AC63).
+    // Discord thread history lacks the fallback flag and timestamp needed for deduplication.
     const turn = await claimChatTurn(conversationId ?? authorId, truncatedInput, conversationId ? dbResult.history : [], PLATFORM_DISCORD);
     if (turn.kind !== 'run') {
       if (typingInterval) {
@@ -303,7 +249,6 @@ async function handleMessage(message: GuildMessage): Promise<void> {
         typingInterval = null;
       }
       if (turn.kind === 'busy') return;
-      // US-15 AC62: a partial re-send stores nothing; the 60 s window bounds a repeat.
       stage = 'send';
       const resent = await sendAnswer(message, splitForDiscord(turn.content, DISCORD_SPLIT_CHARS));
       if (resent.kind === 'none-sent') await safeReply(message, ERROR_REPLY);
@@ -311,10 +256,6 @@ async function handleMessage(message: GuildMessage): Promise<void> {
     }
     release = turn.release;
 
-    // Narrow history to what the LLM call needs (role+content). When there's no
-    // DB-backed reply chain but the message is in a thread, fall back to Discord-API
-    // thread history (no dedup possible there — no is_fallback / created_at).
-    // A thread's router reads the opener, then the asker's own messages (US-15 AC91).
     const thread = !conversationId && message.channel.isThread() ? await loadThreadHistory(message, clientUserId) : null;
     const history: Array<{ role: 'user' | 'assistant'; content: string }> = conversationId
       ? dbResult.history.map(h => ({ role: h.role, content: h.content }))
@@ -331,9 +272,6 @@ async function handleMessage(message: GuildMessage): Promise<void> {
     const tAfterLlm = Date.now();
     stage = 'send';
 
-    // Fire the shared fallback reporter (no-op when result.isFallback is false).
-    // Without this, Discord fallbacks would silently miss Sentry alerts — the
-    // shopify path covers itself in api.chat.ts via the same helper.
     reportChatFallback({
       completion: result,
       platform: 'discord',
@@ -346,24 +284,15 @@ async function handleMessage(message: GuildMessage): Promise<void> {
       typingInterval = null;
     }
 
-    // Send the response (may need to split across multiple Discord messages).
-    // Split at DISCORD_SPLIT_CHARS (1950), not the 2000 hard cap — the first
-    // chunk is sent via message.reply() with `<@userId> ` prepended, which adds
-    // ~22 chars. Splitting at 2000 exactly caused Discord to reject the first
-    // chunk with DiscordAPIError[50035] "content[BASE_TYPE_MAX_LENGTH]".
-    // US-15 AC48: a silent (SPAM) turn sends nothing; below, only its match event is stored.
+    // Leave room under Discord's 2000-character cap for the first chunk's user mention.
     const chunks = result.silent ? [] : splitForDiscord(result.content, DISCORD_SPLIT_CHARS);
     const sent = await sendAnswer(message, chunks);
-    // US-15 AC62: nothing went out, so say so and store nothing. A partial is
-    // stored as the text that went out, marked so the dedup never re-serves it.
     if (sent.kind === 'none-sent') {
       await safeReply(message, ERROR_REPLY);
       return;
     }
 
-    // Fire-and-forget: persist the conversation and the router event.
-    // All DB errors go to Sentry but never block the Discord response.
-    // 'store' covers building the stored text (sentText) as well as the write.
+    // Store only the text sent. Mark partial replies so dedup never re-serves them.
     stage = 'store';
     persistConversation({
       conversationId,
@@ -384,7 +313,6 @@ async function handleMessage(message: GuildMessage): Promise<void> {
         classification: result.classifier.classification,
         routerSkipped: result.classifier.routerSkipped,
       },
-      // The router's input, as platformChatCompletion routed on it (US-15 AC75, AC87).
       contextFirst: result.turn.first,
       contextRecent: result.turn.recent,
     }).catch((err) => {
@@ -396,9 +324,8 @@ async function handleMessage(message: GuildMessage): Promise<void> {
   } catch (err) {
     if (typingInterval) clearInterval(typingInterval);
     console.error('Discord handleMessage error:', errorKind(err));
-    // A stand-in with its own stack, a shaped tag and the stage, never the error:
-    // a model or history error can carry the question or a request body, and
-    // ContextLines would read any file a frame names (US-15 AC62, H47).
+    // Never send the error. It can carry the question or request body.
+    // Use a fresh stack because ContextLines can read any file a frame names.
     Sentry.captureException(new DiscordHandleError(), { level: 'error', fingerprint: ['discord-handle', errorTag(err), stage],
       tags: { platform: PLATFORM_DISCORD, subsystem: 'handle', code: errorTag(err), stage } });
     await safeReply(message, ERROR_REPLY);
@@ -408,5 +335,4 @@ async function handleMessage(message: GuildMessage): Promise<void> {
   }
 }
 
-// Auto-start on module import (same pattern as reminder-v2-cron.server.ts)
 startDiscordBot();

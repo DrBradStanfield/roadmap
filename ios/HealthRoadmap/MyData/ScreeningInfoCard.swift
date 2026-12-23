@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// A screening's information card: the library's page for it, the same for every reader (US-77), with Dr Brad's
-/// view in the record's own fixed words (`screeningViews`) where it has one, the library's own elsewhere. Nothing in
-/// it is chosen by the reader's values. Opened by a question at the foot of the screening's sheet.
+/// Use Dr Brad's fixed words from screeningViews where available, the library's own elsewhere.
+/// Nothing is chosen by the reader's values.
 struct ScreeningInfoCard: View {
     let engine: HealthEngine
     let screening: String
+    /// The library page ID from ScreeningInfo.link.
+    let page: String
     let views: [ScreeningView]
     @State private var load = LibraryLoad<LibraryRead>.loading
 
@@ -14,28 +15,20 @@ struct ScreeningInfoCard: View {
         .background(Color(.systemBackground))
         .firmTopEdge()
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: screening) {
-            guard let id = ScreeningInfo.pages[screening] else { load = .failed; return }
+        .task(id: page) {
             let view = views.first { $0.screening == screening }
-            load = await LibraryLoad(engine.libraryRead(id: id).map { Self.card($0, view: view) })
+            load = await LibraryLoad(engine.libraryRead(id: page).map { Self.card($0, view: view) })
         }
     }
 
-    /// The whole page as it reads, its view replaced by the record's view where the record has one (colorectal and
-    /// bone density); elsewhere (lung, prostate) the library's own view stays as written.
     static func card(_ read: LibraryRead, view: ScreeningView?) -> LibraryRead {
-        LibraryRead(page: read.page, reading: read.reading.replacingViews(with: view))
+        var card = read
+        card.reading = read.reading.replacingViews(with: view)
+        return card
     }
 }
 
-/// Which library page each screening's card shows, and the question that opens it (Brad's wording, 9 Dec), one
-/// constant each. Endometrial has no library page, so no question.
 enum ScreeningInfo {
-    static let pages = [
-        "colorectal": "screening-colorectal", "breast": "screening-breast", "cervical": "screening-cervical",
-        "lung": "screening-lung", "prostate": "screening-prostate", "dexa": "screening-bone-density",
-    ]
-
     static let colorectal = "When should I be screened for colorectal cancer?"
     static let breast = "When should I be screened for breast cancer?"
     static let cervical = "When should I be screened for cervical cancer?"
@@ -53,5 +46,10 @@ enum ScreeningInfo {
         case "dexa": dexa
         default: nil
         }
+    }
+
+    static func link(_ screening: String, about: LibraryLink?) -> (question: String, page: String)? {
+        guard let about, let question = question(screening) else { return nil }
+        return (question, about.id)
     }
 }

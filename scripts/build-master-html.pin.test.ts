@@ -7,9 +7,6 @@ import { fileURLToPath } from 'node:url';
 // @ts-expect-error plain .mjs script, no types
 import * as mod from './build-master-html.mjs';
 
-// Story: US-50 AC9. Golden pins for the file-size split of build-master-html.mjs (US-64 AC23): the export list,
-// every export's output on one synthetic master and live body, and the CLI's output, exit codes and written file.
-// Invented "zeta" text only: no real master, guide or source text. No network. Temp paths are normalised.
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'build-master-html.mjs');
 
 const MASTER = `---

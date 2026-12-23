@@ -1,29 +1,10 @@
-// US-62 AC49 (characterisation, written on main's code before the plan rows moved to health-core): every row
-// My health draws (MyDataRows.tsx rowModels, over the rows planTopics names) and the plan tiles each row's page
-// shows (ValuePage's map), for the records the plan characterisation uses. The plan's inputs are built as
-// HealthTool.tsx builds them (its store, mergeLongitudinalInputs, withLabEgfr, planFromInputs), the tiles,
-// series and eGFR day as usePlanRows works them out, the grading as InputPanel's rowCtx. No unit chip is
-// switched; Lp(a) reads its default unit. Run under TZ=UTC, America/Los_Angeles and Pacific/Auckland: one
-// snapshot for all three.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { labEgfrOf, withLabEgfr } from '@roadmap/health-core/plan';
-import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
-import { BLOOD_TEST_METRICS, medicationsToInputs, mergeLongitudinalInputs, screeningsToInputs, VITAL_METRICS } from '@roadmap/health-core/mappings';
-import { dayOf, localDay } from '@roadmap/health-core/merge';
-import { gradingOf, rowGradeContext } from '@roadmap/health-core/row-grade';
-import { statTiles } from '@roadmap/health-core/stat-tiles';
-import { planTopics } from '@roadmap/health-core/plan-topics';
-import { type HealthInputs, type HealthResults, isSex } from '@roadmap/health-core/types';
-import { unitSystemOf, type MetricType } from '@roadmap/health-core/units';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
-import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import { ROADMAP_FILE_NAME } from '../../../packages/health-core/src/adapter';
 import type { RoadmapFile } from '../../../packages/health-core/src/roadmap-file';
 import { RoadmapStore } from '../storage/roadmap-store';
-import { effectiveLpaUnit } from '../lib/lpa-unit';
-import type { ApiLabValue } from '../lib/api-types';
-import { rowModels, subjectKey, type RowModel } from './MyDataRows';
-import { TILE_PAGES } from '@roadmap/health-core/plan-rows';
+import { subjectKey } from '../lib/my-data-rows';
+import { recordRows } from './MyDataRows';
 import { NOW, RECORDS } from './plan-records.fixture';
 
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); });
@@ -34,56 +15,30 @@ async function drawnRows(file: RoadmapFile) {
   const cloud = new MemoryCloud();
   cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 1 });
   const store = await RoadmapStore.create(new MemoryAdapter(cloud));
-  const inputs: Partial<HealthInputs> = store.getPrefillInputs();
-  const latest = store.loadLatestMeasurements();
-  const previous = latest.previousMeasurements;
-  const history = store.loadAllHistory();
-  const labValues = store.loadLabValues();
-  const unitSystem = unitSystemOf(file.profile);
-  // HealthTool.tsx: `confirmed`, `effectiveInputs`, `inputDay`, `planInputs`, the results memo.
-  const { waistCm: _w, systolicBp: _s, diastolicBp: _d, ...confirmed } = inputs;
-  const effective = mergeLongitudinalInputs(confirmed, previous);
-  const inputDay = (field: keyof HealthInputs, metric: string) => {
-    const saved = previous.find((m) => m.metricType === metric);
-    return (confirmed as Partial<HealthInputs>)[field] !== undefined || !saved ? null : dayOf(saved.recordedAt);
-  };
-  const today = localDay(new Date());
-  const planInputs = withLabEgfr(effective, inputDay('creatinine', 'creatinine'), labEgfrOf(labValues), today);
-  let results: HealthResults | null = null, basis: PlanBasis | null = null;
-  if (planInputs.heightCm) {
-    const now = new Date();
-    ({ results, basis } = planFromInputs({
-      inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications),
-      screenings: screeningsToInputs(latest.screenings, now), psaRows: history, unitOverrides: {}, now,
-    }));
-  }
-  // usePlanRows.ts: the tiles, the series and the eGFR's day and source.
-  const sex = isSex(inputs.sex) ? inputs.sex : undefined;
-  const tiles = results ? statTiles(results, { unitSystem, unitOverrides: {}, sex }) : [];
-  const series = store.loadDerivedSeries({ heightCm: inputs.heightCm, sex: inputs.sex, birthYear: inputs.birthYear, birthMonth: inputs.birthMonth });
-  const egfrFromLab = !!(results?.eGFRFromLab || results?.limits?.labEgfr);
-  const egfrDay = egfrFromLab ? planInputs.labEgfrDate : results?.eGFR !== undefined ? planInputs.creatinineDay ?? today : undefined;
-  const egfrCurrent = egfrDay ? { day: egfrDay, source: egfrFromLab ? 'lab' as const : 'calculated' as const } : null;
-  // InputPanel.tsx's rowCtx, no unit chip switched; MyHealth.tsx's layout and rows.
-  const lpa = effectiveLpaUnit(undefined, undefined, unitSystem);
-  const ctx = { ...rowGradeContext(gradingOf(effective, new Date()), basis), unitOf: (m: MetricType) => (m === 'lpa' ? lpa : unitSystem) };
-  const labs = labValues as unknown as ApiLabValue[];
-  const layout = planTopics([], { medications: [], screenings: [] }, {
-    formFull: true, derived: { whtr: series.whtr.length > 0, nonHdl: tiles.some((t) => t.key === 'nonHdl'), egfr: tiles.some((t) => t.key === 'egfr') && !!egfrCurrent },
-    weightAskedWithHeight: false, labValues: labs, deviceHealth: false, screeningNote: false,
-  });
-  const model = rowModels({
-    ctx, labs, tiles, series, egfrCurrent,
-    vitals: history.filter((r) => VITAL_METRICS.includes(r.metricType)), blood: history.filter((r) => BLOOD_TEST_METRICS.includes(r.metricType)),
-  });
-  const print = (r: RowModel) => ({ ...r, pageTiles: (TILE_PAGES[subjectKey(r.subject)] ?? []).flatMap((key) => tiles.filter((t) => t.key === key).map((t) => t.key)) });
-  if (layout.kind !== 'topics') throw new Error('the form is full');
-  return Object.fromEntries(layout.topics.map((t) => [t.topic, t.rows.map(model).filter((r): r is RowModel => r !== null).map(print)]));
+  const screen = store.recordScreen(new Date(NOW), {});
+  const rows = recordRows(screen, store.loadDerivedSeries({}), false);
+  return { rows, screen };
 }
 
-describe('My health rows built from the plan, as the web draws them on main (US-62 AC49)', () => {
-  it.each(Object.keys(RECORDS))('%s', async (name) => {
-    await expect(JSON.stringify(await drawnRows(RECORDS[name]()), null, 1))
-      .toMatchFileSnapshot(`./__snapshots__/plan-rows-characterisation.${name}.json`);
+describe('US-79 AC29: page destinations and plain rows', () => {
+  it.each(Object.keys(RECORDS))('%s', async name => {
+    const { rows, screen } = await drawnRows(RECORDS[name]());
+    const { planRows, egfr } = screen.myData;
+    expect(planRows.tilePages).toEqual({ weight: ['bmi', 'ibw', 'protein'], waist: ['whtr'], total_cholesterol: ['nonHdl'] });
+    expect(rows.weight?.length).toBeGreaterThan(0);
+    expect(rows.bloodTests?.length).toBeGreaterThan(0);
+    for (const row of Object.values(rows).flat()) {
+      expect(row.label).toBeTruthy();
+      expect(row).not.toHaveProperty('status');
+      expect(row).not.toHaveProperty('graded');
+      const page = subjectKey(row.subject);
+      expect(page).toBeTruthy();
+      if (row.key === 'egfr') {
+        expect(page).toBe(planRows.egfrOpens);
+        expect(row.latest).toBe(egfr?.value);
+      }
+      if (row.key === 'nonHdl') expect(page).toBe(planRows.nonHdlOpens);
+
+    }
   });
 });

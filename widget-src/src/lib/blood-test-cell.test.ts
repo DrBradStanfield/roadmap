@@ -4,8 +4,7 @@ import { fromCanonicalValue, toCanonicalValue } from '@roadmap/health-core/units
 import { formatDisplayValue } from '@roadmap/health-core/units-display';
 import { formatLabValue } from '@roadmap/health-core/lab-series';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
-import { statusOf } from '@roadmap/health-core/row-grade';
-import { previewStatus, readTypedValue, sameAsSaved, validateTypedValue } from './blood-test-cell';
+import { readTypedValue, sameAsSaved, validateTypedValue } from './blood-test-cell';
 
 // ---------------------------------------------------------------------------
 // Bug: user typed a value in the Lp(a) text box, hit Enter, the value
@@ -225,65 +224,6 @@ describe('sameAsSaved — a typed value that changes nothing', () => {
   });
 });
 
-// US-07 AC5: the history matrix colours LDL amber from the plan's 1.4 mmol/L
-// target, as it colours ApoB from 0.5; red stays at High (160 mg/dL).
-describe('statusOf — LDL cells (US-07 AC5)', () => {
-  it.each([
-    [1.39, 'ok'], [1.4, 'warn'], [3.2, 'warn'], [3.37, 'warn'], [4.13, 'warn'], [4.14, 'bad'],
-  ])('LDL %s is %s', (value, status) => {
-    expect(statusOf('ldl', value, {})).toBe(status);
-  });
-
-  it('ApoB is unchanged: warn from 0.5, bad from 0.7', () => {
-    expect(statusOf('apob', 0.49, {})).toBe('ok');
-    expect(statusOf('apob', 0.5, {})).toBe('warn');
-    expect(statusOf('apob', 0.7, {})).toBe('bad');
-  });
-});
-
-// US-03 AC7: a stored 0 the plan leaves out gets no colour, neither green nor red.
-describe('statusOf — a value out of range (US-03 AC7)', () => {
-  it.each(['ldl', 'hdl', 'total_cholesterol', 'triglycerides', 'apob'] as const)('%s 0 has no status', (metric) => {
-    expect(statusOf(metric, 0, {})).toBeNull();
-  });
-
-  it('an in-range value is still graded, and PSA 0 (in range) still is', () => {
-    expect([statusOf('ldl', 1.0, {}), statusOf('hdl', 0.5, { sex: 'male' }), statusOf('psa', 0, {})]).toEqual(['ok', 'bad', 'ok']);
-  });
-});
-
-// US-62 AC13 (adversary N1 on PR 402): with no sex on record the grid grades
-// no HDL and no creatinine, and assumes no sex. The creatinine ceiling used
-// to fall back to the male 110, so a woman's 100 read green.
-describe('statusOf — no sex grades nothing sex-dependent (US-62 AC13)', () => {
-  it('HDL and creatinine have no status without sex', () => {
-    for (const [metric, value] of [['hdl', 0.5], ['hdl', 1.1], ['hdl', 2.0], ['creatinine', 60], ['creatinine', 100], ['creatinine', 200]] as const) {
-      expect(statusOf(metric, value, {}), `${metric} ${value}`).toBeNull();
-      expect(previewStatus(metric, String(value), 'si', {}), `${metric} ${value}`).toBeNull();
-    }
-  });
-
-  it('with sex, each is graded on its own line', () => {
-    expect([60, 90, 91, 116, 117].map((v) => statusOf('creatinine', v, { sex: 'female' }))).toEqual(['ok', 'ok', 'warn', 'warn', 'bad']);
-    expect([100, 110, 111, 142, 143].map((v) => statusOf('creatinine', v, { sex: 'male' }))).toEqual(['ok', 'ok', 'warn', 'warn', 'bad']);
-    expect([1.0, 1.04, 1.28, 1.3].map((v) => statusOf('hdl', v, { sex: 'female' }))).toEqual(['bad', 'warn', 'warn', 'ok']);
-    expect([1.0, 1.04, 1.3].map((v) => statusOf('hdl', v, { sex: 'male' }))).toEqual(['bad', 'ok', 'ok']);
-  });
-
-  it('the unsexed tests are still graded without sex', () => {
-    expect([statusOf('hba1c', 50, {}), statusOf('ldl', 4.2, {}), statusOf('triglycerides', 1.0, {})]).toEqual(['bad', 'bad', 'ok']);
-  });
-});
-
-// US-07 AC6: one grading value; null (a known minor) grades nothing and hints nothing.
-describe('grading null — no adult grade or hint', () => {
-  // The hint half moved into health-core's rowTarget (row-target.test.ts).
-  it('statusOf and previewStatus answer null', () => {
-    expect(statusOf('ldl', 4.2, {})).toBe('bad');
-    expect([statusOf('ldl', 4.2, null), previewStatus('ldl', '4.2', 'si', null)]).toEqual([null, null]);
-  });
-});
-
 // US-02 AC7: "1,234" is read in the unit it is typed in. One reading inside
 // that unit's input range is used; otherwise the cell asks.
 describe('an ambiguous comma in a typed cell (US-02 AC7)', () => {
@@ -292,7 +232,6 @@ describe('an ambiguous comma in a typed cell (US-02 AC7)', () => {
   it('asks when both readings are inside the range (triglycerides in mg/dL, 0-2000)', () => {
     expect(validateTypedValue('triglycerides', '1,234', 'conventional').error).toBe(ASK);
     expect(readTypedValue('triglycerides', '1,234', 'conventional')).toBeUndefined();
-    expect(previewStatus('triglycerides', '1,234', 'conventional', {})).toBeNull();
   });
 
   // Adversary R1: only thousands are ever chosen, when the decimal reading is

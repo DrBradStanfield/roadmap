@@ -1,13 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// The Reminders section of Settings (US-25 AC12): one switch, then what is due and
-/// when. Turning it on asks iOS's permission at once, with no message of ours first
-/// (App Review 5.1.1(iv), Brad 2026-11-09). The web has no in-app switch: its reminders
-/// are the email box beside the plan (PlanPdf.tsx, which guards a double submit), turned
-/// off by the email's unsubscribe link. The web has no per-category switches since its
-/// v1 settings went, so neither does the app. Any per-category choice already in the
-/// record is honoured by the engine's schedule.
+/// Ask iOS for permission with no message of ours first (App Review 5.1.1(iv)).
 struct RemindersSection: View {
     @Environment(ReminderScheduler.self) private var scheduler
     @State private var refused = false
@@ -30,7 +24,7 @@ struct RemindersSection: View {
                     Text(item.label)
                     Spacer()
                     Text(item.overdue ? "Due now" : item.dueText)
-                        .foregroundStyle(.secondary) // Plain, as My health shows a due item.
+                        .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
             }
@@ -49,8 +43,7 @@ struct RemindersSection: View {
 
     enum PermissionRow: Equatable { case openSettings, allow }
 
-    /// The row under the switch. A refusal shows the Settings row with reminders off too (S33,
-    /// US-25 AC40): once iOS has its answer, the switch asks again with no sheet, so only Settings can change it.
+    /// After a refusal, iOS shows no prompt on retry. Only Settings can change it.
     nonisolated static func permissionRow(optedIn: Bool, permission: NotificationPermission?) -> PermissionRow? {
         switch permission {
         case .denied: .openSettings
@@ -59,7 +52,7 @@ struct RemindersSection: View {
         }
     }
 
-    /// Asks iOS; only a refusal points to Settings (a grant with an unreadable record is not one).
+    /// Only a refusal points to Settings; a grant with an unreadable record is not one.
     private func ask() async {
         _ = await scheduler.optIn()
         refused = scheduler.permission == .denied

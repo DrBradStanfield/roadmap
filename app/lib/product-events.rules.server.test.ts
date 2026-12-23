@@ -45,6 +45,7 @@ it('US-09 AC78 counts each Drive check with only its outcome', () => {
 // US-62 AC1. Pin the accepted keys for each existing event before moving the rules.
 // Each probe adds one key to a valid row or removes a key from it.
 const base: Record<string, Record<string, unknown>> = {
+  inbox_read: { count: 1 }, inbox_saved: { count: 1 },
   tool_opened: { device: 'phone' }, onboarding_step: { step: 'birth' },
   signin_opened: { placement: 'top_bar' }, upload_labs_opened: { placement: 'weight' },
   us_product_shown: { product: 'sleep' }, us_product_link_clicked: { product: 'sleep' },
@@ -81,6 +82,7 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
   expect(rows).toMatchInlineSnapshot(`
     {
       "": [
+        "inbox_enabled",
         "blood_test_moved",
         "chat_panel_shown",
         "pdf_email_submitted",
@@ -88,18 +90,25 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
         "chat_question_archived",
         "alcohol_question_answered",
         "onboarding_done",
+        "apple_health_history_opened",
         "plan_ready_shown",
         "plan_ready_dismissed",
         "waist_widget_viewed",
         "waist_widget_saved",
         "bp_widget_viewed",
         "bp_widget_saved",
+        "suggestion_opened",
+        "supplement_ticked",
       ],
       "answer": [
         "lpa_check_answered",
       ],
       "count": [
         "record_unreadable_kept",
+      ],
+      "count requires count": [
+        "inbox_read",
+        "inbox_saved",
       ],
       "device requires device": [
         "tool_opened",
@@ -196,4 +205,21 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
       ],
     }
   `);
+});
+
+it('US-81 AC8 counts each Apple Health history open by name alone', () => {
+  const eventName = 'apple_health_history_opened';
+  expect(PER_ACTION_EVENT_NAMES).toContain(eventName);
+  expect(parseProductEvent({ visitorId, eventName })).toEqual({ visitorId, eventName });
+  expect(parseProductEvent({ visitorId, eventName, metadata: { measure: 'steps' } })).toBeNull();
+  expect(parseProductEvent({ visitorId, eventName, metadata: { value: 1 } })).toBeNull();
+});
+
+it.each(['inbox_enabled', 'inbox_read', 'inbox_saved'])('US-82 accepts only the declared metadata for %s', eventName => {
+  const event = { visitorId, eventName };
+  const counted = eventName !== 'inbox_enabled';
+  expect(PER_ACTION_EVENT_NAMES).toContain(eventName);
+  expect(!!parseProductEvent(event)).toBe(!counted);
+  expect(!!parseProductEvent({ ...event, metadata: { count: 1 } })).toBe(counted);
+  expect(parseProductEvent({ ...event, metadata: { count: 1, provider: 'dropbox' } })).toBeNull();
 });

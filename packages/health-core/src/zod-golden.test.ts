@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { callResult, checkGolden, schemaTarget, type Target } from './zod-golden.test-helpers';
 import {
-  healthInputSchema, labImportPageSchema, labImportRequestSchema, measurementSchema, profileUpdateSchema,
+  healthInputSchema, labImportPageSchema, labImportRequestSchema,
   inputRangeFault, METRIC_TYPES, validateHealthInputs, getValidationErrors, zod3Message, fieldBounds,
 } from './validation';
 import { medicationSchema, screeningSchema, supplementSchema } from './upsert-schemas';
@@ -64,8 +64,6 @@ const inputs = { sex: 'male', birthYear: 1971, birthMonth: 3, heightCm: 175, wei
 const targets: Record<string, Target> = {
   healthInputSchema: schemaTarget(healthInputSchema),
   'healthInputSchema+zod3Message': schemaTarget(healthInputSchema, { error: zod3Message }),
-  measurementSchema: schemaTarget(measurementSchema),
-  profileUpdateSchema: schemaTarget(profileUpdateSchema),
   labImportPageSchema: schemaTarget(labImportPageSchema),
   labImportRequestSchema: schemaTarget(labImportRequestSchema),
   medicationSchema: schemaTarget(medicationSchema),
@@ -137,7 +135,10 @@ describe('the golden write switch', () => {
 });
 
 describe('zod build change: the parse boundary behaves as before (golden from the classic build)', () => {
+  afterEach(() => { vi.useRealTimers(); });
   it('every target accepts, refuses and returns exactly what the golden holds', async () => {
+    // buildChatContextJson computes age at the system date.
+    vi.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), toFake: ['Date'] });
     await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets);
   }, 120_000);
 });

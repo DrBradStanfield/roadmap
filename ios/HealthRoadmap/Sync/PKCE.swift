@@ -2,14 +2,11 @@ import CryptoKit
 import Foundation
 import Security
 
-/// Proof Key for Code Exchange (RFC 7636): how a phone app signs in with no
-/// client secret. The web's twin is widget-src/src/storage/pkce.ts.
 struct PKCE: Sendable {
     /// Kept on the phone and sent only with the code exchange.
     let verifier: String
-    /// SHA-256 of the verifier, sent in the authorize URL.
     let challenge: String
-    /// Round-trips through the provider; a return with another state is not ours.
+    /// A return with another state is not ours.
     let state: String
 
     init() {

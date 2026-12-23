@@ -3,7 +3,8 @@
 // The Release build is the real check: it does not compile a use of them. CI builds Debug only, so this
 // test keeps the `#if DEBUG` fences in place. Limits: line-based; it reads `#if`, `#else` and `#endif`
 // lines, not every way Swift can spell a condition.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
@@ -23,7 +24,7 @@ const buildOf = (text: string) => {
   });
 };
 
-const read = (f: string) => buildOf(readFileSync(join(APP, f), 'utf8'));
+const read = (f: string) => buildOf(readCode(join(APP, f)));
 const swiftFiles = () => (readdirSync(APP, { recursive: true }) as string[]).filter((f) => f.endsWith('.swift'));
 
 it('the Keychain failure switches are compiled in Debug builds only', () => {

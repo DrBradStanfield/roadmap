@@ -1,15 +1,5 @@
 // @vitest-environment jsdom
-/**
- * US-07 AC3, P7 (Brad 2026-11-10: "sure, glow. But we want to make sure that the
- * PDF save text field glows first"), walked as a new visitor lives it. The plan's
- * cards show only once the whole form opens (stage 4, US-62 AC25); while they are
- * hidden the glow learns nothing. On Shopify the email box pulses first: no card
- * glows until the email is given, then the cards glow and fade. On Pages (no box)
- * the cards glow as they first appear.
- *
- * The whole widget renders over a real RoadmapStore on localStorage. Only the
- * network is stubbed: the events POST and the email capture answer success.
- */
+// AC29 keeps the PDF prompt and removes all suggestion highlights.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
@@ -53,12 +43,7 @@ afterEach(() => { stopLiveRefresh(); });
 
 const q = (view: RenderResult, sel: string) => view.container.querySelector(sel);
 const cards = (view: RenderResult) => view.container.querySelectorAll('.suggestion-card').length;
-const glowing = (view: RenderResult) => view.container.querySelectorAll('.suggestion-highlight:not(.suggestion-fade-out)').length;
 const lit = (view: RenderResult) => view.container.querySelectorAll('.suggestion-highlight').length;
-/** Each suggestion on screen that can glow (a card, a grouped card's section, a row's line) and is not glowing. */
-const unlit = (view: RenderResult) => Array.from(view.container.querySelectorAll('.suggestion-card, .suggestion-subsection, .mh-row-suggestion'))
-  .filter((el) => !(el.classList.contains('suggestion-card') && el.querySelector('.suggestion-subsection')))
-  .filter((el) => !el.classList.contains('suggestion-highlight')).length;
 function type(input: Element | null, value: string) {
   if (!input) throw new Error('no input');
   act(() => { (input as HTMLElement).focus(); });
@@ -84,8 +69,8 @@ async function newVisitorWalk(): Promise<RenderResult> {
   return view;
 }
 
-describe('US-07 AC3 (P7): a new visitor\'s first cards glow', () => {
-  it('Shopify: no card glows while the email box pulses; once the email is given the cards glow, then fade', async () => {
+describe('US-07 AC3 (P7): record cards stay plain', () => {
+  it('Shopify: no card glows while the email box pulses; cards stay plain after capture', async () => {
     const view = await newVisitorWalk();
     expect(q(view, '.email-capture.field-attention')).not.toBeNull();
     expect(lit(view)).toBe(0);
@@ -97,18 +82,18 @@ describe('US-07 AC3 (P7): a new visitor\'s first cards glow', () => {
     fireEvent.keyDown(email, { key: 'Enter' });
     await waitFor(() => expect(q(view, '#guestEmail')).toBeNull()); // captured: the box is gone
     expect(captures).toBe(1);
-    await waitFor(() => expect(glowing(view)).toBeGreaterThan(0));
-    expect(unlit(view)).toBe(0); // every suggestion is new to this visitor
+    expect(cards(view)).toBeGreaterThan(0);
+    expect(lit(view)).toBe(0);
     await wait(5000);
     expect(lit(view)).toBe(0); // glow, fade, still
   }, 20_000);
 
-  it('Pages (no email box): the cards glow as they first appear', async () => {
+  it('Pages (no email box): the first cards stay plain', async () => {
     flags.shopify = false;
     const view = await newVisitorWalk();
     expect(q(view, '.email-capture')).toBeNull();
-    await waitFor(() => expect(glowing(view)).toBeGreaterThan(0));
-    expect(unlit(view)).toBe(0); // every suggestion is new to this visitor
+    expect(cards(view)).toBeGreaterThan(0);
+    expect(lit(view)).toBe(0);
     await wait(5000);
     expect(lit(view)).toBe(0);
   }, 20_000);

@@ -1,32 +1,38 @@
-// US-06 AC26, AC27 (a supplement's dose) and AC1a, AC29, AC31 (a typed supplement's name): the rules a supplement's dose box and
-// the add search run, stated once and pinned by __fixtures__/supplement-sheet-cases.json. The web's SupplementsSection.tsx
-// calls them; the iPhone's twins are SupplementSheet.doseSave, AddSupplementSheet.typedName, .nameKey and .canAdd,
-// replayed against the table by SupplementSheetTableTests.swift.
 import { supplementNameCut, supplementNameKey } from './input-form';
 import { parseLocalisedNumber } from './parseNumber';
 import { isTypedSupplementDoseAllowed } from './supplement-dose';
 
-/** What Save does with the dose box's text: send this dose (null: no dose), or send nothing and say why. */
+// A null dose means no dose.
 export type DoseSave = { kind: 'send'; dose: number | null } | { kind: 'refused' };
 
-/** A box still showing the stored dose sends it as stored, never checked or rewritten (AC26); an empty box is no dose;
- *  any other text is sent only if the typed-dose rule allows it (AC27). The stored dose shows as JavaScript prints it,
- *  which matches the iPhone's box for doses from 0.0001 to 99999. Pure. */
-export function supplementDoseSave(text: string, stored: number | null): DoseSave {
-  if (text === (stored === null ? '' : String(stored))) return { kind: 'send', dose: stored };
+// Never check or rewrite an unchanged stored dose. `shown` is the text the box was filled with.
+// The iPhone prints doses below 0.0001 or from 1e15 in exponent form.
+export function supplementDoseSave(text: string, stored: number | null, shown = stored === null ? '' : String(stored)): DoseSave {
+  if (text === shown) return { kind: 'send', dose: stored };
   if (!isTypedSupplementDoseAllowed(text)) return { kind: 'refused' };
   return { kind: 'send', dose: parseLocalisedNumber(text) ?? null };
 }
 
-/** The name a typed search adds: trimmed, cut to its first 100 code points (`supplementNameCut`), then trimmed again, as
- *  `customSupplementMatch` reads it. Pure. */
 export function typedSupplementName(search: string): string {
   return supplementNameCut(search.trim()).trim();
 }
 
-/** Whether Add shows for a typed name: not empty, and not a listed choice or a supplement taken now by
- *  `supplementNameKey` (`supplementTaken`: an add of either would change nothing). `taken`: `takenSupplementNames`. Pure. */
-export function canAddTypedSupplement(typed: string, choices: readonly string[], taken: readonly string[]): boolean {
-  const name = supplementNameKey(typed);
-  return typed !== '' && ![...choices, ...taken].some((n) => supplementNameKey(n) === name);
+// `recorded` means a supplement taken now whose add would change nothing.
+export type TypedSupplementState = 'empty' | 'listed' | 'recorded' | 'new';
+
+export type SupplementSearchOption<C> = { kind: 'choice'; choice: C } | { kind: 'custom'; name: string };
+
+// `choices` excludes supplements taken now. `taken` holds their names.
+export function supplementSearchOptions<C extends { name: string }>(search: string, choices: readonly C[], taken: readonly string[]):
+  { state: TypedSupplementState; options: SupplementSearchOption<C>[] } {
+  const name = typedSupplementName(search);
+  const key = supplementNameKey(name);
+  const same = (n: string) => supplementNameKey(n) === key;
+  // The person may already take a choice under another key. Never offer it twice.
+  const takenKeys = new Set(taken.map(supplementNameKey));
+  const open = choices.filter((c) => !takenKeys.has(supplementNameKey(c.name)));
+  const state = name === '' ? 'empty' : open.some((c) => same(c.name)) ? 'listed' : taken.some(same) ? 'recorded' : 'new';
+  const matches = name === '' ? open : open.filter((c) => supplementNameKey(c.name).includes(key));
+  const options: SupplementSearchOption<C>[] = matches.map((choice) => ({ kind: 'choice', choice }));
+  return { state, options: state === 'new' ? [...options, { kind: 'custom', name }] : options };
 }

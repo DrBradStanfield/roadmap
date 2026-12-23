@@ -9,7 +9,8 @@
  * 404) and a POST runs only the child's action. The admin launch signs with
  * `hmac` and never carries `signature`.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
+import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
@@ -95,13 +96,10 @@ function sourceFiles(dir: string): string[] {
 // `authenticate.admin`, `authenticate['admin']` or `{ admin } = authenticate`.
 const RAW_ADMIN = /authenticate\s*(\?\.|\.)\s*admin\b|authenticate\s*\[\s*['"`]admin|\{[^}]*\badmin\b[^}]*\}\s*=\s*(shopify\.)?authenticate\b/;
 
-/** Source with block and line comments removed, so prose naming the call is not a hit. */
-const code = (file: string) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1');
-
 describe('one guarded admin authenticator (US-09 AC24)', () => {
   it('no file in app/ calls the raw authenticate.admin except the wrapper', () => {
     const offenders = sourceFiles(APP_DIR)
-      .filter((f) => RAW_ADMIN.test(code(f)))
+      .filter((f) => RAW_ADMIN.test(readCode(f)))
       .map((f) => path.relative(APP_DIR, f));
     expect(offenders).toEqual(['lib/admin-shop.server.ts']);
   });
@@ -109,7 +107,7 @@ describe('one guarded admin authenticator (US-09 AC24)', () => {
   it('every route that uses the admin authenticator is covered above', () => {
     const covered = new Set(['app.tsx', 'app._index.tsx', 'auth.$.tsx', 'app.ab-testing.tsx', 'app.trending-test.tsx']);
     const users = sourceFiles(ROUTES_DIR)
-      .filter((f) => /authenticateAdmin|authenticateOwnerAdmin|runAdminTrigger/.test(readFileSync(f, 'utf8')))
+      .filter((f) => /authenticateAdmin|authenticateOwnerAdmin|runAdminTrigger/.test(readCode(f)))
       .map((f) => path.relative(ROUTES_DIR, f));
     expect(users.sort()).toEqual([...covered].sort());
   });
@@ -127,7 +125,7 @@ describe('one guarded admin authenticator (US-09 AC24)', () => {
 describe('the YouTube bot summary email is gone (US-28 AC5)', () => {
   it('no source file in app/ names the summary cron, its trigger route or its lock', () => {
     const offenders = sourceFiles(APP_DIR)
-      .filter((f) => /youtube-bot-summary|YouTubeBotSummary|youtube_bot_summary|YOUTUBE_BOT_SUMMARY/.test(readFileSync(f, 'utf8')))
+      .filter((f) => /youtube-bot-summary|YouTubeBotSummary|youtube_bot_summary|YOUTUBE_BOT_SUMMARY/.test(readCode(f)))
       .map((f) => path.relative(APP_DIR, f));
     expect(offenders).toEqual([]);
   });

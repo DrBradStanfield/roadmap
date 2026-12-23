@@ -18,7 +18,7 @@ import type { ApiLabValue } from '../lib/api-types';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 // The chart is not under test: a stand-in, so no chart library loads.
-vi.mock('./HistoryPanel', () => ({ TimeSeriesChart: () => null, MixedUnitsNote: () => null }));
+vi.mock('./HistoryPanel', () => ({ TimeSeriesChart: () => <span>Test chart</span>, MixedUnitsNote: () => null }));
 
 import { ValuePage } from './ValuePage';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
@@ -41,7 +41,7 @@ function held<T>() {
 
 function page(subject: ValueSubject, history: ApiMeasurement[], extra: { onSave?: Save; labValues?: ApiLabValue[] } = {}) {
   const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={subject} history={history} labValues={extra.labValues ?? []}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={extra.onSave ?? (async () => new Map() as Refused)}
+    ctx={{ unitOf: () => 'si' }} onSave={extra.onSave ?? (async () => new Map() as Refused)}
     onClose={() => {}} dirtyRef={{ current: false }}/>);
   return { view };
 }
@@ -98,4 +98,22 @@ describe('US-02 AC13 (H73, web half): the Add form\'s systolic moves on to the d
     fireEvent.change(systolic, { target: { value: '140' } });
     expect(document.activeElement).toBe(systolic);
   });
+});
+
+it('AC47 names one pressure pair as a reading', () => {
+  const { view } = page({ kind: 'bp' }, [row('s', 'systolic_bp', 130), row('d', 'diastolic_bp', 85)]);
+  expect(view.getByText('A trend shows once there is another reading.')).toBeTruthy();
+  expect(view.queryByText(/Test chart|Loading chart/)).toBeNull();
+});
+
+it('AC47 replaces the chart for a single active day and restores it on the second', async () => {
+  const subject = { kind: 'core', metric: 'weight' } as const;
+  const first = row('a', 'weight', 75);
+  const { view } = page(subject, [first, row('old', 'weight', 76, 'entered-in-error', '2026-07-01')]);
+  expect(view.getByText('A trend shows once there is another value.')).toBeTruthy();
+  expect(view.queryByText(/Test chart|Loading chart/)).toBeNull();
+  view.unmount();
+  const next = page(subject, [first, row('b', 'weight', 74, 'active', '2026-08-02')]);
+  expect(await next.view.findByText('Test chart')).toBeTruthy();
+  expect(next.view.queryByText(/A trend shows/)).toBeNull();
 });

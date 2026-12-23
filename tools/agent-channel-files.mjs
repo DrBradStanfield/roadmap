@@ -1,13 +1,11 @@
-// Agent channel attachments (US-63 AC13-AC16, AC18): lists a message's attachments and downloads ONE text or
-// image attachment from Discord's CDN, its bytes checked by agent-channel-images.mjs. The CDN is the tool's
-// second fixed host, for this one purpose: its URL comes only from the API's answer, and the request carries no
-// token (the bot token goes only to discord.com/api). Imported by tools/agent-channel.mjs; docs/agent-channel.md.
+// Use only attachment URLs from the API response. Never follow redirects or send tokens to the CDN.
+// The bot token goes only to discord.com/api.
 import { createHash, randomBytes } from 'node:crypto';
 import { chmodSync, closeSync, constants, existsSync, fchmodSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { bytesProblem, capOf, declaredProblem, extensionProblem } from './agent-channel-images.mjs';
 
-/** A refusal: printed on stderr as is, exit 1. Its text never holds a value or a URL. */
+/** Printed on stderr as is. Never include a value or a URL. */
 export class Refused extends Error {}
 
 export const SNOWFLAKE = /^\d{17,20}$/;
@@ -19,10 +17,10 @@ const TIMEOUT = 30_000;
 const MAX_FILES = 50;
 const MAX_FOLDER = 60 * 1024 * 1024;
 
-/** Display text from Discord: control and format characters (bidi overrides among them) removed, then cut. */
+/** Strips control and format characters (including bidi overrides) from untrusted Discord text. */
 const display = (s, n) => String(s ?? '').replace(/[\p{Cc}\p{Cf}]/gu, '').slice(0, n);
 
-/** A message's attachments as the caller sees them: never a URL, which carries signed query parameters. */
+/** Never returns the URL, which carries signed query parameters. */
 export const attachmentsOf = (m) =>
   (Array.isArray(m?.attachments) ? m.attachments : [])
     .filter((a) => SNOWFLAKE.test(String(a?.id)))
@@ -33,12 +31,11 @@ export const attachmentsOf = (m) =>
       content_type: typeof a.content_type === 'string' ? display(a.content_type, MAX_NAME) : null,
     }));
 
-/** The attachment URL, once it is https on the CDN host exactly, with no user name, password or port. */
 function cdnUrl(raw) {
   const text = String(raw ?? '');
   let u;
   try { u = new URL(text); } catch { throw new Refused('the attachment URL does not parse; not downloaded'); }
-  // The parser drops a default port (`:443`), so the raw authority is checked as well.
+  // The parser drops a default port (:443), so the raw authority is checked as well.
   const authority = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/([^/?#]*)/.exec(text)?.[1] ?? '';
   const why = u.protocol !== 'https:' ? 'is not https'
     : u.username || u.password || authority.includes('@') ? 'carries a user name or password'
@@ -49,7 +46,6 @@ function cdnUrl(raw) {
   return u.href;
 }
 
-/** The body, read up to `cap` bytes and no further. No Authorization header, no redirect, a timeout. */
 async function fetchCapped(url, deps, cap) {
   const failed = (e) => new Refused(`could not download the attachment (${e?.cause?.code ?? e?.name ?? 'network error'})`);
   let res;
@@ -76,13 +72,11 @@ async function fetchCapped(url, deps, cap) {
   return Buffer.concat(chunks);
 }
 
-/** `p` with its deepest existing ancestor resolved through any symlinks. */
 export function resolved(p) {
   try { return realpathSync(p); } catch (e) { if (e?.code !== 'ENOENT' || dirname(p) === p) throw e; }
   return join(resolved(dirname(p)), basename(p));
 }
 
-/** Refused when `dir` resolves inside any of `repos` (the main checkout, the tool's own top level): AC19. */
 function outsideRepos(dir, repos) {
   const at = resolved(dir);
   for (const repo of repos) {
@@ -93,11 +87,8 @@ function outsideRepos(dir, repos) {
   }
 }
 
-/**
- * The downloads folder, made 0700 if absent. Refused when it resolves inside a checkout (before and after it is
- * made), and unless it is a real directory (never a symlink, opened with O_NOFOLLOW so the check and the chmod see
- * the same folder) owned by this user, and under its caps.
- */
+// Check for a checkout before and after mkdir. The downloads folder itself must never be a symlink.
+// Use the same descriptor for the owner check and chmod.
 function downloadsFolder(home, repos) {
   const dir = join(home, '.health-roadmap', 'agent-channel-downloads');
   outsideRepos(dir, repos);
@@ -124,10 +115,7 @@ function downloadsFolder(home, repos) {
   return dir;
 }
 
-/**
- * Saves one attachment of `message` (as the API returned it) to ~/.health-roadmap/agent-channel-downloads/.
- * Returns what the caller sees: the path, size and sha256, never the contents.
- */
+/** Never return the file contents. */
 export async function download(message, messageId, attachmentId, deps, repos) {
   const att = (Array.isArray(message?.attachments) ? message.attachments : []).find((a) => String(a?.id) === attachmentId);
   if (String(message?.id) !== messageId || !att) throw new Refused(`attachment ${attachmentId} is not on message ${messageId}`);
@@ -141,7 +129,7 @@ export async function download(message, messageId, attachmentId, deps, repos) {
   const declared = declaredProblem(ext, att);
   if (declared) throw new Refused(declared);
   const url = cdnUrl(att.url);
-  // Only [A-Za-z0-9._-] survive, so no path separator; leading dots go; the checked extension is put back.
+  // No path separators or leading dots from the attachment name. Keep the checked extension.
   const stem = raw.slice(0, -ext.length - 1).replace(/[^A-Za-z0-9._-]/g, '').replace(/^\.+/, '').slice(0, MAX_STEM) || 'attachment';
   const dir = downloadsFolder(deps.home, repos);
   const path = join(dir, `${messageId}-${attachmentId}-${stem}.${ext}`);

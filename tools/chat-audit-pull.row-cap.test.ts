@@ -1,19 +1,5 @@
-/**
- * US-15 AC54: the chat audit pulls every row in its window, not the first 1000.
- *
- * PostgREST answers a select with at most its max-rows setting (1000 on
- * Supabase; app/lib/reminder-v2-purge-page.test.ts pins the same cap) and says
- * nothing about the rest: the status is 200. Rows written in one transaction
- * share `created_at` (Postgres `now()` is the transaction's start), and tied
- * rows come back in no fixed order from one query to the next, so a paged pull
- * also needs a tie-break that is unique.
- *
- * The tool runs as a child process against a small PostgREST over HTTP: it
- * filters `created_at=gte.…`, sorts by the `order` it is sent, orders tied rows
- * differently on every request (as Postgres may), applies `offset` and `limit`,
- * caps each answer (1000, as Supabase; and 400, a project set lower), and
- * refuses a parameter it does not know with a 400. Synthetic rows only.
- */
+// PostgREST can cap a select at max-rows and still return 200.
+// Rows in one transaction share created_at. Postgres needs a unique tie-breaker for stable paging.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
@@ -26,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MESSAGES = 1500;
 const ROUTING = 1200;
-const TIED = 7; // rows per created_at value: 7 divides no page boundary (400, 800, 1000, 1200), so a tie straddles each one
+const TIED = 7; // rows per created_at value, so a tie straddles each page boundary
 
 type Row = Record<string, unknown> & { id: string; created_at: string };
 
@@ -48,10 +34,9 @@ const tables: Record<string, Row[]> = {
   })),
 };
 
-/** What the server does this run: its row cap, and the table whose second page answers 503 ('' for none). */
+// failTable answers 503 on its second request. An empty string means no failure.
 const server = { maxRows: 1000, failTable: '', requestNo: 0, requests: [] as string[], perTable: {} as Record<string, number> };
 
-/** A tie order that changes per request: what an unordered tie may do in Postgres. */
 function tieRank(id: string, salt: number): number {
   let h = salt * 2654435761;
   for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -94,7 +79,6 @@ let http: Server;
 let port = 0;
 const dirs: string[] = [];
 
-/** One run of the tool against the server as configured. */
 async function runTool(maxRows: number, failTable = ''): Promise<Run> {
   Object.assign(server, { maxRows, failTable, requestNo: 0, requests: [], perTable: {} });
   const dir = mkdtempSync(join(tmpdir(), 'chat-audit-cap-'));
@@ -139,7 +123,7 @@ beforeAll(async () => {
   port = (http.address() as AddressInfo).port;
   supabase = await runTool(1000);
   lower = await runTool(400);
-  failedMessages = await runTool(1000, 'chat_messages'); // the first page of each table, then a failed page
+  failedMessages = await runTool(1000, 'chat_messages');
   failedRouting = await runTool(1000, 'chat_match_events');
 }, 180_000);
 

@@ -2,12 +2,8 @@ import DeviceCheck
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC1c: after a delete and reinstall the Keychain still holds the old key id, but
-/// the key is gone. The phone makes and registers a new key once, then sends; a failure
-/// that remains says it was App Attest, at which step, with which code.
+/// After reinstall, Keychain can still hold the old id even though the App Attest key is gone.
 final class AppAttestReinstallTests: XCTestCase {
-    /// Stands in for DCAppAttestService: it knows only the keys it made, and an unknown
-    /// key fails its assertion with `staleCode`, as a reinstalled phone's does.
     final class FakeAttest: AttestService, @unchecked Sendable {
         private let lock = NSLock()
         private var keys: Set<String> = []
@@ -37,7 +33,6 @@ final class AppAttestReinstallTests: XCTestCase {
 
     override func setUp() { reset() }
 
-    /// A stale id planted and the server stubbed, before each run.
     private func reset() {
         Keychain.save("key-from-the-last-install")
         paths = []
@@ -58,11 +53,9 @@ final class AppAttestReinstallTests: XCTestCase {
         Keychain.delete()
     }
 
-    /// One upload send of an empty report (LabReadSender, the shared upload's `send` effect).
     private let report = Data(#"{"pages":[],"unitSystem":"si"}"#.utf8)
 
-    /// Possible codes for a stale key, not only `invalidKey`. Which one a reinstalled
-    /// phone gives is not known yet; the on-screen suffix will tell.
+    /// Which error a reinstalled phone returns for a stale key is unknown.
     func testAStaleKeyFromTheLastInstallIsReplacedOnceAndTheReportGoes_US52_AC1c() async throws {
         for code in [DCError.Code.invalidKey, .invalidInput, .unknownSystemFailure] {
             reset()
@@ -76,9 +69,6 @@ final class AppAttestReinstallTests: XCTestCase {
         }
     }
 
-    /// A new key that cannot sign either is not retried again, and the failure names App Attest's
-    /// step and code. The upload's words and its Try again for it are the engine's
-    /// (UploadRefusalTests.testAFailedAssertionShowsItsStepAndCodeWithTryAgain); chat's are here.
     @MainActor func testAKeyThatStillCannotSignStopsAfterOneNewKeyAndSaysWhere_US52_AC1c() async throws {
         let fake = FakeAttest(staleCode: .invalidInput, freshKeysFail: true)
         let sender = LabReadSender(attest: AppAttestClient(session: StubHTTP.session(), service: fake))
@@ -90,8 +80,6 @@ final class AppAttestReinstallTests: XCTestCase {
         XCTAssertEqual(ChatTranscript.words(for: AppAttestClient.Failure.device(stage: "assert", code: "3")), words)
     }
 
-    /// Once a launch, not once a request: the key this launch registered is never
-    /// replaced, so a many-report ZIP spends one registration (adversary R1, AC1b's cap).
     func testAKeyThisLaunchRegisteredIsNotReplacedOnTheNextRequest_US52_AC1c() async throws {
         let fake = FakeAttest(staleCode: .invalidInput, freshKeysFail: true)
         let sender = LabReadSender(attest: AppAttestClient(session: StubHTTP.session(), service: fake))
@@ -104,8 +92,6 @@ final class AppAttestReinstallTests: XCTestCase {
         XCTAssertEqual(Keychain.read(), "fresh-key-1")
     }
 
-    /// The key this launch registered is used even when the Keychain did not keep it,
-    /// so a failed Keychain write never costs a registration per report (Codex re-check).
     func testAKeyTheKeychainDidNotKeepIsStillUsedForTheLaunch_US52_AC1c() async throws {
         let fake = FakeAttest(staleCode: .invalidInput)
         let keys = KeyStore(read: Keychain.read, save: { _ in }, delete: Keychain.delete)

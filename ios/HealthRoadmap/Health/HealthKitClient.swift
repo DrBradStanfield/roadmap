@@ -1,11 +1,9 @@
 import Foundation
 import HealthKit
 
-/// The real `HealthStoreClient`: HealthKit's types, units and queries, and nothing
-/// else. It converts to SI and to `HealthSample`; the engine decides the rest (D6).
 @MainActor
 final class HealthKitClient: HealthStoreClient {
-    /// Our writes carry this prefix in their sync identifier, so they are never read back.
+    /// Prefix on our writes' sync identifiers so they are never read back.
     nonisolated static let syncPrefix = "healthroadmap:"
 
     private let store = HKHealthStore.app
@@ -13,7 +11,7 @@ final class HealthKitClient: HealthStoreClient {
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
-    /// Apple's own check: the phone's region, or records already downloaded (US-72 AC1).
+    /// HealthKit checks the phone’s region or records already downloaded.
     var supportsHealthRecords: Bool { store.supportsHealthRecords() }
 
     func requestAuthorization() async throws -> Set<ClinicalKind> {
@@ -47,20 +45,17 @@ final class HealthKitClient: HealthStoreClient {
         return due
     }
 
-    /// Everything the app asks Apple Health for, in one request (Brad 2026-10-26: "just do it
-    /// in one step"): the D6 kinds, sex and date of birth for onboarding to preselect (US-54
-    /// AC3), and US-56's four live types, read only (AC4). iOS shows only the types not yet asked.
+    /// iOS shows only the types not yet asked.
     static let requested: (share: Set<HKSampleType>, read: Set<HKObjectType>) = {
         let characteristics: Set<HKObjectType> = [HKCharacteristicType(.biologicalSex), HKCharacteristicType(.dateOfBirth)]
         let read = Set<HKObjectType>(HealthKind.allCases.flatMap(quantityTypes)).union(characteristics).union(LiveHealthKitStore.readTypes)
-        // Height is read, never written (see `save`), so the sheet does not ask to write it.
         let share = Set<HKSampleType>(HealthKind.allCases.filter { $0 != .height }.flatMap(quantityTypes))
         return (share, read)
     }()
 
     func samples(of kind: HealthKind, after anchor: Data?) async throws -> HealthBatch {
         let (added, data) = try await addedSamples(Self.predicate(kind), after: anchor)
-        // Deletions are ignored on purpose: a reading deleted in Health stays in the record (D6).
+        // Deletions are ignored: a reading deleted in Health stays in the record.
         let ownBundle = Bundle.main.bundleIdentifier ?? ""
         let samples = added
             .filter { !Self.isOwn(bundleIdentifier: $0.sourceRevision.source.bundleIdentifier, syncIdentifier: $0.metadata?[HKMetadataKeySyncIdentifier] as? String, ownBundle: ownBundle) }
@@ -70,13 +65,11 @@ final class HealthKitClient: HealthStoreClient {
 
     func records(_ kind: ClinicalKind, after anchor: Data?) async throws -> HealthRecordBatch {
         let (added, data) = try await addedSamples(.clinicalRecord(type: Self.type(for: kind)), after: anchor)
-        // Deletions ignored, as for vitals (D6): the engine decides what an amendment does.
+        // Deletions are ignored; the engine decides what an amendment does.
         let records = added.map { sample -> HealthRecord? in
             guard let resource = sample.fhirResource, let json = String(data: resource.data, encoding: .utf8) else { return nil }
-            // AC5: the source is the bundle id alone (`com.apple.public.health.clinical.<UUID>`),
-            // one per institution account (Apple: a FHIR id is unique only within a resource type
-            // and its source). The institution's name stays out of the record, and a renamed
-            // institution is not a new source.
+            // A FHIR id is unique only within a resource type and source.
+            // Use the account’s bundle id alone. Keep the institution name out of the source id.
             return HealthRecord(sourceId: sample.sourceRevision.source.bundleIdentifier,
                                 resourceType: resource.resourceType.rawValue, fhirVersion: resource.fhirVersion.stringRepresentation, json: json)
         }
@@ -84,7 +77,6 @@ final class HealthKitClient: HealthStoreClient {
         return HealthRecordBatch(records: records.compactMap { $0 }, anchor: data)
     }
 
-    /// One anchored query: what was added since `anchor`, and the anchor to keep. A locked phone throws `.locked`.
     private func addedSamples<Sample: HKSample>(_ predicate: HKSamplePredicate<Sample>, after anchor: Data?) async throws -> (added: [Sample], anchor: Data) {
         let previous = anchor.flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: $0) }
         let descriptor = HKAnchoredObjectQueryDescriptor(predicates: [predicate], anchor: previous)
@@ -98,15 +90,10 @@ final class HealthKitClient: HealthStoreClient {
     }
 
     func deleteOwnSamples() async throws -> Set<HealthKind> {
-        // Ours by source, which every sample we saved carries; each with a
-        // `healthroadmap:` sync id (D6). A kind whose write access is off is not asked.
         let mine = HKQuery.predicateForObjects(from: HKSource.default())
         var asked: Set<HealthKind> = []
         for kind in HealthKind.allCases where kind != .height && canWrite(kind) {
-            // Blood pressure: by source, deleting our systolic and diastolic halves also removes
-            // their HKCorrelation (verified in the iOS 27.2 simulator, 2026-11-12: correlation,
-            // systolic and diastolic counts all 0 after the delete), so the correlation type need
-            // not be named here.
+            // Deleting our systolic and diastolic halves by source also removes their HKCorrelation.
             for type in Self.quantityTypes(kind) {
                 _ = try await store.deleteObjects(of: type, predicate: mine)
             }
@@ -117,8 +104,6 @@ final class HealthKitClient: HealthStoreClient {
 
     func deleteSamples(syncIds: [String]) async throws -> HealthDeletion {
         guard !syncIds.isEmpty else { return HealthDeletion(deleted: [], asked: []) }
-        // Weight and waist samples carry the sync ids, a blood pressure's correlation does and
-        // its halves go with it. A kind whose write access is off is not asked: its ids stay.
         let ours = Self.deletePredicate(syncIds: syncIds)
         let types: [(HealthKind, HKSampleType)] = [(.weight, HKQuantityType(.bodyMass)), (.waist, HKQuantityType(.waistCircumference)),
                                                    (.bloodPressure, HKCorrelationType(.bloodPressure))]
@@ -130,8 +115,7 @@ final class HealthKitClient: HealthStoreClient {
                 var found: [HKObject] = []
                 for sample in try await HKSampleQueryDescriptor(predicates: [.sample(type: type, predicate: ours)], sortDescriptors: []).result(for: store) {
                     found.append(sample)
-                    // By sync id we find the HKCorrelation by its metadata, so we delete it and
-                    // add its halves by hand.
+                    // Sync id matches the HKCorrelation, so add its halves to delete them too.
                     if let pair = sample as? HKCorrelation { found += pair.objects }
                 }
                 if !found.isEmpty { try await store.delete(found) }
@@ -141,13 +125,12 @@ final class HealthKitClient: HealthStoreClient {
         } catch let error as HKError where error.code == .errorDatabaseInaccessible {
             throw HealthStoreError.locked
         }
-        // Each kind counts as asked only once its own query and delete succeeded: an id not found
-        // is gone only for a kind asked (`AppleHealthSync.pay`, lead H29).
+        // Count a kind only after its query and any required deletion succeed.
+        // Treat a missing id as gone only for a queried kind. Keep ids when write access is off.
         return HealthDeletion(deleted: deleted, asked: asked)
     }
 
-    /// What a remote erase deletes (US-72 AC10): our sync ids AND this app as the source, so a
-    /// sample another app saved with a matching id stays.
+    /// Match both our sync ids and this app's source so another app's samples stay.
     static func deletePredicate(syncIds: [String]) -> NSPredicate {
         NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: syncIds.map { syncPrefix + $0 }),
@@ -193,7 +176,7 @@ final class HealthKitClient: HealthStoreClient {
             ]
             object = HKCorrelation(type: HKCorrelationType(.bloodPressure), start: date, end: date, objects: halves, metadata: metadata)
         case .height:
-            return // Not written: the profile has no source, so an imported height would echo (D6).
+            return // Not written: the profile has no source, so an imported height would echo.
         }
         do {
             try await store.save(object)
@@ -202,21 +185,15 @@ final class HealthKitClient: HealthStoreClient {
         }
     }
 
-    /// Once per process: the launch registers first (`observeAtLaunch`), and the
-    /// sync's own `start` then keeps those queries rather than adding a second set.
+    /// Launch and sync must share one set of observers.
     func observe(_ kinds: [HealthKind], onChange: @escaping @MainActor () async -> Void) {
         guard observers.isEmpty else { return }
-        // Clinical records too, where Health Records works (US-72). If background delivery is refused
-        // for them, the observer still runs while the app is open, and unlock and coming to the
-        // foreground refresh as for vitals.
         for type in Self.observedTypes(kinds, labResults: supportsHealthRecords) {
-            // Background delivery wakes the app when Health gets data; it needs the
-            // background-delivery entitlement, and fails quietly without it.
+            // Needs the background-delivery entitlement; fails quietly without it.
             store.enableBackgroundDelivery(for: type, frequency: .immediate) { _, _ in }
             let query = HKObserverQuery(sampleType: type, predicate: nil) { _, completion, error in
                 guard error == nil else { completion(); return }
-                // HealthKit's completion may be called from any thread; it tells iOS the
-                // background work is done, so it waits until the import has saved.
+                // HealthKit accepts completion on any thread. It tells iOS the work is done, so wait for the save.
                 nonisolated(unsafe) let completion = completion
                 Task { @MainActor in
                     await onChange()
@@ -234,15 +211,10 @@ final class HealthKitClient: HealthStoreClient {
         store.disableAllBackgroundDelivery { _, _ in }
     }
 
-    // MARK: Pure parts (tested)
-
-    /// A sample this app wrote, on this phone or another of the person's (Health syncs
-    /// between them): our bundle, or our sync-identifier prefix.
+    /// Health syncs between devices. Exclude our writes from the person’s other phones too.
     nonisolated static func isOwn(bundleIdentifier: String?, syncIdentifier: String?, ownBundle: String) -> Bool {
         bundleIdentifier == ownBundle || syncIdentifier?.hasPrefix(syncPrefix) == true
     }
-
-    // MARK: HealthKit types
 
     /// Both clinical types are read-only.
     nonisolated static let labResults = HKClinicalType(.labResultRecord)
@@ -270,17 +242,14 @@ final class HealthKitClient: HealthStoreClient {
         }
     }
 
-    /// What permission is asked for: blood pressure is asked as its two halves,
-    /// because iOS does not authorise correlation types.
+    /// Blood pressure is requested as its two halves because iOS does not authorise correlation types.
     nonisolated static func quantityTypes(_ kind: HealthKind) -> [HKQuantityType] {
         kind == .bloodPressure
             ? [HKQuantityType(.bloodPressureSystolic), HKQuantityType(.bloodPressureDiastolic)]
             : [HKQuantityType(identifier(kind))]
     }
 
-    /// What is observed: blood pressure as its two halves, because Apple refuses
-    /// `HKCorrelationType` for background delivery. One reading fires both observers;
-    /// `AppleHealthSync.refresh` folds the second into the run already going.
+    /// Apple refuses HKCorrelationType for background delivery. One reading fires both observers.
     nonisolated static func observedTypes(_ kinds: [HealthKind], labResults: Bool) -> [HKSampleType] {
         let vitals: [HKSampleType] = kinds.flatMap(quantityTypes)
         return labResults ? vitals + [Self.labResults, Self.medicationRecords] : vitals
@@ -292,8 +261,7 @@ final class HealthKitClient: HealthStoreClient {
             : .sample(type: HKQuantityType(identifier(kind)))
     }
 
-    /// One Health sample as the record's readings: one, or two for a blood pressure,
-    /// each half keeping its own UUID so each row has its own `externalId`.
+    /// Keep each pressure half’s own UUID so each row has its own externalId.
     private static func readings(from sample: HKSample, kind: HealthKind) -> [HealthSample] {
         if let correlation = sample as? HKCorrelation {
             let mmHg = HKUnit.millimeterOfMercury()
@@ -318,16 +286,13 @@ final class HealthKitClient: HealthStoreClient {
         return [HealthSample(id: quantity.uuid, metric: metric, value: quantity.quantity.doubleValue(for: unit(kind)), at: quantity.startDate, timeZone: zone(of: quantity))]
     }
 
-    /// The zone the reading was taken in, when its writer recorded one (the Health app
-    /// and many scales do), else the phone's: a first import of years of history run
-    /// while travelling must not move every reading onto another day, for good.
+    /// Use the recorded zone so importing while travelling does not shift historical days.
     private static func zone(of sample: HKSample) -> TimeZone {
         (sample.metadata?[HKMetadataKeyTimeZone] as? String).flatMap(TimeZone.init(identifier:)) ?? .current
     }
 }
 
 extension HKHealthStore {
-    /// The app's one Health store, as Apple recommends: `HealthKitClient`, `LiveHealthKitStore`
-    /// and the DEBUG seed share it.
+    /// Apple recommends one shared HKHealthStore per app.
     static let app = HKHealthStore()
 }

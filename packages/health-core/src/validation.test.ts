@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { IMPORT_LIMITS } from './import-hints';
-import { convertValidationErrorsToUnits, getValidationErrors, validateHealthInputs, birthInFuture, birthRefusedMessage, healthInputSchema, METRIC_TYPES, labImportPageSchema, medicationSchema, screeningSchema, profileUpdateSchema, measurementSchema, validateInputValue, isBirthYearClearlyInvalid, sanitizeInputs, excludedInputFields } from './validation';
+import { convertValidationErrorsToUnits, getValidationErrors, validateHealthInputs, birthKept, birthInFuture, birthRefusedMessage, healthInputSchema, METRIC_TYPES, labImportPageSchema, medicationSchema, screeningSchema, validateInputValue, isBirthYearClearlyInvalid, sanitizeInputs, excludedInputFields } from './validation';
 import { UNIT_DEFS } from './units';
 import { METRIC_TO_FIELD } from './mappings';
 
@@ -376,36 +376,6 @@ describe('screeningSchema', () => {
 // String length limits (security hardening)
 // ---------------------------------------------------------------------------
 
-describe('profileUpdateSchema — string length limits', () => {
-  it('rejects firstName exceeding 100 chars', () => {
-    const result = profileUpdateSchema.safeParse({
-      firstName: 'a'.repeat(101),
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects lastName exceeding 100 chars', () => {
-    const result = profileUpdateSchema.safeParse({
-      lastName: 'a'.repeat(101),
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('accepts firstName at 100 chars', () => {
-    const result = profileUpdateSchema.safeParse({
-      firstName: 'a'.repeat(100),
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('accepts lastName at 100 chars', () => {
-    const result = profileUpdateSchema.safeParse({
-      lastName: 'a'.repeat(100),
-    });
-    expect(result.success).toBe(true);
-  });
-});
-
 describe('medicationSchema — string length limits', () => {
   it('rejects drugName exceeding 100 chars', () => {
     const result = medicationSchema.safeParse({
@@ -439,26 +409,6 @@ describe('medicationSchema — string length limits', () => {
       drugName: 'atorvastatin',
       doseValue: 10,
       doseUnit: 'a'.repeat(20),
-    });
-    expect(result.success).toBe(true);
-  });
-});
-
-describe('measurementSchema — string length limits', () => {
-  it('rejects externalId exceeding 200 chars', () => {
-    const result = measurementSchema.safeParse({
-      metricType: 'weight',
-      value: 75,
-      externalId: 'a'.repeat(201),
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('accepts externalId at 200 chars', () => {
-    const result = measurementSchema.safeParse({
-      metricType: 'weight',
-      value: 75,
-      externalId: 'a'.repeat(200),
     });
     expect(result.success).toBe(true);
   });
@@ -598,13 +548,27 @@ describe('US-54 AC5b — the birth year maximum is this year when checked, not w
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-31T08:00:00Z'));
     expect(healthInputSchema.shape.birthYear.safeParse(2027).success).toBe(false);
-    expect(profileUpdateSchema.shape.birthYear.safeParse(2027).success).toBe(false);
     expect(validateInputValue('birthYear', 2027)).toBeUndefined();
     vi.setSystemTime(new Date('2027-01-01T13:00:00Z'));
     expect(healthInputSchema.shape.birthYear.safeParse(2027).success).toBe(true);
-    expect(profileUpdateSchema.shape.birthYear.safeParse(2027).success).toBe(true);
     expect(validateInputValue('birthYear', 2027)).toBe(2027);
     expect(healthInputSchema.shape.birthYear.safeParse(2028).error?.issues[0]?.message).toBe('Birth year cannot be in the future');
+  });
+
+  it('checks both birth fields at the supplied UTC+14 boundary even when the wall clock disagrees', () => {
+    const before = '2026-12-31T09:59:59Z';
+    const after = '2026-12-31T10:00:00Z';
+    const inputs = { heightCm: 178, birthYear: 2027, birthMonth: 1 };
+    vi.useFakeTimers({ now: new Date(after), toFake: ['Date'] });
+    expect(birthKept({ birthYear: 2027 }, before)).toBe(false);
+    expect(birthKept(inputs, before)).toBe(false);
+    expect(getValidationErrors(validateHealthInputs(inputs, before).errors!)).toEqual({ birthYear: 'Birth year cannot be in the future' });
+
+    vi.setSystemTime(new Date(before));
+    expect(birthKept({ birthYear: 2027 }, after)).toBe(true);
+    expect(birthKept(inputs, after)).toBe(true);
+    expect(validateHealthInputs(inputs, after).success).toBe(true);
+    expect(getValidationErrors(validateHealthInputs({ ...inputs, birthMonth: 2 }, after).errors!)).toEqual({ birthMonth: 'Your birth month cannot be in the future.' });
   });
 
   it('the year turns when the month rule does: in the zone furthest ahead (UTC+14)', () => {
@@ -617,7 +581,6 @@ describe('US-54 AC5b — the birth year maximum is this year when checked, not w
     vi.setSystemTime(new Date('2026-12-31T10:30:00Z'));
     expect(birthInFuture(2027, 1, new Date())).toBe(false);
     expect(healthInputSchema.shape.birthYear.safeParse(2027).success).toBe(true);
-    expect(profileUpdateSchema.shape.birthYear.safeParse(2027).success).toBe(true);
     expect(validateInputValue('birthYear', 2027)).toBe(2027);
   });
 });

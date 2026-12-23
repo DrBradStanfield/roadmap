@@ -78,7 +78,7 @@ export function transition(state: Review, event: Event): Review {
     const choices = draft.choices.map((choice, i) => i === event.index ? event.choice : choice);
     return { kind: 'reviewing', draft: { ...draft, choices } };
   }
-  // Claim before crossing the async door. Only its matching reply can return the draft for correction.
+  // Enter saving before starting the async write. Only a matching reply can return the draft.
   if (event.kind === 'save') return { kind: 'saving', draft, requestId: event.requestId };
   return state;
 }
@@ -122,7 +122,7 @@ function prepare({ choices, offers }: Draft): Resolution[] | Problem {
   return resolved.length ? resolved : { code: 'empty' };
 }
 
-// The ordered caller supplies the live session identity. Validate the whole batch before allocating ids.
+// The caller supplies the live session identity. Validate the whole batch before allocating ids.
 export function saveMedicationReview(file: RoadmapFile, draft: Draft, context: ReviewContext) {
   const stale = { ok: false, reason: 'stale', file } as const;
   const live = reviewSnapshot(file, context);

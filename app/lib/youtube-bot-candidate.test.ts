@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
@@ -73,7 +73,7 @@ const tick = () => vi.advanceTimersByTimeAsync(30_000);
 
 describe('US-15 AC56, AC68, AC75 and US-27 AC5, AC5a: both YouTube candidates', () => {
   it('keeps one claim, pipeline and post call site for both scans (S-3)', () => {
-    const source = readFileSync(new URL('./youtube-bot.server.ts', import.meta.url), 'utf8');
+    const source = readCode(new URL('./youtube-bot.server.ts', import.meta.url));
     for (const call of ['claimComment', 'runPipeline', 'postClaimed']) {
       expect(source.match(new RegExp('\\b' + call + '\\s*\\(', 'g')), call).toHaveLength(1);
     }

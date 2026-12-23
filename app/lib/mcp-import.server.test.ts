@@ -35,7 +35,7 @@ import { OUTPUTS, runToolOverSync } from '../../packages/health-core/src/mcp-too
 import { MAX_IMPORT_FILES_PER_CALL, MAX_RECEIPT_LENGTH } from '../../packages/health-core/src/mcp-tool-contract';
 import { type ImportPayload } from '../../packages/health-core/src/mcp-import';
 import { recordSync } from '../../packages/health-core/src/roadmap-doc';
-import { IMPORT_REFUSALS } from '../../packages/health-core/src/import-hints';
+import { IMPORT_REFUSALS, importHint } from '../../packages/health-core/src/import-hints';
 import { ROADMAP_FILE_NAME, StorageError } from '../../packages/health-core/src/adapter';
 import { MemoryAdapter, MemoryCloud } from '../../packages/health-core/src/memory-adapter';
 import { createEmptyFile } from '../../packages/health-core/src/roadmap-file';
@@ -1195,6 +1195,35 @@ describe('US-35 AC13 / AC9 — what the surface answers when a file cannot be re
     expect(captured.name).toBe('ZodError');
     expect(context).toEqual({ tags: { feature: 'mcp_import', errorName: 'ZodError' }, extra: { kind: 'application/pdf' } });
     expect(JSON.stringify([captured.message, captured.name, captured.stack, context])).not.toMatch(/SECRET|Received|3\.4/);
+  });
+
+  // US-35 AC13a: a provider 400 is a file it could not read (a damaged PDF, a
+  // photo it refuses), not a size; only a 413 is told the size limit.
+  it.each([
+    [400, 'invalid_request_error', 'unreadable'],
+    [413, 'request_too_large', 'too_large'],
+    [401, 'authentication_error', 'unreadable'],
+    [429, 'rate_limit_error', 'unreadable'],
+    [500, 'api_error', 'unreadable'],
+    [529, 'overloaded_error', 'unreadable'],
+  ])('a provider %i (%s) fails the file as %s (AC13a)', async (status, type, reason) => {
+    const cloud = new MemoryCloud();
+    cloud.docs.set('labs.pdf', new Blob([PDF]));
+    const extract: Extractor = async () => { throw new Error(`Anthropic API error (status ${status}) (${type})`); };
+    const bundle = await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
+    expect('files' in bundle && bundle.files.map((f) => [f.name, f.status, f.reason])).toEqual([['labs.pdf', 'failed', reason]]);
+    expect(importHint(reason).startsWith('Over ')).toBe(reason === 'too_large');
+  });
+
+  it('a provider 400 sends Sentry the fixed message and error class only, as any unreadable file does (AC13a, AC9)', async () => {
+    const cloud = new MemoryCloud();
+    cloud.docs.set('labs.pdf', new Blob([PDF]));
+    const extract: Extractor = async () => { throw new Error('Anthropic API error (status 400) (invalid_request_error)'); };
+    await surfaceOver(new MemoryAdapter(cloud), extract).extract({}, file, deadline());
+    expect(vi.mocked(Sentry.captureException).mock.calls).toEqual([[
+      expect.objectContaining({ message: 'import_documents: extraction failed', name: 'Error' }),
+      { tags: { feature: 'mcp_import', errorName: 'Error' }, extra: { kind: 'application/pdf' } },
+    ]]);
   });
 
   // US-15 AC34: a declined or cut-off file is its own bounded signal, as on the

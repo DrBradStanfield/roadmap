@@ -184,7 +184,7 @@ tests heading. The list below is the 2026-10-25 tour, kept for its reasons.
 2. **The first Foundation card**: "Start here. Each step comes with the reason and the
    evidence." My plan (now My health) scrolls the card into view when the tip is due.
 3. **Blood tests, on My data (now My health)**: "The more data you add, the more personal your plan. You
-   can upload lab reports to fill these in for you." Its action, "Add a lab report",
+   can upload lab reports to fill these in for you." Its action, "Upload labs",
    opens the lab upload.
 
 Every tip ends on one row (Brad 2026-10-25): "Skip tour" as plain text on the left, its

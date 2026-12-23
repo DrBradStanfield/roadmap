@@ -1,8 +1,3 @@
-/**
- * The chat's message list and composer, drawn the same by both web surfaces: the
- * inline panel (ChatEmbed) and the pop-up chat (ChatSection). Each surface keeps
- * its own frame (header, History, dialog or region) and passes what differs.
- */
 import React, { useCallback } from 'react';
 import { MAX_CHARS, sendsOnEnter, type useChatState } from '../hooks/useChatState';
 import type { ChatGate } from '../lib/chat-api';
@@ -13,7 +8,7 @@ import { ChatLoadLine } from './ChatLoadLine';
 
 type Chat = ReturnType<typeof useChatState>;
 
-/** `follow`: the surface's useFollowLatest, kept in the surface so the reading outlives a History round trip. */
+// `follow` lives in the surface so scroll state outlives a History round trip.
 export function ChatMessageList({ chat: { state, actions, refs }, className, emptyText, onNew, follow }: {
   chat: Chat; className: string; emptyText: string; onNew: () => void;
   follow: { showScrollBtn: boolean; onScroll: () => void };
@@ -53,7 +48,8 @@ export function ChatMessageList({ chat: { state, actions, refs }, className, emp
   );
 }
 
-/** `gate`: the BYOK gate (Pages build only, null on Shopify); `onGateChange` re-renders the surface past it. */
+// `gate` is the BYOK gate on Pages and null on Shopify.
+// `onGateChange` must re-render the surface after the key is cleared.
 export function ChatComposer({ chat: { state, actions, refs }, className, gate, onGateChange }: {
   chat: Chat; className: string; gate: ChatGate | null; onGateChange: () => void;
 }) {

@@ -1,21 +1,4 @@
 #!/usr/bin/env tsx
-/**
- * search_knowledge — Dr Brad's knowledge base, searched from the shell (US-41).
- *
- * A lexical ranker (BM25) over `docs/blog/index.json`: every article,
- * reference and guideline, scored on its summary, its `keywords`, its title
- * and its handle. No model, no embeddings, no network. An assistant with
- * a shell runs it beside `get-plan.ts` and cites what it finds by handle.
- *
- * Usage:
- *   npx tsx tools/search-knowledge.ts "statins and muscle pain"
- *   npx tsx tools/search-knowledge.ts "ferritin" --k 5 --excerpt
- *   npx tsx tools/search-knowledge.ts --article diet
- *
- * The query is read from argv and goes nowhere else: no log, no file, no
- * error message repeats it. Run from the repo root: the index and bodies are
- * read through the chat server's own loaders, which resolve from the cwd.
- */
 import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadBlogIndex } from '../app/lib/blog-index.server';
@@ -26,11 +9,7 @@ export const POSTURE =
   "Educational content from Dr Brad Stanfield's knowledge base, not medical advice. Cite the handle of any entry you use.";
 export const DEFAULT_EXCERPT_CHARS = 6_000;
 
-// ---------------------------------------------------------------------------
-// Bodies
-// ---------------------------------------------------------------------------
 
-/** The entry's markdown without its YAML frontmatter, which repeats the index. */
 function body(handle: string): string | null {
   const text = loadBlogArticle(handle);
   return text === null ? null : text.replace(/^---\n[\s\S]*?\n---\n+/, '');
@@ -38,9 +17,6 @@ function body(handle: string): string | null {
 
 const count = (n: number) => n.toLocaleString('en-US');
 
-// ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
 
 const HELP = `search_knowledge — search Dr Brad's knowledge base, offline, no model.
 
@@ -77,12 +53,11 @@ interface Args {
 
 export function positiveInt(flag: string, raw: string): number {
   if (!/^\d+$/.test(raw) || Number(raw) < 1) throw new Refusal(`${flag} must be a whole number of 1 or more`);
-  // Past this, Number rounds the digits or reads Infinity (US-15 AC24c).
   if (!Number.isSafeInteger(Number(raw))) throw new Refusal(`${flag} must be ${Number.MAX_SAFE_INTEGER} or less`);
   return Number(raw);
 }
 
-/** Every refusal names the flag, never the query: the query goes nowhere but the ranker. */
+// No log, file or error message may repeat the query.
 function parseArgs(argv: string[]): Args {
   const words: string[] = [];
   const args: Args = { query: '', excerpt: false, json: false };
@@ -158,9 +133,9 @@ export function run(argv: string[]): number {
   }
 }
 
-// Node gives import.meta.url as the real path and argv[1] as typed, so both are resolved (US-32 AC56a).
+// Node gives import.meta.url as the real path and argv[1] as typed.
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
 if (entry === realpathSync(fileURLToPath(import.meta.url))) {
-  // exitCode, not exit(): a piped stdout drains before the process ends.
+  // Let piped stdout drain before the process ends.
   process.exitCode = run(process.argv.slice(2));
 }

@@ -1,44 +1,13 @@
-/**
- * Pre-router classifier for the Health Roadmap chatbot.
- *
- * Decides whether the v2 LLM router needs to fire for a given user turn.
- * For ~59% of observed traffic (greetings, product/account questions,
- * meta-questions, drug-dosing questions) the router returns empty handles
- * anyway — this short-circuits those, saving ~$0.004 + ~1.3-1.9s per skip.
- *
- * That latency figure read ~250-400ms here until 2026-08-07. It was a
- * pre-launch estimate production never matched. Measured over 200
- * chat_match_events rows: router_latency_ms median 1615ms overall
- * (cache HIT median 1311ms n=78; cache MISS median 1889ms n=122),
- * p90 3063ms, max 8406ms. The skip is worth ~4-6x more than was
- * documented — which strengthens the case for the serial classifier.
- *
- * Design docs:
- *   - claude_business docs/chat-architecture.md § Pre-router classifier (full spec)
- *   - claude_business docs/chat-knowledge-map-v2.md § Pre-router classifier (the "why")
- *   - claude_business docs/chat-overview.md Diagram 6 (the picture)
- *
- * Failure mode is fail-safe: any classifier error → router still fires. The
- * one exception is on YouTube: an answer that is not a label, or a refusal
- * (isUnreadableAnswer), skips the comment silently (US-15 AC48).
- *
- * Separate file from chat-router.server.ts so the two prompts evolve
- * independently and the router cache stays untouched.
- */
 import * as Sentry from '@sentry/react-router';
 import { callAnthropicWithUsage, type AnthropicUsage, type ChatPurpose } from './anthropic.server';
+import { isTimeoutError } from './anthropic-fetch.server';
 import { sanitizeForRouter } from './chat-router.server';
 import { chatDocs } from './chat-system-prompt.server';
 import { CLASSIFIER_MAX_TOKENS, CLASSIFIER_MODEL, Classification, PROMPT_CACHE, modelParams, parseClassification } from '../../packages/health-core/src/models';
 
-// ---------------------------------------------------------------------------
-// Output types
-// ---------------------------------------------------------------------------
 
 export interface ClassificationResult {
   classification: Classification;
-  /** True iff classification is a skip label (anything but ROUTE and ERROR). Caller uses this
-   *  to decide whether to invoke routeQuery() at all. */
   routerSkipped: boolean;
   latencyMs: number;
   cacheHit: boolean;
@@ -54,31 +23,19 @@ const EMPTY_USAGE: AnthropicUsage = {
   cacheReadTokens: 0,
 };
 
-/**
- * Single source of truth for "should the v2 router fire on this turn?"
- * True on ROUTE (real health query) and ERROR (fail-safe — preserves today's
- * behavior on classifier failure). False on every other label.
- */
 export function shouldFireRouter(result: ClassificationResult): boolean {
   return result.classification === Classification.ROUTE || result.classification === Classification.ERROR;
 }
 
-/**
- * The model answered but gave no label: it refused, or wrote a word that is
- * none. Unlike a timeout or an API failure, a retry would not help, so the
- * YouTube bot skips these silently (US-15 AC48).
- */
+// YouTube silently skips refusals and unparseable answers.
 export function isUnreadableAnswer(result: Pick<ClassificationResult, 'classification' | 'error'>): boolean {
   return result.classification === Classification.ERROR
     && (result.error === 'refusal' || result.error?.startsWith('unparseable:') === true);
 }
 
-/** One attempt; anthropic-fetch retries once (chat-dedup.server.ts CHAT_TURN_TTL_MS counts on it). */
+// One attempt. CHAT_TURN_TTL_MS counts on anthropic-fetch retrying once.
 export const CLASSIFIER_TIMEOUT_MS = 5_000;
 
-// ---------------------------------------------------------------------------
-// Core function
-// ---------------------------------------------------------------------------
 
 export async function classifyMessage(
   currentMessage: string,
@@ -88,8 +45,7 @@ export async function classifyMessage(
 ): Promise<ClassificationResult> {
   const t0 = Date.now();
 
-  // The prompt is a chat doc (US-15 AC81). None means every answer is unparseable,
-  // which YouTube drops for good (AC48), so fail open, without a wasted call.
+  // Without a prompt, YouTube would drop unparseable answers for good.
   const docs = chatDocs();
   const prompt = docs.kind === 'missing' ? '' : docs.docs.classifierPrompt;
   if (!prompt) {
@@ -104,7 +60,6 @@ export async function classifyMessage(
     };
   }
 
-  // Same input sanitization as the router — strip control chars, cap length.
   const safeCurrent = sanitizeForRouter(currentMessage);
   const safeFirst = firstMessage ? sanitizeForRouter(firstMessage) : undefined;
   const safeRecent = recentUserMessages?.map(sanitizeForRouter) ?? [];
@@ -142,7 +97,7 @@ export async function classifyMessage(
     const latencyMs = Date.now() - t0;
     const cacheHit = result.usage.cacheReadTokens > 0;
 
-    // A refusal is its own signal, its category the only detail (US-15 AC34).
+    // Log only the refusal category as detail.
     const refused = result.stopReason === 'refusal';
     if (refused) {
       Sentry.captureMessage('Chat classifier: refusal', {
@@ -170,12 +125,11 @@ export async function classifyMessage(
   } catch (err) {
     const latencyMs = Date.now() - t0;
     const errorMsg = err instanceof Error
-      ? err.name === 'AbortError' ? 'timeout' : err.message
+      ? isTimeoutError(err) ? 'timeout' : err.message
       : String(err);
     return {
       classification: Classification.ERROR,
-      // routerSkipped=false is critical — on classifier error the caller MUST
-      // still fire the router to preserve today's correctness. Fail open.
+      // On classifier failure, the caller must still fire the router.
       routerSkipped: false,
       latencyMs,
       cacheHit: false,

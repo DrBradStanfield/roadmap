@@ -1,12 +1,5 @@
-/**
- * The page's link rewrite for tools/md-artifact.mjs, kept apart so a node test can call it
- * (md-artifact.mjs runs as a script on import). The page inlines this function's source, so it
- * stays ES5 and uses nothing from outside its own body.
- *
- * linkHook(links) is a marked extension: its walkTokens swaps the href of each Markdown `link`
- * token found in `links` (the build's {relative target path -> URL} map), keeping the #fragment.
- * Every other token (code, code spans, images, raw HTML) is never touched.
- */
+// The page inlines this function's source. Keep it ES5 and self-contained.
+// links maps relative target paths to URLs.
 export function linkHook(links) {
   var own = function (p) { return Object.prototype.hasOwnProperty.call(links, p); };
   var mapHref = function (href) {

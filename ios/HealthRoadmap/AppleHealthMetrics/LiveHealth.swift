@@ -270,7 +270,7 @@ final class LiveHealth {
         let newest = min(latest.date, now)
         if metric == .sleep {
             let today = calendar.startOfDay(for: now)
-            let from = calendar.date(byAdding: .day, value: -30, to: newest) ?? newest
+            let from = calendar.date(byAdding: .day, value: -AppleHealthDisplay.trendDays, to: newest) ?? newest
             let segments = try await optional { try await store.sleep(from: from, to: now) } ?? []
             let nights = LiveMaths.nights(segments, calendar: calendar)
             let card = LiveMaths.card(nights: nights, today: today, calendar: calendar)
@@ -287,7 +287,7 @@ final class LiveHealth {
             guard older.filter({ $0.hasSleep && $0.day <= today }).count > held.count else { return card }
             return LiveMaths.card(nights: older, today: today, calendar: calendar) ?? card
         }
-        let from = calendar.date(byAdding: .day, value: -29, to: calendar.startOfDay(for: newest)) ?? newest
+        let from = calendar.date(byAdding: .day, value: 1 - AppleHealthDisplay.trendDays, to: calendar.startOfDay(for: newest)) ?? newest
         let days = try await days(store, metric, from: from, to: now)
         let card = LiveMaths.card(days: days, today: now, calendar: calendar)
         let held = days.filter { $0.value != nil }

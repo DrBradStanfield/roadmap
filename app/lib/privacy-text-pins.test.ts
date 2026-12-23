@@ -3,13 +3,14 @@
  * privacy sentences ruled for PR 1223 round 2 (the saved-chat answer per surface: api.chat-saved-chat.test.ts, C1), so a later edit cannot quietly restore an
  * overclaim. Static checks on the prompt files, the guides and the reminders disclosure.
  */
+import { readCode } from '../../tests/source-code.mjs';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 
 const read = (p: string) => readFileSync(p, 'utf-8');
 const system = read('app/lib/chat-system-prompt.md');
 const doctor = read('app/lib/chat-posture-doctor.md');
-const reminders = read('widget-src/standalone/reminders-control.tsx');
+const reminders = readCode('widget-src/standalone/reminders-control.tsx');
 
 const GUARD =
   'It refuses a report that looks like it holds a value, an email or a phone number. It can miss one, and it cannot spot a diagnosis written in words, so read the report before you agree.';

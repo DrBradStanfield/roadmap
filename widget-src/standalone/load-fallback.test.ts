@@ -241,6 +241,6 @@ describe('a fallback session\'s edits reach the cloud (US-09 AC13)', () => {
     expect(await data.deleteUserData()).toEqual({ success: false, error: ERASE_UNREACHABLE, reason: 'unreachable', chat: null });
     expect(hook).not.toHaveBeenCalled();
     expect(localStorage.getItem('health_roadmap_file_v2')).toBe(before);
-    expect((await data.loadAllHistory()).map((m) => m.value)).toEqual([80]);
+    expect(data.loadAllHistorySync().map((m) => m.value)).toEqual([80]);
   });
 });

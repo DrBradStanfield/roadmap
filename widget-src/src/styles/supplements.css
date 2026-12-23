@@ -7,21 +7,28 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.supplement-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .supplement-name {
-  flex: 1;
+  flex: 1 1 auto;
   font-size: 14px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 /* The tool's own control box (fields.css), scoped so the theme's input border loses; 16px text,
    so iOS Safari does not zoom the page on focus, and a 44px target. */
 .health-tool .supplement-dose,
-.health-tool .supplement-unit {
+.health-tool .supplement-unit,
+.health-tool .supplement-which input {
   box-sizing: border-box;
   min-height: 44px;
   border: var(--control-border);
@@ -97,3 +104,96 @@
   font-style: italic;
 }
 
+
+/* ── US-80: the suggested list ── */
+/* The list's rows sit on the section card's own edge: no second card inside it. */
+.section-card .supplement-list.suggestion-card--calm,
+.section-card .supplement-list.suggestion-card--calm:hover { padding: 0; border-radius: 0; box-shadow: none; background: none; }
+/* Each row's first child is its hidden title, so the first row's divider goes here, not by the card's own rule. */
+.supplement-list > .mh-card:first-child > .suggestion-subsection { border-top: 0; }
+/* A row: its tick, then the card's title button. The tick's 44px target is centred on the title's first line. */
+.supplement-list .suggestion-title--lead { display: flex; align-items: flex-start; gap: 8px; }
+.supplement-list .suggestion-title--lead .suggestion-head { flex: 1; min-width: 0; }
+.supplement-tick-target { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -1px 0 0 -11px; cursor: pointer; }
+.health-tool .supplement-tick {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 1.5px solid #8a939c;
+  border-radius: 6px;
+  background: #fff center / 16px 16px no-repeat;
+  cursor: pointer;
+}
+.health-tool .supplement-tick:checked {
+  border-color: var(--color-brand-text);
+  background-color: var(--color-brand-text);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.health-tool .supplement-tick:focus-visible { outline: 2px solid var(--color-brand-text); outline-offset: 2px; }
+.suggestion-card--calm .suggestion-head-text { flex: 1; }
+.suggestion-card--calm .suggestion-line {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+}
+/* A ticked row's dose starts under its title, past the tick; what a row opens takes the card's full width. */
+.supplement-ticked { padding: 0 0 8px 41px; }
+/* An open row's title row stays at the top of the screen while its card scrolls by, under the theme's sticky header
+   (--supplement-stick, measured as it opens), so its chevron closes the card from anywhere in it. Opaque, a hairline
+   under it while open. A closed row's box is its title alone, so it never sticks; the nested rows never do. */
+.supplement-row-card > .suggestion-subsection > .suggestion-title { position: sticky; top: var(--supplement-stick, 0px); z-index: 2; background: #fff; }
+.supplement-row-card > .suggestion-subsection > .suggestion-title:has(> .suggestion-head[aria-expanded="true"]) { box-shadow: 0 1px 0 var(--bt-ink-100); margin-bottom: 10px; }
+.supplement-which { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--color-text-secondary); }
+.health-tool .supplement-which input { padding: 0 10px; }
+/* The "Not in the capsules" group: its label inside the same card, on a hairline, its rows under it (the iPhone too). */
+.supplement-list > .supplement-group-label { margin: 0; padding: 14px 0 2px; border-top: 1px solid var(--bt-ink-100); }
+.supplement-list > .supplement-group-label + .mh-card > .suggestion-subsection { border-top: 0; }
+/* A product's card: quiet type inside the row, never a banner; one 8px rhythm between its parts. */
+.supplement-product { font-size: 15px; line-height: 1.5; color: var(--color-text); }
+.supplement-product > * { margin: 0; }
+.supplement-product > * + * { margin-top: 8px; }
+.supplement-product-headline { font-weight: 600; }
+.supplement-product-subline,
+.supplement-product-note,
+.supplement-inside-note { color: var(--color-text-secondary); }
+.supplement-product-note,
+.supplement-inside-note { font-size: 13px; }
+.supplement-inside-note { margin: 0 0 10px; }
+.supplement-product-points { padding-left: 18px; }
+/* One gap between points whether a citation runs to one line or two: the citation's 44px tap box (tap-targets.css) is
+   all slack under a one-line label, so the list measures from the text and the slack overlaps the next gap. */
+.supplement-product-points li + li { margin-top: 8px; }
+.supplement-product-points .evidence-refs { margin-top: 2px; }
+.supplement-product-points .evidence-refs a { align-items: flex-start; min-height: 0; padding: 2px 0; }
+@media (pointer: coarse) {
+  .supplement-product-points .evidence-refs a { position: relative; }
+  .supplement-product-points .evidence-refs a::after { content: ''; position: absolute; inset: -10px 0; }
+}
+/* The link's 44px box holds its text centred: the parts around it pull in by its slack. */
+.supplement-product-link { display: inline-block; padding: 11px 0; font-weight: 600; color: var(--color-brand-text); text-decoration: none; }
+.supplement-product-link:hover { color: var(--color-brand-text-hover); text-decoration: underline; }
+.supplement-product > .supplement-product-link:first-child { margin-top: -10px; }
+.supplement-product > .supplement-product-link + * { margin-top: -6px; }
+/* The photo on the left in a fixed square on a white tile (the iPhone's too), the headline and sub-line beside it,
+   centred on each other (owner 2026-12-21: the photo in line with the text). Decorative (alt=""). */
+.supplement-product-head { display: flex; align-items: center; gap: 14px; }
+.supplement-product-head-text { flex: 1; min-width: 0; }
+.supplement-product-head-text > * { margin: 0; }
+.supplement-product-head-text > * + * { margin-top: 4px; }
+.supplement-product-photo { flex: none; box-sizing: border-box; width: 104px; aspect-ratio: 1 / 1; padding: 6px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--bt-ink-100); }
+.supplement-product-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* The control that adds a row that confirms in its card (the drink, US-80 AC24), under its warning. */
+.supplement-product-confirm { display: block; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--color-brand-text); border-radius: 22px; background: #fff; color: var(--color-brand-text); font: inherit; font-weight: 600; cursor: pointer; }
+.supplement-product-confirm:focus-visible { outline: 2px solid var(--color-brand-text); outline-offset: 2px; }
+/* What's inside: a nested list on a quiet inset, its rows smaller than the list's own. */
+.supplement-product > .supplement-inside-title { margin-top: 16px; font-size: 14px; font-weight: 600; }
+.supplement-product > .supplement-inside { margin-top: 6px; padding: 0 12px; border-radius: 10px; background: var(--bt-ink-50); }
+.supplement-list .supplement-inside .suggestion-title { font-size: 15px; font-weight: 500; }
+.supplement-list .supplement-inside > .suggestion-subsection:first-child { border-top: 0; }
+.supplement-list .supplement-inside .supplement-inside-plain { padding: 10px 0; }

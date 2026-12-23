@@ -1,12 +1,3 @@
-/**
- * US-33 — the command-line guide, run as written.
- *
- * `docs/guides/command-line.md` tells a reader to type these commands, in this
- * order, against the sample record. This runs them as real subprocesses, so
- * argv parsing and exit codes are covered, and then asserts the guide still
- * contains every command string it ran. Rename a flag and this fails, rather
- * than leaving a published page telling people to type something gone.
- */
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -24,18 +15,11 @@ import { REPO_ROOT, localCommand } from './test-helpers';
 const GUIDE = readFileSync(join(REPO_ROOT, 'docs/guides/command-line.md'), 'utf8');
 const SAMPLE = join(REPO_ROOT, 'docs/examples/health-roadmap.sample.json');
 
-/** The path the guide uses; the run swaps in a temp copy of the sample. */
 const GUIDE_PATH = '~/health-roadmap.json';
 
-/**
- * Run one command exactly as the guide writes it, and pin that the guide still
- * says so. It is spawned, not imported, so argv parsing and the exit code are
- * what the reader would get.
- */
 function guideRun(command: string, record: string, htmlOut: string) {
   expect(GUIDE, `guide no longer contains: ${command}`).toContain(command);
-  // The guide says `npx tsx …`; the run uses the repo-local tsx instead, so no
-  // spawn here reaches npm's network or its shared npx cache.
+  // Uses repo-local tsx so spawns never hit npm's network or shared npx cache.
   const [bin, args] = localCommand(
     command.replace(GUIDE_PATH, record).replace('~/plan.html', htmlOut).split(' '));
   const result = spawnSync(bin, args, { cwd: REPO_ROOT, encoding: 'utf8' });
@@ -68,7 +52,6 @@ describe('US-33 AC1/AC2 — the guide runs as written', () => {
     expect(add.code).toBe(0);
     expect(add.stdout).toMatch(/^Added weight 67\.8 kg on 2026-08-25 — new row \S+/);
 
-    // The one step the guide documents as a refusal, and the correction after it.
     const clash = guideRun(
       `npx tsx tools/edit-record.ts add ${GUIDE_PATH} --metric ldl --value 3.1 --date 2026-05-12`, record, html);
     expect(clash.code).toBe(1);
@@ -85,15 +68,12 @@ describe('US-33 AC1/AC2 — the guide runs as written', () => {
     expect(lab.code).toBe(0);
     expect(lab.stdout).toContain('Added tsh 2.4 mIU/L on 2026-08-25');
 
-    // The correction appended; it never edited the row it superseded.
     const file: RoadmapFile = JSON.parse(readFileSync(record, 'utf8'));
-    // LDL is a core row in labValues (US-66 AC1).
     const old = file.labValues.find((l) => l.id === 'sample-ldl-2026-05-12')!;
     const now = file.labValues.find((l) => l.correctsId === 'sample-ldl-2026-05-12')!;
     expect(old).toMatchObject({ core: true, status: 'entered-in-error', value: 3.6 });
     expect(now).toMatchObject({ core: true, metricName: 'ldl', status: 'active', value: 3.1, recordedAt: '2026-05-12' });
 
-    // AC8 as the guide states it: a .bak sibling per write, the newest 3 kept.
     expect(readdirSync(dir).filter((n) => n.includes('.bak-')).length).toBe(3);
     expect(GUIDE).toContain('health-roadmap.json.bak-');
 
@@ -116,10 +96,7 @@ describe('US-33 AC3 — the sample is a record the app can read', () => {
     expect(latest.medications.map((m) => m.medicationKey)).toContain('statin');
   });
 
-  // The sample keeps its blood tests in `measurements` on purpose: it is the
-  // old-shape input the iPhone parity fixtures and the US-66 AC7 golden start
-  // from. Migrate moves them, adds the empty screening history every record holds (US-77), and changes nothing
-  // else (US-66 AC2).
+  // Keep blood tests in measurements. iPhone parity and golden fixtures start from this old shape.
   it('passes through migrateFile with only its blood tests moved and the version stamped 3 (US-66 AC15)', () => {
     const ctx = { deviceId: 'us33_test', now: '2026-09-02T00:00:00Z' };
     const migrated = migrateFile(JSON.parse(JSON.stringify(sample)), ctx);

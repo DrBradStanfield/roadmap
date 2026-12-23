@@ -1,16 +1,9 @@
-/**
- * The plan pipeline: a record file becomes Brad's protocol (US-30, US-32).
- *
- * Lifted out of `tools/get-plan.ts` so the CLI and the MCP tool layer compute
- * ONE plan and cannot drift. Everything here is pure: no `fs`, no argv, no
- * terminal. The CLI keeps reading the file and rendering text and HTML;
- * `renderJson` is the agent-facing shape, and both surfaces return it.
- */
 import { currentValueRows } from './blood-tests';
 import { missingPlanInputs } from './calculations';
 import { FIELD_UNITS, METRIC_LABELS, METRIC_TO_FIELD, type ApiMeasurement } from './mappings';
 import { cmpStr, localDay } from './merge';
 import { planFromInputs } from './plan-from-inputs';
+import { savedDoseMg } from './chat-edit-dose';
 import { derivePlanInputs, derivePlanLabs, excludedFields, type PlanInputs, type PlanLab } from './plan-inputs';
 import type { PlanBasis } from './plan-basis';
 import { refLineFor } from './reference-hints';
@@ -26,26 +19,11 @@ import { UNIT_DEFS, type MetricType, type UnitSystem } from './units';
 import { formatGradedReading, formatGradedValue, getDisplayLabel } from './units-display';
 import { getValidationErrors } from './validation';
 
-// A record's plan inputs and its lab eGFR live in their own file, so a caller can derive them without the plan
-// engine; their importers read them here too.
 export { derivePlanInputs, labEgfrFrom, labEgfrOf, planInputsFrom, withLabEgfr, type LabEgfr, type PlanLab } from './plan-inputs';
 
-/**
- * Whether the repository is public, so agent-facing text may link to it.
- * GitHub flagged the account on 2026-09-18 and the repository answered 404 to
- * everyone but its owner; the flag lifted and the repository was public again
- * on 2026-10-12. It stays a kill switch: if the repository goes dark again,
- * set this false and every agent surface stops naming a URL a reviewer would
- * meet as a 404 (US-32 AC39). Both settings are tested.
- */
+/** Kill switch: set false if the repo 404s so agent surfaces stop naming repo URLs. */
 export const REPO_PUBLIC = true;
 
-/**
- * What a model presenting this plan must not do: sand the hedging off a
- * suggestion, or show it without the citation it rests on; for a known minor,
- * grade their values or suggest medicines (US-07 AC6). It is stated in the
- * payload because the payload is all a remote model gets (US-32).
- */
 export const PLAN_INSTRUCTION =
   'Present this plan in your own words if you like, but keep it faithful: each suggestion’s hedged wording ' +
   '("may support", "evidence suggests") is calibrated — never upgrade it into a recommendation — and every ' +
@@ -57,7 +35,7 @@ export const PLAN_INSTRUCTION =
   'limit, not the number: say it as printed, never as an exact value, and when `inputs.limits` marks it `graded: false` ' +
   'the plan could not grade it against its cutoff.';
 
-/** A failure the user can act on: one plain line plus a hint, never a stack. */
+/** Show one plain line plus a hint, never a stack. */
 export class PlanError extends Error {
   constructor(message: string, readonly hint: string) {
     super(message);
@@ -65,41 +43,31 @@ export class PlanError extends Error {
   }
 }
 
-// The print-safe helpers live in their own file, so a writer can use them without the plan engine.
 export { oneLine, printable } from './one-line';
 
 export interface Plan extends PlanInputs {
   generatedAt: string;
-  /** The user's local calendar day at `generatedAt` — the plan's ONE "today". */
+  /** The user’s local calendar day at generatedAt. */
   today: string;
   results: HealthResults;
   due: ReminderScheduleItem[];
   labs: PlanLab[];
-  /** Input fields dropped as out of range — displayed, never fed to the plan. */
+  /** Fields displayed but never fed to the plan. */
   excluded: string[];
-  /** The blood pressure is in `excluded` because the day's pair is the wrong way up (US-02 AC8), not out of range. */
+  /** Blood pressure was excluded because the day’s pair is the wrong way up. */
   pressureOrder?: boolean;
 }
 
-/** Why a row the plan left out was left out, when it is not out of range (US-02 AC8). */
 export const PRESSURE_EXCLUDED = 'the top number is not above the bottom one, so the plan ignores this day’s blood pressure';
 
-/**
- * The whole plan. Invalid fields are stripped before calculating (the widget
- * does the same), so one bad number costs its own suggestion, not the report.
- * `unitOverrides`: per-metric display units, the web's per-field toggles (US-05), so a
- * target reads in the unit the person chose for that test; absent, `unitSystem` throughout.
- * From inputs on, the web page's own steps (planFromInputs, US-30 AC10).
- */
 export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): Plan {
   return planAndBasis(file, now, unitOverrides).plan;
 }
 
-/** computePlan's plan, and the basis the form reads that its planFromInputs computed (US-30 AC11): the iPhone
- *  engine's questions read it, so it is not computed twice. The basis stays out of the Plan, whose JSON is the bridge's. */
+/** The basis stays out of the Plan JSON the bridge reads. */
 export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
-  const derived = derivePlanInputs(file, now);
-  // `needsSex` says what a missing sex costs. US-06 AC14: the prostate cards read the newest usable saved PSA; `screenings` stays the record's answers.
+  const derived = derivePlanInputs(file, savedDoseMg, now);
+  // Prostate cards read the newest usable saved PSA. Keep the record’s answers in `screenings`.
   const plan = planFromInputs({
     inputs: derived.inputs, unitSystem: derived.unitSystem, medications: derived.medications, screenings: derived.screenings,
     psaRows: currentValueRows(file) as ApiMeasurement[], unitOverrides, now,
@@ -126,33 +94,23 @@ export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?
   } };
 }
 
-// ---------------------------------------------------------------------------
-// Shared shaping — the rows every renderer prints
-// ---------------------------------------------------------------------------
 
-/** A printed row: current value or lab. `excluded` marks a value the plan ignored; `excludedReason` says why when it is not out of range.
- *  `comparator` marks a lab limit, whose `value` already prints its symbol; `notGraded` says the plan could not grade it (US-12 AC20). */
+/** excludedReason explains exclusions other than range errors.
+ * A lab limit’s value may already include its comparator. */
 export type DisplayRow = { id: string; label: string; value: unknown; unit: string; date: string; excluded?: boolean; excludedReason?: string; comparator?: Comparator; notGraded?: string };
 
-/** A display row's value as printed: a lab limit with its symbol ("> 45"), whichever list it came from (US-12 AC20). */
 export function shownValue(row: DisplayRow): string {
   return typeof row.value === 'number' && row.comparator ? withComparator(String(row.value), row.comparator) : String(row.value);
 }
 
-/**
- * Current values as displayed: row id, label, converted value, unit, clinical
- * date. The id is here because `correct --id` needs one and this is the only
- * place a reader is told to look for it.
- * A value the schema rejected is marked `excluded` — it is in the file, so it
- * is on the report, but the reader must not mistake it for a plan input.
- */
+/** Keep the row id here. This is where readers find it for correct --id. */
 export function currentValues(plan: Plan) {
   const excluded = new Set(plan.excluded);
   return plan.currentRows
     .filter((row) => row.metricType in UNIT_DEFS)
     .map((row) => {
       const metric = row.metricType as MetricType;
-      // A lipid with a "<X" line prints on the side the cards grade it (US-07 AC5), HbA1c and Lp(a) on the side of their grade lines (AC15).
+      // Keep lipids with a "<X" line, HbA1c and Lp(a) on the same side of the grade line as the cards.
       const line = refLineFor(metric);
       const limit = limitOf(plan.inputs, METRIC_TO_FIELD[row.metricType]);
       return {
@@ -183,11 +141,6 @@ export function dueSplit(plan: Plan): { overdue: ReminderScheduleItem[]; upcomin
   };
 }
 
-/**
- * US-07 AC8, US-32: what a plan without sex leaves out. `planPayload` lists it
- * as `profile.needsSex` when the record has no sex, so an agent knows these parts are
- * missing, not clear, and asks for sex rather than working them out itself.
- */
 export const NEEDS_SEX: readonly string[] = [
   'profile.idealBodyWeightKg and profile.proteinTargetG (null) and the protein-target suggestion',
   'profile.eGFR when it would be calculated from creatinine (a lab-printed eGFR still shows, but with a newer creatinine it opens no potassium advice)',
@@ -195,19 +148,17 @@ export const NEEDS_SEX: readonly string[] = [
   'the sex-specific screening suggestions and reminders: breast, cervical, prostate, endometrial and bone density',
 ];
 
-/** The inputs as an agent reads them: a field read from a limit holds the
- *  limit as printed ("> 1.5", SI), never the representative the plan graded
- *  it with; an ungraded one is there too. `limits` says which (US-12 AC20). */
+/** Show even ungraded limits as printed in SI, never as the representative used for grading. */
 function limitedInputs(inputs: Partial<HealthInputs>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...inputs };
   for (const [field, limit] of Object.entries(inputs.limits ?? {})) out[field] = limitSIText(field as LimitField, limit);
   return out;
 }
 
-/** The agent-facing shape. Field names are stable; add, never rename. */
+/** The agent-facing shape. Field names are stable. Add, never rename. */
 export function planPayload(plan: Plan) {
   const { overdue, upcoming } = dueSplit(plan);
-  // US-07 AC6: a known minor's raw values stay; the adult readings are null.
+  // A known minor’s raw values stay. Adult readings are null.
   const adult = plan.results.knownMinor ? null : plan.results;
   return {
     instruction: PLAN_INSTRUCTION,
@@ -223,11 +174,11 @@ export function planPayload(plan: Plan) {
       bmi: plan.results.bmi ?? null,
       bmiCategory: adult?.bmiCategory ?? null,
       waistToHeightRatio: plan.results.waistToHeightRatio ?? null,
-      // A lab eGFR printed as a limit is said as printed, never as the plan's representative (US-12 AC20).
+      // Show a lab eGFR limit as printed, never as the plan’s representative.
       eGFR: egfrAsPrinted(plan.inputs, adult) ?? null,
       idealBodyWeightKg: adult?.idealBodyWeight ?? null,
       proteinTargetG: adult?.proteinTarget ?? null,
-      // Inside `profile`, a free-form object, so tools/list stays frozen (US-35 AC13).
+      // Keep needsSex inside the free-form profile so tools/list stays frozen.
       needsSex: plan.inputs.sex ? [] : NEEDS_SEX,
     },
     inputs: limitedInputs(plan.inputs),
@@ -244,22 +195,18 @@ export function planPayload(plan: Plan) {
       title: s.title,
       description: s.description,
       ingredients: s.ingredients ?? [],
-      // No `link`: on the widget it is a product link (an affiliate short link,
-      // a brand's shop), and a plugin must not serve ads (US-32 AC39). Evidence
-      // lives in `references` and `guidelines`, never in `link`.
+      // Omit the product link. A plugin must never serve ads.
+      // Evidence lives in references and guidelines, never in link.
       reason: s.reason ?? null,
       guidelines: s.guidelines ?? [],
       references: s.references ?? [],
     })),
-    // `repo` makes the two paths resolvable: without it an assistant is holding
-    // file names it cannot open, so they go too while the repository 404s (AC39, AC41).
     source: REPO_PUBLIC
       ? { repo: REPO_URL, schema: SCHEMA_URL, tool: 'tools/get-plan.ts', docs: 'docs/agent-access.md' }
       : { repo: null, schema: null },
   };
 }
 
-/** The same shape, serialized — what a CLI prints and a tool puts in `content`. */
 export function renderJson(plan: Plan): string {
   return JSON.stringify(planPayload(plan), null, 2);
 }

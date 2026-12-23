@@ -1,8 +1,3 @@
-/**
- * US-09 AC59 (lead H410): the failures each log-off reader is pinned on. A reader stays quiet for a refusal whose
- * typed reason is `writes-stopped`, whatever its class, and reports anything else: a refusal for another reason, and
- * a log-off refusal SyncManager rewrapped after a write (outcome `may-have-landed`), as the class test did.
- */
 import { StorageError } from '@roadmap/health-core/adapter';
 import { WritesStoppedError } from '../lib/error-diagnostics';
 

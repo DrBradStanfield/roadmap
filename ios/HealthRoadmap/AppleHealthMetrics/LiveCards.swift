@@ -24,11 +24,6 @@ extension SleepStage {
     }
 }
 
-extension SectionTitle {
-    /// VO2 max and steps (AC6), in activity orange.
-    static func fitness() -> Self { Self(title: "Fitness", symbol: "figure.run", tint: .orange) }
-}
-
 /// The footer under the new cards (AC6, AC4; AC2 since Brad 2026-10-27).
 enum LiveFooter {
     static let shownOnly = "From Apple Health. Kept on this iPhone only, so the cards show at once: not in your record or on the website."
@@ -86,7 +81,7 @@ struct LiveCardsSection<Header: View, Footer: View>: View {
                     ForEach(shown) { metric in
                         if let card = live.cards[metric] {
                             Section {
-                                Button { open(metric) } label: { LiveCardView(metric: metric, card: card, now: live.now(), calendar: live.calendar, band: bands[metric]?.band(card.value)) }
+                                Button { open(metric) } label: { LiveCardView(metric: metric, card: card, now: live.now(), calendar: live.calendar, position: bands[metric]?.position(card.value)) }
                                     .tint(.primary)
                             }
                             .listSectionSpacing(.compact)
@@ -152,32 +147,43 @@ enum LiveShown: Equatable {
     }
 }
 
-/// One metric's card, drawn as a vital's (`CardShell`): the plain name, its day or time
-/// and a chevron on top; the value large with its trend in the metric's colour. VoiceOver
-/// reads it as one sentence (AC12).
 struct LiveCardView: View {
     let metric: LiveMetric
     let card: LiveCard
     let now: Date
     let calendar: Calendar
-    var band: Vo2MaxBand? = nil
+    let position: Vo2MaxBands.Position?
 
     var body: some View {
         let when = DayText.when(card.date, time: false, now: now, calendar: calendar)
-        CardShell(label: metric.label, when: when, trend: card.trend, tint: metric.tint) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                LiveValue(metric: metric, value: card.value)
-                if card.inBed { Text("in bed").font(.subheadline.weight(.medium)).foregroundStyle(.secondary) }
-                if let band { Text(band.label).font(.subheadline.weight(.medium)).foregroundStyle(.secondary) }
+        CardShell(label: metric.label, when: when) {
+            if let position {
+                VStack(alignment: .leading, spacing: 2) {
+                    CardValue(value: position.band.label, unit: "")
+                    Text("\(metric.text(card.value)) \(metric.unit)")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    LiveValue(metric: metric, value: card.value)
+                    if card.inBed { Text(AppleHealthDisplay.inBed).font(.subheadline.weight(.medium)).foregroundStyle(.secondary) }
+                }
+            }
+        } picture: { size in
+            if let position {
+                BandStack(position: position, tint: metric.tint).frame(width: 80, height: size.height)
+            } else {
+                Sparkline(points: card.trend, tint: metric.tint, size: size)
             }
         }
         .contentShape(Rectangle())
-        .accessibilityLabel(LiveCardView.spoken(metric, card: card, when: when, band: band))
+        .accessibilityLabel(LiveCardView.spoken(metric, card: card, when: when, band: position?.band))
     }
 
     /// "Resting Heart Rate, 58 beats per minute, Today."
     static func spoken(_ metric: LiveMetric, card: LiveCard, when: String, band: Vo2MaxBand? = nil) -> String {
-        let reading = metric == .sleep ? "\(metric.text(card.value)) \(card.inBed ? "in bed" : "asleep")" : "\(metric.text(card.value)) \(metric.spokenUnit)"
+        let reading = metric == .sleep ? "\(metric.text(card.value)) \(card.inBed ? AppleHealthDisplay.inBed : "asleep")" : "\(metric.text(card.value)) \(metric.spokenUnit)"
         return "\(metric.label), \(reading), \(when)\(band.map { ", \($0.label)" } ?? "")"
     }
 }
@@ -194,6 +200,31 @@ struct LiveValue: View {
             }
         } else {
             CardValue(value: metric.text(value), unit: metric.unit)
+        }
+    }
+}
+
+private struct BandStack: View {
+    let position: Vo2MaxBands.Position
+    let tint: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let radius: CGFloat = 5
+            let gap: CGFloat = 2
+            let step = (size.height - 2 * radius + gap) / CGFloat(position.count)
+            let height = step - gap
+            let bottom = size.height - radius
+            for index in 0..<position.count {
+                let y = bottom - CGFloat(index) * step - height
+                let bar = CGRect(x: 0, y: y, width: size.width, height: height)
+                let color = index == position.index ? tint.opacity(AppleHealthDisplay.currentBandOpacity) : Color.gray.opacity(AppleHealthDisplay.otherBandOpacity)
+                context.fill(Path(roundedRect: bar, cornerRadius: height / 2), with: .color(color))
+            }
+            let y = bottom - CGFloat(position.index) * step - CGFloat(position.fraction) * height
+            let dot = CGRect(x: size.width / 2 - radius, y: y - radius, width: radius * 2, height: radius * 2)
+            context.fill(Path(ellipseIn: dot), with: .color(Color(.secondarySystemGroupedBackground)))
+            context.fill(Path(ellipseIn: dot.insetBy(dx: 1.5, dy: 1.5)), with: .color(tint))
         }
     }
 }

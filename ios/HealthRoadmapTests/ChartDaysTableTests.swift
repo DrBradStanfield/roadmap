@@ -2,19 +2,10 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC17 and US-62 AC8 (the US-25 AC43 pattern): the phone's range picker (`ChartRange`) and printed days
-/// (`DayText`) answer every row of the table health-core states the rule in
-/// (packages/health-core/src/__fixtures__/chart-days-cases.json, made by chart-days-cases.test.ts from
-/// chart-days.ts, the web's day printing, and copied here by ios/scripts/build-engine.mjs). An unknown range fails, and so do row counts
-/// and a table hash other than the ones checked here, so a changed table never passes unread;
-/// chart-days-cases.test.ts checks the same hash in CI. Every zone and language is the row's, so the answer is
-/// the same whatever zone the test runs in (run it in UTC and in Pacific/Auckland). A `when` of null is the
-/// short date, checked against `DayText.short` in the test's language.
+/// A null `when` means the short date in the test's language.
 final class ChartDaysTableTests: XCTestCase {
-    /// Rows of each section this replay was checked against; a table with more or fewer fails.
     private let checkedCounts = ["days": 27, "localDays": 20, "whens": 50, "ranges": 4, "starts": 32, "openings": 11]
-    /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
-    /// check the Swift against each changed row, then update this pin.
+    /// chart-days-cases.test.ts checks this hash in CI.
     static let tableSHA256 = "8b7e4ace01c3e87c61b6e36a1d0055de199135edbe24b12cc8f361ef1c44f0f4"
 
     private struct Table: Decodable {

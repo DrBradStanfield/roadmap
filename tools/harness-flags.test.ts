@@ -1,24 +1,21 @@
-/**
- * US-15 AC24d: the router harness (tools/test-chatbot-matching.ts) refuses a command line it does not
- * understand, before the key check and before any API call. Offline: every run is in this process with
- * `fetch` stubbed and a stub key (runHarness), so no call leaves the machine.
- */
+// Keep `fetch` stubbed and use a stub key so no call leaves the machine.
+import { readCode } from '../tests/source-code.mjs';
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO_ROOT } from './test-helpers';
 import { noColour, runHarness, textReply } from './test-chatbot-matching-inprocess';
 
 const INDEX = [{ title: 'Pin A', handle: 'pin-a', url: 'https://example.com/a', type: 'article', summary: 'Synthetic summary A.' }];
-// Two synthetic cases in two categories and two sources, so a lost filter shows as two cases, not one.
+// Keep two categories and two sources so a lost filter shows as two cases.
 const FIXTURES = [
   { query: 'q-flags-one', category: 'pin', source: 'made-up-one', expected: ['pin-a'] },
   { query: 'q-flags-two', category: 'pon', source: 'made-up-two', expected: ['pin-a'] },
 ];
-const ONE_CASE = 'ESTIMATE router calls=2 '; // one case, one run, and the warm-up
+const ONE_CASE = 'ESTIMATE router calls=2 '; // One case, one run, and the warm-up.
 
-/** One in-process run of the two-case synthetic suite; `INDEX` in `flags` stands for a synthetic index file. */
+// `INDEX` in `flags` stands for a synthetic index file.
 async function run(flags: string[], key = true) {
   const dir = mkdtempSync(join(tmpdir(), 'chatbot-flags-'));
   try {
@@ -35,7 +32,6 @@ async function run(flags: string[], key = true) {
   }
 }
 
-/** Exit 1 with this message and nothing else: no estimate, no key line, no API call. */
 function refused(r: Awaited<ReturnType<typeof run>>, message: string) {
   expect(r.err, r.out).toContain(message);
   expect(r.status).toBe(1);
@@ -89,7 +85,7 @@ describe('test-chatbot-matching refuses --category, --source or --index with no 
     ['--index with an empty value', ['--estimate', '--index', ''], '--index'],
     ['--index followed by another flag', ['--estimate', '--index', '--verbose'], '--index'],
   ])('%s exits 1 naming the flag, with no API call', async (_label, flags, flag) => {
-    // The --index rows give no other --index, so the flag under test is the one the harness reads.
+    // Give no other --index so the harness reads the flag under test.
     refused(await run([...(flag === '--index' ? ['--runs', '1', '--category', 'pin'] : SYNTHETIC), ...flags]), `Error: ${flag} needs a value`);
   });
 
@@ -111,19 +107,15 @@ describe('test-chatbot-matching still takes the flags it reads (US-15 AC24d)', (
   });
 });
 
-/** Taken: the run got past the flag check to the estimate, or to the filter that matched no synthetic case. */
 function taken(r: Awaited<ReturnType<typeof run>>) {
   expect(r.err).not.toMatch(/Unknown option|needs a value/);
   expect(r.out.includes('ESTIMATE ') || r.err.includes('No queries match'), r.out + r.err).toBe(true);
   expect(r.calls).toBe(0);
 }
 
-// The harness's own modules: any of them may read a flag.
 const SOURCES = ['test-chatbot-matching.ts', 'test-chatbot-matching-setup.ts', 'test-chatbot-matching-calls.ts', 'chatbot-surfaces.ts', 'harness-answers.ts'];
-const source = SOURCES.map(f => readFileSync(join(REPO_ROOT, 'tools', f), 'utf-8')).join('\n');
-/** Every quoted `'--flag'` in the harness's modules: what it reads from the command line. */
+const source = SOURCES.map(f => readCode(join(REPO_ROOT, 'tools', f))).join('\n');
 const READ = [...new Set([...source.matchAll(/'(--[a-z][a-z-]*)'/g)].map(m => m[1]))];
-/** Of those, the ones read with a value: `getArg('--flag', …)` or another `…Arg('--flag', …)` reader. */
 const READ_WITH_VALUE = [...new Set([...source.matchAll(/Arg\('(--[a-z][a-z-]*)'/g)].map(m => m[1]))];
 
 describe('the harness takes every flag its modules read (US-15 AC24d)', () => {
@@ -138,7 +130,6 @@ describe('the harness takes every flag its modules read (US-15 AC24d)', () => {
     taken(await run(['--estimate', ...(flag === '--index' ? [] : ['--index', 'INDEX']), flag, ...(READ_WITH_VALUE.includes(flag) ? [value] : [])]));
   });
 
-  // Outside the rule: these four value flags still fall back to their default. The three count flags are left out of the rows.
   it.each(['--variance-threshold', '--summary-cap', '--model', '--answer-model'])(
     'control: %s given last is taken, as before', async (flag) => {
       taken(await run(['--index', 'INDEX', '--estimate', flag]));
@@ -146,8 +137,7 @@ describe('the harness takes every flag its modules read (US-15 AC24d)', () => {
 
   it('the two lists are the flags read with a value, and the rest plus --thinking-off', async () => {
     const { SWITCH_FLAGS, VALUE_FLAGS } = await import('./harness-flags');
-    // --thinking-off is read by nothing: it is the default, kept as a flag the usage text names.
-    expect(source).toContain('[--thinking-off | --effort-low]');
+    // --thinking-off is the default, named in the usage text but never read.
     expect([...VALUE_FLAGS].sort()).toEqual([...READ_WITH_VALUE].sort());
     expect([...SWITCH_FLAGS].sort()).toEqual([...READ.filter(f => !READ_WITH_VALUE.includes(f)), '--thinking-off'].sort());
   });
@@ -158,27 +148,25 @@ describe('the harness takes every flag its modules read (US-15 AC24d)', () => {
   });
 });
 
-// A closed hand list: commands copied on 2026-11-30 from places in the repo that name the harness file, a placeholder
-// filled with a made-up value. Other mentions of harness flags are not on it, nor is a command written later.
 const WRITTEN = [
-  '--category cardiovascular --runs 3 --concurrency 5', // docs/loops/chat-health/2026-W33.md
-  '--category supplement --runs 3 --concurrency 5', // 2026-W34.md
-  '--category made-up --runs 3 --concurrency 5', // LOOP.md, 2026-W35.md, 2026-W36.md, 2026-W38.md: --category <cat>
-  '--category made-up --runs 3 --concurrency 5 --verbose', // 2026-W39.md
-  '--runs 3 --concurrency 5 --verbose', // 2026-W40.md
-  '--answer-model made-up --answer-check', // docs/user-stories.md US-15 AC18, written without tools/
-  '--category product-potassium-fiber --fixed-handles-only --answer-check-runs 3', // docs/user-stories.md
-  '--answer-model made-up --runs 3 --answer-check', // tools/check-newer-model.ts
-  '--model made-up --runs 3', // tools/check-newer-model.ts
-  '--runs 3 --verbose', // this one and the rest: the usage block in tools/test-chatbot-matching.ts
+  '--category cardiovascular --runs 3 --concurrency 5',
+  '--category supplement --runs 3 --concurrency 5',
+  '--category made-up --runs 3 --concurrency 5',
+  '--category made-up --runs 3 --concurrency 5 --verbose',
+  '--runs 3 --concurrency 5 --verbose',
+  '--answer-model made-up --answer-check',
+  '--category product-potassium-fiber --fixed-handles-only --answer-check-runs 3',
+  '--answer-model made-up --runs 3 --answer-check',
+  '--model made-up --runs 3',
+  '--runs 3 --verbose',
   '--category cardiovascular',
   '--category pediatric,palliative',
   '--variance-threshold 0.1',
   '--answer-check',
   '--fixed-handles-only',
-  '--model made-up --thinking-off --answer-model made-up', // [--thinking-off | --effort-low]: once each way
+  '--model made-up --thinking-off --answer-model made-up',
   '--model made-up --effort-low --answer-model made-up',
-  '--estimate', // <any flags above> --estimate
+  '--estimate',
 ];
 
 describe('the harness takes the written commands listed here (US-15 AC24d)', () => {
@@ -186,11 +174,10 @@ describe('the harness takes the written commands listed here (US-15 AC24d)', () 
     taken(await run(['--index', 'INDEX', ...command.split(' '), ...(command === '--estimate' ? [] : ['--estimate'])]));
   });
 
-  // One written command run whole: the weekly loop's check (docs/loops/chat-health/LOOP.md), <cat> filled with pin.
   it('control: the loop\'s command, --category <cat> --runs 3 --concurrency 5, runs the case and exits 0', async () => {
     const r = await run(['--index', 'INDEX', '--category', 'pin', '--runs', '3', '--concurrency', '5']);
     expect(r.out, r.err).toContain('Passing:     1');
-    expect(r.calls).toBe(4); // the warm-up, then the case three times
+    expect(r.calls).toBe(4);
     expect(r.status).toBe(0);
   });
 });

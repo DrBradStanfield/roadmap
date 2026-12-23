@@ -1,4 +1,5 @@
 // US-12 AC20. Synthetic records through the same three calls as the Swift replay.
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -72,7 +73,7 @@ it('US-12 AC20 — shared cases for the Swift replay', async () => {
 });
 
 it('US-12 AC20 — Swift pins the shared table', () => {
-  const swift = readFileSync(join(__dirname, '../HealthRoadmapTests/LimitValuesTableTests.swift'), 'utf8');
+  const swift = readCode(join(__dirname, '../HealthRoadmapTests/LimitValuesTableTests.swift'));
   const hash = createHash('sha256').update(readFileSync(table)).digest('hex');
   expect(/static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1]).toBe(hash);
 });

@@ -1,25 +1,21 @@
 import Foundation
 
-/// The kinds of Apple Health data the app reads and writes (ios/architecture.md D6).
 /// Blood pressure is one reading in Health (a correlation) and two rows in the record.
 enum HealthKind: String, CaseIterable, Sendable {
     case weight, height, waist, bloodPressure
 }
 
-/// One reading handed to the engine (`DeviceSample` in packages/health-core/src/device-import.ts),
-/// its shape generated from ios/engine/contract.ts (Engine/Generated/EngineContract.swift).
-/// Swift does no clinical work on it: the engine decides whether it lands. `externalId`: the
-/// HealthKit sample UUID, so a reading is taken once. `metricType`: weight, waist, systolic_bp,
-/// diastolic_bp or height. `value`: SI (kg, cm, mmHg). `measuredAt`: the instant in the zone it
-/// was taken in, with that zone's offset, Gregorian (`2026-10-21T08:30:00+13:00`); its date is
-/// the record's slot, the day the person lived. `pairId`: shared by the two halves of one blood
-/// pressure (the correlation's UUID), which land together.
+/// Use the HealthKit sample UUID as externalId so a reading is taken once.
+/// Values are in kg, cm or mmHg.
 extension HealthSample {
     init(id: UUID, metric: String, value: Double, at date: Date, timeZone: TimeZone = .current, pairId: UUID? = nil) {
         externalId = id.uuidString
+        // metricType must be weight, waist, systolic_bp, diastolic_bp or height.
         metricType = metric
         self.value = value
+        // Both halves of a blood pressure reading share the correlation's UUID and land together.
         self.pairId = pairId?.uuidString
+        // Use the zone where the reading was taken. Its Gregorian date sets the record's slot.
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let p = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
@@ -31,7 +27,6 @@ extension HealthSample {
     }
 }
 
-/// One value the engine says to write to Apple Health (`DeviceWrite` in device-export.ts).
 /// Corrections share a syncId. The write time in milliseconds is the version.
 extension HealthWrite {
     var kind: HealthKind? {
@@ -41,27 +36,23 @@ extension HealthWrite {
         return nil
     }
 
-    /// A typed value has a day, not a time: Health gets noon of that day in the phone's
-    /// zone, the moment least likely to fall on another day in Health's own views, or
-    /// now if noon today has not come yet (a sample in the future may be refused).
+    /// Local noon is least likely to fall on another day in Health's views.
+    /// Health may refuse a sample in the future.
     func date(timeZone: TimeZone = .current, now: Date = .now) -> Date? {
         DayText.noon(day, timeZone: timeZone).map { min($0, now) }
     }
 }
 
-/// New readings of one kind since an anchor, and the anchor to keep once they are saved.
+/// Keep the anchor only once the readings are saved.
 struct HealthBatch: Sendable {
     let samples: [HealthSample]
     let anchor: Data?
 }
 
-// `HealthRecord`, one clinical resource from Health Records handed to the engine as it came (US-72), is
-// generated (Engine/Generated/EngineContract.swift). Swift parses nothing (D2): the engine reads the
-// FHIR JSON and decides whether it lands. `sourceId`: the HealthKit source, the institution's account,
-// the FHIR endpoint the resource's id is unique within (HKFHIRResource.identifier); `resourceType`:
-// `Observation` for a lab result; `fhirVersion`: "1.0.2" (DSTU2) or "4.0.1" (R4); `json`: the resource.
+// HealthRecord.sourceId identifies the FHIR endpoint within which the resource ID is unique.
+// Lab results use Observation. FHIR versions are 1.0.2 (DSTU2) or 4.0.1 (R4).
 
-/// Clinical records since an anchor, and the anchor to keep once they are saved.
+/// Keep the anchor only once the clinical records are saved.
 struct HealthRecordBatch: Sendable {
     let records: [HealthRecord]
     let anchor: Data?
@@ -75,12 +66,10 @@ extension HealthRecordBatch {
     }
 }
 
-/// What the engine made of one batch of lab results (the `healthRecords` edit's answer), its
-/// shape generated (Engine/Generated/EngineContract.swift). Counts only: they never leave the
-/// phone, not even to Clarity (D9).
+/// Counts never leave the phone, even for Clarity.
 extension HealthRecordCounts {
-    /// AC13 counts import events even if a later version retires the row in this batch.
+    /// Counts import events even if a later version retires the row in this batch.
     var landed: Bool { added + corrected > 0 }
-    /// At least one result was skipped for a bad date (AC18); an engine before it sends no count.
+    /// At least one result was skipped for a bad date.
     var skippedUndated: Bool { (undated ?? 0) > 0 }
 }

@@ -1,25 +1,21 @@
 import Foundation
 
 extension LabFileReader {
-    /// One file to judge: its name as read and its size.
     struct UploadFile: Encodable, Hashable, Sendable {
         let name: String
         let bytes: Int
     }
 
-    /// health-core's FileVerdict (upload-rules.ts).
     typealias Verdict = UploadVerdict
 
-    /// The reader's limits and kinds, from the engine's answer (US-52 AC19): pages per PDF, characters
-    /// per text page, a picture's long side, files per folder, and each kind a picked file is read as,
-    /// with its MIME type; and (US-52 AC24) the PDF page-text threshold, above which a page goes as text.
-    /// `today` is what an engine before these fields reads as, and today's engine sends.
+    /// `today` caps reader limits and supplies defaults for fields an older engine omits.
     struct Limits: Equatable, Sendable {
         let pdfPages: Int
         let textPageChars: Int
-        let photoPx: Int
-        let filesPerPick: Int
-        let fileTypes: [String: String]
+        let photoPx: Int // Long side in pixels.
+        let filesPerPick: Int // Files per folder.
+        let fileTypes: [String: String] // File kind to MIME type.
+        /// Above this, a PDF page goes as text.
         var textPageThreshold = textThreshold
         var pdfRenderScale = 1.5
         var pdfMaxRenderSide = 2000
@@ -33,33 +29,22 @@ extension LabFileReader {
         static let today = Limits(pdfPages: maxPages, textPageChars: maxTextChars, photoPx: 2000, filesPerPick: maxFolderFiles, fileTypes: mimeTypes)
     }
 
-    /// The rules a pick is read with (US-52 AC7): health-core's (upload-rules.ts), answered by the
-    /// optional door `uploadVerdictsJson` for exactly the files and ZIP members asked. The shared
-    /// upload runs only on an engine that has it (`runsSharedUpload`); an answer that cannot be read
-    /// keeps nothing (`none`), never a Swift copy of the rules (lead U14).
+    /// Ask for every file and ZIP member before checking it. Only those requested can be kept.
+    /// If uploadVerdictsJson is missing or unreadable, keep nothing. Never copy the rules into Swift.
     struct Rules: Sendable {
-        /// A file's verdict by its name and size.
         let file: @Sendable (_ name: String, _ bytes: Int) -> Verdict
-        /// A ZIP member's verdict by its path.
         let member: @Sendable (_ path: String) -> Verdict
-        /// A ZIP's caps: one member once inflated, members kept, bytes kept in all.
+        /// ZIP caps: inflated bytes per member, members kept, total bytes kept.
         let maxMemberBytes: Int
         let maxMembers: Int
         let maxTotalBytes: Int
-        /// The reader's other limits and kinds (US-52 AC19).
         let limits: Limits
 
-        /// Keeps nothing: every file unsupported, every member hidden, no room in a ZIP. Its limits are
-        /// today's, so a folder's walk with a failed door still lists its reports, never "no reports".
+        /// Keep today's limits so a folder walk still lists reports when the engine call fails.
         static let none = Rules(file: { _, _ in .unsupported }, member: { _ in .hidden }, maxMemberBytes: 0, maxMembers: 0, maxTotalBytes: 0)
 
-        /// The engine's answer to `files` and `members`, or `none` when there is none, it cannot be
-        /// read, or a limit in it is not above 0 and at most the app's own ceiling. Names are matched
-        /// by their Unicode scalars, as the engine reads them. Of the reader's other limits (US-52 AC19), one
-        /// the answer lacks reads as today's (an engine before it) and one it holds is kept within 1 and
-        /// today's; `fileTypes` lacking or empty reads as today's kinds, and keeps only kinds this build's
-        /// reader reads (`mimeTypes`), so a later engine's new kind is never collected. A file or member not asked keeps
-        /// nothing: never expected, since each read asks for what it then checks.
+        /// Match names by Unicode scalars as the engine reads them.
+        /// Keep only kinds this build reads so a later engine's new kind is never collected.
         init(answer: String?, files: [UploadFile], members: [String]) {
             guard let answer, let read = try? HealthEngine.readUploadVerdictsJson(answer),
                   read.files.count == files.count, read.zipMembers.count == members.count,
@@ -96,18 +81,14 @@ extension LabFileReader {
         }
     }
 
-    /// Asks the rules for one step of a read: the files it will check and a ZIP's member paths.
     typealias AskRules = @Sendable (_ files: [UploadFile], _ members: [String]) async -> Rules
 
-    /// A path's last component, after its last "/", by Unicode scalar as health-core reads it
-    /// (a combining mark never hides a "/" or a leading ".").
+    /// Uses Unicode scalars so a combining mark never hides "/" or a leading ".", matching health-core.
     static func lastComponent(_ path: String) -> Substring.UnicodeScalarView {
         let scalars = Substring(path).unicodeScalars
         return scalars.lastIndex(of: "/").map { scalars[scalars.index(after: $0)...] } ?? scalars
     }
 
-    /// A path's extension, lowercased, as health-core's extensionOf reads it: after the last
-    /// component's last ".", '' when there is none or it is the first scalar.
     static func pathExtension(_ path: String) -> String {
         let last = lastComponent(path)
         guard let dot = last.lastIndex(of: "."), dot != last.startIndex else { return "" }
@@ -116,8 +97,6 @@ extension LabFileReader {
 }
 
 extension HealthEngine {
-    /// health-core's upload rules for one step of a read (the optional door `uploadVerdictsJson`);
-    /// `none` from an engine without the door, or when the call fails.
     func uploadRules(files: [LabFileReader.UploadFile], members: [String]) -> LabFileReader.Rules {
         struct Request: Encodable { let files: [LabFileReader.UploadFile]; let zipMembers: [String] }
         let request = (try? JSONEncoder().encode(Request(files: files, zipMembers: members))).map { String(decoding: $0, as: UTF8.self) }

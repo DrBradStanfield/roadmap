@@ -1,8 +1,6 @@
-// Frontmatter on the knowledge-base .md files (docs/blog, docs/guideline):
-// one `key: value` per line, JSON arrays on one line. Sentry-free,
-// so scripts and tsx tools can import it.
+// Keep Sentry-free so scripts and tsx tools can import this module.
 
-/** The frontmatter keys, quotes stripped and one-line JSON arrays parsed. Null with no block. */
+// One `key: value` per line. Keep JSON arrays on one line.
 export function parseFrontmatter(content: string): Record<string, unknown> | null {
   const match = content.match(/^---\n([\s\S]*?)\n---/);
   if (!match) return null;
@@ -14,13 +12,11 @@ export function parseFrontmatter(content: string): Record<string, unknown> | nul
     const [, key, rawValue] = kv;
     let value: string | unknown[] = rawValue.trim();
 
-    // Strip surrounding quotes
     if ((value.startsWith('"') && value.endsWith('"')) ||
         (value.startsWith("'") && value.endsWith("'"))) {
       value = value.slice(1, -1);
     }
 
-    // Parse JSON arrays
     if (value.startsWith('[')) {
       try { value = JSON.parse(value); } catch {}
     }
@@ -30,7 +26,7 @@ export function parseFrontmatter(content: string): Record<string, unknown> | nul
   return fm;
 }
 
-/** The file without its frontmatter block: what the answer model reads (US-50 AC4). */
+// The answer model reads the file without its frontmatter.
 export function stripFrontmatter(content: string): string {
   return content.replace(/^---[\s\S]*?---\n\n?/, '');
 }

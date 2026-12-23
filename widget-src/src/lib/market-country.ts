@@ -1,11 +1,5 @@
-/**
- * US-61 AC5: the shopper's market country, from the tool root's `data-country`,
- * which the app block fills with Shopify's `localization.country.iso_code` (the
- * same signal /pages/my-supplements reads; `?country=US` forces it). Only a
- * two-letter code counts; anything else is no country. Never persisted: it is a
- * property of the page, not of the user. Read by `resolveMarketCountry` in
- * host-page.ts; same set/get pattern as assistant-config.ts.
- */
+// Shopify fills data-country from localization.country.iso_code. Only two letters count.
+// Never persist the market country. It belongs to the page.
 let marketCountry: string | null = null;
 
 export function setMarketCountry(country: string | null): void {
@@ -14,4 +8,16 @@ export function setMarketCountry(country: string | null): void {
 
 export function getMarketCountry(): string | null {
   return marketCountry;
+}
+
+// Shopify's health_roadmap.chat_surface sets data-surface for MicroVitamin's
+// brand or the doctor's store. The default is the doctor's.
+let pageSurface: 'doctor' | 'brand' = 'doctor';
+
+export function setPageSurface(surface: 'doctor' | 'brand'): void {
+  pageSurface = surface;
+}
+
+export function getPageSurface(): 'doctor' | 'brand' {
+  return pageSurface;
 }

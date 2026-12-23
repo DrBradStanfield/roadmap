@@ -2,7 +2,6 @@ import HealthKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-78 AC5, AC15–17, AC24. Real engine and phone file, synthetic provider records.
 @MainActor
 final class MedicationImportTests: XCTestCase {
     private typealias S = MedicationImport
@@ -147,7 +146,6 @@ final class MedicationImportTests: XCTestCase {
         XCTAssertEqual(try rows(sync.store), 0)
     }
 
-    /// A connection older than both clinical types asks for them in one sheet, never two in a row.
     func testForegroundAsksForBothClinicalTypesInOneRequest_US78_AC15() async throws {
         memory.connected = true
         memory.labResultsAsked = nil

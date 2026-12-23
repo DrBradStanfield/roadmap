@@ -1,8 +1,6 @@
 import XCTest
 
 extension XCTestCase {
-    /// Keeps a screenshot in the test result, for checking screens by eye (and the
-    /// App Store pictures, ios/scripts/app-store-shots.sh).
     func keepScreenshot(_ screenshot: XCUIScreenshot, named name: String) {
         let shot = XCTAttachment(screenshot: screenshot)
         shot.name = name
@@ -15,8 +13,7 @@ extension XCTestCase {
         keepScreenshot(app.screenshot(), named: name)
     }
 
-    /// Scrolls the screen until `element` can be tapped: up to 30 swipes, as the page is several
-    /// times longer at the largest text size.
+    /// Allow up to 30 swipes because the page is several times longer at the largest text size.
     @MainActor
     func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         _ = element.waitForExistence(timeout: 5)
@@ -25,7 +22,6 @@ extension XCTestCase {
     }
 }
 
-/// The fictional Apple Health client and sample record shared by the Health Records suites.
 class HealthRecordsTestCase: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 

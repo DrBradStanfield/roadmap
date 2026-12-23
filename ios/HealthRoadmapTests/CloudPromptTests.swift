@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-57 AC8, AC9: one prompt after the person's third save offers a backup to their own
-/// cloud. It shows once, whether they back up or dismiss it, never while a cloud is
-/// connected, and waits until the tour has ended (the third save ends it).
 final class CloudPromptTests: XCTestCase {
     private func prompt(_ defaults: UserDefaults = fresh()) -> CloudPrompt { CloudPrompt(defaults: defaults) }
 
@@ -26,9 +23,9 @@ final class CloudPromptTests: XCTestCase {
     }
 
     func testShowsOnceWhateverTheAnswer() {
-        // "Back up", "Not now" and a swipe all mark it shown the same way.
         let prompt = prompt()
         for _ in 0..<3 { prompt.saved() }
+        // Back up, Not now and a swipe must all mark the prompt shown.
         prompt.shown()
         XCTAssertFalse(prompt.isDue(connected: false))
         for _ in 0..<10 { prompt.saved() }
@@ -59,8 +56,6 @@ final class CloudPromptTests: XCTestCase {
         XCTAssertTrue(prompt.isDue(connected: false), "still due if the cloud is disconnected again")
     }
 
-    /// Review R2(b): the third own save ends a tour still running, so the tour can never
-    /// hold the prompt back.
     func testTheThirdSaveEndsTheTour() {
         let prompt = prompt()
         prompt.saved()
@@ -70,8 +65,6 @@ final class CloudPromptTests: XCTestCase {
         XCTAssertTrue(prompt.endsTour)
     }
 
-    /// Review R1 (adversary, Codex): onboarding's answers, the last one included, are saves
-    /// the engine counts, but not the person's own; only saves after it count.
     func testOnboardingsSavesNeverCount() {
         let prompt = prompt()
         prompt.ignoreSaves(upTo: 5)
@@ -83,7 +76,6 @@ final class CloudPromptTests: XCTestCase {
         XCTAssertEqual(prompt.saves, 3, "two saves seen at once count as two")
     }
 
-    /// A spent prompt needs no waiting (/simplify 12).
     func testSpentOnceShown() {
         let prompt = prompt()
         XCTAssertFalse(prompt.isSpent)

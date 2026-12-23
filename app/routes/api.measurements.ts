@@ -12,38 +12,18 @@ import { clientKey, type IpKey, type PlainKey } from '../lib/ip-key.server';
 import { createRateLimiter } from '../lib/rate-limiter';
 import { safeErrorFields } from '../lib/safe-error-fields.server';
 
-const checkGuestReportLimit = createRateLimiter<PlainKey>(5, 24 * 60 * 60_000, 30 * 60_000, { name: 'email capture per email' }); // 5/day per email
-// Per-IP as well as per-victim-email: the email limiter bounds harm to ONE
-// address but nothing stopped one client enrolling a whole address LIST
-// (N strangers' emails at rest + N sends from our domain). Best-effort — the
-// proxy's forwarded IP and a per-process Map — but it turns bulk abuse from
-// free into work (review 2026-08-14).
-const checkCaptureIpLimit = createRateLimiter<IpKey>(20, 60 * 60_000, 30 * 60_000, { name: 'email capture per IP' }); // 20/hour per IP
+const checkGuestReportLimit = createRateLimiter<PlainKey>(5, 24 * 60 * 60_000, 30 * 60_000, { name: 'email capture per email' });
+// A per-email limit alone lets one client enrol a whole address list.
+// The IP limit is best-effort with a forwarded IP and a per-process map.
+const checkCaptureIpLimit = createRateLimiter<IpKey>(20, 60 * 60_000, 30 * 60_000, { name: 'email capture per IP' });
 
-// ---------------------------------------------------------------------------
-// Klaviyo capture (local-first v2) — the "Get Your Personalized Plan" button.
-// The ONLY thing that crosses to the server is the email address: subscribe it
-// to the Klaviyo guest list, and (US-22) send the plan-ready email, which
-// carries no health data of any kind. NO report build — the PDF is still
-// generated client-side in the browser and remains the actual delivery.
-//
-// This is ALL that remains of the old /api/measurements endpoint. The v2 widget
-// is local-first (the user's data lives in their own cloud), so the legacy
-// per-user CRUD + guest-report-email paths were torn down at the 2026-06-12
-// production cutover.
-// ---------------------------------------------------------------------------
-// US-23 AC1: the capture MAY carry the client-computed reminder schedule —
-// labels validated against health-core's allow-list (never free text), length-
-// capped, categories closed. This is the constitution's entire permitted
-// server footprint: labels + due dates + the email. Optional so an old cached
-// widget bundle (email-only body) keeps working.
+// Only the email and optional reminder labels and due dates may cross to the server.
+// Allow-listed labels only, never free text. The PDF stays in the browser.
 const klaviyoCaptureSchema = z.object({
   email: z.email().max(254),
   schedule: scheduleSchema.optional(),
 });
 
-// US-22: the plan-ready send lives in email.server so the template and the
-// send stay together (and so the no-health-data test can target the builder).
 
 async function handleKlaviyoCapture(data: unknown, clientIp: IpKey) {
   try {
@@ -52,22 +32,14 @@ async function handleKlaviyoCapture(data: unknown, clientIp: IpKey) {
       return Response.json({ success: false, error: 'Invalid request data' }, { status: 400 });
     }
     const { email, schedule } = parsed.data;
-    // IP first: a request the IP limit refuses never reaches the email map, so it cannot
-    // push another address's used-up day out of that bounded map (S-22).
+    // Check IP first so refused requests cannot evict another address's limit.
     if (!checkCaptureIpLimit(clientIp) || !checkGuestReportLimit(emailLimiterKey(email))) {
       return Response.json({ success: false, error: 'Email limit reached. Try again tomorrow.' }, { status: 429 });
     }
-    // Email only: the address goes to the guest list and nothing else. Fire-and-
-    // forget so a Klaviyo hiccup never blocks the user's plan.
+    // Only the email goes to Klaviyo.
     subscribeToKlaviyo({ email }).catch(() => {});
 
-    // US-23 AC1: typed-lane reminder enrolment. AWAITED (unlike the sends)
-    // because the response reports `enrolled` — the client's reminder_optin
-    // event must count NEW enrolments, not attempts or refreshes — but a
-    // Supabase error degrades to enrolled:false rather than failing a capture
-    // whose PDF the user already has. enrolByEmail never rotates or returns an
-    // existing row's token, keeps cooldowns on a refresh, and tells us whether
-    // this address was new.
+    // Never rotate or return an existing token on refresh. Keep cooldowns.
     let enrolment: Enrolment | null = null;
     if (schedule?.length) {
       try {
@@ -77,37 +49,17 @@ async function handleKlaviyoCapture(data: unknown, clientIp: IpKey) {
       }
     }
 
-    // US-22 AC1/AC2 + US-23 AC8: the plan-ready email fires ONLY on a NEW
-    // enrolment — the one path that proves this address wasn't already known.
-    // Every other body shape reaching this line is an attacker or a stale
-    // cached bundle, and each was a bypass of the "one email per address ever"
-    // bound before 2026-08-14's review: a schedule-less body sent per-capture;
-    // a capture against a cloud-enrolled address (now a plain refresh)
-    // sent per-capture to exactly the most engaged users; and unsubscribe+
-    // re-capture minted a fresh isNew (closed by the tombstone in
-    // unsubscribeByToken, which makes a replayed capture a refresh instead).
-    // The email carries the calendar (labels + dates, the permitted footprint)
-    // and the one-click unsubscribe (AC5). Fire-and-forget — a Resend outage
-    // must never surface to a user who already has their plan. The capture
-    // button is the guest lane: its email says the plan lives in the browser
-    // it was made in (US-22 AC12).
+    // Send only on new enrolment. Refreshes and replayed captures after
+    // unsubscribe must never trigger another plan-ready email.
     if (enrolment?.isNew) {
       sendPlanReadyEmail(email, 'guest', {
         schedule,
         unsubscribeUrl: buildUnsubscribeUrl(enrolment.token),
       }).catch(() => {});
-      // Counted HERE, not by the client: the server is the only party that
-      // knows the enrolment landed, and counting server-side also counts
-      // abuse enrolments — a client-side event would let an attacked system
-      // report optout > optin and look broken (review 2026-08-14).
+      // Count new enrolments here so abuse enrolments count too.
       void recordServerEvent('reminder_optin', { provider: 'typed' });
     }
-    // The response is CONSTANT — no enrolled field. Echoing enrolment state
-    // made the endpoint a membership oracle: "enrolled:false" told any
-    // storefront visitor that victim@example.com already uses the tool.
-    // No audit row written here — capture volume is now reported on the admin
-    // dashboard straight from the Klaviyo list (the source of truth, with true
-    // lifetime totals), so this path stores no email/PII and no tally at all.
+    // Never return enrolment state. It would reveal whether an address uses the tool.
     return Response.json({ success: true });
   } catch (error) {
     console.error('Klaviyo capture error:', safeErrorFields(error));
@@ -116,9 +68,7 @@ async function handleKlaviyoCapture(data: unknown, clientIp: IpKey) {
   }
 }
 
-// POST { klaviyoCapture: { email } } — the only surviving operation. The Shopify
-// app-proxy HMAC signature is still validated so only signed storefront calls
-// reach Klaviyo.
+// Only signed Shopify storefront calls may reach Klaviyo.
 export async function action({ request }: ActionFunctionArgs) {
   await authenticate.public.appProxy(request);
   const body = await parseSimpleRequestJson(request) as { klaviyoCapture?: unknown } | typeof BODY_TOO_LARGE | null;

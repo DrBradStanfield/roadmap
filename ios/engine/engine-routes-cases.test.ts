@@ -1,26 +1,14 @@
-/**
- * US-25 AC57 (with AC18, the engine's fence): the calls the phone's cloud adapter sends, as one table the
- * iPhone's allow-list is held to. Each drive runs `PhoneCloudAdapter` (cloud-adapters.ts, the adapter the
- * engine uses) for one provider against an in-memory Dropbox or Google Drive behind a recording `fetch`,
- * through one branch of its four methods: read, write, readDocument and writeDocument. Every request is
- * reduced to its provider, method, host, path pattern (`*` for a Drive file id) and query names; a request
- * the reducer cannot place fails the run. `routes` is the union, a route's query names merged; `drives`
- * names each drive and the routes it sent, in order. Never written by hand.
- *
- * The table is packages/health-core/src/__fixtures__/engine-routes-cases.json, copied to the app's tests by
- * ios/scripts/build-engine.mjs. EngineRoutesTableTests.swift requires `EngineHTTP.routes` to equal `routes`,
- * both ways, and pins the counts and the table's SHA-256, which the last test here checks.
- *
- * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) `git diff` the table: a new
- * route is a new call the phone must be allowed to send; (3) set `tableSHA256` and the counts in
- * EngineRoutesTableTests.swift; (4) run that Swift test class.
- */
+// Never write the table by hand. Check new routes against the phone's allow-list
+// before updating `tableSHA256` and the counts in EngineRoutesTableTests.swift.
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ROADMAP_FILE_NAME, type ReadResult } from '../../packages/health-core/src/adapter';
 import { DRIVE_API, DRIVE_FOLDER_MIME, DRIVE_FOLDER_NAME, UPLOAD } from '../../packages/health-core/src/drive-rest-files';
+import { createInbox, downloadInbox, listInbox } from '../../packages/health-core/src/dropbox-inbox';
+import { LIST_CONTINUE_URL, LIST_URL } from '../../packages/health-core/src/dropbox-request';
 import { DOWNLOAD_URL, UPLOAD_URL } from '../../packages/health-core/src/dropbox-rest';
 import { createEmptyFile } from '../../packages/health-core/src/roadmap-file';
 import { PhoneCloudAdapter, type Provider } from './cloud-adapters';
@@ -32,9 +20,7 @@ interface Route { provider: Provider; method: string; host: string; path: string
 type Call = { method: string; url: string; headers: Record<string, string>; body: string | null };
 type Answer = { status: number; body?: string; headers?: Record<string, string> };
 
-/** The token Swift hands out: `token-1`, or `token-2` once a refresh is forced. */
 let tokenNow = 'token-1';
-/** Requests the fake answers 401 to while they carry this token. */
 let refusedToken: string | null = null;
 const calls: Call[] = [];
 let server: { answer(call: Call): Answer; ids: Set<string> } | null = null;
@@ -67,7 +53,6 @@ afterEach(() => {
   server = null;
 });
 
-// --- An in-memory Dropbox: the content API's two calls, with its rev rules ----------------------
 function fakeDropbox(files: Record<string, string> = {}) {
   const store = new Map(Object.entries(files).map(([path, text]) => [path, { text, rev: 1 }]));
   let busy = false;
@@ -96,12 +81,11 @@ function fakeDropbox(files: Record<string, string> = {}) {
   };
 }
 
-// --- An in-memory Google Drive: the v3 files calls the adapters make -----------------------------
 interface DriveFile { id: string; name: string; parents: string[]; mimeType: string; version: number; createdTime: string; content: string; trashed: boolean }
 function fakeDrive() {
   const files = new Map<string, DriveFile>();
   const ids = new Set<string>();
-  /** Ids a search leaves out, as Drive's search lags a create. */
+  // Drive's search can lag a create.
   const unsearched = new Set<string>();
   let minted = 0;
   let pageAtATime = false;
@@ -158,7 +142,6 @@ function fakeDrive() {
   };
 }
 
-// --- The drives: one branch each, through the adapter the engine runs ----------------------------
 type Drive = { name: string; provider: Provider; run: () => Promise<unknown> };
 const quiet = (work: Promise<unknown>) => work.catch((error: unknown) => error);
 
@@ -305,11 +288,19 @@ const drives: Drive[] = [
     server = fakeDrive();
     await new PhoneCloudAdapter('google-drive', 1).writeDocument('d.pdf', new Blob(['pdf']));
   } },
+  { name: 'Inbox folder made, listed over two pages, and a file in it read', provider: 'dropbox', run: async () => {
+    const page = (body: object) => ({ status: 200, body: JSON.stringify(body) });
+    server = { ids: new Set(), answer: ({ url }) => url === LIST_URL ? page({ entries: [], has_more: true, cursor: 'more' })
+      : url === LIST_CONTINUE_URL ? page({ entries: [], has_more: false }) : page({}) };
+    await createInbox('token-1');
+    const first = await listInbox('token-1');
+    await listInbox('token-1', 'cursor' in first ? first.cursor : undefined);
+    await downloadInbox('token-1', 'id:1', '1');
+  } },
 ];
 
 const PROVIDER_HOSTS: Record<Provider, string[]> = { dropbox: ['content.dropboxapi.com', 'api.dropboxapi.com'], 'google-drive': ['www.googleapis.com'] };
 
-/** One request as a route, or why it cannot be placed. */
 function reduce(provider: Provider, call: Call, ids: Set<string>): Route | string {
   const url = new URL(call.url);
   if (url.protocol !== 'https:' || !PROVIDER_HOSTS[provider].includes(url.host)) return `not a ${provider} host: ${call.url}`;
@@ -375,15 +366,15 @@ describe('US-25 AC57: the calls the phone\'s cloud adapter sends, generated by r
 
   it('every route is one the adapters\' route constants make: the base, its files, or one file', async () => {
     const { table } = await generate();
-    const bases = [DOWNLOAD_URL, UPLOAD_URL, DRIVE_API, UPLOAD];
+    const bases = [DOWNLOAD_URL, UPLOAD_URL, LIST_URL, LIST_CONTINUE_URL, 'https://api.dropboxapi.com/2/files/create_folder_v2', DRIVE_API, UPLOAD];
     const made = (r: Route) => bases.some((base) => [base, `${base}/files`, `${base}/files/*`].includes(`https://${r.host}/${r.path.join('/')}`));
     expect(table.routes.filter((r) => !made(r)).map(key)).toEqual([]);
   });
 
-  // CI runs no Swift: a table changed without checking it against the phone's allow-list fails here.
+  // CI runs no Swift, so this test catches table changes not checked against the allow-list.
   it('matches the hash the iPhone check was made against (EngineRoutesTableTests.swift)', () => {
     const hash = createHash('sha256').update(readFileSync(tablePath)).digest('hex');
-    const swift = readFileSync(join(__dirname, '../HealthRoadmapTests/EngineRoutesTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../HealthRoadmapTests/EngineRoutesTableTests.swift'));
     expect(/static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1], 'the table changed: check EngineHTTP.routes, then update tableSHA256').toBe(hash);
   });
 });

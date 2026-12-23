@@ -1,9 +1,3 @@
-// S50b part 1 (US-25 AC16i): before Disconnect or a switch closes anything, the app asks
-// cloudEraseHeld whether an erase made here is still unsent over a passing failure. Only
-// 'transient' holds the Disconnect; 'definite', 'unknown' and 'none' let it run as today.
-// Only a failure known to pass is 'transient' (owner, 2026-11-14): anything unrecognised is
-// 'unknown'. The engine runs as in cloud.test.ts (cloud.test-helpers.ts), and the rule
-// (cloud-adapters.ts eraseFailure) is tabled across every provider's statuses.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -18,7 +12,6 @@ import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith, relaunch } from '.
 
 interface Erased { success: boolean; erased: boolean; view: { erase: string } | null }
 
-/** Dropbox with one record, opened. */
 async function dropboxOpen() {
   const dropbox = new FakeDropbox();
   dropbox.put(await recordWith(['2026-10-01'], 'web'));
@@ -27,7 +20,6 @@ async function dropboxOpen() {
   return { dropbox, engine, state, erase, advance };
 }
 
-/** Dropbox open, then an erase whose upload `refuse` makes fail: made here, not sent. */
 async function eraseNotSent(refuse: (dropbox: FakeDropbox) => void) {
   const parts = await dropboxOpen();
   refuse(parts.dropbox);
@@ -74,8 +66,6 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
   });
 
   it('a refused token is definite (a revoked or signed-out grant never holds the person)', async () => {
-    // The erase refused outright (a full Dropbox), so nothing of it went out: after a 500 it may have
-    // landed, and the same refusal reads unknown (US-25 AC34, erase-failure-landed.test.ts).
     const { engine, state } = await eraseNotSent((dropbox) => { dropbox.full = true; });
     state.signedOut = true;
     expect(await engine.cloudEraseHeld()).toBe('definite');
@@ -144,6 +134,7 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     expect(next.state.owed).toBe('');
   });
 
+  // After a 500 the erase may have landed. A refused retry cannot rule that out.
   it('US-25 AC34: a possible write stays uncertain after a relaunch and a refused retry', async () => {
     const { dropbox, state } = await eraseNotSent((d) => { d.uploadsWork = false; });
     expect(state).toMatchObject({ pending: true, owed: expect.stringContaining('"owed"') });
@@ -177,9 +168,8 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     drive.put(await recordWith(['2026-10-01'], 'web'));
     const { engine, state } = await phone(drive);
     await engine.cloudOpen('google-drive', 'ios-1', false, false);
-    // Every PATCH lands, then the token lapses: the verify read answers 401, never retried (S57b).
     const lapse = (next: string) => (body: string) => {
-      if (!body.includes('"eraseEpoch":1')) return false; // the record's PATCH, not the chat file's
+      if (!body.includes('"eraseEpoch":1')) return false;
       drive.bearer = next;
       state.refreshedToken = next;
       return true;
@@ -188,13 +178,10 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     expect(JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased).toMatchObject({ success: false, erased: true });
     drive.afterPatch = lapse('token-3');
     expect(await engine.cloudEraseHeld()).toBe('unknown');
-    // The next ask refreshes first and the save is verified: the erase is sent.
     expect(await engine.cloudEraseHeld()).toBe('none');
     expect(drive.record.meta.eraseEpoch).toBe(1);
   });
 
-  // Review R1 (adversary and Codex): a save already in flight (a background flush, Sync now, or
-  // the first of two Disconnect taps) is joined, never skipped, so its failure is the answer.
   it('a save in flight when the ask comes is joined: transient, not unknown', async () => {
     const { engine } = await eraseNotSent((dropbox) => { dropbox.uploadsWork = false; });
     const flushing = engine.cloudFlush();
@@ -207,8 +194,7 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     expect(await Promise.all([engine.cloudEraseHeld(), engine.cloudEraseHeld()])).toEqual(['transient', 'transient']);
   });
 
-  // Review R2: Drive wraps a PATCH's refusal ("record update failed.") and keeps the answer's
-  // body only on its cause, so the rate limit is read through the chain.
+  // Drive can return 403 for a rate limit. The wrapped PATCH error keeps the response body on its cause.
   it('Drive: an erase whose record PATCH meets a rate limit is transient, through the real adapter', async () => {
     const drive = new FakeDrive();
     drive.put(await recordWith(['2026-10-01'], 'web'));
@@ -226,7 +212,6 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     expect(drive.record.meta.eraseEpoch).toBe(1);
   });
 
-  // Owner 2026-11-14: a failure nobody recognised allows Disconnect. One row per trap state.
   it('(i) the app’s own allow-list refusal reads unknown, never transient', async () => {
     const { dropbox, engine } = await eraseNotSent((d) => { d.uploadsWork = false; });
     dropbox.refusal = 'This app does not send that request.';
@@ -260,8 +245,6 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     expect(await engine.cloudEraseHeld()).toBe('unknown');
   });
 
-  // US-25 AC16i (lead H134): Swift sends a typed reason beside its words, and the engine reads the
-  // reason. The words above stay the fallback only for builds 11 to 13, which send none.
   it('a request whose token swap got no answer, with its typed reason, is transient', async () => {
     const { dropbox, engine } = await eraseNotSent((d) => { d.uploadsWork = false; });
     dropbox.refusal = 'Not signed in.';
@@ -296,12 +279,12 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
 
   it('a reason that is sent but cannot be read is unknown, whatever the words say', async () => {
     const { dropbox, engine } = await eraseNotSent((d) => { d.uploadsWork = false; });
-    dropbox.online = false; // the words: 'The Internet connection appears to be offline.'
+    dropbox.online = false;
     for (const reason of [{ kind: 'a kind this engine does not know' }, { kind: 'network', code: '-1009' }, 'not JSON']) {
       dropbox.reason = reason;
       expect(await engine.cloudEraseHeld(), JSON.stringify(reason)).toBe('unknown');
     }
-    dropbox.reason = undefined; // no reason sent (builds 11 to 13): the words decide, as before
+    dropbox.reason = undefined;
     expect(await engine.cloudEraseHeld()).toBe('transient');
   });
 
@@ -315,14 +298,13 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     expect(await engine.cloudEraseHeld()).toBe('unknown');
   });
 
-  // Owner 2026-11-14: the hold lasts 24 hours from the erase's FIRST failed send, by time only.
   it('24 hours after the first failed send, the ask answers expired and Disconnect goes ahead as today', async () => {
     const { engine, advance } = await eraseNotSent((d) => { d.uploadsWork = false; });
     advance(HOLD_MS - 60_000);
-    expect(await engine.cloudEraseHeld()).toBe('transient'); // a later failure never moves the start
+    expect(await engine.cloudEraseHeld()).toBe('transient');
     advance(60_000);
     expect(await engine.cloudEraseHeld()).toBe('expired');
-    expect(await engine.cloudEraseHeld()).toBe('expired'); // more taps change nothing
+    expect(await engine.cloudEraseHeld()).toBe('expired');
     expect(await engine.cloudClose(true)).toBe('copied');
   });
 
@@ -349,8 +331,6 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
   });
 });
 
-// US-25 AC16i (lead H134): the native layer's typed reason, classified. Only a failure known to
-// pass is transient; with no reason (builds 11 to 13) the words decide, as before.
 describe('a native failure by its typed reason (US-25 AC16i)', () => {
   it.each<[string, NativeError, 'transient' | 'unknown']>([
     ['refused', native('This app does not send that request.', { kind: 'refused' }), 'unknown'],
@@ -375,7 +355,6 @@ describe('a native failure by its typed reason (US-25 AC16i)', () => {
   });
 });
 
-// The bound's pure rule: `now` is passed in, it reads no clock. 24 hours falls on the allow side.
 describe('the 24-hour bound (S50b, owner 2026-11-14)', () => {
   const since = Date.parse('2026-11-14T08:00:00.000Z');
   it.each([
@@ -407,15 +386,9 @@ describe('the bridge keeps its id with the new door (S50b)', () => {
   });
 });
 
-// The rule, by what each provider's adapter throws (dropbox-rest.ts, drive-rest*.ts, and the
-// web's github.ts and webdav.ts). 'transient' only for a failure known to pass: no answer at all
-// (fetch never answered, a timeout, an abort), 408, 429, 5xx, Google's rate or daily limit.
-// 'definite' for a provider's refusal; 'unknown' for anything else. Only 'transient' holds.
 type Word = 'transient' | 'definite' | 'unknown';
 const status = (provider: string, code: number, body = '') => new StorageError(`${provider} write failed (${code}): ${body}`, undefined, undefined, code, undefined, answerOutcome(code, true));
 const named = (name: string, message: string) => Object.assign(new Error(message), { name });
-// A request the native layer answered with no response, as the shim rejects it: with a typed
-// reason, or none (builds 11 to 13).
 const native = (words: string, reason?: NativeFailure) => new NativeError(words, reason);
 const noAnswer = (provider: string, cause: unknown = native('The Internet connection appears to be offline.')) =>
   new StorageError(`${provider} did not answer`, UNREACHABLE_HINT, cause, undefined, undefined, 'no-answer');

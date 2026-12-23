@@ -2,7 +2,7 @@
 // US-60 AC3, AC4 (lead M22): the alcohol answer's words, one copy in health-core for both apps.
 // One table pins About you's choices, the Dismiss button and the dialog's buttons for each answer,
 // byte for byte as main drew them, on the web, in health-core and in what the engine sends the phone.
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { Suggestion } from '@roadmap/health-core/types';
@@ -56,9 +56,7 @@ describe('US-60: the alcohol answer\'s words (lead M22)', () => {
 
   it('the iPhone app keeps no copy: it draws what the engine sends', () => {
     const swift = ['../../../ios/HealthRoadmap/Plan/PlanCardView.swift', '../../../ios/HealthRoadmap/MyData/MyData.swift', '../../../ios/HealthRoadmap/MyData/MyDataView+Settings.swift']
-      .map((path) => readFileSync(new URL(path, import.meta.url), 'utf8')).join('\n')
-      // Code only: a comment may name the words.
-      .split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
+      .map((path) => readCode(new URL(path, import.meta.url))).join('\n');
     for (const words of [...WORDS.options.map((o) => o.label), ...WORDS.choices.drinks.map((c) => c.label), WORDS.dismiss, WORDS.unanswered]) {
       expect(swift).not.toContain(`"${words}"`);
     }

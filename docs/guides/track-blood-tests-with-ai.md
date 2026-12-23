@@ -58,7 +58,7 @@ There are two main ways to get a lab report into your record.
 
 In the chat, drop in a PDF or a photo of the report and ask your assistant to file it. The assistant reads the file itself and sends our server only the values it read: the test name as printed, the number, the unit and the date. Our server checks each value against the record's list of tests, units and ranges. You see the candidate values first. Nothing is written until you confirm.
 
-On the website, press the + button beside Blood tests in My health and upload the report there. The tool shows what it read in a table, and you check it against the report before you press Save. The details, including file types and limits, are in [upload a lab report](/blogs/guides/upload-lab-report).
+On the website, press Upload labs beside Blood tests in My health and upload the report there. The tool shows what it read in a table, and you check it against the report before you press Save. The details, including file types and limits, are in [upload a lab report](/blogs/guides/upload-lab-report).
 
 With a Dropbox record, you can also put lab files in your Dropbox folder and ask the assistant to import them. Those files go through our server to Anthropic's API to be read. The [ChatGPT guide](/blogs/guides/connect-chatgpt#what-it-can-do) explains that path.
 

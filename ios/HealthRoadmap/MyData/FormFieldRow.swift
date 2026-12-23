@@ -1,21 +1,13 @@
 import SwiftUI
 
-/// One form question from the engine (US-25 AC8), drawn natively: a choice is
-/// a menu of the web's options, a month opens a month picker, a number and a
-/// dated value open the entry sheet. The words are health-core's; this view
-/// only lays them out and hands the answer back. The web twin is a field in
-/// InputPanel.tsx's medication and screening sections.
 struct FormFieldRow: View {
     let field: FormField
-    /// The months a past or future date may name.
     let months: ScreeningMonths
-    /// Saves an answer ('' clears it) and says whether it was saved.
+    /// An empty string clears the answer.
     let answer: (String) async -> RecordStore.ApplyResult
-    /// A dated value's current row (PSA), and how to open it.
     var measurement: MyData.Row?
     var openMeasurement: () -> Void = {}
 
-    /// Asking in a sheet, a menu answer landing, or its refusal: one state, changed only through `send`.
     @State private var mode: FormFieldAsk = .idle
 
     var body: some View {
@@ -58,7 +50,7 @@ struct FormFieldRow: View {
                 .tint(.primary)
             }
         }
-        // An answer sheet saves, so its close also asks for a due backup offer (S65).
+        // An answer sheet saves, so closing it also asks for a due backup offer.
         .sheet(item: Binding(get: { mode.sheet }, set: { if $0 == nil { send(.closed) } }), closeAsksOffer: true) { asking in
             switch (asking, field) {
             case (.month, .month(_, let label, let value, let when, let min)):
@@ -68,7 +60,6 @@ struct FormFieldRow: View {
                     .partSheetDetents([.medium])
             case (.number, .number(_, let label, _, let value)):
                 ValueEntrySheet(title: label, unit: "", current: value.isEmpty ? nil : value, asksForDay: false) { number, _ in
-                    // Sent as typed; the engine refuses what the question does not offer (a whole number in range).
                     await answer(SupplementSheet.doseText(number))
                 }
                 .partSheetDetents([.medium])
@@ -83,11 +74,9 @@ struct FormFieldRow: View {
         mode = FormFieldAsk.transition(mode, event)
     }
 
-    /// A choice: the question and the recorded answer as a menu.
-    /// "Not recorded" and "Other (recorded)" show only while they are the answer.
     private func choice(label: String, options: [FormOption], value: String) -> some View {
         let pickable = options.filter { $0.disabled != true }
-        // A blank answer an option names ("Not given", US-07 AC1j) shows that name; "Select..." stays the empty prompt.
+        // A named blank answer such as "Not given" differs from the empty prompt "Select...".
         let shown = options.first { $0.value == value && (!$0.value.isEmpty || $0.label != "Select...") }?.label ?? "Select..."
         return labelled(label, hint: nil) {
             Menu {
@@ -114,7 +103,6 @@ struct FormFieldRow: View {
         }
     }
 
-    /// The question on the left, wrapped as long as it needs, the answer on the right, the hint below.
     private func labelled(_ label: String, hint: String?, @ViewBuilder trailing: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ViewThatFits(in: .horizontal) {
@@ -136,24 +124,21 @@ struct FormFieldRow: View {
     }
 }
 
-/// Picks a month for a screening date from the months the engine allows, newest
-/// first for a past date and soonest first for a booked one. Clearing is an answer too.
-/// A stored date the wheel does not offer (a full day, or a month outside it) shows first and chosen,
-/// as the web's select shows it, and Save without a new pick writes nothing (US-06 AC34).
+/// Keep a stored day or out-of-range month exactly as stored.
+/// Save without a new pick writes nothing.
 struct MonthPickerSheet: View {
     let title: String
     /// YYYY-MM, oldest first.
     let months: [String]
     /// None before this month (YYYY-MM), when set.
     let min: String?
-    /// A booked follow-up, not a past screening.
+    /// A booked follow-up.
     let future: Bool
     let current: String
     let save: (String) async -> RecordStore.ApplyResult
 
     @Environment(\.dismiss) private var dismiss
     @State private var picked = ""
-    /// The save (US-25 AC21e): its words show under the fields; Save, Cancel and swipe-down wait while busy.
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
@@ -190,16 +175,12 @@ struct MonthPickerSheet: View {
         Self.choices(months: months, min: min, future: future, stored: current)
     }
 
-    /// The wheel's months from `min` on, the latest first for a past date and the soonest for a future one, after the
-    /// stored value when it is none of them, exactly as stored (health-core screeningMonthChoices, replayed by
-    /// MonthPickerSheetTableTests); and the one it starts on: the stored value, else the first.
     static func choices(months: [String], min: String?, future: Bool, stored: String) -> (offered: [String], selected: String) {
         let window = months.filter { $0 >= (min ?? "") }
         let offered = (stored.isEmpty || window.contains(stored) ? [] : [stored]) + (future ? window : window.reversed())
         return (offered, stored.isEmpty ? offered.first ?? "" : stored)
     }
 
-    /// What Save writes: nothing when the pick is the stored value, so a stored date is kept as it is, else the pick.
     static func write(picked: String, stored: String) -> String? {
         picked == stored ? nil : picked
     }

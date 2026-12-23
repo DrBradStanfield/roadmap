@@ -1,18 +1,16 @@
 // @vitest-environment jsdom
 /**
- * US-06, audit A2-1 step 7: the web screening questions read the one screening table
- * (screeningForm) instead of their own ages and gates, and nothing a person sees changes.
- * This pin was written on the old JSX and its snapshot taken there: for every age and sex
- * in the grid, with no answers and with every answer, plus the follow-up states, the
- * cancer screening card's groups, notes, labels, controls and text must stay the same.
+ * US-79 AC29 pins the shared record screen's cancer screening card across the
+ * age and sex grid, with no answers, every answer and specific follow-up states.
+ * Capture the supplied groups and intro alongside the web fields and notes.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { SCREENING_TEXT } from '@roadmap/health-core/input-form';
+import type { FormSlots } from './MyHealth';
 import type { ApiScreening } from '@roadmap/health-core/mappings';
 import { InputPanel } from './InputPanel';
 import { withForms } from '../testing/panel-forms';
-import { MY_HEALTH_PROPS } from '../testing/my-health-props';
+
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -29,27 +27,35 @@ const rows = (s: Record<string, string>): ApiScreening[] =>
 function cancerCard(sex: 'female' | 'male' | undefined, age: number, screenings: Record<string, string>) {
   const inputs = { sex, heightCm: 178, birthYear: 1970, birthMonth: 1 };
   const props = {
-    ...MY_HEALTH_PROPS,
+
     inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
     medications: [], onMedicationChange: vi.fn(), screenings: rows(screenings), onScreeningChange: vi.fn(),
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age, screeningAge: age }, grading: {},
+    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age, screeningAge: age },
   };
-  const { container } = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
-  const card = [...container.querySelectorAll('.section-card')]
-    .find(c => c.querySelector('.health-section-desc')?.textContent?.trim() === SCREENING_TEXT.intro);
-  if (!card) return null;
+  // Preserve the historical field snapshot across the move to one sheet per group.
+  // Project the supplied headings and intro back into reading order with the
+  // actual controls. The page tests separately check row and dialog placement.
+  const section = withForms(props).forms.screenings.find(s => s.id === 'cancer-screening');
+  if (!section) return null;
+  const children = (form: FormSlots) => <>{section.groups.map(g =>
+    <div key={g.id}>{form.screening({ ...section, groups: [g] })}</div>
+  )}</>;
+  const { container: card } = render(<InputPanel {...({ ...props, children } as unknown as Parameters<typeof InputPanel>[0])} />);
+  const fields = [...card.querySelectorAll('.screening-group')];
+  expect(fields).toHaveLength(section.groups.length);
+  expect(fields.length).toBeGreaterThan(0);
   const all = (sel: string, f: (el: Element) => string) => [...card.querySelectorAll(sel)].map(f);
   const view = {
-    groups: all('h4:not(.mh-group-label)', el => el.textContent!),
+    groups: section.groups.map(g => g.title),
     notes: all('.screening-notice, .screening-age-message', el => `${el.className}: ${el.textContent!.trim()}`),
     labels: all('label', el => `${el.getAttribute('for')}: ${el.textContent}`),
     controls: all('select, input', el => `${el.tagName.toLowerCase()}#${el.id || el.getAttribute('aria-label')}${el instanceof HTMLSelectElement || el instanceof HTMLInputElement ? `=${el.value}` : ''}`),
     hints: all('.field-hint', el => el.textContent!),
-    text: card.textContent!.replace(/\s+/g, ' ').trim(),
+    text: (section.intro + fields.map((el, i) => section.groups[i].title + el.textContent).join('')).replace(/\s+/g, ' ').trim(),
   };
   cleanup();
   return view;
@@ -71,7 +77,7 @@ const EVERY: Record<string, string> = {
   endometrial_discussion: 'discussed', endometrial_abnormal_bleeding: 'no',
 };
 
-describe('US-06 A2-1 step 7 — the cancer screening card does not change', () => {
+describe('US-79 AC29 — the cancer screening card as the shared record screen builds it', () => {
   for (const sex of SEXES) {
     it(`no answers, ${sex ?? 'no sex'}, across the age grid`, () => {
       expect(Object.fromEntries(AGES.map(age => [age, cancerCard(sex, age, {})]))).toMatchSnapshot();

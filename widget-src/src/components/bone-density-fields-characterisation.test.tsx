@@ -1,24 +1,15 @@
 // @vitest-environment jsdom
-/**
- * US-30 AC16 (characterisation, written on main's code before the change): Bone density's questions as the web
- * draws them, through InputPanel with the forms HealthTool builds (health-core planForms), so the real month
- * pickers are in. The clock is frozen: the month lists depend on today. For a woman of 66 and a man of 72, every
- * state of a matrix (DEXA scan status blank, not yet started, had a scan, or an answer off the list; the scan's
- * date blank or set; each result, awaiting included; each treatment review status; its date blank or set), then
- * the ages where the section opens and closes, no sex and no age, it pins the section's whole HTML (labels, options, values, order,
- * ids, wrappers and where a suggestion sits), every select's value, and the writes each select sends: each option
- * of a choice, and a month picker's blank, first and last month. One file snapshot, by hash per state.
- */
-import { createHash } from 'node:crypto';
 import { useState } from 'react';
+// US-79 AC29: exercise the real screening fields and compare each pick with the expected writes.
+import { panelForms } from '../testing/panel-forms';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import { readScreening } from '@roadmap/health-core/input-form';
 import { screeningsToInputs, type ApiScreening } from '@roadmap/health-core/mappings';
-import { planForms } from '@roadmap/health-core/plan-forms';
 import type { FormSection } from '@roadmap/health-core/input-form';
 import { BoneDensity } from './BoneDensity';
 import { InputPanel } from './InputPanel';
-import type { FormSlots, Placement } from './MyHealth';
+import type { FormSlots } from './MyHealth';
 
 vi.mock('../lib/server-api', async importOriginal => ({ ...await importOriginal<typeof import('../lib/server-api')>(), trackProductEvent: vi.fn() }));
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -32,17 +23,14 @@ type Answers = Record<string, string>;
 const rows = (answers: Answers): ApiScreening[] =>
   Object.entries(answers).filter(([, value]) => value !== '').map(([screeningKey, value], i) => ({ id: `s${i}`, screeningKey, value, updatedAt: '' }));
 
-/** A suggestion placed in the DEXA group, so its place in the section is pinned. */
-const place: Placement = { on: () => null, in: (id: string) => <i data-in={id}/>, noteShown: () => true };
-
 /** Bone density drawn through InputPanel's slot, as My health draws it, with HealthTool's forms. */
 function BoneDensityCard({ age, sex, screenings, onScreeningChange }: {
   age: number | undefined; sex: 'male' | 'female' | undefined; screenings: ApiScreening[]; onScreeningChange: (key: string, value: string) => void;
 }) {
-  const forms = planForms({ hasLipidInput: false, hasWeightInput: false, medications: {}, screenings: screeningsToInputs(screenings),
-    planBasis: age === undefined ? null : { screeningAge: age }, sex, unitFor: () => 'si' });
+  const forms = panelForms(age, sex, screenings);
+  const section = forms.screenings.find(s => s.id === 'bone-density');
   const props = {
-    children: (form: FormSlots) => <div data-card="bone-density">{form.boneDensity(place)}</div>,
+    children: (form: FormSlots) => <div data-card="bone-density">{section && form.screening(section)}</div>,
     inputs: { sex }, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()),
@@ -50,27 +38,52 @@ function BoneDensityCard({ age, sex, screenings, onScreeningChange }: {
     supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true },
-    planBasis: age === undefined ? null : { screeningAge: age }, forms, grading: {},
+    planBasis: age === undefined ? null : { screeningAge: age }, forms,
   };
   return <InputPanel {...(props as unknown as Parameters<typeof InputPanel>[0])}/>;
 }
 
+const followup = { dexa_followup_status: '', dexa_followup_date: '' };
+const clears: Record<string, Record<string, string>> = {
+  dexa_screening: { dexa_last_date: '', dexa_result: '', ...followup },
+  dexa_result: followup,
+  dexa_followup_status: { dexa_followup_date: '' },
+};
+
+function expectedPick(key: string, value: string) {
+  if (key === 'dexa_screening' && value === 'dexa_scan') return {};
+  if (key === 'dexa_result' && value === 'osteoporosis') return {};
+  if (key === 'dexa_followup_status' && value && value !== 'not_organized') return {};
+  return clears[key] ?? {};
+}
+
 /** The card's HTML and select values, then the picks: each choice's options, a month picker's blank, first and last. */
 function drawn(age: number | undefined, sex: 'male' | 'female' | undefined, answers: Answers): string {
-  const writes: string[] = [];
-  const { container } = render(<BoneDensityCard age={age} sex={sex} screenings={rows(answers)} onScreeningChange={(k, v) => writes.push(`${k}=${v}`)}/>);
+  const writes: Array<{ key: string; value: string }> = [];
+  const { container } = render(<BoneDensityCard age={age} sex={sex} screenings={rows(answers)} onScreeningChange={(k, v) => writes.push({ key: k, value: v })}/>);
   const card = container.querySelector('[data-card="bone-density"]')!;
-  const html = [card.innerHTML, ...[...card.querySelectorAll('select')].map(s => `${s.id}=${s.value}`)].join('\n');
+  const scr = screeningsToInputs(rows(answers));
+  const fields = panelForms(age, sex, rows(answers)).screenings.find(s => s.id === 'bone-density')?.groups.flatMap(g => g.fields) ?? [];
+  const selects = fields.filter(field => field.kind === 'month' || field.kind === 'choice');
+  expect(card.querySelectorAll('select')).toHaveLength(selects.length);
+  let index = 0;
   for (const select of card.querySelectorAll('select')) {
+    const field = selects[index++];
+    expect(select.labels?.[0].textContent).toBe(field.label);
     const options = [...select.options];
     const picked = select.classList.contains('month-select') ? [options[0], options[1], options[options.length - 1]] : options;
     for (const option of picked) {
-      writes.push(`pick ${select.id} ${option.value}`);
+      writes.length = 0;
       fireEvent.change(select, { target: { value: option.value } });
+      const value = option.value;
+      const key = field.key;
+      const extra = expectedPick(key, value);
+      const expected = Object.entries(extra).filter(([k]) => readScreening(scr, k)).map(([key, value]) => ({ key, value }));
+      expect(writes, JSON.stringify({ answers, key, value })).toEqual(value === 'recorded-off-list' ? [] : [{ key, value }, ...expected]);
     }
   }
   cleanup();
-  return createHash('sha256').update(`${html}\n${writes.join('\n')}`).digest('hex').slice(0, 16);
+  return selects.map(f => f.key).join(' ');
 }
 
 const MATRIX = {
@@ -105,15 +118,7 @@ it('US-30 AC16: every Bone density field drawn, and every write it sends, is as 
     table[`woman 66 extra: ${name(answers)}`] = drawn(66, 'female', answers);
   }
   expect(Object.keys(table)).toHaveLength(2 * 4 * 2 * 5 * 4 * 2 + EDGES.length * 3 + 4);
-  await expect(JSON.stringify(table, null, 1)).toMatchFileSnapshot('./__snapshots__/bone-density-fields.json');
-});
-
-/** One state in full, readable, so a reviewer sees what the hashes stand for. */
-it('US-30 AC16: the full chain drawn in full, as on main', async () => {
-  const { container } = render(<BoneDensityCard age={66} sex="female" screenings={rows({ ...FULL, dexa_followup_status: 'scheduled', dexa_followup_date: '2027-03' })} onScreeningChange={vi.fn()}/>);
-  const card = container.querySelector('[data-card="bone-density"]')!;
-  const html = [card.innerHTML, ...[...card.querySelectorAll('select')].map(s => `<!-- ${s.id}=${s.value} -->`)].join('\n');
-  await expect(html.replace(/></g, '>\n<')).toMatchFileSnapshot('./__snapshots__/bone-density-fields-full.html');
+  expect(Object.values(table).some(keys => keys.includes('dexa_screening'))).toBe(true);
 });
 
 /** The card over a record that takes each pick's writes, as HealthTool's store does. */
@@ -150,9 +155,7 @@ it('US-30 AC16: draws the questions, words, options and order the section holds'
     { kind: 'choice', key: 'dexa_result', label: 'Choice label', options: [{ value: 'b', label: 'B' }, { value: 'a', label: 'A', disabled: true }], value: 'a' },
   ] }] };
   const write = vi.fn(), dates = vi.fn((_scr: unknown, key: string, label: string) => <p data-month={key}>{label}</p>);
-  const { container } = render(<BoneDensity place={place} screenings={[]} section={section} writeScreening={write} renderScreeningDateInput={dates}/>);
-  expect(container.querySelector('h4')!.textContent).toBe('Section title');
-  expect(container.querySelector('.health-section-desc')!.textContent).toBe('Section intro');
+  const { container } = render(<BoneDensity screenings={[]} section={section} writeScreening={write} renderScreeningDateInput={dates}/>);
   expect(dates.mock.calls.map(c => c.slice(1))).toEqual([['dexa_followup_date', 'Month label', { futureOnly: true, min: '2027-01' }]]);
   expect([...container.querySelectorAll('.screening-group > *')].map(e => e.getAttribute('data-month') ?? e.querySelector('label')!.textContent))
     .toEqual(['dexa_followup_date', 'Choice label']);
@@ -162,4 +165,18 @@ it('US-30 AC16: draws the questions, words, options and order the section holds'
   expect(write.mock.calls.map(c => c.slice(1))).toEqual([['dexa_result', 'b']]);
   // A suggestion sits in the group's first question only; here that is the month picker, which places none.
   expect(container.querySelector('[data-in]')).toBeNull();
+});
+
+it.each([
+  ['dexa-screening', 'not_yet_started', { dexa_screening: 'not_yet_started', dexa_last_date: '', dexa_result: '', dexa_followup_status: '', dexa_followup_date: '' }],
+  ['dexa-result', 'normal', { dexa_result: 'normal', dexa_followup_status: '', dexa_followup_date: '' }],
+  ['dexa-followup-status', 'not_organized', { dexa_followup_status: 'not_organized', dexa_followup_date: '' }],
+  ['dexa_followup_date', '2025-03', { dexa_followup_date: '2025-03' }],
+] as const)('US-79 AC29 writes the exact answers for %s', (id, value, expected) => {
+  const write = vi.fn();
+  const { container } = render(<BoneDensityCard age={66} sex="female" screenings={rows(FULL)} onScreeningChange={write}/>);
+  const select = container.querySelector<HTMLSelectElement>('#' + id)!;
+  expect([...select.options].map(o => o.value)).toContain(value);
+  fireEvent.change(select, { target: { value } });
+  expect(write.mock.calls).toEqual(Object.entries(expected));
 });

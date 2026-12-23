@@ -1,25 +1,18 @@
 import SwiftUI
 
-/// What the chat's edits show and do (US-67), as the web's chat does (US-16, F11): a
-/// medication change saves at once with Undo; values, height and sex wait in a banner
-/// with Save and Not now. The engine reads, converts and writes every edit; this keeps
-/// only the banners, their lines and the opaque edits behind their buttons.
 @MainActor
 @Observable
 final class ChatEdits {
-    /// The medication change written from a reply, with its Undo. No Undo (`undo` nil) when
-    /// it replaced an entry this app cannot read: Undo could not put that back (US-67 N3).
+    /// Undo cannot restore an unreadable entry, so `undo` is nil when one was replaced.
     struct Saved: Equatable {
         let lines: [ChatEditsPreview.Line]
         let undo: OpaqueJSON?
         let mark: RecordStore.Mark
     }
 
-    /// The values waiting for Save.
     struct Review: Equatable {
         let id = UUID()
         let lines: [ChatEditsPreview.Line]
-        /// Why it cannot be saved: the engine's words, or a refused Save's. Then there is no Save.
         var refusal: String?
         let edits: OpaqueJSON
         let today: String
@@ -30,41 +23,37 @@ final class ChatEdits {
 
     private(set) var saved: Saved?
     private(set) var review: Review?
-    /// Why a medication change or its Undo was not saved.
     private(set) var problem: String?
     /// The record the problem line was shown on.
     @ObservationIgnored private var problemMark: RecordStore.Mark?
-    /// A Save or Undo is landing: the buttons wait.
     private(set) var busy = false
-    /// Sends a Clarity event (D9): fixed words only.
+    /// Clarity events use fixed words only.
     @ObservationIgnored var send: @MainActor (Analytics.Event) -> Void = { _ in }
 
     private let store: RecordStore
-    /// Moves on every drop, so an answer landing after an erase shows nothing.
+    /// A drop invalidates pending reviews and problem lines.
     @ObservationIgnored private var generation = 0
 
     init(store: RecordStore) {
         self.store = store
     }
 
-    /// A reply's edits (`edits`, as the server sent them), for the question asked on `asked`.
-    /// Dropped when the record was erased since (AC5). A new banner replaces an unanswered one.
+    /// `asked` marks the record when the question was asked.
     func take(_ edits: OpaqueJSON, asked: RecordStore.Mark, today: String = DayText.iso(.now)) async {
         let generation = generation
         let taken: RecordStore.ChatEditsTaken
         switch await store.takeChatEdits(edits, today: today, asked: asked) {
         case .taken(let answer): taken = answer
-        // The reply's words may say it saved: the screen says it did not (US-67 AC3, AC5).
+        // The reply may say it saved. The screen must say it did not.
         case .moved: return show(Self.moved, for: generation)
         case .unreadable: return show("These changes could not be shown, so nothing was saved.", for: generation)
         }
-        // Erased while the turn returned: whatever it wrote went with the erase.
+        // An erase also removed whatever this turn wrote.
         guard taken.mark.holds(at: store.mark) else { return show(Self.moved, for: generation) }
         var shown = false
-        // The medication part was refused, in the preview or on save: its line stays beside the review (US-67 AC8).
         var medicationRefused = taken.preview.medications?.refusal != nil
-        // A medication change that was written always gets its banner and Undo, even if the
-        // conversation moved on meanwhile: the two are never split.
+        // A saved medication change keeps its banner even if the conversation moved on.
+        // Keep its Undo with it when available.
         if let medications = taken.preview.medications, let result = taken.medications {
             switch result {
             case .saved:
@@ -77,25 +66,23 @@ final class ChatEdits {
             }
             shown = true
         } else if let refusal = taken.preview.medications?.refusal {
-            // Refused by the engine: never written, and the screen says so.
             show(refusal, for: generation)
         }
         if let preview = taken.preview.review, generation == self.generation {
             review = Review(lines: preview.lines, refusal: preview.refusal, edits: edits, today: today, seen: preview.seen, mark: taken.mark)
-            if !medicationRefused { problem = nil } // a new banner replaces an old problem line
+            if !medicationRefused { problem = nil }
             shown = true
         }
         if shown { send(.chatEditProposed) }
     }
 
-    /// Save: the engine checks the edits again against the record now and writes them all, or
-    /// none and says why.
+    /// The engine must recheck the current record and write all edits or none.
     func save() async {
         guard let asked = review, asked.refusal == nil, !busy else { return }
         busy = true
         defer { busy = false }
         let (result, changed) = await store.applyChatEdit(.chatEdits(part: .review, edits: asked.edits, today: asked.today, seen: asked.seen), on: asked.mark)
-        // Dropped, or replaced by a newer reply's banner, meanwhile: that one stays.
+        // A newer reply's banner must stay.
         guard review?.id == asked.id else { return }
         switch result {
         case .saved:
@@ -107,31 +94,26 @@ final class ChatEdits {
     }
 
     static let moved = "Not saved: your record changed since you asked."
-    /// A written change with no Undo (US-67 N3).
     static let noUndo = "Undo isn't available: an earlier entry couldn't be read."
 
-    /// A problem line, for the conversation of `generation` only: an answer landing after
-    /// New chat stays out of the new one. An earlier reply's Undo is kept.
     private func show(_ words: String, for generation: Int) {
         guard generation == self.generation else { return }
         problem = words
         problemMark = store.mark
     }
 
-    /// The record on screen moved (ChatView): a banner or problem line made before an erase
-    /// goes, here or by sync (US-67 AC5). Connecting or disconnecting a cloud is not an erase.
+    /// An erase here or by sync clears earlier banners and problem lines.
+    /// Connecting or disconnecting a cloud is not an erase.
     func follow(_ now: RecordStore.Mark) {
         if let saved, !saved.mark.holds(at: now) { self.saved = nil }
         if let review, !review.mark.holds(at: now) { self.review = nil }
         if let problemMark, !problemMark.holds(at: now) { problem = nil }
     }
 
-    /// Not now: the banner goes, and nothing is written.
     func notNow() {
         review = nil
     }
 
-    /// Undo: the engine's own edit puts the medications back.
     func undo() async {
         guard let change = saved, let undo = change.undo, !busy else { return }
         busy = true
@@ -142,13 +124,11 @@ final class ChatEdits {
         if case .refused(let message, _) = result { show(message, for: generation) }
     }
 
-    /// The medication banner, closed.
     func close() {
         saved = nil
         problem = nil
     }
 
-    /// An erase, here or by sync (AC5): the banners and the Undo go.
     func drop() {
         generation += 1
         saved = nil
@@ -157,8 +137,7 @@ final class ChatEdits {
     }
 }
 
-/// The chat's edit banners, under the answer that made them (US-67 AC3). Masked with the
-/// rest of the window (D9): the lines can hold health values.
+/// Mask these lines with the rest of the window. They can hold health values.
 struct ChatEditBanners: View {
     let edits: ChatEdits
 
@@ -224,7 +203,6 @@ struct ChatEditBanners: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Each change on its own line, with the value it replaces under it.
     private func lines(_ lines: [ChatEditsPreview.Line]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in

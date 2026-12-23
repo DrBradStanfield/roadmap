@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
+import { isPageDrop } from '../lib/useValuePage';
 import { PersonButton } from '../components/SettingsSheet';
 import type { TabId } from '../components/BottomTabBar';
 
@@ -26,8 +27,9 @@ export function useSettingsPlace({ settingsOpen, setSettingsOpen, isMobile, acti
   // Back closes Settings, as it closes a value page (US-62 AC24).
   useEffect(() => {
     if (!settingsOpen) return;
-    window.addEventListener('popstate', closeSettings);
-    return () => window.removeEventListener('popstate', closeSettings);
+    const onPop = (event: PopStateEvent) => { if (!isPageDrop(event)) closeSettings(); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, [settingsOpen, closeSettings]);
   const personButton = <PersonButton onClick={toggleSettings} buttonRef={personRef} open={settingsOpen}/>;
   return { accountHost, setAccountHost, settingsShown, closeSettings, personButton };

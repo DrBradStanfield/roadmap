@@ -41,7 +41,7 @@ function page(subject: ValueSubject, history: ApiMeasurement[], labValues: ApiLa
   const onCorrect = vi.fn((..._args: [string, number, string]) => new Promise<CorrectStatus>((resolve) => { answer = resolve; }));
   const props = (h: ApiMeasurement[], l: ApiLabValue[]) => ({
     tiles: [], onOpen: () => {}, subject, history: h, labValues: l,
-    ctx: { grading: { sex: 'male' as const }, plan: null, unitOf: () => 'si' as const }, onSave: vi.fn(), onCorrect,
+    ctx: { unitOf: () => 'si' as const }, onSave: vi.fn(), onCorrect,
     onClose: () => {}, dirtyRef: { current: false },
   });
   const view = render(<ValuePage {...props(history, labValues)}/>);

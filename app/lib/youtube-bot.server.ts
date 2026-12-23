@@ -1,38 +1,3 @@
-/**
- * YouTube comment auto-replier.
- *
- * Auto-starts on module import (same pattern as reminder-v2-cron.server.ts and
- * discord-bot.server.ts). Polls the YouTube Data API every 30 minutes for new
- * top-level comments across all of Brad's videos (one channel-wide call via
- * `allThreadsRelatedToChannelId`), runs the exact chatbot pipeline on each
- * (classifier → conditional router → main LLM with chat-youtube-prompt.md),
- * and posts a reply when the model produces one.
- *
- * Race-safe across multiple Fly machines via INSERT ... ON CONFLICT DO NOTHING
- * on youtube_bot_log.youtube_comment_id — only one machine "claims" any
- * given comment before processing it.
- *
- * Required env (all needed — bot disables itself if any are missing):
- *   YOUTUBE_BOT_CHANNEL_ID       e.g. UCpcvPcHJVOkO9Qp79BOagTg
- *   YOUTUBE_BOT_CLIENT_ID        Google OAuth client ID
- *   YOUTUBE_BOT_CLIENT_SECRET    Google OAuth client secret
- *   YOUTUBE_BOT_REFRESH_TOKEN    Long-lived refresh token from setup_youtube_oauth.py
- *
- * Auto-start gating:
- *   FLY_APP_NAME set, OR YOUTUBE_BOT_FORCE_START=true   (avoids local-dev double-runs)
- *
- * Split by concern (issue #429): youtube-bot-config.server.ts (limits, env),
- * youtube-bot-api.server.ts (OAuth, YouTube Data API),
- * youtube-bot-store.server.ts (Supabase claim, caps, chat persistence),
- * youtube-bot-pipeline.server.ts (filters, follow-up gates, chat pipeline) and
- * youtube-bot-post.server.ts (mark, post, record: US-27 AC5).
- * This file keeps the start/stop, the cron tick and the follow-up scan, and
- * re-exports the pipeline names it exported before the split.
- *
- * See:
- *   claude_business docs/chat-architecture.md § YouTube comment replier
- *   tools/youtube-comment-dryrun.ts (preview tool, same pipeline)
- */
 import * as Sentry from '@sentry/react-router';
 import { supabaseAdmin } from './supabase-client.server';
 import {
@@ -84,7 +49,6 @@ import { nextPosting, OPEN_POSTING, type Posting } from './youtube-bot-post-resu
 import { chatDocs } from './chat-system-prompt.server';
 import { transition, type Effect, type Lifecycle, type LifecycleEvent } from './youtube-bot-lifecycle';
 
-// The pipeline names this file exported before the split (issue #429).
 export {
   filterThread,
   assessThreadFollowUp,
@@ -95,12 +59,8 @@ export {
   reportTickFallbacks,
 } from './youtube-bot-pipeline.server';
 
-// ---------------------------------------------------------------------------
-// Module state
-// ---------------------------------------------------------------------------
-
 type Handle = ReturnType<typeof setTimeout>;
-/** One tick at a time per machine: a tick reads the daily cap at its start (US-27 AC3; US-15 AC71). */
+// One tick at a time per machine. Each tick reads the daily cap only once.
 let lifecycle: Lifecycle<Handle> = { kind: 'stopped' };
 
 function send(event: LifecycleEvent<Handle>): Effect<Handle> {
@@ -108,15 +68,12 @@ function send(event: LifecycleEvent<Handle>): Effect<Handle> {
   lifecycle = step.state;
   if (step.effect.kind === 'clear') {
     const { first, interval } = step.effect.timers;
+    // Stopping during startup must also cancel the delayed first tick.
     if (first) clearTimeout(first);
     clearInterval(interval);
   }
   return step.effect;
 }
-
-// ---------------------------------------------------------------------------
-// Startup / shutdown
-// ---------------------------------------------------------------------------
 
 export function startYouTubeBot(): void {
   if (!CHANNEL_ID || !CLIENT_ID || !CLIENT_SECRET || !REFRESH_TOKEN) {
@@ -129,11 +86,9 @@ export function startYouTubeBot(): void {
     console.warn(`YouTube bot: chat docs missing (${docs.files.join(', ')}) — bot disabled`);
     return;
   }
-  // No prompt template: the docs load already reported the file (US-15 AC82).
   if (!docs.docs.youtubePrompt) return;
 
-  // Block auto-start during local `npm run dev` so dev reloads don't spawn
-  // posting loops. Developers can force-start with YOUTUBE_BOT_FORCE_START=true.
+  // Dev hot reloads can spawn duplicate posting loops.
   if (!process.env.FLY_APP_NAME && process.env.YOUTUBE_BOT_FORCE_START !== 'true') {
     console.log('YouTube bot: not on Fly.io and YOUTUBE_BOT_FORCE_START != "true" — skipping');
     return;
@@ -144,7 +99,6 @@ export function startYouTubeBot(): void {
     return;
   }
 
-  // Run first tick after a short delay to avoid blocking app boot. A start while running clears these at once.
   const effect = send({ type: 'start', timers: {
     first: setTimeout(() => { runTick(true).catch(logTickError); }, 30_000),
     interval: setInterval(() => { runTick(false).catch(logTickError); }, POLL_INTERVAL_MS),
@@ -157,7 +111,6 @@ export function startYouTubeBot(): void {
 }
 
 export function stopYouTubeBot(): void {
-  // A stop in the first 30 s (SIGTERM at boot) must not leave the first tick armed (US-27 AC5).
   send({ type: 'stop' });
   console.log('YouTube bot stopped');
 }
@@ -169,7 +122,7 @@ async function runTick(first: boolean): Promise<void> {
   try {
     await tick();
   } finally {
-    // done first: a throwing report must not leave the bot ticking, skipping every later tick as busy.
+    // Send 'done' before reporting so a throw cannot wedge future ticks as busy.
     send({ type: 'done' });
     reportTickFallbacks();
   }
@@ -183,8 +136,6 @@ function logTickError(err: unknown): void {
 type Tally = { posted: number; unknown: number; skipped: number };
 type FollowUp = { reply: YouTubeReply; replies: YouTubeReply[]; original: { author: string; text: string } };
 
-// The follow-up scan checks eligibility and the video cap before claiming.
-// A top-level comment keeps its claim even when it fails those checks.
 async function runCandidate(
   token: string,
   thread: YouTubeThread,
@@ -193,6 +144,8 @@ async function runCandidate(
   posting: Posting,
   followUp?: FollowUp,
 ): Promise<Posting> {
+  // Check follow-up eligibility and the video cap before claiming.
+  // Top-level comments keep their claim even if those checks fail.
   const id = followUp?.reply.id ?? thread.topLevelCommentId;
   let rowId: number | null;
   try {
@@ -214,7 +167,7 @@ async function runCandidate(
     return posting;
   }
 
-  // Built outside the try on purpose: a throw here leaves the claim held for the tick's catch, not released for a retry.
+  // Keep history outside the try so a throw leaves the claim held.
   const history = followUp && buildThreadHistory(followUp.original, followUp.replies, CHANNEL_ID!, id);
   let outcome: PipelineOutcome | undefined;
   try {
@@ -227,10 +180,8 @@ async function runCandidate(
   }
 
   if (!outcome?.posted) {
-    // Save the reason before releasing: cleanupSkippedRows() deletes unposted log rows.
-    // A thrown pipeline or a main-model fallback is transient, so its claim is released
-    // for the next tick. Any other skip keeps its claim, so the model does not run again;
-    // a follow-up's is finished, letting the next addressed reply through (US-15 AC68).
+    // Save the reason before releasing. Cleanup deletes unposted rows.
+    // Release transient failures for retry. Finish other skipped follow-ups so the next reply can proceed.
     if (outcome) await persistYouTubeTurn({ thread, outcome, postedYoutubeId: null, followUpCommentId: followUp?.reply.id });
     if (!outcome || shouldUnclaim(outcome)) await unclaimComment(id, rowId);
     else if (followUp) await finishClaim(id, rowId, outcome.classification ?? 'ERROR');
@@ -248,10 +199,6 @@ async function runCandidate(
   return nextPosting(posting, sent);
 }
 
-// ---------------------------------------------------------------------------
-// Follow-up scan — runs after the top-level loop, inside the same daily cap
-// ---------------------------------------------------------------------------
-
 type FollowUpTally = Tally & { gates: Record<string, number>; posting: Posting };
 
 async function processFollowUps(
@@ -261,7 +208,6 @@ async function processFollowUps(
   posting: Posting,
 ): Promise<FollowUpTally> {
   const tally = { posted: 0, unknown: 0, skipped: 0 };
-  // Which gate stopped each thread — the only way to see the gates working in prod.
   const gates: Record<string, number> = {};
   const gate = (reason: string) => { gates[reason] = (gates[reason] ?? 0) + 1; };
 
@@ -324,10 +270,6 @@ async function processFollowUps(
   return { ...tally, gates, posting };
 }
 
-// ---------------------------------------------------------------------------
-// Main cron tick
-// ---------------------------------------------------------------------------
-
 async function tick(): Promise<void> {
   const t0 = Date.now();
   let token: string;
@@ -347,23 +289,21 @@ async function tick(): Promise<void> {
   }
 
   const tally = { posted: 0, unknown: 0, skipped: 0 };
-  let posting = OPEN_POSTING; // an account-wide refusal or a second unreadable 400 ends this tick's posting
+  // An account-wide refusal or a second unreadable 400 ends posting for this tick.
+  let posting = OPEN_POSTING;
   let startingDailyCount: number;
   let videoPostCounts: Map<string, number>;
   try {
     ({ dailyCount: startingDailyCount, videoPostCounts } = await readPostingCaps());
   } catch {
-    // Already captured at the query site. Caps unknown ⇒ posting budget
-    // unknown ⇒ post nothing this tick (US-27 AC2); next tick retries.
     console.log('YouTube bot: posting-cap reads failed — skipping tick, will retry next tick');
     return;
   }
 
-  // Answers kept after an account-wide refusal go first, with no model run; a refusal again ends the tick here.
   try {
     posting = await postOwed(token, DAILY_REPLY_CAP - startingDailyCount, videoPostCounts, tally, posting);
   } catch (err) {
-    // Kept answers unknown ⇒ none may be passed over by a new model run: skip the tick, as a caps-read failure does.
+    // Abort the tick if owed answers cannot be read so new runs do not skip past them.
     logTickError(err);
     return;
   }
@@ -378,8 +318,6 @@ async function tick(): Promise<void> {
     if (posting.kind === 'halted') break;
   }
 
-  // Follow-up pass: replies directed at the bot in threads it already
-  // answered, within whatever daily budget the top-level loop left.
   let followUps: FollowUpTally = { posted: 0, unknown: 0, skipped: 0, gates: {}, posting };
   try {
     if (posting.kind === 'open') {
@@ -404,13 +342,8 @@ async function tick(): Promise<void> {
     followUpsSkipped: followUps.skipped,
     followUpGates: followUps.gates,
     dailyTotal: startingDailyCount + tally.posted + tally.unknown + followUps.posted + followUps.unknown,
-    // Why this tick stopped posting; absent when it ran to its end (N2).
     ...(followUps.posting.kind === 'halted' && { halted: followUps.posting.reason }),
   }));
 }
-
-// ---------------------------------------------------------------------------
-// Auto-start on module import
-// ---------------------------------------------------------------------------
 
 startYouTubeBot();

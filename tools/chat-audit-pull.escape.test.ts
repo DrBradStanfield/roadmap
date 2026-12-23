@@ -1,11 +1,5 @@
-/**
- * tools/chat-audit-pull.ts renders real users' chats, and the bot's replies,
- * into conversations.html for review in a browser. Every text field comes from
- * a user or a model, so a missed escape runs their markup in the reviewer's
- * browser. This renders a conversation whose every text field is hostile,
- * through the tool's own --from-existing path (no Supabase), and checks none of
- * it arrives as markup.
- */
+// Escape user and model text in every field. A missed escape runs
+// their markup in the reviewer's browser.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

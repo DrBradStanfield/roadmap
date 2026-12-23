@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// A metric page's headline, as Apple Health heads its chart (US-25 AC17, US-56 AC7, AC9):
-/// a title ("Latest", "Average", "Range", "Time Asleep"), the value as number and unit pairs
-/// (sleep's hours and minutes each with theirs), and the day or span under it.
 struct Headline: Equatable {
     struct Part: Hashable {
         let number: String
@@ -10,13 +7,10 @@ struct Headline: Equatable {
     }
 
     let title: String
-    /// Empty when there is nothing to show: the headline says "None".
     var parts: [Part] = []
     var span = ""
 }
 
-/// The headline drawn large, shared by every metric page: My health's (MetricDetailView) and
-/// Apple Health's (LiveMetricPage, SleepPage).
 struct PageHeadline: View {
     let headline: Headline
 
@@ -41,9 +35,7 @@ struct PageHeadline: View {
 }
 
 extension View {
-    /// A metric page's list, shared by MetricDetailView and Apple Health's pages: inset
-    /// grouped under an inline title, with the range picker's card right under the title,
-    /// as Apple Health's, not the list's 50 pt first-section gap (Brad 2026-10-25).
+    /// The list's default first-section gap is 50 pt.
     func metricPageList(title: String) -> some View {
         listStyle(.insetGrouped)
             .contentMargins(.top, 8, for: .scrollContent)

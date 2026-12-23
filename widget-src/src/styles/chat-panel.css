@@ -69,7 +69,7 @@
 
 .chat-header-sub {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-gray-light);
 }
 
@@ -164,7 +164,7 @@
   width: 20px;
   height: 20px;
   padding: 0;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 20px;
   text-align: center;
   background: transparent;
@@ -224,7 +224,7 @@
   max-width: 280px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 769px) {
   .chat-empty p {
     margin-top: 15px;
     margin-bottom: 15px;
@@ -271,7 +271,7 @@
 }
 
 .chat-message-name {
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 0.6px;
   color: var(--color-brand-text);
   text-transform: uppercase;
@@ -359,7 +359,7 @@
 /* Under a reply the chat-history file did not take (US-15 AC89). */
 .chat-message-unsaved {
   margin: 6px 0 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   color: var(--color-text-secondary);
 }
@@ -424,7 +424,7 @@
 /* The articles the answer drew on (US-15 AC21/AC22): small, muted, wraps. */
 .chat-sources {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.4;
   color: var(--color-gray-medium);
   overflow-wrap: anywhere;
@@ -465,7 +465,7 @@
 
 .chat-offline {
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-gray-medium);
   text-align: center;
 }
@@ -474,7 +474,7 @@
 
 .chat-message-content a[target="_blank"]::after {
   content: " ↗";
-  font-size: 0.75em;
+  font-size: 13px;
 }
 
 /* Table overflow */

@@ -4,7 +4,7 @@
  * one-round loop is shared by every chat transport.
  */
 import { createHash } from 'node:crypto';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { buildChatContextJson } from './chat-context';
 import { reportedToCanonical } from './units-reported';
 import { EDITABLE_FIELDS, PROPOSE_FIELD_EDIT_TOOL } from './chat-edits';
@@ -14,6 +14,10 @@ import {
 } from './run-roadmap';
 import { CHAT_TOOLS, chatEditToolsFor } from './chat-tools';
 import { RUN_ROADMAP_MAX_VALUES, RUN_ROADMAP_TOOL } from './run-roadmap-tool';
+
+// runRoadmap and the chat context both read today. Keep the saved dates and ages on one day.
+beforeEach(() => { vi.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), toFake: ['Date'] }); });
+afterEach(() => { vi.useRealTimers(); });
 
 const PROFILE = {
   unitSystem: 'si', medications: [], screenings: [],
@@ -924,11 +928,11 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
   // acid 180mg)" and "Nexlizet (Bempedoic acid + Ezetimibe)". It moved again with US-07 AC27 (Brad 2026-11-30, doses and
   // brands off): they read "Bempedoic acid (Nexletol)" and "Bempedoic acid with Ezetimibe (Nexlizet)". Any other move is a
   // cache-prefix change to explain. US-15 AC110 (2026-12-18) moved the web's: its live chat lost run_roadmap;
-  // CHAT_TOOLS, the Pages chat's, keeps its pin.
+  // CHAT_TOOLS includes run_roadmap for Pages. US-06 AC38: both tool lists specify that the Metformin option includes its dose.
   it('US-67 AC3: the web\'s tools are byte-identical to the pinned ones (prompt cache prefix)', () => {
     const sha = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-    expect(sha(CHAT_TOOLS)).toBe('9907341f5640992b1bca944dd0b490ac3d875fcbfc791a15e0eb27940a814fff');
-    expect(sha(chatEditToolsFor())).toBe('7de077cde399f8aa7dc012607deeec26d506a6083b4525ff7b728d6bf08dca30');
+    expect(sha(CHAT_TOOLS)).toBe('342b4e44075d739a2be39ec9b6029598bbf727cbb408b90c29de3559594f5495');
+    expect(sha(chatEditToolsFor())).toBe('bb7b65a0f53fad0d7a41fa03e920a749194a3a18b3901cb6212c7608c9c199e3');
     expect(chatEditToolsFor(true, false)).toEqual(CHAT_TOOLS.filter(t => t.name !== 'run_roadmap'));
   });
 
@@ -1068,6 +1072,13 @@ describe('US-16 AC3: a medication answer the question does not offer is asked ab
   const asked = reply({ type: 'text', text: 'Which applies for ezetimibe?' });
   const ASK = 'Not saved: "atorvastatin" is not an answer to the ezetimibe question. Ask the user which of these applies, then propose it again ' +
     "with that answer: 'not_yet' (Haven't tried yet), 'yes' (Yes), 'no' (No), 'not_tolerated' (Not tolerated).";
+
+  it.each([false, true])('US-06 AC38: chat proposes recorded Metformin (app %s)', async app => {
+    const input = { medicationKey: 'metformin', drugName: 'xr_1000' };
+    const send = vi.fn().mockResolvedValueOnce(reply(use('m', 'propose_medication_edit', input)));
+    const turn = await withRoadmapRound([{ role: 'user', content: 'I take Metformin XR 1000 mg daily' }], send, PROFILE, undefined, undefined, app);
+    expect(turn.proposedEdits).toEqual([{ kind: 'medication', ...input, doseValue: null, doseUnit: null }]);
+  });
 
   it.each([false, true])('US-16 AC3: a lone misfit gets a second call whose tool_result asks, and no edit (app %s)', async (app) => {
     const send = vi.fn().mockResolvedValueOnce(reply(use('m', 'propose_medication_edit', { medicationKey: 'ezetimibe', drugName: 'atorvastatin' }))).mockResolvedValueOnce(asked);

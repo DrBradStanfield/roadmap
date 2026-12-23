@@ -1,6 +1,5 @@
-// The abnormal-uterine-bleeding card (Brad's standing ruling: the one screening card the person's own answer
-// raises): its words and evidence in one light file, read by the full plan (suggestions-screening.ts,
-// evidence-screening.ts). The record plan shows none (US-77 AC15).
+// Under Dr Brad's rule, only this symptom answer raises a screening card in the full plan.
+// The record plan never shows it.
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
 import type { Suggestion } from './types';
 
@@ -10,7 +9,6 @@ export const REFS_SCREENING_ACS: SuggestionReference[] = [
 
 export const ENDOMETRIAL_BLEEDING_ID = 'screening-endometrial-bleeding';
 
-/** The card, when the endometrial question's answer says there is bleeding to report. */
 export const endometrialBleedingCard = (): Suggestion => ({
   id: ENDOMETRIAL_BLEEDING_ID,
   category: 'screening',

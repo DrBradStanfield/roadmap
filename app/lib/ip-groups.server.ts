@@ -1,8 +1,3 @@
-/**
- * `parseIpv6`: an IPv6 address as its eight 16-bit groups, or null when it is not one
- * (an embedded dotted IPv4 tail included). Shared by the MCP client's
- * public-address check and the per-IP bucket (US-52 AC4g).
- */
 function ipv4Groups(dotted: string): [number, number] | null {
   const parts = dotted.split('.');
   if (parts.length !== 4) return null;
@@ -11,6 +6,7 @@ function ipv4Groups(dotted: string): [number, number] | null {
   return [(nums[0] << 8) | nums[1], (nums[2] << 8) | nums[3]];
 }
 
+// Eight 16-bit groups, including any embedded dotted IPv4 tail.
 export function parseIpv6(address: string): number[] | null {
   const ip = address.toLowerCase();
   if (ip.includes('%') || ip.includes('/')) return null;

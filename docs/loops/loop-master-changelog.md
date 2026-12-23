@@ -5,6 +5,9 @@ ledgers). Every Brad-applied constitution change gets a dated entry, newest
 first. The one-in-one-out rule applies to the constitution itself, never to
 this record.
 
+- **2026-12-22 (Brad-directed: loops on Sonnet 5.6):** Brad: "I also want all of the cloud loops to start
+  using Sonnet 5.6". Orchestration, the registry and the live triggers move from `claude-opus-5-5` to
+  `claude-sonnet-5-6`. The `adversary` agent stays on Opus.
 - **2026-11-22, later (Brad-directed: reversed, loops write to main):** Brad: "no, reverse this. you can write to
   main to log your findings, save your work in the ledger, etc." The by-PR landing rule (PR #2016) is undone: Repo
   rules, landing check, commit-early and the three charter delivery lines are back to main. The commit-to-main line

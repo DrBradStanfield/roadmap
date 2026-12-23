@@ -1874,3 +1874,23 @@ describe('RecordSession: a pressed Sync now skips the five-second pause (lead H3
     expect(ids(session.file)).toEqual(['theirs']);
   });
 });
+
+it.each(['erase', 'account'])('US-82 AC7 refuses an Inbox commit after a change of %s', async change => {
+  const { device } = await import('./inbox.test-helpers');
+  const { initialUpload, transition } = await import('./upload-flow');
+  const d = device(), inbox = d.session();
+  const { host } = fakeHost(new TestStore());
+  const session = await RecordSession.open({ ...host, account: () => d.account });
+  d.record = session.file;
+  await inbox.run('open');
+  await inbox.run('enable');
+  d.count = 1;
+  await inbox.run('open');
+  await inbox.run('show');
+  const open = transition(initialUpload('web'), d.review!).state;
+  if (change === 'erase') session.edit(f => { f.meta.eraseEpoch = 1; }, session.eraseIdentity);
+  else d.account = 'two';
+  const saving = transition(open, { type: 'saveStarted', erase: session.eraseIdentity }).state;
+  if (saving.phase !== 'saving') throw Error();
+  expect(session.edit(() => {}, saving.erase!, saving.inbox?.account)).toBe(false);
+});

@@ -120,31 +120,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Print / Save-as-PDF: getReportHtml() clones .health-results-panel into a new
-   window with this same CSS and calls print() synchronously. The cloned cards
-   restart their staggered card-enter animation (animation-delay + `backwards`
-   fill holds opacity:0 during the delay), so the print snapshot captures them
-   mid-stagger — later cards faded/invisible. Force every entrance animation in
-   the printed plan to its settled state so the PDF always shows full opacity. */
-@media print {
-  .suggestion-card,
-  .stat-detail,
-  .med-step-enter,
-  .suggestion-highlight,
-  .suggestion-fade-out {
-    -webkit-animation: none !important;
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
-}
-
-/* Step/element entrance animation (medication steps, inline save button); its
-   @keyframes step-enter lives in chat-panel.css, which the chat's own sheet also carries. */
-.med-step-enter {
-  animation: step-enter 0.25s ease-out;
-}
-
 /* Progressive disclosure: smooth reveal of new form stages.
    Opacity-only to avoid CLS from translateY shifting layout. */
 .stage-reveal {
@@ -175,9 +150,21 @@
   0%, 100% { -webkit-box-shadow: 0 0 4px 2px rgba(0, 163, 139, 0.18); box-shadow: 0 0 4px 2px rgba(0, 163, 139, 0.18); }
   50% { -webkit-box-shadow: 0 0 6px 3px rgba(0, 163, 139, 0.38); box-shadow: 0 0 6px 3px rgba(0, 163, 139, 0.38); }
 }
+/* US-01 AC2a: reduced motion holds the glow still at its brightest, as the storage button's (standalone.css).
+   The doubled class outranks the starting table's `.bt-input.bt-input` reset (timeline-cells.css). */
+@media (prefers-reduced-motion: reduce) {
+  .field-attention select,
+  .field-attention input,
+  .field-attention .bt-input.bt-input,
+  .field-attention .sex-toggle {
+    -webkit-animation: none;
+    animation: none;
+    box-shadow: 0 0 6px 3px rgba(0, 163, 139, 0.38);
+  }
+}
 
 /* ---------------------------------------------------------------------------
-   Upload Lab Results — Button
+   Upload labs — Button
    --------------------------------------------------------------------------- */
 
 .upload-lab-btn {
@@ -185,7 +172,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -295,7 +282,7 @@
   background: none;
   border: none;
   color: var(--color-gray-medium);
-  font-size: 12.5px;
+  font-size: 13px;
   text-decoration: underline;
   cursor: pointer;
 }

@@ -1,41 +1,25 @@
-/**
- * The hosted MCP's HTML views: the consent screen, the reviewer box and every
- * error page of the connect flow, with the headers they are served under.
- * Moved out of app/routes/mcp.$.tsx unchanged (US-64, lead S-11).
- */
 import { isLoopbackRedirect, KNOWN_CLIENTS, type McpClient } from './mcp-clients.server';
 import { type McpProvider, providerLabel, providerRevokeUrl } from './mcp-providers.server';
 import { reviewerOffered, reviewerRefreshToken } from './mcp-reviewer.server';
 import { REPO_PUBLIC } from '../../packages/health-core/src/plan';
 
-/** No CORS headers, ever (design §6) — and no caching of an OAuth answer. */
+/** Never add CORS headers or cache OAuth responses. */
 export const NO_STORE = { 'Cache-Control': 'no-store', Pragma: 'no-cache' };
 
-/** Client-supplied text reaches HTML here, so it is escaped, never trusted. */
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
-
-// ---------------------------------------------------------------------------
-// HTML
-// ---------------------------------------------------------------------------
 
 export function html(body: string, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(body, {
     status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      // `frame-ancestors 'none'` is not covered by `default-src`: without it the
-      // consent screen can be framed and clickjacked into a connection the user
-      // never meant to give. `X-Frame-Options` says the same to older browsers.
+      // default-src does not cover frame-ancestors. Both framing headers guard against clickjacking.
       'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
       'X-Frame-Options': 'DENY',
-      // `same-origin`, NOT `no-referrer`: under `no-referrer` a browser posts the
-      // consent form with `Origin: null`, which `originRejected` refuses — the
-      // consent step could not complete in a real browser at all. That Origin
-      // check IS the CSRF defence on this POST: the cookie is SET by it, so
-      // SameSite protects nothing here, and browsers attach an Origin to every
-      // cross-site POST (as `null` when the referrer is suppressed).
+      // no-referrer sends Origin: null and breaks consent. Keep same-origin.
+      // This POST sets the cookie, so CSRF protection depends on the Origin check.
       'Referrer-Policy': 'same-origin',
       ...NO_STORE,
       ...headers,
@@ -43,11 +27,7 @@ export function html(body: string, status = 200, headers: Record<string, string>
   });
 }
 
-/**
- * One shell for every state the connect flow renders: the consent screen and
- * every error. Self-contained — inline styles only, so the `default-src 'none';
- * style-src 'unsafe-inline'` policy above needs no widening, and no webfont.
- */
+/** Keep styles inline for CSP. Escape client text before passing HTML in `inner` or `lead`. */
 export function page(title: string, inner: string, lead = ''): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -114,7 +94,7 @@ export function htmlError(message: string, headers: Record<string, string> = {})
   return html(page('Something went wrong', `<p class="lede">${escapeHtml(message)}</p>`), 400, headers);
 }
 
-/** A provider's own glyph, drawn inline: no image request, no CSP widening. */
+/** Inline SVG so the strict CSP needs no widening. */
 function providerMark(provider: McpProvider): string {
   if (provider === 'dropbox') {
     return `<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="#fff">
@@ -125,7 +105,6 @@ function providerMark(provider: McpProvider): string {
 <path d="M5.6 15.9h16.3l-3.3 5.7H2.3l3.3-5.7Z"/></svg>`;
 }
 
-/** The host of a URL, or '' when it is not one. */
 function hostOf(uri: string): string {
   try {
     return new URL(uri).host;
@@ -134,14 +113,7 @@ function hostOf(uri: string): string {
   }
 }
 
-/**
- * What we can actually vouch for about the app asking. `client_name` is
- * whatever the registrant typed, so the screen says the one true thing beside
- * it: a pinned vendor client is known; a CIMD client is only as good as the
- * host that published its metadata; a self-registered client is worth nothing
- * but the place it sends the user back to, and the redirect list is
- * allow-listed, so that place is real.
- */
+/** Never trust the self-declared client_name. Show only what we can verify beside it. */
 function clientSource(client: McpClient): string {
   if (KNOWN_CLIENTS.has(client.clientId)) return 'it is a known client';
   const metadataHost = client.clientId.startsWith('https://') ? hostOf(client.clientId) : '';
@@ -151,14 +123,7 @@ function clientSource(client: McpClient): string {
   return hosts.length > 0 ? `it returns you to ${hosts.join(' or ')}` : 'we can verify nothing about it';
 }
 
-/**
- * The app reviewer box (US-32 AC38, AC49): open, and above everything else on the
- * page, because the reviewer pressed the first button inside two seconds. It
- * exists only for the exact pinned Claude and Claude Code clients, only while
- * Anthropic's review is pending, only while the reviewer
- * secrets are set, and only with Dropbox on offer. `error` is our own
- * sentence; what was typed is never echoed.
- */
+/** `error` must be server-authored text. Never echo user input. */
 function reviewerBox(state: string, error?: string): string {
   return `<h2>Anthropic reviewers: sign in here</h2>
 <p class="lede">For Anthropic’s connector review only. This is not your Dropbox or Google password.</p>
@@ -173,18 +138,14 @@ ${error ? `<p class="err" role="alert">${escapeHtml(error)}</p>` : ''}<form meth
 </form>`;
 }
 
-/**
- * What the user is actually agreeing to, in the words §1 approved. The
- * assistant's name is text it chose, so it is escaped.
- */
+// Each offer must carry its own state with the provider sealed in.
 export function consentPage(client: McpClient, offers: Array<{ provider: McpProvider; state: string }>, error?: string): string {
   const dropbox = offers.find(({ provider }) => provider === 'dropbox');
+  // Only offer Dropbox review to pinned Claude and Claude Code clients while review is pending.
+  // Require the reviewer secrets.
   const reviewer = dropbox && reviewerOffered(client.clientId, dropbox.provider) ? reviewerBox(dropbox.state, error) : '';
-  // The custody clause follows the TOKEN, not the whole feature: a token set
-  // with a malformed password hash keeps the box off but still sits on this server.
+  // Disclose custody whenever the token is present, even if the reviewer box is disabled.
   const reviewerTokenHeld = reviewerRefreshToken() !== '';
-  // One form per provider, each carrying its own sealed state. A button is a
-  // choice of cloud, and the choice is sealed the moment it is offered.
   const buttons = offers
     .map(
       ({ provider, state }) => `<form method="post">
@@ -194,7 +155,6 @@ export function consentPage(client: McpClient, offers: Array<{ provider: McpProv
     )
     .join('\n');
   const revoke = offers.map(({ provider }) => providerRevokeUrl(provider)).join(' or ');
-  // Name only the clouds actually on offer: the sentence follows the buttons.
   const clouds = offers.map(({ provider }) => providerLabel(provider)).join(' or ');
   return page(
     'Where do you want to keep your health record?',

@@ -16,14 +16,13 @@ import { GuestContext } from '../src/lib/storage-notice';
 import { CrashBoundary } from './crash-screen';
 import { initRoadmapStore, setPreEraseHook } from '../src/lib/roadmap-data';
 import { setAssistantName, setSkipEmailGate } from '../src/lib/assistant-config';
-import { setMarketCountry } from '../src/lib/market-country';
-import { HOST_ROOT, resolveAssistantName, resolveMarketCountry, resolveSkipEmailGate } from '../src/lib/host-page';
+import { setMarketCountry, setPageSurface } from '../src/lib/market-country';
+import { HOST_ROOT, resolveAssistantName, resolveChatSurface, resolveMarketCountry, resolveSkipEmailGate } from '../src/lib/host-page';
 import { autoEnrolReminders, cancelRemindersForErase, pushReminderSchedule } from './reminders';
 import { RemindersEnrolledNotice } from './reminders-control';
 import { LocalSaveAlert, StorageBar, SyncControl, RemindersSection } from './sync-control';
 import { ConnectRefusedNotice } from './connect-refused';
 import { EmailLandingNotice, emailLandingApplies } from './email-landing';
-import { HistoryLightboxHost } from './history-lightbox';
 import { boot } from './boot';
 import { storageState } from './connect';
 import { resolveBackend } from './resolve-backend';
@@ -51,6 +50,7 @@ async function main() {
   setSkipEmailGate(resolveSkipEmailGate(container));
   // US-61: the market country, for the US product blocks (Shopify build only).
   setMarketCountry(resolveMarketCountry(container));
+  setPageSurface(resolveChatSurface(container));
   // The sync control renders inside the plan panel (where the Shopify "Data
   // synced" line was) via the syncControl prop — not as a separate top banner.
   createRoot(container).render(
@@ -72,7 +72,6 @@ async function main() {
             syncAlert={<StorageBar backend={backend} problemsOnly />}
           />
         </GuestContext.Provider>
-        <HistoryLightboxHost />
         {/* US-09 AC67: a measurement only, started after the first commit; it changes nothing a person sees. */}
         <CloudIdentityObserver adapter={adapter} />
       </CrashBoundary>

@@ -1,9 +1,3 @@
-// US-64 AC48: the doc budgets in CLAUDE.md "File budgets" and docs/loops/LOOP.md "The entropy constitution" were
-// prose only: file-size-ratchet.test.ts counts code, never Markdown. Past these caps, models silently drop rules
-// (LOOP.md). This holds every row of DOC_CAPS, the one list in tools/loop-push.mjs, over the tracked tree, counting
-// with loop-push's own capProblems. A loop push can no longer land a file over its cap: loop-push refuses it first.
-// The "finds files" case can still go red after a push that deletes every file of a row (AC48 Limits).
-// Housekeeping (no user-facing behaviour).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

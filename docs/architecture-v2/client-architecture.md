@@ -66,6 +66,7 @@ Three layers: a pure data model + merge engine in `health-core` (so CI exercises
 
 - `dropbox.ts` / `drive.ts` / `github.ts` / `webdav.ts` / `local-storage-adapter.ts`
 - `web-record-host.ts` — the web's `RecordHost` (health-core `record-host.ts`): localStorage is the device tier; any other store is a cloud with localStorage as its mirror and the pending-sync marker
+- The Shopify Dropbox Inbox keeps consent, the Dropbox account ID, erase identity, file IDs, revisions, hashes, retry status and waiting results in the browser’s `health-plan-inbox` IndexedDB database. Pending entries can include file names and extracted health values. Completed entries keep only file identity. Turning off, deleting all data, disconnecting or logging off clears the list. The original stays in Dropbox.
 - `pkce.ts`, `device-id.ts`, `chat-history-store.ts`
 
 ### The `RoadmapFile`

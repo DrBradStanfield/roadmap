@@ -2,8 +2,7 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// Screenshots of the review page for the design review (design PR 15), from pages the real
-/// engine draws over synthetic files. Runs only when TEST_RUNNER_UPLOAD_SHOTS names a folder.
+/// Xcode passes TEST_RUNNER_UPLOAD_SHOTS to the test as UPLOAD_SHOTS.
 @MainActor
 final class UploadReviewShots: XCTestCase {
     typealias Drive = UploadPageTests.Drive
@@ -46,12 +45,11 @@ final class UploadReviewShots: XCTestCase {
         }
     }
 
-    /// One page drawn in a window and written as a PNG (UploadSourcesTests shoots a photo and a scan with it).
     static func shoot(_ page: UploadView, open: Set<String> = [], style: UIUserInterfaceStyle = .light, size: DynamicTypeSize = .large,
                       width: CGFloat = 390, to path: String) throws {
         let view = NavigationStack {
             UploadReviewView(page: page, send: { _ in }, letter: { _ in "## Plan\n\nWalk daily. Recheck the blood pressure in three months." }, open: open, finish: {})
-                .navigationTitle("Add medical records")
+                .navigationTitle("Upload labs")
                 .navigationBarTitleDisplayMode(.inline)
         }
         .dynamicTypeSize(size)

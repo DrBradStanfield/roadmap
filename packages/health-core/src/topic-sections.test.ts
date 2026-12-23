@@ -98,7 +98,7 @@ describe('topicSections (US-73 AC3, AC4)', () => {
   it('lists the topics in the tab\'s order, empty ones left out', () => {
     expect(layout.sections.map((section) => [section.topic, section.title])).toEqual([
       ['weight', 'Weight & blood sugar'], ['bloodPressure', 'Blood pressure'], ['cholesterol', 'Cholesterol'],
-      ['screening', 'Cancer screening'], ['skin', 'Skin'], ['supplements', 'Supplements'], ['other', 'Other'],
+      ['screening', 'Screening'], ['skin', 'Skin'], ['supplements', 'Supplements'], ['other', 'Other'],
     ]);
   });
 
@@ -133,11 +133,6 @@ describe('topicSections (US-73 AC3, AC4)', () => {
   it('draws a skin or supplement suggestion raised to attention once, from its own section', () => {
     const raised = topicSections(planSections([s('skin-sunscreen', 'urgent', 'skin'), s('supplement-tmg', 'attention', 'supplements')]), forms);
     expect(Object.fromEntries(placements(raised))).toEqual({ 'skin-sunscreen': ['card:skin'], 'supplement-tmg': ['card:supplements'] });
-  });
-
-  it('keeps the US overlay\'s ownership line on Supplements (US-61 AC7)', () => {
-    const sections = planSections([s('supplement-omega3', 'info', 'supplements')]).map((section) => ({ ...section, ownershipLine: 'Owned.' }));
-    expect(topicSections(sections, forms).sections[0]).toMatchObject({ topic: 'supplements', ownershipLine: 'Owned.' });
   });
 
   it('with no questions asked every suggestion is a card', () => {

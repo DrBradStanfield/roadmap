@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/record-medicine-sheet.ts medicineSheet: the iPhone's medicine sheet (ios/HealthRoadmap/MyData/MedicationsSection.swift MedicineSheet choice, layout(status:row:choice:), answer) for each class row of recordMedicineRows([]). `written`: recordMedicineWrite takes the answer. `openings`: what the sheet opens on for what the record holds (Swift start()), then the answer and whether the write takes it. `medicineChanges`: a new medicine picked (Swift onChange(of: drug)) clears a listed dose the new medicine does not list.",
+  "reference": "packages/health-core/src/record-medicine-sheet.ts medicineSheet: the iPhone's medicine sheet (ios/HealthRoadmap/MyData/MedicationsSection.swift MedicineSheet choice, layout(status:row:choice:), answer) for each class row of recordMedicineRows([]). `written`: recordMedicineWrite takes the answer. `openings`: what the sheet opens on for what the record holds (Swift start()), then the answer and whether the write takes it. `medicineChanges`: a new medicine picked (Swift onChange(of: drug)) clears a listed dose the new medicine does not list. heldDoses covers US-79 AC35 on the web. Regenerate with REGENERATE_MEDICINE_SHEET=1 npx vitest run medicine-sheet-cases --configLoader runner.",
   "cases": [
     {
       "name": "statin: not taking saves the status alone, words under the status",
@@ -868,6 +868,81 @@
         "dose": 25
       },
       "written": true
+    },
+    {
+      "name": "metformin: taking",
+      "key": "metformin",
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "layout": {
+        "medicine": true,
+        "dose": false,
+        "words": "medicine"
+      },
+      "choice": "xr_1000",
+      "needsDose": false,
+      "answer": {
+        "key": "metformin",
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "metformin: notTaking",
+      "key": "metformin",
+      "held": {
+        "status": "notTaking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": "xr_1000",
+      "needsDose": false,
+      "answer": {
+        "key": "metformin",
+        "status": "notTaking",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "metformin: notTolerated",
+      "key": "metformin",
+      "held": {
+        "status": "notTolerated",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "layout": {
+        "medicine": false,
+        "dose": false,
+        "words": "status"
+      },
+      "choice": "xr_1000",
+      "needsDose": false,
+      "answer": {
+        "key": "metformin",
+        "status": "notTolerated",
+        "drug": null,
+        "dose": null
+      },
+      "written": true
     }
   ],
   "openings": [
@@ -975,28 +1050,28 @@
       "written": true
     },
     {
-      "name": "ezetimibe, 5 mg recorded (not listed, no typed dose for the class): opens on the typed box, the answer is built, and the write refuses it",
+      "name": "ezetimibe, 10 mg recorded opens on the listed dose",
       "key": "ezetimibe",
       "record": {
         "status": "taking",
         "drug": "ezetimibe",
-        "dose": 5
+        "dose": 10
       },
       "held": {
         "status": "taking",
         "drug": "ezetimibe",
         "dose": {
-          "kind": "typed",
-          "text": "5"
+          "kind": "listed",
+          "mg": 10
         }
       },
       "answer": {
         "key": "ezetimibe",
         "status": "taking",
         "drug": "ezetimibe",
-        "dose": 5
+        "dose": 10
       },
-      "written": false
+      "written": true
     },
     {
       "name": "statin, not taking recorded: opens on Not taking",
@@ -1059,6 +1134,52 @@
         "key": "pcsk9i",
         "status": "taking",
         "drug": "yes",
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "metformin: XR 1000mg/day",
+      "key": "metformin",
+      "record": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "answer": {
+        "key": "metformin",
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "written": true
+    },
+    {
+      "name": "metformin: XR 1000mg/day with 1000 mg stored",
+      "key": "metformin",
+      "record": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": null
+      },
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "answer": {
+        "key": "metformin",
+        "status": "taking",
+        "drug": "xr_1000",
         "dose": null
       },
       "written": true
@@ -1160,6 +1281,207 @@
         "status": "taking",
         "drug": "other",
         "dose": null
+      }
+    },
+    {
+      "name": "metformin: XR 1000mg/day to IR 500mg/day",
+      "key": "metformin",
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "drug": "ir_500",
+      "next": {
+        "status": "taking",
+        "drug": "ir_500",
+        "dose": {
+          "kind": "notSure"
+        }
+      }
+    },
+    {
+      "name": "metformin: XR 1000mg/day with 1000 mg stored to IR 500mg/day",
+      "key": "metformin",
+      "held": {
+        "status": "taking",
+        "drug": "xr_1000",
+        "dose": {
+          "kind": "notSure"
+        }
+      },
+      "drug": "ir_500",
+      "next": {
+        "status": "taking",
+        "drug": "ir_500",
+        "dose": {
+          "kind": "notSure"
+        }
+      }
+    }
+  ],
+  "heldDoses": [
+    {
+      "key": "pcsk9i",
+      "drug": "yes",
+      "dose": 140,
+      "held": {
+        "status": "taking",
+        "drug": "yes",
+        "dose": {
+          "kind": "held",
+          "mg": 140
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "yes",
+        "dose": {
+          "kind": "held",
+          "mg": 140
+        }
+      },
+      "answer": "unchanged"
+    },
+    {
+      "key": "ezetimibe",
+      "drug": "ezetimibe",
+      "dose": 5,
+      "listed": 10,
+      "held": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": {
+          "kind": "held",
+          "mg": 5
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": {
+          "kind": "held",
+          "mg": 5
+        }
+      },
+      "answer": {
+        "key": "ezetimibe",
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": 10
+      }
+    },
+    {
+      "key": "bempedoic_acid",
+      "drug": "bempedoic_acid",
+      "dose": 90,
+      "change": "bempedoic_acid_ezetimibe",
+      "listed": 180,
+      "held": {
+        "status": "taking",
+        "drug": "bempedoic_acid",
+        "dose": {
+          "kind": "held",
+          "mg": 90
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "bempedoic_acid_ezetimibe",
+        "dose": null
+      },
+      "answer": {
+        "key": "bempedoic_acid",
+        "status": "taking",
+        "drug": "bempedoic_acid_ezetimibe",
+        "dose": 180
+      }
+    },
+    {
+      "key": "pcsk9i",
+      "drug": "yes",
+      "dose": 1,
+      "doseUnit": "mL",
+      "held": {
+        "status": "taking",
+        "drug": "yes",
+        "dose": {
+          "kind": "held",
+          "mg": 1
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "yes",
+        "dose": {
+          "kind": "held",
+          "mg": 1
+        }
+      },
+      "answer": "unchanged"
+    },
+    {
+      "key": "ezetimibe",
+      "drug": "ezetimibe",
+      "dose": 10,
+      "doseUnit": "mcg",
+      "listed": 10,
+      "held": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": {
+          "kind": "held",
+          "mg": 10
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": {
+          "kind": "held",
+          "mg": 10
+        }
+      },
+      "answer": {
+        "key": "ezetimibe",
+        "status": "taking",
+        "drug": "ezetimibe",
+        "dose": 10
+      }
+    },
+    {
+      "key": "bempedoic_acid",
+      "drug": "bempedoic_acid",
+      "dose": 180,
+      "doseUnit": "mcg",
+      "change": "bempedoic_acid_ezetimibe",
+      "listed": 180,
+      "held": {
+        "status": "taking",
+        "drug": "bempedoic_acid",
+        "dose": {
+          "kind": "held",
+          "mg": 180
+        }
+      },
+      "onOpen": "unchanged",
+      "next": {
+        "status": "taking",
+        "drug": "bempedoic_acid_ezetimibe",
+        "dose": null
+      },
+      "answer": {
+        "key": "bempedoic_acid",
+        "status": "taking",
+        "drug": "bempedoic_acid_ezetimibe",
+        "dose": 180
       }
     }
   ]

@@ -1,5 +1,3 @@
-// The retired-word check for docs/glossary.md: what it scans, what it skips, how the baseline moves, and that each
-// rule matches the glossary entry it names. Synthetic files only; the repo-wide count is `node scripts/glossary-words.mjs`.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -61,7 +59,7 @@ describe('glossary-words: what is scanned', () => {
 });
 
 describe('glossary-words: mask keeps line breaks and blanks exactly what a rule must not read', () => {
-  // [source, text view, strings view]. `text` keeps code and string bodies; `strings` keeps string bodies only.
+  // [source, code and string bodies, string bodies only]
   it.each([
     ['x // c\ny', 'x     \ny', '      \n '],
     ['x // c', 'x     ', '      '],

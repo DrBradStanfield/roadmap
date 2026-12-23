@@ -1,35 +1,3 @@
-/**
- * Writing a RoadmapFile from outside the app (US-31).
- *
- * `docs/agent-access.md` publishes the rules an agent must keep when it edits
- * `health-roadmap.json`. This module is those rules AS CODE: pure functions
- * that take a file plus a request and return a NEW file, never mutating the
- * one they were given. `tools/edit-record.ts` is a shell over them, and the
- * hosted MCP server will be another — so neither can invent its own semantics.
- *
- * What is enforced here, and where the rule comes from:
- *  - one `active` row per (metric, calendar day) slot — rule 3, the same check
- *    `RoadmapStore.addMeasurement` answers with its 409-shaped `duplicate`;
- *  - a correction APPENDS with `correctsId` and the ORIGINAL `recordedAt`, and
- *    flips the old row to `entered-in-error` (one-way) — rule 2. The one
- *    correction that changes the day is the website's `moveBloodTest` (US-04
- *    AC5): a whole blood test moved to the day it was really drawn;
- *  - a fresh UUID per row, never a reused id — rule 5;
- *  - `meta.updatedAt` set to the same clock stamped on the row, and no other
- *    `meta` field touched — rule 6 (advance the file clock without rewinding
- *    the anchor for mutable row and field `updatedAt` clamps);
- *  - SI canonical values inside `healthInputSchema`'s range for measurements,
- *    and — since US-21 phase 3 — the catalogue's SI unit for a catalogued lab
- *    test, converted here from the spelling the lab printed, or refused when
- *    the catalogue does not know that spelling; a test the catalogue does not
- *    know keeps the unit it was reported in — rule 8;
- *  - catalogue keys for `metricName` — rule 10.
- *
- * v1 writes clinical VALUES only: no delete (deletion is a document tombstone
- * or an `eraseEpoch` bump, both the app's), and no medication, supplement or
- * screening op — those are last-write-wins current state, which a second
- * writer can only edit safely with the lamport discipline this does not take on.
- */
 import { canonicalLabRow, correctionOffScale, displayLabUnit, foldName, labNameForUnit, labSlotKey, looseFold, labUnitRefusal, resolveLabCatalogEntry } from './lab-catalog';
 import { bulkAppendValues, labPlausibleFault, toStoredLab, type LabUnitRefusal } from './record-edits-bulk';
 import { bloodTestKeyOf, coreStored, createCoreRow, isActive, isBloodTestKey, isCoreRow } from './blood-tests';
@@ -52,32 +20,20 @@ export type { LabQuantity } from './record-edit-rules';
 export { moveBloodTest, planBloodTestMove, type MoveKeep, type MovePlan, type MoveRejection } from './record-edits-move';
 
 export interface AppendMeasurementRequest extends EditContext {
-  /** One of METRIC_TYPES. */
   metricType: string;
-  /** The number as typed, in `unit`; stored SI canonical (rule 8). */
   value: number;
-  /**
-   * Which of the metric's two unit labels `value` is in (e.g. 'mg/dL', 'lbs').
-   * Absent means it is already SI canonical. Anything else is refused, never
-   * guessed — a silently mis-scaled LDL is the whole risk here.
-   */
+  /** `value` is in this unit. Omit only for SI canonical values. Never guess the scale. */
   unit?: string;
-  /** Clinical date, `YYYY-MM-DD` or a full timestamp. Defaults to `now`. */
+  /** `YYYY-MM-DD` or timestamp. Defaults to the local day of `now`. */
   recordedAt?: string;
-  /** Who wrote it. `manual` unless the caller is an import (US-35: `lab_import`). */
   source?: MeasurementSource;
 }
 
 export interface AppendLabValueRequest extends EditContext {
-  /** Reported test name; stored as the catalogue key when catalogued (rule 10). */
+  /** Reported name. Catalogued tests use the catalogue key in storage. */
   metricName: string;
-  /**
-   * The number and unit as the lab PRINTED them. A catalogued test is
-   * converted to the catalogue's SI unit here (US-21 phase 3) — reference
-   * bounds by the same factor — and a spelling the catalogue does not know for
-   * that test is refused, never rescaled by guess. A test the catalogue does
-   * not know has no SI definition, so it is stored exactly as reported.
-   */
+  /** Value and reference bounds in the printed unit. Catalogued tests convert to SI.
+   * Uncatalogued tests stay as reported. */
   value: number;
   unit: string;
   referenceLow?: number | null;
@@ -87,52 +43,29 @@ export interface AppendLabValueRequest extends EditContext {
 }
 
 export interface CorrectValueRequest extends EditContext {
-  /** Id of the active measurement or lab value being corrected. */
   id: string;
   newValue: number;
-  /**
-   * The unit `newValue` is in, resolved against the metric or the catalogued
-   * test of the row being corrected. Absent means `newValue` is already in the
-   * unit the row is STORED in. A unit neither knows is refused rather than
-   * silently ignored.
-   */
+  /** Omit for the stored unit. Uncatalogued tests refuse any supplied unit. */
   unit?: string;
-  /**
-   * What the caller believes the row holds right now, in the STORED number —
-   * SI canonical, which is exactly what a read returned. A mismatch refuses the correction, so a
-   * caller working from a stale or invented read writes nothing.
-   *
-   * Optional here and on the CLI, where a human is watching their own file.
-   * The hosted MCP server REQUIRES it (design §3, mitigation 1): there the
-   * caller is an agent that may have been talked into this.
-   */
+  /** Value as read in the stored unit. Hosted MCP requires it because an agent may be misled. */
   expectedValue?: number;
-  /** Who corrected it. `manual_correction` unless an import replaced the row. */
   source?: MeasurementSource;
 }
 
 export interface EditSuccess<TRow> {
   ok: true;
-  /** A new file. The one passed in is untouched. */
+  /** A new file. Leave the input file untouched. */
   file: RoadmapFile;
   row: TRow;
 }
 
 export type EditResult<TRow> = EditSuccess<TRow> | EditRejection;
 
-/** Rule 9 as a day or null: absent or refused is null (the review's column date, US-13 AC8). */
 export function validDay(day: string | null | undefined, ctx: EditContext): string | null {
   const resolved = day ? resolveRecordedAt(day, ctx) : null;
   return typeof resolved === 'string' ? resolved : null;
 }
 
-/**
- * Rule 8 — the typed number in SI canonical units. `undefined` means the
- * caller already holds canonical; a label that is neither of the metric's two
- * is refused, because guessing the scale corrupts the value silently. The
- * label match is `units.ts`'s, the same one the chatbot's proposed edits use,
- * so the two writers cannot accept different spellings of the same unit.
- */
 function toCanonicalUnit(metricType: string, value: number, unit: string | undefined): number | EditRejection {
   const def = UNIT_DEFS[metricType as MetricType];
   if (unit === undefined || !def) return value;
@@ -140,18 +73,11 @@ function toCanonicalUnit(metricType: string, value: number, unit: string | undef
   return reported ? reported.valueSI : coreUnitRefusal(metricType as MetricType, unit);
 }
 
-/** Rule 8 — SI canonical, inside the range the app itself accepts. The
- *  assistant that typed the number reads it back in the refusal. */
 function checkMeasurementValue(metricType: string, value: number): EditRejection | null {
   const fault = measurementValueFault(metricType, value);
   return fault?.reason === 'out-of-range' ? { ...fault, message: `${fault.message} (got ${value})` } : fault;
 }
 
-/**
- * Rule 8 for a core blood test given by name and printed unit (US-66 AC6):
- * the stored number, unit and range, or the refusal for a unit the test does
- * not take or a converted value out of range.
- */
 function toStoredCore(
   metric: MetricType, value: number, unit: string, referenceLow?: number | null, referenceHigh?: number | null,
 ): NonNullable<ReturnType<typeof coreStored>> | EditRejection {
@@ -160,33 +86,15 @@ function toStoredCore(
   return checkMeasurementValue(metric, stored.value) ?? stored;
 }
 
-/**
- * The file with this row appended and `meta.updatedAt` moved to the write
- * clock — rule 6. Forward ONLY, like `mergeFiles` (merge.ts): `meta.updatedAt`
- * contributes to the anchor for mutable row and field `updatedAt` clamps. A
- * lagging writer must not rewind that anchor. Immutable measurement/lab
- * `createdAt` is kept as written; the new row keeps the real `now`.
- */
 function withRow(file: RoadmapFile, key: 'measurements' | 'labValues', rows: Array<FileMeasurement | FileLabValue>, now: string): RoadmapFile {
   return stampUpdatedAt({ ...file, [key]: rows }, now);
 }
 
-/**
- * The active row holding one slot, or none. The two appends refuse on it,
- * `bulkAppendValues` skips on it, and `import_documents` slots its candidates
- * against it.
- */
 export function findActiveInSlot(file: RoadmapFile, kind: SlotKind, metric: string, day: string): FileMeasurement | FileLabValue | undefined {
   const key = slotKey(kind, metric, day);
   return [...file.measurements, ...file.labValues].filter((row) => isActive(row) && slotOfRow(row) === key).reduce<FileMeasurement | FileLabValue | undefined>(slotKeeps, undefined);
 }
 
-/**
- * Append one core-metric value: a vital to `measurements`, a blood test as a
- * core row in `labValues` (US-66 AC6). Rejects an occupied slot rather than
- * choosing for the caller: overwriting means correcting, and that is
- * `correctValue`'s decision to make explicit.
- */
 export function appendMeasurement(file: RoadmapFile, request: AppendMeasurementRequest): EditResult<FileMeasurement | FileLabValue> {
   const { metricType, now } = request;
   if (!(METRIC_TYPES as readonly string[]).includes(metricType)) {
@@ -203,13 +111,12 @@ export function appendMeasurement(file: RoadmapFile, request: AppendMeasurementR
 
 type Placement = EditContext & { metricType: string; value: number; recordedAt: string; source?: MeasurementSource };
 
-/** The web form's write: its own timestamp, no range refusal (D4b), a real day (US-29 AC4a) no later than the record takes (US-03 AC18). */
+/** The web form supplies its own timestamp and canonical value. This skips the input range check. */
 export function placeMeasurement(file: RoadmapFile, request: Placement): EditResult<FileMeasurement | FileLabValue> {
   const day = resolveRecordedAt(dayOf(request.recordedAt), { now: request.now, latestDay: latestDayOnEarth(request.now) });
   return typeof day === 'string' ? insertMeasurement(file, request) : day;
 }
 
-/** Rule 3 and the row, for a checked value: a held slot refuses, else a new row (rules 5, 6; pairs: US-02 AC8). */
 function insertMeasurement(file: RoadmapFile, request: Placement): EditResult<FileMeasurement | FileLabValue> {
   const { metricType, value, recordedAt, now, source } = request;
   const taken = findActiveInSlot(file, 'measurement', metricType, recordedAt);
@@ -226,16 +133,9 @@ function insertMeasurement(file: RoadmapFile, request: Placement): EditResult<Fi
   return { ok: true, file: withRow(file, 'measurements', [...file.measurements, row], now), row };
 }
 
-/**
- * Append one lab value. A core blood test's name ("LDL Cholesterol") writes
- * its core row, converted from the printed unit by `UNIT_DEFS` and
- * range-checked on the converted number (US-66 AC6). A catalogued test is
- * stored in the catalogue's SI unit (rule 8, US-21 phase 3); an uncatalogued
- * one keeps the unit it was reported in, and neither has a range to check.
- */
 export function appendLabValue(file: RoadmapFile, request: AppendLabValueRequest): EditResult<FileLabValue> {
   const { value, now } = request;
-  // Resolved once: the entry decides both the slot key and the conversion (a count's name in % is its share's, US-21 AC28).
+  // A count reported in % is its share.
   const entry = resolveLabCatalogEntry(labNameForUnit(request.metricName, request.unit));
   const metricName = entry?.key ?? foldName(request.metricName);
   if (!metricName) return reject('invalid-value', 'A lab value needs a test name');
@@ -275,43 +175,26 @@ export function appendLabValue(file: RoadmapFile, request: AppendLabValueRequest
   return { ok: true, file: withRow(file, 'labValues', [...file.labValues, row], now), row };
 }
 
-/** A lab value with no unit: appendLabValue's words and addLabValue's, one string. */
 const NEEDS_UNIT = 'A lab value needs the unit the lab reported it in';
 
-/** A lab value a person adds (US-25 AC25): the test's name, the unit they read it in, the number and the day.
- *  `existingSeries`: added from that test's own page (the web's preset form, the iPhone's labAdd), so its
- *  name and unit are the record's own, never refused as a vital's or for having no unit. */
+/** Use the existing series’ own name and unit. This flag skips vital-name and missing-unit checks. */
 export interface AddLabValueRequest { metricName: string; unit: string; value: number; day?: string; existingSeries?: boolean }
 
+/** `existingId` identifies a held result the caller may offer to replace. */
 export type AddLabValueResult =
   | { ok: true; file: RoadmapFile; row: FileLabValue }
   | { ok: false; reason: 'invalid-value' | 'invalid-date' | 'unknown-unit' | 'slot-occupied' | 'core-metric' | 'not-found'; message: string; existingId?: string; refused?: LabUnitRefusal; bound?: 'above' | 'below' };
 
-/** Blood pressure's own names, loosely folded: no lab test, though no one core metric either. */
 export const BLOOD_PRESSURE_NAMES = new Set(['blood pressure', 'bp', 'blood pressure systolic', 'blood pressure diastolic', 'bp systolic', 'bp diastolic']);
 
-/**
- * The one lab add, the web's "+ Add a value" (AddLabTest.tsx) and the iPhone's lab page (US-25
- * AC25), in words a person reads. A catalogued test given in its catalogue unit is filed under the
- * catalogue's key, as the web's test picker files it; any other under the name and unit given, the
- * catalogue converting a unit it knows (the web's "Other test"). Written by the bulk save
- * (`bulkAppendValues`, source "manual"), so a taken day keeps its one active row: the refusal names
- * the held row (`existingId`) only when it is another number in the same unit, which a replace
- * (`correctValue`, in the held row's unit) would correct. Never negative, never after today.
- */
 export function addLabValue(file: RoadmapFile, request: AddLabValueRequest, now: string): AddLabValueResult {
   const given = request.unit.trim();
   const name = labNameForUnit(request.metricName.trim(), given);
   if (!name) return { ok: false, reason: 'invalid-value', message: 'A lab value needs a test name.' };
-  // The flag is a series' own page: never a new vital-named or unit-less series, but a count page whose old rows are in % adds under the share (US-21 AC28).
   const series = labSlotKey(request.metricName.trim());
   if (request.existingSeries && !file.labValues.some((row) => isActive(row) && !isCoreRow(row) && labSlotKey(row.metricName) === series)) {
     return { ok: false, reason: 'not-found', message: 'There is no such lab test in your record.' };
   }
-  // A vital (weight, height, blood pressure, waist) typed by name is no lab test; a kept-apart lab
-  // series of that name adds from its own page (US-25 AC25). Blood pressure by its own name names
-  // no one core metric, so it is listed here (review round 3). appendLabValue (MCP, CLI) still
-  // refuses only what resolveCoreMetricName knows: "BP" there is a free-hand lab row.
   const vital = !request.existingSeries && !bloodTestKeyOf(name) && (resolveCoreMetricName(name) || BLOOD_PRESSURE_NAMES.has(looseFold(name)));
   if (vital) return { ok: false, reason: 'core-metric', message: `"${name}" is not a lab test: add it from its own row.` };
   if (!Number.isFinite(request.value) || request.value < 0) return { ok: false, reason: 'invalid-value', message: 'A lab value is a number, 0 or more.' };
@@ -319,7 +202,6 @@ export function addLabValue(file: RoadmapFile, request: AddLabValueRequest, now:
   if (typeof day !== 'string') return { ok: false, reason: 'invalid-date', message: LAB_DAY_REFUSAL };
   const entry = resolveLabCatalogEntry(name);
   if (!given && !entry && !bloodTestKeyOf(name) && !request.existingSeries) return { ok: false, reason: 'invalid-value', message: NEEDS_UNIT };
-  // Checked here in the unit typed, which the write below may already have converted from (US-21 AC26).
   const implausible = entry && labPlausibleFault(entry, request.value, given);
   if (implausible) return { ok: false, reason: 'invalid-value', message: `${implausible.message}.` };
   const exact = !!entry && displayLabUnit(given, entry) === entry.unit;
@@ -329,14 +211,12 @@ export function addLabValue(file: RoadmapFile, request: AddLabValueRequest, now:
   if (result.saved.length) return { ok: true, file: result.file, row: result.saved[0] as FileLabValue };
   const [refused] = result.refused;
   if (refused) return { ok: false, reason: 'unknown-unit', message: labUnitRefusalLine(refused.key, refused.unit, refused.fault, refused.bound), refused };
-  // A core test's name writes its core row (US-66 AC6): a number out of its range, or a held core day.
   const [range] = result.measurementRefusals;
   if (range) return { ok: false, reason: 'invalid-value', message: range.message, ...(range.bound ? { bound: range.bound } : null) };
   const core = bloodTestKeyOf(metricName);
   const taken = (core ? findActiveInSlot(file, 'measurement', core, day) : findActiveInSlot(file, 'lab', metricName, day)) as FileLabValue | undefined;
   if (!taken) return { ok: false, reason: 'slot-occupied', message: 'That test already has a value for that date.' };
   if (core) {
-    // Named in the unit typed; the same number typed again (never rounded, US-03 AC3) or stored offers nothing.
     const { comparator } = comparatorOf(taken);
     const shown = canonicalToReported(core, taken.value, unit) ?? taken.value;
     const same = !comparator && (Number(formatLabValue(shown)) === request.value || sameValue(coreStored(core, request.value, unit)?.value ?? NaN, taken.value));
@@ -357,30 +237,17 @@ export function addLabValue(file: RoadmapFile, request: AddLabValueRequest, now:
   };
 }
 
-/**
- * Correct an existing value (rule 2): append a row carrying the new number,
- * the old row's id in `correctsId` and — always — the old row's `recordedAt`,
- * then flip the old row to `entered-in-error`. A correction changes the value,
- * never the date, so the pair stays in one slot and history stays readable.
- * The one exception is `moveBloodTest` below, which changes only the day.
- *
- * It does not REPAIR a slot it did not break: if the file already carried two
- * active rows for that day (a hand edit, or another writer), correcting one
- * leaves the other active. The next `mergeFiles` demotes the loser — that is
- * where slot reconciliation lives, and duplicating it here would let this
- * function flip rows it was never asked about.
- */
+/** A correction is exact and keeps the original date. Only a blood test move changes the day.
+ * Leave other active rows in the slot for merge to reconcile. */
 export function correctValue(file: RoadmapFile, request: CorrectValueRequest): EditResult<FileMeasurement | FileLabValue> {
   const { id, now } = request;
   const found = file.measurements.find((m) => m.id === id);
   const lab = found ? undefined : file.labValues.find((l) => l.id === id);
-  // A core row corrects as a measurement does: converted, range-checked, flag and canonical unit kept (US-66 AC6).
   const measurement = found ?? (lab && isCoreRow(lab) ? { ...lab, metricType: lab.metricName } : undefined);
   const old = measurement ?? lab;
   if (!old) return reject('not-found', `No value in this record has id ${id}`);
   if (!isActive(old)) return reject('not-active', `Value ${id} is already entered-in-error; correct the row that replaced it`);
-  // The refusal deliberately does not echo either number: a caller that
-  // guessed must not learn the value by guessing at it.
+  // Do not echo either value; a guessing caller must not learn the stored value.
   if (request.expectedValue !== undefined && !sameValue(old.value, request.expectedValue)) {
     return reject('value-changed', `Row ${id} does not hold the value you expected; read the record again before correcting`);
   }
@@ -392,7 +259,6 @@ export function correctValue(file: RoadmapFile, request: CorrectValueRequest): E
     const invalid = checkMeasurementValue(measurement.metricType, newValue) ?? pressureFault(file, measurement.metricType, newValue, measurement.recordedAt);
     if (invalid) return invalid;
     if (lab) {
-      // A correction is an exact value (US-12 AC20): the old row's limit stays behind.
       const { comparator: _limit, ...exact } = lab;
       const row: FileLabValue = {
         ...exact, id: newId(), value: newValue, unit: CORE_BLOOD_UNITS[lab.metricName], createdAt: now,
@@ -410,39 +276,26 @@ export function correctValue(file: RoadmapFile, request: CorrectValueRequest): E
     return { ok: true, file: withRow(file, 'measurements', [...rows, row], now), row };
   }
 
-  // A unit CONVERTS (US-21 phase 3), the way the core branch above does; no
-  // unit means the caller is already in the unit the row is stored in. An
-  // uncatalogued test has no SI unit to convert to, so a unit there is refused.
   const labRow = lab as FileLabValue;
   const entry = resolveLabCatalogEntry(labRow.metricName);
   if (request.unit !== undefined && !entry) {
     return reject('unknown-unit', `${asText(labRow.metricName)} is stored in the unit it was reported in (${asText(labRow.unit)}) — correct the number only`);
   }
-  // A corrected number is typed too, so it meets the add's plausible range (US-21 AC26), in the
-  // person's words; checked first, as `toStoredLab` would refuse it without the full stop.
   const implausible = entry && labPlausibleFault(entry, request.newValue, request.unit ?? labRow.unit);
   if (implausible) return reject('invalid-value', `${implausible.message}.`);
   const stored = request.unit === undefined
     ? { value: request.newValue, unit: labRow.unit }
     : toStoredLab(entry, request.newValue, request.unit);
   if ('ok' in stored) return stored;
-  // The row carries the unit it is STORED in, which is the conversion's answer
-  // and not the old row's label: a legacy row in a spelling the catalogue
-  // refuses is corrected INTO the canonical unit, and saying otherwise would
-  // be a wrong result that no message announces. The report's own reference
-  // range was read in the old unit and no factor carries it across, so a
-  // changed unit drops it rather than leaving it beside a number it misreads.
+  // The old reference range is in the old unit. Drop it on a unit change to avoid misreading it.
   const relabelled = stored.unit !== labRow.unit;
-  // A count per µL is checked against the range the row already holds, as an
-  // append checks its printed one (US-21 AC15), read on the canonical scale:
-  // a legacy row in a factor-1 spelling (K/uL) holds its range there too.
   if (entry && request.unit !== undefined) {
+    // A count per µL needs the held range on the canonical scale. K/uL already has factor 1.
     const held = canonicalLabRow(entry, labRow);
     if (held?.factor === 1 && correctionOffScale(entry, request.unit, stored.value, held.stored.referenceLow, held.stored.referenceHigh)) {
       return reject('unknown-unit', labUnitRefusal(entry, request.unit, 'scale'));
     }
   }
-  // A correction is an exact value (US-12 AC20): the old row's limit stays behind.
   const { comparator: _limit, ...exact } = labRow;
   const row: FileLabValue = {
     ...exact,

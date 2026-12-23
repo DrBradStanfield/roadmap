@@ -12,7 +12,7 @@ import { generateSuggestions } from './suggestions';
 import { SUGGESTION_EVIDENCE } from './evidence';
 import { screeningForm, screeningWrites } from './input-form';
 import { computeNextDueDates } from './reminder-schedule';
-import { screeningsToInputs } from './mappings';
+import { screeningsToInputs, rawDose } from './mappings';
 import { mergeFiles } from './merge';
 import { computePlan, derivePlanInputs } from './plan';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
@@ -271,7 +271,7 @@ describe('US-07 AC1j: the stored value is a whole number of years, 1 to 10', () 
     expect(file.screenings.colorectalFollowupIntervalYears).toBe(3);
     const cleared = setScreening(file, 'colorectal_followup_interval_years', '', '2026-11-12T01:00:00Z');
     expect(cleared.screenings.colorectalFollowupIntervalYears).toBeNull();
-    expect(derivePlanInputs(cleared).screenings.colorectalFollowupIntervalYears).toBeUndefined();
+    expect(derivePlanInputs(cleared, rawDose).screenings.colorectalFollowupIntervalYears).toBeUndefined();
   });
 
   it('a stored 0, 11 or 2.5 is dropped when the record is read: the plan gives the 3-year card', () => {
@@ -313,7 +313,7 @@ describe('US-07 AC1j, US-10 AC6: two devices merge the new field field by field 
     const merged = mergeFiles(x, y, { deviceId: 'dev_merge', now: '2026-11-03T00:00:00Z' });
     expect(merged.screenings.colorectalFollowupIntervalYears).toBe(5);
     expect(merged.screenings.lungSmokingHistory).toBe('never_smoked');
-    expect(derivePlanInputs(merged).screenings.colorectalFollowupIntervalYears).toBe(5);
+    expect(derivePlanInputs(merged, rawDose).screenings.colorectalFollowupIntervalYears).toBe(5);
   });
 
   it('the later change to the same field wins, both ways', () => {
@@ -328,13 +328,13 @@ describe('US-07 AC1j: a stale follow-up time never survives the gate reopening (
   const I = 'colorectal_followup_interval_years';
   /** One answer as the form writes it: screeningWrites on the record's inputs, each write through setScreening. */
   const answer = (file: RoadmapFile, key: string, value: string, now: string): RoadmapFile =>
-    screeningWrites(derivePlanInputs(file).screenings, key, value).reduce((f, [k, v]) => setScreening(f, k, v, now), file);
+    screeningWrites(derivePlanInputs(file, rawDose).screenings, key, value).reduce((f, [k, v]) => setScreening(f, k, v, now), file);
   const answers = (file: RoadmapFile, writes: Array<[string, string]>, now: string) =>
     writes.reduce((f, [k, v]) => answer(f, k, v, now), file);
   const followupCards = (file: RoadmapFile) =>
     computePlan(file, NOW).results.suggestions.filter((s) => s.id === 'screening-colorectal-followup').map((c) => c.description);
   const reminder = (file: RoadmapFile) =>
-    computeNextDueDates({ sex: 'male', age: 60 }, derivePlanInputs(file).screenings, {}, []).find((i) => i.category === 'screening_colorectal')?.dueAt;
+    computeNextDueDates({ sex: 'male', age: 60 }, derivePlanInputs(file, rawDose).screenings, {}, []).find((i) => i.category === 'screening_colorectal')?.dueAt;
   const reopen: Array<[string, string]> = [['colorectal_result', 'abnormal'], ['colorectal_followup_status', 'completed'], ['colorectal_followup_date', '2028-09']];
 
   it('writing completed from another status clears a leftover time; completed again keeps it', () => {
@@ -414,7 +414,7 @@ describe('US-07 AC1j: the evidence, the algorithm doc and the page carry the app
   });
 
   it('N1: PSA\'s plan line reads "PSA\'s line is 4.0." with no parenthetical', () => {
-    expect(ALGO).toContain('creatinine has none; PSA\'s line is 4.0. The label lines');
+    expect(ALGO).toContain('creatinine has none; PSA\'s line is 4.0. `LIMIT_LABEL_CUTOFFS` holds');
     expect(ALGO).not.toContain('(lab-limits, Change 3)');
   });
 

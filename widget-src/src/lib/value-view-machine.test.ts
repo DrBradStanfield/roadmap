@@ -1,6 +1,6 @@
 // My data's view as one named state (US-62 AC10, AC11; US-16 AC2): every state x event, and what shows.
 import { describe, expect, it } from 'vitest';
-import { ROWS, shown, transition, type CameFrom, type RevealCell, type ValueView, type ValueViewEvent } from './value-view-machine';
+import { ROWS, depth, shown, transition, type CameFrom, type RevealCell, type ValueView, type ValueViewEvent } from './value-view-machine';
 
 const ldl = { kind: 'core', metric: 'ldl' } as const;
 const bp = { kind: 'bp' } as const;
@@ -55,6 +55,34 @@ describe('shown: a reveal the view has not moved on from', () => {
     ['seen, then a newer reveal: revealing again', rows(false, cell), { field: 'ldlC', grid: true }, { revealing: true, page: null, table: true }],
   ];
   it.each(cases)('%s', (_, view, reveal, want) => {
-    expect(shown(view, reveal)).toEqual(want);
+    expect(shown(view, reveal)).toEqual({ ...want, base: view, reading: null });
   });
+});
+
+describe('US-79 AC20: each location × event, including both return paths', () => {
+  const read = { type: 'reading', id: 'lpa', from: from2, reveal: null } as const;
+  const events: ValueViewEvent[] = [
+    { type: 'open', subject: bp, from, reveal: null }, read,
+    { type: 'close' }, { type: 'drop' }, { type: 'table', open: true, reveal: cell },
+  ];
+  const states: Array<[ValueView, number, ValueView, string[]]> = [
+    [ROWS, 0, ROWS, ['page', 'reading', 'rows', 'rows', 'rows']],
+    [page(), 1, page(), ['page', 'reading', 'rows', 'rows', 'page']],
+    [transition(ROWS, read), 1, ROWS, ['reading', 'reading', 'rows', 'rows', 'reading']],
+    [transition(page(), read), 2, page(), ['reading', 'reading', 'page', 'rows', 'reading']],
+  ];
+  for (const [state, level, base, expected] of states) {
+    it(state.kind + (state.kind === 'reading' ? ' from ' + state.parent.kind : ''), () => {
+      expect(depth(state)).toBe(level);
+      expect(shown(state, null)).toEqual({
+        base, reading: state.kind === 'reading' ? state : null,
+        page: base.kind === 'page' ? base.subject : null, revealing: false, table: false,
+      });
+      expect(events.map(event => transition(state, event).kind)).toEqual(expected);
+      if (state.kind === 'reading') {
+        expect(transition(state, { type: 'close' })).toEqual(state.parent);
+        expect(shown(state, cell)).toEqual({ base, reading: null, page: null, revealing: true, table: true });
+      }
+    });
+  }
 });

@@ -1,21 +1,15 @@
 import Charts
 import SwiftUI
 
-/// Sleep's page, built as Apple Health's Sleep page displays it (AC9): on D, one night's
-/// stages (Awake, REM, Core, Deep) over its clock times in Apple's stage colours, each
-/// stage's time beside it; on W, M and 6M, each night's time asleep with the stages'
-/// averages. A source with only "Asleep" or "In Bed" shows those, without stages.
-/// Read-only, read from HealthKit each time it shows, on a return to the app and on
-/// unlock (AC2, Codex R1).
 struct SleepPage: View {
     let live: LiveHealth
-    /// The card's night: the page reads back to it and opens on it (Codex R2).
+    /// The card's night.
     let reading: Date?
     @State private var range = LiveMetric.sleep.opening
     @State private var nights: [SleepNight] = []
-    /// How far the read has got: drawn, removed, finished (AC2, Codex R1, N7).
+    /// Tracks what was drawn, removed or finished.
     @State private var progress = LiveRead.unasked
-    /// D's night, by its day; nil for the newest up to today (`LiveMaths.newestNight`).
+    /// The picked day, or nil for the newest night up to today.
     @State private var picked: Date?
     @State private var scrolledTo = Date.distantPast
     @State private var selected: SleepNight?
@@ -43,21 +37,18 @@ struct SleepPage: View {
         LiveChartGeometry(range: range, now: live.now(), calendar: live.calendar, first: nights.first?.day)
     }
 
-    /// The nights with sleep or time in bed, oldest first: D steps through them.
+    /// Nights with sleep or time in bed, oldest first.
     private var held: [SleepNight] { nights.filter(\.hasSleep) }
 
-    /// D's night: the one picked, else the newest dated today or earlier (adversary R3).
     private var night: SleepNight? {
         picked.flatMap { day in nights.first { $0.day == day } } ?? LiveMaths.newestNight(nights, today: live.calendar.startOfDay(for: live.now()))
     }
 
-    /// The kept nights draw at once (a first visit: 200 nights, while every night is read and
-    /// kept), then the samples added or deleted in Health since are applied (AC7a). A cancelled
-    /// read marks nothing read (N1).
+    /// A cancelled read marks nothing read.
     private func load(_ fresh: ReadFor) async {
-        // Disconnected by an erase: nothing is read or drawn (US-72 AC10, AppleHealthSync's one rule).
+        // After an erase disconnects Health, nothing is read or drawn.
         guard fresh != progress.done, let ticket = live.ticket() else { return }
-        // Sleep's history was removed since the last finished read: nothing old stays drawn (Codex R2).
+        // Nothing old stays drawn after history is removed.
         let clears = LiveRead.removed(since: progress.done, fresh)
         if clears {
             nights = []
@@ -75,24 +66,19 @@ struct SleepPage: View {
 
     private func land(_ read: [SleepNight]) {
         if read != nights { nights = read }
-        // The card's night is not yet in view until the first read lands: before it the chart
-        // has no nights to reach it, whatever range is picked (N7).
+        // Before the first read the chart has no nights to reach the card's night.
         scrolledTo = Self.landed(opening: progress.drawn == .never, scrolledTo: scrolledTo, geometry: geometry, reading: reading)
         progress = LiveRead.transition(progress, .landed)
     }
 
-    /// Where the chart sits once the nights land: on the card's night while it is still to be
-    /// brought into view (N7), else where the person left it.
     static func landed(opening: Bool, scrolledTo: Date, geometry: LiveChartGeometry, reading: Date?) -> Date {
         opening ? geometry.opening(showing: reading) : scrolledTo
     }
 
-    /// A night's headline: its time asleep, or time in bed for a night with no sleep (Codex R3).
     static func headline(night: SleepNight) -> Headline {
         Headline(title: night.isInBedOnly ? "Time in Bed" : "Time Asleep", parts: LiveMaths.duration(night.shown))
     }
 
-    // MARK: D
 
     @ViewBuilder
     private var dayView: some View {
@@ -118,13 +104,11 @@ struct SleepPage: View {
         return head
     }
 
-    /// The night's stages over its clock times, a band per stage, as Apple Health draws them:
-    /// the stage's name at its band's top left, its bars under the name, lines between bands.
     private func hypnogram(_ night: SleepNight) -> some View {
         let rows: [SleepStage] = night.hasStages ? SleepStage.drawn : [.awake, .asleep, .inBed].filter { stage in night.segments.contains { $0.stage == stage } }
         let segments = night.segments.filter { rows.contains($0.stage) }
         let bands = SleepBands(rows: rows.count, label: SleepBands.labelHeight(textSize))
-        // Charts' y grows upwards; the bands are measured from the top.
+        // Charts' y grows upwards. The bands are measured from the top.
         let up = { (top: CGFloat) -> Double in Double(bands.height - top) }
         let bars: [(segment: SleepSegment, bottom: Double, top: Double)] = segments.map { segment in
             let bar = bands.bar(rows.firstIndex(of: segment.stage) ?? 0)
@@ -164,8 +148,7 @@ struct SleepPage: View {
             .clipShape(RoundedRectangle(cornerRadius: 3))
     }
 
-    /// Each stage's name at its band's top left. VoiceOver reads the night through the
-    /// chart's audio graph, so the names are hidden from it.
+    /// VoiceOver already reads the night through the chart's audio graph.
     private func stageNames(_ rows: [SleepStage], bands: SleepBands, proxy: ChartProxy) -> some View {
         GeometryReader { geometry in
             if let anchor = proxy.plotFrame {
@@ -179,7 +162,6 @@ struct SleepPage: View {
         .accessibilityHidden(true)
     }
 
-    // MARK: W, M, 6M
 
     @ViewBuilder
     private var rangeView: some View {
@@ -194,23 +176,18 @@ struct SleepPage: View {
         return head
     }
 
-    /// W, M and 6M's headline for the nights in view: the average time asleep; nights
-    /// recorded only as In Bed say time in bed (AC9, Codex R3).
     static func headline(_ nights: [SleepNight]) -> Headline {
         if let asleep = LiveMaths.average(nights, \.asleep) { return Headline(title: "Avg. Time Asleep", parts: LiveMaths.duration(asleep)) }
         if let inBed = LiveMaths.average(nights, \.inBed) { return Headline(title: "Avg. Time in Bed", parts: LiveMaths.duration(inBed)) }
         return Headline(title: "Avg. Time Asleep")
     }
 
-    /// A night's bar: its asleep stages stacked, deep at the bottom; or one "Asleep" bar.
     static func bars(_ night: SleepNight) -> [(SleepStage, TimeInterval)] {
         if night.hasStages { return [SleepStage.deep, .core, .rem].map { ($0, night.stages[$0] ?? 0) } }
         return night.asleep > 0 ? [(.asleep, night.asleep)] : [(.inBed, night.inBed)]
     }
 
-    // MARK: Parts
 
-    /// Each stage's time with its colour, as Apple Health lists them under the chart.
     private func stagesList(_ stages: [SleepStage: TimeInterval], title: String?) -> some View {
         Section {
             ForEach(stages.keys.sorted().filter { stages[$0, default: 0] > 0 || stages.keys.contains(where: \.isStage) }, id: \.self) { stage in
@@ -230,8 +207,6 @@ struct SleepPage: View {
     }
 }
 
-/// W, M and 6M's chart: each night's stages stacked, scrolled across every night. Its own
-/// view, so a scrub redraws only it (E3).
 private struct SleepRangeChart: View {
     let nights: [SleepNight]
     let geometry: LiveChartGeometry
@@ -262,10 +237,7 @@ private struct SleepRangeChart: View {
     private static let stacked: [SleepStage] = [.deep, .core, .rem, .asleep, .inBed]
 }
 
-/// D's bands, in points from the plot's top, as Apple Health lays them out (AC9a): each stage
-/// a band, its name at the top left, its bar centred in the band when the name leaves room,
-/// else just under the name; the lines run only between bands, so none crosses a name. A
-/// larger text size makes the bands taller, never the name smaller.
+/// Bands in points from the plot's top.
 struct SleepBands {
     let rows: Int
     /// The name's line height at the current text size.
@@ -289,14 +261,11 @@ struct SleepBands {
         return top...top + Self.barHeight
     }
 
-    /// The caption's line height at a text size, as the name is drawn.
     static func labelHeight(_ size: DynamicTypeSize) -> CGFloat {
         ceil(UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))).lineHeight)
     }
 }
 
-/// VoiceOver's audio graph of one night: each segment's stage over time (AC12). A night
-/// without stages is named for what it holds: time asleep, or time in bed (Codex R3).
 struct SleepNightDescriptor: AXChartDescriptorRepresentable {
     let night: SleepNight
     let rows: [SleepStage]
@@ -309,7 +278,6 @@ struct SleepNightDescriptor: AXChartDescriptorRepresentable {
         let xAxis = AXNumericDataAxisDescriptor(title: "Time", range: night.start.timeIntervalSince1970...max(night.start.timeIntervalSince1970, night.end.timeIntervalSince1970), gridlinePositions: []) {
             Date(timeIntervalSince1970: $0).formatted(Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: calendar.timeZone))
         }
-        // The stage as its row, top first, read back as its name.
         let rows = rows
         let yAxis = AXNumericDataAxisDescriptor(title: "Stage", range: 0...Double(max(rows.count - 1, 1)), gridlinePositions: []) { index in
             rows.indices.contains(Int(index)) ? rows[Int(index)].label : ""
@@ -322,8 +290,6 @@ struct SleepNightDescriptor: AXChartDescriptorRepresentable {
     }
 }
 
-/// VoiceOver's audio graph of the nights in view (AC12, adversary R8): each night's time
-/// asleep, or "Time in bed" when the nights in view hold only time in bed (Codex R3).
 struct SleepRangeDescriptor: AXChartDescriptorRepresentable {
     let nights: [SleepNight]
     let calendar: Calendar
@@ -333,8 +299,6 @@ struct SleepRangeDescriptor: AXChartDescriptorRepresentable {
         calendar = geometry.calendar
     }
 
-    /// As the headline reads them (N4): time asleep, of the nights with sleep; time in bed
-    /// only when every night in view has none.
     private var inBed: Bool { nights.contains(where: \.isInBedOnly) && !nights.contains { $0.asleep > 0 } }
     var title: String { inBed ? "Time in bed" : "Time asleep" }
 

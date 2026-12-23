@@ -14,7 +14,9 @@ struct HealthRoadmapApp: App {
                 LaunchView()
             case .ready(let parts):
                 RootView(engine: parts.engine, store: parts.store, sync: parts.sync, chat: parts.chat)
-                    .environment(parts.reminders).environment(parts.reminderTaps).environment(parts.health).environment(parts.eraser).environment(parts.live)
+                    .environment(parts.reminders).environment(parts.reminderTaps).environment(parts.health).environment(parts.eraser).environment(parts.live).environment(parts.days).environment(parts.inbox)
+                    .modifier(SavesHealthDays(days: parts.days, sync: parts.sync))
+                    .modifier(ChecksInbox(inbox: parts.inbox, sync: parts.sync))
                     .task { await parts.sync.start() }
                     // Initial: the app may have come on screen while its parts were built.
                     .onChange(of: scenePhase, initial: true) { _, phase in follow(phase, parts) }
@@ -148,10 +150,13 @@ enum LaunchState<Parts> {
 private func follow(_ phase: ScenePhase, _ parts: AppParts) {
     switch phase {
     case .active:
-        Task { await parts.sync.foreground() }
+        Task {
+            await parts.sync.foreground()
+            await parts.inbox.run(.auto)
+        }
         Task { await parts.health.foreground() }
         Task { await parts.updater?.checkIfDue() }
-        Task { await parts.store.follow(storefrontIsUS: await AppStoreCountry.current()) }
+        Task { await parts.store.follow(storefront: await AppStoreCountry.current()) }
     case .background:
         let task = BackgroundTask()
         Task {
@@ -206,6 +211,9 @@ struct AppParts {
         #endif
         return LiveHealth(store: LiveHealthKitStore(calendar: calendar), calendar: calendar, kept: try? LiveHealth.keptFile())
     }()
+    /// US-81: the live readings' days, saved to the person's own cloud once they say yes.
+    let days: AppleHealthDays
+    let inbox: Inbox
     /// The chat history file: Chat's list and the eraser's tombstones, one store.
     let chat: ChatHistoryStore
     let eraser: DataEraser
@@ -221,7 +229,7 @@ struct AppParts {
         // The newest verified downloaded engine, or the bundled one (ios/architecture.md D3).
         let engine = try await EngineBoot(folder: files.engineFolder, bundled: files.bundled, foreground: foreground).start().engine
         // The last storefront StoreKit gave (US-61), so the first draw never waits on it.
-        await engine.useStorefront(isUS: AppStoreCountry.saved())
+        await engine.useStorefront(AppStoreCountry.saved())
         let store = try await RecordStore.open(folder: files.record, engine: engine, deviceId: files.deviceId)
         return AppParts(engine: engine, store: store, files: files, reminderTaps: reminderTaps, health: health)
     }
@@ -235,8 +243,10 @@ struct AppParts {
         #if DEBUG
         let (oauth, center): (OAuthClient, NotificationScheduling) = DemoRecord.isOn
             ? (OAuthClient(tokens: DemoRecord.tokens), NoNotifications()) : (OAuthClient(), UNUserNotificationCenter.current())
+        let sender = DemoInbox.isOn ? DemoInbox.sender : LabReadSender()
         #else
         let (oauth, center) = (OAuthClient(), UNUserNotificationCenter.current())
+        let sender = LabReadSender()
         #endif
         let (engine, store) = (engine, store)
         reminders = ReminderScheduler(center: center, folder: folder, erasures: { store.erasures }) { firstSeen in
@@ -245,7 +255,12 @@ struct AppParts {
         }
         sync = CloudSync(engine: engine, store: store, oauth: oauth, reminders: reminders)
         let sync = self.sync
+        // Before the first cloud open, which CloudSync's start asks for.
+        inbox = Inbox(engine: engine, store: store, sender: sender)
         health = AppleHealthSync(store: store, engine: engine, client: client, live: live) { await sync.syncNow() }
+        let days = AppleHealthDays(store: store, sync: sync, live: live, door: engine)
+        self.days = days
+        health.afterDelivery = { await days.save() }
         health.start()
         chat = ChatHistoryStore(engine: engine, folder: folder, deviceId: store.deviceId)
         eraser = DataEraser(store: store, sync: sync, chat: chat, reminders: reminders, health: health, live: live)
@@ -269,6 +284,7 @@ private struct LaunchFiles: Sendable {
         let record = try DemoRecord.recordFolder()
         try DemoRecord.writeUnreadable(in: record)
         try DemoRecord.writeSample(in: record)
+        try DemoInbox.prepare(in: record)
         // A demo record runs the bundled engine only: the phone's downloaded engines and their watermark stay as they are.
         let engineFolder = DemoRecord.isOn ? nil : try? EngineFolder.live()
         #else

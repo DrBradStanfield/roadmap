@@ -7,6 +7,7 @@ struct AppleHealthSection: View {
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
     /// US-56: the live cards' disclosure lives here now (My health, round 4), said once.
     @Environment(LiveHealth.self) private var live: LiveHealth?
+    @Environment(AppleHealthDays.self) private var days: AppleHealthDays?
 
     var body: some View {
         if let health, health.status != .unavailable {
@@ -21,6 +22,7 @@ struct AppleHealthSection: View {
                         Label("Connect Apple Health", systemImage: "heart.text.square")
                     }
                 }
+                daysRow(connected: health.connected)
                 recordsRow(health)
             } header: {
                 SectionTitle.appleHealth()
@@ -32,18 +34,34 @@ struct AppleHealthSection: View {
                     // Seen once it was drawn and the person leaves (US-72 AC18).
                     if health.undatedFooter { Text(Self.undated).onDisappear { health.undatedSeen() } }
                     Text("Weight, height, waist and blood pressure come in from Apple Health. Values you type here go to Apple Health. A value you typed is never replaced by Apple Health, and deleting a reading in Apple Health leaves it here.")
-                    if live?.available == true { Text(LiveFooter.cards) }
+                    if live?.available == true { Text(cardsLine) }
                 }
             }
         } else if health != nil || live?.available == true {
             Section {
+                daysRow(connected: false)
                 if let health { recordsRow(health) }
             } header: {
                 SectionTitle.appleHealth()
             } footer: {
-                if live?.available == true { Text(LiveFooter.cards) }
+                if live?.available == true { Text(cardsLine) }
             }
         }
+    }
+
+    /// Off is never out of reach: a switch that is on shows even while Apple Health is not connected (US-81 AC7).
+    static func showsDays(connected: Bool, isOn: Bool) -> Bool { connected || isOn }
+
+    @ViewBuilder
+    private func daysRow(connected: Bool) -> some View {
+        if let days, let provider = days.provider, Self.showsDays(connected: connected, isOn: days.isOn) {
+            HealthDaysRow(days: days, provider: provider)
+        }
+    }
+
+    private var cardsLine: String {
+        guard let days, days.isOn, let provider = days.provider else { return LiveFooter.cards }
+        return "\(HealthDaysText.kept(provider.label)) \(LiveFooter.access)"
     }
 
     private func recordsRow(_ health: AppleHealthSync) -> some View {

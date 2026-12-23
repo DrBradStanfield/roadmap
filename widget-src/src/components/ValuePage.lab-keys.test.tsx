@@ -12,7 +12,7 @@ import type { ApiLabValue } from '../lib/api-types';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 // The chart is not under test: a stand-in, so no chart library loads.
-vi.mock('./HistoryPanel', () => ({ TimeSeriesChart: () => null, MixedUnitsNote: () => null }));
+vi.mock('./HistoryPanel', () => ({ TimeSeriesChart: () => null, MixedUnitsNote: () => <span>Units vary between reports</span> }));
 
 import { ValuePage } from './ValuePage';
 
@@ -28,7 +28,7 @@ const LABS = [lab('a1', 50, 'U/L', T1), lab('a2', 60, 'U/L', T2), lab('a3', 70, 
 function page(labValues: ApiLabValue[]) {
   const props = (l: ApiLabValue[]) => ({
     tiles: [], onOpen: () => {}, subject: { kind: 'lab' as const, seriesKey: 'ferritin' }, history: [], labValues: l,
-    ctx: { grading: { sex: 'male' as const }, plan: null, unitOf: () => 'si' as const }, onSave: vi.fn(), onCorrect: vi.fn(),
+    ctx: { unitOf: () => 'si' as const }, onSave: vi.fn(), onCorrect: vi.fn(),
     onClose: () => {}, dirtyRef: { current: false },
   });
   const view = render(<ValuePage {...props(labValues)}/>);
@@ -56,4 +56,10 @@ describe('US-62 AC57: a lab page\'s row keys and units, worked out once', () => 
     expect(p.rowWith('65')).not.toBe(shared);
     expect(p.rowWith('70').textContent).toContain('mmol/L');
   });
+});
+
+it('US-77 AC47 shows the units note even on one day', async () => {
+  const { view } = page(LABS.slice(1));
+  expect(await view.findByText('Units vary between reports')).toBeTruthy();
+  expect(view.queryByText(/A trend shows/)).toBeNull();
 });

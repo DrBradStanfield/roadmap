@@ -13,7 +13,6 @@ const record = vi.hoisted(() => ({ rows: [] as unknown[] }));
 vi.mock('./roadmap-data', () => ({
   getEraseIdentity: () => '[0,null]',
   loadLabValues: async () => [],
-  loadAllHistory: async () => record.rows,
   loadAllHistorySync: () => record.rows,
   loadLatestMeasurements: async () => null,
 }));

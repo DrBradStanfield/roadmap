@@ -1,8 +1,3 @@
-/**
- * Library pages: weight and waist, protein. Published (Brad, 2026-12-10).
- * Facts from the three clinical files and docs/guideline; library.test.ts pins
- * each threshold to its engine constant.
- */
 import { bullets, note, p, steps, view, type LibraryPage } from './types';
 
 export const WEIGHT_PAGE: LibraryPage = {
@@ -49,7 +44,7 @@ export const WEIGHT_PAGE: LibraryPage = {
       p('Weight loss is not recommended in pregnancy. GLP-1 based medicines are stopped before a planned pregnancy or when one is found; ask your doctor about timing.'),
       view(
         'Dr Brad raises weight medicines earlier than guidelines do: at a BMI of 30 or more, at a BMI above 28 unless the waist is in the healthy range, and from a BMI of 25 when a marker is raised, such as HbA1c, blood pressure, triglycerides, cholesterol or waist size. He suggests them alongside diet, exercise and sleep, not after months of trying those alone. Below the licensed lines, a doctor may not agree to prescribe.',
-        'His order is a GLP-1 based medicine first, preferring one that acts on both the GIP and GLP-1 receptors, then an SGLT2 inhibitor, then metformin. For weight alone, the SGLT2 and metformin steps are his view.',
+        'His order is a GLP-1 based medicine first, preferring one that acts on both the GIP and GLP-1 receptors, then an SGLT2 inhibitor. For weight alone, the SGLT2 inhibitor step is his view.',
       ),
       note('No doses are given here. Your doctor chooses the medicine and the dose.'),
     ] },

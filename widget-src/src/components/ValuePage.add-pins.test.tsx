@@ -47,7 +47,7 @@ type Save = (tasks: SaveTask[], erase?: string) => Promise<Refused>;
 function valuePage(onSave: Save, { metric = 'waist', history = [] as ApiMeasurement[], unit = 'si' as CellUnit } = {}) {
   const props = (h: ApiMeasurement[], u: CellUnit) => ({
     tiles: [], onOpen: () => {}, subject: { kind: 'core' as const, metric: metric as 'waist' }, history: h, labValues: [],
-    ctx: { grading: { sex: 'male' as const }, plan: null, unitOf: () => u }, onSave, onClose: () => {}, dirtyRef: { current: false },
+    ctx: { unitOf: () => u }, onSave, onClose: () => {}, dirtyRef: { current: false },
   });
   const view = render(<ValuePage {...props(history, unit)}/>);
   const rerender = (h: ApiMeasurement[], u: CellUnit = unit) => view.rerender(<ValuePage {...props(h, u)}/>);
@@ -58,6 +58,11 @@ function valuePage(onSave: Save, { metric = 'waist', history = [] as ApiMeasurem
   const alert = () => screen.queryByRole('alert')?.textContent ?? null;
   return { view, rerender, said, value, button, form, alert };
 }
+it('US-62 AC62 reserves no blank line for an idle value page announcement', () => {
+  const { view } = valuePage(vi.fn());
+  expect(view.container.querySelector('.md-page-messages')?.textContent).toBe('');
+});
+
 const waistRow = (id: string, value: number): ApiMeasurement =>
   ({ id, metricType: 'waist', value, recordedAt: `${today()}T00:00:00.000Z`, createdAt: `${today()}T00:00:00.000Z`, status: 'active' });
 

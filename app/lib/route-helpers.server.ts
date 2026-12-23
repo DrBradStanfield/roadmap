@@ -1,7 +1,3 @@
-/**
- * Shared helpers for API route handlers.
- * Extracted from api.measurements, api.reminders, api.user-data to eliminate duplication.
- */
 
 import * as Sentry from '@sentry/react-router';
 import { authenticate, type AdminApiContext } from '../shopify.server';
@@ -10,23 +6,14 @@ import { createUserClient } from './supabase-client.server';
 import { verifyAppProxySignature } from './local-first-route.server';
 import { safeErrorFields } from './safe-error-fields.server';
 
-/**
- * The Shopify customer ID from the app proxy request — the ONE reader of
- * `logged_in_customer_id` (US-09 AC24). Null unless the query passes our own
- * signature check, which refuses a duplicated Shopify param; Shopify's
- * `authenticate.public.appProxy` (shopify-api 15) passes a repeated
- * `logged_in_customer_id` signed over both copies, so it alone cannot vouch
- * for the id. Null too if missing or non-numeric.
- */
+// Do not trust the customer ID unless our signature check passes.
+// It must reject duplicate Shopify parameters regardless of library version.
 export function getCustomerId(request: Request): string | null {
   if (!verifyAppProxySignature(request)) return null;
   const id = new URL(request.url).searchParams.get('logged_in_customer_id');
   return id && /^\d+$/.test(id) ? id : null;
 }
 
-/**
- * Look up customer email and name from Shopify Admin API.
- */
 export async function getCustomerInfo(
   admin: AdminApiContext,
   customerId: string,
@@ -55,10 +42,6 @@ export async function getCustomerInfo(
   }
 }
 
-/**
- * Full auth flow for app proxy routes that need a Supabase user client.
- * Authenticates via Shopify HMAC, looks up customer info, creates/retrieves Supabase user.
- */
 export async function getAuthenticatedUser(request: Request) {
   const { admin } = await authenticate.public.appProxy(request);
 
@@ -71,28 +54,17 @@ export async function getAuthenticatedUser(request: Request) {
   const userId = await getOrCreateSupabaseUser(
     customerId, customerInfo.email, customerInfo.firstName, customerInfo.lastName,
   );
-  if (!userId) return null; // an unproven link answers as a guest (US-09 AC27)
+  if (!userId) return null; // An unproven link answers as a guest.
   return { userId, customerId, client: createUserClient(userId), admin };
 }
 
-/** UUID format: 8-4-4-4-12 hex chars */
 const UUID_REGEX = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
-/**
- * Validate that a string looks like a UUID (for unsubscribe tokens, etc.).
- */
 export function isValidUuid(value: string): boolean {
   return UUID_REGEX.test(value);
 }
 
-// ---------------------------------------------------------------------------
-// Order lookup for chat context
-// ---------------------------------------------------------------------------
 
-/**
- * Fetch recent orders for a Shopify customer (for chat context).
- * Returns a formatted string summary. Never throws — returns empty string on failure.
- */
 export async function getCustomerOrders(
   admin: AdminApiContext,
   customerId: string,
@@ -123,7 +95,7 @@ export async function getCustomerOrders(
         }
       }
     `, { variables: { id: `gid://shopify/Customer/${customerId}` } });
-    // The library's body type has no `errors`: it throws on GraphQL errors.
+    // The library throws on GraphQL errors, so its body type has no `errors`.
     const result: Awaited<ReturnType<typeof response.json>> & { errors?: unknown } = await response.json();
     const edges = result?.data?.customer?.orders?.edges;
     if (result?.errors) console.error('Order GraphQL errors:', JSON.stringify(result.errors));

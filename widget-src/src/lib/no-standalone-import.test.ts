@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
+import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -68,7 +69,7 @@ const CONTROLS: Row[] = [
 
 describe('widget-src/src must not import widget-src/standalone (the planted forms)', () => {
   it('no production file under src names a standalone module', () => {
-    const offenders = sources(SRC).filter((file) => NAMES_STANDALONE.test(readFileSync(file, 'utf8')));
+    const offenders = sources(SRC).filter((file) => NAMES_STANDALONE.test(readCode(file)));
     expect(offenders.map((file) => relative(SRC, file))).toEqual([]);
   });
   it.each(PLANTED)('flags the planted form in %s: %s', (file, text) => expect(flags(file, text)).toBe(true));

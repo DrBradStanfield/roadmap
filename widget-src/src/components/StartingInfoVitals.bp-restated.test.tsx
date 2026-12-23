@@ -29,7 +29,7 @@ async function restated(held: [number, number], said: [number, number]) {
   const view = render(
     <StartingInfoVitals vitalsHistory={history} unitSystem="si"
       onSave={onSave} onCorrectValue={vi.fn()} formStage={4} prefillRef={prefill}
-      plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
+      unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
   );
   act(() => { prefill.current!('systolic_bp', said[0], 'si', DAY); prefill.current!('diastolic_bp', said[1], 'si', DAY); });
   const draft = view.container.querySelector('.bt-cell-draft .bt-vitals-bp-inputs')!.parentElement as HTMLElement;

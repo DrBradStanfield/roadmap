@@ -74,20 +74,31 @@ readings, as connecting does. If you said no, or Apple Health has none of these 
 health shows an "Open Settings" button. Once you have answered, iOS does not ask again, so the
 button opens Settings (on recent iOS versions, at its top page). From there, the path under
 the button leads to the app's Apple Health page, where you can turn the readings on. So the
-cards and charts show at once, the app keeps a copy of these readings on this iPhone only:
+cards and charts show at once, the app keeps a copy of these readings on this iPhone:
 each card's latest reading, with its date and the values behind its trend line; each chart's
 history, as one value a day (steps as the day's total, the others as the day's average); the last week of hourly values for
 the day view; and sleep's recorded stages, with their times, which app recorded them and Apple Health's id for each; each file also notes the phone's time zone.
 Each time a card or chart shows, it checks Apple Health for changes and updates the copy. These files sit in the app's private storage, apart from your record, and are not
 backed up to iCloud or to a computer. When the phone has a passcode, they are encrypted
 until you first enter that passcode after a restart. The readings never go into your record,
-the app's settings, your Dropbox or Google Drive, the chat's summary of your record, the
-Health Roadmap website or our server. The app sends them nowhere. If Apple Health gives
+the app's settings, the chat's summary of your record or our server. Unless you turn on
+saving (below), the app sends them nowhere. If Apple Health gives
 nothing back, or iOS asks for permission again, the app deletes these files. Clarity learns
 only that one of these pages was opened, never which one or any value. "Delete all my data"
 deletes them; while the app can still read Apple Health, it keeps new ones the next time it
 shows the cards and charts. The app writes none of these four to Apple Health, so the
 readings themselves stay where they are: in Apple Health, under your Apple settings.
+
+**Saving them to your own cloud.** This is off until you turn it on in Settings, under Apple
+Health, and say yes to a card that names what is saved. The app then saves one entry a day
+for each day Apple Health has: your steps, your average resting heart rate and VO2 max, and
+your sleep (when it started and ended, and the minutes in each stage). It does not save
+single readings or the name of the device or app that recorded them. They go to a file called
+`apple-health.json` in your own Dropbox or Google Drive, not to us. When you connect the same
+Dropbox or Google Drive on our website, your browser reads the file and shows the days there.
+Our server never receives them. Turning it off empties the file. A new cloud account, or
+"Delete all my data", needs a new yes. Dropbox and Google Drive may keep older versions of a
+file for a time, under their own settings.
 
 ## Chat
 
@@ -192,7 +203,7 @@ record there: the file stays, with your values erased, so your other devices era
 copies when they next sync. It also deletes the chat history the website saved there, when
 it can reach it. If it cannot reach it, the app says so, and you can try again. If it cannot
 read it, the app says so too: delete it on the website, or delete `chat-history.json` in your
-Dropbox or Google Drive. A value another device has not synced yet is kept, and arrives later.
+Dropbox or Google Drive. It empties `apple-health.json` there too, and tells you if it could not. A value another device has not synced yet is kept, and arrives later.
 
 It cannot reach copies you exported or shared, your cloud provider's version history, or
 chat questions already sent. Our server keeps none of the questions sent from this app, but

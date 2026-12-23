@@ -1,9 +1,4 @@
-/**
- * styles.css as one text for the tests that read it: its ./styles/ parts inlined in the order it
- * imports them, so the text is the stylesheet's whole source in cascade order. The fields.css
- * @import is left as written (tests that want it inlined use css-cascade.ts withImports).
- * CHAT_STYLES_TEXT is the chat bundle's own sheet, chat-styles.css, read the same way (US-15 AC99).
- */
+// The fields.css @import is left as written.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 

@@ -1,6 +1,3 @@
-// US-25 AC12: the app's on-device reminders (ios/architecture.md D7). What is
-// due comes from health-core's computeReminderSchedule, the schedule the web
-// pushes for its emails; this file pins the phone's notification days on top.
 import { describe, expect, it } from 'vitest';
 import { phoneReminders, PHONE_REMINDER_LIMIT } from './reminders';
 import { remindersJson } from './entry';
@@ -9,10 +6,9 @@ import { computeReminderSchedule, followupKinds } from '../../packages/health-co
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { localDay } from '../../packages/health-core/src/merge';
 
-// Phone wall-clock times, no zone: the engine reads the phone's own calendar and hour.
+// Wall-clock time without timezone; the engine uses the phone's local calendar.
 const NOW = '2026-10-21T08:00:00.000';
 
-/** A 60-year-old woman with a colonoscopy, a mammogram and lipids on file. */
 function record(): RoadmapFile {
   const file = newRecord(NOW, 'phone', 'en-NZ', 'UTC');
   return {
@@ -51,12 +47,10 @@ describe('phoneReminders (US-25 AC12)', () => {
   it('notifies on the due day, then again each group cooldown while it stays due', () => {
     const out = phoneReminders(record(), new Date(NOW));
     const lipids = out.notifications.filter((n) => n.categories.includes('blood_test_lipids')).map((n) => n.fireDay);
-    // Lipids last 2026-01-15, due 12 months on; blood tests repeat every 180 days.
     expect(lipids.slice(0, 2)).toEqual(['2027-01-15', '2027-07-14']);
   });
 
   it('keeps a notification due today, on the phone\'s own day, so opening the app that morning does not drop it', () => {
-    // A late-evening instant: in Pacific/Auckland its local day is a day past UTC's.
     const now = new Date('2026-10-21T13:00:00.000');
     const today = localDay(now);
     const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
@@ -74,8 +68,6 @@ describe('phoneReminders (US-25 AC12)', () => {
   });
 
   it('never notifies for the past: an overdue item waits for its next cooldown step', () => {
-    // The mammogram was due 2025-06-01, past; screening repeats every 90 days,
-    // so its steps run 2025-08-30, 2025-11-28 ... 2026-08-25, then 2026-11-23.
     const out = phoneReminders(record(), new Date(NOW));
     const mammogram = out.notifications.filter((n) => n.categories.includes('screening_breast')).map((n) => n.fireDay);
     expect(mammogram.slice(0, 2)).toEqual(['2026-11-23', '2027-02-21']);
@@ -96,7 +88,6 @@ describe('phoneReminders (US-25 AC12)', () => {
 
   it('sends one notification a day, however many things fall due on it', () => {
     const file = record();
-    // HbA1c on the lipids' day: both due 2027-01-15.
     file.measurements.push({ ...file.measurements[0], id: 'm2', metricType: 'hba1c', value: 40 });
     const out = phoneReminders(file, new Date(NOW));
     const days = out.notifications.map((n) => n.fireDay);
@@ -125,9 +116,6 @@ describe('phoneReminders (US-25 AC12)', () => {
   });
 });
 
-// US-77 AC17: the iPhone keeps no reminder an abnormal or raised result drives: no follow-up to organize or check in
-// on, no raised PSA's 3-month repeat. Its routine reminders stay. The web's schedule (computeReminderSchedule, what it
-// pushes for its emails) keeps them, unchanged.
 describe('the iPhone keeps no result-driven reminder (US-77 AC17)', () => {
   function abnormal(status?: 'not_organized' | 'scheduled' | 'completed', method = 'colonoscopy_10yr'): RoadmapFile {
     const file = record();
@@ -137,7 +125,6 @@ describe('the iPhone keeps no result-driven reminder (US-77 AC17)', () => {
     } as RoadmapFile['screenings'];
     return file;
   }
-  /** A 60-year-old man whose newest PSA is `value`, from 10 Apr 2026. */
   function psa(value: number, discussion?: string): RoadmapFile {
     const file = record();
     return {
@@ -195,8 +182,6 @@ describe('the iPhone keeps no result-driven reminder (US-77 AC17)', () => {
   });
 });
 
-// US-77 AC17: for a record with no result-driven reminder, the door the app calls answers exactly health-core's
-// schedule, routine items included.
 describe('the record build\'s reminders door keeps the routine reminders', () => {
   it('answers health-core\'s schedule, routine items included, with the phone\'s notification days', () => {
     const out = JSON.parse(remindersJson(JSON.stringify(record()), NOW, 'phone', '{}'));
