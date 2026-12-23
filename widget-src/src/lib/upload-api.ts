@@ -1,14 +1,16 @@
 // The server rejects requests without the Shopify app proxy signature.
 // Standalone builds swap in byok-upload.ts using the user's own key. Keep exports compatible.
 import { requestFlags, type RequestFlags } from '@roadmap/health-core/upload-rules';
-import { uploadFailure } from '@roadmap/health-core/upload-failure';
+import { INBOX_LIMIT_TEXT, uploadFailure, type ServerUploadFailure } from '@roadmap/health-core/upload-failure';
 import { parseJsonResponse, PROXY_PATH } from './server-api';
 import type { LabImportResult, PageContent, QuotaCheck, UploadErrorCode } from './api-types';
 
 // Lab data is for transit only. Never store it at the extraction endpoint.
 const LAB_IMPORT_V2_URL = `${PROXY_PATH}/api/lab-import-v2`;
 
-const FAILURE_TEXT: Partial<Record<UploadErrorCode, string>> = {
+const FAILURE_TEXT: Record<ServerUploadFailure, string | null> = {
+  inbox_limit: INBOX_LIMIT_TEXT,
+  server_error: null,
   rate_limit: 'Daily upload limit reached. You can upload more tomorrow.',
   busy: 'Server busy. Please try again later.',
   refused: 'Not read',

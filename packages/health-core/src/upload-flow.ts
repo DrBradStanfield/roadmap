@@ -11,18 +11,18 @@ import { LEFT_OUT_TEXT } from './upload-text';
 
 // unreadable means no pages. bytesUnreadable means the device could not read the bytes to hash them.
 // keyRateLimit is the key's per-minute limit. It never stops the run.
-export type FailReason = 'unreadable' | 'bytesUnreadable' | 'zipUnreadable' | 'zipEmpty' | 'timeout' | 'busy' | 'dailyLimit' | 'declined' | 'tooLong' | 'server' | 'network'
+export type FailReason = 'unreadable' | 'bytesUnreadable' | 'zipUnreadable' | 'zipEmpty' | 'timeout' | 'busy' | 'inboxLimit' | 'dailyLimit' | 'declined' | 'tooLong' | 'server' | 'network'
   | 'keyRefused' | 'noCredit' | 'keyRateLimit' | 'noKey'
   // On iPhone, cannotAttest means the phone cannot prove the app at all. attestFailed means proof failed this time.
   | 'appRefused' | 'tooLarge' | 'cannotAttest' | 'attestFailed';
 
 export const RETRYABLE: Record<FailReason, boolean> = {
-  unreadable: false, bytesUnreadable: true, zipUnreadable: false, zipEmpty: false, timeout: true, busy: true, dailyLimit: false, declined: false, tooLong: false, server: true, network: true,
+  unreadable: false, bytesUnreadable: true, zipUnreadable: false, zipEmpty: false, timeout: true, busy: true, inboxLimit: false, dailyLimit: false, declined: false, tooLong: false, server: true, network: true,
   keyRefused: false, noCredit: false, keyRateLimit: true, noKey: false,
   appRefused: false, tooLarge: false, cannotAttest: false, attestFailed: true,
 };
 const SEND_FAILURE: Record<UploadFailure, FailReason> = {
-  rate_limit: 'dailyLimit', busy: 'busy', server_error: 'server', network: 'network', refused: 'declined', too_long: 'tooLong',
+  inbox_limit: 'inboxLimit', rate_limit: 'dailyLimit', busy: 'busy', server_error: 'server', network: 'network', refused: 'declined', too_long: 'tooLong',
   key_refused: 'keyRefused', no_credit: 'noCredit', key_rate_limit: 'keyRateLimit',
   app_refused: 'appRefused', too_large: 'tooLarge', cannot_attest: 'cannotAttest', attest_failed: 'attestFailed',
 };

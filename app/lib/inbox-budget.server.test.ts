@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tooManyAnswer } from '../../packages/health-core/src/upload-failure';
 import { action, loader } from '../routes/api.lab-import-v2';
+import { appLimits } from './app-gate.server';
 import { appLabRead } from './app-lab-read.server';
 import { machineFiles } from './rate-limiter';
 
@@ -36,17 +37,21 @@ describe.each(['web', 'iPhone'])('US-82 AC9 %s', surface => {
       expect(await res.text()).toContain('"status":200');
       return 200;
     }
-    return res.status === 429 ? tooManyAnswer.parse(await res.json()).code : res.status;
+    if (res.status !== 429) return res.status;
+    const answer = await res.json();
+    const { code } = tooManyAnswer.parse(answer);
+    if (code === 'inbox_limit') expect(answer.error).toContain('Daily Inbox limit reached');
+    return code;
   }
 
-  it('charges one file on server retry and allows ten Inbox reads independent of hand uploads', async () => {
+  it('charges one file on server retry and allows twenty Inbox reads independent of hand uploads', async () => {
     expect(await send()).toBe(200);
     model.mockImplementationOnce(() => Response.json({ type: 'error', error: { type: 'rate_limit_error' } }, { status: 429 }));
     const left = machineFiles.remaining('machine');
-    for (let i = 0; i < 10; i++) expect(await send(true)).toBe(200);
-    expect(model).toHaveBeenCalledTimes(12);
+    for (let i = 0; i < 20; i++) expect(await send(true)).toBe(200);
+    expect(model).toHaveBeenCalledTimes(22);
     expect(await send(true)).toBe('inbox_limit');
-    expect(machineFiles.remaining('machine')).toBe(left - 10);
+    expect(machineFiles.remaining('machine')).toBe(left - 20);
     expect(await send()).toBe(200);
   });
 
@@ -57,6 +62,12 @@ describe.each(['web', 'iPhone'])('US-82 AC9 %s', surface => {
 
   it('keeps the last shared machine file for hand upload', async () => {
     machineFiles.take('machine', machineFiles.remaining('machine') - 1);
+    expect(await send(true)).toBe('inbox_limit');
+    expect(await send()).toBe(200);
+  });
+
+  if (surface === 'iPhone') it('keeps the last dev bypass read for hand upload', async () => {
+    appLimits.dev.lab.take('device-' + id, 29);
     expect(await send(true)).toBe('inbox_limit');
     expect(await send()).toBe(200);
   });

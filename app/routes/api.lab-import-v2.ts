@@ -1,5 +1,5 @@
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
-import { INBOX_LIMIT } from '../../packages/health-core/src/upload-failure';
+import { INBOX_LIMIT, INBOX_LIMIT_TEXT } from '../../packages/health-core/src/upload-failure';
 import { labImportRequestSchema } from '../../packages/health-core/src/validation';
 import { extractOneFile, reportLabImportError } from '../lib/lab-extract-one.server';
 import { IMPORT_LIMITS } from '../../packages/health-core/src/import-hints';
@@ -28,7 +28,7 @@ function consumeQuota(ip: IpKey, inbox: boolean): boolean {
 
 // The 429 code distinguishes the daily limit from a busy server.
 const dailyLimit = (inbox = false) => Response.json(
-  { success: false, error: 'Daily upload limit reached. You can upload more tomorrow.', code: inbox ? INBOX_LIMIT : 'daily_limit' },
+  { success: false, error: inbox ? INBOX_LIMIT_TEXT : 'Daily upload limit reached. You can upload more tomorrow.', code: inbox ? INBOX_LIMIT : 'daily_limit' },
   { status: 429 },
 );
 

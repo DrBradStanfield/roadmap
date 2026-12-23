@@ -292,6 +292,12 @@ describe('upload doors refuse malformed input, through the envelope, and never t
       { id: 'g', name: 'b.pdf', bytes: 1, hash: 'g', pages: null, status: { s: 'hashed' } }] };
     const end = (line: string | null) => JSON.parse(uploadStepJson(JSON.stringify(two), JSON.stringify({ type: 'streamEnded', run: 1, id: 'f', line, now: NOW }), RECORD_TEXT, DEV)).state.files;
     expect(end(JSON.stringify({ status: 429, body: { success: false } })).map((f: { status: { reason?: string } }) => f.status.reason)).toEqual(['dailyLimit', 'dailyLimit']);
+    // US-82 AC9. A hand upload can still proceed in this run.
+    const files = end(JSON.stringify({ status: 429, body: { code: 'inbox_limit' } }));
+    expect(files).toMatchObject([{ status: { reason: 'inboxLimit' } }, { status: { s: 'converting' } }]);
+    const view = uploadViewJson(JSON.stringify({ ...two, files }), RECORD_TEXT, NOW, true, DEV);
+    expect(view).toContain('Daily Inbox limit reached');
+    expect(view).not.toContain('Daily upload limit reached');
     expect(end(null)[0].status).toEqual({ s: 'failed', reason: 'network', attempt: 1 });
     expect(end(JSON.stringify({ status: 422, body: { errorCode: 'refused' } }))[0].status).toEqual({ s: 'failed', reason: 'declined', attempt: 1 });
   });
@@ -343,6 +349,7 @@ describe('a send that failed, through the step door: each answer\'s reason and w
     [413, '{"success":false,"error":"Request too large","reason":"too_large"}', json, { s: 'failed', reason: 'tooLarge', attempt: 1, detail: { message: 'Request too large' } }],
     [400, '{"success":false,"error":"The request did not arrive whole. Please try again.","reason":"body_read_failed"}', json, { s: 'failed', reason: 'network', attempt: 1, detail: { message: 'The request did not arrive whole. Please try again.' } }],
     [400, '{"success":false,"error":"Invalid request"}', json, { s: 'failed', reason: 'appRefused', attempt: 1, detail: { message: 'Invalid request' } }],
+    [429, '{"code":"inbox_limit","error":"Daily upload limit reached."}', json, { s: 'failed', reason: 'inboxLimit', attempt: 1 }],
     [429, '{"success":false,"error":"Daily limit reached. Please try again tomorrow.","reason":"limit"}', json, { s: 'failed', reason: 'dailyLimit', attempt: 1, detail: { message: 'Daily limit reached. Please try again tomorrow.' } }],
     [503, '{"success":false,"error":"This is not available right now. Please try again later.","reason":"unavailable"}', json, { s: 'failed', reason: 'server', attempt: 1, detail: { message: 'This is not available right now. Please try again later.' } }],
     [502, '<html>', 'text/html', { s: 'failed', reason: 'server', attempt: 1 }],

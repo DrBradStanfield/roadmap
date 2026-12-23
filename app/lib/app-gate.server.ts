@@ -1,6 +1,6 @@
 // Check the key before reading the body so a script with no key cannot make us buffer its upload.
 // Fail closed if config or the key store is unavailable.
-import { INBOX_LIMIT } from '../../packages/health-core/src/upload-failure';
+import { INBOX_LIMIT, INBOX_LIMIT_TEXT } from '../../packages/health-core/src/upload-failure';
 import { readCappedBytes } from './capped-body.server';
 import { clientKey, type IpKey, type PlainKey } from './ip-key.server';
 import { createQuotaCounter, dailyFileCap, DAY_MS, envCap, INBOX_DAILY_LIMIT, machineFiles } from './rate-limiter';
@@ -83,10 +83,11 @@ const refuse = (status: number, reason: string, error: string) =>
 
 const unauthorized = (reason: string) => refuse(401, reason, 'This request was not signed by the app.');
 const unavailable = () => refuse(503, 'unavailable', 'This is not available right now. Please try again later.');
-const inboxLimit = () => Response.json(
-  { success: false, code: INBOX_LIMIT, error: 'Daily Inbox limit reached. Please try again tomorrow.' },
-  { status: 429, headers: { 'Cache-Control': 'no-store' } },
-);
+function inboxLimit(kind: AppUseKind) {
+  logRefusal(kind, INBOX_LIMIT);
+  return Response.json({ success: false, code: INBOX_LIMIT, error: INBOX_LIMIT_TEXT },
+    { status: 429, headers: { 'Cache-Control': 'no-store' } });
+}
 const overLimit = () => refuse(429, 'limit', 'Daily limit reached. Please try again tomorrow.');
 
 // Log only a fixed refusal reason with the kind. No key id, IP or content.
@@ -126,7 +127,7 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
       : quota.take(dev, 1) && reserveShared(kind, ip);
     if (allowed) return release ? { body, release } : { body };
     release?.();
-    return inbox ? inboxLimit() : overLimit();
+    return inbox ? inboxLimit(kind) : overLimit();
   }
 
   const config = attestConfig(env);
@@ -192,7 +193,11 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
     if (outcome === 'stale') return keyFailed('stale_counter');
     keyRefund();
     if (!outcome) { logRefusal(kind, 'store_unavailable'); return unavailable(); }
-    if (outcome === 'limit') { if (shared) logRefusal(kind, 'key_limit'); return inbox ? inboxLimit() : overLimit(); }
+    if (outcome === 'limit') {
+      if (inbox) return inboxLimit(kind);
+      if (shared) logRefusal(kind, 'key_limit');
+      return overLimit();
+    }
     accepted = true;
     return release ? { body, release } : { body };
   } finally {
