@@ -193,7 +193,7 @@
 }
 .md-page .md-page-tiles .stat-card,
 .md-page .md-page-tiles .stat-card:hover {
-  flex: 1 1 0;
+  flex: 1 1 44px;
   align-items: flex-start;
   justify-content: flex-start;
   text-align: left;
@@ -209,7 +209,8 @@
   border-left: var(--tile-divider);
   padding: 8px 12px 8px var(--tile-left, 12px);
 }
-.md-page .md-page-tiles .stat-card:first-child {
+.md-page .md-page-tiles .stat-card:first-child,
+.md-page .md-page-tiles:has(.stat-card-open) .stat-card {
   --tile-left: 0;
   --tile-divider: none;
 }
