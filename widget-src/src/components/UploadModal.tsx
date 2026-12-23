@@ -99,7 +99,6 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
         </div>
 
         <div className="upload-modal-body">
-          {open && picking && <InboxSlot place="picker" units={unitSystem}/>}
           {phase === 'picking' && notices.length === 0 && <UploadExplainer reader={flow.reader} />}
           {picking && archiveMode === 'device-only' && !skipArchive && (
             <div className="upload-select upload-connect-first">
@@ -157,6 +156,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
               <FileNotices notices={notices} />
             </div>
           )}
+          {open && picking && <InboxSlot place="picker" units={unitSystem}/>}
 
           {listed && <FileNotices notices={flow.heldNotices} />}
           {listed && (

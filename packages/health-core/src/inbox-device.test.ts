@@ -19,7 +19,9 @@ it('US-82 AC6 reviews waiting results at the daily limit', async () => {
   await s.run('declined');
   expect(d.trace).toContain('verify');
   expect(s.snapshot.phase).toBe('idle');
-  expect(inboxView(s.snapshot).limit).toBe("Your Inbox has reached today's limit. We'll read the rest when you open this tomorrow.");
+  const { limit, line } = inboxView(s.snapshot);
+  expect(limit).toBe("Your Inbox has reached today's limit. We'll read the rest when you open this tomorrow.");
+  expect(line).toEqual({ text: limit });
   d.now = '2026-12-24T00:00:00Z';
   d.failure = null;
   await s.run('open');

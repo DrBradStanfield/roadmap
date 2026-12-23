@@ -315,7 +315,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         {inTab && <>{saveAlert}{syncAlert}</>}
       </div>
       {inTab && education}
-      {plan.planned && !settingsOpen && !form.pageOpen && !pageReader && sheet.kind === 'closed' && <InboxSlot place="plan" units={inboxUnits}/>}
+      {!settingsOpen && !form.pageOpen && !pageReader && sheet.kind === 'closed' && <InboxSlot place="plan" units={inboxUnits}/>}
       {inTab
         ? settingsHost && createPortal(<SettingsSheet action={storageBar}>{settingsParts}</SettingsSheet>, settingsHost)
         : settingsOpen && <SettingsSheet onClose={onSettingsClose}>{settingsParts}</SettingsSheet>}

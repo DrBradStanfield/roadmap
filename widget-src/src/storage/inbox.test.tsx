@@ -15,6 +15,7 @@ import { Inbox } from '../components/Inbox';
 import { UploadModal } from '../components/UploadModal';
 import { bootSignIn, resetSignIn, signInEnded } from './sign-in-state';
 import { logOffId } from '../lib/storage';
+import { database, reads } from './__fixtures__/inbox-database';
 import { beginRoadmapLogOff, webRecordHost } from './web-record-host';
 import { DropboxAdapter } from './dropbox';
 import { trackProductEvent } from '../lib/server-api';
@@ -40,27 +41,6 @@ vi.mock('../lib/upload-bundle', async original => {
   return { uploadBundle: () => ({ ...bundle, loadPdfReader: async () => {} }) };
 });
 
-const reads = vi.fn();
-function database() {
-  let value: unknown;
-  const store = {
-    put(next: unknown) { value = structuredClone(next); },
-    delete() { value = undefined; },
-    get() { return { result: value, onsuccess: () => {} }; },
-  };
-  return { open() {
-    const req = { onsuccess: () => {}, result: { close() {}, transaction() {
-      const read = store.get();
-      const tx = { objectStore: () => ({ ...store,
-        get: () => { reads(); return read; },
-        count: () => { read.result = value == null ? 0 : 1; return read; } }), oncomplete: () => {} };
-      queueMicrotask(() => { read.onsuccess(); tx.oncomplete(); });
-      return tx;
-    } } };
-    queueMicrotask(() => req.onsuccess());
-    return req;
-  } };
-}
 let count = 0;
 const requests = vi.fn(async (url: string, init: RequestInit) => {
   const data = JSON.parse(String(init.body ?? 'null'));
@@ -238,7 +218,7 @@ it.each(['save','missing','erase','disconnect','account','expired','logout','clo
   const results = await screen.findByText('1 new result from your Inbox');
   expect(results.closest('[aria-live=polite][data-clarity-mask]')).toBeTruthy();
   if (why === 'missing') requests.mockResolvedValueOnce(Response.json({error_summary:'path/not_found/...'},{status:409}));
-  fireEvent.click(results);
+  fireEvent.click(screen.getByRole('button',{name:'Review'}));
   const save = await screen.findByRole('button',{ name:/^Save/ });
   expect(cloud.refresh).toHaveBeenCalled();
   const adapter = new DropboxAdapter({clientId:'test',redirectUri:''});
@@ -270,7 +250,7 @@ it.each(['save','missing','erase','disconnect','account','expired','logout','clo
     expect((await store.deleteAllData()).success).toBe(true);
   }
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  if (why === 'expired') expect(await inboxDevice.load()).toMatchObject({entries:[{status:'waiting'}]});
+  if (why === 'expired' || why === 'account') expect(await inboxDevice.load()).toMatchObject({entries:[{status:'waiting'}]});
   else if (why === 'close') expect(await screen.findByText('1 new result from your Inbox')).toBeTruthy();
   else if (why === 'save' || why === 'missing' || why === 'decline') await waitFor(async () =>
     expect(await inboxDevice.load()).toMatchObject({ entries:[{status:'done'}] }));
@@ -301,5 +281,43 @@ it('US-82 AC10 retries a local failure without contacting Dropbox before consent
   vi.stubGlobal('indexedDB',database());
   fireEvent.click(retry);
   await waitFor(() => expect(controller.view.settings.checked).toBe(false));
+  expect(cloud.refresh).not.toHaveBeenCalled();
+});
+
+it('US-82 AC2 skips Dropbox entries it cannot read and keeps the rest', async () => {
+  const good = { '.tag':'file', ...file(1), content_hash:file(1).contentHash };
+  requests.mockResolvedValueOnce(Response.json({ has_more:false, entries:[
+    { '.tag':'folder', name:'Old' }, { ...good, name:'Notes.paper', content_hash:undefined }, { '.tag':'deleted', name:'x' }, null, good] }));
+  expect((await webPorts(source(), () => 'si').list('one')).files.map(f => f.name)).toEqual([file(1).name]);
+});
+
+it('US-82 AC11 says nothing when the check on page load is offline, and does when pressed', async () => {
+  const cloud = source();
+  const first = new InboxSession(webPorts(cloud, () => 'si'));
+  await first.run('open');
+  await first.run('enable');
+  cloud.refresh = vi.fn(async () => false);
+  const controller = new InboxController(cloud, () => 'si');
+  render(<Inbox controller={controller} place="plan"/>);
+  await waitFor(() => expect(cloud.refresh).toHaveBeenCalled());
+  await waitFor(() => expect(controller.pending).toBe(false));
+  expect(controller.view.line).toBeNull();
+  expect(controller.view.settings.checked).toBe(true);
+});
+
+it('US-82 AC8 retries a failed clear without contacting Dropbox', async () => {
+  const cloud = source();
+  const controller = new InboxController(cloud, () => 'si');
+  render(<Inbox controller={controller} place="plan"/>);
+  await waitFor(() => expect(controller.view.settings.checked).toBe(false));
+  await controller.run('enable');
+  const { clear } = controller.io;
+  controller.io.clear = async () => { throw Error(); };
+  await controller.end('off');
+  requests.mockClear(); cloud.refresh.mockClear();
+  controller.io.clear = clear;
+  fireEvent.click(await screen.findByText("We couldn't clear your Inbox on this device. Try again."));
+  await waitFor(async () => expect(await inboxDevice.load()).toBeUndefined());
+  expect(requests).not.toHaveBeenCalled();
   expect(cloud.refresh).not.toHaveBeenCalled();
 });

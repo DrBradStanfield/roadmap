@@ -266,6 +266,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
 
   const connectInbox = (open: boolean, show: () => void) => {
     reviewWindow.open = (event, originals, end) => {
+      if (!open && live.current.phase !== 'choosing') show(); // the upload already under way, hidden until now
       if (open || live.current.phase !== 'choosing') return false;
       const originalsHeld = emptyHeld(live.current.run + 1);
       for (const f of event.files) {

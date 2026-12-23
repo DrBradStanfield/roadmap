@@ -2,20 +2,18 @@ import { TRANSFER_DEADLINE_MS } from './transfer-deadline';
 import { DOWNLOAD_URL, LIST_URL, LIST_CONTINUE_URL, request, parseApiResult, dropboxApiArg, errorSummary, expectNotFound } from './dropbox-request';
 import * as z from './zod';
 
-const page = () => z.object({
-  entries: z.array(z.union([
-    z.object({ '.tag': z.literal('folder') }),
-    z.object({ '.tag': z.literal('file'), name: z.string(), id: z.string(), rev: z.string(), size: z.int(), content_hash: z.string() }),
-  ])),
-  has_more: z.boolean(), cursor: z.optional(z.string()),
-});
+const page = () => z.object({ entries: z.array(z.unknown()), has_more: z.boolean(), cursor: z.optional(z.string()) });
+// A folder, or a file Dropbox cannot hand over (a Paper doc has no hash), does not match and is skipped.
+const entry = () => z.object({ '.tag': z.literal('file'), name: z.string(), id: z.string(), rev: z.string(), size: z.int(), content_hash: z.string() });
 
 function inboxPage(data: unknown) {
-  const p = page().parse(data);
+  const p = page().parse(data), file = entry();
   if (p.has_more && !p.cursor) throw Error();
   return {
-    files: p.entries.flatMap(e => e['.tag'] === 'file'
-      ? [{ id: e.id, name: e.name, size: e.size, rev: e.rev, contentHash: e.content_hash }] : []),
+    files: p.entries.flatMap(data => {
+      const e = file.safeParse(data).data;
+      return e ? [{ id: e.id, name: e.name, size: e.size, rev: e.rev, contentHash: e.content_hash }] : [];
+    }),
     cursor: p.has_more ? p.cursor : undefined,
   };
 }

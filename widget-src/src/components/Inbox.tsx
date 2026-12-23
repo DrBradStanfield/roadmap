@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import { pageInbox, type InboxController } from '../storage/web-inbox';
+import './Inbox.css';
 
 function focusChanged(draw: () => void) {
   document.addEventListener('focusin', draw);
@@ -32,22 +33,23 @@ export function Inbox({ controller, place }: { controller: InboxController; plac
   const { pending, run } = controller;
   if (!controller.visible()) return null;
   if (place === 'plan') return line && (
-    <div className="hr-sync hr-page-notice" data-clarity-mask="true" aria-live="polite">
-      {line.command && !line.label && line.text
+    <div className="hr-sync hr-page-notice inbox-notice" data-clarity-mask="true" aria-live="polite">
+      {line.command && !line.label
         ? <button type="button" className="hr-sync-link" disabled={pending} onClick={() => void run(line.command!)}>{line.text}</button>
-        : line.text}
-      {line.files && <ul>{line.files.map((name,i) => <li key={i}>{name}</li>)}</ul>}
-      {line.label && <button type="button" className="hr-sync-link" disabled={pending}
+        : <span className="inbox-notice-text">{line.text}{line.detail && <span className="inbox-notice-files">{line.detail}</span>}</span>}
+      {line.label && <button type="button" className="hr-sync-btn" disabled={pending}
         onClick={() => void run(line.command!)}>{line.label}</button>}
     </div>
   );
   if (asking && consent) return (
-    <section className="section-card" data-clarity-mask="true">
+    <section className="hr-sync inbox-consent" data-clarity-mask="true">
       <h3>{consent.title}</h3>
       {consent.paragraphs.map(text => <p key={text}>{text}</p>)}
-      <button type="button" className="upload-btn-primary" disabled={pending}
-        onClick={() => { ask(false); void run('enable'); }}>{consent.accept}</button>
-      <button type="button" className="hr-sync-link" disabled={pending} onClick={() => ask(false)}>{consent.cancel}</button>
+      <div className="inbox-consent-actions">
+        <button type="button" className="upload-btn-primary" disabled={pending}
+          onClick={() => { ask(false); void run('enable'); }}>{consent.accept}</button>
+        <button type="button" className="hr-sync-link" disabled={pending} onClick={() => ask(false)}>{consent.cancel}</button>
+      </div>
     </section>
   );
   if (place === 'picker') return consent && <button type="button" className="upload-connect-skip"
@@ -56,8 +58,8 @@ export function Inbox({ controller, place }: { controller: InboxController; plac
     <button type="button" className="hr-sync-link" disabled={pending} onClick={() => void run('open')}>{message}</button>
   );
   return (
-    <label className="section-card basic-info-units hr-sync-detail">
-      <span className="basic-info-units-label">{settings.label}</span>
+    <label className="hr-sync inbox-switch">
+      <span>{settings.label}</span>
       <input type="checkbox" role="switch" checked={settings.checked} disabled={pending && !settings.checked}
         onChange={() => settings.checked ? void controller.end('off') : ask(true)}/>
     </label>

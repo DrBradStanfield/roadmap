@@ -1,4 +1,4 @@
-import { clearInbox } from './inbox-lifetime';
+import { clearInbox, eraseInbox } from './inbox-lifetime';
 /**
  * The web's RecordHost (health-core record-host.ts): localStorage is the
  * device tier, and on a cloud it holds the mirror of a save the cloud
@@ -128,6 +128,7 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
   // goes back one history entry for each drop (useValuePage).
   let droppedFor = '';
   let openedAt: string | null = null;
+  let inboxClearedFor: string | null = null;
   const base = {
     store,
     // A later erase than the page shows drops what its screen holds, once, in every tab; a page still loading shows
@@ -135,10 +136,14 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
     // this record's written under an earlier erase. Another tab's own erase is refused first (US-11 AC6).
     // An owner's clear that does not read back throws; the next save, re-read or load clears again.
     clearOffFileData: (keepOriginals: ReadonlySet<string>, erase: string, shown: string | null) => {
-      if (shown !== null && eraseLater(erase, shown) && eraseLater(erase, droppedFor)) {
+      const moved = shown !== null && eraseLater(erase, shown) && eraseLater(erase, droppedFor);
+      if (moved) {
         droppedFor = erase;
-        if (ownsOffFileData(store.id)) void clearInbox('erase').catch(() => {});
         dropDraftsOnScreen();
+      }
+      if (ownsOffFileData(store.id) && (moved || inboxClearedFor !== erase)) {
+        inboxClearedFor = erase;
+        void eraseInbox(erase, moved).catch(() => { inboxClearedFor = null; }); // tried again at the next re-read
       }
       // Storage the page cannot reach at all holds nothing it could clear (US-11 AC6b).
       if (!ownsOffFileData(store.id) || !storageReachable()) return;

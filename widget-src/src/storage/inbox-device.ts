@@ -1,4 +1,5 @@
 import type { InboxPorts } from '@roadmap/health-core/inbox-session';
+import { eraseLater } from '@roadmap/health-core/erase-identity';
 
 export const inboxDatabase = 'health-plan-inbox';
 type Stored = Parameters<InboxPorts['store']>[0];
@@ -29,6 +30,11 @@ function transaction<T, R = Stored | undefined>(
     };
   });
 }
+
+/** Deletes a list kept under an earlier erase than the record's. */
+export const dropInboxBefore = (erase: string) => transaction((stored, store) => {
+  if (stored && eraseLater(erase, stored.erase)) store.delete(1);
+});
 
 export const inboxDevice: Pick<InboxPorts, 'load' | 'clear' | 'store' | 'revision'> = {
   revision: () => crypto.randomUUID(),

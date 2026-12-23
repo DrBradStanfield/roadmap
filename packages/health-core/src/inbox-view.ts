@@ -37,12 +37,14 @@ export function inboxView(s: InboxState) {
   };
   const { storageError, message, results, notice, backlog: queued, limit, progress } = view;
   const error = storageError ?? message;
-  type Line = { text?: string; files?: string[]; label?: string | null; command?: 'open' | 'show' | 'press' | 'acknowledge' };
+  type Line = { text: string; detail?: string; label?: string | null; command?: 'open' | 'show' | 'press' | 'acknowledge' };
   const retry: Line['command'] = s.phase === 'waiting' ? 'show' : s.phase === 'storageError' ? undefined : 'open';
   const line: Line | null = error ? { text: error, command: retry }
-    : results ? { label: results.label, command: 'show' }
+    : results ? { text: results.label, label: 'Review', command: 'show' }
     : notice ? { text: notice.text, label: notice.action, command: 'acknowledge' }
-    : queued ? { ...queued, command: 'press' }
+    : queued && limit ? { text: queued.text + ' ' + limit }
+    : queued ? { text: queued.text, label: queued.label, command: 'press', detail: queued.files.slice(0, 3).join(', ')
+      + (queued.count > 3 ? ` and ${queued.count - 3} more` : '') }
     : limit || progress ? { text: (limit ?? progress)! } : null;
   return { ...view, line };
 }

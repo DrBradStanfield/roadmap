@@ -9,7 +9,7 @@ import { reviewWindow } from '../lib/inbox-review';
 import { readInbox } from '../lib/upload-effects';
 import { hasInbox, inboxDevice } from './inbox-device';
 import { inboxSource, onInboxEnd } from './inbox-lifetime';
-import { isSignedOut, subscribeSignIn } from './sign-in-state';
+import { subscribeSignIn } from './sign-in-state';
 
 interface Source {
   connected(): boolean;
@@ -88,7 +88,6 @@ export class InboxController {
   mount = (place: 'settings' | 'picker' | 'plan') => {
     const changed = () => {
       if (this.visible()) return this.draw(this.view);
-      if (!isSignedOut('dropbox')) return void this.end('off');
       this.generation++;
       this.io.discardReview();
       this.draw(inboxView({ phase: 'loading' }));
@@ -99,7 +98,7 @@ export class InboxController {
     if (this.visible()) {
       this.local ??= this.inspect();
       if (place === 'plan') this.start ??= this.local.then(async enabled => {
-        if (enabled && this.visible() && this.session.snapshot.phase === 'loading') await this.run('open');
+        if (enabled && this.visible() && this.session.snapshot.phase === 'loading') await this.run('open', true);
       });
     }
     return () => { leave(); window.removeEventListener('storage', changed); };
@@ -127,7 +126,8 @@ export class InboxController {
 
   visible = () => this.source.connected();
 
-  run = async (command: Command) => {
+  // quiet: the check on each page load. Being offline then is not news about the Inbox.
+  run = async (command: Command, quiet = false) => {
     if (this.pending) return;
     this.pending = true;
     this.draw(this.view);
@@ -135,7 +135,7 @@ export class InboxController {
     const active = () => generation === this.generation && this.visible();
     try {
       if (command === 'open' && this.view.settings.checked === null && !await this.inspect()) return;
-      if (command === 'open' || command === 'enable') {
+      if ((command === 'open' && this.session.snapshot.phase !== 'clearFailed') || command === 'enable') {
         if (!active() || !await this.source.refresh() || !active() || !await this.source.identify()) throw Error();
         if (!active()) return;
         if (command === 'enable') {
@@ -146,7 +146,7 @@ export class InboxController {
       await this.session.run(command);
       if (active()) this.view = inboxView(this.session.snapshot);
     } catch {
-      if (active()) this.view = inboxView({ phase: 'loadFailed' });
+      if (active()) this.view = quiet ? localInboxView(true) : inboxView({ phase: 'loadFailed' });
     } finally {
       this.pending = false;
       this.draw(this.view);
