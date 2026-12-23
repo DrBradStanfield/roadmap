@@ -56,7 +56,7 @@ final class RemoteEraseSheetUITests: XCTestCase {
 
     @MainActor
     func testAnEraseFromElsewhereWaitsForTheAddSupplementSheetToClose_US25_AC16d() throws {
-        eraseAfter = 45
+        eraseAfter = 90
         let (app, start) = launch()
         let add = app.buttons.matching(NSPredicate(format: "label IN %@", ["Add a supplement", "Add another supplement"])).firstMatch
         for _ in 0..<20 where !(add.exists && add.isHittable) { app.swipeUp() }

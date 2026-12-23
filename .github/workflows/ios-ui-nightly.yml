@@ -59,6 +59,8 @@ jobs:
       - run: npm ci
       - run: sudo xcode-select -s /Applications/Xcode_27.2.app
       - run: xcodebuild -version
+      # A new simulator copies the Mac's region. In a US one Apple asks about Health Records before the sheet the tests answer.
+      - run: defaults write -g AppleLocale en_NZ
       - name: Every UI test, one at a time, each on a fresh install
         env:
           HR_SIM_IGNORE_LOAD: '1'
