@@ -1334,6 +1334,7 @@ VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note 
   `AppParts` and given to both `LiveHealthKitStore` (the statistics' day and hour anchor) and
   `LiveHealth` (days, nights, labels), so a trip to another zone never labels a day with the
   zone the app launched in.
+- Health-core supplies the card names, units, number formats and trend limits through the generated `AppleHealthDisplay.swift` (US-56 AC1, US-81 AC8). Swift formats HealthKit readings locally.
 - `LiveMaths` (pure, tested) buckets days into weeks and months, works out the headline in view,
   the cards' latest and trend, and sleep's nights. A night recorded only as "In Bed" shows its time
   in bed, on the card and the page (Codex R3). A night runs 6 pm to 6 pm in the phone's zone

@@ -1,3 +1,4 @@
+import { vo2MaxDisplay } from './apple-health-display';
 import type { Vo2MaxBand, Vo2MaxBandsRow } from './vo2max-bands';
 
 // Match Swift's ties-to-even rounding to one decimal in mL/kg/min.
@@ -11,7 +12,7 @@ export function vo2MaxShown(value: number): number {
 }
 
 export function vo2MaxText(value: number): string {
-  return vo2MaxShown(value).toFixed(1);
+  return vo2MaxShown(value).toFixed(vo2MaxDisplay.decimals);
 }
 
 // Supply bands in ascending order with the unbounded band last.
@@ -31,5 +32,5 @@ export function vo2MaxBandRange(band: Vo2MaxBand): string {
 
 export function vo2MaxBandSpoken(band: Vo2MaxBand): string {
   const range = band.from === null ? `below ${band.below === null ? '' : vo2MaxText(band.below)}` : vo2MaxBandRange(band);
-  return `${band.label}, ${range} millilitres per kilogram per minute`;
+  return `${band.label}, ${range} ${vo2MaxDisplay.spokenUnit}`;
 }

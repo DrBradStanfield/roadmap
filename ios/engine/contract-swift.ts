@@ -3,6 +3,8 @@
 // built: a clean clone builds with no generation step, and a review sees the Swift diff.
 // contract-drift.test.ts fails when a checked-in file differs from what this writes.
 import { createHash } from 'node:crypto';
+import { measures, sleepWords } from '../../packages/health-core/src/apple-health-display';
+import { TREND_DAYS, TREND_FALLBACK, TREND_MINIMUM } from '../../packages/health-core/src/recent-trend';
 import { EDIT, EVENTS, FAILURE, NATIVES, VALUES } from './contract';
 import { eventPayloads } from './contract-reader-answers';
 import { doors as contractDoors, groupedJson, bridgeContractJson, bridgeOptionalJson, caseName, doorWire, metaOf, wireType, type Named, type WireField, type WireType } from './contract-json';
@@ -13,6 +15,7 @@ export function generatedFiles(): Record<string, string> {
     'engine/bridge-contract.json': bridgeContractJson(),
     'engine/bridge-optional.json': bridgeOptionalJson(),
     'engine/contract.schema.json': contractSchemaJson(),
+    'HealthRoadmap/Engine/Generated/AppleHealthDisplay.swift': appleHealthDisplaySwift(),
     'HealthRoadmap/Engine/Generated/EngineContract.swift': engineContractSwift(),
     'HealthRoadmap/Engine/Generated/EngineScreen.swift': answerFile('screen'),
     'HealthRoadmap/Engine/Generated/EngineDocuments.swift': answerFile('documents'),
@@ -68,6 +71,43 @@ function swiftType(type: WireType): string {
 }
 const fieldType = (field: WireField) => swiftType(field) + (field.optional || field.nullable ? '?' : '');
 const quote = (text: string) => JSON.stringify(text);
+
+function appleHealthDisplaySwift(): string {
+  const cases = measures.map(m => {
+    const unit = 'phoneUnit' in m ? m.phoneUnit : m.unit;
+    return `        case .${m.key}:
+            AppleHealthDisplay(topic: .${m.topic}, title: ${quote(m.title)}, unit: ${quote(unit)},
+                               spokenUnit: ${quote(m.spokenUnit)}, decimals: ${m.decimals}, grouped: ${m.grouped})`;
+  });
+  return `// Generated from health-core by npx tsx ios/scripts/gen-contract.ts
+// contractHash: ${contractHash()}
+
+struct AppleHealthDisplay {
+    let topic: HealthTopic
+    let title: String
+    let unit: String
+    let spokenUnit: String
+    let decimals: Int
+    let grouped: Bool
+
+    static let order: [LiveMetric] = [${measures.map(m => '.' + m.key).join(', ')}]
+    static let hour = ${quote(sleepWords.hour)}
+    static let minute = ${quote(sleepWords.minute)}
+    static let inBed = ${quote(sleepWords.inBed)}
+    static let trendDays = ${TREND_DAYS}
+    static let trendMinimum = ${TREND_MINIMUM}
+    static let trendFallback = ${TREND_FALLBACK}
+}
+
+extension LiveMetric {
+    var display: AppleHealthDisplay {
+        switch self {
+${cases.join('\n')}
+        }
+    }
+}
+`;
+}
 
 /** EngineContract.swift: the bridge's facts and its wire types, Foundation only. */
 export function engineContractSwift(): string {
