@@ -1,165 +1,187 @@
-import { consentMatches, transition, type Action, type InboxState, type Live, type Original } from './cloud-inbox';
+import { consentMatches, transition, waiting, type Action, type InboxState, type Live, type Original, type Originals } from './cloud-inbox';
+import { documentKey } from './document-rows';
 import { eraseIdentityOf } from './erase-identity';
-import { inboxReview, saveInbox, type InboxSave } from './inbox-review';
+import { inboxReview } from './inbox-review';
 import { localDay } from './record-time';
 import type { LabAnswer } from './upload-answer';
-import { NO_CHOICES, type ChoiceChange } from './upload-choices';
-import { reviewedWrites } from './upload-review';
+import { fileVerdict, type UploadPlatform } from './upload-rules';
 import { UPLOAD_EXTRACTION } from './upload-schema';
 
 type Book = Extract<InboxState, { book: unknown }>['book'];
 type File = Extract<InboxState, { phase: 'checking' }>['file'];
 type Read = (LabAnswer & { pages?: { count: number; truncated: boolean } })
   | { failure: 'offline' | 'daily_limit' | 'unreadable' };
-export interface InboxPorts extends InboxSave {
-  live(): Live;
+export interface InboxPorts {
+  platform: UploadPlatform;
+  live(): Live | null;
   now(): string;
-  list(cursor?: string): Promise<{ files: File[]; cursor?: string }>;
-  download(id: string, rev?: string): Promise<Original | 'missing' | 'uploading' | 'failed-download' | 'offline'>;
+  list(account: string, cursor?: string): Promise<{ files: File[]; cursor?: string }>;
+  download(account: string, id: string, rev?: string): Promise<Original | 'missing' | 'uploading' | 'failed-download' | 'offline'>;
   hash(bytes: Uint8Array): Promise<string>;
-  read(file: File, original: Original, options: { inbox: true; current: () => boolean }): Promise<Read>;
+  read(account: string, file: File, original: Original, options: { inbox: true; current: () => boolean }): Promise<Read>;
+  // Device-wide lock. A restore only recovers a claim once its reader has left.
+  exclusive(work: () => Promise<void>): Promise<void>;
   load(): Promise<unknown>;
-  // The device checks current at the write and resolves only after the write lands.
-  store(book: Book, current: () => boolean): Promise<void>;
-  clear(): void;
+  revision(): string; // Fresh across sessions, including after clear.
+  store(book: Book, previousRevision: string | null): Promise<boolean>;
+  clear(): Promise<void>;
 }
 
-type Command = 'enable' | 'open' | 'press' | 'show' | 'close' | 'decline' | 'save' | 'acknowledge'
-  | { id: string; change: ChoiceChange };
+type Command = 'enable' | 'open' | 'press' | 'show' | 'closed' | 'declined' | 'acknowledge' | Extract<Action, { type: 'saved' }>;
 
 export class InboxSession {
-  private state: InboxState = { phase: 'off' };
+  private state: InboxState = { phase: 'loading' };
   private pending?: Promise<void>;
+  private writing?: Promise<boolean>;
   constructor(private readonly io: InboxPorts) {}
 
-  end(type: 'off' | 'logout' | 'erase' = 'off') {
+  async end(type: 'off' | 'logout' | 'erase' = 'off') {
     this.state = transition(this.state, { type });
-    this.io.clear();
+    await this.writing?.catch(() => {});
+    try { await this.io.clear(); }
+    catch { this.state = { phase: 'clearFailed' }; }
   }
 
   get snapshot(): InboxState {
-    if (('book' in this.state || this.state.phase === 'storageError') && !consentMatches(this.state, this.io.live())) this.end();
+    const live = this.io.live();
+    if (!live && this.state.phase === 'off') return { phase: 'loading' };
+    if ('book' in this.state || this.state.phase === 'storageError') {
+      if (!live) return { phase: 'loading' };
+      if (!consentMatches(this.state, live)) void this.end();
+    }
     return this.state;
   }
 
   get review() {
     const s = this.snapshot;
-    return s.phase === 'reviewing' ? inboxReview(s.book, this.io.platform, this.io.live().record, this.io.now()) : null;
-  }
-
-  private move(action: Action) {
-    this.state = transition(this.state, { ...action, from: this.state, ...this.io.live(), day: localDay(this.io.now()) });
-  }
-
-  private async store(before: InboxState, next: InboxState, action: Action) {
-    if (!this.current() || !('book' in next) || ('book' in before && before.book === next.book)) return;
-    try {
-      await this.io.store(next.book, this.current);
-    } catch {
-      if (!this.current()) return;
-      this.move(next.phase === 'claiming' ? { type: 'failed' } : { type: 'storeFailed', landed: action.type === 'landed' });
-    }
-  }
-
-  private step(action: Action) {
-    const before = this.state;
-    this.move(action);
-    return this.store(before, this.state, action);
+    return s.phase === 'reviewing' ? inboxReview(s) : null;
   }
 
   private current = () => 'book' in this.snapshot;
 
-  private async restore(before: InboxState, { account, record }: Live) {
-    if (this.snapshot !== before) return;
-    const erase = eraseIdentityOf(record);
-    const stored = await this.io.load();
-    if (this.snapshot !== before) return;
+  private async load(action: 'open' | 'show' | 'conflict') {
     const live = this.io.live();
-    if (account !== live.account || erase !== eraseIdentityOf(live.record)) return this.end();
-    if (stored == null) return;
-    const write = this.step({ type: 'restore', stored });
-    const restored = this.state;
-    await write;
-    if (this.state !== restored) return;
-    if (this.state.phase === 'stopped') return this.end();
-    if (this.current()) await this.step({ type: 'open' });
+    const enabled = 'book' in this.state;
+    if (this.state.phase === 'stopped') return;
+    this.state = { phase: 'loading' };
+    if (!live) return;
+    const before = this.state;
+    const erase = eraseIdentityOf(live.record);
+    let stored;
+    try { stored = await this.io.load(); }
+    catch { if (this.state === before) this.state = { phase: 'loadFailed' }; return; }
+    const current = this.io.live();
+    if (!current || this.state !== before) return;
+    if (current.account !== live.account || eraseIdentityOf(current.record) !== erase) return this.end();
+    if ((action === 'conflict' || enabled) && stored == null) { this.state = { phase: 'stopped' }; return; }
+    const next = transition(before, { type: 'restore', stored, from: before, ...current });
+    if (next.phase === 'stopped' && action !== 'conflict') return this.end();
+    this.state = next;
+    if (action !== 'conflict' && 'book' in next && next.book.kind === 'listed') {
+      const prior = stored as typeof next.book;
+      if (next.book.entries.some((e, i) => e.status !== prior.entries[i].status)) await this.store(next.book.revision);
+      await this.step({ type: action });
+    }
+  }
+
+  private async store(previous: string | null) {
+    const s = this.state;
+    if (!('book' in s)) return;
+    const book = { ...s.book, revision: this.io.revision() };
+    this.state = { ...s, book } as InboxState;
+    try {
+      this.writing = Promise.resolve().then(() => this.io.store(book, previous));
+      if (!await this.writing && this.current()) await this.load('conflict');
+    } catch {
+      if (!this.current()) return;
+      this.state = transition(s, { ...this.io.live()!, type: s.phase === 'claiming' ? 'failed' : 'storeFailed', from: s });
+    }
+  }
+
+  private async step(action: Action) {
+    const from = this.snapshot, live = this.io.live();
+    if (!live || from !== this.state) return;
+    const next = transition(from, { ...action, from, ...live, day: localDay(this.io.now()) });
+    this.state = next;
+    if ('book' in next && (!('book' in from) || next.book !== from.book))
+      await this.store('book' in from ? from.book.revision : null);
   }
 
   async run(command: Command) {
-    const before = this.snapshot;
-    if (before.phase === 'stopped' || before.phase === 'storageError') return;
-    const check = command === 'open' || command === 'enable' || command === 'press';
-    if (check && this.pending && (before.phase === 'off' || before.phase === 'initial')) return;
-    const restore = command === 'open' && before.phase === 'off' ? this.io.live() : null;
-    let action: Action;
-    if (typeof command === 'object') action = { type: 'chose', ...command, now: this.io.now() };
-    else if (command === 'save') {
-      const shown = this.review;
-      if (!shown) return;
-      action = { type: 'save', reviewed: reviewedWrites(shown.review) };
-    } else action = command === 'decline' ? { type: command, all: true } : { type: command };
-    if (!restore) this.move(action);
-    const next = this.state;
-    if (next === before && !restore && !(check && before.phase === 'initial')) return;
-    const task: Promise<void> = (this.pending ?? Promise.resolve()).then(async () => {
-      if (restore) await this.restore(before, restore);
-      else await this.store(before, next, action);
-      await this.drive(task);
+    if (this.pending && command !== 'acknowledge') return;
+    const task = (this.pending ?? Promise.resolve()).then(async () => {
+      const s = this.snapshot;
+      if (command === 'open' && s.phase === 'clearFailed') return this.end();
+      if ((command === 'open' && ['loading', 'loadFailed', 'off', 'paused', 'idle', 'waiting'].includes(s.phase))
+        || (command === 'show' && s.phase === 'waiting')) await this.io.exclusive(() => this.load(command));
+      else await this.step(typeof command === 'string' ? { type: command } : command);
+      while (this.current()) {
+        const state = this.state;
+        switch (state.phase) {
+          case 'initial': case 'listing': {
+            const page = await this.io.list(state.book.account, state.cursor).catch(() => null);
+            if (!page) return this.step({ type: 'failed' });
+            await this.step({ type: 'page', files: page.files, more: !!page.cursor, cursor: page.cursor });
+            break;
+          }
+          case 'checking': await this.io.exclusive(() => this.check(state.book.account, state.file)); break;
+          case 'preparing': await this.prepare(state); break;
+          default: return;
+        }
+      }
     });
     this.pending = task;
-    try {
-      await task;
-    } finally {
+    try { await task; } finally {
+      if (!this.io.live() && 'book' in this.state) this.state = { phase: 'loading' };
       if (this.pending === task) this.pending = undefined;
     }
   }
 
-  private async drive(owner: Promise<void>) {
-    while (this.pending === owner && this.current()) {
-      const s = this.state;
-      switch (s.phase) {
-        case 'initial': case 'listing': {
-          const page = await this.io.list(s.cursor).catch(() => null);
-          if (!this.current()) return;
-          if (!page) return this.step({ type: 'failed' });
-          await this.step({ type: 'page', files: page.files, more: !!page.cursor, cursor: page.cursor });
-          break;
-        }
-        case 'checking':
-          await this.check(s.file);
-          break;
-        case 'saving':
-          await this.verify(s.review);
-          break;
-        case 'keeping': {
-          const landed = await saveInbox(this.io, s, this.io.live().record, this.io.now(), this.current)
-            .catch(() => false);
-          if (this.current()) await this.step({ type: landed ? 'landed' : 'failed' });
-          break;
-        }
-        default: return;
-      }
-    }
+  private async download(account: string, id: string, rev?: string) {
+    try {
+      const original = await this.io.download(account, id, rev);
+      if (typeof original === 'string') return original;
+      if (!this.current() || original.id !== id) return 'failed-download';
+      const sha256 = documentKey(await this.io.hash(original.bytes));
+      return /^sha256-[a-f0-9]{64}$/.test(sha256) ? { original, sha256 } : 'failed-download';
+    } catch { return 'failed-download' as const; }
   }
 
-  private async check(file: File) {
-    const original = await this.io.download(file.id, file.rev).catch(() => 'failed-download' as const);
+  private async prepare({ book }: { book: Extract<Book, { kind: 'listed' }> }) {
+    const originals: Originals = {}, changed: string[] = [];
+    for (const { file, sha256 } of waiting(book)) {
+      const got = await this.download(book.account, file.id);
+      if (!this.current()) return;
+      if (got === 'missing') originals[sha256] = false;
+      else if (typeof got !== 'string') {
+        if (got.sha256 === sha256) originals[sha256] = got.original;
+        else changed.push(sha256);
+      }
+    }
+    await this.step({ type: 'prepared', originals, changed });
+  }
+
+  private async check(account: string, file: File) {
     if (!this.current()) return;
-    if (typeof original === 'string') return this.step({ type: original === 'offline' ? 'refused' : original === 'uploading' ? 'uploading' : 'failed' });
-    const sha256 = await this.io.hash(original.bytes).catch(() => null);
+    if (fileVerdict({ name: file.name, bytes: file.size, platform: this.io.platform }) !== 'keep')
+      return this.step({ type: 'unreadable' });
+    const got = await this.download(account, file.id, file.rev);
     if (!this.current()) return;
-    if (!sha256) return this.step({ type: 'failed' });
+    if (typeof got === 'string') return this.step({ type: got === 'offline' ? 'refused' : got === 'uploading' ? got : 'failed' });
+    const { original, sha256 } = got;
     await this.step({ type: 'downloaded', id: original.id, rev: original.rev, sha256 });
     if (this.snapshot.phase !== 'claiming') return;
     await this.step({ type: 'claimed' });
     if (!this.current() || this.state.phase !== 'sending') return;
-    const answer = await this.io.read(file, original, { inbox: true, current: this.current })
+    const answer = await this.io.read(account, file, original, { inbox: true, current: this.current })
       .catch(() => ({ failure: 'network' as const }));
     if (!this.current()) return;
     if ('failure' in answer) {
       switch (answer.failure) {
         case 'rate_limit': case 'daily_limit': case 'inbox_limit':
           return this.step({ type: 'refused', limitedDay: localDay(this.io.now()) });
+        case 'app_refused': case 'cannot_attest': case 'attest_failed':
+        case 'key_refused': case 'key_rate_limit': case 'no_credit':
         case 'busy': case 'offline': return this.step({ type: 'refused' });
         case 'unreadable': return this.step({ type: 'unreadable' });
         default: return this.step({ type: 'failed' });
@@ -169,18 +191,7 @@ export class InboxSession {
     if (!extraction.success) return this.step({ type: 'failed' });
     await this.step({ type: 'results', result: {
       extraction: extraction.data, at: this.io.now(), bytes: original.bytes.length,
-      pages: answer.pages ?? null, choices: NO_CHOICES,
+      pages: answer.pages ?? null,
     } });
-  }
-
-  private async verify(review: { file: File }) {
-    const original = await this.io.download(review.file.id).catch(() => 'failed-download' as const);
-    if (!this.current()) return;
-    if (original === 'missing') return this.step({ type: 'missing' });
-    if (typeof original === 'string' || original.id !== review.file.id) return this.step({ type: 'failed' });
-    const sha256 = await this.io.hash(original.bytes).catch(() => null);
-    if (!this.current()) return;
-    if (!sha256) return this.step({ type: 'failed' });
-    await this.step({ type: 'verified', original, id: original.id, rev: original.rev, sha256 });
   }
 }

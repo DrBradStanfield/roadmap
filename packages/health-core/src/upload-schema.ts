@@ -165,7 +165,7 @@ export const UPLOAD_EFFECT = z.discriminatedUnion('type', [
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const pin = <T extends true>(): T => true as T;
 pin<Same<z.infer<typeof UPLOAD_STATE>, UploadState>>();
-pin<Same<z.infer<typeof UPLOAD_EVENT>, UploadEvent>>();
+pin<Same<z.infer<typeof UPLOAD_EVENT>, Exclude<UploadEvent, { type: 'alreadyRead' }>>>();
 pin<Same<z.infer<typeof UPLOAD_EFFECT>, UploadEffect>>();
 pin<Same<z.infer<typeof change>, ChoiceChange>>();
 pin<Same<z.infer<typeof choices>, FileChoices>>();

@@ -6,6 +6,7 @@ it.each(cases.interruptions.flatMap(action => cases.steps.map(row => ({ action, 
   'US-82 AC1, AC5–8 $action at $step', async ({ action, step, phase, reads }) => {
     const d = device();
     let s = d.session();
+    await s.run('open');
     let cut = -1;
     let disk: unknown;
     d.hook = name => {
@@ -24,7 +25,6 @@ it.each(cases.interruptions.flatMap(action => cases.steps.map(row => ({ action, 
       d.count = 1;
       await s.run('open');
       await s.run('show');
-      await s.run('save');
     }
     expect(cut, d.trace.join(',')).toBeGreaterThan(0);
     expect(d.trace.slice(cut)).toEqual([]);

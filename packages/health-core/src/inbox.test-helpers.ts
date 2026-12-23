@@ -4,7 +4,7 @@ import { bytes, file, live, now, result } from './cloud-inbox.test-helpers';
 import { core, DAY } from './import-review.test-helpers';
 import { InboxSession, type InboxPorts } from './inbox-session';
 
-type Failure = 'daily_limit' | 'inbox_limit' | 'rate_limit' | 'busy' | 'offline' | 'failed-download';
+type Failure = 'app_refused' | 'cannot_attest' | 'attest_failed' | 'key_refused' | 'key_rate_limit' | 'no_credit' | 'daily_limit' | 'inbox_limit' | 'rate_limit' | 'busy' | 'offline' | 'failed-download';
 export const cases: {
   checks: Array<{ name: string; initial: number; files: number; reads: number; waiting: number;
     backlog: number; known?: boolean; press?: boolean; failWrite?: boolean; parallel?: boolean }>;
@@ -21,42 +21,48 @@ export function device() {
     failWrite: false, hook: (_step: string) => {}, pages: false,
   };
   const hit = (step: string) => { d.trace.push(step); d.hook(step); };
+  let revision = 0;
+  const verifying = new WeakSet<Uint8Array>();
+  let lock = Promise.resolve();
   const io: InboxPorts = {
+    exclusive(work) {
+      const task = lock.then(work);
+      lock = task.catch(() => {});
+      return task;
+    },
+    revision: () => String(++revision),
     platform: 'web', now: () => d.now, live: () => ({ account: d.account, record: d.record }),
     async load() { const book = d.ledger; hit('restore'); return book; },
-    async store(book, current) {
+    async store(book, previous) {
       const last = book.kind === 'listed' ? book.entries[book.entries.length - 1]?.status : null;
       hit(book.kind === 'unlisted' ? 'enable' : last === 'claimed' ? 'claim' : last === 'waiting' ? 'results'
-        : last === 'done' ? 'landed' : 'listed');
+        : last === 'done' ? 'done' : 'listed');
       if (d.failWrite && last === 'claimed') throw Error();
-      if (current()) d.ledger = JSON.parse(JSON.stringify(book));
+      if (((d.ledger as { revision: string } | null)?.revision ?? null) !== previous) return false;
+      d.ledger = JSON.parse(JSON.stringify(book));
+      return true;
     },
-    clear() { d.ledger = null; },
-    async list(cursor) {
+    async clear() { d.ledger = null; },
+    async list(account, cursor) {
       hit(d.pages ? cursor ? 'nextPage' : 'firstPage' : 'list');
       return d.pages && !cursor ? { files: [], cursor: 'next' }
         : { files: Array.from({ length: d.count }, (_, i) => file(i + 1)) };
     },
-    async download(id, rev) {
+    async download(account, id, rev) {
       hit(rev ? 'download' : 'verify');
       if (d.failure === 'failed-download') return d.failure;
       if (!rev && d.missing) return 'missing';
-      return { id, rev: rev ?? 'b', bytes: Uint8Array.of(d.changed ? 99 : Number(id), rev ? 1 : 0), mimeType: 'application/pdf' };
+      const data = Uint8Array.of(d.changed ? 99 : Number(id), 1);
+      if (!rev) verifying.add(data);
+      return { id, rev: rev ?? 'b', bytes: data, mimeType: 'application/pdf' };
     },
-    async hash(data) { hit(data[1] ? 'hash' : 'rehash'); return bytes(data[0]).sha256; },
-    async read(f, original, options) {
+    async hash(data) { hit(verifying.has(data) ? 'rehash' : 'hash'); return bytes(data[0]).sha256.slice(7); },
+    async read(account, f, original, options) {
       if (!options.inbox || !options.current()) throw Error();
       d.sent.push(bytes(original.bytes[0]).sha256);
       hit('read');
       return d.failure && d.failure !== 'failed-download' ? { failure: d.failure }
         : { extraction: { ...result.extraction, reportDate: f.id === '1' ? DAY : '2026-10-31', values: [core()] } };
-    },
-    async writeOriginal() { hit('original'); },
-    async commit(apply, erase, current) {
-      hit('commit');
-      if (!current()) return false;
-      d.record = apply(d.record).file;
-      return true;
     },
   };
   return Object.assign(d, { io, session: () => new InboxSession(io) });
