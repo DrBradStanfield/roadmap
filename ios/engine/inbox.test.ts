@@ -89,6 +89,7 @@ describe('US-82 AC6 on the iPhone: how a read ends', () => {
     };
     await p.ask('open');
     expect(p.port.reads).toEqual(['file 1']);
+    expect(p.port.flags, 'the same extras an upload by hand asks for').toEqual([{ ownDates: true, undatedPrev: false, refusedRows: true }]);
     expect(p.entries()).toMatchObject(entries);
     expect(p.entries()).toHaveLength(entries.length);
   });

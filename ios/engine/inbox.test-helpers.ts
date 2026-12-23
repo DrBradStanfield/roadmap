@@ -41,14 +41,14 @@ export const lab = (reportDate: string) => ({ classification: 'lab_report', repo
 
 export function swiftPort() {
   const state = {
-    account: 'one' as string | null, list: null as string | null, reads: [] as string[], cancelled: [] as string[], views: [] as InboxAnswer[],
+    account: 'one' as string | null, list: null as string | null, reads: [] as string[], flags: [] as object[], cancelled: [] as string[], views: [] as InboxAnswer[],
     originals: new Map<string, string>(), forgotten: 0, failing: '' as string,
     /** How a read ends; undefined: only when the test calls `ends`. */
     end: (n: number): object | undefined => ({ line: JSON.stringify({ status: 200, body: { success: true, data: lab(`2026-10-${10 + n}`) } }), pages: { count: 1, truncated: false } }),
     ends: [] as ((answer: string) => void)[],
   };
   const port = (request: string, bytes?: ArrayBuffer, done?: (answer: string) => void): string => {
-    const asked = JSON.parse(request) as { kind: string; text: string; id: string; answer: InboxAnswer };
+    const asked = JSON.parse(request) as { kind: string; text: string; id: string; answer: InboxAnswer; flags: object };
     const text = () => {
       if (Object.prototype.toString.call(bytes) !== '[object ArrayBuffer]') throw Error('not an ArrayBuffer');
       return Buffer.from(new Uint8Array(bytes!)).toString();
@@ -62,6 +62,7 @@ export function swiftPort() {
       case 'hash': return JSON.stringify({ hash: sha(text()) });
       case 'read': {
         state.reads.push(text());
+        state.flags.push(asked.flags);
         state.ends.push(done!);
         const end = state.end(state.reads.length);
         if (end) setImmediate(() => done!(JSON.stringify(end)));

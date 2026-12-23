@@ -42,6 +42,7 @@ extension HealthEngine {
     /// `firstConnect` merges the phone's record up first.
     /// `mergePhone` merges the phone's file regardless of its marker, for edits made during an earlier open.
     func cloudOpen(provider: CloudProvider, deviceId: String, firstConnect: Bool, mergePhone: Bool = false) async throws -> CloudView {
+        natives.inboxCursors.forget()
         let (json, order) = try await doorCloudOpen(provider: provider.rawValue, deviceId: deviceId, firstConnect: firstConnect, mergePhone: mergePhone, read: stamped)
         var view = try Self.readCloudOpen(json)
         view.order = order
@@ -74,6 +75,7 @@ extension HealthEngine {
     /// An unknown answer is `unreachable`. No copy is claimed.
     @discardableResult
     func cloudClose(copyDown: Bool) async throws -> CloudCloseAnswer {
+        natives.inboxCursors.forget()
         let answer = Self.readCloudClose(try await doorCloudClose(copyDown: copyDown))
         if case .unknown = answer { return .unreachable }
         return answer

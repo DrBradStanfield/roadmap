@@ -3,8 +3,8 @@ import XCTest
 @testable import HealthRoadmap
 
 final class EngineRoutesTableTests: XCTestCase {
-    private let checkedCounts = ["routes": 7, "drives": 23]
-    static let tableSHA256 = "887a2a3c81162178a4a49d0a7ab92e1b3779902ba9222f8004bf9a4782504330"
+    private let checkedCounts = ["routes": 10, "drives": 24]
+    static let tableSHA256 = "2d9792e503ff5be9c4727e5c28ce7525013403b37761dde40a2807427b719796"
 
     private func table() throws -> [String: Any] {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "engine-routes-cases", withExtension: "json"),

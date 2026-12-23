@@ -39,6 +39,10 @@ enum SyncStatusText {
         "Couldn't disconnect from \(provider.label). Try again."
     }
 
+    static func connectFailed(_ provider: CloudProvider) -> String {
+        "Couldn't connect to \(provider.label). Try again."
+    }
+
     static func switchRow(_ provider: CloudProvider) -> String {
         "Switch to \(provider.label)"
     }

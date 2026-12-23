@@ -173,6 +173,13 @@ actor UploadRunner {
         return true
     }
 
+    /// Starts on a state the engine made, its files already in `held`.
+    func adopt(_ made: String) {
+        guard case .idle = upload else { return }
+        upload = .started(made)
+        askView()
+    }
+
     func consented() async { await submit(EngineNatives.json(["type": "consented"])) }
     func stop() async { await submit(EngineNatives.json(["type": "stop"])) }
     func retry(_ id: String) async { await submit(EngineNatives.json(["type": "retry", "id": id])) }

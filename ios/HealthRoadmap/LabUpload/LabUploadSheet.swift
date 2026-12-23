@@ -7,14 +7,22 @@ let uploadLabsLabel = "Upload labs"
 struct LabUploadSheet: View {
     let engine: HealthEngine
     let store: RecordStore
+    /// Opens on the Inbox's files, already read.
+    private let review: Inbox.Review?
 
+    @Environment(Inbox.self) private var inbox: Inbox?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.analytics) private var analytics
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
-    @State private var step = LabUploadFlow.Step.choose
+    @State private var step: LabUploadFlow.Step
     @State private var pick: Pick?
     @State private var photo: PhotosPickerItem?
     @State private var work: Task<Void, Never>?
+    init(engine: HealthEngine, store: RecordStore, review: Inbox.Review? = nil) {
+        (self.engine, self.store, self.review) = (engine, store, review)
+        _step = State(initialValue: review.map { .shared($0.session) } ?? .choose)
+    }
+
     // Hold Close and swipe-down from the Save tap, even before the saving view appears.
     private var closeHeld: Bool {
         guard case .shared(let shared) = step else { return false }
@@ -90,10 +98,11 @@ struct LabUploadSheet: View {
                     // Wait for consent before hashing or sending the report.
                     AIConsentView(consent: .labUpload) { Task { await shared.runner.consented() } }
                 } else {
-                    UploadReviewView(page: page, send: shared.send, letter: shared.letter, saveClaimed: shared.saveClaimed) {
-                        shared.send(.close)
+                    UploadReviewView(page: page, send: shared.send, letter: shared.letter, saveClaimed: shared.saveClaimed, decline: decline) {
+                        if review == nil { shared.send(.close) } else { leave() }
                         dismiss()
                     }
+                    .environment(\.analytics, review == nil ? analytics : nil)
                 }
             } else if let words = shared.engineError {
                 Text(verbatim: words).multilineTextAlignment(.center).padding()
@@ -101,7 +110,7 @@ struct LabUploadSheet: View {
         case .refused(let refusal):
             VStack(spacing: 16) {
                 if let words = refusal?.message ?? shared.engineError { Text(verbatim: words).multilineTextAlignment(.center) }
-                Button("Choose another file") { shared.send(.discard); send(.restart) }.buttonStyle(.bordered)
+                if review == nil { Button("Choose another file") { shared.send(.discard); send(.restart) }.buttonStyle(.bordered) }
             }
             .padding()
         case .starting, .unavailable:
@@ -128,11 +137,23 @@ struct LabUploadSheet: View {
 
     // Never hold or send a pick still being read when the sheet closes.
     // End the session to unpin its record.
+    // An Inbox review ends itself: `finish` reads the state first, and only the first ending counts.
     private func leave() {
         work?.cancel()
-        if case .shared(let shared) = step {
+        if let review {
+            inbox?.finish(review, .closed)
+        } else if case .shared(let shared) = step {
             shared.send(.discard)
             shared.end()
+        }
+    }
+
+    private var decline: UploadReviewView.Decline? {
+        review.map { review in
+            .init(label: review.decline, disabled: closeHeld) {
+                inbox?.finish(review, .declined)
+                dismiss()
+            }
         }
     }
 
@@ -164,6 +185,7 @@ struct LabUploadSheet: View {
                 }
             }
             if let health, !records { recordsCard(health) }
+            if let inbox { InboxOffer(inbox: inbox) }
         }
     }
 

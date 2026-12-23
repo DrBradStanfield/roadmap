@@ -10,6 +10,7 @@ extension MyDataView {
                 aboutYou(data)
                 RemindersSection()
                 AppleHealthSection()
+                if let inbox { InboxSection(inbox: inbox) }
                 // Entries the engine could not read are kept unchanged.
                 if let note = data.unreadableNote {
                     Section {

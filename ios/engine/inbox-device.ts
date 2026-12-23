@@ -1,11 +1,12 @@
 import { eraseLater } from '../../packages/health-core/src/erase-identity';
+import type { RequestFlags } from '../../packages/health-core/src/upload-rules';
 import * as z from '../../packages/health-core/src/zod';
 
 /** Swift's side: one JSON request in, one JSON answer out. A read answers later, through `done`. */
 export type InboxPort = (request: string, bytes?: ArrayBuffer, done?: (answer: string) => void) => unknown;
 type Request = { kind: 'account' | 'load' | 'remove' | 'hash' | 'forget' } | { kind: 'save'; text: string }
   | { kind: 'original'; id: string; name: string; mimeType: string } | { kind: 'view'; answer: object }
-  | { kind: 'read'; id: string; name: string; timeoutMs: number } | { kind: 'cancelRead'; id: string };
+  | { kind: 'read'; id: string; name: string; timeoutMs: number; flags: RequestFlags } | { kind: 'cancelRead'; id: string };
 
 let port: InboxPort | null = null;
 export function installInboxPort(installed: InboxPort): void { port = installed; }

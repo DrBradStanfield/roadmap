@@ -7,6 +7,13 @@ struct UploadReviewView: View {
     /// The letter's Markdown as saved, or nil if unreadable.
     let letter: (String) async -> String?
     let finish: () -> Void
+    /// The Inbox's second way out: these files are never offered again.
+    struct Decline {
+        let label: String
+        let disabled: Bool
+        let action: () -> Void
+    }
+    var decline: Decline?
     /// Save was tapped and its outcome has yet to appear.
     var saveClaimed = false
 
@@ -23,9 +30,10 @@ struct UploadReviewView: View {
     @State private var letters: [String: String] = [:]
 
     init(page: UploadView, send: @escaping (UploadAction) -> Void, letter: @escaping (String) async -> String?,
-         open letters: Set<String> = [], saveClaimed: Bool = false, finish: @escaping () -> Void) {
+         open letters: Set<String> = [], saveClaimed: Bool = false, decline: Decline? = nil, finish: @escaping () -> Void) {
         self.page = page
         self.saveClaimed = saveClaimed
+        self.decline = decline
         self.send = send
         self.letter = letter
         self.finish = finish
@@ -287,6 +295,10 @@ struct UploadReviewView: View {
                     .accessibilityIdentifier("upload.save")
                 if let why = page.save.why { Text(verbatim: why).font(.footnote).foregroundStyle(.secondary) }
                 if let error = page.save.error { Text(verbatim: error).font(.footnote).foregroundStyle(Color.status("attention")) }
+                if let decline {
+                    Button(action: decline.action) { Text(verbatim: decline.label).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }
+                        .disabled(decline.disabled)
+                }
             }
         }
         .frame(maxWidth: 400)

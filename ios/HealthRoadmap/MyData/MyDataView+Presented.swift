@@ -5,7 +5,7 @@ extension MyDataView {
 
     /// A binding set to nil closes only what it drew.
     enum Shown: Hashable {
-        case sheet(Plain), entry, screening, supplement, medicine, questionCard, addingTest, refusal
+        case sheet(Plain), entry, screening, supplement, medicine, questionCard, addingTest, inboxReview, refusal
     }
 
     enum Up {
@@ -18,6 +18,7 @@ extension MyDataView {
         case medicine(MyData.MedicineRow)
         case questionCard(QuestionCard)
         case addingTest(PickedTest?)
+        case inboxReview(Inbox.Review)
         /// Add blood test closed with a pick. Its entry opens next if the test still exists.
         case handingOff(PickedTest)
         /// The engine's words for the alert.
@@ -32,6 +33,7 @@ extension MyDataView {
             case .medicine: .medicine
             case .questionCard: .questionCard
             case .addingTest: .addingTest
+            case .inboxReview: .inboxReview
             case .refusal: .refusal
             case .none, .handingOff: nil
             }
@@ -91,6 +93,12 @@ extension MyDataView {
 
     func showing(_ shown: Shown) -> Binding<Bool> {
         Binding(get: { presented.up.shown == shown }, set: { if !$0 { send(.closed(shown)) } })
+    }
+
+    /// The person tapped Review a moment ago. If something else is up by now, the results wait.
+    func inboxReviewChanged() {
+        guard let review = inbox?.review else { return send(.closed(.inboxReview)) }
+        if case .none = presented.up, tour?.presenting() != true { send(.show(.inboxReview(review))) } else { inbox?.finish(review, .closed) }
     }
 
     var entryShown: Binding<Entry?> {
