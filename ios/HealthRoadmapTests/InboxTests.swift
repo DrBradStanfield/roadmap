@@ -1,6 +1,15 @@
 import XCTest
 @testable import HealthRoadmap
 
+@MainActor
+private final class SpySDK: AnalyticsSDK {
+    var events: [String] = []
+    func mask(_ view: UIView) {}
+    func start(projectId: String) -> Bool { true }
+    func screen(_ name: String) {}
+    func event(_ name: String) { events.append(name) }
+}
+
 /// US-82 AC13: the app's side of the Inbox, over the real engine with a simulated Dropbox and server.
 @MainActor
 final class InboxTests: XCTestCase, CloudFixtures {
@@ -27,6 +36,9 @@ final class InboxTests: XCTestCase, CloudFixtures {
     func testABacklogIsReadReviewedAndSavedOnceAndARelaunchOffersNothing() async throws {
         kit.add(1, 2)
         let (_, sync, inbox) = try kit.launch()
+        let sdk = SpySDK()
+        inbox.analytics = Analytics(sdk: sdk, projectId: "abc", testing: false)
+        inbox.analytics?.start(in: UIWindow())
         await sync.start()
         await inbox.run(.auto)
         await inbox.run(.enable)
@@ -47,6 +59,8 @@ final class InboxTests: XCTestCase, CloudFixtures {
         inbox.finish(review, .closed)
         XCTAssertNil(inbox.review)
         try await until("nothing is offered") { inbox.view?.line == nil && !inbox.busy }
+        try await until("the save is named") { sdk.events.count >= 3 }
+        XCTAssertEqual(sdk.events, ["Inbox turned on", "Inbox file read", "Inbox results saved"])
         await sync.background()
         XCTAssertEqual(ldl.sorted(), [3.1, 3.2])
         XCTAssertEqual(kit.cloud.dropbox.documents.count, 2, "each original is filed")

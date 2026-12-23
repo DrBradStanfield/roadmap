@@ -27,6 +27,7 @@ struct RootView: View {
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
     @Environment(LiveHealth.self) private var live: LiveHealth?
     @Environment(DataEraser.self) private var eraser
+    @Environment(Inbox.self) private var inbox: Inbox?
     /// Write first-run keys only through send.
     private let keys = FirstRunKeys()
     /// Erase count at the last finish or first count of this source.
@@ -66,6 +67,7 @@ struct RootView: View {
             tour.analytics = analytics
             tour.ended = { send(.asked) }
             health?.analytics = analytics
+            inbox?.analytics = analytics
         }
         .sheet(isPresented: Binding(get: { offer.prompting }, set: { if !$0 { send(.promptClosed) } }), onDismiss: { send(.promptClosed); recordChanged() }) {
             CloudPromptView { send(.backUpTapped) }
