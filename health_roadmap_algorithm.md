@@ -1422,7 +1422,7 @@ One aggregate reminder (not per-medication), with the same label and opt-out whi
 
 Same eligibility criteria as the suggestion algorithm (section 8). Checks both initial screening overdue and post-follow-up overdue. Only triggers for screenings the user has started (not `'not_yet_started'`), except prostate: a PSA of 4.0 or above, or the 3-month rule held through a vague newer PSA (US-06 AC21 item 6), gives the `screening_prostate` reminder whatever the answer (Brad 2026-11-12).
 
-**Follow-up reminders (US-17 AC15, Brad 2026-11-05).** After an abnormal result (osteoporosis for bone density) with a last screening date, the reminder follows the follow-up card and is never later than the routine date:
+**Follow-up reminders (US-17 AC15, Brad 2026-11-05).** After an abnormal result (osteoporosis for bone density) with a last screening date, the reminder follows the follow-up card. Inside the routine ages and, for lung, the routine pack-years, it is never later than the routine date, with two exceptions: the colonoscopy schedule (US-07 AC1j) and a completed, dated bone density follow-up:
 - Follow-up to organize (no status, or `not_organized`): due at the last screening's month, which has passed, so the next daily email carries it.
 - Follow-up scheduled: a check-in due 3 months after the last screening date, to record the follow-up result. The date stays put once it has passed.
 - Follow-up completed with a date: the post-follow-up interval, unchanged. Outside the routine ages or pack-years (section 8, "Follow-up at any age") that date alone, as on the card, even when later than the routine date. Completed with no date: the routine date, unchanged. Colorectal is the exception: no reminder; the card asks for the date (Brad 2026-11-12).
