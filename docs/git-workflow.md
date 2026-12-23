@@ -14,7 +14,7 @@ Follow the linked procedures whenever they apply. [History and reasons](git-work
    can never land on `main`. The worktree is locked, so bulk cleanup never removes a live session's.
    (Don't use EnterWorktree with `name`: that makes `worktree-<name>` branches, and this repo uses `claude/`.)
    Resuming a thread: EnterWorktree `path` into its existing worktree.
-2. **Work**: edit only inside the worktree. `worktree-new.sh` provides package clones. Other gitignored inputs (`.env`,
+2. **Work**: edit only inside the worktree. `worktree-new.sh` provides package clones. In that worktree, `npm ci` touches only the clone. Other gitignored inputs (`.env`,
    `health-roadmap.json`, exports) are not in a worktree: read them from the main checkout by absolute path, and
    write new outputs in the worktree (cleanup copies them back). Bash writes (`sed -i`, `>`, `cp`) into the main
    checkout are not blocked by the hook: don't.
@@ -42,7 +42,7 @@ Follow the linked procedures whenever they apply. [History and reasons](git-work
    Take a new story AC id from `node tools/next-ac.mjs <US-id>` right before the push, after `git fetch` (US-64
    AC40). It sees only PRs already pushed and prints only the next free id, never who holds one.
    An AC defined twice in one story fails CI in `tools/next-ac.test.ts`, and `tools/merge-batch.mjs` stops (exit 2) on one AC number with different text. The later-opened PR renumbers.
-4. **Merge** it yourself when the work is done and its gates have passed. **The gate per PR**:
+4. <a id="step-4"></a>**Merge** it yourself when the work is done and its gates have passed. **The gate per PR**:
    - unit tests written with the change;
    - CI green on the exact head sha. `ios-compile` is required when the PR changes what it builds (any Swift file
      under `ios/`, the Xcode project, the app and test folders, the Info.plist or entitlements; the one rule is
@@ -65,19 +65,21 @@ Follow the linked procedures whenever they apply. [History and reasons](git-work
 
    Follow [Merge and CI checks](git-merge-checks.md) for every hand merge with `sh tools/merge-gated.sh <pr> <full sha>`, never a scratch script of your own. Check refusals and owner exceptions there before merging. Stop for a red main (except `fix-main` for the PR fixing main) or an unfinished Deploy.
 
-   `sh tools/wait-run.sh pr <n>` for PR checks, `sh tools/wait-run.sh run <id>` for main's push CI after a merge, and `sh tools/wait-run.sh deploy <run-id>` for Deploy.
+   `sh tools/wait-run.sh pr <n>` for PR checks, `sh tools/wait-run.sh run <id>` for main's push CI after a merge, and `sh tools/wait-run.sh deploy <run-id>` for Deploy. Never hand-type an `until gh ...` loop.
 
    While working, run only the test files you touched (`npx vitest run <test files>`, seconds),
-   then push; CI runs everything on each push. Wait for CI with `sh tools/wait-run.sh pr <n>` in the background. Follow [Waiting for CI](git-merge-checks.md#waiting-for-ci) for local test limits, conflicts, timeouts and exit codes.
+   then push. Each push starts CI. Wait for CI with `sh tools/wait-run.sh pr <n>` in the background. Follow [Waiting for CI](git-merge-checks.md#waiting-for-ci) for local test limits, conflicts, timeouts and exit codes.
 
    GitHub does not re-run CI when main moves, so before merging, `git fetch origin main` and
    compare what main changed since the PR's green run with what the PR changes (`git diff --name-only
    origin/main...HEAD` and `git diff --name-only HEAD...origin/main`). **Merge main in first only if** main
    changed a file the PR changes, a file the PR's changed files import directly, a generated file's output or
-   its generator script (`tools/generated-files.json` lists them), or a workflow file, or GitHub says the PR conflicts. Changes on main to `docs/user-stories.md`, `docs/stories/*.md`,
-   `docs/untangle/**`, `docs/gotchas.md` or `scripts/file-size-baseline.json` do not count when the PR merges
-   without conflict. To merge main in: `git merge --no-edit origin/main` (its own command), re-review that
-   part, push, and let CI run again; otherwise merge as is. What that skips (main changed a file the
+   its generator script (`tools/generated-files.json` lists them), or a workflow file, or GitHub says the PR conflicts,
+   or, in a batch, main added files covered by the PR's [new repo-wide ratchet or guard](git-contributor-batches.md#build-the-batch). Changes on main to `docs/user-stories.md`, `docs/stories/*.md`,
+   `docs/untangle/**`, `docs/gotchas.md`, `docs/gotchas/**` or `scripts/file-size-baseline.json` do not count when the PR merges
+   without conflict. To merge main in, run `git merge --no-edit origin/main` on its own.
+   If you see [`fatal: stash failed`](gotchas/git-and-ci.md#fatal-stash-failed-in-new-worktree), follow the recovery there.
+   After merging main, re-review that part, push and let CI run again. Otherwise merge as is. What that skips (main changed a file the
    PR reaches only further down its imports) is first tested by CI on main, and nothing ships before
    it passes: Pages waits for that run on the exact commit, and Deploy runs the full suite itself unless that run passed its exact commit (US-64 AC45). A red main
    is then the next session's first fix. Once a re-run or a fix turns it green, a Pages run that already
@@ -150,7 +152,7 @@ every 2 to 3 days, and whenever Apple answers on a build. It is:
 5. a report to Brad. It includes `node tools/untangle-progress.mjs`'s percent done for each ledger.
 
 **One exception runs before merge:** a PR that changes how the iPhone app and the engine exchange values
-(argument checking, bridging) gets one simulator run first.
+(argument checking, bridging) gets one simulator run first. CI cannot see JavaScriptCore's type bridging.
 
 **Batch engine releases**. While an engine-path PR is merged but not released, the next small
 engine-path PR that is review-ready within about an hour merges first, and one iPhone suite, one Deploy and one
@@ -194,7 +196,7 @@ the same day.
 - **A simulator suite result counts only with its evidence**: both time zones' `Executed N tests` lines and the
   head sha it ran on.
 - **A PR that deletes a Swift behaviour updates its tests in the same PR**: grep `ios/HealthRoadmapTests` and
-  `ios/HealthRoadmapUITests` for them.
+  `ios/HealthRoadmapUITests` for them. CI compiles the iPhone tests but does not run them.
 - **An engine answer that gains a field runs all of `npx vitest run ios/engine` before the push**, and recuts the
   screen golden pins on purpose, with the reason in the commit.
 - **Every report to Brad names the current bottleneck** and what would remove it.
@@ -218,6 +220,8 @@ none merges, alone or in a batch, until the build is uploaded.
 ## What enforces it
 
 No force pushes or deletes, except `git push origin --delete claude/<name>` once that branch's tip on origin is already in `origin/main` (checked live, fails closed), and any other delete is Brad's; a `claude/` branch never pushes to `main` (that is the PR's job); a push to `main` is refused while `origin/main` is ahead; `gh pr merge` only as `--merge --match-head-commit <sha>`.
+
+The push guard is a policy guard. It cannot see merges through a `gh` alias, another tool or the GitHub web page.
 
 [Guard rules and limits](git-guards.md) cover checkout, push, branch deletion, test workers, simulators, file size and live writes.
 

@@ -36,7 +36,7 @@ and Brad merges them. In batches:
    `android/bridge/generated/`) is never resolved by hand: run `npx tsx ios/scripts/gen-contract.ts` on the merged
    source, then `npx vitest run ios/engine/contract-drift.test.ts`.
    Before a PR that adds a repo-wide ratchet or guard (a test that judges every file of a kind) joins a batch, run
-   that test against current main. Such a PR adds one case to step 4's
+   that test against current main. Such a PR adds one case to [step 4](git-workflow.md#step-4)'s
    "Merge main in first only if": main added files of the kind it judges since its base. Merge main in, and the new
    head needs its CI run.
    These checks run before the proof. When none of them stops it, the same `- AC` line added by both PRs in one

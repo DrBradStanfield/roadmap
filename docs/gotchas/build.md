@@ -28,6 +28,10 @@
 
 - **2026-09-07 hidden data-module mismatch (US-03/09):** Vite shadowed retired CRUD with local functions without TypeScript checking caller compatibility; history passed pagination args to a function returning the entire record. Components now import the real data module, retired CRUD/account branches are removed, and history loads the complete local record once. The legacy local cache mirror remains because the separate storefront chat reads it. Evidence: this audit-followup commit, `local-first-data.test.ts`.
 
+## Vite “Denied ID”
+
+- **2026-11-01** Vite denied the pdf.js worker’s `?raw` import because the `node_modules` link resolved outside the worktree. Add the clone’s real path to `server.fs.allow` in `vitest.config.ts`.
+
 ## npm 10 crashed resolving Vitest 4
 
 - **2026-10-14 npm 10 crashes resolving vitest 4 (US-48).** Symptom: `npm install vitest@^4.1.11 -w @roadmap/health-core` on npm 10.9.3 dies with "Cannot read properties of null (reading 'edgesOut')".

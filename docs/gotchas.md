@@ -1,8 +1,8 @@
-# Dangerous gotchas: full archive
+# Dangerous gotchas index
 
-Symptom, root cause, fix and evidence for every gotcha, logged in the same commit as its fix (CLAUDE.md, Development Rules). The curated shortlist lives in CLAUDE.md. Moved out of docs/reference.md on 2026-11-09, when that file reached its 500-line cap. This file caps at 500 lines too: split it by area (iOS, web widget, server, tooling) when it gets there.
+Search this index and the topic files by symptom. From the repo root, run `grep -rin "<symptom>" docs/gotchas/`.
 
-Add each new entry to its topic file and link its symptom here. Dates come from the entries.
+In the same commit as the fix, add the symptom, root cause, fix and evidence under a new `##` heading in the file for the affected area in `docs/gotchas/`. Add one dated link to that heading at the top of the list below.
 
 - 2026-12-17 [WebKit processes outlived scratch scripts](gotchas/tests.md#webkit-processes-outlived-scratch-scripts)
 - 2026-12-17 [Simulator test loop ran for four days](gotchas/simulator.md#simulator-test-loop-ran-for-four-days)
@@ -75,7 +75,7 @@ Add each new entry to its topic file and link its symptom here. Dates come from 
 - 2026-11-11 [Sync external store committed before state](gotchas/web-ui.md#sync-external-store-committed-before-state)
 - 2026-11-10 [Vitest related missed CI failure](gotchas/tests.md#vitest-related-missed-ci-failure)
 - 2026-11-09 [Empty My health topic](gotchas/web-ui.md#empty-my-health-topic)
-- 2026-11-10 [iPhone Mirroring phantom mouse](gotchas/web-ui.md#iphone-mirroring-phantom-mouse)
+- 2026-11-10 [iPhone Mirroring phantom mouse](gotchas/ios.md#iphone-mirroring-phantom-mouse)
 - 2026-11-10 [Supplement tap opened storage](gotchas/web-ui.md#supplement-tap-opened-storage)
 - 2026-11-10 [Floating supplement list failed on iPhone](gotchas/web-ui.md#floating-supplement-list-failed-on-iphone)
 - 2026-11-09 [Supplement tap added nothing](gotchas/web-ui.md#supplement-tap-added-nothing)
@@ -83,7 +83,7 @@ Add each new entry to its topic file and link its symptom here. Dates come from 
 - 2026-10-30 [Codex refused drafts after folder rename](gotchas/review.md#codex-refused-drafts-after-folder-rename)
 - 2026-10-30 [Stryker sandbox copied env file](gotchas/tests.md#stryker-sandbox-copied-env-file)
 - 2026-10-30 [New customers stayed chat guests](gotchas/shopify.md#new-customers-stayed-chat-guests)
-- 2026-10-26 [Simulator distorted launch time](gotchas/ios-2026-10.md#simulator-distorted-launch-time)
+- 2026-10-26 [Simulator distorted launch time](gotchas/ios.md#simulator-distorted-launch-time)
 - 2026-11-05 [Hung xcodebuild blocked other builds](gotchas/simulator.md#hung-xcodebuild-blocked-other-builds)
 - 2026-10-26 [Parallel workers exhausted Mac resources](gotchas/simulator.md#parallel-workers-exhausted-mac-resources)
 - 2026-10-21 [JavaScriptCore cloud sync traps](gotchas/ios.md#javascriptcore-cloud-sync-traps)
@@ -212,12 +212,13 @@ Add each new entry to its topic file and link its symptom here. Dates come from 
 - 2026-10-20 [ErasedAt exposed false green tests](gotchas/merge-and-record.md#erasedat-exposed-false-green-tests)
 - 2026-10-20 [Repeated query key changed identity](gotchas/shopify.md#repeated-query-key-changed-identity)
 - 2026-10-20 [Missing worktree node_modules](gotchas/git-and-ci.md#missing-worktree-node_modules)
+- 2026-11-01 [Vite “Denied ID”](gotchas/build.md#vite-denied-id)
 - 2026-11-01 [npm ci wiped linked node_modules](gotchas/git-and-ci.md#npm-ci-wiped-linked-node_modules)
 - 2026-10-20 [Archived SVG could run script](gotchas/lab-upload.md#archived-svg-could-run-script)
 - 2026-10-20 [Verified reminder could be rewritten](gotchas/server.md#verified-reminder-could-be-rewritten)
 - 2026-10-21 [Supabase user lookup returned 500](gotchas/server.md#supabase-user-lookup-returned-500)
-- 2026-10-21 [Empty record replaced existing data](gotchas/ios-2026-10.md#empty-record-replaced-existing-data)
-- 2026-10-21 [Reload reversed chat answers](gotchas/ios-2026-10.md#reload-reversed-chat-answers)
+- 2026-10-21 [Empty record replaced existing data](gotchas/ios.md#empty-record-replaced-existing-data)
+- 2026-10-21 [Reload reversed chat answers](gotchas/ios.md#reload-reversed-chat-answers)
 - 2026-10-22 [Offline device restored old data](gotchas/merge-and-record.md#offline-device-restored-old-data)
 - 2026-10-22 [Third party clinical pathways published](gotchas/chat.md#third-party-clinical-pathways-published)
 - 2026-10-22 [Deploy gate CLI test timeout](gotchas/tests.md#deploy-gate-cli-test-timeout)
