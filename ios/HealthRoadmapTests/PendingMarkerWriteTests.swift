@@ -1,13 +1,9 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-09 AC87: a phone edit made while a cloud is connected is written only once its pending marker is
-/// on disk. A marker that cannot be written refuses the edit, and the record and the marker stay as
-/// they were; a retry that can write both lands, and both survive the files being opened again.
 @MainActor
 final class PendingMarkerWriteTests: XCTestCase {
     private var folder: URL!
-    /// The marker's own folder, made read-only to refuse its write while the record's folder stays writable.
     private var markerFolder: URL!
 
     override func setUp() async throws {
@@ -37,7 +33,7 @@ final class PendingMarkerWriteTests: XCTestCase {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         await XCTAssertSaved(await store.apply(.profile(sex: "female", birthYear: 1970, birthMonth: 3, height: 165)))
-        // An earlier edit still waits for the cloud: generation 3, which an opening session may hold.
+        // An opening session may already hold generation 3 for an earlier edit.
         try Data("3".utf8).write(to: marker)
         let phone = files()
         store.link(RecordStore.Source.Link(account: "dropbox:test", pending: phone))
@@ -58,14 +54,12 @@ final class PendingMarkerWriteTests: XCTestCase {
         let generation = try XCTUnwrap(Int(try onDisk(marker)))
         XCTAssertGreaterThan(generation, 3, "the retry raised the marker past the earlier edit's")
 
-        // Opened again from the files alone: the edit and its marker are both there.
         XCTAssertEqual(files().pending("get"), generation)
         let reopened = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         XCTAssertEqual(reopened.recordJSON, store.recordJSON, "the retried edit is on disk")
         XCTAssertNotEqual(reopened.recordJSON, record)
     }
 
-    /// The same at the write step itself: a refused marker write throws before the record is written.
     func testDrawAndWriteThrowsBeforeTheRecordWhenTheMarkerCannotBeSet_US09_AC87() throws {
         let engine = try HealthEngine()
         let record = try engine.blocking { try $0.newRecord(now: .now, deviceId: "test") }
@@ -75,7 +69,7 @@ final class PendingMarkerWriteTests: XCTestCase {
         XCTAssertThrowsError(try engine.blocking { try $0.drawAndWrite(record, units: "{}", to: destination, marking: phone, deviceId: "test") })
         XCTAssertFalse(FileManager.default.fileExists(atPath: recordFile.path(percentEncoded: false)), "no record was written")
         XCTAssertEqual(phone.pending("get"), 3)
-        // The engine's own native keeps its integer answer, whatever the disk did.
+        // The integer answer does not mean the marker reached disk.
         XCTAssertGreaterThan(phone.pending("set"), 3)
         XCTAssertEqual(try onDisk(marker), "3")
     }

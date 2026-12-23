@@ -2,15 +2,8 @@ import CryptoKit
 import Foundation
 import os
 
-/// Looks for a newer engine (US-25 AC18, ios/architecture.md D3): at launch and on each
-/// return to the foreground, at most once in 6 hours. Two small GETs to GitHub, with no
-/// health data, device id, cookie or custom header; the bundle is fetched only after
-/// the manifest's signature and fields pass. A verified bundle is staged for the next
-/// launch, never run now. Any failure keeps the current engine and says nothing.
-/// The network GETs, the signature and hash checks and the staging of a bundle run off
-/// the main actor (US-25 AC21). Each read-modify-write of the state file (the check's two
-/// passes) runs on it, with no suspension inside, as `EngineTrial.confirm()` does: the
-/// two are serialized, so neither overwrites the other's write (review R1, R4).
+/// Update requests send no health data, device ID or cookies.
+/// Verify the manifest before fetching the bundle. Stage it for next launch only.
 @MainActor
 final class EngineUpdater {
     enum Outcome: Equatable {
@@ -42,7 +35,6 @@ final class EngineUpdater {
         self.now = now
     }
 
-    /// Ephemeral and plain: no cookies, no cache, short timeouts, no redirects.
     static func session() -> URLSession {
         let configuration = EngineHTTP.configuration()
         configuration.timeoutIntervalForRequest = 15
@@ -98,7 +90,8 @@ final class EngineUpdater {
         return .staged(manifest.version)
     }
 
-    /// Pass one, on the main actor: is a check due? If so, stamp it.
+    /// Both state reads and their writes must stay on MainActor without suspension
+    /// so neither the check nor EngineTrial.confirm() overwrites the other.
     private func start() -> Start {
         guard var state = try? folder.readState(bundled: bundled.version) else { return .stop(.failed) }
         let time = now()
@@ -108,9 +101,8 @@ final class EngineUpdater {
         return .go(state, time)
     }
 
-    /// Pass two, on the main actor: read the state again, since a trial may have been
-    /// confirmed during the download (review R4). The check owns only highWater, floor
-    /// and lastCheck.
+    /// Read again because a trial may have been confirmed during the download.
+    /// Owns only highWater, floor and lastCheck.
     private func record(version: Int, minVersion: Int, at time: Date) throws {
         var latest = try folder.readState(bundled: bundled.version)
         latest.highWater = max(latest.highWater, version)
@@ -119,7 +111,6 @@ final class EngineUpdater {
         try folder.write(latest)
     }
 
-    /// One GET, read up to `limit` bytes; nil on any failure, a non-200 or more bytes.
     @concurrent
     nonisolated private func get(_ name: String, limit: Int) async -> Data? {
         var request = URLRequest(url: base.appending(path: name))

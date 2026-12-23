@@ -1,31 +1,25 @@
 import Foundation
 @testable import HealthRoadmap
 
-/// A URLProtocol that answers every request from a test's handler, so the
-/// engine's fetch (EngineNatives) and the OAuth client run against fakes.
-/// One handler at a time: the tests that use it run one after another.
+/// One static handler at a time: tests using StubHTTP must run serially.
 final class StubHTTP: URLProtocol {
     struct Answer {
         var status = 200
         var headers: [String: String] = [:]
         var body = Data()
-        /// Never answer: the request hangs until it is cancelled.
         var hang = false
-        /// Fail as a dead network does.
         var offline = false
-        /// Fail as the network does, with this code.
         var failure: URLError.Code?
-        /// Answer after this many seconds (an open still in flight).
+        // Seconds. Ignored when either gate is set.
         var delay: TimeInterval = 0
-        /// Answer only once the test opens this gate: an open held in flight with no fixed delay.
+        /// Holds headers and body until opened.
         var gate: Gate?
-        /// Send the headers at once and the body only once the test opens this gate: a stream in flight.
+        // Sends headers at once and holds the body until opened. Takes precedence over gate.
         var bodyGate: Gate?
-        /// Deliver the body in pieces of this many bytes, as a network may split it.
+        /// Bytes per chunk.
         var chunk: Int?
     }
 
-    /// The body as the session receives it: whole, or in `chunk`-byte pieces.
     private func load(_ answer: Answer) {
         guard let chunk = answer.chunk, chunk > 0 else {
             client?.urlProtocol(self, didLoad: answer.body)
@@ -39,7 +33,7 @@ final class StubHTTP: URLProtocol {
         }
     }
 
-    /// Holds answers until `open()`, which delivers them; once open, answers pass at once.
+    // Once the gate opens, later answers pass immediately.
     final class Gate: @unchecked Sendable {
         private let lock = NSLock()
         private var isOpen = false
@@ -62,7 +56,6 @@ final class StubHTTP: URLProtocol {
         }
     }
 
-    /// The request as the handler sees it, body read from its stream.
     struct Request {
         let method: String
         let url: URL
@@ -73,7 +66,6 @@ final class StubHTTP: URLProtocol {
     nonisolated(unsafe) static var handler: (Request) -> Answer = { _ in Answer(status: 500) }
     nonisolated(unsafe) static var stopped = 0
 
-    /// A session whose every request comes here.
     static func session(configuration: URLSessionConfiguration = .ephemeral) -> URLSession {
         configuration.protocolClasses = [StubHTTP.self]
         return URLSession(configuration: configuration)
@@ -103,8 +95,7 @@ final class StubHTTP: URLProtocol {
             return
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: answer.status, httpVersion: "HTTP/1.1", headerFields: answer.headers)!
-        // A 3xx with a Location is offered to the session as a redirect; a session that
-        // follows it sends the new request back here, one that refuses gets the 3xx.
+        // A session that follows the redirect sends a new request here. One that refuses gets the 3xx.
         if (300..<400).contains(answer.status), let location = answer.headers["Location"], let target = URL(string: location) {
             client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: response)
         }

@@ -2,15 +2,7 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC37 (I-10): one failure shape for engine doors, declared ahead of use. The generated
-/// `EngineFailure` decoder reads every case of the table made by running the engine's producers
-/// (packages/health-core/src/__fixtures__/engine-failure-cases.json, from
-/// ios/engine/engine-failure-cases.test.ts, copied here by ios/scripts/build-engine.mjs), and the
-/// generated reason enums hold exactly the table's reason lists. A build reads a reason added later
-/// as its kind and words (the table's `decoderOnly` cases), so an engine may add one. A table hash other than this
-/// one fails, so a changed table never passes unread; the engine test checks the same hash in CI.
 final class EngineFailureTableTests: XCTestCase {
-    /// SHA-256 of the table file's bytes this decoder was checked against.
     static let tableSHA256 = "3b8b260f29e4f4be87c6e166278c6f426cb4391421fda5a1511eeb0ff61c826f"
 
     private struct Table: Decodable {
@@ -40,8 +32,6 @@ final class EngineFailureTableTests: XCTestCase {
         XCTAssertEqual(RefusalReason.allCases.map(\.rawValue), reasons.refused)
         XCTAssertEqual(CloudReason.allCases.map(\.rawValue), reasons.cloud)
         XCTAssertEqual(FailedReason.allCases.map(\.rawValue), reasons.failed)
-        // Every listed reason decodes under its kind as its own case (allCases is a literal list of
-        // distinct cases, its raw values the table's), with its message.
         for (known, reason) in zip(RefusalReason.allCases, reasons.refused) {
             XCTAssertEqual(try decode(#"{"kind":"refused","ok":false,"reason":"\#(reason)","message":"m \#(reason)"}"#), .refused(reason: known, message: "m \(reason)"), reason)
         }
@@ -53,7 +43,6 @@ final class EngineFailureTableTests: XCTestCase {
         }
     }
 
-    /// Each case decodes, and writes back as the engine wrote it, its producer aside.
     func testEveryProducersFailureDecodes_US25_AC37() throws {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: table()) as? [String: Any])
         let rows = try XCTUnwrap(object["cases"] as? [[String: Any]])
@@ -66,9 +55,7 @@ final class EngineFailureTableTests: XCTestCase {
         }
     }
 
-    /// US-25 AC49: each failure, as the app reads it from a door, shows a refusal's words as they
-    /// are, with the row holding the day, and keeps any other's for code; a record that is not one
-    /// says it could not be opened.
+    // Only refusal messages are for display. Keep other failure messages for code.
     @MainActor
     func testEachFailureReadsAsTheAppsError_US25_AC49() throws {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: table()) as? [String: Any])
@@ -91,8 +78,6 @@ final class EngineFailureTableTests: XCTestCase {
         }
     }
 
-    /// A reason a later engine may add (decoder only, no producer): read as its kind and words,
-    /// the reason kept as sent, and written back unchanged.
     func testAReasonAddedLaterReadsAsItsKindAndWords_US25_AC37() throws {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: table()) as? [String: Any])
         let rows = try XCTUnwrap(object["decoderOnly"] as? [[String: Any]])
@@ -120,7 +105,6 @@ final class EngineFailureTableTests: XCTestCase {
         }
         XCTAssertThrowsError(try decode(#"{"kind":"refused","ok":false,"reason":"slot-occupied"}"#), "message is required")
         XCTAssertThrowsError(try decode(#"{"kind":"refused","ok":false,"message":"m"}"#), "reason is required")
-        // A reason off its kind's list is unknown, never a throw: a later engine may add one.
         XCTAssertEqual(try decode(#"{"kind":"cloud","ok":false,"reason":"slot-occupied","message":"m"}"#), .cloud(reason: .unknown("slot-occupied"), message: "m"))
         XCTAssertThrowsError(try decode(#"{"kind":"other","ok":false,"reason":"engine-error","message":"m"}"#), "an unknown kind")
     }

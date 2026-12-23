@@ -1,6 +1,3 @@
-// chat-audit-pull, part 2 of 3: the triage page's stylesheet and client script, inlined into
-// conversations.html by renderHtml. Plain strings with no interpolation. Moved verbatim from chat-audit-pull.ts.
-
   export const styles = `
     :root {
       --bg: #fafaf7;

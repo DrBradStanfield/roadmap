@@ -2,28 +2,20 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-let uploadLabsLabel = "Upload labs" // health-core upload-text.ts, UPLOAD_LABS_LABEL
+let uploadLabsLabel = "Upload labs"
 
-/// "Upload labs" (US-52 AC7–AC13, AC8c): where the records are (Files, Photos or the
-/// camera), then the one review page of the shared upload, drawn from the engine's view, with
-/// consent before the first send as the engine's own phase. The web twin is
-/// widget-src/src/components/UploadModal.tsx.
 struct LabUploadSheet: View {
     let engine: HealthEngine
     let store: RecordStore
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.analytics) private var analytics
-    /// Apple Health, the first source where Health Records works (US-72 AC20).
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
-    /// The sheet's one named state, moved only by `send(_:)` (LabUploadFlow).
     @State private var step = LabUploadFlow.Step.choose
-    /// The source picker on screen, if any: Files, Photos or Scan, never two (`Pick.transition`).
     @State private var pick: Pick?
     @State private var photo: PhotosPickerItem?
-    /// The pick being read into bytes, cancelled when the sheet closes.
     @State private var work: Task<Void, Never>?
-    /// Close and swipe-down wait from a Save's tap until its outcome draws, and while the view says so.
+    // Hold Close and swipe-down from the Save tap, even before the saving view appears.
     private var closeHeld: Bool {
         guard case .shared(let shared) = step else { return false }
         if shared.saveClaimed { return true }
@@ -57,8 +49,7 @@ struct LabUploadSheet: View {
                 start { [engine] in try await LabFileReader.picked(url, ask: { await engine.uploadRules(files: $0, members: $1) }) }
             }
         }
-        // Presented from the sheet's root, like Files: an inline PhotosPicker row took
-        // the whole sheet down with it when a photo was picked (iOS 27, seen 2026-10-22).
+        // Present from sheet root: an inline PhotosPicker row dismissed the whole sheet on iOS 27.
         .photosPicker(isPresented: presented(.photos), selection: $photo, matching: .images)
         .onChange(of: photo) {
             guard let item = photo else { return }
@@ -91,14 +82,12 @@ struct LabUploadSheet: View {
         }
     }
 
-    /// The shared upload's page, drawn from the engine's view (UploadReviewView); its consent is
-    /// the engine's phase.
     @ViewBuilder private func sharedPage(_ shared: UploadSession) -> some View {
         switch shared.model.state {
         case .drawn(let text):
             if let page = shared.page(text) {
                 if page.phase == "consent" {
-                    // Nothing has run yet, not even a hash (AC13e): the engine waits for this agree.
+                    // Wait for consent before hashing or sending the report.
                     AIConsentView(consent: .labUpload) { Task { await shared.runner.consented() } }
                 } else {
                     UploadReviewView(page: page, send: shared.send, letter: shared.letter, saveClaimed: shared.saveClaimed) {
@@ -107,12 +96,10 @@ struct LabUploadSheet: View {
                     }
                 }
             } else if let words = shared.engineError {
-                // A view that does not read draws the doors' own words, never a blank page.
                 Text(verbatim: words).multilineTextAlignment(.center).padding()
             }
         case .refused(let refusal):
             VStack(spacing: 16) {
-                // A call that answered nothing says the doors' own engine-error words, from the last view.
                 if let words = refusal?.message ?? shared.engineError { Text(verbatim: words).multilineTextAlignment(.center) }
                 Button("Choose another file") { shared.send(.discard); send(.restart) }.buttonStyle(.bordered)
             }
@@ -122,7 +109,6 @@ struct LabUploadSheet: View {
         }
     }
 
-    /// The one way the step moves; Done closes the sheet. Leaving the shared page unpins its record.
     private func send(_ event: LabUploadFlow.Event) {
         let before = step
         step = LabUploadFlow.transition(step, event)
@@ -134,16 +120,14 @@ struct LabUploadSheet: View {
         if case .shared(let now) = step { now === session } else { false }
     }
 
-    /// Close: the shared upload is left, dropping what it read.
     private func close() {
-        // A Save tapped and not yet answered holds Close, even before its saving view draws.
         guard !closeHeld else { return }
         leave()
         dismiss()
     }
 
-    /// The sheet is going: the pick being read is cancelled (never held or sent), and the shared
-    /// upload is left and its record unpinned.
+    // Never hold or send a pick still being read when the sheet closes.
+    // End the session to unpin its record.
     private func leave() {
         work?.cancel()
         if case .shared(let shared) = step {
@@ -152,14 +136,9 @@ struct LabUploadSheet: View {
         }
     }
 
-    // MARK: Where the records are (AC10)
-
-    /// Files first: it reaches Dropbox, Google Drive and iCloud Drive through their apps,
-    /// and hands over only the file picked (Brad 2026-10-25). Then Photos and Scan.
     private var chooser: some View {
         List {
             Section { LabUploadExplainer() }
-            // US-72 AC20, AC21: first where Health Records works; last, and saying so, where it does not.
             let records = health?.offersHealthRecords == true
             if let health, records { recordsCard(health) }
             Section {
@@ -205,10 +184,6 @@ struct LabUploadSheet: View {
         }
     }
 
-    /// Starts the shared upload from a pick: its bytes read off the main thread, then held and
-    /// read by the engine. Only from the sources: a second pick while one is under way (a double
-    /// tap) is ignored. A pick the reader refuses says why in its words; an engine without the
-    /// shared upload's doors cannot read it.
     private func start(_ files: @escaping @Sendable () async throws -> [UploadRunner.Picked]) {
         guard case .choose = step else { return }
         let session = UploadSession(engine: engine, store: store, analytics: analytics)
@@ -225,26 +200,22 @@ struct LabUploadSheet: View {
         }
     }
 
-    /// A presenter's binding, read from and written to the one pick: SwiftUI lowers it when it closes.
     private func presented(_ source: Pick) -> Binding<Bool> {
         Binding(get: { pick == source }, set: { pick = Pick.transition(pick, $0 ? .raise(source) : .lower(source)) })
     }
 
-    /// Which source picker is up (US-52 AC10). One optional state, so two presenters can never be up at once.
     enum Pick: Equatable {
         case files, photos, scan
 
         enum Event: Equatable {
-            /// A source's row tapped, or SwiftUI raising its presenter.
             case raise(Pick)
-            /// Its presenter closed: picked, cancelled or swiped away.
             case lower(Pick)
         }
 
-        /// A raise replaces any picker up; a lower closes only its own, never another that took its place.
         static func transition(_ pick: Pick?, _ event: Event) -> Pick? {
             switch event {
             case .raise(let source): source
+            // SwiftUI can lower a picker after another has taken its place.
             case .lower(let source): pick == source ? nil : pick
             }
         }
@@ -252,17 +223,14 @@ struct LabUploadSheet: View {
 
     static let sourcesHeader = "Where are your medical records?"
 
-    /// The app's words for a pick it could not read at all (an engine too old for the upload).
     static let notRead = "Something went wrong, so this report was not read. Please try again."
 }
 
-/// One way in to "Upload labs": a symbol, a title and a few words on what happens.
 struct SourceRow: View {
     let title: String
     let symbol: String
     let detail: String
-    /// Grows with the text: a fixed 30 points let the icon touch its words at the
-    /// largest text sizes (US-52 AC10b, break-it 2026-10-30).
+    // At the largest text sizes a fixed 30 points lets the icon touch its words.
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 30.0
 
     var body: some View {

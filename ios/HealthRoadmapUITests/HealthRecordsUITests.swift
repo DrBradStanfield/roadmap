@@ -1,8 +1,6 @@
 import XCTest
 
-/// US-72 AC20, on the demo record (`--demo-record --demo-sample`, DEBUG only) and the demo's Health Records, never a
-/// real one: Upload labs offers Apple Health first; its page imports the demo's three lab results, or with
-/// none in Health Records says how to add a provider. Settings' Health Records row opens the same page.
+// Use only the demo record and demo Health Records, never real ones.
 final class HealthRecordsUITests: HealthRecordsTestCase {
     @MainActor
     private func openUpload(_ app: XCUIApplication) {

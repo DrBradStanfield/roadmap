@@ -1,10 +1,3 @@
-/**
- * tools/README.md tells users how many tools the stdio MCP server exposes.
- * It said "eight in all" after file_results (3dbbf8e3) made it nine, while
- * README.md and docs/guides/getting-started.md say nine. Housekeeping (no
- * user-facing behaviour): the sentence names every tool category and the
- * count the server lists.
- */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';

@@ -1,24 +1,18 @@
 import SwiftUI
 
-/// Recording a new screening test: the method, the month, then the result, each with the engine's own
-/// question and options (`ScreeningRecord`, the engine's `screeningResults`), held in this sheet and written
-/// once on Save through `ScreeningTests.record` (US-77 AC10): a cancel leaves the record as it was. One step
-/// shows at a time, the answers above it kept in view and open to change. An edit offers the methods a test can
-/// name; "Remove this test" is how a test is taken back.
+/// Write the whole test only on Save. Cancel leaves the record as it was.
 struct RecordScreeningTestView: View {
     let store: RecordStore
     let screeningId: String
     let tests: ScreeningTests
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
-    /// The latest test, when this edits it: the steps open filled in, and Save corrects that test.
+    /// Save corrects the latest test when editing.
     var editing: ScreeningTest?
 
     @Environment(\.dismiss) private var dismiss
     @State private var entry: TestEntry?
-    /// "Remove this test" asked: its confirmation, shown or not. The removal itself is a step of `entry`.
     @State private var confirmingRemove = false
 
-    /// The screening as the engine's form shows it now: a step may open its next question.
     private var screening: ScreeningRecord? { ScreeningRecord.find(screeningId, in: store.myData) }
     private var months: [String] { (store.myData?.months.past ?? []).reversed() }
 
@@ -27,7 +21,6 @@ struct RecordScreeningTestView: View {
             if let screening, let entry {
                 steps(screening, entry)
             }
-            // A quiet removal inside Edit, behind the standard confirmation (draft wording for Brad).
             if let editing, let screening {
                 Section {
                     Button("Remove this test", role: .destructive) { confirmingRemove = true }
@@ -91,7 +84,6 @@ struct RecordScreeningTestView: View {
         }
     }
 
-    /// The options as a list, a tick on the one picked; each a full-width row.
     private func options(_ options: [FormOption], picked: String, pick: @escaping (String) -> Void) -> some View {
         ForEach(options, id: \.value) { option in
             Button { pick(option.value) } label: {
@@ -126,7 +118,6 @@ struct RecordScreeningTestView: View {
         }
     }
 
-    /// Remove runs only from a step that is not busy, one action at a time; a saved removal ends the flow.
     private func remove(_ retract: @escaping () async -> RecordStore.ApplyResult) {
         guard entry?.busy == false else { return }
         send(.remove)
@@ -135,17 +126,15 @@ struct RecordScreeningTestView: View {
     }
 }
 
-/// The new test's answers so far.
 struct TestDraft: Equatable {
     var method: String
     var month: String
     var result: String
 }
 
-/// The new test's one named state: the step it is at, the answers it carries, and the engine's words after a
-/// refusal. Changed only by `transition`.
+/// Change this state only through `transition`.
 struct TestEntry: Equatable {
-    /// `removing` carries the step Remove was pressed from: a refusal returns there.
+    /// A refused removal returns to the step where Remove was pressed.
     indirect enum Step: Equatable { case method, month, result, saving, removing(from: Step), done }
     enum Event: Equatable {
         case method(String), month(String), monthDone, result(String), save, remove
@@ -156,9 +145,8 @@ struct TestEntry: Equatable {
     var draft: TestDraft
     var message: String?
 
-    /// A save or a removal in flight: nothing else runs on the test until it lands.
+    /// Nothing else runs on the test while a save or removal is in flight.
     var busy: Bool { step != shown }
-    /// The step on screen: a save or a removal in flight keeps showing the step it began from.
     var shown: Step {
         switch step {
         case .saving: .result
@@ -166,18 +154,14 @@ struct TestEntry: Equatable {
         default: step
         }
     }
-    /// At the last step with a result picked.
     var canSave: Bool { step == .result && !draft.result.isEmpty }
-    /// What Save sends: the whole test, written once.
     var test: ScreeningTest { ScreeningTest(method: draft.method, date: draft.month, result: draft.result) }
 
-    /// A one-method screening (lung's CT, DEXA's scan) starts at the month, its method taken.
     static func start(methods: [String], month: String) -> Self {
         methods.count == 1 ? Self(step: .month, draft: TestDraft(method: methods[0], month: month, result: ""))
             : Self(step: .method, draft: TestDraft(method: "", month: month, result: ""))
     }
 
-    /// An edit of the latest test: every step open, its answers filled in.
     static func editing(_ test: ScreeningTest) -> Self {
         Self(step: .result, draft: TestDraft(method: test.method, month: test.date, result: test.result))
     }
@@ -195,7 +179,6 @@ struct TestEntry: Equatable {
             next.step = .removing(from: s.step)
             next.message = nil
         case (_, .method(let method)):
-            // A changed method asks the month and the result again.
             next.draft = TestDraft(method: method, month: s.draft.month, result: "")
             next.step = .month
             next.message = nil
@@ -219,8 +202,6 @@ struct TestEntry: Equatable {
     }
 }
 
-/// The screening sheet's own words, each one constant. Brad approved "Add a test", "Latest test", "Past tests" and
-/// "When was the test?" (9 Dec); "Next", "Edit" and "Edit test" are drafts.
 enum ScreeningText {
     static let recordNew = "Add a test"
     static let edit = "Edit"
@@ -228,6 +209,5 @@ enum ScreeningText {
     static let pastTests = "Past tests"
     static let latest = "Latest test"
     static let next = "Next"
-    /// The month's question where the engine's form has not asked it yet.
     static let when = "When was the test?"
 }

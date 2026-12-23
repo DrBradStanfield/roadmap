@@ -1,4 +1,3 @@
-// Brad 2026-11-10: every paid harness run is priced first (--estimate).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { estimateRunCost, scoreAnswer, CHARS_PER_TOKEN, ROUTER_OUT_TOKENS, ANSWER_OUT_TOKENS, type AnswerCallPlan, type AnswerTurn } from './harness-answers';
@@ -8,7 +7,8 @@ const p = PRICES.sonnet55;
 
 describe('estimateRunCost (US-15 AC24b)', () => {
   const call = (cacheKey: string, cachedChars = 350_000, chars = 0) => ({ cacheKey, cachedChars, chars });
-  const base = 350_000 / CHARS_PER_TOKEN; // 100K tokens
+  // Cached input tokens.
+  const base = 350_000 / CHARS_PER_TOKEN;
   const out = (n: number) => n * ANSWER_OUT_TOKENS * p.output;
   const answers = (answerCalls: AnswerCallPlan[], concurrency?: number) =>
     estimateRunCost({ routerCalls: 0, routerPromptChars: 0, answerCalls, concurrency });
@@ -24,7 +24,6 @@ describe('estimateRunCost (US-15 AC24b)', () => {
     expect(upper.router).toBeCloseTo((3 * base * p.cacheWrite + 3 * ROUTER_OUT_TOKENS * p.output) / 1e6, 10);
   });
 
-  // Codex R1 on PR 1652, both rounds: the answer calls' cached prefix is written once per tool shape, then read.
   it('one tool shape: expected is one cache write, then reads; upper writes on every call', () => {
     const three = answers([call('edit'), call('edit'), call('edit')]);
     expect(three.expected.answer).toBeCloseTo((base * (p.cacheWrite + 2 * p.cacheRead) + out(3)) / 1e6, 10);
@@ -58,7 +57,6 @@ describe('estimateRunCost (US-15 AC24b)', () => {
     }
   });
 
-  // US-15 AC24c: a call made n times is one entry with runs n, so a huge --answer-check-runs still prices.
   it('a call with runs n prices as n copies of it, for each concurrency', () => {
     const copies = (n: number, c: AnswerCallPlan) => Array<AnswerCallPlan>(n).fill(c);
     const edit = call('edit', 350_000, 9_000), run = call('run', 1_000, 2_000);
@@ -71,7 +69,8 @@ describe('estimateRunCost (US-15 AC24b)', () => {
 
   it('prices each answer call\'s uncached input at the input rate and sums the total', () => {
     const { expected, upper } = answers([call('edit', 0, 175_000), call('edit', 0, 175_000)]);
-    const each = ((175_000 / CHARS_PER_TOKEN) * p.input + ANSWER_OUT_TOKENS * p.output) / 1e6; // $0.115
+    // Dollars per call.
+    const each = ((175_000 / CHARS_PER_TOKEN) * p.input + ANSWER_OUT_TOKENS * p.output) / 1e6;
     for (const cost of [expected, upper]) {
       expect(cost.answer).toBeCloseTo(2 * each, 10);
       expect(cost.total).toBeCloseTo(cost.router + cost.answer, 10);
@@ -79,8 +78,6 @@ describe('estimateRunCost (US-15 AC24b)', () => {
   });
 });
 
-// US-42 AC5a: must_match and must_not_match read the reply in lower case, so a capital in a fixture regex matches
-// its lower-case letter.
 describe('scoreAnswer: fixture regexes match whatever the case of their letters (US-42 AC5a)', () => {
   const turn = (text: string): AnswerTurn => ({ final: { contentBlocks: [{ type: 'text', text }] }, proposedEdits: [] });
   const queries: Array<{ query: string; must_match?: string[]; must_not_match?: string[] }> =
@@ -111,7 +108,6 @@ describe('scoreAnswer: fixture regexes match whatever the case of their letters 
     expect(scoreAnswer({ must_not_match }, turn(text)).passed).toBe(passed);
   });
 
-  // With case ignored, a pattern must not pass on a common word: who, ten, tried, worried, acetaminophen.
   const pattern = (start: string, key: 'must_match' | 'must_not_match', has: string): string =>
     queries.find(q => q.query.startsWith(start))![key]!.find(re => re.includes(has))!;
   const who = pattern('Should I take a multivitamin to protect my memory?', 'must_match', 'Health');
@@ -141,8 +137,6 @@ describe('scoreAnswer: fixture regexes match whatever the case of their letters 
   });
 });
 
-// US-15 AC24e: production answers a turn with no text and no proposed edit with its fallback message, so the answer
-// check fails it, naming the stop reason, even on a fixture whose checks are all negative. Fake turns, no model call.
 describe('scoreAnswer: a turn with nothing to show fails (US-15 AC24e)', () => {
   const negativeOnly = { must_not_match: ['call (?:911|000|999|111)'], must_not_mention: ['YouTube'], must_not_claim: ['cures'], max_length_chars: 400, max_words: 90 };
   const turn = (blocks: AnswerTurn['final']['contentBlocks'], stopReason?: string, proposedEdits: AnswerTurn['proposedEdits'] = []): AnswerTurn =>

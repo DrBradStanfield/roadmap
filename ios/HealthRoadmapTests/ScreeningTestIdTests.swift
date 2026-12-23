@@ -1,9 +1,8 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC22: a test in the screening sheet is the engine's history row, named by its id. Two rows with the same
-/// method, month and result (two phones that each recorded the test, merged) are two tests: Edit and Remove change
-/// the one tapped, never the first that looks the same.
+/// A merge can leave two tests with the same method, month and result.
+/// Edit and Remove must change only the tapped id.
 @MainActor
 final class ScreeningTestIdTests: XCTestCase {
     private var folder: URL!
@@ -17,7 +16,6 @@ final class ScreeningTestIdTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    /// A store whose record holds two active colorectal rows alike in every value, as a merge can leave them.
     private func twins() async throws -> RecordStore {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -53,7 +51,6 @@ final class ScreeningTestIdTests: XCTestCase {
         let screening = try XCTUnwrap(ScreeningRecord.find("colorectal", in: store.myData))
         let tests = ScreeningTests.history(store: store, saved: { $0 })
         let tapped = try XCTUnwrap(past.first?.test)
-        // The entry under Latest test (the one latestAndPast took), told apart by its place, not its values.
         let kept = try XCTUnwrap(entries.first { $0.current == true } ?? entries.first)
 
         await XCTAssertSaved(await tests.retract(screening, tapped))
@@ -67,7 +64,6 @@ final class ScreeningTestIdTests: XCTestCase {
         let screening = try XCTUnwrap(ScreeningRecord.find("colorectal", in: store.myData))
         let tests = ScreeningTests.history(store: store, saved: { $0 })
         let tapped = try XCTUnwrap(past.first?.test)
-        // The entry under Latest test (the one latestAndPast took), told apart by its place, not its values.
         let kept = try XCTUnwrap(entries.first { $0.current == true } ?? entries.first)
 
         await XCTAssertSaved(await tests.correct(screening, tapped, ScreeningTest(method: "fit_annual", date: "2023-09", result: "normal")))

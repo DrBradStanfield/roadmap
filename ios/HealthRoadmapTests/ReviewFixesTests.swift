@@ -1,7 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Review fixes on PR 865 (US-73, US-56, US-58): each written to fail on 785c1928 first.
 @MainActor
 final class ReviewFixesTests: XCTestCase {
     private var folder: URL!
@@ -34,8 +33,6 @@ final class ReviewFixesTests: XCTestCase {
         return row
     }
 
-    /// US-73 AC8 (Codex R2): a test picked in Add blood test opens on the screen it was picked
-    /// on; a unit switch landing before the entry sheet shows reads the row again in the new units.
     func testAPickedTestsRowAndScreenAgree_US73_AC8() async throws {
         let store = try store(try sample())
         let ldl = try XCTUnwrap(store.myData?.bloodTests.first { $0.metric == "ldl" })
@@ -53,8 +50,6 @@ final class ReviewFixesTests: XCTestCase {
     }
 
 
-    /// US-73 AC8, US-77 AC48: PSA is offered in Add blood test only to a record with a PSA value or with the prostate
-    /// screening group on screen (the engine's `offersPsa`).
     func testPSAIsOfferedOnlyWhereThePlanAsksForIt_US73_AC8() throws {
         let female = try XCTUnwrap(try store(try sample()).myData)
         XCTAssertFalse(AddBloodTestSheet.held(female).contains { $0.id == female.psa.id }, "no prostate group, no PSA value: no PSA")
@@ -75,8 +70,6 @@ final class ReviewFixesTests: XCTestCase {
         XCTAssertTrue(AddBloodTestSheet.held(valued).contains { $0.id == valued.psa.id }, "a PSA value: PSA")
     }
 
-    /// US-73 AC2 (both reviews): Fitness keeps the reconnect row, but with only a sleep card held
-    /// and no reconnect row due it shows nothing, so its heading hides.
     func testFitnessWithOnlySleepShowsNothing_US73_AC2() {
         let card = LiveCard(value: 60, date: .now, trend: [])
         let fitness: [LiveMetric] = [.vo2Max, .restingHeartRate, .steps]

@@ -1,10 +1,3 @@
-/**
- * US-63 AC15, AC16, AC18, AC19 (W-1, 2026-11-11): `fetch` saves PNG, JPEG, GIF and WebP images as well as text,
- * and the file's own bytes are the authority: the signature must match the extension, the header's dimensions
- * must parse and be 8192 or less, and Discord's declared metadata may not contradict them. Mocked fetch (never
- * the network), a temp HOME and a temp .env root; each test checks the exit code, stderr, the requests made and
- * the folder.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,16 +11,16 @@ const ATT_ID = '700000000000000007';
 const API_MSG = `https://discord.com/api/v10/channels/${CHANNEL}/messages/${MSG_ID}`;
 const CDN = 'https://cdn.discordapp.com/attachments/fixture/file';
 
-// Real 1x1 PNG, GIF and lossy (VP8) WebP files, and a real 2x3 JPEG with an Exif block before its SOF (made with sips).
 const b64 = (s: string) => Buffer.from(s, 'base64');
 const REAL_PNG = b64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
 const REAL_GIF = b64('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
 const REAL_WEBP = b64('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=');
+// 2x3 JPEG with an Exif block before the start of frame.
 const REAL_JPEG = b64(
   '/9j/4AAQSkZJRgABAQAASABIAAD/4QBMRXhpZgAATU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAAqADAAQAAAABAAAAAwAAAAD/wAARCAADAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9sAQwACAgICAgIDAgIDBQMDAwUGBQUFBQYIBgYGBgYICggICAgICAoKCgoKCgoKDAwMDAwMDg4ODg4PDw8PDw8PDw8P/9sAQwECAgIEBAQHBAQHEAsJCxAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ/90ABAAB/9oADAMBAAIRAxEAPwDuKKKK/wBAD5c//9k=',
 );
 
-/** Header-only images: enough for the tool, which reads headers and never decodes pixels. */
+// Header-only images. The file's bytes are authoritative even when Discord supplies dimensions.
 const png = (w: number, h: number, pad = 0) => {
   const b = Buffer.alloc(33 + pad);
   Buffer.from('89504e470d0a1a0a', 'hex').copy(b);
@@ -60,7 +53,6 @@ const go = () => run(['fetch', MSG_ID, ATT_ID], { env: {}, fetch: fetchMock, hom
 const downloads = () => join(home, '.health-roadmap', 'agent-channel-downloads');
 const urls = () => fetchMock.mock.calls.map((c) => String(c[0]));
 
-/** The channel check passes; the API returns the message with this attachment; the CDN answers `body`. */
 function serve(filename: string, body: Buffer | string, extra: Record<string, unknown> = {}) {
   const size = Buffer.byteLength(body);
   const att = { id: ATT_ID, filename, size, url: `${CDN}?ex=q`, ...extra };
@@ -71,7 +63,6 @@ function serve(filename: string, body: Buffer | string, extra: Record<string, un
     return new Response(body);
   });
 }
-/** Refused for `reason`, nothing saved; `downloaded` says whether the CDN was asked. */
 async function refused(reason: string, downloaded: boolean) {
   const r = await go();
   expect(r.code, r.stdout).toBe(1);
@@ -136,8 +127,7 @@ describe('US-63 AC18: the header decides the dimensions, at most 8192 a side', (
     ['cut.png', png(1, 1).subarray(0, 20)], ['noihdr.png', Buffer.concat([png(1, 1).subarray(0, 12), Buffer.from('JUNK'), Buffer.alloc(17)])],
     ['sos.jpg', Buffer.from([0xff, 0xd8, 0xff, 0xda, 0, 4, 0, 0])], ['junk.jpg', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 1, 7, 7])],
     ['odd.webp', webp('XXXX', () => {})], ['badvp8l.webp', webp('VP8L', () => {})], ['short.gif', Buffer.from('GIF89a')],
-    // Codex R1: an IHDR chunk whose length is not 13, and one whose 13 bytes are not all there.
-    // Padded to 33 bytes, so the length-13 check, not the 29-byte guard, refuses it.
+    // IHDR must be 13 bytes. Padding keeps this case past the 29-byte guard.
     ['len0.png', Buffer.concat([Buffer.from('89504e470d0a1a0a00000000494844520000000100000001', 'hex'), Buffer.alloc(9)])],
     ['len14.png', (() => { const b = png(1, 1); b.writeUInt32BE(14, 8); return b; })()], ['cutihdr.png', png(1, 1).subarray(0, 28)],
   ] as [string, Buffer][]) {

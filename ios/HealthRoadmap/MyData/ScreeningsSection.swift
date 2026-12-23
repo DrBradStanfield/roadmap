@@ -1,15 +1,10 @@
 import SwiftUI
 
-/// Cancer screening and bone density on My health (US-25 AC8): one compact row per screening the engine's form
-/// shows for the record's age and sex (`recordScreeningForms`), the test recorded or a quiet "Add", and under it
-/// the plan's due line with the authority it follows. A row opens the screening's sheet (`ScreeningSheet`, held by
-/// MyDataView), where a new test is recorded and every answer goes through the engine's `applyFormEdit`. Cancer screening
-/// and bone density are a section each. Under My health's own heading, so no title of its own.
 struct ScreeningsSection: View {
     let data: MyData
     /// The plan's screening suggestions by group id (`HealthPage.screenings`).
     var grouped: [String: [Suggestion]] = [:]
-    /// Opens a screening's sheet, by its id.
+    /// Opens a screening's sheet by screening id.
     let show: (String) -> Void
 
     var body: some View {
@@ -38,11 +33,8 @@ struct ScreeningsSection: View {
     }
 }
 
-/// A screening's row: its name, the test recorded on one quiet line ("FIT test (annual) · Sep 2025 · Normal"),
-/// or "Add" when nothing is; the plan's due line beneath, calm, with its authority.
 private struct ScreeningRow: View {
     let record: ScreeningRecord
-    /// The record's one line (`ScreeningRecord.summary`); nil when nothing is recorded.
     let summary: String?
     let plan: Suggestion?
 

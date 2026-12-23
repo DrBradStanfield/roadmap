@@ -1,6 +1,3 @@
-// US-10 AC23: a save an unreadable Google Drive copy holds, while the record carries an erase the
-// readable copies lack, adds the held-erase words to the failed news as an optional field. Its
-// `kind` is what it was, so a build that does not read the field shows what it showed before.
 import { describe, expect, it } from 'vitest';
 import { StorageError } from '../../packages/health-core/src/adapter';
 import { eraseHeldWords, withHeld } from '../../packages/health-core/src/erase-held';
@@ -12,12 +9,13 @@ import { eventPayloads } from './contract-reader-answers';
 
 const paused = () => new StorageError('A copy of the record in Google Drive could not be read, so saving is paused.', undefined, undefined, undefined, undefined, 'refused');
 const news = (error: Error) => JSON.parse(failed(cloudFailure('google-drive', error), null));
-/** A copy a newer version wrote, at erase epoch `epoch`. */
 const newerCopy = async (epoch: number) => {
   const copy = await recordWith([], 'web');
   return JSON.stringify({ ...copy, schemaVersion: CURRENT_SCHEMA_VERSION + 1, meta: { ...copy.meta, eraseEpoch: epoch } });
 };
 
+// The phone's erase is missing from readable copies and an unreadable copy blocks saving.
+// Keep kind unchanged for builds that ignore the optional eraseHeldWords.
 describe('US-10 AC23 the failed news of a held erase', () => {
   it.each([
     ['too-new', withHeld(new SchemaTooNewError(9, 1), 'too-new'), 'too-new'],
@@ -47,7 +45,7 @@ describe('US-10 AC23 end to end through the phone engine', () => {
   it('the erase\'s own save, refused at the erase counter\'s cap, sends no held-erase words', async () => {
     const drive = withOtherCopy(new FakeDrive(), await newerCopy(MAX_COUNTER));
     drive.put(await recordWith(['2026-10-01'], 'web'));
-    const answer = drive.answer.bind(drive); // no chat history: this fake has one file, the record
+    const answer = drive.answer.bind(drive);
     drive.answer = (url, headers, body, method) => (new URL(url).searchParams.get('q')?.includes('chat-history.json')
       ? { status: 500, headers: {}, body: '' } : answer(url, headers, body, method));
     const { engine, state } = await phone(drive);

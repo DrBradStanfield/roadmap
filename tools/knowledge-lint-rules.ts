@@ -1,6 +1,3 @@
-/** The weekly knowledge lint's per-entry half, split out of knowledge-lint.ts (file-size ratchet, US-64 AC23): paths,
- * types, the corpus loader, the per-entry rules (markers, identifiers, links, Grokipedia, doses, products), the allow-list,
- * the fix queue and the run's result type. knowledge-lint.ts re-exports every name it exported before. */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,17 +22,18 @@ export type RuleId =
   | 'link-dead' | 'grokipedia' | 'dose-mismatch' | 'product-rise'
   | 'guide-shape' | 'topic-no-master' | 'master-front' | 'master-gate' | 'master-doi' | 'master-key-points' | 'master-stale' | 'source-stale' | 'master-places' | 'master-overlap'
   | 'entry-vs-algorithm' | 'reference-vs-reference';
-/** `view` (master-places only): the current-view hash the finding was raised against; a waiver covers that view only. */
+// For master-places, view is the current-view hash. A waiver covers only that view.
 export interface Finding { rule: RuleId; handle: string; pair?: [string, string]; item: string; detail?: string; view?: string }
+// An omitted item covers the whole pair or handle. Only a handle may omit the rule to cover all rules.
 export interface AllowEntry { rule?: string; handle?: string; pair?: [string, string]; item?: string; reason: string; date: string; who: string; view?: string }
 export interface Topic { topic: string; headings: string[]; handles: string[]; terms?: string[] }
 export interface LintState {
   version: 1; lastRun: string | null; cursor: number;
   algorithm: Record<string, string>;
   entries: Record<string, { hash: string; products: number }>;
-  /** Per comparison id: the last attempt and whether its answer was usable (knowledge-lint-compare.ts). */
+  /** Keyed by comparison id. */
   pairs?: Record<string, { last_attempted: string; status: 'done' | 'retry' | 'parked'; attempts?: number }>;
-  /** Per master: the current-view hash and each registered place's hash at `at` (writeMasterHashes, US-50 AC7). */
+  /** Per master: current-view hash and each registered place's hash at `at`. */
   masters?: Record<string, { hash: string; at: string; places: Record<string, string> }>;
 }
 export interface DueItem { handle: string; reasons: string[] }
@@ -58,28 +56,22 @@ export function loadCorpus(root: string): Entry[] {
     .map(m => entryFrom(m, readFileSync(join(root, dirOf(m.type), `${m.handle}.md`), 'utf8')));
 }
 
-/** Turndown escapes (`\[`, `1\.`) undone and whitespace collapsed: the AC2 comparison form. */
 export const unescapeMd = (s: string) => s.replace(/\\([\\`*_{}[\]()#+\-.!>~|])/g, '$1');
 export const normalise = (s: string) =>
   unescapeMd(s).replace(/[   ]/g, ' ').replace(/\s+/g, ' ').trim();
 
-// ---------------------------------------------------------------------------
-// Citation markers and reference lines
-// ---------------------------------------------------------------------------
-
 const REF_WORDS = String.raw`(?:references|reference\s+list|sources|bibliography|citations)`;
 const REF_HEADING = new RegExp(String.raw`^(#{1,6})\s*(?:\*\*)?\s*(?:\d+\\?\.\s*)?(?:\*\*)?\s*${REF_WORDS}\s*(?:\*\*)?\s*:?\s*$`, 'i');
-// A bold "Sources:" line lists food or raw-material sources in the references, so only headings count for it.
+// Bold "Sources:" lines list food or raw-material sources, so only headings count for "sources".
 const REF_LABEL = new RegExp(String.raw`^\s*(?:\*\*)?(?:references|reference\s+list|bibliography|citations)\s*:?\s*(?:\*\*)?\s*:?\s*$`, 'i');
 const REF_LINE = /^\s*(?:[-*]\s+)?(?:\*\*)?(?:\\?\[(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\\?\]|(\d{1,3})\\?\.)(?:\*\*)?(?:\s+|(?=\[))/;
-/** A list turndown collapsed onto one line: `…/)2\.  [https…` (or `…/)&nbsp;14.`) splits before the number. */
+// Splits reference lists that Turndown collapsed onto one line.
 const COLLAPSED = /(?<=\))\s*(?=\d{1,3}\\?\.\s*\[)/;
 
-/** Body text outside reference sections, and each reference line by number (continuation lines joined). */
 export function splitReferences(body: string): { text: string; refs: Map<number, string> } {
   const text: string[] = [];
   const refs = new Map<number, string>();
-  let level = -1; // -1 outside a reference section; 0 a label section that any heading ends
+  let level = -1; // -1 outside references; 0 a label section ended by any heading
   let last = 0;
   let fence = false;
   for (const line of body.split('\n').flatMap(l => l.split(COLLAPSED))) {
@@ -103,7 +95,6 @@ export function splitReferences(body: string): { text: string; refs: Map<number,
 
 const MARKER = /\\?\[(\d{1,3}(?:\s*[,–—-]\s*\d{1,3})*)\\?\](\((https?:)?)?/g;
 
-/** `[n]`, `\[n\]`, `[n,m]`, `[n-m]`; `[n](https://…)` cites inline and needs no reference line. */
 export function findMarkers(text: string): { nums: number[]; inline: boolean }[] {
   const out: { nums: number[]; inline: boolean }[] = [];
   for (const m of text.matchAll(MARKER)) {
@@ -133,16 +124,11 @@ export function ruleMarkers(e: Entry): Finding[] {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// DOI and PMID shape
-// ---------------------------------------------------------------------------
-
 // Crossref's pattern, widened by the brackets and # that older SICI DOIs carry (Wiley, BioOne).
 export const DOI_OK = /^10\.\d{4,9}\/[-._;()/:<>[\]#a-z0-9]+$/i;
 export const PMID_OK = /^[1-9]\d{0,7}$/;
 const trimPunct = (s: string) => s.replace(/[.,;:]+$/, '');
 const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
-/** A DOI ends at whitespace, a bracket, a query string or an unbalanced parenthesis. */
 const DOI_BODY = String.raw`10\.\d{1,9}\/(?:[^\s"[\]()?#]|\([^\s"[\]()]*\))+`;
 
 export function extractIdentifiers(md: string): { dois: string[]; pmids: string[] } {
@@ -158,7 +144,7 @@ export function extractIdentifiers(md: string): { dois: string[]; pmids: string[
 const LINK = /\[([^\][\s]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g;
 const linkKey = (s: string) => decode(s).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
 
-/** An id is compared only with a target of its own kind: a DOI linked to its PMC page is not a mismatch. */
+// A DOI linked to its PMC page is not a mismatch.
 const sameKind = (text: string, href: string) => /^10\./.test(text) ? /\/10\.\d/.test(href)
   : /^\d+$/.test(text) ? /pubmed/i.test(href) : href.toLowerCase().includes((text.match(/^[a-z]+/i)?.[0] ?? '\0').toLowerCase());
 
@@ -169,7 +155,6 @@ export function ruleIdentifiers(e: Entry): Finding[] {
   for (const d of dois) if (!DOI_OK.test(d)) items.set(d, 'doi-shape');
   for (const m of body.matchAll(/\bdoi:\s*(?!\[?10\.)([^\s)\]]+)/gi)) items.set(`doi: ${trimPunct(m[1])}`, 'doi-shape');
   for (const p of pmids) if (!PMID_OK.test(p)) items.set(p, 'pmid-shape');
-  // Any link whose text is a URL must point there; any whose text looks like an id (a digit, 5+ chars) must end the target.
   for (const m of body.matchAll(LINK)) {
     const [text, href] = [trimPunct(m[1]), m[2]];
     const isUrl = /^https?:\/\//i.test(text);
@@ -183,10 +168,8 @@ export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 export interface LinkId { kind: 'doi' | 'pmid'; id: string; handle: string }
 
 /**
- * HEAD each identifier once, up to `cap`. Only a 404 is dead, reported against
- * every entry citing it. `conclusive` lists `handle|id` for each citing entry
- * when the answer was a 2xx/3xx or a 404; a timeout, network error, 5xx or
- * other 4xx is unverified and never resolves a dead link.
+ * `conclusive` lists `handle|id` for statuses below 400 or equal to 404.
+ * Timeouts, network errors, 5xx and other 4xx stay unverified and never resolve a dead link.
  */
 export async function checkLinks(ids: LinkId[], opts: { fetchImpl: Fetch; delayMs: number; cap: number }) {
   const citing = new Map<string, Set<string>>();
@@ -210,16 +193,12 @@ export async function checkLinks(ids: LinkId[], opts: { fetchImpl: Fetch; delayM
   return { checked, unchecked: Math.max(0, unique.length - opts.cap), unverified, dead, conclusive };
 }
 
-// ---------------------------------------------------------------------------
-// Grokipedia
-// ---------------------------------------------------------------------------
-
 const SENTENCE_END = /(?<=[.!?](?:\\?\[[\d,\s–—-]+\\?\])*)\s+(?=[A-Z*_("'[\\])/;
 
 export function ruleGrokipedia(e: Entry) {
   const { text, refs } = splitReferences(e.body);
   const grok = new Set([...refs].filter(([, t]) => /grokipedia/i.test(t)).map(([n]) => n));
-  // Direct: `[n] Grokipedia. "Title." url`. Via: a study described "per" or "as reported by" Grokipedia.
+  // "via" means an indirect Grokipedia citation.
   const via = new Set([...grok].filter(n => !/grokipedia\.com|^\S+\s+grokipedia\b/i.test(refs.get(n)!)));
   const stats = { grokRefs: grok.size, grokVia: via.size, grokMentions: (e.body.match(/grokipedia/gi) ?? []).length, grokOnlyDirect: 0, grokOnlyAny: 0 };
   if (!stats.grokMentions) return { findings: [] as Finding[], stats };
@@ -234,11 +213,6 @@ export function ruleGrokipedia(e: Entry) {
   return { findings: [{ rule: 'grokipedia' as const, handle: e.handle, item: 'cites Grokipedia', detail }], stats };
 }
 
-// ---------------------------------------------------------------------------
-// Dose tokens (AC2): markers, years and PMIDs never count; 1 g equals 1,000 mg;
-// a range or pair ("5-10", "5 to 10", "110 and 170") gives two numbers that share the unit; turndown escapes undone first.
-// ---------------------------------------------------------------------------
-
 const NUM = String.raw`(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)`;
 const UNIT = String.raw`(mg\/dl|mmol\/mol|mmol\/l|nmol\/l|[µμu]mol\/l|ng\/ml|pmol\/l|g\/l|mm\s?hg|mg\/kg|kg|%|percent|mcg|[µμu]g|micrograms?|milligrams?|mg|grams?|g|iu|international units|millilit(?:er|re)s?|ml|cfu)`;
 const DOSE = new RegExp(String.raw`(?<![\w.,])${NUM}(?:\s*(?:-|–|—|to|and|or)\s*${NUM})?\s*(billion|million)?\s*${UNIT}(?![a-z])`, 'gi');
@@ -247,7 +221,7 @@ const UNIT_CANON: [RegExp, string, number][] = [
   [/^(iu|international units)$/, 'iu', 1], [/^mm\s?hg$/, 'mmhg', 1], [/^(%|percent)$/, '%', 1], [/^(ml|millilit(er|re)s?)$/, 'ml', 1], [/^[µμu]mol\/l$/, 'umol/l', 1],
 ];
 
-/** Canonical `unit:value` keys, each with the text it came from. */
+// Keys use unit:value. Both numbers in a range or pair share the unit.
 export function doseTokens(s: string): Map<string, string> {
   const out = new Map<string, string>();
   const clean = normalise(s).replace(/\[\d{1,3}(?:\s*[,–—-]\s*\d{1,3})*\]/g, ' ');
@@ -269,10 +243,6 @@ export function ruleDose(e: Entry): Finding[] {
     .map(([, item]) => ({ rule: 'dose-mismatch' as const, handle: e.handle, item }));
 }
 
-// ---------------------------------------------------------------------------
-// Product mentions (AC7: they never rise)
-// ---------------------------------------------------------------------------
-
 export const productMentions = (body: string) =>
   (body.match(/\bmicrovitamin\b\+?|\bsleep by dr\.? brad\b|\bomega-3 by dr\.? brad\b/gi) ?? []).length;
 
@@ -284,10 +254,6 @@ export function lintEntry(e: Entry, state: LintState | null) {
   if (base !== undefined && products > base) findings.push({ rule: 'product-rise', handle: e.handle, item: `${base} -> ${products}` });
   return { findings, stats: { ...grok.stats, products } };
 }
-
-// ---------------------------------------------------------------------------
-// Allow-list (deliberate divergences; Brad's, never the loop's)
-// ---------------------------------------------------------------------------
 
 export function validateAllowList(json: { entries?: unknown[] }): AllowEntry[] {
   const entries = (json.entries ?? []) as AllowEntry[];
@@ -306,19 +272,12 @@ export function validateAllowList(json: { entries?: unknown[] }): AllowEntry[] {
 const samePair = (a?: [string, string], b?: [string, string]) =>
   !!a && !!b && [...a].sort().join('\0') === [...b].sort().join('\0');
 
-/** The pair-level entries for a pair and rule (an entry with no item covers the whole pair). */
 export const pairAllowances = (rule: string, pair: [string, string], allow: AllowEntry[]) =>
   allow.filter(a => a.rule === rule && samePair(a.pair, pair));
 
 export const isAllowed = (f: Finding, allow: AllowEntry[]) => allow.some(a =>
   (f.rule !== 'master-places' || a.view === f.view) && (a.rule === undefined || a.rule === f.rule) && (a.handle ? a.handle === f.handle : samePair(a.pair, f.pair)) && (a.item === undefined || a.item === f.item));
 
-// ---------------------------------------------------------------------------
-// Fix queue: every knowledge-side finding, deterministic or model, fixed by a
-// build session under US-42's batch protocol. Never the algorithm side.
-// ---------------------------------------------------------------------------
-
-/** A deterministic finding as a queue item; the id hashes rule, handle and item, so it is stable across weeks. */
 export const queueItem = (f: Finding) => ({
   id: sha(`${f.rule}|${f.handle}|${f.pair ? `${[...f.pair].sort().join('+')}|` : ''}${f.item}`).slice(0, 12), rule: f.rule, side: 'knowledge' as const,
   handles: [f.handle], fix_handle: f.handle, item: f.item, ...(f.detail ? { detail: f.detail } : {}),
@@ -326,11 +285,6 @@ export const queueItem = (f: Finding) => ({
 
 type QueueItemKey = { rule?: string; kind?: string; handles: string[]; fix_handle: string; item?: string; quote_a?: string; quote_b?: string };
 
-/**
- * What a deterministic run covered: every rule over every entry, but a dead
- * link only if this run got a conclusive answer for that identifier on behalf
- * of that entry (so only for entries in this week's slice).
- */
 export const queueCovered = (r: Pick<LintResult, 'links'>) => {
   const conclusive = new Set(r.links?.conclusive ?? []);
   return (i: QueueItemKey) => !!i.rule && (i.rule !== 'link-dead' || conclusive.has(`${i.fix_handle}|${i.item}`));
@@ -338,13 +292,7 @@ export const queueCovered = (r: Pick<LintResult, 'links'>) => {
 
 type QueueCounts = { open: number; regressed: number; resolved: number };
 
-/**
- * Knowledge-side items join the queue once; a repeat refreshes last_seen and
- * detail. An item marked fixed or resolved that recurs becomes regressed. Every
- * item this run covered gets last_checked; an open or regressed one it covered
- * but did not see becomes resolved. A covered item whose evidence the run could
- * not see keeps its status and gets `unverified` (this run's date) instead.
- */
+// Queue only knowledge findings. Marking an unseen item covered can resolve it.
 export function appendFixQueue(file: string, items: { id: string; side: string; found?: string; detail?: string }[], date: string,
   covered: (item: QueueItemKey) => boolean | 'unverified' = () => false): { added: number; counts: QueueCounts } {
   const q = existsSync(file) ? readJson(file) : {
@@ -364,7 +312,7 @@ export function appendFixQueue(file: string, items: { id: string; side: string; 
   for (const i of q.items) {
     const c = covered(i);
     if (!c) continue;
-    // The pair was compared, but the excerpts sent no longer held the evidence: it stays as it was.
+    // Missing evidence leaves the status unchanged.
     if (c === 'unverified') { i.unverified = date; continue; }
     i.last_checked = date;
     delete i.unverified;

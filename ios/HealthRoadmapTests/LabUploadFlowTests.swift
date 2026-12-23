@@ -1,14 +1,10 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC8b, AC8c: the upload sheet's one named state, moved only by `transition`. Every
-/// event, from every step, and the steps it leaves alone. Files, Photos and Scan all take the
-/// shared upload's one page; its own phases are the engine's.
 @MainActor
 final class LabUploadFlowTests: XCTestCase {
     typealias Step = LabUploadFlow.Step
 
-    /// A step in words, so the table can compare steps that hold a session.
     private static func words(_ step: Step, _ session: UploadSession) -> String {
         switch step {
         case .choose: "choose"

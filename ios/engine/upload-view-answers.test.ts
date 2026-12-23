@@ -1,7 +1,3 @@
-// US-25 AC59: uploadViewJson's typed answer. The optional door's declared type (contract-upload-view.ts)
-// reads what the engine sends in every phase, the bridge id stays, and the generated Swift and Kotlin
-// readers carry it. The engine's answers, captured here, are the table UploadViewAnswersTests.swift
-// decodes: `WRITE_UPLOAD_VIEWS=1 npx vitest run ios/engine/upload-view-answers.test.ts` rewrites it.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,7 +10,6 @@ const NOW = '2026-10-21T08:00:00.000Z';
 const TABLE = join(__dirname, '__fixtures__/upload-view-answers.json');
 const read = (path: string) => readFileSync(join(__dirname, path), 'utf8');
 
-// Synthetic files, as bridge.test.ts's frozen upload answers: one of each kind of section and row.
 const v = (metric: string, x: number, confidence = 'high', more = {}) => ({ metric, valueSI: x, displayValue: x, displayUnit: 'mmol/L', displaySystem: 'si', confidence, ...more });
 const lab = (reportDate: string | null, values: unknown[], more = {}) => ({ classification: 'lab_report', reportDate, values, additionalValues: [], unrecognized: [], document: null, ...more });
 const letter = { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: { classification: 'clinic_letter', title: 'Letter', documentDate: '2026-01-01', contentMarkdown: 'x', metadata: {} } };
@@ -29,7 +24,6 @@ const files = [
 ];
 const pick = { platform: 'phone', run: 1, started: NOW, firstRead: NOW, files };
 const settled = files.filter((file) => file.id !== 'go');
-/** One state per phase the view draws, the web-only undated-previous section included in `open`. */
 const STATES: Record<string, unknown> = {
   choosing: { phase: 'choosing', platform: 'phone', run: 0 },
   consent: { ...pick, phase: 'consent', files: [f('lab', { s: 'waiting' })] },
@@ -47,11 +41,10 @@ describe('US-25 AC59: uploadViewJson answers a typed UploadView, the bridge id u
     const listed = ['undated', 'unsure', 'failed', 'notSaved'];
     for (const [phase, answer] of Object.entries(answers)) {
       expect(answer.phase, phase).toBe(phase);
-      // A kind the open union does not list reads as unknown in the apps; Zod's union is closed, so it is set aside here.
+      // Zod's union is closed. Swift reads unlisted kinds as unknown.
       const sections = (answer.sections as Array<{ kind: string }>).filter((s) => listed.includes(s.kind));
       expect(() => UPLOAD_VIEW.parse({ ...answer, sections }), phase).not.toThrow();
     }
-    // The one kind the phone does not draw is in a real answer, so the Swift test reads it as unknown.
     expect((answers.open.sections as Array<{ kind: string }>).map((s) => s.kind).filter((kind) => !listed.includes(kind))).toEqual(['undatedPrevious']);
   });
 
@@ -77,18 +70,14 @@ describe('US-25 AC59: uploadViewJson answers a typed UploadView, the bridge id u
     expect(doors).toContain('static func readUploadViewJson(_ text: String) throws -> UploadView {\n        try JSONDecoder().decode(UploadView.self, from: Data(text.utf8))');
     const contract = engineContractSwift();
     const answers = engineOptionalAnswersSwift();
-    // The optional door's types are in their own file; the contract's file names none of them.
     expect(contract).not.toContain('UploadView');
     expect(answers).toContain('struct UploadView: Codable, Equatable, Hashable, Sendable {');
-    // Reached only through UploadView's sections, it is still read (Codable), and open.
     expect(answers).toContain('enum UploadViewSection: Codable, Equatable, Hashable, Sendable {');
     expect(answers).toContain('    case unknown(String)');
     expect(answers).toContain('        case let tag:\n            self = .unknown(tag)');
     expect(answers).toContain('        case .unknown(let tag):\n            try json.encode(tag, forKey: .kind)');
-    // A closed union still refuses a case it does not list; one holding opaque JSON is not Hashable.
     expect(contract).toContain('debugDescription: "EngineFailure: no case \\(tag)")');
     expect(contract).toContain('enum EngineEdit: Encodable, Equatable, Sendable {');
-    // Every field an older engine may leave out is optional, so its absence reads as nil.
     expect(answers).toContain('    let progress: UploadViewProgress?\n    let summary: String\n');
     expect(answers).toContain('    case undated(fileId: String, title: String, label: String, name: String, choose: String? = nil, chosen: String? = nil)');
   });

@@ -2,17 +2,10 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-04 AC8, AC11: the phone's move of a blood test (`MoveTestFlow`, a hand port) answers every case
-/// of the table made from the web's reference, health-core move-test-flow.ts `transition`
-/// (packages/health-core/src/__fixtures__/move-test-flow-cases.json, made by move-test-flow-cases.test.ts
-/// and copied here by ios/scripts/build-engine.mjs). An unknown state, event or outcome name fails, and so
-/// do a case count and a table hash other than the ones this port was checked against.
 final class MoveTestFlowTableTests: XCTestCase {
     private typealias Row = [String: Any]
-    /// Cases this port was checked against; a table with more or fewer fails.
     private let portedCases = 30
-    /// SHA-256 of the table file's bytes this port was checked against. After a regenerated table,
-    /// check the port against each changed case, then update this pin.
+    /// Check the port against each changed case before updating this pin.
     static let tableSHA256 = "d2f8f64590d65f9a00bd4afd061b7263e72f1f0df62b75031d419f3f048f321f"
 
     private enum Unknown: Error { case name(String) }
@@ -76,7 +69,7 @@ final class MoveTestFlowTableTests: XCTestCase {
             let outcome = try XCTUnwrap(row["outcome"] as? Row, "outcome")
             switch outcome["status"] as? String {
             case "ok": return .landed(opened: opened, .ok)
-            // The table's outcome carries no words; no state keeps them.
+            // The table's outcome carries no words. No state keeps them.
             case "changed": return .landed(opened: opened, .changed(message: ""))
             default:
                 guard let failure = try failure(outcome) else { throw Unknown.name("outcome") }

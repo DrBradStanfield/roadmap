@@ -1,17 +1,10 @@
 import SwiftUI
 
-/// The app's mark: a white road with green lane dashes winding up from the bottom edge to a
-/// red heart with a white outline, on a green gradient. Our own drawing, the original icon
-/// ported from the deleted `make-icon.py` (Brad 2026-10-25). No SF Symbols, traced or not:
-/// Apple's licence forbids them in app icons and logos (US-25 AC10). The welcome screen shows
-/// it in a circle, the road running off the circle's bottom edge; `ios/scripts/make-icon.swift`
-/// compiles this file and renders it full-bleed as the app icon, so the two never drift.
-///
-/// Coordinates are in a 100 × 100 design square (the welcome circle's points).
+/// No SF Symbols, traced or not: Apple's licence forbids them in app icons and logos.
+/// `ios/scripts/make-icon.swift` compiles this file and renders it full-bleed as the app icon.
 struct LogoMark: View {
-    /// The app icon: a square filled to the edge.
     var fullBleed = false
-    /// Changing it bounces the heart once (callers gate it on Reduce Motion).
+    /// Callers gate the bounce on Reduce Motion.
     var bounce = false
 
     static let gradient = LinearGradient(
@@ -51,17 +44,13 @@ struct LogoMark: View {
     }
 }
 
-/// A path drawn in the 100 × 100 design square, scaled onto `rect`.
+/// Coordinates are in a 100 × 100 design square (the welcome circle's points).
 private func fitted(_ path: Path, to rect: CGRect) -> Path {
     path.applying(CGAffineTransform(a: rect.width / 100, b: 0, c: 0, d: rect.height / 100, tx: rect.minX, ty: rect.minY))
 }
 
-/// The road: one cubic curve from below the bottom edge up toward the heart, swept by a
-/// circle that shrinks from `r0` to `r1`, so it narrows with distance. The lane dashes are
-/// short spans of the same curve with a thin circle. Each is built once.
 struct LogoRoad: Shape {
     static let road = sweep([0...1], r0: 15, r1: 2.8)
-    /// Five dashes and a gap at a time, stopping short of the heart.
     /// Typed in steps: as one expression, Xcode 26.5's type-checker gave up on it.
     static let dashes: Path = {
         let lanes: [ClosedRange<CGFloat>] = (0..<5).map { (i: Int) -> ClosedRange<CGFloat> in
@@ -76,7 +65,6 @@ struct LogoRoad: Shape {
 
     func path(in rect: CGRect) -> Path { fitted(drawn, to: rect) }
 
-    /// The stretches `spans` of the curve, swept by the shrinking circle.
     private static func sweep(_ spans: [ClosedRange<CGFloat>], r0: CGFloat, r1: CGFloat) -> Path {
         let c: [CGPoint] = [CGPoint(x: 38, y: 105), CGPoint(x: 95, y: 78), CGPoint(x: 8, y: 52), CGPoint(x: 60, y: 39)]
         func point(_ t: CGFloat) -> CGPoint {
@@ -92,7 +80,6 @@ struct LogoRoad: Shape {
         let dr = r1 - r0
         var road = Path()
         for span in spans {
-            // The swept circles' envelope: where each circle touches the next one.
             var left: [CGPoint] = [], right: [CGPoint] = []
             let steps = max(4, Int((span.upperBound - span.lowerBound) * 200))
             for i in 0...steps {
@@ -106,7 +93,6 @@ struct LogoRoad: Shape {
             var piece = Path()
             piece.addLines(left + right.reversed())
             piece.closeSubpath()
-            // Round ends: the first and last circles.
             for t in [span.lowerBound, span.upperBound] {
                 let o = point(t), r = r0 + (r1 - r0) * t
                 piece = piece.union(Path(ellipseIn: CGRect(x: o.x - r, y: o.y - r, width: 2 * r, height: 2 * r)))
@@ -117,8 +103,6 @@ struct LogoRoad: Shape {
     }
 }
 
-/// The classic heart curve: its white outline, and the shadow and red heart drawn with it.
-/// Each is built once.
 struct LogoHeart: Shape {
     static let centre = UnitPoint(x: 0.6, y: 0.24)
     static let outline = heart(y: 22, width: 30)
@@ -128,7 +112,6 @@ struct LogoHeart: Shape {
 
     func path(in rect: CGRect) -> Path { fitted(drawn, to: rect) }
 
-    /// The heart `width` wide, centred at (60, `y`).
     private static func heart(y: CGFloat, width: CGFloat) -> Path {
         let w = width / 32
         var path = Path()

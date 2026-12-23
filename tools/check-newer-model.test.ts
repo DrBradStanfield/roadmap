@@ -1,11 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-// The pin module may land after this tool; the pure function never reads it.
 vi.mock('../packages/health-core/src/models', () => ({ CHAT_MODEL: 'claude-sonnet-5' }));
 import { main, newerSonnets, qualificationLines } from './check-newer-model';
 
-// The catalogue as listed on 2026-09-29 (claude_business docs/roadmap-chat/chat-audit-2026-09-29.md §4.3),
-// plus Opus and Haiku ids that must never count as a newer Sonnet.
 const CATALOGUE = [
   { id: 'claude-opus-5-5', created_at: '2026-09-28T00:00:00Z' },
   { id: 'claude-sonnet-5-5', created_at: '2026-09-28T00:00:00Z' },
@@ -37,9 +34,6 @@ describe('newerSonnets (audit §4.3: the pin moves only by a qualified PR)', () 
   });
 });
 
-// US-15 AC18: exit 0 = nothing newer, 10 = a newer Sonnet (qualify it), 1 = a
-// named gap; the printed commands qualify the answer hop only, and the router
-// and classifier lines are marked for a change to those pins.
 describe('check-newer-model (US-15 AC18)', () => {
   const REAL_FETCH = global.fetch;
   afterEach(() => { global.fetch = REAL_FETCH; vi.unstubAllEnvs(); vi.resetAllMocks(); vi.restoreAllMocks(); });

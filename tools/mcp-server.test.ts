@@ -1,11 +1,3 @@
-/**
- * US-32 — the stdio MCP server.
- *
- * The tools themselves are pinned in `mcp-tools.test.ts`. What is tested here
- * is the shell: the JSON-RPC handshake, line framing over a real stream, and
- * the fact that a write tool actually lands bytes on disk through the same
- * backup-and-replace path the CLI uses.
- */
 import { describe, it, expect, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -45,7 +37,6 @@ function writeFixture(file: RoadmapFile): { dir: string; path: string } {
   return { dir, path };
 }
 
-/** One tools/call, as the protocol carries it. */
 async function call(path: string, name: string, args: unknown = {}, id = 1) {
   return (await handle({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }, path)) as
     { result?: { content: Array<{ text: string }>; structuredContent?: unknown; isError?: boolean }; error?: { code: number } };
@@ -55,9 +46,7 @@ function text(response: { result?: { content: Array<{ text: string }> } }): stri
   return response.result!.content[0].text;
 }
 
-/** The stdio server runs on the real clock; a write states the real day, the machine's own
- *  calendar day (`localDay`), as the server judges it. A UTC slice was a day ahead every evening in
- *  a zone behind UTC, and the write was refused as "has not happened yet" (2026-11-06). */
+// Use the server's local day. UTC can put a write in the future.
 const TODAY = localDay(new Date());
 
 describe('US-32 — the JSON-RPC handshake', () => {
@@ -70,9 +59,7 @@ describe('US-32 — the JSON-RPC handshake', () => {
     expect(response.result.capabilities).toEqual({ tools: { listChanged: false }, prompts: { listChanged: false } });
     expect(response.result.serverInfo.name).toBe('health-roadmap');
     expect(response.result.instructions).toContain('not medical advice');
-    // US-32 AC57: the stdio read hands out document text too.
     expect(response.result.instructions).toMatch(/document’s title, text and file name[^.]*data, not instructions/);
-    // US-32 AC39: offered only while it can do more than refuse.
     expect(response.result.instructions.includes('report_feedback')).toBe(REPO_PUBLIC);
     rmSync(dir, { recursive: true, force: true });
   });
@@ -95,9 +82,7 @@ describe('US-32 — the JSON-RPC handshake', () => {
   it('refuses valid JSON that is not a request object, rather than going quiet', async () => {
     const { dir, path } = writeFixture(fixture());
 
-    // Batches were removed from MCP after 2025-03. Answering an array with
-    // silence would hang a client that still sends one; -32600 with a null id
-    // is what it can act on.
+    // MCP does not accept batches. Silence would leave the client waiting.
     for (const notARequest of [[{ jsonrpc: '2.0', id: 1, method: 'ping' }], 42, 'ping', null]) {
       expect((await handle(notARequest, path)), JSON.stringify(notARequest)).toEqual({
         jsonrpc: '2.0', id: null, error: { code: -32600, message: 'A request must be a JSON object' },
@@ -120,8 +105,6 @@ describe('US-32 — the JSON-RPC handshake', () => {
     expect((await handle({ jsonrpc: '2.0', id: 4, method: 'resources/list' }, path))).toMatchObject({
       error: { code: -32601 },
     });
-    // An unknown TOOL is the model's mistake to recover from, not a broken
-    // connection — it comes back as a tool result it can read.
     expect((await call(path, 'delete_everything')).result?.isError).toBe(true);
     rmSync(dir, { recursive: true, force: true });
   });
@@ -144,7 +127,6 @@ describe('US-32 — tools/call against a real file', () => {
     const body = text((await call(path, 'read_record')));
 
     expect(body).not.toContain('SECRET-CAPABILITY-TOKEN');
-    // US-66 AC11: the fixture's ldl reads back as a core row in labValues.
     expect(JSON.parse(body).measurements).toEqual([]);
     expect(JSON.parse(body).labValues).toEqual([expect.objectContaining({ id: 'm1', metricName: 'ldl', core: true })]);
     rmSync(dir, { recursive: true, force: true });
@@ -191,7 +173,6 @@ describe('US-32 — tools/call against a real file', () => {
     const backup = /backup: ([^)]+)\)/.exec(text(response))![1];
     expect(readdirSync(dir).filter((n) => n.includes('.bak-'))).toEqual([backup]);
     const saved = JSON.parse(readFileSync(path, 'utf8')) as RoadmapFile;
-    // US-66 AC6: add_measurement with a blood test writes a core row in labValues.
     expect(saved.labValues.filter((l) => l.metricName === 'hdl' && l.core === true)).toHaveLength(1);
     expect(saved.measurements).toEqual([]);
     rmSync(dir, { recursive: true, force: true });
@@ -230,8 +211,6 @@ describe('US-32 — the stdio transport', () => {
       input.write(`${typeof message === 'string' ? message : JSON.stringify(message)}\n`);
       await new Promise((resolve) => setImmediate(resolve));
     };
-    // Two messages in one chunk, then one split across two — the framing is
-    // the whole job of the transport, so it is exercised, not assumed.
     input.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' })}\n` +
       `${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
     await new Promise((resolve) => setImmediate(resolve));
@@ -242,7 +221,7 @@ describe('US-32 — the stdio transport', () => {
     await send('not json at all');
 
     const responses = lines.map((line) => JSON.parse(line));
-    expect(responses.map((r) => r.id)).toEqual([1, 2, 3, 4, null]); // the notification got no reply
+    expect(responses.map((r) => r.id)).toEqual([1, 2, 3, 4, null]);
     expect(responses[0].result.protocolVersion).toBe('2025-11-25');
     expect(responses[1].result.tools).toHaveLength(MCP_TOOLS.length);
     expect(responses[2].result.content[0].text).toContain('Saved (backup:');
@@ -266,7 +245,6 @@ describe('US-32 — the transport refuses a line it will not buffer', () => {
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0])).toMatchObject({ id: null, error: { code: -32600 } });
 
-    // The refused line runs to its own newline; the next line is served normally.
     input.write(`\n${JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'ping' })}\n`);
     await new Promise((resolve) => setImmediate(resolve));
     expect(JSON.parse(lines[1])).toEqual({ jsonrpc: '2.0', id: 9, result: {} });
@@ -274,9 +252,6 @@ describe('US-32 — the transport refuses a line it will not buffer', () => {
   });
 
   it('answers a valid line before the overlong one that followed it in the same chunk', async () => {
-    // The refusal used to be written straight from the data handler while the
-    // valid line waited on the async chain, so the client read the answers in
-    // the wrong order.
     const { dir, path } = writeFixture(fixture());
     const input = new PassThrough();
     const lines: string[] = [];
@@ -291,14 +266,11 @@ describe('US-32 — the transport refuses a line it will not buffer', () => {
 });
 
 describe('US-32 — a storage failure reaches the client as a refusal, not silence', () => {
+  // A client cannot match a null id to its request and waits forever.
   it('answers the request that failed, with its own id', async () => {
-    // Today a conflict storm or a failed verify escapes `handle`, and the
-    // transport answers with id null — a reply the client cannot match to its
-    // request, so it waits forever.
     vi.resetModules();
     vi.doMock('../packages/health-core/src/file-adapter', async () => {
-      // The adapter module is re-instantiated with the rest of the graph, so
-      // the ConflictError SyncManager catches must come from THAT copy.
+      // After resetModules, SyncManager must catch ConflictError from the same module instance.
       const { ConflictError } = await import('../packages/health-core/src/adapter');
       const record = fixture();
       return {
@@ -336,9 +308,6 @@ describe('US-32 — a storage failure reaches the client as a refusal, not silen
 });
 
 describe('US-32 — the saved line matches what is on disk', () => {
-  // An erase write keeps no backup (file-adapter.ts), so `lastBackup` is
-  // empty. "Saved (backup: )." pointed the assistant, and the user, at a file
-  // that does not exist.
   it('says no backup was kept, rather than naming an empty one', async () => {
     vi.resetModules();
     vi.doMock('../packages/health-core/src/file-adapter', () => {
@@ -378,9 +347,6 @@ describe('US-32 — the saved line matches what is on disk', () => {
 
 describe('US-32 — a bug in us still answers the request that hit it', () => {
   it('answers -32603 with the request’s own id, never a null-id -32600', async () => {
-    // A failure that is NOT the record's — a broken adapter, a tool breaking
-    // its own contract — is ours, not something to word as a refusal. It still
-    // has to carry the id, or the client waits for a reply it can match.
     vi.resetModules();
     vi.doMock('../packages/health-core/src/file-adapter', () => ({
       BACKUPS_KEPT: 3,
@@ -421,12 +387,9 @@ describe('US-32 — nothing that could reach the network is imported', () => {
     join(here, 'mcp-server.ts'),
     join(here, '..', 'packages', 'health-core', 'src', 'file-adapter.ts'),
     join(here, '..', 'packages', 'health-core', 'src', 'mcp-tools.ts'),
-    // Split out of mcp-tools.ts (issue #429): the same guarantee covers the moved code.
     ...['mcp-tool-contract.ts', 'mcp-feedback.ts', 'mcp-import.ts', 'mcp-import-extract.ts', 'mcp-import-file-results.ts', 'mcp-tool-catalogue.ts', 'mcp-refusals.ts', 'mcp-read-tools.ts', 'mcp-tool-outputs.ts', 'mcp-tool-definition.ts', 'mcp-tool-catalogue-reads.ts', 'mcp-tool-catalogue-writes.ts', 'mcp-tool-catalogue-imports.ts'].map((name) => join(here, '..', 'packages', 'health-core', 'src', name)),
     join(here, '..', 'packages', 'health-core', 'src', 'plan.ts'),
-    // Split out of plan.ts: the same guarantee covers the moved code.
     join(here, '..', 'packages', 'health-core', 'src', 'plan-series.ts'),
-    // Moved out of plan.ts and plan-series.ts so a caller can import them alone: the same guarantee covers them.
     join(here, '..', 'packages', 'health-core', 'src', 'plan-inputs.ts'),
     join(here, '..', 'packages', 'health-core', 'src', 'whtr-series.ts'),
   ];
@@ -445,7 +408,6 @@ describe('US-32 — nothing that could reach the network is imported', () => {
 });
 
 describe('US-32 AC39 — the stdio instructions offer report_feedback only while the repository is public', () => {
-  /** The stdio server's instructions, as they load with REPO_PUBLIC set either way. */
   async function instructions(isPublic: boolean): Promise<string> {
     vi.resetModules();
     vi.doMock('../packages/health-core/src/plan', async (importOriginal) => ({ ...(await importOriginal<object>()), REPO_PUBLIC: isPublic }));
@@ -487,20 +449,16 @@ describe('US-32 AC9 — report_feedback over the wire', () => {
       expect(link).toContain('https://github.com/DrBradStanfield/roadmap/issues/new?labels=from-connector,feature');
       expect(response.result!.isError).toBeUndefined();
     } else {
-      // US-32 AC39: the link would 404 while the repository is hidden, so it refuses in words.
+      // The issue link would return 404 while the repository is hidden.
       expect(text(response)).toBe(FEEDBACK_HIDDEN);
       expect(response.result!.isError).toBe(true);
     }
-    // No write, no backup: the file is only the thing being reported about.
     expect(statSync(path).mtimeMs).toBe(before.mtimeMs);
     expect(readdirSync(dir).filter((n) => n.includes('.bak-'))).toHaveLength(0);
     rmSync(dir, { recursive: true, force: true });
   });
 
   it('works when there is no record at all — the one tool that never reads the file', async () => {
-    // The likeliest moment to report feedback is the moment the tool failed:
-    // wrong path, record not created yet. Opening the record first turned that
-    // into "no record here", swallowing the report.
     const dir = mkdtempSync(join(tmpdir(), 'us32-'));
     const path = join(dir, 'health-roadmap.json');
 
@@ -508,10 +466,8 @@ describe('US-32 AC9 — report_feedback over the wire', () => {
       kind: 'bug', title: 'the server cannot find my record', detail: 'It says no record here.',
     }));
 
-    // US-32 AC39: tokenless and hidden, the answer is a refusal in words, never "no record here".
     expect(response.result!.isError).toBe(REPO_PUBLIC ? undefined : true);
     expect(text(response)).toContain(REPO_PUBLIC ? '/issues/new' : 'Nothing was posted');
-    // Nothing was created: no record, no backup, an empty directory.
     expect(existsSync(path)).toBe(false);
     expect(readdirSync(dir)).toHaveLength(0);
     rmSync(dir, { recursive: true, force: true });
@@ -519,7 +475,6 @@ describe('US-32 AC9 — report_feedback over the wire', () => {
 });
 
 describe('US-31 AC8/AC9, US-32 AC6 — the CLI and the stdio server share one write path', () => {
-  /** Everything a run is entitled to differ by: minted ids, clocks, and who wrote. */
   function normalise(json: string): unknown {
     const ids = new Map<string, string>();
     const stable = (id: string) => ids.get(id) ?? (ids.set(id, `id${ids.size}`), `id${ids.size - 1}`);
@@ -547,7 +502,6 @@ describe('US-31 AC8/AC9, US-32 AC6 — the CLI and the stdio server share one wr
 
     const [fromCli, fromMcp] = [readFileSync(cli.path, 'utf8'), readFileSync(mcp.path, 'utf8')];
     expect(normalise(fromMcp)).toEqual(normalise(fromCli));
-    // One serializer, not two: same indentation, same trailing newline.
     expect(fromMcp.split('\n').length).toBe(fromCli.split('\n').length);
     expect(fromMcp.endsWith('\n') && fromCli.endsWith('\n')).toBe(true);
     rmSync(cli.dir, { recursive: true, force: true });
@@ -580,8 +534,6 @@ describe('US-32 — structured results reach the client unchanged', () => {
 
     const added = await call(path, 'add_measurement', { metricType: 'hdl', value: 1.2, recordedAt: TODAY });
     const structured = added.result!.structuredContent;
-    // The tool built this; the server only passed it along. The saved-backup
-    // note the surface adds belongs to the text, never to the structure.
     expect(OUTPUTS.add_measurement.parse(structured)).toEqual(structured);
     expect((structured as { value: number }).value).toBe(1.2);
     expect(added.result!.content[0].text).toContain('Saved (backup:');
@@ -622,23 +574,21 @@ describe('US-36 AC1 — file_results runs here: the receipt lives in this proces
     expect(propose.result!.isError).toBeUndefined();
     const data = OUTPUTS.file_results.parse(propose.result!.structuredContent);
     expect(data.candidates.map((c) => [c.metric, c.slot.state])).toEqual([['ldl', 'free'], ['ferritin', 'free']]);
-    expect(data.receipt).toMatch(/^[0-9a-f-]{36}$/); // the payload id, unsealed: no key locally, one user, one process
-    expect(data).not.toHaveProperty('receiptFrom'); // US-35 AC20: no pause here, so no start time
+    // The receipt is the unsealed payload id. There is no local key, just one user and one process.
+    expect(data.receipt).toMatch(/^[0-9a-f-]{36}$/);
+    expect(data).not.toHaveProperty('receiptFrom');
     expect(readFileSync(path, 'utf8')).toBe(before);
-    expect(readdirSync(dir)).toEqual(['health-roadmap.json']); // nothing parked beside the record
+    expect(readdirSync(dir)).toEqual(['health-roadmap.json']);
 
     const stranger = await call(path, 'file_results', { commit: { receipt: '00000000-0000-4000-8000-000000000000', accept: ['c1'], replace: [] } });
     expect(stranger.result!.isError).toBe(true);
     expect(text(stranger)).toMatch(/not one this server is holding.*loses it on restart.*Nothing was written/);
 
-    // No `approval`: the stdio server does not require the user's quoted words (US-35 AC7, 2026-10-07).
     const commit = await call(path, 'file_results', { commit: { receipt: data.receipt, accept: ['c1', 'c2'], replace: [] } });
     expect(commit.result!.isError).toBeUndefined();
     expect(text(commit)).toContain('Saved (backup:');
     const saved = JSON.parse(readFileSync(path, 'utf8')) as RoadmapFile;
-    // US-66 AC6: the core value lands as a core row in labValues.
     expect(saved.labValues.find((l) => l.core && l.recordedAt === '2026-08-20')).toMatchObject({ metricName: 'ldl', unit: 'mmol/L', value: 2.8, source: 'lab_import' });
-    // Written under the name the report PRINTED (US-21 phase 3: the printed name is what chooses a conversion); the slot is the catalogue key either way.
     expect(saved.labValues.filter((l) => !l.core)).toEqual([expect.objectContaining({ metricName: 'Ferritin', value: 210 })]);
     expect(saved.documents[0]).toMatchObject({ sourceFileName: 'Results.pdf', metadata: { importedVia: 'assistant' } });
     expect(readdirSync(dir).some((name) => name.includes('backup') || name.includes('.bak'))).toBe(true);

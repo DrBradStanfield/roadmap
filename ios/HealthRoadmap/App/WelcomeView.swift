@@ -1,38 +1,27 @@
 import AuthenticationServices
 import SwiftUI
 
-/// The first screen a new user sees, once (US-25 AC8): what the app does, where
-/// their data lives, and that it is education, not medical advice (App Review
-/// 1.4.1). Both ways on sit under that line, so nobody misses it. "I already use
-/// Health Roadmap" connects the cloud the website uses, so a web user's record
-/// comes in instead of being typed again (US-54 AC2).
+/// Education disclaimer stays above both buttons (App Review 1.4.1).
 struct WelcomeView: View {
     let sync: CloudSync?
     let start: () -> Void
-    /// A cloud connected from the welcome screen.
     var connected: () -> Void = {}
-    /// The engine's starting units, for the story's first scene (lead M16).
     var regionUnits: @MainActor () async -> String? = { nil }
     @State private var shown = false
-    /// The cloud sheet and the connect error it holds: held here, since its row can hide
-    /// mid-sign-in (US-25 AC11j). Changed only through `send` (WelcomeConnect.transition).
+    /// Keep the sheet and connect error here since the row can hide mid-sign-in.
     @State private var cloudSheet = WelcomeConnect.Sheet.closed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The switch rows' sign-in, read here: this view stays while the sheet drops them (US-25 AC11n).
+    /// Read sign-in here because this view stays while the sheet drops the switch rows.
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
-    /// The size the story's scenes need (WelcomeStory.needs), and the width they get. Unknown
-    /// until measured, so the first frame shows the words, never a cut story.
+    /// Unknown until measured so the first frame shows the words, never a cut story.
     @State private var storyNeeds = CGSize(width: CGFloat.infinity, height: .infinity)
     @State private var width = CGFloat.zero
 
-    /// The story shows only where every scene fits its card whole; elsewhere (larger text, a
-    /// narrow phone) its words scroll above the buttons, which stay on screen (US-54 AC8b).
     private var showsStory: Bool {
         storyNeeds.width <= width && storyNeeds.height <= WelcomeStory.height
     }
 
-    /// Read from the cloud each time, never kept here (US-54 AC2b).
     private var phase: WelcomeConnect.Phase {
         guard let sync else { return .choosing }
         return WelcomeConnect.phase(provider: sync.provider, status: sync.status, recordOpen: sync.recordOpen)
@@ -44,7 +33,6 @@ struct WelcomeView: View {
                 Spacer(minLength: 12)
                 heading
                 Spacer(minLength: 16)
-                // What the app does and where the data lives, told as a story (Brad 2026-10-23).
                 WelcomeStory(regionUnits: regionUnits)
                     .opacity(shown ? 1 : 0)
                     .offset(y: shown || reduceMotion ? 0 : 20)
@@ -111,13 +99,11 @@ struct WelcomeView: View {
             .multilineTextAlignment(.center)
     }
 
-    /// The app icon's mark: a road that ends at a heart.
     private var hero: some View {
         LogoMark(bounce: shown && !reduceMotion)
             .accessibilityHidden(true)
     }
 
-    /// Where the website keeps the record: Sync's own connect buttons (US-25 AC11).
     private func cloudChooser(_ sync: CloudSync) -> some View {
         NavigationStack {
             List {
@@ -125,7 +111,7 @@ struct WelcomeView: View {
                 if WelcomeConnect.showsConnect(phase) {
                     Section {
                         ForEach(CloudProvider.allCases) { provider in
-                            // The phase change goes on, once; the button's own callback does not.
+                            // Only the phase change should advance the flow. Leave the button callback empty.
                             ConnectCloudButton(sync: sync, provider: provider, message: connectMessage, connected: {}) {
                                 Label("Connect \(provider.label)", systemImage: provider == .dropbox ? "shippingbox" : "externaldrive")
                             }
@@ -167,7 +153,6 @@ struct WelcomeView: View {
         .partSheetDetents([.medium])
     }
 
-    /// A spinner row and what it waits on.
     private func busy(_ words: LocalizedStringKey) -> some View {
         Section {
             HStack {
@@ -179,12 +164,10 @@ struct WelcomeView: View {
         }
     }
 
-    /// "Get started" with a cloud connected waits on its record, so the questions never
-    /// run on the empty phone record, whose answers would later win the merge (review
-    /// R4). Every tap that can show the spinner starts an open (WelcomeConnect).
+    /// Wait for the connected cloud's record before asking questions.
+    /// Answers on the empty phone record would later win the merge.
     private func apply(_ event: WelcomeConnect.Event) { send(.flow(event)) }
 
-    /// Takes the next sheet state, then runs the work it names.
     private func send(_ event: WelcomeConnect.SheetEvent) {
         let next = WelcomeConnect.transition(cloudSheet, event, phase: phase)
         cloudSheet = next.sheet
@@ -196,12 +179,11 @@ struct WelcomeView: View {
         }
     }
 
-    /// The connect rows' error, read from and written to the sheet state.
     private var connectMessage: Binding<String?> {
         Binding(get: { cloudSheet.message }, set: { send(.message($0)) })
     }
 
-    /// CloudSync's open is single-flight: one already running is joined.
+    /// An open already running is joined.
     private func openRecord() {
         guard let sync else { return }
         Task { await sync.foreground() }

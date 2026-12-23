@@ -2,9 +2,7 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// S65 (US-25 AC16d): a sheet opened with `closeAsksOffer` runs RootView's `sheetClosed` once it
-/// has closed, never while it opens, and passes its offer choice. Hosted in a real window, so the
-/// close is SwiftUI's own onDismiss.
+/// Hosted in a real window so the close is SwiftUI's own onDismiss.
 @MainActor
 final class SheetClosedTests: XCTestCase {
     // Not private: the @Observable macro's extension cannot see a private class.
@@ -57,7 +55,6 @@ final class SheetClosedTests: XCTestCase {
         }
     }
 
-    /// Up to five seconds for `done`, checked every tenth of a second.
     private func wait(_ why: String, until done: () -> Bool) async throws {
         for _ in 0..<50 where !done() { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertTrue(done(), "\(why): timed out")

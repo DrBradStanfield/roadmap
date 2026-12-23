@@ -1,34 +1,31 @@
 import Foundation
 
-/// Where the new-user flow goes (US-54 AC14): what Apple Health supplied that still counts (AC3b: held by the
-/// record, a weight only from the last year), the first page, and each page's next and previous. health-core
-/// decides (`onboarding-steps.ts`, `phone.plan`) through the optional door `onboardingPlanJson`; Swift sends what it
-/// holds and keeps no copy of the rule. A step missing from `next` or `previous` has none: the flow ends, or no Back.
+/// A step missing from `next` ends the flow; missing from `previous` has no Back.
 struct OnboardingPlan: Hashable, Sendable {
+    /// Apple Health answers still held by the record. Only a weight from the last year counts.
     var supplied: Set<OnboardingStep> = []
-    /// The questions Apple Health filled in, as this plan was asked them; none on the neutral plan.
+    /// Steps Apple Health filled in for this request. Empty on the neutral plan.
     var fromHealth: Set<OnboardingStep> = []
     var first: OnboardingStep
     var next: [OnboardingStep: OnboardingStep]
     var previous: [OnboardingStep: OnboardingStep]
 
-    /// What the plan is worked out from: whether the record holds each answer, whether it holds a weight and the
-    /// newest weight's day, the phone's day (its local Gregorian day, `DayText.iso`, as the app passes days to the
-    /// engine's other doors), whether Apple Health's page was answered, whether only the missing questions are asked
-    /// (after a cloud connect), and the questions Apple Health filled in. Names and yes or no only, never a value.
+    /// Step names, booleans and dates only. Never send the measurements.
     struct Ask: Equatable, Encodable, Sendable {
         struct Held: Hashable, Encodable, Sendable { var sex, birth, height: Bool }
         var profile: Held
         var hasWeight: Bool
+        /// The newest weight's day, or null.
         var weightDay: String?
+        /// The phone's local Gregorian day (`DayText.iso`).
         var today: String
+        /// Whether the Apple Health page was answered.
         var healthAsked: Bool
         var onlyMissing: Bool
         var fromHealth: Set<OnboardingStep>
 
         private enum Keys: String, CodingKey { case profile, hasWeight, weightDay, today, healthAsked, onlyMissing, fromHealth }
 
-        /// The door's ask: `weightDay` null when there is none, `fromHealth` by step name.
         func encode(to encoder: Encoder) throws {
             var json = encoder.container(keyedBy: Keys.self)
             try json.encode(profile, forKey: .profile)
@@ -41,10 +38,8 @@ struct OnboardingPlan: Hashable, Sendable {
         }
     }
 
-    /// The neutral path (US-25 AC74), for an engine without the door or an answer that does not read: every page in
-    /// order from Apple Health, nothing supplied, nothing skipped and no summary, and no Apple Health weight taken as
-    /// stale. Nothing is left unasked; a held complete answer shows prefilled and its Continue saves nothing. It
-    /// cannot occur with the bundled engine, which has the door, and the app runs no engine older than its bundled one.
+    /// On fallback, skip nothing and treat no Apple Health weight as stale.
+    /// Continue saves nothing for a complete prefilled answer.
     static let plain: OnboardingPlan = {
         let pages: [OnboardingStep] = [.health, .sex, .birth, .height, .weight]
         return OnboardingPlan(first: .health, next: Dictionary(uniqueKeysWithValues: zip(pages, pages.dropFirst())),
@@ -53,7 +48,6 @@ struct OnboardingPlan: Hashable, Sendable {
 }
 
 extension OnboardingPlan {
-    /// The engine's answer as the flow's steps; nil when it names a page twice or leaves one out.
     init?(_ answer: OnboardingPlanAnswer) {
         let steps = answer.steps.map(\.step)
         guard Set(steps).count == steps.count, steps.count == OnboardingStep.allCases.count else { return nil }
@@ -65,9 +59,8 @@ extension OnboardingPlan {
 }
 
 extension OnboardingPlan {
-    /// The plan for the ask that is current when its answer lands: when what the plan is asked from moved while the
-    /// engine answered, it is asked again, at most `tries` times in all, and the last answer is the one kept. So the
-    /// page a caller shows and the plan Back reads come from one ask. Nil when there is no ask (an unreadable record).
+    /// The page shown and the plan Back reads must come from one request.
+    /// At the retry limit the last answer stands, even if the inputs changed again.
     @MainActor
     static func settled(tries: Int = 3, current: () -> Ask?, answer: (Ask) async -> OnboardingPlan) async -> OnboardingPlan? {
         guard var ask = current() else { return nil }
@@ -96,8 +89,6 @@ extension OnboardingStep {
 }
 
 extension HealthEngine {
-    /// The onboarding plan for `ask` (US-54 AC14); `OnboardingPlan.plain` from an engine without the door, a throw
-    /// or an answer that does not read.
     func onboardingPlan(_ ask: OnboardingPlan.Ask) -> OnboardingPlan {
         guard let json = try? JSONEncoder().encode(ask), let text = try? doorOnboardingPlanJson(ask: String(decoding: json, as: UTF8.self)),
               let answer = try? Self.readOnboardingPlanJson(text) else { return .plain }

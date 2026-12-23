@@ -1,13 +1,9 @@
 import Compression
 import Foundation
 
-/// Reads the files in a ZIP (US-52 AC7), as the web's zip-extract.ts does for a
-/// downloaded results bundle. Only what a lab bundle uses: stored or deflated
-/// members, no encryption, no ZIP64. Sizes are capped before anything inflates,
-/// so a small file cannot expand into a huge one. Members are listed from the
-/// central directory alone and each is inflated only when asked for (AC7f).
+/// Cap sizes before inflating so a small file cannot expand into a huge one.
 enum ZipReader {
-    /// A member as the central directory lists it: where its bytes sit, none of them read.
+    /// Central directory sizes in bytes. `local` is the local header's byte offset.
     struct Entry: Sendable {
         let name: String
         let flags: UInt16, method: UInt16
@@ -25,20 +21,15 @@ enum ZipReader {
         }
     }
 
-    /// Every file member, folders skipped, from the central directory alone: no member's bytes
-    /// are read. What a read asks the upload rules about, and what health-core's `listed` takes.
     static func entries(of zip: Data) throws -> [Entry] {
         try walk(zip).filter { !$0.name.hasSuffix("/") }
     }
 
-    /// Refuses, before anything is copied, what the reader cannot take among the members it will
-    /// read: encryption, ZIP64, a stored member whose sizes differ, and the caps (each member once
-    /// inflated, members, and bytes in all).
     static func check(_ members: [Entry], maxMemberBytes: Int, maxMembers: Int = 200, maxTotalBytes: Int = 100 * 1024 * 1024) throws {
         var total = 0
         for (count, entry) in members.enumerated() {
             if entry.flags & 0x1 != 0 || entry.compressed == 0xFFFF_FFFF || entry.size == 0xFFFF_FFFF { throw Failure.unsupported }
-            // A stored member is its own bytes: one that declares a different size is lying.
+            // A stored member's compressed and uncompressed sizes must match.
             if entry.method == 0, entry.compressed != entry.size { throw Failure.notAZip }
             // The archive cap counts bytes kept, so entries that share one payload add up.
             guard entry.size <= maxMemberBytes, total + entry.size <= maxTotalBytes, count < maxMembers else { throw Failure.tooLarge }
@@ -46,8 +37,6 @@ enum ZipReader {
         }
     }
 
-    /// One member's bytes, copied or inflated now, to exactly its listed size, at most `maxBytes`:
-    /// checked first, so a member read on its own is refused as it would be in a whole-ZIP read.
     static func data(of entry: Entry, in zip: Data, maxBytes: Int) throws -> Data {
         try check([entry], maxMemberBytes: maxBytes, maxTotalBytes: maxBytes)
         guard entry.local + 30 <= zip.count, u32(zip, entry.local) == 0x0403_4b50 else { throw Failure.notAZip }
@@ -61,9 +50,8 @@ enum ZipReader {
         }
     }
 
-    /// The central directory's entries in order.
     private static func walk(_ bytes: Data) throws -> [Entry] {
-        // The end of central directory record: the last "PK\u{5}\u{6}" within the final 64 KB + 22.
+        // The 22-byte end of central directory record can precede up to 65,535 comment bytes.
         guard bytes.count >= 22 else { throw Failure.notAZip }
         var end = -1
         var i = bytes.count - 22
@@ -91,8 +79,7 @@ enum ZipReader {
         return entries
     }
 
-    /// Raw DEFLATE (Apple's `COMPRESSION_ZLIB` is raw, as ZIP stores it), to exactly `size` bytes.
-    /// No bytes for a size above 0 is no ZIP; an empty member is an empty file.
+    /// Apple's `COMPRESSION_ZLIB` uses raw DEFLATE, as ZIP stores it.
     private static func inflate(_ data: Data, size: Int) throws -> Data {
         if size == 0 { return Data() }
         var output = Data(count: size)
@@ -107,7 +94,7 @@ enum ZipReader {
         return output
     }
 
-    /// Little-endian reads at an offset from the archive's first byte (a `Data` slice starts elsewhere).
+    /// ZIP offsets start at the archive's first byte. A `Data` slice can start at a nonzero index.
     private static func u16(_ b: Data, _ i: Int) -> UInt16 { UInt16(b[b.startIndex + i]) | UInt16(b[b.startIndex + i + 1]) << 8 }
     private static func u32(_ b: Data, _ i: Int) -> UInt32 { UInt32(u16(b, i)) | UInt32(u16(b, i + 2)) << 16 }
 }

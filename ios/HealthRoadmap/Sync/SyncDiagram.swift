@@ -1,9 +1,5 @@
 import SwiftUI
 
-/// How sync works, drawn (US-25 AC11h, Brad 2026-10-22): the person's own cloud at
-/// the top, this iPhone and the website below it, and silver data flowing both ways
-/// along each line. No line reaches Dr Brad's server, because none does. Still
-/// under Reduce Motion.
 struct SyncDiagram: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -29,16 +25,14 @@ struct SyncDiagram: View {
             }
         }
         .frame(height: 190)
-        // Past this the labels outgrow the fixed layout (re-check R8); the sentence below says it all.
+        // Past this size the labels outgrow the fixed layout.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Your record moves between this iPhone and your Dropbox or Google Drive, and between there and the website. Dr Brad's server is not part of it.")
     }
 
-    // MARK: Drawing
 
-    /// One silver dot: which way it travels (up from the device, or down to it), its
-    /// head start and its speed, so the two directions interleave without colliding.
+    /// `up` means toward the cloud. The offset is a fraction of a cycle and the period is in seconds.
     private struct Particle { let up: Bool; let offset: Double; let period: Double }
 
     private static let particles: [Particle] = [
@@ -49,13 +43,11 @@ struct SyncDiagram: View {
     private func draw(_ particle: Particle, on line: Line, at time: Double, in context: inout GraphicsContext) {
         let phase = (time / particle.period + particle.offset).truncatingRemainder(dividingBy: 1)
         let point = line.point(at: particle.up ? phase : 1 - phase)
-        // Fades in and out at the ends, so a dot never pops into being at an icon.
         let fade = min(1, min(phase, 1 - phase) * 6)
         let radius = 4.5
         let dot = Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2))
         var bead = context
         bead.opacity = fade
-        // A soft shadow lifts the bead off a white list in light mode; a glow lights it in dark.
         bead.addFilter(.shadow(color: .black.opacity(0.3), radius: 2, y: 1))
         bead.fill(dot, with: .radialGradient(Self.silver, center: CGPoint(x: point.x - radius / 3, y: point.y - radius / 3),
                                              startRadius: 0, endRadius: radius * 1.4))
@@ -74,9 +66,7 @@ struct SyncDiagram: View {
         }
     }
 
-    // MARK: Geometry
 
-    /// A curve from a device up to the cloud: a quadratic Bézier bowed outwards.
     private struct Line {
         let start: CGPoint, control: CGPoint, end: CGPoint
 
@@ -87,7 +77,7 @@ struct SyncDiagram: View {
             }
         }
 
-        /// The point at `t` (0 at the device, 1 at the cloud).
+        /// `t` is 0 at the device and 1 at the cloud.
         func point(at t: Double) -> CGPoint {
             let u = 1 - t
             return CGPoint(x: u * u * start.x + 2 * u * t * control.x + t * t * end.x,
@@ -104,7 +94,6 @@ struct SyncDiagram: View {
             laptop = CGPoint(x: size.width * 0.82, y: size.height - 44)
         }
 
-        /// Lines run between the icons' edges, not their centres.
         var phoneLine: Line { line(from: phone, bow: -1) }
         var laptopLine: Line { line(from: laptop, bow: 1) }
 

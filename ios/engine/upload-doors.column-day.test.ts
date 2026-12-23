@@ -1,7 +1,3 @@
-// US-13 AC24: the web's dated previous column's day (`columnDay`) never runs on the iPhone. The step
-// door takes only the changes the phone's page makes (health-core PHONE_CHANGE), so a column day
-// answers 'invalid-event'; and every door that reads a state refuses a phone state that holds one
-// ('invalid-state'), so none can run. The phone's own changes still run.
 import { describe, expect, it } from 'vitest';
 import { uploadSaveJson, uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
 
@@ -17,6 +13,7 @@ const state = {
 };
 const chose = (change: unknown) => JSON.parse(uploadStepJson(JSON.stringify(state), JSON.stringify({ type: 'chose', id: 'f', now: NOW, change }), '', 'phone'));
 
+// `columnDay` is the date of a previous results column on the web.
 describe('US-13 AC24: the phone door refuses a column day', () => {
   it('a column day, set or cleared, answers invalid-event', () => {
     for (const change of [{ columnDay: '2026-05-01', day: '2026-05-02' }, { columnDay: '2026-05-01', day: null }, { columnDay: '2026-05-01', day: 'partial:2026::' }]) {

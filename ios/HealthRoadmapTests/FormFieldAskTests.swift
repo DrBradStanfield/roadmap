@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC56: a form question's row holds one state (`FormFieldAsk`): asking in a sheet, a menu
-/// answer landing, or its refusal, changed only by `transition`. The table names every state and
-/// event and the state that follows.
 final class FormFieldAskTests: XCTestCase {
     private let words = "That answer is not offered."
 
@@ -25,14 +22,12 @@ final class FormFieldAskTests: XCTestCase {
         }
     }
 
-    /// What the row draws from the state: the sheet only while asking, the alert only on a refusal.
     func testTheSheetAndTheAlertComeFromTheState_US25_AC56() {
         XCTAssertEqual([FormFieldAsk.idle, .asking(.month), .asking(.number), .answering, .refused(words)].map(\.sheet), [nil, .month, .number, nil, nil])
         XCTAssertEqual([FormFieldAsk.idle, .asking(.month), .answering, .refused(words)].map(\.refusal), [nil, nil, nil, words])
     }
 
-    /// A quick change back while an answer lands is never lost: the menu waits, and a second pick
-    /// is not taken until the first has landed.
+    /// The menu must wait until the first answer lands so a quick change back is never lost.
     func testASecondPickWaitsForTheFirst_US25_AC56() {
         var mode = FormFieldAsk.transition(.idle, .pick)
         mode = FormFieldAsk.transition(mode, .pick)

@@ -2,33 +2,25 @@ import Foundation
 import PDFKit
 import UIKit
 
-/// Turns a picked file into the pages the server reads (US-52 AC7), the way the
-/// web does (widget-src/src/lib/pdf-extract.ts, image-resize.ts, zip-extract.ts):
-/// a PDF page with text goes as text, a scanned page as a JPEG; a picture as a
-/// JPEG; a ZIP's PDFs and pictures one file at a time. The web's limits hold
-/// (packages/health-core/src/import-hints.ts: 20 pages, 100,000 characters a page).
 enum LabFileReader {
-    /// One page as the server's `labImportPageSchema` takes it.
     struct Page: Encodable, Equatable, Sendable {
         let type: String
         let content: String
         let mimeType: String?
     }
 
-    /// Bytes' 'sha256-<hex>', lowercase: the web's sha256Blob (archive-payloads.ts), a row's `contentHash`.
+    /// Lowercase `sha256-<hex>`.
     static func contentHash(_ data: Data) -> String { "sha256-" + ManifestCheck.sha256(data) }
 
-    /// A ZIP member's ZIP and path (`Held.read`).
     struct ZipMember: Sendable {
         let zip: String
         let path: String
     }
 
-    /// One file, ready to send.
     struct Document: Sendable {
         var name: String
         let pages: [Page]
-        /// More pages than the website reads, or a page cut short: the review says so.
+        /// More pages than the limit or a page cut short.
         let truncated: Bool
     }
 
@@ -47,18 +39,13 @@ enum LabFileReader {
         }
     }
 
-    /// The web's limits (IMPORT_LIMITS): pages per PDF and characters per text page, read as the
-    /// engine's (`Limits`) and these from an engine before them; MB per file, the app's ceiling.
     static let maxPages = 20
     static let maxTextChars = 100_000
     static let maxFileBytes = 10 * 1024 * 1024
-    /// A page with this many characters or fewer is a scan: read as the engine's (`Limits.textPageThreshold`,
-    /// health-core UPLOAD_LIMITS) and this from an engine before it (US-52 AC24).
+    /// A page with this many characters or fewer is a scan.
     static let textThreshold = 50
 
-    /// The report files in a folder and the folders inside it, with their listed sizes (nil
-    /// when not given), walked under a file coordinator so a File Provider lists the folder
-    /// onto the phone first (re-check N1). The walk stops at `maxFolderEntries`.
+    /// Coordinate the walk so a File Provider lists the folder onto the phone first.
     static func listed(_ folder: URL, kinds: [String: String]) throws -> [(url: URL, size: Int?)] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
         var refused: NSError?
@@ -82,13 +69,13 @@ enum LabFileReader {
         return try walked.get()
     }
 
-    /// A file's listed size, before any read; 0 when the system does not say.
+    /// Listed size in bytes, or 0 when the system does not say.
     static func size(of url: URL) -> Int {
         (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
     }
 
-    /// A file's bytes, read through a file coordinator so a File Provider (Dropbox, Google
-    /// Drive) or iCloud placeholder downloads first (adversary R4), read whole inside it.
+    /// Read the whole file inside the coordinator so a File Provider
+    /// or iCloud placeholder downloads first.
     static func coordinatedData(_ url: URL) throws -> Data {
         var refused: NSError?
         var read: Result<Data, Error> = .failure(Failure.unreadable(url.lastPathComponent))
@@ -99,21 +86,17 @@ enum LabFileReader {
         return data
     }
 
-    /// A report file by its name: one of the engine's `kinds` (`Limits.fileTypes`), not hidden.
     static func isReport(_ path: String, kinds: [String: String]) -> Bool {
         lastComponent(path).first != "." && kinds[pathExtension(path)] != nil
     }
 
-    /// The web's file cap for a ZIP or folder.
     static let maxFolderFiles = 200
-    /// The most entries a picked folder's walk looks at, files and folders alike.
+    /// Counts files and folders alike.
     static let maxFolderEntries = 5_000
-    /// The most a ZIP's members, or a folder's reports, may hold in all.
     static let maxFolderBytes = 200 * 1024 * 1024
 
-    /// One file's pages, as picked or as a ZIP member (`Held.convert`). `redrawn`: the bytes are a
-    /// JPEG this app drew (`picked(photo:)`), so they carry no metadata and go as they are; every
-    /// other picture is redrawn and re-encoded, which strips its metadata (a location, a device).
+    /// Only set `redrawn` for a JPEG this app drew without metadata.
+    /// Redrawing other pictures strips location and device metadata.
     static func document(from data: Data, name: String, rules: Rules, redrawn: Bool = false) throws -> Document {
         switch rules.file(name, data.count) {
         case .tooLarge: throw Failure.tooLarge(name)
@@ -134,8 +117,6 @@ enum LabFileReader {
         return read
     }
 
-    /// The type a browser gives a picked file of each kind, kept with the original: the kinds `document`
-    /// reads, `Limits.today`'s, and the most an engine's `fileTypes` may name.
     static let mimeTypes = ["pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "heic": "image/heic"]
 
     private static func pdf(_ data: Data, name: String, limits: Limits) throws -> Document {
@@ -163,8 +144,7 @@ enum LabFileReader {
 
     static func isTextPage(_ text: String, threshold: Int) -> Bool { text.count > threshold }
 
-    /// Text cut to at most `limit` UTF-16 units on the web's boundary (packages/health-core/src/cut-text.ts, US-12 AC13):
-    /// the last line end, else the last space, else the limit backed out of a number and a surrogate pair.
+    /// `limit` is in UTF-16 units.
     static func cutText(_ text: String, limit: Int) -> (String, Bool) {
         let units = Array(text.utf16)
         guard units.count > limit else { return (text, false) }
@@ -190,8 +170,6 @@ enum LabFileReader {
     /// JavaScript's `[\d.,]`.
     private static func isNumberPart(_ unit: UInt16) -> Bool { (48...57).contains(unit) || unit == 46 || unit == 44 }
 
-    /// A scanned page, its size capped before PDFKit draws it, at the engine's JPEG quality (US-52 AC26).
-    /// The cap is taken on the page as shown: a page turned 90 or 270 degrees swaps its sides.
     private static func scanPage(_ page: PDFPage, limits: Limits) -> Page? {
         let box = page.bounds(for: .mediaBox).size
         let size = page.rotation % 180 == 0 ? box : CGSize(width: box.height, height: box.width)
@@ -200,12 +178,12 @@ enum LabFileReader {
         return jpegPage(image, longSide: min(limits.photoPx, limits.pdfMaxRenderSide), quality: CGFloat(limits.pdfJpegQuality))
     }
 
-    /// A JPEG at `quality`, the long side at most `longSide` points (the engine's photoPx), as base64.
+    /// `longSide` is in points.
     static func jpegPage(_ image: UIImage, longSide: Int = Limits.today.photoPx, quality: CGFloat = 0.8) -> Page? {
         jpeg(image, longSide: CGFloat(longSide), quality: quality).map { Page(type: "image", content: $0.base64EncodedString(), mimeType: "image/jpeg") }
     }
 
-    /// The picture as a JPEG at `quality` (0.8), the long side at most `longSide` (2,000) points.
+    /// `longSide` is in points.
     static func jpeg(_ image: UIImage, longSide: CGFloat = 2000, quality: CGFloat = 0.8) -> Data? {
         let longest = max(image.size.width, image.size.height)
         let scale = longest > longSide ? longSide / longest : 1

@@ -1,7 +1,3 @@
-/**
- * US-64 AC31, docs/untangle/README.md: the untangle ledgers keep one file per row, so two PRs collide only when they touch the
- * same id. Every file is the header plus one row named by its id, and the old single CSVs stay gone.
- */
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -17,7 +13,7 @@ const LEDGERS = {
 describe('untangle ledgers: one file per row (US-64 AC31)', () => {
   for (const [name, header] of Object.entries(LEDGERS)) {
     it(`${name}/: every file is the header plus one row whose id is the file name`, () => {
-      // Dotfiles (a Finder .DS_Store, gitignored) are not ledger rows; every other entry must be one.
+      // Finder's .DS_Store is not a ledger row.
       const files = readdirSync(join(DIR, name)).filter((f) => !f.startsWith('.'));
       expect(files.length).toBeGreaterThan(0);
       for (const f of files) {
@@ -48,7 +44,6 @@ describe('untangle ledgers: one file per row (US-64 AC31)', () => {
   }
 });
 
-// US-64 AC31: ROOT-FIXES.md's status table is read first, so a fix missing from it would look unknown, not open.
 describe('ROOT-FIXES.md: every ranked fix has one status row', () => {
   const text = readFileSync(join(DIR, 'ROOT-FIXES.md'), 'utf8');
   const ranked = text.slice(text.indexOf('## Ranked'), text.indexOf('## Must not run in parallel'));

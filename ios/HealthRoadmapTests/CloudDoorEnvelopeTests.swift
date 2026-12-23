@@ -1,25 +1,16 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC52 (I-10 step 5a): the cloud's Promise doors (cloudOpen, cloudRefresh, cloudFlush,
-/// cloudClose, documentOriginal, cloudEraseHeld) resolve the envelope. Swift reads a value through
-/// `call`'s reader, a cloud failure as `EngineError.cloud(reason)`, which SyncProblem and the
-/// document page word by reason, and never parses a fault's text. A Promise answer that is not
-/// text throws, so a missing value never reads as "same" or "none". US-25 AC53 (step 5b): cloudErase
-/// too; a door that rejects anyway is `callFailed`, never classed by its name, and never hangs.
 final class CloudDoorEnvelopeTests: XCTestCase {
-    /// The bundled engine, with `standIn` (JavaScript run after it) replacing doors on `HealthEngine`.
     private func engine(_ standIn: String = "") throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         return try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + standIn, sourceURL: nil, session: StubHTTP.session())
     }
 
-    /// `door` resolving `answer`, a JavaScript expression.
     private func resolving(_ door: String, _ answer: String) -> String {
         "HealthEngine.\(door) = function () { return Promise.resolve(\(answer)); };"
     }
 
-    // US-25 AC70. Replay the words in order through the same envelope as the bundled engine.
     private func words(_ door: String, _ values: [String], promise: Bool = true) throws -> HealthEngine {
         let list = try String(decoding: JSONEncoder().encode(values), as: UTF8.self)
         let reply = promise ? "Promise.resolve(answer)" : "answer"
@@ -113,8 +104,6 @@ final class CloudDoorEnvelopeTests: XCTestCase {
         }
     }
 
-    /// With no cloud open, each door's value comes out of the envelope as before. Mutation: drop
-    /// `answered` in `settle`, and each reads the envelope object, which is not text, and throws.
     func testEachDoorsValueIsReadFromTheEnvelope_US25_AC52() async throws {
         let engine = try engine()
         let changed = try await engine.cloudRefresh()
@@ -127,9 +116,6 @@ final class CloudDoorEnvelopeTests: XCTestCase {
         XCTAssertEqual(held, .notHeld)
     }
 
-    /// A value that is missing or not text throws as `call`'s does, never "" read as "same", "none"
-    /// or "not saved". Mutation: put back `$0.isUndefined ? "" : $0.toString()` in `settle(_ value:)`
-    /// (or the generated optional reader, or `stamped`), and an answer reads as an empty word.
     func testAMissingValueThrowsNeverAnEmptyWord_US25_AC52() async throws {
         for (door, call) in [
             ("cloudRefresh", { (e: HealthEngine) in _ = try await e.cloudRefresh() }),
@@ -147,9 +133,6 @@ final class CloudDoorEnvelopeTests: XCTestCase {
         }
     }
 
-    /// A cloud failure is `EngineError.cloud` with its reason, and Sync says it by that reason; a
-    /// reason this build does not know is unreachable. Mutation: drop SyncProblem's `.cloud` branch,
-    /// and every cloud failure reads unreachable, a refused sign-in included.
     func testACloudFailureIsWordedByItsReason_US25_AC52() async throws {
         for (reason, kind) in [("sign-in", SyncProblem.Kind.signIn), ("too-new", .tooNew), ("storage-full", .storageFull), ("unreachable", .unreachable), ("added-later", .unreachable)] {
             let engine = try engine(resolving("cloudOpen", "{ kind: 'cloud', ok: false, reason: '\(reason)', message: 'The record in Dropbox: x' }"))
@@ -163,8 +146,7 @@ final class CloudDoorEnvelopeTests: XCTestCase {
         XCTAssertEqual(refreshed.map(SyncProblem.init)?.kind, .signIn)
     }
 
-    /// A fault on a cloud door is `callFailed`, Sync's unreachable, never words for the person.
-    /// Mutation: read every failure as `EngineError.refused`, and the fault's text would be shown.
+    /// Never show a fault's text to the person.
     func testAFaultIsNeverARefusalOrACloudReason_US25_AC52() async throws {
         let engine = try engine(resolving("cloudFlush", "{ kind: 'failed', ok: false, reason: 'engine-error', message: 'Error: superseded' }"))
         let error = await fails { try await engine.cloudFlush() }
@@ -173,9 +155,6 @@ final class CloudDoorEnvelopeTests: XCTestCase {
         XCTAssertEqual(SyncProblem(error!).kind, .unreachable)
     }
 
-    /// The real door with no cloud open answers the cloud failure not-open, which the document page
-    /// reads as still opening. Mutation: drop documentOriginal's `envelope` flag (contract-optional-doors.ts,
-    /// then rebuild the engine): it rejects as a plain Error, `callFailed`, read as unreachable.
     func testAnOriginalWithNoCloudOpenIsStillOpening_US25_AC52() async throws {
         let engine = try engine()
         let error = await fails { try await engine.documentOriginal(id: "doc-1") }
@@ -186,19 +165,12 @@ final class CloudDoorEnvelopeTests: XCTestCase {
         XCTAssertEqual(gone.map(RecordStore.failure), .missing)
     }
 
-    /// documentOriginal's value is the original's bytes, read as bytes. Mutation: read its value with
-    /// the text reader, and the bytes throw "the engine returned no text".
     func testAnOriginalsValueIsItsBytes_US25_AC52() async throws {
         let engine = try engine(resolving("documentOriginal", "{ ok: true, value: new Uint8Array([37, 80, 68, 70]).buffer }"))
         let data = try await engine.documentOriginal(id: "doc-1")
         XCTAssertEqual(data, Data("%PDF".utf8))
     }
 
-    /// The bundled cloudErase resolves the envelope (US-25 AC53), and Swift reads its answer from it:
-    /// with no cloud open, the engine's own "not erased", nothing changed. A fault is `callFailed`, in
-    /// the same words DataEraser shows for any thrown erase. Mutations: drop cloudErase's `envelope`
-    /// flag (contract.ts, then rebuild the engine), and the raw door resolves text; in `settle`'s
-    /// fulfilled block pass `answer` to `read` without `answered`, and the erase throws, never an answer.
     func testACloudErasesAnswerIsReadFromTheEnvelope_US25_AC53() async throws {
         let engine = try engine()
         let raw = try await engine.settleScript("HealthEngine.cloudErase(null, '2026-10-21T08:00:00.000Z').then((a) => a !== null && typeof a === 'object' && a.ok === true && typeof a.value === 'string' ? 'envelope' : typeof a)")
@@ -215,10 +187,6 @@ final class CloudDoorEnvelopeTests: XCTestCase {
         XCTAssertEqual(SyncProblem(error!).kind, .unreachable)
     }
 
-    /// No door rejects since AC53, but one that does is still a fault, `callFailed` with its message,
-    /// whatever the error's name, and Swift never waits on it (AC52's test, kept by AC53). Mutation: put
-    /// back `EngineError.refusal`'s name check in `settle`'s rejection handler, and a rejection named
-    /// Refusal shows its text as words.
     func testARejectionIsAFaultWhateverItsName_US25_AC52() async throws {
         let engine = try engine("HealthEngine.cloudErase = function () { var e = new Error('a fault'); e.name = 'Refusal'; return Promise.reject(e); };")
         let error = await fails { try await engine.cloudErase(historyJSON: nil, now: .now) { _ in true } }

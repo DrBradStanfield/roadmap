@@ -1,22 +1,13 @@
 #!/usr/bin/env node
-// Is the app reviewer sign-in live on this machine? (US-32 AC38, AC49; plan
-// docs/reviews/2026-10-01-chatgpt-reviewer-signin-plan.md §4.5.)
-//
-// Fly secrets cannot be read back, so this runs INSIDE the machine, where they
-// live: start the machine, then
-//   fly ssh console -a health-tool-edu -C "node /app/tools/mcp-reviewer-check.mjs"
-// (the image's WORKDIR is /app, so the absolute path works from any shell cwd).
-// It checks the three secrets have the shape the server accepts (a malformed
-// one switches the form off), refreshes the reviewer token with the same
-// client_id + client_secret call the server makes, and lists the app folder.
-// It prints only "ok" or "fail": never a value, never a reason that holds one.
+// Fly secrets cannot be read back, so this runs inside the machine.
+// Print only "ok" or "fail". Never print a secret or a reason that holds one.
 import { pathToFileURL } from 'node:url';
 
 export async function check({ env = process.env, fetch = globalThis.fetch } = {}) {
   const user = env.MCP_REVIEWER_USERNAME;
   const hash = env.MCP_REVIEWER_PASSWORD_SHA256;
   const rt = env.MCP_REVIEWER_DROPBOX_RT;
-  // The same shape test as reviewerConfigured() in app/lib/mcp-reviewer.server.ts.
+  // Keep the shape test in sync with reviewerConfigured(). A malformed secret switches the form off.
   if (!user || user.includes('@') || !hash || !/^[0-9a-f]{64}$/.test(hash) || !rt) return 'fail';
   if (!env.DROPBOX_APP_KEY || !env.DROPBOX_APP_SECRET) return 'fail';
   try {

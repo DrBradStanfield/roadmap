@@ -7,9 +7,6 @@ import { fileURLToPath } from "node:url";
 import * as checker from "./knowledge-batch-check";
 import { type Report, guideErrors, keySafetyErrors, main, renderReport, runBatch, sha256 } from "./knowledge-batch-check";
 
-// Story: US-42 (knowledge refresh), US-50 AC1/AC12 (masters), US-70 AC1 (guides). Golden pins for the file-size split
-// of knowledge-batch-check.ts (US-64 AC23): the module's export list and the checker's full output on fixed fixtures.
-// Synthetic fixtures only (tools/fixtures/knowledge-batch/, tools/fixtures/condition-guide/). No network, no model calls.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const fx = (n: string) => readFileSync(join(HERE, "fixtures", "knowledge-batch", n), "utf8");
 const INDEX = JSON.stringify([{ handle: "alpha", summary: "Alpha summary, 200 mg in adults.", title: "Alpha", type: "reference" },
@@ -18,7 +15,7 @@ const INDEX = JSON.stringify([{ handle: "alpha", summary: "Alpha summary, 200 mg
 let root: string, reports: string, baseSha: string;
 const sh = (args: string[]) => execFileSync("git", args, { cwd: root, stdio: "pipe" }).toString();
 const put = (rel: string, text: string) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), text); };
-/** Temp paths, the base commit and the hashes of report files (they hold the raw path) vary per run; nothing else may. */
+// Only temp paths, the base commit and report hashes may vary. Reports hold the raw path.
 const norm = (s: string) => [[realpathSync(root), "<root>"], [root, "<root>"], [realpathSync(reports), "<reports>"], [reports, "<reports>"], [baseSha, "<base-sha>"], [basename(reports), "<reports-dir>"],
   ...readdirSync(reports).filter((f) => f.endsWith(".json")).map((f) => [sha256(readFileSync(join(reports, f))), `<sha256 of ${f}>`])]
   .reduce((t, [a, b]) => t.split(a).join(b), s);

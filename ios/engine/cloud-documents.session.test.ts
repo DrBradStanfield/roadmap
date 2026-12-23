@@ -1,7 +1,3 @@
-// US-52 AC13d: documentSave keeps to the cloud session it was asked of. One that waits in the
-// document queue while that session closes and another opens in its place (at the same erase
-// identity) answers not-open and writes nothing to the new one. `./cloud` is a stand-in here whose
-// open session the test swaps, as in upload-save-door.session.test.ts.
 import { describe, expect, it, vi } from 'vitest';
 import { BusyError } from '../../packages/health-core/src/adapter';
 import { createEmptyFile, type FileDocument } from '../../packages/health-core/src/roadmap-file';
@@ -16,10 +12,8 @@ vi.mock('./cloud', () => ({
 }));
 const { documentSave: door, oneDocumentSaveAtATime } = await import('./cloud-documents');
 const { failureOf } = await import('./failure');
-/** The save as the envelope reads it (bundle.ts, US-25 AC51): its text, or its refusal's failure as JSON. */
 const documentSave = (...args: Parameters<typeof door>) => door(...args).catch((error: unknown) => JSON.stringify(failureOf(error)));
 
-/** A session as the door reads it: its record, its erase and a store that counts puts. */
 function session(name: string) {
   const puts: string[] = [];
   const file = createEmptyFile({ deviceId: name, now: NOW });
@@ -54,7 +48,7 @@ describe('documentSave checks for an erase before every write, retries included 
     a.at.session.refuses = () => erased;
     a.at.host.store.writeDocument = async (ref: string) => {
       a.puts.push(ref);
-      setTimeout(() => { erased = true; }, 1); // the erase lands during the retry's wait
+      setTimeout(() => { erased = true; }, 1);
       throw new BusyError('busy', 0, 409);
     };
     cloud.open = a.at;
@@ -82,7 +76,7 @@ describe('documentSave on a record holding a document row this build cannot read
     expect(cloud.commits).toHaveLength(1);
     const [kept, added] = (cloud.commits[0] as [unknown, { documents: FileDocument[] }])[1].documents;
     expect(kept).toEqual(hidden);
-    // The name holds the new row's own id, so no stored file can hold it.
+    // The new row's id keeps the save from overwriting a stored file.
     expect(a.puts).toEqual([`Clinic letters/2026-09-14 Synthetic letter (${added.id}).pdf`]);
     expect(added.fileRef).toBe(a.puts[0]);
   });

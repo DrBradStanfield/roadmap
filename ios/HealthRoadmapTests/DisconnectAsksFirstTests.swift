@@ -2,10 +2,6 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC35: Disconnect asks first when the cloud did not take an erase made here (a switch's
-/// ask, AC36: SwitchAsksFirstTests). The engine's `cloudEraseHeld` door is scripted (each ask takes the next
-/// answer), except in the last test, which runs the engine as it ships. Dropbox is on file with
-/// its record open.
 @MainActor
 final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
     private var folder: URL!
@@ -29,10 +25,8 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    /// Dropbox on file and open, on an engine whose door answers `answers` in turn ('none' after), each
-    /// as the real door does, in the envelope (US-25 AC52); `nil` in the list is an envelope with no
-    /// value. `door: false`: an engine without the door;
-    /// `door: nil`: the engine as it ships, unscripted.
+    /// `nil` in the list means an envelope with no value.
+    /// `door: false` removes the door. `door: nil` leaves the engine unscripted.
     private func open(_ answers: [String?], door: Bool? = true) async throws -> CloudSync {
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
@@ -52,7 +46,6 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         try? String(contentsOf: folder.appending(path: name), encoding: .utf8)
     }
 
-    /// Nothing closed: the session open, the provider file and the tokens kept.
     private func assertStillOpen(_ sync: CloudSync, file: StaticString = #filePath, line: UInt = #line) {
         guard case .open = sync.connection else { return XCTFail("something closed: \(sync.connection)", file: file, line: line) }
         XCTAssertEqual(sync.provider, .dropbox, file: file, line: line)
@@ -60,7 +53,6 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         XCTAssertNotNil(tokens.load(.dropbox), "the tokens stay", file: file, line: line)
     }
 
-    /// Disconnected, as today.
     private func assertOnThePhone(_ sync: CloudSync, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertNil(sync.provider, file: file, line: line)
         XCTAssertNil(text("sync-provider"), file: file, line: line)
@@ -72,7 +64,6 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         throw OAuthClient.Failure.cancelled
     }
 
-    // MARK: Disconnect
 
     func testADefiniteRefusalAsksFirstAndClosesNothing_US25_AC35() async throws {
         let sync = try await open(["definite"])
@@ -108,7 +99,6 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         assertStillOpen(sync)
     }
 
-    /// Every other answer runs today's Disconnect: no question.
     func testEveryOtherAnswerDisconnectsAsBefore_US25_AC35() async throws {
         for answer in ["unknown", "expired", "none", nil, "a-word-this-build-does-not-know"] as [String?] {
             let sync = try await open([answer])
@@ -133,9 +123,7 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         assertStillOpen(sync)
     }
 
-    // MARK: Switch
 
-    // A switch on "definite" asks too since AC36: SwitchAsksFirstTests.
 
     func testASwitchStillWaitsOnTransient_US25_AC35() async throws {
         let sync = try await open(["transient"])
@@ -143,11 +131,7 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         assertStillOpen(sync)
     }
 
-    // MARK: A real refusal, through the engine
 
-    /// Dropbox refuses the erase's upload outright (403): the engine answers "definite". The
-    /// question leaves the marker, tokens and session as they were (Cancel does nothing more);
-    /// the yes ends as a plain Disconnect does: marker removed, tokens gone, the file on the phone.
     func testARefusedEraseAsksAndTheYesEndsAsAPlainDisconnect_US25_AC35() async throws {
         let fake = dropbox!
         var refuse = false
@@ -169,8 +153,7 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         let asked = await sync.disconnectOutcome()
         XCTAssertEqual(asked, .eraseRefused)
         XCTAssertEqual(sync.connection, connection, "the session as it was")
-        // Still pending. The ask's own retry (AC16i) failed again and marked it once more, so its
-        // generation may rise; the marker is never removed by the question.
+        // A failed retry may raise the generation. The question must never remove the marker.
         XCTAssertNotNil(text("sync-pending"), "the marker stays")
         XCTAssertGreaterThanOrEqual(Int(text("sync-pending") ?? "") ?? 0, Int(marker ?? "") ?? 0)
         XCTAssertEqual(tokens.load(.dropbox), token, "the tokens as they were")
@@ -183,13 +166,11 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         XCTAssertNotEqual((fake.record["meta"] as? [String: Any])?["eraseEpoch"] as? Int, 1, "the cloud never took it")
     }
 
-    // MARK: The inline ask on the Sync screen
 
     private typealias Ask = DisconnectAsk
     private let p = CloudProvider.dropbox
     private let q = CloudProvider.googleDrive
 
-    /// Every state by every event (US-25 AC35).
     func testTheAskTransitionTable_US25_AC35() {
         let events: [Ask.Event] = [
             .tapped(p), .tapped(q),
@@ -201,7 +182,6 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
             .ended(.failed, from: p), .ended(.refused, from: p), .ended(.unreachable, from: p),
             .providerChanged(p), .providerChanged(q), .providerChanged(nil),
         ]
-        // Expected next state per event, in the order above.
         let table: [(Ask, [Ask])] = [
             (.idle, [.checking(p), .checking(q),
                      .idle, .idle, .idle, .idle, .idle, .idle, .idle, .idle,
@@ -245,8 +225,6 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(Ask.closing(p).working)
     }
 
-    /// The question's Disconnect, in the pure layer: from the ordinary confirm not acknowledged,
-    /// from the question acknowledged, from any other state nothing; it agrees with `confirmed`.
     func testThePressSaysWhetherItIsAcknowledged_US25_AC35() {
         XCTAssertEqual(Ask.press(.confirm(p))?.next, .closing(p))
         XCTAssertEqual(Ask.press(.confirm(p))?.acknowledging, false)
@@ -258,8 +236,6 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         }
     }
 
-    /// Every state but idle has a way out that the screen sends in that state: the engine's
-    /// answer while asking, the row's two buttons on a question, the outcome while closing.
     func testEveryStateHasAnExitTheScreenSends_US25_AC35() {
         let exits: [(Ask, [Ask.Event])] = [
             (.checking(p), [.answered(nil, connected: p)]),
@@ -272,22 +248,18 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         }
     }
 
-    /// The engine's answer turned while the Disconnect ran: the question shows in the row, with
-    /// no second ask.
     func testARefusalWhileClosingShowsTheQuestion_US25_AC35() {
         let closing = Ask.transition(.confirm(p), .confirmed)
         XCTAssertEqual(closing, .closing(p))
         XCTAssertEqual(Ask.transition(closing, .ended(.eraseRefused, from: p)), .notErased(p))
     }
 
-    /// A second tap while the engine is asked does nothing.
     func testASecondTapWhileTheEngineIsAskedDoesNothing_US25_AC35() {
         let checking = Ask.transition(.idle, .tapped(p))
         XCTAssertEqual(Ask.transition(checking, .tapped(p)), checking)
         XCTAssertEqual(Ask.transition(checking, .tapped(q)), checking)
     }
 
-    /// Another cloud connected, or none: what was asked for the old one goes.
     func testAProviderChangeResetsTheAsk_US25_AC35() {
         for state in [Ask.checking(p), .confirm(p), .notErased(p), .closing(p)] {
             XCTAssertEqual(Ask.transition(state, .providerChanged(q)), .idle, "\(state)")
@@ -296,7 +268,6 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         }
     }
 
-    /// The tap asks the same door the Disconnect asks; an unknown word reads as nothing.
     func testTheTapReadsTheDoor_US25_AC35() async throws {
         for (answer, read) in [("definite", .definite), ("transient", .transient), ("a-word-this-build-does-not-know", nil)] as [(String, EraseHeldAnswer?)] {
             let sync = try await open([answer])
@@ -306,13 +277,8 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         }
     }
 
-    // MARK: The row, drawn
 
-    /// A rendering aid for the owner's look, not a behaviour test: it draws `DisconnectRow` in each
-    /// state at an iPhone width (393 points, scale 3) on the grouped background, light and dark,
-    /// and the two questions at the largest accessibility text size, writes PNGs to the temporary
-    /// directory and prints their paths. It asserts only that each image was drawn. The row sits in
-    /// a padded rounded card, not in a `List` (ImageRenderer does not draw one).
+    /// ImageRenderer does not draw a `List`.
     func testDrawTheDisconnectRow_US25_AC35() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "disconnect-row")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -351,7 +317,6 @@ final class DisconnectAsksFirstTests: XCTestCase, CloudFixtures {
         }
     }
 
-    // MARK: Words
 
     func testTheQuestionIsTheApprovedSentence_US25_AC35() {
         XCTAssertEqual(EraseText.notErased(.dropbox), "Your record in Dropbox was not erased. Disconnect anyway?")

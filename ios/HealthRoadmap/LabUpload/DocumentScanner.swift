@@ -1,9 +1,8 @@
 import SwiftUI
 import VisionKit
 
-/// iOS's document camera, for a paper report (US-52 AC10): it finds the page's
-/// edges, flattens it and takes several pages in one go. Each page comes back
-/// as an image; a cancel comes back as none. Not on the simulator, which has no camera.
+/// The simulator has no camera.
+/// An empty array means cancellation or failure.
 struct DocumentScanner: UIViewControllerRepresentable {
     let done: ([UIImage]) -> Void
 

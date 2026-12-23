@@ -2,19 +2,9 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC33: the phone's number boxes hold to the table generated from health-core
-/// (packages/health-core/src/__fixtures__/typed-number-cases.json, made by
-/// typed-number-cases.test.ts and copied here by ios/scripts/build-engine.mjs). The typing
-/// widths are native constants, since a keystroke guard cannot wait on the engine; they must
-/// equal the table's `fields`. `TypedNumber.read` and `question` must answer every case as the
-/// web's reader does. A case count and a table hash other than this port's fail, so a changed
-/// table never passes unread; typed-number-cases.test.ts checks the same hash in CI.
 final class TypedNumberTableTests: XCTestCase {
     private typealias Row = [String: Any]
-    /// Typed texts this port was checked against; a table with more or fewer fails.
     private let portedCases = 110
-    /// SHA-256 of the table file's bytes this port was checked against. After a regenerated table,
-    /// check the port against each changed case, then update this pin.
     static let tableSHA256 = "91e9b91fa8f772bdb07fbde0fa592dc9c2e2d63cce63192a95b9d9db9b46b732"
 
     private func table() throws -> Row {
@@ -38,12 +28,9 @@ final class TypedNumberTableTests: XCTestCase {
         XCTAssertEqual(TypedNumber.doseMax, fields["dose"]?["limit"] as? Double, "SUPPLEMENT_DOSE_MAX (US-06 AC25)")
     }
 
-    /// US-25 AC39: each box takes as typed what health-core's `acceptsTyped` takes for its
-    /// field (each case's `accepts`), the one written rule.
     func testTheTypingRuleIsHealthCores_US25_AC39() throws {
         for row in try XCTUnwrap(try table()["cases"] as? [Row]) {
-            // Foundation's JSON reader drops a leading U+FEFF from a string (probed 2026-12-03),
-            // so the table's "\u{FEFF}7", the one text with one, arrives as "7"; put it back.
+            // Foundation drops a leading U+FEFF. Only "\u{FEFF}7" should arrive as "7".
             let read = try XCTUnwrap(row["text"] as? String), text = read == "7" ? "\u{FEFF}7" : read
             let accepts = try XCTUnwrap(row["accepts"] as? [String: Bool])
             XCTAssertEqual(Set(accepts.keys), ["pressure", "value", "dose"], "a field the phone does not hold")
@@ -53,9 +40,6 @@ final class TypedNumberTableTests: XCTestCase {
         }
     }
 
-    /// US-06 AC27, AC35: the dose sheet's Save, asked of the bundled engine with no dose stored, refuses what the web's
-    /// dose box refuses (each case's `dose`, health-core's isTypedSupplementDoseAllowed), in health-core's words
-    /// (`doseRefused`); a dose it allows is sent.
     func testTheDoseRuleIsHealthCores_US06_AC27() throws {
         let table = try table()
         let words = try XCTUnwrap(table["doseRefused"] as? String, "SUPPLEMENT_DOSE_REFUSED")
@@ -71,12 +55,11 @@ final class TypedNumberTableTests: XCTestCase {
         }
     }
 
-    /// US-02 AC19: a range's words wait while more digits could still fix the number, by
-    /// health-core's `mayStillFit` (each case's `stillFits`, null where there is no range).
     func testTheRangeWaitIsHealthCores_US02_AC19() throws {
         let table = try table(), ranges = try ranges(table)
         for row in try XCTUnwrap(table["cases"] as? [Row]) {
             let read = try XCTUnwrap(row["text"] as? String), text = read == "7" ? "\u{FEFF}7" : read
+            // stillFits means more digits could still fix the number. Null means no range.
             let fits = try XCTUnwrap(row["stillFits"] as? [Any])
             XCTAssertEqual(fits.count, ranges.count)
             for (i, range) in ranges.enumerated() {
@@ -93,9 +76,6 @@ final class TypedNumberTableTests: XCTestCase {
         }
     }
 
-    /// health-core's reader maps Arabic-Indic and extended digits and the Arabic decimal
-    /// mark to ASCII first, so each such twin of a table text reads, and is asked about, as its
-    /// ASCII row says, under every range (US-25 AC21, AC33).
     func testArabicIndicTwinsReadAsTheirASCIIRow_US25_AC33() throws {
         let table = try table(), ranges = try ranges(table)
         let cases = try XCTUnwrap(table["cases"] as? [Row])

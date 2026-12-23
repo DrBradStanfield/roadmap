@@ -3,10 +3,7 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// Design PR 15 (US-52 AC8c, AC13d, US-14 AC10, US-12 AC27): the app's shared upload end to end:
-/// sends on the stand-in server (StubHTTP, a URLProtocol), the one Save through the record store,
-/// on the phone and in a stand-in Dropbox. The record is written before the page says saved.
-/// Synthetic files only.
+// Synthetic files only.
 @MainActor
 final class UploadSessionTests: XCTestCase, CloudFixtures {
     typealias Kit = UploadTestKit
@@ -22,7 +19,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         try tokens.save(OAuthTokens(accessToken: "token-1", refreshToken: "r", expiresAt: .distantFuture), for: .dropbox)
         dropbox = CloudSyncTests.FakeDropbox()
         server = Kit.Server()
-        // Lab reads answer a letter, titled by the read's number; everything else is Dropbox.
         let (fake, server) = (dropbox!, server)
         StubHTTP.handler = { request in
             guard request.url.path == LabReadSender.path else { return fake.answer(request) }
@@ -54,10 +50,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
 
     private var recordOnDisk: String { (try? String(contentsOf: RecordStore.file(in: folder), encoding: .utf8)) ?? "" }
 
-    // MARK: Save on the phone
-
-    /// The phone's file holds the letters before the page says saved; a repeat of the same files
-    /// is all known: nothing is sent, nothing offered, nothing saved again.
     func testOnThePhoneTheRecordIsWrittenBeforeSavedAndARepeatAddsNothing() async throws {
         let store = try phone()
         let files = Kit.pictures(2)
@@ -65,8 +57,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         _ = await upload.runner.pick(files, needsConsent: false)
         try await until("both read") { page(upload)?.save.enabled == true }
         XCTAssertEqual(page(upload)?.save.label, "Save 2 documents")
-        // The order itself: as the record lands on disk (the store's edit hook), the engine has not
-        // yet taken `saved`: the page has no done screen, and the file already holds both letters.
         var seenAtWrite: (done: Bool, onDisk: Bool)?
         store.onEdit = { [unowned self] in seenAtWrite = (page(upload)?.done != nil, recordOnDisk.contains("Letter 1") && recordOnDisk.contains("Letter 2")) }
         upload.send(.save)
@@ -88,8 +78,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordJSON, before, "a repeat writes nothing")
     }
 
-    /// Consent first (AC13e): the page is in the engine's consent phase and nothing is sent until
-    /// the agree; then the read runs.
     func testNothingIsSentBeforeConsentThenTheReadRuns() async throws {
         let store = try phone()
         let upload = session(store)
@@ -102,11 +90,9 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(server.count, 1)
     }
 
-    /// A refused save says why and offers Save again; the second Save writes the record.
     func testARefusedSaveIsOfferedAgainAndThenSaves() async throws {
         let store = try phone()
         let refusals = OSAllocatedUnfairLock(initialState: 1)
-        // The first Save is refused; the second is the store's own (a picture's original is not kept off-cloud).
         let upload = session(store, save: { state, run, attempt in
             guard refusals.withLock({ let left = $0; $0 = max(0, $0 - 1); return left > 0 }) else {
                 return UploadSession.event(await store.saveUpload(state: state, originals: [:], read: { _ in nil }, as: await store.screen), run: run, attempt: attempt)
@@ -124,7 +110,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(recordOnDisk.contains("Letter 1"))
     }
 
-    /// The real door refuses a state that is not saving, in its own words, and writes nothing.
     func testTheSaveDoorRefusesAStateNotSaving() async throws {
         let store = try phone()
         let before = store.recordJSON
@@ -134,10 +119,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordJSON, before)
     }
 
-    // MARK: Save in the cloud
-
-    /// With Dropbox open: the original goes up, the row through the session, and the screen shows
-    /// the record the session holds before the page says saved.
     func testInTheCloudTheOriginalIsStoredAndTheRecordDrawnBeforeSaved() async throws {
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
         dropbox.put(try record(days: [], device: "web"))
@@ -160,9 +141,7 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertNil(page(upload)?.done?.unstored)
     }
 
-    /// US-52 AC13e (owner ruling D1, 2026-11-20): the consent screen says only a report picked from
-    /// Files is kept in the cloud, so a photo and a scan store no original: their letters save, nothing
-    /// is put, and the done screen names nothing kept and nothing unstored. A file from Files still is.
+    // Consent covers storing originals in the cloud only for reports picked from Files.
     func testInTheCloudAPhotoAndAScanStoreNoOriginal_US52_AC13e() async throws {
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
         dropbox.put(try record(days: [], device: "web"))
@@ -194,14 +173,12 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
             upload.send(.close)
             upload.end()
         }
-        // The same photo again: its letter is known (its row holds the hash), counted, nothing to save.
         let repeated = session(store)
         _ = await repeated.start({ [try await LabFileReader.picked(photo: jpeg)] }, needsConsent: false)
         try await until("known") { page(repeated)?.summary == "Everything here is already in your record." }
         XCTAssertEqual(page(repeated)?.save.enabled, false)
         XCTAssertEqual(dropbox.documents.count, 0)
         repeated.end()
-        // Control: a file from Files stores its original.
         let upload = session(store)
         defer { upload.end() }
         let file = Kit.pictures(1, from: 9)[0]
@@ -212,9 +189,7 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(Array(dropbox.documents.values), [file.data])
     }
 
-    /// US-52 AC13d (owner ruling, Codex R1): the original stored is the held bytes that were read and
-    /// reviewed, never a second read of the source at Save, and nothing re-hashes them. A source file
-    /// changed and then deleted after the read changes nothing saved; the row's contentHash is theirs.
+    // Save must never reread the source or rehash the reviewed bytes.
     func testTheOriginalStoredIsTheBytesReviewedNotTheSourceAtSave_US52_AC13d() async throws {
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
         dropbox.put(try record(days: [], device: "web"))
@@ -239,9 +214,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(row["contentHash"] as? String, LabFileReader.contentHash(reviewed))
     }
 
-    /// Owner ruling D1, both reviewers: with a cloud, a photographed lab report writes its values and
-    /// no hidden archive row; picked again, its values held, the page says the existing "Nothing new
-    /// to save" and never offers an original. A letter photographed twice is known the second time.
     func testInTheCloudAPhotographedLabReportLeavesNoArchiveAndARepeatHasNothingNew_US52_AC13e() async throws {
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
         dropbox.put(try record(days: [], device: "web"))
@@ -280,11 +252,9 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual((dropbox.record["documents"] as? [Any])?.count ?? 0, 0, "no document row in the cloud's record")
     }
 
-    /// Owner ruling D3: a scan over the file limit is refused in the engine's words, never cut short
-    /// or sent. Its pages are noise, so their JPEGs stay large.
     func testAScanOverTheFileLimitIsRefusedInTheEnginesWords_US52_AC10() async throws {
         let store = try phone()
-        // A new noise page each time: the PDF stores an identical picture only once.
+        // Noise keeps JPEGs large. The PDF can store a repeated picture just once.
         let noise = { () throws -> UIImage in
             var bytes = [UInt8](repeating: 0, count: 2000 * 2000 * 4)
             bytes.withUnsafeMutableBytes { arc4random_buf($0.baseAddress, $0.count) }
@@ -307,10 +277,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(held, 0)
     }
 
-    // MARK: The owner's 18-file ZIP
-
-    /// 18 files in one ZIP, 7 already in the record: one page, the 7 counted and never sent or
-    /// offered, the 11 new letters listed, one Save.
     func testAnEighteenFileZipIsOnePageWithOneSaveAndKnownFilesNeverShown() async throws {
         let store = try phone()
         let pictures = Kit.pictures(18)
@@ -337,10 +303,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(self.page(upload)?.done?.line, "Saved 11 documents.")
     }
 
-    // MARK: Older engines
-
-    /// An engine without the shared upload's doors: the pick does not run, the model says so (the
-    /// sheet then reads in today's flow), and no letter is read from it.
     func testAnEngineWithoutTheDoorsLeavesTodaysFlow() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let without = "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.uploadStartJson; delete o.uploadStepJson; delete o.uploadSavePlanJson; return o; })(HealthEngine);"
@@ -355,7 +317,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertNil(letter)
     }
 
-    /// A letter opens to the Markdown Save writes (the plan's text), drawn by DocumentText.
     func testALetterOpensToTheTextSaveWrites() async throws {
         let store = try phone()
         let upload = session(store)
@@ -365,11 +326,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(letter, "## Plan\n\nWalk daily.")
     }
 
-    // MARK: The record changes while the page sits idle (PR 1908 review, accepted)
-
-    /// Reading done, another writer lands a different LDL on the day the upload offers: the page draws
-    /// the conflict, with Replace and the held value, without a tap. A change elsewhere in the record
-    /// changes nothing on the page.
     func testARecordChangeWhileIdleRedrawsThePage() async throws {
         let store = try phone()
         let report = UploadPageTests.lab(values: UploadPageTests.ldl)
@@ -392,8 +348,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(after, before, "a change the upload does not touch leaves the page as it was")
     }
 
-    /// Codex re-check on c890ebc42, then PR 1912 review (US-13 AC23): a Save tapped while a choice's view is not
-    /// drawn waits for that view and then saves it, from the one tap; it never sends back the page from before the choice.
     func testSaveWaitsForTheViewOfAChoiceJustMade() async throws {
         let store = try phone()
         _ = await store.apply(.add(metric: "ldl", value: 2.0, day: "2026-10-01"))
@@ -406,31 +360,26 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         let ldl = try XCTUnwrap(page(upload).map(UploadPageTests.unsure)?.first)
         upload.send(.replace(fileId: ldl.fileId, ref: ldl.ref, correctsId: ldl.replaces))
         XCTAssertTrue(upload.choicePending, "the choice's view is not drawn yet")
-        upload.send(.save) // tapped before the redraw: held until it draws, then taken
+        upload.send(.save)
         XCTAssertTrue(upload.saveClaimed, "Close waits from the tap")
         try await until("done") { page(upload)?.done != nil }
         XCTAssertEqual(page(upload)?.done?.line, "Saved 2 values.")
     }
 
-    // MARK: One Save tap, in order after every choice (PR 1912 review R1, R2)
-
-    /// R1 (US-13 AC23): a letter's title typed and not submitted, then one Save tap. The Save button sends the title
-    /// first (its commitTitles), then Save: the save happens, and the record holds the typed title.
     func testOneSaveTapWithATitleStillTypedSavesIt_US13_AC23() async throws {
         let store = try phone()
         let upload = session(store)
         _ = await upload.runner.pick(Kit.pictures(1), needsConsent: false)
         try await until("read") { page(upload)?.save.enabled == true }
         let id = try XCTUnwrap(page(upload)?.documents?.rows.first?.fileId)
-        upload.send(.title(fileId: id, title: "Heart clinic")) // the Save button's commitTitles
+        // The Save button must commit unsubmitted titles before sending Save.
+        upload.send(.title(fileId: id, title: "Heart clinic"))
         upload.send(.save)
         try await until("done") { page(upload)?.done != nil }
         XCTAssertTrue(store.recordJSON.contains("Heart clinic"))
         XCTAssertFalse(store.recordJSON.contains("Letter 1"))
     }
 
-    /// R2 (US-13 AC23): two test-day changes wait behind a held engine, then Save. Save is taken only once the second
-    /// change's view is drawn: the value saves on the second day, never the first's or the day before them.
     func testSaveAfterTwoQueuedChoicesWritesTheLastChoicesView_US13_AC23() async throws {
         let store = try phone()
         let report = UploadPageTests.lab(reportDate: nil, values: UploadPageTests.ldl)
@@ -444,7 +393,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         let file = try XCTUnwrap(undated()?.fileId)
         upload.send(.testDay(fileId: file, day: "2026-09-01"))
         try await until("the first day drawn") { undated()?.chosen == "2026-09-01" && page(upload)?.save.enabled == true }
-        // The engine is held: both changes wait behind it, and Save is tapped before either is stepped.
         let hold = DispatchSemaphore(value: 0)
         store.engine.enqueue { _ in hold.wait() }
         upload.send(.testDay(fileId: file, day: "2026-09-02"))
@@ -458,7 +406,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(ldl.map { String(($0["recordedAt"] as? String ?? "").prefix(10)) }, ["2026-09-03"])
     }
 
-    /// Two files: read 1 is a letter, read 2 is `second`, every later read never answers (a file kept in flight).
     private func twoFiles(second: StubHTTP.Answer) {
         let reads = OSAllocatedUnfairLock(initialState: 0)
         StubHTTP.handler = { request in
@@ -471,8 +418,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         }
     }
 
-    /// PR 1912 ruling (US-13 AC23): Try again on a failed file, then Save at once, behind a held engine. Save waits for
-    /// the retry's view, which has a file in flight: Save is off there, so nothing is written and the claim is let go.
     func testSaveAfterTryAgainWaitsForTheRetrysView_US13_AC23() async throws {
         let store = try phone()
         twoFiles(second: .init(status: 503, headers: Kit.json, body: Data(#"{"error":"Busy","reason":"unavailable"}"#.utf8)))
@@ -496,8 +441,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         upload.end()
     }
 
-    /// PR 1912 ruling (US-13 AC23): Stop while a file is read, then Save at once, behind a held engine. Save waits for
-    /// the stopped page and saves what it shows: the letter already read.
     func testSaveAfterStopSavesTheStoppedPage_US13_AC23() async throws {
         let store = try phone()
         twoFiles(second: .init(hang: true))
@@ -515,8 +458,6 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(store.recordJSON.contains("Letter 1"))
     }
 
-    /// US-13 AC23: Save tapped as a choice unticks the only value. The awaited view says Save is off: nothing is
-    /// written, the claim is let go (Close works), and the page shows the view's own reason.
     func testSaveEndsWithoutWritingWhenTheAwaitedViewTurnsSaveOff_US13_AC23() async throws {
         let store = try phone()
         let report = UploadPageTests.lab(values: UploadPageTests.ldl)
@@ -538,8 +479,7 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordJSON, before, "nothing written")
     }
 
-    /// Save writes exactly what the page showed: a sync lands a different LDL after the page was drawn and
-    /// before the tap; the LDL the page promised is counted as not added, never written over the synced one.
+    // Never overwrite a value synced after the review page was drawn.
     func testSaveWritesWhatThePageShowedWhenTheRecordMovesBeforeTheTap() async throws {
         let store = try phone()
         let report = UploadPageTests.lab(values: UploadPageTests.ldl)
@@ -548,7 +488,7 @@ final class UploadSessionTests: XCTestCase, CloudFixtures {
         _ = await upload.runner.pick(Kit.pictures(1), needsConsent: false)
         try await until("read") { page(upload)?.save.label == "Save 1 value" }
         _ = await store.apply(.add(metric: "ldl", value: 2.0, day: "2026-10-01"))
-        upload.send(.save) // the page drawn before the sync is the one tapped
+        upload.send(.save)
         try await until("done") { page(upload)?.done != nil }
         XCTAssertEqual(page(upload)?.done?.line, "Saved 0 values.")
         XCTAssertEqual(page(upload)?.done?.skipped, ["1 blood test value was not added. Check your blood test table: a value was already recorded for that date, or changed during review."])

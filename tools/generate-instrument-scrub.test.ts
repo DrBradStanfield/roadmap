@@ -1,6 +1,3 @@
-// US-09 AC7j: instrument-scrub.mjs is generated from health-core's scrub, loads
-// with nothing installed, carries none of the catalogue's graph, and fails CI
-// when the source moves without a regeneration.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -65,12 +62,9 @@ describe('US-09 AC7j: the generated server scrub', () => {
     expect(run.reached).toEqual([]);
     expect(run.mod.scrubText('LDL 3.2 mmol/L for a@b.co')).toBe('LDL [value] for [email]');
     expect(run.reached).toEqual([]);
-    // (The words "console" and "fetch" appear only as breadcrumb category strings.)
     expect(committed).not.toMatch(/\b(process|globalThis|console|setTimeout|setInterval|setImmediate|queueMicrotask|fetch)\s*[.([]|import\.meta/);
   });
 
-  // Each line is added to the committed text, just before its export list. The
-  // trap must record the named reach (a line that swallows the throw still records it).
   it.each([
     ['a local arrow that calls Date', 'var g = () => Date.now(); var t = g();', 'Date'],
     ['an array callback that calls Date', 'var t = UNITS.map(() => Date.now());', 'Date'],
@@ -92,19 +86,9 @@ describe('US-09 AC7j: the generated server scrub', () => {
   });
 });
 
-// The globals the file reaches at load, found by running it with none allowed:
-// Set, Map and RegExp build its lists and regexes; String.raw writes the email
-// pattern; Symbol, Proxy and Object build the stand-in catalogue.
 const ALLOWED_GLOBALS = ['Map', 'Object', 'Proxy', 'RegExp', 'Set', 'String', 'Symbol'];
 
-/**
- * Turns every configurable global outside `allow`, and every name the test's
- * own global has that the context lacks (performance, process, fetch, Buffer...)
- * plus Worker, require and module, into a getter that records the name and
- * throws, so `typeof` records too. Function.prototype.constructor gets the same
- * getter: the chain
- * `({}).constructor.constructor` reaches Function with no global name.
- */
+// `({}).constructor.constructor` reaches Function with no global name.
 const TRAP = `(function trapGlobals(allow, missing, record) {
   const g = globalThis, O = Object;
   for (const name of O.getOwnPropertyNames(g)) {
@@ -117,13 +101,7 @@ const TRAP = `(function trapGlobals(allow, missing, record) {
   });
 })`;
 
-/**
- * Runs the file's own text, in strict mode as ESM runs, in a fresh vm context:
- * its module body, then its export list as a return value, with `inject` just
- * before it. Code generation from strings is off. This guards against an
- * accident in the generator or its source (a global reached at load), not a
- * determined author.
- */
+// This guards against accidental global access at load. Do not trust it against a determined author.
 function loadInVm(source: string, inject = '') {
   const reached: string[] = [];
   const record = (name: string) => {
@@ -132,7 +110,6 @@ function loadInVm(source: string, inject = '') {
   };
   const ctx = vm.createContext({}, { codeGeneration: { strings: false, wasm: false } });
   const inside: string[] = vm.runInContext('Object.getOwnPropertyNames(globalThis)', ctx);
-  // The test's own globals, plus names a script reaches that Node keeps off the global object.
   const outer = [...Object.getOwnPropertyNames(globalThis), 'Worker', 'require', 'module', 'exports', '__dirname', '__filename'];
   const missing = [...new Set(outer)].filter((name) => !inside.includes(name));
   vm.runInContext(TRAP, ctx)(ALLOWED_GLOBALS, missing, record);
@@ -170,7 +147,6 @@ describe('US-09 AC7j: it loads with nothing installed', () => {
 });
 
 describe('US-09 AC7j: the swapped-in literal lists equal the real vocabulary', () => {
-  // A catalogue change without a regeneration fails here, by list name.
   it.each(['SCRUB_UNITS', 'SCRUB_METRIC_WORDS', 'SCRUB_UNIT_PATTERN'] as const)('%s', (name) => {
     expect(generated[name], `${name} moved in the catalogue: run ${COMMAND}`).toEqual(vocabulary[name]);
   });
@@ -187,8 +163,6 @@ describe('US-09 AC7j: the swapped-in literal lists equal the real vocabulary', (
   });
 });
 
-// The stand-in catalogue allows only the reads scrub-vocabulary.ts makes today.
-// A vocabulary that reads it any other way fails generation, by name.
 describe('US-09 AC7j: the stand-in catalogue fails closed', () => {
   const real = readFileSync(join(ROOT, 'packages/health-core/src/scrub-vocabulary.ts'), 'utf8');
   const edit = (from: string, to: string) => {
@@ -219,9 +193,6 @@ describe('US-09 AC7j: TEST_ONLY_VOCABULARY stays test-only', () => {
   });
 });
 
-// The five helpers the server copy wrote in its own form. The generated file
-// takes them from sentry-scrub-server.ts (the server's form); each case shows
-// health-core's sentry-scrub.ts form gives the same output.
 describe('US-09 AC7j: the five helpers match sentry-scrub.ts', () => {
   const TRACE_ID = 'e2123456789abcdef0123456789abcde';
   const SPAN_ID = 'e212345678abcdef';

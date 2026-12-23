@@ -1,16 +1,12 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-02 AC12 (lead H73): the blood pressure sheet's systolic moves the focus to the diastolic by
-/// health-core's rule, read through the engine, with US-02 AC6b and AC6c's pause rules. One named
-/// state, changed only by `SystolicAdvance.transition`: every state by every event below.
 final class SystolicAdvanceTests: XCTestCase {
     private typealias S = SystolicAdvance
     private let idle = S.idle
     private let asking = S.asking(systolic: "75", diastolic: "")
     private let pausing = S.pausing(systolic: "75")
 
-    /// Every event, with the same text as `asking` and `pausing` hold, and with other text.
     private var events: [(String, S.Event)] {
         [
             ("typed 120", .typed(systolic: "120", diastolic: "")),
@@ -18,7 +14,7 @@ final class SystolicAdvanceTests: XCTestCase {
             ("judged defer", .judged(systolic: "75", diastolic: "", word: .`defer`)),
             ("judged stay", .judged(systolic: "75", diastolic: "", word: .stay)),
             ("judged, no door", .judged(systolic: "75", diastolic: "", word: nil)),
-            ("judged later word", .judged(systolic: "75", diastolic: "", word: .unknown("later"))), // US-25 AC70
+            ("judged later word", .judged(systolic: "75", diastolic: "", word: .unknown("later"))),
             ("judged other text", .judged(systolic: "7", diastolic: "", word: .advance)),
             ("judged other diastolic", .judged(systolic: "75", diastolic: "8", word: .advance)),
             ("pause ended, focused", .pauseEnded(systolic: "75", focused: true)),
@@ -29,7 +25,7 @@ final class SystolicAdvanceTests: XCTestCase {
 
     func testEveryStateByEveryEvent_US02_AC12() throws {
         let typed = S.asking(systolic: "120", diastolic: "")
-        // [state: [event label: (next state, moves)]]
+        // Each event maps to (next state, moves focus).
         let table: [(String, S, [String: (S, Bool)])] = [
             ("idle", idle, [
                 "typed 120": (typed, false),
@@ -61,7 +57,6 @@ final class SystolicAdvanceTests: XCTestCase {
         }
     }
 
-    /// AC6c: "65" edited to "6" during the pause cancels it; the old pause's end moves nothing.
     func testAnEditDuringThePauseCancelsIt_US02_AC6c() {
         var state = S.transition(.idle, .typed(systolic: "65", diastolic: "")).state
         state = S.transition(state, .judged(systolic: "65", diastolic: "", word: .`defer`)).state
@@ -73,7 +68,6 @@ final class SystolicAdvanceTests: XCTestCase {
         XCTAssertFalse(end.moves, "the focus stays in the systolic")
     }
 
-    /// The engine answers health-core's word through the optional door.
     func testTheEngineAnswersHealthCoresWord_US02_AC12() throws {
         let engine = try HealthEngine()
         let word = { (s: String, d: String) in try engine.blocking { try $0.bpSysAdvance(systolic: s, diastolic: d) } }

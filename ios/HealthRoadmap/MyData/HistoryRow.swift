@@ -1,12 +1,8 @@
 import SwiftUI
 
-/// A value and its day in Show All Data; an entered-in-error value is struck through and says so.
-/// Moved out of MetricDetailView.swift (US-04 AC11). An active blood test result the engine offers to
-/// move (`move`) has its date as a control of its own, in the accent with a calendar glyph, that opens
-/// "Change this test's date"; the value on the right stays the correction (`correct`). Every other row
-/// is drawn as before, and the page wraps it whole in its correction button.
+/// Without `move`, the page must wrap the whole row in its correction button.
 struct HistoryRow: View {
-    /// The date's control: the door's title, for VoiceOver, and what a tap does.
+    /// The date control's title is for VoiceOver.
     struct Move {
         let title: String
         let open: () -> Void
@@ -17,9 +13,9 @@ struct HistoryRow: View {
     /// The plan set the current value aside.
     let excluded: Bool
     var move: Move?
-    /// The value's correction, for a row whose date is the move control.
+    /// Supply the value's correction when the date is the move control.
     var correct: () -> Void = {}
-    /// Where VoiceOver lands when a sheet closes, for a row whose date is the move control.
+    /// Where VoiceOver lands when a sheet closes, when `move` is set.
     var focus: AccessibilityFocusState<String?>.Binding?
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -32,7 +28,7 @@ struct HistoryRow: View {
                             Text(day)
                             Image(systemName: "calendar").font(.footnote).accessibilityHidden(true)
                         }
-                        // A 44 pt target that takes no more room than the date: the row keeps its height.
+                        // A 44 pt target that keeps the row's height.
                         .padding(.vertical, 11)
                         .contentShape(Rectangle())
                     }
@@ -41,7 +37,7 @@ struct HistoryRow: View {
                     .tint(.accentColor)
                     .accessibilityLabel(move.title)
                     .accessibilityValue(day)
-                    note.tint(.primary)  // as under the row-wide correction button
+                    note.tint(.primary)
                 }
                 Button(action: correct) {
                     HStack(spacing: 0) {

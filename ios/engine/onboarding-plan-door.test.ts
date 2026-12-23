@@ -1,6 +1,3 @@
-// US-54 AC14: the iPhone's onboarding plan comes from health-core through the optional door onboardingPlanJson, as
-// the app loads it (bundle.ts, the envelope). Every phone.plan row of the shared table answers the same through the
-// door as health-core's onboardingSteps; OnboardingStepsTableTests replays the same rows in the app's real engine.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -27,8 +24,6 @@ describe('onboardingPlanJson (US-54 AC14)', () => {
     expect(answer).toEqual(onboardingSteps(ask));
   });
 
-  // The phone's day decides: the same Apple Health weight is stale on 26 October (Auckland, already the 26th at 13:00
-  // UTC on the 25th), so it is asked, and fresh on 25 October (UTC at that moment), so it is supplied.
   it('reads the day it is given, never the clock', () => {
     const ask = (today: string) => JSON.stringify({ profile: { sex: true, birth: true, height: true }, hasWeight: true, weightDay: '2025-10-25', today, healthAsked: true, onlyMissing: false, fromHealth: ['sex', 'weight'] });
     expect(JSON.parse(door(ask('2026-10-26')).value as string)).toMatchObject({ supplied: ['sex'], first: 'weight' });

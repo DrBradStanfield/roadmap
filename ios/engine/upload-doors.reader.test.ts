@@ -1,7 +1,4 @@
-// US-12 AC9: which reader a file goes to (`reader`, health-core upload-flow.ts) is the web's alone: the iPhone's files
-// always go to its server, and its words for a failed read are its own. Every door that reads a state refuses one naming
-// a reader ('invalid-state'), whatever platform it claims, as it refuses the web's other fields
-// (upload-doors.screening.test.ts). Synthetic values only.
+// Only the web chooses a reader. The iPhone's files always go to its server.
 import { describe, expect, it } from 'vitest';
 import { uploadSaveJson, uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
 

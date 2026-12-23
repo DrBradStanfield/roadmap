@@ -1,8 +1,5 @@
 import XCTest
 
-/// US-03 AC14 and US-02 AC19 on screen, on the demo record (`--demo-record`, DEBUG only), never a
-/// real one: a blood pressure correction opens on the saved pair and saves with one number changed,
-/// and a value sheet shows its range words while a number is typed. Keeps a screenshot of each sheet.
 final class InputFeedbackUITests: XCTestCase {
     @MainActor
     private func open(_ metric: String, in app: XCUIApplication) {
@@ -24,10 +21,10 @@ final class InputFeedbackUITests: XCTestCase {
     func testACorrectionOpensOnTheSavedPairAndRangeWordsShowWhileTyping_US03_AC14_US02_AC19() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
+        // Use the demo record only, never a real one. Both sheets are saved as screenshots.
         app.launchArguments = ["--demo-record", "--ui-testing"]
         app.launch()
 
-        // A synthetic reading to correct.
         open("Blood pressure", in: app)
         addSheet(in: app)
         let systolic = app.textFields["Systolic"], diastolic = app.textFields["Diastolic"]
@@ -40,7 +37,6 @@ final class InputFeedbackUITests: XCTestCase {
         if replace.waitForExistence(timeout: 2) { replace.tap() }
         XCTAssertTrue(systolic.waitForNonExistence(timeout: 10), "saved")
 
-        // Its correction opens on the pair.
         app.buttons["Show All Data"].firstMatch.tap()
         let value = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "128/82")).firstMatch
         XCTAssertTrue(value.waitForExistence(timeout: 10), "the saved reading")
@@ -51,7 +47,6 @@ final class InputFeedbackUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars.buttons["Save"].isEnabled, "Save is ready with nothing retyped")
         keepScreenshot(app.screenshot(), named: "bp-correct-prefilled")
 
-        // One number changed, then Save.
         systolic.press(forDuration: 1.0)
         let selectAll = app.menuItems["Select All"]
         if selectAll.waitForExistence(timeout: 2) { selectAll.tap() }
@@ -60,7 +55,6 @@ final class InputFeedbackUITests: XCTestCase {
         app.navigationBars.buttons["Save"].tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "135/82")).firstMatch.waitForExistence(timeout: 10), "corrected, the diastolic kept")
 
-        // A waist past its range says so while it is typed.
         app.terminate()
         app.launch()
         open("Waist", in: app)

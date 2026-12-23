@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Monthly Anthropic spend: which model and which API key cost money.
-// Reads the Usage and Cost Admin API (needs ANTHROPIC_ADMIN_KEY). No model, no dependencies.
-// Spec and CI wiring: docs/ops/anthropic-spend.md
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -45,7 +42,6 @@ export function previousMonth(month) {
 
 const flatten = (pages) => pages.flatMap((p) => (p?.data ?? []).flatMap((b) => b?.results ?? []));
 
-/** Sum cost results by model / token_type / cost_type. Returns rows sorted by usd desc. */
 export function aggregateCost(pages) {
   const acc = new Map();
   for (const r of flatten(pages)) {
@@ -71,14 +67,14 @@ const tokenSum = (r) =>
   num(r.cache_creation?.ephemeral_1h_input_tokens) +
   num(r.output_tokens);
 
-/** Map api key id to name from api_keys pages. Only id and name are kept. */
+/** Keep only the key ID and name. */
 export function keyNameMap(pages) {
   const map = new Map();
   for (const p of pages) for (const k of p?.data ?? []) if (k?.id) map.set(k.id, k.name || k.id);
   return map;
 }
 
-/** Sum usage tokens per key name x model. Null key id is the console; unknown id shows the id. */
+/** A null key ID means console usage. */
 export function aggregateUsage(pages, names) {
   const acc = new Map();
   for (const r of flatten(pages)) {
@@ -142,7 +138,7 @@ export function parseArgs(argv, now = new Date()) {
   return o;
 }
 
-/** GET a paginated endpoint; returns the list of pages. Errors carry status and error.type only. */
+/** For HTTP errors, report only the status and error.type. */
 export async function fetchAll(fetchImpl, key, path, params) {
   const pages = [];
   let page;
@@ -162,7 +158,7 @@ export async function fetchAll(fetchImpl, key, path, params) {
       try {
         const t = (await res.json())?.error?.type;
         if (typeof t === 'string') type = t;
-      } catch { /* body is not JSON */ }
+      } catch { }
       throw new ApiError(res.status, type);
     }
     const body = await res.json();

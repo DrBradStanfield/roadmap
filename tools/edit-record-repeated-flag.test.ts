@@ -1,5 +1,3 @@
-// US-31 AC10a: edit-record refuses an option given more than once, before it reads the
-// record, so `--value 2.1 --value 21` cannot write the second number with no word said.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,7 +17,6 @@ function fixture(): RoadmapFile {
   return file;
 }
 
-/** Runs the CLI on a fresh record; `argv` holds FILE where the record path goes. */
 async function cli(argv: string[]) {
   const dir = mkdtempSync(join(tmpdir(), 'edit-record-repeat-'));
   const path = join(dir, ROADMAP_FILE_NAME);
@@ -40,6 +37,7 @@ async function cli(argv: string[]) {
   }
 }
 
+// Refuse repeats before reading the record so a second value cannot silently replace the first.
 describe('US-31 AC10a: an option given twice is refused and nothing is written', () => {
   it('refuses --value 2.1 --value 21 on add: exit 1, the option named, the file and its backups untouched', async () => {
     const result = await cli(['add', 'FILE', '--metric', 'ldl', '--value', '2.1', '--value', '21']);
@@ -68,8 +66,6 @@ describe('US-31 AC10a: an option given twice is refused and nothing is written',
     expect(result.changed).toBe(true);
   });
 
-  // Where the repeat sits: the first option, the last, right after a value, every option
-  // the CLI takes, and the same value twice.
   it.each([
     ['the first option, repeated at once', ['add', 'rec.json', '--metric', 'ldl', '--metric', 'hdl', '--value', '2.1'], '--metric'],
     ['the last option', ['add', 'rec.json', '--metric', 'weight', '--value', '80', '--date', '2026-07-14', '--date', '2026-07-15'], '--date'],

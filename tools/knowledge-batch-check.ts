@@ -1,54 +1,7 @@
-/**
- * Batch acceptance checks for the knowledge refresh (plan 2026-09-29, Phase 0
- * step 5; story US-42 in docs/user-stories.md: AC1-AC4, AC6, AC7, AC11). No model calls. Raw third-party text is read from
- * the paths named in the diff reports and never written anywhere: the markdown
- * batch report holds counts and hashes only.
- *
- *   npx tsx tools/knowledge-batch-check.ts --batch <name> --handles <file> \
- *     [--reports <dir>] [--base <git ref>] [--out <file>]
- * A report entry is {body_line, raw_quote, notes?}: an exact body line and verbatim source text. The checker
- * derives the numbers itself (a legacy `token` field is ignored). Each new number needs one entry whose line and
- * quote both carry it; each entry must share a number between its line and quote. "call 111" is exempt.
- * Decisions reviewers have disputed and Brad kept (do not "fix" them):
- *  - A number that RELOCATED into a restructured sentence (whole-body count equal, token already in the base,
- *    the sentence wording around it changed) is a WARN. A number changed IN PLACE (same wording, a different
- *    value: a dose swap between two sentences) is a FAIL without a changed_tokens entry.
- *  - The hedge count may fall only by the hedges inside sentences the report lists in deleted_sentences with a
- *    justification (US-42 AC3): each such loss is a WARN, anything else is a FAIL, in every article type. A
- *    hedge lost from a sentence that SURVIVES (not declared deleted, its other words still present) is a FAIL.
- *  - Known limits (not fixed): a list item whose inherited comparator changes while its own text stays the same is not
- *    re-checked; two identical list items under different comparator lead-ins resolve to the first occurrence.
- *  - Comparator words are matched longest-first ("no more than" is <=, never ">" from "more than").
- *  - An unchanged (frozen) summary passes even with a proposed correction: the orchestrator applies
- *    corrections later under the paired-arm rule. A summary that changed must equal the proposal.
- *  - A changed_tokens entry may carry "void": true and a "void_reason". Reports are append-only, so a wrong entry is
- *    voided, not deleted: every AC2 check skips it, it never covers a token, and the run lists "VOID <section> <i>: <reason>"
- *    (--out shows a 12-character sha256 of the reason, never its text). current_view_basis, deleted_sentences, extra_raw,
- *    ask_brad, grokipedia_claims and positions_drift entries void the same way; needs_pubmed entries never do.
- *  - After the first write a report is never edited, even to append (Brad 2026-10-20): a correction is a sibling
- *    <handle>.addendum-<N>.json, N = 1, 2, 3 with no gap (see applyAddenda). It appends entries, voids entries with a
- *    reason, or sets proposed_summary_correction; anything else fails. --out prints each report file with its sha256.
- *  - Several extra_raw entries may name one path: any sha256 that matches accepts it; the rest are INFO "superseded sha".
- *  - AC6 allows the --out report path inside the repo: the batch report commits with the batch.
- *
- *   Topic-master batches (US-50 AC1, US-42 AC1 amended) add --masters (put it last or before another flag): on a
- *   reference the frontmatter may gain or change `reviewed: "YYYY-MM-DD"` and a one-line JSON `sources:`, and the
- *   summary may change to the proposed correction; on a post it may gain `topics:` (JSON string array) and
- *   `router: hidden`. Every other field stays protected. A reference with `reviewed` also gets the MASTER body check.
- *   New master batches also pass --key-safety-points (after --masters): each master with a view then FAILS without a
- *   sound "## Key safety points" section (US-50 AC12). Opt-in because the batch-1 and batch-2 masters predate the rule.
- *
- *   Condition-guide batches (US-70 AC1) add --guides instead: every batch handle must be a guideline marked
- *   `kind: condition`, which may be new or rewritten, with its index entry added or changed; the GUIDE check fails a
- *   guide with bad keys (reviewed, sources, thresholds), over 35,000 characters, missing a template section or out of
- *   order, or a red flag without the exact emergency line (guideErrors, shared with knowledge-lint.ts). AC7's reference
- *   checks run on each guide too (citations, link text, identifiers for --check-ids, abstract files for new PubMed
- *   lines), with guide hosts: PubMed, doi.org, NIH ODS, DailyMed, accessdata.fda.gov, the sites the guide's own
- *   `sources:` names, and Brad's video posts; never a licensed testing site.
- *
- *   npx tsx tools/knowledge-batch-check.ts --print-schema
- *   npx tsx tools/knowledge-batch-check.ts --example <handle>
- */
+// Never edit a report after the first write, even to append.
+// Corrections go in sibling <handle>.addendum-<N>.json files, starting at 1 with no gaps.
+// An unchanged list item is not rechecked when its inherited comparator changes.
+// Identical items under different comparators resolve to the first occurrence.
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -70,7 +23,6 @@ export { ADDENDUM_VOID, REPORT_SCHEMA, applyAddenda, exampleReport, validateRepo
 const MASTER_INDEX_KEYS = ["reviewed", "topics", "router"];
 const MASTER_FRONT: Record<string, string[]> = { reference: ["reviewed", "sources"], video: ["topics", "router"] };
 
-/** US-50 AC1: only the master keys for this page type and a summary that equals the proposal may change. */
 function checkMasterFront(c: Ctx, bf: string, nf: string, corrections: Map<string, string>, ac1: Check) {
   const keys = MASTER_FRONT[c.type ?? ""] ?? [];
   for (const k of duplicateKeys(nf)) ac1.fails.push(`${c.rel}: frontmatter key ${k} appears more than once`);
@@ -94,10 +46,6 @@ function checkMasterFront(c: Ctx, bf: string, nf: string, corrections: Map<strin
   if (c.type !== "reference" && has("router") && !has("topics")) ac1.fails.push(`${c.rel}: router: hidden needs topics`);
 }
 
-/**
- * Under --masters every batch reference is a master: reviewed and sources, one Current view or Current evidence position,
- * and a videos section. Each Current view sentence links a video post or a position file that is an extra_raw (US-50 AC1).
- */
 function checkMasterBody(c: Ctx, m: Check, raw: RawSet | null, isPost: (h: string) => boolean, keyPoints?: boolean) {
   if (c.type !== "reference" || c.newText === null) return;
   if (keyPoints) for (const e of keySafetyErrors(c.newBody)) m.fails.push(`${c.handle}: ${e}`);
@@ -115,8 +63,6 @@ function checkMasterBody(c: Ctx, m: Check, raw: RawSet | null, isPost: (h: strin
   const said = view ? sentences(view.text.join("\n")) : [];
   if (view && !said.length) m.fails.push(`${c.handle}: "${view.line.replace(/^##\s+/, "")}" is empty`);
   if (view && !isView && said.length && squash(said[0]) !== EVIDENCE_OPENING) m.fails.push(`${c.handle}: a Current evidence position must open with "${EVIDENCE_OPENING}"`);
-  // Each Current view sentence has a current_view_basis entry for that exact sentence whose quote is verbatim, at base, in
-  // the file it names: POST:<handle>: for a sentence linking that post, POSITION:<path>: for "(Brad's current guidance, …)".
   const postsIn = (sn: string) => [...sn.matchAll(/\]\(([^)\s]+)\)/g)].map(([, u]) => bradLink(u)?.[1]?.toLowerCase()).filter((h): h is string => !!h);
   const verified = (sn: string) => (c.rep?.current_view_basis ?? []).filter((b) => !b.void).flatMap((b) => {
     const named = cleanSentence(String(b.sentence ?? "")) === sn ? quoteSource(String(b.quote ?? "")) : null;
@@ -177,7 +123,7 @@ function checkAc1(o: Options, base: string, ctxs: Ctx[], ac1: Check) {
   for (const c of ctxs) {
     if (c.baseText === null || c.newText === null) continue;
     const bf = splitFrontmatter(c.baseText).front, nf = splitFrontmatter(c.newText).front;
-    if (o.guides) continue; // the GUIDE check owns a guide's frontmatter
+    if (o.guides) continue;
     if (o.masters) { checkMasterFront(c, bf, nf, corrections, ac1); continue; }
     const noSummary = (f: string) => f.split(/\r?\n/).filter((l) => !/^summary:/.test(l)).join("\n");
     if (corrections.has(c.handle)) {
@@ -186,7 +132,7 @@ function checkAc1(o: Options, base: string, ctxs: Ctx[], ac1: Check) {
         const v = /^summary:\s*(.*)$/m.exec(f)?.[1]?.trim() ?? "";
         try { return v.startsWith('"') ? (JSON.parse(v) as string) : v.replace(/^'|'$/g, ""); } catch { return v; }
       };
-      // A frozen summary is fine: the orchestrator applies the correction later. A changed one must be the correction.
+      // A frozen summary can wait for the orchestrator to apply the correction.
       if (squash(summaryOf(nf)) !== squash(summaryOf(bf)) && squash(summaryOf(nf)) !== squash(c.rep!.proposed_summary_correction!)) ac1.fails.push(`${c.rel}: summary line differs from proposed_summary_correction`);
     } else if (bf !== nf) ac1.fails.push(`${c.rel}: frontmatter changed and no proposed_summary_correction`);
   }
@@ -207,9 +153,9 @@ export function runBatch(o: Options): { results: Result[]; rows: Row[]; baseSha:
   let index = new Map<string, { type?: string }>();
   try {
     index = new Map((JSON.parse(readOpt(join(o.root, "docs/blog/index.json")) ?? "[]") as { handle: string; type?: string }[]).map((e) => [e.handle, e]));
-  } catch { /* AC1 reports an unparseable index */ }
+  } catch {  }
   const ctxs = o.handles.map((h) => loadCtx(o, base, h, ac2, index));
-  const isPost = (h: string) => index.has(h) && !index.get(h)!.type; // a video post: an index entry with no type
+  const isPost = (h: string) => index.has(h) && !index.get(h)!.type; // A video post has no type.
   const ids = new Map<string, PrimaryId & { handle: string }>();
 
   checkAc1(o, base, ctxs, ac1);
@@ -234,7 +180,6 @@ export function runBatch(o: Options): { results: Result[]; rows: Row[]; baseSha:
 
   if (o.checkIds) verifyIds(ids, o, ac7);
 
-  // AC6 (only the directory of each entry's type) and nothing-to-check.
   const changed = new Set([
     ...git(o.root, ["diff", "--name-only", "--no-renames", base]).split("\n"),
     ...git(o.root, ["ls-files", "--others", "--exclude-standard"]).split("\n"),
@@ -242,11 +187,11 @@ export function runBatch(o: Options): { results: Result[]; rows: Row[]; baseSha:
   const allowed = new Set<string>(o.outRel ? [o.outRel] : []);
   if (o.masters || o.guides) {
     allowed.add(`docs/knowledge-refresh/${o.batch}-notes.md`);
-    // The exceptions file is a batch file only once committed: a run must not pass on exceptions written after it started.
+    // A run must not pass on exceptions written after it started.
     const exRel = `docs/knowledge-refresh/exceptions-${o.batch}.json`;
     if (!git(o.root, ["status", "--porcelain", "--", exRel]).trim()) allowed.add(exRel);
   }
-  if (!ac1.fails.length) { allowed.add("docs/blog/index.json"); allowed.add("docs/blog/categories.json"); } // AC1 accepted them
+  if (!ac1.fails.length) { allowed.add("docs/blog/index.json"); allowed.add("docs/blog/categories.json"); }
   for (const c of ctxs) {
     const mine = (c.type ? [DIR_FOR[c.type]] : ["blog", "guideline"]).map((d) => `docs/${d}/${c.handle}.md`);
     mine.forEach((f) => allowed.add(f));
@@ -270,14 +215,14 @@ export function runBatch(o: Options): { results: Result[]; rows: Row[]; baseSha:
 }
 
 
-/** A batch report must not sit under docs/blog or on any file the batch checks. */
+// Never overwrite a checked file or put a batch report under docs/blog.
 export function validateOut(outRel: string, handles: string[]): string | null {
   if (outRel.startsWith("docs/blog/")) return `--out ${outRel} is under docs/blog`;
   const checked = handles.flatMap((h) => ["blog", "guideline"].map((d) => `docs/${d}/${h}.md`));
   return checked.includes(outRel) ? `--out ${outRel} is a checked file` : null;
 }
 
-/** Markdown batch report: counts and hashes only, under 150 lines. */
+// Keep raw third-party text out of the committed report.
 export function renderReport(batch: string, base: string, baseSha: string, results: Result[], rows: Row[], checkIds: boolean): string {
   const L: string[] = [`# Knowledge batch report: ${batch}`, "", `Base: ${base} (${baseSha})`, `Handles: ${rows.length}`, "",
     "Counts and hashes only. Raw text never enters this repo.", "", "## Checks", "", "| Check | Status | FAIL | WARN |", "|---|---|---|---|"];
@@ -293,7 +238,7 @@ export function renderReport(batch: string, base: string, baseSha: string, resul
     L.push(`| ${r.handle} | ${r.type} | ${r.rawRel} | ${r.rawSha} | ${r.bodySha.slice(0, 16)} | ${r.tokensNew} | ${r.quoted} | ${r.deleted} | ${r.hedgeBefore}>${r.hedgeAfter} | ${r.productsBefore}>${r.productsAfter} | ${(r.reportFiles ?? []).map((f) => `${f.name} ${f.sha256}`).join(" + ") || "-"} |`);
   }
   if (rows.length > cap) L.push("", `${rows.length - cap} more handles omitted to stay under the line cap.`);
-  // A void's reason is free text: the committed report carries only a short hash of it (review R2).
+  // A void's reason is free text. Commit only a short hash of it.
   const voids = results.flatMap((r) => r.evidence).flatMap((e) => {
     const m = /^(\S+): VOID (\w+) (\d+) (\[[\w-]+\]): ([\s\S]*)$/.exec(e);
     return m ? [`- ${m[1]}: VOID ${m[2]} ${m[3]} ${m[4]} (reason sha256 ${sha256(m[5]).slice(0, 12)})`] : [];
@@ -316,7 +261,6 @@ export function renderReport(batch: string, base: string, baseSha: string, resul
   return `${L.join("\n")}\n`;
 }
 
-// ---------- CLI ----------
 
 function parseArgs(argv: string[]): Record<string, string | true> {
   const a: Record<string, string | true> = {};
@@ -328,7 +272,6 @@ function parseArgs(argv: string[]): Record<string, string | true> {
   return a;
 }
 
-/** realpath of the nearest existing ancestor plus the rest, so it compares equal to the repo's real top level. */
 function realPath(p: string): string {
   const rest: string[] = [];
   let cur = p;
@@ -336,7 +279,6 @@ function realPath(p: string): string {
   return join(realpathSync(cur), ...rest);
 }
 
-/** `overrides` lets tests point the raw roots elsewhere; there is no flag for it. */
 export function main(argv: string[], overrides: Partial<Options> = {}): number {
   const a = parseArgs(argv);
   if (a["print-schema"]) { console.log(JSON.stringify(REPORT_SCHEMA, null, 2)); return 0; }
@@ -354,7 +296,6 @@ export function main(argv: string[], overrides: Partial<Options> = {}): number {
   const outRel = out && !rel.startsWith("..") && !isAbsolute(rel) ? rel : undefined;
   if (outRel) { const bad = validateOut(outRel, handles); if (bad) return usage(bad); }
   if (a.masters !== undefined || a.guides !== undefined) {
-    // A masters or guides run reads only its own committed exceptions file (US-42 AC11): none written after the run began.
     const exRel = `docs/knowledge-refresh/exceptions-${a.batch}.json`;
     if (typeof a.exceptions !== "string" || !existsSync(a.exceptions) || realPath(resolve(a.exceptions)) !== realPath(join(root, exRel))) return usage(`--${a.masters !== undefined ? "masters" : "guides"} needs --exceptions ${exRel}`);
     if (git(root, ["status", "--porcelain", "--", exRel]).trim()) return usage(`${exRel} has uncommitted changes; commit it before the run`);

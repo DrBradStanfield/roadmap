@@ -1,35 +1,18 @@
 #!/usr/bin/env node
-/**
- * `node tools/next-ac.mjs <US-id>` prints the next free AC id for that story (US-64 AC40).
- *
- * Workers that run at once each picked "the next free id" from their own base, so four PRs took the same id on
- * 2026-11-25 and each clash cost a rebase and a CI run. This reads the story on origin/main AND on every open
- * PR's head (one `git fetch` of main and each PR's `pull/<n>/head`, so a fork's PR counts too), so an id another
- * open PR already took is not offered again. A head it cannot read is named on stderr and no id is printed (exit
- * 1), unless `--allow-unread` is passed: then the id prints with a warning. A PR listing that reached its limit
- * may be cut short, so that exits 1 too. The refs it fetches are deleted before it exits.
- *
- * It sees only PRs already pushed: two workers that both run it before either opens a PR can still get the same
- * id. Run it again right before you push, after `git fetch`, and renumber if it changed.
- *
- * An AC id counts where it leads a list item (`- AC12 ...`, `  - **AC12a** ...`); a mention inside prose does
- * not. The next id is one above the highest number any version holds, whatever its letter suffix.
- */
+// Two workers can still get the same id before either opens a PR.
+// Run again right before pushing, after `git fetch`, and renumber if it changed.
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadStories } from './stories.mjs';
 
 const STORY_HEAD = /^### (US-\d+)\b/;
-// A heading of either level ends the story above it.
 const ANY_HEAD = /^#{1,3} /;
 const LEADING_AC = /^\s*[-*]\s+(?:\*\*)?(AC\d+[a-z]?)(?![\w])/;
-// A definition: the id, then punctuation or a status word (`AC9 RETIRED`), not an amendment (`AC39 amended`,
-// `AC41 tests:`), which repeats an id on purpose.
+// Amendments repeat an id on purpose.
 const DEFINES_AC = /^\s*[-*]\s+(?:\*\*)?(AC\d+[a-z]?)(?:\*\*)?(?=\s*(?:$|[:(—–.,;]|[A-Z]{3,}\b))/;
 
 /**
- * Every list item's leading AC id, per story, in file order.
  * @param {string} text
  * @param {RegExp} [pattern] LEADING_AC (any leading id), or DEFINES_AC (definitions only)
  * @returns {Map<string, string[]>}
@@ -52,7 +35,6 @@ export function leadingAcIds(text, pattern = LEADING_AC) {
 }
 
 /**
- * Each AC id that more than one list item inside one story defines, as "US-15 AC66".
  * @param {string} text
  * @returns {string[]}
  */
@@ -70,7 +52,6 @@ export function duplicateAcIds(text) {
 }
 
 /**
- * The next free AC id for `story` across every version of the stories text, or null when no version holds it.
  * @param {string[]} texts
  * @param {string} story
  * @returns {string | null}
@@ -87,13 +68,12 @@ export function nextAcId(texts, story) {
   return found ? `AC${max + 1}` : null;
 }
 
-/** Where the fetch puts open PR `n`'s head: a private ref, so no remote branch is ever overwritten. */
+// Use a private ref so no remote branch is ever overwritten.
 export const prRef = (n) => `refs/next-ac/pr/${n}`;
-/** The most open PRs one listing returns; a listing this long may be cut short. */
+// A listing this long may be cut short.
 export const PR_LIMIT = 200;
 
 /**
- * The real git and gh calls, behind one object the test fakes.
  * @param {string} root
  */
 export function liveSource(root) {
@@ -101,13 +81,12 @@ export function liveSource(root) {
   return {
     /** @returns {{ number: number, headRefName: string }[]} */
     openPrs: () => JSON.parse(run('gh', ['pr', 'list', '--state', 'open', '--limit', String(PR_LIMIT), '--json', 'number,headRefName'])),
-    // One fetch: main, and each PR's head from GitHub's own pull/<n>/head ref, which a fork's PR has too.
+    // GitHub provides pull/<n>/head even for a fork's PR.
     /** @param {number[]} numbers */
     fetch: (numbers) => run('git', ['fetch', '-q', 'origin', '+refs/heads/main:refs/remotes/origin/main',
       ...numbers.map((n) => `+refs/pull/${n}/head:${prRef(n)}`)]),
     /** @param {string} ref */
     storiesAt: (ref) => loadStories(root, { ref }),
-    /** Deletes every ref under refs/next-ac/, in one transaction. */
     cleanup: () => {
       const refs = run('git', ['for-each-ref', '--format=%(refname)', 'refs/next-ac/']).split('\n').filter(Boolean);
       if (refs.length) run('git', ['update-ref', '--stdin'], refs.map((r) => `delete ${r}\n`).join(''));
@@ -116,8 +95,6 @@ export function liveSource(root) {
 }
 
 /**
- * Reads origin/main and each open PR's stories text. A version that cannot be read is skipped and named. A PR
- * listing that reached PR_LIMIT may be cut short, so it fetches nothing and says so.
  * @param {ReturnType<typeof liveSource>} source
  * @returns {{ texts: string[], read: string[], skipped: string[], truncated: boolean }}
  */

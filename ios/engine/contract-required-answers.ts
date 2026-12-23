@@ -1,5 +1,4 @@
-// US-25 AC64. The fields the phone reads. A missing or null optional value reads as nil.
-// These schemas describe the answers. The engine still returns the original text.
+// A missing or null optional value reads as nil.
 import * as z from '../../packages/health-core/src/zod';
 import { text, flag, number } from './contract-wire';
 import { maybe } from './contract-upload-view';
@@ -32,10 +31,9 @@ const suggestion = z.object({
   references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word,
 }).check(z.meta({ id: 'Suggestion' }));
 const suggestions = z.array(suggestion);
-// US-80: the suggested supplement list as the record ticks it (health-core supplement-list.ts shownSupplements).
 const point = z.object({ text, sources: z.array(reference) }).check(z.meta({ id: 'SupplementPoint' }));
 const inside = z.object({ title: text, card: maybe(suggestion), note: word }).check(z.meta({ id: 'SupplementInsideRow' }));
-// Not read by the phone: `linkNote` (the web's Amazon commission line). `image` is an asset catalog name plus its extension.
+// `image` is an asset catalog name plus its extension.
 const productCard = z.object({
   product: text, headline: word, subline: word, points: z.array(point), lines: strings, link: maybe(reference), inside: z.array(inside),
   image: word, safety: maybe(strings),
@@ -127,13 +125,12 @@ const tile = z.object({
   status: maybe(z.object({ label: text }).check(z.meta({ id: 'TileStatus' }))), about: text,
 }).check(z.meta({ id: 'StatTile' }));
 const view = z.object({ screening: text, label: text, paragraphs: strings }).check(z.meta({ id: 'ScreeningView' }));
-// US-77 AC32: the question cards the record offers, and where each sits in its topic.
 const placement = z.object({ underRows: strings, amongCards: strings, cardsAbove: integer, last: strings }).check(z.meta({ id: 'QuestionPlacement' }));
 const questionCard = z.object({
   id: text, label: text, lead: text, intro: word, sections: z.array(section), sources: z.array(source), foldSources: maybe(flag),
 }).check(z.meta({ id: 'QuestionCard' }));
 const questions = z.object({ cards: z.array(questionCard), topics: map(placement) }).check(z.meta({ id: 'QuestionCards' }));
-// The plan has no tag. A failed plan sends only error and planError, and the question cards.
+// A failed plan sends only error, planError and the question cards.
 const plan = z.object({
   sections: maybe(sections), tiles: maybe(z.array(tile)), error: word, planError: maybe(flag),
   usProducts: maybe(sections), topics: maybe(topics), screeningViews: maybe(z.array(view)), questions: maybe(questions),
@@ -168,17 +165,14 @@ export const REMINDERS = z.object({
   eraseEpoch: integer, upcoming: z.array(item), notifications: z.array(notification), firstSeen: maybe(map(text)),
 }).check(z.meta({ id: 'PhoneReminders' }));
 
-// The builder's answer must be assignable to the reader's type. Field names must match
-// in both directions at the top level, in myData and across both plan cases, including
-// optional fields except those explicitly allowed below. The pins and required answers
-// check deeper field sets. The types do not require exact keys at those levels.
+// The types do not require exact keys below the top level, myData and both plan cases.
 type Screen = import('../../packages/health-core/src/record-screen').RecordScreen<import('./documents').DocumentShelf>;
 type Reader = z.infer<typeof SCREEN>;
 type ReadonlyFields<T> = { readonly [K in keyof T]: ReadonlyFields<T[K]> };
 type Fits<Expected, Actual extends Expected> = Actual;
 // The phone reports elapsed plan time, which the required-answer schema omits.
 type ProducerOnlyPlanFields = 'ms';
-// US-61's overlay, declared and frozen for older apps but no longer sent (US-80).
+// Frozen for older apps but no longer sent.
 type RetiredPlanFields = 'usProducts';
 type Keys<T> = T extends unknown ? keyof T : never;
 export type ScreenCompatibility = [

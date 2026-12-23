@@ -1,40 +1,29 @@
-// Builds the App Store videos from the screen recording app-store-video.sh made (AVFoundation and
-// Core Graphics only: no ffmpeg, no new dependency). Every picture of the app is a frame of that
-// recording; the captions, the headline, the brand background, the phone outlines and the
-// fictional paper report are drawn here.
-//   compose preview <raw.mp4> <marks.txt> <out.mp4> [chat clip [Chat tab capture]]   the 886 × 1920 app preview
-//   compose header  <raw.mp4> <marks.txt> <out dir>                the 3840 × 1646 header, its stills
-// marks.txt holds "VIDEO-MARK <beat> <unix seconds>" lines; "recording" is the recording's start.
+// marks.txt holds "VIDEO-MARK <beat> <unix seconds>" lines. "recording" marks the start.
 import AppKit
 import AVFoundation
 import CoreImage
 import CoreText
 
-// MARK: Brand (ios/HealthRoadmap/Assets.xcassets)
 
-let accent = CGColor(srgbRed: 0.043, green: 0.478, blue: 0.333, alpha: 1)      // AccentColor
-let accentDeep = CGColor(srgbRed: 0.020, green: 0.290, blue: 0.200, alpha: 1)  // the same hue, darker, for depth
-let accentLight = CGColor(srgbRed: 0.200, green: 0.820, blue: 0.560, alpha: 1) // AccentColor, dark appearance
-let onAccent = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)                // OnAccent
-let launchBackground = CGColor(srgbRed: 0.949, green: 0.949, blue: 0.969, alpha: 1) // LaunchBackground
+let accent = CGColor(srgbRed: 0.043, green: 0.478, blue: 0.333, alpha: 1)
+let accentDeep = CGColor(srgbRed: 0.020, green: 0.290, blue: 0.200, alpha: 1)
+let accentLight = CGColor(srgbRed: 0.200, green: 0.820, blue: 0.560, alpha: 1)
+let onAccent = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+let launchBackground = CGColor(srgbRed: 0.949, green: 0.949, blue: 0.969, alpha: 1)
 
-// MARK: Easing
 
 func clamp(_ x: Double, _ a: Double = 0, _ b: Double = 1) -> Double { min(max(x, a), b) }
 func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
 func lerp(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint { CGPoint(x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t)) }
-/// 0 → 1 over [start, start + length].
 func phase(_ t: Double, _ start: Double, _ length: Double) -> Double { clamp((t - start) / length) }
 func easeInOut(_ x: Double) -> Double { x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
 func easeOut(_ x: Double) -> Double { 1 - pow(1 - x, 3) }
-/// A damped spring from 0 to 1 with a small overshoot, settled by x = 1.
 func spring(_ x: Double) -> Double {
     if x <= 0 { return 0 }
     if x >= 1 { return 1 }
     return 1 - exp(-6 * x) * cos(9 * x) * (1 - x)
 }
 
-// MARK: The recording
 
 func readMarks(_ path: String) -> [String: Double] {
     var raw: [String: Double] = [:]
@@ -46,14 +35,13 @@ func readMarks(_ path: String) -> [String: Double] {
     return raw.mapValues { $0 - start }
 }
 
-/// Frames of a recording by time, decoded in order (random access into a screen recording's long
-/// GOPs is far too slow). Asking for an earlier time restarts the reader there.
+/// Random access into a screen recording's long GOPs is too slow.
 final class Footage {
     let asset: AVURLAsset
     let duration: Double
     let size: CGSize
     private let maxHeight: CGFloat?
-    /// Paints over each decoded frame (source pixels, top-left origin), e.g. a status bar fix.
+    /// Source pixels, top-left origin.
     var touchUp: ((CGContext, CGImage) -> Void)?
     private var reader: AVAssetReader?
     private var output: AVAssetReaderTrackOutput?
@@ -99,7 +87,7 @@ final class Footage {
     }
     private static let ci = CIContext(options: [.workingColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
 
-    /// The frame showing at `t`: the last one at or before it.
+    /// The frame at `t` is the last one at or before it.
     func frame(_ t: Double) -> CGImage {
         let t = clamp(t, 0, duration - 0.001)
         if current == nil || t < current!.time - 0.0001 { start(at: t); current = decode() }
@@ -113,7 +101,7 @@ final class Footage {
     }
 }
 
-// MARK: Drawing helpers (a top-left origin context)
+// Drawing contexts use a top-left origin.
 
 func makeContext(_ width: Int, _ height: Int, data: UnsafeMutableRawPointer? = nil, bytesPerRow: Int = 0) -> CGContext {
     let ctx = CGContext(data: data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: bytesPerRow,
@@ -139,7 +127,6 @@ func roundedPath(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
 
 func font(_ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
     let base = NSFont.systemFont(ofSize: size, weight: weight)
-    // SF Pro Rounded for the headline and captions, as the app's big numbers use.
     if let rounded = base.fontDescriptor.withDesign(.rounded), let font = NSFont(descriptor: rounded, size: size) { return font }
     return base
 }
@@ -148,7 +135,6 @@ func attributed(_ text: String, _ font: NSFont, _ color: CGColor, kern: CGFloat 
     NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor(cgColor: color)!, .kern: kern])
 }
 
-/// Draws text with its top-left at `point`, in a top-left context.
 func drawText(_ ctx: CGContext, _ text: NSAttributedString, at point: CGPoint) {
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
@@ -156,9 +142,7 @@ func drawText(_ ctx: CGContext, _ text: NSAttributedString, at point: CGPoint) {
     NSGraphicsContext.restoreGraphicsState()
 }
 
-// MARK: Writing
 
-/// Writes `frames` frames of `size` at 30 fps, H.264, with a silent stereo AAC track if asked.
 func writeVideo(_ url: URL, size: CGSize, frames: Int, bitrate: Int, profile: String, audio: Bool,
                 draw: (CGContext, Int) -> Void) {
     try? FileManager.default.removeItem(at: url)
@@ -202,8 +186,8 @@ func writeVideo(_ url: URL, size: CGSize, frames: Int, bitrate: Int, profile: St
     print("wrote", url.path)
 }
 
-/// Apple wants an audio track on a preview: a silent stereo AAC one, written on its own and
-/// then muxed in without re-encoding the video (one writer with both inputs stalled).
+/// Apple wants an audio track on a preview.
+/// Written separately and muxed because one writer with both inputs stalled.
 func addSilentStereo(_ url: URL, seconds: Double) {
     let m4a = url.deletingPathExtension().appendingPathExtension("silence.m4a")
     try? FileManager.default.removeItem(at: m4a)
@@ -266,7 +250,7 @@ func addSilentStereo(_ url: URL, seconds: Double) {
 }
 
 func writePNG(_ image: CGImage, _ url: URL) {
-    // Opaque: App Store Connect refuses an alpha channel.
+    // App Store Connect refuses an alpha channel.
     let ctx = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
     ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
@@ -275,10 +259,9 @@ func writePNG(_ image: CGImage, _ url: URL) {
     print("wrote", url.path)
 }
 
-// MARK: The app preview (886 × 1920, 30 fps, silent stereo AAC; Apple: 15–30 s, real footage)
+// Apple requires 15 to 30 seconds of real footage.
 
-/// One stretch of footage: `src0`…`src1` of a recording played over `out` seconds, with a slow
-/// zoom from `z0` to `z1` about `anchor` (fractions of the screen) and the caption it sits under.
+/// `src0`, `src1` and `out` are in seconds. `anchor` uses fractions of the screen.
 struct Piece {
     let footage: Footage
     let src0: Double, src1: Double, out: Double
@@ -290,7 +273,7 @@ struct Piece {
 let captions = ["Your numbers in one place", "Add a lab report.\nCheck each value.", "Your next health steps,\nin one list",
                 "Every step shows its evidence", "Ask about your results"]
 
-/// The footage of `piece` at `u` (0…1 through it), filling `size`.
+/// `u` runs from 0 to 1 through the piece.
 func drawPiece(_ ctx: CGContext, _ piece: Piece, _ u: Double, size: CGSize) {
     let image = piece.footage.frame(lerp(piece.src0, piece.src1, u))
     let w = CGFloat(image.width), h = CGFloat(image.height)
@@ -300,7 +283,6 @@ func drawPiece(_ ctx: CGContext, _ piece: Piece, _ u: Double, size: CGSize) {
     drawImage(ctx, image, in: rect)
 }
 
-/// A caption: white rounded type on the accent, centred, a pill above the tab bar.
 func drawCaption(_ ctx: CGContext, _ text: String, alpha: Double, rise: Double, size: CGSize) {
     guard alpha > 0.001 else { return }
     let lines = text.split(separator: "\n").map { attributed(String($0), font(54, .semibold), onAccent, kern: -0.3) }
@@ -325,10 +307,8 @@ func drawCaption(_ ctx: CGContext, _ text: String, alpha: Double, rise: Double, 
     ctx.restoreGState()
 }
 
-/// The iPhone clip's status bar made to match the simulator's: the Focus symbol next to the time
-/// painted out with the bar's own background, and the island drawn where an iPhone has it (a
-/// screen recording leaves it out; the simulator's recordings draw it). Fractions of the
-/// 1290 × 2796 recording, so they hold at any decoded size.
+/// An iPhone screen recording leaves out the island. Simulator recordings draw it.
+/// Coordinates are fractions of the 1290 × 2796 recording.
 func chatStatusBar(_ ctx: CGContext, _ image: CGImage) {
     let w = CGFloat(image.width), h = CGFloat(image.height)
     let probe = makeContext(1, 1) // the bar's background, just right of the symbol
@@ -341,10 +321,8 @@ func chatStatusBar(_ ctx: CGContext, _ image: CGImage) {
     ctx.fillPath()
 }
 
-/// The clip's tab bar made the app's own: the clip was filmed before My health and shows the
-/// old three tabs. From 0.9 of the height down (below the question field, on Chat's white
-/// ground), the simulator's Chat tab band (app-store-drop-in.swift's, from row 2360 of its
-/// 1206 × 2622 capture), scaled to the clip's width and set on its bottom edge.
+/// The Chat tab band starts at row 2360 of the 1206 × 2622 simulator capture.
+/// The bottom tenth of the clip is below the question field.
 func chatTabBar(_ ctx: CGContext, _ image: CGImage, _ bar: CGImage) {
     let w = CGFloat(image.width), h = CGFloat(image.height)
     let band = bar.cropping(to: CGRect(x: 0, y: 2360, width: bar.width, height: bar.height - 2360))!
@@ -354,9 +332,8 @@ func chatTabBar(_ ctx: CGContext, _ image: CGImage, _ bar: CGImage) {
     drawImage(ctx, band, in: CGRect(x: 0, y: h - bandHeight, width: w, height: bandHeight))
 }
 
-/// The clip's beats, from how much the picture changes below the status bar: `start` just
-/// before the tap on a starter question, `sent` once the sources show and the app is writing,
-/// `answer` just before the answer lands. The still wait between `sent` and `answer` is cut.
+/// `start` is just before the tap, `sent` once the sources show,
+/// and `answer` just before the answer lands.
 func chatTimes(_ clip: Footage) -> (start: Double, sent: Double, answer: Double) {
     let reader = try! AVAssetReader(asset: clip.asset)
     let output = AVAssetReaderTrackOutput(track: clip.asset.tracks(withMediaType: .video)[0],
@@ -378,11 +355,10 @@ func chatTimes(_ clip: Footage) -> (start: Double, sent: Double, answer: Double)
         }
         previous = grid
     }
-    // Big changes only (Chat opening, the tap, the sources, the answer); a typing dot is small.
     var beats: [Double] = []
     for (t, change) in changes where change > 1.0 && (beats.last.map { t - $0 > 0.6 } ?? true) { beats.append(t) }
     guard beats.count >= 4 else { fatalError("the chat clip's beats were not found: \(beats)") }
-    var wait = 1 // the longest still stretch between beats: the wait for the answer
+    var wait = 1 // The longest still stretch between beats is the wait for the answer.
     for n in 1..<beats.count where beats[n] - beats[n - 1] > beats[wait] - beats[wait - 1] { wait = n }
     print("chat clip beats:", beats.map { String(format: "%.2f", $0) }.joined(separator: " "),
           String(format: "; the wait %.2f to %.2f s is cut", beats[wait - 1], beats[wait]))
@@ -393,23 +369,17 @@ func makePreview(raw: URL, out: URL, chat: URL?, tabBar: CGImage?) {
     let size = CGSize(width: 886, height: 1920)
     let rec = Footage(raw, maxHeight: 1926 * 1.15)
     var pieces = [
-        // My health, as the person left it; a slow push towards the numbers.
         Piece(footage: rec, src0: mark("mydata") + 0.2, src1: mark("mydata") + 5.4, out: 4.6, z0: 1.0, z1: 1.06, anchor: CGPoint(x: 0.5, y: 0.35), caption: 0),
-        // "Upload labs": the sheet opens on where the records are.
         Piece(footage: rec, src0: mark("add") + 0.1, src1: mark("add") + 2.6, out: 2.5, caption: 1),
-        // The report on its way to Claude (the photo picker and the one-time consent are left out).
         Piece(footage: rec, src0: mark("reading") + 0.3, src1: mark("reading") + 2.3, out: 2.0, caption: 1),
-        // The values to check, then saved, then on My health.
         Piece(footage: rec, src0: mark("review") + 0.4, src1: mark("save") + 0.1, out: 4.4, z0: 1.0, z1: 1.1, anchor: CGPoint(x: 0.5, y: 0.42), caption: 1),
         Piece(footage: rec, src0: mark("save") + 0.1, src1: mark("saved") + 1.0, out: 1.8, caption: 1),
         Piece(footage: rec, src0: mark("after") - 0.3, src1: mark("after") + 3.6, out: 3.0, caption: 1),
-        // My health's steps, then one opened to its evidence.
         Piece(footage: rec, src0: mark("plan") + 0.3, src1: mark("plan") + 6.2, out: 4.4, caption: 2),
         Piece(footage: rec, src0: mark("open") - 0.1, src1: mark("evidence") + 3.2, out: 5.5, z0: 1.0, z1: 1.04, anchor: CGPoint(x: 0.5, y: 0.4), caption: 3),
     ]
     if let chat {
-        // Chat, filmed on an iPhone (the simulator cannot answer): the tap on a starter question,
-        // then, past the wait for the answer, the answer arriving and held.
+        // Chat is filmed on an iPhone because the simulator cannot answer.
         let clip = Footage(chat, maxHeight: 1926 * 1.15)
         clip.touchUp = { ctx, image in
             chatStatusBar(ctx, image)
@@ -418,7 +388,7 @@ func makePreview(raw: URL, out: URL, chat: URL?, tabBar: CGImage?) {
         let times = chatTimes(clip)
         pieces.append(Piece(footage: clip, src0: times.start, src1: times.sent, out: (times.sent - times.start) / 1.25, caption: 4))
         pieces.append(Piece(footage: clip, src0: times.answer, src1: min(clip.duration, times.answer + 3.3), out: 3.3, caption: 4))
-        // Apple's ceiling is 30 s: the app's own beats give up the time, evenly.
+        // Apple's ceiling is 30 s.
         let fixed = pieces.suffix(2).map(\.out).reduce(0, +)
         let flexible = pieces.dropLast(2).map(\.out).reduce(0, +)
         let scale = (29.0 + 0.45 * Double(pieces.count - 1) - fixed) / flexible
@@ -437,7 +407,6 @@ func makePreview(raw: URL, out: URL, chat: URL?, tabBar: CGImage?) {
     print(String(format: "preview: %.2f s, %d frames, %d pieces", total, frames, pieces.count))
     if total > 30 { fatalError("the preview runs past Apple's 30 s; shorten a piece") }
 
-    // A caption shows from its first piece's start to the next caption's first piece.
     var captionSpans: [(Int, Double, Double)] = []
     for (i, piece) in pieces.enumerated() where i == 0 || pieces[i - 1].caption != piece.caption {
         if !captionSpans.isEmpty { captionSpans[captionSpans.count - 1].2 = starts[i] + fade / 2 }
@@ -458,7 +427,6 @@ func makePreview(raw: URL, out: URL, chat: URL?, tabBar: CGImage?) {
             drawPiece(ctx, piece, u, size: size)
             ctx.restoreGState()
         }
-        // The loop: the last moments dissolve into the first frame.
         let back = clamp((t - (total - loopFade)) / loopFade)
         if back > 0 {
             ctx.saveGState()
@@ -472,15 +440,12 @@ func makePreview(raw: URL, out: URL, chat: URL?, tabBar: CGImage?) {
             let alpha = min(from < 0 ? 1 : phase(t, from, 0.25), leave)
             drawCaption(ctx, captions[caption], alpha: alpha, rise: (1 - appear) * 40, size: size)
         }
-        // Caption 0 comes back with the loop.
-        if back > 0.5 { drawCaption(ctx, captions[pieces[0].caption], alpha: easeInOut(back * 2 - 1), rise: 0, size: size) } // after the last one has gone
+        if back > 0.5 { drawCaption(ctx, captions[pieces[0].caption], alpha: easeInOut(back * 2 - 1), rise: 0, size: size) }
     }
 }
 
-// MARK: The header video (3840 × 1646, 21:9, 15 s, 30 fps, loops; Apple crops it per device)
+// Apple crops the header per device.
 
-/// A phone outline drawn here (no Apple artwork): a dark rounded body, the screen inside it,
-/// an island. `screen` is the screen's rect; `content` draws into it, clipped.
 func drawPhone(_ ctx: CGContext, screen: CGRect, rotation: Double = 0, alpha: Double = 1, shadow: CGFloat = 1,
                content: (CGContext, CGRect) -> Void) {
     guard alpha > 0.001 else { return }
@@ -494,7 +459,6 @@ func drawPhone(_ ctx: CGContext, screen: CGRect, rotation: Double = 0, alpha: Do
     ctx.translateBy(x: -screen.midX, y: -screen.midY)
     ctx.setAlpha(CGFloat(alpha))
     ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-    // Two soft shadows: a wide ambient one and a tighter contact one.
     ctx.setShadow(offset: CGSize(width: 0, height: -w * 0.07 * shadow), blur: w * 0.22 * shadow, color: CGColor(srgbRed: 0, green: 0.08, blue: 0.05, alpha: 0.45))
     ctx.addPath(roundedPath(body, radius + bezel))
     ctx.setFillColor(CGColor(srgbRed: 0.07, green: 0.08, blue: 0.08, alpha: 1))
@@ -503,7 +467,6 @@ func drawPhone(_ ctx: CGContext, screen: CGRect, rotation: Double = 0, alpha: Do
     ctx.addPath(roundedPath(body, radius + bezel))
     ctx.fillPath()
     ctx.setShadow(offset: .zero, blur: 0, color: nil)
-    // A thin lighter rim, so the edge reads on the dark green.
     ctx.addPath(roundedPath(body.insetBy(dx: bezel * 0.18, dy: bezel * 0.18), radius + bezel * 0.82))
     ctx.setStrokeColor(CGColor(gray: 1, alpha: 0.16))
     ctx.setLineWidth(max(1.5, bezel * 0.12))
@@ -519,15 +482,13 @@ func drawPhone(_ ctx: CGContext, screen: CGRect, rotation: Double = 0, alpha: Do
     ctx.restoreGState()
 }
 
-/// The horizontal bands of a screen (cards and rows of tiles) between rows of plain background,
-/// below `top`: what the plan's cards cascade in as.
 func bands(_ image: CGImage, from top: Int) -> [ClosedRange<Int>] {
     let w = image.width, h = image.height
     let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
     let data = ctx.data!.assumingMemoryBound(to: UInt8.self)
-    let bg = data[(h - 1 - top) * w * 4 + 8 * 4] // the background, at the left edge just below `top`
+    let bg = data[(h - 1 - top) * w * 4 + 8 * 4]
     func plain(_ y: Int) -> Bool { // top-left y
         let row = (h - 1 - y) * w * 4
         return stride(from: w / 40, to: w - w / 40, by: w / 60).allSatisfy { abs(Int(data[row + $0 * 4]) - Int(bg)) < 4 }
@@ -562,8 +523,7 @@ struct HeaderLayout {
 
 let headline = [["Your", "blood", "tests,"], ["turned", "into", "next", "steps."]]
 
-/// The headline, word by word: each word rises into view through its own mask (`reveal` 0 → 1
-/// per word), or rises out of it (`leave`).
+/// `reveal` runs from 0 to 1 per word.
 func drawHeadline(_ ctx: CGContext, _ layout: HeaderLayout, word: (Int) -> (reveal: Double, leave: Double)) {
     let f = font(layout.fontSize, .bold)
     let space = attributed(" ", f, onAccent).size().width
@@ -590,7 +550,6 @@ func drawHeadline(_ ctx: CGContext, _ layout: HeaderLayout, word: (Int) -> (reve
     }
 }
 
-/// The brand background: the accent, deeper at the bottom, with a soft light drifting once a loop.
 func drawBackground(_ ctx: CGContext, _ size: CGSize, loop: Double, parallax: CGPoint = .zero) {
     let space = CGColorSpace(name: CGColorSpace.sRGB)!
     let linear = CGGradient(colorsSpace: space, colors: [accent, accentDeep] as CFArray, locations: [0, 1])!
@@ -599,19 +558,16 @@ func drawBackground(_ ctx: CGContext, _ size: CGSize, loop: Double, parallax: CG
     let glow = CGPoint(x: size.width * (0.5 + 0.12 * sin(angle)) + parallax.x, y: size.height * (0.2 + 0.06 * cos(angle)) + parallax.y)
     let light = CGGradient(colorsSpace: space, colors: [accentLight.copy(alpha: 0.42)!, accentLight.copy(alpha: 0)!] as CFArray, locations: [0, 1])!
     ctx.drawRadialGradient(light, startCenter: glow, startRadius: 0, endCenter: glow, endRadius: size.height * 1.05, options: [])
-    // A vignette keeps the eye in the middle, where every device's crop keeps it.
     let edge = CGGradient(colorsSpace: space, colors: [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 0.28)] as CFArray, locations: [0.55, 1])!
     let mid = CGPoint(x: size.width / 2, y: size.height * 0.45)
     ctx.drawRadialGradient(edge, startCenter: mid, startRadius: 0, endCenter: mid, endRadius: size.width * 0.62, options: [.drawsAfterEndLocation])
 }
 
-/// Fills `rect` with `image` (aspect fill, top aligned).
 func fillScreen(_ ctx: CGContext, _ image: CGImage, _ rect: CGRect) {
     let k = max(rect.width / CGFloat(image.width), rect.height / CGFloat(image.height))
     drawImage(ctx, image, in: CGRect(x: rect.midX - CGFloat(image.width) * k / 2, y: rect.minY, width: CGFloat(image.width) * k, height: CGFloat(image.height) * k))
 }
 
-/// The resting picture: headline, then the report read (left), My health's values (centre), its steps (right).
 func drawTableau(_ ctx: CGContext, _ layout: HeaderLayout, loop: Double, screens: [CGImage], offsets: [CGFloat] = [0, 0, 0],
                  alphas: [Double] = [1, 1, 1], skip: Set<Int> = [], headlineWord: ((Int) -> (Double, Double))? = nil) {
     drawBackground(ctx, layout.size, loop: loop)
@@ -635,7 +591,6 @@ func makeHeader(raw: URL, outDir: URL) {
     let report = NSImage(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]).deletingLastPathComponent().appendingPathComponent("report.png"))!
         .cgImage(forProposedRect: nil, context: nil, hints: nil)!
 
-    // The three resting screens, and the frames the story ends on.
     let reviewStill = still.frame(mark("review") + 1.2)
     let myDataStill = still.frame(mark("after") + 3.6)
     let planStill = still.frame(mark("plan") + 5.8)
@@ -653,7 +608,7 @@ func makeHeader(raw: URL, outDir: URL) {
     let heroRest = layout.center(1)
     let heroStage = heroRest.offsetBy(dx: layout.screenW * 0.72, dy: -layout.size.height * 0.06)
     let paperStage = CGRect(x: size.width / 2 - layout.screenW * 0.72 - paperW / 2, y: heroStage.minY + layout.screenH * 0.02, width: paperW, height: paperH)
-    // The report's rows (report pixels, top-left): where each value is printed.
+    // Report rows are in pixels from the top left.
     let rows: [CGRect] = [446, 506, 566, 626, 756].map { CGRect(x: 80, y: $0, width: 1080, height: 56) }
 
     writeVideo(outDir.appendingPathComponent("header-3840x1646.mp4"), size: size, frames: frames, bitrate: 45_000_000,
@@ -661,7 +616,6 @@ func makeHeader(raw: URL, outDir: URL) {
         let t = Double(i) / 30
         let loop = t / T
 
-        // Camera: a push-in for each close-up, back out between them.
         let screenAt = { (r: CGRect, fx: Double, fy: Double) in CGPoint(x: r.minX + r.width * fx, y: r.minY + r.height * fy) }
         var hero = heroRest
         var heroRotation = 0.0
@@ -680,8 +634,7 @@ func makeHeader(raw: URL, outDir: URL) {
             hero = CGRect(x: lerp(from.minX, r.minX, go), y: lerp(from.minY, r.minY, go), width: lerp(from.width, r.width, go), height: lerp(from.height, r.height, go))
             heroRotation = 2.0 * go
         }
-        // The camera, by keyframes (time, zoom, what sits at the centre), eased between them. A
-        // point given as fractions of the hero phone follows the phone as it moves.
+        // Keyframes give time, zoom and centre. Hero points are fractions of the moving phone.
         enum Aim { case canvas(CGPoint), hero(Double, Double) }
         let centre = CGPoint(x: size.width / 2, y: size.height / 2)
         let gap = -Double(layout.screenW * 0.72 / hero.width) + 0.5 // between the paper and the phone
@@ -705,13 +658,12 @@ func makeHeader(raw: URL, outDir: URL) {
         for n in 1..<keys.count where t >= keys[n - 1].0 && t <= keys[n].0 {
             let (t0, z0, a0) = keys[n - 1], (t1, z1, a1) = keys[n]
             let e = easeInOut(phase(t, t0, t1 - t0))
-            zoom = exp(lerp(log(z0), log(z1), e)) // an even-feeling zoom speed
+            zoom = exp(lerp(log(z0), log(z1), e))
             focus = lerp(resolve(a0), resolve(a1), e)
         }
 
         drawBackground(ctx, size, loop: loop, parallax: CGPoint(x: -(focus.x - size.width / 2) * 0.08, y: -(focus.y - size.height / 2) * 0.08))
 
-        // The headline: out word by word on the first beat, back in at the end.
         drawHeadline(ctx, layout) { k in
             let stagger = Double(k) * 0.05
             let leave = easeInOut(phase(t, exitAt + stagger, 0.45))
@@ -724,7 +676,6 @@ func makeHeader(raw: URL, outDir: URL) {
         ctx.scaleBy(x: CGFloat(zoom), y: CGFloat(zoom))
         ctx.translateBy(x: -focus.x, y: -focus.y)
 
-        // The side phones: out on the first beat, back in (from the left) at the end.
         let bob = { (slot: Int) in CGFloat(sin(loop * 2 * .pi * 3 + Double(slot) * 2.1)) * layout.size.height * 0.004 }
         if t < returnAt {
             let out = phase(t, exitAt, 0.6)
@@ -741,7 +692,6 @@ func makeHeader(raw: URL, outDir: URL) {
             }
         }
 
-        // The hero phone and what it shows.
         let heroBob = t < exitAt ? bob(1) * CGFloat(1 - phase(t, exitAt - 0.3, 0.3)) : bob(2) * CGFloat(phase(t, restAt - 0.5, 0.5))
         drawPhone(ctx, screen: hero.offsetBy(dx: 0, dy: heroBob), rotation: heroRotation) { c, rect in
             func play(_ footage: Footage, _ start: Double, _ end: Double, _ from: Double, _ to: Double) -> CGImage {
@@ -750,7 +700,6 @@ func makeHeader(raw: URL, outDir: URL) {
             if t < exitAt + 0.45 {
                 fillScreen(c, myDataStill, rect)
             } else if t < valuesAt {
-                // The report being read: the sheet's reading picture, then the values.
                 if t < exitAt + 0.75 { fillScreen(c, myDataStill, rect) }
                 c.saveGState()
                 c.setAlpha(CGFloat(easeInOut(phase(t, exitAt + 0.45, 0.3))))
@@ -766,7 +715,6 @@ func makeHeader(raw: URL, outDir: URL) {
                 fillScreen(c, mine, rect)
                 c.restoreGState()
             } else if t < cascadeAt + 1.0 {
-                // A push, like a tab change, then the plan's cards fall into place one by one.
                 let push = spring(phase(t, planAt, 0.55))
                 c.saveGState()
                 c.translateBy(x: -rect.width * CGFloat(push), y: 0)
@@ -796,12 +744,10 @@ func makeHeader(raw: URL, outDir: URL) {
             }
         }
 
-        // The paper report: slides in, a light reads down it, its values lift off into the phone.
         if t >= exitAt && t < valuesAt + 0.2 {
             let come = spring(phase(t, exitAt + 0.35, 0.9))
             var paper = paperStage.offsetBy(dx: -size.width * 0.5 * CGFloat(1 - come), dy: 0)
             let rotation = lerp(-12, -3.5, come)
-            // Its values gone, the paper slides away to the left, under the light.
             let gone = phase(t, absorbAt + 0.3, 0.55)
             let away = gone * gone * gone
             paper = paper.offsetBy(dx: -CGFloat(away) * size.width * 0.55, dy: CGFloat(away) * paperH * 0.08)
@@ -815,7 +761,6 @@ func makeHeader(raw: URL, outDir: URL) {
             ctx.fill(paper)
             ctx.setShadow(offset: .zero, blur: 0, color: nil)
             drawImage(ctx, report, in: paper)
-            // The reading light.
             let scan = phase(t, readAt, 0.9)
             if scan > 0 && scan < 1 {
                 let y = paper.minY + paper.height * CGFloat(lerp(0.2, 0.55, easeInOut(scan)))
@@ -829,7 +774,6 @@ func makeHeader(raw: URL, outDir: URL) {
             ctx.endTransparencyLayer()
             ctx.restoreGState()
         }
-        // Each printed value lifts off the paper and lands in the phone's list.
         let k = paperW / CGFloat(report.width)
         for (n, row) in rows.enumerated() {
             let fly = phase(t, absorbAt + Double(n) * 0.07, 0.62)
@@ -853,7 +797,6 @@ func makeHeader(raw: URL, outDir: URL) {
         ctx.restoreGState()
     }
 
-    // The stills: the resting picture, at the header's size and at 3:2 for search results.
     for (name, canvas) in [("header-still-3840x1646.png", size), ("search-3x2-1920x1280.png", CGSize(width: 1920, height: 1280))] {
         let ctx = makeContext(Int(canvas.width), Int(canvas.height))
         var l = HeaderLayout(size: canvas)
@@ -863,7 +806,7 @@ func makeHeader(raw: URL, outDir: URL) {
     }
 }
 
-// MARK: Main (last: the globals above are set up first)
+// Keep main last so the globals above are set up first.
 
 setvbuf(stdout, nil, _IOLBF, 0)
 let args = CommandLine.arguments

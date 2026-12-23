@@ -2,13 +2,9 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC78: the phone keeps a token reply only when the web would (health-core's readTokenReply,
-/// token-reply.ts): a non-empty access token and a finite expiry, and at connect a non-empty refresh
-/// token. The table (token-reply-cases.json, made by token-reply-cases.test.ts) is replayed here
-/// against the native reader, so no token passes through the engine. Fake tokens only.
+/// Fake tokens only. Keep token replies out of the engine.
 @MainActor
 final class TokenReplyTableTests: XCTestCase {
-    /// SHA-256 of the table's bytes this reader was checked against.
     static let tableSHA256 = "2a9e80bd6c6b3f89f3566df58d75917640e35f630bbc211003e0e44ae0c18ce9"
 
     private var tokens: TokenStore!
@@ -32,7 +28,6 @@ final class TokenReplyTableTests: XCTestCase {
         XCTAssertEqual(cases.count, 38)
         for row in cases {
             let body = try XCTUnwrap(row["body"] as? String), connect = try XCTUnwrap(row["connect"] as? Bool)
-            // At connect, signIn refuses a reply with no refresh token ("gave no lasting sign-in").
             let reply = OAuthClient.TokenAnswerBody.read(Data(body.utf8))
             let got = connect ? reply.flatMap { $0.refreshToken == nil ? nil : $0 } : reply
             let want = row["reply"] as? [String: Any]
@@ -45,7 +40,6 @@ final class TokenReplyTableTests: XCTestCase {
         }
     }
 
-    /// A refresh answer with no expiry, or an empty access token, is refused: the grant stays as it was.
     func testAnIncompleteRefreshAnswerKeepsTheGrant_US25_AC78() async throws {
         let bodies = [#"{"access_token":"test-token-good"}"#, #"{"access_token":"","expires_in":14400}"#]
         for provider in [CloudProvider.dropbox, .googleDrive] {
@@ -66,7 +60,6 @@ final class TokenReplyTableTests: XCTestCase {
         }
     }
 
-    /// An empty refresh token in a refresh answer counts as none: the grant the phone had stays.
     func testAnEmptyRefreshTokenKeepsTheGrant_US25_AC78() async throws {
         try tokens.save(OAuthTokens(accessToken: "test-token-old", refreshToken: "test-refresh-good", expiresAt: .distantPast), for: .googleDrive)
         StubHTTP.handler = { _ in .init(body: Data(#"{"access_token":"test-token-new","refresh_token":"","expires_in":3600}"#.utf8)) }
@@ -76,7 +69,6 @@ final class TokenReplyTableTests: XCTestCase {
         XCTAssertEqual(tokens.load(.googleDrive)?.refreshToken, "test-refresh-good")
     }
 
-    /// At connect, an empty refresh token is no lasting sign-in, as the web refuses it.
     func testAConnectWithAnEmptyRefreshTokenIsRefused_US25_AC78() async throws {
         StubHTTP.handler = { _ in .init(body: Data(#"{"access_token":"test-token-good","refresh_token":"","expires_in":14400,"account_id":"dbid:test"}"#.utf8)) }
         let client = OAuthClient(tokens: tokens, session: StubHTTP.session())

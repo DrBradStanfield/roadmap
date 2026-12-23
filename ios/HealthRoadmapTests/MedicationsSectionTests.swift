@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC19 (with US-25 AC21e): a refused medicine save shows the engine's words for every status and class,
-/// under the last section the sheet draws. Before, they showed only under the Dose section, which exists only
-/// for "Taking" a class with doses, so a refused "Not taking" re-enabled Save and said nothing.
 final class MedicationsSectionTests: XCTestCase {
     private typealias Place = MedicineSheet.WordsPlace
 
@@ -22,7 +19,6 @@ final class MedicationsSectionTests: XCTestCase {
     private let twoNoDoses = row([choice("a", doses: []), choice("b", doses: [])])
     private let twoWithDoses = row([choice("a", doses: [5]), choice("b", doses: [10])])
 
-    /// US-77 AC19: the table of status, class shape and picked medicine against the sections drawn and where the words go.
     func testARefusedSaveShowsItsWordsForEveryStatusAndClass_US77_AC19() {
         let cases: [(String, MyData.MedicineStatus, MyData.MedicineRow, MyData.MedicineChoice?, MedicineSheet.Layout)] = [
             ("not taking", .notTaking, oneWithDoses, oneWithDoses.choices.first, .init(medicine: false, dose: false, words: .status)),
@@ -39,7 +35,6 @@ final class MedicationsSectionTests: XCTestCase {
         }
     }
 
-    /// US-77 AC19: the words always go under a section the sheet draws, never under one it left out.
     func testTheWordsGoUnderADrawnSection_US77_AC19() {
         for status in MyData.MedicineStatus.allCases {
             for row in [oneWithDoses, oneNoDoses, oneTyped, twoNoDoses, twoWithDoses] {

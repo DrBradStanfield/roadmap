@@ -1,6 +1,3 @@
-// The screening test history through the phone's doors (record demo, 9 Dec): the three edit kinds through
-// applyEditJson, the door Swift calls for the phone's own file (cloudEdit takes the same Edit), and
-// myData.screeningHistory in screenJson. Synthetic records only.
 import { describe, expect, it } from 'vitest';
 import type { Edit } from './contract';
 import { screeningResultQuestions, screeningResults } from '../../packages/health-core/src/screening-test-sheet';
@@ -101,7 +98,6 @@ describe('screening test edits through applyEditJson', () => {
   });
 });
 
-// US-77 AC10: the add sheet asks for a result from these lists, so it writes nothing before Save.
 describe('screeningResults: each screening\'s result answers, for the add sheet', () => {
   it('lists the result question\'s answers for every screening that has one, in its order; prostate has none', () => {
     const lists = screeningResults();
@@ -119,7 +115,6 @@ describe('screeningResults: each screening\'s result answers, for the add sheet'
     expect(screen.myData.screeningResultQuestions).toEqual(screeningResultQuestions());
   });
 
-  // US-77 AC26: the lists moved to health-core (screening-test-sheet.ts), the web sheet's own; the engine sends the same.
   it('keeps the result lists in their original order', () => {
     const cancer = [{ value: 'normal', label: 'Normal' }, { value: 'abnormal', label: 'Abnormal' }, { value: 'awaiting', label: 'Awaiting results' }];
     expect(screeningResults()).toEqual({

@@ -1,7 +1,3 @@
-// Checks a video: prints its duration, size, frame rate, codecs and audio, and lays frames at the
-// given times out as a contact sheet, each labelled with its time (ios/scripts/app-store-video.sh).
-//   swift ios/scripts/app-store-video-frames.swift <video> <sheet.png> <columns> <cell width> <t1,t2,...>
-// With a single time the sheet is that one frame at full size.
 import AppKit
 import AVFoundation
 

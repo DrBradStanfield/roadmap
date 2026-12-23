@@ -2,9 +2,6 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC18: which engine runs at launch. A staged engine runs only after it is
-/// checked again and passes its quarantined self-test; a failure, a crash during its
-/// trial, or a tampered file falls back to the bundled engine.
 @MainActor
 final class EngineBootTests: XCTestCase {
     private var fixture: EngineReleaseFixture!
@@ -41,7 +38,7 @@ final class EngineBootTests: XCTestCase {
         let release = fixture.staged(daysAfterBundled: 2)
         try folder.stage(release)
         let launch1 = try await boot()
-        XCTAssertEqual(launch1.version, release.version) // never confirmed: a hang on the real record
+        XCTAssertEqual(launch1.version, release.version) // Unconfirmed to simulate a hang on the real record.
         let launch2 = try await boot()
         XCTAssertNil(launch2.version)
         XCTAssertEqual(try folder.readState(bundled: 0).bad, [release.version])
@@ -57,9 +54,6 @@ final class EngineBootTests: XCTestCase {
         XCTAssertEqual(try folder.readState(bundled: 0).bad, [])
     }
 
-    /// The trial confirms in one place: the store, once it has drawn the user's own record
-    /// and its plan (here health-core's PlanError), whichever tab is open, and on any later
-    /// draw (a unit switch) had the first one failed.
     func testTheStoreConfirmsATrialOnceItDrawsTheRecord() async throws {
         let release = fixture.staged(daysAfterBundled: 2)
         try folder.stage(release)
@@ -75,7 +69,6 @@ final class EngineBootTests: XCTestCase {
         XCTAssertEqual(try folder.readState(bundled: 0).proven, [release.version], "a later draw changes nothing")
     }
 
-    /// Review R5: a plan screen whose engine threw on the user's record never confirms.
     func testThePlanScreenNeverConfirmsAnEngineThatThrewOnTheRecord() async throws {
         let release = fixture.staged(daysAfterBundled: 2, throwsOnRealRecords: true)
         try folder.stage(release)
@@ -97,7 +90,6 @@ final class EngineBootTests: XCTestCase {
         XCTAssertNil(launch4.version, "the next launch counts it against the engine")
     }
 
-    /// Review R8: missing fields take defaults; a corrupt file is moved aside, not "locked".
     func testAStateWithMissingFieldsDecodesWithDefaults() async throws {
         try Data(#"{"highWater":7}"#.utf8).write(to: folder.url.appending(path: "state.json"))
         let state = try folder.readState(bundled: 0)
@@ -118,15 +110,15 @@ final class EngineBootTests: XCTestCase {
         XCTAssertEqual(try folder.readState(bundled: 0).highWater, fixture.bundled.facts.version)
     }
 
-    /// Review N5: the watermarks live in the Keychain too, so a corrupt state file
-    /// cannot lower the floor or bring back a revoked version.
+    /// The Keychain keeps the watermarks so a corrupt state file cannot lower
+    /// the floor or bring back a revoked version.
     func testACorruptStateKeepsTheFloorAndRunsNoRevokedVersion() async throws {
         let revoked = fixture.staged(daysAfterBundled: 2)
         let newer = fixture.version(daysAfterBundled: 3).version
         try folder.stage(revoked)
         var state = EngineFolder.State()
         state.highWater = newer
-        state.floor = newer // a release raised the floor above `revoked`
+        state.floor = newer
         try folder.write(state)
         try Data("{not json".utf8).write(to: folder.url.appending(path: "state.json"))
         let launch5 = try await boot()
@@ -137,7 +129,6 @@ final class EngineBootTests: XCTestCase {
         XCTAssertEqual(folder.stagedVersions(), [])
     }
 
-    /// Review N1: the store's confirm needs the record planned; an engine whose plan throws is never proven.
     func testTheStoreNeverConfirmsAnEngineWhosePlanThrows() async throws {
         let release = fixture.staged(daysAfterBundled: 2, throwsOnRealRecords: true)
         try folder.stage(release)
@@ -228,7 +219,7 @@ final class EngineBootTests: XCTestCase {
     func testAnUnreadableStateIsNotNowNeverBad() async throws {
         let release = fixture.staged(daysAfterBundled: 2)
         try folder.stage(release)
-        // A folder where the state file should be: reading it fails, as before first unlock.
+        // A failed read simulates the state before first unlock.
         try FileManager.default.createDirectory(at: folder.url.appending(path: "state.json"), withIntermediateDirectories: true)
         let launch11 = try await boot()
         XCTAssertNil(launch11.version)

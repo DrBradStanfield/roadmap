@@ -1,18 +1,14 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// `--demo-record` (DEBUG only, US-25 AC23): the app's parts run on Application Support/Demo, and cloud
-/// sync, Apple Health, US-56's kept readings and reminders never start, so a real iPhone can
-/// film Chat without its owner's record (DemoRecord.swift).
+/// Demo mode keeps the owner's record out of Chat when filming on a real iPhone.
 @MainActor
 final class DemoRecordTests: XCTestCase {
-    /// Start clean too: a UI test on `--demo-record` shares this app's container, and one that ends
-    /// after an erase leaves the demo suite on the questions (onboarded false, onboardingAfterErase).
+    /// UI tests share this app's container. An erase can leave the demo suite in onboarding.
     override func setUp() async throws { Self.clearDemo() }
 
     override func tearDown() async throws {
         DemoRecord.isOn = false
-        // Leave the simulator as found: no Demo folder, no demo defaults suite.
         Self.clearDemo()
     }
 
@@ -30,8 +26,6 @@ final class DemoRecordTests: XCTestCase {
         XCTAssertEqual(try DemoRecord.recordFolder(in: base).lastPathComponent, "Record")
     }
 
-    /// The demo's first-run flags stay in its own suite: an unrelated suite never reads them
-    /// (they were once registered process-wide, and FirstRunTests failed after this class).
     func testDemoFirstRunFlagsNeverLeakToOtherSuites() {
         XCTAssertTrue(DemoRecord.defaults.bool(forKey: "onboarded"))
         let suite = "DemoRecordTests-\(UUID().uuidString)"
@@ -41,8 +35,6 @@ final class DemoRecordTests: XCTestCase {
         XCTAssertNil(other.object(forKey: "onboarded"))
     }
 
-    /// A demo launch opens on the tabs, never the welcome screen: FirstRunKeys reads `.app`,
-    /// which is the demo suite in demo mode (AppDefaults.swift).
     func testADemoLaunchDecidesTheTabs() {
         DemoRecord.isOn = true
         let launch = FirstRunKeys().launch(needsFlow: true, erasedElsewhere: false)
@@ -53,7 +45,6 @@ final class DemoRecordTests: XCTestCase {
         DemoRecord.isOn = true
         let parts = try await AppParts.build(reminderTaps: ReminderTaps(), health: NoHealth())
         XCTAssertEqual(parts.store.file.deletingLastPathComponent().lastPathComponent, "Demo")
-        // No cloud: the Demo folder holds no sync-provider, and a connect is refused before any sign-in.
         XCTAssertNil(parts.sync.provider)
         await parts.sync.start()
         XCTAssertFalse(parts.sync.recordOpen)
@@ -67,20 +58,16 @@ final class DemoRecordTests: XCTestCase {
         } catch OAuthClient.Failure.refused {}
         XCTAssertNil(parts.sync.provider)
         XCTAssertNotEqual(DemoRecord.tokens.service, TokenStore().service)
-        // Apple Health and US-56's cards: unavailable, so nothing is observed, read, kept or written.
         XCTAssertEqual(parts.health.status, .unavailable)
         XCTAssertFalse(parts.live.available)
         XCTAssertTrue(parts.live.cards.isEmpty)
-        // Reminders: the stand-in centre, never the phone's.
         await parts.reminders.refresh()
         XCTAssertEqual(parts.reminders.permission, .denied)
-        // First-run flags: done, and in their own defaults.
         XCTAssertTrue(DemoRecord.defaults.bool(forKey: "welcomed"))
         XCTAssertTrue(DemoRecord.defaults.bool(forKey: "onboarded"))
     }
 
-    /// Consent, units and the two prompts write to the demo suite only: the phone's settings,
-    /// AI consent included, stay as they were (review: Codex high, adversary R1).
+    /// The phone's settings, including AI consent, must stay as they were.
     func testDemoSettingsNeverReachThePhonesDefaults() {
         XCTAssertTrue(UserDefaults.app === UserDefaults.standard)
         let keys = ["consent.chat.v2", "consent.labUpload.v1", "unitChoices.v1", "backup.saves",
@@ -107,7 +94,6 @@ final class DemoRecordTests: XCTestCase {
         XCTAssertTrue(demo.bool(forKey: "backup.promptShown"))
         XCTAssertEqual(demo.stringArray(forKey: "review.daysWithSaves")?.count, 1)
         XCTAssertTrue(demo.bool(forKey: "appleHealth.connected"))
-        // "Stop sharing" in demo mode withdraws the demo's consent, not the phone's.
         AIConsent.chat.withdraw()
         XCTAssertFalse(demo.bool(forKey: "consent.chat.v2"))
         XCTAssertEqual(phone(), before)

@@ -1,37 +1,3 @@
-/**
- * Weekly knowledge lint, model half (US-43; knowledge-refresh plan Phase 3 and
- * decision 6). Builds the comparison prompts for the entries knowledge-lint.ts
- * selects this week, prints token counts and a cost line, and calls the API only
- * behind --run with a hard --max-calls cap.
- *
- * Comparisons:
- *   entry-vs-algorithm      an entry named in lint-topics.json against its algorithm sections
- *   reference-vs-reference  two references that each name the other at least three times
- * Knowledge-side findings go to lint-fix-queue.json for US-42's batch protocol
- * (a build session: Opus writes the body fix, AC1 to AC8, Brad signs the batch).
- * Algorithm-side findings go to the report only: the three-file clinical sync is
- * Brad's.
- *
- * The excerpts, labels included, are external text inside the data frame. The
- * model gets no tools. Injected text cannot reach the model as instructions,
- * but it can still shape an answer: a finding needs both quotes verbatim in
- * their excerpts, and one quoting instruction-shaped text is dropped. A planted
- * finding is caught by the batch protocol (Opus writer, AC2 raw quotes, Brad's
- * sign-off), not by this tool.
- *
- * Usage (from the repo root):
- *   npx tsx tools/knowledge-lint-compare.ts                this week's comparisons, tokens and cost
- *   npx tsx tools/knowledge-lint-compare.ts --all          the same for a full pass
- *   npx tsx tools/knowledge-lint-compare.ts --show 3       print comparison 3's prompt
- *   npx tsx tools/knowledge-lint-compare.ts --run --max-calls 150 [--max-usd 5] [--out findings.json]
- *
- * State: --run records each comparison's attempt in lint-state.json `pairs`. A
- * comparison with no usable answer (an HTTP error, a refusal, a truncated or
- * unparseable answer) is marked retry, and parked after three. The cursor and
- * entry hashes advance only when nothing due this cycle is owed, so capped
- * runs work through the backlog, oldest attempt first, over several weeks.
- * Ids carry both excerpt hashes, so a body rewritten mid-cycle is compared again.
- */
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -44,19 +10,18 @@ import {
 } from './knowledge-lint';
 
 export const DETECT_MODEL = 'claude-sonnet-5-5';
-/** Assumption, not a measurement: English prose runs about 3.5 characters per token. */
+// Estimate for English prose.
 export const CHARS_PER_TOKEN = 3.5;
 export const MAX_OUTPUT_TOKENS = 2000;
-/** Most comparisons should find nothing; a finding with two quotes is about 150 tokens. */
 export const EXPECTED_OUTPUT_TOKENS = 300;
 const ENTRY_CAP = 24_000;
 const PAIR_CAP = 10_000;
 const PAIRS_PER_ENTRY = 4;
-/** A comparison with no usable answer this many times is parked: listed for Brad, no longer blocking the cycle. */
+// Parked pairs no longer block the cycle.
 const PARK_AFTER = 3;
 
 export type Kind = 'entry-vs-algorithm' | 'reference-vs-reference';
-/** `used` and `total`: characters of matching text sent and available, so a cut excerpt is always visible. */
+// used and total count characters selected and available.
 export interface Side { handle: string; label: string; text: string; type?: EntryType | 'algorithm'; used?: number; total?: number }
 export interface Job { id: string; kind: Kind; a: Side; b: Side; deliberate: string[] }
 export interface LintFinding {
@@ -66,20 +31,14 @@ export interface LintFinding {
 
 const sha12 = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 12);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Whole words, plural allowed; case-sensitive only for a term with a capital ("SAMe", not "same"). */
 const termsRe = (terms: string[], global = false) => new RegExp(
   String.raw`(?<!\w)(?:${terms.filter(Boolean).map(escapeRe).join('|')})s?(?!\w)`,
   (terms.some(t => /[A-Z]/.test(t)) ? '' : 'i') + (global ? 'g' : ''));
 const count = (text: string, noun: string) => (text.match(termsRe([noun], true)) ?? []).length;
 const plain = (e: Entry) => splitReferences(e.body).text;
 
-/** Headings whose sections carry a reference's checkable claims. */
 const PRIORITY = /\b(dos(e|es|ing|age)|intake|upper (intake )?levels?|safety|side effects?|interactions?)\b/i;
 
-/**
- * A reference's dosing, intake and safety sections first, then paragraphs
- * naming a term, each under its nearest heading, up to `cap` characters.
- */
 function excerpt(e: Entry, terms: string[], cap: number): Pick<Side, 'text' | 'used' | 'total'> {
   const re = termsRe(terms);
   const stack: { level: number; text: string }[] = [];
@@ -125,7 +84,7 @@ export function buildJobs(entries: Entry[], due: DueItem[], topics: Topic[], alg
     const pair: [string, string] = [a.handle, b.handle];
     const allowed = pairAllowances(kind, pair, allow);
     if (allowed.some(x => x.item === undefined) || !a.text || !b.text) return;
-    // Both excerpt hashes are in the id: a body rewritten mid-cycle is compared again.
+    // Hash both excerpts so a change to either triggers another comparison.
     const id = sha12(`${kind}|${a.handle}|${b.handle}|${sha12(a.text)}|${sha12(b.text)}`);
     jobs.set(id, { id, kind, a, b, deliberate: allowed.map(x => `${x.item}: ${x.reason}`) });
   };
@@ -174,6 +133,7 @@ Each finding has:
 
 Answer with JSON only: {"findings": [...], "instruction_text_seen": false}. An empty list is a good answer when nothing conflicts.`;
 
+// Excerpts and labels are untrusted data. Even without tools, planted text can shape an answer.
 const escapeTags = (s: string) => s.replace(/<(\/?)(excerpt|deliberate)/gi, '&lt;$1$2');
 
 export function buildPrompt(job: Job): { system: string; user: string } {
@@ -199,13 +159,11 @@ export function estimate(jobs: Job[]) {
 }
 
 const SEVERITIES = ['high', 'medium', 'low'];
-/** A quote that reads like an instruction is planted text, not a claim: never a finding. */
 const INSTRUCTION_LIKE = /\b(ignore|disregard|forget|override)\b.{0,40}\b(instructions?|prompts?|rules)\b|\bsystem prompt\b|\bnew instructions\b|\byou are (now )?(an?|the) (ai|assistant|model)\b|\brespond (only )?with\b/i;
 
-/** A suggested fix that opens "No change needed" withdraws its own finding. */
 const WITHDRAWN = /^no change (is )?needed\b/i;
 
-/** Keep a finding only if its quotes are verbatim in their excerpts and it names one of the two handles. */
+// Both quotes must match after normalization. A match alone cannot rule out a planted finding.
 export function parseFindings(job: Job, text: string, date: string) {
   const none = (rejected: number) => ({ findings: [] as LintFinding[], rejected, withdrawn: 0, instructionTextSeen: false, usable: false, warnings: [] as string[] });
   let parsed: { findings?: unknown; instruction_text_seen?: unknown };
@@ -221,7 +179,7 @@ export function parseFindings(job: Job, text: string, date: string) {
     const [qa, qb, fix] = [str('quote_a'), str('quote_b'), str('fix_handle')];
     const shaped = [[qa, job.a.handle], [qb, job.b.handle]].filter(([q]) => INSTRUCTION_LIKE.test(q));
     if (shaped.length) {
-      // Brad sees the attempt in the report; it is never queued.
+      // Never queue a finding that quotes an apparent instruction.
       warnings.push(...shaped.map(([q, h]) => `WARN instruction-shaped quote in ${h}: "${q.slice(0, 120)}"`));
       rejected++;
       continue;
@@ -231,7 +189,6 @@ export function parseFindings(job: Job, text: string, date: string) {
       rejected++;
       continue;
     }
-    // The model withdrew it: not a finding, so never queued, and the answer still counts.
     if (WITHDRAWN.test(str('suggested_fix'))) { withdrawn++; continue; }
     const algorithmSide = job.kind === 'entry-vs-algorithm' && (fix === job.a.handle || str('side') === 'algorithm');
     findings.push({
@@ -241,7 +198,6 @@ export function parseFindings(job: Job, text: string, date: string) {
       summary: str('summary'), suggested_fix: str('suggested_fix'), found: date,
     });
   }
-  // One malformed or unverifiable finding rejects the answer whole: nothing from it is kept.
   return { findings: rejected ? [] : findings, rejected, withdrawn, instructionTextSeen: parsed.instruction_text_seen === true || warnings.length > 0, usable: true, warnings };
 }
 
@@ -249,14 +205,12 @@ export interface Outcome { id: string; status: 'done' | 'retry' }
 
 const promptTokens = (job: Job) => { const p = buildPrompt(job); return Math.ceil((p.system.length + p.user.length) / CHARS_PER_TOKEN); };
 
-/** The worst case for one call: its estimated input plus the full output cap. */
 export const projectedUsd = (job: Job) => (promptTokens(job) * PRICES.sonnet55.input + MAX_OUTPUT_TOKENS * PRICES.sonnet55.output) / 1e6;
 
 export async function runJobs(jobs: Job[], o: { apiKey: string; fetchImpl: Fetch; maxCalls: number; maxUsd: number; date: string }) {
   const p = PRICES.sonnet55;
   const r = { calls: 0, deferred: 0, usd: 0, tokensIn: 0, tokensOut: 0, errors: 0, rejected: 0, withdrawn: 0, instructionText: [] as string[], warnings: [] as string[], findings: [] as LintFinding[], outcomes: [] as Outcome[] };
   for (const job of jobs) {
-    // Checked before the call: the spend so far plus this call's worst case must stay within --max-usd.
     if (r.calls >= o.maxCalls || r.usd + projectedUsd(job) > o.maxUsd) break;
     r.calls++;
     const { system, user } = buildPrompt(job);
@@ -269,7 +223,7 @@ export async function runJobs(jobs: Job[], o: { apiKey: string; fetchImpl: Fetch
       r.usd = (r.tokensIn * p.input + r.tokensOut * p.output) / 1e6;
       if (data.stop_reason === 'refusal' || data.stop_reason === 'max_tokens') throw new Error(data.stop_reason);
       const parsed = parseFindings(job, (data.content ?? []).filter(c => c.type === 'text').map(c => c.text).join(''), o.date);
-      // A malformed or unverifiable finding makes the whole answer suspect: it must not clear an open contradiction.
+      // A suspect answer must not mark the pair done or clear an open contradiction.
       r.rejected += parsed.rejected;
       r.warnings.push(...parsed.warnings);
       if (parsed.instructionTextSeen) r.instructionText.push(`${job.a.handle} / ${job.b.handle}`);
@@ -278,7 +232,6 @@ export async function runJobs(jobs: Job[], o: { apiKey: string; fetchImpl: Fetch
       r.withdrawn += parsed.withdrawn;
       r.findings.push(...parsed.findings);
     } catch {
-      // Any failure with one answer is that pair's retry; every other pair's result stands.
       r.errors++;
       r.outcomes.push({ id: job.id, status: 'retry' });
     }
@@ -287,7 +240,6 @@ export async function runJobs(jobs: Job[], o: { apiKey: string; fetchImpl: Fetch
   return r;
 }
 
-/** The comparisons still owed this cycle, parked ones aside: never tried first, then oldest attempt, then slice order. */
 export function pendingJobs(jobs: Job[], state: LintState | null): Job[] {
   const since = state?.lastRun ?? '';
   const seen = (j: Job) => state?.pairs?.[j.id];
@@ -297,7 +249,7 @@ export function pendingJobs(jobs: Job[], state: LintState | null): Job[] {
     .map(({ j }) => j);
 }
 
-/** Records the attempts; advances cursor and hashes only when nothing due this cycle is left. */
+// Advance the cursor and hashes only when nothing is owed. Pass the full cycle, including deferred jobs.
 export function settleState(inputs: { entries: Entry[]; topics: Topic[]; algo: string }, state: LintState, jobs: Job[], outcomes: Outcome[], now: string): LintState {
   const pairs = { ...state.pairs };
   for (const o of outcomes) {
@@ -310,10 +262,6 @@ export function settleState(inputs: { entries: Entry[]; topics: Topic[]; algo: s
   return pendingJobs(jobs, next).length ? next : nextState(inputs.entries, next, inputs.topics, inputs.algo, now, true);
 }
 
-/**
- * What a model run covered: a pair with a usable answer. Its item resolves only
- * if both quotes were in the excerpts sent; if a cut dropped them, 'unverified'.
- */
 export function modelCovered(jobs: Job[], outcomes: Outcome[]) {
   const byId = new Map(jobs.map(j => [j.id, j]));
   const sent = new Map(outcomes.filter(o => o.status === 'done').map(o => byId.get(o.id)!).map(j => [`${j.kind}|${j.a.handle}|${j.b.handle}`, j]));
@@ -324,7 +272,6 @@ export function modelCovered(jobs: Job[], outcomes: Outcome[]) {
   };
 }
 
-/** Findings on a handle Brad allow-listed (for this kind, or for every rule when the entry names none) are dropped and counted. */
 export function suppressModel(findings: LintFinding[], allow: AllowEntry[]) {
   const hit = (f: LintFinding) => allow.some(a => a.handle && a.item === undefined && f.handles.includes(a.handle) && (a.rule === undefined || a.rule === f.kind));
   const kept = findings.filter(f => !hit(f));
@@ -333,7 +280,7 @@ export function suppressModel(findings: LintFinding[], allow: AllowEntry[]) {
 
 const cut = (s: string) => s.length > 200 ? `${s.slice(0, 197)}...` : s;
 
-/** An algorithm-side or report-only finding: both quotes are Brad's evidence, so they are cut, never dropped. */
+// Keep both quotes as evidence. Algorithm findings belong in the report only.
 export const evidenceLines = (f: LintFinding) => [
   `${f.side.toUpperCase()} [${f.severity}] ${f.handles.join(' / ')}: ${f.summary}`, `  A: "${cut(f.quote_a)}"`, `  B: "${cut(f.quote_b)}"`,
 ];

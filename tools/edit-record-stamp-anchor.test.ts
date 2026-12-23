@@ -1,11 +1,5 @@
-/**
- * Lead TA-2: the edit_record CLI saves no last-write-wins stamp later than the
- * saved record's own `meta.updatedAt` (migrate.ts clamps one, and it can then
- * lose a tie, US-10 AC8). Each command runs for real over the record file
- * (FileAdapter, SyncManager), with the machine's clock an hour ahead of the
- * record and an hour behind it, and the file's RAW bytes are walked
- * (stamp-anchor.test-helpers.ts). Test-only, a synthetic record in a temp dir.
- */
+// Never save a last-write-wins stamp later than the record's meta.updatedAt.
+// migrate.ts clamps it, and it can then lose a tie.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -44,7 +38,7 @@ describe('TA-2: edit_record CLI writes stamp nothing past meta.updatedAt', () =>
       vi.spyOn(process.stderr, 'write').mockReturnValue(true);
       expect(await run(COMMANDS[name](path))).toBe(0);
       const written = readFileSync(path, 'utf8');
-      expect(written).not.toBe(before); // it wrote
+      expect(written).not.toBe(before);
       expect(stampCount(JSON.parse(written))).toBeGreaterThan(0);
       expect(stampsAheadOfMeta(JSON.parse(written))).toEqual([]);
     });

@@ -1,21 +1,16 @@
 import Foundation
 
-/// Signs in to Dropbox or Google Drive and keeps the access token fresh
-/// (US-25 AC11). PKCE throughout: the phone holds no client secret, and no
-/// server sees a token. The browser step is passed in (`Authenticate`), which
-/// the Sync screen gives from SwiftUI's `webAuthenticationSession`.
+/// The phone holds no client secret. Tokens go directly between the phone and provider.
 @MainActor
 final class OAuthClient {
-    /// Opens the provider's sign-in page and answers the URL it redirected to.
     typealias Authenticate = (_ url: URL, _ callbackScheme: String) async throws -> URL
 
     enum Failure: LocalizedError, Equatable {
         case cancelled
         case refused(String)
-        /// The provider no longer honours the refresh token: sign in again.
         case signInAgain
         case unreachable(String)
-        /// The token endpoint never answered (no network, the deadline passed): a retry may.
+        /// The token endpoint did not answer. A retry may succeed.
         case noAnswer(String)
 
         var errorDescription: String? {
@@ -28,29 +23,24 @@ final class OAuthClient {
         }
     }
 
-    /// A finished sign-in, not yet kept: the caller checks the account first.
+    /// Check the account before calling keep. Another account must never replace the connected one's tokens.
     struct SignedIn: Sendable {
         let provider: CloudProvider
         let tokens: OAuthTokens
-        /// Which account signed in: Dropbox's `account_id`, or Drive's
-        /// `about.user.permissionId` (drive.file gives no email or id token).
+        /// Dropbox account_id or Drive about.user.permissionId. drive.file gives no ID token.
         let account: String
-        /// The account's email, for Sync to name it: nil when the provider gives
-        /// none (or Dropbox has not verified it). Kept only on the phone; never logged.
+        /// Nil if absent or unverified by Dropbox. Kept only on the phone, never logged.
         let email: String?
     }
 
     #if DEBUG
-    /// Settable in Debug builds only, so a test can switch the store's failure seams mid-run (US-25 AC11q).
     var tokens: TokenStore
     #else
     private let tokens: TokenStore
     #endif
     private let session: URLSession
     private let now: () -> Date
-    /// The provider's client id; tests pass one for Google before the real one exists.
     private let clientId: (CloudProvider) -> String
-    /// One refresh at a time per provider: two saves asking at once share it.
     private var refreshing: [CloudProvider: Task<OAuthTokens, Error>] = [:]
 
     init(tokens: TokenStore = TokenStore(), session: URLSession = .shared, now: @escaping () -> Date = Date.init,
@@ -61,7 +51,6 @@ final class OAuthClient {
         self.clientId = clientId
     }
 
-    /// The authorize URL for one sign-in.
     func authorizeURL(_ provider: CloudProvider, pkce: PKCE) -> URL {
         var parts = URLComponents(url: provider.authorizeURL, resolvingAgainstBaseURL: false)!
         let query = [
@@ -76,8 +65,6 @@ final class OAuthClient {
         return parts.url!
     }
 
-    /// Sign in and exchange the code. Nothing is kept until `keep`: a sign-in
-    /// as another account must not replace the connected one's tokens.
     func signIn(_ provider: CloudProvider, authenticate: Authenticate) async throws -> SignedIn {
         guard !clientId(provider).isEmpty else { throw Failure.refused("\(provider.label) sign-in is not set up in this build yet.") }
         let pkce = PKCE()
@@ -96,7 +83,7 @@ final class OAuthClient {
             "code_verifier": pkce.verifier,
         ])
         guard let refresh = answer.refreshToken else { throw Failure.refused("\(provider.label) gave no lasting sign-in. Try again.") }
-        // drive.file is the whole access; a user who unticked it gave the app nothing.
+        // Users can untick drive.file during consent, leaving the app no file access.
         if provider == .googleDrive, !(answer.scope ?? "").split(separator: " ").contains(Substring(CloudProvider.driveFileScope)) {
             throw Failure.refused("Allow access to the files this app creates in Google Drive, or the record cannot sync.")
         }
@@ -110,15 +97,13 @@ final class OAuthClient {
         return SignedIn(provider: provider, tokens: kept, account: account, email: email)
     }
 
-    /// The Dropbox account's email, as the web's `accountEmail` reads it: verified
-    /// only, lower-cased. Nil when Dropbox does not answer: the sign-in never fails for it.
     private func dropboxEmail(_ accessToken: String) async -> String? {
         var request = URLRequest(url: URL(string: "https://api.dropboxapi.com/2/users/get_current_account")!)
         request.httpMethod = "POST"
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data("null".utf8)
-        request.timeoutInterval = 5 // a slow answer must not hold up the connect (review R9)
+        request.timeoutInterval = 5
         guard let (data, response) = try? await session.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200,
               let account = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               account["email_verified"] as? Bool == true, let email = account["email"] as? String, !email.isEmpty
@@ -126,13 +111,11 @@ final class OAuthClient {
         return email.lowercased()
     }
 
-    /// Keep a sign-in's tokens in the Keychain.
     func keep(_ signedIn: SignedIn) throws {
         try tokens.save(signedIn.tokens, for: signedIn.provider)
     }
 
-    /// Drive's stable id for the signed-in user, and its email when `about` gives
-    /// one. `about` answers under drive.file: no other scope is asked for.
+    /// Drive's about endpoint answers under drive.file alone.
     private func driveAccount(_ accessToken: String) async throws -> (String?, String?) {
         var request = URLRequest(url: URL(string: "https://www.googleapis.com/drive/v3/about?fields=user(permissionId,emailAddress)")!)
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
@@ -144,7 +127,6 @@ final class OAuthClient {
         return (user?["permissionId"] as? String, email)
     }
 
-    /// A current access token, refreshed a minute before it expires, or now when `force`.
     func accessToken(_ provider: CloudProvider, force: Bool) async throws -> String {
         guard let saved = tokens.load(provider) else { throw Failure.signInAgain }
         if !force, now() < saved.expiresAt.addingTimeInterval(-60) { return saved.accessToken }
@@ -155,16 +137,12 @@ final class OAuthClient {
         return try await task.value.accessToken
     }
 
-    /// Forget the tokens. The cloud file is untouched.
-    /// True once the Keychain holds no tokens for the provider.
+    /// Signing out leaves the cloud file untouched.
     @discardableResult
     func signOut(_ provider: CloudProvider) -> Bool {
         tokens.delete(provider)
     }
 
-    /// How long a refresh waits for the token endpoint: the web's TRANSFER_DEADLINE_MS.tokenRefresh
-    /// (transfer-deadline.ts), since every read and save waits on it (US-25 AC31). The refresh runs
-    /// here, outside the engine, so the number is written twice; token-refresh-deadline.test.ts pins it.
     static let refreshDeadline: TimeInterval = 5
 
     private func refresh(_ provider: CloudProvider, _ saved: OAuthTokens) async throws -> OAuthTokens {
@@ -175,8 +153,7 @@ final class OAuthClient {
         ], timeout: Self.refreshDeadline)
         // Google may rotate the refresh token; Dropbox keeps the one it gave.
         let next = OAuthTokens(accessToken: answer.accessToken, refreshToken: answer.refreshToken ?? saved.refreshToken, expiresAt: expiry(answer))
-        // A Disconnect or a new sign-in while this ran replaced the grant it refreshed:
-        // putting it back would undo the Disconnect, or sync as the old account.
+        // Saving a replaced grant would undo Disconnect or sync as the old account.
         guard tokens.load(provider)?.refreshToken == saved.refreshToken else { throw Failure.signInAgain }
         try tokens.save(next, for: provider)
         return next
@@ -186,7 +163,6 @@ final class OAuthClient {
         now().addingTimeInterval(answer.expiresIn)
     }
 
-    /// The code in the redirect, if the redirect is ours and carries one.
     static func code(from url: URL, state: String) throws -> String {
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let value = { (name: String) in items.first { $0.name == name }?.value }
@@ -196,13 +172,10 @@ final class OAuthClient {
         return code
     }
 
-    /// A token endpoint's 200 body, kept only when whole: health-core's readTokenReply (token-reply.ts),
-    /// as the web reads it (US-09 AC1a, US-25 AC78). A non-empty access token and a finite expiry; a refresh
-    /// token that is not a non-empty string counts as none. TokenReplyTableTests replays its case table.
     struct TokenAnswerBody: Equatable {
         let accessToken: String
         let refreshToken: String?
-        let expiresIn: Double
+        let expiresIn: Double // seconds
         let scope: String?
         let accountId: String?
 
@@ -218,8 +191,6 @@ final class OAuthClient {
         }
     }
 
-    /// One form POST to the token endpoint. A 400 or 401 means the grant is gone. No answer
-    /// within `timeout` (the platform's 60 s when nil) fails as a dead network does.
     private func post(_ provider: CloudProvider, _ form: [String: String], timeout: TimeInterval? = nil) async throws -> TokenAnswerBody {
         var request = URLRequest(url: provider.tokenURL)
         if let timeout { request.timeoutInterval = timeout }
@@ -241,7 +212,6 @@ final class OAuthClient {
         return body
     }
 
-    /// application/x-www-form-urlencoded, every reserved character escaped.
     static func formBody(_ form: [String: String]) -> String {
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
         return form.sorted { $0.key < $1.key }

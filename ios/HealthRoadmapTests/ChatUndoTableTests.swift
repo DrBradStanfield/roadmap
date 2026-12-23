@@ -2,10 +2,6 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-67 AC8. Replay chat-undo-cases.json (packages/health-core/src/__fixtures__, made by
-/// chat-undo-cases.test.ts and copied here by ios/scripts/build-engine.mjs) through the bundled
-/// engine: the record holds each case's `current` rows, and the reply's Undo either puts its
-/// `before` rows back or is refused with the app's "record changed" sentence, writing nothing.
 @MainActor
 final class ChatUndoTableTests: XCTestCase {
     static let tableSHA256 = "62e63597c07265580db55f6ca3e9a11385cedbe1416cba62e9d1b93f7fa8c25b"

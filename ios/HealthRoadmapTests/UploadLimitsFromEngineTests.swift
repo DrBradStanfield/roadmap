@@ -3,15 +3,12 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC19: the reader's page, text, photo and folder limits and the kinds a picked file is read
-/// as come from the engine's `uploadVerdictsJson` answer, so a folder's walk keeps what a direct pick
-/// keeps (a .heic among them). An engine before these fields reads as today's values. Synthetic files only.
+// Synthetic files only.
 final class UploadLimitsFromEngineTests: XCTestCase {
     private typealias File = LabFileReader.UploadFile
 
     private static let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { _ in }
 
-    /// A folder's walk keeps every kind a direct pick keeps: a .heic in a folder is read, as it is when picked alone.
     func testAFolderKeepsWhatADirectPickKeeps_US52_AC19() async throws {
         let folder = try Self.folder("Kinds")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -24,8 +21,6 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertEqual(picked.map(\.name), ["\(folder.lastPathComponent)/a.heic", "\(folder.lastPathComponent)/b.png"])
     }
 
-    /// An engine with other limits is read by them: pages per PDF, characters per text page, a
-    /// picture's long side, files per folder, and the kinds a folder's walk keeps.
     func testTheReaderReadsItsLimitsFromTheEngine_US52_AC19() async throws {
         let limits = #""pdfPages":2,"textPageChars":300,"photoPx":100,"filesPerPick":3"#
         let types = #"{"pdf":"application/pdf","png":"image/png"}"#
@@ -59,7 +54,6 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertEqual(PDFDocument(data: scan.data)?.pageCount, 3, "and one placeholder page")
     }
 
-    /// An engine before these fields reads as today's values, which today's engine sends.
     func testAnEngineBeforeTheseFieldsReadsTodaysValues_US52_AC19() throws {
         let today = LabFileReader.Limits.today
         XCTAssertEqual(today, LabFileReader.Limits(pdfPages: 20, textPageChars: 100_000, photoPx: 2000, filesPerPick: 200,
@@ -71,8 +65,6 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertEqual(engine.blocking { $0.uploadRules(files: [], members: []) }.limits, today, "today's engine sends today's values")
     }
 
-    /// Each engine limit is held to 1 through today's value (a missing one reads as today's), and the
-    /// kinds to those this build's reader reads: empty reads as today's, an unknown kind is never collected.
     func testEngineLimitsAreClampedAndKindsHeldToWhatTheAppReads_US52_AC19() async throws {
         let today = LabFileReader.Limits.today
         func limits(_ extra: String?, _ fileTypes: String? = nil) -> LabFileReader.Limits {
@@ -92,7 +84,6 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         let unknown = #"{"pdf":"application/pdf","webp":"image/webp"}"#
         XCTAssertEqual(limits(nil, unknown).fileTypes, ["pdf": "application/pdf"], "a kind this build cannot read is dropped")
 
-        // A tiny text page reads without a crash: the page keeps its label and is marked cut.
         let tiny = LabFileReader.Rules(file: { _, _ in .keep }, member: { _ in .keep }, maxMemberBytes: 1 << 20, maxMembers: 1, maxTotalBytes: 1 << 20,
                                        limits: limits(#""textPageChars":1"#))
         let read = try LabFileReader.document(from: Self.textPDF(pages: 1), name: "r.pdf", rules: tiny)
@@ -108,8 +99,6 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertEqual(picked.map { $0.name.split(separator: "/").last.map(String.init) }, ["a.pdf"], "an engine kind this build cannot read is not collected")
     }
 
-    /// A door that fails or answers nothing during a folder pick is not an empty folder: the walk lists
-    /// the folder's reports with today's kinds, and they go on as a failed door's files did before.
     func testAFailedDoorIsNotAnEmptyFolder_US52_AC19() async throws {
         let folder = try Self.folder("Failed door")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -120,8 +109,6 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertEqual(picked.map(\.name), ["\(folder.lastPathComponent)/lab.pdf"], "listed, never the folder-empty refusal")
     }
 
-    /// US-52 AC24: the PDF page-text threshold comes with the engine's limits. A page above it goes as text, one at
-    /// or under it as a scan; an engine before the field reads as 50, today's engine sends 50, and a value is held to 1...50.
     func testTheTextThresholdComesFromTheEngineAndAnOlderEngineReads50_US52_AC24() throws {
         func limits(_ extra: String?) -> LabFileReader.Limits {
             LabFileReader.Rules(answer: Self.answer(files: [], members: [], limits: extra, fileTypes: nil), files: [], members: []).limits
@@ -134,7 +121,6 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         let engine = try HealthEngine()
         XCTAssertEqual(engine.blocking { $0.uploadRules(files: [], members: []) }.limits.textPageThreshold, 50, "today's engine sends 50")
 
-        // A page of about 30 characters: a scan at 50 (an older engine), text at an engine's 20.
         let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 600, height: 800)).pdfData { context in
             context.beginPage()
             ("Ferritin 80 ug/L ref 30 to 400" as NSString).draw(at: CGPoint(x: 20, y: 20), withAttributes: [.font: UIFont.systemFont(ofSize: 12)])
@@ -176,7 +162,7 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         XCTAssertNotEqual(data, LabFileReader.jpeg(image, longSide: 200))
     }
 
-    /// A page turned 90 or 270 degrees keeps main's size: the cap is taken on the page as shown.
+    // Apply the size cap to the PDF page as shown after rotation.
     func testRotatedScanKeepsItsSize_US52_AC26() throws {
         let table: [(rotation: Int, size: CGSize)] = [
             (0, CGSize(width: 2000, height: 1500)), (90, CGSize(width: 1500, height: 2000)),
@@ -200,7 +186,6 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         }
     }
 
-    /// An engine's value above today's is held to it; zero or less reads as today's.
     func testScanLimitsAreHeldAtOrBelowToday_US52_AC26() {
         let files = [File(name: "scan.pdf", bytes: 1)]
         func limits(_ text: String) -> LabFileReader.Limits {
@@ -215,9 +200,6 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         }
     }
 
-    // MARK: Helpers
-
-    /// A door answer keeping every file and member asked, with today's caps and `limits`/`fileTypes` added when given.
     private static func answer(files: [File], members: [String], limits: String?, fileTypes: String?) -> String {
         let caps = #""fileBytes":\#(LabFileReader.maxFileBytes),"zipMembers":\#(LabFileReader.maxFolderFiles),"folderBytes":\#(LabFileReader.maxFolderBytes)"#
         let keep = { (n: Int) in "[" + Array(repeating: #""keep""#, count: n).joined(separator: ",") + "]" }
@@ -225,7 +207,6 @@ final class UploadLimitsFromEngineTests: XCTestCase {
         return #"{"limits":{\#(caps)\#(limits.map { "," + $0 } ?? "")},"files":\#(keep(files.count)),"zipMembers":\#(keep(members.count))\#(types)}"#
     }
 
-    /// A PDF of `pages` pages, each with a line of text long enough to go as text.
     private static func textPDF(pages: Int) -> Data {
         let line = String(repeating: "Ferritin 80 ug/L reference 30 to 400. ", count: 20)
         return UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 600, height: 800)).pdfData { context in

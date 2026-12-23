@@ -2,10 +2,6 @@ import Observation
 import XCTest
 @testable import HealthRoadmap
 
-/// US-80 on the iPhone: the suggested supplement list is the engine's (`myData.supplements.list`); Swift draws it and
-/// saves ticks through the supplement save every sheet uses. health-core decides every row, tick, the Powder and
-/// Capsules rule (`excludedKey`) and every word; these tests replay its cases table through the bundled engine and
-/// check the saves a tick makes. The Node side: packages/health-core/test/supplement-list.test.ts, ios/engine/us-products.test.ts.
 @MainActor
 final class SuggestedSupplementsTests: XCTestCase {
     private let now = try! Date("2026-10-21T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
@@ -20,7 +16,6 @@ final class SuggestedSupplementsTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    /// One audience in health-core's cases table (packages/health-core/src/__fixtures__/supplement-list-cases.json).
     private struct Case: Decodable {
         struct Row: Decodable, Equatable {
             let key: String
@@ -35,7 +30,7 @@ final class SuggestedSupplementsTests: XCTestCase {
         let medium: String
         let minor: Bool
         let ticked: [String]
-        /// The names some ticked keys are saved under (a typed "Taurine"); the rest save their key with spaces.
+        // Saved names by ticked key. Other keys use spaces in place of underscores.
         let named: [String: String]?
         let rows: [Row]
         let group: [Row]?
@@ -44,9 +39,9 @@ final class SuggestedSupplementsTests: XCTestCase {
         let fdaLine: String?
     }
 
-    /// The record the table's cards come from (a woman, 165 cm), with each ticked key saved as an active row.
     private func record(_ engine: HealthEngine, minor: Bool, ticked: [String], named: [String: String] = [:]) throws -> String {
         var record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
+        // Fixture height in cm.
         let edits: [RecordEdit] = [.profile(sex: "female", birthYear: minor ? 2015 : 1970, birthMonth: 1, height: 165)]
             + ticked.map { .form(.supplement(key: $0, name: named[$0] ?? $0.replacingOccurrences(of: "_", with: " "), dose: nil, unit: nil, stopped: false)) }
         for edit in edits {
@@ -60,10 +55,6 @@ final class SuggestedSupplementsTests: XCTestCase {
         return try engine.blocking { [now] in try $0.screen(recordJSON: record, now: now, deviceId: "test") }.myData.supplements.list?.value
     }
 
-    /// AC1, AC3, AC6, AC7, AC11, AC15: each audience the iPhone can be (the doctor's posture) draws the table's rows,
-    /// ticks, group, others and lines: the Powder and Capsules rule replayed, never re-implemented. The table's web
-    /// cases differ from the iPhone only in their links (the medium in the UTM tag, Omega-3's Amazon link) and the FDA
-    /// line (iPhone only, G1), which are checked on the iPhone case alone.
     func testTheEngineListMatchesHealthCoresCases_US80_AC15() throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "supplement-list-cases", withExtension: "json"),
                                 "copied by ios/scripts/build-engine.mjs")
@@ -74,6 +65,7 @@ final class SuggestedSupplementsTests: XCTestCase {
             let shown = try XCTUnwrap(try list(engine, try record(engine, minor: one.minor, ticked: one.ticked, named: one.named ?? [:]), storefront: one.market), one.name)
             let ios = one.medium == "ios"
             let row = { (r: SupplementListRow) in Case.Row(key: r.key, title: r.title, ticked: r.ticked, savedKey: r.savedKey, link: ios ? r.product?.link?.url.absoluteString : nil) }
+            // Web links and the iPhone-only FDA line differ. Check them only for iPhone cases.
             let expected = { (r: Case.Row) in Case.Row(key: r.key, title: r.title, ticked: r.ticked, savedKey: r.savedKey, link: ios ? r.link : nil) }
             XCTAssertEqual(shown.rows.map(row), one.rows.map(expected), one.name)
             XCTAssertEqual(shown.group?.rows.map(row), one.group?.map(expected), one.name)
@@ -85,7 +77,6 @@ final class SuggestedSupplementsTests: XCTestCase {
         XCTAssertEqual(replayed, cases.count - 1, "every case but the brand posture, which the iPhone never is")
     }
 
-    /// AC5, AC6, AC7: a tick saves through the store, the list then shows it ticked and the Powder gone; an untick stops it.
     func testATickSavesAndTheEngineHidesTheOtherProduct_US80_AC5() async throws {
         let store = try RecordStore(folder: folder, engine: HealthEngine(), deviceId: "test")
         await store.follow(storefront: "USA")
@@ -112,7 +103,6 @@ final class SuggestedSupplementsTests: XCTestCase {
         XCTAssertEqual(supplements.stopped.map(\.key), ["product_microvitamin_capsules"], "a soft stop: a history row")
     }
 
-    /// AC5: a generic row starts with the add list's dose for its key; a row stopped before comes back as it was.
     func testAGenericTickTakesThePresetDoseAndAStoppedRowComesBackAsItWas_US80_AC5() throws {
         let engine = try HealthEngine()
         let generic = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: []), storefront: "AUS"))
@@ -127,7 +117,6 @@ final class SuggestedSupplementsTests: XCTestCase {
                        .supplement(key: "creatine", name: "Brand X", dose: 3, unit: "g", stopped: false))
     }
 
-    /// AC25: a typed "Taurine" from before the list ticks the Taurine row; an untick stops that typed entry, not a new key.
     func testAnOlderTypedEntryTicksItsRowAndAnUntickStopsIt_US80_AC25() throws {
         let engine = try HealthEngine()
         let shown = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: ["custom_taurine"], named: ["custom_taurine": "Taurine"]), storefront: "AUS"))
@@ -140,7 +129,6 @@ final class SuggestedSupplementsTests: XCTestCase {
                        .supplement(key: "custom_taurine", name: "Taurine", dose: 1, unit: "g", stopped: true))
     }
 
-    /// AC24: only the drink confirms in its card; the engine says so, and the words for its control come with the list.
     func testOnlyTheDrinkConfirmsInItsCard_US80_AC24() throws {
         let engine = try HealthEngine()
         let us = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: []), storefront: "USA"))
@@ -148,8 +136,6 @@ final class SuggestedSupplementsTests: XCTestCase {
         XCTAssertEqual(us.words.confirm, "Add to my supplements")
     }
 
-    /// AC5: "Which one?" saves the engine's typed name; an empty box gives the row's own name back; an engine without
-    /// the search door saves nothing.
     func testWhichOneSavesTheEnginesTypedName_US80_AC5() throws {
         let engine = try HealthEngine()
         let generic = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: []), storefront: nil))
@@ -161,7 +147,6 @@ final class SuggestedSupplementsTests: XCTestCase {
         XCTAssertNil(SuggestedSupplementsSection.typedName(nil, row: row))
     }
 
-    /// AC12, G1: on the iPhone Omega-3 carries no link, and the FDA line comes only with a US adult's list.
     func testOmega3HasNoLinkAndTheFDALineIsTheUSAdultsOnly_US80_AC12() throws {
         let engine = try HealthEngine()
         let adult = try record(engine, minor: false, ticked: [])
@@ -174,7 +159,6 @@ final class SuggestedSupplementsTests: XCTestCase {
         XCTAssertNil(try list(engine, try record(engine, minor: true, ticked: []), storefront: "USA")?.fdaLine, "a known minor")
     }
 
-    /// AC15: an engine without the list (before US-80) leaves it nil, and My health draws today's section.
     func testAnEngineWithoutTheListLeavesItNil_US80_AC15() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let older = """
@@ -192,12 +176,10 @@ final class SuggestedSupplementsTests: XCTestCase {
         XCTAssertNil(try list(engine, try record(engine, minor: false, ticked: []), storefront: "USA"))
     }
 
-    /// The store draws the record again when the storefront changes, and not otherwise.
     func testAStorefrontChangeRedrawsTheList_US80_AC2() async throws {
         let store = try RecordStore(folder: folder, engine: HealthEngine(), deviceId: "test")
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1970, birthMonth: 6, height: 178)))
         func products() -> Int { store.myData?.supplements.list?.value?.rows.filter { $0.product != nil }.count ?? -1 }
-        /// Whether `body` drew the record again (RecordStore.follow's guard skips a repeat).
         func redraws(_ body: () async -> Void) async -> Bool {
             let redrew = Flag()
             withObservationTracking { _ = store.draws } onChange: { redrew.set() }
@@ -214,8 +196,6 @@ final class SuggestedSupplementsTests: XCTestCase {
         XCTAssertEqual(products(), 1, "the drink alone outside the US")
     }
 
-    /// No storefront now (StoreKit cannot say) keeps the saved code and writes nothing; with nothing saved there is none.
-    /// A phone that saved only whether it was the US (builds before US-80) reads as the US code.
     func testANilStorefrontKeepsTheSavedCode_US80_AC2() throws {
         let suite = "SuggestedSupplementsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -229,9 +209,8 @@ final class SuggestedSupplementsTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: AppStoreCountry.key), "NZL")
     }
 
-    /// AC21: a product link opens only on https microvitamin.com or potassiumfiber.com, or their www.; every look-alike
-    /// fails. The cases are health-core's (packages/health-core/src/__fixtures__/product-link-cases.json): the iPhone must
-    /// refuse exactly what the engine refuses for the iPhone. A text Foundation cannot read as a URL never reaches a link.
+    /// Reject look-alike hosts. Only HTTPS links to microvitamin.com or potassiumfiber.com
+    /// and their www subdomains may open.
     func testAProductLinkOpensOnlyOnAListedHost_US80_AC21() throws {
         struct LinkCase: Decodable { let url: String; let ios: Bool }
         let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "product-link-cases", withExtension: "json"),
@@ -247,7 +226,6 @@ final class SuggestedSupplementsTests: XCTestCase {
         }
     }
 
-    /// AC19, AC22: the US Powder card carries its safety text and a photo the app holds; Sleep carries no safety text.
     func testAProductCardCarriesItsSafetyTextAndPhoto_US80_AC19_AC22() throws {
         let engine = try HealthEngine()
         let us = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: []), storefront: "USA"))
@@ -261,7 +239,7 @@ final class SuggestedSupplementsTests: XCTestCase {
     }
 }
 
-/// Set once from an observation's onChange, read after on the main actor.
+/// Set once from onChange, read afterwards on the main actor.
 private final class Flag: @unchecked Sendable {
     private(set) var value = false
     func set() { value = true }

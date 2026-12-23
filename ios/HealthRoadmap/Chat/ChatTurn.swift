@@ -1,40 +1,31 @@
 import Foundation
 
-/// The chat's turn (US-52 AC6d, AC23): one state, changed only through `transition`. Each turn
-/// has a number minted at its send, and each landing names the number it was asked under, so a
-/// late landing from a stopped or ended turn changes nothing. The running request is the effect
-/// ChatView holds; it is never read as the mode.
-/// A hand port of the web's `Turn` in packages/health-core/src/chat-turn.ts, replayed against
-/// chat-turn-cases.json (ChatTurnTableTests). Left out, as the iPhone keeps them elsewhere: the
-/// streamed words (ChatTranscript), the chat a turn was asked under (History and New chat are
-/// locked while a turn runs) and who erased (the phone treats both alike).
-/// iPhone only, with no web twin: `answered` and `stop` (ChatTurnTableTests' phone rows).
+/// Change state only through `transition`. The running request never sets the mode.
+/// Each reply must carry the turn number minted at Send, even if it arrives late.
 enum ChatTurn: Equatable {
-    /// No turn in flight; `turn` is the last number minted.
+    /// `turn` is the last number minted.
     case idle(turn: Int)
-    /// Asked; nothing streamed yet.
+    /// Asked, nothing streamed yet.
     case sending(turn: Int)
-    /// The answer is streaming.
     case streaming(turn: Int)
-    /// iPhone only: the answer is in and being saved. Too late to Stop (review R3); Send stays locked.
+    /// The answer is being saved. Too late to Stop. Send stays locked.
     case answered(turn: Int)
-    /// An erase came while the turn ran: nothing it brings back is shown or saved. Send stays
-    /// locked until it ends; Stop ends it now.
+    /// Erased while running. Show and save nothing from this turn.
+    /// Send stays locked until the turn ends or the person taps Stop.
     case orphaned(turn: Int)
 
     enum Event: Equatable {
         case send
         /// A streamed line other than the answer's `done`.
         case delta(turn: Int)
-        /// iPhone only: the answer's `done` line arrived.
+        /// The answer's `done` line arrived.
         case answered(turn: Int)
         /// The turn ended with its answer saved.
         case done(turn: Int)
-        /// The turn ended without an answer: a failure, a cut-off stream, or a dropped landing.
+        /// No answer, including a cut-off stream or a dropped reply.
         case failed(turn: Int)
-        /// iPhone only: the person tapped Stop.
         case stop
-        /// "Delete all my data", here or by sync.
+        /// Delete all my data, here or by sync.
         case erase
     }
 
@@ -47,7 +38,6 @@ enum ChatTurn: Equatable {
     /// Locks Send, History and the menu.
     var busy: Bool { if case .idle = self { false } else { true } }
 
-    /// Send shows as Stop.
     var canStop: Bool {
         switch self {
         case .sending, .streaming, .orphaned: true
@@ -55,7 +45,7 @@ enum ChatTurn: Equatable {
         }
     }
 
-    /// Turn `turn`'s landings still reach the screen and the history: it runs, and no Stop or erase came.
+    /// Replies may be shown and saved only while the turn runs without Stop or erase.
     func shows(_ turn: Int) -> Bool {
         switch self {
         case .sending(let current), .streaming(let current), .answered(let current): current == turn

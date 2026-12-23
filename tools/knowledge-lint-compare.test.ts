@@ -1,5 +1,3 @@
-// US-43: the weekly knowledge lint, model half. Designed and tested here; no
-// test calls the API (every fetch is a stub).
 import { describe, it, expect, vi } from 'vitest';
 import * as lint from './knowledge-lint';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -43,7 +41,6 @@ describe('buildJobs', () => {
     expect(buildJobs([omega, ryr], due, [], algo, [])).toEqual([]);
   });
   it('uses a noun override from lint-topics.json, case-sensitive when it has a capital, and counts plurals', () => {
-    // First real run: "weight loss" paired a weight-loss-supplement reference with an unrelated entry.
     const sam = mk('same-ref', 'reference', 'Depression and SAMe dosing. Depression again. Depression thrice.', ['same']);
     const due = (h: string) => [{ handle: h, reasons: ['slice'] }];
     const withSame = mk('depression', 'reference', 'SAMe may help. SAMe again. SAMe thrice.', ['depression']);
@@ -179,11 +176,9 @@ describe('runJobs and the fix queue', () => {
   it('checks the projected cost (input estimate plus the output cap) before each call, never after (Codex round 2, finding 3)', async () => {
     let n = 0;
     const fetchImpl = async () => { n++; return answer('{"findings": []}'); };
-    // Too little for even one call at its worst case: nothing is sent.
     expect(await runJobs(jobs, { apiKey: 'k', fetchImpl, maxCalls: 10, maxUsd: projectedUsd(jobs[0]) - 1e-6, date: 'd' }))
       .toMatchObject({ calls: 0, deferred: 2 });
     expect(n).toBe(0);
-    // Room for one worst case, but not for the spend so far plus the next worst case.
     const r = await runJobs(jobs, { apiKey: 'k', fetchImpl, maxCalls: 10, maxUsd: projectedUsd(jobs[0]) + 1e-6, date: 'd' });
     expect(r).toMatchObject({ calls: 1, deferred: 1 });
     expect(r.usd).toBeLessThanOrEqual(projectedUsd(jobs[0]));

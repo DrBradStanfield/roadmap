@@ -1,5 +1,3 @@
-// Prepare My health document rows and pages for the iPhone (US-73 AC12, US-14 AC8).
-// Each page includes the extracted text, its display blocks and original preview details.
 import { documentBlocks, IPHONE_BLOCK_RULES, type DocumentBlock } from '../../packages/health-core/src/document-blocks';
 import { DOCUMENT_TYPE_LABELS } from '../../packages/health-core/src/document-path';
 import type { DocumentView } from '../../packages/health-core/src/document-save';
@@ -7,27 +5,22 @@ import { originalPreview } from '../../packages/health-core/src/file-kinds';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { documentShelf as selectDocuments } from '../../packages/health-core/src/record-documents';
 
-/** One document as its row and its page show it. */
 export interface ShownDocument {
   id: string;
   title: string;
-  /** The web's label for its classification ("Clinic Letter"). */
   typeLabel: string;
   /** YYYY-MM-DD, or null when the document gave none. */
   day: string | null;
-  /** The extracted markdown the page shows. */
+  /** The extracted markdown. */
   content: string;
-  /** That markdown as health-core's blocks under the iPhone's rules, which the page draws
-   *  (US-14 AC17); an older engine sends none and the page splits `content` itself. */
+  /** An older engine sends no blocks and the page splits `content` itself. */
   blocks: DocumentBlock[];
   sourceFileName: string | null;
-  /** The original in the person's cloud, by its file name and type, with the name Quick Look
-   *  may open it under (health-core originalPreview, US-14 AC14; null: it may not open); null
-   *  for a text-only row. */
+  /** Null for a text-only row. A null previewName means Quick Look may not open the original. */
   original: { name: string; mimeType: string; previewName: string | null } | null;
 }
 
-/** Scan results, then letters and every other document, each in health-core's order (`byNewestDocument`). */
+/** Each group is in `byNewestDocument` order. */
 export interface DocumentShelf {
   scans: ShownDocument[];
   others: ShownDocument[];

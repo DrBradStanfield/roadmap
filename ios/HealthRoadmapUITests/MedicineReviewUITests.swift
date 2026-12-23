@@ -1,6 +1,5 @@
 import XCTest
 
-/// US-78 on the demo record. Each launch starts with two replacements and one stop question after Connect.
 final class MedicineReviewUITests: HealthRecordsTestCase {
     @MainActor
     private func connectAppleHealth() -> XCUIApplication {
@@ -193,7 +192,6 @@ final class MedicineReviewUITests: HealthRecordsTestCase {
         XCTAssertTrue(scrollTo(glp1, in: app))
         let original = glp1.label
 
-        // Resolve the other two offers together, leaving only the pen.
         openReview(app)
         let take = statin(app, "I take this")
         XCTAssertTrue(scrollTo(take, in: app))

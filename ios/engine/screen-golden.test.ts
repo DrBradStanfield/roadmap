@@ -1,8 +1,4 @@
-// US-25 AC58: the screen door's speed work changes no answer. Installed apps take this engine over
-// the air and read today's exact shape, so each door this work touched is pinned, byte for byte,
-// by the sha256 of its answer on synthetic records. The pins were generated at the base commit,
-// before the change. The plan's `ms` is a clock reading, so it is set to 0 before hashing, and a
-// new row's random id reads as "uuid".
+// Installed apps take this engine over the air and rely on the exact response shape.
 import { DEVICE, NOW, RECORDS, UNITS } from './screen-golden.test-helpers';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,7 +11,7 @@ vi.mock('../../packages/health-core/src/plan-inputs', async (original) => {
 });
 const derivePlanInputs = vi.mocked(planInputsModule.derivePlanInputs);
 
-/** A new row's id is random, so it reads as "uuid". */
+// The plan's `ms` is a clock reading. A new row's id is random.
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const digest = (text: string) => createHash('sha256').update(text.replace(/"ms":\d+/g, '"ms":0').replace(UUID, 'uuid')).digest('hex');
 
@@ -34,28 +30,6 @@ function answers(): Record<string, string> {
   return out;
 }
 
-/** Generated at the base commit, before the change (US-25 AC58). The screen pins were cut again for lead M22's
- *  optional additions (myData.alcoholAnswers, the alcohol question's choices and dismiss): with those three fields
- *  left out, every answer hashed to the earlier pins (checked 2026-12-13). Cut again for myData.planRows, an optional
- *  addition (US-62 AC60): with that field left out, every answer hashed to the pins before it (checked 2026-12-13).
- *  US-78: removing only empty medicationRecords and medicationDecisions from screen.movedRecord
- *  and statin-edit.record reproduced all 30 previous hashes. Cut again for plan.questions, an optional addition
- *  (US-77 AC32): with that field left out, every answer hashed to the pins before it (checked 2026-12-18).
- *  US-07 AC35: restoring just the old supplement blocks and multivitamin choice reproduced all 30 hashes.
- *  US-77 AC35: removing only foldSources from question cards reproduced all 30 hashes. US-77 AC46 and US-73 AC19:
- *  removing only myData.planRows.egfrOnPage and myData.supplements.layout reproduced all 30 hashes (checked 2026-12-20).
- *  US-73 AC23 and US-77 AC48: removing only myData.topicLabels and myData.planRows.listsPsa and offersPsa reproduced all 30 hashes
- *  (checked 2026-12-20). US-73 AC25: removing only each suggestion's caution reproduced all 30 hashes (checked 2026-12-21).
- *  US-80: removing only myData.supplements.list and the nine new supplement choices, and giving the US overlay's
- *  multivitamin and TMG cards their earlier text and references, reproduced all 30 hashes (checked 2026-12-21).
- *  US-80 phase 2: plan.usProducts is no longer sent, and the topics are built from the plain sections; only the four
- *  plans with a US storefront (screen-units-us) moved, the other 26 hashes held (checked 2026-12-21). Merged with main's
- *  removal of each suggestion's caution (US-73 AC25 retired): every answer equals this branch's earlier answer with
- *  only `caution` taken out, and differs from main's only in myData.supplements (choices, list) and the US plan's
- *  supplement cards, usProduct, ownershipLine and usProducts (checked 2026-12-21). US-80 AC18 to AC22: the
- *  version 9 Powder words, each product's image and safety, the drink's warning moved from its lines to its safety:
- *  only myData.supplements.list's product fields moved, on the four screen-units-us answers (checked 2026-12-21). US-80 AC27:
- *  putting back only the drink link's UTM tag reproduced the four earlier screen-units-us hashes (checked 2026-12-21). */
 const PINNED: Record<string, string> = {
   'empty/screen': '089eacc0800e07edc3bda70c6beaaa9b21bae07e656f87cbcc985dfb1100e935',
   'empty/screen-units-us': '7f57d2b6ddfbc8ec31f2e2616aba0490df4685c5dd9c649e6e7ca78d3213cb51',
