@@ -87,5 +87,7 @@ export function stripComments(source, file = 'source.ts') {
 }
 
 export function readCode(file) {
-  return stripComments(readFileSync(file, 'utf8'), String(file));
+  const code = stripComments(readFileSync(file, 'utf8'), String(file));
+  if (!code.trim()) throw new Error(`no code in ${file}`);
+  return code;
 }
