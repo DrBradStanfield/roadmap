@@ -150,6 +150,7 @@ export async function saveDocuments<F>(
         title: doc.title,
         date: doc.date,
         sourceFileName: d.sourceFileName,
+        contentHash: doc.contentHash,
         existingRefs,
       });
       const ext = extensionOf(d.sourceFileName);

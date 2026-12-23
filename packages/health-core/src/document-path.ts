@@ -66,26 +66,31 @@ export function splitDocumentRef(ref: string): { folder: string | null; name: st
 }
 
 /** Use today’s local date for invalid dates so "../../x" cannot leave the folder.
- *  Include every existing ref to avoid overwriting an upload. */
+ *  Include every existing ref to avoid overwriting an upload. The hash mark keeps
+ *  different files apart on copies of the record that have not synced. */
 export function buildDocumentRef(opts: {
   type: DocumentType;
   title: string;
   date: string | null | undefined; // Document date, YYYY-MM-DD
   sourceFileName?: string | null;
+  contentHash: string; // 'sha256-<hex>'
   existingRefs: Iterable<string>;
 }): string {
   const folder = DOCUMENT_FOLDERS[opts.type] ?? 'Other documents';
   const ext = extensionOf(opts.sourceFileName);
+  const mark = ` ${opts.contentHash.replace('sha256-', '').slice(0, 8)}`;
+  const room = MAX_NAME_LENGTH - mark.length - ext.length;
   const date = opts.date && isCalendarDay(opts.date) ? opts.date : localDay(new Date());
   let base = `${date} ${sanitizeTitle(opts.title)}`;
-  if (base.length + ext.length > MAX_NAME_LENGTH) {
+  if (base.length > room) {
     // A cut can leave a lone surrogate or expose trailing dots and spaces.
-    base = base.slice(0, MAX_NAME_LENGTH - ext.length).replace(/[\uD800-\uDBFF]$/, '').replace(/[.\s]+$/, '');
+    base = base.slice(0, room).replace(/[\uD800-\uDBFF]$/, '').replace(/[.\s]+$/, '');
   }
 
   const taken = new Set<string>();
   for (const ref of opts.existingRefs) taken.add(ref.toLowerCase());
 
+  base += mark;
   let candidate = `${folder}/${base}${ext}`;
   for (let n = 2; taken.has(candidate.toLowerCase()); n++) {
     candidate = `${folder}/${base} (${n})${ext}`;
