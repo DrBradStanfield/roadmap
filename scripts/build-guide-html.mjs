@@ -154,18 +154,21 @@ const script = noScript || !copyBoxes ? '' : `
 <script>
 document.querySelectorAll('.rmg-copy').forEach(function (el) {
   var pre = el.parentNode.querySelector('pre');
+  var reset;
   el.addEventListener('click', function () {
+    clearTimeout(reset);
     el.disabled = true;
     new Promise(function (done) { done(navigator.clipboard.writeText(pre.textContent)); }).then(function () {
       el.disabled = false;
       el.textContent = 'Copied';
-      setTimeout(function () { el.textContent = 'Copy'; }, 1500);
+      reset = setTimeout(function () { el.textContent = 'Copy'; }, 1500);
     }, function () {
       var hint = document.createElement('p');
       hint.className = 'rmg-hint';
       hint.textContent = ${JSON.stringify(HAND_COPY)};
       el.parentNode.replaceChild(hint, el);
-      getSelection().selectAllChildren(pre);
+      var selection = getSelection();
+      if (selection) selection.selectAllChildren(pre);
     });
   });
 });

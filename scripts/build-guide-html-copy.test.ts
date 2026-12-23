@@ -3,8 +3,9 @@
  * taken the text. With no clipboard, or a refused write, the box turns into the
  * box --no-script builds (the hint above the text) and the text is selected,
  * so the reader copies it by hand instead of pasting whatever was there before.
- * While a copy is pending the button is disabled, and it always goes back to the
- * literal "Copy", so pressing it again while it says "Copied" cannot leave it stuck.
+ * While a copy is pending the button is disabled. It always goes back to the
+ * literal "Copy", and a new press drops the last press's reset, so "Copied"
+ * stays up for 1.5 s after the newest copy is taken.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
@@ -102,6 +103,22 @@ describe('US-38 AC8: Copied only when the copy happened', () => {
     expectHandCopy(window, boxes[0], FIRST);
   });
 
+  it('when getSelection gives null, still shows the hand-copy box and throws nothing', async () => {
+    const thrown: unknown[] = [];
+    const note = (e: unknown) => { thrown.push(e); };
+    process.on('unhandledRejection', note);
+    try {
+      const { window, boxes, buttons } = page();
+      window.getSelection = () => null;
+      buttons[0]!.click();
+      await settle();
+      expect([...boxes[0].children].map((c) => c.textContent)).toEqual([HINT, FIRST]);
+      expect(thrown).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', note);
+    }
+  });
+
   it('says Copied only once the write is done, then Copy again after 1.5 s', async () => {
     let done: () => void = () => {};
     const writeText = vi.fn(() => new Promise<void>((r) => { done = r; }));
@@ -135,17 +152,22 @@ describe('US-38 AC8: Copied only when the copy happened', () => {
     expect([buttons[0]!.disabled, buttons[0]!.textContent]).toEqual([false, 'Copied']);
   });
 
-  it('pressed again while it says Copied, goes back to Copy and stays there', async () => {
+  it('pressed again at 1.4 s, stays Copied until 1.5 s after the second copy is taken', async () => {
+    let done: () => void = () => {};
     const writeText = vi.fn(() => Promise.resolve());
     const { buttons } = page({ writeText });
     vi.useFakeTimers();
     buttons[0]!.click();
-    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(1400);
     expect(buttons[0]!.textContent).toBe('Copied');
+    writeText.mockImplementationOnce(() => new Promise<void>((r) => { done = r; }));
     buttons[0]!.click();
-    await vi.advanceTimersByTimeAsync(0);
-    expect([writeText.mock.calls.length, buttons[0]!.textContent]).toEqual([2, 'Copied']);
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(200);
+    expect([writeText.mock.calls.length, buttons[0]!.disabled, buttons[0]!.textContent]).toEqual([2, true, 'Copied']);
+    done();
+    await vi.advanceTimersByTimeAsync(1499);
+    expect([buttons[0]!.disabled, buttons[0]!.textContent]).toEqual([false, 'Copied']);
+    await vi.advanceTimersByTimeAsync(1);
     expect(buttons[0]!.textContent).toBe('Copy');
     await vi.advanceTimersByTimeAsync(5000);
     expect([buttons[0]!.disabled, buttons[0]!.textContent]).toEqual([false, 'Copy']);
