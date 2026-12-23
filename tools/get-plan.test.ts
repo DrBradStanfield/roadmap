@@ -7,6 +7,7 @@
  * `effectiveInputs` merge, so a drift in either half fails here rather than in
  * a user's plan.
  */
+import { readCode } from '../tests/source-code.mjs';
 import { describe, it, expect, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, writeFileSync, rmSync, realpathSync, existsSync, statSync, readdirSync } from 'node:fs';
@@ -449,7 +450,7 @@ describe('US-30 AC5 — an untrusted file fails clearly, never with a stack', ()
 
 describe('US-30 AC1 — nothing that could reach the network is imported', () => {
   it('imports only health-core sources, node builtins and the import-free HTML escaper (US-64 AC30)', () => {
-    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'get-plan.ts'), 'utf8');
+    const source = readCode(join(dirname(fileURLToPath(import.meta.url)), 'get-plan.ts'));
     const specifiers = [...source.matchAll(/\bfrom\s+'([^']+)'/g)].map((m) => m[1]);
     expect(specifiers.length).toBeGreaterThan(5);
     for (const spec of specifiers) {
@@ -457,7 +458,7 @@ describe('US-30 AC1 — nothing that could reach the network is imported', () =>
     }
     expect(source).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|https?:\/\/[^\s'"]*\/(api|v1))\b/);
     // The escaper is allowed only while it imports nothing itself (US-64 AC30).
-    const escaper = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'escape-html.mjs'), 'utf8');
+    const escaper = readCode(join(dirname(fileURLToPath(import.meta.url)), 'escape-html.mjs'));
     expect(escaper).not.toMatch(/\bimport\b|\brequire\s*\(|\bfrom\s+['"]/);
   });
 });

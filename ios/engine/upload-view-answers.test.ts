@@ -2,6 +2,7 @@
 // reads what the engine sends in every phase, the bridge id stays, and the generated Swift and Kotlin
 // readers carry it. The engine's answers, captured here, are the table UploadViewAnswersTests.swift
 // decodes: `WRITE_UPLOAD_VIEWS=1 npx vitest run ios/engine/upload-view-answers.test.ts` rewrites it.
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -60,7 +61,7 @@ describe('US-25 AC59: uploadViewJson answers a typed UploadView, the bridge id u
     if (process.env.WRITE_UPLOAD_VIEWS) writeFileSync(TABLE, text);
     expect(readFileSync(TABLE, 'utf8'), 'the engine\'s view changed: WRITE_UPLOAD_VIEWS=1 rewrites the table').toBe(text);
     const hash = createHash('sha256').update(text).digest('hex');
-    const swift = read('../HealthRoadmapTests/UploadViewAnswersTests.swift');
+    const swift = readCode(join(__dirname, '../HealthRoadmapTests/UploadViewAnswersTests.swift'));
     expect(swift.match(/tableSHA256 = "(\w+)"/)?.[1], 'update tableSHA256 in UploadViewAnswersTests.swift').toBe(hash);
   });
 

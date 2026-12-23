@@ -6,6 +6,7 @@
  * prints, and the AC9 round-trip — a file this CLI wrote must load in the
  * widget's own data layer. The bytes are file-adapter.test.ts's.
  */
+import { readCode } from '../tests/source-code.mjs';
 import { describe, it, expect, vi } from 'vitest';
 import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -377,7 +378,7 @@ describe('US-31 AC10 — error discipline, and nothing that could reach the netw
   });
 
   it('imports only health-core, node builtins and its sibling tools', async () => {
-    const source = readFileSync(join(REPO_ROOT, 'tools/edit-record.ts'), 'utf8');
+    const source = readCode(join(REPO_ROOT, 'tools/edit-record.ts'));
     const specifiers = [...source.matchAll(/\bfrom\s+'([^']+)'/g)].map((m) => m[1]);
     expect(specifiers.length).toBeGreaterThan(3);
     for (const spec of specifiers) {

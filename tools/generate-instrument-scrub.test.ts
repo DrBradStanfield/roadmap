@@ -1,6 +1,7 @@
 // US-09 AC7j: instrument-scrub.mjs is generated from health-core's scrub, loads
 // with nothing installed, carries none of the catalogue's graph, and fails CI
 // when the source moves without a regeneration.
+import { readCode } from '../tests/source-code.mjs';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -190,7 +191,7 @@ describe('US-09 AC7j: the swapped-in literal lists equal the real vocabulary', (
 // The stand-in catalogue allows only the reads scrub-vocabulary.ts makes today.
 // A vocabulary that reads it any other way fails generation, by name.
 describe('US-09 AC7j: the stand-in catalogue fails closed', () => {
-  const real = readFileSync(join(ROOT, 'packages/health-core/src/scrub-vocabulary.ts'), 'utf8');
+  const real = readCode(join(ROOT, 'packages/health-core/src/scrub-vocabulary.ts'));
   const edit = (from: string, to: string) => {
     expect(real, `scrub-vocabulary.ts no longer holds ${from}: update this pin`).toContain(from);
     return real.replace(from, to);
@@ -214,7 +215,7 @@ describe('US-09 AC7j: TEST_ONLY_VOCABULARY stays test-only', () => {
     const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, maxBuffer: 1 << 26 }).toString().split('\0');
     const users = tracked
       .filter((f) => /\.(ts|tsx|js|mjs|cjs|jsx|swift)$/.test(f) && !/\.test\.|(^|\/)tests?\//.test(f) && existsSync(join(ROOT, f)))
-      .filter((f) => readFileSync(join(ROOT, f), 'utf8').includes('TEST_ONLY_VOCABULARY'));
+      .filter((f) => readCode(join(ROOT, f)).includes('TEST_ONLY_VOCABULARY'));
     expect(users.sort()).toEqual(['instrument-scrub.mjs', 'tools/generate-instrument-scrub.mjs']);
   });
 });

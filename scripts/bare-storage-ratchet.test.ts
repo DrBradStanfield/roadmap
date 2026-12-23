@@ -4,6 +4,7 @@
 // 41e72cf92), and a second hand-made reachability check then disagreed with storage.ts (32d5cf4d0).
 // KNOWN lists today's uses. Only growth fails: a rise or a new file. A fall passes, keeps its entry until someone
 // tightens it by hand, and prints a note asking for that (Brad 2026-11-28, as in scripts/file-size-ratchet.test.ts).
+import { stripComments } from '../tests/source-code.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -30,8 +31,8 @@ const KNOWN: Record<string, number> = {
 const HELP = 'Use safeGetItem, safeSetItem, safeRemoveItem, getJson or setJson from widget-src/src/lib/storage.ts: a browser that blocks storage throws on a bare access.';
 
 /** Uses of the names localStorage and sessionStorage in code; comments do not count. */
-function countBare(source: string): number {
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+function countBare(source: string, file?: string): number {
+  const code = stripComments(source, file);
   return code.match(/\b(?:localStorage|sessionStorage)\b/g)?.length ?? 0;
 }
 
@@ -55,7 +56,7 @@ const shrunk = (known: Record<string, number>, now: Record<string, number>): str
 
 describe('bare browser storage ratchet (US-09 AC16c)', () => {
   it('no widget file outside the storage owners has more bare storage uses than KNOWN records (a fall passes with a note)', () => {
-    const now = Object.fromEntries(widgetFiles().map((f) => [f, countBare(readFileSync(join(ROOT, f), 'utf8'))] as [string, number]).filter(([, n]) => n > 0));
+    const now = Object.fromEntries(widgetFiles().map((f) => [f, countBare(readFileSync(join(ROOT, f), 'utf8'), f)] as [string, number]).filter(([, n]) => n > 0));
     const notes = shrunk(KNOWN, now);
     if (notes.length) console.log(notes.join('\n'));
     expect(grown(KNOWN, now), grown(KNOWN, now).join('\n')).toEqual([]);

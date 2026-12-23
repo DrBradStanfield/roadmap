@@ -3,7 +3,7 @@
  * failure model. Words: the gate's own `error` text as today's iPhone shows it; the iPhone's lines
  * moved byte for byte from Swift; never new sentences.
  */
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createEmptyFile } from './roadmap-file';
@@ -107,7 +107,7 @@ describe('the failure on the file: its words travel with it, and only with its o
 });
 
 describe('the iPhone\'s lines are today\'s Swift strings, byte for byte', () => {
-  const swift = (file: string) => readFileSync(join(__dirname, '../../../ios/HealthRoadmap', file), 'utf8');
+  const swift = (file: string) => readCode(join(__dirname, '../../../ios/HealthRoadmap', file));
   // `declined` was LabUploadSheet's own line; since the one upload flow (2026-11-20) the engine is
   // its only home, so only chat's shared client is checked.
   it('each PHONE_FAIL_TEXT line chat shares is in the Swift it replaces (the network lines with their subject, "The server")', () => {

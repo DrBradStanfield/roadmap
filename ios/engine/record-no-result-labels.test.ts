@@ -5,7 +5,7 @@
  * reference range or target, the web's line (Brad 2026-12-10), the same whatever the value; a lab test keeps the
  * range its report printed. The full plan is untouched.
  */
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BLOOD_RESULT_EVIDENCE, BP_RESULT_EVIDENCE } from '../../packages/health-core/src/evidence-flags';
@@ -19,7 +19,7 @@ const NOW = '2026-12-09T09:00:00.000Z';
 const FLAG_IDS = new Set([...Object.keys(BLOOD_RESULT_EVIDENCE), ...Object.keys(BP_RESULT_EVIDENCE)]);
 const STATUS_WORDS = /prediabet|diabetes range|optimal|borderline|elevated|normal|stage|overweight|obes|high|low/i;
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/App/DemoSample.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/App/DemoSample.swift'));
 const demo = swift.slice(swift.indexOf('#"""\n') + 5, swift.indexOf('\n"""#'));
 
 type Row = { metric: string; latest?: unknown; series?: string | null; target?: string | null; status?: string; note?: string };

@@ -15,6 +15,7 @@
  * a changed message is a changed sentence a person reads; (3) set `tableSHA256` in
  * EngineFailureTableTests.swift to `shasum -a 256` of the new table; (4) run that Swift test class.
  */
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -191,7 +192,7 @@ describe('US-25 AC37: one failure shape for engine doors, declared ahead of use'
 
   it('matches the hash the Swift decoder was checked against', () => {
     const hash = createHash('sha256').update(readFileSync(TABLE)).digest('hex');
-    const swift = readFileSync(join(__dirname, '../HealthRoadmapTests/EngineFailureTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../HealthRoadmapTests/EngineFailureTableTests.swift'));
     const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
     expect(pinned, 'the table changed: check each changed case, then update tableSHA256').toBe(hash);
   });

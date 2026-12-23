@@ -2,13 +2,13 @@
 // engine sends. The engine names them in cloud-words.ts (FAILURE_KINDS); Swift reads them into
 // SyncProblem.Kind and shows "could not be reached" for a word it does not know. This fails when
 // the two lists drift.
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FAILURE_KINDS } from './cloud-words';
 import { CLOUD_REASON } from './contract';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/Sync/SyncProblem.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/Sync/SyncProblem.swift'));
 
 /** Kinds the app raises itself, never from the engine: 'busy' is CloudConnection.swift's open that kept moving. */
 const APP_ONLY = ['busy'];

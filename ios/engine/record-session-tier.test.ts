@@ -7,8 +7,9 @@
 // engine's code can hand to RecordSession.open, and only the source answers
 // that for code no test runs yet. A device-tier RecordSession on the phone
 // must come back through this question first.
+import { readCode } from '../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,7 +17,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const sources = readdirSync(here, { recursive: true, encoding: 'utf8' })
   .filter((name) => !name.includes('node_modules'))
   .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && !name.endsWith('.d.ts'))
-  .map((name) => ({ name, text: readFileSync(join(here, name), 'utf8') }));
+  .map((name) => ({ name, text: readCode(join(here, name)) }));
 const withMatch = (pattern: RegExp) => sources.filter((s) => pattern.test(s.text)).map((s) => s.name);
 
 describe('S69: the iPhone runs no device-tier RecordSession', () => {

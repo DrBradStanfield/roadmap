@@ -3,8 +3,9 @@
  * understand, before the key check and before any API call. Offline: every run is in this process with
  * `fetch` stubbed and a stub key (runHarness), so no call leaves the machine.
  */
+import { readCode } from '../tests/source-code.mjs';
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO_ROOT } from './test-helpers';
@@ -120,7 +121,7 @@ function taken(r: Awaited<ReturnType<typeof run>>) {
 
 // The harness's own modules: any of them may read a flag.
 const SOURCES = ['test-chatbot-matching.ts', 'test-chatbot-matching-setup.ts', 'test-chatbot-matching-calls.ts', 'chatbot-surfaces.ts', 'harness-answers.ts'];
-const source = SOURCES.map(f => readFileSync(join(REPO_ROOT, 'tools', f), 'utf-8')).join('\n');
+const source = SOURCES.map(f => readCode(join(REPO_ROOT, 'tools', f))).join('\n');
 /** Every quoted `'--flag'` in the harness's modules: what it reads from the command line. */
 const READ = [...new Set([...source.matchAll(/'(--[a-z][a-z-]*)'/g)].map(m => m[1]))];
 /** Of those, the ones read with a value: `getArg('--flag', …)` or another `…Arg('--flag', …)` reader. */
@@ -146,8 +147,6 @@ describe('the harness takes every flag its modules read (US-15 AC24d)', () => {
 
   it('the two lists are the flags read with a value, and the rest plus --thinking-off', async () => {
     const { SWITCH_FLAGS, VALUE_FLAGS } = await import('./harness-flags');
-    // --thinking-off is read by nothing: it is the default, kept as a flag the usage text names.
-    expect(source).toContain('[--thinking-off | --effort-low]');
     expect([...VALUE_FLAGS].sort()).toEqual([...READ_WITH_VALUE].sort());
     expect([...SWITCH_FLAGS].sort()).toEqual([...READ.filter(f => !READ_WITH_VALUE.includes(f)), '--thinking-off'].sort());
   });

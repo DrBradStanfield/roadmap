@@ -1,6 +1,7 @@
 // I-2 step 3 (US-25 AC18c): every platform has picked up the contract. CI runs this on every
 // push: a contract edit without `npx tsx ios/scripts/gen-contract.ts` fails here, and so does
 // hand-written Swift that reaches a door any way but its generated method.
+import { readCode } from '../../tests/source-code.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -28,7 +29,7 @@ describe('US-25 AC18c: the generated files match the contract (I-2 step 3)', () 
     for (const path of swiftFiles('HealthRoadmap/Engine/Generated')) {
       expect(read(path).match(/^\/\/ contractHash: (\w+)$/m)?.[1], path).toBe(hash);
     }
-    expect(read('HealthRoadmap/Engine/Generated/EngineContract.swift')).toContain(`static let contractHash = "${hash}"`);
+    expect(readCode(join(ios, 'HealthRoadmap/Engine/Generated/EngineContract.swift'))).toContain(`static let contractHash = "${hash}"`);
   });
 
   // Review R2 of PR 1558: any quoted door name, not only a call on one line, so a call split over
@@ -38,7 +39,7 @@ describe('US-25 AC18c: the generated files match the contract (I-2 step 3)', () 
   it('hand-written app code reaches a door only through its generated method', () => {
     const offenders = swiftFiles('HealthRoadmap')
       .filter((path) => !path.startsWith(join('HealthRoadmap', 'Engine', 'Generated')))
-      .flatMap((path) => read(path).split('\n').filter((line) => named.test(line)).map((line) => `${relative(ios, join(ios, path))}: ${line.trim()}`));
+      .flatMap((path) => readCode(join(ios, path)).split('\n').filter((line) => named.test(line)).map((line) => `${relative(ios, join(ios, path))}: ${line.trim()}`));
     expect(offenders).toEqual([]);
   });
 
@@ -51,7 +52,7 @@ describe('US-25 AC18c: the generated files match the contract (I-2 step 3)', () 
   // Review R1 of PR 1558: a Swift body of more than one statement needs `return`; the byte check
   // alone passed a generator that left it out, and nothing here compiles Swift.
   it('every generated door method with argument lines returns its answer', () => {
-    const methods = read('HealthRoadmap/Engine/Generated/EngineDoors.swift').split('\n    func ').slice(1);
+    const methods = readCode(join(ios, 'HealthRoadmap/Engine/Generated/EngineDoors.swift')).split('\n    func ').slice(1);
     expect(methods.length).toBeGreaterThan(Object.keys(DOORS).length - 1);
     for (const method of methods) {
       const body = method.slice(method.indexOf('{\n') + 2, method.indexOf('\n    }')).split('\n');

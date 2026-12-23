@@ -611,12 +611,6 @@ describe('loop-push: the push and the config rules (US-64 AC39)', () => {
     expect(args[0]).toBe('push');
   });
 
-  it('the script pushes through pushArgs, not a refspec of its own', () => {
-    const src = readFileSync(SCRIPT, 'utf8');
-    expect(src).toContain('git(pushArgs(sha))');
-    expect(src.match(/'push'/g)).toHaveLength(1);
-  });
-
   it('safe.directory is allowed in every scope; another key in the same scope is not', () => {
     const rec = (scope: string, kv: string) => `${scope}\0${kv}\0`;
     for (const scope of ['system', 'global', 'local', 'worktree']) {

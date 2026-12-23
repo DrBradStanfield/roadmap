@@ -1,6 +1,7 @@
 // US-80 on the iPhone (amends US-61 AC4, AC5, AC7, AC8): screenJson carries health-core's suggested supplement list in
 // myData.supplements.list, the products in it for a known adult on a US App Store storefront. The plan's own sections
 // stay the web's planSections, product-free, and no US-61 overlay (plan.usProducts) is sent in any country.
+import { readCode } from '../../tests/source-code.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -120,7 +121,7 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
 // the code health-core's marketOf reads as the US.
 describe('US-80 AC2: the Swift storefront code is health-core\'s', () => {
   it('AppStoreCountry.us reads as the US', () => {
-    const swift = readFileSync(join(__dirname, '../HealthRoadmap/App/AppStoreCountry.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../HealthRoadmap/App/AppStoreCountry.swift'));
     const us = /static let us = "([^"]*)"/.exec(swift)?.[1];
     expect(us).toBe('USA');
     expect(marketOf(us)).toBe('US');

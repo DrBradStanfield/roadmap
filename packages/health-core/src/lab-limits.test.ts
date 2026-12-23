@@ -2,8 +2,8 @@
  * US-12 AC20: a lab result printed as a limit is saved, and graded only when
  * the bound decides (Brad 2026-11-02, "Only when it decides").
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as units from './units';
@@ -162,7 +162,7 @@ describe('US-12 AC20 — the cutoff set holds every threshold', () => {
   /** The plan's own files: what they compare an input against must be a grading line (adversary R7). */
   const PLAN_FILES = ['suggestions.ts', 'suggestions-screening.ts', 'suggestions-lipids.ts', 'suggestions-lifestyle.ts', 'suggestions-metabolic.ts', 'suggestions-supplements.ts', 'suggestions-context.ts', 'bp-tier.ts', 'medication-cascades.ts', 'calculations.ts', 'calc-basic.ts', 'kidney.ts', 'calc-grades.ts', 'suggestions-lifestyle-always.ts', 'plan-measures.ts', 'record-plan.ts', 'evidence.ts', 'evidence-general.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'evidence-screening.ts', 'plan.ts', 'plan-inputs.ts', 'plan-series.ts', 'whtr-series.ts', 'reminders.ts', 'reminder-schedule.ts'];
   const STATUS_FUNCTIONS = /export function get\w+Status\([^)]*\)[^{]*\{[\s\S]*?\n\}/g;
-  const source = (file: string) => readFileSync(join(here, file), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+  const source = (file: string) => readCode(join(here, file));
   /** The `get…Status` functions (kidney.ts, calc-grades.ts, moved out of calculations.ts) are the tiles' status words: label code, not the plan's. */
   const planCode = (file: string) => source(file).replace(STATUS_FUNCTIONS, '');
   const statusCode = () => ['kidney.ts', 'calc-grades.ts'].flatMap((file) => source(file).match(STATUS_FUNCTIONS) ?? []).join('\n');

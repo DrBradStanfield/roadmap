@@ -3,7 +3,7 @@
 // the list is already cut to iOS's 64, soonest first; Swift's one hour literal is a fallback
 // for an engine that sends no hour, pinned equal below. The schedule is passed in here so
 // each row makes an exact number of notification days.
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
@@ -91,7 +91,7 @@ describe('US-25 AC32: the phone schedules the engine\'s list, cut and timed by t
   });
 });
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/Reminders/ReminderScheduler.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/Reminders/ReminderScheduler.swift'));
 /** Swift lines that cut a list: any `.prefix(`, `.dropLast(` or a `limit` constant. */
 const cuts = (source: string): string[] => source.split('\n').filter((line) => /\.prefix\(|\.dropLast\(|\blet limit\b/.test(line));
 /** The fallback hour, only when a plain number is the whole right-hand side of its line. */

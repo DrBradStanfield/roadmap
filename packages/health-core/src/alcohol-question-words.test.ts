@@ -1,5 +1,5 @@
 // US-60 AC3, AC4, AC7: one copy of the "Reduce alcohol intake" Dismiss question's words (lead M10).
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
 import { alcoholChoices, alcoholQuestionMessage, alcoholQuestionTitle, appAlcoholQuestion, stillDrinkLine } from './alcohol-question-words';
 
@@ -43,8 +43,7 @@ describe('US-60 AC3, AC4: the alcohol question\'s words', () => {
 
   it('US-60 AC7: the iPhone app keeps no copy of the words (lead M10b)', () => {
     // Code only: a doc comment may name the question.
-    const swift = readFileSync(new URL('../../../ios/HealthRoadmap/Plan/PlanCardView.swift', import.meta.url), 'utf8')
-      .split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
+    const swift = readCode(new URL('../../../ios/HealthRoadmap/Plan/PlanCardView.swift', import.meta.url));
     for (const words of [alcoholQuestionTitle(true), alcoholQuestionTitle(false), 'Tell us if this has changed', 'Your answer is kept', STAYS]) {
       expect(swift).not.toContain(words);
     }
