@@ -1,13 +1,17 @@
 import { localDay } from './merge';
 
+export const TREND_DAYS = 30;
+export const TREND_MINIMUM = 2;
+export const TREND_FALLBACK = 7;
+
 /** Oldest first in and out. `dayOf` must return `YYYY-MM-DD`. */
 export function trendWindow(now: Date): <T>(oldestFirst: T[], dayOf: (reading: T) => string) => T[] {
   const today = localDay(now);
-  const from = new Date(Date.parse(today) - 29 * 86_400_000).toISOString().slice(0, 10);
+  const from = new Date(Date.parse(today) - (TREND_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);
   return (oldestFirst, dayOf) => {
     const past = oldestFirst.filter(r => dayOf(r) <= today);
     const recent = past.filter(r => dayOf(r) >= from);
-    return recent.length >= 2 ? recent : past.slice(-7);
+    return recent.length >= TREND_MINIMUM ? recent : past.slice(-TREND_FALLBACK);
   };
 }
 

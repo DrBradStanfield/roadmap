@@ -151,6 +151,10 @@ actor LiveHistory {
             let read = try await store.changes(.sleep, after: keptAnchor, from: nil)
             if !read.more { change = read }
         }
+        if let kept, let change, change.deleted.isEmpty, change.segments.isEmpty {
+            try Task.checkCancellation()
+            return kept.segments
+        }
         if let kept, let change {
             let gone = Set(change.deleted + change.segments.compactMap(\.uuid))
             segments = kept.segments.filter { !gone.contains($0.uuid ?? "") } + change.segments.filter { $0.start >= Self.floor }
