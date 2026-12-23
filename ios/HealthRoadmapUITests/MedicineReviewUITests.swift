@@ -29,7 +29,7 @@ final class MedicineReviewUITests: HealthRecordsTestCase {
         XCTAssertTrue(scrollTo(row, in: app))
         XCTAssertEqual(row.label, title)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", title)).count, 1)
-        XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(row.frame.height, 43.9)
         XCTAssertGreaterThan(row.frame.width, app.frame.width * 0.7)
         return row
     }

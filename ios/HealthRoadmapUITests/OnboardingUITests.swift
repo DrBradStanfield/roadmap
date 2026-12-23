@@ -121,7 +121,10 @@ final class OnboardingUITests: XCTestCase {
         if answered { return }
         // Under load Apple's sheet can take over 10 seconds to appear.
         guard sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 40) else {
-            return XCTFail("Apple's Health sheet never appeared after Continue")
+            let alerts = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.allElementsBoundByIndex.map(\.label)
+            let seen = sheet.state == .notRunning ? "not running" : sheet.descendants(matching: .any).allElementsBoundByIndex.prefix(12)
+                .map { "\($0.elementType.rawValue) \($0.identifier) \($0.label)" }.joined(separator: "; ")
+            return XCTFail("Apple's Health sheet never appeared after Continue. Sheet: \(seen). Alerts: \(alerts). Page button there: \(next.exists)")
         }
         if let failure = declineInSheet(sheet) { XCTFail(failure) }
         app.activate()

@@ -38,8 +38,16 @@ jobs:
   ui-tests:
     runs-on: xcode-27
     timeout-minutes: 90
+    # Three parts side by side: one machine cannot finish every test in 80 minutes.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
+    # A name each, or the last part to finish would replace the others.
     outputs:
-      failed: ${{ steps.summary.outputs.failed }}
+      failed0: ${{ steps.summary.outputs.failed0 }}
+      failed1: ${{ steps.summary.outputs.failed1 }}
+      failed2: ${{ steps.summary.outputs.failed2 }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -59,6 +67,7 @@ jobs:
           HR_SIM_RUN_LIMIT_SECONDS: '4800'
           # Class/test names left out of the nightly run (US-64 AC50): this one sends a chat turn.
           UI_TEST_SKIP: ChatKeyboardUITests/testSendingLowersTheKeyboard_US52_AC6c
+          PART: ${{ matrix.part }}
         run: |
           set -o pipefail
           # Every UI test as Class/test, as ui-test.sh lists them, less UI_TEST_SKIP, passed as names.
@@ -68,15 +77,17 @@ jobs:
             grep -qxF "${name}" <<< "${all}" \
               || { echo "::error::UI_TEST_SKIP names ${name}, which is no UI test now: update the list."; exit 1; }
           done
-          run=$(printf '%s\n' "${all}" | grep -vxF -f <(printf '%s\n' ${UI_TEST_SKIP}))
+          run=$(printf '%s\n' "${all}" | grep -vxF -f <(printf '%s\n' ${UI_TEST_SKIP}) | awk -v part="${PART}" 'NR % 3 == part')
           ios/scripts/ui-test.sh ${run} 2>&1 | tee "${RUNNER_TEMP}/ui-test.log"
       - name: Name the failed tests
         id: summary
         if: always()
+        env:
+          PART: ${{ matrix.part }}
         run: |
           failed=$(grep -E '^FAILED: ' "${RUNNER_TEMP}/ui-test.log" 2>/dev/null | sed 's/^FAILED: //' | head -40 | tr '\n' ' ' || true)
           passed=$(grep -cE '^passed: ' "${RUNNER_TEMP}/ui-test.log" 2>/dev/null || true)
-          echo "failed=${failed}" >> "$GITHUB_OUTPUT"
+          echo "failed${PART}=${failed}" >> "$GITHUB_OUTPUT"
           echo "UI tests passed: ${passed:-0}. Failed: ${failed:-none}" >> "$GITHUB_STEP_SUMMARY"
 
   report:
@@ -91,7 +102,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ needs.ui-tests.result }}
-          FAILED: ${{ needs.ui-tests.outputs.failed }}
+          FAILED: ${{ needs.ui-tests.outputs.failed0 }}${{ needs.ui-tests.outputs.failed1 }}${{ needs.ui-tests.outputs.failed2 }}
         run: |
           set -euo pipefail
           title="iOS UI tests nightly failed"
