@@ -332,7 +332,7 @@ it.each(['checking', 'claiming', 'sending'] as const)('US-82 AC6 ends %s without
 
 it('US-82 AC6 a file that will not download lets the next one be checked, and is tried again next open', () => {
   const second = file(2);
-  const next = step(list(listing, [first, second]), 'failed');
+  const next = step(list(step(restore(stored), 'open'), [first, second]), 'failed');
   expect(next).toMatchObject({ phase: 'checking', file: second });
   const again = list(step(step(next, 'failed'), 'open'), [first, second]);
   expect(again).toMatchObject({ phase: 'checking', file: first, failures: 0 });
