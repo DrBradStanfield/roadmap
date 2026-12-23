@@ -11,7 +11,7 @@ export interface InboxSource {
   identify(): Promise<string | null>;
 }
 export type InboxCommand = Parameters<InboxSession['run']>[0];
-const ends = (command: InboxCommand) => typeof command !== 'string' || command === 'closed' || command === 'declined';
+const waits = (command: InboxCommand) => typeof command !== 'string' || ['closed', 'declined', 'enable'].includes(command);
 
 export class InboxController {
   private session: InboxSession;
@@ -71,9 +71,9 @@ export class InboxController {
     this.draw();
   };
 
-  /** One command at a time. How a review ended waits its turn. Anything else pressed meanwhile is dropped. */
+  /** One command at a time. How a review ended and Agree wait their turn. Anything else pressed meanwhile is dropped. */
   run = async (command: InboxCommand, quiet = false): Promise<void> => {
-    if (!ends(command) && (this.running || command === 'open' && this.phase === 'reviewing')) return;
+    if (!waits(command) && (this.running || command === 'open' && this.phase === 'reviewing')) return;
     const before = this.running, work = before ? before.then(() => this.perform(command, quiet)) : this.perform(command, quiet);
     const mine = this.running = work.finally(() => {
       if (this.running !== mine) return;

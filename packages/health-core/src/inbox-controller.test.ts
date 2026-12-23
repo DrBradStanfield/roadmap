@@ -111,3 +111,19 @@ it('US-82 AC14 another device answers while the question is open', async () => {
   expect(d.sent).toHaveLength(1);
   expect(c.view.results?.count).toBe(1);
 });
+
+it('US-82 AC14 Agree pressed while a check runs waits its turn', async () => {
+  const d = device(), held = deferred();
+  d.count = 1;
+  let slow = false;
+  const c = new InboxController(d.io, { connected: () => true, setting: () => d.io.live()?.record.profile.inbox, identify: async () => d.account,
+    refresh: async () => { if (slow) await held.wait; return true; } });
+  await c.auto();
+  expect(c.view.ask).toBe(true);
+  slow = true;
+  const check = c.auto(), agree = c.run('enable');
+  held.release();
+  await Promise.all([check, agree]);
+  expect(d.io.live()!.record.profile.inbox).toBe(true);
+  expect(c.view.ask).toBe(false);
+});
