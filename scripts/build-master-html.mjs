@@ -1,54 +1,7 @@
 #!/usr/bin/env node
-// Build a Shopify article body from a topic master (US-50 AC9).
-//
-//   node scripts/build-master-html.mjs docs/blog/<handle>.md --store edu|commerce \
-//     --live <current-body.html> [--callouts <approved.json>] --out <file>
-//
-// Content HTML only: the theme supplies the page. The master replaces the body
-// of an article that already exists, so the frontmatter and the leading
-// "*Read the full article at ...*" self-link go (a page should not link to
-// itself). Everything else in the markdown is rendered or escaped; no raw HTML
-// from the .md ever reaches the page.
-//
-// --live (required) is the article's CURRENT body on the same store. Theme
-// markers in it are not in the master and the site still uses them, so they
-// carry over. A marker is any element whose class list holds `roadmap-embed`,
-// `cta-roadmap`, `cta-pf` or one of the eight US-only product markers (`cta-mv`,
-// `cta-mvplus[-creatine|-collagen]`, `cta-sleep[-melatonin|-magnesium|-glycine]`;
-// claude_business docs/blog-callout-cards.md; any attribute order or quoting). Each is placed at the end of the master section
-// whose heading path (parent headings, the heading, its level) matches the one
-// it sat under in the live body (tags read quote-aware, so a quoted ">" cannot
-// hide one). Edu carries all of them; commerce carries
-// `cta-pf` and drops the rest, which its theme renders as nothing. The
-// build refuses to write when a marker cannot be placed, when the path matches
-// no master heading or more than one, or when a marker sits where it cannot be
-// read (inside a heading, or on the heading element itself), so nothing is
-// dropped silently. A US product marker is also refused when its master section has
-// no body block (the card would sit next to a heading); that check applies to them only.
-// One exception: `roadmap-embed` renders nothing on the current drstanfield.com
-// theme and is kept only as a position hint. When its exact path is gone it
-// goes to the end of the deepest master section matching a prefix of the path,
-// else before References; one before the first live heading goes after the
-// table of contents. Each such fallback is logged; an ambiguous match still fails.
-//
-// Commerce product callouts ("From the MicroVitamin range" cards; "Also on
-// microvitamin.com" for Potassium Fiber Drink, which is not in that range) are NOT
-// carried: their live text holds old product claims. A commerce build takes
-// --callouts <json>, the card text Brad approved, as a list of
-// { handle, heading: [parent heading..., heading], text, linkText, product }.
-// A commerce build whose live body has callouts fails without that file, or
-// when it approves fewer cards for the article than the live body has. Live
-// cards are counted on the visible text, so markup inside the eyebrow cannot
-// hide one.
-//
-// Commerce also drops Brad's personal voice and the master's own product text
-// (Brad 2026-10-27; see stripForCommerce). Edu is unchanged.
-//
-// References are renumbered: the master's list replaces the old one, so an old
+// No raw HTML from the .md may reach the page.
+// References are renumbered: an old
 // #ref-n bookmark can now point at a different source.
-//
-// Commerce links: a master's drstanfield.com/products/<h> link becomes the
-// on-store /products/<h'> link, as the current commerce copies do.
 import { existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, resolve } from 'node:path';
@@ -57,15 +10,14 @@ import { escapeHtml as esc } from '../tools/escape-html.mjs';
 import { headingKey, pushPath, textOf, extractCarried, placeCarried, pathText } from './build-master-carry.mjs';
 export { headingKey, tokenizeTags, extractCarried, placeCarried } from './build-master-carry.mjs';
 
-// drstanfield.com product handle -> microvitamin.com product handle. Its values are the products a card may link.
+// Keys are drstanfield.com handles. Values are the microvitamin.com products a card may link.
 const COMMERCE_PRODUCTS = { microvitamin: 'microvitamin', 'microvitamin-powder': 'microvitamin-plus', 'microvitamin-plus': 'microvitamin-plus', sleep: 'sleep', 'potassium-fiber-drink': 'potassium-fiber-drink' };
 
 const CALLOUT_EYEBROW = 'From the MicroVitamin range';
-// Potassium Fiber Drink is sold on microvitamin.com but is not part of the MicroVitamin range (Brad 2026-11-02).
+// Potassium Fiber Drink is sold on microvitamin.com but is outside the MicroVitamin range.
 const OTHER_EYEBROW = { 'potassium-fiber-drink': 'Also on microvitamin.com' };
 const CALLOUT_TEXT = /from\s*the\s*microvitamin\s*range|also\s*on\s*microvitamin\.com/gi;
 
-/** Split a master into its frontmatter fields and its body. */
 export function splitMaster(md) {
   const fm = md.match(/^---\n([\s\S]*?)\n---\n/);
   if (!fm) throw new Error('no frontmatter: a topic master starts with a --- block');
@@ -78,16 +30,13 @@ export function splitMaster(md) {
   return { meta, body };
 }
 
-/** Anchor id: the live bodies use "Forms-and-Bioavailability"; keep that shape so old #links still land. */
+// Keep the live anchor shape so old #links still land.
 const anchorId = (s) => s.replace(/^\s*\d+\.\s+/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-// A site-relative path, never a protocol-relative //host: the character after the first / is not a
-// slash, a backslash, whitespace or a control character (the URL standard reads /\host as //host and
-// drops a tab or newline, so /<tab>/host is one too). The guide builder uses it too.
+// The URL standard reads /\host as //host and drops tabs and newlines.
+// /<tab>/host is also protocol-relative.
 export const safeHref = (url) => /^(https?:\/\/|mailto:|\/(?![\/\\\s\x00-\x1f\x7f-\x9f])|#)/i.test(url);
 
-// [1], [3][5], [3,5], [51-54]: each number, or a range's start, links its reference. A run of
-// adjacent brackets, [1][48][49], renders as one small group, [1, 48, 49], styled by MASTER_CSS.
 const CITE = /\[(\d+(?:\s*[-\u2013]\s*\d+)?(?:\s*,\s*\d+(?:\s*[-\u2013]\s*\d+)?)*)\]/g;
 const CITE_RUN = new RegExp(`(?:${CITE.source})+`, 'g');
 const linkCitations = (s) =>
@@ -102,7 +51,7 @@ function makeInline({ store }) {
     const held = [];
     const hold = (html) => `@@M${nonce}${held.push(html) - 1}@@`;
     let s = src.replace(/`([^`]+)`/g, (_, code) => hold(`<code>${esc(code)}</code>`));
-    // [text](url), one level of parentheses allowed in the URL (DOIs carry them).
+    // DOIs can contain parentheses.
     s = s.replace(/\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g, (m, text, url) => {
       if (!safeHref(url)) return m;
       let href = url;
@@ -112,7 +61,7 @@ function makeInline({ store }) {
     });
     s = s.replace(/https?:\/\/[^\s<>()\]]+[^\s<>()\].,;:]/g, (url) => hold(`<a href="${esc(url)}">${esc(url)}</a>`));
     s = linkCitations(renderEmphasis(esc(s)));
-    // Held HTML can hold placeholders itself (code inside link text): resolve until none remain.
+    // Held HTML can hold placeholders itself, as with code inside link text.
     while (s.includes(`@@M${nonce}`)) s = s.replace(new RegExp(`@@M${nonce}(\\d+)@@`, 'g'), (_, i) => held[i]);
     return s;
   };
@@ -123,13 +72,13 @@ const renderEmphasis = (s) =>
 
 const splitRow = (line) => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
 
-/** Render the master body to blocks: [{ html, level?, key?, path? }] so carried blocks can be placed by heading path. */
 export function renderBlocks(body, opts) {
   const inline = makeInline(opts);
   const lines = body.split('\n');
   const blocks = [];
   const stack = [];
   let inRefs = false;
+  // References are renumbered. An old #ref-n bookmark can point at a different source.
   const refId = (n) => (inRefs ? ` id="ref-${n}"` : '');
   for (let i = 0; i < lines.length; ) {
     const line = lines[i];
@@ -152,13 +101,11 @@ export function renderBlocks(body, opts) {
       const sep = rows.length > 1 && /^\|?[\s:|-]+\|?$/.test(rows[1]) && rows[1].includes('-');
       const head = sep ? `<thead><tr>${splitRow(rows[0]).map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead>\n` : '';
       const bodyRows = (sep ? rows.slice(2) : rows).map((r) => `<tr>${splitRow(r).map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`);
-      // The wrapper scrolls sideways (MASTER_CSS), so a wide table never crushes its words on a phone.
       blocks.push({ html: `<div class="rte-table-wrapper master-table"><table>\n${head}<tbody>\n${bodyRows.join('\n')}\n</tbody>\n</table></div>` });
       continue;
     }
     const item = (l) => l.match(/^(\s*)([-*]|(\d+)\.)\s+(.*)$/);
     if (item(line)) {
-      // Indented items nest under the item above them.
       const base = item(line)[1].length;
       const ordered = !!item(line)[3];
       const levels = [{ indent: base, items: [] }];
@@ -196,7 +143,6 @@ export function renderBlocks(body, opts) {
     }
     const para = [];
     while (i < lines.length && lines[i].trim() && !/^(#{1,6}\s|\||>|[-*]\s|\d+\.\s)/.test(lines[i])) para.push(lines[i++].trim());
-    // A reference's own [n] label stays a plain bracket, not a citation group.
     const ref = inRefs && para[0].match(/^\[(\d+)\]\s*/);
     if (ref) para[0] = para[0].slice(ref[0].length);
     const label = ref ? `<a href="#ref-${ref[1]}">[${ref[1]}]</a>${para[0] ? ' ' : ''}` : '';
@@ -205,7 +151,6 @@ export function renderBlocks(body, opts) {
   return blocks;
 }
 
-/** A Brad-approved callout card: escaped text and one whitelisted product link. */
 export function renderCallout({ text, linkText, product }) {
   if (!Object.values(COMMERCE_PRODUCTS).includes(product)) throw new Error(`approved callout names an unknown product "${product}"`);
   if (typeof text !== 'string' || !text.trim() || typeof linkText !== 'string' || !linkText.trim()) throw new Error('an approved callout needs text and linkText');
@@ -215,9 +160,8 @@ export function renderCallout({ text, linkText, product }) {
 </div>`;
 }
 
-// One scoped style block per article: every rule sits under a master-* class, so nothing else on the
-// page changes. Callout teal is the drstanfield.com theme's table-header accent (#00a38b). The theme forces td padding to 0 !important and breaks words anywhere in narrow cells;
-// the table wrapper scrolls sideways instead, on its own rule: microvitamin.com's theme may lack drstanfield.com's .rte-table-wrapper one.
+// The theme forces td padding to 0 !important and breaks words anywhere in narrow cells.
+// The commerce theme may lack the .rte-table-wrapper rule.
 const MASTER_CSS = `<style>
 .master-table{overflow-x:auto;margin:1.5em 0;-webkit-overflow-scrolling:touch}
 .master-table table{min-width:560px;margin:0}
@@ -232,7 +176,6 @@ const MASTER_CSS = `<style>
 </style>
 `;
 
-/** Wrap an H2 section (heading through its last block) in a styled div: the safety callout and the references. */
 const SECTION_CLASS = { 'key safety points': 'master-callout', references: 'master-refs' };
 function wrapSections(blocks) {
   blocks.forEach((b, at) => {
@@ -245,7 +188,6 @@ function wrapSections(blocks) {
   });
 }
 
-/** Table of contents from the H2s, as the live bodies open with one. */
 const toc = (blocks) => {
   const h2 = blocks.filter((b) => b.level === 2);
   if (h2.length < 3) return '';
@@ -253,40 +195,22 @@ const toc = (blocks) => {
   return `<h2>Table of Contents</h2>\n<ul>\n${items.join('\n')}\n</ul>\n`;
 };
 
-/** The article handles a master's callouts may name: its drstanfield.com one and its microvitamin.com one. */
 const handlesOf = (meta) => [meta.url, meta.commerceUrl].filter(Boolean).map((u) => u.replace(/\/+$/, '').split('/').pop());
 
-// Commerce drops Brad's personal voice and the master's own product promotion
-// (Brad 2026-10-27): the approved card does that job. A section goes, heading
-// and subsections, when its heading is the current-view, evidence-position or
-// videos section, or names a product. A paragraph or list item (the whole
-// block, soft-wrapped lines and indented continuations included) linking a
-// drstanfield.com product page loses everything from the sentence holding that
-// link to its end, and goes whole when nothing comes before it. Caveat
-// sentences in the dropped part stay (see caveatsOf).
 const COMMERCE_DROP_HEADING = /^(?:current view\b|current evidence position\b|brad['\u2019]s videos on this topic$|product (?:mention|note|context)\b)|\bmicrovitamin\b|\bsleep by dr brad\b|\bdr brad stanfield['\u2019]s products?\b/i;
 const PRODUCT_LINK = /\[[^\]]*\]\(https?:\/\/(?:www\.)?(?:drstanfield|microvitamin)\.com\/products\/[a-z0-9-]+\/?\)/i;
 const SENTENCE_END = /[.!?](?:\*\*?|\))?\s+/g;
-// Pointers to the dropped sections, and unlinked product sentences, go too, so the
-// sentences left still read: "(see the Current view above)", "; Brad's view is in the Current view.",
-// a whole sentence naming it or "Brad's view above", and "...exclude vitamin E from MicroVitamin, his ... formulation."
-// A "Disclosure:" sentence stays: it tells the reader about Brad's interest. A sentence naming MicroVitamin or Sleep by
-// Dr Brad and saying "third-party tested" goes, disclosure or not: a US-only claim (docs/products.md; Brad 2026-11-02).
+// "Third-party tested" for MicroVitamin or Sleep by Dr Brad is a US-only claim, even in disclosures.
 const VIEW = String.raw`Brad['\u2019]s (?:own )?view`;
 const POINTER_PAREN = new RegExp(String.raw`\s*\((?:see\s+)?(?:the\s+)?(?:Current view|${VIEW})(?:\s+(?:above|below))?\)`, 'g');
-// Inside a sentence a "." is fine when no space follows it (27.5 mg, 1.004).
 const IN = String.raw`(?:[^.!?]|[.!?](?!\s|$))*`;
 const POINTER_CLAUSE = new RegExp(String.raw`;\s*(?:[^;.!?]|[.!?](?!\s|$))*\bCurrent view\b(?:[^;.!?]|[.!?](?!\s|$))*([.!?])(?=\s|$)`, 'g');
-// The boundary reads the previous sentence's end by lookbehind, never consuming it, so the next sentence can match too.
 const DROP_SENTENCE = new RegExp(String.raw`(?:^|(?<=[.!?])\s+(?!\s))(?!Disclosure:)${IN}(?:\b(?:Current view|MicroVitamin)\b|${VIEW} (?:above|below)\b)${IN}[.!?](?=\s|$)`, 'g');
 const US_ONLY = new RegExp(String.raw`(?:^|(?<=[.!?])\s+(?!\s))${IN}\bthird(?:-|\s+)party\s+tested\b${IN}[.!?](?=\s|$)`, 'gi');
 const dropPointers = (text) =>
   text.replace(POINTER_PAREN, '').replace(POINTER_CLAUSE, '$1').replace(DROP_SENTENCE, '')
     .replace(US_ONLY, (m) => (/\bMicroVitamin\b|\bSleep\s+by\s+Dr\s+Brad\b/.test(m) ? '' : m));
 
-// A caveat that limits the evidence for a claim survives the product drop when it names no product and does not lean
-// on the dropped sentence before it: "AREDS2 was not a prevention trial in people without AMD." stays;
-// "It is not meant to prevent AMD." and "That is lower than the doses tested." go with the product text.
 const PRODUCT_WORD = /\bMicroVitamin|\bSleep by Dr Brad|\bBrad\b|drstanfield\.com\/products|\bcapsules?\b|\bpowder\b|\bscoops?\b|\bformula(?:tion)?s?\b|\bv\d|\bversion \d/i;
 const LIMITS = /\b(?:not|never) (?:been |yet )?(?:tested|shown|proven|studied|established|confirmed)\b|\bnot an? (?:[\w-]+ )*?(?:trial|study)\b|\bno (?:clear |good |human |direct |randomi[sz]ed )*(?:trials?|evidence|studies|benefit|data)\b|\b(?:unclear|uncertain|unknown|untested|limited evidence|though|although|however)\b/i;
 const LEANS_BACK = /^(?:\*\*)?(?:It|Its|They|Their|Them|This|That|These|Those|Either|Both|Neither|Each|Such|Here|Until|Instead|Also|So|In (?:them|it|this|that))\b/;
@@ -296,7 +220,6 @@ const caveatsOf = (dropped) =>
 const ITEM = /^\s*(?:[-*]|\d+\.)\s+/;
 const MARK = /^\s*(?:[-*]|\d+\.)\s*/;
 
-/** The master body without the sections and product text commerce drops, and a list of what went. */
 export function stripForCommerce(body) {
   const kept = [];
   const stripped = [];
@@ -323,8 +246,6 @@ export function stripForCommerce(body) {
     }
     if (skip) { if (line.trim()) stripped[stripped.length - 1].text.push(line); i++; continue; }
     if (!line.trim() || line.startsWith('|') || /^\s*(-{3,}|\*{3,})\s*$/.test(line)) { kept.push(line); i++; continue; }
-    // One block, read the way renderBlocks reads it: a list item with its indented continuations,
-    // a quote, or a paragraph up to the next blank line or block start (Codex R2).
     const block = [lines[i++]];
     if (ITEM.test(line)) while (i < lines.length && !ITEM.test(lines[i]) && /^\s+\S/.test(lines[i])) block.push(lines[i++]);
     else if (line.startsWith('>')) while (i < lines.length && lines[i].startsWith('>')) block.push(lines[i++]);
@@ -345,7 +266,6 @@ export function stripForCommerce(body) {
     const dropped = text.slice(whole ? 0 : cut);
     const caveats = caveatsOf(dropped);
     stripped.push({ kind: whole ? 'paragraph' : 'sentences', heading, text: [dropped], caveats });
-    // What stays before the product sentence, and any caveat after it, still loses its pointers (Codex R1).
     const rest = [whole ? (text.match(MARK)?.[0] ?? '').trimEnd() : text.slice(0, cut).trimEnd(), ...caveats].filter(Boolean).join(' ');
     const cleaned = dropPointers(rest);
     if (/\S/.test(cleaned.replace(MARK, ''))) kept.push(cleaned);
@@ -355,15 +275,18 @@ export function stripForCommerce(body) {
 
 export function buildMasterHtml(md, { store, liveHtml, callouts }) {
   if (store !== 'edu' && store !== 'commerce') throw new Error('--store edu|commerce is required');
+  // Use the current body on the same store. The master lacks the live theme markers.
   if (typeof liveHtml !== 'string') throw new Error('--live <current body> is required: every theme marker in it must be carried');
   const { meta, body: master } = splitMaster(md);
   const { body, stripped } = store === 'commerce' ? stripForCommerce(master) : { body: master, stripped: [] };
   const blocks = renderBlocks(body, { store });
   wrapSections(blocks);
+  // `roadmap-embed` renders nothing on the drstanfield.com theme. It only marks a position.
   const { carried, dropped } = extractCarried(liveHtml, store);
   if (store === 'commerce') {
-    // Counted on the visible text, so markup or an entity inside the eyebrow cannot hide a card (Codex R2).
+    // Count visible text so markup or an entity cannot hide a card.
     const live = (textOf(liveHtml).match(CALLOUT_TEXT) ?? []).length;
+    // Never carry live commerce callouts. Their text holds old product claims.
     const handles = handlesOf(meta);
     if (live && !callouts) throw new Error(`the live body has ${live} product callout(s), whose old text is not carried: pass --callouts <json> with the card text Brad approved`);
     const approved = (callouts ?? []).filter((c) => handles.includes(c.handle));
@@ -420,6 +343,6 @@ function main(argv) {
   }
 }
 
-// Node gives import.meta.url as the real path and argv[1] as typed, so both are resolved (US-32 AC56a).
+// Node gives import.meta.url as the real path and argv[1] as typed.
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
 if (entry === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));

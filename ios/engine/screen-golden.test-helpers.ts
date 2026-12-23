@@ -13,7 +13,6 @@ const row = (id: string, metricType: string, value: number, day: string, created
 });
 const dayAt = (index: number) => new Date(Date.UTC(2026, 9, 20) - index * 86_400_000).toISOString().slice(0, 10);
 
-/** Daily weight and paired blood pressure for `days` days back from 20 Oct 2026, a waist each week. */
 function daily(days: number): Row[] {
   const rows: Row[] = [];
   for (let i = 0; i < days; i++) {
@@ -27,22 +26,17 @@ function daily(days: number): Row[] {
   return rows;
 }
 
-/** The newest days' blood pressure as edits leave it: a one-half correction, a write merge set
- *  aside, a later write on the same day, and a newer day holding one half only. */
 function pressureEdits(): Row[] {
   const [d0, d1, d2, d3] = [0, 1, 2, 3].map(dayAt);
   return [
-    // d0: systolic only, so the newest complete reading is an older day.
     row('half-s', 'systolic_bp', 131, d0, `${d0}T07:00:00.000Z`),
-    // d1: a pair, then its systolic corrected alone.
     row('p1-s', 'systolic_bp', 140, d1, `${d1}T07:00:00.000Z`, { status: 'entered-in-error' }),
     row('p1-d', 'diastolic_bp', 88, d1, `${d1}T07:00:00.000Z`),
     row('p1-s2', 'systolic_bp', 128, d1, `${d1}T09:00:00.000Z`, { correctsId: 'p1-s' }),
-    // d2: a pair, and a diastolic merge set aside (no correction names it).
+    // The diastolic merge was set aside. No correction names it.
     row('p2-s', 'systolic_bp', 122, d2, `${d2}T07:00:00.000Z`),
     row('p2-d', 'diastolic_bp', 79, d2, `${d2}T07:00:00.000Z`),
     row('p2-lost', 'diastolic_bp', 95, d2, `${d2}T07:00:02.000Z`, { status: 'entered-in-error' }),
-    // d3: two writes a minute apart, the second correcting both halves.
     row('p3-s', 'systolic_bp', 150, d3, `${d3}T07:00:00.000Z`, { status: 'entered-in-error' }),
     row('p3-d', 'diastolic_bp', 92, d3, `${d3}T07:00:00.000Z`, { status: 'entered-in-error' }),
     row('p3-s2', 'systolic_bp', 126, d3, `${d3}T07:01:00.000Z`, { correctsId: 'p3-s' }),

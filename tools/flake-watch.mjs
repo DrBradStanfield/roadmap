@@ -1,16 +1,5 @@
 #!/usr/bin/env node
-/**
- * Flake watch (US-64 AC36): `node tools/flake-watch.mjs <run id> [--repo owner/name]` lists the jobs of a
- * workflow run whose latest attempt passed after an earlier attempt failed or timed out, and names the test
- * files that failed in that attempt: from its failure annotations (public data), else from its log's FAIL
- * lines. The log needs a token with actions read: a local `gh auth token` has it, CI's read-only token does
- * not, so in CI only annotations name files. `test`, the gate job that only follows the others, is skipped.
- * Every request aborts after FETCH_TIMEOUT_MS. It prints a Markdown record, appends it to GITHUB_STEP_SUMMARY when set, and
- * writes one GitHub warning per flaky job. Exit 0 always, even when the API cannot be read; 2 on a bad run id.
- * Job names, annotations and logs are data: file names pass only as plain paths, and output is escaped.
- * Token: GH_TOKEN or GITHUB_TOKEN, else `gh auth token`; a 401 or 403 retries without one (public repo).
- * How to read the output: docs/git-workflow.md § Test time and flake watch.
- */
+// GitHub job logs require Actions read access. CI can still use public annotations.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -62,10 +51,10 @@ export async function watch(runId, api) {
   for (const job of flakyJobs(attempts)) {
     let files = [];
     let source = 'none';
-    try { files = filesFromAnnotations(await api.json(`check-runs/${job.failedJobId}/annotations`)); } catch { /* none */ }
+    try { files = filesFromAnnotations(await api.json(`check-runs/${job.failedJobId}/annotations`)); } catch { }
     if (files.length) source = 'annotations';
     else {
-      try { files = filesFromLog(await api.text(`actions/jobs/${job.failedJobId}/logs`)); } catch { /* none */ }
+      try { files = filesFromLog(await api.text(`actions/jobs/${job.failedJobId}/logs`)); } catch { }
       if (files.length) source = 'log';
     }
     result.flaky.push({ ...job, files, source });
@@ -73,7 +62,7 @@ export async function watch(runId, api) {
   return result;
 }
 
-// A job name is ours (ci.yml), but escape it like any other text before it reaches Markdown or the log.
+// Treat job names, annotations and logs as untrusted. Accept only plain file paths and escape output.
 const md = (s) => String(s).replace(/[`|\r\n]/g, ' ');
 const NO_FILE = 'no test file found';
 const escData = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
@@ -89,12 +78,13 @@ export function formatMarkdown(r) {
 
 export function createApi(repo, env = process.env, fetchImpl = fetch, timeoutMs = FETCH_TIMEOUT_MS) {
   let token = env.GH_TOKEN || env.GITHUB_TOKEN;
-  if (!token) { try { token = execFileSync('gh', ['auth', 'token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* anonymous */ } }
+  if (!token) { try { token = execFileSync('gh', ['auth', 'token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { } }
   const get = async (p) => {
     const url = `https://api.github.com/repos/${repo}/${p}`;
     const headers = { accept: 'application/vnd.github+json', 'user-agent': 'flake-watch' };
     const signal = () => AbortSignal.timeout(timeoutMs);
     let res = token ? await fetchImpl(url, { headers: { ...headers, authorization: `Bearer ${token}` }, signal: signal() }) : null;
+    // On public repos, a bad or unscoped token gets 401/403 where anonymous access works.
     if (!res || res.status === 401 || res.status === 403) res = await fetchImpl(url, { headers, signal: signal() });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${p}`);
     return res;

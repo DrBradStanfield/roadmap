@@ -1,16 +1,10 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC11: the web APIs ios/engine/shim.ts builds over the Swift natives
-/// (EngineNatives), run in the app's own JavaScriptCore: fetch over URLSession,
-/// timers on the main queue, abort, and UTF-8. Node runs the same shim against
-/// a fake native in ios/engine/shim.test.ts.
 @MainActor
 final class ShimTests: XCTestCase {
     private let port = TokenPort()
 
-    /// The engine on a stubbed session. Requests go to an allowed Dropbox call with the
-    /// sentinel, as the adapters send them (EngineHTTP, US-25 AC18).
     private func engine() throws -> HealthEngine {
         let engine = try HealthEngine(session: StubHTTP.session())
         engine.blocking { [port] in $0.attach(port, phone: PhoneFiles(record: nil, pending: nil)) }
@@ -97,7 +91,7 @@ final class ShimTests: XCTestCase {
         XCTAssertEqual(try engine.blocking { try $0.evaluate("new TextDecoder().decode(new TextEncoder().encode('µmol/L ✓'))").toString() }, "µmol/L ✓")
     }
 
-    /// US-25 AC11r: Swift's decoding keeps a byte order mark; the shim drops one leading mark, as browsers do.
+    /// Swift keeps a byte order mark. Browsers drop one leading mark.
     func testALeadingByteOrderMarkIsDroppedOnce() throws {
         let engine = try engine()
         XCTAssertEqual(try engine.blocking { try $0.evaluate("new TextDecoder().decode(new Uint8Array([0xEF, 0xBB, 0xBF, 0x41])).length").toString() }, "1")

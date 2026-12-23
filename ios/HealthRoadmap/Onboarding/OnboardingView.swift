@@ -1,19 +1,13 @@
 import SwiftUI
 
-/// The new-user flow (US-54, design ios/onboarding.md): Apple Health, then one
-/// question per screen (sex, birth month and year, height, weight), then My health.
-/// Every answer is written through the engine's own edits as the person goes,
-/// so quitting keeps it and the next launch resumes (AC7).
 struct OnboardingView: View {
     let store: RecordStore
     let health: AppleHealthSync
-    /// After "I already use Health Roadmap": only the questions the record lacks (AC2).
     let onlyMissing: Bool
-    /// Never write the phone's region's units: the record's own were kept (after an erase).
+    /// After an erase, never overwrite the record’s units with the phone’s regional units.
     let keepUnits: Bool
     let finish: () -> Void
 
-    /// Only these: the flow's state is its own, so no caller starts it on a step (PR 1512 review R3).
     init(store: RecordStore, health: AppleHealthSync, onlyMissing: Bool, keepUnits: Bool, finish: @escaping () -> Void) {
         self.store = store
         self.health = health
@@ -22,34 +16,23 @@ struct OnboardingView: View {
         self.finish = finish
     }
 
-    /// A setting, not health data: the Apple Health screen was answered once.
+    /// Whether the Apple Health screen was answered, regardless of access granted.
     @AppStorage("onboardingHealthAsked") var healthAsked = false
-    /// The flow's one named state (S6): starting, connecting, a page with its save, finished
-    /// (holding the last page).
     @State var mode = OnboardingFlow.Mode.starting
     @State var answers = Answers()
-    /// The steps Apple Health filled in, by name only, kept so a relaunch keeps AC3b's guards
-    /// (adversary R2); cleared when the flow starts at Apple Health or finishes.
+    /// Keep only Apple Health step names across launches, never the answers here.
     @AppStorage("onboardingFromHealth") var fromHealthNames = ""
     @State var fromHealth: Set<OnboardingStep> = []
-    /// The engine's plan for the record shown (US-54 AC14): what Apple Health supplied (not asked, listed on the last
-    /// screen, AC3b) and Back, read as the page draws. Worked out before the first page shows and again whenever
-    /// what it is asked from changes; never read while starting.
     @State var plan = OnboardingPlan.plain
-    /// Health gave a weight more than a year old (AC3b, guard a): Continue on it saves it as
-    /// today's. Once saved it is today's, so no longer stale (adversary R1). The engine's plan says so; the
-    /// neutral plan never does, so it writes nothing.
+    /// Continuing with a weight over a year old saves it as today’s weight.
     var staleWeight: Bool { plan.fromHealth.contains(.weight) && !plan.supplied.contains(.weight) }
     @FocusState var focus: Field?
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// The engine's words for the last try, shown under the question.
     private var message: String? { mode.save?.message }
-    /// An answer is being saved, Apple Health is answering, or the flow is done: the page waits.
     private var busy: Bool { mode.save?.busy ?? true }
 
     var profile: MyData.Profile? { store.myData?.profile }
-    /// The units the engine's edits read: the record's for height, weight's own for weight,
-    /// which may differ from the record's (US-25 AC17e, adversary R1).
+    /// Weight’s own units may differ from the record’s units for height.
     func recordUnits(_ step: OnboardingStep) -> String {
         step == .weight ? store.units(for: "weight") : store.myData?.unitSystem ?? "si"
     }
@@ -67,8 +50,7 @@ struct OnboardingView: View {
                     ProgressView()
                 }
             }
-            // The NavigationStack paints its own background over the cover's (RootView), so the
-            // launch screen's colour is set again inside it (US-25 AC21b).
+            // NavigationStack paints its own background over the cover, so set the launch colour again.
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
             .toolbar {
@@ -83,10 +65,8 @@ struct OnboardingView: View {
         }
         .interactiveDismissDisabled()
         .task { await begin() }
-        // Kept by name only, so a relaunch keeps AC3b's guards (adversary R2).
         .onChange(of: fromHealth) { fromHealthNames = OnboardingSteps.encode(fromHealth) }
         .onChange(of: planAsk) { Task { await replan() } }
-        // Pinned when the first page showed and given back on finishing; a run that never began never pinned.
         .onDisappear { if mode.pinned { store.unpinScreen() } }
         .confirmationDialog("Today already has a weight", isPresented: Binding(get: { mode.save?.held != nil }, set: { if !$0 { send(.declined) } }),
                             titleVisibility: .visible, presenting: mode.save?.held) { replace in
@@ -98,15 +78,11 @@ struct OnboardingView: View {
         .sensoryFeedback(.selection, trigger: mode.step) { _, step in step != nil }
     }
 
-    // MARK: Pages
-
     @ViewBuilder private func page(_ step: OnboardingStep) -> some View {
         switch step {
         case .health:
-            // Connecting, or done after it: the button stays as it was while the cover slides down.
             Self.healthPage(connecting: mode.save == nil, labResults: health.offersHealthRecords) { send(.allowTapped) }
         case .sex:
-            // A tap is the answer: it saves and moves on, so the step has no Continue (Brad 2026-10-23).
             OnboardingPage(symbol: "person.fill", tint: .accentColor, title: "What is your sex?",
                  detail: "Screening and your protein amount depend on it.", progress: step, fromHealth: fromHealth.contains(.sex), message: message) {
                 HStack(spacing: 12) {
@@ -129,7 +105,6 @@ struct OnboardingView: View {
                 .pickerStyle(.wheel)
                 .onChange(of: [answers.birthMonth, answers.birthYear]) {
                     answers.birthAnswered = true
-                    // This year's wheel stops at this month (US-54 AC5b): a later month moves back to it.
                     answers.birthMonth = min(answers.birthMonth, DayText.latestBirthMonth(year: answers.birthYear, now: .now))
                 }
             } actions: {
@@ -151,7 +126,6 @@ struct OnboardingView: View {
                     .disabled(answers.height.value == nil)
             }
         case .weight:
-            // Required (Brad 2026-10-23): weight shapes much of the plan, so there is no Skip.
             OnboardingPage(symbol: "scalemass.fill", tint: .indigo, title: "What do you weigh?",
                  detail: "Weight gives your BMI.", progress: step, fromHealth: fromHealth.contains(.weight), message: message ?? answers.weight.question) {
                 withUnits(.weight) {
@@ -162,14 +136,12 @@ struct OnboardingView: View {
                     .disabled(answers.weight.value == nil)
             }
         case .review:
-            // One tap to accept what Apple Health gave, so a wrong entry is caught (AC3b, guard b).
             OnboardingPage(symbol: "heart.fill", tint: .pink, title: "From Apple Health",
                  detail: "Check these are right. Tap Edit to change one.", progress: nil) {
                 let lines = summaryLines
                 VStack(spacing: 0) {
                     ForEach(lines, id: \.step) { line in
                         if line.step != lines.first?.step { Divider() }
-                        // Stacked at accessibility sizes, so a long answer never squeezes Edit (adversary R7).
                         LabelValue.layout(typeSize).callAsFunction {
                             Text(line.text).font(.title3).accessibilityLabel(line.spoken)
                             Spacer(minLength: 0)
@@ -188,8 +160,7 @@ struct OnboardingView: View {
         }
     }
 
-    /// The number boxes with their unit switch beside them, or under them at accessibility
-    /// sizes. The switch is for entry only (AC6): it never writes the record's units.
+    /// The unit switch is for entry only; it never writes the record's units.
     private func withUnits<Fields: View>(_ step: OnboardingStep, @ViewBuilder fields: () -> Fields) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 12))
         let names = Self.unitNames[step]!
@@ -206,7 +177,6 @@ struct OnboardingView: View {
         .onAppear { focus = firstField(step) }
     }
 
-    /// One large number box, focused by its screen, with the web's typing rule (`TypedNumber`).
     private func numberField(_ field: Field) -> some View {
         let (label, unit, kind): (String, String?, TypedNumber) = switch field {
         case .height: ("Height in centimetres", nil, .value)
@@ -222,7 +192,7 @@ struct OnboardingView: View {
             .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    /// A box's text. Only the person's typing reaches the setter: it marks the answer edited.
+    /// Only typing should reach the setter. It marks the answer edited.
     private func typed(_ field: Field) -> Binding<String> {
         let path: WritableKeyPath<TypedAnswer, String> = switch field {
         case .height, .weight: \.text
@@ -240,7 +210,6 @@ struct OnboardingView: View {
 
     func answer(_ step: OnboardingStep) -> TypedAnswer { step == .weight ? answers.weight : answers.height }
 
-    /// The box a typed screen focuses, on arrival and after its unit switch.
     func firstField(_ step: OnboardingStep) -> Field {
         step == .weight ? .weight : answers.height.us ? .feet : .height
     }
@@ -248,7 +217,6 @@ struct OnboardingView: View {
     private func choice(_ label: String, value: String) -> some View {
         let selected = answers.sex == value
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        // The tap that claims the save picks the answer; one while it saves changes nothing.
         return Button { if !busy { answers.sex = value }; send(.tapped) } label: {
             Text(label)
                 .font(.title3.weight(.semibold))
@@ -269,38 +237,27 @@ struct OnboardingView: View {
             .accessibilityIdentifier(id)
     }
 
-    /// Built once: the wheels redraw on every tick.
     private static let birthYears = DayText.birthYears(now: .now)
 
-    /// What each box takes as typed: whole feet, whole inches (centimetres and weight take `.value`).
     private static let wholeFeet = TypedNumber(whole: 1, decimals: 0)
     private static let wholeInches = TypedNumber(whole: 2, decimals: 0)
 
-    /// Each typed screen's unit switch: its metric and US names.
     private static let unitNames: [OnboardingStep: (metric: String, us: String)] = [.height: ("cm", "ft in"), .weight: ("kg", "lb")]
 
-    /// The answers. The wheels' defaults are a starting point the person moves from;
-    /// height and weight are text as typed, in each box's own units.
     struct Answers: Equatable {
         var sex: String?
         var birthYear = DayText.gregorian.component(.year, from: .now) - 40
         var birthMonth = 1
         var height = TypedAnswer(metric: "height")
         var weight = TypedAnswer(metric: "weight")
-        /// Birth has an answer: from the record, from Apple Health, or a wheel the person
-        /// moved. A wheel's starting value is never taken as an answer (AC4). Height and
-        /// weight are typed: their answer is a number in the box.
+        /// The wheel’s starting value is never an answer.
         var birthAnswered = false
 
-        /// US-54 AC11: why the record's birth is asked again, while the wheels stand in for it; none once
-        /// they hold an answer (Apple Health's, or a wheel moved), so the words always match the wheels.
         func birthFault(stored profile: MyData.Profile?, now: Date = .now) -> String? {
             birthAnswered ? nil : profile.flatMap { OnboardingSteps.birthFault($0, now: now) }
         }
 
-        /// The record moved under the flow (US-54 AC5d): a sex or birth it no longer holds, an
-        /// erase elsewhere, starts again, never offered back one tap from saving (S6 re-check F1).
-        /// Typed boxes keep the person's typing; boxes left alone refill from the record.
+        /// Never offer an erased sex or birth for one-tap saving after the record changes.
         mutating func forget(whatIsNotIn profile: MyData.Profile?) {
             let fresh = Answers()
             if profile?.sex == nil { sex = fresh.sex }

@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC4 and AC11, with the engine off the main thread (ios/architecture.md D2,
-/// stage 2): record changes land one at a time in the order they were asked for, an
-/// edit is checked against the screen captured when it was asked for, and a cloud
-/// record handed over during an edit lands after it.
 @MainActor
 final class RecordPipelineTests: XCTestCase {
     private var folder: URL!
@@ -27,7 +23,6 @@ final class RecordPipelineTests: XCTestCase {
         try RecordStore(folder: folder, engine: engine, deviceId: "test")
     }
 
-    /// Holds the engine's queue for a moment, so every change asked for meanwhile waits.
     private func stallEngine(_ seconds: Double = 0.3) {
         engine.queue.async { Thread.sleep(forTimeInterval: seconds) }
     }
@@ -46,10 +41,8 @@ final class RecordPipelineTests: XCTestCase {
         // Values are typed in the record's units and stored in kilograms.
         let kg = store.myData?.unitSystem == "conventional" ? 0.45359237 : 1
         stallEngine()
-        // Same day twice: the first is saved, the second finds the day taken.
         let first = Task { await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20")) }
         let second = Task { await store.apply(.add(metric: "weight", value: 82, day: "2026-10-20")) }
-        // Two days: both kept, neither written over the other.
         let third = Task { await store.apply(.add(metric: "weight", value: 81, day: "2026-10-21")) }
         let fourth = Task { await store.apply(.add(metric: "weight", value: 83, day: "2026-10-22")) }
 
@@ -76,14 +69,11 @@ final class RecordPipelineTests: XCTestCase {
         let recordUnits = store.myData?.unitSystem ?? "si"
         let other = recordUnits == "si" ? "conventional" : "si"
         let weight = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" })
-        // The sheet opens showing weight in the record's units...
         store.pinScreen()
-        // ...and weight's own units change behind it.
         await store.switchUnits(for: weight, to: other).value
         XCTAssertEqual(store.units(for: "weight"), other)
 
         stallEngine()
-        // Something is already waiting, so the save's own job starts only after the unpin.
         let before = Task { await store.apply(.profile(sex: "male")) }
         let save = Task { await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20")) }
         await Task.yield()
@@ -92,7 +82,7 @@ final class RecordPipelineTests: XCTestCase {
         let saveResult = await save.value
         XCTAssertEqual(beforeResult, .saved())
         XCTAssertEqual(saveResult, .saved())
-        // 80 in the units the sheet showed: 80 kg on a metric record, 80 lb (36.3 kg) on a US one.
+        // 80 in the sheet's units means 80 kg on a metric record or 80 lb (36.3 kg) on a US one.
         let stored = try XCTUnwrap(weights(store.recordJSON).last?.value)
         XCTAssertEqual(stored, recordUnits == "si" ? 80 : 36.287, accuracy: 0.01)
     }
@@ -115,8 +105,8 @@ final class RecordPipelineTests: XCTestCase {
         XCTAssertEqual(store.recordJSON, cloudRecord)
     }
 
-    /// The erase guard holds across the wait: an edit asked for on the phone's screen,
-    /// whose turn comes after a cloud record landed, is refused, never sent to the cloud.
+    /// The erase guard holds across the wait. A phone edit queued behind a cloud record
+    /// must be refused, never sent to the cloud.
     func testAnEditAskedForBeforeTheCloudLandedIsRefusedAfterIt() async throws {
         let store = try store()
         let cloudRecord = try engine.blocking { try $0.newRecord(now: .now, deviceId: "web") }
@@ -131,9 +121,7 @@ final class RecordPipelineTests: XCTestCase {
         guard case .refused = await late.value else { return XCTFail("an edit asked for on the phone's screen reached the cloud record") }
     }
 
-    /// An import (applyNow) reads the screen when its turn comes, not when it was asked
-    /// for: queued behind a cloud record, it is checked against that record and never
-    /// refused by the erase guard. A sheet's edit, captured early, still is.
+    /// An import reads the screen when its turn comes. A sheet's edit uses the screen at the tap.
     func testAnImportQueuedBehindACloudRecordIsCheckedAgainstIt() async throws {
         let store = try store()
         let cloudRecord = try engine.blocking { try $0.newRecord(now: .now, deviceId: "web") }
@@ -145,14 +133,10 @@ final class RecordPipelineTests: XCTestCase {
         let guardWords = "Your record changed while this was open"
         guard case .refused(let sheetWords, _) = await sheet.value else { return XCTFail("the sheet's edit was saved") }
         XCTAssertTrue(sheetWords.hasPrefix(guardWords), "a sheet's edit is checked against the screen it was asked on")
-        // No session is open in this test, so the engine's session refuses it, in its own words:
-        // the import reached the cloud path, past the erase guard.
         guard case .refused(let importWords, _) = await import_.value else { return XCTFail("no session, yet saved") }
         XCTAssertFalse(importWords.hasPrefix(guardWords), "the import was checked against the record as it is now")
     }
 
-    /// US-25 AC17e: a value typed while the record's units changed behind the sheet is
-    /// refused on the phone, as the cloud session refuses it, and nothing is stored.
     func testASheetSaveCapturedBeforeAUnitsSwitchIsRefused() async throws {
         let store = try store()
         let other = store.myData?.unitSystem == "si" ? "conventional" : "si"
@@ -168,8 +152,7 @@ final class RecordPipelineTests: XCTestCase {
         store.unpinScreen()
     }
 
-    /// US-25 AC17e (Codex re-check R2): while a per-test unit switch is still landing,
-    /// entry and correction wait (`unitSwitches`), so a sheet never pins the old choices
+    /// Entry and correction must wait so a sheet never pins the old choices
     /// and labels itself from the new row.
     func testEntryWaitsWhileAUnitSwitchLands() async throws {
         let store = try store()
@@ -179,7 +162,6 @@ final class RecordPipelineTests: XCTestCase {
         stallEngine()
         let switched = store.switchUnits(for: weight, to: other)
         XCTAssertEqual(store.unitSwitches, 1, "entry is held while the switch is pending")
-        // A sheet opened anyway pins the row as it was read: its value is read in those units.
         store.pinScreen()
         let save = Task { await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20")) }
         await switched.value
@@ -191,8 +173,8 @@ final class RecordPipelineTests: XCTestCase {
                        "read in the units the sheet showed, not the switch that landed behind it")
     }
 
-    /// US-25 AC21 (Codex R2): the master units switch holds entry while it lands, and a
-    /// sheet opened on the old units has its value refused, never stored in the new ones.
+    /// A sheet opened before the master units switch must have its value refused,
+    /// never stored in the new units.
     func testEntryDuringAMasterUnitsSwitchIsHeldAndRefused() async throws {
         let store = try store()
         let other = store.myData?.unitSystem == "si" ? "conventional" : "si"
@@ -200,7 +182,7 @@ final class RecordPipelineTests: XCTestCase {
         let switched = Task { await store.apply(.units(other)) }
         await Task.yield()
         XCTAssertEqual(store.unitSwitches, 1, "entry is held while the master switch is pending")
-        store.pinScreen() // a sheet opened anyway, on the old units
+        store.pinScreen()
         let save = Task { await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20")) }
         let switchResult = await switched.value
         XCTAssertEqual(switchResult, .saved())
@@ -211,26 +193,21 @@ final class RecordPipelineTests: XCTestCase {
         XCTAssertTrue(weights(store.recordJSON).isEmpty)
     }
 
-    /// US-25 AC21 (adversary R1): a sheet carries the screen taken at its tap. Two taps
-    /// before one sheet appears, then a unit switch: its save is read in the units its
-    /// label showed, and nothing stays pinned to drive a later edit.
     func testASheetCarriesTheScreenOfItsTapAndPinsNothing() async throws {
         let store = try store()
         let recordUnits = store.myData?.unitSystem ?? "si"
         let other = recordUnits == "si" ? "conventional" : "si"
         let weight = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" })
-        _ = store.screen // the first tap, whose sheet never appeared
-        let tapped = store.screen // the second tap: the sheet that appears carries this
+        _ = store.screen
+        let tapped = store.screen
         await store.switchUnits(for: weight, to: other).value
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20"), as: tapped))
         XCTAssertEqual(try XCTUnwrap(weights(store.recordJSON).last?.value), recordUnits == "si" ? 80 : 36.287, accuracy: 0.01)
-        // A later edit with no sheet of its own reads in the units now shown: nothing was left pinned.
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-21")))
         XCTAssertEqual(try XCTUnwrap(weights(store.recordJSON).last?.value), other == "si" ? 80 : 36.287, accuracy: 0.01)
     }
 
-    /// Adversary R4: units are published only with a record drawn in them, so the units,
-    /// My data and the plan always move together. A stale erase is not drawn: no units move.
+    /// Publish units only with a record drawn in them. A stale erase must leave units alone.
     func testAnEraseTheScreenDoesNotDrawLeavesTheUnitsAsShown() async throws {
         let store = try store()
         let weight = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" })

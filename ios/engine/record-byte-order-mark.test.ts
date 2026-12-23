@@ -1,7 +1,3 @@
-// US-25 AC11r: a record saved with a UTF-8 byte order mark (some Windows editors add one) reads
-// the same everywhere. Browsers' Response.text() and TextDecoder drop one leading mark, and the
-// local file adapter does the same (US-31 AC8). The iPhone engine decodes through Swift's
-// String(decoding:as:), which keeps it; the fake natives here keep it too (Node's Buffer does).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import vm from 'node:vm';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,7 +14,8 @@ import { days, FakeDrive, FakeDropbox, phone, recordWith, withOtherCopy } from '
 const BOM = '\uFEFF';
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** The shim alone in an empty context, over natives that decode bytes with no mark handling, as Swift does. */
+// Browsers drop one leading UTF-8 mark in Response.text() and TextDecoder.
+// Node Buffer keeps it, like Swift's String(decoding:as:).
 async function shimmed() {
   const out = await build({
     stdin: { contents: "export { installShim } from './shim';", resolveDir: here, loader: 'ts' },
@@ -59,11 +56,9 @@ describe('US-25 AC11r: a record saved with a byte order mark reads the same on e
     const record = await recordWith(['2026-10-01'], 'web');
     const text = BOM + JSON.stringify(record);
 
-    // Website and hosted server: health-core's Dropbox read over the platform's own Response.
     vi.stubGlobal('fetch', async () => new Response(Buffer.from(text, 'utf8'), { headers: { 'Dropbox-API-Result': '{"rev":"r1"}' } }));
     const web = (await dropboxRead('test-token-good', ROADMAP_FILE_NAME)).body as RoadmapFile;
 
-    // CLI and stdio MCP server: the local file adapter.
     const dir = mkdtempSync(join(tmpdir(), 'record-bom-'));
     let local: RoadmapFile;
     try {
@@ -73,13 +68,11 @@ describe('US-25 AC11r: a record saved with a byte order mark reads the same on e
       rmSync(dir, { recursive: true, force: true });
     }
 
-    // iPhone, Dropbox: the engine's own open, through the shim.
     const dropbox = new FakeDropbox();
     dropbox.file = { text, rev: 1 };
     const onDropbox = await phone(dropbox);
     const dropboxView = JSON.parse(await onDropbox.engine.cloudOpen('dropbox', 'ios-1', false, false)) as { record?: string };
 
-    // iPhone, Drive: the record itself carries the mark.
     const drive = new FakeDrive();
     drive.file = { text, version: 1 };
     const onDrive = await phone(drive);
@@ -95,7 +88,7 @@ describe('US-25 AC11r: a record saved with a byte order mark reads the same on e
   it('on Drive, a second copy saved with a mark is merged in, not left out', async () => {
     const drive = withOtherCopy(new FakeDrive(), BOM + JSON.stringify(await recordWith(['2026-10-02'], 'web-2')));
     drive.put(await recordWith(['2026-10-01'], 'web'));
-    const answer = drive.answer.bind(drive); // no chat history: this fake has one file, the record
+    const answer = drive.answer.bind(drive);
     drive.answer = (url, headers, body, method) => (new URL(url).searchParams.get('q')?.includes('chat-history.json')
       ? { status: 500, headers: {}, body: '' } : answer(url, headers, body, method));
     const { engine } = await phone(drive);

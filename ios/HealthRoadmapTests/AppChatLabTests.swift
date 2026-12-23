@@ -4,9 +4,6 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52: the chat and lab upload doors in JavaScriptCore (the same functions
-/// ios/engine/app-doors.test.ts runs in Node), the NDJSON reader, the signed
-/// client data, the PDF reader and the ZIP reader.
 final class AppChatLabTests: XCTestCase {
     private let now = try! Date("2026-10-21T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
 
@@ -20,7 +17,6 @@ final class AppChatLabTests: XCTestCase {
         return record
     }
 
-    // MARK: AC5: the chat context
 
     func testTheChatContextIsTheWidgetsPayload() throws {
         let engine = try HealthEngine()
@@ -33,7 +29,6 @@ final class AppChatLabTests: XCTestCase {
         XCTAssertNotNil((context["measurementHistory"] as? [String: Any])?["ldl"])
     }
 
-    // MARK: AC6: chat history through ChatSession (async in JavaScript, settled by the call's end)
 
     func testChatHistoryRecordsListsAndDeletesInJavaScriptCore() throws {
         let engine = try HealthEngine()
@@ -45,8 +40,6 @@ final class AppChatLabTests: XCTestCase {
         XCTAssertEqual(try engine.blocking { [now] in try $0.chatConversations(historyJSON: deleted, now: now, deviceId: "test") }, [])
     }
 
-    /// Codex (US-52 AC6): a conversation still loading when the person taps New chat, or
-    /// opens another, never replaces what the screen then shows.
     @MainActor
     func testALateConversationLoadIsDroppedOnceTheScreenMovesOn() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Chat Load \(UUID().uuidString)")
@@ -61,7 +54,7 @@ final class AppChatLabTests: XCTestCase {
         XCTAssertEqual(opened?.first?.content, "Q c1", "nothing moved: the load lands")
 
         let beforeNewChat = chat.open("c1")
-        chat.leave() // New chat
+        chat.leave()
         let dropped = await beforeNewChat.value
         XCTAssertNil(dropped, "New chat wins")
 
@@ -72,8 +65,6 @@ final class AppChatLabTests: XCTestCase {
         XCTAssertEqual(latest?.first?.content, "Q c2")
     }
 
-    /// US-52 AC6: the History sheet lists the conversations saved on the phone. The app's
-    /// one store starts empty at launch; opening History reads the file (ChatView's button).
     @MainActor
     func testTheHistorySheetListsSavedConversations() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Chat List \(UUID().uuidString)")
@@ -86,12 +77,10 @@ final class AppChatLabTests: XCTestCase {
         }
         let launched = ChatHistoryStore(engine: engine, folder: folder, deviceId: "test")
         XCTAssertEqual(launched.conversations, [], "empty until read")
-        await launched.refresh() // History, as it opens
+        await launched.refresh()
         XCTAssertEqual(Set(launched.conversations.map(\.id)), ["c1", "c2"])
     }
 
-    /// R9 (US-52 AC6): a swiped conversation leaves the list at once, before the engine
-    /// writes its tombstone, so its row never springs back; the list is read again after.
     @MainActor
     func testADeletedConversationLeavesTheListAtOnce() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Chat Delete \(UUID().uuidString)")
@@ -107,8 +96,6 @@ final class AppChatLabTests: XCTestCase {
         XCTAssertEqual(chat.conversations, [], "and still gone once the list is read again")
     }
 
-    /// Re-check N3 (US-52 AC6): a list read that runs before a swiped conversation's
-    /// tombstone is written (an earlier delete's refresh) never shows its row again.
     @MainActor
     func testAListReadBeforeADeleteLandsNeverShowsItsRow() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Chat Delete Twice \(UUID().uuidString)")
@@ -119,28 +106,26 @@ final class AppChatLabTests: XCTestCase {
             await chat.record(ChatExchange(conversationId: id, isNew: true, userText: "Q \(id)", assistantText: "A.", isFallback: false), askedAt: ChatHistoryStore.erasures)
         }
         let deleting = chat.delete("c2")
-        await chat.refresh() // asked before the delete's write is on the engine's queue
+        await chat.refresh()
         XCTAssertEqual(chat.conversations.map(\.id), ["c1"], "c2 never comes back")
         await deleting.value
         XCTAssertEqual(chat.conversations.map(\.id), ["c1"])
     }
 
-    // MARK: AC5: the streamed answer
 
     func testTheStreamReaderKnowsTheWebsEvents() {
         XCTAssertEqual(ChatStreamEvent.parse(#"{"type":"status","text":"Reading your question"}"#), .status("Reading your question"))
         XCTAssertEqual(ChatStreamEvent.parse(#"{"type":"text","text":"Hi"}"#), .text("Hi"))
         XCTAssertEqual(ChatStreamEvent.parse(#"{"type":"sources","titles":["ApoB",3]}"#), .sources(["ApoB"]))
-        XCTAssertEqual(ChatStreamEvent.parse(#"{"type":"thinking","text":"x"}"#), .thinking) // US-52 AC6g: its words are dropped
+        XCTAssertEqual(ChatStreamEvent.parse(#"{"type":"thinking","text":"x"}"#), .thinking)
         XCTAssertEqual(ChatStreamEvent.parse(#"{"type":"newer","text":"x"}"#), .other)
         XCTAssertEqual(ChatStreamEvent.parse(#"{"type":"done","success":true,"content":"All","isFallback":false}"#), .done(content: "All", isFallback: false, error: nil))
         XCTAssertEqual(ChatStreamEvent.parse(#"{"type":"done","success":false,"error":"Failed"}"#), .done(content: nil, isFallback: false, error: "Failed"))
         XCTAssertNil(ChatStreamEvent.parse("not json"))
-        // CHAT_STREAMING=false: one JSON reply with no type is the final answer.
+        // With CHAT_STREAMING=false, one JSON reply with no type is the final answer.
         XCTAssertEqual(ChatStreamEvent.parse(#"{"success":true,"content":"Plain","isFallback":false}"#), .done(content: "Plain", isFallback: false, error: nil))
     }
 
-    // MARK: AC1: what the app signs
 
     func testTheSignedClientDataIsMethodPathAndBodyHash() {
         let body = Data(#"{"message":"hello"}"#.utf8)
@@ -148,36 +133,28 @@ final class AppChatLabTests: XCTestCase {
         XCTAssertEqual(String(decoding: AppAttestClient.clientData(path: "/api/app/v1/chat", body: body), as: UTF8.self), "POST\n/api/app/v1/chat\n\(hash)")
     }
 
-    // MARK: AC8: originals
 
-    /// A photo, though it goes as a file ("Photo.jpg"), is never offered as an original (US-52
-    /// AC13e: the consent screen says only a report from Files is kept). A file's original: the
-    /// folder test below.
+    /// A photo goes as a file but is never kept as an original.
+    /// The consent screen says only a report from Files is kept.
     func testAPhotoIsNeverOfferedAsAnOriginal() async throws {
         let image = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { _ in }
         let photo = try await LabFileReader.picked(photo: try XCTUnwrap(image.jpegData(compressionQuality: 0.9)))
-        // Picked `original: false`; the engine then stores none (UploadSessionTests' cloud test).
         XCTAssertFalse(photo.keepsOriginal)
     }
 
-    /// A ZIP member's name is the web's zipMemberName, cap and hash included, so the
-    /// document dedup key (`sourceFileName`) is one on the phone and the web.
+    /// Keep the ZIP member name, cap and hash identical on phone and web for document deduplication.
     @MainActor
     func testAZipMembersNameIsTheWebsZipMemberName() async throws {
         let engine = try HealthEngine()
         let long = String(repeating: "d", count: 260) + "/letter.png"
         let names = try await engine.sourceFileNames([["zip": "Records.zip", "path": "a/b.png"], ["zip": "Records.zip", "path": long]])
-        // What health-core's zipMemberName gives in Node for these (computed 2026-10-22):
-        // the long one cut to 255 with the FNV-1a hash of the whole name, its end kept.
         XCTAssertEqual(names, ["Records.zip/a/b.png", "~635451cb/" + String(repeating: "d", count: 234) + "/letter.png"])
-        // R7: any other file's name goes through the same cleanup (one line, capped), in the same call.
         let cleaned = try await engine.sourceFileNames([["name": "Bad\u{7}\nname.pdf"]])
         XCTAssertEqual(cleaned, ["Bad name.pdf"])
     }
 
-    /// A folder's originals are the bytes read from it, held for Save (US-52 AC13d): a file
-    /// changed or gone after the read changes nothing, since Save stores what the review read.
-    /// The fingerprint is the web's sha256Blob format.
+    /// Save must store the bytes the review read, even if the file changes or disappears.
+    /// The fingerprint uses the web's sha256Blob format.
     func testAFoldersOriginalsAreTheBytesTheReviewRead() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Picked \(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder.appending(path: "sub"), withIntermediateDirectories: true)
@@ -195,14 +172,13 @@ final class AppChatLabTests: XCTestCase {
         XCTAssertEqual(try held.hash(picked[1].id), "sha256-" + SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined())
     }
 
-    // MARK: AC7: reading files
 
     func testAPdfPageWithTextGoesAsText() async throws {
         let pdf = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).pdfData { context in
             context.beginPage()
             ("Synthetic Lab Report. LDL Cholesterol 3.1 mmol/L. HbA1c 40 mmol/mol. Collected 2026-10-01." as NSString)
                 .draw(in: CGRect(x: 40, y: 40, width: 530, height: 700), withAttributes: [.font: UIFont.systemFont(ofSize: 14)])
-            context.beginPage() // a blank page: a "scan", sent as a picture
+            context.beginPage()
         }
         let documents = try await LabFileReader.documents(from: pdf, name: "labs.pdf")
         XCTAssertEqual(documents.count, 1)
@@ -221,29 +197,23 @@ final class AppChatLabTests: XCTestCase {
         XCTAssertEqual(documents.map(\.name), ["labs.zip/bundle/a.png", "labs.zip/bundle/b.png"])
         XCTAssertEqual(documents.map { $0.pages.first?.type }, ["image", "image"])
         do { _ = try await LabFileReader.documents(from: Data("not a zip".utf8), name: "x.zip"); XCTFail("read") } catch {}
-        // More members than the cap is refused before they pile up in memory.
         XCTAssertThrowsError(try ZipReader.check(ZipReader.entries(of: zip), maxMemberBytes: 1_000_000, maxMembers: 1))
     }
 
-    /// US-52 AC7, Codex re-check R1: a stored member that declares fewer bytes than it
-    /// holds is refused, and the archive cap counts the bytes actually kept, so many
-    /// entries pointing at one payload cannot pile up gigabytes.
+    /// Refuse understated sizes. Count the bytes actually kept so entries pointing
+    /// at one payload cannot pile up gigabytes.
     func testAZipCannotUnderstateOrReuseItsBytes() throws {
         let payload = Data(repeating: 0x41, count: 1000)
-        // One stored member that says it is 1 byte but holds 1,000.
         let understated = Self.rawZip(payload: payload, method: 0, entries: [(name: "a.pdf", compressed: 1000, size: 1)])
         XCTAssertThrowsError(try ZipReader.check(ZipReader.entries(of: understated), maxMemberBytes: 10_000))
-        // Honest stored entries, all pointing at the same payload: the kept bytes reach the cap.
         let reused = Self.rawZip(payload: payload, method: 0, entries: (0..<5).map { (name: "r\($0).pdf", compressed: 1000, size: 1000) })
         XCTAssertNoThrow(try ZipReader.check(ZipReader.entries(of: reused), maxMemberBytes: 10_000, maxTotalBytes: 5000))
         XCTAssertThrowsError(try ZipReader.check(ZipReader.entries(of: reused), maxMemberBytes: 10_000, maxTotalBytes: 4999))
-        // The same through deflate: every entry inflates the one blob, and the cap still holds.
         let deflated = Self.deflate(payload)
         let overlapping = Self.rawZip(payload: deflated, method: 8, entries: (0..<5).map { (name: "d\($0).pdf", compressed: deflated.count, size: 1000) })
         XCTAssertThrowsError(try ZipReader.check(ZipReader.entries(of: overlapping), maxMemberBytes: 10_000, maxTotalBytes: 4999))
     }
 
-    /// One local payload, then central entries that each point at it, declaring what they like.
     private static func rawZip(payload: Data, method: Int, entries: [(name: String, compressed: Int, size: Int)]) -> Data {
         // Appended one field at a time: a long `+` chain makes the type checker crawl.
         var out = Data()
@@ -261,7 +231,7 @@ final class AppChatLabTests: XCTestCase {
             for v in [20, 20, 0, method, 0, 0] { u16(v) }
             for v in [0, entry.compressed, entry.size] { u32(v) }
             for v in [entry.name.utf8.count, 0, 0, 0, 0] { u16(v) }
-            for v in [0, 0] { u32(v) } // external attributes; local header at offset 0
+            for v in [0, 0] { u32(v) } // External attributes and local header offset 0.
             out.append(Data(entry.name.utf8))
         }
         let centralSize = out.count - start
@@ -272,7 +242,6 @@ final class AppChatLabTests: XCTestCase {
         return out
     }
 
-    /// A minimal ZIP: stored or raw-deflated members, with a central directory.
     private static func zip(_ members: [(String, Data, Bool)]) -> Data {
         var out = Data()
         var central = Data()

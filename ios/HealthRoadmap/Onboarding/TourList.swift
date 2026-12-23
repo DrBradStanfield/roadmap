@@ -1,9 +1,6 @@
 import SwiftUI
 
 extension View {
-    /// My health's list, as the tour sees it (US-57 AC2): on screen or not, moving or at rest,
-    /// where it is scrolled, and the anchors this record draws (`targets`). It is the tour's door
-    /// to scroll an anchor into view and to open the lab upload.
     func tourList(proxy: ScrollViewProxy, targets: [TourStep: TourTarget], covered: Bool,
                   openLabUpload: @escaping () -> Void) -> some View {
         modifier(TourList(proxy: proxy, targets: targets, covered: covered, openLabUpload: openLabUpload))
@@ -12,19 +9,19 @@ extension View {
 
 private struct TourList: ViewModifier {
     let proxy: ScrollViewProxy
+    /// The anchors this record draws.
     let targets: [TourStep: TourTarget]
-    /// A sheet or alert is up over the list: a tip waits for it to go.
+    /// A sheet or alert is up over the list.
     let covered: Bool
     let openLabUpload: () -> Void
     @Environment(TourGuide.self) private var tour: TourGuide?
-    /// On screen: its tab shows and nothing is pushed over it.
     @State private var appeared = false
 
     private var shown: Bool { appeared && !covered }
 
     func body(content: Content) -> some View {
         content
-            // Already inside the status bar and the tab bar: the rect the list shows rows in (measured).
+            // Already inside the status bar and tab bar.
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { tour?.listBounds($0) }
             .onScrollReports(running: tour?.isLive ?? false) { tour?.listMoving($0) } scrolled: { tour?.listScrolled($0) }
             .onAppear {
@@ -36,10 +33,8 @@ private struct TourList: ViewModifier {
             .onChange(of: targets, initial: true) { tour?.targets(targets) }
     }
 
-    /// The scroll the tour asks for, animated: a lazy list only reaches a row it has not drawn
-    /// yet by animating to it (an instant jump lands short and the row is never drawn, measured).
-    /// The scroll phase does not report a scroll the app starts, so the tour sees its end in the
-    /// scroll geometry (`TourSight.arrived`), never on a clock.
+    /// An instant jump lands short of an undrawn row in a lazy list.
+    /// Scroll phase misses this scroll. Check arrival in scroll geometry, never on a clock.
     private func wire() {
         tour?.scroll = { [proxy] target in
             withAnimation { proxy.scrollTo(target.id, anchor: target.atTop ? .top : .center) }
@@ -49,9 +44,7 @@ private struct TourList: ViewModifier {
 }
 
 private extension View {
-    /// iOS 18 says when the person or iOS scrolls the list, and where it is scrolled; before it,
-    /// neither is known.
-    /// `running`: a finished tour reads a constant, so no report fires on each scroll frame.
+    /// Before iOS 18, scroll phase and position are unknown here.
     @ViewBuilder func onScrollReports(running: Bool, _ moving: @escaping (Bool) -> Void, scrolled: @escaping (TourScroll) -> Void) -> some View {
         if #available(iOS 18, *) {
             onScrollPhaseChange { _, phase in moving(phase != .idle) }

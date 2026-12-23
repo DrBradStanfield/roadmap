@@ -1,23 +1,18 @@
 import Foundation
 
-/// The read of a saved conversation opened from History (US-52 AC17, root fix R29). One state:
-/// `ready` (nothing being read; the conversation on screen is the one a question goes to),
-/// `loading` a conversation, or its read `failed`. Changed only through `transition`. Each read
-/// names the attempt it began under, so a late answer from an older one changes nothing.
-/// The web twin is the thread load in packages/health-core/src/chat-turn.ts (US-15 AC7a).
+/// Change only through `transition`.
+/// Each read names the attempt it began under, so a late answer from an older one changes nothing.
 enum ChatThreadRead: Equatable {
     case ready(attempt: Int)
     case loading(id: String, attempt: Int)
     case failed(id: String, attempt: Int)
 
     enum Event: Equatable {
-        /// A tap in History, or Try again.
         case open(id: String)
-        /// The engine read the conversation begun under `attempt`.
         case loaded(attempt: Int)
-        /// The file is there but the conversation begun under `attempt` could not be read.
+        /// The file is there but the conversation could not be read.
         case unreadable(attempt: Int)
-        /// New chat, or an erase: the screen moves on, and a read under way is dropped.
+        /// New chat or erase drops any read under way.
         case leave
     }
 
@@ -27,7 +22,7 @@ enum ChatThreadRead: Equatable {
         }
     }
 
-    /// A question may go only when no read is under way or failed: never sent without that conversation's turns.
+    /// Never send a question without that conversation's turns, even after a failed read.
     var canAsk: Bool { if case .ready = self { true } else { false } }
 
     static func transition(_ state: Self, _ event: Event) -> Self {

@@ -1,44 +1,38 @@
 import Foundation
 
-/// The wake and the appearance a page's reads belong to: a new one of either reads again
-/// (AC2: each showing reads; Codex R1). Scrolling within one keeps its per-day reads.
+/// Read again on each wake or appearance. Scrolling keeps the per-day reads.
 struct ReadFor: Equatable {
     let wakes: Int
     let shows: Int
-    /// The metric's history removals (Codex R2).
+    /// The metric's history removals.
     var removals = 0
 }
 
-/// A live page's read from HealthKit (US-56 AC2, AC7a, AC9): one state for Sleep's page and the
-/// other metric pages, changed only by `transition`. The data drawn stays on the page; this holds
-/// how far its read has got. The erase ticket (US-72 AC10) is checked by the page before it steps.
+/// The page must check the erase ticket before each transition.
 enum LiveRead: Equatable {
-    /// What the page has drawn since it opened.
     enum Drawn: Equatable {
-        /// Nothing has landed: the chart has yet to reach the card's reading (N7).
+        /// The chart has yet to reach the card's reading.
         case never
-        /// A removal emptied the page and nothing has landed since (Codex R2).
+        /// A removal emptied the page and nothing has landed since.
         case cleared
         case shown
     }
 
-    /// Nothing asked yet.
     case unasked
-    /// A read for `asked` is under way. `done`: the last read that finished, nil for none; `hours`:
-    /// D's days read for `asked`.
+    /// `done` is the last read that finished, nil for none.
+    /// `hours` holds the days whose hourly values were read for `asked`.
     case reading(asked: ReadFor, done: ReadFor?, drawn: Drawn, hours: Set<Date>)
-    /// The read finished: every day (on Sleep, every night) is read; `hours` as above.
+    /// Every day (on Sleep, every night) has been read.
     case read(ReadFor, hours: Set<Date>)
 
     enum Event: Equatable {
-        /// A read begins for this wake and showing; `clears`: the history was removed, so nothing
-        /// old stays drawn.
+        /// `clears` means history was removed, so nothing old stays drawn.
         case asked(ReadFor, clears: Bool)
         /// Values were drawn.
         case landed
-        /// D's hours for this day were read.
+        /// Hourly values for this day were read.
         case dayRead(Date)
-        /// Every day (night) was read for this wake and showing.
+        /// Every day or night was read for this wake and showing.
         case refreshed(ReadFor)
     }
 
@@ -61,12 +55,11 @@ enum LiveRead: Equatable {
         }
     }
 
-    /// Whether the history was removed between `since` and `fresh`.
     nonisolated static func removed(since: ReadFor?, _ fresh: ReadFor) -> Bool {
         since.map { $0.removals != fresh.removals } ?? false
     }
 
-    /// The read under way or finished last; nil before the first.
+    /// The read under way or finished last, nil before the first.
     var asked: ReadFor? {
         switch self {
         case .unasked: nil
@@ -75,7 +68,7 @@ enum LiveRead: Equatable {
         }
     }
 
-    /// The last read that finished; nil before the first.
+    /// The last read that finished, nil before the first.
     var done: ReadFor? {
         switch self {
         case .unasked: nil

@@ -1,7 +1,3 @@
-// US-73 AC12 (US-14 AC8): My health's Documents on the iPhone, as the web's
-// HealthRecordsSection lists them: live rows only, never a lab report's archive
-// row, scan results apart from letters and the rest. Through screenJson, the
-// door the tab draws from.
 import { describe, expect, it } from 'vitest';
 import type { FileDocument } from '../../packages/health-core/src/roadmap-file';
 import { screenJson } from './entry';
@@ -61,8 +57,6 @@ describe('My health documents (US-73 AC12)', () => {
     expect(others[1]).toMatchObject({ original: null, sourceFileName: null });
   });
 
-  // Review R1 (Codex, adversary): a legacy row missing fields the schema now names never breaks
-  // the screen or hides the other rows; each missing field reads as the web's default.
   it('a legacy row with no title, date, text or file still draws beside valid measurements and the other rows', () => {
     const legacy = { id: 'legacy', type: 'clinic_letter' } as unknown as FileDocument;
     const untyped = { id: 'untyped', title: 'Old note', date: '2024-01-01' } as unknown as FileDocument;
@@ -80,7 +74,6 @@ describe('My health documents (US-73 AC12)', () => {
     expect(screen.myData.documents.others[1]).toMatchObject({ title: 'Old note', typeLabel: 'Document', content: '' });
   });
 
-  // The screen's reader already sets a mistyped row aside (US-65); the shelf holds on its own too.
   it('a field of the wrong type reads as the default: a date that is no text is undated, a title or text that is none is empty', () => {
     const mistyped = { id: 'mistyped', type: 7, title: null, date: 20260101, extractedText: { md: 'x' }, fileRef: 3, mimeType: null, addedAt: 1, sourceFileName: 9 } as unknown as FileDocument;
     const file = { ...newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), documents: [mistyped, doc('valid', { date: '2026-09-14' })] };
@@ -90,7 +83,6 @@ describe('My health documents (US-73 AC12)', () => {
     expect(() => JSON.stringify(others)).not.toThrow();
   });
 
-  // US-14 AC14: the engine serves health-core's one rule, so Swift keeps no table of its own.
   it('US-14 AC14: each original carries the name Quick Look may open it under, or null to keep it closed', () => {
     const at = (fileRef: string, mimeType: string) => doc(fileRef, { fileRef: `Other documents/${fileRef}`, mimeType });
     const { others } = shelf([

@@ -3,17 +3,9 @@ import PDFKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC10, AC13c: what each source hands the shared upload (LabUploadPicks): a file from
-/// Files, a folder's reports, a photo as "Photo.jpg", a scan as one "Scanned report.pdf". The
-/// engine's own effects convert them later (`Held`), as they convert a picked file. Since
-/// 2026-10-25 there is no Dropbox list (AC11): a cloud report comes in through Files.
-/// Synthetic pictures only.
 @MainActor
 final class LabSourceTests: XCTestCase {
-    // MARK: Photos and Scan (AC10)
 
-    /// A photo goes as one JPEG file named "Photo.jpg", converted as a picked picture is: one JPEG
-    /// page, its long side resized to the web's 2,000. Bytes that are no picture are refused.
     func testAPhotoIsOneJpegFileConvertedAsAPickedPicture_US52_AC10() async throws {
         let image = Self.picture(width: 2400, height: 3200)
         let photo = try await LabFileReader.picked(photo: try XCTUnwrap(image.jpegData(compressionQuality: 0.9)))
@@ -31,9 +23,7 @@ final class LabSourceTests: XCTestCase {
         }
     }
 
-    /// A scan of several pages is ONE PDF file, a page each, so the upload has one entry for it.
-    /// Past the web's 20 pages it keeps one page more, so the convert reads 20 and says the rest
-    /// was cut, as for a long PDF from Files. No page, no file.
+    // Keep one extra page so the converter can report that the rest was cut.
     func testAScanIsOnePdfOfItsPagesWithinTheWebsPageLimit_US52_AC10() async throws {
         let page = Self.picture(width: 40, height: 60)
         let three = try await LabFileReader.picked(scan: [page, page, page])
@@ -54,9 +44,7 @@ final class LabSourceTests: XCTestCase {
         XCTAssertNil(nothing, "no page, no report")
     }
 
-    // MARK: A long scan steps down to fit (build 13 read a 20-page scan; the file cap must not refuse it)
 
-    /// A page of text-like marks, `seed` making each page its own, as a camera scan of a report.
     private static func reportPage(_ seed: Int) -> UIImage {
         var state = UInt64(seed &* 2_654_435_761 &+ 1)
         func next() -> CGFloat { state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407; return CGFloat(state >> 33) / CGFloat(1 << 31) }
@@ -73,7 +61,6 @@ final class LabSourceTests: XCTestCase {
                     x += w + 6 + next() * 14
                 }
             }
-            // Paper grain, as a camera sees it.
             for _ in 0..<8_000 {
                 UIColor(white: 0.8 + next() * 0.2, alpha: 1).setFill()
                 context.fill(CGRect(x: next() * 2000, y: next() * 2600, width: 2, height: 2))
@@ -81,14 +68,12 @@ final class LabSourceTests: XCTestCase {
         }
     }
 
-    /// The long side of each page of a PDF, in points.
+    // The long side of each PDF page, in points.
     private static func longSides(_ data: Data) throws -> [CGFloat] {
         let pdf = try XCTUnwrap(PDFDocument(data: data))
         return (0..<pdf.pageCount).compactMap { pdf.page(at: $0).map { max($0.bounds(for: .mediaBox).width, $0.bounds(for: .mediaBox).height) } }
     }
 
-    /// A 20-page scan over the engine's file cap at today's pages fits once its pages step down:
-    /// one file, one review entry, every page still 2,000 or 1,600 points on its long side.
     func testALongScanOverTheCapStepsDownToFit_US52_AC10() async throws {
         let pages = (0..<20).map(Self.reportPage)
         let today = try await LabFileReader.picked(scan: pages)
@@ -104,8 +89,6 @@ final class LabSourceTests: XCTestCase {
         let read = try Self.converted(scan)
         XCTAssertEqual(read.pages.count, 20)
         XCTAssertFalse(read.truncated)
-        // What is sent is what the size check saw: the request body of the pages as made, against
-        // the body the convert would send if it drew the stepped PDF's pages again (as it did).
         let flags = try JSONDecoder().decode(LabReadSender.Flags.self, from: Data(#"{"ownDates":true,"undatedPrev":false,"refusedRows":true}"#.utf8))
         let body = try LabReadSender.body(pages: read.pages, unitSystem: "si", flags: flags).count
         let redrawn = try LabReadSender.body(pages: try LabFileReader.document(from: scan.data, name: scan.name, rules: .swift).pages, unitSystem: "si", flags: flags).count
@@ -113,7 +96,6 @@ final class LabSourceTests: XCTestCase {
         XCTAssertLessThan(body, 20 * 1024 * 1024, "well under the server's 25 MB body cap (APP_LAB_BODY_CAP)")
         XCTAssertEqual(read.pages, scan.pages?.pages, "the pages sent are the pages made, as they are")
         XCTAssertLessThan(body, redrawn)
-        // A PDF picked from Files converts as before: drawn from the file.
         let file = try await LabFileReader.picked(scan: Array(pages.prefix(2))).data
         let held = LabFileReader.Held()
         held.hold(file, as: "file", name: "report.pdf")
@@ -121,8 +103,6 @@ final class LabSourceTests: XCTestCase {
         XCTAssertEqual(fromFiles, try LabFileReader.document(from: file, name: "report.pdf", rules: .swift).pages)
     }
 
-    /// A scan past 20 pages ends with a blank placeholder page that weighs nothing: 25 pages whose
-    /// first 20 fit are not stepped down, and the convert still says the rest was cut.
     func testAScanPastTwentyPagesIsJudgedOnItsFirstTwenty_US52_AC10() async throws {
         let pages = (0..<25).map { Self.reportPage($0 % 5) }
         let twenty = try await LabFileReader.picked(scan: Array(pages.prefix(20)))
@@ -139,9 +119,6 @@ final class LabSourceTests: XCTestCase {
         XCTAssertTrue(read.truncated)
     }
 
-    /// Each step in turn, against a cap the test sets: the first step that fits is used, and when
-    /// none does the smallest goes (the engine then refuses it in its words). A scan under the cap
-    /// is today's PDF, untouched.
     func testAScanTakesTheFirstStepThatFitsAndAScanUnderTheCapIsUntouched_US52_AC10() async throws {
         let pages = (0..<3).map(Self.reportPage)
         let today = try await LabFileReader.picked(scan: pages)
@@ -159,13 +136,11 @@ final class LabSourceTests: XCTestCase {
         let none = try await LabFileReader.picked(scan: pages, ask: capped(1))
         XCTAssertEqual(try Self.longSides(none.data), [1600, 1600, 1600], "the smallest step goes")
 
-        // The page limit and the cut still hold on a stepped scan.
         let long = try await LabFileReader.picked(scan: Array(repeating: Self.picture(width: 40, height: 60), count: LabFileReader.maxPages + 5), ask: capped(1))
         XCTAssertEqual(PDFDocument(data: long.data)?.pageCount, LabFileReader.maxPages + 1)
         XCTAssertTrue(try Self.converted(long).truncated)
     }
 
-    /// A photo the library cannot hand over (a failing transferable) says the app's words.
     func testAPhotoThatWillNotLoadSaysTheAppsWords_US52_AC10() async throws {
         func refused(_ load: @escaping @Sendable () async throws -> Data?, line: UInt = #line) async {
             do {
@@ -179,8 +154,6 @@ final class LabSourceTests: XCTestCase {
         await refused { nil }
     }
 
-    /// US-25 AC21: a photo is resized and a scan's PDF is built on the shared pool, never the main
-    /// thread, though the sheet (and this test) call them from the main actor.
     func testAPhotoAndAScanAreMadeOffTheMainThread_US25_AC21() async throws {
         let places = Places()
         let image = Self.picture(width: 400, height: 600)
@@ -196,9 +169,7 @@ final class LabSourceTests: XCTestCase {
         var all: [String] { lock.withLock { seen } }
     }
 
-    // MARK: No picture metadata reaches the server (owner ruling, privacy)
 
-    /// A JPEG with a GPS location, as a phone's camera writes one.
     private static func jpegWithGPS() throws -> Data {
         let image = try XCTUnwrap(picture(width: 300, height: 400).cgImage)
         let out = NSMutableData()
@@ -220,9 +191,8 @@ final class LabSourceTests: XCTestCase {
         try document.pages.map { try XCTUnwrap(Data(base64Encoded: $0.content)) }
     }
 
-    /// A JPEG picked from Files can carry its location: its page is redrawn and re-encoded, so the
-    /// page sent holds no GPS and is not the source's bytes. Only the app's own photo, already
-    /// redrawn, goes as its own bytes.
+    // A JPEG picked from Files can carry its location. Only the app's own photo,
+    // already redrawn without GPS, goes as its own bytes.
     func testAFilesJpegIsRedrawnSoItsLocationNeverLeaves_US52_AC10() async throws {
         let source = try Self.jpegWithGPS()
         XCTAssertTrue(Self.hasGPS(source), "the fixture carries a location")
@@ -233,7 +203,6 @@ final class LabSourceTests: XCTestCase {
         XCTAssertFalse(pages.contains(where: Self.hasGPS))
     }
 
-    /// The same for a JPEG in a folder pick, in a ZIP, and for a scan's pages.
     func testAFolderOrZipJpegAndAScanSendNoLocation_US52_AC10() async throws {
         let source = try Self.jpegWithGPS()
         let folder = try newFolder("Located")
@@ -255,7 +224,6 @@ final class LabSourceTests: XCTestCase {
         XCTAssertFalse(scanPages.contains(where: Self.hasGPS), "a scan's pages")
     }
 
-    /// The app's own photo: redrawn once when picked, so no location; its page is those bytes.
     func testThePhotoPageIsTheHeldPhotoAndHasNoLocation_US52_AC10() async throws {
         let photo = try await LabFileReader.picked(photo: try Self.jpegWithGPS())
         XCTAssertFalse(Self.hasGPS(photo.data))
@@ -263,10 +231,7 @@ final class LabSourceTests: XCTestCase {
         XCTAssertEqual(pages, [photo.data])
     }
 
-    // MARK: A folder (AC13c)
 
-    /// A picked folder gives every report in it and its folders, in name order, named by their
-    /// place in the folder, as bytes; other and hidden files are left out.
     func testAFolderGivesEveryReportInsideItInNameOrder_US52_AC13c() async throws {
         let folder = try newFolder("Records")
         let inner = folder.appending(path: "2025")
@@ -281,8 +246,6 @@ final class LabSourceTests: XCTestCase {
         XCTAssertEqual(Set(picked.map(\.id)).count, 2, "each file its own id")
     }
 
-    /// A folder of more than 200 reports gives the first 200 in name order (the web's file cap);
-    /// the bytes held are the files' own, within the folder cap.
     func testAFolderGivesAtMostTwoHundredReports_US52_AC13c() async throws {
         let folder = try newFolder("Many reports")
         for n in 0...LabFileReader.maxFolderFiles { try Self.png.write(to: folder.appending(path: String(format: "r%03d.png", n))) }
@@ -292,10 +255,7 @@ final class LabSourceTests: XCTestCase {
         XCTAssertEqual(picked.reduce(0) { $0 + $1.data.count }, Self.png.count * LabFileReader.maxFolderFiles)
     }
 
-    // MARK: Checked before reading (US-52 AC10, adversary R3)
 
-    /// A folder with no report says so in a folder's words, not a file's.
-    /// It names HEIC, which a folder's walk keeps (US-52 AC21).
     func testAnEmptyFolderIsSaidAsAFolder() async throws {
         let folder = try newFolder("Empty")
         try Data("notes".utf8).write(to: folder.appending(path: "notes.txt"))
@@ -303,16 +263,11 @@ final class LabSourceTests: XCTestCase {
                             "This folder holds no reports the app can read: no PDF, JPEG, PNG or HEIC.")
     }
 
-    /// A picked file of a kind the app does not read names every kind a picked file is read as,
-    /// HEIC among them (US-52 AC21).
     func testAFileOfAnotherKindNamesTheKindsAPickedFileIsRead_US52_AC21() async {
         await assertRefused(try LabFileReader.document(from: Data("notes".utf8), name: "notes.txt", rules: .swift),
                             "notes.txt is not a PDF, JPEG, PNG, HEIC or ZIP.")
     }
 
-    /// A report over its cap in a folder is never read: it goes by its listed size alone, for the
-    /// engine to refuse in its own words, and the folder's other reports are read. The big file
-    /// here cannot be read at all, so a read would fail.
     func testAnOversizedReportInAFolderGoesUnreadAndTheRestAreRead_US52_AC7() async throws {
         let folder = try newFolder("Big")
         _ = try sparse(folder.appending(path: "big.pdf"), bytes: LabFileReader.maxFileBytes + 1)
@@ -323,7 +278,6 @@ final class LabSourceTests: XCTestCase {
         XCTAssertEqual(picked.map(\.data.count), [Self.png.count, 0], "the big file is never read or held")
     }
 
-    /// A folder whose reports hold more than the cap in all is refused before any is read.
     func testAFolderOverTheCapIsRefusedBeforeAnyRead() async throws {
         let folder = try newFolder("Heavy")
         for n in 1...3 { _ = try sparse(folder.appending(path: "r\(n).pdf"), bytes: 1_000) }
@@ -331,9 +285,7 @@ final class LabSourceTests: XCTestCase {
                             "This folder holds more than 200 MB of reports. Pick a smaller folder, or the reports one at a time.")
     }
 
-    /// Re-check N2: a listed size can understate the bytes (or be missing), so the reads keep
-    /// their own total. Here the files grow after the listing (as the rules are asked for their
-    /// sizes, not the walk's first question, US-52 AC19), before they are read.
+    // A listed size can understate the bytes or be missing.
     func testAFolderWhoseReadsOutgrowTheCapIsRefused() async throws {
         let folder = try newFolder("Growing")
         for name in ["a.png", "b.png", "c.png"] { try Self.png.write(to: folder.appending(path: name)) }
@@ -347,14 +299,12 @@ final class LabSourceTests: XCTestCase {
         }, "This folder holds more than 200 MB of reports. Pick a smaller folder, or the reports one at a time.")
     }
 
-    /// The walk stops at 5,000 entries rather than listing a whole drive.
     func testAFolderWithTooManyEntriesIsRefused() async throws {
         let folder = try newFolder("Many")
         for n in 0...LabFileReader.maxFolderEntries { FileManager.default.createFile(atPath: folder.appending(path: "n\(n).txt").path, contents: nil) }
         await assertRefused(try await LabFileReader.picked(folder, ask: Self.rules), "This folder holds more than 5,000 files. Pick a smaller folder.")
     }
 
-    /// Close while a folder is read: the read stops before its next file, and nothing is handed on.
     func testClosingWhileAFolderIsReadStopsBeforeTheNextFile_US52_AC7a() async throws {
         let folder = try newFolder("Three")
         for name in ["a.png", "b.png", "c.png"] { try Self.png.write(to: folder.appending(path: name)) }
@@ -368,15 +318,12 @@ final class LabSourceTests: XCTestCase {
         XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError, "\($0)") }
     }
 
-    // MARK: Helpers
 
-    /// health-core's rules, from the bundled engine.
     nonisolated static let rules: LabFileReader.AskRules = { files, members in
         guard let engine = try? HealthEngine() else { return .none }
         return await engine.uploadRules(files: files, members: members)
     }
 
-    /// One pick converted as the engine's `convert` effect converts it.
     private static func converted(_ picked: UploadRunner.Picked) throws -> LabFileReader.Document {
         let held = LabFileReader.Held()
         held.hold(picked.data, as: picked.id, name: picked.name, redrawn: picked.redrawn, made: picked.pages)
@@ -393,7 +340,7 @@ final class LabSourceTests: XCTestCase {
         UIColor.gray.setFill(); context.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
     }
 
-    /// A new folder, removed after the test, with a URL ending in a slash as Files hands it over.
+    // Files hands over a folder URL ending in a slash.
     private func newFolder(_ name: String) throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: "\(name)-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -401,7 +348,6 @@ final class LabSourceTests: XCTestCase {
         return folder
     }
 
-    /// A file of `bytes` that cannot be read (no read permission), so any read of it fails.
     private func sparse(_ url: URL, bytes: Int) throws -> URL {
         FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o200])
         let handle = try FileHandle(forWritingTo: url)

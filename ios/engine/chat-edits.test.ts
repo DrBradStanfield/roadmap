@@ -1,6 +1,3 @@
-// US-67 AC4: the iPhone chat's edits, written through the engine's one entry
-// (chat-edits.ts) by health-core's own writes. The proposals are built by the
-// server's own parser (parseProposedEdit), so these run the path a real reply takes.
 import { describe, expect, it } from 'vitest';
 import { applyFormEdit } from './my-data-forms';
 import { applyEdit, newRecord } from './my-data';
@@ -39,7 +36,6 @@ function saved(file: RoadmapFile, part: 'medications' | 'review', edits: unknown
 function preview(file: RoadmapFile, edits: unknown, unitsJson?: string): ChatEditsPreview {
   return JSON.parse(chatEditsJson(JSON.stringify(file), JSON.stringify(edits), NOW, 'phone', TODAY, unitsJson)) as ChatEditsPreview;
 }
-// A blood test is a core lab row (US-66 AC1): read the active values as the plan does.
 const active = (file: RoadmapFile, metricType: string) => currentValueRows(file).filter((m) => m.metricType === metricType);
 const med$ = (file: RoadmapFile, key: string) => file.medications.find((m) => m.medicationKey === key);
 
@@ -52,7 +48,6 @@ describe('US-67 AC4: values from their stated unit to SI', () => {
     expect(preview(metric(), edits).review).toEqual({
       lines: [{ text: 'LDL cholesterol 3.4 mmol/L on 1 Oct', replaces: null }], refusal: null, seen: [['ldl:2026-10-01', null]],
     });
-    // The phone's own LDL choice (My data's units) is what the banner shows.
     expect(preview(metric(), edits, '{"ldl":"conventional"}').review!.lines[0].text).toBe('LDL cholesterol 130 mg/dL on 1 Oct');
   });
 
@@ -94,8 +89,6 @@ describe('US-67 AC4: blood pressure is a pair, both or neither', () => {
     expect(apply(metric(), 'review', [field('systolicBp', 80, 'mmHg'), field('diastolicBp', 120, 'mmHg')]).ok).toBe(false);
   });
 
-  // US-02 AC21: a stated fraction is rounded to the whole mmHg, halves up, so the banner's number is the saved one.
-  // Before, the banner said 121/80 and the record held 120.5. A pair that rounds out of range is refused as before.
   it('US-02 AC21: a stated 120.5/80.4 is saved and named as 121/80', () => {
     const edits = [field('systolicBp', 120.5, 'mmHg'), field('diastolicBp', 80.4, 'mmHg')];
     expect(preview(metric(), edits).review!.lines.map((l) => l.text)).toEqual(['Blood pressure 121/80 mmHg on 1 Oct']);
@@ -105,9 +98,6 @@ describe('US-67 AC4: blood pressure is a pair, both or neither', () => {
     expect(saved(metric(), 'review', [field('systolicBp', 250.4, 'mmHg'), field('diastolicBp', 80, 'mmHg')]).measurements.map((r) => r.value)).toContain(250);
   });
 
-  // US-02 AC21 (adversary F2): a stored fraction restated is no change. A device's 120.5/80 on the day, and the chat says
-  // 120.5/80 or 121/80: the boxes would show 121/80 either way, so no banner, and nothing is written. Before this rule,
-  // the banner offered "121/80 replacing 121/80" and Save corrected the device's row.
   it('US-02 AC21: a stored 120.5/80 restated as 120.5/80 or 121/80 is no change', () => {
     const pair = appendPressurePair(metric(), { systolic: 120.5, diastolic: 80, recordedAt: DAY, now: NOW, source: 'apple_health' });
     if (!pair.ok) throw new Error(pair.message);
@@ -119,9 +109,6 @@ describe('US-67 AC4: blood pressure is a pair, both or neither', () => {
     expect(preview(pair.file, [field('systolicBp', 122, 'mmHg'), field('diastolicBp', 80, 'mmHg')]).review!.lines).toEqual([{ text: 'Blood pressure 122/80 mmHg on 1 Oct', replaces: '121/80 mmHg' }]);
   });
 
-  // US-02 AC21 (adversary N1): a half restated as its box shows it is left as stored. A device's 120.5/80, and the chat
-  // says 120.5/85: only the diastolic is corrected; the systolic row stays active at 120.5. Before, the systolic was
-  // rewritten to 121 (a correction row) though the person changed only the bottom number.
   it('US-02 AC21: a stored 120.5/80 with 120.5/85 said corrects only the diastolic', () => {
     const pair = appendPressurePair(metric(), { systolic: 120.5, diastolic: 80, recordedAt: DAY, now: NOW, source: 'apple_health' });
     if (!pair.ok) throw new Error(pair.message);
@@ -205,8 +192,6 @@ describe('US-67 AC4: height and sex', () => {
 });
 
 describe('US-67 AC3: medications save at once, with Undo', () => {
-  /** A record holding a statin and an escalation answer about it. The record app's medication edit takes no
-   *  escalation answer (US-77), so the answer is written as another client (the web form) would write it. */
   function onStatin(): RoadmapFile {
     const outcome = applyEdit(metric(), { kind: 'medication', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' }, NOW);
     if (!outcome.ok) throw new Error(outcome.message);
@@ -229,19 +214,16 @@ describe('US-67 AC3: medications save at once, with Undo', () => {
     expect(med$(back, 'statin_escalation')!.drugName).toBe('not_tolerated');
   });
 
-  // US-67 AC8: Undo puts the rows back only while each explicit edit still holds what the chat wrote.
   it('US-67 AC8: Undo writes nothing over a dose changed by hand since, and says the record changed', () => {
     const edits = [med('statin', 'atorvastatin', 20)];
     const undo = preview(onStatin(), edits).medications!.undo as Parameters<typeof applyEdit>[1];
     const after = saved(onStatin(), 'medications', edits);
     const byHand = applyEdit(after, { kind: 'medication', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 40, doseUnit: 'mg' }, NOW) as { ok: true; file: RoadmapFile };
     expect(applyEdit(byHand.file, undo, NOW)).toEqual({ ok: false, reason: 'record-changed', message: RECORD_CHANGED_SINCE_ASKED });
-    // Undo restores the old dose and its answer even after the person answers again.
     const answered = upsertMedication(after, { medicationKey: 'statin_escalation', drugName: 'tolerated', doseValue: null, doseUnit: null }, NOW).file;
     const restored = applyEdit(answered, undo, NOW) as { ok: true; file: RoadmapFile };
     expect(med$(restored.file, 'statin')!.doseValue).toBe(10);
     expect(med$(restored.file, 'statin_escalation')!.drugName).toBe('not_tolerated');
-    // A change to a medicine the reply left alone keeps the Undo.
     const other = saved(after, 'medications', [med('ezetimibe', 'yes')]);
     const back = applyEdit(other, undo, NOW) as { ok: true; file: RoadmapFile };
     expect(med$(back.file, 'statin')).toMatchObject({ doseValue: 10 });
@@ -326,7 +308,6 @@ describe('US-67 AC1: the app\'s chat context is what run_roadmap reads', () => {
     file = saved(file, 'review', [profile({ sex: 'male', height: { value: 178, unit: 'cm' } })]);
     file = { ...file, profile: { ...file.profile, birthYear: 1972, birthMonth: 5 } };
     const guestInputs = JSON.parse(chatContextJson(JSON.stringify(file), NOW, 'phone'));
-    // A stated value newer than the saved one is used; one older than it is not (the app's dated history is read).
     const run = runRoadmap(guestInputs, { values: [{ field: 'ldlC', value: 3.4, unit: 'mmol/L', date: '2026-10-01' }, { field: 'weightKg', value: 90, unit: 'kg', date: '2026-08-01' }] }, new Date(NOW));
     expect(run.applied).toEqual(['ldlC']);
     expect(run.rejected).toEqual([{ field: 'weightKg', reason: 'older than the saved value' }]);
@@ -358,7 +339,6 @@ describe('US-67 AC3: a Save checks the record still holds what the banner named'
     const { seen } = preview(held, edits).review!;
     const moved = saved(held, 'review', [field('ldlC', 3.2, 'mmol/L')]);
     expect(applyEdit(moved, review(edits, seen), NOW)).toEqual({ ok: false, reason: 'record-changed', message: STALE });
-    // A day that was empty and now holds a value is a change too.
     const empty = metric();
     const fresh = preview(empty, [field('ldlC', 3.4, 'mmol/L')]).review!.seen;
     expect(applyEdit(held, review([field('ldlC', 3.4, 'mmol/L')], fresh), NOW)).toMatchObject({ ok: false, message: STALE });
@@ -378,10 +358,7 @@ describe('US-67 AC3: a Save checks the record still holds what the banner named'
   });
 });
 
-// US-65 AC2 inside the chat's edits (review R1): a row this build cannot read is
-// named, never shown or compared, and never sinks the reply.
 describe('US-67 AC3: rows this app cannot read (US-65)', () => {
-  // A blood test the app cannot read is a core lab row the move carried over (US-66 AC2); a vital stays a measurement.
   const hidden = (file: RoadmapFile, metricType: string, day = DAY): RoadmapFile => {
     const row = { id: `hid-${metricType}`, value: 'synthetic' as unknown as number, recordedAt: day, createdAt: NOW, status: 'active', source: 'manual' } as const;
     return metricType in CORE_BLOOD_UNITS
@@ -423,7 +400,7 @@ describe('US-67 AC3: rows this app cannot read (US-65)', () => {
     expect(med$(saved(file, 'medications', edits), 'statin')).toMatchObject({ drugName: 'atorvastatin', doseValue: 20 });
   });
 
-  // US-67 N3 (Brad 2026-11-02), path a: Undo would write "none", which looks like a restore it never made.
+  // Undo would write "none" in place of the unreadable medication.
   it('US-67 N3: replacing a medication row this app cannot read saves, with no Undo for the whole reply', () => {
     const file = { ...metric(), medications: [{ id: 'm1', medicationKey: 'statin', drugName: 42 as unknown as string, doseValue: null, doseUnit: null, updatedAt: NOW, lamport: 0 }] } as RoadmapFile;
     const edits = [med('ezetimibe', 'yes'), med('statin', 'atorvastatin', 20)];
@@ -444,7 +421,6 @@ describe('US-67 AC3: rows this app cannot read (US-65)', () => {
   });
 });
 
-// Re-check N1, N2 and Codex R2.
 describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medication refusal', () => {
   const statinRows = (escalation: Record<string, unknown>) => ({
     ...metric(),
@@ -454,7 +430,6 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
     ],
   }) as RoadmapFile;
 
-  // US-67 N3, path b: the reset escalation answer is the row Undo could not put back.
   it('US-67 N3: an escalation answer this app cannot read is still reset by a new dose, with no Undo', () => {
     const file = statinRows({ drugName: 'yes', doseValue: '5' });
     const shown = preview(file, [med('statin', 'atorvastatin', 20)]);
@@ -464,9 +439,6 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
     expect(med$(after, 'statin')).toMatchObject({ drugName: 'atorvastatin', doseValue: 20 });
   });
 
-  // US-06 AC12, US-67 N3 (Brad 2026-11-03): one reply saves the same record on both clients.
-  // The web's twin is HealthTool.med-changes.test.tsx, "an unreadable escalation answer, reset
-  // by a chat statin dose change": the same input (drugName 42) gives not yet there too.
   it('US-67 N3: the same record as the web for an unreadable escalation answer (drugName 42)', () => {
     const file = statinRows({ drugName: 42, doseValue: null });
     expect(preview(file, [med('statin', 'atorvastatin', 40)]).medications).toEqual(
@@ -492,7 +464,7 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
     expect(med$(back.file, 'statin_escalation')!.drugName).toBe('not_tolerated');
   });
 
-  // A legacy row with no status is active too (c71d283c): its hidden half is replaced the same way.
+  // A legacy row with no status is active too.
   it.each([['active', { status: 'active' }], ['no status (legacy)', {}]])('US-67 AC4, US-65 AC2: a pair with a hidden half (%s) that reads as the same number corrects that half too', (_label, status) => {
     const file = {
       ...metric(),
@@ -516,7 +488,6 @@ describe('US-67 AC4: unreadable rows in the pair and the escalation, and a medic
     const shown = preview(metric(), broken);
     expect(shown.medications).toEqual({ lines: [], undo: null, refusal: 'The chat\'s medication change could not be read, so it was not saved.' });
     expect(apply(metric(), 'medications', broken)).toMatchObject({ ok: false, message: shown.medications!.refusal });
-    // A list that is not one is said once, by the review part.
     expect(preview(metric(), 'garbage').medications).toBeNull();
   });
 });

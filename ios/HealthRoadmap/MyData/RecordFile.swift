@@ -1,19 +1,12 @@
 import CryptoKit
 import Foundation
 
-/// The record's file on the phone (US-25 AC4, D5): where it lives, how it is written,
-/// and the engine steps that read and write it. RecordStore decides when; this file
-/// says how. The web twin is widget-src/src/storage/local-storage-adapter.ts.
 extension RecordStore {
-    /// The record's file in the app's folder.
     nonisolated static func file(in folder: URL) -> URL {
         folder.appending(path: "health-roadmap.json")
     }
 
-    /// The folder the app keeps the record in, made on first use and marked for iOS
-    /// to leave out of iCloud and computer backups (Brad 2026-10-21). The mark is on
-    /// the folder, not the file: every save replaces the file, and a mark on it would
-    /// go with the old copy. US-56's kept readings use it for their own folder.
+    // Exclude the folder from iCloud and computer backups. Each save replaces the file and would lose its mark.
     nonisolated static func appFolder(in base: URL = .applicationSupportDirectory, named name: String = "Record") throws -> URL {
         var folder = base.appending(path: name, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -23,9 +16,8 @@ extension RecordStore {
         return folder
     }
 
-    /// This install's id, for the record's `meta.lastDeviceId`. Kept in the record's folder,
-    /// which backups leave out, so a phone restored from a backup gets a new id and never
-    /// writes a shared cloud record as the old phone (D5).
+    /// Kept in the backup-excluded folder so a restored phone gets a new id
+    /// and never writes a shared cloud record as the old phone.
     nonisolated static func deviceId(in folder: URL) throws -> String {
         let file = folder.appending(path: "device-id")
         if let id = try? String(contentsOf: file, encoding: .utf8), id.hasPrefix("ios-") { return id }
@@ -34,17 +26,14 @@ extension RecordStore {
         return id
     }
 
-    /// Atomic, so a crash leaves the old record or the new one, never half of each.
-    /// Encrypted by data protection until the phone is first unlocked after a restart:
-    /// the strictest class (locked whenever the phone is) would fail when iOS
-    /// pre-launches the app before the user unlocks, and lock them out of their record.
+    // Atomic writes prevent partial records. Data stays protected until first unlock after restart.
+    // Complete protection would block access when iOS pre-launches the app while locked.
     nonisolated static func write(_ json: String, to file: URL) throws {
         try Data(json.utf8).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    /// The first record: written whole beside the file, then moved into place. The move
-    /// fails if a file is already there, so a first record never replaces one, and a
-    /// crash leaves no half-written record that would lock the app out of saving.
+    /// Stages and moves so moveItem fails if a record already exists,
+    /// preventing overwrite or a half-written first record.
     nonisolated static func create(_ json: String, at file: URL) throws {
         let staged = file.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).json")
         try write(json, to: staged)
@@ -57,18 +46,13 @@ extension RecordStore {
     }
 }
 
-/// What the phone's file holds, as RecordStore shows it.
 struct PhoneLoad: Sendable {
     let record: String
-    /// My health's rows and the plan; nil when it cannot be read.
     let drawn: HealthEngine.Drawn?
-    /// Why it cannot be read; the app then writes nothing.
+    // Write nothing while the record cannot be read.
     let problem: RecordProblem?
 }
 
-/// Why the phone's record is not shown (#923; the web's twin is US-65 AC7). Only a record the
-/// app refuses "could not be opened": not text, not JSON, not a record, or a newer app's. Any
-/// other failure "did not load": the record may be fine, and opening the app again may help.
 struct RecordProblem: Equatable, Sendable {
     let refused: Bool
     let words: String
@@ -81,15 +65,12 @@ struct RecordProblem: Equatable, Sendable {
         if refused {
             words = "Your saved record could not be opened, so nothing will be saved over it. \(reason)"
         } else if case HealthEngine.EngineError.callFailed = error {
-            // A fault inside the app, not the record: opening it again may not mend it (PR 1051 review R3).
             words = "Your saved record did not load, so nothing will be saved over it. \(reason) Close the app and open it again; if this keeps happening, contact us."
         } else {
             words = "Your saved record did not load, so nothing will be saved over it. \(reason) Close the app and open it again to try again."
         }
     }
 
-    /// A refusal: the engine's own (`Refusal`), its failure reading a record that is not JSON or not a
-    /// record (reason invalid-record, US-25 AC49), or a file that is not UTF-8 text.
     static func refuses(_ error: Error) -> Bool {
         switch error {
         case HealthEngine.EngineError.refused: true
@@ -100,27 +81,21 @@ struct RecordProblem: Equatable, Sendable {
     }
 }
 
-/// A phone file the app cannot interpret, found by an erase (US-25 AC68): its bytes' digest, so
-/// the confirmed removal goes only while the file holds exactly what the person was asked about.
+/// SHA-256 digest of an unreadable local file so erase only deletes the exact bytes confirmed.
 struct LocalRemoval: Equatable, Sendable {
     let digest: Data
 }
 
-/// What one edit to the phone's file did; a refusal is thrown (`ApplyResult(refusal:)`).
 enum PhoneApply: Sendable {
-    /// The edit changed nothing, so nothing was written. `healthRecords`: what a Health Records
-    /// batch did all the same, results skipped for a bad date included (US-72 AC18).
+    // A batch can still report Health Records skipped for a bad date.
     case unchanged(healthRecords: HealthRecordCounts?)
-    /// `healthRecords`: what a Health Records batch did (US-72).
     case saved(record: String, drawn: HealthEngine.Drawn, healthRecords: HealthRecordCounts?)
 }
 
-/// RecordStore's engine work and disk writes, on the engine's queue.
 extension HealthEngine {
-    /// Reads the phone's file, or starts a first record when there is none.
     func loadPhone(_ file: URL, deviceId: String, units: String) throws -> PhoneLoad {
         let record: String
-        // The plain path: `path()` percent-encodes, and "Application Support" has a space.
+        // path(percentEncoded: false) because "Application Support" has a space.
         if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
             do {
                 record = try String(contentsOf: file, encoding: .utf8)
@@ -133,25 +108,20 @@ extension HealthEngine {
         }
         do {
             let drawn = try screen(recordJSON: record, now: .now, deviceId: deviceId, units: units)
-            // US-66 AC14: a record in the old shape is written once, moved, as it opens. No pending
-            // marker: the move changes no value, and an open cloud moves its own copy. A refused
-            // write leaves the file as it was, and the next open tries again.
+            // Migration changes no values. The cloud migrates its own copy, so no pending marker is needed.
+            // If the write fails, leave the file as it was and retry on the next open.
             if let moved = drawn.movedRecord, (try? RecordStore.write(moved, to: file)) != nil {
                 return PhoneLoad(record: moved, drawn: drawn, problem: nil)
             }
             return PhoneLoad(record: record, drawn: drawn, problem: nil)
         } catch {
-            // A damaged file, or one a newer app wrote: keep it as it is for a later fix.
+            // Keep damaged or newer-app files untouched so nothing overwrites them.
             return PhoneLoad(record: record, drawn: nil, problem: RecordProblem(error))
         }
     }
 
-    /// My health's rows and the plan for `record`, drawn first, then the record written: one that cannot be
-    /// drawn is never written. `marking`: set the pending marker before the write, in
-    /// this same step, so an app killed between the two never leaves an unmarked edit;
-    /// a marker that cannot be set refuses the edit, with nothing written (US-09 AC4);
-    /// a refused write puts back the generation it found (none, or the earlier one an
-    /// opening session holds and can still clear).
+    // Never write a record that cannot be drawn. When marking, set the marker first or refuse the edit.
+    // A crash must never leave an unmarked edit. Restore the prior generation if the write fails.
     func drawAndWrite(_ record: String, units: String, to file: URL, marking: PhoneFiles?, deviceId: String) throws -> Drawn {
         let shown = try screen(recordJSON: record, now: .now, deviceId: deviceId, units: units)
         let before = marking?.pending("get") ?? 0
@@ -165,12 +135,8 @@ extension HealthEngine {
         return shown
     }
 
-    /// The phone's file read for "Delete all my data" (US-25 AC16), in the erase's step: a record it
-    /// reads is erased. A file it cannot interpret (not text, not JSON, not a record: invalid-record),
-    /// with no cloud connected, is found and goes only once the person confirmed removing these same
-    /// bytes (US-25 AC68, H122): a fresh record replaces it, and the chat history is erased as any erase
-    /// erases it. Anything else throws `.unreadable` and changes nothing: a storage failure, a newer
-    /// app's record (its own refusal), a cloud connected, or bytes changed since the confirmation.
+    // Only replace an invalid local file with no cloud connected and the exact bytes confirmed.
+    // This also erases chat history. Change nothing on storage failure or a newer app's record.
     func readForErase(_ file: URL, historyJSON: String?, deviceId: String, readable: Bool, phoneOnly: Bool, confirmed: LocalRemoval?) throws -> PhoneEraseAnswer {
         if readable, confirmed == nil {
             guard let record = try? ChatHistoryStore.stored(file) else { throw RecordStore.PhoneErase.unreadable }
@@ -183,8 +149,6 @@ extension HealthEngine {
         return PhoneEraseAnswer(record: fresh, chatHistory: chat.chatHistory)
     }
 
-    /// The file's bytes, when the engine reads them as invalid-record or they are not text; nil
-    /// when they read, cannot be read from storage, or fail any other way (a newer app's record).
     private func uninterpretable(_ file: URL, deviceId: String) -> LocalRemoval? {
         guard let bytes = try? Data(contentsOf: file) else { return nil }
         if let text = String(data: bytes, encoding: .utf8) {
@@ -199,10 +163,8 @@ extension HealthEngine {
         return LocalRemoval(digest: Data(SHA256.hash(data: bytes)))
     }
 
-    /// One edit to the phone's file: the engine's write rules, checked against the units and Lp(a) unit
-    /// `seen` showed (US-25 AC17e, US-05 AC2), My health's rows and the plan in `shownIn` (the per-test
-    /// units in force after it), then the atomic write. The store has already checked the pin and the hold.
-    /// An engine without the `phoneEdit` door saves nothing: the app never runs one older than its own.
+    // The caller must check the pin and hold. Use the units seen for validation,
+    // including Lp(a), and the units in force after the edit for drawing.
     func applyOnPhone(_ edit: RecordEdit, to record: String, seen: RecordStore.Screen, shownIn: String, file: URL, marking: PhoneFiles?, deviceId: String) throws -> PhoneApply {
         guard let text = try doorPhoneEdit(recordJson: record, editJson: String(decoding: try JSONEncoder().encode(edit), as: UTF8.self),
                                            shownEpoch: seen.epoch ?? 0, shownUnits: seen.units, shownLpaUnit: seen.lpaUnit,
@@ -216,8 +178,6 @@ extension HealthEngine {
 }
 
 extension RecordStore.ApplyResult {
-    /// An edit that threw: the engine's refusal, its words and the row holding the day (US-25 AC49),
-    /// or any other failure in its plain words.
     init(refusal error: Error) {
         if case HealthEngine.EngineError.refused(let words, _, let existingId) = error {
             self = .refused(message: words, existingId: existingId)

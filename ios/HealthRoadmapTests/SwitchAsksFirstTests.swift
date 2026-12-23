@@ -2,10 +2,6 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC36: switching cloud asks first when the old cloud's record was not erased. The
-/// engine's `cloudEraseHeld` door is scripted (each ask takes the next answer), except in the
-/// end-to-end test, which runs the engine as it ships. Dropbox is on file with its record open;
-/// the switch goes to Google Drive, whose sign-in the tests cancel or never reach.
 @MainActor
 final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
     private var folder: URL!
@@ -33,9 +29,6 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         try tokens.save(OAuthTokens(accessToken: "token-1", refreshToken: "r", expiresAt: .distantFuture), for: .dropbox)
     }
 
-    /// Dropbox on file and open, on an engine whose door answers `answers` in turn ('none' after), each
-    /// as the real door does, in the envelope (US-25 AC52).
-    /// `scripted: false`: the engine as it ships.
     private func open(_ answers: [String], scripted: Bool = true) async throws -> CloudSync {
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
@@ -55,7 +48,6 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         try? String(contentsOf: folder.appending(path: name), encoding: .utf8)
     }
 
-    /// Nothing closed: the session open, the provider file and the old cloud's tokens kept.
     private func assertStillOpen(_ sync: CloudSync, file: StaticString = #filePath, line: UInt = #line) {
         guard case .open = sync.connection else { return XCTFail("something closed: \(sync.connection)", file: file, line: line) }
         XCTAssertEqual(sync.provider, .dropbox, file: file, line: line)
@@ -63,7 +55,6 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         XCTAssertNotNil(tokens.load(.dropbox), "the old cloud's tokens stay", file: file, line: line)
     }
 
-    /// Dropbox closed and the Google sign-in reached (and cancelled): the switch ran as any does.
     private func assertSwitched(_ outcome: CloudSync.SwitchOutcome, _ sync: CloudSync, file: StaticString = #filePath, line: UInt = #line) {
         guard case .failed(let error) = outcome, error as? OAuthClient.Failure == .cancelled else {
             return XCTFail("the Disconnect ran, then the sign-in was cancelled: \(outcome)", file: file, line: line)
@@ -80,7 +71,6 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
 
     private let cancelledSignIn: OAuthClient.Authenticate = { _, _ in throw OAuthClient.Failure.cancelled }
 
-    // MARK: The switch
 
     func testADefiniteRefusalStopsTheSwitchAndClosesNothing_US25_AC36() async throws {
         let sync = try await open(["definite"])
@@ -90,7 +80,6 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         assertStillOpen(sync)
     }
 
-    /// Every answer but "definite" and "transient" switches as before: no question.
     func testEveryOtherAnswerSwitchesAsBefore_US25_AC36() async throws {
         for answer in ["unknown", "expired", "none"] {
             let sync = try await open([answer])
@@ -105,7 +94,6 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         assertStillOpen(sync)
     }
 
-    /// The yes asks the door again: "definite" or "none" switches.
     func testYesSwitchesWhenTheDoorSaysDefiniteOrNone_US25_AC36() async throws {
         for second in ["definite", "none"] {
             let sync = try await open(["definite", second])
@@ -122,9 +110,6 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         assertStillOpen(sync)
     }
 
-    /// Dropbox refuses the erase's upload outright (403): the engine answers "definite". The switch
-    /// stops with the marker, the tokens and the session as they were; the yes switches and the
-    /// marker goes, as with any switch.
     func testARefusedEraseStopsTheSwitchAndTheYesSwitches_US25_AC36() async throws {
         let fake = dropbox!
         var refuse = false
@@ -151,17 +136,15 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         XCTAssertNil(text("sync-pending"), "the marker goes, as with any switch")
     }
 
-    // MARK: The row's state
 
     private typealias Ask = DisconnectAsk
     private let p = CloudProvider.dropbox
     private let q = CloudProvider.googleDrive
     private var to: Ask.Purpose { .switchTo(q) }
 
-    /// Every state, Disconnect's and the switch's, by every event (US-25 AC36). Each row lists the
-    /// events that move the state; every other event leaves it as it is.
+    /// Each row lists the event indices that move the state.
     func testTheAskTransitionTableWithBothPurposes_US25_AC36() {
-        let other = Ask.Purpose.switchTo(p) // a switch purpose this row is not for
+        let other = Ask.Purpose.switchTo(p)
         let events: [Ask.Event] = [
             .tapped(p, for: to), .tapped(p), .tapped(q, for: other), .tapped(p, for: other), // 0-3
             .answered(.definite, connected: p), .answered(.transient, connected: p), .answered(.deliveryUnknown, connected: p), // 4-6
@@ -194,10 +177,8 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
             row(.confirm(p), gone.merging([12: .closing(p), 13: .idle]) { _, b in b }),
             row(.notErased(p, for: to), gone.merging([12: .closing(p, for: to), 13: .idle]) { _, b in b }),
             row(.notErased(p), gone.merging([12: .closing(p), 13: .idle]) { _, b in b }),
-            // A switch's run ends only on its own outcome: not Disconnect's (21, 22), not another cloud's (23).
             row(.closing(p, for: to), gone.merging(many(switchEnds, .idle)) { a, _ in a }
                 .merging([14: .notErased(p, for: to)]) { _, b in b }),
-            // Disconnect's run ends only on Disconnect's outcome, never a switch's (14-20).
             row(.closing(p), gone.merging([21: .notErased(p), 22: .idle]) { _, b in b }),
         ]
         for (state, nexts) in table {
@@ -207,10 +188,6 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         }
     }
 
-    /// What a press does, decided in the pure layer the rows call: at rest it asks the engine; a
-    /// second tap while it asks does nothing; the confirm's yes runs NOT acknowledged and the
-    /// not-erased question's yes runs acknowledged; another row's question, a run under way, or
-    /// another cloud connected does nothing.
     func testWhatAPressDoes_US25_AC36() {
         XCTAssertEqual(Ask.step(.idle, connected: p, for: to), .ask)
         XCTAssertEqual(Ask.step(.idle, connected: p, for: .disconnect), .ask)
@@ -224,12 +201,9 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(Ask.step(.closing(p, for: to), connected: p, for: to), .nothing)
         XCTAssertEqual(Ask.step(.notErased(p, for: to), connected: q, for: to), .nothing)
         XCTAssertEqual(Ask.step(.idle, connected: nil, for: to), .nothing)
-        // The step agrees with the transition: a run is exactly what `confirmed` does.
         XCTAssertEqual(Ask.transition(.confirm(p, for: to), .confirmed), .closing(p, for: to))
     }
 
-    /// The switch's yes, in the pure layer: from the confirm not acknowledged, from the question
-    /// acknowledged, both keeping the switch's purpose; nothing from any other state.
     func testTheSwitchPressSaysWhetherItIsAcknowledged_US25_AC36() {
         XCTAssertEqual(Ask.press(.confirm(p, for: to))?.next, .closing(p, for: to))
         XCTAssertEqual(Ask.press(.confirm(p, for: to))?.acknowledging, false)
@@ -238,7 +212,6 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         for state in [Ask.idle, .checking(p, for: to), .closing(p, for: to)] { XCTAssertNil(Ask.press(state), "\(state)") }
     }
 
-    /// The row the screen scrolls to: the one showing a question, Disconnect's or a switch's.
     func testTheQuestionNamesItsRow_US25_AC36() {
         XCTAssertEqual(Ask.confirm(p, for: to).question, to)
         XCTAssertEqual(Ask.notErased(p, for: to).question, to)
@@ -247,12 +220,7 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         for state in [Ask.idle, .checking(p, for: to), .closing(p, for: to), .checking(p), .closing(p)] { XCTAssertNil(state.question, "\(state)") }
     }
 
-    // MARK: The row, drawn
 
-    /// A rendering aid for the owner's look, not a behaviour test: it draws `SwitchCloudRow` at rest,
-    /// on the confirm and on the question, at an iPhone width (393 points, scale 3) on the grouped
-    /// background, light and dark, and the two questions at the largest accessibility size; writes
-    /// PNGs to the temporary directory and prints their paths. It asserts only that each was drawn.
     func testDrawTheSwitchRow_US25_AC36() async throws {
         let sync = try await open([])
         let out = FileManager.default.temporaryDirectory.appending(path: "switch-row")
@@ -288,7 +256,6 @@ final class SwitchAsksFirstTests: XCTestCase, CloudFixtures {
         }
     }
 
-    // MARK: Words
 
     func testTheQuestionIsTheApprovedSentence_US25_AC36() {
         XCTAssertEqual(EraseText.notErasedSwitch(.dropbox), "Your record in Dropbox was not erased. Switch anyway?")

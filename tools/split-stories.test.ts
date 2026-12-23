@@ -1,9 +1,3 @@
-/**
- * US-64 AC33: tools/split-stories.mjs is the exact inverse of tools/stories.mjs (the stories-split plan, PR 2).
- * The round trip runs on the real stories text; the refusals on small fixtures.
- * The standing checks run on whichever layout the repo holds: the split tree itself once docs/stories/ exists,
- * or, while docs/user-stories.md is still the monolith, a split of it made in a temporary folder.
- */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -18,11 +12,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = join(ROOT, 'tools/split-stories.mjs');
 const TSX = join(ROOT, 'node_modules/.bin/tsx');
 const HTML = join(ROOT, 'scripts/build-user-stories-html.ts');
-// The index today is 8.6 KB for 73 stories (about 115 bytes a line). 16 KB leaves room for some 65 more stories
-// before anyone has to look again. The cap catches a large leaked body; a small story (US-08 is 283 bytes, with no
-// `- AC` line) would slip under it, so the index is also checked for any `### US-` heading.
+// The cap is in bytes. A small story can slip under it.
 const INDEX_CAP = 16 * 1024;
-// Relative links the stories already hold whose target is not in the repo; fixing one means deleting it here.
 const KNOWN_BROKEN = new Set(['../drafts/my-health-build-plan.md']);
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -35,18 +26,14 @@ const files = (root: string) => {
 const cli = (cwd: string, ...args: string[]) => spawnSync('node', [SCRIPT, ...args], { cwd, encoding: 'utf8' });
 const NORMALIZE = 'run `node tools/split-stories.mjs --normalize`';
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-// A test repo with no auto-maintenance. Each commit starts a detached `git maintenance run --auto` that holds
-// .git/objects/maintenance.lock after the commit returns; a cpSync of the repo listed that file, the child removed
-// it, and the copy failed with ENOENT on .git/objects (CI run 44860674548). A copy inherits the setting.
+// Git's detached maintenance can remove maintenance.lock during cpSync and cause ENOENT.
 const gitInit = (cwd: string, ...args: string[]) => (git(cwd, 'init', '-q', ...args), git(cwd, 'config', 'maintenance.auto', 'false'));
 
-// Small fixtures: a monolith with the constitution, one epic and the given stories.
 const US01 = '### US-01 · One — **shipped**\n- AC1 see [web](https://x.test) and [g](git-workflow.md).';
 const US02 = '### US-02 · Two\n- AC1 two\n\n- AC2 after a blank';
 const monolith = (...stories: string[]) =>
   ['# Stories', '', '## The product constitution (rules)', 'Rule one.', '', '---', '', '## Epic A — Things', '', ...stories, '', '## Coverage', '1. done', ''].join('\n');
 
-// The real stories text, whichever layout holds it, as a monolith in a folder of its own.
 const SOURCE = loadStories();
 let scratch: string;
 let mono: string; // a folder holding SOURCE as docs/user-stories.md
@@ -83,12 +70,10 @@ describe('the round trip on the real stories', () => {
     const c = join(scratch, 'idem-c');
     splitStories({ root: mono, out: a });
     const first = files(a);
-    // loadStories of the output, split again into a fresh folder.
     mkdirSync(join(b, 'docs'), { recursive: true });
     writeFileSync(join(b, 'docs/user-stories.md'), loadStories(a));
     splitStories({ root: b, out: c });
     expect(files(c)).toEqual(first);
-    // Run on its own output: it refuses and leaves every file as it was.
     const r = cli(a);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('already split');
@@ -142,7 +127,7 @@ describe('the standing checks on the split tree', () => {
     const broken: string[] = [];
     const seen = new Set<string>();
     for (const f of parts()) {
-      // A `[text](target)` inside a code span is an example, not a link.
+      // A link inside a Markdown code span is an example.
       const text = readFileSync(join(tree, 'docs/stories', f), 'utf8').replace(/`[^`\n]*`/g, '');
       for (const [, t] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
         if (/^([a-z][a-z0-9+.-]*:|[#/])/i.test(t)) continue;
@@ -158,16 +143,11 @@ describe('the standing checks on the split tree', () => {
     }
   });
 
-  // On the split layout this is the committed tree: a part edited out of the split's shape (a trailing blank line,
-  // a link without its `../`) fails here, naming the first such file and the repair. On the monolith layout it checks
-  // the temporary split.
   it('the parts and index are the split of loadStories, byte for byte', () => {
     const report = shapeReport(tree);
     if (report !== undefined) expect.fail(report);
   });
 
-  // Both inputs carry the same text, so this proves only that the Pages build reads the split layout as it reads
-  // the monolith (scripts/build-user-stories-html.ts goes through readStories).
   it('the Pages build reads both layouts the same: the HTML from the split equals the HTML from the monolith', () => {
     const build = (src: string, out: string) => {
       const r = spawnSync(TSX, [HTML, src, out], { encoding: 'utf8' });
@@ -227,7 +207,7 @@ describe('refuses and writes nothing', () => {
 
   it('when the input cannot be read at the ref', () => {
     git(dir, 'init', '-q');
-    const r = cli(dir, '--from', 'HEAD', '--out', `${dir}-out`); // outside the repo, as a dry run must be
+    const r = cli(dir, '--from', 'HEAD', '--out', `${dir}-out`);
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/refused, nothing written: cannot read the stories at HEAD/);
     expect(existsSync(`${dir}-out`)).toBe(false);
@@ -283,7 +263,6 @@ describe('--normalize fixes the shape of a split tree, never its content (US-64 
     expect(loadStories(dir)).toBe(text);
     expect(readFileSync(part('US-01.md'), 'utf8')).toBe(want['US-01.md']);
     expect(readFileSync(part('US-02.md'), 'utf8')).toBe(want['US-02.md']);
-    // A second run finds nothing to do.
     const again = cli(dir, '--normalize');
     expect(again.status).toBe(0);
     expect(again.stdout).toContain('already in the split');
@@ -318,7 +297,7 @@ describe('--normalize fixes the shape of a split tree, never its content (US-64 
     expect(files(dir)).toEqual(before);
   });
 
-  // A conflicted part: none of these lines ends a part, so the loader and the round trip accept it.
+  // The loader and round trip accept these conflict lines because none ends a part.
   const conflicted = '### US-02 · Two\n<<<<<<< HEAD\n- AC1 two\n=======\n- AC1 deux\n>>>>>>> main\n';
 
   it('refuses during a merge (MERGE_HEAD exists), writing nothing (US-64 AC33)', () => {
@@ -368,8 +347,6 @@ describe('--normalize fixes the shape of a split tree, never its content (US-64 
 });
 
 describe('writing into a repo that already holds parts (the PR 3 rebase path)', () => {
-  // A repo whose main went: the monolith (base), PR 3's own split run (split), then a post-split commit (post).
-  // An open branch (feat) made from base edits US-02 in the monolith.
   let repo: string;
   const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
   const run = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env });
@@ -377,13 +354,11 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
   const text = ['# Stories', '', '## Epic A — Things', '', '### US-01 · One', '- AC1 one', '', '### US-02 · Two', '- AC1 two', ''].join('\n');
   const featText = text.replace('- AC1 two', '- AC1 two, edited on the branch');
   const tree = () => files(repo);
-  // The branch merges `ref` and stops before committing, as a conflicted merge does.
   const mergeIntoFeat = (ref: string) => {
     run('checkout', '-q', 'feat');
     spawnSync('git', ['merge', '--no-commit', '--no-ff', '-q', ref], { cwd: repo, env });
     expect(existsSync(join(repo, '.git/MERGE_HEAD'))).toBe(true);
   };
-  // An --out inside any git work tree refuses before anything is read or written.
   const refusesOut = (cwd: string, out: string, ...extra: string[]) => {
     const at = resolve(cwd, out);
     const look = () => [tree(), existsSync(join(at, 'docs/stories')) ? files(at) : existsSync(at)];
@@ -394,7 +369,6 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
     expect(look()).toEqual(before);
   };
 
-  // Built once and copied per test: the setup's git spawns cost more than any test (test audit T17).
   let template: string;
   beforeAll(() => {
     template = repo = mkdtempSync(join(tmpdir(), 'split-stories-tmpl-'));
@@ -407,7 +381,6 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
     writeFileSync(join(repo, 'docs/user-stories.md'), featText);
     commit('feat');
     run('checkout', '-q', 'main');
-    // PR 3's own run: on main, no docs/stories/ yet, no merge, no flag.
     const r = cli(repo);
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
@@ -474,7 +447,6 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
     expect(r.stderr).toMatch(/refused, nothing written: a merge is in progress.*docs\/stories\/US-01\.md differs/s);
     expect(r.stderr).toContain(`merge ${prev.slice(0, 12)} (the commit before the split) first, commit, then merge ${split2.slice(0, 12)}, then run this again`);
     expect(tree()).toEqual(before);
-    // Following its steps keeps main's pre-split edit and the branch's own.
     run('merge', '--abort');
     run('merge', '-q', '--no-edit', prev);
     mergeIntoFeat(split2);
@@ -540,7 +512,7 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
     refusesOut(repo, wt, '--replace');
   });
 
-  // Git reads these before it looks at the folder it runs in; a run must answer for its own folder whatever they say.
+  // Git reads these before it looks at the folder it runs in.
   const wtEnv = (wt: string, extra: Record<string, string>) => spawnSync('node', [SCRIPT, '--from', 'pre-split', '--replace'], { cwd: wt, encoding: 'utf8', env: { ...process.env, ...extra } });
 
   const UNSET = '; unset GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR and GIT_INDEX_FILE and run from the checkout\n';
@@ -589,7 +561,7 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
     }
   });
 
-  // Rule 1: --out must not exist or be an empty real folder, so nothing below it (a symlinked or nested docs/) is written through.
+  // `--out` must be absent or an empty real folder to prevent writes through a symlink or nested docs/.
   const refusesShape = (out: string, why: RegExp) => {
     const at = () => {
       const st = lstatSync(out);
@@ -598,7 +570,7 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
     const [beforeRepo, beforeOut] = [tree(), at()];
     const r = cli(repo, '--from', 'pre-split', '--out', out);
     expect(r.status, out).toBe(1);
-    expect(r.stderr.split('\n'), out).toHaveLength(2); // one line, then the final newline: no stack
+    expect(r.stderr.split('\n'), out).toHaveLength(2);
     expect(r.stderr, out).toMatch(why);
     expect(tree()).toEqual(beforeRepo);
     expect(at()).toEqual(beforeOut);
@@ -610,10 +582,10 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
     try {
       const notEmpty = new RegExp(`^split-stories: refused, nothing written: --out .* is not empty: ${NEW_OR_EMPTY}`);
       mkdirSync(join(s, 'sA'));
-      symlinkSync(join(repo, 'docs'), join(s, 'sA/docs')); // sA: docs/ is a symlink into the repo
+      symlinkSync(join(repo, 'docs'), join(s, 'sA/docs'));
       refusesShape(join(s, 'sA'), notEmpty);
       mkdirSync(join(s, 'sB/docs'), { recursive: true });
-      git(join(s, 'sB/docs'), 'init', '-q'); // sB: docs/ is a git repo of its own
+      git(join(s, 'sB/docs'), 'init', '-q');
       refusesShape(join(s, 'sB'), notEmpty);
       mkdirSync(join(s, 'full'));
       writeFileSync(join(s, 'full/note'), 'x');
@@ -653,7 +625,6 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
   });
 
   it('a write that fails says what it already changed, or that nothing was written, in one line (US-64 AC33)', () => {
-    // Partway: US-03.md (stale) is removed and US-01.md written before US-02.md, a folder, cannot be.
     rmSync(join(repo, 'docs/stories/US-02.md'));
     mkdirSync(join(repo, 'docs/stories/US-02.md'));
     const r = cli(repo, '--from', 'pre-split', '--replace');
@@ -662,7 +633,6 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
     expect(r.stderr).toMatch(/^[^\n]*EISDIR[^\n]*\n$/);
     expect(r.stderr).not.toContain('nothing written');
     if (process.getuid?.() === 0) return;
-    // Nothing: a read-only docs/stories/ fails on the first removal, so nothing changed.
     rmSync(join(repo, 'docs/stories/US-02.md'), { recursive: true });
     writeFileSync(join(repo, 'docs/stories/US-03.md'), 'stale\n');
     const before = tree();
@@ -678,7 +648,6 @@ describe('writing into a repo that already holds parts (the PR 3 rebase path)', 
   });
 
   it('a write that fails mid-file (a full disk) leaves that part as it was, no .tmp, and a true count (US-64 AC33)', () => {
-    // A preload makes the Nth writeFileSync under the repo write 3 bytes, then throw ENOSPC, as a full disk does.
     const hookDir = mkdtempSync(join(tmpdir(), 'split-stories-enospc-'));
     const hook = join(hookDir, 'enospc.mjs');
     writeFileSync(hook, `import fs from 'node:fs';
@@ -694,17 +663,17 @@ fs.writeFileSync = (p, data, ...rest) => {
 };
 syncBuiltinESMExports();
 `);
-    rmSync(join(repo, 'docs/stories/US-03.md')); // no stale part, so nothing is removed before the writes
+    rmSync(join(repo, 'docs/stories/US-03.md'));
     const failAt = (at: number) => spawnSync(process.execPath, ['--import', hook, SCRIPT, '--from', 'pre-split', '--replace'], {
       cwd: repo, encoding: 'utf8', env: { ...process.env, FAIL_UNDER: basename(repo), FAIL_AT: String(at) },
     });
     try {
       const before = tree();
-      const first = failAt(1); // US-01.md, the first file
+      const first = failAt(1);
       expect(first.status).toBe(1);
       expect(first.stderr).toMatch(/^split-stories: refused, nothing written: cannot write under .*: ENOSPC[^\n]*\n$/);
       expect(tree()).toEqual(before);
-      const second = failAt(2); // US-02.md, after US-01.md is in place
+      const second = failAt(2);
       expect(second.status).toBe(1);
       expect(second.stderr.startsWith(`split-stories: refused partway: 1 file written under ${realpathSync.native(repo)}: `)).toBe(true);
       expect(second.stderr).toMatch(/ENOSPC[^\n]*\n$/);
@@ -719,7 +688,7 @@ syncBuiltinESMExports();
 
   it('when git cannot run, it refuses and writes nothing, with and without --replace (US-64 AC33)', () => {
     mergeIntoFeat('main');
-    writeFileSync(join(repo, 'docs/user-stories.md'), featText); // the branch's monolith, as a hand resolution leaves it
+    writeFileSync(join(repo, 'docs/user-stories.md'), featText);
     const noGit = mkdtempSync(join(tmpdir(), 'split-stories-nogit-'));
     try {
       for (const args of [[], ['--replace']]) {
@@ -766,7 +735,7 @@ syncBuiltinESMExports();
     expect(existsSync(join(repo, 'docs/stories'))).toBe(false);
   });
 
-  // macOS reaches every folder of the data volume a second way, under this firmlink prefix; git's toplevel never uses it.
+  // macOS also reaches data volume folders under this firmlink prefix. Git's toplevel never uses it.
   const DATA = '/System/Volumes/Data';
   const viaData = (p: string) => `${DATA}${realpathSync.native(p)}`;
   const onMac = process.platform === 'darwin' && existsSync(DATA);

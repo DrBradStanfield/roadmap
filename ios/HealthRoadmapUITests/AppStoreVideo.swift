@@ -1,11 +1,6 @@
 import XCTest
 
-/// The App Store preview video's flow (US-25 AC10, ios/scripts/app-store-video.sh): My health, a lab
-/// report added from Photos and read, its values checked and saved, then My health's steps, one
-/// opened to its evidence. Paced for a camera, not for speed. Each story beat prints a "VIDEO-MARK" line with
-/// the wall-clock time, so the script can cut the screen recording at the right moments.
-/// Opt-in: the script seeds the sample record, adds the fictional report to Photos, runs the
-/// local lab reader and sets TEST_RUNNER_APP_STORE_VIDEO; any other run skips.
+/// Driven by ios/scripts/app-store-video.sh, which parses VIDEO-MARK lines to cut the recording.
 final class AppStoreVideo: XCTestCase {
     @MainActor
     func testRecordTheAppStoreVideoFlow() throws {
@@ -15,7 +10,6 @@ final class AppStoreVideo: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
-        // The local lab reader (app-store-video-lab-server.mts); a DEBUG build only.
         app.launchEnvironment["HEALTH_ROADMAP_SERVER"] = "http://127.0.0.1:3100"
         app.launch()
 
@@ -30,7 +24,6 @@ final class AppStoreVideo: XCTestCase {
         scroll(app, -0.22, velocity: 220)
         pause(1.0)
 
-        // The report, from Photos: the newest picture is the fictional report the script added.
         let add = app.buttons["Upload labs"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5), "Upload labs")
         mark("add")
@@ -48,11 +41,11 @@ final class AppStoreVideo: XCTestCase {
             agree.tap()
         }
         mark("reading")
-        // The review: its list is lazy, so Save exists only once scrolled to.
         XCTAssertTrue(app.staticTexts["Values found"].waitForExistence(timeout: 120) || app.staticTexts["VALUES FOUND"].exists,
                       "the review's values: the report was read")
         mark("review")
         pause(2.5)
+        // The list is lazy, so Save may not exist until scrolled to.
         let save = app.buttons.matching(NSPredicate(format: "label MATCHES 'Save [0-9]+ values?'")).firstMatch
         for _ in 0..<4 where !(save.exists && save.isHittable) {
             scroll(app, 0.3, velocity: 260)
@@ -73,7 +66,6 @@ final class AppStoreVideo: XCTestCase {
         XCTAssertTrue(done.isHittable, "the review offers Done")
         pause(1.2)
         done.tap()
-        // Back on My health, then its Blood tests pill: the blood tests the report filled in.
         pause(1.0)
         let bloodTests = app.buttons["Blood tests"].firstMatch
         XCTAssertTrue(bloodTests.waitForExistence(timeout: 5), "the Blood tests pill")
@@ -84,7 +76,6 @@ final class AppStoreVideo: XCTestCase {
         scroll(app, 0.3, velocity: 220)
         pause(2.5)
 
-        // The plan's cards sit in My health's sections (US-73): back to the top, Weight & diabetes.
         let weightTopic = app.staticTexts["Weight & blood sugar"]
         for _ in 0..<12 where !(weightTopic.exists && weightTopic.isHittable) { scroll(app, -0.6, velocity: 600) }
         for _ in 0..<2 { scroll(app, -0.6, velocity: 600) }
@@ -108,7 +99,7 @@ final class AppStoreVideo: XCTestCase {
         mark("end")
     }
 
-    /// The Photos picker runs outside the app; its newest picture, top left, is the report.
+    /// The Photos picker runs outside the app. The script’s report must be the newest photo, top left.
     @MainActor
     private func pickNewestPhoto(_ app: XCUIApplication) {
         let picture = app.scrollViews.images.firstMatch
@@ -130,8 +121,7 @@ final class AppStoreVideo: XCTestCase {
         Thread.sleep(forTimeInterval: seconds)
     }
 
-    /// Scrolls the content up by `fraction` of the screen (down when negative), at a steady
-    /// `velocity` in points per second, so the camera sees a glide, not a fling.
+    /// Positive fractions move content up, negative down. Velocity is in points per second.
     @MainActor
     private func scroll(_ app: XCUIApplication, _ fraction: Double, velocity: CGFloat) {
         let start = fraction > 0 ? 0.75 : 0.35

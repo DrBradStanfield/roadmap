@@ -1,30 +1,5 @@
 #!/usr/bin/env tsx
-/**
- * Pull N days of chat logs from Supabase and render for human review.
- *
- * Usage:
- *   npx tsx tools/chat-audit-pull.ts
- *   npx tsx tools/chat-audit-pull.ts --days 7
- *   npx tsx tools/chat-audit-pull.ts --days 5 --output-dir /path/to/output
- *   npx tsx tools/chat-audit-pull.ts --from-existing /path/to/audit-dir  # re-render from existing JSON, skip Supabase pull
- *   npx tsx tools/chat-audit-pull.ts --no-html                           # skip the conversations.html output
- *
- * Writes to --output-dir:
- *   messages.json     — raw pull (includes user IDs — keep local, never commit)
- *   routing.json      — router decisions per message (the widget's only record of a turn: US-15 AC7)
- *   conversations.md  — human-readable conversation rendering for manual audit
- *   conversations.html — interactive triage UI (collapsible cards, ✅/⚠️/❌ buttons,
- *                        per-user color coding, search/filter, localStorage-persisted)
- *
- * Requires env vars (copy from roadmap .env):
- *   SUPABASE_URL, SUPABASE_SERVICE_KEY
- *
- * (--from-existing skips the Supabase pull and reads messages.json + routing.json from
- *  the given directory. Useful for iterating on rendering without re-burning DB queries.)
- *
- * See docs for the full audit playbook:
- *   ~/Documents/claude_business.nosync/docs/chat-start-here.md
- */
+// messages.json includes user IDs. Keep local, never commit.
 
 import fs from 'fs';
 import path from 'path';
@@ -33,11 +8,7 @@ import { styles, script } from './chat-audit-pull-page';
 import { type Message, type RoutingEvent, assistantBadge, days, fromExisting, outputDir, pullMessages, pullRouting, renderConversations, routingKey, routingOnlyTurns, servedFallback, skipHtml } from './chat-audit-pull-rows';
 
 
-// ---------------------------------------------------------------------------
-// Render conversations as interactive HTML
-// ---------------------------------------------------------------------------
 
-// 11 quality dimensions from chat-start-here.md — used in the triage dropdown
 const QUALITY_DIMENSIONS = [
   'Routing correctness',
   'Product accuracy',
@@ -52,7 +23,6 @@ const QUALITY_DIMENSIONS = [
   'Frustration signals',
 ];
 
-// Per-user pastel palette (low-saturation, color-blind friendly, accessible contrast for body text)
 const USER_PALETTE = [
   '#fef3e2', '#e3f2fd', '#f3e5f5', '#e8f5e9',
   '#fff8e1', '#fce4ec', '#e0f7fa', '#f1f8e9',
@@ -65,16 +35,11 @@ function hashUserToColor(userId: string | null | undefined): string {
   return USER_PALETTE[Math.abs(hash) % USER_PALETTE.length];
 }
 
-// A markdown link [label](url) as an anchor. Web and mail addresses only: a
-// javascript: link from a chat would run on click.
+// Web and mail addresses only. A javascript: link from a chat would run on click.
 function linkHtml(link: string, label: string, url: string): string {
   return /^(https?:|mailto:)/i.test(url) ? `<a href="${url}" target="_blank" rel="noopener">${label}</a>` : link;
 }
 
-// Tiny markdown → HTML for bot responses. Handles: ```code blocks```, `inline code`,
-// **bold**, *italic*, # / ## / ### headers, - / * bullets, [link](url), paragraphs.
-// Anything else is escaped as plain text. Not a full MD parser — bot replies use a
-// limited subset so this is enough.
 function renderMessageContent(raw: string): string {
   const lines = raw.split('\n');
   const out: string[] = [];
@@ -89,14 +54,9 @@ function renderMessageContent(raw: string): string {
 
   const inline = (text: string): string => {
     let s = escapeHtml(text);
-    // code spans first (so other markup inside ` ` doesn't render)
     s = s.replace(/`([^`]+)`/g, (_m, c) => `<code>${c}</code>`);
-    // bold
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    // italic — avoid eating list bullets at start of line; this runs after we've already
-    // pulled the line through bullet handling
     s = s.replace(/(^|[^*])\*([^*\n]+)\*([^*]|$)/g, '$1<em>$2</em>$3');
-    // links — [text](url)
     s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, linkHtml);
     return s;
   };
@@ -104,30 +64,27 @@ function renderMessageContent(raw: string): string {
   while (i < lines.length) {
     const line = lines[i];
 
-    // Fenced code block
     if (/^```/.test(line)) {
       closeLists();
       const lang = line.replace(/^```/, '').trim();
       const buf: string[] = [];
       i++;
       while (i < lines.length && !/^```/.test(lines[i])) { buf.push(lines[i]); i++; }
-      i++; // skip closing fence (if present)
+      i++;
       const label = lang ? ` data-lang="${escapeHtml(lang)}"` : '';
       out.push(`<pre${label}><code>${escapeHtml(buf.join('\n'))}</code></pre>`);
       continue;
     }
 
-    // Headers
     const h = line.match(/^(#{1,4})\s+(.+)$/);
     if (h) {
       closeLists();
-      const level = Math.min(6, h[1].length + 2); // H1→H3, H2→H4 (don't compete with conversation H3)
+      const level = Math.min(6, h[1].length + 2);
       out.push(`<h${level} class="msg-h">${inline(h[2])}</h${level}>`);
       i++;
       continue;
     }
 
-    // Unordered bullets
     const ul = line.match(/^[\-*]\s+(.+)$/);
     if (ul) {
       if (!inUl) { closeLists(); out.push('<ul>'); inUl = true; }
@@ -136,7 +93,6 @@ function renderMessageContent(raw: string): string {
       continue;
     }
 
-    // Ordered list
     const ol = line.match(/^\d+\.\s+(.+)$/);
     if (ol) {
       if (!inOl) { closeLists(); out.push('<ol>'); inOl = true; }
@@ -145,7 +101,6 @@ function renderMessageContent(raw: string): string {
       continue;
     }
 
-    // Blank line ends current block
     if (/^\s*$/.test(line)) {
       closeLists();
       out.push('');
@@ -153,7 +108,6 @@ function renderMessageContent(raw: string): string {
       continue;
     }
 
-    // Default: paragraph line
     closeLists();
     out.push(`<p>${inline(line)}</p>`);
     i++;
@@ -177,7 +131,6 @@ function renderHtml(messages: Message[], routingById: Map<string, RoutingEvent>)
   const youtubeTurns = messages.filter(m => m.platform === 'youtube' && m.role === 'user').length;
   const endDate = new Date().toISOString().slice(0, 10);
 
-  // Build conversation cards
   let convNum = 0;
   const conversationsHtml: string[] = [];
 
@@ -195,7 +148,7 @@ function renderHtml(messages: Message[], routingById: Map<string, RoutingEvent>)
       const r = routingById.get(m.message_id);
       return r && r.router_error;
     });
-    // Routing rows too: before US-15 AC52 (2026-11-03) a YouTube fallback or refusal wrote no assistant row, only its match event.
+    // Older YouTube fallbacks and refusals exist only as routing rows.
     const hasFallback = msgs.some(servedFallback) || routing.some(r => r.conversation_id === convId && servedFallback(r));
     const hasRouterSkipped = msgs.some(m => {
       const r = routingById.get(m.message_id);
@@ -217,8 +170,6 @@ function renderHtml(messages: Message[], routingById: Map<string, RoutingEvent>)
         const errorHtml = route.router_error
           ? `<span class="router-error">⚠ ${escapeHtml(route.router_error)}</span>`
           : '';
-        // Classifier badge appears alongside router info when the classifier ran.
-        // SKIP/ROUTE classes color-code: SKIP = orange (router was bypassed), ROUTE = blue (router fired).
         let classifierHtml = '';
         if (route.classification) {
           const skipped = route.router_skipped === true;
@@ -241,8 +192,6 @@ function renderHtml(messages: Message[], routingById: Map<string, RoutingEvent>)
         : isFallback ? `<span class="fallback-badge" title="Main LLM failed, returned empty or declined — this is the substituted line${msg.platform === 'youtube' ? ', never posted on YouTube' : ''}">${badge}</span>`
         : `<span class="fallback-badge" title="Never posted on YouTube">${escapeHtml(badge)}</span>`;
 
-      // Surface the captured cause so the reason is visible in the audit email
-      // without cross-referencing Sentry.
       const fallbackCauseLine = isFallback && (msg.failure_mode || msg.error_detail)
         ? `<div class="fallback-cause muted">⚠ ${escapeHtml(msg.failure_mode ?? 'unknown')}${msg.error_detail ? `: ${escapeHtml(msg.error_detail)}` : ''}</div>`
         : '';
@@ -353,9 +302,6 @@ function renderHtml(messages: Message[], routingById: Map<string, RoutingEvent>)
 </html>`;
 }
 
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
 
 console.log(`\nChat Audit Pull`);
 if (fromExisting) {
@@ -382,22 +328,19 @@ if (fromExisting) {
   [messages, routing] = await Promise.all([pullMessages(), pullRouting()]);
   console.log(`  ${messages.length} messages, ${routing.length} routing events`);
 
-  // Write raw JSON (only on fresh pulls — --from-existing keeps the source untouched)
   fs.writeFileSync(path.join(outputDir, 'messages.json'), JSON.stringify(messages, null, 2));
   fs.writeFileSync(path.join(outputDir, 'routing.json'), JSON.stringify(routing, null, 2));
   console.log('\nWrote messages.json and routing.json');
 }
 
-// The widget's turns exist only as routing rows — surface them beside the stored ones.
+// The widget's turns exist only as routing rows.
 messages = [...messages, ...routingOnlyTurns(routing)].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
 const routingById = new Map(routing.map(r => [routingKey(r), r]));
 
-// Render conversations (MD output — preserved exactly as before)
 const md = renderConversations(messages, routingById);
 fs.writeFileSync(path.join(outputDir, 'conversations.md'), md);
 console.log('Wrote conversations.md');
 
-// Render interactive HTML (skippable via --no-html)
 if (!skipHtml) {
   const html = renderHtml(messages, routingById);
   fs.writeFileSync(path.join(outputDir, 'conversations.html'), html);

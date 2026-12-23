@@ -1,10 +1,7 @@
 import XCTest
 
-/// US-52 AC6c on screen: the keyboard goes down after Send and when the conversation is
-/// dragged down, so the tab bar is back (Brad 2026-10-28, "the keyboard never goes away").
-/// Needs the simulator's software keyboard: with "Connect Hardware Keyboard" on, none
-/// shows and the test fails at its first check rather than passing on nothing.
-/// Sending reaches the real chat server; the checks hold whatever it answers.
+/// Turn off “Connect Hardware Keyboard” so the simulator shows the software keyboard.
+/// Sending reaches the real chat server.
 final class ChatKeyboardUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -32,16 +29,14 @@ final class ChatKeyboardUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5),
                       "the software keyboard shows (turn off Connect Hardware Keyboard)")
         field.typeText(text)
-        // The keyboard can report a frame below the screen for a moment after typing:
-        // wait until it sits on screen, so the checks below test a keyboard that is there.
+        // The keyboard can report a frame below the screen for a moment after typing.
         let onScreen = NSPredicate { _, _ in
             let keyboard = app.keyboards.firstMatch.frame
             return keyboard.minY < app.frame.maxY - 100 && keyboard.maxY <= app.frame.maxY + 1
         }
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: onScreen, object: nil)], timeout: 10), .completed,
                        "the keyboard is on screen: \(app.keyboards.firstMatch.frame)")
-        // isHittable ignores the keyboard's window, so the check is a tap: where My health
-        // was, the keyboard takes it.
+        // isHittable ignores the keyboard's window, so check with a tap.
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: myHealth.midX, dy: myHealth.midY)).tap()
         XCTAssertFalse(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 2), "the keyboard covers the tab bar: My health did not open")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard is still up")
@@ -72,7 +67,6 @@ final class ChatKeyboardUITests: XCTestCase {
         let (app, field) = openChat()
         type("Still typing", into: field, of: app)
         let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-        // Interactive dismissal: the finger drags down into the keyboard, as on a phone.
         let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9))
         top.press(forDuration: 0.05, thenDragTo: lower)
         assertKeyboardDownAndTabsBack(app)

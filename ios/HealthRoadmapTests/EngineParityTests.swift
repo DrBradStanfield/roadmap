@@ -1,20 +1,12 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC1: the app's engine gives what the engine's source gives in Node,
-/// byte for byte: the plan (or the refusal), and the layout. One golden per
-/// record per zone, from ios/scripts/build-engine.mjs; the records are in
-/// ios/engine/fixtures.mjs (urgent via a correction, a minor, an excluded value,
-/// no height). The pinned instant is a different calendar day in UTC and Auckland.
-///
-/// The time zone must be set when the test process starts: JavaScriptCore reads it
-/// once, so changing it mid-run (setenv) does not reach the engine. `ios/scripts/test.sh`
-/// runs the suite once per zone with `TEST_RUNNER_TZ`, and fails if this test skips.
+/// Set the time zone when the test process starts. JavaScriptCore reads it once.
 final class EngineParityTests: XCTestCase {
-    /// Equals PINNED_NOW and PINNED_DEVICE in ios/scripts/build-engine.mjs.
+    /// Match PINNED_NOW and PINNED_DEVICE in ios/scripts/build-engine.mjs.
+    /// The pinned instant falls on different days in UTC and Auckland.
     private static let pinnedNow = "2026-10-21T12:30:00.000Z"
     private static let pinnedDevice = "ios-parity"
-    /// The golden suffix for the zone the process runs in.
     private static let zoneSuffixes = ["UTC": "utc", "GMT": "utc", "Pacific/Auckland": "auckland"]
 
     private struct Golden: Decodable {
@@ -52,8 +44,6 @@ final class EngineParityTests: XCTestCase {
         }
     }
 
-    /// US-25 AC2's limits (ios/architecture.md D2). On a simulator this is a
-    /// sanity bound only; the real number comes from a phone.
     func testEngineLoadsAndPlansWithinLimits() throws {
         let fixtures = Bundle(for: Self.self)
         let record = try String(contentsOf: XCTUnwrap(fixtures.url(forResource: "sample.record", withExtension: "json")), encoding: .utf8)

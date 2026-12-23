@@ -1,8 +1,4 @@
-// US-71 AC9: tools/mac-slot.sh, a machine-wide counted queue for Codex reviews and heavy test runs. Each test
-// gets its own slot directory (MAC_SLOT_HOME) and a fake load reader (MAC_SLOT_LOAD_CMD reads $FAKE/loads, one
-// line per call, staying on the last), so nothing depends on the real load. Holders wait on a release file, not
-// a fixed sleep, so a busy Mac cannot end them early. macOS only (lockf): CI runs Linux, so these run locally:
-//   npx vitest run tools/mac-slot.test.ts
+// macOS only (lockf).
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +13,7 @@ echo "$l"
 `;
 
 let dir: string, fake: string, home: string;
-// Every background child is spawned detached, so it leads its own process group; afterEach ends the groups.
+// Each tracked child must lead its own process group for afterEach.
 const kids: { p: ChildProcess; done: Promise<number> }[] = [];
 const track = (p: ChildProcess) => {
   const done = new Promise<number>((r) => p.on('exit', (c) => r(c ?? -1)));
@@ -25,24 +21,19 @@ const track = (p: ChildProcess) => {
   return done;
 };
 const setLoads = (...l: string[]) => writeFileSync(join(fake, 'loads'), `${l.join('\n')}\n`);
-// A minimal environment: nothing of the caller's (no MAC_SLOT_*, no CI, no node_modules/.bin on PATH) reaches
-// the script, which needs only the system tools (lockf, perl, awk, sed, pgrep, ps, sysctl, /usr/bin/time).
-// Children run detached, so a Ctrl-C of vitest does not reach them: the load wait defaults to 60 s, not the
-// script's 10 min, so a waiter orphaned before afterEach ends soon. Tests that need a bound set their own.
+// Ctrl-C in vitest does not reach detached children. Bound the wait for orphaned children.
 const SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
 const env = (extra: Record<string, string> = {}): Record<string, string> => ({
   PATH: SYSTEM_PATH, HOME: process.env.HOME ?? '', TMPDIR: tmpdir(),
   FAKE: fake, MAC_SLOT_HOME: home, MAC_SLOT_LOAD_CMD: join(fake, 'load'), MAC_SLOT_POLL_SECONDS: '1',
   MAC_SLOT_LOAD_WAIT_SECONDS: '60', MAC_SLOT_CODEX_MAX: '2', MAC_SLOT_TESTS_MAX: '3', ...extra,
 });
-// A holder that runs until its release file appears, then exits with `code`. It also gives up (exit 99) when its
-// folder goes or after 120 s, so one orphaned by a hard vitest kill cannot loop forever.
+// A holder orphaned by a hard vitest kill must not loop forever.
 const hold = (name: string, code = 0) =>
   ['sh', '-c', `echo started >> "${fake}/${name}.log"; while [ ! -f "${fake}/${name}.go" ]; do
     [ -d "${fake}" ] && [ $((n += 1)) -le 1200 ] || exit 99; sleep 0.1; done; exit ${code}`];
 const release = (name: string) => writeFileSync(join(fake, `${name}.go`), '');
 const started = (name: string) => existsSync(join(fake, `${name}.log`));
-// A waiter's queue marker: waiting.<kind>.<stamp>.<pid> (or the older waiting.<kind>.<pid>).
 const marker = (pid?: number) => readdirSync(home).filter((f) => new RegExp(`^waiting\\.codex\\.(.*\\.)?${pid}$`).test(f));
 
 function bg(kind: string, cmd: string[], extra: Record<string, string> = {}) {
@@ -52,8 +43,6 @@ function bg(kind: string, cmd: string[], extra: Record<string, string> = {}) {
   const done = track(p);
   return { p, done, err: () => err };
 }
-/** How long "at once" or "promptly" may take (lead TA-3). Each takes well under a second (0.2 s polls), but a loaded
- *  machine can stall a process for seconds; the faults these tests catch wait out a 30 s sleep or never end. */
 const PROMPT_MS = 10_000;
 async function until(f: () => boolean, ms = 15000) {
   const end = Date.now() + ms;
@@ -71,13 +60,11 @@ beforeEach(() => {
   writeFileSync(join(fake, 'load'), LOAD, { mode: 0o755 });
   setLoads('1.00');
 });
-const signal = (pid: number, sig: NodeJS.Signals) => { try { process.kill(pid, sig); } catch { /* gone */ } };
+const signal = (pid: number, sig: NodeJS.Signals) => { try { process.kill(pid, sig); } catch { } };
 const pidAlive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const exited = (p: ChildProcess) => p.exitCode !== null || p.signalCode !== null;
 const groupAlive = (g: number) => spawnSync('pgrep', ['-g', String(g)], { encoding: 'utf8' }).stdout.trim() !== '';
-// Ends every tracked child's group (grandchildren too: a chain's runs, /usr/bin/time's shell, a load-wait sleep):
-// TERM, then KILL to what is left after 1.5 s; it waits for them, and only then removes the folder. A group whose leader exited is signalled only
-// while no process has the leader's pid, so a reused pid is never hit.
+// After the leader exits, signal the group only while no process has reused its pid.
 afterEach(async () => {
   for (const f of ['a', 'b', 'c', 'd', 'x']) writeFileSync(join(fake, `${f}.go`), '');
   const found = kids.splice(0);
@@ -148,7 +135,6 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
   });
 
   it("a status probe's instant lock does not send a caller past the free slot (retried once)", () => {
-    // Fd 8 locks slot 1 the way status probes it; the caller starts with fd 8 closed, and 0.05 s later the lock goes.
     mkdirSync(home, { recursive: true });
     const s = spawnSync('sh', ['-c', `( exec 8>>"${home}/codex.1"; lockf -s -t 0 8
       sh "${SCRIPT}" codex -- true 8>&- 2>"${fake}/err" & sleep 0.05; exec 8>&-; wait )`],
@@ -179,7 +165,6 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     expect(refused).toHaveLength(1);
     expect(refused[0]).toMatch(/the 1-minute load 12\.00 is still 8 or more after 2s; not starting sh -c touch \S+\. Try again when the Mac is quieter$/);
     expect(r.err()).not.toMatch(/starting codex slot/);
-    // The slot is free at once: the next caller (load now low) starts without waiting for a slot.
     setLoads('1.00');
     const n = spawnSync('sh', [SCRIPT, 'codex', '--', 'true'], { env: env(extra), encoding: 'utf8', timeout: 5000 });
     expect(n.status).toBe(0);
@@ -195,8 +180,6 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     expect(r.err()).not.toMatch(/could not read the load|starting tests slot/);
   });
 
-  // Lead T16: only a well-formed number (digits, optionally a dot and digits) is a load; "." read as 0 and
-  // "1.2.3" as 1.2 used to start a run after a high reading.
   for (const bad of ['.', '1.2.3']) {
     it(`a malformed load "${bad}" after a high one keeps waiting and refuses at the bound (lead T16)`, async () => {
       setLoads('12.00', bad);
@@ -270,12 +253,8 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     expect(started('b')).toBe(false);
   });
 
-  // A queued waiter must not spin: macOS lockf in its fd form burns a full core while it blocks, so the slot wait
-  // tries an instant lockf every 0.2 s. CPU over a 3 s wait = the live children's time from ps just before TERM
-  // (a blocked lockf) plus /usr/bin/time's count after TERM (the shell and every child it reaped). A live child
-  // the shell then reaps is counted twice, so the sum is an upper bound: the spinning script read 6.06 s, about
-  // 3 s of it the one lockf. An exec drops a process's child counts on macOS, so the waiter is ended by TERM,
-  // never by starting its command.
+  // macOS lockf in its fd form burns a full core while it blocks.
+  // An exec drops child counts on macOS. End the waiter with TERM.
   it('a slot waiter uses almost no CPU while it waits', async () => {
     const extra = { MAC_SLOT_POLL_SECONDS: '30', MAC_SLOT_CODEX_MAX: '1' };
     bg('codex', hold('a'), extra);
@@ -294,6 +273,7 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     process.kill(Number(sh), 'SIGTERM');
     expect(await done).toBe(143);
     const cpu = (k: string) => Number(new RegExp(`^${k} +([0-9.]+)$`, 'm').exec(err)?.[1]);
+    // A live child the shell then reaps is counted twice, so the sum is an upper bound.
     const total = liveCpu + cpu('user') + cpu('sys');
     expect(Number.isNaN(total)).toBe(false);
     expect(total).toBeLessThan(0.3);
@@ -314,9 +294,6 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     expect(started('b')).toBe(false);
   });
 
-  // R1 (PR 1427 review): a caller that reruns straight after its own run scans within milliseconds of the slot
-  // freeing. Waiters queue by marker and a newcomer defers to a live one, so the chain cannot starve them; the old
-  // blocking lockf likewise handed a freed slot to a blocked waiter at once.
   const chain = (runs: number) => ['sh', '-c', `i=1; while [ $i -le ${runs} ]; do sh "${SCRIPT}" codex -- sh -c "echo C$i >> '${fake}/order'; sleep 0.5"; i=$((i + 1)); done`];
   const queued = (name: string) => ['sh', '-c', `echo ${name} >> "${fake}/order"; sleep 0.3`];
   const order = () => (existsSync(join(fake, 'order')) ? readFileSync(join(fake, 'order'), 'utf8').trim().split('\n') : []);
@@ -348,8 +325,6 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     expect(o.indexOf('W2')).toBeLessThan(o.indexOf('C6'));
   }, 30000);
 
-  // R2: a waiter tries every slot on each retry, so a slot freeing while another stays held is taken within ~0.2 s.
-  // The slot released is the one the old code's waiter did not watch (pid mod N + 1), so the pin is deterministic.
   it('with 2 slots, a waiter takes a freed slot promptly while the other stays held', async () => {
     const extra = { MAC_SLOT_POLL_SECONDS: '30', MAC_SLOT_CODEX_MAX: '2' };
     bg('codex', hold('a'), extra);
@@ -359,15 +334,13 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     const w = bg('codex', hold('c'), extra);
     await until(() => /waiting for a codex slot/.test(w.err()));
     const watched = ((w.p.pid ?? 0) % 2) + 1;
-    release(watched === 1 ? 'b' : 'a'); // a holds slot 1, b slot 2
+    release(watched === 1 ? 'b' : 'a');
     const t = Date.now();
     await until(() => started('c'), PROMPT_MS);
     expect(Date.now() - t).toBeLessThan(PROMPT_MS);
   }, 20000);
 
-  // Lead T17: under a decimal-comma locale sysctl prints "6,44", which read as unreadable and failed open. This
-  // runs the real sysctl path (no injected reader) under de_DE with a cap of 0, so a read load always waits and a
-  // 0-second bound refuses; a fake sysctl would only test our guess of its locale behaviour.
+  // Under a decimal-comma locale sysctl prints "6,44".
   const commaLocale = process.platform === 'darwin'
     && /,/.test(spawnSync('sysctl', ['-n', 'vm.loadavg'], { env: { ...process.env, LC_ALL: 'de_DE.UTF-8' }, encoding: 'utf8' }).stdout ?? '');
   it.skipIf(!commaLocale)('reads the real load under a decimal-comma locale (lead T17)', async () => {
@@ -379,9 +352,8 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     expect(r.err()).not.toMatch(/could not read the load/);
   });
 
-  // R4 (PR 1427 review): a marker is live only while its waiter holds the kernel lock on it (fd 7). A pid can be
-  // reused, and a marker left by a SIGKILL or a reboot names one; on 220c9803c ahead() judged by `kill -0`, so a
-  // stale marker naming any live pid queued every caller of that kind behind it, with no limit.
+  // A marker left by SIGKILL or a reboot can name a reused pid.
+  // Only the kernel lock shows the waiter is live.
   const sleeper = () => { const s = spawn('sleep', ['60'], { detached: true }); track(s); return s.pid ?? 0; };
   const waiting = (kind: string) => (existsSync(home) ? readdirSync(home).filter((f) => f.startsWith(`waiting.${kind}.`)) : []);
   it('a stale marker naming a live unrelated pid does not hold up a caller (R4)', () => {
@@ -438,8 +410,6 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     expect(fds).not.toContain('7');
   });
 
-  // R5: a caller writes and locks its marker before its first scan, so arrival order is start order. On 220c9803c
-  // the marker came only after a failed `scan retry` (0.6 s with three slots held), and a later caller could slip in.
   it('a caller holds its marker before its first scan ends (R5)', async () => {
     for (const n of ['a', 'b', 'c']) bg('tests', hold(n));
     await until(() => started('a') && started('b') && started('c'));
@@ -474,8 +444,6 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     expect(r.err()).not.toMatch(/waiting/);
   });
 
-  // Isolation from real slot runs on this Mac (US-71 AC11). Agents run these tests under a real `tests` slot,
-  // with their own MAC_SLOT_* and PATH exported.
   it("a caller's MAC_SLOT_* and PATH change nothing, and a decoy MAC_SLOT_HOME stays empty", () => {
     const decoy = join(dir, 'decoy');
     mkdirSync(decoy);
@@ -495,8 +463,7 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     }
   });
 
-  // Under a real `tests` slot only the process mac-slot execs (npx, or vitest when run directly) holds fd 9 on
-  // the slot file; Node's spawn on macOS passes a child only its stdio (checked 2026-11-13 with lsof up the tree).
+  // Node's spawn on macOS passes a child only its stdio by default.
   it('a child a test spawns holds no fd 9 and no descriptor into the real slot folder', async () => {
     const r = bg('tests', ['true']);
     expect(await r.done).toBe(0);
@@ -510,11 +477,8 @@ describe.skipIf(process.platform !== 'darwin')('US-71 AC9 mac-slot.sh (macOS: lo
     expect(out).not.toContain('health-roadmap-slots');
   });
 
-  // Modelled on T22 in ios/scripts/sim-run.test.ts: the first test leaves a grandchild that names its folder
-  // (a shell the command forked, outside afterEach's direct children), then fails; the second checks, after
-  // afterEach, that nothing names that folder. vitest flips the first result after afterEach, so the check
-  // lives in the next test. The grandchild stops by itself after about 30 s (never by its folder, which the old
-  // afterEach removed, so the pin would pass vacuously), so a regression this catches leaves no endless process.
+  // Vitest flips the first result after afterEach, so the check lives in the next test.
+  // The grandchild must outlive folder removal or the check passes vacuously.
   describe('a test that fails mid-run leaves nothing behind', () => {
     const left = { dir: '', ready: false };
     const named = () => spawnSync('ps', ['-axo', 'command='], { encoding: 'utf8' }).stdout

@@ -1,19 +1,14 @@
-// Agent channel file checks (US-63 AC18): which attachments `fetch` may save, and whether the downloaded bytes
-// are what the extension says. The file's bytes are the authority: the signature must match the extension, and
-// an image's width and height come from its own header (PNG IHDR, GIF, JPEG SOF, WebP VP8/VP8L/VP8X). Discord's
-// declared content_type, width and height are checked when present and may not contradict the bytes; their
-// absence never refuses. Each function returns the reason to refuse, or null. Imported by agent-channel-files.mjs.
+// The file's bytes are the authority. Discord may omit content type and dimensions.
+// If present, the type must match the extension and dimensions must fit the image header.
 
 const MB = 1024 * 1024;
 const MAX_SIDE = 8192;
 const TEXT = new Set(['md', 'txt', 'csv', 'json']);
-/** Image extension → its format, as the signature and the declared content type name it. */
 const IMAGES = { png: 'png', jpg: 'jpeg', jpeg: 'jpeg', gif: 'gif', webp: 'webp' };
 
-/** The download cap for an allowed extension, in bytes: 2 MB for text, 8 MB for an image; null if refused. */
+// Download cap in bytes, or null if refused.
 export const capOf = (ext) => (TEXT.has(ext) ? 2 * MB : Object.hasOwn(IMAGES, ext) ? 8 * MB : null);
 
-/** Why an extension is refused before anything is downloaded, or null. */
 export function extensionProblem(ext) {
   if (ext === 'heic' || ext === 'heif') return '.heic and .heif images are not downloaded: ask for it to be resent as PNG or JPEG (iPhone screenshots are PNG)';
   if (capOf(ext) === null) return 'only .md, .txt, .csv and .json text and .png, .jpg, .jpeg, .gif and .webp images are downloaded';
@@ -23,7 +18,6 @@ export function extensionProblem(ext) {
 const declaredSide = (v) => (v === undefined || v === null ? null : v);
 const mediaType = (t) => String(t).split(';')[0].trim().toLowerCase();
 
-/** Why Discord's declared metadata refuses the attachment before any download, or null. Absent fields pass. */
 export function declaredProblem(ext, att) {
   if (att.content_type !== undefined && att.content_type !== null) {
     const type = mediaType(att.content_type);
@@ -36,7 +30,6 @@ export function declaredProblem(ext, att) {
   return null;
 }
 
-/** The format the signature names, or null. */
 function formatOf(b) {
   if (b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpeg';
@@ -45,7 +38,7 @@ function formatOf(b) {
   return null;
 }
 
-/** JPEG: walk the markers to the first start-of-frame (C0-CF, not the DHT C4, JPG C8 or DAC CC). */
+// JPEG SOF markers are C0-CF, excluding DHT (C4), JPG (C8) and DAC (CC).
 function jpegSize(b) {
   let i = 2;
   while (i + 4 <= b.length) {
@@ -53,7 +46,7 @@ function jpegSize(b) {
     const m = b[i + 1];
     if (m === 0xff) { i += 1; continue; }
     if (m === 0x01 || (m >= 0xd0 && m <= 0xd8)) { i += 2; continue; }
-    if (m === 0xd9 || m === 0xda) return null; // the image or its scan began before any frame header
+    if (m === 0xd9 || m === 0xda) return null; // EOI or scan start before any frame header
     const len = b.readUInt16BE(i + 2);
     if (len < 2) return null;
     if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
@@ -64,7 +57,7 @@ function jpegSize(b) {
   return null;
 }
 
-/** WebP: the first chunk is VP8 (lossy), VP8L (lossless) or VP8X (extended). */
+// The first WebP chunk is VP8 (lossy), VP8L (lossless) or VP8X (extended).
 function webpSize(b) {
   const chunk = b.toString('latin1', 12, 16);
   if (chunk === 'VP8 ' && b.length >= 30 && b[23] === 0x9d && b[24] === 0x01 && b[25] === 0x2a) {
@@ -78,15 +71,14 @@ function webpSize(b) {
   return null;
 }
 
-/** [width, height] from the header of a file whose signature is `format`, or null when it cannot be read. */
+// Returns [width, height] in pixels. The signature must already match the format.
 function sizeOf(format, b) {
-  // PNG: the signature, then an IHDR chunk of exactly 13 bytes, all present (8 + 8 + 13).
+  // PNG: 8-byte signature, 8-byte chunk header, and 13-byte IHDR.
   if (format === 'png') return b.length >= 29 && b.readUInt32BE(8) === 13 && b.toString('latin1', 12, 16) === 'IHDR' ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null;
   if (format === 'gif') return b.length >= 10 ? [b.readUInt16LE(6), b.readUInt16LE(8)] : null;
   return format === 'jpeg' ? jpegSize(b) : webpSize(b);
 }
 
-/** Why the downloaded bytes refuse the attachment, or null: the bytes are the authority. */
 export function bytesProblem(ext, bytes, att) {
   if (TEXT.has(ext)) {
     if (bytes.includes(0)) return 'the text file holds a NUL byte; not saved';

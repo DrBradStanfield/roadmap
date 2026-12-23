@@ -3,13 +3,6 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-72 AC10, the PR 1218 review round (Fable's rulings 2026-11-11): what races an erase.
-/// R1: no HealthKit read or write proceeds unless the connection generation it started under is
-/// still current, the live cards and pages included. R2: a save in flight is drained, within a
-/// bound, before the Health delete. R3: the written-ids list is the delete still owed. F4: a
-/// Connect meeting a pending erase disconnects first. F5: the record's source is the provider
-/// and the account. F7: the remote delete asks only for this app's samples.
-/// HealthKit is faked (FakeHealthStore, FakeLiveStore); Dropbox is CloudSyncTests' stub.
 @MainActor
 final class AppleHealthEraseRaceTests: XCTestCase {
     private var folder: URL!
@@ -47,8 +40,7 @@ final class AppleHealthEraseRaceTests: XCTestCase {
 
     private var memory: HealthSyncMemory { HealthSyncMemory(defaults: defaults) }
 
-    /// The app's parts as AppParts makes them; `cloud`: Dropbox is connected (not yet opened),
-    /// as `account` when given.
+    // `cloud` means Dropbox is connected but not yet open.
     private func app(cloud: Bool, account: String? = nil, live: LiveHealth? = nil) throws -> App {
         if cloud { try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider")) }
         if let account { try Data(account.utf8).write(to: folder.appending(path: "sync-account")) }
@@ -61,7 +53,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         return App(store: store, sync: sync, eraser: eraser, health: appleHealth)
     }
 
-    /// The live cards on a filled fake, read in UTC.
     private func liveHealth() -> (LiveHealth, FakeLiveStore) {
         let store = FakeLiveStore(due: false)
         store.fill(now: .now)
@@ -74,7 +65,7 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         return calendar
     }()
 
-    /// Measured 2026-10-15, before any erase these tests make.
+    // Measured before any erase these tests make.
     private static let morning = HealthSample(
         id: UUID(uuidString: "00000000-0000-0000-0000-0000000000a1")!, metric: "weight", value: 80,
         at: Date(timeIntervalSince1970: 1_792_000_000), timeZone: TimeZone(identifier: "Pacific/Auckland")!)
@@ -91,14 +82,12 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         (record["meta"] as? [String: Any])?["eraseEpoch"] as? Int
     }
 
-    /// An empty record from the web, as the cloud holds it, at `epoch`.
     private func webRecord(epoch: Int = 0) throws -> [String: Any] {
         let json = try HealthEngine().blocking { try $0.newRecord(now: .now, deviceId: "web", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
         let record = object(json)
         return epoch == 0 ? record : erased(record, to: epoch)
     }
 
-    /// Another device's erase of `record`: a higher epoch, its time, a later clock, the rows it erased listed.
     private func erased(_ record: [String: Any], to epoch: Int) -> [String: Any] {
         var copy = record
         var meta = record["meta"] as? [String: Any] ?? [:]
@@ -124,8 +113,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         try? await Task.sleep(for: .milliseconds(300))
     }
 
-    /// Dropbox open with Health connected, a typed weight written to Health and gone up.
-    /// Returns the sync ids written.
     private func connectedInTheCloud(live: LiveHealth? = nil) async throws -> (App, [String]) {
         dropbox.put(try webRecord())
         let app = try app(cloud: true, live: live)
@@ -137,14 +124,12 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         return (app, health.saved.map(\.syncId).sorted())
     }
 
-    /// Another device's erase, taken in: Apple Health disconnects.
     private func remoteErase(_ app: App) async {
         dropbox.put(erased(dropbox.record, to: 1))
         await app.sync.syncNow()
         await until("the remote erase disconnects Apple Health") { !app.health.connected }
     }
 
-    /// The read threw `CancellationError`: the gate refused it.
     private func refused<T>(_ read: () async throws -> T) async -> Bool {
         do {
             _ = try await read()
@@ -154,13 +139,11 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         }
     }
 
-    // MARK: R1, the connection generation
 
     func testARemoteEraseDuringAHeldLiveRefreshLandsNothing_US72_AC10_R1() async throws {
         let (live, liveStore) = liveHealth()
         let (app, _) = try await connectedInTheCloud(live: live)
         XCTAssertFalse(live.cards.isEmpty)
-        // The erase forgets the cards (edge 3); a read that landed after it would draw them again.
         liveStore.delay = .milliseconds(500)
         let latest = liveStore.latestCalls
         let held = Task { await live.refresh(force: true) }
@@ -196,9 +179,7 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertNil(kept, "nothing kept")
     }
 
-    /// SleepPage's reads, the first nights and the kept history, under a ticket a remote erase
-    /// overtakes mid-read: refused after the read returns, and nothing kept. A SwiftUI page's
-    /// body cannot run in a unit test; these are the calls its `load` makes, on the gate it takes.
+    // SwiftUI page bodies cannot run in a unit test; these mirror SleepPage.load's calls.
     func testSleepPageReadsStopWhenAnEraseDisconnectsMidRead_US72_AC10_R1() async throws {
         let (live, liveStore) = liveHealth()
         let (app, _) = try await connectedInTheCloud(live: live)
@@ -219,7 +200,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertFalse(live.holds(ticket))
     }
 
-    // MARK: R2, a save across an erase
 
     func testASaveHeldAcrossAnEraseIsDeletedAfterItLands_US72_AC10_R2() async throws {
         let app = try app(cloud: false)
@@ -246,8 +226,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertFalse(memory.connected)
     }
 
-    /// A HealthKit call that hangs: the erase waits no longer than the bound, and the sample the
-    /// call saves later is deleted on the next return to the foreground.
     func testAHungSaveNeverHoldsTheEraseAndIsDeletedOnTheNextForeground_US72_AC10_R2() async throws {
         let app = try app(cloud: false)
         await app.health.connect()
@@ -277,7 +255,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertFalse(memory.connected, "the save did not reconnect anything")
     }
 
-    // MARK: R3, the written-ids list is the delete owed
 
     func testALockedDeleteIsRetriedOnUnlock_US72_AC10_R3() async throws {
         let (app, written) = try await connectedInTheCloud()
@@ -296,9 +273,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "appleHealth.owed"))
     }
 
-    /// Write access turned off: every delete fails. It is tried once per foreground or unlock,
-    /// never in a loop, and the list stays. A local erase then tries, though Health was not
-    /// connected as it began; refused again, the ids stay owed and the erase says so (A1).
     func testARefusedDeleteStaysOwedAndIsNotRetriedInALoop_US72_AC10_R3() async throws {
         let (app, written) = try await connectedInTheCloud()
         health.deleteRefusal = CocoaError(.fileWriteNoPermission)
@@ -322,11 +296,7 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertTrue(memory.owed.ids.isEmpty, "the next foreground deletes them")
     }
 
-    // MARK: F4, a Connect meeting a pending erase
 
-    /// Still connected (Connect is offered after a failed refresh) and the record erased since
-    /// the last pass: Connect disconnects first, every anchor reset, then connects again and
-    /// reads everything from the start.
     func testConnectWithAPendingEraseDisconnectsThenConnectsAgain_US72_AC10_F4() async throws {
         memory.connected = true
         memory.eraseSeen = EraseSeen(epoch: 0, source: "phone")
@@ -349,7 +319,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertEqual(rows(object(app.store.recordJSON), source: "apple_health").count, 1)
     }
 
-    // MARK: F5, the record's source
 
     func testAnotherAccountOnTheSameProviderIsANewSource_US72_AC10_F5() async throws {
         dropbox.put(try webRecord(epoch: 2))
@@ -368,12 +337,8 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertEqual(memory.eraseSeen, EraseSeen(epoch: 2, source: "dropbox:dbid:B"))
     }
 
-    /// Review R1 of the Source union (US-72 AC10: the first open of a newly connected cloud never
-    /// disconnects Apple Health). A switch links the new account while the old cloud's record is
-    /// still shown; a pass then must not adopt the new account with the old record's eraseEpoch,
-    /// or the new cloud's own record (a higher epoch) reads as an erase. Composed at the store:
-    /// the test suite has no Google Drive stub, so the link and the two records are set directly,
-    /// in the order the switch lands them.
+    // Never adopt the new account with the old record's eraseEpoch.
+    // The new cloud's higher epoch would read as an erase.
     func testANewAccountLinkedOverTheOldCloudsRecordDoesNotDisconnect_US72_AC10() async throws {
         let app = try app(cloud: false)
         await app.health.connect()
@@ -384,7 +349,7 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         await app.health.refresh()
         XCTAssertEqual(memory.eraseSeen, EraseSeen(epoch: 0, source: "dropbox:A"))
 
-        app.store.link(.init(account: "googleDrive:B", pending: pending))  // the switch's connect, A's record still shown
+        app.store.link(.init(account: "googleDrive:B", pending: pending))
         await app.health.refresh()
         XCTAssertEqual(memory.eraseSeen, EraseSeen(epoch: 0, source: "dropbox:A"), "no source while the link and the record disagree")
 
@@ -395,10 +360,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertEqual(memory.eraseSeen, EraseSeen(epoch: 1, source: "googleDrive:B"))
     }
 
-    /// Review round 2 of the Source union (US-72 AC10: the first open of a newly connected cloud
-    /// never disconnects Apple Health). The old cloud's same-session re-read lands after the switch
-    /// linked the new account: a pass then adopts nothing, and the new cloud's own record is a new
-    /// source, not an erase. Composed at the store, as above (no Google Drive stub).
     func testASameSessionReReadAfterARelinkDoesNotDisconnect_US72_AC10() async throws {
         let app = try app(cloud: false)
         await app.health.connect()
@@ -412,8 +373,8 @@ final class AppleHealthEraseRaceTests: XCTestCase {
 
         let held = DispatchSemaphore(value: 0)
         app.store.engine.enqueue { _ in held.wait() }
-        let reread = app.store.showCloud(viewA)  // A's own session, queued behind the held engine
-        app.store.link(.init(account: "googleDrive:B", pending: pending))  // the switch's keep
+        let reread = app.store.showCloud(viewA)
+        app.store.link(.init(account: "googleDrive:B", pending: pending))
         held.signal()
         await reread.value
         await app.health.refresh()
@@ -427,11 +388,8 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertEqual(memory.eraseSeen, EraseSeen(epoch: 1, source: "googleDrive:B"))
     }
 
-    // MARK: F7, only this app's samples
 
-    /// The remote delete's predicate: our sync ids AND this app as the source. The fake cannot
-    /// run a HealthKit query, so this pins the predicate the real client sends; no test runs it
-    /// against Health's own store.
+    // The fake cannot run the predicate against Health's store.
     func testTheRemoteDeleteAsksOnlyForThisAppsSamples_US72_AC10_F7() throws {
         let predicate = try XCTUnwrap(HealthKitClient.deletePredicate(syncIds: ["abc"]) as? NSCompoundPredicate)
         XCTAssertEqual(predicate.compoundPredicateType, .and)
@@ -441,13 +399,7 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertEqual(parts[1].predicateFormat, HKQuery.predicateForObjects(from: HKSource.default()).predicateFormat, "and the source is this app")
     }
 
-    // MARK: Round 3: edges 1-3, Codex C-R1 and C-R2, F6
 
-    /// The owed list's two invariants: an id is in at most one of written and owed, and an id
-    /// leaves owed only on its own successful delete at the version snapshotted for it.
-    /// The first is checked on a live pass too, after a Connect whose owed delete failed
-    /// (`testASurvivingRowIsNeverDeletedByAnOwedRetryAfterReconnect_US72_AC10`), and after
-    /// every step of the sequences in `testNoIdIsEverWrittenAndOwedAtOnce_US72_AC10`.
     func testTheOwedListInvariants_US72_AC10() {
         let memory = memory
         func disjoint() -> Bool { memory.owed.ids.keys.allSatisfy { memory.writtenVersion($0) == 0 } }
@@ -471,8 +423,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "appleHealth.owed"))
     }
 
-    /// Edge 1: Connect runs the owed delete first. Locked, it still connects, and the old ids
-    /// stay owed, never taken as written; the next foreground deletes them.
     func testAConnectWhoseOwedDeleteFailsStillConnectsAndKeepsTheOldIdsOwed_US72_AC10_E1() async throws {
         let (app, written) = try await connectedInTheCloud()
         health.deleteFails = true
@@ -493,9 +443,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertTrue(app.health.connected)
     }
 
-    /// Edge 2 (adversary A1): write access to waist turned off before a local erase. The weight
-    /// sample is deleted and its id leaves; the waist sample stays in Health, its id stays owed,
-    /// and the erase says the samples could not all be deleted.
     func testAKindWithWriteAccessOffStaysOwed_US72_AC10_E2() async throws {
         let app = try app(cloud: false)
         await app.health.connect()
@@ -513,8 +460,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertTrue(words.hasSuffix(EraseText.healthNotErased), words)
     }
 
-    /// Edge 3 (adversary A3): a remote erase forgets the live cards and the kept history, as a
-    /// local erase does: nothing from before it stays on screen or on disk.
     func testARemoteEraseForgetsTheCardsAndTheKeptHistory_US72_AC10_E3() async throws {
         let kept = folder.appending(path: "Live/last-readings.json")
         try FileManager.default.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -537,9 +482,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertNil(after, "and the kept history")
     }
 
-    /// Codex C-R1: a correction keeps its sync id. Held past the drain, it lands after the
-    /// delete took that id's sample but before the delete returned: the newer version stays
-    /// owed, and the next foreground deletes it.
     func testACorrectionLandingDuringTheDeleteStaysOwed_US72_AC10_CR1() async throws {
         let app = try app(cloud: false)
         await app.health.connect()
@@ -571,9 +513,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertTrue(memory.owed.ids.isEmpty)
     }
 
-    /// Codex C-R2: an erase disconnects during a live refresh, then Connect asks for a forced
-    /// one while it still runs. The old read lands nothing; the queued one, under the new
-    /// ticket, runs exactly once and draws the cards.
     func testARefreshQueuedAfterAReconnectRunsOnce_US72_AC10_CR2() async throws {
         let (live, liveStore) = liveHealth()
         let app = try app(cloud: false, live: live)
@@ -597,28 +536,22 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertFalse(live.cards.isEmpty, "the queued refresh drew the cards")
     }
 
-    // MARK: Codex round 3: an owed id is never written (Option S)
 
-    /// No id is in both written and owed.
     private var disjoint: Bool {
         let memory = memory
         return memory.owed.ids.keys.allSatisfy { memory.writtenVersion($0) == 0 }
     }
 
-    /// The sync id's samples in Health, by version.
     private func savedVersions(_ syncId: String) -> [Int64] {
         health.saved.filter { $0.syncId == syncId }.map(\.version)
     }
 
-    /// An erase from another device made on the record as it was before K was typed: it lists
-    /// no row of ours, so K's row survives it (merge.ts, US-09 AC23) and keeps its sync id.
+    // The erase lists no row of ours, so K's row survives and keeps its sync id.
     private func remoteEraseSparingTheRow(_ app: App, to epoch: Int = 1) async throws {
         dropbox.put(erased(try webRecord(), to: epoch))
         await app.sync.syncNow()
     }
 
-    /// Connected with K written; a remote erase that spares K's row, whose delete fails; then
-    /// Connect, whose owed delete fails too. Returns K.
     private func reconnectedWithKOwed() async throws -> (App, String) {
         let (app, written) = try await connectedInTheCloud()
         let k = try XCTUnwrap(written.first)
@@ -631,9 +564,8 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         return (app, k)
     }
 
-    /// Codex round 3: a row that survives a remote erase keeps its sync id. Written again after
-    /// Connect while its old sample's delete was still owed, the next owed retry would delete the
-    /// new sample and leave it listed as written, so it was never exported again.
+    // Rewriting an owed id lets a retry delete the new sample while it stays listed as written.
+    // It would never be exported again.
     func testASurvivingRowIsNeverDeletedByAnOwedRetryAfterReconnect_US72_AC10() async throws {
         let (app, k) = try await reconnectedWithKOwed()
 
@@ -652,8 +584,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertEqual(memory.writtenVersion(k), 1)
     }
 
-    /// The same, with the row corrected while its delete is owed: the correction waits, and goes
-    /// to Health at its own version once the delete is paid.
     func testACorrectionOfAnOwedRowIsWrittenOnlyOnceItsDeleteIsPaid_US72_AC10() async throws {
         let (app, k) = try await reconnectedWithKOwed()
         let rowId = try XCTUnwrap(app.store.myData?.vitals.first?.latest?.id)
@@ -670,8 +600,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertTrue(memory.owed.ids.isEmpty)
     }
 
-    /// A pass that runs while the owed delete is in flight (it took the samples but has not
-    /// returned) writes no owed id; the refresh after the delete writes it once.
     func testAPassDuringAnOwedDeleteInFlightWritesNoOwedId_US72_AC10() async throws {
         let (app, k) = try await reconnectedWithKOwed()
         health.deleteFails = false
@@ -695,10 +623,8 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertTrue(memory.owed.ids.isEmpty)
     }
 
-    /// Lead H32 (Codex, PR 1218 re-check): an unlock runs foreground() and the unlock handler
-    /// together, and both find K owed. Before the one claim, each paid it: the first pay's refresh
-    /// wrote K again, then the second pay's slow query deleted that new sample while written still
-    /// listed K, so K never went to Health again. With the claim, the second awaits the first pay.
+    // An unlock can start two retries. The second must await the first or it can delete the new sample
+    // while the id stays listed as written, preventing re-export.
     func testAnUnlockOverlappingAForegroundPaysAnOwedIdOnce_US72_AC10_H32() async throws {
         let (app, k) = try await reconnectedWithKOwed()
         health.deleteFails = false
@@ -709,7 +635,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
             if calls == 1 {
                 for _ in 0..<500 where !released { try? await Task.sleep(for: .milliseconds(10)) }
             } else {
-                // A second pay's query reaches Health only after the first pay's refresh wrote K again.
                 for _ in 0..<500 where health?.saved.contains(where: { $0.syncId == k }) != true {
                     try? await Task.sleep(for: .milliseconds(10))
                 }
@@ -732,14 +657,12 @@ final class AppleHealthEraseRaceTests: XCTestCase {
 
     private enum Step {
         case connect, write
-        /// A remote erase sparing the rows; its delete fails or not.
+        // A remote erase sparing the rows.
         case erase(fails: Bool)
-        /// The next foreground: the owed delete succeeds, or fails.
+        // The next foreground retries the owed delete.
         case pay, failPay
     }
 
-    /// Fable: no id is ever in both written and owed, after any step of any sequence of
-    /// connect, write, erase, pay and failed pay.
     func testNoIdIsEverWrittenAndOwedAtOnce_US72_AC10() async throws {
         let sequences: [[Step]] = [
             [.erase(fails: true), .connect, .write, .failPay, .pay, .write],
@@ -768,7 +691,7 @@ final class AppleHealthEraseRaceTests: XCTestCase {
                     health.deleteFails = fails
                     let wasConnected = app.health.connected
                     epoch += 1
-                    // The session re-reads the cloud at most once per 5 s (record-session.ts:31, US-34).
+                    // The session re-reads the cloud at most once per 5 s.
                     if Date().timeIntervalSince(lastSync) < 5 { try? await Task.sleep(for: .seconds(5.1)) }
                     try await remoteEraseSparingTheRow(app, to: epoch)
                     lastSync = Date()
@@ -788,8 +711,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         }
     }
 
-    /// F6: an erase lands between a pass's last check and its save's turn in the store's line.
-    /// The save is not made, nothing red is shown, and the next pass meets the erase.
     func testAnEraseTakingTheSavesTurnEndsInASilentRetry_US72_AC10_F6() async throws {
         let app = try app(cloud: false)
         await app.health.connect()
@@ -802,7 +723,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         }
         let refresh = Task { await app.health.refresh() }
         await until("the import read its batch") { reached }
-        // The store's line held, the erase queued in it, then the batch's save behind the erase.
         app.store.chain { for _ in 0..<500 where !open { try? await Task.sleep(for: .milliseconds(10)) } }
         let erase = Task { await app.eraser.eraseAll() }
         await settle()
@@ -817,13 +737,8 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertEqual(app.health.status, .notConnected, "no failure shown: the next pass met the erase")
     }
 
-    // MARK: Leads H29, H33, H34 (PR 1218 follow-ups)
-    // HealthKit authorization is not modelled by the simulator: FakeHealthStore's `writable`
-    // stands in for it, and its deleteSamples mirrors HealthKitClient's.
+    // FakeHealthStore's `writable` stands in for HealthKit authorization the simulator does not model.
 
-    /// Lead H29: waist write access off, and the weight sample the app wrote deleted in Health by
-    /// the person. Health finds no sample for the weight's id under a kind it could write: the id
-    /// is paid, not owed, and the erase does not say Health kept samples.
     func testAWritableKindsIdHealthDidNotFindIsPaid_US72_AC10_H29() async throws {
         let app = try app(cloud: false)
         await app.health.connect()
@@ -840,8 +755,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertFalse(words.hasSuffix(EraseText.healthNotErased), words)
     }
 
-    /// Lead H29, re-export: the same id, its row spared by a remote erase, is paid, so Connect
-    /// writes it to Health again (Option S skips an owed id for as long as it stays owed).
     func testAPaidIdNotFoundIsExportedAgain_US72_AC10_H29() async throws {
         let (app, written) = try await connectedInTheCloud()
         let k = try XCTUnwrap(written.first)
@@ -860,8 +773,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertEqual(memory.writtenVersion(k), 1)
     }
 
-    /// Lead H29, the other side: an id of a kind whose write access is off stays owed (its sample
-    /// is still in Health). Once the kind is writable again, it is deleted, then written again.
     func testAnUnwritableKindsIdStaysOwedUntilWritableThenIsExportedAgain_US72_AC10_H29() async throws {
         let (app, _) = try await connectedInTheCloud()
         await XCTAssertSaved(await app.store.apply(.add(metric: "waist", value: 90, day: "2026-10-01")))
@@ -885,9 +796,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertEqual(memory.writtenVersion(waist), 1)
     }
 
-    /// PR 1256 review R1: waist write access is turned off while the delete runs (after weight's
-    /// query began). Health never asked about waist, so the waist id stays owed: write access read
-    /// before the delete must not count it as paid.
     func testAKindRevokedDuringTheDeleteKeepsItsIdOwed_US72_AC10_H29() async throws {
         let app = try app(cloud: false)
         await app.health.connect()
@@ -907,9 +815,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertTrue(words.hasSuffix(EraseText.healthNotErased), words)
     }
 
-    /// PR 1256 review R2: an exported row stops being listed for Health (another device flipped
-    /// it to entered-in-error) before the erase. Its kind is kept while it is written, so with
-    /// waist blocked and its sample deleted in Health by the person, the erase pays it.
     func testAWrittenIdNoLongerListedKeepsItsKind_US72_AC10_H29() async throws {
         let (app, written) = try await connectedInTheCloud()
         let k = try XCTUnwrap(written.first)
@@ -923,7 +828,7 @@ final class AppleHealthEraseRaceTests: XCTestCase {
             if row["metricType"] as? String == "weight" { row["status"] = "entered-in-error" }
             return row
         }
-        // The session re-reads the cloud at most once per 5 s (record-session.ts:31, US-34).
+        // The session re-reads the cloud at most once per 5 s.
         try? await Task.sleep(for: .seconds(5.1))
         dropbox.put(record)
         await app.sync.syncNow()
@@ -940,8 +845,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertFalse(words.hasSuffix(EraseText.healthNotErased), words)
     }
 
-    /// PR 1256 review R3: an owed id whose kind is not known (written before kinds were kept),
-    /// not found while one kind is unwritable, may be that kind's: it stays owed.
     func testAnOwedIdOfUnknownKindStaysOwedWhileAKindIsBlocked_US72_AC10_H29() async throws {
         let app = try app(cloud: false)
         health.writable.remove(.waist)
@@ -954,8 +857,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertEqual(memory.owed.ids, ["written-by-build-10": 1], "it may be a waist sample still in Health")
     }
 
-    /// Lead H33: K's owed delete is in flight (its snapshot holds K alone) when a remote erase
-    /// owes L. The erase waits that pay out, then pays L itself, with no other trigger.
     func testARemoteEraseDuringAPayInFlightPaysWhatItOwed_US72_AC10_H33() async throws {
         let (app, k) = try await reconnectedWithKOwed()
         await XCTAssertSaved(await app.store.apply(.add(metric: "waist", value: 90, day: "2026-10-01")))
@@ -971,7 +872,7 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         }
         let foreground = Task { await app.health.foreground() }
         await until("K's delete is in flight") { held }
-        // The session re-reads the cloud at most once per 5 s (record-session.ts:31, US-34).
+        // The session re-reads the cloud at most once per 5 s.
         try? await Task.sleep(for: .seconds(5.1))
         try await remoteEraseSparingTheRow(app, to: 2)
         await until("the erase owes L") { memory.owed.ids[l] != nil }
@@ -984,8 +885,6 @@ final class AppleHealthEraseRaceTests: XCTestCase {
         XCTAssertTrue(savedVersions(l).isEmpty, "L's sample left Health")
     }
 
-    /// Lead H34: a correction of a written id hangs in HealthKit. A local erase drains once: the
-    /// Health delete begins within one `drainBound`, not two.
     func testALocalEraseBeginsTheHealthDeleteWithinOneDrain_US72_AC10_H34() async throws {
         let app = try app(cloud: false)
         await app.health.connect()

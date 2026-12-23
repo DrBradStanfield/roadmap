@@ -1,11 +1,7 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC43: what a drawing's answer carries beyond the scene, as the app uses it: the accessible names and which
-/// steps go with the play. An engine before AC43 leaves each out, and the app takes the neutral path (US-25 AC74): no
-/// words of its own and no step marked.
 final class LibraryFigureAnswerTests: XCTestCase {
-    /// An answer as the door gives it, with one plain box and `extra` fields.
     private func art(_ extra: [String: Any] = [:]) throws -> SceneArt? {
         let ink = ["light": "#000000", "dark": "#000000", "strongLight": "#000000", "strongDark": "#000000"]
         let scene: [String: Any] = ["version": 1, "aspect": 1.6, "duration": 1, "segmentEnds": [0.3, 0.72, 1], "layers": [
@@ -18,8 +14,6 @@ final class LibraryFigureAnswerTests: XCTestCase {
         return SceneArt(try HealthEngine.readLibraryFigureJson(text))
     }
 
-    /// VoiceOver names the drawing and Replay with the engine's words; an older engine's answer has none, and the app
-    /// supplies none of its own: the drawing is hidden from VoiceOver instead (`spoken`).
     func testTheNamesAreTheEnginesAndAnOlderEngineNamesNothing_US77_AC43() throws {
         let bundled = try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.waistHeight) }, "the bundled engine serves the scene")
         XCTAssertEqual([bundled.label, bundled.replayLabel], ["Illustration", "Replay"])
@@ -30,7 +24,6 @@ final class LibraryFigureAnswerTests: XCTestCase {
         XCTAssertEqual([named.label, named.replayLabel], ["Drawing", "Play again"], "the engine's words, not the app's")
     }
 
-    /// A list's steps are marked only when the engine says so; without its word (an older engine) no step is marked.
     func testOnlyTheEnginesWordMarksSteps_US77_AC43() throws {
         let figure = try XCTUnwrap(art())
         XCTAssertTrue(ReadingPieceView.marksSteps(figure: figure, tied: true))
@@ -38,7 +31,6 @@ final class LibraryFigureAnswerTests: XCTestCase {
         XCTAssertFalse(ReadingPieceView.marksSteps(figure: figure, tied: nil), "an engine before AC43: no step marked")
         XCTAssertFalse(ReadingPieceView.marksSteps(figure: nil, tied: true), "no drawing, nothing to mark")
 
-        // The bundled engine says so on every list in a drawing's section, and ties only the waist measuring steps.
         let engine = try HealthEngine()
         let ids = try engine.blocking { try $0.libraryIndex() }.groups.flatMap(\.pages).map(\.id)
         var lists = 0, tied: [String] = []

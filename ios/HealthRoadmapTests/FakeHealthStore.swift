@@ -1,7 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// HealthKit, faked: readings waiting per kind, an anchor per kind, a lock switch, and what was saved.
 @MainActor
 final class FakeHealthStore: HealthStoreClient {
     var pending: [HealthKind: [HealthSample]] = [:]
@@ -14,12 +13,10 @@ final class FakeHealthStore: HealthStoreClient {
     private var served: [HealthKind: Int] = [:]
 
     var isAvailable = true
-    /// Runs before an import's read returns: a test holds the import here (US-56 AC4).
+    /// Runs before an import's read returns.
     var hold: (@MainActor () async -> Void)?
 
-    /// Health Records (US-72): off unless a test turns it on, as outside the US, UK and Canada.
     var supportsHealthRecords = false
-    /// Whether HealthKit still has lab results to ask about: the request then shows their sheet.
     var medicationDue = true
     var medicationRequestError: Error?
     var medicationRequestHold: (@MainActor () async -> Void)?
@@ -29,8 +26,8 @@ final class FakeHealthStore: HealthStoreClient {
     private(set) var medicationAnchors: [Data?] = []
     private(set) var medicationRequests = 0
     var recordsNotYetAsked = true
-    /// HealthKit keeps saying a request is needed after the sheet (no Health Records account,
-    /// or the sheet closed without a choice): the bug US-72 AC1's ask-once fixes.
+    /// HealthKit can still require a request after the sheet closes
+    /// without a choice or with no Health Records account.
     var recordsStayDue = false
     /// The lab results request fails before any sheet shows.
     var labRequestError: Error?
@@ -46,10 +43,10 @@ final class FakeHealthStore: HealthStoreClient {
     /// The anchor each lab results read started from.
     private(set) var recordAnchors: [Data?] = []
     private(set) var requests = 0
-    /// Lab results asked for on their own, on coming forward (US-72 AC1).
+    /// Lab requests that were due outside the general permission request.
     private(set) var labRequests = 0
 
-    /// The permission request fails before any sheet shows (lead H27 review R1).
+    /// The permission request fails before any sheet shows.
     var authorizationError: Error?
 
     func requestAuthorization() async throws -> Set<ClinicalKind> {
@@ -120,14 +117,13 @@ final class FakeHealthStore: HealthStoreClient {
 
     func anchorData(_ kind: HealthKind) -> Data { Data("\(kind.rawValue)-\(served[kind] ?? 0)".utf8) }
 
-    /// The anchor each read of a kind started from (US-72 AC10: a Connect after an erase reads from nil).
+    /// The anchor each read started from. A Connect after an erase reads from nil.
     private(set) var sampleAnchors: [HealthKind: [Data?]] = [:]
-    /// Every read of any kind, vitals and lab results.
     var reads: Int { sampleAnchors.values.reduce(0) { $0 + $1.count } + recordReads + medicationAnchors.count }
 
     func samples(of kind: HealthKind, after anchor: Data?) async throws -> HealthBatch {
         if locked { throw HealthStoreError.locked }
-        // HealthKit answers later: another refresh can be asked for meanwhile.
+        // HealthKit answers later. Another refresh can be asked for meanwhile.
         await Task.yield()
         if let hold { await hold() }
         let batch = pending[kind] ?? []
@@ -142,7 +138,7 @@ final class FakeHealthStore: HealthStoreClient {
     var characteristicsGiven = HealthCharacteristics.none
     func characteristics() -> HealthCharacteristics { characteristicsGiven }
 
-    /// Runs before a save lands: a test holds it there, or fails it (US-72 AC10 R2).
+    /// Runs before a save lands.
     var saveHold: (@MainActor () async throws -> Void)?
 
     func save(_ write: HealthWrite) async throws {
@@ -161,7 +157,7 @@ final class FakeHealthStore: HealthStoreClient {
         self.onChange = onChange
     }
 
-    /// US-72 AC10: the erase stops every observer query and background delivery.
+    /// The erase stops every observer query and background delivery.
     private(set) var stops = 0
     func stopObserving() {
         stops += 1
@@ -169,35 +165,33 @@ final class FakeHealthStore: HealthStoreClient {
         onChange = nil
     }
 
-    /// How many times the app asked Health to delete its own samples (US-25 AC16).
+    /// Counts deletes by source that passed the lock check.
     private(set) var ownDeletes = 0
     var deleteFails = false
-    /// Runs before the erase's delete by source: a test holds the Apple Health step there (S68).
+    /// Runs before the erase's delete by source.
     var ownDeleteBegin: (@MainActor () async -> Void)?
 
     func deleteOwnSamples() async throws -> Set<HealthKind> {
         if let ownDeleteBegin { await ownDeleteBegin() }
         if deleteFails { throw HealthStoreError.locked }
         ownDeletes += 1
-        // As HealthKitClient: a kind whose write access is off is not asked (US-72 AC10 edge 2).
         saved.removeAll { $0.kind.map(writable.contains) ?? true }
         return HealthDeletion.kinds.intersection(writable)
     }
 
-    /// k2: the sync ids a remote erase asked Health to delete, one list per call,
-    /// taken from the written-versions memory (never a query by source).
+    /// A remote erase takes sync ids from written versions, never a query by source.
+    /// Each list records ids requested, even if some samples stay.
     private(set) var deletedSyncIds: [[String]] = []
-    /// Every call, refused or not (US-72 AC10 R3: a refused delete is not retried in a loop).
+    /// Counts nonempty requests, refused or not. Never retry a refused delete in a loop.
     private(set) var deleteAttempts = 0
-    /// The delete fails with this, as HealthKit refuses one once write access is off.
+    /// HealthKit can refuse a delete once write access is off.
     var deleteRefusal: Error?
-    /// Runs after the samples went, before the delete returns (Codex C-R1).
+    /// Runs after the samples went, before the delete returns.
     var deleteHold: (@MainActor () async -> Void)?
-    /// Runs before the samples go: a slow HealthKit query (lead H32).
+    /// Runs before the samples go.
     var deleteBegin: (@MainActor () async -> Void)?
-    /// As HealthKitClient: a kind whose write access is off when its turn comes is not asked and
-    /// keeps its samples (edge 2). Write access is read after `deleteBegin`, as the client reads
-    /// each kind's in turn.
+    /// Read write access after `deleteBegin`. A kind whose write access is off
+    /// when its turn comes keeps its samples.
     func deleteSamples(syncIds: [String]) async throws -> HealthDeletion {
         guard !syncIds.isEmpty else { return HealthDeletion(deleted: [], asked: []) }
         deleteAttempts += 1

@@ -2,25 +2,14 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-54: the phone answers every `phone.*` row of the table health-core states the rule in
-/// (packages/health-core/src/__fixtures__/onboarding-steps-cases.json, made by onboarding-steps-cases.test.ts from
-/// onboarding-steps.ts and copied here by ios/scripts/build-engine.mjs). The plan's rows (start, first, next,
-/// previous, fresh, supplied, plan) are asked of the app's bundled engine through `onboardingPlanJson`, as the view
-/// asks it (US-54 AC14); the rest of the Swift `OnboardingSteps`. The `web.*` rows are the web's and are not read here. An unknown
-/// rule or step fails, and so do a phone-row count and a table hash other than the ones checked here,
-/// so a changed table never passes unread; onboarding-steps-cases.test.ts checks the same hash in CI.
-/// The table counts a Gregorian year for a weight's freshness, so the replay pins a Gregorian calendar.
 final class OnboardingStepsTableTests: XCTestCase {
     private typealias Row = [String: Any]
-    /// `phone.*` rows this replay was checked against; a table with more or fewer fails.
     private let phoneRows = 85
-    /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
-    /// check the Swift against each changed row, then update this pin.
     static let tableSHA256 = "aa717c4130402ffe12ad8194c315806471722927f9cce0a94f191ae116495af5"
 
     private enum Unknown: Error { case name(String) }
 
-    /// The table's days are local calendar days; one fixed zone keeps a day a day in either test zone.
+    // The table uses local calendar days. A fixed zone keeps each day the same across test zones.
     private let gregorian: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
@@ -52,8 +41,7 @@ final class OnboardingStepsTableTests: XCTestCase {
         Set(try XCTUnwrap(names as? [Any], "a list of steps").map(step))
     }
 
-    /// The table holds whether each answer is held; any value stands for "held". A birth may be stated
-    /// instead (year, month and the day it is judged on, US-54 AC11), so the rule decides whether it is held.
+    // A true flag means the answer is held. A stated birth is judged on its own day.
     private func profile(_ row: Any?) throws -> MyData.Profile {
         let held = try XCTUnwrap(row as? Row, "a profile")
         let birth = held["birth"] as? Row
@@ -63,14 +51,12 @@ final class OnboardingStepsTableTests: XCTestCase {
                               height: held["height"] as? Bool == true ? "170" : nil, heightUnit: "cm", feetInches: nil)
     }
 
-    /// The start of a stated birth's day, the moment health-core reads it as; nil for a plain "held".
     private func birthDay(_ row: Any?) throws -> Date? {
         guard let birth = (row as? Row)?["birth"] as? Row else { return nil }
         return try now(birth["today"], hour: 0)
     }
 
-    /// Noon on the table's `YYYY-MM-DD`, in the replay's Gregorian calendar; `hour` 0 for its start, the moment
-    /// health-core reads a bare day as.
+    // Health-core reads a bare YYYY-MM-DD at the start of the day.
     private func now(_ day: Any?, hour: Int = 12) throws -> Date {
         let parts = try XCTUnwrap(day as? String, "a day").split(separator: "-").compactMap { Int($0) }
         XCTAssertEqual(parts.count, 3, "a day")
@@ -79,22 +65,18 @@ final class OnboardingStepsTableTests: XCTestCase {
 
     private func day(_ value: Any?) -> String? { value as? String }
 
-    /// A table profile as the plan's ask holds it: each answer held or not (a stated birth is only in needsFlow rows).
     private func held(_ row: Any?) throws -> OnboardingPlan.Ask.Held {
         let held = try XCTUnwrap(row as? Row, "a profile")
         return .init(sex: held["sex"] as? Bool == true, birth: held["birth"] as? Bool == true, height: held["height"] as? Bool == true)
     }
 
-    /// The engine's plan for a row's ask; what a rule's rows leave out takes a value that rule never reads. A row's
-    /// `skip` (what Apple Health supplied) is sent as what Health filled in (`fromHealth`): the engine supplies a
-    /// question only where the record holds it, and a weight only from the last year. `start` and `first` read the
-    /// skip only once sex, birth and height are held, and then only whether it is empty, beside the weight's own
-    /// freshness, so the row's own profile and weight answer the same. `next` and `previous` never read whether a
-    /// skipped question is held, so `holdSkipped` marks each held, and a skipped weight as from the row's day.
+    // `skip` lists answers supplied by Apple Health. Only held answers count as supplied.
+    // A supplied weight must be from the last year.
     private func plan(_ ask: Row, onlyMissing: Bool? = nil, hasWeight: Bool? = nil, holdSkipped: Bool = false) throws -> OnboardingPlan {
         var profile = try ask["profile"].map(held) ?? .init(sex: false, birth: false, height: false)
         let skip = try ask["skip"].map(steps) ?? [], today = day(ask["today"]) ?? "2026-10-26"
         var weightDay = day(ask["weightDay"])
+        // For next and previous, skipped answers can be marked held without changing the route.
         if holdSkipped {
             profile = .init(sex: profile.sex || skip.contains(.sex), birth: profile.birth || skip.contains(.birth), height: profile.height || skip.contains(.height))
             if skip.contains(.weight) { weightDay = today }
@@ -106,7 +88,6 @@ final class OnboardingStepsTableTests: XCTestCase {
             onlyMissing: onlyMissing ?? (ask["onlyMissing"] as? Bool) ?? false, fromHealth: fromHealth))
     }
 
-    /// The table's whole plan answer as the flow's plan.
     private func plan(answer value: Any?) throws -> OnboardingPlan {
         let answer = try XCTUnwrap(value as? Row, "a plan")
         var plan = OnboardingPlan(supplied: try steps(answer["supplied"]), first: try step(answer["first"]), next: [:], previous: [:])
@@ -118,21 +99,17 @@ final class OnboardingStepsTableTests: XCTestCase {
         return plan
     }
 
-    /// The Swift's answer to one row's ask, in the table's terms: a step name, a step set, yes or no, or nil.
     private func answer(_ ask: Row) throws -> AnyHashable? {
-        // A stated birth is judged on its own day: only needsFlow takes that day yet; another rule's row fails here.
         if ask["rule"] as? String != "phone.needsFlow", try birthDay(ask["profile"]) != nil { throw Unknown.name("a stated birth in \(ask)") }
         switch ask["rule"] as? String {
         case "phone.needsFlow":
             return OnboardingSteps.needsFlow(try profile(ask["profile"]), now: try birthDay(ask["profile"]) ?? .now)
         case "phone.erasedSince":
             return OnboardingSteps.erasedSince(try XCTUnwrap(ask["onboardedEpoch"] as? Int), epoch: ask["epoch"] as? Int, profile: try profile(ask["profile"]))
-        // A weight is fresh where the plan supplies Apple Health's weight on a record that holds every answer.
         case "phone.fresh":
             var weight = ask
             (weight["profile"], weight["fromHealth"]) = (["sex": true, "birth": true, "height": true], ["weight"])
             return try plan(weight).supplied.contains(.weight)
-        // `start` is the plan's first page; its rows read no weight beyond the day's.
         case "phone.start":
             return try plan(ask, onlyMissing: false).first
         case "phone.first":
@@ -143,7 +120,7 @@ final class OnboardingStepsTableTests: XCTestCase {
             return try plan(ask, hasWeight: false, holdSkipped: true).previous[try step(ask["before"])]
         case "phone.plan":
             var asked = try plan(ask)
-            asked.fromHealth = []  // the table's answer holds what the engine sends, not what it was asked
+            asked.fromHealth = []  // The table's answer omits the input fromHealth.
             return asked as AnyHashable
         case "phone.supplied":
             return try plan(ask).supplied
@@ -155,8 +132,6 @@ final class OnboardingStepsTableTests: XCTestCase {
         }
     }
 
-    /// The table's answer in the same terms: a step name becomes the step, a list the step set, and
-    /// `phone.birthFault`'s words stay words.
     private func expected(_ value: Any?, rule: String?) throws -> AnyHashable? {
         switch value {
         case is NSNull, nil: return nil

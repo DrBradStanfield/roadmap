@@ -1,14 +1,10 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Design PR 15 (US-52 AC8c, US-13 AC13, AC14, US-12 AC26 to AC28): the review page decodes
-/// every section the real bundled engine's view draws, and each tap is the event the engine
-/// expects. The engine is stepped directly, its effects left undone. Synthetic files only.
 @MainActor
 final class UploadPageTests: XCTestCase {
     nonisolated static let now = "2026-11-15T09:00:00.000Z"
 
-    /// One upload stepped on the real engine: its state's text and the record's.
     struct Drive {
         let engine: HealthEngine
         var state: String
@@ -40,19 +36,16 @@ final class UploadPageTests: XCTestCase {
 
         var run: Int { (try? JSONSerialization.jsonObject(with: Data(state.utf8)) as? [String: Any])?["run"] as? Int ?? 0 }
 
-        /// Picks `ids` (each "<id>.png"), not needing consent.
         mutating func pick(_ ids: [String]) {
             step(["type": "picked", "needsConsent": false, "now": UploadPageTests.now,
                   "files": ids.map { ["id": $0, "name": "\($0).png", "bytes": 100, "kind": "file"] }])
         }
 
-        /// One file hashed and converted, so it is sending.
         mutating func sending(_ id: String, hash: String? = nil) {
             step(["type": "hashed", "run": run, "id": id, "hash": hash ?? "sha256-\(id)"])
             step(["type": "converted", "run": run, "id": id, "pages": 1, "truncated": false])
         }
 
-        /// One file read: its send answered with `extraction`.
         mutating func read(_ id: String, _ extraction: String) {
             sending(id)
             step(["type": "streamEnded", "run": run, "id": id, "now": UploadPageTests.now,
@@ -70,15 +63,12 @@ final class UploadPageTests: XCTestCase {
         return ###"{"classification":"clinic_letter","reportDate":null,"values":[],"additionalValues":[],"document":{"classification":"clinic_letter","title":"\###(title)","documentDate":\###(day),"contentMarkdown":"## Plan\n\nWalk daily.","metadata":{}}}"###
     }
 
-    /// The rows of the page's "check these values" section.
     static func unsure(_ page: UploadView) -> [UploadViewValueRow] {
         page.sections.flatMap { section -> [UploadViewValueRow] in
             if case .unsure(_, _, let rows) = section { return rows }
             return []
         }
     }
-
-    // MARK: Sections
 
     func testReadingShowsProgressStopAndEveryFileInPickedOrder() throws {
         var drive = try Drive()
@@ -94,8 +84,6 @@ final class UploadPageTests: XCTestCase {
         XCTAssertNil(page.done)
     }
 
-    /// Results fill in as each file is read: a lab report's unsure value with the tick the engine
-    /// gives it, its sure value behind Show all, a letter in the documents list, and a failure with Try again.
     func testMixedResultsDrawEachSectionKind() throws {
         var drive = try Drive()
         drive.pick(["lab", "letter", "busy"])
@@ -110,7 +98,6 @@ final class UploadPageTests: XCTestCase {
         XCTAssertEqual(title, "Check this value")
         XCTAssertEqual(rows.map(\.ref), ["v1"])
         XCTAssertEqual(rows.first.map { [$0.label, $0.value, $0.unit] }, ["HDL cholesterol", "1.2", "mmol/L"], "a value is checked against its printed number; the engine's label in sentence case (US-62 AC52)")
-        // The tick is the engine's default for the phone (upload-rules defaultTicked), drawn as given: not pinned here.
         XCTAssertEqual(page.save.label, rows.first?.ticked == true ? "Save 2 values and 1 document" : "Save 1 value and 1 document")
         guard case .failed(let failedTitle, let failed, let retry) = page.sections.first(where: { if case .failed = $0 { true } else { false } }) else { return XCTFail("no failed section") }
         XCTAssertEqual(failedTitle, "1 file not read")
@@ -140,12 +127,10 @@ final class UploadPageTests: XCTestCase {
         XCTAssertFalse(page.save.enabled)
         drive.step(UploadAction.testDay(fileId: "u", day: "2026-10-02").event(now: Self.now))
         page = try drive.page()
-        // The picked day stays on the page, to be seen and changed.
         XCTAssertEqual(page.sections.first, .undated(fileId: "u", title: "This report has no date", label: "Day of the test", name: "u.png", choose: "Choose the day of the test", chosen: "2026-10-02"))
         XCTAssertTrue(page.save.enabled)
     }
 
-    /// Files the record already holds are only counted: never a row to decide on.
     func testEverythingKnownIsCountedNeverShown() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Known page \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -190,8 +175,6 @@ final class UploadPageTests: XCTestCase {
         XCTAssertFalse(page.save.enabled)
     }
 
-    /// A value whose day the record holds offers Replace in the web's word; a question is the read's
-    /// own words; the consent and saving phases are the engine's (the page holds no mode).
     func testReplaceQuestionAndPhases() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Replace page \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -230,10 +213,6 @@ final class UploadPageTests: XCTestCase {
         XCTAssertEqual(try saving.page().closeEnabled, false, "Close waits while the save runs")
     }
 
-    /// Codex pass on d31f5855a, item 2: a conflicting out-of-range value whose Replace is off is never
-    /// written, so it does not block Save. US-13 AC27: with Replace on it still blocks nothing; its row
-    /// alone is left out, reading the write's range words and no "Replaces" caption, Save writes the
-    /// rest, the held value stays as it was, and the done screen names the row left out.
     func testAnOutOfRangeConflictIsLeftOutAloneWithReplaceOnOrOff() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Kept conflict \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -274,7 +253,6 @@ final class UploadPageTests: XCTestCase {
         XCTAssertEqual(done.notSaved, ["LDL cholesterol: the number looks misread. Check the report"])
     }
 
-    /// Codex pass on d31f5855a, item 4: the done screen keeps naming what was not saved.
     func testTheDoneScreenNamesWhatWasNotSaved() throws {
         var drive = try Drive()
         drive.pick(["lab"])
@@ -288,10 +266,6 @@ final class UploadPageTests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.contains("Ferritin") && $0.contains("could not be read") }, "\(lines)")
     }
 
-    // MARK: The list says what Save writes (owner rulings 2026-11-20, upload-view.gaps.test.ts)
-
-    /// A copy of another reading of the same test and day carries no Replace and says so; Replace
-    /// lives on the first. A value the record already holds, equal, is counted.
     func testACopyHasNoReplaceAndHeldValuesAreCounted() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Copy page \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -317,11 +291,6 @@ final class UploadPageTests: XCTestCase {
         XCTAssertEqual(page.alreadySaved, "1 already in your record", "the held HDL, equal")
     }
 
-    /// US-13 AC27 (owner, 2026-12-07, "iPhone copy rows match the web"): a copy of a refused reading
-    /// shows its winner's refusal alone, one line, as the web's refused row, so the page says neither
-    /// saves; so does the winner; a copy of an accepted reading draws no row, as before.
-    /// Mutations: `!v.copy` restored on the engine view row's `error`, or the caption kept on a
-    /// refused copy (`copy` in upload-view.ts `valueRow`), fails the copy row.
     func testACopyOfARefusedReadingShowsItsRefusal_US13_AC27() throws {
         let order = "The top number (systolic) must be higher than the bottom number (diastolic)."
         let turned = #"{"metric":"systolic_bp","valueSI":80,"displayValue":80,"displayUnit":"mmHg","displaySystem":"si","confidence":"high"},{"metric":"diastolic_bp","valueSI":120,"displayValue":120,"displayUnit":"mmHg","displaySystem":"si","confidence":"high"}"#
@@ -339,8 +308,6 @@ final class UploadPageTests: XCTestCase {
         XCTAssertEqual(all.map { [$0.ref, $0.copy, $0.error] }, [["v0", nil, nil]], "the copy of an accepted LDL draws no row")
     }
 
-    /// Save carries what the page would write (the engine adds it), and the done screen names a
-    /// reviewed value another writer beat to its slot, in the web's words.
     func testTheDoneScreenNamesSkippedValues() throws {
         var drive = try Drive()
         drive.pick(["lab"])
@@ -356,8 +323,6 @@ final class UploadPageTests: XCTestCase {
         XCTAssertEqual(page.done?.skipped, ["1 blood test value was not added. Check your blood test table: a value was already recorded for that date, or changed during review."])
     }
 
-    /// A value the commit refused (the record changed meanwhile) reaches the done screen through the
-    /// saved event, named in the web's words.
     func testTheDoneScreenNamesValuesRefusedAtTheCommit() throws {
         var drive = try Drive()
         drive.pick(["lab"])
@@ -369,9 +334,6 @@ final class UploadPageTests: XCTestCase {
         XCTAssertEqual(page.done?.notSaved, ["Ferritin: this unit is not one we know for this test", line])
     }
 
-    // MARK: Actions
-
-    /// Each tap is the engine's event, by its own schema (upload-schema.ts).
     func testEachActionIsTheEnginesEvent() throws {
         func object(_ action: UploadAction) -> NSDictionary {
             try! JSONSerialization.jsonObject(with: Data(action.event(now: Self.now).utf8)) as! NSDictionary
@@ -391,7 +353,6 @@ final class UploadPageTests: XCTestCase {
         for (action, expected) in table { XCTAssertEqual(object(action), expected, "\(action)") }
     }
 
-    /// The taps move the engine's state as the page expects: a tick, a title, a date, Try again, Stop.
     func testTapsMoveTheEnginesState() throws {
         var drive = try Drive()
         drive.pick(["lab", "letter", "busy", "slow"])
@@ -418,9 +379,7 @@ final class UploadPageTests: XCTestCase {
 }
 
 extension RecordStore {
-    /// Test seed: one document filed onto the phone's record through the engine's `documentSave` door,
-    /// as the per-document Save of builds 12 and 13 filed it (no original off-cloud). The shared upload
-    /// must still know such a row. `hash`: the file's 'sha256-<hex>'; nil for a legacy hashless row.
+    // Use sha256-<hex> for the file hash or nil for a hashless row.
     func fileForTest(_ extraction: String, name: String, title: String, mimeType: String = "", hash: String? = nil) async throws {
         var choice: [String: Any] = ["kind": "document", "sourceFileName": name, "title": title, "mimeType": mimeType]
         if let hash { choice["contentHash"] = hash }

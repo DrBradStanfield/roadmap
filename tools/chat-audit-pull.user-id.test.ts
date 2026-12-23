@@ -1,15 +1,6 @@
-/**
- * US-15 AC54a: the chat audit pulls each stored message's `user_id`, so the
- * Shopify, Discord and YouTube conversations show the stored owner id and get
- * a colour per id, as the widget turns already do. chat_messages.user_id is
- * UUID NOT NULL (supabase/rls-policies.sql).
- *
- * A fake PostgREST honours `select` the way the real one does: a column the
- * select does not name is not in the answer. Synthetic rows only.
- */
+// PostgREST omits columns the select does not name.
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 
-/** Top-level column names of a PostgREST select (an embedded resource kept by its name). */
 function selectedColumns(select: string): Set<string> {
   const out = new Set<string>();
   let depth = 0;
@@ -72,7 +63,7 @@ describe('chat audit: stored messages carry their stored user id', () => {
       ['c-2', 'u-synthetic-2'],
       ['c-3', 'u-synthetic-bot'],
     ]);
-    // The privacy line: the only column added to the pull is user_id.
+    // For privacy, the only column added to the pull is user_id.
     expect([...selectedColumns(selects[0])]).toEqual([
       'id', 'created_at', 'role', 'content', 'model', 'input_tokens', 'output_tokens', 'discord_message_id',
       'is_fallback', 'failure_mode', 'error_detail', 'user_id', 'chat_conversations',

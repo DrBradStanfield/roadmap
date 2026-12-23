@@ -1,5 +1,3 @@
-// US-60 AC7 (lead M10b): screenJson sends the alcohol question's words on the reduce-alcohol
-// suggestion, health-core's appAlcoholQuestion, wherever the app draws that card.
 import { describe, expect, it } from 'vitest';
 import { appAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -13,7 +11,7 @@ const NOW = '2026-10-21T08:00:00.000Z';
 type Shown = { id: string; alcoholQuestion?: unknown };
 type Card = { suggestions: Shown[] };
 
-/** A man of 56 at 175 cm and 100 kg, so the plan suggests reducing alcohol; then the edits given. */
+// 175 cm and 100 kg.
 function record(...edits: object[]): string {
   let file = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland') as RoadmapFile;
   for (const edit of [{ kind: 'profile', sex: 'male', birthYear: 1970, height: 175 }, { kind: 'add', metric: 'weight', value: 100, day: '2026-10-20' }, ...edits]) {

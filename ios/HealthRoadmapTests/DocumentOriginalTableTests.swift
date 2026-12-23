@@ -2,20 +2,14 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-14 AC9: the phone's "View original file" state (`DocumentOriginal`, a hand port) answers every
-/// row of health-core's table (packages/health-core/src/__fixtures__/document-original-cases.json,
-/// copied here by ios/scripts/build-engine.mjs), apart from the phone-only rows named below. A table
-/// hash other than this one fails, so a changed table never passes unread;
-/// document-original-cases.test.ts checks the same hash in CI.
 final class DocumentOriginalTableTests: XCTestCase {
-    /// SHA-256 of the table file's bytes this port was checked against. After a changed table,
-    /// check the port against each changed row, then update this pin.
+    /// Check the port against each changed row before updating this pin.
     static let tableSHA256 = "d78311d4c37e5c77ddc9964d61ca0e3cbbb5c564a93750a24c2cf9adc5131be1"
 
     private let file = URL(fileURLWithPath: "/tmp/originals/Letter.pdf")
     private let notice = "Could not load the original file from your cloud storage."
 
-    /// Where the phone parts from the web's table: it shows the original on the page, in Quick Look.
+    /// The phone shows the original on the page in Quick Look.
     private let phoneOnly = ["opening opened": "showing"]
 
     private func state(_ name: String) throws -> DocumentOriginal {
@@ -59,8 +53,6 @@ final class DocumentOriginalTableTests: XCTestCase {
         XCTAssertEqual(parted, Array(phoneOnly.keys), "each phone-only row parts from a row the table holds")
     }
 
-    /// The rows the web's table has no words for: Quick Look's state, and the page going, Quick
-    /// Look closing and the alert's dismissal.
     func testThePhoneOnlyRows_US14_AC9() throws {
         let rows: [(DocumentOriginal, DocumentOriginal.Event, DocumentOriginal)] = [
             (.showing(file), .open, .showing(file)),

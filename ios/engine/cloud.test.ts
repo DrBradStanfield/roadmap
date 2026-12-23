@@ -1,9 +1,3 @@
-// US-25 AC11: the iPhone app's cloud sync (cloud.ts), run as the app runs it:
-// the engine bundle in an empty context (no fetch, no timers, nothing but
-// ECMAScript, as in JavaScriptCore), the web APIs from shim.ts, and fake
-// natives in place of Swift: an in-memory Dropbox behind the HTTP native, the
-// phone's record file as a string. Swift's own run of the same paths is
-// ios/HealthRoadmapTests/CloudSyncTests.swift.
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { buildErasedFile } from '../../packages/health-core/src/erase';
@@ -11,8 +5,6 @@ import { stampCount, stampedRecord, stampsAheadOfMeta } from '../../packages/hea
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { add, days, FakeDrive, FakeDropbox, lpaRows, NOW, phone, recordWith } from './cloud.test-helpers';
 
-/** A cloud door's failure as the envelope answers it (US-25 AC52): a cloud failure's reason, else
- *  its kind and message. A door that answered ok throws: no value ever reads as a failure. */
 async function failureIn(answer: Promise<unknown>): Promise<string> {
   const value = await answer;
   if (typeof value !== 'string' || !value.startsWith('{"kind":')) throw new Error('the door answered ok');
@@ -39,11 +31,9 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     dropbox.beforeNextUpload = () => dropbox.put(web);
     const outcome = JSON.parse(engine.cloudEdit(add('2026-10-04'), erase, 'si', NOW)) as { ok: boolean };
     expect(outcome.ok).toBe(true);
-    // The answer's shape, which the app decodes: no other field rides along.
     expect(Object.keys(outcome)).toEqual(['ok', 'record', 'erase']);
     expect(await engine.cloudFlush()).toBe('saved');
     expect(days(dropbox.record)).toEqual(['2026-10-03', '2026-10-04']);
-    // The web's row came back to the screen with the save that folded it in.
     const changed = state.events.filter(([event]) => event === 'changed').at(-1)!;
     expect(days(JSON.parse((JSON.parse(changed[1]) as { record: string }).record) as RoadmapFile)).toEqual(['2026-10-03', '2026-10-04']);
     expect(state.pending).toBe(false);
@@ -70,7 +60,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     dropbox.put(await recordWith([], 'web'));
     const { engine } = await phone(dropbox);
     const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string };
-    // 180 lb on a metric record, weight switched to US: about 81.6 kg, never 180 kg.
+    // 180 lb on a metric record is about 81.6 kg.
     const typed = JSON.stringify({ kind: 'add', metric: 'weight', value: 180, day: '2026-10-05' });
     expect((JSON.parse(engine.cloudEdit(typed, erase, 'si', NOW, '{"weight":"conventional"}')) as { ok: boolean }).ok).toBe(true);
     expect(await engine.cloudFlush()).toBe('saved');
@@ -81,14 +71,12 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
   it('US-25 AC25 (review R7): after a master units switch, a lab correction still saves, a core one is refused', async () => {
     const dropbox = new FakeDropbox();
     const web = await recordWith(['2026-10-01'], 'web');
-    // A lab value on the record, and the record switched to US units on another device.
     dropbox.put({ ...web, profile: { ...web.profile, unitSystem: 'conventional' }, labValues: [{
       id: 'f1', metricName: 'ferritin', value: 80, unit: 'µg/L', referenceLow: null, referenceHigh: null,
       recordedAt: '2026-10-01T00:00:00.000Z', createdAt: NOW, source: 'lab_import', status: 'active', correctsId: null,
     }] });
     const { engine } = await phone(dropbox);
     const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string };
-    // The sheet was opened in metric units.
     const lab = JSON.parse(engine.cloudEdit(JSON.stringify({ kind: 'correct', id: 'f1', value: 85 }), erase, 'si', NOW)) as { ok: boolean };
     expect(lab.ok).toBe(true);
     const weightId = web.measurements[0].id;
@@ -101,14 +89,13 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
   it('US-66 AC6 with US-25 AC25 R7: after a units switch, a core blood correction is refused, not misread', async () => {
     const dropbox = new FakeDropbox();
     const web = await recordWith(['2026-10-01'], 'web');
-    // A core LDL (a labValues row since US-66), and the record switched to US units elsewhere.
     dropbox.put({ ...web, profile: { ...web.profile, unitSystem: 'conventional' }, labValues: [{
       id: 'c1', metricName: 'ldl', core: true, value: 3.1, unit: 'mmol/L', referenceLow: null, referenceHigh: null,
       recordedAt: '2026-10-01T00:00:00.000Z', createdAt: NOW, source: 'manual', status: 'active', correctsId: null,
     }] });
     const { engine } = await phone(dropbox);
     const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string };
-    // The sheet was opened in metric units: 3.0 means mmol/L, never mg/dL.
+    // The sheet opened in metric units. 3.0 means mmol/L, never mg/dL.
     const out = JSON.parse(engine.cloudEdit(JSON.stringify({ kind: 'correct', id: 'c1', value: 3.0 }), erase, 'si', NOW)) as { ok: boolean; reason?: string };
     expect(out).toMatchObject({ ok: false, reason: 'units-changed' });
     await engine.cloudFlush();
@@ -131,9 +118,9 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     dropbox.put(await recordWith(['2026-10-01'], 'web'));
     const { engine, state } = await phone(dropbox);
     await engine.cloudOpen('dropbox', 'ios-1', false, false);
-    await engine.cloudRefresh(); // a read: the pause starts here
+    await engine.cloudRefresh();
     dropbox.put(await recordWith(['2026-10-01', '2026-10-07'], 'web'));
-    expect(await engine.cloudRefresh()).toBe('changed'); // milliseconds later, inside the pause
+    expect(await engine.cloudRefresh()).toBe('changed');
     const [, payload] = state.events.filter(([event]) => event === 'changed').at(-1)!;
     expect(days(JSON.parse((JSON.parse(payload) as { record: string }).record) as RoadmapFile)).toContain('2026-10-07');
   });
@@ -150,7 +137,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const record = JSON.parse(view.record) as RoadmapFile;
     expect(record.meta.eraseEpoch).toBe(1);
     expect(days(record)).toEqual([]);
-    // The screen still showed the old erase: the engine refuses the write (US-16 AC2a).
     expect((JSON.parse(engine.cloudEdit(add('2026-10-06'), erase, 'si', NOW)) as { reason: string }).reason).toBe('erased');
     expect((JSON.parse(engine.cloudEdit(add('2026-10-06'), view.erase, 'si', NOW)) as { ok: boolean }).ok).toBe(true);
   });
@@ -175,7 +161,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     await engine.cloudFlush();
     expect(days(dropbox.record)).toEqual([]);
     expect(dropbox.record.medications).toEqual([]);
-    // With the erase the screen now shows, the same edit is taken.
     expect((JSON.parse(engine.cloudEdit(review, view.erase, 'si', NOW)) as { ok: boolean }).ok).toBe(true);
   });
 
@@ -188,12 +173,10 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const { review } = JSON.parse(engine.chatEditsJson(record, JSON.stringify(edits), NOW, 'ios-1', '2026-10-21')) as { review: { seen: unknown; lines: Array<{ replaces: string | null }> } };
     expect(review.lines[0].replaces).toBe('80.0 kg');
     const save = JSON.stringify({ kind: 'chatEdits', part: 'review', today: '2026-10-21', edits, seen: review.seen });
-    // Another device corrects the day's weight before Save.
     const web = JSON.parse(engine.applyEditJson(JSON.stringify(dropbox.record), JSON.stringify({ kind: 'correct', id: dropbox.record.measurements[0].id, value: 79 }), NOW, 'web')) as { record: string };
     dropbox.put(JSON.parse(web.record) as RoadmapFile);
     expect(await engine.cloudRefresh()).toBe('changed');
     expect(JSON.parse(engine.cloudEdit(save, erase, 'si', NOW))).toMatchObject({ ok: false, reason: 'record-changed' });
-    // A banner drawn on the record as it is now saves.
     const now = JSON.parse(engine.chatEditsJson(JSON.stringify(dropbox.record), JSON.stringify(edits), NOW, 'ios-1', '2026-10-21')) as { review: { seen: unknown } };
     const fresh = JSON.stringify({ kind: 'chatEdits', part: 'review', today: '2026-10-21', edits, seen: now.review.seen });
     expect((JSON.parse(engine.cloudEdit(fresh, erase, 'si', NOW)) as { ok: boolean }).ok).toBe(true);
@@ -231,7 +214,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const second = await phone(dropbox, first.state.phoneText);
     second.state.pending = true;
     await second.engine.cloudOpen('dropbox', 'ios-1', false, false);
-    await second.engine.cloudClose(false); // the session's debounced save runs as it closes
+    await second.engine.cloudClose(false);
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(days(dropbox.record)).toEqual(['2026-10-07']);
     expect(second.state.pending).toBe(false);
@@ -242,14 +225,13 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     dropbox.put(await recordWith([], 'web'));
     const { engine, state } = await phone(dropbox);
     const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string };
-    // Swift's phone path while the screen still showed the phone: the file takes an edit, marked.
     state.phoneText = JSON.stringify(await recordWith(['2026-10-05'], 'ios-1'));
     state.pending = true;
     state.generation += 1;
     engine.cloudEdit(add('2026-10-06'), erase, 'si', NOW);
     expect(await engine.cloudFlush()).toBe('saved');
     expect(days(dropbox.record)).toEqual(['2026-10-06']);
-    expect(state.pending).toBe(true); // the phone's own edit is still waiting
+    expect(state.pending).toBe(true);
   });
 
   it('US-25 AC21: a reopen after edits made during an open merges the phone file whatever the marker says', async () => {
@@ -258,7 +240,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const { engine, state } = await phone(dropbox);
     await engine.cloudOpen('dropbox', 'ios-1', false, false);
     state.phoneText = JSON.stringify(await recordWith(['2026-10-05'], 'ios-1'));
-    state.pending = false; // cleared by the session the reopen replaces
+    state.pending = false;
     const view = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, true)) as { record: string };
     expect(days(JSON.parse(view.record) as RoadmapFile)).toEqual(['2026-10-01', '2026-10-05']);
     await engine.cloudFlush();
@@ -305,15 +287,13 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     dropbox.put(await recordWith(['2026-10-01'], 'web'));
     const { engine } = await phone(dropbox);
     const { erase, record } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string; record: string };
-    // The web switches the record to US units.
     const us = JSON.parse(engine.applyEditJson(record, JSON.stringify({ kind: 'units', unitSystem: 'conventional' }), '2026-10-21T09:00:00.000Z', 'web')) as { record: string };
     dropbox.put(JSON.parse(us.record) as RoadmapFile);
     expect(await engine.cloudRefresh()).toBe('changed');
-    // A sheet opened in metric saves 80 (kg): refused, never stored as 80 lb. The replace path too.
+    // The sheet opened in kg. Never store 80 kg as 80 lb.
     expect(JSON.parse(engine.cloudEdit(add('2026-10-02'), erase, 'si', NOW))).toMatchObject({ ok: false, reason: 'units-changed' });
     const rowId = (JSON.parse(us.record) as RoadmapFile).measurements[0].id;
     expect(JSON.parse(engine.cloudEdit(JSON.stringify({ kind: 'correct', id: rowId, value: 79 }), erase, 'si', NOW))).toMatchObject({ reason: 'units-changed' });
-    // An edit made in the units now shown goes through.
     expect((JSON.parse(engine.cloudEdit(add('2026-10-02'), erase, 'conventional', NOW)) as { ok: boolean }).ok).toBe(true);
   });
 
@@ -323,49 +303,41 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const { engine } = await phone(dropbox);
     const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string };
     const lpa = (value: number, day: string) => JSON.stringify({ kind: 'add', metric: 'lpa', value, day });
-    // The phone's menu writes the unit through the session, so it reaches the web's file.
     const chosen = JSON.parse(engine.cloudEdit(JSON.stringify({ kind: 'lpaUnit', unit: 'mg/dL' }), erase, 'si', NOW, '{}', 'nmol/L')) as { ok: boolean; record: string };
     expect(chosen.ok).toBe(true);
-    // 156 mg/dL typed with mg/dL shown: 390 nmol/L.
+    // Lp(a) values are stored in nmol/L, even when entered in mg/dL or mg/L.
     expect((JSON.parse(engine.cloudEdit(lpa(156, '2026-10-02'), erase, 'si', NOW, '{}', 'mg/dL')) as { ok: boolean }).ok).toBe(true);
     expect(await engine.cloudFlush()).toBe('saved');
     expect(dropbox.record.profile.lpaUnit).toBe('mg/dL');
     expect(lpaRows(dropbox.record)[0].value).toBeCloseTo(390, 9);
-    // The web switches Lp(a) to mg/L.
     const web = JSON.parse(engine.applyEditJson(dropbox.file!.text, JSON.stringify({ kind: 'lpaUnit', unit: 'mg/L' }), '2026-10-21T09:00:00.000Z', 'web')) as { record: string };
     dropbox.put(JSON.parse(web.record) as RoadmapFile);
     expect(await engine.cloudRefresh()).toBe('changed');
-    // A sheet that showed mg/dL: its value and its correction are refused, never read as mg/L.
     expect(JSON.parse(engine.cloudEdit(lpa(50, '2026-10-03'), erase, 'si', NOW, '{}', 'mg/dL'))).toMatchObject({ ok: false, reason: 'units-changed' });
     const rowId = lpaRows(dropbox.record)[0].id;
     expect(JSON.parse(engine.cloudEdit(JSON.stringify({ kind: 'correct', id: rowId, value: 150 }), erase, 'si', NOW, '{}', 'mg/dL'))).toMatchObject({ reason: 'units-changed' });
-    // Another test's value is not Lp(a)'s: it saves.
     expect((JSON.parse(engine.cloudEdit(add('2026-10-03'), erase, 'si', NOW, '{}', 'mg/dL')) as { ok: boolean }).ok).toBe(true);
-    // A sheet opened in mg/L saves, read in mg/L: 500 mg/L is 125 nmol/L.
     expect((JSON.parse(engine.cloudEdit(lpa(500, '2026-10-03'), erase, 'si', NOW, '{}', 'mg/L')) as { ok: boolean }).ok).toBe(true);
     expect(await engine.cloudFlush()).toBe('saved');
     expect(lpaRows(dropbox.record).find((row) => row.recordedAt.startsWith('2026-10-03'))!.value).toBeCloseTo(125, 9);
   });
 
   it('US-66 AC9: a correction of an Lp(a) row moved from an old-shape record is still read in Lp(a)\'s unit', async () => {
-    // A record written before US-66: Lp(a) in `measurements`, in nmol/L, the unit shown as mg/dL.
     const old = await recordWith([], 'web');
+    // The stored 390 is in nmol/L. The sheet shows mg/dL.
     const lpa = { id: 'old-lpa', metricType: 'lpa', value: 390, recordedAt: '2026-10-02', createdAt: NOW, source: 'manual', status: 'active', correctsId: null, externalId: null };
     const dropbox = new FakeDropbox();
     dropbox.put({ ...old, profile: { ...old.profile, lpaUnit: 'mg/dL' }, measurements: [lpa] } as RoadmapFile);
     const { engine } = await phone(dropbox);
     const { erase, record } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string; record: string };
-    // The open moved it (AC2): same id, now a core lab row, which the phone's Lp(a) unit check finds through historyJson.
     expect(lpaRows(JSON.parse(record) as RoadmapFile).map((row) => row.id)).toEqual(['old-lpa']);
     expect((JSON.parse(engine.historyJson(record, 'lpa', NOW, 'ios-1')) as { rows: Array<{ id: string }> }).rows.map((row) => row.id)).toEqual(['old-lpa']);
-    // The open writes the moved record (AC14); a re-read waits while that write is pending.
+    // A re-read waits while the migration write is pending.
     expect(await engine.cloudFlush()).toBe('saved');
-    // The web switches Lp(a) to mg/L; a correction typed against mg/dL is refused, never read as mg/L.
     const web = JSON.parse(engine.applyEditJson(record, JSON.stringify({ kind: 'lpaUnit', unit: 'mg/L' }), '2026-10-21T09:00:00.000Z', 'web')) as { record: string };
     dropbox.put(JSON.parse(web.record) as RoadmapFile);
     expect(await engine.cloudRefresh()).toBe('changed');
     expect(JSON.parse(engine.cloudEdit(JSON.stringify({ kind: 'correct', id: 'old-lpa', value: 150 }), erase, 'si', NOW, '{}', 'mg/dL'))).toMatchObject({ ok: false, reason: 'units-changed' });
-    // Read in mg/L it goes through: 500 mg/L is 125 nmol/L, a correction of the moved row.
     expect((JSON.parse(engine.cloudEdit(JSON.stringify({ kind: 'correct', id: 'old-lpa', value: 500 }), erase, 'si', NOW, '{}', 'mg/L')) as { ok: boolean }).ok).toBe(true);
     expect(await engine.cloudFlush()).toBe('saved');
     expect(lpaRows(dropbox.record).find((row) => row.correctsId === 'old-lpa')!.value).toBeCloseTo(125, 9);
@@ -389,7 +361,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
       expect(dropbox.uploads).toBe(1);
       expect(dropbox.record.measurements).toEqual([]);
       expect(dropbox.record.labValues).toEqual([expect.objectContaining({ id: 'old-ldl', metricName: 'ldl', value: 3.4, core: true, status: 'active' })]);
-      // US-66 AC15: written as 3, on the cloud and on the phone, so build 3 refuses it.
       expect(dropbox.record.schemaVersion).toBe(3);
       expect((JSON.parse(first.state.phoneText!) as RoadmapFile).schemaVersion).toBe(3);
       expect(first.state.pending).toBe(false);
@@ -426,7 +397,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
       await first.engine.cloudClose(false);
       await settle();
       expect(dropbox.file!.text).toBe(stored);
-      // Nothing lost: the moved record waits on the phone, marked for the cloud.
       expect(first.state.pending).toBe(true);
       expect((JSON.parse(first.state.phoneText!) as RoadmapFile).labValues.map((row) => row.id)).toEqual(['old-ldl']);
 
@@ -468,7 +438,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const outcome = JSON.parse(engine.cloudEdit(add('2026-10-08'), erase, 'si', NOW)) as { ok: boolean; reason: string; message: string };
     expect(outcome).toMatchObject({ ok: false, reason: 'phone-write' });
     expect(outcome.message).toContain('The disk is full.');
-    // The session never took it: no save carries it.
     state.phoneWriteError = '';
     await engine.cloudClose(false);
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -481,7 +450,7 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const { engine, state } = await phone(dropbox);
     const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string };
     expect((JSON.parse(engine.cloudEdit(add('2026-10-09'), erase, 'si', NOW)) as { ok: boolean }).ok).toBe(true);
-    // Synchronously: no await between the answer and these checks.
+    // No await between cloudEdit and these checks. The phone copy must already be pending.
     expect(state.pending).toBe(true);
     expect(days(JSON.parse(state.phoneText!) as RoadmapFile)).toEqual(['2026-10-09']);
   });
@@ -543,8 +512,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     expect(drive.folderMade).toBe(true);
     expect(days(drive.record)).toEqual(['2026-10-01']);
 
-    // Another device writes after the phone read and before its version check:
-    // the check refuses (design §7 step 2) and the save re-reads and merges.
     const web = await recordWith(['2026-10-02'], 'web');
     const merged = { ...web, measurements: [...drive.record.measurements, ...web.measurements] };
     drive.beforeVersionCheck = () => drive.put(merged);
@@ -557,13 +524,12 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     expect(await engine.cloudRefresh()).toBe('changed');
   });
 
-  /** Google Drive with one record, opened, whose next record PATCH lands and then the token lapses:
-   *  the verify read answers 401, and a forced refresh would hand token-2 (lead S57b). */
   async function driveTokenLapsesAfterPatch() {
     const drive = new FakeDrive();
     drive.put(await recordWith(['2026-10-01'], 'web'));
     const { engine, state } = await phone(drive);
     const { erase } = JSON.parse(await engine.cloudOpen('google-drive', 'ios-1', false, false)) as { erase: string };
+    // A 401 on the verification read can follow a successful PATCH. Never resend that write.
     drive.afterPatch = () => {
       drive.bearer = 'token-2';
       state.refreshedToken = 'token-2';
@@ -577,14 +543,14 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const { drive, engine, state, erase } = await driveTokenLapsesAfterPatch();
     engine.cloudEdit(add('2026-10-02'), erase, 'si', NOW);
     expect(await engine.cloudFlush()).toBe('failed');
-    expect(drive.patches).toBe(1); // the write that may have landed is never retried (S57)
-    expect(drive.unauthorized).toBe(1); // the verify read
-    expect(lastFailure(state.events)).toMatchObject({ kind: 'unreachable' }); // not "sign in again"
+    expect(drive.patches).toBe(1);
+    expect(drive.unauthorized).toBe(1);
+    expect(lastFailure(state.events)).toMatchObject({ kind: 'unreachable' });
     expect(state.tokenRefreshes).toBe(0);
 
     expect(await engine.cloudFlush()).toBe('saved');
     expect(state.tokenRefreshes).toBe(1);
-    expect(drive.unauthorized).toBe(1); // the next call went out on token-2: no second 401
+    expect(drive.unauthorized).toBe(1);
     expect(days(drive.record)).toEqual(['2026-10-01', '2026-10-02']);
   });
 
@@ -620,9 +586,9 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     dropbox.put(await recordWith([], 'web'));
     const { engine, state } = await phone(dropbox);
     const first = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string };
-    engine.cloudEdit(add('2026-10-13'), first.erase, 'si', NOW); // the old session has a save to flush
+    engine.cloudEdit(add('2026-10-13'), first.erase, 'si', NOW);
     dropbox.delay = 60;
-    const older = engine.cloudOpen('dropbox', 'ios-1', false, false); // waits on that flush
+    const older = engine.cloudOpen('dropbox', 'ios-1', false, false);
     await new Promise((resolve) => setTimeout(resolve, 5));
     const newer = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string; session: number };
     expect(await failureIn(older)).toBe('failed: Error: superseded');
@@ -645,7 +611,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     dropbox.delay = 0;
     const newer = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string; session: number };
     expect(await failureIn(older)).toBe('failed: Error: superseded');
-    // The newer session is the open one: an edit goes through it and reaches the cloud.
     state.sessions.length = 0;
     expect((JSON.parse(engine.cloudEdit(add('2026-10-11'), newer.erase, 'si', NOW)) as { ok: boolean }).ok).toBe(true);
     expect(await engine.cloudFlush()).toBe('saved');
@@ -687,13 +652,11 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const { engine } = await phone(dropbox);
     const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string };
     const shown = before.measurements.map((row) => row.id);
-    // The web corrects the diastolic 80 to 78; the phone takes it in while its sheet is open.
     const web = JSON.parse(maker.applyEditJson(pair.record, JSON.stringify({ kind: 'correct', id: before.measurements[1].id, value: 78 }), '2026-10-21T09:00:00.000Z', 'web')) as { record: string };
     dropbox.put(JSON.parse(web.record) as RoadmapFile);
     expect(await engine.cloudRefresh()).toBe('changed');
     const replace = (seenIds: string[]) => JSON.stringify({ kind: 'bloodPressure', systolic: 130, diastolic: 80, day: '2026-10-20', replace: true, seenIds });
     expect(JSON.parse(engine.cloudEdit(replace(shown), erase, 'si', NOW))).toMatchObject({ ok: false, reason: 'record-changed' });
-    // The web's 78 stands.
     expect(dropbox.record.measurements.filter((row) => row.status === 'active').map((row) => row.value).sort()).toEqual([120, 78].sort());
   });
 
@@ -709,9 +672,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     expect(await failureIn(engine.cloudRefresh())).toBe(kind);
   });
 
-  // US-09 AC38: health-core reads a 409 path/insufficient_space upload as
-  // StorageError('Dropbox is full', status 409) (US-09 AC35); the phone names it
-  // as a full store, as it does Drive's quota. Other 409 refusals stay unreachable.
   it.each([
     ['path/insufficient_space/...', 'storage-full'],
     ['path/disallowed_name/...', 'unreachable'],
@@ -739,8 +699,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
     const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'ios-1', false, false)) as { erase: string };
     const real = dropbox.answer.bind(dropbox);
     let uploads = 0;
-    // The first upload lands, then another device overwrites it before the
-    // read-back (a lost update, retried); the retry finds the Dropbox full.
     dropbox.answer = (url, headers, body) => {
       if (!url.endsWith('/files/upload')) return real(url, headers, body);
       uploads += 1;
@@ -758,8 +716,6 @@ describe('cloud sync in the engine (US-25 AC11)', () => {
 
 });
 
-// US-25 AC16 (US-11 on the iPhone): "Delete all my data" with a cloud open.
-// The engine runs RecordSession.deleteAllData, the web's own order and guard.
 describe('cloudErase (US-25 AC16, US-11)', () => {
   interface Erased { success: boolean; error?: string; chatErased: boolean; cloudChatErased: boolean; cloudChatProblem: string | null; chatHistory: string | null; erased: boolean; view: { record: string; erase: string; session: number } | null }
   const chat = JSON.stringify({ schemaVersion: 1, conversations: [{ id: 'c1', title: 'Is my LDL high?', createdAt: NOW, updatedAt: NOW, messages: [{ id: 'u-1', role: 'user', content: 'Is my LDL high?', createdAt: NOW }] }], meta: { updatedAt: NOW, lamport: 1, lastDeviceId: 'ios-1' } });
@@ -772,9 +728,8 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
     engine.cloudEdit(add('2026-10-02'), erase, 'si', NOW);
     expect(state.pending).toBe(true);
 
-    // The chat tombstones are written by Swift inside the erase's own step, after
-    // the read and before the record goes up (Codex R3): a kill between the two
-    // never leaves the record erased and the chat whole.
+    // Write chat tombstones before uploading the erase.
+    // Otherwise a kill can leave the record erased and the chat intact.
     const kept: Array<{ text: string; cloudEpoch: number | undefined }> = [];
     const keepChat = (text: string) => { kept.push({ text, cloudEpoch: dropbox.record.meta.eraseEpoch }); return ''; };
     const result = JSON.parse(await engine.cloudErase(chat, NOW, keepChat)) as Erased;
@@ -782,20 +737,18 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
     expect(kept).toHaveLength(1);
     expect(kept[0].cloudEpoch ?? 0).toBe(0);
     expect(kept[0].text).not.toContain('Is my LDL high?');
-    // The file stays, with the erase in it, so other devices take it in (US-11 AC6).
+    // Keep the file with the erase in it so other devices take it in.
     expect(dropbox.record.meta.eraseEpoch).toBe(1);
     expect(dropbox.record.measurements).toEqual([]);
     expect(dropbox.record.erasedRows?.ids.length).toBe(2);
     const shown = JSON.parse(result.view!.record) as RoadmapFile;
     expect(shown.meta.eraseEpoch).toBe(1);
     expect(result.view!.erase).not.toBe(erase);
-    // The phone's copy: the pre-erase mirror gone, the erased record in its place.
     expect(state.pending).toBe(false);
     const onPhone = JSON.parse(state.phoneText!) as RoadmapFile;
     expect(onPhone.meta.eraseEpoch).toBe(1);
     expect(onPhone.measurements).toEqual([]);
     expect(result.chatHistory).not.toContain('Is my LDL high?');
-    // A write made for the screen before the erase is refused (US-16 AC2a).
     expect(JSON.parse(engine.cloudEdit(add('2026-10-03'), erase, 'si', NOW))).toMatchObject({ reason: 'erased' });
   });
 
@@ -824,26 +777,20 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
     const result = JSON.parse(await engine.cloudErase(chat, NOW, (text) => { kept.push(text); return ''; })) as Erased;
     expect(result).toMatchObject({ success: true, erased: true, chatErased: true, cloudChatErased: true, cloudChatProblem: null });
     expect(order).toEqual(['record after chat']);
-    // Sync status follows the record file only: one saving and one saved per
-    // record upload, none for the chat file's (adversary R3).
     const recordWrites = dropbox.uploads - recordUploads;
     expect(recordWrites).toBeGreaterThan(0);
     expect(state.events.filter(([event]) => event === 'saving')).toHaveLength(recordWrites);
     expect(state.events.filter(([event]) => event === 'saved')).toHaveLength(recordWrites);
-    // The cloud file: every conversation a tombstone, the user's words gone.
     expect(dropbox.chat!.text).not.toContain('Website question');
     const cloudChat = JSON.parse(dropbox.chat!.text) as { conversations: Array<{ id: string; deleted?: boolean; title: string; messages: unknown[] }> };
-    expect(cloudChat.conversations.map((c) => c.id.startsWith('erase:')).sort()).toEqual([false, true]); // c1 and the erase marker (US-11 AC2h)
+    expect(cloudChat.conversations.map((c) => c.id.startsWith('erase:')).sort()).toEqual([false, true]);
     expect(cloudChat.conversations.every((c) => c.deleted === true && c.title === '' && c.messages.length === 0)).toBe(true);
-    // The phone's own chat history is still tombstoned, as before.
     expect(kept).toHaveLength(1);
     expect(kept[0]).not.toContain('Is my LDL high?');
     expect(dropbox.record.meta.eraseEpoch).toBe(1);
   });
 
-  // Adversary R1: a cloud chat file the app cannot erase never blocks the phone's
-  // chat erase, on this try or any retry. Each result is reported on its own,
-  // with why (M1): 'unreadable' will not mend on a retry, 'unreachable' may.
+  // A retry may reach an unreachable file. It cannot fix an unreadable one.
   for (const [why, text, problem] of [
     ['unreadable', '{not json', 'unreadable'],
     ['written by a newer website (SchemaTooNewError)', JSON.stringify({ schemaVersion: 99, conversations: [], meta: { updatedAt: NOW, lamport: 1, lastDeviceId: 'web' } }), 'unreadable'],
@@ -921,7 +868,6 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
     expect(days(dropbox.record)).toEqual([]);
   });
 
-  /** An erase the cloud refused: kept on the phone, still unsent (lead S50a). */
   async function unsentErase() {
     const dropbox = new FakeDropbox();
     dropbox.put(await recordWith(['2026-10-01'], 'web'));
@@ -946,7 +892,7 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
     expect(await engine.cloudClose(true)).toBe('copied');
     expect(days(dropbox.record)).toEqual(['2026-10-01']);
     expect((JSON.parse(state.phoneText!) as RoadmapFile).meta.eraseEpoch).toBe(1);
-    // Disconnect removes the pending marker (CloudSync.swift disconnectOutcome), so the lift alone sends it.
+    // Disconnect clears the pending marker even when the erase is still unsent.
     state.pending = false;
 
     dropbox.uploadsWork = true;
@@ -958,7 +904,7 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
   it('S50a: when that connect\'s lift fails once, the session merges the erased phone copy in and sends it', async () => {
     const { dropbox, engine, state } = await unsentErase();
     expect(await engine.cloudClose(true)).toBe('copied');
-    state.pending = false; // as Disconnect leaves it
+    state.pending = false;
 
     dropbox.uploadsWork = true;
     let failNext = true;
@@ -987,14 +933,12 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
     state.phoneWriteError = 'The disk is full.';
 
     const result = JSON.parse(await engine.cloudErase(chat, NOW, () => '')) as Erased;
-    // The chat step ran (it is irreversible); the record erase did not happen, so DataEraser says so.
+    // The chat erase is irreversible even if the record erase fails.
     expect(result).toMatchObject({ success: false, erased: false, chatErased: true, view: null });
     expect(result.error).toBeUndefined();
     expect(state.phoneText).toBe(phoneBefore);
     expect(days(dropbox.record)).toEqual(['2026-10-01']);
 
-    // The session is back at the erase the screen shows: an edit under it is taken, and the
-    // next good save sends the record as it was plus that edit, nothing erased.
     dropbox.full = false;
     state.phoneWriteError = '';
     expect(JSON.parse(engine.cloudEdit(add('2026-10-02'), erase, 'si', NOW))).not.toMatchObject({ reason: 'erased' });
@@ -1008,7 +952,6 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
     drive.put(await recordWith(['2026-10-01'], 'web'));
     const { engine, state } = await phone(drive);
     await engine.cloudOpen('google-drive', 'ios-1', false, false);
-    // The PATCH lands the erase; then the sign-in lapses, so the verify read answers 401 and a forced refresh asks to sign in.
     drive.afterPatch = (body) => {
       if (!body.includes('"eraseEpoch":1')) return false;
       drive.expired = true;
@@ -1039,23 +982,21 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
     expect(result).toMatchObject({ success: false, erased: true });
     expect((JSON.parse(result.view!.record) as RoadmapFile).meta.eraseEpoch).toBe(1);
     expect(drive.record.meta.eraseEpoch).toBe(1);
-    expect(drive.patches).toBe(erasePatch); // the erase's write is never sent again
+    expect(drive.patches).toBe(erasePatch);
 
     state.phoneWriteError = '';
     expect(await engine.cloudFlush()).toBe('saved');
-    expect(drive.unauthorized).toBe(1); // the next call went out on a fresh token
+    expect(drive.unauthorized).toBe(1);
     expect(drive.record.meta.eraseEpoch).toBe(1);
     expect(days(drive.record)).toEqual([]);
   });
 
-  // Lead S54: the erase reached the cloud, so the session removed the phone's pre-erase
-  // file; the erased record then goes in its place. Each case counts the phone's failures.
   async function erasedWithPhone(writeFailures: number, removeFailures: number) {
     const dropbox = new FakeDropbox();
     dropbox.put(await recordWith(['2026-10-01'], 'web'));
     const { engine, state } = await phone(dropbox);
     await engine.cloudOpen('dropbox', 'ios-1', false, false);
-    await new Promise((resolve) => setTimeout(resolve, 20)); // the phone holds the pre-erase copy
+    await new Promise((resolve) => setTimeout(resolve, 20));
     const phoneBefore = state.phoneText;
     expect(days(JSON.parse(phoneBefore!) as RoadmapFile)).toEqual(['2026-10-01']);
     state.phoneWriteFailures = writeFailures;
@@ -1075,11 +1016,12 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
 
   it('lead S54: two failed writes remove the phone file again, so a pre-erase copy a first remove left is gone', async () => {
     const { state } = await erasedWithPhone(2, 1);
-    expect(state.phoneText).toBeNull(); // a relaunch opens empty, never on the pre-erase copy
+    expect(state.phoneText).toBeNull();
   });
 
   it('lead S54 residual (words: lead S61): two failed writes and two failed removes leave the pre-erase copy, as before', async () => {
     const { state, phoneBefore } = await erasedWithPhone(2, 2);
+    // A relaunch can still read the pre-erase copy.
     expect(state.phoneText).toBe(phoneBefore);
   });
 
@@ -1107,7 +1049,8 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
     state.phoneWriteError = 'The disk is full.';
     const result = JSON.parse(await engine.cloudErase(chat, NOW, () => '')) as Erased;
     expect(result).toMatchObject({ success: false, erased: true });
-    expect(state.phoneText).toBe(phoneBefore); // a relaunch before the retry lands reads this
+    // A relaunch before the retry lands reads the pre-erase copy.
+    expect(state.phoneText).toBe(phoneBefore);
     dropbox.uploadsWork = true;
     state.phoneWriteError = '';
     expect(await engine.cloudFlush()).toBe('saved');
@@ -1115,10 +1058,6 @@ describe('cloudErase (US-25 AC16, US-11)', () => {
   });
 });
 
-/** Google Drive v3's files endpoints, in memory: one folder, one record, a version counter. */
-
-// US-52 AC13d: a clinic letter, and a lab report's original, filed as the web
-// files them, through health-core's saveDocuments, from the engine bundle.
 describe('documents from "Upload labs" (US-52 AC13d)', () => {
   const letter = JSON.stringify({
     classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [],
@@ -1127,8 +1066,9 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
   const labs = JSON.stringify({ classification: 'lab_report', reportDate: '2026-10-01', values: [], additionalValues: [] });
   const bytes = (text: string) => new Uint8Array(Buffer.from(text, 'utf8')).buffer;
   const hashOf = (text: string) => `sha256-${createHash('sha256').update(text).digest('hex')}`;
-  /** The review's choice; `of` names the original the phone read (its hash). */
+  // `of` is the original text used to compute the reviewed hash.
   const choice = (over: object = {}, of = '%PDF letter') => JSON.stringify({ kind: 'document', sourceFileName: 'Letter.pdf', title: 'Heart clinic', documentDate: null, mimeType: 'application/pdf', contentHash: hashOf(of), ...over });
+  // stored is null when no original was offered to the cloud.
   type Answer = { ok: boolean; record: string; erase?: string; saved: number; unstored: number; stored: boolean | null; stale: boolean; reason?: string };
   async function opened(dropbox = new FakeDropbox()) {
     dropbox.put(await recordWith([], 'web'));
@@ -1142,10 +1082,8 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
     const answer = JSON.parse(await engine.documentSave('', letter, choice(), bytes('%PDF letter'), erase, NOW, 'ios-1')) as Answer;
     expect(answer).toMatchObject({ ok: true, saved: 1, unstored: 0, stored: true, stale: false });
     const ref = [...dropbox.documents.keys()][0];
-    // The review's title, and no day: the ref takes today's (buildDocumentRef), the row keeps null.
     expect(ref).toMatch(/^\/Clinic letters\/\d{4}-\d{2}-\d{2} Heart clinic\.pdf$/);
     expect(dropbox.documents.get(ref)).toBe('%PDF letter');
-    // On the phone first, marked pending, before the cloud save (US-09 AC4).
     expect(state.pending).toBe(true);
     expect((JSON.parse(state.phoneText!) as RoadmapFile).documents).toHaveLength(1);
     expect(await engine.cloudFlush()).toBe('saved');
@@ -1154,7 +1092,6 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
       type: 'clinic_letter', title: 'Heart clinic', date: null, fileRef: ref.slice(1), contentHash: hashOf('%PDF letter'),
       mimeType: 'application/pdf', extractedText: '# Letter text', metadata: { specialty: 'cardiology' }, sourceFileName: 'Letter.pdf',
     });
-    // The same bytes again are already archived: nothing new (the web's contentHash dedup).
     const again = JSON.parse(await engine.documentSave('', letter, choice(), bytes('%PDF letter'), erase, NOW, 'ios-1')) as Answer;
     expect(again).toMatchObject({ ok: true, saved: 0 });
     expect(dropbox.documents.size).toBe(1);
@@ -1207,7 +1144,6 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
 
   it('US-14 AC4: an upload behind a held metadata-only row lands the original and replaces that row', async () => {
     const { dropbox, engine, erase } = await opened();
-    // A first save whose original could not be read leaves a held row with the hash.
     await engine.documentSave('', letter, choice({ title: 'Edited' }), null, erase, NOW, 'ios-1');
     const answer = JSON.parse(await engine.documentSave('', letter, choice({ title: 'Edited' }), bytes('%PDF letter'), erase, NOW, 'ios-1')) as Answer;
     expect(answer).toMatchObject({ saved: 1, stored: true });
@@ -1251,26 +1187,21 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
     const { engine } = await phone(new FakeDropbox());
     const record = engine.newRecordJson(NOW, 'ios-1', 'en-NZ', 'Pacific/Auckland');
     const answer = JSON.parse(await engine.documentSave(record, letter, choice({ documentDate: '2026-09-14' }), bytes('%PDF letter'), '', NOW, 'ios-1')) as Answer;
-    // Builds 12 and 13 read these keys: same keys, same meaning (stored null: none was offered to a cloud).
     expect(Object.keys(answer).sort()).toEqual(['ok', 'record', 'saved', 'stale', 'stored', 'unstored']);
     expect(answer).toMatchObject({ ok: true, saved: 1, unstored: 0, stored: null, stale: false });
     expect((JSON.parse(answer.record) as RoadmapFile).documents).toEqual([expect.objectContaining({
       type: 'clinic_letter', title: 'Heart clinic', date: '2026-09-14', fileRef: '', contentHash: hashOf('%PDF letter'), mimeType: '', extractedText: '# Letter text',
     })]);
-    // The same letter again, as reviewed: already held, nothing new.
     const again = JSON.parse(await engine.documentSave(answer.record, letter, choice({ documentDate: '2026-09-14' }), null, '', NOW, 'ios-1')) as Answer;
     expect(again).toMatchObject({ ok: true, saved: 0, stored: null, stale: false });
-    // A lab report: a metadata-only archive row with the hash, listing no rows (this door writes none).
     const archive = JSON.stringify({ kind: 'labArchive', sourceFileName: 'Bloods.pdf', reportDay: '2026-10-01', mimeType: 'application/pdf', contentHash: hashOf('x') });
     const lab = JSON.parse(await engine.documentSave(record, labs, archive, bytes('x'), '', NOW, 'ios-1')) as Answer;
     expect(lab).toMatchObject({ ok: true, saved: 1, stored: null, stale: false });
     expect((JSON.parse(lab.record) as RoadmapFile).documents).toEqual([expect.objectContaining({
       type: 'pathology_report', title: 'Blood test results', date: '2026-10-01', fileRef: '', contentHash: hashOf('x'), metadata: { labArchive: true },
     })]);
-    // A photo or a scan has no hash: a lab report files nothing.
     const photo = JSON.stringify({ kind: 'labArchive', sourceFileName: 'Bloods.jpg', reportDay: '2026-10-01', mimeType: 'image/jpeg' });
     expect(JSON.parse(await engine.documentSave(record, labs, photo, null, '', NOW, 'ios-1'))).toMatchObject({ ok: true, saved: 0, record });
-    // An empty title keeps the model's, as the web's `docTitles[fi] || title`; a future day is unknown.
     const plain = JSON.parse(await engine.documentSave(record, letter, choice({ title: '', documentDate: '2099-01-01' }), null, '', NOW, 'ios-1')) as Answer;
     expect((JSON.parse(plain.record) as RoadmapFile).documents[0]).toMatchObject({ title: 'Cardiology follow-up', date: null });
   });
@@ -1329,8 +1260,8 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
     const { dropbox, engine, erase } = await opened();
     const answer = JSON.parse(await engine.documentSave('', letter, choice(), bytes('%PDF letter'), erase, NOW, 'ios-1')) as Answer;
     const [row] = (JSON.parse(answer.record) as RoadmapFile).documents;
-    // Deleted in Dropbox: its download answers 409 path/not_found, as Dropbox does.
     const answerOf = dropbox.answer.bind(dropbox);
+    // Dropbox reports a deleted file as 409 path/not_found on download.
     dropbox.answer = (url, headers, body) => url.endsWith('/files/download') && headers['dropbox-api-arg'].includes(row.fileRef.split('/').pop()!)
       ? { status: 409, headers: {}, body: '{"error_summary":"path/not_found/"}' } : answerOf(url, headers, body);
     expect(await failureIn(engine.documentOriginal(row.id))).toBe('no-original');
@@ -1367,13 +1298,10 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
   });
 });
 
-// US-09 AC30 (lead A1 step e): the engine retries a failed save when the app
-// comes back to the foreground or the network comes back, through
-// health-core's LiveRefresh, and never after a refused grant.
 describe('a failed save is retried on return and on online (US-09 AC30, lead A1 step e)', () => {
   const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
-  // The rig's timer ids are not numbers, so the shim's clearTimeout leaves the edit's debounce
-  // armed: it fires once more after the flush. Each test lets it fail too before the network comes back.
+  // Node timer ids are objects, so the shim leaves the debounce armed after a flush.
+  // Let it fire while the save still fails.
 
   async function failedOffline() {
     const dropbox = new FakeDropbox();
@@ -1407,7 +1335,7 @@ describe('a failed save is retried on return and on online (US-09 AC30, lead A1 
 
   it('a foreground and the network coming back together retry once', async () => {
     const { dropbox, engine } = await failedOffline();
-    dropbox.uploadsWork = false; // the retry fails again, so a second attempt would show
+    dropbox.uploadsWork = false;
     let attempts = 0;
     const answer = dropbox.answer.bind(dropbox);
     dropbox.answer = (url, headers, body) => {
@@ -1420,8 +1348,6 @@ describe('a failed save is retried on return and on online (US-09 AC30, lead A1 
     expect(attempts).toBe(1);
   });
 
-  // Owner F1 (a): a 403 is retried, yet the iPhone still tells the person to sign in again,
-  // as before: the retry's classification changes, the words do not (failureKind, cloud-adapters.ts).
   it('a save refused with 403 still says sign-in, and the network coming back retries it', async () => {
     const dropbox = new FakeDropbox();
     dropbox.put(await recordWith([], 'web'));
@@ -1443,29 +1369,17 @@ describe('a failed save is retried on return and on online (US-09 AC30, lead A1 
     await settle();
     refusing = false;
     const before = attempts;
-    // Off screen, the network's return only retries: no catch-up re-read, whose flushSync
-    // would land the save even with no retry owed (lead A25). So the upload is the retry's.
+    // Keep the app off screen. A catch-up read would flush the save even without a retry.
     engine.cloudHidden();
     engine.cloudOnline();
     await settle();
-    expect(attempts).toBe(before); // nothing refused after the network came back
+    expect(attempts).toBe(before);
     expect(dropbox.uploads).toBe(1);
     expect(days(dropbox.record)).toEqual(['2026-10-07']);
   });
-
-  // No iPhone test of "never after a refused grant": on the iPhone the network's catch-up is a
-  // re-read, and the engine's re-read retries a failed save first (cloud.ts reread's flushSync),
-  // one of the older save paths the owner left as they are (D2, lead A25). The web pins the rule:
-  // widget-src/standalone/storage-bar-save-retry.test.tsx.
 });
 
-// Lead TA-2: the cloud doors save no last-write-wins stamp later than the saved
-// record's own meta.updatedAt (migrate.ts clamps one, and it can lose a tie,
-// US-10 AC8). The record sits in the future so the session's own save clock
-// (the real Date in this context) is behind it, and each edit's clock is an hour
-// ahead of the record or an hour behind it. Both the cloud's bytes and the
-// phone's copy are walked raw (stamp-anchor.test-helpers.ts); the phone file's
-// door and every Edit kind are in stamp-anchor.test.ts.
+// Migration clamps stamps later than meta.updatedAt. A clamped stamp can lose a merge tie.
 describe('TA-2: cloudEdit, cloudFlush and cloudErase stamp nothing past meta.updatedAt', () => {
   const T0 = '2030-01-01T09:00:00.000Z';
   const clocks = { ahead: '2030-01-01T10:00:00.000Z', behind: '2030-01-01T08:00:00.000Z' } as const;
@@ -1507,8 +1421,7 @@ describe('TA-2: cloudEdit, cloudFlush and cloudErase stamp nothing past meta.upd
   }
 });
 
-// Lead H200 (US-25 AC16j): every view carries its record's eraseEpoch, so the app can hold a new
-// session's first record at another erase even when it cannot draw it (RecordStore draw(_ view:)).
+// The app needs the erase count even when it cannot draw the new session's first record.
 describe('the view carries eraseEpoch (H200)', () => {
   it('cloudOpen, the changed news and cloudErase\'s view each carry the record\'s meta.eraseEpoch', async () => {
     const dropbox = new FakeDropbox();

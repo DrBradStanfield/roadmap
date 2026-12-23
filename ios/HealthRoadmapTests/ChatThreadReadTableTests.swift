@@ -2,19 +2,9 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC18: the phone's saved-conversation read (`ChatThreadRead`, a hand port) answers every
-/// case of the table generated from the web's reference, chat-turn.ts `transition`
-/// (packages/health-core/src/__fixtures__/chat-thread-read-cases.json, made by
-/// chat-thread-read-cases.test.ts and copied here by ios/scripts/build-engine.mjs). An unknown
-/// state or event name fails, and so do a case count and a table hash other than this port's, so a
-/// stale or changed table never passes unread. chat-thread-read-cases.test.ts checks the same hash
-/// against the committed table, so CI fails when the table changes and this pin does not.
 final class ChatThreadReadTableTests: XCTestCase {
     private typealias Row = [String: Any]
-    /// States times events this port was checked against; a table with more or fewer fails.
     private let portedCases = 27
-    /// SHA-256 of the table file's bytes this port was checked against. After a regenerated table,
-    /// check the port against each changed case, then update this pin.
     static let tableSHA256 = "97592f9354d46f58efb584050f1b9e5db3ec39d0464b993c2f205f68b0058d34"
 
     private func table() throws -> Row {

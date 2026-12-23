@@ -1,24 +1,21 @@
 import Foundation
 
-/// The small files sync keeps beside the record (US-25 AC11). They sit in the
-/// Record folder, which backups leave out (D5), so a phone restored from a
-/// backup comes back unconnected, as its this-device-only Keychain tokens do.
-/// None holds a health value.
+/// Keep these files in the backup-excluded Record folder. They hold no health values.
+/// A restored phone must start unconnected because Keychain tokens are device-only.
 struct SyncFiles {
     /// The connected cloud's id ("dropbox", "google-drive").
     let provider: URL
     /// The connected account's id, so "Sign in again" as someone else is refused.
     let account: URL
-    /// That account's email, which Sync shows; absent when the provider gave none.
+    /// Account email shown in Sync. Absent when the provider gave none.
     /// Removed on Disconnect and on "Delete all my data".
     let email: URL
-    /// The last cloud the record was synced with. Kept after Disconnect: the
-    /// copy there stays, and the app's words say so (review A3).
+    /// The last cloud the record was synced with. Kept after Disconnect because the cloud copy stays.
     let history: URL
-    /// Present while the phone holds changes the cloud lacks (US-09 AC4).
+    /// Present while the phone holds changes the cloud lacks.
     let pending: URL
-    /// Present while reminders wait for a cloud record this app can read (US-25 AC12b, H200).
-    /// A leftover goes with the other sync files when no cloud is connected.
+    /// Present while reminders wait for a cloud record this app can read.
+    /// Remove any leftover with the other sync files when no cloud is connected.
     let remindersPaused: URL
 
     init(folder: URL) {
@@ -30,7 +27,7 @@ struct SyncFiles {
         remindersPaused = folder.appending(path: "reminders-paused")
     }
 
-    /// The connected cloud: nil when the provider file is absent, empty or not a cloud's id.
+    /// Nil if the provider file is missing, unreadable, empty or holds an unknown id.
     var linkedProvider: CloudProvider? { read(provider).flatMap(CloudProvider.init(rawValue:)) }
 
     func read(_ file: URL) -> String? {

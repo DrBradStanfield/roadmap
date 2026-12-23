@@ -1,15 +1,8 @@
 import Foundation
 
-/// CloudSync's connection, as one state (survey S3, US-25 AC11m). Every case but `phone`
-/// names the cloud it is about, so "opening for A while connected to B" cannot be written.
-/// Every async result names the attempt it began under, and the transition drops one whose
-/// attempt has ended. `transition` is pure and total: a switch on the event, then on the
-/// state, with no default arm, so a new case does not compile until each cell is decided
-/// (CloudConnectionTests names every cell). The state is what a relaunch would read from disk.
 enum CloudConnection: Equatable {
-    /// No cloud: the record is the phone's file.
     case phone(attempt: Int, copiedFrom: CloudProvider? = nil)
-    /// A cloud is connected and no session is open: before an open, or after one failed.
+    /// A cloud is connected but no session is open.
     case closed(Closed)
     case opening(Opening)
     case open(Open)
@@ -19,7 +12,7 @@ enum CloudConnection: Equatable {
     struct Closed: Equatable {
         var provider: CloudProvider
         var attempt: Int
-        /// The attempt this connection began at: a sign-in begun before it is dropped.
+        /// The attempt this connection began at. Drop sign-ins begun before it.
         var connectedAt: Int
         var problem: SyncProblem?
     }
@@ -28,10 +21,9 @@ enum CloudConnection: Equatable {
         var provider: CloudProvider
         var attempt: Int
         var connectedAt: Int
-        /// Merge the phone's record up into the cloud's first (health-core's lift).
+        /// Merge the phone's record into the cloud's first.
         var firstConnect: Bool
-        /// This try, 1 to 3: an edit landing while it ran makes the open go round again,
-        /// merging the phone's file in (`mergePhone`).
+        /// An edit during an open requires another merge of the phone's file.
         var tries = 1
         var editsSince = 0
         var held = Held()
@@ -41,7 +33,6 @@ enum CloudConnection: Equatable {
         var provider: CloudProvider
         var attempt: Int
         var connectedAt: Int
-        /// The engine session the app shows and sends edits to.
         var session: Int
         var save: Save
     }
@@ -57,17 +48,15 @@ enum CloudConnection: Equatable {
         case failed(SyncProblem)
     }
 
-    /// News a session sent before the handover showed it: the newest record each session
-    /// brought in, and its last failure, shown once that session is (adversary R2, R4).
+    /// Each session's newest record and last failure before handover.
     struct Held: Equatable {
         var news: [Int: HealthEngine.CloudView] = [:]
         var failures: [Int: SyncProblem] = [:]
     }
 
-    /// How a Sync now or an erase ended.
     enum Outcome: Equatable {
         case done
-        /// The save has not landed yet: its own news says when.
+        /// The save has not landed yet.
         case waiting
         case failed(SyncProblem)
     }
@@ -75,49 +64,41 @@ enum CloudConnection: Equatable {
     enum Event: Equatable {
         case launched(CloudProvider?)
         case signInStarted(CloudProvider)
-        /// `key`: `signInKey` when the sign-in began. `otherAccount`: the account on file is
-        /// not the one signed in (review A6).
+        /// `key` is `signInKey` when sign-in began.
+        /// `otherAccount` means the account on file differs from the one signed in.
         case signInReturned(key: Int, provider: CloudProvider, otherAccount: Bool)
-        /// Keeping a sign-in threw. `onFile`: a provider file is there after the failed keep
-        /// removed what it wrote, so a relaunch would read a connected cloud.
+        /// `onFile` means the provider file remains after cleanup, so a relaunch sees a connected cloud.
         case keepFailed(attempt: Int, SyncProblem, onFile: Bool)
         case openStarted
         case edited
         case opened(attempt: Int, session: Int, at: Date)
         case openFailed(attempt: Int, SyncProblem)
         case news(session: Int, HealthEngine.CloudNews, at: Date)
-        /// Sync now or an erase began a save on the open session.
         case syncStarted
         case syncEnded(session: Int, Outcome, at: Date)
         case eraseEnded(session: Int, Outcome, at: Date)
         case disconnectStarted
-        /// The provider file is gone: the Disconnect happened.
         case disconnectEnded(attempt: Int, close: CloudCloseAnswer? = nil)
-        /// The provider file stayed after a retry, or a switch stopped on its copy-down (US-25
-        /// AC11n): the Disconnect did not happen.
+        /// The provider file stayed after a retry or a switch stopped during copy-down.
         case closeFailed(attempt: Int)
     }
 
-    /// What CloudSync does after a step, in order.
+    /// Run effects in order.
     enum Effect: Equatable {
-        /// connect throws these words; nothing changed.
         case refuse(String)
-        /// connect throws `.cancelled`: the sign-in is dropped silently, nothing kept.
         case cancel
-        /// Keep the sign-in: tokens first, the provider file last.
+        /// Keep tokens first, the provider file last.
         case keep
-        /// Remove what a first connect's failed keep wrote: the tokens and the account files.
+        /// Remove the tokens and account files a failed first connect wrote.
         case unkeep
-        /// The screen falls back to the phone's file, where edits wait marked pending.
+        /// Edits wait on the phone marked pending.
         case showPhone
-        /// Draw a record the shown session brought in.
         case showCloud(HealthEngine.CloudView)
-        /// The record was synced with this cloud (review A3).
+        /// The record was synced with this cloud.
         case remember(CloudProvider)
-        /// Run the open the state names, if the connection is still at this attempt: an effect
-        /// runs after the step that decided it, and a later step may have moved on (review R1).
+        /// Open only if still at this attempt. A later step may have moved on.
         case open(attempt: Int)
-        /// Close the engine's session without a copy down, if still at this attempt.
+        /// Close without a copy down only if still at this attempt.
         case closeSession(attempt: Int)
     }
 
@@ -126,7 +107,6 @@ enum CloudConnection: Equatable {
         var effects: [Effect] = []
     }
 
-    // MARK: Read from the state
 
     var provider: CloudProvider? {
         switch self {
@@ -148,12 +128,10 @@ enum CloudConnection: Equatable {
         }
     }
 
-    /// The open session; nil when none is shown.
     var shownSession: Int? {
         if case .open(let state) = self { state.session } else { nil }
     }
 
-    /// Include a schema refusal held while the session handed over its record.
     var reminderOpen: ReminderEvent {
         if case .open(let state) = self, case .failed(let problem) = state.save, problem.kind == .tooNew {
             return .incompatible(epoch: problem.eraseEpoch)
@@ -161,7 +139,7 @@ enum CloudConnection: Equatable {
         return .compatible
     }
 
-    /// A refused open has no shown session. All later reads belong to the shown session.
+    /// A refused open has no shown session. Later reads belong to the shown session.
     func reminderEvent(_ news: HealthEngine.CloudNews, session: Int) -> ReminderEvent? {
         switch news {
         case .failed(let problem) where problem.kind == .tooNew:
@@ -177,8 +155,7 @@ enum CloudConnection: Equatable {
         }
     }
 
-    /// What a sign-in begun now must find when it returns: the phone's attempt, or the
-    /// connection's. A reopen keeps it; a Disconnect or another connect moves it (AC11l).
+    /// A reopen keeps the key. Disconnect or a new connection changes it.
     var signInKey: Int {
         switch self {
         case .phone(let attempt, _): attempt
@@ -189,10 +166,8 @@ enum CloudConnection: Equatable {
         }
     }
 
-    /// The Sync screen's status: the one place it is worked out (owner, web PR 1323).
-    /// `pending`: the phone holds changes the cloud lacks. The marker is set before every
-    /// edit and cleared only once a save has landed, so it is the session's unsaved state too
-    /// (re-check R3): "Synced" shows only when it is clear. A failure outranks it.
+    /// `pending` means the phone holds changes the cloud lacks.
+    /// Set it before every edit and clear it only once a save has landed.
     static func status(_ connection: CloudConnection, pending: Bool) -> CloudSync.Status {
         switch connection {
         case .phone: .onPhone
@@ -208,7 +183,6 @@ enum CloudConnection: Equatable {
         }
     }
 
-    // MARK: The transition
 
     static func transition(_ state: CloudConnection, _ event: Event) -> Step {
         let stay = Step(next: state)
@@ -216,7 +190,7 @@ enum CloudConnection: Equatable {
         case .launched(let provider):
             switch state {
             case .phone(attempt: 0, copiedFrom: _): return Step(next: provider.map { .closed(Closed(provider: $0, attempt: 0, connectedAt: 0)) } ?? state)
-            // Sent once, by init: any other state means it already ran.
+            // Sent once by init.
             case .phone, .closed, .opening, .open, .closing: return stay
             }
 
@@ -224,7 +198,6 @@ enum CloudConnection: Equatable {
             switch state {
             case .phone: return stay
             case .closed, .opening, .open: return state.provider == provider ? stay : refuseAnother(state, provider)
-            // No Connect row shows while closing (S22); one begun anyway is dropped.
             case .closing: return Step(next: state, effects: [.cancel])
             }
 
@@ -238,8 +211,7 @@ enum CloudConnection: Equatable {
                 if let refused = refuse(state, key: key, provider: provider, otherAccount: otherAccount) { return refused }
                 return Step(next: .opening(Opening(provider: now.provider, attempt: now.attempt + 1, connectedAt: now.connectedAt, firstConnect: false)),
                             effects: [.keep, .open(attempt: now.attempt + 1)])
-            // The open in flight may have asked with the old grant and would fail asking for a
-            // second sign-in: it restarts under the new tokens (owner, design item 3; AC11j).
+            // The open in flight may have used the old grant. Restart under the new tokens.
             case .opening(let now):
                 if let refused = refuse(state, key: key, provider: provider, otherAccount: otherAccount) { return refused }
                 return Step(next: .opening(Opening(provider: now.provider, attempt: now.attempt + 1, connectedAt: now.connectedAt, firstConnect: now.firstConnect)),
@@ -264,8 +236,6 @@ enum CloudConnection: Equatable {
             case .closed(let now):
                 return Step(next: .opening(Opening(provider: now.provider, attempt: now.attempt + 1, connectedAt: now.connectedAt, firstConnect: false)),
                             effects: [.open(attempt: now.attempt + 1)])
-            // Opening: single flight, the open in flight is joined. Open: a foreground re-reads,
-            // it never reopens (pinned by testForegroundWithASessionReReadsWithoutReopening).
             case .phone, .opening, .open, .closing: return stay
             }
 
@@ -277,7 +247,7 @@ enum CloudConnection: Equatable {
             case .open(var now):
                 now.save = .saving
                 return Step(next: .open(now))
-            // Closed: the edit waits on the phone, marked pending. Closing: the engine refuses it (Q1).
+            // While closed, edits wait on the phone marked pending. While closing, the engine refuses them.
             case .phone, .closed, .closing: return stay
             }
 
@@ -285,8 +255,7 @@ enum CloudConnection: Equatable {
             switch state {
             case .opening(let now) where now.attempt == attempt:
                 return opened(now, session: session, at: at)
-            // A late open: dropped. The engine has closed its session already: a newer open
-            // or a close supersedes it (ios/engine/cloud.ts cloudOpen, cloudClose).
+            // A newer open or close supersedes a late open and closes its session.
             case .phone, .closed, .opening, .open, .closing: return stay
             }
 
@@ -310,7 +279,6 @@ enum CloudConnection: Equatable {
             case .open(var now) where now.session == session:
                 switch news {
                 case .saving: now.save = .saving
-                // A write landed or the marker cleared: the pending marker decides the words.
                 case .saved, .synced, .syncedRead: now.save = .clean(at)
                 case .failed(let problem): now.save = .failed(problem)
                 case .changed(let view): return Step(next: state, effects: [.showCloud(view)])
@@ -342,8 +310,7 @@ enum CloudConnection: Equatable {
 
         case let .eraseEnded(session, outcome, at):
             switch state {
-            // The erase's own result decides, never news that landed meanwhile (Q2); a failure
-            // the save loop already named keeps its words.
+            // Use the erase's own result. A failure the save loop already named keeps its words.
             case .open(var now) where now.session == session:
                 switch (outcome, now.save) {
                 case (.done, _): now.save = .clean(at)
@@ -358,7 +325,6 @@ enum CloudConnection: Equatable {
             switch state {
             case .closed, .opening, .open:
                 return Step(next: .closing(Closing(provider: state.provider!, attempt: state.attempt + 1)))
-            // A Disconnect already closing: this one is dropped, and closes nothing (Codex C1).
             case .closing: return Step(next: state, effects: [.cancel])
             case .phone: return stay
             }
@@ -372,8 +338,7 @@ enum CloudConnection: Equatable {
 
         case .closeFailed(let attempt):
             switch state {
-            // Nothing was removed: connected as before, as a relaunch reads it. A sign-in begun
-            // before the Disconnect is still dropped (a new `connectedAt`).
+            // Even if Disconnect fails, drop sign-ins begun before it.
             case .closing(let now) where now.attempt == attempt:
                 return Step(next: .closed(Closed(provider: now.provider, attempt: attempt, connectedAt: attempt)), effects: [.showPhone])
             case .phone, .closed, .opening, .open, .closing: return stay
@@ -381,21 +346,16 @@ enum CloudConnection: Equatable {
         }
     }
 
-    // MARK: Cells shared by several states
 
-    /// One cloud at a time (US-25 AC11l): the words name both clouds.
     private static func refuseAnother(_ state: CloudConnection, _ provider: CloudProvider) -> Step {
         let current = state.provider!
         return Step(next: state, effects: [.refuse("Disconnect from \(current.label) first, then connect \(provider.label).")])
     }
 
-    /// A sign-in returning to a connected cloud: another cloud is refused with words, one
-    /// begun under an older connection is dropped, and another account is refused (A6).
     private static func refuse(_ state: CloudConnection, key: Int, provider: CloudProvider, otherAccount: Bool) -> Step? {
         if key != state.signInKey {
-            // Begun on the phone just before this connection was made, for another cloud: the
-            // backstop refuses it with words (AC11l). Begun under a connection a Disconnect
-            // ended: dropped silently, whatever cloud is connected now (Codex C3).
+            // `signInKey - 1` is a sign-in begun on the phone right before this connection.
+            // Refuse another cloud with words; drop older post-Disconnect sign-ins silently.
             if key == state.signInKey - 1, state.provider != provider { return refuseAnother(state, provider) }
             return Step(next: state, effects: [.cancel])
         }
@@ -406,16 +366,12 @@ enum CloudConnection: Equatable {
         return nil
     }
 
-    /// Nothing is half-kept: a first connect goes back to the phone with what it kept removed;
-    /// a cloud already on file stays connected, closed, with no session behind the screen.
     private static func keepFailed(_ provider: CloudProvider, attempt: Int, connectedAt: Int, _ problem: SyncProblem, onFile: Bool) -> Step {
         guard onFile else { return Step(next: .phone(attempt: attempt), effects: [.unkeep]) }
         return Step(next: .closed(Closed(provider: provider, attempt: attempt, connectedAt: connectedAt, problem: problem)),
                     effects: [.closeSession(attempt: attempt), .showPhone])
     }
 
-    /// The handover: shown when no edit landed while the open ran, with what the session held.
-    /// Otherwise the open goes round again under a new attempt, three tries in all, then busy (F3).
     private static func opened(_ now: Opening, session: Int, at: Date) -> Step {
         if now.editsSince == 0 {
             let save = now.held.failures[session].map { Save.failed($0) } ?? .clean(at)
@@ -426,8 +382,7 @@ enum CloudConnection: Equatable {
             return Step(next: .open(open), effects: effects)
         }
         guard now.tries < 3 else {
-            // Edits kept arriving: close the last try's session, so nothing polls behind the
-            // phone's record; the next foreground tries again.
+            // Close the last session so nothing polls behind the phone's record.
             return Step(next: .closed(Closed(provider: now.provider, attempt: now.attempt, connectedAt: now.connectedAt, problem: SyncProblem(kind: .busy))),
                         effects: [.closeSession(attempt: now.attempt)])
         }

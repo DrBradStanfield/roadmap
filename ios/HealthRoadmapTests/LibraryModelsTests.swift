@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77: the library's data as the app reads it from the engine's doors: every page in the library's
-/// order, each page whole, an unknown block left out rather than the page, https-only source links, and
-/// the About link by a measure's key alone.
 final class LibraryModelsTests: XCTestCase {
     func testTheIndexListsTheGroupsInOrderWithEachPagesSummary_US77() throws {
         let engine = try HealthEngine()
@@ -36,8 +33,6 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertEqual(section.blocks, [.paragraph("A"), .view(label: "Dr Brad's view", paragraphs: ["B"]), .steps(["one", "two"]), .note("N"), .bullets(["x"])])
     }
 
-    /// US-77, and US-58 AC4's rule (moved here from MyDataLayoutTests with the guide sheet):
-    /// only an https source is a link; any other scheme, decoded from the engine's JSON, is text.
     func testOnlyAnHttpsSourceIsALink_US77() throws {
         XCTAssertEqual(LibraryPage.Source(label: "A", url: "https://doi.org/10.1/x").link?.host(), "doi.org")
         XCTAssertNil(LibraryPage.Source(label: "A", url: "http://example.org").link)
@@ -49,8 +44,6 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertNil(try decode("tel:123").link)
     }
 
-    /// US-77 AC43: the iPhone links exactly the sources health-core's rule links (`library/source-link.ts`), row by row
-    /// from the shared table, and every source the engine serves on every page is a link.
     func testSourceLinksFollowHealthCoresTable_US77_AC43() throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "library-source-link-cases", withExtension: "json"))
         let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
@@ -78,8 +71,6 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertEqual(LibraryLoad<Int>(3), .loaded(3))
     }
 
-    /// US-77 AC41: a screening sheet's question opens the page the engine names for that screening; Swift keeps no
-    /// table of its own, and with no answer the sheet draws no question row.
     func testAScreeningsQuestionOpensTheEnginesPage_US77_AC41() throws {
         let engine = try HealthEngine()
         let screenings = ["colorectal", "breast", "cervical", "lung", "prostate", "dexa"]
@@ -95,9 +86,6 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertNil(ScreeningInfo.link("endometrial", about: LibraryLink(id: "x", title: "X")), "no question, no row")
     }
 
-    /// US-77 AC44: the three guides no measure owns are linked where they belong, as health-core decides: protein at
-    /// the foot of its question card, urgent care on blood pressure's page, questions to ask beside the record's export.
-    /// Each opens a page the engine holds; no other value page or card carries one.
     func testEachGuideInContextIsTheEnginesAnswer_US77_AC44() throws {
         let engine = try HealthEngine()
         let links = engine.blocking { engine in
@@ -117,7 +105,6 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertEqual(none, [nil, nil, nil, nil, nil], "only the places health-core names carry a guide")
     }
 
-    /// US-25 AC74, US-77 AC44: Swift keeps no copy of the places. An engine without the door links no guide anywhere.
     func testWithoutTheDoorNoGuideIsLinked_US77_AC44() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let older = """

@@ -1,7 +1,4 @@
-// PR 1848 Codex: a Save is held to the cloud session it was asked of. One queued on session A while
-// A closes and B opens in its place (at the same erase identity) refuses not-open, and nothing of it
-// lands in B. The window is too narrow for the bundled fake cloud (closing A stops its writes, so the
-// queue drains before B opens), so `./cloud` is a stand-in here whose open session the test swaps.
+// A queued Save must never land in a new session, even at the same erase identity.
 import { describe, expect, it, vi } from 'vitest';
 import { BusyError } from '../../packages/health-core/src/adapter';
 import { createEmptyFile } from '../../packages/health-core/src/roadmap-file';
@@ -18,10 +15,8 @@ vi.mock('./cloud', () => ({
 const { oneDocumentSaveAtATime } = await import('./cloud-documents');
 const { uploadSaveRun: door } = await import('./upload-save-door');
 const { failureOf } = await import('./failure');
-/** The Save as the envelope reads it (bundle.ts, US-25 AC51): its text, or its refusal's failure as JSON. */
 const uploadSaveRun = (...args: Parameters<typeof door>) => door(...args).catch((error: unknown) => JSON.stringify(failureOf(error)));
 
-/** A session as the door reads it: its record, its erase and a store that counts puts. */
 function session(name: string) {
   const puts: string[] = [];
   const file = createEmptyFile({ deviceId: name, now: NOW });
@@ -40,7 +35,7 @@ describe('a queued Save is held to the session it was asked of (PR 1848 Codex)',
     const gate = new Promise<void>((r) => { release = r; });
     const holding = oneDocumentSaveAtATime(() => gate.then(() => '{}'));
     const queued = uploadSaveRun(STATE, '', '[0,null]', NOW, 'phone', JSON.stringify({ other: 'application/pdf' }), () => new Uint8Array([1]).buffer);
-    cloud.open = b.at; // A closed, B opened in its place
+    cloud.open = b.at;
     release();
     await holding;
     expect(JSON.parse(await queued)).toMatchObject({ ok: false, reason: 'not-open' });
@@ -54,7 +49,6 @@ describe('the iPhone Save checks for an erase before each original it writes, as
     const a = session('a');
     let erased = false;
     a.at.session.refuses = () => erased;
-    // The erase lands as the first original's write finishes.
     a.at.host.store.writeDocument = async (ref: string) => { a.puts.push(ref); erased = true; };
     cloud.open = a.at;
     cloud.commits.length = 0;
@@ -67,8 +61,6 @@ describe('the iPhone Save checks for an erase before each original it writes, as
     expect(cloud.commits).toEqual([]);
   });
 
-  // US-14 AC5, US-11 AC1a (2026-11-23): a busy refusal is tried again, and the engine asks `stopped` (this door's
-  // `gone()`) before the retry. The control half proves the retry is reached: with no erase, the second try lands.
   it('on Dropbox: a busy refusal is retried; an erase landing before the retry stops it: one write, erased', async () => {
     vi.useFakeTimers();
     const run = async (eraseDuringWait: boolean) => {
@@ -97,8 +89,8 @@ describe('the iPhone Save checks for an erase before each original it writes, as
     }
   });
 
-  // US-14 AC5 (2026-11-23): Dropbox makes a ref's folders in the write, so its writes pool from the first (no solo
-  // round); the erase check before every write still holds there.
+  // Dropbox makes folders during the write, so writes can run together from the start.
+  // Check for an erase before every write, including retries.
   it('on Dropbox: three originals start before any lands, and an erase landing mid-way stops every later write', async () => {
     const a = session('a');
     let erased = false;
@@ -111,7 +103,7 @@ describe('the iPhone Save checks for an erase before each original it writes, as
       if (landed === 0) startedBeforeAnyLanded = a.puts.length;
       await new Promise((r) => setTimeout(r, 1));
       landed += 1;
-      if (landed === 4) erased = true; // the erase lands as the fourth original's write finishes
+      if (landed === 4) erased = true;
     };
     cloud.open = a.at;
     cloud.commits.length = 0;
@@ -122,14 +114,12 @@ describe('the iPhone Save checks for an erase before each original it writes, as
     const answer = await uploadSaveRun(state, '', '[0,null]', NOW, 'phone', JSON.stringify(Object.fromEntries(ids.map((id) => [id, 'application/pdf']))), () => new Uint8Array([1]).buffer);
     expect(JSON.parse(answer)).toMatchObject({ ok: false, reason: 'erased' });
     expect(startedBeforeAnyLanded).toBe(3);
-    // Four landed; the writes already in flight then finish, and none starts after the erase.
     expect(a.puts).toHaveLength(6);
     expect(cloud.commits).toEqual([]);
   });
 
   it('the session it began on closes after the first of two originals: the second is never written, and the answer is not-open', async () => {
     const a = session('a');
-    // The session closes as the first original's write finishes.
     a.at.host.store.writeDocument = async (ref: string) => { a.puts.push(ref); cloud.open = null; };
     cloud.open = a.at;
     cloud.commits.length = 0;

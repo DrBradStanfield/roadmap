@@ -1,12 +1,11 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// The requests a stub saw, shared with its handler (which runs off the main actor).
+// The stub handler shares this log with the tests and runs off the main actor.
 final class RequestLog: @unchecked Sendable {
     var requests: [StubHTTP.Request] = []
 }
 
-/// A CloudPort that hands out one fixed token and keeps nothing.
 @MainActor
 final class TokenPort: CloudPort {
     var token = "real-token"
@@ -14,9 +13,8 @@ final class TokenPort: CloudPort {
     func notify(_ news: HealthEngine.CloudNews, session: Int) {}
 }
 
-/// US-25 AC18: the fence around the engine's network (EngineHTTP). JavaScript gets a
-/// sentinel, never a token; Swift sends only the allow-listed Dropbox and Drive calls,
-/// swaps the real token in, and follows no redirect.
+// JavaScript gets only a sentinel. Swift adds the token only on allowed Dropbox and Drive routes.
+// Allow-list query parameters and headers per route. Never follow redirects.
 @MainActor
 final class EngineFenceTests: XCTestCase {
     private var engine: HealthEngine!
@@ -34,7 +32,6 @@ final class EngineFenceTests: XCTestCase {
         }
     }
 
-    /// Runs one fetch; answers its status, or "refused" when it never left.
     private func fetch(_ url: String, method: String = "POST", headers: String = "{ Authorization: 'Bearer native-token:dropbox' }") async throws -> String {
         try await engine.settleScript("""
             fetch('\(url)', { method: '\(method)', headers: \(headers) }).then((r) => String(r.status), () => 'refused')
@@ -92,8 +89,6 @@ final class EngineFenceTests: XCTestCase {
         XCTAssertTrue(seen.isEmpty)
     }
 
-    // Review R2: query parameters and headers are allow-listed per route.
-
     private let drive = "{ Authorization: 'Bearer native-token:google-drive' }"
 
     func testDropboxTakesNoQueryParameters() async throws {
@@ -141,14 +136,12 @@ final class EngineFenceTests: XCTestCase {
     }
 
     func testDropboxDownloadPasses() async throws {
-        // The record's read and a stored original's (DropboxAdapter.read, readDocument): files/download, no query.
         let download = try await fetch("https://content.dropboxapi.com/2/files/download",
                                        headers: "{ Authorization: 'Bearer native-token:dropbox', 'Dropbox-API-Arg': '{\"path\":\"/a.pdf\"}' }")
         XCTAssertEqual(download, "200")
     }
 
-    /// US-52 AC11 (2026-10-25): with the Dropbox list gone, nothing on the app's path lists
-    /// a folder, so the fence refuses list_folder and its continue outright.
+    // The app needs no Dropbox folder listings, including continuation requests.
     func testADropboxFolderListingIsRefused() async throws {
         let headers = "{ Authorization: 'Bearer native-token:dropbox', 'Content-Type': 'application/json' }"
         for url in ["https://api.dropboxapi.com/2/files/list_folder", "https://api.dropboxapi.com/2/files/list_folder/continue"] {

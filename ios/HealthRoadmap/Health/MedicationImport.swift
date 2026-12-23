@@ -83,7 +83,7 @@ struct MedicationMemory {
 
     var anchor: Data? { defaults.dictionary(forKey: key)?["anchor"] as? Data }
     var rules: Int? { defaults.dictionary(forKey: key)?["rules"] as? Int }
-    // Manual reads can change completeness without advancing the automatic cursor.
+    // A manual read can change completeness but must never change the automatic cursor.
     var incomplete: Bool {
         get { defaults.bool(forKey: key + ".incomplete") }
         nonmutating set { defaults.set(newValue, forKey: key + ".incomplete") }
@@ -181,7 +181,6 @@ extension AppleHealthSync {
         }
     }
 
-    /// A manual read has no rules stamp and never changes the automatic cursor.
     private func readMedicineBatch(on target: ClinicalTarget, mode: MedicationRead) async throws -> MedicationImportCounts {
         let batch = try await readRecords(.medicines, after: mode.anchor) {
             guard target == self.clinicalTarget else { throw MedicationFailure.moved }

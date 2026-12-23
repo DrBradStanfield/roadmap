@@ -1,6 +1,3 @@
-// US-06 AC36: the iPhone's add-a-supplement search asks its rows through the optional door supplementSearchJson, as the
-// app loads it (bundle.ts, the envelope). Every name row of the shared table answers through the door as health-core's
-// supplementSearchOptions does; SupplementSheetTableTests replays the same rows in the app's real engine.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

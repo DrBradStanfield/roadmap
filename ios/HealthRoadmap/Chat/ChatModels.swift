@@ -3,7 +3,6 @@ import Foundation
 extension ChatConversation: Identifiable {}
 extension ChatMessage: Identifiable {}
 
-/// One question and its answer, for `ChatSession.recordExchange`.
 struct ChatExchange: Encodable, Sendable {
     let conversationId: String
     let isNew: Bool
@@ -12,26 +11,23 @@ struct ChatExchange: Encodable, Sendable {
     let isFallback: Bool
 }
 
-/// One line of the server's NDJSON answer (US-15 AC16, the web's events).
 enum ChatStreamEvent: Equatable, Sendable {
     case status(String)
     case text(String)
     case sources([String])
-    /// The final reply: the whole answer, which replaces what streamed. `edits`: the
-    /// server's `proposedEdits` (US-67), as received; the engine alone reads them.
+    /// The whole answer replaces what streamed. `edits` carries the server's `proposedEdits`.
     case done(content: String?, isFallback: Bool, error: String?, edits: OpaqueJSON? = nil)
-    /// The model is thinking. Its draft notes are dropped: the phone shows "Thinking…" alone (US-52 AC6g).
+    /// The phone shows “Thinking…” alone. Drop the model's draft notes.
     case thinking
-    /// A line this app does not use (anything newer): skipped.
+    /// A line this app does not use.
     case other
 
-    /// Reads one line; nil if it is not JSON with a `type`.
     static func parse(_ line: String) -> ChatStreamEvent? {
+        // With CHAT_STREAMING=false the server sends one reply with `success` and no `type`.
         guard let data = line.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let type = object["type"] as? String ?? (object["success"] != nil ? "done" : nil)
         else { return nil }
-        // With CHAT_STREAMING=false the server answers one JSON reply with no type: read it as `done`.
         switch type {
         case "status": return .status(object["text"] as? String ?? "")
         case "text": return .text(object["text"] as? String ?? "")
@@ -50,20 +46,17 @@ enum ChatStreamEvent: Equatable, Sendable {
     }
 }
 
-/// JSON carried and never read (US-67): the server's chat proposals and the engine's own
-/// Undo edit pass through Swift as they came. The engine alone parses, converts and checks
-/// them; Swift never interprets an edit's values.
+/// The engine alone interprets chat proposals and Undo edits.
+/// Swift must pass their values through unchanged.
 indirect enum OpaqueJSON: Codable, Equatable, Sendable {
     case null, bool(Bool), number(Double), string(String), array([OpaqueJSON]), object([String: OpaqueJSON])
 
-    /// A non-empty JSON array from a parsed reply, else nil.
     static func list(_ value: Any?) -> OpaqueJSON? {
         guard let items = value as? [Any], !items.isEmpty,
               let data = try? JSONSerialization.data(withJSONObject: items) else { return nil }
         return try? JSONDecoder().decode(OpaqueJSON.self, from: data)
     }
 
-    /// As JSON text, for an engine door.
     var text: String { String(decoding: (try? JSONEncoder().encode(self)) ?? Data("null".utf8), as: UTF8.self) }
 
     init(from decoder: Decoder) throws {
@@ -89,9 +82,8 @@ indirect enum OpaqueJSON: Codable, Equatable, Sendable {
     }
 }
 
-/// What a chat reply's edits come to, from the engine's `chatEditsJson` (US-67 AC3): the
-/// medication part, written at once with its Undo, and the part that waits for Save. Each
-/// line is the engine's own words, in the person's units.
+/// Medication edits are written at once with Undo. The rest wait for Save.
+/// Each line is in the person's units.
 extension ChatEditsPreview {
     typealias Line = ChatEditLine
     typealias Medications = ChatEditMedications

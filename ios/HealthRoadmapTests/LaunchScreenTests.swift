@@ -3,9 +3,6 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// The opening never flashes (US-25 AC21b, Brad 2026-10-26): the system launch screen, the
-/// app's LaunchView and My data share one background, light and dark, and LaunchView draws
-/// nothing on it. Measured on an iPhone 15 Pro Max: LaunchView shows for about 100 ms.
 @MainActor
 final class LaunchScreenTests: XCTestCase {
     private let app = Bundle(for: RecordStore.self)
@@ -19,7 +16,7 @@ final class LaunchScreenTests: XCTestCase {
 
     func testTheLaunchBackgroundIsMyDatasBackgroundInBothAppearances_US25_AC21b() throws {
         let color = try XCTUnwrap(UIColor(named: "LaunchBackground", in: app, compatibleWith: nil))
-        // Increase Contrast too: its light background is darker (235, 235, 240).
+        // Increase Contrast makes the light background darker.
         let highLight = UITraitCollection(traitsFrom: [light, UITraitCollection(accessibilityContrast: .high)])
         let highDark = UITraitCollection(traitsFrom: [dark, UITraitCollection(accessibilityContrast: .high)])
         for traits in [light, dark, highLight, highDark] {

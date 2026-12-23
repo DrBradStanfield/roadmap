@@ -1,23 +1,16 @@
 import SwiftUI
 
-/// What "Upload labs" does, drawn before anything is picked (US-52 AC13b, Brad
-/// 2026-10-22), as the sync diagram explains sync before Connect: a lab report and a
-/// clinic letter are read, their results lift off the page and land in the person's
-/// record, each with a tick for the check before it is saved. Still under Reduce Motion.
 struct LabUploadExplainer: View {
-    /// A pushed Health Records page has one source instead of two papers.
     var healthRecords: HealthRecordsImport? = nil
     var medicines: MedicationImport? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// One loop, in seconds: the scan, then three results flying in turn.
+    /// One loop, in seconds.
     private static let loop = 6.0
-    /// The results shown flying: names only, never a value.
+    // Names only, never a value.
     private static let results = ["LDL", "HbA1c", "ApoB"]
-    /// The lab report's centre, right of the papers' point; the web's UploadExplainer.css uses the same.
     private static let reportX = 38.0
 
-    /// The finished frame has no chip in flight. Reduce Motion otherwise keeps the shared still.
     static func progress(at date: Date, reduceMotion: Bool, finished: Bool) -> Double {
         if finished { return 1 }
         return reduceMotion ? 0.62 : (date.timeIntervalSinceReferenceDate / loop).truncatingRemainder(dividingBy: 1)
@@ -46,7 +39,7 @@ struct LabUploadExplainer: View {
                 }
             }
             .frame(height: 130)
-            // The drawing's boxes are fixed; past this its labels outgrow them (review R6). The sentence below grows freely.
+            // Past xxLarge the labels outgrow the fixed boxes.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityHidden(true)
             if reading {
@@ -61,21 +54,16 @@ struct LabUploadExplainer: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// How many results have landed by `t`: each flight takes 0.25 of the loop.
+    // Each flight takes 0.25 of the loop, matching chip.
     static func landed(at t: Double) -> Int {
         results.indices.filter { t >= 0.3 + Double($0) * 0.15 + 0.25 }.count
     }
 
-    // MARK: Pieces
-
-    /// A lab report with a clinic letter tucked behind it, apart enough that the letter's label shows (the web's
-    /// UploadExplainer.css uses the same centres), and a light sweeping down them.
     private func pages(scan t: Double) -> some View {
         ZStack {
             page(symbol: "envelope.open.fill", title: "Letter").rotationEffect(.degrees(-12)).offset(x: -30, y: -10)
             page(symbol: "doc.text.fill", title: "Lab report").rotationEffect(.degrees(6)).offset(x: Self.reportX, y: 6)
                 .overlay {
-                    // The scan: down the page in the loop's first 30%, then gone.
                     let sweep = min(t / 0.3, 1)
                     LinearGradient(colors: [.clear, Color.accentColor.opacity(0.45), .clear], startPoint: .top, endPoint: .bottom)
                         .frame(height: 14)
@@ -100,7 +88,6 @@ struct LabUploadExplainer: View {
         .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
     }
 
-    /// One result lifting off the page and arcing into the record, fading at both ends.
     private func chip(_ name: String, at t: Double, start: Double, from: CGPoint, to: CGPoint) -> some View {
         let p = min(max((t - start) / 0.25, 0), 1)
         let eased = p * p * (3 - 2 * p)
@@ -120,7 +107,6 @@ struct LabUploadExplainer: View {
         .position(point)
     }
 
-    /// The person's record, a tick per result that has landed.
     private func recordCard(filled: Int) -> some View {
         VStack(spacing: 6) {
             Image(systemName: "heart.text.square.fill").font(.system(size: 30)).foregroundStyle(.red)
@@ -135,7 +121,6 @@ struct LabUploadExplainer: View {
             Text("Your record").font(.caption2).foregroundStyle(.secondary).lineLimit(1).fixedSize()
         }
         .frame(width: 80, height: 90)
-        // Opaque under the fill, so a landing result disappears into the card, as before.
         .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 14, style: .continuous))
         .diagramCard(cornerRadius: 14)
         .shadow(color: .black.opacity(0.12), radius: 4, y: 2)

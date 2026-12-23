@@ -1,7 +1,5 @@
-/** US-23 AC6c and AC6d on the iPhone's record build (US-77): the record plan's screening cards and the screening
- *  questions read one age, at the UTC month, whatever the phone's zone, and a stored out-of-range birth year or month
- *  reads as the plan reads it. The phone passes wall-clock time with no zone; the zone is set per test (own `forks`
- *  child). Colorectal, from 45 by the American Cancer Society's rule. Synthetic records only. */
+// The phone passes wall-clock time with no zone. Screening uses the UTC month.
+// Colorectal screening starts at 45 by the American Cancer Society's rule.
 process.env.TZ = 'UTC';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -19,7 +17,6 @@ function record(now: string, birthYear: number, birthMonth?: number): string {
   } satisfies RoadmapFile);
 }
 
-/** The record plan's age (its plain number, on the phone's own day) and colorectal cards, and whether the questions ask about colorectal screening. */
 function colorectal(json: string, now: string) {
   const plan = JSON.parse(planJson(json, now, 'phone')) as { measures: { age?: number }; suggestions: Array<{ id: string }> };
   const { myData } = JSON.parse(screenJson(json, now, 'phone')) as { myData: { screenings: Array<{ groups: Array<{ id: string }> }> } };

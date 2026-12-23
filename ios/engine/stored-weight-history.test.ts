@@ -1,6 +1,5 @@
-// US-54 AC12 (lead I-5): onboarding confirms Apple Health's stale weight with the row's stored
-// kilograms. The phone reads them from the required door historyJson with the weight shown in SI,
-// whose cell is the stored value, never by Swift from the record's JSON.
+// Onboarding must read stored kilograms through historyJson in SI,
+// never from the record's JSON in Swift.
 import { describe, expect, it } from 'vitest';
 import { applyEditJson, historyJson, newRecordJson } from './entry';
 

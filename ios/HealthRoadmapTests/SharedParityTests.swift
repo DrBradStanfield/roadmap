@@ -1,14 +1,8 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC48, US-73 AC23, US-06 AC36: My health draws what health-core decides, read from the bundled engine's screen
-/// answer and its search door. Each field is read present, absent (an engine without it: the neutral path, never a
-/// copy of the rule) and wrong-typed (nil, the rest of the answer still reads); and the page follows the field, not
-/// a rule of its own, so an answer changed in the test changes what is drawn. Synthetic records.
 @MainActor
 final class SharedParityTests: XCTestCase {
-    /// The screen answer's `myData` as sent, for the sample made a man or woman born in 1970 with a PSA saved or not, and
-    /// the prostate question answered `prostate` (nil: unanswered).
     private func screenMyData(sex: String, psa: Bool, prostate: String? = nil) throws -> [String: Any] {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
         var record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
@@ -40,7 +34,6 @@ final class SharedParityTests: XCTestCase {
 
     private func listsPSA(_ data: MyData) -> Bool { page(data).bloodTests.contains { $0.metric == "psa" } }
 
-    /// `myData` with its plan rows' `listsPsa` set to `value`, or left out for nil.
     private func withListsPsa(_ raw: [String: Any], _ value: Any?) throws -> [String: Any] {
         var raw = raw
         var rows = try XCTUnwrap(raw["planRows"] as? [String: Any])
@@ -51,8 +44,6 @@ final class SharedParityTests: XCTestCase {
 
     private func offersPSA(_ data: MyData) -> Bool { AddBloodTestSheet.held(data).contains { $0.metric == "psa" } }
 
-    /// US-77 AC48: Blood tests lists a saved PSA where the engine's `planRows.listsPsa` says so (unless the screening
-    /// section shows its field), and the add sheet offers PSA where `offersPsa` says so.
     func testBloodTestsListASavedPSAWhereTheEngineSays_US77_AC48() throws {
         let woman = try screenMyData(sex: "female", psa: true)
         XCTAssertEqual(try decoded(woman).planRows?.value?.listsPsa?.value, true)
@@ -68,11 +59,9 @@ final class SharedParityTests: XCTestCase {
         XCTAssertFalse(listsPSA(try decoded(try screenMyData(sex: "female", psa: false))), "no PSA saved, none listed")
         XCTAssertFalse(offersPSA(try decoded(try screenMyData(sex: "female", psa: false))), "nor offered to a woman with none saved")
 
-        // The page follows the field, not a rule of its own.
         XCTAssertTrue(listsPSA(try decoded(try withListsPsa(man, true))))
         XCTAssertFalse(listsPSA(try decoded(try withListsPsa(woman, false))))
 
-        // Absent (an engine without it): the neutral path, no PSA listed. Wrong-typed: nil, the plan rows still read.
         let absent = try decoded(try withListsPsa(woman, nil))
         XCTAssertNotNil(absent.planRows?.value)
         XCTAssertNil(absent.planRows?.value?.listsPsa)
@@ -91,7 +80,6 @@ final class SharedParityTests: XCTestCase {
         XCTAssertFalse(listsPSA(odd))
     }
 
-    /// US-73 AC23: every heading's and shortcut's words are the engine's (health-core TOPICS).
     func testHeadingsAndShortcutsAreTheEngines_US73_AC23() throws {
         let raw = try screenMyData(sex: "female", psa: false)
         let drawn = page(try decoded(raw))
@@ -100,7 +88,6 @@ final class SharedParityTests: XCTestCase {
         XCTAssertEqual(HealthTopic.pills.map(drawn.shortcut), ["Blood tests", "Screening", "Supplements"])
         XCTAssertEqual(drawn.title(.screening).symbol, "stethoscope", "the symbol stays the app's")
 
-        // The page draws the words it is given.
         var given = raw
         given["topicLabels"] = [["topic": "screening", "title": "Heading words", "shortcut": "Pill words"]]
         let marked = page(try decoded(given))
@@ -108,7 +95,6 @@ final class SharedParityTests: XCTestCase {
         XCTAssertEqual(marked.shortcut(.screening), "Pill words")
         XCTAssertEqual(marked.title(.bloodTests).title, "", "a topic the engine does not name has no words")
 
-        // Absent or wrong-typed: no words, and the rest of the answer still reads.
         for odd in [nil, "Screening" as Any, [["topic": "screening"]] as Any] {
             var raw = raw
             raw["topicLabels"] = odd
@@ -120,7 +106,6 @@ final class SharedParityTests: XCTestCase {
         }
     }
 
-    /// US-06 AC36: the add sheet's rows are the engine's, in its order: the matches first, the typed name last.
     func testTheAddSearchRowsAreTheEngines_US06_AC36() throws {
         let choices = ["Magnesium", "Omega-3", "Vitamin D"].map { SupplementsView.Choice(key: $0.lowercased(), name: $0, featured: false, dose: nil, unit: nil) }
         let search = { (text: String, taken: [String]) in
@@ -136,7 +121,6 @@ final class SharedParityTests: XCTestCase {
         XCTAssertEqual(AddSupplementSheet.rows(recorded, choices: choices), [])
         XCTAssertEqual(try XCTUnwrap(try search("magnesium", [])).state, "listed")
 
-        // The sheet draws the order it is given, and leaves out what it cannot read.
         let given = SupplementSearch(state: "new", options: [
             SupplementSearchOption(kind: "custom", key: nil, name: "m"), SupplementSearchOption(kind: "choice", key: "omega-3", name: "Omega-3"),
             SupplementSearchOption(kind: "later", key: nil, name: "x"), SupplementSearchOption(kind: "choice", key: "unknown", name: "Unknown"),

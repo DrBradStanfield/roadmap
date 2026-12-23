@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC79: an erase from another device that this phone takes in erases the phone's saved
-/// conversations, also when it arrives while the app was closed or is copied down by a Disconnect;
-/// connecting or switching a record does not. RootView hands `ChatHistoryStore.followErase` the
-/// record shown at launch and at each record change; `follow` below reads it the same way.
 @MainActor
 final class ChatEraseTests: XCTestCase {
     private var folder: URL!
@@ -18,8 +14,6 @@ final class ChatEraseTests: XCTestCase {
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: folder)
     }
-
-    // MARK: The rule
 
     func testTheTable_US25_AC79() {
         typealias C = ChatErase.Count
@@ -47,40 +41,34 @@ final class ChatEraseTests: XCTestCase {
         }
     }
 
-    // MARK: From the record shown
-
     private struct App {
         let engine: HealthEngine
         let store: RecordStore
         let chat: ChatHistoryStore
     }
 
-    /// The app's parts on the test folder: a new set is a relaunch.
     private func launch(_ engine: HealthEngine? = nil) throws -> App {
         let engine = try engine ?? HealthEngine()
         return App(engine: engine, store: try RecordStore(folder: folder, engine: engine, deviceId: "ios-test"),
                    chat: ChatHistoryStore(engine: engine, folder: folder, deviceId: "ios-test"))
     }
 
-    /// A web record with a weight, as the cloud holds it.
     private func weighed(_ engine: HealthEngine) throws -> String {
         let json = try engine.blocking { try $0.newRecord(now: .now, deviceId: "web") }
         return try XCTUnwrap(engine.blocking { try $0.apply(.add(metric: "weight", value: 80, day: "2026-10-01"), to: json, now: .now, deviceId: "web") }.record)
     }
 
-    /// Another device's erase of `record`: one eraseEpoch higher.
     private func erased(_ record: String, _ engine: HealthEngine) throws -> String {
         try engine.blocking { try $0.eraseOnPhone(recordJSON: record, historyJSON: nil, now: .now, deviceId: "web") }.record
     }
 
-    /// Shows a cloud record drawn under `account` (CloudSync's link: provider and account).
     private func showCloud(_ app: App, _ record: String, account: String, session: Int, order: Int) async {
         app.store.link(.init(account: account, pending: PhoneFiles(record: nil, pending: nil)))
         await app.store.showCloud(HealthEngine.CloudView(record: record, erase: "e\(order)", session: session, order: order)).value
     }
 
-    /// RootView.followChatErase's reading of the record shown: the store's account-scoped
-    /// `recordSource`, ShownRecord's open and epoch, and the provider a Disconnect copied down from.
+    // Match RootView at launch and on each record change. The source is account-scoped.
+    // A Disconnect copy still belongs to the counted cloud when checking for an erase.
     @discardableResult
     private func follow(_ app: App, provider: String, session: Int?, connection: CloudConnection? = nil) async -> ChatErase {
         let (shown, source) = (ShownRecord(source: provider, shownSession: session, store: app.store), app.store.source.recordSource)
@@ -94,7 +82,6 @@ final class ChatEraseTests: XCTestCase {
 
     private var chatText: String { (try? String(contentsOf: folder.appending(path: "chat-history.json"), encoding: .utf8)) ?? "" }
 
-    /// A Dropbox record drawn and counted, with one saved conversation.
     private func counted() async throws -> (App, String) {
         let app = try launch()
         let before = try weighed(app.engine)
@@ -107,7 +94,6 @@ final class ChatEraseTests: XCTestCase {
         return (app, before)
     }
 
-    /// The history is empty, the old conversation opens to nothing, and the file no longer holds the words.
     private func assertErased(_ chat: ChatHistoryStore, file: StaticString = #filePath, line: UInt = #line) async {
         await chat.refresh()
         XCTAssertEqual(chat.conversations, [], "History lists nothing", file: file, line: line)
@@ -178,11 +164,6 @@ final class ChatEraseTests: XCTestCase {
         await assertErased(app.chat)
     }
 
-    // MARK: An erase a Disconnect copies down
-
-    /// The phone counted Dropbox; the web erased it before the phone's next read; Disconnect copies
-    /// the erased record down. The copy is still that record (`copiedFrom`), so the conversations go,
-    /// and the count moves to the phone's own record.
     func testAnEraseCopiedDownByDisconnectErasesTheSavedConversations_US25_AC79() async throws {
         let tokens = TokenStore(service: "test.\(UUID().uuidString)")
         try tokens.save(OAuthTokens(accessToken: "token-1", refreshToken: "r", expiresAt: .distantFuture), for: .dropbox)

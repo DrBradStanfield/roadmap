@@ -1,7 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// A CloudPort whose every token ask fails for one cause.
 @MainActor
 final class NoTokenPort: CloudPort {
     var cause = TokenCause.noAnswer
@@ -9,9 +8,6 @@ final class NoTokenPort: CloudPort {
     func notify(_ news: HealthEngine.CloudNews, session: Int) {}
 }
 
-/// US-25 AC16i (lead H134): a request the app answers with no response carries a typed reason
-/// beside its words (ios/engine/shim.ts NativeFailure), and a token it could not give carries
-/// its cause (TokenCause). The engine reads the reason; the words are unchanged.
 @MainActor
 final class NativeFailureReasonTests: XCTestCase {
     /// Held here: the engine keeps its port weakly.
@@ -23,7 +19,6 @@ final class NativeFailureReasonTests: XCTestCase {
         return engine
     }
 
-    /// One fetch to `url`; answers what the shim rejected with, as JSON: [TypeError?, words, reason].
     private func failure(_ engine: HealthEngine, _ url: String = "https://content.dropboxapi.com/2/files/download") async throws -> String {
         try await engine.settleScript("""
             fetch('\(url)', { method: 'POST', headers: { Authorization: 'Bearer native-token:dropbox' } })
@@ -96,7 +91,6 @@ final class NativeFailureReasonTests: XCTestCase {
             tokens.delete(.dropbox)
             try? FileManager.default.removeItem(at: folder)
         }
-        // No cloud on file, so nothing opens: only the token mapping runs.
         let engine = try HealthEngine(session: StubHTTP.session())
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
         let sync = CloudSync(engine: engine, store: store, oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()))

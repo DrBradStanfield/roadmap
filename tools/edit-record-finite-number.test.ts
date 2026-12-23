@@ -1,11 +1,3 @@
-/**
- * US-32 AC5a: `correct --expect` holds only for the value the row holds now.
- *
- * A decimal too large for a JavaScript number reads as Infinity, and
- * Infinity sits "within float noise" of every finite stored value, so
- * `--expect` passed for any active row holding one. The shell refuses a number it cannot
- * hold, as it refuses '0x10' and ''.
- */
 import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,6 +6,8 @@ import { createEmptyFile, createMeasurement, type RoadmapFile } from '@roadmap/h
 import { ROADMAP_FILE_NAME } from '../packages/health-core/src/adapter';
 import { run } from './edit-record';
 
+// An oversized decimal reads as Infinity. Reject it before the tolerance check
+// or --expect can match any finite stored value and allow an overwrite.
 const HUGE = '9'.repeat(400);
 
 function fixture(): RoadmapFile {

@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// Both screens use the same lines. Only medicationListJson chooses their groups and order.
 struct ProviderMedicine: Decodable, Equatable, Identifiable {
     struct Resource: Decodable, Equatable {
         let externalId: String
@@ -13,6 +12,7 @@ struct ProviderMedicine: Decodable, Equatable, Identifiable {
     var id: String { row.externalId }
 }
 
+// Only medicationListJson chooses the groups and order for both screens.
 enum ProviderMedicines: Equatable {
     case unavailable, empty, listed([Group], [Group])
 
@@ -36,8 +36,6 @@ enum ProviderMedicines: Equatable {
     }
 }
 
-/// US-78 AC10. The optional doors read a snapshot and save a draft. There is no
-/// transition door. Both clients replay medication-review-cases.json.
 enum MedicationReview: Equatable {
     case empty
     case pending(Snapshot)
@@ -59,8 +57,8 @@ enum MedicationReview: Equatable {
 
     struct Snapshot: Equatable {
         let target: AppleHealthSync.ClinicalTarget
-        // Keep the complete offer, including the version keys and every original
-        // answer. Re-encoding just the displayed fields would fail the stale check.
+        // Keep the version keys and every original answer.
+        // Re-encoding only the displayed fields fails the stale check.
         let json: String
         let offers: [Offer]
     }
@@ -175,7 +173,6 @@ enum MedicationReview: Equatable {
         return false
     }
 
-    // A stale draft stays unsavable until reload succeeds.
     var stale: Bool {
         switch self {
         case .failed(_, .stale), .reloading: true
@@ -269,8 +266,8 @@ extension MedicationReview.Snapshot {
         }
     }
 
-    /// Only publish answers from one draw. A refresh while editing never replaces
-    /// the draft's supporting lines or the class summaries the person saw.
+    // Only publish answers from one draw. Refresh must keep the draft's
+    // supporting lines and class summaries while editing.
     private func read(_ health: AppleHealthSync, on screen: Screen) async throws -> Review.Snapshot {
         let provider: ProviderMedicines
         do {
@@ -293,12 +290,11 @@ extension MedicationReview.Snapshot {
         let screen = Screen(health)
         do {
             let snapshot = try await read(health, on: screen)
-            // Only an explicit reload can replace a stale draft.
+            // Only a successful explicit reload can replace a stale draft.
             if case .failed(_, .stale) = review { return }
             send(.refresh(snapshot))
         } catch {
             guard !Task.isCancelled, screen == Screen(health), review.draft == nil else { return }
-            // An older engine can have a list without a review door.
             review = Review.transition(review, .erase)
             messageClaim = nil
             sheetTarget = nil

@@ -1,16 +1,9 @@
 import CryptoKit
 import Foundation
 
-/// The fixed facts of over-the-air engine updates (US-25 AC18, ios/architecture.md D3):
-/// where releases live, which keys may sign them, and the bridge this binary serves.
-/// Release side: ios/scripts/release-engine.mjs; how to release: ios/engine-updates.md.
 enum EngineRelease {
-    // `bridge`, `contractHash` and `doors`: Engine/Generated/EngineContract.swift (I-2).
-
-    /// The signing keys this app trusts, by id: the daily key (Brad's login Keychain),
-    /// the cold backup (the Passwords app) and the ci key (the GitHub `engine-signing`
-    /// environment's secret, for the workflow). ios/engine/signing-keys.json holds the same;
-    /// the release script refuses any other key. Rotation: ios/engine-updates.md.
+    /// Trusted keys must match ios/engine/signing-keys.json.
+    /// The release script refuses any other key.
     static let publicKeys: [String: String] = [
         "daily": "rVHa1bJ5T6wGMKwNSTz+Vjmw7wkm4mzcJja3krs52kg=",
         "cold": "Rd9GxYU0sK2GmpuCLeHHpkJTlwg5ppmr1o6C11zZhzg=",
@@ -18,31 +11,26 @@ enum EngineRelease {
     ]
 
     static let channel = "production"
-    /// Largest bundle the app downloads. The engine is about 854 KB (2026-12-04, US-25 AC48).
     static let maxBundleBytes = 8 * 1024 * 1024
-    /// Largest manifest or signature it reads.
+    /// Largest manifest or signature in bytes.
     static let maxSmallBytes = 16 * 1024
-    /// At most one check per this many seconds.
+    /// Minimum seconds between checks.
     static let checkInterval: TimeInterval = 6 * 60 * 60
-    /// A release dated further ahead of the phone's clock than this is refused.
+    /// Releases dated further ahead of the phone's clock than this are refused.
     static let clockSkew: TimeInterval = 2 * 24 * 60 * 60
 
-    /// Where releases are read: main on GitHub, the files `npm run engine:release` writes.
     static var baseURL: URL {
         #if DEBUG
-        // DEBUG builds only (compiled out of Release): a local server for the end-to-end check.
         if let local = UserDefaults.standard.string(forKey: "EngineUpdateBaseURL"), let url = URL(string: local) { return url }
         #endif
         return URL(string: "https://raw.githubusercontent.com/DrBradStanfield/roadmap/main/ios/engine-release/")!
     }
 
-    /// The pinned keys as CryptoKit keys.
     static var trustedKeys: [String: Curve25519.Signing.PublicKey] {
         var keys = publicKeys.compactMapValues { text in
             Data(base64Encoded: text).flatMap { try? Curve25519.Signing.PublicKey(rawRepresentation: $0) }
         }
         #if DEBUG
-        // DEBUG builds only: a throwaway key for the end-to-end check against a local server.
         if let text = UserDefaults.standard.string(forKey: "EngineUpdateTestKey"), let raw = Data(base64Encoded: text),
            let key = try? Curve25519.Signing.PublicKey(rawRepresentation: raw) { keys["debug"] = key }
         #endif
@@ -53,8 +41,6 @@ enum EngineRelease {
     static var appBuild: Int { Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0 }
 }
 
-/// The engine shipped inside the app: its source and what its sidecar says
-/// (health-engine.json, written by build-engine.mjs).
 struct BundledEngine {
     struct Facts: Decodable, Equatable {
         let bridge: String

@@ -1,26 +1,5 @@
 #!/usr/bin/env tsx
-/**
- * edit_record — add and correct values in your own record file (US-31).
- *
- * The other half of `get-plan.ts`: that one reads the record and computes the
- * plan, this one writes to it. It is deliberately THIN. Every rule about what
- * a legal write is — slots, corrections, ranges, catalogue keys, clocks —
- * lives in `packages/health-core/src/record-edits.ts`, so this CLI and the
- * hosted MCP server enforce the same thing. What lives here is the shell: how
- * a person says it, and how the bytes reach the disk without losing the file.
- *
- * Usage:
- *   npx tsx tools/edit-record.ts add <file> --metric ldl --value 2.1 [--unit mg/dL] [--date 2026-08-14]
- *   npx tsx tools/edit-record.ts add <file> --metric systolic_bp --value 120 --diastolic 80 [--date …]
- *   npx tsx tools/edit-record.ts add <file> --test ferritin --value 210 --unit "µg/L" [--date …]
- *   npx tsx tools/edit-record.ts correct <file> --id <rowId> --value 2.3
- *
- * Safety: the bytes move through `SyncManager` over a `FileAdapter`, and the
- * original is copied to `health-roadmap.json.bak-<ISO>` (last 3 kept) before
- * the new bytes are written to a temp file and renamed into place. No network,
- * no model, no telemetry; the record and its .bak siblings are the only files
- * touched. why: docs/mcp-architecture.md §7.
- */
+// No network, no model, no telemetry.
 import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isCoreRow } from '../packages/health-core/src/core-rows';
@@ -85,9 +64,6 @@ leave you with half a record.
 The file format and the rules this enforces: docs/agent-access.md
 `;
 
-// ---------------------------------------------------------------------------
-// Arguments
-// ---------------------------------------------------------------------------
 
 const FLAGS = ['--metric', '--test', '--value', '--diastolic', '--unit', '--date', '--id', '--expect'] as const;
 type Flag = typeof FLAGS[number];
@@ -98,7 +74,6 @@ interface Args {
   flags: Partial<Record<Flag, string>>;
 }
 
-/** `<command> <file> --flag value …`, with every unknown, dangling or repeated flag refused. */
 export function parseArgs(argv: string[]): Args {
   const [command, ...rest] = argv;
   const flags: Partial<Record<Flag, string>> = {};
@@ -125,14 +100,8 @@ export function parseArgs(argv: string[]): Args {
   return { command, path: positional[0], flags };
 }
 
-/**
- * A number the user typed, or a refusal naming the flag. Matched against a
- * plain decimal rather than handed to `Number`, which reads '' as 0, '0x10'
- * as 16 and ' ' as 0 — none of them a value anybody typed on purpose, and the
- * first of them lands a zero on a clinical row. A decimal too large for a
- * JavaScript number reads as Infinity, and an `--expect` of Infinity matches
- * every row holding a finite value.
- */
+// Number reads empty or blank input as zero, which would land on a clinical row.
+// An infinite --expect matches every row holding a finite value.
 const DECIMAL = /^-?(\d+(\.\d*)?|\.\d+)$/;
 
 function numberFlag(args: Args, flag: Flag): number {
@@ -143,41 +112,29 @@ function numberFlag(args: Args, flag: Flag): number {
   return value;
 }
 
-// ---------------------------------------------------------------------------
-// Commands
-// ---------------------------------------------------------------------------
 
 type Row = FileMeasurement | FileLabValue;
 
-/** The name a row is filed under — the two array shapes differ by one field. */
 function rowName(row: Row): string {
   return 'metricType' in row ? row.metricType : row.metricName;
 }
 
-/** The core metric a row holds: a vital, or a core blood-test row (US-66 AC1). */
 function coreMetricOf(row: Row): MetricType | undefined {
   return 'metricType' in row || isCoreRow(row) ? (rowName(row) as MetricType) : undefined;
 }
 
-/** What stands in for a value no reader can read: the MCP tools' words. */
 const UNREADABLE = 'a value this app cannot read';
 
-/**
- * What to echo back. A core value is STORED unrounded — converting 81 mg/dL
- * gives 2.094647… and the app stores the same — but a confirmation line reads
- * as a value, so it is rounded the way the app displays it. A value no reader
- * can read is never echoed (US-65 AC3a), as the MCP tools do: it may be anything.
- */
+// Never echo a value no reader can read. It may be anything.
 function shownValue(row: Row, file: RoadmapFile, raw = false): string {
   if (!readableSlotRow(row)) return UNREADABLE;
   const comparator = 'metricType' in row ? effectiveComparator(file.measurements, row) : effectiveComparator(file.labValues, row);
   const metric = coreMetricOf(row);
   if (raw || !metric || !UNIT_DEFS[metric]) return withComparator(String(row.value), comparator);
-  // A PSA prints on its side of 4.0, as the app shows it (US-06 AC18).
+  // A PSA prints on its side of 4.0.
   return (metric === 'psa' ? formatGradedOrLimit : formatValue)(metric, row.value, 'si', comparator);
 }
 
-/** Turn a rejection into the user's next move; a slot clash names the row. */
 function refuse(result: Extract<EditResult<Row>, { ok: false }>, path: string, file: RoadmapFile): never {
   const held = result.existing;
   if (result.reason === 'slot-occupied' && held) {
@@ -187,22 +144,18 @@ function refuse(result: Extract<EditResult<Row>, { ok: false }>, path: string, f
         `Correct it instead: npx tsx tools/edit-record.ts correct ${path} --id ${oneLine(held.id)} --value <new value>`,
     );
   }
-  // US-02 AC16: half a blood pressure is no reading; say how to send both.
   if (result.message === PRESSURE_NEEDS_BOTH) throw new PlanError(result.message, `Nothing was written. ${BOTH_FLAGS}`);
   throw new PlanError(result.message, 'Nothing was written. Run with --help for the options.');
 }
 
-/** How a blood pressure is given here: both numbers in one add (US-02 AC16). */
 const BOTH_FLAGS = 'Give both numbers: --metric systolic_bp --value <top> --diastolic <bottom>.';
 
-/** What one command did: the new file, the row written, and how to say it. */
 interface Change {
   file: RoadmapFile;
   row: Row;
-  /** A blood pressure's diastolic, written with its systolic `row`. */
+  // The diastolic written with its systolic row.
   paired?: Row;
   unit: string;
-  /** The row this one corrects, so the echo can show old → new. */
   previous?: Row;
 }
 
@@ -212,7 +165,6 @@ function runAdd(args: Args, record: RoadmapFile, now: string): Change {
     throw new PlanError('Give either --metric (a core metric) or --test (a blood test by name)', 'Run with --help for the list.');
   }
   const value = numberFlag(args, '--value');
-  // A command line has no screen of its own: its day follows the record's rule (US-03 AC18).
   const ctx = { now, latestDay: latestDayOnEarth(now) };
 
   if (metric) {
@@ -228,8 +180,7 @@ function runAdd(args: Args, record: RoadmapFile, now: string): Change {
   if (!unit) throw new PlanError('--test needs --unit', 'Give the unit the lab reported, e.g. `--unit "µg/L"`.');
   const result = appendLabValue(record, { metricName: test as string, value, unit, recordedAt: date, ...ctx });
   if (!result.ok) refuse(result, args.path, record);
-  // The unit the row was STORED in, which a catalogued test converts into —
-  // echoing the flag back would name a unit the record does not hold.
+  // Echo the stored unit. A catalogued test may convert from the flag's unit.
   return { file: result.file, row: result.row, unit: result.row.unit };
 }
 
@@ -241,21 +192,16 @@ function runCorrect(args: Args, record: RoadmapFile, now: string): Change {
     id,
     newValue: numberFlag(args, '--value'),
     unit: args.flags['--unit'],
-    // Optional here, required on the hosted server (US-32): a human running
-    // this is looking at the file, an agent is not.
+    // Optional here, required on the hosted server. A human running this sees the file. An agent does not.
     expectedValue: args.flags['--expect'] === undefined ? undefined : numberFlag(args, '--expect'),
     now,
   });
   if (!result.ok) refuse(result, args.path, record);
   const unit = 'metricType' in result.row ? UNIT_DEFS[result.row.metricType as MetricType]?.canonical ?? '' : result.row.unit;
-  // The superseded row, read back off the result — its status is now the flip.
   const previous = [...result.file.measurements, ...result.file.labValues].find((r) => r.id === id);
   return { file: result.file, row: result.row, unit, previous };
 }
 
-// ---------------------------------------------------------------------------
-// CLI
-// ---------------------------------------------------------------------------
 
 export async function run(argv: string[]): Promise<number> {
   if (argv.length === 0 || argv.includes('--help') || argv.includes('-h')) {
@@ -290,9 +236,6 @@ export async function run(argv: string[]): Promise<number> {
     if (saved.warning) process.stderr.write(`edit_record: ${oneLine(saved.warning)}\n`);
     return 0;
   } catch (error) {
-    // A rule the user broke, or the record refusing to be written — both are
-    // theirs to act on, and the storage half is worded once in health-core so
-    // the MCP servers say the same thing.
     const failed = error instanceof PlanError ? error
       : isStorageFailure(error) ? describeStorageFailure(error, record)
       : null;
@@ -305,9 +248,8 @@ export async function run(argv: string[]): Promise<number> {
   }
 }
 
-// The CLI runs only when this is the script Node was asked to run. Node gives
-// import.meta.url as the real path and argv[1] as typed, so both are resolved:
-// through a symlinked folder a plain compare never matched (US-32 AC56).
+// Node gives import.meta.url as the real path and argv[1] as typed.
+// A plain comparison can miss a symlinked folder.
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
 if (entry === realpathSync(fileURLToPath(import.meta.url))) {
   run(process.argv.slice(2)).then((code) => process.exit(code));

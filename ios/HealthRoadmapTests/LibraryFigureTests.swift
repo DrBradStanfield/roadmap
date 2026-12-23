@@ -2,12 +2,7 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC31, AC33, AC37, AC38, AC39: the library's drawings, all four health-core's scenes. Their playback is one state
-/// (the table); each plays through its segments to its finished frame; the waist tape stays level just above the belly
-/// button and the upright tape ends at the halfway tick; the blood pressure cuff sits on the upper arm, clear of the
-/// elbow; every ApoB particle carries exactly one ApoB mark and HDL none, and the count passes over each mark once.
 final class LibraryFigureTests: XCTestCase {
-    /// A drawing as the bundled engine serves it (US-77 AC37).
     private func figure(_ key: LibraryFigureKey) throws -> SceneArt {
         try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(key) }, "the bundled engine serves \(key)")
     }
@@ -33,8 +28,6 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
-    /// The playback table is health-core's (`figure-playback-cases.json`, playback.test.ts replays it on the web): every
-    /// row through `FigurePlayback.transition`, read from the shared file, so no row is copied by hand (US-77 AC43).
     func testThePlaybackTable_US77_AC31_AC43() throws {
         typealias P = FigurePlayback
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-playback-cases", withExtension: "json"))
@@ -66,7 +59,6 @@ final class LibraryFigureTests: XCTestCase {
             XCTAssertEqual(P.transition(try state(row["state"]), try event(row["event"]), segments: try int(row, "segments")), try state(row["expected"]), why)
         }
 
-        // The step marked beside the drawing: the one being drawn, then the one tapped; none at rest.
         XCTAssertEqual(P.playing(run: 1, segment: 1).markedStep, 1)
         XCTAssertEqual(P.showing(step: 2, run: 1).markedStep, 2)
         XCTAssertNil(P.settled(run: 1).markedStep)
@@ -74,8 +66,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertEqual(P.showing(step: 2, run: 1).shownStep, 2)
         XCTAssertNil(P.playing(run: 1, segment: 2).shownStep)
 
-        // The drawing's progress: the opening frame before playing, each segment's end in turn, the finished frame
-        // once settled, and a replay starting again from the opening frame.
         let ends = try figure(.waistMeasuring).scene.segmentEnds
         let progress = { (state: P) in P.progress(clock: state.clock(ends), run: state.run) }
         XCTAssertEqual(progress(.ready), 0)
@@ -86,10 +76,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertEqual(P.progress(clock: P.settled(run: 1).clock(ends), run: P.playing(run: 2, segment: 0).run), 0, "a replay starts from the opening frame")
     }
 
-    /// The approved step: "Wrap the tape midway between them, just above the belly button." Read from the shared scene:
-    /// the tape ring is level, centred at the midpoint of the ribs and the hip crests, its front's lowest edge above the
-    /// belly button in every frame, and it settles at the midpoint all the way round (health-core measure-apob.test.ts
-    /// holds the same, in more detail).
     func testTheTapeIsLevelAtTheMidpointJustAboveTheBellyButton_US77_AC31() throws {
         let scene = try figure(.waistMeasuring).scene
         let layer = { (name: String) in try XCTUnwrap(scene.layers.first { $0.name == name }, name) }
@@ -99,7 +85,6 @@ final class LibraryFigureTests: XCTestCase {
               case .arc(let top, _, let bow, _, let rightEnd) = right.segments[0], case .arc(_, _, _, _, let leftEnd) = left.segments[0],
               let ring = try layer("tape-front").transform else { return XCTFail("the scene's shapes") }
         guard case .quad(let control, let end) = hip.segments[0] else { return XCTFail("the hip crest") }
-        // A quadratic's middle is a quarter of each end plus half its control: the crest's top.
         let ribBottom = rib.start.at(0).y, hipTop = (hip.start.at(0).y + end.at(0).y) / 4 + control.at(0).y / 2
         let midpoint = (ribBottom + hipTop) / 2
         XCTAssertEqual(hipTop, 0.62, accuracy: 1e-9)
@@ -115,8 +100,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertEqual(rightEnd.at(scene.segmentEnds[0]), 90, "the tape is not on while the landmarks are found")
     }
 
-    /// The upright tape, drawn from the shared scene, is half the figure's height: it rises from the ground, reaches the
-    /// halfway tick at 0.9 and holds there, its top exactly on the tick's line.
     func testTheWaistTapeIsHalfTheFiguresHeight_US77_AC31() throws {
         let scene = try waistHeight().scene
         let layer = { (name: String) in try XCTUnwrap(scene.layers.first { $0.name == name }, name) }
@@ -136,8 +119,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertGreaterThan(tape.start.at(0.7).y, tape.start.at(0.9).y, "still rising before 0.9")
     }
 
-    /// US-25 AC74: Swift keeps no copy of any drawing. An engine without the door gives the page with every heading and
-    /// piece the bundled engine gives, and neither of its drawings is drawn; a name this build does not know draws nothing.
     func testWithoutTheDoorWaistToHeightDrawsNothingAndEveryWordStays_US77_AC37() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let older = """
@@ -161,8 +142,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertNil(full.figure(for: later))
     }
 
-    /// US-25 AC74, US-77 AC38: blood pressure too. Without the door its page keeps every heading and piece, and
-    /// "Measuring at home" draws nothing; with it, the scene is drawn there.
     func testWithoutTheDoorBloodPressureDrawsNothingAndEveryWordStays_US77_AC38() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let older = """
@@ -180,8 +159,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertEqual(full.figure(for: section), try bloodPressure(), "the bundled engine's scene is drawn")
     }
 
-    /// The shared table (`figure-scene-cases.json`, from scene.test.ts): each scene as the door would answer it reads
-    /// on the iPhone exactly when it should, for structure and the value guards the reader keeps.
     func testTheSharedSceneTable_US77_AC37() throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-scene-cases", withExtension: "json"))
         let table = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
@@ -197,9 +174,6 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
-    /// US-77 AC38, AC39: the iPhone's resolver gives what health-core's resolve.ts gives (`figure-command-cases.json`): all four
-    /// scenes at eight moments and under Increase Contrast, each layer's opacity, transform, clip, shapes, fill and
-    /// gradient ends, stroke and trim, 343 points wide.
     func testTheResolverMatchesTheSharedCommandTable_US77_AC38() throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-command-cases", withExtension: "json"))
         let table = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
@@ -227,8 +201,6 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
-    /// US-77 AC38: the arc rule reads the sweep to a billionth of a degree, as arc.ts does (resolve.test.ts holds the
-    /// same angles), caps a sweep at 16 pieces without trapping, and a canvas with no size gets no commands.
     func testArcPiecesAndAnEmptyCanvas_US77_AC38() throws {
         let rows: [(Double, Double, Int)] = [(40.0355, 130.0355, 1), (76.01169999999999, 256.0117, 2), (152.0193, 512.0193, 4),
                                              (0, 90, 1), (0, 90.001, 2), (0, 1e300, 16), (0, -.greatestFiniteMagnitude, 16)]
@@ -255,7 +227,6 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
-    /// A resolved command as words and numbers, in the order resolve.ts writes its JSON.
     private static func tokens(_ c: DrawCommand) -> [Token] {
         var out: [Token] = [.word(c.name), .number(c.opacity)]
         if let m = c.matrix { out += [.word("matrix")] + [m.a, m.b, m.c, m.d, m.tx, m.ty].map(Token.number) }
@@ -311,8 +282,6 @@ final class LibraryFigureTests: XCTestCase {
         return out + [.number(c["trim"] as! Double)]
     }
 
-    /// The paint rules' strokes: round caps and joins when round is set; otherwise butt caps and miter joins at the
-    /// miter limit the engine sends (US-77 AC43).
     func testStrokesJoinByThePaintRules_US77_AC37_AC43() throws {
         let art = try waistHeight()
         let strokes = art.scene.layers.compactMap(\.stroke)
@@ -325,9 +294,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertEqual(s.miterLimit, 4)
     }
 
-    /// US-77 AC43, US-25 AC74: the miter limit is the engine's. An engine before it leaves the field out and the stroke
-    /// takes the system's default, not a limit of the app's own; a limit of 0 or less is an answer that does not read,
-    /// as a weight of 0 or less is, so no drawing is drawn.
     func testTheMiterLimitIsTheEnginesAndOtherwiseTheSystemDefault_US77_AC43() throws {
         let ink = ["light": "#000000", "dark": "#000000", "strongLight": "#000000", "strongDark": "#000000"]
         let scene: [String: Any] = ["version": 1, "aspect": 1.6, "duration": 1, "segmentEnds": [1], "layers": [
@@ -350,15 +316,12 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertNil(try art(-1))
     }
 
-    /// A keyframed value at progress p is the number health-core's sample.ts gives, for every easing and edge and every
-    /// moving value in the waist-height scene (the shared table, `figure-sample-cases.json`).
     func testSamplingMatchesHealthCore_US77_AC37() throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-sample-cases", withExtension: "json"))
         let table = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
         let times = table["times"] as! [Double]
         let cases = table["cases"] as! [[String: Any]]
         XCTAssertGreaterThan(cases.count, 30)
-        // Tracks on a phase read their window as a scene's reader hands it over (`FigureScene.read`).
         let phases = ScenePhases()
         phases.windows = try JSONDecoder().decode([String: FigurePhase].self,
                                                   from: JSONSerialization.data(withJSONObject: table["phases"]!))
@@ -379,8 +342,6 @@ final class LibraryFigureTests: XCTestCase {
         }
     }
 
-    /// The cuff, read from the shared scene: its middle line runs along the upper arm, inside it and clear of the
-    /// forearm and elbow; it goes on only after the person has sat down, and the hand has gone round once by then.
     func testTheCuffWrapsTheUpperArmClearOfTheElbow_US77_AC33() throws {
         let scene = try bloodPressure().scene
         let layer = { (name: String) in try XCTUnwrap(scene.layers.first { $0.name == name }, name) }
@@ -406,8 +367,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertEqual(try layer("tube").stroke?.trim?.at(0.64), 0, "the tube follows the cuff")
     }
 
-    /// Read from the shared scene: every ApoB particle has one mark and HDL none, the drifting and lodging copies of a
-    /// particle hand over at one moment, and the count passes over each mark once, one at a time.
     func testEachApoBParticleCarriesOneMarkAndEachIsCountedOnce_US77_AC33() throws {
         let scene = try figure(.apobParticles).scene
         let named = { (prefix: String) in scene.layers.filter { $0.name.hasPrefix(prefix) } }
@@ -420,7 +379,6 @@ final class LibraryFigureTests: XCTestCase {
             XCTAssertEqual(named("mark-").filter { ($0.opacity?.at(t) ?? 1) > 0 }.count, 7, "one mark per particle at \(step)%")
             XCTAssertEqual(named("particle-").filter { ($0.opacity?.at(t) ?? 1) > 0 }.count, 9, "each particle once at \(step)%")
         }
-        // A lodging particle, its ring and its mark hand over from the drifting copy to the lodging one at one moment.
         for t in [0.549999, 0.55, 0.550001] {
             let shown = { (prefix: String) in named(prefix).filter { ($0.opacity?.at(t) ?? 1) > 0 }.map(\.name) }
             XCTAssertEqual(shown("particle-").count, 9, "at \(t)")
@@ -441,8 +399,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertTrue(rings.allSatisfy { $0.at(1) == 0 }, "and the count is over in the finished frame")
     }
 
-    /// The paint rule: a layer is one group under its opacity, so two of its shapes that overlap, or a fill and its
-    /// stroke, composite once (as an SVG group's opacity does), and the overlap is no darker than either shape alone.
     @MainActor func testALayersOpacityIsAGroups_US77_AC39() throws {
         let rect = { (x: Double) in ["kind": "rect", "from": [x, 0.2], "to": [x + 0.6, 0.8], "radius": 0.01] as [String: Any] }
         let scene: [String: Any] = ["version": 1, "aspect": 1.6, "duration": 1, "segmentEnds": [1], "layers": [
@@ -457,7 +413,6 @@ final class LibraryFigureTests: XCTestCase {
         let renderer = ImageRenderer(content: SceneDrawing(art: art, t: 1).frame(width: 160, height: 100))
         renderer.scale = 1
         let image = try XCTUnwrap(renderer.cgImage)
-        // Read back as premultiplied RGBA so the alpha byte's place is known.
         var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
         let drawn = CGContext(data: &bytes, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
                               space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
@@ -468,8 +423,6 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertEqual(overlap, alone, accuracy: 2, "the overlap composites once")
     }
 
-    /// US-77 AC39: the painter draws something of every scene at its finished frame and part-way, light and dark: a
-    /// renderer that painted nothing would leave the canvas clear and fail here.
     @MainActor func testThePainterDrawsEveryScene_US77_AC39() throws {
         for key in [LibraryFigureKey.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles] {
             let art = try figure(key)

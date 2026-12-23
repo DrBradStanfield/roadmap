@@ -1,20 +1,5 @@
 #!/usr/bin/env tsx
-/**
- * Is there a Sonnet newer than the pinned chat model? (claude_business docs/roadmap-chat/chat-audit-2026-09-29.md §4.3)
- *
- * Lists the Anthropic Models API and reports every `claude-sonnet-*` id whose
- * created_at is newer than the pinned CHAT_MODEL's, plus the harness commands
- * that qualify a candidate for the answer hop. It never changes the pin: a
- * bump goes through a `claude/` PR with both models' harness numbers. It is
- * labelled `auto-ship` when the candidate scores at least the pinned model on
- * each (auto-ship is opt-in, US-46 AC21), and `hold` for Brad otherwise
- * (product-health loop charter, US-15 AC18).
- *
- * Usage:
- *   export $(grep -E "^ANTHROPIC_(TEST_)?API_KEY=" .env | xargs) && npx tsx tools/check-newer-model.ts
- *
- * Exit 0 = nothing newer, 10 = a newer Sonnet exists, 1 = API or lookup failure.
- */
+// Exit 0 = no newer Sonnet, 10 = newer Sonnet, 1 = missing key, API or lookup failure.
 import { pathToFileURL } from 'url';
 import { CHAT_MODEL } from '../packages/health-core/src/models';
 
@@ -23,7 +8,6 @@ export interface ModelInfo {
   created_at: string;
 }
 
-/** Sonnets released after the pinned model, newest first. Throws if the pin is not in the list. */
 export function newerSonnets(models: ModelInfo[], pinnedId: string): ModelInfo[] {
   const pinned = models.find(m => m.id === pinnedId);
   if (!pinned) throw new Error(`pinned model ${pinnedId} is not in the Models API list`);
@@ -50,7 +34,6 @@ async function listModels(apiKey: string): Promise<ModelInfo[]> {
 
 const day = (iso: string) => iso.slice(0, 10);
 
-/** The answer-hop qualification commands, then the router and classifier ones, marked. */
 export function qualificationLines(id: string): string[] {
   return [
     `Qualify ${id} for the answer hop before a pin-bump PR (run the same commands with the pinned id; label it auto-ship only if ${id} scores at least as well on each, hold otherwise):`,

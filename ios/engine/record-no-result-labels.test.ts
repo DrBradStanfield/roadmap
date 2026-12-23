@@ -1,10 +1,3 @@
-/**
- * The record demo shows no label, card, colour or status chosen by a result (Brad, 9 Dec 2026, US-77):
- * across the record plan's grid and the demo sample, the record screen carries no result-flag card
- * (evidence-flags ids), no tile status word or tone, and no grade or note on a core row. A core row keeps its
- * reference range or target, the web's line (Brad 2026-12-10), the same whatever the value; a lab test keeps the
- * range its report printed. The full plan is untouched.
- */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -29,25 +22,19 @@ type Screen = {
   plan: { tiles?: Array<{ key: string; status?: { label?: string; tone?: string } | null }>; sections?: Array<{ cards: Array<{ suggestions: Array<{ id: string; title: string }> }> }> };
 };
 
-/** Cards a result may show or withhold in the record, named here on purpose: safety withholds the record keeps from
- *  the full plan (Brad 2026-12-10, pending his confirmation). Potassium-rich food advice needs a current eGFR of 45 or
- *  more, as the protein card's kidney step lowers its grams. Nothing else may be chosen by a value. */
+// Pending Dr Brad's confirmation, potassium-rich food advice needs a current eGFR of 45 or more.
+// No other record card may be chosen by a result.
 const KEPT_SAFETY_WITHHOLDS = ['high-potassium'] as const;
 
-/** Cards the record never shows (US-77 AC15, AC16): the full plan's crisis, follow-up, raised-PSA and
- *  abnormal-uterine-bleeding cards, each raised by a value or a symptom answer. The full plan keeps them. */
 const RAISED_CARDS = [
   'bp-crisis', 'screening-colorectal-followup', 'screening-breast-followup', 'screening-cervical-followup', 'screening-lung-followup',
   'screening-dexa-followup', 'screening-prostate-repeat', 'screening-prostate-elevated', 'screening-endometrial-bleeding',
 ] as const;
 
-/** Words of an app-authored cut-off: no core row, and nowhere in My health's answer, prints one (US-77 AC7). */
 const CUT_OFF_WORDS = ['Optimal', 'Target <', 'Normal <'];
 
-/** The core rows: every vital and blood test, PSA included. */
 const coreRows = (data: Screen['myData']) => [...data.vitals, ...data.bloodTests, data.psa];
 
-/** A record with every core value, a lab eGFR and a catalogue test whose report printed a range. */
 function filled(profile: Partial<ReturnType<typeof baseRecord>['profile']>) {
   const file = addLabEgfr(baseRecord(profile), 70);
   const at = (id: string, metricType: string, value: number) => createMeasurement({ id, metricType, value, recordedAt: '2026-08-01', createdAt: '2026-08-01T08:00:00Z' });
@@ -57,17 +44,14 @@ function filled(profile: Partial<ReturnType<typeof baseRecord>['profile']>) {
   return file;
 }
 
-/** Both sexes, under and over 65, metric and US units. */
 const PEOPLE = (['male', 'female'] as const).flatMap((sex) => [1980, 1955].flatMap((birthYear) => (['si', 'conventional'] as const).map((unitSystem) => ({ sex, birthYear, unitSystem }))));
 
-/** Every key a record row, its latest value, a tile and a tile's status may carry: a new key fails here, so a grade,
- *  tone or word cannot come back unseen (US-77 AC7). `target` is null on a core row and a lab test's printed range. */
+// A core row has a null target. A lab test keeps the range its report printed.
 const ROW_KEYS = ['label', 'latest', 'metric', 'previous', 'series', 'switchable', 'target', 'trend', 'unit'];
 const LATEST_KEYS = ['day', 'id', 'value'];
 const TILE_KEYS = ['about', 'key', 'label', 'status', 'unit', 'value'];
 const TILE_STATUS_KEYS = ['label'];
 
-/** US units, a height and no weight saved: weight's row has no line (US-77 AC7). */
 const usNoWeight = baseRecord({ unitSystem: 'conventional' });
 usNoWeight.measurements = usNoWeight.measurements.filter((m) => m.metricType !== 'weight');
 const records: Array<[string, string]> = [['demo sample', demo], ['US units, no weight', JSON.stringify(usNoWeight)], ...recordGrid().map(([name, file]): [string, string] => [name, JSON.stringify(file)])];
@@ -87,9 +71,7 @@ describe('US-77: no result-driven label reaches the record screen', () => {
       expect(row.status ?? null, row.metric).toBeNull();
       expect(row.note ?? null, row.metric).toBeNull();
     }
-    // A core row prints no app-authored line (US-77 AC7).
     for (const row of core) expect(row.target ?? null, row.metric).toBeNull();
-    // A recorded value in the screening questions (PSA) has no reference line beside it either.
     const measured = screen.myData.screenings.flatMap((s) => s.groups.flatMap((g) => g.fields)).filter((f) => f.kind === 'measurement');
     expect(measured.map((f) => f.hint ?? null).filter(Boolean)).toEqual([]);
   });
@@ -128,7 +110,6 @@ describe('US-77: no result-driven label reaches the record screen', () => {
       const screen: Screen = JSON.parse(screenJson(JSON.stringify(file), NOW, 'demo', '{}'));
       const ids = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
       expect(ids.includes(KEPT_SAFETY_WITHHOLDS[0])).toBe(shown);
-      // Its words are the same whenever it shows: no value in them.
       const card = (screen.plan.sections ?? []).flatMap((s) => s.cards.flatMap((c) => c.suggestions)).find((x) => x.id === 'high-potassium') as { description?: string } | undefined;
       if (card) expect(card.description).not.toMatch(/\d+(\.\d+)? ?mL|eGFR|kidney/i);
     });
@@ -185,7 +166,6 @@ describe('US-77: no result-driven label reaches the record screen', () => {
       for (const row of core) expect(row.target, row.metric).toBeNull();
       const text = JSON.stringify(screen.myData);
       for (const word of CUT_OFF_WORDS) expect(text, word).not.toContain(word);
-      // The catalogue test keeps the range its report printed, as shown today.
       if (person) expect(screen.myData.labTests?.find((row) => row.metric.includes('ferritin'))?.target).toMatch(/30.*400/);
     });
 

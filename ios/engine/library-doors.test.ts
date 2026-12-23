@@ -1,8 +1,3 @@
-/**
- * US-77: the library's doors. Static data only: the index lists every page once, by group in the library's
- * order, with each page's summary; a page comes back whole, as the data gives it; an "About" link depends on
- * the measure's key alone. No door takes a record.
- */
 import { describe, expect, it } from 'vitest';
 import { ABOUT_PAGE_FOR_METRIC, LIBRARY_GROUPS, LIBRARY_PAGES } from '../../packages/health-core/src/library';
 import { aboutPageFor, guideLinkFor, libraryIndexJson, libraryPageJson, libraryReadingJson } from './entry';
@@ -63,7 +58,6 @@ describe('US-77: library doors', () => {
     const list = { kind: 'list', ordered: false, items: [{ label: 'A:', text: ' B' }] };
     const old = { sections: [{ heading: 'H', pieces: [list] }] };
     expect(LIBRARY_READING.parse(old)).toEqual(old);
-    // The engine sends only known layouts; the generated readers take an unknown one (LibraryReadingTests).
     expect(SCHEMA.types.LibraryListLayout).toMatchObject({ type: 'enum', open: true });
     for (const page of LIBRARY_PAGES) {
       const reading = libraryReading(page.id);

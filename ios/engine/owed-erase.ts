@@ -1,4 +1,4 @@
-// US-25 AC16i, AC34. The phone scopes this part of the marker to the connected account.
+// The phone scopes this part of the marker to the connected account.
 import * as z from '../../packages/health-core/src/zod';
 import type { CloudNatives, Provider } from './cloud-adapters';
 
@@ -43,7 +43,7 @@ export function readErase(provider?: Provider): State {
     try {
       const saved = owed.parse(JSON.parse(marker.read));
       if (!provider || saved.provider === provider) return saved;
-    } catch { /* A marker this engine cannot read names no erase. */ }
+    } catch { /* Never act on an unreadable erase marker. */ }
   }
   return { kind: 'none' };
 }
@@ -53,7 +53,6 @@ function encode(state: State): string {
   return state.kind === 'owed' ? JSON.stringify(state, Object.keys(state).sort()) : '';
 }
 
-/** Older apps ignore the optional argument. Their session still keeps the same state. */
 export function eraseFor(provider: Provider) {
   let state = readErase(provider);
   return (event?: Event): State => {

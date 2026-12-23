@@ -2,11 +2,6 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC6g design shots: the pending line under a made-up question, at the iPhone SE's
-/// width (375 pt), light and dark, and once at the largest accessibility text size.
-/// Opt-in: TEST_RUNNER_THINKING_SHOTS=<folder> writes the PNGs there; any other run skips.
-/// Run it again with Reduce Motion on in the simulator for the still indicator (the files
-/// then end "-reduce-motion"). No server, no real chat.
 @MainActor
 final class ChatPendingShots: XCTestCase {
     func testShootThePendingLine_US52_AC6g() throws {
@@ -14,8 +9,10 @@ final class ChatPendingShots: XCTestCase {
             throw XCTSkip("Set TEST_RUNNER_THINKING_SHOTS=<folder> to write the design shots.")
         }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        // No server, no real chat in the PNGs.
         let question = ChatLine(role: .user, text: "Is my LDL OK?")
         let answer = ChatLine(role: .assistant, text: "Your LDL is above the target for your risk. A repeat test in three months")
+        // Turn on Reduce Motion in the simulator for the still indicator.
         let motion = UIAccessibility.isReduceMotionEnabled ? "-reduce-motion" : ""
         let shots: [(String, [ChatLine], String, UIUserInterfaceStyle, DynamicTypeSize)] = [
             ("thinking-light", [question], "Thinking…", .light, .large),
@@ -35,6 +32,7 @@ final class ChatPendingShots: XCTestCase {
             let host = UIHostingController(rootView: page)
             host.view.backgroundColor = .systemBackground
             let window = UIWindow(windowScene: scene)
+            // iPhone SE width in points.
             window.frame = CGRect(x: 0, y: 0, width: 375, height: size.isAccessibilitySize ? 700 : 280)
             window.overrideUserInterfaceStyle = style
             window.rootViewController = host

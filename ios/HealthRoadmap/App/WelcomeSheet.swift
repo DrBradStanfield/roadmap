@@ -1,10 +1,8 @@
-/// The welcome screen's cloud sheet as one state: closed, or shown with the connect error its
-/// alert holds (US-25 AC11j, US-54 AC2). WelcomeView changes it only through `transition`,
-/// which also names the work to run; `decide` still rules the taps and phase changes.
 extension WelcomeConnect {
+    /// WelcomeView changes the sheet only through `transition`.
     enum Sheet: Equatable {
         case closed
-        /// The sheet is up; `message` is a connect error its alert shows.
+        /// `message` is a connect error shown in the sheet's alert.
         case shown(message: String?)
 
         var isShown: Bool { self != .closed }
@@ -16,32 +14,31 @@ extension WelcomeConnect {
     }
 
     enum SheetEvent {
-        /// A tap or a phase change, ruled by `decide`.
+        /// A tap or a phase change.
         case flow(Event)
-        /// A connect row set or cleared its error; clearing it is the alert's dismissal.
+        /// Clearing a shown connect error signals alert dismissal.
         case message(String?)
-        /// Cancel, or the sheet swiped away.
+        /// Cancel or swipe the sheet away.
         case close
     }
 
-    /// The work the view runs after it takes the new state.
+    /// Run the effect after applying the new sheet state.
     enum Effect: Equatable {
-        /// The questions, on the phone's record.
+        /// Start onboarding on the phone's record.
         case start
-        /// The cloud record is open: go on.
+        /// The cloud record is already open.
         case connected
         /// Open the cloud record (single-flight in CloudSync).
         case open
         case nothing
     }
 
-    /// A connect error that lands with the sheet closed is dropped, so it never shows later,
-    /// out of context; opening or closing the sheet clears any error it held.
     static func transition(_ sheet: Sheet, _ event: SheetEvent, phase: Phase) -> (sheet: Sheet, effect: Effect) {
         switch event {
         case .close:
             return (.closed, .nothing)
         case .message(let new):
+            // A late connect error must never show out of context when the sheet reopens.
             guard case .shown(let old) = sheet else { return (.closed, .nothing) }
             if old != nil, new == nil { return transition(.shown(message: nil), .flow(.alertDismissed), phase: phase) }
             return (.shown(message: new), .nothing)
