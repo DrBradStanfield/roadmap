@@ -126,10 +126,6 @@ export interface YouTubeReply {
 
 // First page only. Every YouTube reply has the top-level comment as parentId.
 // Reply IDs are <threadId>.<suffix>.
-export async function listReplies(token: string, topLevelCommentId: string): Promise<YouTubeReply[]> {
-  return (await readReplies(token, topLevelCommentId)).replies;
-}
-
 // more means this is not the whole thread.
 export async function readReplies(token: string, topLevelCommentId: string): Promise<{ replies: YouTubeReply[]; more: boolean }> {
   const url = new URL('https://www.googleapis.com/youtube/v3/comments');

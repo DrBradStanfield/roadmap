@@ -142,7 +142,7 @@ export function driveCreateFile(
     content,
     `\r\n--${boundary}--`,
   ]);
-  return request(`${UPLOAD}/files?uploadType=multipart&fields=id,version`, {
+  return request(`${UPLOAD}/files?uploadType=multipart&fields=id,version,trashed`, {
     method: 'POST',
     headers: { ...auth(accessToken), 'Content-Type': `multipart/related; boundary=${boundary}` },
     body,
@@ -159,6 +159,8 @@ export async function driveUploadDocument(accessToken: string, name: string, byt
     const text = await res.text();
     throw new StorageError(`${PROVIDER} document create failed (${res.status}).`, undefined, undefined, res.status, limitOf(res.status, text), answerOutcome(res.status, true));
   }
+  // The folder can be trashed after the caller's check. An original in the trash is not stored.
+  if ((await jsonBody<{ trashed?: boolean }>(res)).trashed) throw new StorageError(`${PROVIDER} put the document in the trash.`, undefined, undefined, undefined, undefined, 'may-have-landed');
 }
 
 // The engine shim lacks res.blob().

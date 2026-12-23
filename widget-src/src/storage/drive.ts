@@ -38,7 +38,7 @@ export { gisReady, preloadGis } from './drive-gis';
 import { getSignIn, logOffId, setSignIn, setSignIns, safeRemoveItem, type LogOffId } from '../lib/storage';
 import { claimRedirectCancel, claimRedirectCode, deriveCodeChallenge, generateCodeVerifier, generateState, pkceEntry, unsavedSignIn } from './pkce';
 import { AUTHORIZE_URL, CONFIG_KEY, decodeIdTokenEmail, DriveGrantRefusedError, expiry, grantsDrive, PKCE_KEY, TOKENS_KEY, type DriveTokens, type GoogleDriveConfig, type Stored } from './drive-config';
-import { ensureFolderId, ensureFolderName, ensureInFolderOnce, ensureSubfolderId, liveFolderId, type DriveFolderHost } from './drive-folder';
+import { ensureFolderId, ensureFolderName, ensureInFolderOnce, ensureSubfolderId, liveFolderId, liveSubfolderId, type DriveFolderHost } from './drive-folder';
 
 export class GoogleDriveAdapter implements SignInAdapter {
   readonly id = 'google-drive' as const;
@@ -306,7 +306,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
 
   private async writeFile(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult> {
     if (fileName === ROADMAP_FILE_NAME) {
-      const { fileId, ...result } = await writeDriveRecord(await this.getToken(), body, expectedVersion, () => this.ensureFolderId(), this.recordIds, signal, { expectedId: this.expectedId, everyCopy: options?.everyCopy });
+      const { fileId, ...result } = await writeDriveRecord(await this.getToken(), body, expectedVersion, () => this.liveFolderId(), this.recordIds, signal, { expectedId: this.expectedId, everyCopy: options?.everyCopy });
       this.rememberRecord();
       // Cosmetic, never blocks the save, and never on a read (reads do not
       // mutate Drive): adopt the copy just written, never an unreadable one,
@@ -343,7 +343,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
 
   writeDocument(ref: string, bytes: Blob): Promise<void> {
     const { folder, name } = splitDocumentRef(ref);
-    return this.documentFolder(folder).then(async (parentId) => driveUploadDocument(await this.getToken(), name, bytes, parentId)).catch(this.refused);
+    return (folder ? liveSubfolderId(this.folder, folder) : this.liveFolderId()).then(async (parentId) => driveUploadDocument(await this.getToken(), name, bytes, parentId)).catch(this.refused);
   }
 
   private documentFolder(folder: string | null): Promise<string> {
