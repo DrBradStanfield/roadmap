@@ -75,7 +75,7 @@ jobs:
       # veto window; the veto here is cancelling the run. verify-live closes
       # the issue on success, and older ones a failed deploy left open (US-46
       # AC23) — an issue left open means a deploy failed or is in flight, and
-      # none has been verified since.
+      # no later deploy of the same surfaces has been verified.
       - name: Veto-window notification (issue → email)
         id: notify
         env:
@@ -117,7 +117,7 @@ jobs:
               "Cancel the run within those minutes. Once a Shopify or Fly step has started, cancelling may not undo it: ${url}" \
               "" \
               "---" \
-              "This issue auto-closes when live verification passes for this deploy or a later one (a still-open issue = failed or in-flight deploy)." \
+              "This issue auto-closes when live verification passes for this deploy, or a later one of the same surfaces (a still-open issue = failed or in-flight deploy)." \
               "Fleet dashboard: https://drbradstanfield.github.io/roadmap/fleet.html")" \
             | grep -oE '[0-9]+$')
           echo "issue=${n}" >> "$GITHUB_OUTPUT"
