@@ -32,7 +32,8 @@ DERIVED="${HR_DERIVED_DATA:-${TMPDIR:-/tmp}/HealthRoadmap-$(pwd | shasum | cut -
 ID=$SIM_UDID
 xcodebuild build-for-testing -project HealthRoadmap.xcodeproj -scheme HealthRoadmap \
   -destination "id=$ID" -derivedDataPath "$DERIVED" -quiet
-trap scripts/clean-test-clones.sh EXIT
+OUTPUT=$(mktemp)
+trap 'rm -f "$OUTPUT"; scripts/clean-test-clones.sh' EXIT
 FAILED=0
 for PAIR in $TESTS; do
   CLASS=${PAIR%/*}
@@ -44,13 +45,17 @@ for PAIR in $TESTS; do
   xcrun simctl spawn "$ID" defaults delete com.drstanfield.healthroadmap 2>/dev/null || true
   # A test may answer Apple's Health sheet for good; clear it so the next test sees the sheet (US-56 AC5c).
   xcrun simctl privacy "$ID" reset health com.drstanfield.healthroadmap 2>/dev/null || true
-  if xcodebuild test-without-building -project HealthRoadmap.xcodeproj -scheme HealthRoadmap \
+  xcodebuild test-without-building -project HealthRoadmap.xcodeproj -scheme HealthRoadmap \
       -destination "id=$ID" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO \
       -maximum-concurrent-test-simulator-destinations 1 \
-      -only-testing:"HealthRoadmapUITests/$CLASS/$TEST" 2>&1 | grep -q "TEST EXECUTE SUCCEEDED"; then
+      -only-testing:"HealthRoadmapUITests/$CLASS/$TEST" > "$OUTPUT" 2>&1 || true
+  if grep -q "TEST EXECUTE SUCCEEDED" "$OUTPUT"; then
     echo "passed: $CLASS.$TEST"
   else
     echo "FAILED: $CLASS.$TEST"
+    # Why: the assertions it stopped at, or its last lines when it named none.
+    WHY=$(grep -F "error: " "$OUTPUT" | head -5)
+    printf '%s\n' "${WHY:-$(tail -5 "$OUTPUT")}" | sed 's/^/    /'
     FAILED=1
   fi
 done
