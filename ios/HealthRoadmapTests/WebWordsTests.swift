@@ -1,8 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Brad's ruling 2026-12-04: where the iPhone and the web said different things, the iPhone shows
-/// the web's words, sent by the engine from health-core. Each test reads what the screen draws.
 @MainActor
 final class WebWordsTests: XCTestCase {
     private var folder: URL!
@@ -18,7 +16,6 @@ final class WebWordsTests: XCTestCase {
         UnitChoices().save()
     }
 
-    /// The sample record, in US units.
     private func usStore() async throws -> RecordStore {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
         try Data(contentsOf: url).write(to: folder.appending(path: "health-roadmap.json"))
@@ -27,7 +24,6 @@ final class WebWordsTests: XCTestCase {
         return store
     }
 
-    /// US-25 AC44: a weight typed past its range on a US phone is refused in the web's words, in lbs.
     func testAnOutOfRangeValueReadsAsTheWebSaysIt_US25_AC44() async throws {
         let store = try await usStore()
         guard case .refused(let words, _) = await store.apply(.add(metric: "weight", value: 900, day: today)) else {
@@ -40,19 +36,20 @@ final class WebWordsTests: XCTestCase {
         XCTAssertEqual(low, "Min 16 in")
     }
 
-    /// US-06 AC29: a typed name that is a supplement already taken offers no Add; another name does.
     func testNoAddForASupplementAlreadyTaken_US06_AC29() async throws {
         let store = try await usStore()
         await XCTAssertSaved(await store.apply(.form(.customSupplement(name: "Taurine"))))
         let supplements = try XCTUnwrap(store.myData?.supplements)
         let taken = try XCTUnwrap(supplements.takenNames)
-        XCTAssertFalse(AddSupplementSheet.canAdd("taurine", choices: supplements.choices, taken: taken))
-        XCTAssertTrue(AddSupplementSheet.canAdd("Glycine", choices: supplements.choices, taken: taken))
-        // With no list from the engine, Add shows as before.
-        XCTAssertTrue(AddSupplementSheet.canAdd("taurine", choices: supplements.choices, taken: []))
+        let rows = { (search: String, taken: [String]) in
+            AddSupplementSheet.rows(try store.engine.blocking { try $0.supplementSearch(search: search, choices: supplements.choices, taken: taken) },
+                                    choices: supplements.choices)
+        }
+        XCTAssertEqual(try rows("taurine", taken), [])
+        XCTAssertEqual(try rows("Beetroot", taken).last, .custom("Beetroot"))
+        XCTAssertFalse(try rows("taurine", []).isEmpty)
     }
 
-    /// US-25 AC45: a US height shows as the web prints it, 5'10", and VoiceOver says "5 ft 10 in".
     func testAUSHeightShowsAsTheWebPrintsIt_US25_AC45() async throws {
         let store = try await usStore()
         await XCTAssertSaved(await store.apply(.feetInches(feet: 5, inches: 10)))
@@ -61,9 +58,7 @@ final class WebWordsTests: XCTestCase {
         let parts = ValueRow.heightParts(try XCTUnwrap(profile.feetInches), text: profile.heightText)
         XCTAssertEqual(parts.map(\.0), ["5'10\""])
         XCTAssertEqual(parts.map(\.2), ["5 ft 10 in"])
-        // Without heightText (US-25 AC74): one part, the spoken words, as the sheet and onboarding show it; no second layout.
         XCTAssertEqual(ValueRow.heightParts(try XCTUnwrap(profile.feetInches), text: nil).map(\.0), ["5 ft 10 in"])
-        // Onboarding's summary line prints it the same way, and VoiceOver still says it in words.
         XCTAssertEqual(OnboardingSteps.summary(.height, profile: profile, weight: nil), "5'10\"")
         XCTAssertEqual(OnboardingSteps.spoken(.height, text: "5'10\"", profile: profile), "Height, 5 feet 10 inches")
     }

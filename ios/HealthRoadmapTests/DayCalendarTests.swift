@@ -2,9 +2,6 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// PR 1908 fix round, item 6, and Codex pass on d31f5855a, item 1: a day picker opens with no day
-/// selected, one tap on today picks today, and the day sent is the Gregorian day tapped whatever
-/// calendar the phone uses (a Japanese calendar once sent year 0008, a Buddhist one 2569).
 @MainActor
 final class DayCalendarTests: XCTestCase {
     func testTheCalendarOpensWithNoDaySelectedAndOneTapOnTodayPicksIt() throws {
@@ -21,8 +18,6 @@ final class DayCalendarTests: XCTestCase {
         XCTAssertEqual(picked, ["2026-11-20"], "clearing picks nothing")
     }
 
-    /// The app's calendar is Gregorian; a selection in a Japanese or Buddhist calendar, with or
-    /// without its calendar attached, in Auckland or Los Angeles, sends the Gregorian day tapped.
     func testTheDaySentIsTheGregorianDayInAnyPhoneCalendarAndZone() throws {
         XCTAssertEqual(DayCalendar.calendar(delegate: .init(picked: { _ in })).calendar.identifier, .gregorian)
         for zone in ["Pacific/Auckland", "America/Los_Angeles"] {

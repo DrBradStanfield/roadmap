@@ -1,11 +1,7 @@
-// US-25 AC38 (lead S57d): after a 401 that was not retried on a fresh token, the next token
-// ask forces a refresh, whatever ran beside it. Drive is a scripted fake here, so each token
-// answer can be held and released in the order a race would bring.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '../../packages/health-core/src/adapter';
 import { uncertainWrite } from '../../packages/health-core/src/write-refusal';
 
-/** What the fake Drive does with the next call on a token: answer, or throw. */
 const drive = { failWrite: null as Error | null };
 vi.mock('../../packages/health-core/src/drive-rest', () => ({
   DriveAdapter: class {
@@ -24,17 +20,15 @@ vi.mock('../../packages/health-core/src/drive-rest', () => ({
 const { PhoneCloudAdapter, refreshTransition } = await import('./cloud-adapters');
 
 type Done = (token: string | null, error: string | null, signIn: boolean, cause?: string) => void;
-/** Token asks Swift has not answered yet, in the order they were made. */
 let asks: Array<{ force: boolean; done: Done }> = [];
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-/** Answers the oldest unanswered ask with `token`, or with no answer when null. */
 async function answer(token: string | null): Promise<void> {
   const ask = asks.shift()!;
   if (token) ask.done(token, null, false);
   else ask.done(null, 'Google Drive did not answer.', false, 'no-answer');
   await settle();
 }
-/** A 401 met after an upload that may have landed: refreshOn401 does not retry it. */
+// The upload may have landed. Refresh the next token without retrying the write.
 const lapsedAfterUpload = () => uncertainWrite(new StorageError('expired', undefined, undefined, 401, undefined, 'may-have-landed'));
 
 beforeEach(() => {
@@ -54,13 +48,13 @@ describe('US-25 AC38: an owed token refresh survives a call that ran beside it',
     const cloud = new PhoneCloudAdapter('google-drive', 1);
     drive.failWrite = lapsedAfterUpload();
     const write = cloud.writeDocument('Letters/a.pdf', new Blob(['a'])).catch((error: unknown) => error);
-    const read = cloud.readDocument('Letters/b.pdf'); // asks for its token before the write fails
+    const read = cloud.readDocument('Letters/b.pdf');
     await settle();
     expect(asks.map((ask) => ask.force)).toEqual([false, false]);
 
-    await answer('token-1'); // the write's token: its call answers the 401 nobody retried
+    await answer('token-1');
     expect(await write).toBeInstanceOf(StorageError);
-    await answer('token-1'); // the read's token, asked for before the 401
+    await answer('token-1');
     expect(await (await read).text()).toBe('token-1');
 
     const next = cloud.readDocument('Letters/c.pdf');

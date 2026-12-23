@@ -1,9 +1,7 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Lead H27 (US-72 AC10, US-25 AC13): Apple Health's run state is one mode, changed only by
-/// `AppleHealthSync.Run.transition`. Every state x every event shape: the state that follows and
-/// the effect it asks for. Then what Settings shows for each state.
+// Only AppleHealthSync.Run.transition changes the run mode.
 final class AppleHealthRunTests: XCTestCase {
     private typealias Run = AppleHealthSync.Run
     private typealias Row = (event: String, run: Run, effect: AppleHealthSync.RunEffect?)
@@ -26,7 +24,6 @@ final class AppleHealthRunTests: XCTestCase {
     ]
 
     private static let table: [(Run, [Row])] = [
-        // No Health on this phone absorbs everything, an erase included (D3).
         (.unavailable, [
             ("trigger connected", .unavailable, nil),
             ("trigger not connected", .unavailable, nil),
@@ -41,7 +38,6 @@ final class AppleHealthRunTests: XCTestCase {
             ("connectFailed", .unavailable, nil),
         ]),
         (.disconnected, [
-            // Connect, then its refresh: the first pass.
             ("trigger connected", .running(queued: false), .pass),
             ("trigger not connected", .disconnected, nil),
             ("passEnded up to date", .disconnected, nil),
@@ -81,19 +77,17 @@ final class AppleHealthRunTests: XCTestCase {
             ("connectFailed", .idle(.failed("sheet failed")), nil),
         ]),
         (.running(queued: false), [
-            // However many ask during a pass, one more runs after it; each waits for it.
             ("trigger connected", .running(queued: true), .wait),
             ("trigger not connected", .running(queued: true), .wait),
             ("passEnded up to date", .idle(.upToDate(day)), .release),
             ("passEnded not allowed", .idle(.notAllowed), .release),
-            // An erase landed meanwhile: the next pass meets it at the gate.
+            // An erase landed during the pass. The next pass meets it at the gate.
             ("passEnded moved", .running(queued: false), .pass),
             ("passEnded locked", .idle(.waitingForUnlock), .release),
             ("passEnded failed", .idle(.failed("refused")), .release),
             ("gateClosed", .disconnected, .release),
             ("disconnect connected", .stopping, nil),
             ("disconnect not connected", .running(queued: false), nil),
-            // The running pass owns what Settings shows (D2 (a)).
             ("connectFailed", .running(queued: false), nil),
         ]),
         (.running(queued: true), [
@@ -102,22 +96,17 @@ final class AppleHealthRunTests: XCTestCase {
             ("passEnded up to date", .running(queued: false), .pass),
             ("passEnded not allowed", .running(queued: false), .pass),
             ("passEnded moved", .running(queued: false), .pass),
-            // A locked phone or a failure drops the queued run.
             ("passEnded locked", .idle(.waitingForUnlock), .release),
             ("passEnded failed", .idle(.failed("refused")), .release),
-            // The gate disconnected Health: the queued run is dropped.
             ("gateClosed", .disconnected, .release),
-            // An erase disconnect drops the queued run too.
             ("disconnect connected", .stopping, nil),
             ("disconnect not connected", .running(queued: true), nil),
             ("connectFailed", .running(queued: true), nil),
         ]),
         (.stopping, [
-            // A genuine reconnect during the drain: its pass runs once the old one ends.
             ("trigger connected", .running(queued: true), .wait),
             // Never a new pass while an erase drains.
             ("trigger not connected", .stopping, nil),
-            // However the pass ended, the erase disconnect shows (D1).
             ("passEnded up to date", .disconnected, .release),
             ("passEnded not allowed", .disconnected, .release),
             ("passEnded moved", .disconnected, .release),
@@ -126,7 +115,6 @@ final class AppleHealthRunTests: XCTestCase {
             ("gateClosed", .disconnected, .release),
             ("disconnect connected", .stopping, nil),
             ("disconnect not connected", .stopping, nil),
-            // A failed reconnect during the drain: the pass still runs, so the claim stays (review R1).
             ("connectFailed", .stopping, nil),
         ]),
     ]
@@ -145,7 +133,6 @@ final class AppleHealthRunTests: XCTestCase {
         XCTAssertEqual(rows, 77)
     }
 
-    /// Settings reads the seven statuses it always read (`AppleHealthSection`).
     func testWhatSettingsShowsForEachState_US72_AC10() {
         let shown: [(Run, AppleHealthSync.Status)] = [
             (.unavailable, .unavailable),

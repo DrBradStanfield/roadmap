@@ -1,14 +1,8 @@
-/**
- * Discord bot: conversation history. Stored turns from Supabase (reply chain,
- * recent-conversation continuity) and thread history from the Discord API.
- * Split out of discord-bot.server.ts (issue #429).
- */
 import { supabaseAdmin } from './supabase-client.server';
 import { HISTORY_MSG_LIMIT, RECENT_CONVERSATION_WINDOW_MS, PLATFORM_DISCORD } from './discord-bot-config.server';
 import type { GuildMessage } from './discord-bot-messages.server';
 import { askerTurns } from './chat-router-stage.server';
 
-/** A stored chat turn, as the Discord handler needs it. */
 type ChatHistoryEntry = {
   role: 'user' | 'assistant';
   content: string;
@@ -17,18 +11,9 @@ type ChatHistoryEntry = {
   failure_mode: string | null;
 };
 
-/** Which stored conversation (if any) an incoming message continues. */
 type ConversationLookup = { conversationId: string | null; history: ChatHistoryEntry[] };
 
-/**
- * Load the last HISTORY_MSG_LIMIT turns of a stored conversation.
- *
- * `created_at`, `is_fallback` and `failure_mode` feed the shared content-based dedup check
- * (chat-dedup.server.ts findDuplicateReply); the LLM itself uses only role and
- * content. Turns whose text the 30-day purge has already removed are skipped.
- * A read failure degrades to empty history rather than dropping the reply —
- * answering without context beats not answering at all.
- */
+// Dedup needs created_at, is_fallback and failure_mode. The model uses only role and content.
 async function loadConversationHistory(conversationId: string): Promise<ChatHistoryEntry[]> {
   if (!supabaseAdmin) return [];
 
@@ -44,13 +29,10 @@ async function loadConversationHistory(conversationId: string): Promise<ChatHist
     return [];
   }
 
-  // Select the newest turns first, then restore chronological order for model + dedup.
   return data
     .reverse()
     .filter(r => r.role === 'user' || r.role === 'assistant')
-    // Purged turns are gone, not empty: past 30 days the cron nulls `content`
-    // (US-15 AC8). Drop those rows so the model never sees a blank turn and the
-    // dedup check never matches one.
+    // Null content means a purged turn. Never send or match it as a blank turn.
     .filter(r => r.content !== null)
     .map(r => ({
       role: r.role as 'user' | 'assistant',
@@ -61,12 +43,6 @@ async function loadConversationHistory(conversationId: string): Promise<ChatHist
     }));
 }
 
-/**
- * If the message is a reply to one of the bot's previous messages, look up the
- * referenced bot message in Supabase by `discord_message_id`, then load the
- * conversation history. Falls back to a new conversation in any edge case
- * (reply to non-bot, missing row, different Discord author than conversation).
- */
 export async function loadConversationForReply(
   message: GuildMessage,
   authorDiscordId: string,
@@ -88,8 +64,6 @@ export async function loadConversationForReply(
   }
   if (!refMsg?.conversation_id) return { conversationId: null, history: [] };
 
-  // Fetch conversation metadata and message history in parallel — neither
-  // depends on the other, both only need refMsg.conversation_id from above.
   const conversationId = refMsg.conversation_id;
   const [convResult, history] = await Promise.all([
     supabaseAdmin
@@ -100,8 +74,7 @@ export async function loadConversationForReply(
     loadConversationHistory(conversationId),
   ]);
 
-  // Verify conversation belongs to the same Discord user. If not, start fresh —
-  // inheriting someone else's history would send the wrong context to the LLM.
+  // Never send another Discord user's stored history to the model.
   const conv = convResult.data;
   if (convResult.error || !conv) return { conversationId: null, history: [] };
   if (conv.platform !== PLATFORM_DISCORD) return { conversationId: null, history: [] };
@@ -110,22 +83,8 @@ export async function loadConversationForReply(
   return { conversationId, history };
 }
 
-/**
- * Continuity fallback for users who don't use Discord's reply function.
- *
- * Without this, every message that isn't an explicit reply (and isn't inside a
- * thread) starts a BRAND-NEW conversation with no history — so a user asking
- * follow-ups in the channel gets each turn answered from scratch. The 2026-08-06
- * audit caught the failure mode: one user sent the same clarifying question 7
- * times in 31 minutes, got 7 context-free answers that drifted against each
- * other, and replied "I'm confused because you keep telling me different things".
- *
- * So: if the same Discord user has a conversation touched within the recency
- * window, continue it. Scoped by user, not channel — `chat_conversations` has no
- * channel column, so a user active in two channels inside the window can have
- * those turns merged. That's a far smaller problem than answering every
- * follow-up with no history, but it's why the window is deliberately short.
- */
+// chat_conversations has no channel column. A user's turns in two channels
+// can merge inside the recency window.
 export async function loadRecentConversation(authorDiscordId: string): Promise<ConversationLookup> {
   if (!supabaseAdmin) return { conversationId: null, history: [] };
 
@@ -149,15 +108,8 @@ export async function loadRecentConversation(authorDiscordId: string): Promise<C
   return { conversationId: conv.id, history: await loadConversationHistory(conv.id) };
 }
 
-/**
- * When a message arrives inside a thread (but is not an explicit reply to the
- * bot), load the last HISTORY_MSG_LIMIT messages from that thread via the
- * Discord API. The thread channel IS the conversation, so this gives full
- * back-and-forth context without needing a Supabase lookup. The answer reads
- * every member's message (`history`); the router reads the thread's first
- * message, then the asker's own (`routerHistory`, US-15 AC91), so a follow-up
- * keeps the thread's topic and another member's later message is left out.
- */
+// The answer sees all members. The router sees the asker's turns
+// plus the first retained message if a user wrote it.
 export async function loadThreadHistory(
   message: GuildMessage,
   botUserId: string,

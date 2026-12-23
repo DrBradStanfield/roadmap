@@ -6,12 +6,13 @@ import { full, name, typed } from '../src/visit-report.fixtures';
 import { QUESTION_CARDS } from '../src/library/question-cards';
 import { topicSections } from '../src/plan-sections';
 import { recordScreeningTest } from '../src/screening-history';
+import { screeningRowSummary } from '../src/screening-row';
 import { createMeasurement } from '../src/roadmap-file';
 import { moveBloodMeasurements } from '../src/blood-tests';
 
 function report(file = full()) {
   const screen = buildRecordScreen(file, now, {}, {
-    documentShelf: () => [], idOf: s => s.kind === 'lab' ? 'lab:' + s.seriesKey : s.kind, products: null,
+    documentShelf: () => [], idOf: s => s.kind === 'lab' ? 'lab:' + s.seriesKey : s.kind,
   });
   const model = buildVisitReport(screen, { ...visitExtras(file, new Date(now)), day: '2026-12-14' });
   const tables = model.sections.flatMap(s => s.table ? [s.table] : []);
@@ -110,6 +111,24 @@ it('prints a current test that outlived its form', () => {
   expect(report(file).model.sections[0]).toMatchObject({ heading: 'Screening', blocks: [{ heading: expect.stringMatching(/colorectal/i) }] });
   const test = screen.myData.screeningHistory.colorectal[0];
   expect(record).toContain([test.methodLabel, 'Mar 2024', test.resultLabel].join(' · '));
+});
+
+// US-79 AC26 and AC34: the printed record and the My health row agree on the current test, open form or closed.
+it.each([
+  ['colorectal', 'male', 1951, 'fit_annual'], ['colorectal', 'male', 1950, 'fit_annual'], ['colorectal', 'male', 1948, 'fit_annual'],
+  ['colorectal', 'male', 1941, 'fit_annual'], ['colorectal', 'male', 1940, 'fit_annual'], ['cervical', 'female', 1961, 'hpv_every_5yr'],
+  ['cervical', 'female', 1960, 'hpv_every_5yr'], ['cervical', 'female', 1956, 'hpv_every_5yr'], ['colorectal', 'male', 1960, 'cleared'],
+] as const)('prints the %s test the My health row shows for a %s born Jan %i (%s)', (screening, sex, birthYear, method) => {
+  const file = recordScreeningTest(empty(), { screening, method: method === 'cleared' ? 'fit_annual' : method, date: '2024-03', result: 'abnormal' }, now);
+  file.profile = { ...file.profile, sex, birthYear, birthMonth: 1 };
+  if (method === 'cleared') file.screenings.colorectalMethod = undefined;
+  const { screen, record } = report(file);
+  const group = screen.myData.screenings.flatMap(s => s.groups).find(g => g.id === screening);
+  const history = screen.myData.screeningHistory[screening];
+  const shown = group ? screeningRowSummary(group, history, group.fields)?.kind === 'test' : true;
+  expect(shown).toBe(method !== 'cleared');
+  expect(record.split('Mar 2024').length - 1).toBe(Number(shown)); // once: an open form's answer or the closed form's test
+  expect(record.includes(history[0].resultLabel!)).toBe(shown);
 });
 
 it('omits adult notes for a known minor and keeps the adults-only card and protein question', () => {

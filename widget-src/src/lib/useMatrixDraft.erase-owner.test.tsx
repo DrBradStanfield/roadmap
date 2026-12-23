@@ -59,7 +59,7 @@ function vitals() {
   const onSave = vi.fn<(tasks: SaveTask[]) => Promise<Refused>>().mockResolvedValue(new Map());
   const view = render(<div>
     <StartingInfoVitals vitalsHistory={history} unitSystem="si" onSave={onSave} formStage={3}
-      plan={null} unitOverrides={{}} onToggleFieldUnit={() => {}}/>
+      unitOverrides={{}} onToggleFieldUnit={() => {}}/>
     <button>elsewhere</button>
   </div>);
   const row = Array.from(view.container.querySelectorAll<HTMLElement>('.bt-row'))

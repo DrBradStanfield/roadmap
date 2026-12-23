@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Lead H27 pin (US-25 AC13, US-72 AC10): any number of refreshes asked for while a pass runs
-/// give exactly one more pass, and every caller returns only after it; a pass that meets a locked
-/// phone drops the queued run. A pass is counted by its reads of the first kind (each pass reads
-/// every kind once; Health Records stay off).
 @MainActor
 final class AppleHealthRefreshQueueTests: XCTestCase {
     private var folder: URL!
@@ -26,9 +22,7 @@ final class AppleHealthRefreshQueueTests: XCTestCase {
     private static let callers = 3
     private static let first = HealthKind.allCases[0]
 
-    /// Connected, its connect pass over, and a pass held at its first read with `callers` refreshes
-    /// queued behind it. Returns the passes before the held one, the held pass and the callers, each
-    /// caller answering how many passes had started when it returned.
+    /// The count excludes the held pass. Each caller reports passes started by its return.
     private func queued() async throws -> (FakeHealthStore, AppleHealthSync, Int, Task<Void, Never>, [Task<Int, Never>], () -> Void) {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -54,6 +48,7 @@ final class AppleHealthRefreshQueueTests: XCTestCase {
         return (health, sync, before, held, callers, { released = true })
     }
 
+    /// Counting passes assumes one read of the first kind per pass.
     private static func passes(_ health: FakeHealthStore) -> Int { health.sampleAnchors[first]?.count ?? 0 }
 
     func testManyRefreshesDuringAPassRunExactlyOneMore_H27() async throws {

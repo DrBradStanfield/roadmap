@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: d295d919355b196b
+// contractHash: 1e585fc0c6ee1d1c
 
 import Foundation
 
@@ -113,13 +113,13 @@ struct LibraryReadingItem: Codable, Equatable, Hashable, Sendable {
 
 enum LibraryReadingPiece: Codable, Equatable, Hashable, Sendable {
     case prose(runs: [String])
-    case list(lead: String? = nil, ordered: Bool, items: [LibraryReadingItem], layout: LibraryListLayout? = nil, labelColumn: Bool? = nil)
+    case list(lead: String? = nil, ordered: Bool, items: [LibraryReadingItem], layout: LibraryListLayout? = nil, labelColumn: Bool? = nil, tiesFigure: Bool? = nil)
     case paragraph(text: String)
     case view(label: String, paragraphs: [String])
     case note(text: String)
 
     private enum Key: String, CodingKey {
-        case kind, runs, lead, ordered, items, layout, labelColumn, text, label, paragraphs
+        case kind, runs, lead, ordered, items, layout, labelColumn, tiesFigure, text, label, paragraphs
     }
 
     init(from decoder: Decoder) throws {
@@ -128,7 +128,7 @@ enum LibraryReadingPiece: Codable, Equatable, Hashable, Sendable {
         case "prose":
             self = try .prose(runs: json.decode([String].self, forKey: .runs))
         case "list":
-            self = try .list(lead: json.decodeIfPresent(String.self, forKey: .lead), ordered: json.decode(Bool.self, forKey: .ordered), items: json.decode([LibraryReadingItem].self, forKey: .items), layout: json.decodeIfPresent(LibraryListLayout.self, forKey: .layout), labelColumn: json.decodeIfPresent(Bool.self, forKey: .labelColumn))
+            self = try .list(lead: json.decodeIfPresent(String.self, forKey: .lead), ordered: json.decode(Bool.self, forKey: .ordered), items: json.decode([LibraryReadingItem].self, forKey: .items), layout: json.decodeIfPresent(LibraryListLayout.self, forKey: .layout), labelColumn: json.decodeIfPresent(Bool.self, forKey: .labelColumn), tiesFigure: json.decodeIfPresent(Bool.self, forKey: .tiesFigure))
         case "paragraph":
             self = try .paragraph(text: json.decode(String.self, forKey: .text))
         case "view":
@@ -146,13 +146,14 @@ enum LibraryReadingPiece: Codable, Equatable, Hashable, Sendable {
         case .prose(let runs):
             try json.encode("prose", forKey: .kind)
             try json.encode(runs, forKey: .runs)
-        case .list(let lead, let ordered, let items, let layout, let labelColumn):
+        case .list(let lead, let ordered, let items, let layout, let labelColumn, let tiesFigure):
             try json.encode("list", forKey: .kind)
             try json.encodeIfPresent(lead, forKey: .lead)
             try json.encode(ordered, forKey: .ordered)
             try json.encode(items, forKey: .items)
             try json.encode(layout, forKey: .layout)
             try json.encode(labelColumn, forKey: .labelColumn)
+            try json.encode(tiesFigure, forKey: .tiesFigure)
         case .paragraph(let text):
             try json.encode("paragraph", forKey: .kind)
             try json.encode(text, forKey: .text)
@@ -173,4 +174,37 @@ struct LibraryReadingSection: Codable, Equatable, Hashable, Sendable {
     let figure: LibraryFigureKey?
     let figurePlace: LibraryFigurePlace?
     let urgent: Bool?
+}
+
+extension HealthEngine {
+
+    /// `libraryReadingJson`: answers at once; nil from an engine without it.
+    func doorLibraryReadingJson(id: String) throws -> String? {
+        try optionalCall("libraryReadingJson", [id])
+    }
+
+    /// `libraryReadingJson`'s answer read as LibraryReading?: a field this build does not know is ignored, an optional one left out is nil.
+    static func readLibraryReadingJson(_ text: String) throws -> LibraryReading? {
+        try JSONDecoder().decode(LibraryReading?.self, from: Data(text.utf8))
+    }
+
+    /// `libraryFigureJson`: answers at once; nil from an engine without it.
+    func doorLibraryFigureJson(id: String) throws -> String? {
+        try optionalCall("libraryFigureJson", [id])
+    }
+
+    /// `libraryFigureJson`'s answer read as LibraryFigureArt?: a field this build does not know is ignored, an optional one left out is nil.
+    static func readLibraryFigureJson(_ text: String) throws -> LibraryFigureArt? {
+        try JSONDecoder().decode(LibraryFigureArt?.self, from: Data(text.utf8))
+    }
+
+    /// `guideLinkFor`: answers at once; nil from an engine without it.
+    func doorGuideLinkFor(place: String, key: String) throws -> String? {
+        try optionalCall("guideLinkFor", [place, key])
+    }
+
+    /// `guideLinkFor`'s answer read as LibraryLink?: a field this build does not know is ignored, an optional one left out is nil.
+    static func readGuideLinkFor(_ text: String) throws -> LibraryLink? {
+        try JSONDecoder().decode(LibraryLink?.self, from: Data(text.utf8))
+    }
 }

@@ -1,16 +1,4 @@
-/**
- * VO2 max fitness bands (US-56 AC8): display only, never a suggestion or a stored value.
- *
- * FRIEND 2022, Table 3, treadmill CPX with directly measured VO2peak, RER >= 1.0
- * (Kaminsky et al., Mayo Clin Proc 2022;97(2):285-293, doi:10.1016/j.mayocp.2021.08.020).
- * Low is below the 20th percentile (from 60, Apple's Low Cardio Fitness alert line, below), Below Average from there
- * to below the 50th, Above Average the 50th to below the 80th, High the 80th and above.
- * Each band includes its lower bound. Ages 20 to 89, by the table's decades.
- *
- * The table, the bands, their labels and the note under them (US-56 AC16): the iPhone app's engine
- * serves the person's row on My health (`vo2Bands`, record-rows.ts), and the app only places
- * a value in the bands it is sent (Vo2MaxBands.swift).
- */
+// Display only. Never suggest or store a band.
 
 export interface Vo2MaxCutPoints {
   fromAge: number;
@@ -21,13 +9,12 @@ export interface Vo2MaxCutPoints {
   p80: number;
 }
 
-/**
- * From age 60, Low uses Apple's Low Cardio Fitness alert line (Brad 2026-10-27): "absolute VO2 max thresholds of
- * 18 and 15 ml/kg/min are used for males and females" (Apple, "Using Apple Watch to Estimate
- * Cardio Fitness with VO2 max", May 2021, p. 5). mL/kg/min.
- */
+// Dr Brad's rule from age 60: Apple's Low Cardio Fitness thresholds, in mL/kg/min
+// (Apple, "Using Apple Watch to Estimate Cardio Fitness with VO2 max", May 2021, p. 5).
 export const APPLE_LOW_FROM_60 = { male: 18, female: 15 } as const;
 
+// FRIEND 2022, Table 3, treadmill CPX with directly measured VO2peak, RER >= 1.0
+// (Kaminsky et al., Mayo Clin Proc 2022;97(2):285-293, doi:10.1016/j.mayocp.2021.08.020).
 export const FRIEND_2022_TREADMILL: Record<'male' | 'female', readonly Vo2MaxCutPoints[]> = {
   male: [
     { fromAge: 20, toAge: 29, p20: 35.2, p50: 46.5, p80: 54.5 },
@@ -51,7 +38,6 @@ export const FRIEND_2022_TREADMILL: Record<'male' | 'female', readonly Vo2MaxCut
 
 export type Vo2MaxBandKey = 'low' | 'belowAverage' | 'aboveAverage' | 'high';
 
-/** The bands' names, as the app shows them in the legend, on the card and to VoiceOver. */
 export const VO2MAX_BAND_LABELS: Record<Vo2MaxBandKey, string> = {
   low: 'Low',
   belowAverage: 'Below Average',
@@ -59,10 +45,9 @@ export const VO2MAX_BAND_LABELS: Record<Vo2MaxBandKey, string> = {
   high: 'High',
 };
 
-/** The sentence under the legend: the bands' source and the caveat. */
 export const VO2MAX_BANDS_NOTE = "These bands compare your VO2 max with people of your age and sex in the FRIEND registry, cut at its 20th, 50th and 80th percentiles (Kaminsky 2022). From age 60, Low uses Apple's Low Cardio Fitness alert line (below 18 for men, 15 for women), which Apple ties to the fitness independent living may need. Apple Watch estimates VO2 max; FRIEND's values come from lab treadmill tests.";
 
-/** One band, mL/kg/min: from its lower bound (null for Low) to below the next one's (null for High). */
+// In mL/kg/min, from is inclusive and below is exclusive. Null means unbounded.
 export interface Vo2MaxBand {
   band: Vo2MaxBandKey;
   label: string;
@@ -70,18 +55,14 @@ export interface Vo2MaxBand {
   below: number | null;
 }
 
-/** The person's row: the cut-points (`p20` is the Low line), the bands with room, low to high, and the note. */
+// In this row p20 means the Low cutoff, which replaces the FRIEND percentile from age 60.
+// Use the supplied bands in order. Men aged 80 to 89 have no Below Average band (18 > 17.6).
 export interface Vo2MaxBandsRow extends Vo2MaxCutPoints {
   sex: 'male' | 'female';
   bands: Vo2MaxBand[];
   note: string;
 }
 
-/**
- * The bands for a sex and an age, or null outside 20 to 89. A value belongs to the first band it is
- * below the `below` of; each band includes its lower bound. A band with no room is left out: for men
- * 80 to 89 Apple's 18 sits above P50 (17.6), so there is no Below Average.
- */
 export function vo2MaxBandsFor(sex: 'male' | 'female', age: number): Vo2MaxBandsRow | null {
   const row = FRIEND_2022_TREADMILL[sex].find((r) => age >= r.fromAge && age <= r.toAge);
   if (!row) return null;

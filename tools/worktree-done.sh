@@ -52,7 +52,7 @@ finish() { # $1 = worktree path, $2 = 1 to unlock a locked worktree; prints one 
   if [ -n "$(git -C "$WT" status --porcelain)" ]; then echo "keep  $WT [$BR]: uncommitted changes"; return 1; fi
   LOCAL="$(git -C "$WT" rev-list --count HEAD --not --remotes)"
   if [ "$LOCAL" != 0 ]; then echo "keep  $WT [$BR]: $LOCAL commit(s) on no remote branch; push them"; return 1; fi
-  UNMERGED="$(git -C "$WT" rev-list --count origin/main..HEAD)"
+  UNMERGED="$(git -C "$WT" rev-list --count refs/remotes/origin/main..HEAD)"
   if [ "$UNMERGED" != 0 ]; then
     STATE="$(cd "$WT" && gh pr list --head "$BR" --state all --json state --jq '.[0].state' 2>/dev/null)"
     if [ "$STATE" != CLOSED ]; then

@@ -1,9 +1,5 @@
 #!/usr/bin/env node
-// Reads a Stryker JSON report, prints the per-file mutation score, and lists the
-// surviving / no-coverage mutants that are NOT in the committed baseline.
-// Exit 1 only when there are new survivors. `--update-baseline` rewrites the baseline.
-// Mutants are keyed on file + mutator + original text + replacement + enclosing top-level
-// declaration, never on line numbers (they drift). Identical keys are counted.
+// Keep line numbers out of baseline keys. They drift. Count identical keys together.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +23,6 @@ function enclosingDecl(lines, line) {
   return '<module>';
 }
 
-/** Returns { scores: [{file, score, killed, open}], open: [{key, ...parts, line}] }. */
 export function analyse(report) {
   const scores = [];
   const open = [];
@@ -56,7 +51,6 @@ function counts(open) {
   return c;
 }
 
-/** Mutants beyond the baseline's count for their key. */
 export function newSurvivors(open, baseline) {
   const allowed = new Map(baseline.map((b) => [JSON.stringify([b.file, b.mutator, b.fn, b.original, b.replacement]), b.count]));
   const seen = new Map();

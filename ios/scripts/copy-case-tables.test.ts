@@ -33,6 +33,7 @@ describe('copyCaseTables (US-71 AC14)', () => {
     mkdirSync(to);
     const copied = copyCaseTables(join(repo, 'packages/health-core/src/__fixtures__'), to);
     for (const table of [
+      'apple-health-display-cases.json',
       'chat-thread-read-cases.json',
       'chat-turn-cases.json',
       'chat-undo-cases.json',
@@ -41,7 +42,9 @@ describe('copyCaseTables (US-71 AC14)', () => {
       'document-original-cases.json',
       'engine-failure-cases.json',
       'erase-machine-cases.json',
+      'figure-playback-cases.json',
       'figure-sample-cases.json',
+      'library-source-link-cases.json',
       'medication-review-cases.json',
       'medicine-sheet-cases.json',
       'onboarding-steps-cases.json',

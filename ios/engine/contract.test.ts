@@ -1,6 +1,4 @@
-// I-2 step 1: contract.ts is the bridge's one source. The checked-in JSON pair is generated
-// from it byte for byte, so the bridge id (the hashed file's SHA-256 prefix) is the
-// contract's. A contract edit without `npx tsx ios/scripts/gen-contract.ts` fails here.
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +11,7 @@ import { answered } from './bundle.test-helpers';
 
 const file = (name: string) => readFileSync(join(__dirname, name), 'utf8');
 
-const source = ['entry.ts', 'phone-edit.ts', 'cloud.ts', 'cloud-documents.ts', 'app-doors.ts', 'erase.ts', 'library.ts'].map(file).join('\n');
+const source = ['entry.ts', 'phone-edit.ts', 'cloud.ts', 'cloud-documents.ts', 'app-doors.ts', 'erase.ts', 'library.ts', 'inbox.ts'].map(name => readCode(join(__dirname, name))).join('\n');
 
 describe('bridge contract source (I-2, US-25 AC18, AC18c)', () => {
   it('generates bridge-contract.json byte for byte, so the bridge id is unchanged', () => {
@@ -34,8 +32,7 @@ describe('bridge contract source (I-2, US-25 AC18, AC18c)', () => {
     }
   });
 
-  // Review R1: kind reaches neither JSON file, so only this holds it. A settle door hands its
-  // work to settle(); a promise door answers a Promise; a sync door does neither.
+  // Neither JSON file carries `kind`.
   it('each door\'s kind matches its body', () => {
     for (const [name, door] of Object.entries(DOORS) as [string, Door][]) {
       const start = source.search(new RegExp(`export (?:async )?function ${name}\\(`));
@@ -54,14 +51,12 @@ describe('bridge contract source (I-2, US-25 AC18, AC18c)', () => {
     }
   });
 
-  // Review R3 of PR 1519: a clash would show as a JSON diff, not as its cause.
   it('the optional additions\' places are 0 to n-1, each once', () => {
     const places = (Object.values(DOORS) as Door[]).flatMap((door) => (door.optionalAt === undefined ? [] : [door.optionalAt]));
     expect(places.sort((a, b) => a - b)).toEqual(places.map((_, at) => at));
   });
 });
 
-// I-2 step 2: every door reads its arguments with the contract's types where they enter.
 describe('US-25 AC18c: doors parse their arguments (I-2 step 2)', () => {
   it('every door\'s first line checks its arguments against the contract', () => {
     for (const name of Object.keys(DOORS)) {
@@ -91,8 +86,6 @@ describe('US-25 AC18c: doors parse their arguments (I-2 step 2)', () => {
   });
 });
 
-// The app's edits, each kind as RecordEdit.encode writes it and the engine's own chat Undo, from the
-// one fixture RecordEditTests.swift encodes against (I-2 step 3). All of them read; a malformed one is refused.
 const SWIFT_EDITS: unknown[] = Object.values((JSON.parse(file('__fixtures__/record-edits.json')) as { edits: Record<string, unknown> }).edits);
 
 describe('US-25 AC18c: the Edit the app sends (I-2 step 2)', () => {

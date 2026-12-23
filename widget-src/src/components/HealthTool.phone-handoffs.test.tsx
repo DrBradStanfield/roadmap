@@ -11,7 +11,7 @@ import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-libra
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
 import { REMOTE_CHANGED_EVENT } from '../storage/roadmap-store';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
-import { addMeasurement, flushRoadmapStore, initRoadmapStore, loadAllHistory, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
+import { addMeasurement, flushRoadmapStore, initRoadmapStore, loadAllHistorySync, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
 
 const chat = vi.hoisted(() => ({ proposeEdit: null as null | ((edits: ProposedEdit[]) => void) }));
 vi.mock('../lib/build-flags', () => ({ LOCAL_FIRST: true, SHOPIFY_SURFACE: true }));
@@ -216,7 +216,7 @@ describe('US-16 AC2 on a phone: a chat edit lands on My health, on the cell it f
 // US-16 AC1a: the reveal's focus is the page's, not the user's, so it must not
 // arm the matrix's save on leave (US-03 AC5); the chat's value waits for Save.
 describe('US-16 AC1a on a phone: a chat weight revealed in the vitals matrix waits for the user to Save', () => {
-  const weights = async () => (await loadAllHistory()).filter(m => m.metricType === 'weight').map(m => m.value).sort();
+  const weights = () => loadAllHistorySync().filter(m => m.metricType === 'weight').map(m => m.value).sort();
   const tapOutside = () => {
     fireEvent.pointerDown(document.body, { pointerId: 1, pointerType: 'touch' });
     fireEvent.pointerUp(document.body, { pointerId: 1, pointerType: 'touch' });
@@ -241,7 +241,7 @@ describe('US-16 AC1a on a phone: a chat weight revealed in the vitals matrix wai
     const cell = await revealChatWeight();
     tapOutside();
     await settle();
-    expect(await weights()).toEqual([82]);
+    expect(weights()).toEqual([82]);
     expect(cell.isConnected && cell.value).toBe('80');
     expect(cell.classList.contains('bt-input-active')).toBe(true);
   });
@@ -252,14 +252,14 @@ describe('US-16 AC1a on a phone: a chat weight revealed in the vitals matrix wai
     fireEvent.keyUp(cell, { key: 'Meta' });
     tapOutside();
     await settle();
-    expect(await weights()).toEqual([82]);
+    expect(weights()).toEqual([82]);
     expect(cell.value).toBe('80');
   });
 
   it('Save (Enter in the cell) saves it', async () => {
     const cell = await revealChatWeight();
     fireEvent.keyDown(cell, { key: 'Enter' });
-    await waitFor(async () => expect(await weights()).toEqual([80, 82]));
+    await waitFor(() => expect(weights()).toEqual([80, 82]));
   });
 
   it('the user taps into the cell, edits it and taps outside: saved, as before', async () => {
@@ -268,7 +268,7 @@ describe('US-16 AC1a on a phone: a chat weight revealed in the vitals matrix wai
     fireEvent.pointerUp(cell, { pointerId: 2, pointerType: 'touch' });
     fireEvent.change(cell, { target: { value: '79' } });
     tapOutside();
-    await waitFor(async () => expect(await weights()).toEqual([79, 82]));
+    await waitFor(() => expect(weights()).toEqual([79, 82]));
   });
 
   it('the user Tabs into the cell from outside, then taps outside: the chat value is saved, as before', async () => {
@@ -278,7 +278,7 @@ describe('US-16 AC1a on a phone: a chat weight revealed in the vitals matrix wai
     cell.focus();
     fireEvent.keyUp(cell, { key: 'Tab' });
     tapOutside();
-    await waitFor(async () => expect(await weights()).toEqual([80, 82]));
+    await waitFor(() => expect(weights()).toEqual([80, 82]));
   });
 });
 

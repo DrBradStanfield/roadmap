@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Build a Shopify article body from a guide markdown master.
-//
-//   node scripts/build-guide-html.mjs docs/guides/getting-started.md --out build/guide.html
-//   node scripts/build-guide-html.mjs docs/guides/getting-started.md --no-script
-//
-// Content HTML only — the theme supplies the page. A fence tagged
-// bootstrap-prompt or copy-box becomes a copy box; its Copy button reads the
-// text out of its own <pre>, so the page carries each block once and a second
-// box cannot copy the first one's text.
-// --no-script drops the clipboard JS and degrades every copy box to a plain
-// block with a select-all hint, for hosts that strip <script>.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, resolve } from 'node:path';
@@ -18,6 +7,7 @@ import { escapeHtml as esc } from '../tools/escape-html.mjs';
 import { safeHref } from './build-master-html.mjs';
 
 const argv = process.argv.slice(2);
+// Some hosts strip <script>, so copy boxes need a select-all hint there.
 const noScript = argv.includes('--no-script');
 const outIdx = argv.indexOf('--out');
 const outPath = outIdx === -1 ? null : argv[outIdx + 1];
@@ -36,22 +26,12 @@ if (!meta) {
   process.exit(1);
 }
 
-// --- held HTML ------------------------------------------------------------
-// Generated HTML and code alike are parked as one-line tokens before the
-// markdown pass runs: that pass splits on blank lines and escapes angle
-// brackets, and either would wreck a <div> or a code block. ONE namespace,
-// restored ONCE over the finished document.
-//
-// The token carries a per-build nonce so a guide can write `@@T0@@` as prose —
-// a guide about this builder is exactly the guide that would — without the
-// restore pass swapping the reader's words for held fragment 0.
+// Hold HTML and code as one-line tokens so Markdown cannot split or escape them.
+// A per-build nonce keeps prose like @@T0@@ literal.
 const NONCE = randomBytes(4).toString('hex');
 const held = [];
 const hold = (html) => `@@T${NONCE}${held.push(html) - 1}@@`;
 
-// A block-level fragment alone in a paragraph loses the paragraph — a <div> or
-// a <pre> is not a phrase, but a lone code span or refused link text still
-// wants one. Anything the builder did not park is prose: put it back verbatim.
 const restore = (html) =>
   html.replace(new RegExp(`<p>@@T${NONCE}(\\d+)@@</p>|@@T${NONCE}(\\d+)@@`, 'g'), (match, alone, inline) => {
     const fragment = held[alone ?? inline];
@@ -61,15 +41,12 @@ const restore = (html) =>
 
 let body = md.slice(md.indexOf('\n---\n', 4) + 5);
 
-// --- [connect:*] markers ---------------------------------------------------
 const providers = JSON.parse(readFileSync(new URL('providers.json', ASSETS), 'utf8'));
 const button = (key) => {
   const p = providers[key];
   const mono = `<span class="rmg-mono" style="background:${p.colour}">${p.mono}</span>`;
   const inner = `${mono}<span class="rmg-blabel">${p.label}</span><span class="rmg-bnote">${p.note}</span>`;
   if (p.mode === 'soon') return `<span class="rmg-btn rmg-btn-soon" aria-disabled="true">${inner}</span>`;
-  // A live button is either an anchor to the steps further down the same page
-  // or a link off the site. Only the second one gets a new tab.
   const away = p.url.startsWith('#') ? '' : ' target="_blank" rel="noopener noreferrer"';
   return `<a class="rmg-btn" href="${p.url}"${away}>${inner}</a>`;
 };
@@ -78,9 +55,6 @@ body = body.replace(
   () => hold(`<div class="rmg-btnrow">${['chatgpt', 'claude'].map(button).join('')}</div>`),
 );
 
-// A copy box is a fence the reader is meant to take whole: the setup prompt, a
-// config block, a server address. A guide may hold several, so the button
-// copies its own <pre> rather than one prompt baked into the script.
 // The hint a box carries without the script, and after a copy the browser refused.
 const HAND_COPY = 'Select the whole block below and copy it.';
 let copyBoxes = 0;
@@ -93,16 +67,10 @@ body = body.replace(/^```(?:bootstrap-prompt|copy-box)\n([\s\S]*?)\n```$/gm, (_,
   );
 });
 
-// Every other fenced block is code. Anchored to whole lines: unanchored, the
-// backticks inside a quoted `\`\`\`npm test\`\`\`` read as an opener and swallow
-// the document down to the next real fence.
+// Anchor fences to whole lines or quoted backticks can swallow prose up to the next fence.
 body = body.replace(/^```[^\n]*\n([\s\S]*?)\n```$/gm, (_, code) => hold(`<pre><code>${esc(code)}</code></pre>`));
 
-// --- [diagram:*] markers ---------------------------------------------------
-// A marker alone on a line becomes assets/<name>.svg, whole; an unknown name
-// fails the build. LAST, after every fence is parked: a guide documenting this
-// syntax writes the marker inside a code fence, and a <figure> inside a <pre>
-// is not what that guide meant.
+// Must run after code fences are parked so markers inside code blocks stay literal.
 body = body.replace(/^\[diagram:([a-z0-9-]+)\]$/gm, (_, name) => {
   const file = new URL(`${name}.svg`, ASSETS);
   try {
@@ -114,17 +82,8 @@ body = body.replace(/^\[diagram:([a-z0-9-]+)\]$/gm, (_, name) => {
   }
 });
 
-// --- tiny markdown render --------------------------------------------------
-// Smart quotes FIRST: running them after tag generation turns href="..." into
-// href=“...”, an unquoted attribute that swallows the curly quotes into the URL.
-// Code spans come out first, for the same reason: a quote inside `--out "x"`
-// is a literal, not prose, and the smart-quote pass would curl it. The pass runs
-// on escaped text, so a straight quote reads &quot; there.
-// A link that is not web, mail, a site path or an anchor (javascript:, data:)
-// stays its markdown text: it is held, escaped, before every pass below, so its
-// label is not formatted. A code span is matched alongside and left alone, so a
-// link written inside one stays code. The later check catches a link that only
-// forms once a code span is parked.
+// Hold unsafe links and code spans before curling quotes. Curl before generating href attributes.
+// Check links again because holding a code span can form a new link.
 const inline = (s) =>
   esc(s.replace(/`[^`]+`|\[[^\]]+\]\(([^)]+)\)/g, (m, url) => (url === undefined || safeHref(url) ? m : hold(esc(m))))
     .replace(/`([^`]+)`/g, (_, code) => hold(`<code>${esc(code)}</code>`)))
@@ -132,9 +91,6 @@ const inline = (s) =>
     .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, text, url) => (safeHref(url) ? `<a href="${url}">${text}</a>` : m))
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 
-// A block that starts with "- " or "1. " is a list: each such line starts an
-// item and an indented line continues the one above. A numbered list that
-// starts after 1 (steps split by a code box) keeps its number.
 const LIST_ITEM = /^(?:-|\d+\.)\s+/;
 const list = (b) => {
   const items = b.split(/\n(?=(?:-|\d+\.)\s)/).map((it) => `<li>${inline(it.replace(LIST_ITEM, '').replace(/\n\s*/g, ' '))}</li>`);
@@ -159,8 +115,7 @@ const rendered = restore(
     .join('\n'),
 );
 
-// Every rule is scoped to .rmguide so nothing leaks into the theme, and the
-// doubled class outranks theme styles reaching in.
+// Scoped to .rmguide with doubled classes to outrank Shopify theme styles.
 const style = `<style>
 .rmguide .rmg-fig{margin:30px 0 34px;padding:22px 18px 16px;background:#fafcfd;border:1px solid #e3e9ef;border-radius:14px}
 .rmguide .rmg-fig figcaption{font-size:15px;line-height:1.5;color:#5c6b7a;text-align:center;margin-top:14px}
@@ -216,19 +171,14 @@ document.querySelectorAll('.rmg-copy').forEach(function (el) {
 });
 </script>`;
 
-// The .md is the master, so every page says where it lives: an agent handed a
-// guide URL can fetch the source instead of scraping the rendered page. While
-// GitHub hides the repository (REPO_PUBLIC in plan.ts, US-32 AC39) that link
-// 404s, so the page names the published guide instead.
 const mdFile = `docs/guides/${basename(mdPath)}`;
 const repoPublic = /export const REPO_PUBLIC = true;/.test(readFileSync(new URL('../packages/health-core/src/plan.ts', import.meta.url), 'utf8'));
+// Raw Markdown links return 404 while the repository is private.
 const mdLink = repoPublic
   ? `<p class="rmg-md">This guide is also published as plain Markdown for AI agents: <a href="https://raw.githubusercontent.com/DrBradStanfield/roadmap/main/${mdFile}">${mdFile}</a>. The Markdown is the master; this page is built from it.</p>`
   : `<p class="rmg-md">This page is built from ${mdFile}, which is not public while the project’s GitHub is not. The published guide is <a href="https://drstanfield.com/blogs/guides/${esc(meta.slug)}">drstanfield.com/blogs/guides/${esc(meta.slug)}</a>.</p>`;
 
-// Structured data for AI and search crawlers, from front matter only. "<" is
-// escaped so no value can close the script tag. Dropped by --no-script, whose
-// hosts strip <script>.
+// Escape "<" so front matter values cannot close the script tag.
 const org = { '@type': 'Organization', name: 'Dr Brad, Inc', url: 'https://drstanfield.com' };
 const jsonLd = noScript ? '' : `\n<script type="application/ld+json">${JSON.stringify({
   '@context': 'https://schema.org',

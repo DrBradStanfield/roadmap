@@ -1,11 +1,7 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Lead S66 (US-72 AC10, US-25 AC16f): "Delete all my data" while the engine cannot draw leaves
-/// the erased record held with no drawing. Apple Health must see that erase at its own epoch, so
-/// a Connect made while it is held survives the draw that follows. Built as RedrawHeldEraseTests
-/// is (a real cloud session on a fake Dropbox, the engine's screen draw failing on demand), with
-/// AppleHealthSync wired in as AppleHealthEraseTests does.
+// Apple Health must see a held erase at its own epoch so a Connect while held survives the redraw.
 @MainActor
 final class AppleHealthHeldEraseTests: XCTestCase {
     private var folder: URL!
@@ -37,7 +33,6 @@ final class AppleHealthHeldEraseTests: XCTestCase {
 
     private var memory: HealthSyncMemory { HealthSyncMemory(defaults: defaults) }
 
-    /// The bundled engine on the stub: its screen draw fails while `__screenFails` is set.
     private func engine() throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """
@@ -60,20 +55,17 @@ final class AppleHealthHeldEraseTests: XCTestCase {
         (try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]) ?? [:]
     }
 
-    /// The record's active Apple Health weight rows.
     private func healthWeights(_ json: String) -> [[String: Any]] {
         (object(json)["measurements"] as? [[String: Any]] ?? []).filter {
             $0["source"] as? String == "apple_health" && $0["metricType"] as? String == "weight" && $0["status"] as? String == "active"
         }
     }
 
-    /// An empty record from the web, as the cloud holds it.
     private func webRecord() throws -> [String: Any] {
         let json = try HealthEngine().blocking { try $0.newRecord(now: .now, deviceId: "web", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
         return object(json)
     }
 
-    /// Another device's erase of `record` to `epoch`, as AppleHealthEraseTests makes one.
     private func erased(_ record: [String: Any], to epoch: Int) -> [String: Any] {
         var copy = record
         var meta = record["meta"] as? [String: Any] ?? [:]
@@ -90,7 +82,6 @@ final class AppleHealthHeldEraseTests: XCTestCase {
         return copy
     }
 
-    /// Waits up to about 3 s for what the app does after a record is drawn.
     private func until(_ what: String, _ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
         for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(condition(), what, file: file, line: line)
@@ -107,8 +98,6 @@ final class AppleHealthHeldEraseTests: XCTestCase {
         let health: AppleHealthSync
     }
 
-    /// The cloud record open with Apple Health connected, then "Delete all my data" while the
-    /// engine cannot draw: the store holds the erased record with no drawing.
     private func heldErase() async throws -> Held {
         dropbox.put(try webRecord())
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
@@ -140,7 +129,6 @@ final class AppleHealthHeldEraseTests: XCTestCase {
         XCTAssertFalse(memory.connected, "the erase disconnected Apple Health")
     }
 
-    /// Connect while held, then the draw: the gate meets the erase it already saw and keeps.
     private func reconnectedAndDrawn() async throws -> Held {
         let held = try await heldErase()
         health.pending[.weight] = [Self.weight(79)]
@@ -166,8 +154,7 @@ final class AppleHealthHeldEraseTests: XCTestCase {
         XCTAssertEqual(memory.eraseSeen, EraseSeen(epoch: 1, source: "dropbox"))
     }
 
-    /// Keep-pin (passes before and after S66): the held erase drawn, then Connect, then a newer erase
-    /// from another device still disconnects. Guards against adopting every erase seen at 0.
+    // Do not adopt every erase seen at epoch 0. A newer erase must still disconnect Health.
     func testANewerEraseAfterAHeldOneStillDisconnects_S66() async throws {
         let held = try await heldErase()
         try screenFails(false, held.engine)

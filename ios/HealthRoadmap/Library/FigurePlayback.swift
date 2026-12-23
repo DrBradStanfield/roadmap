@@ -1,33 +1,21 @@
 import SwiftUI
 
-/// A library drawing's playback, one named state changed only through `transition` (table: LibraryFigureTests).
-/// It plays once when it first appears, in segments (one per numbered step it goes with, so the step being drawn can
-/// be marked), settles on its finished frame and offers a quiet replay. Once settled, tapping a step shows that step's
-/// moment; tapping it again returns to the finished frame. Under Reduce Motion it shows the finished frame at once and
-/// a step's tap still switches the picture; there is no replay, so the replay button is not shown. Nothing loops while a
-/// person reads.
 enum FigurePlayback: Equatable, Sendable {
-    /// Not yet seen: the opening frame, waiting to play.
+    /// The opening frame, waiting to play.
     case ready
-    /// Playing its `run`-th time, in segment `segment`.
     case playing(run: Int, segment: Int)
-    /// On its finished frame after its `run`-th play (or at once, under Reduce Motion).
+    /// The finished frame, at once under Reduce Motion.
     case settled(run: Int)
-    /// After a play, showing the moment of step `step` (0-based), chosen by a tap.
+    /// The tapped step (0-based) after a play.
     case showing(step: Int, run: Int)
 
     enum Event: Equatable, Sendable {
-        /// The drawing came on screen.
         case appeared(reduceMotion: Bool)
-        /// The `run`-th play's `segment` finished.
         case finished(run: Int, segment: Int)
-        /// Replay was tapped.
         case replay
-        /// A numbered step was tapped (0-based).
         case tapped(step: Int)
     }
 
-    /// The next state, for a drawing whose play has `segments` segments.
     static func transition(_ state: FigurePlayback, _ event: Event, segments: Int) -> FigurePlayback {
         switch (state, event) {
         case (.ready, .appeared(let reduceMotion)):
@@ -45,8 +33,7 @@ enum FigurePlayback: Equatable, Sendable {
         }
     }
 
-    /// Where the drawing's clock runs to: each play moves it on by one from the last whole number, segment by segment
-    /// (`ends`, the progress at each segment's end).
+    /// Each play advances the clock by one. `ends` gives progress at each segment's end.
     func clock(_ ends: [Double]) -> Double {
         switch self {
         case .ready: 0
@@ -55,7 +42,6 @@ enum FigurePlayback: Equatable, Sendable {
         }
     }
 
-    /// The play the clock belongs to: the drawing's progress is how far the clock has come from this play's start.
     var run: Int {
         switch self {
         case .ready: 1
@@ -63,7 +49,6 @@ enum FigurePlayback: Equatable, Sendable {
         }
     }
 
-    /// The step marked beside the drawing: the one being drawn, or the one tapped.
     var markedStep: Int? {
         switch self {
         case .playing(_, let segment): segment
@@ -72,10 +57,8 @@ enum FigurePlayback: Equatable, Sendable {
         }
     }
 
-    /// The step whose moment the drawing shows in place of the play, after a tap.
     var shownStep: Int? { if case .showing(let step, _) = self { step } else { nil } }
 
-    /// Whether the play is over, so a replay is offered.
     var canReplay: Bool {
         switch self {
         case .settled, .showing: true
@@ -83,14 +66,12 @@ enum FigurePlayback: Equatable, Sendable {
         }
     }
 
-    /// How far through its play a drawing is, 0 to 1, for a clock part-way to `run`.
+    /// Progress through one play, 0 to 1.
     static func progress(clock: Double, run: Int) -> Double {
         min(max(clock - Double(run - 1), 0), 1)
     }
 }
 
-/// A library drawing on its ground, as `FigurePlayback` says: the play's progress each frame, or a tapped step's moment.
-/// VoiceOver hears one element, "Illustration": the words beside it say what it shows.
 struct FigureStage: View {
     let figure: SceneArt
     let playback: FigurePlayback
@@ -101,8 +82,8 @@ struct FigureStage: View {
         let ends = figure.scene.segmentEnds
         let step = playback.shownStep.flatMap { $0 < ends.count ? $0 : nil }
         ZStack {
-            // The play stays on stage for the stage's whole life, only hidden under a tapped step's moment, so its clock
-            // keeps the settled value and a replay animates from there instead of starting at the first segment's end.
+            // Keep the play on stage under a tapped step so replay starts from the settled clock
+            // instead of the first segment's end.
             Clocked(clock: playback.clock(ends), run: playback.run) { SceneDrawing(art: figure, t: $0) }
                 .animation(.easeInOut(duration: 0.3)) { $0.opacity(step == nil ? 1 : 0) }
             if let step {
@@ -115,7 +96,7 @@ struct FigureStage: View {
         .frame(maxWidth: .infinity)
         .figureGround(figure)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Illustration")
+        .spoken(figure.label)
         .overlay(alignment: .bottomTrailing) {
             if playback.canReplay, !reduceMotion {
                 Button { send(.replay) } label: {
@@ -125,7 +106,7 @@ struct FigureStage: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Replay")
+                .spoken(figure.replayLabel)
                 .transition(.opacity)
             }
         }
@@ -133,8 +114,6 @@ struct FigureStage: View {
     }
 }
 
-/// Hands the drawing its progress while the clock animates: the clock is the one animated value, and the run says
-/// which play it belongs to, so a replay starts from the opening frame.
 private struct Clocked<Drawing: View>: View, Animatable {
     var clock: Double
     let run: Int
@@ -148,31 +127,25 @@ private struct Clocked<Drawing: View>: View, Animatable {
     var body: some View { drawing(FigurePlayback.progress(clock: clock, run: run)) }
 }
 
-/// A section's drawing is health-core's scene (`libraryFigureJson`, US-77 AC37, AC38, AC39).
-extension SceneArt {
-    /// Whether a list of `count` steps goes with the play, one segment each: then the step being drawn is marked and a
-    /// tap on a step shows its moment. A list of another length is not tied, so no step marks the wrong moment.
-    func tiesSteps(_ count: Int) -> Bool { scene.segmentEnds.count > 1 && count == scene.segmentEnds.count }
+extension View {
+    /// Hide from VoiceOver when the engine gives no label; never invent app copy.
+    @ViewBuilder func spoken(_ label: String?) -> some View {
+        if let label { accessibilityLabel(label) } else { accessibilityHidden(true) }
+    }
 }
 
 extension LibraryRead {
-    /// The drawing a section names, or nil. Per US-25 AC74 Swift keeps no copy of any drawing: without the engine's
-    /// scene (an engine without the door, or a name this build does not know) the section draws nothing, and every
-    /// word is still there.
     func figure(for section: LibraryReadingSection) -> SceneArt? {
         section.figure.flatMap { figures[$0] }
     }
 }
 
 extension View {
-    /// A drawing's ground: the plan cards' rounded shape, a faint wash of the accent from the top, in the scene's own
-    /// palette.
     func figureGround(_ figure: SceneArt) -> some View {
         modifier(FigureGround(colours: { (figure.colour("groundTop", $0, $1), figure.colour("groundBottom", $0, $1)) }))
     }
 }
 
-/// A drawing's ground, its top and bottom colours read for the appearance.
 private struct FigureGround: ViewModifier {
     let colours: (ColorScheme, ColorSchemeContrast) -> (top: Color, bottom: Color)
     @Environment(\.colorScheme) private var scheme

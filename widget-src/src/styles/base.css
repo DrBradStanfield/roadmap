@@ -61,7 +61,10 @@
   .hr-tabpanel {
     padding: 16px;
     min-width: 0;
+    /* Clip, not hidden: hidden makes the panel a scroll box, and a sticky row inside it (the supplement list's open
+       title) would stick to the panel, never the screen. Hidden stays for a browser without clip. */
     overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .hr-tabpanel .section-card {
@@ -96,7 +99,8 @@
     gap: 2px;
     min-height: 49px;
     padding: 6px 4px 4px;
-    font-size: 10px;
+    font-size: 13px;
+    line-height: 1.3;
     font-weight: 500;
     color: var(--color-gray-medium);
     background: none;
@@ -244,7 +248,7 @@
   display: flex;
   gap: 8px;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .field-hint {
@@ -288,7 +292,10 @@
   white-space: nowrap;
 }
 /* A 44px tap height; the line box stays the text's. */
-.weight-still-counts a {
+.weight-still-counts button {
+  background: none;
+  border: 0;
+  cursor: pointer;
   display: inline-block;
   padding: 13px 0;
   margin: -13px 0;
@@ -296,7 +303,7 @@
   text-decoration: underline;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 769px) {
   .sex-height-row {
     gap: 20px;
   }
@@ -304,13 +311,6 @@
   .health-tool {
     width: min(100vw - 40px, 1600px);
   }
-}
-
-.med-step-hint {
-  font-size: 13px;
-  color: var(--color-gray-medium);
-  margin: -2px 0 6px;
-  line-height: 1.4;
 }
 
 .health-field-group {
@@ -344,23 +344,6 @@
    browser's scroll anchor, so the page does not follow it down. */
 .about-card {
   overflow-anchor: none;
-}
-
-/* A drug name and its dose. The name keeps room for its longest label
-   ("Semaglutide injection (Ozempic/Wegovy)"); a panel too narrow for both
-   puts the dose on its own line instead of cutting either off. */
-.statin-selection-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.statin-selection-row select:first-child {
-  flex: 2 1 22em;
-}
-
-.statin-selection-row select:last-child {
-  flex: 1 1 7em;
 }
 
 /* A screening date with no month picked: "Month and year" reads as a prompt, not an answer. */
@@ -398,13 +381,6 @@
   border-bottom: none;
   margin-bottom: 0;
   padding-bottom: 0;
-}
-
-.screening-group h4 {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-gray-dark);
-  margin: 0 0 12px;
 }
 
 .screening-notice {

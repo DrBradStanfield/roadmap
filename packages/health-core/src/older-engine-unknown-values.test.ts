@@ -30,6 +30,7 @@
  * longer supports it (for example dexaNextDue only while dexaScreening is
  * 'dexa_scan' with a date).
  */
+import { rawDose } from './mappings';
 import { describe, it, expect } from 'vitest';
 import { mergeFiles } from './merge';
 import { migrateFile } from './migrate';
@@ -96,7 +97,7 @@ function newerDeviceFile(probe: Probe): RoadmapFile {
 /** Today's engine changes other answers the way both apps do. */
 function editOnTodaysEngine(file: RoadmapFile, edits: Array<[string, string]>, at = T_EDIT): RoadmapFile {
   return edits.reduce((current, [key, value]) => {
-    const writes = screeningWrites(derivePlanInputs(current).screenings, key, value);
+    const writes = screeningWrites(derivePlanInputs(current, rawDose).screenings, key, value);
     return writes.reduce((next, [k, v]) => setScreening(next, k, v, at), current);
   }, file);
 }
@@ -179,7 +180,7 @@ describe('US-06 AC3, Change 11: an older engine keeps a screening value it does 
 
     it("an unknown cervical method shows no date or result, and picking 'hpv_every_5yr' replaces 'cotest_every_5yr'", () => {
       const loaded = load({ cervicalMethod: 'cotest_every_5yr' });
-      const keys = screeningForm(62, 'female', derivePlanInputs(loaded).screenings).flatMap((s) => s.groups)
+      const keys = screeningForm(62, 'female', derivePlanInputs(loaded, rawDose).screenings).flatMap((s) => s.groups)
         .filter((g) => g.id === 'cervical').flatMap((g) => g.fields).map((f) => ('key' in f ? f.key : ''));
       expect(keys).toEqual(['cervical_method']);
       const picked = editOnTodaysEngine(loaded, [['cervical_method', 'hpv_every_5yr']]);

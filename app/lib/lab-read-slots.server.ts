@@ -1,25 +1,18 @@
-/**
- * How many lab reads `/api/app/v1/lab-read` runs at once (US-52 AC7e). In
- * memory, per process: each read holds its pages (a body of up to 25 MB) for up
- * to 90 s, on one machine with 1 GB of memory. The phone's lock no longer holds
- * one read at a time, so this does. The gate peeks with `full` before it reads a
- * body, and takes a slot with `take` once the signature verifies and before it
- * charges anything (app-gate.server.ts).
- */
+// Per process on a 1 GB host. Each read can hold a 25 MB body for up to 90 s.
 
-/** Reads in flight on this machine. */
 const MAX_READS_IN_FLIGHT = 10;
-/** Reads in flight for one verified key: the app sends at most 5 at once. */
+// The app sends at most five reads at once per verified key.
 const MAX_READS_PER_KEY = 5;
 
 export function createReadSlots(total = MAX_READS_IN_FLIGHT, perKey = MAX_READS_PER_KEY) {
   let inFlight = 0;
   const byKey = new Map<string, number>();
-  /** True when the machine is full or this key has `perKey` in flight. Takes nothing. */
   const full = (keyId: string) => inFlight >= total || (byKey.get(keyId) ?? 0) >= perKey;
   return {
+    // Check before reading the body. This reserves nothing.
     full,
-    /** A machine slot and a slot for this key together, and one release that runs once; or null, holding neither. */
+    // Take after signature verification and before charging.
+    // Release frees both slots only once. A null result holds neither.
     take(keyId: string): (() => void) | null {
       if (full(keyId)) return null;
       const n = byKey.get(keyId) ?? 0;

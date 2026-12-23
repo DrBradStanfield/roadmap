@@ -37,7 +37,7 @@ describe('US-11 AC17, AC18: a matrix draft restores in both shapes, and only und
   ])('%s', (_, stored, shown) => {
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, stored);
     const view = render(<BloodTestTimeline bloodTestHistory={[]} unitSystem="si" unitOverrides={{}} onToggleFieldUnit={() => ({ from: 'si', to: 'conventional' })}
-      onSaveBatch={vi.fn()} onCorrectValue={vi.fn()} isSaving={false} grading={{}} hasApiResponse/>);
+      onSaveBatch={vi.fn()} onCorrectValue={vi.fn()} isSaving={false} hasApiResponse/>);
     const hdl = [...view.container.querySelectorAll('.bt-row')]
       .find((r) => r.querySelector('.bt-name-label')?.textContent === 'HDL cholesterol')!.querySelector('.bt-cell-draft input') as HTMLInputElement;
     expect(hdl.value).toBe(shown);

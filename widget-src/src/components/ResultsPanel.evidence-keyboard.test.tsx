@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * US-07 AC16: a card's evidence opens from the keyboard. "Why this suggestion?"
- * and a snapshot tile with evidence take the focus, say whether they are open,
- * and Enter or Space opens and closes them as a click does.
+ * US-07 AC16: a card's evidence opens from the keyboard. A card's title row (US-73 AC18: it opens the card,
+ * "Why this suggestion?" and its evidence included) and a snapshot tile with evidence take the focus, say whether
+ * they are open, and Enter or Space opens and closes them as a click does.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
@@ -32,42 +32,40 @@ function plan() {
   const view = render(<ResultsPanel results={results} isValid tiles={statTiles(results, { unitSystem: 'si' })} />);
   return view;
 }
+/** The title rows of the cards that cite sources: each opens its card's reason and references (US-73 AC18). */
+const sourcedHeads = (view: ReturnType<typeof render>) => Array.from(view.container.querySelectorAll<HTMLElement>('.suggestion-head'))
+  .filter((h) => h.querySelector('.suggestion-sources'));
 /** fireEvent returns false when a handler called preventDefault. */
 const key = (el: Element, k: string) => fireEvent.keyDown(el, { key: k });
 
-describe('US-07 AC16: "Why this suggestion?" from the keyboard', () => {
-  it('is a focusable control that says it is closed', () => {
+describe("US-07 AC16: a card's evidence from the keyboard", () => {
+  // A disclosure (US-73 AC18): the card's heading holds a native button, which the browser focuses and presses with
+  // Enter or Space as it does any button; jsdom fires no click for those keys, so the press is a click here.
+  it('is a native button inside the card\'s heading that says it is closed', () => {
     const view = plan();
-    const toggles = view.getAllByRole('button', { name: /Why this suggestion\?/ });
+    const toggles = sourcedHeads(view);
     expect(toggles.length).toBeGreaterThan(1);
     for (const t of toggles) {
-      expect(t.tabIndex).toBe(0);
+      expect(t.localName).toBe('button');
+      expect(t.getAttribute('type')).toBe('button');
+      expect(t.parentElement?.localName).toBe('h4');
       expect(t.getAttribute('aria-expanded')).toBe('false');
+      expect(t.querySelector('a')).toBeNull(); // only text, never a link (AC16a)
     }
   });
 
-  it('Enter opens the reason and references, Space closes them, and both keep their default from the page', () => {
+  it('a press opens the reason and references and a second closes them; another key does nothing', () => {
     const view = plan();
-    const toggle = view.getAllByRole('button', { name: /Why this suggestion\?/ })[0];
-    const section = toggle.closest('.suggestion-evidence-section') as HTMLElement;
-    expect(section.querySelector('.evidence-content')).toBeNull();
-    expect(key(toggle, 'Enter')).toBe(false);
-    expect(section.querySelector('.evidence-content')).not.toBeNull();
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(key(toggle, ' ')).toBe(false);
-    expect(section.querySelector('.evidence-content')).toBeNull();
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it('another key does nothing, and a click still opens it', () => {
-    const view = plan();
-    const toggle = view.getAllByRole('button', { name: /Why this suggestion\?/ })[0];
-    const section = toggle.closest('.suggestion-evidence-section') as HTMLElement;
+    const toggle = sourcedHeads(view)[0];
+    const section = toggle.closest('.suggestion-subsection') as HTMLElement;
     expect(key(toggle, 'a')).toBe(true);
-    expect(key(toggle, 'Tab')).toBe(true);
     expect(section.querySelector('.evidence-content')).toBeNull();
     fireEvent.click(toggle);
     expect(section.querySelector('.evidence-content')).not.toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(toggle);
+    expect(section.querySelector('.evidence-content')).toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 });
 
@@ -78,9 +76,11 @@ describe('US-07 AC16: a snapshot tile with evidence from the keyboard', () => {
   it('the LDL tile is a focusable control that Enter and Space open and close', () => {
     const view = plan();
     const ldl = tile(view, 'LDL cholesterol');
-    const control = within(ldl).getByRole('button'); // the tile's title (US-07 AC16a)
+    const control = within(ldl).getByRole('button'); // the tile's summary (US-07 AC16a)
     expect(control.tabIndex).toBe(0);
-    // The focus stop is the title alone; the tile itself is no control.
+    expect(control.matches('.stat-summary')).toBe(true);
+    expect(control.querySelector('.stat-label')).toBeTruthy();
+    expect(control.querySelector('.stat-value')).toBeTruthy();
     expect(ldl.hasAttribute('tabindex')).toBe(false);
     expect(ldl.hasAttribute('aria-expanded')).toBe(false);
     expect(control.getAttribute('aria-expanded')).toBe('false');
@@ -107,8 +107,8 @@ describe('US-07 AC16: a snapshot tile with evidence from the keyboard', () => {
     expect(ldl.querySelector('.stat-detail')).toBeNull();
   });
 
-  it('a tile without evidence stays plain', () => {
-    const view = plan();
+  it('a tile without evidence or an explanation stays plain', () => {
+    const view = render(<PlanTile tile={{ key: 'bmi', label: 'BMI', value: '23', unit: '', about: '' }}/>);
     const plain = Array.from(view.container.querySelectorAll<HTMLElement>('.stat-card')).filter((c) => !c.classList.contains('stat-card-clickable'));
     expect(plain.length).toBeGreaterThan(0);
     for (const c of plain) {
@@ -135,7 +135,7 @@ describe("US-07 AC16a: an open tile's links are not inside its button", () => {
     const tile = button.closest('.stat-card') as HTMLElement;
     expect(within(tile).getAllByRole('link').length).toBeGreaterThan(0);
     for (const b of view.getAllByRole('button')) expect(within(b).queryAllByRole('link')).toHaveLength(0);
-    const name = 'LDL cholesterol 4.9 mmol/L High';
+    const name = 'LDL cholesterol 4.9 mmol/L';
     expect(view.getByRole('button', { name, expanded: true })).toBe(button);
     expect(key(button, ' ')).toBe(false);
     expect(view.getByRole('button', { name, expanded: false })).toBe(button);
@@ -173,7 +173,7 @@ describe('US-07 AC16: the printed plan keeps them', () => {
     const file = createEmptyFile({ deviceId: 'test', now });
     file.profile.heightCm = 175;
     file.measurements.push(createMeasurement({ id: 'm', metricType: 'ldl', value: 4.9, recordedAt: now, createdAt: now }));
-    const screen = buildRecordScreen(file, now, {}, { products: null, idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }) });
+    const screen = buildRecordScreen(file, now, {}, { idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }) });
     const view = render(<ResultsPanel results={calculateHealthResults(inputs)} isValid readReport={() => ({ screen, file })}/>);
     expect(view.container.querySelector('.health-results-panel')).toBeNull(); // not drawn on screen
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
@@ -182,11 +182,11 @@ describe('US-07 AC16: the printed plan keeps them', () => {
     const printed = new DOMParser().parseFromString(html, 'text/html');
     expect(printed.querySelector('tbody')?.textContent).toContain('4.9');
     expect(printed.querySelector('.education a')).toBeTruthy();
-    expect(printed.querySelector('button, details, .evidence-toggle')).toBeNull();
+    expect(printed.querySelector('button, details, .suggestion-head')).toBeNull();
     expect(printed.querySelector('header .disclaimer + .privacy-notice-link a')?.getAttribute('href')).toBe('https://drstanfield.com/pages/connector-privacy');
     expect(printed.querySelector('h1 + p + p + .disclaimer')?.textContent?.includes('Disclaimer:')).toBe(true);
     // The browser returns from print() on cancellation too. Printing again after opening a reason is identical.
-    fireEvent.click(view.getAllByRole('button', { name: /Why this suggestion\?/ })[0]);
+    fireEvent.click(sourcedHeads(view)[0]);
     const first = html;
     html = '';
     fireEvent.click(view.getByRole('button', { name: 'Save as PDF' }));
@@ -199,7 +199,7 @@ describe('US-07 AC16: the printed plan keeps them', () => {
 it('Delete all my data closes every opened reason', async () => {
   const results = calculateHealthResults(inputs)!;
   const view = render(<ResultsPanel results={results} isValid tiles={statTiles(results, { unitSystem: 'si' })} onDeleteData={async () => true}/>);
-  fireEvent.click(view.getAllByRole('button', { name: /Why this suggestion\?/ })[0]);
+  fireEvent.click(sourcedHeads(view)[0]);
   expect(view.container.querySelectorAll('.evidence-content')).toHaveLength(1);
   fireEvent.click(view.getByRole('button', { name: 'Delete all my data' }));
   await waitFor(() => expect(view.container.querySelectorAll('.evidence-content')).toHaveLength(0));
@@ -211,7 +211,7 @@ it('an erase the screen shows without a Delete here closes every opened reason',
   const results = calculateHealthResults(inputs)!;
   const tiles = statTiles(results, { unitSystem: 'si' });
   const view = render(<ResultsPanel results={results} isValid tiles={tiles} shownErase="e1"/>);
-  fireEvent.click(view.getAllByRole('button', { name: /Why this suggestion\?/ })[0]);
+  fireEvent.click(sourcedHeads(view)[0]);
   view.rerender(<ResultsPanel results={results} isValid tiles={tiles} shownErase="e1"/>);
   expect(view.container.querySelectorAll('.evidence-content')).toHaveLength(1);
   view.rerender(<ResultsPanel results={results} isValid tiles={tiles} shownErase="e2"/>);

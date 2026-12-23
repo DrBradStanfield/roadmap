@@ -15,9 +15,6 @@ enum HealthTopic: String, CaseIterable, Identifiable {
     /// place (Brad 2026-12-09).
     static let pills: [HealthTopic] = [.bloodTests, .screening, .supplements]
 
-    /// A pill's word: the heading's, but plain "Screening" for Cancer screening.
-    @MainActor var pillLabel: String { self == .screening ? "Screening" : title.title }
-
     /// The headings that carry "Upload labs" (US-73 AC14, Brad 2026-11-23), each with the event
     /// that names it; nil for the rest. The web's list: health-core `UPLOAD_LABS_PLACEMENTS`.
     var uploadLabsEvent: Analytics.Event? {
@@ -29,29 +26,24 @@ enum HealthTopic: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The Apple Health cards in this topic (US-56 AC6): sleep under Sleep; VO2 max, resting
-    /// heart rate and steps under Fitness (no heart rate card, Brad round 4).
     var liveMetrics: [LiveMetric] {
-        switch self {
-        case .sleep: [.sleep]
-        case .fitness: [.vo2Max, .restingHeartRate, .steps]
-        default: []
-        }
+        AppleHealthDisplay.order.filter { $0.display.topic == self }
     }
 
-    @MainActor var title: SectionTitle {
+    /// The heading's symbol and tint. Its words are the engine's (`HealthPage.title`, US-73 AC23).
+    @MainActor var style: (symbol: String, tint: Color) {
         switch self {
-        case .weight: SectionTitle(title: "Weight & blood sugar", symbol: "scalemass.fill", tint: .purple)
-        case .sleep: SectionTitle(title: "Sleep", symbol: "bed.double.fill", tint: .cyan)
-        case .fitness: .fitness()
-        case .bloodPressure: SectionTitle(title: "Blood pressure", symbol: "heart.fill", tint: .red)
-        // The plan's bloodwork icon (CategoryIcon), in the lipid cards' red.
-        case .cholesterol: SectionTitle(title: "Cholesterol", symbol: "drop.fill", tint: .red)
-        case .screening: .screening("Screening")
-        case .skin: SectionTitle(title: "Skin", symbol: "sun.max.fill", tint: .orange)
-        case .bloodTests: .bloodTests()
-        case .supplements: .supplements()
-        case .other: SectionTitle(title: "Other", symbol: "ellipsis.circle.fill", tint: .gray)
+        case .weight: ("scalemass.fill", .purple)
+        case .sleep: ("bed.double.fill", .cyan)
+        case .fitness: ("figure.run", .orange)
+        case .bloodPressure: ("heart.fill", .red)
+        // The bloodwork drop, in the lipid cards' red.
+        case .cholesterol: ("drop.fill", .red)
+        case .screening: ("stethoscope", .indigo)
+        case .skin: ("sun.max.fill", .orange)
+        case .bloodTests: ("drop.fill", .blue)
+        case .supplements: ("leaf.fill", .green)
+        case .other: ("ellipsis.circle.fill", .gray)
         }
     }
 }
@@ -72,8 +64,9 @@ struct HealthPage {
     typealias Reading = (value: String?, previous: String?, unit: String, feetInches: MyData.FeetInches?)
 
     private(set) var topics: [HealthTopic: Topic] = [:]
-    /// Who owns the products (US-61 AC7), under the supplement cards.
-    private(set) var ownershipLine: String?
+    /// Each section's heading and shortcut words, by topic id: the engine's (`myData.topicLabels`, health-core TOPICS,
+    /// US-73 AC23); none from an engine without them, and then a heading shows its symbol alone.
+    private(set) var labels: [String: TopicLabel] = [:]
     /// Screening suggestions by the group id they sit in, for the groups drawn.
     private(set) var screenings: [String: [Suggestion]] = [:]
     let tiles: PlanTiles
@@ -141,16 +134,11 @@ struct HealthPage {
             if let layout {
                 for section in layout.sections {
                     cards[HealthTopic(rawValue: section.topic) ?? .other, default: []] += section.cards
-                    if let line = section.ownershipLine { ownershipLine = line }
                 }
             } else {
                 cards[.other] = sections.flatMap(\.cards)
-                ownershipLine = sections.compactMap(\.ownershipLine).first
             }
-            for (topic, all) in cards {
-                // Sleep's and Fitness's several general cards read as one, as Nutrition does (Brad 2026-12-09).
-                topics[topic] = Topic(cards: [.sleep, .fitness].contains(topic) ? PlanCard.grouped(all) : all)
-            }
+            for (topic, all) in cards { topics[topic] = Topic(cards: all) }
             if let data, let layout {
                 // Only where a row draws them: a screening group with a question. No row draws a medicine suggestion (US-77).
                 let groups = data.screeningNote == nil ? Set(data.screenings.flatMap(\.groups).filter { !$0.fields.isEmpty }.map(\.id)) : []
@@ -158,6 +146,7 @@ struct HealthPage {
             }
         }
         guard let data else { return }
+        labels = Dictionary((data.topicLabels?.value ?? []).map { ($0.topic, $0) }, uniquingKeysWith: { first, _ in first })
         let reading = { (row: MyData.Row) -> Reading in (row.latest?.value, row.previous, row.unit, nil) }
         // The rows the engine builds from the plan (`myData.planRows`, health-core planRows); none when it sends none.
         let given = data.planRows?.value
@@ -191,18 +180,21 @@ struct HealthPage {
             }
         })
 
-        // A recorded PSA is a plain row like any lab value while no prostate screening question shows it (US-77).
-        bloodTests = data.bloodTests + (data.psa.latest == nil || Self.asksProstate(data) ? [] : [data.psa])
+        // A recorded PSA is a plain row where the engine says so (`planRows.listsPsa`, US-77 AC48); none without it.
+        bloodTests = data.bloodTests + (given?.listsPsa?.value == true ? [data.psa] : [])
         labs = (data.labTests ?? []).filter { !(egfr != nil && $0.id == given?.egfrHides) }
         bloodColumn = ValueRow.Column((bloodTests + labs).map(reading) + egfrReading)
 
         showsScreening = data.screeningNote != nil || !data.screenings.isEmpty || !self[.screening].isEmpty
     }
 
-    /// Whether the screening questions include prostate, where PSA is asked for and shown.
-    static func asksProstate(_ data: MyData) -> Bool {
-        data.screeningNote == nil && data.screenings.contains { $0.groups.contains { $0.id == "prostate" } }
+    /// A topic's heading: the engine's words beside the topic's symbol.
+    @MainActor func title(_ topic: HealthTopic) -> SectionTitle {
+        SectionTitle(title: labels[topic.rawValue]?.title ?? "", symbol: topic.style.symbol, tint: topic.style.tint)
     }
+
+    /// A jump shortcut's word, the engine's; none without it.
+    func shortcut(_ topic: HealthTopic) -> String { labels[topic.rawValue]?.shortcut ?? "" }
 
     /// Every suggestion as the page holds it: in a card, and on a row.
     var drawn: (cards: [Suggestion], rows: [Suggestion]) {
@@ -251,8 +243,9 @@ extension MyData {
 
 extension PlanCard {
     /// The card's scroll id on My health, and its List identity: a `.id` on a ForEach row is not
-    /// what List scrolls by, so the banner's scroll found nothing (seen 2026-11-05).
-    var anchor: String { "card.\(id)" }
+    /// what List scrolls by, so the banner's scroll found nothing (seen 2026-11-05). By its first suggestion, so a run of
+    /// cards drawn as one (`PlanCard.grouped`) keeps its first card's anchor, tour tip 2's.
+    var anchor: String { "card.\(suggestions.first?.id ?? "")" }
 
     /// The reduce-alcohol card's question (US-60) goes only to the card holding it; the rest get nil.
     func asking(_ question: AlcoholQuestion) -> AlcoholQuestion? {

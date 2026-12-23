@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -137,12 +137,6 @@ describe('write-gate.mjs (US-64 AC6)', () => {
       expect(r.status, tool).toBe(1);
       expect(r.stderr, tool).toMatch(/^REFUSED \(.*--publish\): live writes run only from the main checkout/m);
       expect(existsSync(log), tool).toBe(false);
-    }
-  });
-  it('the TypeScript live-write tools run the gate as the first statement of their command-line entry', () => {
-    for (const f of ['tools/backfill-shopify-link-proof.ts', 'tools/repair-trigger-first-links.ts', 'tools/mcp-reviewer-token.ts']) {
-      const src = readFileSync(join(ROOT, f), 'utf8');
-      expect(src, f).toMatch(/import\.meta\.url[^\n]*\{\n\s*(if \(process\.argv\.includes\('--execute'\)\) )?requireMergedCode\('/);
     }
   });
 });

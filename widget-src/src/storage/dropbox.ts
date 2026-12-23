@@ -1,3 +1,4 @@
+import { clearInbox } from './inbox-lifetime';
 /**
  * Dropbox storage adapter — the default backend for the grandma avatar
  * (implementation plan §4.1: cleanest of the four because Dropbox grants a
@@ -99,6 +100,10 @@ export class DropboxAdapter implements SignInAdapter {
     if (this.tokens && getSignIn(CONFIG_KEY) === null) setSignIn(CONFIG_KEY, {}, this.gen);
   }
 
+  sameAccount(): boolean {
+    return !!this.tokens?.refreshToken && loadTokens()?.refreshToken === this.tokens.refreshToken;
+  }
+
   isConnected(): boolean {
     return !!this.tokens?.refreshToken || getSignIn(CONFIG_KEY) !== null;
   }
@@ -185,10 +190,23 @@ export class DropboxAdapter implements SignInAdapter {
     return adapter;
   }
 
+  private accountId: string | null = null;
+
+  connected = () => this.sameAccount() && !isSignedOut(this.id);
+  account = () => this.connected() ? this.accountId : null;
+  token = () => this.accessToken();
+  identify = async () => {
+    if (!this.connected()) return null;
+    const data = await this.currentAccount();
+    this.accountId = typeof data?.account_id === 'string' ? data.account_id : null;
+    return this.account();
+  };
+
   async disconnect(): Promise<void> {
     this.tokens = null;
     safeRemoveItem(CONFIG_KEY); // first, so no other tab reads a forgotten sign-in (US-09 AC48)
     safeRemoveItem(TOKEN_KEY);
+    await clearInbox('logout').catch(() => {}); // A blocked browser store must not stop a log off.
   }
 
   // --- file ops -------------------------------------------------------------
@@ -307,21 +325,16 @@ export class DropboxAdapter implements SignInAdapter {
 
   // --- auth helpers ---------------------------------------------------------
 
-  /**
-   * The account's verified email, read HERE in the browser for the reminders
-   * opt-in (US-17 AC7): only the address crosses to Brad's server, never the
-   * access token that used to prove it. Throws on a transient failure (the
-   * caller retries next visit) — a Dropbox account always has an email.
-   */
-  async accountEmail(): Promise<string> {
-    // This deadline counts the token refresh too (US-09 AC13g); the call's own bound is the same number.
+  private async currentAccount(): Promise<{ account_id?: unknown; email?: string; email_verified?: boolean }> {
     const deadline = timeoutDeadline(TRANSFER_DEADLINE_MS.accountEmail);
-    let account: { email?: string; email_verified?: boolean };
     try {
-      account = (await (await this.rpc(ACCOUNT_URL, null, deadline.signal, true, TRANSFER_DEADLINE_MS.accountEmail)).json()) as typeof account;
-    } finally {
-      deadline.clear();
-    }
+      const response = await this.rpc(ACCOUNT_URL, null, deadline.signal, true, TRANSFER_DEADLINE_MS.accountEmail);
+      return await response.json();
+    } finally { deadline.clear(); }
+  }
+
+  async accountEmail(): Promise<string> {
+    const account = await this.currentAccount();
     if (!account.email || account.email_verified !== true) throw new StorageError('Dropbox has not verified this account\'s email.', undefined, undefined, undefined, undefined, 'refused');
     return account.email.toLowerCase();
   }

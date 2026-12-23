@@ -8,6 +8,7 @@
  * not typed here. This test stays after the split.
  * Synthetic records only; the clock is mid-month, local, so every zone agrees.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { generateSuggestions } from './suggestions';
@@ -79,7 +80,7 @@ const RECORDS: Record<string, Rec> = {
   'GLP-1 at a low dose': weightOn({ glp1: { drug: 'tirzepatide', dose: 2.5 } }),
   'another GLP-1': weightOn({ glp1: { drug: 'other', dose: null } }),
   'no GLP-1: SGLT2 inhibitor next': weightOn({ glp1: { drug: 'no', dose: null } }),
-  'no GLP-1, no SGLT2 inhibitor: metformin next': weightOn({ glp1: { drug: 'no', dose: null }, sglt2i: { drug: 'no', dose: null } }),
+  'no GLP-1, no SGLT2 inhibitor: weight steps complete': weightOn({ glp1: { drug: 'no', dose: null }, sglt2i: { drug: 'no', dose: null } }),
   'statin, cascade not answered': lipidOn({}),
   'statin not tolerated: PCSK9 inhibitor': lipidOn({ statin: { drug: 'not_tolerated', dose: null } }),
   'statin not tolerated, on a PCSK9 inhibitor: ezetimibe': lipidOn({ statin: { drug: 'not_tolerated', dose: null }, pcsk9i: 'yes' }),
@@ -123,7 +124,7 @@ const RECORDS: Record<string, Rec> = {
   'DEXA: osteoporosis, follow-up not organized': woman(60, { dexaScreening: 'dexa_scan', dexaLastDate: '2026-04', dexaResult: 'osteoporosis' }),
 };
 
-const SRC = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
+const SRC = (file: string) => readCode(new URL(file, import.meta.url));
 const quoted = (text: string) => [...text.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]);
 const literalIds = (file: string) => [...SRC(file).matchAll(/\bid: '([a-z0-9-]+)'/g)].map((m) => m[1]);
 const unionOf = (name: string) => quoted(SRC('./medication-cascades.ts').match(new RegExp(`export type ${name} = ([^;]+);`))![1]);
@@ -159,7 +160,7 @@ function emittableIds(): string[] {
 }
 
 // Pin the invariant supplement block once. Its position stays in every record snapshot.
-const supplementCards: Suggestion[] = JSON.parse(SRC('./__fixtures__/supplement-cards.json'));
+const supplementCards: Suggestion[] = JSON.parse(readFileSync(new URL('./__fixtures__/supplement-cards.json', import.meta.url), 'utf8'));
 function order(cards: Suggestion[]) {
   const rows = cards.map((c) => `${c.id} ${c.priority} ${c.category}`);
   const first = cards.findIndex(c => c.category === 'supplements');

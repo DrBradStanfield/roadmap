@@ -1,12 +1,8 @@
-/**
- * US-50 AC2: the index carries a post's `topics`, `router` and a master's
- * `reviewed`, each from a one-line frontmatter key (`topics` is a single-line
- * JSON array). Anything else in those keys is left out of the entry.
- */
 import { describe, it, expect } from 'vitest';
 import { indexEntry } from './rebuild-blog-index';
 import { parseFrontmatter } from '../app/lib/frontmatter';
 
+// Keep topics, router and reviewed on one line each. Topics must be a JSON array.
 const md = (lines: string[]) => `---\n${lines.join('\n')}\n---\n\nBody.\n`;
 const entry = (lines: string[]) => indexEntry('a-post', parseFrontmatter(md(['title: "A post"', ...lines]))!);
 
@@ -42,7 +38,6 @@ describe('rebuild-blog-index topic-master keys (US-50 AC2)', () => {
   });
 });
 
-// US-70 AC1/AC7: a condition guide's entry carries kind and reviewed; thresholds stay in the file.
 describe('rebuild-blog-index condition guides (US-70)', () => {
   it('carries kind: condition and reviewed on a guideline, and leaves thresholds out', () => {
     const e = entry(['type: "guideline"', 'kind: "condition"', 'reviewed: "2026-11-02"', 'thresholds: [{"ref":"BP_THRESHOLDS.crisisSys","value":180}]']);

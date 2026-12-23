@@ -7,7 +7,8 @@
 // MyData/RecordStore*.swift, and the source's one public door, `link`, only from Sync/CloudSync.swift.
 // Limits: a regex, not a parser. An assignment split over more than two lines, or a store reached
 // through a receiver not named `...store`/`...Store` or `$N`, is not seen.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
@@ -37,7 +38,7 @@ const swiftFiles = () => (readdirSync(APP, { recursive: true }) as string[]).fil
 
 /** Each line of `f` that `hit` matches, alone or joined with the next one (an assignment split over two lines). */
 const hits = (f: string, hit: (s: string, text: string) => boolean) => {
-  const text = readFileSync(join(APP, f), 'utf8');
+  const text = readCode(join(APP, f));
   const lines = text.split('\n');
   return lines.flatMap((line, i) => {
     const next = lines[i + 1] ?? '';
@@ -83,15 +84,13 @@ const HELD_READ = new RegExp(`${STORE}${HELD}\\b|\\\\(?:RecordStore)?\\.${HELD}\
 // A bare or self. read, never an argument label or parameter (`recordJSON:`), a member of something else
 // (`loaded.drawn`) or a type (`HealthEngine.Drawn`).
 const BARE_READ = new RegExp(`(?<![\\w.$\\\\])(?:self\\.)?${HELD}\\b(?!\\s*:(?!:))`);
-const code = (line: string) => line.replace(/\/\/.*$/, '');
 
 /** The line numbers (0-based) inside each `extension RecordStore { ... }` block of `text`. */
 const extensionLines = (text: string) => {
   const inside = new Set<number>();
   let depth = 0;
   let open = false;
-  text.split('\n').forEach((line, i) => {
-    const c = code(line);
+  text.split('\n').forEach((c, i) => {
     if (!open && /\bextension RecordStore\b/.test(c)) [open, depth] = [true, 0];
     if (!open) return;
     inside.add(i);
@@ -105,10 +104,10 @@ it('only the listed RecordStore files read recordJSON, drawn or heldData (lead S
   const found = swiftFiles()
     .filter((f) => !RECORD_READERS.includes(f))
     .flatMap((f) => {
-      const text = readFileSync(join(APP, f), 'utf8');
+      const text = readCode(join(APP, f));
       const inside = extensionLines(text);
       return text.split('\n').flatMap((line, i) =>
-        HELD_READ.test(code(line)) || (inside.has(i) && BARE_READ.test(code(line))) ? [`ios/HealthRoadmap/${f}:${i + 1}: ${line.trim()}`] : []);
+        HELD_READ.test(line) || (inside.has(i) && BARE_READ.test(line)) ? [`ios/HealthRoadmap/${f}:${i + 1}: ${line.trim()}`] : []);
     });
   expect(found, 'Read the record through store.readable (RecordStore+Readable.swift): nil while it predates an erase.').toEqual([]);
 });
@@ -117,7 +116,7 @@ it('only the listed RecordStore files read recordJSON, drawn or heldData (lead S
 // record held with no drawing still has. Read through `mark`, `screen` or `readable`, never from the drawing.
 // Limits: a regex; a read of the drawing's epoch under another name (`drawn?.myData.eraseEpoch`) is not seen.
 it('no file reads the eraseEpoch from the held drawing (H113)', () => {
-  const found = swiftFiles().flatMap((f) => hits(f, (s) => /\bheldData\??\.eraseEpoch\b/.test(code(s))));
+  const found = swiftFiles().flatMap((f) => hits(f, (s) => /\bheldData\??\.eraseEpoch\b/.test(s)));
   expect(found, 'Read the landed epoch (store.mark, store.screen or store.readable), not heldData?.eraseEpoch.').toEqual([]);
 });
 

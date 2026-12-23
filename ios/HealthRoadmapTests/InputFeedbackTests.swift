@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// The web's input fixes of 4 Dec on the phone: a blood pressure correction opens on the saved
-/// pair (US-03 AC14, the web's AC13), and a value's range words show while it is typed (US-02 AC19,
-/// the web's AC18), in the engine's words, waiting while more digits could still fix it (AC9).
 @MainActor
 final class InputFeedbackTests: XCTestCase {
     private var folder: URL!
@@ -28,8 +25,6 @@ final class InputFeedbackTests: XCTestCase {
         return (record["measurements"] as? [[String: Any]] ?? []).filter { ["systolic_bp", "diastolic_bp"].contains($0["metricType"] as? String) }
     }
 
-    // MARK: US-03 AC14
-
     func testACorrectionOpensOnTheSavedPairAndANewReadingEmpty_US03_AC14() {
         let saved = MetricHistory.Row(id: "r", value: "128/82", day: "2026-10-20", status: "active", current: true, correction: false, systolic: "128", diastolic: "82")
         let opened = BloodPressureSheet.start(saved)
@@ -42,8 +37,6 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertNil(BloodPressureSheet.pair(systolic: new.systolic, diastolic: new.diastolic), "Save waits for both numbers")
     }
 
-    /// The sheet's one pair edit, with the half left as it opened: only the changed half is corrected;
-    /// the other keeps its row, unwritten (the engine's `unchanged`, the web's `sameAsSaved`).
     func testChangingOneNumberCorrectsOnlyThatHalf_US03_AC14() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 128, diastolic: 82, day: "2026-10-20", replace: false)))
@@ -65,8 +58,6 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertEqual(systolic.filter { $0["status"] as? String == "entered-in-error" }.compactMap { $0["value"] as? Double }, [128])
     }
 
-    /// A half stored with decimals prints rounded; left as shown, it is sent at its stored value, so
-    /// the engine leaves its row alone (the web's `sameAsSaved`). A number typed over it is sent as typed.
     func testAHalfLeftAsShownKeepsItsStoredValue_US03_AC14() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 128.4, diastolic: 82, day: "2026-10-20", replace: false)))
@@ -85,7 +76,6 @@ final class InputFeedbackTests: XCTestCase {
         let diastolic = try pressureRows(store).filter { $0["metricType"] as? String == "diastolic_bp" && $0["status"] as? String == "active" }
         XCTAssertEqual(diastolic.compactMap { $0["value"] as? Double }, [85])
 
-        // A number typed over it is sent as typed, and corrects it.
         let again = await store.chart(for: MyData.bloodPressure)
         let next = try XCTUnwrap(again?.history.rows.first { $0.isActive && $0.day == "2026-10-20" })
         let typed = try XCTUnwrap(BloodPressureSheet.pair(systolic: "129", diastolic: BloodPressureSheet.start(next).diastolic, opened: next))
@@ -96,7 +86,6 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertEqual(corrected.filter { $0["status"] as? String == "entered-in-error" }.compactMap { $0["value"] as? Double }, [128.4])
     }
 
-    /// A correction saved as it opened writes nothing: both halves go back at their stored values.
     func testAnUntouchedCorrectionWritesNoRow_US03_AC14() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 128.4, diastolic: 82, day: "2026-10-20", replace: false)))
@@ -109,7 +98,6 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertEqual(try pressureRows(store).count, before.count, "no row written")
     }
 
-    /// A day holding one half: the sheet opens with it and an empty other box, and Save waits for it.
     func testAOneHalfRowOpensWithAnEmptyBox_US03_AC14() {
         let row = MetricHistory.Row(id: "r", value: "130/–", day: "2026-10-20", status: "active", current: false, correction: false, systolic: "130", diastolic: nil, systolicValue: 130.4, diastolicValue: nil)
         let opened = BloodPressureSheet.start(row)
@@ -121,7 +109,6 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertEqual(pair?.diastolic, 80)
     }
 
-    /// An older engine's payload, with none of the new fields, still reads; the fields are nil.
     func testAnOlderEnginesPayloadReads_US03_AC14_US02_AC19() throws {
         let range = try JSONDecoder().decode(MyData.InputRange.self, from: Data(#"{"min": 40, "max": 200}"#.utf8))
         XCTAssertNil(range.above)
@@ -134,9 +121,6 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertEqual(BloodPressureSheet.pair(systolic: "128", diastolic: "82", opened: row)?.systolic, 128, "sent as printed")
     }
 
-    // MARK: US-02 AC19
-
-    /// A range whose bottom is refused itself: 0 mmol/L LDL gets the engine's "Must be above" words.
     func testAnExclusiveBottomRefusesTheBottomItself_US02_AC19() throws {
         let store = try store()
         let ldl = try XCTUnwrap(store.inputRange(for: "ldl", in: "si"))
@@ -148,7 +132,6 @@ final class InputFeedbackTests: XCTestCase {
 
     func testTheRangeWordsShowWhileTyping_US02_AC19() throws {
         let store = try store()
-        // Waist, 40 to 200 cm, as the engine serves it with its words.
         let waist = try XCTUnwrap(store.inputRange(for: "waist", in: "si"))
         let footer = { (text: String, editing: Bool) in ValueEntrySheet.footer(nil, text: text, range: waist, editing: editing) }
         XCTAssertEqual(footer("250", true), "Max 200 cm", "past the top: at once, while typing")
@@ -157,7 +140,6 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertEqual(footer("4", false), "Min 40 cm", "and shows once the box is left")
         XCTAssertNil(footer("80", true))
         XCTAssertNil(footer("", false))
-        // The words are the ones Save is refused with.
         XCTAssertEqual(store.inputRange(for: "weight", in: "si")?.refusal(400), "Max 300 kg")
     }
 
@@ -168,8 +150,6 @@ final class InputFeedbackTests: XCTestCase {
         XCTAssertEqual(ValueEntrySheet.footer(nil, text: "1,234,567", range: nil, editing: true), "Type the number without commas.")
     }
 
-    /// Where the engine refuses in other words (height, a profile answer), or an older engine sends
-    /// none, nothing shows while typing; Save's refusal still does.
     func testNoWordsNoLine_US02_AC19() throws {
         let store = try store()
         let height = try XCTUnwrap(store.inputRange(for: "height", in: "si"))

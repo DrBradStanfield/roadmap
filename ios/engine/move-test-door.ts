@@ -1,5 +1,5 @@
-// US-04 AC10. Reads describe the record on screen. A write uses the current
-// phone file supplied by the store, or the open session regardless of request.record.
+// For phone writes, the store must supply the current file in request.record.
+// Cloud writes use the open session regardless of request.record.
 import * as z from '../../packages/health-core/src/zod';
 import { isActive } from '../../packages/health-core/src/blood-tests';
 import { needsLpaCheck } from '../../packages/health-core/src/lpa-check';
@@ -33,7 +33,6 @@ const requestSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
-// The phone has neither the browser's old unit toggle nor its local answers.
 function excludedDays(file: RoadmapFile) {
   const days = new Set<string>();
   if (unitsOf(file) === 'conventional') {

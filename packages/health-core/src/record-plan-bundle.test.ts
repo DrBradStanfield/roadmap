@@ -8,10 +8,10 @@
  * US-77 AC4's source check rides here too: no file in the bundle names an extracted document field, but for the
  * few that declare or check the field's shape.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
 import { build, type BuildOptions } from 'esbuild';
 // The allowed files, the excluded parts and their text: one source, which ios/engine/engine-inputs.mjs builds on too.
 import { RECORD_PLAN_INPUTS as ALLOWED, RECORD_PLAN_EXCLUDED as EXCLUDED, RECORD_PLAN_EXCLUDED_TEXT as EXCLUDED_TEXT } from './record-plan-inputs.mjs';
@@ -20,15 +20,9 @@ const SRC = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(SRC, '../../..');
 const HC = 'packages/health-core/src/';
 
-/** Files in the bundle that name a document field, and why that is no read of one: roadmap-file.ts declares the
- *  document's `metadata` and `extractedText`.
- *  followup-due.ts uses `screeningType` for a screening rule's id in a comment. The documents array itself is not
- *  sought. merge.ts and mappings.ts name it for merging and counting rows. The record plan's output test
- *  covers what it reads. */
-/** Each with its count of mentions, so a new mention in one of them fails too. */
-const NAMES_A_DOCUMENT_FIELD: Record<string, number> = { 'followup-due.ts': 1, 'roadmap-file.ts': 4 };
+const NAMES_A_DOCUMENT_FIELD: Record<string, number> = { 'roadmap-file.ts': 2 };
 const DOCUMENT_FIELD = /\b(diagnoses|findings|medicationsMentioned|screeningType|pathology|metadata|extractedText)\b/g;
-const mentions = (file: string) => readFileSync(join(SRC, file), 'utf8').match(DOCUMENT_FIELD)?.length ?? 0;
+const mentions = (file: string) => readCode(join(SRC, file)).match(DOCUMENT_FIELD)?.length ?? 0;
 
 /** The options that differ between the two bundles. */
 type Variant = Pick<BuildOptions, 'format' | 'minifyWhitespace' | 'minifySyntax' | 'legalComments'>;

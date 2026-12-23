@@ -2,11 +2,8 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 end to end, opt-in: the app's own clients against a LOCAL server
-/// (`npm run build`, then react-router-serve with NODE_ENV=development and
-/// APP_ATTEST_DEV_BYPASS=1 on port 3000). One real chat turn and one real lab
-/// extraction of a SYNTHETIC report, so it spends a little Anthropic money:
-/// it runs only with TEST_RUNNER_HEALTH_ROADMAP_E2E=1, never in test.sh.
+/// The local server makes paid Anthropic calls for chat and lab extraction.
+/// Use only a synthetic report with no real person or result.
 final class AppServerE2ETests: XCTestCase {
     private var enabled: Bool { ProcessInfo.processInfo.environment["HEALTH_ROADMAP_E2E"] == "1" }
 
@@ -35,7 +32,6 @@ final class AppServerE2ETests: XCTestCase {
 
     @MainActor func testOneSyntheticLabReportIsReadAndWritten() async throws {
         try XCTSkipUnless(enabled, "set TEST_RUNNER_HEALTH_ROADMAP_E2E=1 with a local server running")
-        // A made-up report: no real person, no real result.
         let lines = [
             "Example Community Laboratory - SYNTHETIC TEST REPORT",
             "Patient: Test Person (synthetic). Collected: 2026-10-01. Reported: 2026-10-02.",
@@ -50,7 +46,6 @@ final class AppServerE2ETests: XCTestCase {
             context.beginPage()
             (lines.joined(separator: "\n") as NSString).draw(in: CGRect(x: 40, y: 40, width: 530, height: 700), withAttributes: [.font: UIFont.systemFont(ofSize: 13)])
         }
-        // Through the shared upload, as the sheet runs a file from Files: one read, one Save.
         let folder = FileManager.default.temporaryDirectory.appending(path: "E2E \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }

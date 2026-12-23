@@ -1,9 +1,3 @@
-// Test and harness support: the web upload list over the real shared engine, with no transport (web list PR 2). It
-// holds an upload state, a record and the person's units, sends choices through `transition`, drops lost Replaces when
-// the record changes (US-13 AC21, as the iPhone's door does), and draws `UploadList` from `uploadList`, `uploadView` and
-// `uploadListPage`. A unit press sets that test's unit, as the web's setters do (hooks/useUnits.ts per-field overrides,
-// lib/lpa-unit.ts for Lp(a)); the engine reads it back through `unitOf`. Not shipped: only tests and the harness page
-// import it. The page's mount (components/UploadReviewList.tsx) is the same adapter over useUploadFlow.
 import { useRef, useState, type MutableRefObject } from 'react';
 import type { CellUnit } from '@roadmap/health-core/cell-unit';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
@@ -19,12 +13,12 @@ export interface ListHost {
   state: () => UploadState;
   record: () => RoadmapFile;
   send: (e: UploadEvent) => void;
-  /** Another writer changed the record: the review re-reads it, and a Replace it lost is dropped. */
+  /** Another writer changed the record; any Replace the review lost is dropped. */
   setRecord: (r: RoadmapFile) => void;
-  /** The person switched the unit system their values show in; each test's own unit stays. */
+  /** Each test's own unit stays when the unit system changes. */
   setUnits: (unitOf: UnitOf) => void;
   units: () => UnitOf;
-  /** Every event the screen sent, in order, and every unit press. */
+  /** Only events the screen sent, in order. */
   sent: UploadEvent[];
   presses: Array<{ metric: MetricType; unit: CellUnit }>;
   see: () => ReturnType<typeof engineSee>;

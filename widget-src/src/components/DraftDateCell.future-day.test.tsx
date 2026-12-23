@@ -39,7 +39,7 @@ function bloodGrid(history: ApiMeasurement[] = []) {
   const onSaveBatch: Mock = vi.fn().mockResolvedValue(new Map());
   const prefillRef: MutableRefObject<BloodTestPrefillFn | null> = { current: null };
   const view = render(<BloodTestTimeline bloodTestHistory={history} unitSystem="si" unitOverrides={{}} onToggleFieldUnit={() => ({ from: 'si', to: 'conventional' })}
-    onSaveBatch={onSaveBatch} onCorrectValue={vi.fn()} isSaving={false} grading={{}} hasApiResponse prefillRef={prefillRef}/>);
+    onSaveBatch={onSaveBatch} onCorrectValue={vi.fn()} isSaving={false} hasApiResponse prefillRef={prefillRef}/>);
   return { view, onSaveBatch, prefillRef, date: view.getByLabelText('Choose draft batch date') as HTMLInputElement };
 }
 
@@ -112,7 +112,7 @@ describe('US-03 AC1a: nothing in the New column is saved under a day that has no
     const onSave: Mock = vi.fn().mockResolvedValue(new Map());
     const prefillRef: MutableRefObject<VitalsPrefillFn | null> = { current: null };
     const view = render(<StartingInfoVitals vitalsHistory={[]} unitSystem="si" onSave={onSave} onCorrectValue={vi.fn()} formStage={4}
-      prefillRef={prefillRef} plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
+      prefillRef={prefillRef} unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
     const [date, weight] = [view.getByLabelText('Choose draft date') as HTMLInputElement, draftCell(view.container, 'Weight')];
     typeInto(weight, '80');
     act(() => date.focus());

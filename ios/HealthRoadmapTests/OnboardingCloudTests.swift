@@ -1,12 +1,7 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-54 AC5d (iPhone survey S6, re-check R1 and R2 of PR 1570; owner's ruling (c)): an
-/// onboarding page whose record moves under it, by a cloud record landing after its pin or by
-/// another device's erase, is refused once and plans again from the record now shown. No tap
-/// saves into a record the page never showed, and no page is refused for good. End to end
-/// through the store, CloudSync, the engine's session and the stubbed Dropbox (CloudSyncTests'
-/// own parts). The view's effects are run here by hand, as OnboardingView+Flow runs them.
+/// No tap saves into a record the page never showed, and no page is refused for good.
 @MainActor
 final class OnboardingCloudTests: XCTestCase, CloudFixtures {
     private var folder: URL!
@@ -35,8 +30,6 @@ final class OnboardingCloudTests: XCTestCase, CloudFixtures {
         return (store, CloudSync(engine: engine, store: store, oauth: OAuthClient(tokens: tokens, session: StubHTTP.session())))
     }
 
-    /// A tap on `mode`'s page: the save's claim, the store's answer, and where the flow lands,
-    /// with the view's one trigger (`moved: !store.pinStillShown`).
     private func tap(_ mode: OnboardingFlow.Mode, _ edit: RecordEdit, _ store: RecordStore, step: OnboardingStep)
         async -> (RecordStore.ApplyResult, OnboardingFlow.Mode, [OnboardingFlow.Effect]) {
         let (claimed, claim) = OnboardingFlow.transition(mode, .tapped)
@@ -47,21 +40,17 @@ final class OnboardingCloudTests: XCTestCase, CloudFixtures {
         return (result, next, effects)
     }
 
-    /// The view's restart effect: take the record now shown, then begin's plan from it.
     private func replan(_ mode: OnboardingFlow.Mode, _ store: RecordStore, onlyMissing: Bool) throws -> OnboardingFlow.Mode {
         store.repinScreen()
         let profile = try XCTUnwrap(store.myData?.profile)
-        let first = OnboardingSteps.first(profile, onlyMissing: onlyMissing, healthAsked: true, skip: [], weightDay: nil, hasWeight: false)
+        let first = try OnboardingPlanEngine.plan(profile, today: DayText.iso(.now), onlyMissing: onlyMissing).first
         return OnboardingFlow.transition(mode, .replanned(.init(step: first))).0
     }
 
-    /// R1: a relaunch of an "I already use Health Roadmap" run on the sex page (no Back) pins the
-    /// phone's copy before the cloud's record is handed over. The tap is refused once, with the
-    /// store's words; the flow plans again; the next tap saves, against the record now shown.
     func testACloudRecordLandingAfterThePinRefusesOnceThenSaves_R1() async throws {
         dropbox.put(try record(days: [], device: "web"))
         let (store, sync) = try app()
-        store.pinScreen()  // begin pins the phone's copy
+        store.pinScreen()
         defer { store.unpinScreen() }
         await sync.start()
         XCTAssertNotNil(store.cloudErase, "the cloud's record landed after the pin")
@@ -78,8 +67,6 @@ final class OnboardingCloudTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(effects.contains(.restart))
     }
 
-    /// R1, when the cloud's record already holds the answer: the plan moves past the page and
-    /// the refused tap wrote nothing.
     func testACloudRecordHoldingTheAnswerMovesPastThePage_R1() async throws {
         let engine = try HealthEngine()
         let web = try engine.blocking { engine -> String in
@@ -97,26 +84,23 @@ final class OnboardingCloudTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.myData?.profile.sex, "male", "the refused tap wrote nothing")
     }
 
-    /// R2: another device's erase, the tap made before its draw lands and again after. Neither
-    /// saves into the erased record; once the erase is shown, the flow plans again from it.
     func testATapAroundAnotherDevicesEraseNeverSavesIntoIt_R2() async throws {
         let before = try record(days: ["2026-10-01"], device: "web")
         dropbox.put(before)
         let (store, sync) = try app()
         await sync.start()
-        store.pinScreen()  // the weight page shows the pre-erase record
+        store.pinScreen()
         defer { store.unpinScreen() }
         dropbox.put(erasedOnTheWeb(before))
         await sync.syncNow()
 
-        // Before the draw: the session holds the erase, the screen may not yet. Refused either way.
+        // The session holds the erase. The screen may not yet. Refuse the tap either way.
         var mode = OnboardingFlow.Mode.page(.init(step: .weight), .editing(message: nil))
         var (result, next, effects) = await tap(mode, .add(metric: "weight", value: 80, day: "2026-10-02"), store, step: .weight)
         guard case .refused = result else { return XCTFail("a tap before the erase's draw must not save") }
         mode = next
         await drawn(store) { self.activeDays(store.recordJSON) == [] }
         if !effects.contains(.restart) {
-            // Words, and a repin taken before the draw: after it, the next tap meets the moved record.
             XCTAssertEqual(effects, [.repin])
             (result, next, effects) = await tap(mode, .add(metric: "weight", value: 80, day: "2026-10-02"), store, step: .weight)
             guard case .refused = result else { return XCTFail("a tap after the erase's draw must not save") }
@@ -130,8 +114,6 @@ final class OnboardingCloudTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(activeDays(dropbox.record), [], "nor into the cloud's")
     }
 
-    /// The web's erase of `before`: a higher eraseEpoch, and the rows it removed listed
-    /// (as CloudSyncTests.testAnEraseFromAnotherDeviceIsTakenIn makes it).
     private func erasedOnTheWeb(_ before: [String: Any]) -> [String: Any] {
         var erased = before
         erased["erasedRows"] = ["fromEpoch": 1, "ids": ((before["measurements"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }]

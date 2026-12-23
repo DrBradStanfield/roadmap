@@ -1,9 +1,3 @@
-/**
- * US-15 AC24c: the classifier test (tools/test-classifier.ts) reads --runs and --concurrency by the router
- * harness's rule (`positiveInt`): digits only and 1 or more, or exit 1 before the key check and any API call.
- * Before, `--runs abc` made no call and printed "Passing: 37/37" and "All classifier tests passed", exit 0.
- * Offline: each run is in this process with `fetch` stubbed and a stub key (runHarness), one synthetic fixture.
- */
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from './test-helpers';

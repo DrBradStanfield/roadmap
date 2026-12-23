@@ -1,8 +1,3 @@
-/**
- * US-32 AC38 · the reviewer secrets' tools: the pure parts of
- * `mcp-reviewer-token.ts` and `mcp-reviewer-check.mjs`. Nothing here reaches
- * Dropbox or Fly: every outside call is a stub.
- */
 import crypto from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -132,10 +127,9 @@ describe('US-32 AC38 — minting the reviewer token', () => {
     expect(isSyntheticRecord(null)).toBe(false);
   });
 
-  // Placeholder addresses only: the reviewer is a plus-address of the scratch mailbox.
+  // Placeholder addresses only. The reviewer uses a plus-address of the scratch mailbox.
   const REVIEWER = { email: 'User+Reviewer@Example.com', email_verified: true };
 
-  /** Dropbox's token, account, download and revoke endpoints on the global fetch, answering as each case asks. */
   function dropbox({ accountId = 'dbid:reviewer', account = REVIEWER as object | Response, record = JSON.stringify(SYNTHETIC) as string | null, revokeOk = true } = {}) {
     const calls: string[] = [];
     const fetch = vi.fn(async (url: string | URL, init: RequestInit = {}) => {

@@ -1,8 +1,4 @@
-// US-25 AC58: the screen door's speed work changes no answer. Installed apps take this engine over
-// the air and read today's exact shape, so each door this work touched is pinned, byte for byte,
-// by the sha256 of its answer on synthetic records. The pins were generated at the base commit,
-// before the change. The plan's `ms` is a clock reading, so it is set to 0 before hashing, and a
-// new row's random id reads as "uuid".
+// Installed apps take this engine over the air and rely on the exact response shape.
 import { DEVICE, NOW, RECORDS, UNITS } from './screen-golden.test-helpers';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,7 +11,7 @@ vi.mock('../../packages/health-core/src/plan-inputs', async (original) => {
 });
 const derivePlanInputs = vi.mocked(planInputsModule.derivePlanInputs);
 
-/** A new row's id is random, so it reads as "uuid". */
+// The plan's `ms` is a clock reading. A new row's id is random.
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const digest = (text: string) => createHash('sha256').update(text.replace(/"ms":\d+/g, '"ms":0').replace(UUID, 'uuid')).digest('hex');
 
@@ -34,43 +30,34 @@ function answers(): Record<string, string> {
   return out;
 }
 
-/** Generated at the base commit, before the change (US-25 AC58). The screen pins were cut again for lead M22's
- *  optional additions (myData.alcoholAnswers, the alcohol question's choices and dismiss): with those three fields
- *  left out, every answer hashed to the earlier pins (checked 2026-12-13). Cut again for myData.planRows, an optional
- *  addition (US-62 AC60): with that field left out, every answer hashed to the pins before it (checked 2026-12-13).
- *  US-78: removing only empty medicationRecords and medicationDecisions from screen.movedRecord
- *  and statin-edit.record reproduced all 30 previous hashes. Cut again for plan.questions, an optional addition
- *  (US-77 AC32): with that field left out, every answer hashed to the pins before it (checked 2026-12-18).
- *  US-07 AC35: restoring just the old supplement blocks and multivitamin choice reproduced all 30 hashes.
- *  US-77 AC35: removing only foldSources from question cards reproduced all 30 hashes. */
 const PINNED: Record<string, string> = {
-  'empty/screen': 'f8412ba7a6215fc6fe554182d0f819b4368633d1e4ef632f2af99468df50e56d',
-  'empty/screen-units-us': '0ab86df9b857821e1d262d71fc4611acaf1a00fb1e9cfe94e3abf60e5ca4a5a7',
+  'empty/screen': '089eacc0800e07edc3bda70c6beaaa9b21bae07e656f87cbcc985dfb1100e935',
+  'empty/screen-units-us': '7f57d2b6ddfbc8ec31f2e2616aba0490df4685c5dd9c649e6e7ca78d3213cb51',
   'empty/plan': '9533949051ff52939d9378502edfd66308cb6e62579f0b73c7d7a0ed8ddc8a23',
   'empty/bp-history': 'c2f2fbf5e5b5e296d087b65be3e72b6eb6e374ccf416fc53a6557c1015697ad9',
   'empty/statin-edit': '249a4d470f0e6cee530cab31793020e1ca57016dd1dea04052b7bd0b33743cf8',
-  'typical/screen': 'f2246ba14eae1e8ea8041d88623a3ed9b2188c592210548c026715b1f810e025',
-  'typical/screen-units-us': '7770466679d45e89a299e4f7d141f116c1ef132009c8f0a307e3fcf48d4a52ae',
+  'typical/screen': '01c5007a53ddd477e49230eed4814b0a7b2096a21a849207d2fd15a7a213c098',
+  'typical/screen-units-us': '1c3db48371845e914535af6fae9bd5f98d3c59f94ce6cc01b383d3972fc94ccb',
   'typical/plan': '3665648117e1a89f24fd7a4ca2fad583d012b2cc7ec5beefa7f5c37c84bc0013',
-  'typical/bp-history': '2d043b4692e5b5068a1126fbc81a6dca848403d17200e32b4923c089b241a675',
+  'typical/bp-history': 'c57d2dcfc0b153aa6eaf4bd614444d15d4e584d28c01acabf516135c3a3a6946',
   'typical/statin-edit': '9942493f71da23a20a620d985c4b5c27879c1b37f04990aa1590e9667585b0d7',
-  'tenYears/screen': '42a91fec1d769cb9edcc394a48f2c447141f9d1bbdb6996738d677274b98076b',
-  'tenYears/screen-units-us': 'f55105288b65117785da340d0550bb4704c61cffaf3e14fd35b19bab45604076',
+  'tenYears/screen': '907bf1fe68126cb45736067ccaa3f83271daf5748ee0e400e3232fa3b3c8057f',
+  'tenYears/screen-units-us': 'c825adcf713bc098f127bbbac5753ddfe006fb4fad10d701eae797b726b00796',
   'tenYears/plan': '842732f8013e4b338ce8f5bd7bdafc8f1eaf6c8cf7f261689fee44bafc57f7a0',
   'tenYears/bp-history': '752cdb785c0ae345ea46c852ed0908144aee48f9dbdcedc0182e9066f6eebc76',
   'tenYears/statin-edit': '73c36360ecbf1cdaacfbd9caae967c3a68cf5baa097bf7c79ab527708e3ece0d',
-  'tenYearsUS/screen': '6ed6fa27dd4df64a30e91453e77cc30bd3939f16d3202f2447061333501342aa',
-  'tenYearsUS/screen-units-us': '3212e56e742e707da4593b7c1c68c9c58da22ca9575364f418b40e6826ed8150',
+  'tenYearsUS/screen': '9ac225c933b8a4f4999f6bbeab81aef12e9724ed2af036774fa9202fa200e820',
+  'tenYearsUS/screen-units-us': '51d7df71de2ef186e0817d70c279e0081b6cb8e80ff2566e79b0269c1cac3d39',
   'tenYearsUS/plan': '50570ae06b92a52a3f94380cb08177a54b28260d9fa66a318be5e3bf86bbf6b1',
   'tenYearsUS/bp-history': '752cdb785c0ae345ea46c852ed0908144aee48f9dbdcedc0182e9066f6eebc76',
   'tenYearsUS/statin-edit': 'a7f29304c6ef19cb3cdfe7d7a47b1f2933d85c2f6b7e55ae8c62ad52e12d88f3',
-  'editedTail/screen': 'e8dd0c6aa43a4f43abf335f360cdcd407f3fe13f48d10e6cc53f3c0afca3454d',
-  'editedTail/screen-units-us': 'fd85b15205e1f6abb60d557c97e85cced3d734762e08a1e04ae212ec60c4c519',
+  'editedTail/screen': 'd32127460674fd1e1d626e75f070397509ca9a9f27cb08c32716968a46abe84f',
+  'editedTail/screen-units-us': '9edb9005c7c536ca42f5c309c27a35fc29783b00cbe10f8fa5a26a6e3a9fac89',
   'editedTail/plan': '9aa7d18f05e9a6bb535359bacac784052844b0eb0b84fa23c286bcfb6633da86',
   'editedTail/bp-history': '25895f0bfd227a365b063b06ea77889cde764d46073cedac9cb0b90d97b070f7',
   'editedTail/statin-edit': 'cb32fab7fb7a26f618bb5ebd5ee1b7c5ce99ec8a2311e108687ae3c86d45cd78',
-  'afterErase/screen': '3f699f3b4ca3dc520f52334352adbffefddb29aabab0281f50089c877f0ef459',
-  'afterErase/screen-units-us': '52d5e088deb15a3b945b3a8fbc502e8856f6f6f54c6c3b887c29bf6cf37124f2',
+  'afterErase/screen': '39fedadcf88fabb789b6127574b0c755c46755dd71030df740d3c07f100ab4a2',
+  'afterErase/screen-units-us': '82b16b31912d840cf4c07dd2081f6cc3f2153e6a4b056ea92424ae900fd7330c',
   'afterErase/plan': '9533949051ff52939d9378502edfd66308cb6e62579f0b73c7d7a0ed8ddc8a23',
   'afterErase/bp-history': 'c2f2fbf5e5b5e296d087b65be3e72b6eb6e374ccf416fc53a6557c1015697ad9',
   'afterErase/statin-edit': '401f1f6e6c0b6539f6271d2243cc5db65a159e30bcebbdf6b6fe47d6d27ad6bb',

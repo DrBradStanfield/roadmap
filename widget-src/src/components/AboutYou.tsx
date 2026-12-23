@@ -1,4 +1,3 @@
-// About you's fields, sex, birth date and alcohol, and its rows (moved out of InputPanel); the height is HeightField.tsx.
 import { flushSync } from 'react-dom';
 import { useRef, useState, type ReactNode } from 'react';
 import { errorAria, focusById, type FormKit } from './form-kit';
@@ -13,7 +12,6 @@ import { identityFieldRange, isBirthYearClearlyInvalid } from '@roadmap/health-c
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { useLeaveField } from '../hooks/useOnboarding';
 
-/** About you's rows (US-62 AC12). */
 type AboutKey = 'height' | 'sex' | 'birth' | 'alcohol';
 
 export function SexField(props: { form: FormKit; aboutYouLow: boolean }) {
@@ -35,18 +33,12 @@ export function SexField(props: { form: FormKit; aboutYouLow: boolean }) {
           </button>
         ))}
       </div>
-      {/* Brad 2026-11-02: the why-line asks; once answered it goes. About you's
-          Sex row keeps it: someone opening it is reconsidering. */}
       {(!inputs.sex || aboutYouLow) && <p className="field-why">Used to calculate ideal body weight, kidney function, and screening programs.</p>}
       {errors.sex && <span className="error-message">{errors.sex}</span>}
     </div>
   );
 }
 
-// US-60 AC4: the answer the plan's "Reduce alcohol intake" Dismiss asks for,
-// in About you's rows only, never during onboarding (Brad 2026-11-02). Tapping
-// the chosen answer clears it (M2: the card comes back), so these are pressed
-// toggle buttons, not radios (a checked radio cannot uncheck).
 export function AlcoholField(props: { form: FormKit }) {
   const { form: { inputs, updateField } } = props;
   return (
@@ -72,9 +64,9 @@ export function AlcoholField(props: { form: FormKit }) {
 
 interface BirthFieldsProps {
   form: FormKit;
-  /** The year's field, once shown, stays while the birth question does (InputPanel keeps it across remounts). */
+  /** Keep the field shown across remounts and while the year is cleared for retyping. */
   yearShown: boolean;
-  /** The year typed, left, and complete (the month set): the onboarding's landing (US-62 AC25b). */
+  /** An edit counts even if the year is incomplete or cleared. */
   onYearAnswered?: () => void;
   onYearLeft?: () => void;
   onYearComplete?: () => void;
@@ -83,7 +75,6 @@ interface BirthFieldsProps {
 export function BirthFields(props: BirthFieldsProps) {
   const { form, yearShown, onYearAnswered, onYearLeft, onYearComplete } = props;
   const yearRef = useLeaveField(onYearLeft);
-  /** The birth month was last pressed by a pointer, not a key (US-01 AC6). Set fresh by every gesture. */
   const monthByPointer = useRef(false);
   const { inputs, errors, updateField, typeIn, blurOnWheel, settleOnEnter, rangeWait } = form;
   const sharedBirthError = !!errors.birthMonth && errors.birthMonth === errors.birthYear;
@@ -96,15 +87,13 @@ export function BirthFields(props: BirthFieldsProps) {
             id="birthMonth"
             value={inputs.birthMonth || ''}
             {...errorAria('birthMonth-error', [errors.birthMonth])}
-            // A pick by touch or mouse moves on; a key never does. Arrowing a closed select fires
-            // change on Windows browsers, and the focus must not leave under the keys (WCAG 3.2.2).
+            // Arrow keys can fire change on a closed select on Windows. Keep focus there (WCAG 3.2.2).
             onPointerDown={() => { monthByPointer.current = true; }}
             onKeyDown={() => { monthByPointer.current = false; }}
             onChange={(e) => {
               const month = parseLocalisedNumber(e.target.value);
               if (month === undefined || inputs.birthYear || !monthByPointer.current) { updateField('birthMonth', month); return; }
-              // On to the empty year, inside the change event itself: iOS Safari opens the keyboard
-              // only for a focus made in the user's own event, never one a frame later (US-01 AC6).
+              // iOS Safari only opens the keyboard for focus() inside the user event, so flushSync before focusing.
               flushSync(() => updateField('birthMonth', month));
               document.getElementById('birthYear')?.focus();
             }}
@@ -114,13 +103,10 @@ export function BirthFields(props: BirthFieldsProps) {
               <option key={i + 1} value={i + 1}>{m.label}</option>
             ))}
           </select>
-          {/* US-54 AC5b: a birth month in the future, left out of the plan. */}
           {errors.birthMonth && <span className="error-message" id="birthMonth-error">{errors.birthMonth}</span>}
-          {/* US-02 AC5: a year out of range stays, saying why; the store refuses it. */}
           {errors.birthYear && !sharedBirthError && <span className="error-message" id="birthYear-error">{errors.birthYear}</span>}
         </div>
 
-        {/* Once shown on this record it stays, so clearing a year to retype keeps the field (US-62 AC13). */}
         {yearShown && (
           <div className={`health-field stage-reveal${!inputs.birthYear ? ' field-attention' : ''}`}>
             <label htmlFor="birthYear">Birth Year</label>
@@ -134,14 +120,10 @@ export function BirthFields(props: BirthFieldsProps) {
               value={inputs.birthYear || ''}
               onChange={(e) => {
                 const num = parseLocalisedNumber(e.target.value);
-                // A pasted fraction ("1980.5") is refused as a typed "." is: the box keeps its year (US-02 AC22).
                 if (num !== undefined && (!Number.isInteger(num) || isBirthYearClearlyInvalid(num))) return;
                 typeIn('birthYear', e.target.value);
                 updateField('birthYear', num);
                 onYearAnswered?.();
-                // Brad 2026-11-02: a complete year in range, the month set, may be the
-                // last answer: on to My health's top, out of the card, so About you
-                // moves without waiting for a blur (US-62 AC25b). "199" never does.
                 const years = identityFieldRange('birthYear')!;
                 if (onYearComplete && inputs.birthMonth && num !== undefined && /^\d{4}$/.test(e.target.value) && num >= years.min && num <= years.max) {
                   onYearComplete();
@@ -163,23 +145,14 @@ export function BirthFields(props: BirthFieldsProps) {
 
 interface AboutRowsProps {
   form: FormKit;
-  /** Every field error, a held range error too: a refused answer keeps its row open. */
+  /** Includes held range errors so a refused answer keeps its row open. */
   allErrors: Record<string, string>;
   unitSystem: UnitSystem;
-  /** The plan's age, shown beside the birth date (US-06 AC5). */
   planAge: number | undefined;
-  /** Each row's editor: the field itself, with its why-line. */
   editors: Record<AboutKey, ReactNode>;
 }
 
-/** Low, About you is rows, as on the iPhone (US-62 AC12): label left, value
- *  right, a tap opens the field itself in the row's place. The onboarding's
- *  boxes never turn into rows under someone typing. A missing or refused
- *  answer opens its field, which stays open while it is typed in, until Done.
- *  Mounted only while About you is low (and, on desktop, Settings are open):
- *  unmounting closes every row, so after an erase the next record's rows
- *  start closed, and on desktop a row opened by hand closes with the Settings
- *  sheet (the phone's Settings tab stays mounted, so it keeps it open). */
+// Unmount after an erase so open rows do not carry over to the next record.
 export function AboutRows(props: AboutRowsProps) {
   const { form: { inputs, unreadable }, allErrors, unitSystem, planAge, editors } = props;
   const [aboutOpen, setAboutOpen] = useState<ReadonlySet<AboutKey>>(new Set());
@@ -192,16 +165,14 @@ export function AboutRows(props: AboutRowsProps) {
       value: inputs.sex ? sexLabel(inputs.sex) : null,
       missing: !inputs.sex || !!allErrors.sex },
     { key: 'birth', label: 'Birth', editor: editors.birth,
-      // The plan's age beside it, as the old collapsed summary said it (US-06 AC5): none when the plan sets the year aside.
       value: inputs.birthYear ? `${[month, inputs.birthYear].filter(Boolean).join(' ')}${planAge !== undefined ? ` (Age ${planAge})` : ''}` : null,
       missing: !inputs.birthYear || !!allErrors.birthMonth || !!allErrors.birthYear },
-    // US-60 AC4: unanswered is an answer here, so it never opens itself.
+    // Unanswered is valid for alcohol, so this row never auto-opens.
     { key: 'alcohol', label: 'Alcohol', editor: editors.alcohol, missing: false,
       value: ALCOHOL_OPTIONS.find(o => o.value === inputs.alcohol)?.label ?? ALCOHOL_UNANSWERED },
   ];
   const open = (key: AboutKey) => {
     setAboutOpen(prev => new Set(prev).add(key));
-    // The row's own field, never the unit pill beside its label (adversary R5).
     requestAnimationFrame(() => {
       const row = document.querySelector(`[data-about="${key}"]`);
       (row?.querySelector<HTMLElement>('input, select, [role="radio"]') ?? row?.querySelector<HTMLElement>('button'))?.focus();
@@ -211,10 +182,6 @@ export function AboutRows(props: AboutRowsProps) {
     setAboutOpen(prev => { const next = new Set(prev); next.delete(key); return next; });
     focusById(`about-${key}`);
   };
-  // A missing or refused answer's row opens and stays open while it is
-  // typed in, until Done (one set, updated as it renders).
-  // The render-phase setAboutOpen sets this component's own state, which
-  // React allows: it renders again at once, before any child sees the old set.
   const opened = rows.filter(row => row.missing && !aboutOpen.has(row.key)).map(row => row.key);
   if (opened.length > 0) setAboutOpen(prev => new Set([...prev, ...opened]));
   return (
@@ -231,6 +198,7 @@ export function AboutRows(props: AboutRowsProps) {
               <button type="button" id={`about-${row.key}`} className="about-row" onClick={() => open(row.key)}>
                 <span className="about-row-label">{row.label}</span>
                 {row.value ? <span className="about-row-value">{row.value}</span> : <span className="md-row-add">Add</span>}
+                <span aria-hidden="true" className="mh-chevron"/>
               </button>
             )}
           </li>

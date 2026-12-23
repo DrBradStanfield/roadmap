@@ -1,6 +1,5 @@
 import type { LibraryGroup, LibraryPageId } from './types';
 
-/** Titles for value pages. Summaries stay with the Guides list in the reader. */
 export const libraryLinks: Record<LibraryPageId, { title: string; group: LibraryGroup }> = {
   'cholesterol-apob': { title: 'Cholesterol and ApoB', group: 'Heart and metabolism' },
   'lpa': { title: 'Lp(a)', group: 'Heart and metabolism' },
@@ -19,12 +18,7 @@ export const libraryLinks: Record<LibraryPageId, { title: string; group: Library
   'questions-for-doctor': { title: 'Questions to ask your doctor', group: 'Getting care' },
 };
 
-/**
- * A measure's "About" page, the same for every reader. Keys are the ones the apps
- * show: metric types (mappings.ts), the metric guide's `blood_pressure`, the stat
- * tiles' keys, the lipid marker kinds and the screening ids (screening-rules.ts).
- * Endometrial screening has no page yet.
- */
+// Keys include metric types, blood_pressure, stat tile keys, lipid marker kinds and screening ids.
 export const ABOUT_PAGE_FOR_METRIC: Readonly<Record<string, LibraryPageId>> = {
   apob: 'cholesterol-apob', apoB: 'cholesterol-apob', ldl: 'cholesterol-apob', nonHdl: 'cholesterol-apob',
   total_cholesterol: 'cholesterol-apob', hdl: 'cholesterol-apob', triglycerides: 'cholesterol-apob',
@@ -39,10 +33,26 @@ export const ABOUT_PAGE_FOR_METRIC: Readonly<Record<string, LibraryPageId>> = {
   lung: 'screening-lung', prostate: 'screening-prostate', dexa: 'screening-bone-density',
 };
 
-/** A measure's "About" page: its id, title and label, or null when the measure has none. */
 export function aboutPage(metricKey: string): { id: LibraryPageId; title: string; label: string } | null {
   const id = Object.prototype.hasOwnProperty.call(ABOUT_PAGE_FOR_METRIC, metricKey) ? ABOUT_PAGE_FOR_METRIC[metricKey] : undefined;
   if (!id) return null;
   const { title } = libraryLinks[id];
   return { id, title, label: `About ${title}` };
+}
+
+// Use the metric key for value, the card id for question and export for record.
+const GUIDE_BESIDE: Readonly<Record<'value' | 'question' | 'record', Readonly<Record<string, { id: LibraryPageId; label?: string }>>>> = {
+  value: { blood_pressure: { id: 'urgent-care' } },
+  question: { protein: { id: 'protein', label: 'Read the full guide' } },
+  record: { export: { id: 'questions-for-doctor' } },
+};
+
+export function guideLink(place: string, key: string): { id: LibraryPageId; title: string; label: string } | null {
+  const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+  if (!has(GUIDE_BESIDE, place)) return null;
+  const at = GUIDE_BESIDE[place as keyof typeof GUIDE_BESIDE];
+  if (!has(at, key)) return null;
+  const { id, label } = at[key];
+  const { title } = libraryLinks[id];
+  return { id, title, label: label ?? title };
 }

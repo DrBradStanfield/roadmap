@@ -1,22 +1,22 @@
 import SwiftUI
 
-/// A drawing health-core serves as data (`libraryFigureJson`, US-77 AC37): its scene and the colours the scene names,
-/// in light, dark and Increase Contrast, with the line weight and the thinnest line. Nil when the answer does not read,
-/// names a colour the palette lacks, or sends a weight of 0 or less or a negative thinnest line: the app then draws no
-/// drawing, and every word stays.
 struct SceneArt: Equatable, Sendable {
     let scene: FigureScene
     let contrastWeight: Double
     let minimumStroke: Double
+    /// Non-round strokes use the system default when the scene omits this limit.
+    let miterLimit: Double?
+    /// Accessible names for the drawing and Replay. Leave missing names unset.
+    let label: String?
+    let replayLabel: String?
     private let colours: [String: Shades]
 
-    /// A colour in light, dark, increased light and increased dark.
     struct Shades: Equatable, Sendable {
         let light, dark, strongLight, strongDark: Color
     }
 
     init?(_ answer: LibraryFigureArt?) {
-        guard let answer, answer.contrastWeight > 0, answer.minimumStroke >= 0,
+        guard let answer, answer.contrastWeight > 0, answer.minimumStroke >= 0, answer.miterLimit.map { $0 > 0 } ?? true,
               let data = try? JSONEncoder().encode(answer.scene),
               let scene = try? FigureScene.read(data) else { return nil }
         var colours: [String: Shades] = [:]
@@ -30,9 +30,11 @@ struct SceneArt: Equatable, Sendable {
         self.colours = colours
         contrastWeight = answer.contrastWeight
         minimumStroke = answer.minimumStroke
+        miterLimit = answer.miterLimit
+        label = answer.figureLabel
+        replayLabel = answer.replayLabel
     }
 
-    /// The named colour for this appearance; clear for a name the palette lacks (never, once read).
     func colour(_ name: String, _ scheme: ColorScheme, _ contrast: ColorSchemeContrast) -> Color {
         guard let shades = colours[name] else { return .clear }
         switch (scheme, contrast) {
@@ -43,22 +45,16 @@ struct SceneArt: Equatable, Sendable {
         }
     }
 
-    /// "#RRGGBB" as a colour.
     private static func hex(_ text: String) -> Color? {
         guard text.count == 7, text.first == "#", let value = UInt32(text.dropFirst(), radix: 16) else { return nil }
         return Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }
 }
 
-/// A scene drawn at progress `t`, 0 to 1: `SceneCommands` resolves each layer, and this paints what it gives by the
-/// format's paint rules (scene.ts), as the web's FigureFrame does: each layer one group under its opacity, its
-/// transform and its own clip, each shape filled then stroked; a round stroke has round caps and joins, any other butt
-/// caps and miter joins at limit 4; a trim draws that much of the shape; a gradient stop carries its opacity.
 struct SceneDrawing: View {
     let art: SceneArt
+    /// Progress from 0 to 1.
     let t: Double
-    /// The format's miter limit for a stroke without round set (health-core palette.ts `miterLimit`).
-    static let miterLimit: CGFloat = 4
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -71,12 +67,12 @@ struct SceneDrawing: View {
         .accessibilityHidden(true)
     }
 
-    /// A stroke's style: its width in points, its caps and joins by the paint rules.
-    static func style(round: Bool, width: CGFloat) -> StrokeStyle {
-        StrokeStyle(lineWidth: width, lineCap: round ? .round : .butt, lineJoin: round ? .round : .miter, miterLimit: miterLimit)
+    /// Stroke width is in points.
+    static func style(round: Bool, width: CGFloat, miterLimit: Double?) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: round ? .round : .butt, lineJoin: round ? .round : .miter,
+                    miterLimit: miterLimit.map { CGFloat($0) } ?? StrokeStyle().miterLimit)
     }
 
-    /// A resolved path, in the units its elements are in.
     static func path(_ elements: [PathElement]) -> Path {
         var p = Path()
         for element in elements {
@@ -102,17 +98,14 @@ struct SceneDrawing: View {
 
     private func colour(_ name: String) -> Color { art.colour(name, scheme, contrast) }
 
-    /// Each layer is drawn under its own transform, as an SVG group is, so its strokes, clip and gradient scale with it.
-    /// Its shapes are laid out in points and the context takes the layer's matrix carried into points: curves stay
-    /// smooth at any size (in frame units a small corner would be flattened). A layer flattened by a scale of 0 draws
-    /// nothing.
-    /// The layer's opacity is set on the context its group is drawn into, so the group composites once at that opacity;
-    /// set inside the group it would apply to each shape and stroke, and overlaps would darken.
+    /// Lay out shapes in points because small corners would flatten in frame units.
+    /// Opacity is set outside drawLayer so the group composites once instead of darkening overlaps.
     private func paint(_ command: DrawCommand, in context: inout GraphicsContext, _ space: FrameSpace, _ toFrame: CGAffineTransform) {
         let matrix = command.matrix ?? .identity, points = space.transform
         guard command.opacity > 0, matrix.a * matrix.d - matrix.b * matrix.c != 0 else { return }
         let fill = command.fill.map { shading($0, points, space.scale) }
         let draw = { (context: inout GraphicsContext) in
+            // Strokes, clip and gradient must scale with the layer.
             context.concatenate(toFrame.concatenating(matrix).concatenating(points))
             if let clip = command.clip { context.clip(to: Self.path(clip).applying(points)) }
             for shape in command.shapes {
@@ -120,7 +113,7 @@ struct SceneDrawing: View {
                 if let fill, !shape.isLine { context.fill(outline, with: fill) }
                 if let stroke = command.stroke {
                     context.stroke(command.trim < 1 ? outline.trimmedPath(from: 0, to: command.trim) : outline, with: .color(colour(stroke.colour)),
-                                   style: Self.style(round: stroke.round, width: stroke.width * space.scale))
+                                   style: Self.style(round: stroke.round, width: stroke.width * space.scale, miterLimit: art.miterLimit))
                 }
             }
         }

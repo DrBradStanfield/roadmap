@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * Fleet dashboard generator — renders docs/loops/ data (REGISTRY.md,
- * per-loop metrics.csv/ledger.csv, charter line counts, latest reports)
- * into one static, dependency-free HTML page.
- *
- * Published by pages.yml → https://drbradstanfield.github.io/roadmap/fleet.html
- * (rebuilt on every push that touches docs/loops/**). Never committed:
- * pure presentation over the repo's CSVs — the repo stays the source of truth.
- *
- * Usage: node scripts/build-fleet-dashboard.mjs [out.html]
- */
 import { readFileSync, readdirSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
@@ -22,7 +11,7 @@ const REPO = 'DrBradStanfield/roadmap';
 const BLOB = `https://github.com/${REPO}/blob/main/docs/loops`;
 
 
-// --- tiny CSV parser (quoted fields, no embedded newlines) ---
+// Does not support embedded newlines inside quoted fields.
 function parseCsv(text) {
   const rows = [];
   for (const line of text.split('\n')) {
@@ -46,7 +35,6 @@ function parseCsv(text) {
   return data.map((r) => Object.fromEntries(header.map((h, i) => [h.trim(), (r[i] ?? '').trim()])));
 }
 
-// --- registry table -> loop list ---
 const registry = readFileSync(path.join(LOOPS, 'REGISTRY.md'), 'utf8');
 const loops = [];
 for (const line of registry.split('\n')) {
@@ -71,15 +59,9 @@ function sparkline(vals) {
   return `<svg class="spark" viewBox="0 0 60 20" width="60" height="20" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
 }
 
-/**
- * The constitution lets a charter override the standard metrics columns, and
- * two loops do: sentry-fix and repo-health write a WIDE row (one run per line,
- * one column per number) rather than the long `week,metric,count_7d,…` shape.
- * Rendering only the long shape put an empty row on the dashboard for every
- * such loop and hid the numbers entirely. Detect the shape instead.
- */
+// One row per run. The first column is run_date or week, followed by one column per metric.
 function wideMetricsSection(rows) {
-  const keyCol = Object.keys(rows[0])[0];              // run_date or week
+  const keyCol = Object.keys(rows[0])[0];
   const cols = Object.keys(rows[0]).slice(1).filter((c) => rows.some((r) => r[c] !== '' && !Number.isNaN(Number(r[c]))));
   if (!cols.length) return '<p class="dim">metrics.csv has no numeric columns.</p>';
   const latest = rows[rows.length - 1];
@@ -97,7 +79,7 @@ function metricsSection(dir) {
   const rows = parseCsv(readFileSync(p, 'utf8'));
   if (!rows.length) return '<p class="dim">metrics.csv is empty.</p>';
   if (!('metric' in rows[0]) || !('count_7d' in rows[0])) return wideMetricsSection(rows);
-  // Latest row per metric wins within a week (loops append superseding rows).
+  // Keep each metric’s rows in week order. Later rows for the same week supersede earlier ones.
   const byMetric = new Map();
   for (const r of rows) {
     if (!byMetric.has(r.metric)) byMetric.set(r.metric, []);
@@ -125,11 +107,7 @@ function ledgerSection(dir) {
   return `<p><strong>Ledger:</strong> ${rows.length} issue${rows.length === 1 ? '' : 's'}${parts ? ` (${parts})` : ''}</p>`;
 }
 
-/**
- * Weekly loops file `YYYY-Www.md`; the daily ones file `YYYY-MM-DD.md`. Only
- * the weekly shape was matched, so sentry-fix has read "no report yet" on the
- * dashboard since it started, with a dozen reports on disk.
- */
+// Weekly reports use YYYY-Www.md and daily reports use YYYY-MM-DD.md.
 function latestReport(dir, slug) {
   const reports = readdirSync(dir).filter((f) => /^\d{4}-(W\d{2}|\d{2}-\d{2})\.md$/.test(f)).sort();
   if (!reports.length) return '<span class="dim">no report yet</span>';
@@ -149,7 +127,6 @@ function vitals(dir) {
   return parts.join('');
 }
 
-// --- open PRs + attention issues (best-effort; offline-safe) ---
 async function ghJson(url) {
   try {
     const headers = { 'User-Agent': 'fleet-dashboard', Accept: 'application/vnd.github+json' };
@@ -178,7 +155,7 @@ function attentionSection() {
 }
 
 let built = 'unknown';
-try { built = execSync('git log -1 --format=%cI', { cwd: ROOT }).toString().trim(); } catch { /* shallow/no git */ }
+try { built = execSync('git log -1 --format=%cI', { cwd: ROOT }).toString().trim(); } catch {}
 
 const cards = loops.map((l) => {
   const d = loopDir(l.name);

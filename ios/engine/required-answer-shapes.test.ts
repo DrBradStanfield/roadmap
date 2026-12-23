@@ -1,22 +1,16 @@
-// US-25 AC64. These required answers are declared for the generated
-// readers but kept out of bridge-contract.json, since their wire did not change and the bridge id
-// stays. Each declared shape is frozen here instead, append-only: a field may be added as optional,
-// an open list may gain a value or case; a declared field is never removed, renamed, retyped or made
-// required, and a new required field never appears, without a deliberate bridge move.
+// Required answers outside the hash are append-only. Add only optional fields
+// or values and cases to open lists. Other changes require a deliberate bridge move.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { doors as contractDoors, groupedJson, type Named, type WireField, type WireType } from './contract-json';
 import { contractSchema } from './contract-swift';
 
-/** The doors whose answer is declared outside the hash: those with `unhashedResult`. */
 const DOORS = contractDoors.filter(([, door]) => door.unhashedResult).map(([name]) => name);
 const path = join(__dirname, '__fixtures__/required-answer-shapes.json');
 
-/** The frozen file: each unhashed door's answer type, and every named type those answers reach. */
 type Frozen = { eventPayloads?: Record<string, WireType>; doors: Record<string, WireType>; types: Record<string, Named> };
 
-/** Each unhashed door's answer wire, by door. */
 function declaredDoors(): Record<string, WireType> {
   const doors = contractSchema().doors;
   const results = Object.fromEntries(DOORS.map((door) => [door, doors[door].settled ?? doors[door].result!]));
@@ -24,7 +18,6 @@ function declaredDoors(): Record<string, WireType> {
   return results;
 }
 
-/** Every named type the answers reach, by name. */
 function declaredShapes(): Record<string, Named> {
   const schema = contractSchema();
   const types = schema.types as Record<string, Named>;
@@ -41,7 +34,6 @@ function declaredShapes(): Record<string, Named> {
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-/** What `now` breaks of what `frozen` declared; empty when every change is an allowed addition. */
 export function answerBreaks(frozen: Record<string, Named>, now: Record<string, Named>): string[] {
   const breaks: string[] = [];
   const fieldsBreak = (at: string, was: WireField[], is: WireField[]) => {
@@ -57,7 +49,7 @@ export function answerBreaks(frozen: Record<string, Named>, now: Record<string, 
     if (!is || is.type !== was.type) breaks.push(`${name}: ${is ? 'kind changed' : 'removed'}`);
     else if (was.type === 'object' && is.type === 'object') fieldsBreak(name, was.fields, is.fields);
     else if (was.type === 'enum' && is.type === 'enum') {
-      // A declared case name (US-25 AC70) is the callers' name: it stays.
+      // A declared case name is the callers' name. It stays.
       const named = Object.entries(was.names ?? {}).every(([v, n]) => is.names?.[v] === n);
       const kept = was.values.every((v) => is.values.includes(v)) && !!was.open === !!is.open && named;
       if (!kept || (!was.open && is.values.length !== was.values.length)) breaks.push(`${name}: values changed`);
@@ -74,13 +66,11 @@ export function answerBreaks(frozen: Record<string, Named>, now: Record<string, 
   return breaks;
 }
 
-/** A frozen door whose answer type is gone or changed (two doors swapping answers included). */
 export function doorBreaks(frozen: Record<string, WireType>, now: Record<string, WireType>): string[] {
   return Object.entries(frozen).filter(([door, type]) => JSON.stringify(now[door]) !== JSON.stringify(type))
     .map(([door]) => `${door}: ${now[door] ? 'answer type changed' : 'removed'}`);
 }
 
-/** What the write switch may do: write only an append; with any break it writes nothing. */
 export function freeze(frozen: Frozen, now: Frozen): { breaks: string[]; text: string | null } {
   const breaks = [...doorBreaks(frozen.doors, now.doors), ...doorBreaks(frozen.eventPayloads ?? {}, now.eventPayloads ?? {}),
     ...answerBreaks(frozen.types, now.types)];
@@ -88,7 +78,7 @@ export function freeze(frozen: Frozen, now: Frozen): { breaks: string[]; text: s
 }
 
 describe('US-25 AC64: the required answers are declared outside the hash and frozen', () => {
-  // Read first: the switch writes only an append, so it can never unfreeze a shape.
+  // Read first so the write switch can never unfreeze a shape.
   const frozen = JSON.parse(readFileSync(path, 'utf8')) as Frozen;
   const now: Frozen = { doors: declaredDoors(), eventPayloads: contractSchema().eventPayloads, types: declaredShapes() };
   const { breaks, text } = freeze(frozen, now);

@@ -1,17 +1,5 @@
 #!/usr/bin/env node
-// Publish every guide in docs/guides/*.md to its Shopify blog article under
-// drstanfield.com/blogs/guides/<slug>. The .md is the master: this renders it
-// with scripts/build-guide-html.mjs (copy-button script kept, as the live
-// pages have it) and compares that body to what the article carries.
-//
-//   node scripts/publish-guides.mjs            # dry run: report only
-//   node scripts/publish-guides.mjs --publish  # PUT the fields that differ
-//
-// Needs SHOPIFY_EDU_SHOP and SHOPIFY_EDU_ACCESS_TOKEN (write_content) in the
-// environment, the same pair scripts/build-privacy-page.mjs uses. body_html,
-// title and summary_html are written, and only the ones that differ; image,
-// tags and handle are left alone. An article that does not exist is reported,
-// never created.
+// The Markdown file is the master. Publishing overwrites the Shopify fields that differ.
 import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { requireMergedCode } from '../tools/write-gate.mjs';
@@ -21,13 +9,11 @@ import { frontMatter } from './guide-front-matter.mjs';
 
 const API = '2025-07';
 const publish = process.argv.includes('--publish');
-if (publish) requireMergedCode('publish-guides --publish'); // merged code only (docs/git-workflow.md)
+if (publish) requireMergedCode('publish-guides --publish');
 const guidesDir = new URL('../docs/guides/', import.meta.url);
 const builder = new URL('./build-guide-html.mjs', import.meta.url).pathname;
 
-// The builder is a top-level script (it reads process.argv and calls
-// process.exit), so it is spawned, not imported.
-// Without --out it prints the same HTML to stdout, so it is captured there.
+// Importing the builder would run it with this process's arguments and call process.exit.
 const render = (mdPath) =>
   execFileSync(process.execPath, [builder, mdPath], {
     encoding: 'utf8',
@@ -35,8 +21,6 @@ const render = (mdPath) =>
     maxBuffer: 4 * 1024 * 1024,
   });
 
-// Nothing internal or typographically wrong reaches a live page. Code and
-// preformatted blocks are exempt: a command may legitimately hold anything.
 const guard = (name, html) => {
   const prose = html.replace(/<pre[\s\S]*?<\/pre>/g, '').replace(/<code[\s\S]*?<\/code>/g, '');
   const dash = prose.indexOf('—');
@@ -44,11 +28,7 @@ const guard = (name, html) => {
   if (/\[VERIFY\]/.test(html)) throw new Error(`${name}: [VERIFY] marker in rendered body`);
 };
 
-// Shopify stores what it is given but hands back HTML-escaped text, so a title
-// or description carrying & < > returns as &amp; &lt; &gt; and never matches the
-// raw string — a comparison that PUTs on every run, forever. Both sides are
-// decoded before comparing. The five XML entities plus the two numeric forms
-// Shopify emits are the whole set it uses.
+// Shopify returns HTML-escaped text. Comparing raw titles or descriptions would PUT on every run.
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", '#34': '"' };
 const decodeEntities = (s) => s.replace(/&(amp|lt|gt|quot|apos|#39|#34);/g, (_, e) => ENTITIES[e]);
 
@@ -82,14 +62,10 @@ const files = readdirSync(guidesDir).filter((f) => f.endsWith('.md') && f !== 'R
 let differing = 0;
 for (const file of files) {
   const mdPath = new URL(file, guidesDir).pathname;
-  // The front matter is read straight from the .md, by the reader the builder
-  // uses, so the article and the page take every value the same way.
   const { slug, title, description } = frontMatter(readFileSync(mdPath, 'utf8')) ?? {};
   if (!slug || !title) throw new Error(`${file}: no slug or title in front matter`);
-  // The slug picks the article this overwrites, so only a handle's shape goes on.
   if (!/^[a-z0-9-]+$/.test(slug)) throw new Error(`${file}: slug ${JSON.stringify(slug)} is not lowercase letters, digits and hyphens`);
-  // The builder escapes every character of prose it puts in the page; the summary
-  // is prose too, so it is escaped the same way or an & in a description ships raw.
+  // Escape the summary too or an & in a description ships raw.
   const summary = description ? `<p>${esc(description)}</p>` : null;
 
   const html = render(mdPath);
@@ -105,10 +81,8 @@ for (const file of files) {
   if (article.handle !== slug) throw new Error(`${file}: the article Shopify returned for slug ${JSON.stringify(slug)} (id ${article.id}) has handle ${JSON.stringify(article.handle)}`);
 
   const live = article.body_html ?? '';
-  // Shopify lowercases attribute names (viewBox -> viewbox) and inserts
-  // newlines between tags on save, so the comparison expands self-closing
-  // tags, lowercases every tag and ignores inter-tag whitespace, or every run after a publish reports
-  // drift. norm() is for comparing only; the rendered HTML is what is written.
+  // Shopify lowercases attribute names and inserts newlines between tags on save.
+  // Use norm() only for comparison. Write the rendered HTML.
   const fields = {};
   if (norm(live) !== norm(html)) fields.body_html = html;
   if (decodeEntities(article.title ?? '') !== decodeEntities(title)) fields.title = title;

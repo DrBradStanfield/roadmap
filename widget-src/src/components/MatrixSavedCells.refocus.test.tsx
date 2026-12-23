@@ -16,7 +16,7 @@ const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync
 
 function editor() {
   const onCorrect = vi.fn().mockResolvedValue('ok');
-  const view = render(<ValueCell metric="ldl" display="si" value={3.2} rowId="r1" status="ok" pinned={false} onCorrect={onCorrect}/>);
+  const view = render(<ValueCell metric="ldl" display="si" value={3.2} rowId="r1" pinned={false} onCorrect={onCorrect}/>);
   fireEvent.click(view.getByRole('button'));
   const input = view.container.querySelector('.bt-cell-correcting input') as HTMLInputElement;
   return { view, input, onCorrect };

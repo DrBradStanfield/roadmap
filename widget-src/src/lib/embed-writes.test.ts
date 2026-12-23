@@ -8,6 +8,7 @@
  * (found by enclosing function with the TypeScript parser). If either changes, this fails and its author decides which write state that
  * page takes.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,7 +38,7 @@ function reach(entry: string): Set<string> {
     const file = queue.pop()!;
     if (seen.has(file)) continue;
     seen.add(file);
-    for (const [, spec] of readFileSync(file, 'utf8').matchAll(SPECIFIER)) {
+    for (const [, spec] of readCode(file).matchAll(SPECIFIER)) {
       const base = spec.startsWith('.') ? resolve(dirname(file), spec)
         : spec.startsWith('@roadmap/health-core/') ? resolve(CORE, spec.slice('@roadmap/health-core/'.length)) : null;
       const next = base && resolveFile(base);
@@ -96,7 +97,7 @@ describe('US-09 AC2c: the pages that open no record', () => {
   it.each(['chatbot-embed.tsx', 'site-chat.tsx'])('%s reaches the mirror but calls no device health writer outside the record host', (entry) => {
     const files = reach(entry);
     expect(files.has(STORAGE)).toBe(true); // the walk is real: it reaches the module the writers live in
-    const writers = [...files].filter((f) => f !== STORAGE && WRITER_CALL.test(readFileSync(f, 'utf8')));
+    const writers = [...files].filter((f) => f !== STORAGE && WRITER_CALL.test(readCode(f)));
     expect(writers.sort()).toEqual([...HOST_ONLY].sort());
   });
 
@@ -112,6 +113,6 @@ describe('US-09 AC2c: the pages that open no record', () => {
 
   it('control: the walk finds a writer where there is one (the vitals matrix)', () => {
     const files = [...reach('components/StartingInfoVitals.tsx')];
-    expect(files.filter((f) => f !== STORAGE && WRITER_CALL.test(readFileSync(f, 'utf8'))).length).toBeGreaterThan(0);
+    expect(files.filter((f) => f !== STORAGE && WRITER_CALL.test(readCode(f))).length).toBeGreaterThan(0);
   });
 });

@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// One onboarding screen (US-54, OnboardingView): symbol, title, one line on why, the
-/// control, then the buttons.
 struct OnboardingPage<Content: View, Actions: View>: View {
     let symbol: String
     let tint: Color
@@ -10,8 +8,7 @@ struct OnboardingPage<Content: View, Actions: View>: View {
     let progress: OnboardingStep?
     var fromHealth = false
     var message: String?
-    /// Shares the screen's height between the heading and the content, so a short page
-    /// leaves no gap above its buttons (Brad 2026-10-23).
+    /// Shares the screen's height between the heading and the content.
     var spread = false
     @ViewBuilder let content: () -> Content
     @ViewBuilder let actions: () -> Actions
@@ -32,8 +29,7 @@ struct OnboardingPage<Content: View, Actions: View>: View {
                             .foregroundStyle(tint)
                             .padding(.top, 24)
                             .accessibilityHidden(true)
-                        // Full height always: `spread` gives the stack the screen's height, which
-                        // would otherwise squeeze these to "…" instead of scrolling (US-54 AC8b).
+                        // With `spread`, SwiftUI can squeeze the title and detail to “…” instead of scrolling.
                         Text(title)
                             .font(.title.bold())
                             .multilineTextAlignment(.center)
@@ -57,14 +53,13 @@ struct OnboardingPage<Content: View, Actions: View>: View {
                 .scrollBounceBehavior(.basedOnSize)
             }
             VStack(spacing: 6) {
-                // The engine's own words for a refused answer (AC5).
+                // The engine's own words for a refused answer.
                 if let message {
                     Text(message).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                 }
                 actions()
             }
-            // Its full height, so a long hint or button never ends in "…"; the page above
-            // scrolls instead (US-54 AC8b).
+            // Without full height, a long hint or button can end in “…”.
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 12)
         }
@@ -74,7 +69,6 @@ struct OnboardingPage<Content: View, Actions: View>: View {
 }
 
 extension OnboardingPage where Actions == EmptyView {
-    /// A page whose control is its answer (sex): no buttons.
     init(symbol: String, tint: Color, title: String, detail: String, progress: OnboardingStep?, fromHealth: Bool, message: String?,
          @ViewBuilder content: @escaping () -> Content) {
         self.init(symbol: symbol, tint: tint, title: title, detail: detail, progress: progress, fromHealth: fromHealth, message: message,

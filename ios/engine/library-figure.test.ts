@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
+import { existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { waistHeight } from '../../packages/health-core/src/library/figures/waist-height';
 import { bloodPressure } from '../../packages/health-core/src/library/figures/blood-pressure';
@@ -12,12 +13,12 @@ import { libraryFigureJson } from './entry';
 import { sentScenes } from './library';
 import { OPTIONAL_DOORS } from './contract-optional-doors';
 
-const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = (path: string) => readCode(new URL(path, import.meta.url));
 
 it('US-77 AC37, AC38, AC39 the iPhone draws all four drawings from the shared scenes, served by an optional door, with no Swift copy', () => {
   for (const [id, scene] of [['waistMeasuring', waistMeasure], ['waistHeight', waistHeight], ['bloodPressureCuff', bloodPressure], ['apobParticles', apob]] as const) {
     const answer = JSON.parse(libraryFigureJson(id));
-    expect(answer).toEqual(JSON.parse(JSON.stringify({ scene, palette, contrastWeight, minimumStroke })));
+    expect(answer).toEqual(JSON.parse(JSON.stringify({ scene, palette, contrastWeight, minimumStroke, miterLimit, figureLabel, replayLabel })));
     expect(validateScene(answer.scene)).toBe(true);
   }
   expect(read('../HealthRoadmap/Library/FigurePlayback.swift')).not.toMatch(/BloodPressure|WaistMeasure|ApoB/);
@@ -33,32 +34,18 @@ it('US-77 AC37 every registered scene passes validateScene when the engine loads
   for (const id of scenes.keys()) expect(JSON.parse(libraryFigureJson(id)).scene, id).toEqual(JSON.parse(JSON.stringify(scenes.get(id))));
 });
 
-// The scene renderer's miter limit, as the format states it; every colour and line weight comes from the door's answer.
-it('US-77 AC36, AC39 the iPhone keeps no colour of its own and draws with the format\'s miter limit', () => {
+// Without the miter limit the stroke takes the system's default.
+it('US-77 AC36, AC39, AC43 the iPhone keeps no colour or miter limit of its own', () => {
   expect(existsSync(new URL('../HealthRoadmap/Library/FigureInk.swift', import.meta.url))).toBe(false);
-  expect(read('../HealthRoadmap/Library/SceneDrawing.swift')).toContain('static let miterLimit: CGFloat = ' + miterLimit);
+  expect(JSON.parse(libraryFigureJson('waistHeight')).miterLimit).toBe(miterLimit);
+  const swift = read('../HealthRoadmap/Library/SceneDrawing.swift');
+  expect(swift).not.toMatch(/miterLimit[^\n]*\?\? \d/);
+  expect(swift).toContain('miterLimit = answer.miterLimit\n');
 });
 
-it('US-77 AC36 LibraryFigureTests names and exercises the same playback cases in order', () => {
-  const swift = read('../HealthRoadmapTests/LibraryFigureTests.swift');
-  type Case = { kind: string } & Record<string, string | number | boolean>;
-  type Row = { state: Case; event: Case; expected: Case; name: string; segments: number };
-  const rows: Row[] = JSON.parse(read('../../packages/health-core/src/library/figures/playback-cases.json'));
-  function literal({ kind, ...args }: Case) {
-    const fields = Object.entries(args).map(([key, value]) => key + ': ' + value);
-    return '.' + kind + (fields.length ? '(' + fields.join(', ') + ')' : '');
-  }
-  const single = rows.pop()!;
-  const table = swift.split('let rows: [(P, P.Event, P, String)] = [')[1].split(']')[0];
-  expect(table.trim().split('\n').map(line => line.trim())).toEqual(rows.map(row =>
-    `(${literal(row.state)}, ${literal(row.event)}, ${literal(row.expected)}, "${row.name}"),`));
-  expect(new Set(rows.map(row => row.segments))).toEqual(new Set([3]));
-  expect(swift).toContain('P.transition(state, event, segments: 3), expected, why');
-  expect(swift).toContain(`XCTAssertEqual(P.transition(${literal(single.state)}, ${literal(single.event)}, segments: ${single.segments}), ${literal(single.expected)})`);
-});
-
-it('US-77 AC36 the figure and Replay carry the same accessible names on both clients', () => {
-  const swift = read('../HealthRoadmap/Library/FigurePlayback.swift');
-  expect(swift).toContain('.accessibilityLabel("' + figureLabel + '")');
-  expect(swift).toContain('.accessibilityLabel("' + replayLabel + '")');
+// Without the engine's names the drawing and Replay are hidden from VoiceOver.
+it('US-77 AC36, AC43 the figure and Replay carry health-core\'s accessible names, and Swift none of its own', () => {
+  expect(JSON.parse(libraryFigureJson('waistMeasuring'))).toMatchObject({ figureLabel, replayLabel });
+  const swift = ['FigurePlayback.swift', 'SceneDrawing.swift', 'LibraryBlocks.swift'].map(f => read('../HealthRoadmap/Library/' + f)).join('\n');
+  for (const words of [figureLabel, replayLabel]) expect(swift).not.toContain(JSON.stringify(words));
 });

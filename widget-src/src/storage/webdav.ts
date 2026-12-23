@@ -53,6 +53,11 @@ export class WebDavAdapter implements SignInAdapter {
     this.config = config ?? loadConfig();
   }
 
+  sameAccount(): boolean {
+    const stored = loadConfig();
+    return !!this.config && stored?.url === this.config.url && stored.username === this.config.username && stored.password === this.config.password;
+  }
+
   isConnected(): boolean {
     return !!(this.config?.url && this.config.username);
   }
@@ -87,7 +92,8 @@ export class WebDavAdapter implements SignInAdapter {
   // --- file ops -------------------------------------------------------------
 
   async read(fileName: string): Promise<ReadResult> {
-    const res = await fetchOrFail('Self-host', this.urlFor(fileName), { headers: this.authHeaders() });
+    // Last-Modified with no Cache-Control lets a browser reuse this answer. A reused one carries an old ETag (US-09 AC13j).
+    const res = await fetchOrFail('Self-host', this.urlFor(fileName), { headers: this.authHeaders(), cache: 'no-cache' });
     if (res.status === 404) return { body: null, version: null };
     if (!res.ok) throw new StorageError(`Self-host read failed (${res.status}): ${await res.text()}`, undefined, undefined, res.status, undefined, answerOutcome(res.status));
     const etag = res.headers.get('etag');

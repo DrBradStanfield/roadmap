@@ -63,7 +63,8 @@ export const RECORD_PLAN_INPUTS = [
 /** The full plan's parts the record plan leaves out (a second line behind RECORD_PLAN_INPUTS). */
 export const RECORD_PLAN_EXCLUDED = [
   'suggestions.ts', 'suggestions-lipids.ts', 'suggestions-metabolic.ts', 'suggestions-lifestyle.ts', 'suggestions-screening.ts',
-  'medication-cascades.ts', 'medication-form.ts', 'row-grade.ts', 'row-target.ts', 'psa-schedule.ts',
+  // Keep medication-form.ts on the list to catch its reintroduction into the bundle.
+  'medication-cascades.ts', 'medication-form.ts', 'row-target.ts', 'psa-schedule.ts',
   'bp-crisis.ts', 'screening-followups.ts', 'screening-bleeding.ts', 'evidence-screening.ts',
   'plan.ts', 'plan-from-inputs.ts', 'plan-basis.ts', 'stat-tiles.ts', 'calculations.ts', 'calc-grades.ts',
   'reminder-schedule.ts', 'chat-context.ts', 'metric-guides.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts',
@@ -90,6 +91,6 @@ export const RECORD_PLAN_EXCLUDED_TEXT = [...EXCLUDED_TEXT, 'pitavastatin', 'dul
 /** Shared screen reads used by the iPhone in addition to the record plan itself. */
 export const RECORD_SCREEN_INPUTS = [
   'record-derived-rows.ts', 'record-display-units.ts', 'record-documents.ts',
-  'record-forms.ts', 'record-plan-rows.ts', 'record-pressure-history.ts',
+  'potassium-medicines.ts', 'record-forms.ts', 'record-plan-rows.ts', 'record-pressure-history.ts',
   'record-rows.ts', 'record-screen.ts', 'record-screening-history.ts', 'record-tiles.ts',
 ];

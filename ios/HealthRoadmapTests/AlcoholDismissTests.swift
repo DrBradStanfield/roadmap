@@ -1,14 +1,11 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// The reduce-alcohol card's Dismiss is one state, changed by one pure transition
-/// (US-60 AC3, AC7): ask, answer, "I still drink" tells once, cancel.
 final class AlcoholDismissTests: XCTestCase {
     private typealias Flow = AlcoholDismissFlow
     private let line = "The card stays while you drink."
     private let noSave: (MyData.Alcohol) -> Void = { _ in }
 
-    /// The state's name, since a state that holds a save is not Equatable.
     private func name(_ state: Flow) -> String {
         switch state {
         case .idle: "idle"
@@ -43,7 +40,6 @@ final class AlcoholDismissTests: XCTestCase {
         }
     }
 
-    /// The dialog's arrow and the alert read the state: only asking holds a save, only telling a line.
     func testTheDialogAndAlertReadTheState_US60_AC3() {
         XCTAssertNotNil(Flow.asking(save: noSave).asking)
         XCTAssertNil(Flow.asking(save: noSave).telling)

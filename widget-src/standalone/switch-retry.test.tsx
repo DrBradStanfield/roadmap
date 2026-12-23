@@ -309,7 +309,7 @@ describe('US-09 AC2g: what the page saved between the two tries reaches the new 
     file.meta.updatedAt = at;
     dropboxFile = { body: JSON.stringify(file), rev: dropboxFile!.rev + 1 };
     window.dispatchEvent(new Event('focus'));
-    await vi.waitFor(async () => expect((await data.loadAllHistory()).some((m) => m.value === 77)).toBe(true), { timeout: 10_000 });
+    await vi.waitFor(() => expect(data.loadAllHistorySync().some((m) => m.value === 77)).toBe(true), { timeout: 10_000 });
 
     await connectGitHub(view, GOOD_TOKEN);
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1), { timeout: 10_000 });

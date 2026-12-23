@@ -1,23 +1,16 @@
-// Secret rules shared by tools/agent-channel.mjs and tools/merge-batch.mjs, in a module with no side effects:
-// the known credential shapes and the hardened lookup of a repo's main checkout.
-// The credential-name rule is its peer, tools/secret-names.mjs.
 import { execFileSync } from "node:child_process";
 import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-/**
- * Known credential shapes, found under any name in any file (US-63 AC6): a
- * stop names the file and the shape, never the text. Each needs a body after
- * its prefix, so prose or a doc that names a prefix passes. A plain `sk-` body must hold a digit within 100 characters, so a
- * word like `sk-learn-...` passes; `sk-proj-`, `sk-svcacct-`, `sk-admin-` and
- * `sk-ant-` need none. A test fixture must assemble these shapes at run time.
- */
-// A prefix holding `_` or `-` cannot sit inside a standard base64 run: it only must not continue a word, so `//tok@`, `:tok` and `@tok` match.
+// Prefixes with _ or - cannot sit inside standard base64.
 export const NW = "(?<![A-Za-z0-9])";
-// An alphanumeric prefix could be the middle of a base64 run: no letter, digit or `+` before it, and a `/` only as in `//` or `:/`.
+// Alphanumeric prefixes can occur inside base64. Allow a preceding / only in // or :/.
 export const NB = "(?<![A-Za-z0-9+])(?<!(?<![:/])/)";
+// Report only file and shape, never matched text.
+// Assemble test fixtures at run time.
 export const PATTERNS = {
   shopify: `${NW}shp(?:ss|at|ca|pa)_[a-fA-F0-9]{16}`,
+  // Only plain sk- needs a digit within 100 characters so words like sk-learn pass.
   openai_anthropic: `${NW}sk-(?:(?:proj|svcacct|admin|ant)-[A-Za-z0-9_-]{20}|(?=[A-Za-z0-9_-]{0,99}\\d)[A-Za-z0-9_-]{20})`,
   stripe: `${NW}[sr]k_live_[A-Za-z0-9]{10}`,
   aws_access_key: `${NB}AKIA[0-9A-Z]{16}`,
@@ -37,19 +30,15 @@ export const PATTERNS = {
 export const GIT_CHECKOUT_VARS = Object.freeze(['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE']);
 export const checkoutEnv = (env) => Object.fromEntries(Object.entries(env).filter(([key]) => !GIT_CHECKOUT_VARS.includes(key)));
 
-/** A real folder: a directory that is not itself a symlink. */
 const realFolder =(d) => { try { const st = lstatSync(d); return st.isDirectory() && !st.isSymbolicLink(); } catch { return false; } };
 
-/**
- * The main checkout of the repo holding `dir` (the folder holding its common .git), real path; never cwd, never a
- * worktree's own folder. Null when git cannot say.
- */
+// Use the real path of the main checkout. Never fall back to cwd or a linked worktree.
 export const mainOf = (dir) => {
   try {
-    // GIT_DIR and friends would redirect the answer to another repo (adversary R4).
+    // GIT_DIR and friends could redirect the answer to another repo.
     const env = checkoutEnv(process.env);
     const common = execFileSync("git", ["-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8", env, stdio: ["ignore", "pipe", "ignore"] }).trim();
     if (basename(common) === ".git" && realFolder(common)) return realpathSync(dirname(common));
-  } catch { /* null below */ }
+  } catch {}
   return null;
 };

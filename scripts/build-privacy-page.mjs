@@ -1,21 +1,10 @@
-// Render a privacy addendum master to the body of its Shopify page:
-// docs/privacy-connector-addendum.md to drstanfield.com/pages/connector-privacy
-// (the default), docs/privacy-app-addendum.md to /pages/app-privacy. Writes the
-// HTML to --out (default: stdout summary only); with --publish it PUTs the
-// page, or creates it the first time, needing SHOPIFY_EDU_SHOP and
-// SHOPIFY_EDU_ACCESS_TOKEN (write_content) in the environment. Drops the
-// header paragraph, the internal blockquote and "Items to verify"; refuses em
-// dashes, [VERIFY] markers and relative links, so nothing internal reaches the page.
-// The page opens with "Last updated <date>", the UTC day it is built; --date sets
-// that clock for tests and is refused with --publish. The Last updated date is the
-// publish day, so publish only when the notice text changed; republishing unchanged
-// text would claim an update that did not happen.
-//   node scripts/build-privacy-page.mjs [connector|app] [--out file] [--publish] [--date iso]
+// Publish only when the notice text changes. Each publish stamps Last updated with the UTC build date.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { requireMergedCode } from '../tools/write-gate.mjs';
 import { escapeHtml as esc } from '../tools/escape-html.mjs';
 
-// `start`: the first line of the public body. `id`: a page that exists; `handle`: found or created.
+// start marks the first public line. Keep the internal notes and verification list off Shopify.
+// Use id for an existing page or handle to find or create one.
 const PAGES = {
   connector: { md: 'privacy-connector-addendum.md', start: 'This section covers one optional feature', heading: 'Privacy policy addendum: the AI connector', id: 133434343623 },
   app: { md: 'privacy-app-addendum.md', start: 'This policy covers the Health Roadmap iPhone app', heading: 'Privacy policy addendum: the iPhone app', handle: 'app-privacy', title: 'iPhone app privacy' },
@@ -35,7 +24,6 @@ const inline = (s) => {
   return t.replace(/\u0000(\d+)\u0000/g, (_, i) => held[i]);
 };
 
-// Body: from the first "## " heading to (not including) "## Items still to verify".
 const start = md.indexOf('\n' + page.start);
 const end = md.indexOf('\n## Items still to verify');
 if (start < 0 || end < 0) throw new Error('addendum shape changed');
@@ -74,7 +62,7 @@ if (outIdx !== -1) writeFileSync(process.argv[outIdx + 1], html);
 console.log('rendered', html.length, 'chars,', out.length, 'blocks');
 
 if (process.argv.includes('--publish')) {
-  requireMergedCode('build-privacy-page --publish'); // merged code only (docs/git-workflow.md)
+  requireMergedCode('build-privacy-page --publish');
   const shop = process.env.SHOPIFY_EDU_SHOP, tok = process.env.SHOPIFY_EDU_ACCESS_TOKEN;
   if (!shop || !tok) throw new Error('SHOPIFY_EDU_SHOP and SHOPIFY_EDU_ACCESS_TOKEN are needed to publish');
   const api = `https://${shop}/admin/api/2025-07/pages`;
@@ -88,6 +76,7 @@ if (process.argv.includes('--publish')) {
   const res = id
     ? await fetch(`${api}/${id}.json`, { method: 'PUT', headers, body: JSON.stringify({ page: { id, body_html: html } }) })
     : await fetch(`${api}.json`, { method: 'POST', headers, body: JSON.stringify({ page: { title: page.title, handle: page.handle, body_html: html, published: true } }) });
+  if (!res.ok) throw new Error(`${id ? 'PUT' : 'POST'} ${res.status}: Shopify did not save the page. ${await res.text()}`);
   const j = await res.json();
   console.log(id ? 'PUT' : 'POST', res.status, j.page?.handle, j.page?.updated_at, 'len', j.page?.body_html?.length, j.errors ?? '');
 }

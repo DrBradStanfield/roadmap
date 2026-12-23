@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: d295d919355b196b
+// contractHash: 1e585fc0c6ee1d1c
 
 import Foundation
 
@@ -9,7 +9,7 @@ extension EngineRelease {
     /// ios/engine/bridge-contract.json (generated from contract.ts).
     static let bridge = "7f19eeb6cad4bb11"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "d295d919355b196b"
+    static let contractHash = "1e585fc0c6ee1d1c"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",
@@ -316,6 +316,8 @@ struct HealthRecordCounts: Codable, Equatable, Hashable, Sendable {
     let alreadyInRecord: Int
     let notRead: Int
     let undated: Int?
+    let held: Lenient<Bool>?
+    let lines: Lenient<[String]>?
 }
 
 struct HealthSample: Codable, Equatable, Hashable, Sendable {

@@ -1,36 +1,9 @@
-/**
- * The two discovery documents an MCP client fetches before it has a token
- * (US-32, design §6). They must sit at the HOST root, so they cannot live
- * under `/mcp` — hence a second splat route.
- *
- *   /.well-known/oauth-protected-resource        RFC 9728
- *   /.well-known/oauth-protected-resource/mcp    RFC 9728, path-suffixed form
- *   /.well-known/oauth-authorization-server      RFC 8414
- *   /.well-known/openid-configuration            the same RFC 8414 document
- *
- * The OpenID path is not an OpenID provider. The MCP spec has a client try
- * both paths for a pathless issuer, and OpenAI's plugin dashboard stopped at
- * our 404 there (US-32 AC42). So it serves the RFC 8414 bytes unchanged, and
- * claims nothing we lack: no ID token, no `jwks_uri`, no userinfo.
- *
- * Three details are load-bearing and each was learned the hard way by someone:
- * `resource` must equal the URL the user typed, EXACTLY; `authorization_servers`
- * must list our issuer FIRST, because Claude uses the first entry and does not
- * fall back; and the metadata must advertise BOTH
- * `client_id_metadata_document_supported` and `"none"` in
- * `token_endpoint_auth_methods_supported`, or Claude silently drops to DCR.
- *
- * Both documents advertise `scopes_supported`, because OpenAI's plugin
- * dashboard offers no OAuth without it (US-32 AC43). The list is the one the
- * token response already states (`MCP_SCOPES`). Nothing enforces it: the
- * authorize endpoint ignores a requested `scope`, and one consent covers both.
- *
- * These are the only unauthenticated documents this server publishes.
- */
+// RFC 9728 and RFC 8414 discovery routes must sit at the host root.
+// MCP clients fetch them before they have a token.
 import { type LoaderFunctionArgs } from 'react-router';
 import { isMcpEnabled, issuer, MCP_SCOPES, resourceUrl } from '../lib/mcp-config.server';
 
-/** Public, cacheable, and identical for everyone — no `Vary`, no CORS. */
+// Publicly cached responses must be identical for everyone.
 const HEADERS = { 'Cache-Control': 'public, max-age=3600' };
 
 export async function loader({ params }: LoaderFunctionArgs) {
@@ -41,9 +14,13 @@ export async function loader({ params }: LoaderFunctionArgs) {
   if (path === 'oauth-protected-resource' || path === 'oauth-protected-resource/mcp') {
     return Response.json(
       {
+        // resource must exactly match the URL the user typed.
+        // Claude uses only the first authorization_servers entry.
         resource: resourceUrl(),
         authorization_servers: [issuer()],
         bearer_methods_supported: ['header'],
+        // OpenAI's plugin dashboard needs scopes_supported on both documents to offer OAuth.
+        // Authorize ignores requested scopes. One consent covers both.
         scopes_supported: MCP_SCOPES,
         resource_name: 'Health by Dr Brad',
         resource_documentation: 'https://drstanfield.com/pages/connector-privacy',
@@ -52,6 +29,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
     );
   }
 
+  // OpenAI's plugin dashboard stops at 404 on openid-configuration, so serve RFC 8414 without OpenID claims.
   if (
     path === 'oauth-authorization-server' ||
     path === 'oauth-authorization-server/mcp' ||
@@ -67,11 +45,10 @@ export async function loader({ params }: LoaderFunctionArgs) {
         grant_types_supported: ['authorization_code', 'refresh_token'],
         code_challenge_methods_supported: ['S256'],
         scopes_supported: MCP_SCOPES,
-        // Both, deliberately: CIMD is what avoids a registry, and `none` is what
-        // keeps DCR working for clients that do not speak CIMD.
+        // Advertise both "none" and CIMD, or Claude silently falls back to DCR.
+        // "none" keeps DCR working for clients without CIMD.
         token_endpoint_auth_methods_supported: ['none'],
         client_id_metadata_document_supported: true,
-        // RFC 9207, from day one — an authorization response says who issued it.
         authorization_response_iss_parameter_supported: true,
       },
       { headers: HEADERS },

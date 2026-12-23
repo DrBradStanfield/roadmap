@@ -4,7 +4,6 @@ import { CHAT_BUBBLES } from './icons';
 import { ChatSection } from './ChatSection';
 import type { useChatSectionProps } from '../hooks/usePageChat';
 
-// HealthTool's floating chat on a mid-width desktop: the button, then the panel it opens.
 export function FloatingChat({ floatingChat, floatingChatOpen, setFloatingChatOpen, formStage, chatSectionProps }: {
   floatingChat: boolean;
   floatingChatOpen: boolean;
@@ -14,12 +13,9 @@ export function FloatingChat({ floatingChat, floatingChatOpen, setFloatingChatOp
 }) {
   return (
     <>
-      {/* Floating chat FAB + expanded panel — portaled to body so their
-          position: fixed doesn't resolve against the transform'd .health-tool. */}
-      {/* The chat waits for the onboarding's four answers (US-62 AC13); an
-          open panel stays through an answer retyped, its wording muted. Only
-          where no chat is on screen already: the phone has its Chat tab, and
-          from 1200px the chat column shows (US-62 AC14). */}
+      {/* Portal to body so position: fixed doesn't resolve against the transformed .health-tool. */}
+      {/* Only show floating chat where no other chat is on screen.
+          Wait for four answers, but keep an open panel muted while an answer is retyped. */}
       {floatingChat && !floatingChatOpen && createPortal(
         <button
           className="chat-fab no-print"

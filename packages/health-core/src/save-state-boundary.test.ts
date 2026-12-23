@@ -9,6 +9,7 @@
  * imports by relative path. So this reads the client source, comments
  * stripped, as engine-portability.test.ts does.
  */
+import { stripComments } from '../../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -25,13 +26,9 @@ const ALLOWED = new Set(['saveStatus', 'writePending', 'unsaved', 'SaveStatus'])
 const SPECIFIER = `['"](?:[^'"]*/)?save-state(?:\\.[cm]?[jt]s)?['"]`;
 const MODES = 'clean|waiting|saving|failed|held|erasing';
 
-function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-}
-
 /** Every way this source reaches past the save-state boundary. */
-function violations(source: string): string[] {
-  const code = stripComments(source);
+function violations(source: string, file?: string): string[] {
+  const code = stripComments(source, file);
   const found: string[] = [];
   const allowedImports = new RegExp(`\\bimport\\s+(?:type\\s+)?\\{([^}]*)\\}\\s*from\\s*${SPECIFIER}`, 'g');
   let cleared = 0;
@@ -64,7 +61,7 @@ describe('save modes stay inside health-core (lead A1)', () => {
     const files = CLIENT_DIRS.flatMap((dir) => clientFiles(join(REPO, dir)));
     expect(files.length).toBeGreaterThan(100); // the walk found the clients
     const offenders = files.flatMap((file) =>
-      violations(readFileSync(file, 'utf8')).map((v) => `${relative(REPO, file)}: ${v}`),
+      violations(readFileSync(file, 'utf8'), file).map((v) => `${relative(REPO, file)}: ${v}`),
     );
     expect(offenders).toEqual([]);
   });

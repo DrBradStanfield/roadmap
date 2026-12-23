@@ -1,16 +1,12 @@
-// uploadViewJson's answer as the apps read it (US-25 AC59): health-core UploadView (upload-view.ts) plus
-// the door's engineError, typed for the generated Swift and Kotlin readers. It names only what an app
-// reads, so it is a reading contract, not the whole view: a field the engine sends beyond it is ignored,
-// and every field an older engine may leave out is optional here (absent or null reads as none). Its
-// door is optional, so none of this is hashed: the bridge id stays.
+// Fields an older engine may omit must stay optional. The optional door is outside the bridge hash.
 import * as z from '../../packages/health-core/src/zod';
 
-/** A field an app reads as none when it is absent or null. */
+// Swift and Kotlin readers ignore extra fields and read absent or null optional fields as none.
 export const maybe = <T extends z.ZodMiniType>(type: T) => z.optional(z.nullable(type));
 const words = z.string();
 
-/** One read value: its test, the number and unit as printed, the read's question and unit note, its
- *  day and that day's words, the tick, and Replace (its word, spoken name, held row and whether it is on). */
+// Value and unit are as printed. `replaceLabel` is the spoken name for Replace.
+// `replaces` identifies the held row. `replacing` says whether Replace is on.
 const valueRow = z.object({
   fileId: words, ref: words, label: words, value: maybe(words), unit: maybe(words), question: maybe(words),
   unitNote: maybe(words), day: maybe(words), dayLine: maybe(words), held: maybe(words), conflict: maybe(words),
@@ -20,8 +16,7 @@ const valueRow = z.object({
 
 const fileLine = z.object({ fileId: words, name: words, line: words }).check(z.meta({ id: 'UploadViewFileLine' }));
 
-/** One section, by its kind. Open: a kind this build does not list reads as unknown and draws nothing
- *  (the web-only undatedPrevious among them). */
+// Generated readers treat unlisted kinds as unknown. The apps draw nothing for them.
 const section = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('undated'), fileId: words, title: words, label: words, name: words, choose: maybe(words), chosen: maybe(words) }),
   z.object({ kind: z.literal('unsure'), title: words, footer: words, rows: z.array(valueRow) }),

@@ -2,19 +2,10 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC23: the phone's chat turn (`ChatTurn`, a hand port) answers every case of the table
-/// the web's reference, chat-turn.ts `transition`, is checked against
-/// (packages/health-core/src/__fixtures__/chat-turn-cases.json, checked by chat-turn.cases.test.ts
-/// and copied here by ios/scripts/build-engine.mjs). An unknown state or event name fails, and so
-/// do a case count and a table hash other than this port's, so a changed table never passes
-/// unread. chat-turn.cases.test.ts checks the same hash against the committed table in CI.
-/// The phone-only rows (`answered`, Stop) have no web twin and are listed here by hand.
 final class ChatTurnTableTests: XCTestCase {
     private typealias Row = [String: Any]
-    /// States times events this port was checked against; a table with more or fewer fails.
     private let portedCases = 44
-    /// SHA-256 of the table file's bytes this port was checked against. After a changed table,
-    /// check the port against each changed case, then update this pin.
+    /// Check the port against each changed case before updating this pin.
     static let tableSHA256 = "4640a3a5767baf0db25fa2c467ce006677f052050e3d2b83bf767186d1660ea8"
 
     private func table() throws -> Row {
@@ -65,25 +56,20 @@ final class ChatTurnTableTests: XCTestCase {
         }
     }
 
-    /// Phone only, no web twin: the web has no Stop, and its reply ends the turn at once, where the
-    /// phone keeps it `answered` while the reply is saved. Every phase by Stop and by `answered`,
-    /// and `answered` by every event.
+    /// The phone keeps the turn `answered` while the reply is saved.
     func testThePhoneOnlyRows_US52_AC23() {
         let rows: [(ChatTurn, ChatTurn.Event, ChatTurn)] = [
-            // Stop ends a turn that has no answer yet, or an orphaned one; too late once answered (review R3).
             (.idle(turn: 2), .stop, .idle(turn: 2)),
             (.sending(turn: 2), .stop, .idle(turn: 2)),
             (.streaming(turn: 2), .stop, .idle(turn: 2)),
             (.answered(turn: 2), .stop, .answered(turn: 2)),
             (.orphaned(turn: 2), .stop, .idle(turn: 2)),
-            // The answer's `done` line: only the current turn, only before it ended.
             (.idle(turn: 2), .answered(turn: 2), .idle(turn: 2)),
             (.sending(turn: 2), .answered(turn: 2), .answered(turn: 2)),
             (.streaming(turn: 2), .answered(turn: 2), .answered(turn: 2)),
             (.streaming(turn: 2), .answered(turn: 1), .streaming(turn: 2)),
             (.orphaned(turn: 2), .answered(turn: 2), .orphaned(turn: 2)),
             (.answered(turn: 2), .answered(turn: 2), .answered(turn: 2)),
-            // Answered, by every other event.
             (.answered(turn: 2), .send, .answered(turn: 2)),
             (.answered(turn: 2), .delta(turn: 2), .answered(turn: 2)),
             (.answered(turn: 2), .done(turn: 1), .answered(turn: 2)),
@@ -91,13 +77,11 @@ final class ChatTurnTableTests: XCTestCase {
             (.answered(turn: 2), .failed(turn: 2), .idle(turn: 2)),
             (.answered(turn: 2), .failed(turn: 3), .answered(turn: 2)),
             (.answered(turn: 2), .erase, .orphaned(turn: 2)),
-            // A stopped turn's late end lands on a newer turn and changes nothing.
             (.sending(turn: 3), .failed(turn: 2), .sending(turn: 3)),
         ]
         for (from, on, next) in rows { XCTAssertEqual(ChatTurn.transition(from, on), next, "\(from) + \(on)") }
     }
 
-    /// What ChatView reads from the state: Send locked, Stop shown, a landing still drawn.
     func testWhatTheScreenReadsFromEachPhase_US52_AC23() {
         let phases: [(ChatTurn, busy: Bool, canStop: Bool, shows: Bool)] = [
             (.idle(turn: 2), false, false, false),

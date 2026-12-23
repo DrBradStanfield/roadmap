@@ -1,18 +1,4 @@
-/**
- * Test support: run tools/test-chatbot-matching.ts, or the CLI named by `entry` (such as
- * tools/test-classifier.ts), inside the test process (test audit TA-T01).
- *
- * A tsx subprocess costs about 4 s in CI; this costs a fresh module load. It sets the argv the
- * CLI would get, stubs `fetch` (no call leaves the machine, and no real key is ever set),
- * optionally replaces tools/test-queries.json, captures what the harness prints, and turns
- * `process.exit` into a thrown signal so the run stops where the CLI would. Every global it
- * touches is restored afterwards. A handful of real CLI spawns stay in the tests to prove the
- * boundary (argv, exit code, stdout).
- *
- * One run at a time: if vitest abandons a case on timeout, its run keeps going and would later put
- * the real fetch and process.exit back under the next case. So a run claims the globals on entry
- * and runHarness refuses to start while an earlier run still holds them.
- */
+// One run at a time: a timed-out vitest case keeps running and would restore globals under the next case.
 import fs from 'node:fs';
 import { format } from 'node:util';
 import { join } from 'node:path';
@@ -23,31 +9,25 @@ const HARNESS = join(REPO_ROOT, 'tools/test-chatbot-matching.ts');
 
 class Exit { constructor(readonly code: number) {} }
 
-/** True from a run's first line until its globals are restored. */
 let claimed = false;
 
+/** Raw stdout and stderr, colours kept. */
 export interface HarnessRun { status: number | null; out: string; err: string }
 
-/** Strip ANSI colour codes, as the CLI tests read stdout. */
 export const noColour = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '');
 
 export interface HarnessOptions {
-  /**
-   * The fetch the harness calls. Default: none expected. The CLI counts a fetch error as an API
-   * error and carries on, so the default records the call and runHarness throws after the run.
-   */
+  /** The default stub rejects immediately. The CLI catches fetch errors,
+   * so runHarness also throws after the run. */
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** Replaces tools/test-queries.json. */
   fixtures?: unknown[];
-  /** false: no API key at all (the CLI's no-key path). Default: the stub key. */
+  /** false omits the API key; default sets a stub key. */
   key?: boolean;
-  /** What process.cwd() reports (the CLI's wrong-folder check). Default: the repo root, as the old spawns. */
   cwd?: string;
-  /** The CLI to run. Default: tools/test-chatbot-matching.ts. */
   entry?: string;
 }
 
-/** One harness run; `out` and `err` are raw (colours kept), as a subprocess's stdout and stderr. */
 export async function runHarness(argv: string[], opts: HarnessOptions = {}): Promise<HarnessRun> {
   if (claimed) throw new Error('runHarness: an earlier run has not restored its globals yet (a case abandoned on timeout?); runs must not overlap');
   claimed = true;
@@ -63,7 +43,7 @@ export async function runHarness(argv: string[], opts: HarnessOptions = {}): Pro
   try {
     cwd = vi.spyOn(process, 'cwd').mockReturnValue(opts.cwd ?? REPO_ROOT);
     process.argv = [process.execPath, opts.entry ?? HARNESS, ...argv];
-    delete process.env.ANTHROPIC_API_KEY; // never a real key: no call leaves the machine
+    delete process.env.ANTHROPIC_API_KEY; // Never use a real key or let a call leave the machine.
     delete process.env.ANTHROPIC_TEST_API_KEY;
     delete process.env.TOPIC_MASTER_HIDE;
     if (opts.key !== false) process.env.ANTHROPIC_TEST_API_KEY = 'stub';
@@ -86,7 +66,7 @@ export async function runHarness(argv: string[], opts: HarnessOptions = {}): Pro
     process.exit = ((code?: number) => { throw new Exit(code ?? 0); }) as typeof process.exit;
     vi.resetModules();
     await import(opts.entry ?? HARNESS);
-    status = 0; // the CLI always exits through process.exit; reaching here would be a bug the caller sees
+    status = 0;
   } catch (e) {
     if (!(e instanceof Exit)) throw e;
     status = e.code;
@@ -106,11 +86,9 @@ export async function runHarness(argv: string[], opts: HarnessOptions = {}): Pro
   return { status, out, err };
 }
 
-/** A Messages API reply holding `content`, as the stubs answer. */
 export function reply(content: unknown[], stopReason = 'end_turn', extra: object = {}): Response {
   return new Response(JSON.stringify({ content, stop_reason: stopReason, usage: { input_tokens: 1, output_tokens: 1 }, ...extra }),
     { status: 200, headers: { 'content-type': 'application/json' } });
 }
 
-/** A text-only reply. */
 export const textReply = (text: string) => reply([{ type: 'text', text }]);

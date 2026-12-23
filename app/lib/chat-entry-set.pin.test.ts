@@ -26,8 +26,9 @@
  * checks for that. tools/ is out of scope: those are manual scripts with
  * their own copies, never served.
  */
+import { readCode } from '../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,7 +43,7 @@ function sources(dir: string): string[] {
   });
 }
 type Source = { path: string; lines: string[] };
-const FILES: Source[] = sources(join(ROOT, 'app')).map((p) => ({ path: relative(ROOT, p), lines: readFileSync(p, 'utf-8').split('\n') }));
+const FILES: Source[] = sources(join(ROOT, 'app')).map((p) => ({ path: relative(ROOT, p), lines: readCode(p).split('\n') }));
 
 function callers(name: string, call = true, files: Source[] = FILES): string[] {
   const use = new RegExp(`\\b${name}${call ? '\\(' : '\\b'}`);

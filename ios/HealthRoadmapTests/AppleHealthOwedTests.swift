@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-72 AC16: the delete an erase owes Apple Health counts the pays in a row that deleted none of
-/// it, and Settings' Apple Health footer says so from the second. `Owed` is one stored value whose
-/// one rule (nothing owed, no failed pays) lives in its init. HealthKit is faked (FakeHealthStore).
 @MainActor
 final class AppleHealthOwedTests: XCTestCase {
     private var folder: URL!
@@ -24,10 +21,6 @@ final class AppleHealthOwedTests: XCTestCase {
 
     private var memory: HealthSyncMemory { HealthSyncMemory(defaults: defaults) }
 
-    // MARK: The count
-
-    /// Every pay outcome from every starting count: a pay that takes any id off the list starts
-    /// the count again; one that leaves every id owed adds one; nothing owed is always 0.
     func testEachPayOutcomeByStartingCount_US72_AC16() {
         let two: [String: Int64] = ["a": 1, "b": 1]
         for start in 0...2 {
@@ -43,10 +36,7 @@ final class AppleHealthOwedTests: XCTestCase {
         }
     }
 
-    /// An id Health deleted while a newer version of it was saved (a late save landing during the
-    /// pay) stays owed at that version, so the pay counts as failed: after one refused pay the
-    /// footer shows. The next pay deletes that version and clears it, as a pass never writes an
-    /// owed id again (only a save already in flight can land late).
+    // Only a save already in flight can land late. Its newer version stays owed.
     func testAReVersionedPayCountsAsFailedAndTheNextPayClearsIt_US72_AC16() {
         let refusedOnce = Owed(ids: ["a": 1], failedPays: 1)
         let reVersioned = refusedOnce.owing(2, for: "a").paying(["a": 1])
@@ -55,7 +45,6 @@ final class AppleHealthOwedTests: XCTestCase {
         XCTAssertEqual(reVersioned.paying(["a": 2]), Owed(), "the next pay clears it")
     }
 
-    /// A new erase starts the count again; a save owed after it keeps it.
     func testANewEraseResetsTheCountAndASaveKeepsIt_US72_AC16() {
         let stuck = Owed(ids: ["a": 1], failedPays: 2)
         XCTAssertEqual(stuck.owingWritten(["a": 3, "b": 1]), Owed(ids: ["a": 3, "b": 1], failedPays: 0))
@@ -63,7 +52,6 @@ final class AppleHealthOwedTests: XCTestCase {
         XCTAssertEqual(stuck.owing(3, for: "c"), Owed(ids: ["a": 1, "c": 3], failedPays: 2))
         XCTAssertEqual(stuck.owing(0, for: "a"), stuck, "the newer version is kept")
 
-        // The same through the phone's memory, stored as one value.
         let memory = memory
         memory.owe(1, for: "a")
         memory.paid([:])
@@ -78,8 +66,6 @@ final class AppleHealthOwedTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "appleHealth.owed"), "the last id gone removes the key")
     }
 
-    // MARK: The footer
-
     func testTheFooterShowsFromTheSecondFailedPayWhileAnythingIsOwed_US72_AC16() {
         let table: [(Owed, Bool)] = [
             (Owed(), false),
@@ -92,8 +78,6 @@ final class AppleHealthOwedTests: XCTestCase {
         for (owed, shows) in table { XCTAssertEqual(owed.showsFooter, shows, "\(owed)") }
     }
 
-    /// The line in Settings: it appears at the second pay in a row Health refuses and goes
-    /// once nothing is owed. One fixed sentence, with no count and no reading.
     func testTheFooterLineAppearsAtTheSecondFailureAndGoesWhenPaid_US72_AC16() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -119,9 +103,6 @@ final class AppleHealthOwedTests: XCTestCase {
         XCTAssertFalse(EraseText.healthOwed.contains(where: \.isNumber), "no count, no reading")
     }
 
-    /// Fable's ruling (b): `owedFooter` is derived, never kept by hand. After each writer of owed
-    /// (init from a stored value, owe, an erase's oweWritten, a failed pay, a paid one) it equals
-    /// `memory.owed.showsFooter`, and it does change along the way.
     func testTheFooterFlagFollowsEveryWriterOfOwed_US72_AC16() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -155,8 +136,6 @@ final class AppleHealthOwedTests: XCTestCase {
         pinned("a paid one", shows: false)
     }
 
-    /// Brad's text (2026-11-12): the footer and the erase's words name the same Settings path,
-    /// built in one place (`LiveFooter.healthPath`), and the system's button label, curly quotes and all.
     func testTheFooterAndTheEraseWordsNameOneSettingsPathAndTheButton_US72_AC16() {
         let steps = "open \(LiveFooter.healthPath), tap Data from “Dr Brad”, then Delete All Data from “Dr Brad”"
         XCTAssertEqual(EraseText.healthOwed, "Some readings this app wrote to Apple Health could not be deleted. The app tries again each time you open it. To delete them yourself, \(steps). This removes everything this app wrote to Apple Health.")
@@ -164,20 +143,15 @@ final class AppleHealthOwedTests: XCTestCase {
         if #available(iOS 18, *) {
             XCTAssertTrue(EraseText.healthOwed.contains("open Settings › Apps › Health › Data Access & Devices › Dr Brad, tap"))
         }
-        // LiveCards' own words are unchanged.
         XCTAssertEqual(LiveFooter.access, "To change what Dr Brad can read: \(LiveFooter.healthPath).")
         XCTAssertEqual(LiveFooter.healthSettings, "The Apple Health settings for this app are in \(LiveFooter.healthPath).")
     }
 
-    // MARK: What a build before AC16 stored
-
-    /// The old value, the ids alone as a dictionary, reads as those ids with no failed pays.
     func testTheOldStoredIdsAreReadWithACountOfZero_US72_AC16() {
         defaults.set(["a": NSNumber(value: 1), "b": NSNumber(value: 2)], forKey: "appleHealth.owed")
         XCTAssertEqual(memory.owed, Owed(ids: ["a": 1, "b": 2], failedPays: 0))
         XCTAssertFalse(memory.owedUnreadable)
 
-        // An entry whose version is not a number keeps its id, at version 0.
         defaults.set(["a": NSNumber(value: 1), "b": "two"], forKey: "appleHealth.owed")
         XCTAssertEqual(memory.owed, Owed(ids: ["a": 1, "b": 0], failedPays: 0))
         memory.paid([:])
@@ -185,14 +159,12 @@ final class AppleHealthOwedTests: XCTestCase {
         memory.paid(["a": 1, "b": 0])
         XCTAssertTrue(memory.owed.ids.isEmpty)
 
-        // A value whose ids can be read keeps them, a missing count read as 0.
         defaults.set(Data(#"{"ids":{"c":5}}"#.utf8), forKey: "appleHealth.owed")
         XCTAssertEqual(memory.owed, Owed(ids: ["c": 5], failedPays: 0))
         XCTAssertFalse(memory.owedUnreadable)
     }
 
-    /// A value no build wrote is never taken as nothing owed: the first write moves it aside,
-    /// and the next erase deletes this app's samples by source, connected or not.
+    // Never treat unreadable IDs as nothing owed. Keep them until deletion by source succeeds.
     func testAnUnreadableValueIsKeptUntilAnEraseDeletesBySource_US72_AC16() async throws {
         defaults.set(Data("not json".utf8), forKey: "appleHealth.owed")
         XCTAssertTrue(memory.owed.ids.isEmpty, "no id can be read")
@@ -221,7 +193,6 @@ final class AppleHealthOwedTests: XCTestCase {
         XCTAssertTrue(memory.owedUnreadable, "any other type is unreadable too")
     }
 
-    /// Review F3: a second unreadable value never overwrites one already kept aside.
     func testAnOlderUnreadableValueKeptAsideIsNeverOverwritten_US72_AC16() {
         let first = Data("first".utf8)
         defaults.set(first, forKey: "appleHealth.owed")
@@ -232,15 +203,13 @@ final class AppleHealthOwedTests: XCTestCase {
         XCTAssertEqual(memory.owed, Owed(ids: ["b": 2], failedPays: 0))
     }
 
-    /// Review F2, accepted: a refused delete already running when an erase lands counts toward the
-    /// new erase's attempts, so the erase's own refused pay is the second and shows the line.
     func testAPayInFlightAcrossAnEraseCountsTowardItsAttempts_US72_AC16() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         let health = FakeHealthStore()
         let memory = memory
         memory.owe(1, for: "a")
-        // The kind of "a" is not known and waist cannot be written: Health leaves it, a failed pay.
+        // The kind of "a" is unknown and waist cannot be written, so the delete fails.
         health.writable = [.weight, .bloodPressure]
         health.deleteBegin = { try? await Task.sleep(for: .milliseconds(400)) }
         let sync = AppleHealthSync(store: store, engine: engine, client: health, memory: memory)

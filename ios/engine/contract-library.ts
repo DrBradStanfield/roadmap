@@ -11,3 +11,5 @@ const block = z.discriminatedUnion('kind', [
 ]).check(z.meta({ id: 'LibraryBlock', open: true }));
 export const section = z.object({ heading: text, blocks: z.array(block) }).check(z.meta({ id: 'LibrarySection' }));
 export const source = z.object({ label: text, url: text }).check(z.meta({ id: 'LibrarySource' }));
+/** A link to a library page: aboutPageFor's and guideLinkFor's answer. */
+export const libraryLink = z.object({ id: text, title: text, label: z.optional(z.nullable(text)) }).check(z.meta({ id: 'LibraryLink' }));

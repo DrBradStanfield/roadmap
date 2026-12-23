@@ -2,8 +2,6 @@ import os
 import XCTest
 @testable import HealthRoadmap
 
-/// Design PR 14 (US-52 AC7e): one send to the streaming lab route, as the engine reads it: the
-/// stream's framing, the two deadlines, and the App Attest lock. StubHTTP is the server.
 final class LabReadSenderTests: XCTestCase {
     typealias Kit = UploadTestKit
     private var server = Kit.Server()
@@ -16,7 +14,6 @@ final class LabReadSenderTests: XCTestCase {
     private static let page = LabFileReader.Page(type: "text", content: "x", mimeType: nil)
     private static let body = Data(#"{"pages":[]}"#.utf8)
 
-    /// Bytes as a stream, for the line reader alone.
     private static func bytes(_ data: Data) -> AsyncStream<UInt8> {
         AsyncStream { continuation in
             for byte in data { continuation.yield(byte) }
@@ -24,10 +21,8 @@ final class LabReadSenderTests: XCTestCase {
         }
     }
 
-    // MARK: Lines
 
-    /// Lines end at byte 0x0A only: U+2028, U+2029 and U+0085, which JSON leaves unescaped, stay
-    /// inside the line; a final line with no newline counts; one trailing CR is dropped; 1 MB is one line.
+    /// JSON can leave U+2028, U+2029 and U+0085 unescaped. Only 0x0A ends a line.
     func testLinesEndOnlyAtNewline() async throws {
         let odd = #"{"status":200,"body":{"note":"a\#u{2028}b\#u{2029}c\#u{85}d"}}"#
         let line = try await LabReadSender.finalLine(Self.bytes(Data("{\"accepted\":true}\n\n\(odd)\n".utf8)))
@@ -43,7 +38,6 @@ final class LabReadSenderTests: XCTestCase {
         XCTAssertNil(none)
     }
 
-    /// The same through the network, the body arriving in 5-byte pieces that split characters.
     func testAStreamInPiecesKeepsItsLine() async throws {
         let odd = #"{"status":200,"body":{"note":"é\#u{2028}漢字\#u{2029}"}}"#
         Kit.serve(server) { _ in Kit.read("{\"accepted\":true}\n\n\(odd)\n", chunk: 5) }
@@ -51,38 +45,33 @@ final class LabReadSenderTests: XCTestCase {
         XCTAssertEqual(outcome, .ended(line: odd))
     }
 
-    // MARK: Answers
 
-    /// A refusal before any stream reaches the engine whole: its status, body and type.
     func testARefusalCarriesItsStatusBodyAndType() async throws {
         let text = #"{"success":false,"error":"Busy","reason":"unavailable"}"#
         Kit.serve(server) { _ in .init(status: 503, headers: Kit.json, body: Data(text.utf8)) }
         let outcome = try await LabReadSender(attest: Kit.client()).send(Self.body)
         XCTAssertEqual(outcome, .refused(status: 503, body: text, contentType: "application/json"))
-        // Compared as JSON values: the event is built from a dictionary, so its key order varies by run.
+        // Dictionary key order varies by run.
         let event = UploadRunner.event(for: outcome, run: 2, id: "f0")
         XCTAssertEqual(try JSONSerialization.jsonObject(with: Data(event.utf8)) as? NSDictionary,
                        ["type": "sendFailed", "run": 2, "id": "f0", "status": 503, "body": text, "contentType": "application/json"] as NSDictionary)
     }
 
-    /// Only 200 is accepted: another 2xx is the server's failure, never a stream.
     func testOnly200IsAccepted() async throws {
         Kit.serve(server) { _ in .init(status: 202, headers: ["Content-Type": "application/x-ndjson"], body: Data("{\"accepted\":true}\n\(Kit.finalLine)\n".utf8)) }
         let outcome = try await LabReadSender(attest: Kit.client()).send(Self.body)
         guard case .refused(202, _, "application/x-ndjson") = outcome else { return XCTFail("\(outcome)") }
     }
 
-    /// The flags go only when true, as the server's schema takes them.
+    /// Send flags only when true, as the server's schema takes them.
     func testTheBodyCarriesOnlyTrueFlags() throws {
         let flags = LabReadSender.Flags(ownDates: true, undatedPrev: false, refusedRows: true)
         let body = try JSONSerialization.jsonObject(with: LabReadSender.body(pages: [Self.page], unitSystem: "si", flags: flags)) as? [String: Any]
         XCTAssertEqual(Set(body?.keys.map { $0 } ?? []), ["pages", "unitSystem", "ownDates", "refusedRows"])
     }
 
-    // MARK: Deadlines and the lock
 
-    /// The read deadline runs from the headers: five sends whose uploads are slow wait their turn
-    /// for the lock longer than it, and none is cut off.
+    /// The read deadline runs from the headers. Waiting for the App Attest lock must not count.
     func testASendQueuedBehindSlowUploadsIsNotCutOff() async throws {
         Kit.serve(server) { _ in Kit.read(delay: 0.3) }
         let sender = LabReadSender(attest: Kit.client(), readDeadline: .milliseconds(500))
@@ -93,7 +82,6 @@ final class LabReadSenderTests: XCTestCase {
         XCTAssertEqual(outcomes, Array(repeating: .ended(line: Kit.finalLine), count: 5))
     }
 
-    /// A read that never finishes ends at its deadline, once, and its request is cancelled for real.
     func testTheReadDeadlineCancelsTheRequest() async throws {
         let gate = StubHTTP.Gate()
         Kit.serve(server) { _ in Kit.read(gate: gate) }
@@ -103,7 +91,6 @@ final class LabReadSenderTests: XCTestCase {
         gate.open()
     }
 
-    /// A send cancelled while it waits for the App Attest lock never signs and never sends.
     func testASendCancelledWhileWaitingForTheLockNeverSigns() async throws {
         let gate = StubHTTP.Gate()
         Kit.serve(server) { _ in .init(status: 200, headers: ["Content-Type": "application/x-ndjson"], body: Data("\(Kit.finalLine)\n".utf8), gate: gate) }

@@ -30,7 +30,7 @@ describe('BloodTestTimeline cell pins', () => {
   it('ValueCell: the editor open, a refusal kept open, a replaced value closed', async () => {
     const onCorrect = vi.fn().mockResolvedValueOnce('invalid').mockResolvedValueOnce('changed');
     const say = vi.fn();
-    const view = render(<ValueCell metric="ldl" display="si" value={3.2} rowId="r1" status="ok" pinned={false} onCorrect={onCorrect} say={say}/>);
+    const view = render(<ValueCell metric="ldl" display="si" value={3.2} rowId="r1" pinned={false} onCorrect={onCorrect} say={say}/>);
     fireEvent.click(view.getByRole('button'));
     const norm = (h: string) => h.replace(/id="[^"]*"/g, 'id="X"').replace(/aria-describedby="[^"]*"/g, 'aria-describedby="X"');
     expect(norm(view.container.innerHTML)).toMatchSnapshot('editor open');

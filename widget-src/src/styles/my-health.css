@@ -14,12 +14,10 @@
   line-height: 1.15;
   color: var(--color-text);
 }
-/* App Review 1.4.1 (US-73 AC13): one quiet line under the title, the iPhone's footnote. The
-   line is about 29em wide, so on a phone it shrinks to fit the width, at most to 11px (the
-   iPhone's 0.85), and wraps rather than clips below that. */
+/* App Review 1.4.1 (US-73 AC13): the footnote wraps on narrow screens. */
 .mh-education {
   margin: 2px 0 8px;
-  font-size: clamp(11px, calc((100vw - 48px) / 29), 13px);
+  font-size: 13px;
   line-height: 1.35;
   color: var(--color-text-secondary);
 }
@@ -35,7 +33,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 /* Sign in, or the reconnect: quiet teal text on the title's line (My health's on desktop,
    Account's on a phone, and a phone's My health while a reconnect waits), the iPhone's toolbar
@@ -103,8 +101,7 @@
 }
 .mh-person-btn:focus-visible,
 .mh-pill:focus-visible,
-.mh-banner:focus-visible,
-.mh-info-btn:focus-visible,
+.suggestion-card--calm .suggestion-head:focus-visible,
 .mh-head-text-btn:focus-visible,
 .health-tool .hr-library :is(button, summary, a):focus-visible,
 .health-tool .mh-nav-link:focus-visible {
@@ -120,6 +117,18 @@
   gap: 16px;
   min-width: 0;
 }
+.mh-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.mh-export .email-capture { flex: 1 1 360px; min-width: 0; }
+.mh-export .email-capture-row { flex-wrap: wrap; }
+.mh-export .email-capture-row input[type="email"] { flex-basis: 160px; min-height: 44px; box-sizing: border-box; }
+.health-tool .mh-export .hr-library { width: auto; margin: 0; }
+.health-tool .mh-export .hr-library .hr-guide { border-top: 0; }
+
 /* "Your plan is ready." (US-62 AC31): one calm card, its Got it the accent's text button. */
 .mh-ready-title {
   margin: 0 0 6px;
@@ -154,43 +163,22 @@
 /* Three pills of one width under the title, a phone's only; they scroll with the page (US-62 AC17). */
 .mh-pills {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
+  overflow-x: auto;
   gap: 8px;
 }
 .mh-pill {
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 2px; /* the words are centred; the sides only matter when room is short */
   border: 1px solid var(--color-gray-border, #d9dde3);
   border-radius: 22px;
   background: #fff;
   color: var(--color-text);
-  font: inherit;
-  font-size: 14px;
+  font-family: inherit;
+  font-size: clamp(13px, 4vw - 1px, 14px);
   font-weight: 600;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   cursor: pointer;
-}
-/* The urgent banner: white on the urgent red, an outline icon before its words. */
-.mh-banner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 14px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--color-grade-bad-text);
-  color: #fff;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.mh-banner-icon {
-  flex: 0 0 auto;
 }
 .mh-topic {
   display: flex;
@@ -210,21 +198,15 @@
   scroll-margin-top: 12px;
 }
 .mh-topic-head .health-section-title:focus,
-.mh-card:focus,
 .mh-settings-title:focus {
   outline: none;
-}
-.mh-card {
-  scroll-margin: 80px 0;
-}
-.mh-card:focus-visible > .suggestion-card {
-  box-shadow: 0 0 0 2px var(--color-brand-text);
 }
 /* The rows carry their own 8px padding, so the card adds only 4px above and below. !important
    because a phone forces 12px on every .section-card (max-width 768px), which stacked to 20px. */
 .mh-rows-card.section-card {
   padding-top: 4px !important;
   padding-bottom: 4px !important;
+  padding-inline: 16px !important; /* the suggestion cards' 16px, so every card's words start on one edge */
 }
 /* "Upload labs" (US-73 AC14): the accent's quiet text button. */
 .mh-head-text-btn,
@@ -242,7 +224,7 @@
   cursor: pointer;
 }
 
-/* A suggestion card on My health (AC28): one neutral white card; a status is a word and a dot. */
+/* A suggestion card on My health (AC28): one neutral white card. */
 .suggestion-card.suggestion-card--calm,
 .suggestion-card.suggestion-card--calm:hover {
   margin: 0;
@@ -250,76 +232,56 @@
   border: 0;
   border-radius: 12px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-  padding: 16px 18px;
+  padding: 2px 16px;
   transform: none;
   animation: none;
 }
-.suggestion-card--calm .suggestion-header {
+/* A card's title is a disclosure (US-73 AC18): the heading holds the button, which holds the title, "Sources" and the
+   chevron, at least 44px to press. */
+.suggestion-card--calm .suggestion-head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 6px;
-  min-height: 0;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.suggestion-card--calm .suggestion-title,
-.suggestion-card--calm .suggestion-title a,
-.suggestion-card--calm .suggestion-body:hover .suggestion-title {
+.suggestion-card--calm .suggestion-title-text { flex: 1; }
+.suggestion-card--calm .suggestion-title {
   color: var(--color-text);
   font-size: 16px;
   font-weight: 600;
   line-height: 1.35;
-  margin: 0 0 4px;
+  margin: 0;
 }
+.suggestion-card--calm .suggestion-sources,
+.suggestion-card--calm .suggestion-chevron { flex-shrink: 0; font-size: 13px; color: var(--color-text-secondary); }
+.suggestion-card--calm .suggestion-open { padding-bottom: 6px; }
+.suggestion-card--calm .suggestion-open > * + * { margin-top: 10px; }
 .suggestion-card--calm .suggestion-desc {
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   margin: 0;
 }
-.suggestion-card--calm .evidence-toggle {
-  color: var(--color-brand-text);
-}
-.suggestion-card--calm .guideline-tag {
+.suggestion-card--calm .suggestion-link { display: inline-block; font-size: 15px; font-weight: 500; color: var(--color-brand-text); }
+.suggestion-card--calm .evidence-label { margin: 0; font-size: 15px; font-weight: 600; color: var(--color-text); }
+.suggestion-card--calm .guideline-tag > span {
   background: var(--bt-ink-50);
   border-color: transparent;
   color: var(--color-text-secondary);
 }
-.suggestion-card--calm .suggestion-subsection {
-  border: 0;
-  border-top: 1px solid var(--bt-ink-100);
-  border-radius: 0;
-  background: none;
-  padding: 12px 0 0;
-  margin: 12px 0 0;
-}
-.suggestion-card--calm .grouped-subsections > .suggestion-subsection:first-child {
-  border-top: 0;
-  padding-top: 0;
-  margin-top: 0;
-}
-.mh-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-.mh-status::before,
-.mh-row-suggestion.suggestion-attention .mh-row-suggestion-text::before,
-.mh-row-suggestion.suggestion-urgent .mh-row-suggestion-text::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.mh-status--urgent,
-.mh-row-suggestion.suggestion-urgent .mh-row-suggestion-text::before { color: var(--color-grade-bad-text); }
-.mh-status--attention,
-.mh-row-suggestion.suggestion-attention .mh-row-suggestion-text::before { color: var(--color-grade-warn-text); }
+.suggestion-card--calm .suggestion-subsection { border-top: 1px solid var(--bt-ink-100); }
+.suggestion-card--calm > .mh-card:first-child > .suggestion-subsection:first-child { border-top: 0; }
 
 /* Medicines: a plain group under the section's own title (AC20, AC28). */
 .mh-group-label {
@@ -329,89 +291,15 @@
   color: var(--color-text-secondary);
   letter-spacing: 0.01em;
 }
-.mh-topics .medication-cascade .health-section-desc,
-.mh-topics .screening-cascade .health-section-desc {
+.mh-topics .mh-record-row + .health-section-desc {
   font-size: 14px;
   color: var(--color-text-secondary);
   margin: 0 0 12px;
 }
 /* Callouts keep one 16px gap below them. */
-.mh-topics .screening-notice,
-.mh-topics .screening-age-message {
+.mh-sheet .screening-notice,
+.mh-sheet .screening-age-message {
   margin: 0 0 16px;
-}
-/* The quiet fill: a suggestion on its question (AC20). */
-.mh-row-suggestion {
-  border: 0;
-  border-radius: 10px;
-  background: var(--bt-ink-50);
-  margin: 8px 0 16px;
-  padding: 10px 12px;
-}
-.mh-row-suggestion-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.mh-row-suggestion-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.35;
-}
-.mh-row-suggestion-text::before {
-  margin: 0 8px 1px 0;
-}
-.mh-info-btn {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin: -8px -10px -8px 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-.mh-info-btn > span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid var(--color-brand-text);
-  border-radius: 50%;
-  color: var(--color-brand-text);
-  font: 600 12px/1 inherit;
-}
-.mh-row-suggestion-detail {
-  padding: 4px 0 2px;
-  font-size: 14px;
-}
-.mh-row-suggestion-title {
-  margin: 0 0 4px;
-  font-weight: 600;
-}
-/* A new or changed suggestion (US-07 AC3): one soft teal glow on its card or row, whatever
-   its priority; then it fades back to the card's own fill. */
-.suggestion-card.suggestion-card--calm.suggestion-highlight,
-.suggestion-card--calm .suggestion-highlight,
-.mh-row-suggestion.suggestion-highlight {
-  background-color: rgba(0, 163, 139, 0.08);
-  animation: highlight-fade-in 0.5s ease backwards;
-}
-.suggestion-card.suggestion-card--calm.suggestion-fade-out { background-color: #fff; }
-.suggestion-card--calm .suggestion-fade-out { background-color: transparent; }
-.mh-row-suggestion.suggestion-fade-out { background-color: var(--bt-ink-50); }
-.suggestion-card.suggestion-card--calm.suggestion-fade-out,
-.suggestion-card--calm .suggestion-fade-out,
-.mh-row-suggestion.suggestion-fade-out {
-  animation: mh-glow-out 0.5s ease !important;
-}
-@keyframes mh-glow-out {
-  from { background-color: rgba(0, 163, 139, 0.08); }
 }
 
 /* "All results as a table": the list's last row, left-aligned (AC22). */
@@ -431,13 +319,13 @@
   border-top: 1px solid var(--bt-ink-100);
   padding: 8px 0;
 }
-/* Add another supplement, the same row (Brad 2026-11-09); the card's section pads below it,
+/* The supplement add control, the same row (Brad 2026-11-09); the card's section pads below it,
    and with no list above it, no line. */
 .supplement-add.mh-add-test {
   margin-top: 0;
   padding-bottom: 0;
 }
-.supplement-add.mh-add-test:first-child {
+.supplement-add.mh-add-test:not(.supplement-row ~ *, .mh-record-row ~ *) {
   border-top: 0;
 }
 /* 16px or iOS zooms the page on focus, and the zoom moved the list under the finger (US-62 AC30e);
@@ -498,3 +386,100 @@
   color: #fff;
 }
 
+
+.health-tool .mh-sheet {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 24px));
+  max-height: 88dvh;
+  margin: auto;
+  --sheet-pad: clamp(14px, 4vw, 24px);
+  padding: 0 var(--sheet-pad) var(--sheet-pad);
+  border: 0;
+  border-radius: 18px;
+  color: inherit;
+  background: white;
+  /* The settings header and the guide's Back both stick to this scroll container. */
+  scroll-padding-top: calc(var(--sheet-pad) + 48px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.mh-sheet::backdrop { background: rgb(0 0 0 / 38%); }
+.mh-sheet > .hr-library > .md-back { text-align: start; }
+.mh-sheet .mh-settings-head,
+.mh-sheet > .hr-library > .md-back {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--sheet-pad));
+  margin-inline: calc(-1 * var(--sheet-pad));
+  padding-inline: var(--sheet-pad);
+  padding-top: var(--sheet-pad);
+}
+.mh-sheet .mh-settings-head {
+  align-items: baseline;
+  gap: 10px;
+}
+.mh-sheet h3 { margin: 0; font-size: 20px; line-height: 1.25; }
+.mh-sheet .health-field { display: block; margin: 14px 0; }
+.mh-sheet :is(select, input) { display: block; width: 100%; min-width: 0; font-size: 16px; }
+.mh-sheet .section-card { padding: 0 !important; margin: 0; box-shadow: none; }
+.mh-sheet .health-section { padding-bottom: 0; }
+.mh-sections .md-back, .health-tool .mh-record-row { min-height: 44px; }
+.health-tool .mh-record-row,
+.health-tool .mh-question-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.mh-record-row + .mh-record-row { border-top: 1px solid var(--bt-ink-100); }
+/* As the iPhone's rows: what the record holds is quiet; only "Add" takes the accent, and never breaks. */
+.mh-record-row > .mh-record-value { max-width: 48%; text-align: right; color: var(--color-text-secondary); }
+.mh-record-row > .mh-record-add { flex-shrink: 0; white-space: nowrap; color: var(--color-brand-text); }
+.mh-record-row .md-row-meta { display: block; margin-top: 3px; font-size: 13px; line-height: 1.35; }
+.mh-record-row .mh-record-summary { display: block; margin-top: 3px; font-size: 14px; color: var(--color-text-secondary); }
+/* The rows card pads only 4px; the medicines' label takes its own room above. */
+.mh-rows-card > .mh-group-label { margin: 0; padding-top: 10px; }
+.mh-rows-card > .md-row-meta { display: block; margin: 4px 0 10px; }
+/* A section's footnote under its card, as the iPhone's section footer. */
+.mh-card-foot { margin: -4px 4px 0; font-size: 13px; line-height: 1.4; color: var(--color-text-secondary); }
+/* An empty foot (no storage card) holds no gap; the storefront theme's div:empty rule does the same. */
+.mh-foot-storage:empty { display: none; }
+/* The sheet: its title takes the focus quietly; Done or Cancel never breaks and sits on the title's line. */
+.mh-sheet h3:focus { outline: none; }
+.mh-sheet .md-back { flex-shrink: 0; white-space: nowrap; overflow-wrap: normal; }
+.mh-sheet section h4 { margin: 20px 0 6px; font-size: 15px; }
+.mh-sheet section p { margin: 0 0 8px; font-size: 15px; line-height: 1.45; color: var(--color-text-secondary); }
+.mh-sheet .suggestion-card--calm { box-shadow: none; padding: 0; }
+.mh-sheet > div > .md-row-meta { display: block; margin: 6px 0 0; }
+/* The medicine sheet's Save: one full-width teal button under the fields. */
+.mh-sheet > .mh-ready-btn,
+.mh-sheet > .mh-ready-btn:hover { display: block; width: 100%; margin-top: 8px; border-radius: 10px; background: var(--color-brand-text); color: #fff; }
+.mh-sheet > .mh-ready-btn:disabled { opacity: 0.45; cursor: default; }
+.health-tool .mh-question-row { min-height: 48px; padding: 0; white-space: normal; }
+/* A supplement's start day under its row, clear of the Add row's line. */
+.supplement-row + .md-row-meta { display: block; margin: -2px 0 10px; }
+/* The supplements list on the cards' one edge, with no extra band under its Add row. */
+.mh-topic[data-topic="supplements"] > .section-card { padding-inline: 16px !important; padding-bottom: 4px !important; }
+.mh-topic[data-topic="supplements"] > .section-card > .health-section { padding-bottom: 0; }
+
+.mh-chevron::after { content: "›"; }
+.mh-chevron {
+  flex: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--color-text-secondary);
+}
+.mh-topic .mh-taken-title { font-size: 15px; margin: 0; }

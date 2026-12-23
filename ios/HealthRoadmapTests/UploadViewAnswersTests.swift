@@ -2,15 +2,8 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC59: uploadViewJson's answer, read by the generated reader (`HealthEngine.readUploadViewJson`,
-/// from the door's declared type) in place of a hand-written decoder. The answers are the engine's own,
-/// captured in every phase from synthetic files (ios/engine/__fixtures__/upload-view-answers.json, made by
-/// upload-view-answers.test.ts and copied here by ios/scripts/build-engine.mjs). A newer engine's extra
-/// field is ignored, an older engine's missing optional field reads as nil, and a section kind this build
-/// does not list reads as unknown.
 final class UploadViewAnswersTests: XCTestCase {
     private typealias Object = [String: Any]
-    /// SHA-256 of the table file's bytes; upload-view-answers.test.ts checks the same pin in CI.
     static let tableSHA256 = "c8f11407dce34aba4a5138e42f172128d557eb0e281bd053b8b194c802d55ed5"
     private let phases = ["choosing", "consent", "open", "saving", "saveFailed", "done", "failed"]
 
@@ -40,7 +33,6 @@ final class UploadViewAnswersTests: XCTestCase {
             XCTAssertEqual(UploadView.decoded(try text(try XCTUnwrap(answers[phase]))), view, phase)
         }
         let open = try read(try XCTUnwrap(answers["open"]))
-        // The web-only section is read as unknown, and draws nothing; every other kind is listed.
         XCTAssertEqual(open.identifiedSections.map(\.id), ["undated:undated", "other:undatedPrevious:1", "unsure", "failed", "notSaved"])
         XCTAssertEqual(open.sections[1], .unknown("undatedPrevious"))
         guard case .undated(let fileId, _, _, _, let choose, let chosen) = open.sections[0] else { return XCTFail("\(open.sections)") }
@@ -68,7 +60,6 @@ final class UploadViewAnswersTests: XCTestCase {
         XCTAssertNotEqual(section.id(at: 1), UploadViewSection.unknown("another").id(at: 1))
     }
 
-    /// A newer engine may add a field anywhere: this build reads the same view.
     func testAFieldThisBuildDoesNotKnowIsIgnored() throws {
         var open = try XCTUnwrap(try answers()["open"])
         let before = try read(open)
@@ -88,7 +79,6 @@ final class UploadViewAnswersTests: XCTestCase {
         XCTAssertEqual(try read(open), before)
     }
 
-    /// An older engine may leave out any optional field: it reads as nil, and the page still draws.
     func testAnOlderEngineLeavingOutOptionalFieldsReadsAsNil() throws {
         var open = try XCTUnwrap(try answers()["open"])
         for key in ["progress", "sure", "documents", "stop", "done", "alreadySaved", "phase", "refused", "closeEnabled", "doneLabel",
@@ -124,7 +114,6 @@ final class UploadViewAnswersTests: XCTestCase {
         XCTAssertNil(row.copy)
     }
 
-    /// A required field missing does not read: the page draws the doors' own words instead, as before.
     func testAViewMissingARequiredFieldDrawsTheDoorsWords() throws {
         var open = try XCTUnwrap(try answers()["open"])
         let words = try XCTUnwrap(open["engineError"] as? String)

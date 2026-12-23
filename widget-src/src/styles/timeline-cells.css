@@ -23,7 +23,7 @@
   background: transparent;
   color: var(--bt-ink-500);
   font-family: inherit;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0;
   line-height: 1.2;
@@ -47,7 +47,7 @@
   outline-color: #fff;
 }
 .bt-ref-label {
-  font-size: 9px;
+  font-size: 13px;
   color: var(--bt-ink-400);
   margin-top: 3px;
   line-height: 1.2;
@@ -81,7 +81,8 @@
 }
 
 /* Clickable saved-value cell: click → in-place correction form. */
-.bt-cell-clickable {
+.bt-cell-clickable,
+.bt-cell-movable {
   /* Reset default <button> top/right/bottom borders. `border-left` is left
      untouched so the 1px left divider inherited from .bt-cell-value stays —
      otherwise clickable cells render 1px narrower than non-clickable ones
@@ -95,6 +96,8 @@
   color: inherit;
   text-align: inherit;
   cursor: pointer;
+}
+.bt-cell-clickable {
   transition: background-color 0.12s ease;
 }
 .bt-cell-clickable:hover {
@@ -112,7 +115,7 @@
 }
 .bt-cell-date .bt-date-day,
 .bt-cell-draft-date .bt-date-day {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--bt-ink-500);
   line-height: 1.2;
@@ -122,7 +125,7 @@
 }
 .bt-cell-date .bt-date-year,
 .bt-cell-draft-date .bt-date-year {
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--bt-ink-400);
   margin-top: 1px;
@@ -165,17 +168,7 @@
 /* US-04 AC5: a saved blood test's date header is a button that picks the day
    to move the test to. Reset like .bt-cell-clickable, so it keeps the 1px
    left divider and the column widths stay aligned. */
-.bt-cell-movable {
-  border-top: 0;
-  border-right: 0;
-  border-bottom: 0;
-  background: transparent;
-  font: inherit;
-  color: inherit;
-  text-align: inherit;
-  position: relative;
-  cursor: pointer;
-}
+.bt-cell-movable { position: relative; }
 .bt-cell-movable.bt-cell-pinned { background: var(--bt-ink-50); }
 .bt-cell-movable:hover:not(:disabled) { background: var(--bt-ink-100); }
 .bt-cell-movable:disabled { cursor: default; opacity: 0.5; }
@@ -192,11 +185,11 @@
 .bt-move-clash { border: 0; margin: 8px 0 0; padding: 0; min-width: 0; }
 .bt-move-clash legend { padding: 0; }
 .bt-move-clash label { display: block; }
-.bt-move-status { margin: 8px 0 0; font-size: 12.5px; }
+.bt-move-status { margin: 8px 0 0; font-size: 13px; }
 /* The draft column's first line (US-03): "New", so it never reads as a
    second copy of a saved column's date. */
 .bt-cell-draft-date .bt-draft-label {
-  font-size: 8.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.5px;
   text-transform: uppercase;
@@ -211,14 +204,7 @@
   line-height: 1.1;
 }
 
-.bt-status-tick {
-  width: 14px;
-  height: 2.5px;
-  border-radius: 2px;
-  background: transparent;
-  opacity: 0.85;
-}
-/* Min-height slot so swapping a tick for an error message doesn't shift the
+/* Min-height slot so showing an error message doesn't shift the
    input above. Min (not fixed) so a wrapped error message can extend down. */
 .bt-cell-foot {
   min-height: var(--bt-foot-h);
@@ -229,10 +215,6 @@
 }
 /* Both blood pressure halves wrong: each error on its own line (US-13 AC10). */
 .bt-vitals-bp-inputs + .bt-cell-foot { flex-direction: column; }
-.bt-status-tick.bt-status-ok    { background: var(--bt-ok); }
-.bt-status-tick.bt-status-warn  { background: var(--bt-warn); }
-.bt-status-tick.bt-status-bad   { background: var(--bt-bad); }
-.bt-status-tick.bt-status-none  { background: transparent; }
 
 .bt-cell-input {
   border-left: 2px solid var(--color-brand);
@@ -303,10 +285,8 @@
   border-bottom: 1.5px solid var(--bt-bad);
 }
 .bt-input-error-text {
-  /* 9px was unreadable — users mistook validation rejections for "save didn't
-     work". Bump to 11px and let it wrap so the unit-bearing message
-     (e.g. "Max 22.6 mmol/L") stays visible inside the 14px cell foot. */
-  font-size: 11px;
+  /* Let the unit-bearing message wrap inside a narrow cell. */
+  font-size: 13px;
   line-height: 1.1;
   color: var(--bt-bad);
   font-weight: 600;
@@ -342,7 +322,7 @@
 .bt-cell-printed,
 .bt-cell-question {
   display: block;
-  font-size: 0.7em;
+  font-size: 13px;
   text-align: center;
   color: var(--bt-ink-700);
   overflow-wrap: anywhere;

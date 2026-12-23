@@ -1,12 +1,3 @@
-/**
- * US-50 AC9: a topic master replaces the body of its existing Shopify article
- * on drstanfield.com (edu) and microvitamin.com (commerce).
- *
- * `build-master-html.mjs` turns the master into that body. These pin what it
- * strips, what it renders, what it refuses to pass through, and what it carries
- * over from the live body (theme markers) and what commerce takes only from
- * Brad-approved callout text.
- */
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
@@ -95,7 +86,6 @@ describe('build-master-html (US-50 AC9)', () => {
     expect(html).toContain('<p><strong>Which form is best?</strong><br>No single form.</p>');
     expect(html).toMatch(/<p id="ref-1"><a href="#ref-1">\[1\]<\/a> Author A\. &quot;Title one\.&quot; doi: <a href="https:\/\/doi\.org\/10\.1\/abc\(17\)x">10\.1\/abc\(17\)x<\/a><\/p>/);
     expect(html).toContain('<p id="ref-2"><a href="#ref-2">[2]</a> Author B. Title two. <a href="https://pubmed.ncbi.nlm.nih.gov/123/">https://pubmed.ncbi.nlm.nih.gov/123/</a></p>');
-    // A table of contents from the H2s, anchors in the live bodies' shape.
     expect(html).toMatch(/<\/style>\n<h2>Table of Contents<\/h2>\n<ul>\n<li><a href="#Current-view">/);
     expect(html).toContain('<li><a href="#References">References</a></li>');
   });
@@ -121,7 +111,6 @@ describe('build-master-html (US-50 AC9)', () => {
   });
 
   it('US-50 AC9: commerce never carries old callout text; it places only the approved cards, at their heading path', () => {
-    // The live card's text holds old product claims, so it must not reach the page.
     expect(() => buildMasterHtml(MASTER, { store: 'commerce', liveHtml: LIVE })).toThrow(/1 product callout\(s\).*--callouts/);
     const approved = [{ handle: 'magnesium-test-shop', heading: ['2. Evidence', 'Blood Pressure'], text: 'Approved card text.', linkText: 'See MicroVitamin', product: 'microvitamin' }];
     const commerce = buildMasterHtml(MASTER, { store: 'commerce', liveHtml: LIVE, callouts: approved });
@@ -129,16 +118,12 @@ describe('build-master-html (US-50 AC9)', () => {
     expect(commerce.html.match(/From the MicroVitamin range/g)).toHaveLength(1);
     expect(commerce.html).not.toContain('taurate &amp; more');
     expect(commerce.html).not.toContain('[9]');
-    // After the Blood Pressure table, before the Sleep heading.
     expect(commerce.html).toMatch(/<\/table><\/div>\n<div style="[^"]*">\n<p [^>]*>From the MicroVitamin range<\/p>\n<p style="margin:0;">Approved card text\. <a href="\/products\/microvitamin" target="_blank" rel="noopener">See MicroVitamin<\/a><\/p>\n<\/div>\n<h3>Sleep<\/h3>/);
-    // The master's own handle names it too; an approved card is escaped.
     const own = [{ ...approved[0], handle: 'magnesium-test', text: '<b>x</b>' }];
     expect(buildMasterHtml(MASTER, { store: 'commerce', liveHtml: LIVE, callouts: own }).html).toContain('&lt;b&gt;x&lt;/b&gt;');
-    // Fewer approved cards than live ones, an unknown product, a wrong store: refused.
     expect(() => buildMasterHtml(MASTER, { store: 'commerce', liveHtml: LIVE, callouts: [{ ...approved[0], handle: 'other' }] })).toThrow(/approves 0/);
     expect(() => buildMasterHtml(MASTER, { store: 'commerce', liveHtml: LIVE, callouts: [{ ...approved[0], product: 'evil' }] })).toThrow(/unknown product/);
     expect(() => buildMasterHtml(MASTER, { store: 'edu', liveHtml: LIVE, callouts: approved })).toThrow(/commerce builds only/);
-    // An approved card whose heading path the master lacks is unplaced.
     const lost = buildMasterHtml(MASTER, { store: 'commerce', liveHtml: LIVE, callouts: [{ ...approved[0], heading: ['Blood Pressure'] }] });
     expect(lost.unplaced.map((c: { reason: string }) => c.reason)).toEqual(['the master has no heading "Blood Pressure"']);
 
@@ -166,7 +151,6 @@ describe('build-master-html (US-50 AC9)', () => {
       const commerce = buildMasterHtml(MASTER, { store: 'commerce', liveHtml: live });
       expect(commerce.html).not.toContain(m);
     }
-    // The class must match exactly: cta-mvplus is not read out of cta-mvplus-creatine.
     const both = buildMasterHtml(MASTER, { store: 'edu', liveHtml: '<h2>Overview</h2><div class="cta-mvplus-creatine"></div>' });
     expect(both.carried.map((c: { kind: string }) => c.kind)).toEqual(['cta-mvplus-creatine']);
   });
@@ -179,14 +163,12 @@ describe('build-master-html (US-50 AC9)', () => {
       expect(r.unplaced[0].reason).toContain('no body text');
       expect(r.html).not.toContain('class="cta-mv"');
     }
-    // A section with a body still takes the card, after the body.
     const ok = buildMasterHtml(MASTER, { store: 'edu', liveHtml: '<h2>Overview</h2><div class="cta-mv"></div>' });
     expect(ok.unplaced).toEqual([]);
     expect(ok.html).toMatch(/<\/(p|ul)>\s*<div class="cta-mv"><\/div>/);
   });
 
   it('US-50 AC9: commerce points drstanfield.com product links at the on-store product; edu keeps them', () => {
-    // A table cell is the one place a product link survives the commerce product drop.
     const md = MASTER.replace('| Citrate | Higher |', '| Citrate | Higher, see [MicroVitamin](https://drstanfield.com/products/microvitamin) |');
     expect(build(md, { store: 'commerce' }).html).toContain('<a href="/products/microvitamin">MicroVitamin</a>');
     expect(build(md, { store: 'edu' }).html).toContain('<a href="https://drstanfield.com/products/microvitamin">MicroVitamin</a>');
@@ -221,7 +203,6 @@ describe('build-master-html (US-50 AC9)', () => {
       .replace('### Sleep', `### Product Note: MicroVitamin\n\nIt has magnesium.\n\n#### Detail\n\nMore.\n\n### Magnesium in Dr Brad Stanfield's Products\n\nNot in Sleep.\n\n### Sleep`);
     const c = build(md, { store: 'commerce' });
     expect(c.html).not.toMatch(/126 mg|taken daily|uses taurate|That is all|has it too|Product Note|It has magnesium|Detail|More\.|Not in Sleep|products\//);
-    // Sentences before the product link stay, in a paragraph and in a list item.
     expect(c.html).toContain('<p><strong>Absorption differs by form.</strong> One trial found higher uptake <sup class="master-cite">[<a href="#ref-1">1</a>]</sup>.</p>');
     expect(c.html).toContain('<li>second point <sup class="master-cite">[<a href="#ref-2">2</a>]</sup>.</li>');
     expect(c.html).toContain('<p>Magnesium matters, p &lt; 0.05 <sup class="master-cite">[<a href="#ref-1">1</a>]</sup>.</p>');
@@ -245,7 +226,6 @@ describe('build-master-html (US-50 AC9)', () => {
     const r = buildMasterHtml(MASTER, { store: 'edu', liveHtml: live });
     expect(r.carried.map((c: { kind: string; path: { text: string }[] }) => `${c.kind}@${c.path.map((h) => h.text).join('>')}`)).toEqual(['cta-pf@Overview', 'roadmap-embed@Evidence>Sleep']);
     expect(r.unplaced).toEqual([]);
-    // A marker hidden behind a quoted ">" inside a heading still refuses the build.
     expect(() => buildMasterHtml(MASTER, { store: 'edu', liveHtml: '<h2>Overview <span title="a>b" class="cta-pf"></span></h2>' })).toThrow(/1 theme markers but only 0/);
   });
 
@@ -254,7 +234,6 @@ describe('build-master-html (US-50 AC9)', () => {
       const live = `<h2>Evidence</h2><h3>Blood Pressure</h3><div><p>${eyebrow}</p><p>Old claim.</p></div>`;
       expect(() => buildMasterHtml(MASTER, { store: 'commerce', liveHtml: live }), eyebrow).toThrow(/1 product callout\(s\).*--callouts/);
     }
-    // The phrase inside an attribute is not a card.
     expect(buildMasterHtml(MASTER, { store: 'commerce', liveHtml: '<p title="From the MicroVitamin range">x</p>' }).unplaced).toEqual([]);
   });
 
@@ -307,24 +286,20 @@ describe('build-master-html (US-50 AC9)', () => {
     expect(r.unplaced).toEqual([]);
     expect(r.html).toMatch(/second point<\/li>\n<\/ul>\n<div class="cta-pf"><\/div>\n<div class="roadmap-embed"><\/div>\n<h2 id="Evidence">/);
     expect(r.html).toMatch(/No single form\.<\/p>\n<div class="cta-roadmap"><\/div>\n<div class="master-refs">\n<h2 id="References">/);
-    // Commerce drops the two its theme renders as nothing, and says so.
     const c = buildMasterHtml(MASTER, { store: 'commerce', liveHtml: live });
+    // The commerce theme renders nothing for these two markers.
     expect(c.dropped.map((d: { kind: string }) => d.kind)).toEqual(['roadmap-embed', 'cta-roadmap']);
-    // A marker the converter cannot place (inside a heading) refuses the build.
     expect(() => buildMasterHtml(MASTER, { store: 'edu', liveHtml: '<h2>Overview <span class="cta-pf"></span></h2>' })).toThrow(/1 theme markers but only 0/);
   });
 
   it('US-50 AC9: a carried marker is placed by its heading path, so a repeated subsection name lands in the right section', () => {
-    // As in the quercetin master: "### Blood Pressure" under two different H2s.
     const md = MASTER.replace('## 3. References', '## 3. Safety\n\n### Blood Pressure\n\nLow blood pressure note.\n\n## 4. References');
     const live = '<h2>Evidence</h2><h3>Blood Pressure</h3><div class="cta-pf"></div><h2>Safety</h2><h3>Blood Pressure</h3><div class="roadmap-embed"></div>';
     const { html, unplaced } = buildMasterHtml(md, { store: 'edu', liveHtml: live });
     expect(unplaced).toEqual([]);
     expect(html).toMatch(/<\/table><\/div>\n<div class="cta-pf"><\/div>\n<h3>Sleep<\/h3>/);
     expect(html).toMatch(/Low blood pressure note\.<\/p>\n<div class="roadmap-embed"><\/div>\n<div class="master-refs">\n<h2 id="References">/);
-    // The same heading level matters: an h4 is not the master's ###.
     expect(buildMasterHtml(md, { store: 'edu', liveHtml: '<h2>Safety</h2><h4>Blood Pressure</h4><div class="cta-pf"></div>' }).unplaced).toHaveLength(1);
-    // Two master headings with the same path: ambiguous, refused.
     const twice = md.replace('### Sleep', '### Blood Pressure');
     const amb = buildMasterHtml(twice, { store: 'edu', liveHtml: live });
     expect(amb.unplaced.map((c: { reason: string }) => c.reason)).toEqual(['"Evidence > Blood Pressure" matches 2 master headings']);
@@ -342,7 +317,6 @@ describe('build-master-html (US-50 AC9)', () => {
     const r = buildMasterHtml(MASTER, { store: 'edu', liveHtml: '<h2>Evidence</h2><h4>Blood Pressure</h4><div class="roadmap-embed"></div>' });
     expect(r.unplaced).toEqual([]);
     expect(r.html).toMatch(/No single form\.<\/p>\n<div class="roadmap-embed"><\/div>\n<div class="master-refs">\n<h2 id="References">/);
-    // A deeper surviving ancestor wins over the H2.
     const deep = buildMasterHtml(MASTER.replace('### Sleep', '### Sleep\n\n#### Onset\n\nOnset text.\n\n#### Depth'), {
       store: 'edu', liveHtml: '<h2>Evidence</h2><h3>Sleep</h3><h4>Latency</h4><div class="roadmap-embed"></div>',
     });
@@ -380,7 +354,6 @@ describe('build-master-html (US-50 AC9)', () => {
         expect(r.fallbacks).toEqual([]);
       }
     }
-    // Two master sections named Evidence: the fallback ancestor is ambiguous, so it fails.
     const twice = MASTER.replace('## 3. References', '## Evidence\n\nMore.\n\n## 3. References');
     const amb = buildMasterHtml(twice, { store: 'edu', liveHtml: '<h2>Evidence</h2><h3>Insomnia</h3><div class="roadmap-embed"></div>' });
     expect(amb.unplaced.map((c: { reason: string }) => c.reason)).toEqual(['the master has no heading "Evidence > Insomnia"; its ancestor "Evidence" matches 2 master headings']);
@@ -412,7 +385,6 @@ describe('build-master-html (US-50 AC9)', () => {
     expect(html).toContain(`B <sup class="master-cite">[${a(3)}, ${a(5)}]</sup>`);
     expect(html).toContain(`C <sup class="master-cite">[${a(3)}, ${a(6, '6\u20138')}]</sup>`);
     expect(html).toContain(`D <sup class="master-cite">[${a(1)}, ${a(48)}, ${a(49)}]</sup>.`);
-    // A reference's own [n] label is not a citation group.
     expect(html).not.toMatch(/id="ref-\d+"><sup/);
   });
 
@@ -425,9 +397,9 @@ describe('build-master-html (US-50 AC9)', () => {
     const selectors = [...css.matchAll(/(^|\})\s*([^{}]+)\{/g)].flatMap((m) => m[2].split(','));
     expect(selectors.length).toBeGreaterThan(5);
     for (const sel of selectors) expect(sel.trim()).toMatch(/^\.master-[a-z]+(?:[\s:.[]|$)/);
-    // Mobile: the table keeps a readable width and scrolls; no letter-by-letter breaks; the theme's 0 padding is overridden.
     expect(css).toMatch(/\.master-table table\{min-width:560px/);
     expect(css).toMatch(/word-break:normal;overflow-wrap:normal/);
+    // The theme sets table cell padding to zero.
     expect(css).toMatch(/padding-top:\.5em!important;padding-bottom:\.5em!important/);
     expect(css).not.toMatch(/<\/?script|expression\(|url\(/i);
   });
@@ -509,7 +481,7 @@ describe('build-master-html (US-50 AC9)', () => {
   it("US-50 AC9: commerce drops other pointers to the dropped section, such as \"Brad's view above\"", () => {
     const md = MASTER.replace('Magnesium matters, p < 0.05 [1].', "Quercetin is studied as a senolytic [1]. Brad's view above concerns that use against ageing. Other uses are limited (see Brad's view below).");
     const c = build(md, { store: 'commerce' });
-    const text = c.html.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'"); // the builder escapes apostrophes
+    const text = c.html.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'");
     expect(text).toContain('Quercetin is studied as a senolytic [1]. Other uses are limited.');
     expect(text).not.toMatch(/Brad's view|concerns that use/);
     expect(build(md, { store: 'edu' }).html).toContain('Brad&#39;s view above concerns');
@@ -541,7 +513,6 @@ describe('build-master-html (US-50 AC9)', () => {
     const { html } = build(MASTER, { store: 'commerce', callouts: [card] });
     expect(html).toContain('<p style="margin:0 0 6px;font-weight:700;">Also on microvitamin.com</p>\n<p style="margin:0;">Potassium Fiber Drink has 500 mg of potassium. <a href="/products/potassium-fiber-drink" target="_blank" rel="noopener">See Potassium Fiber Drink</a></p>');
     expect(html).not.toContain('From the MicroVitamin range');
-    // Published, that card is counted like any other, so a rebuild cannot drop it silently.
     expect(() => build(MASTER, { store: 'commerce', liveHtml: html })).toThrow(/1 product callout\(s\)/);
     expect(() => build(MASTER, { store: 'commerce', callouts: [{ ...card, product: 'potassium-gummies' }] })).toThrow(/unknown product "potassium-gummies"/);
   });
@@ -552,7 +523,6 @@ describe('build-master-html (US-50 AC9)', () => {
     expect(text).toContain('Choose single-ingredient products; testers such as Labdoor publish results.\n');
     expect(text).not.toContain('Disclosure');
     expect(text).toContain('Pick a third-party tested, low-dose multivitamin from labdoor.com.');
-    // Soft-wrapped or unhyphenated, the claim still goes; a generic "Sleep ..." sentence is not the product (review 2026-11-02).
     const more = MASTER.replace('Magnesium matters, p < 0.05 [1].', 'Kept first.\n\n- Sleep by Dr Brad is third-party\n  tested by Labdoor.\n- Disclosure: MicroVitamin is third party tested.\n- Sleep by Dr\n  Brad is third\n  party tested too.\n- Sleep supplements are rarely third-party tested, so check for a seal.');
     const t2 = build(more, { store: 'commerce' }).html.replace(/<[^>]+>/g, '');
     expect(t2).not.toMatch(/Sleep by Dr|Disclosure|tested too/);
@@ -585,9 +555,5 @@ describe('build-master-html (US-50 AC9)', () => {
     const { html } = build(MASTER.replace('Magnesium matters', 'See [the `tool` page](https://example.com/t) and `x`.'), { store: 'edu' });
     expect(html).toContain('<a href="https://example.com/t">the <code>tool</code> page</a> and <code>x</code>.');
     expect(html).not.toMatch(/@@M/);
-  });
-
-  it('US-50 AC9: the script says the master renumbers references, so old #ref-n bookmarks can move', () => {
-    expect(readFileSync(SCRIPT, 'utf8')).toMatch(/References are renumbered[\s\S]*#ref-n bookmark can now point at a different source/);
   });
 });

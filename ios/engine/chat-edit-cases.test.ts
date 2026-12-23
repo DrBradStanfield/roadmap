@@ -1,4 +1,5 @@
 // US-67 AC7. Regenerate with vitest -u and check each change before updating the Swift pin.
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -50,7 +51,7 @@ it('US-67 AC7 keeps the profile values and refusals in order', async () => {
 });
 
 it('US-67 AC7 matches the Swift replay pin', () => {
-  const swift = readFileSync(join(__dirname, '../HealthRoadmapTests/ChatEditTableTests.swift'), 'utf8');
+  const swift = readCode(join(__dirname, '../HealthRoadmapTests/ChatEditTableTests.swift'));
   const pin = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
   expect(createHash('sha256').update(readFileSync(table)).digest('hex')).toBe(pin);
 });

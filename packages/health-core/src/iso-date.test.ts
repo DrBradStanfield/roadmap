@@ -3,7 +3,7 @@
  * their own copy of the same pattern; the tools now import it, and useMatrixDraft's kept day reads
  * isCalendarDay (measurement-history.ts), which tests ISO_DATE first.
  */
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ISO_DATE } from './validation';
@@ -20,7 +20,7 @@ describe('A3-7: one date-shape check', () => {
   });
 
   it('each former copy is gone, and the tools read ISO_DATE', () => {
-    const code = (file: string) => readFileSync(join(__dirname, '../../..', file), 'utf8');
+    const code = (file: string) => readCode(join(__dirname, '../../..', file));
     for (const file of READERS) expect(code(file), file).toMatch(/\bISO_DATE\.test\(/);
     for (const file of FORMER_COPIES) expect(code(file), file).not.toContain('/^\\d{4}-\\d{2}-\\d{2}$/');
   });

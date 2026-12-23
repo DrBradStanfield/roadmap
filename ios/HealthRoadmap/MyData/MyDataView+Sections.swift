@@ -1,17 +1,10 @@
 import SwiftUI
 
-/// My health's topic sections: headings, plan cards and each topic's rows. Split out of MyDataView.swift.
 extension MyDataView {
-    /// A topic's heading, a row in the list's own flow, so the pills can scroll to it; any
-    /// controls at its trailing end (Blood tests: lab upload and Sync, round 7). At the largest
-    /// sizes a one-word title shrinks to one line and any controls go under it, so no word
-    /// breaks ("Supplem-ents", TextSizeLayoutTests, US-25 AC26).
-    /// Tour tip 3 (US-57 AC7) rides on Blood tests' heading; its action, the lab upload, is the tour's (`tourList`).
-    /// "Upload labs" sits on the topics `uploadLabsEvent` names (US-73 AC14) and opens the lab upload.
-    private func heading(_ topic: HealthTopic) -> some View {
-        TopicHeading(topic.title, anchor: topic.anchor, tourTip: topic == .bloodTests) {
+    private func heading(_ topic: HealthTopic, _ page: HealthPage) -> some View {
+        TopicHeading(page.title(topic), anchor: topic.anchor, tourTip: topic == .bloodTests) {
             if let event = topic.uploadLabsEvent {
-                Button("Upload labs") {
+                Button(uploadLabsLabel) {
                     analytics?.event(event)
                     send(.show(.sheet(.labs)))
                 }
@@ -20,39 +13,34 @@ extension MyDataView {
         }
     }
 
-    /// One topic as every section draws it: its heading, its rows, its cards (with `footer` under
-    /// them), then anything after (a section's medicines), its question cards where `HealthPage.Questions` puts them.
     @ViewBuilder
-    func topicSection(_ topic: HealthTopic, _ page: HealthPage, footer: String? = nil,
+    func topicSection(_ topic: HealthTopic, _ page: HealthPage, cardsHeading: String? = nil,
                               @ViewBuilder rows: () -> some View = { EmptyView() },
                               @ViewBuilder after: () -> some View = { EmptyView() }) -> some View {
         let questions = page.questions[topic] ?? HealthPage.Questions()
         let cards = page[topic].cards
+        let above = Array(cards.prefix(questions.cardsAbove))
         let below = Array(cards.dropFirst(questions.cardsAbove))
-        heading(topic)
+        heading(topic, page)
         rows()
         questionCards(questions.underRows, topic)
-        cardSection(Array(cards.prefix(questions.cardsAbove)), page: page, footer: below.isEmpty ? footer : nil)
+        cardSection(above, page: page, heading: cardsHeading)
         questionCards(questions.amongCards, topic)
-        cardSection(below, page: page, footer: footer)
+        cardSection(below, page: page, heading: above.isEmpty ? cardsHeading : nil)
         after()
         questionCards(questions.last, topic)
     }
 
-    /// Sleep or Fitness: the Apple Health cards between the topic's heading and its cards. The
-    /// section reads Health itself, so a live refresh never rebuilds this list (/simplify, efficiency).
     func liveTopic(_ topic: HealthTopic, _ page: HealthPage, bands: [LiveMetric: Vo2MaxBands] = [:]) -> some View {
         LiveCardsSection(metrics: topic.liveMetrics, bands: bands, keepsReconnect: topic == .fitness, hasCards: !page[topic].isEmpty) {
             liveDetail = $0
         } header: {
-            heading(topic)
+            heading(topic, page)
         } footer: {
             cardSection(page[topic].cards, page: page)
         }
     }
 
-    /// Why there is no plan yet, when there is none: health-core's PlanError needs sex and
-    /// height, set in Settings; any other failure in the engine's words.
     @ViewBuilder
     var planNotice: some View {
         switch store.plan {
@@ -72,42 +60,47 @@ extension MyDataView {
         }
     }
 
-    /// Plan cards in the plan's own card style. A card on screen is the plan shown, which the
-    /// review prompt waits for (US-25 AC10); the first Weight & diabetes card carries tour tip 2.
-    /// The missing-waist card has a row under it to the measuring steps.
     @ViewBuilder
-    private func cardSection(_ cards: [PlanCard], page: HealthPage, footer: String? = nil) -> some View {
+    private func cardSection(_ cards: [PlanCard], page: HealthPage, heading: String? = nil) -> some View {
         if !cards.isEmpty {
             Section {
-                ForEach(cards, id: \.anchor) { card in
+                ForEach(PlanCard.grouped(cards), id: \.anchor) { card in
                     let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion), footer: cardFoot(for: card))
                         .onAppear { planCard(.cardAppeared(card.anchor)) }
                         .onDisappear { planCard(.cardDisappeared(card.anchor)) }
-                    // The row's insets and clear ground outermost, over the tip's popover, which hid them: the
-                    // first Weight card sat 20 pt in, on a white row, lower than the rest (seen 2026-12-09).
+                    // Keep listRow* modifiers outside tourTip so the popover cannot hide them.
                     Group { if card.anchor == page.firstWeightCard { view.tourTip(FoundationTip()) } else { view } }
                         .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
-            } footer: {
-                if let footer { Text(footer).accessibilityIdentifier("plan.ownershipLine") }
+            } header: {
+                if let heading { PartHeading(text: heading) }
             }
             .listSectionSpacing(.compact)
         }
     }
 
-    /// The missing-waist card's foot: a row to the measuring steps, opened by My health's own page route.
     private func cardFoot(for card: PlanCard) -> AnyView? {
         guard card.suggestions.contains(where: { $0.id == Suggestion.measureWaist }) else { return nil }
         return AnyView(MeasureWaistLink(engine: engine) { libraryPage = $0 })
     }
 
-    /// Weight & diabetes (Brad, round 2): waist-to-height, weight with its BMI, HbA1c.
+    // When listed is true, the list already holds the supplement cards.
+    @ViewBuilder
+    func supplementsTopic(_ page: HealthPage, parts: SupplementParts, listed: Bool, @ViewBuilder taking: () -> some View) -> some View {
+        let list = taking()
+        if listed {
+            heading(.supplements, page)
+            list
+        } else {
+            topicSection(.supplements, page, cardsHeading: parts.cardsHeading,
+                         rows: { if parts.takingFirst { list } }, after: { if !parts.takingFirst { list } })
+        }
+    }
+
     func weightRows(_ page: HealthPage) -> some View {
         Section {
-            // Tour tip 1 (US-57 AC4) on the first row. The ratio's row opens the waist page, where
-            // waist is added or corrected; with no ratio (no waist yet), the waist row itself.
             Group {
                 if let ratio = page.whtr, let waist = page.waist {
                     metric(waist, label: ValueRow(label: ratio.history.label, value: ratio.latest.value, unit: "", day: ratio.latest.day,
@@ -127,14 +120,12 @@ extension MyDataView {
         .listSectionSpacing(.compact)
     }
 
-    /// The cholesterol rows in the engine's order, as the lab printed them, with non-HDL in its place.
     func cholesterolRows(_ page: HealthPage) -> some View {
         Section {
             ForEach(page.lipids) { lipid in
                 switch lipid {
                 case .row(let row):
                     metric(row, column: page.lipidColumn)
-                // Non-HDL is total cholesterol less HDL: its row opens the page the engine names (total cholesterol's), which explains it.
                 case .nonHdl(let tile, let total):
                     metric(total, label: ValueRow(label: tile.label, value: tile.value, unit: tile.unit, day: total.latest?.day,
                                                   tint: MetricChart.colors(for: "total_cholesterol")[0], column: page.lipidColumn))
@@ -144,7 +135,6 @@ extension MyDataView {
         .listSectionSpacing(.compact)
     }
 
-    /// Every blood test, the lab's eGFR under creatinine, then the other lab tests, then "Add blood test".
     func bloodTestRows(_ page: HealthPage) -> some View {
         Section {
             ForEach(page.bloodTests) { row in
@@ -154,24 +144,23 @@ extension MyDataView {
             ForEach(page.labs) { lab in
                 metric(lab, label: Self.valueRow(lab, tint: MetricChart.labTint, column: page.bloodColumn))
             }
-            // A row like "Add another supplement"; a test found by name opens its entry.
             Button { send(.show(.addingTest(nil))) } label: { Label("Add blood test", systemImage: "plus.circle.fill") }
         }
         .listSectionSpacing(.compact)
     }
 
-    /// The eGFR row under creatinine, as main draws it: label "eGFR", "Lab result" or "Calculated" before the date, the
-    /// previous value and trend, in creatinine's tint; no stage word, colour or range (Brad 2026-12-09).
     func egfrRow(_ egfr: (data: EgfrRow, page: MyData.Row), column: ValueRow.Column) -> some View {
-        metric(egfr.page, label: ValueRow(label: "eGFR", value: egfr.data.value, unit: egfr.data.unit, day: egfr.data.day,
-                                          target: egfr.data.source == "lab" ? "Lab result" : "Calculated", previous: egfr.data.previous,
-                                          trend: egfr.data.trend, tint: MetricChart.colors(for: "creatinine")[0], column: column))
+        metric(egfr.page, label: Self.egfrValueRow(egfr.data, column: column))
     }
 
-    /// The reduce-alcohol card's question (US-60), as the plan cards ask it. The engine's plan decides
-    /// whether the card shows (a non-drinker has none). Called at the tap, it checks the answer against the screen then.
+    static func egfrValueRow(_ egfr: EgfrRow, column: ValueRow.Column? = nil) -> ValueRow {
+        ValueRow(label: "eGFR", value: egfr.value, unit: egfr.unit, day: egfr.day, target: egfr.source == "lab" ? "Lab result" : "Calculated",
+                 previous: egfr.previous, trend: egfr.trend, tint: MetricChart.colors(for: "creatinine")[0], column: column)
+    }
+
     private var alcoholQuestion: AlcoholQuestion {
         AlcoholQuestion(answered: store.myData?.profile.alcohol?.value) { [store, analytics] in
+            // Capture the screen at the tap so the answer is checked against that screen.
             let seen = store.screen
             return { choice in
                 Task {

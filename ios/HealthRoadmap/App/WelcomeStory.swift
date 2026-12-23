@@ -1,29 +1,17 @@
 import SwiftUI
 
-/// The welcome screen's story (Brad 2026-10-23), in place of the words it used to
-/// list: numbers arrive, the record fills in from them, then it settles on
-/// this iPhone or the person's own Dropbox or Google Drive, never our servers.
-/// Three scenes, looping, each under its own heading. Under Reduce Motion the
-/// scenes cross-fade and their rows appear at once. VoiceOver reads one sentence
-/// saying all three (App Review 1.4.1 asks the welcome to say where data lives).
-/// The values are made up, in the units a new record would start in, and no scene gives advice.
 struct WelcomeStory: View {
-    /// The engine's starting units for this phone (`RecordStore.regionUnits`, lead M16); nil if it cannot say.
+    // The engine's starting units for this phone, or nil if unknown.
     var regionUnits: @MainActor () async -> String? = { nil }
-    /// The story in words: what VoiceOver reads, and what the welcome screen shows in its
-    /// place wherever the scenes cannot fit (larger text, a narrow phone).
+    // VoiceOver and the fallback for small screens must both say where data lives.
     static let summary = "Add your numbers: Apple Health and lab reports can fill them in. Keep your health record in one place, with general information from published guidelines. Your data stays yours: on this iPhone or in your own Dropbox or Google Drive, never on our servers."
-    /// The card's height: every scene must fit it whole (US-54 AC8b).
+    // Every scene must fit this height in full.
     static let height = 236.0
-    /// All three scenes at once, fully shown: the size the card needs. WelcomeView shows
-    /// the story only where this fits, so no row is cut or wrapped.
-    /// The first scene is measured in both units, since the engine's answer can swap them.
+    // Measure both unit systems because the engine can replace the locale's guess.
     static var needs: some View {
         ZStack { NumbersScene(still: true, us: true); NumbersScene(still: true, us: false); PlanScene(still: true); PrivateScene(still: true) }.fixedSize()
     }
     @State private var scene = 0
-    /// The first frame's units are the locale's guess; the engine's answer replaces it, so a phone
-    /// where the two agree sees no change.
     @State private var us = Locale.current.measurementSystem == .us
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -53,7 +41,6 @@ struct WelcomeStory: View {
         }
     }
 
-    /// US units when the engine says "conventional", metric when it says "si"; the guess for any other answer or none.
     static func usUnits(engine: String?, guess: Bool) -> Bool {
         switch engine {
         case "conventional": true
@@ -68,7 +55,6 @@ struct WelcomeStory: View {
     }
 }
 
-/// A scene's heading, the step's symbol and words in the accent colour.
 private struct Heading: View {
     let title: String
     let symbol: String
@@ -83,14 +69,10 @@ private struct Heading: View {
     }
 }
 
-/// Values arrive one by one, as Apple Health or a lab report would fill them in.
 private struct NumbersScene: View {
-    /// Every row at once, without the reveal: the size the scene needs.
     var still = false
-    /// US units, else metric (WelcomeStory.usUnits).
     let us: Bool
     @State private var shown = 0
-    /// The icon column grows with the text, as SourceRow's (US-52 AC10b).
     @ScaledMetric(relativeTo: .subheadline) private var iconWidth = 22.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var rows: [WelcomeStory.Sample.Row] { WelcomeStory.Sample.rows(us: us) }
@@ -122,12 +104,9 @@ private struct NumbersScene: View {
     }
 }
 
-/// The record fills in: one row per area, each ticked as it lands (draft words, Brad 2026-12-10).
 private struct PlanScene: View {
-    /// Every step at once, without the reveal: the size the scene needs.
     var still = false
     @State private var shown = 0
-    /// The icon column grows with the text, as SourceRow's (US-52 AC10b).
     @ScaledMetric(relativeTo: .subheadline) private var iconWidth = 22.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let steps = [("heart.fill", Color.red, "Blood pressure"), ("drop.fill", Color.blue, "Cholesterol"), ("scalemass.fill", Color.purple, "Weight")]
@@ -159,9 +138,7 @@ private struct PlanScene: View {
     }
 }
 
-/// The record settles on the phone and the person's own cloud, and a lock closes on it.
 private struct PrivateScene: View {
-    /// Linked and locked from the start, without the task or its haptic: the size it needs.
     var still = false
     @State private var locked: Bool
     @State private var linked: Bool
@@ -225,14 +202,12 @@ private struct PrivateScene: View {
 }
 
 private extension View {
-    /// A scene's raised plate: the system background with a soft shadow, light or dark.
     func plate(_ shape: some Shape) -> some View {
         background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
             .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
     }
 }
 
-/// Shows a scene's rows one after another; all at once under Reduce Motion.
 @MainActor
 private func reveal(_ shown: Binding<Int>, count: Int, at reduceMotion: Bool, first: Double = 0.2) async {
     if reduceMotion {
@@ -247,7 +222,6 @@ private func reveal(_ shown: Binding<Int>, count: Int, at reduceMotion: Bool, fi
 }
 
 extension WelcomeStory {
-    /// Made-up values for the first scene, in US units or metric.
     enum Sample {
         struct Row {
             let symbol: String

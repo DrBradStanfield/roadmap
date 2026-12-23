@@ -1,3 +1,4 @@
+import { clearInbox, eraseInbox } from './inbox-lifetime';
 /**
  * The web's RecordHost (health-core record-host.ts): localStorage is the
  * device tier, and on a cloud it holds the mirror of a save the cloud
@@ -20,11 +21,12 @@ import {
 import { getDeviceId } from './device-id';
 import { adoptLegacyEntries, BACKEND_KEY, clearOffFileHealthData, dropDraftsOnScreen, healthWritesAllowed, logOffId, noteCloudPage, noteDevicePage, ownsOffFileData, safeGetItem, safeRemoveItem, safeSetItem, type LogOffId } from '../lib/storage';
 import { clearedEraseFor, noteClearedFor } from '../lib/cleared-erase';
+import { eraseAppleHealth } from '@roadmap/health-core/apple-health-erase';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { Sentry } from '../lib/sentry';
 import { trackProductEvent } from '../lib/server-api';
 import type { SaveRetry } from '@roadmap/health-core/save-retry-words';
-import { failureTags, recordFailure, storageCauseClass, storageFailureClass } from '../lib/error-diagnostics';
+import { failureTags, recordFailure, storageCauseClass, storageFailureClass, type OpTag } from '../lib/error-diagnostics';
 
 /**
  * Set while the on-device copy may hold changes a cloud backend hasn't seen
@@ -86,6 +88,7 @@ export function markSyncPending(): void {
  *  cloud saves (including lifecycle flushes). */
 export function beginRoadmapLogOff(): void {
   stopRoadmapLocalWrites();
+  void clearInbox('logout').catch(() => {});
   clearSyncPending();
 }
 
@@ -125,6 +128,7 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
   // goes back one history entry for each drop (useValuePage).
   let droppedFor = '';
   let openedAt: string | null = null;
+  let inboxClearedFor: string | null = null;
   const base = {
     store,
     // A later erase than the page shows drops what its screen holds, once, in every tab; a page still loading shows
@@ -132,9 +136,14 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
     // this record's written under an earlier erase. Another tab's own erase is refused first (US-11 AC6).
     // An owner's clear that does not read back throws; the next save, re-read or load clears again.
     clearOffFileData: (keepOriginals: ReadonlySet<string>, erase: string, shown: string | null) => {
-      if (shown !== null && eraseLater(erase, shown) && eraseLater(erase, droppedFor)) {
+      const moved = shown !== null && eraseLater(erase, shown) && eraseLater(erase, droppedFor);
+      if (moved) {
         droppedFor = erase;
         dropDraftsOnScreen();
+      }
+      if (ownsOffFileData(store.id) && (moved || inboxClearedFor !== erase)) {
+        inboxClearedFor = erase;
+        void eraseInbox(erase, moved).catch(() => { inboxClearedFor = null; }); // tried again at the next re-read
       }
       // Storage the page cannot reach at all holds nothing it could clear (US-11 AC6b).
       if (!ownsOffFileData(store.id) || !storageReachable()) return;
@@ -192,14 +201,14 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
       // A save landed, or an erase was taken in; upkeep after it failed.
       if (at.op === 'clear-off-file' || at.op === 'after-save') {
         console.warn('Record upkeep failed');
-        if (!at.repeat) Sentry.captureException(recordFailure(error, 'Record upkeep failed'), { tags: { area: 'cloud-sync', op: at.op } });
+        if (!at.repeat) Sentry.captureException(recordFailure(error, 'Record upkeep failed'), { tags: { area: 'cloud-sync', op: at.op satisfies OpTag } });
         return;
       }
       console.warn('Cloud sync failed');
       if (at.repeat) return;
       Sentry.captureException(recordFailure(error, 'Cloud sync failed'), {
         tags: {
-          area: 'cloud-sync', op: at.op, backend: store.id, ...(at.cause ? { cause: at.cause } : {}),
+          area: 'cloud-sync', op: at.op satisfies OpTag, backend: store.id, ...(at.cause ? { cause: at.cause } : {}),
           ...failureTags(error), causeClass: storageCauseClass(error), // US-09 AC66: httpStatus too
         },
       });
@@ -221,6 +230,9 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
   return {
     ...base,
     tier: 'cloud',
+    account: () => store.id === 'dropbox' && sameSignInAndProvider(store, openedUnder)
+      ? (store as StorageAdapter & { account?(): string | null }).account?.() ?? null : null,
+    eraseAppleHealth: (identity) => eraseAppleHealth(store, identity),
     mirror: {
       adapter: device,
       sync: device,

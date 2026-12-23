@@ -1,13 +1,9 @@
-// US-60 AC9 (lead M22 part (c), Brad 2026-12-13): the plan card's "why" heading and its priority words are
-// the web's on both apps, from one table in packages/health-core/src/plan-card-words.ts. The web imports it;
-// the iPhone's copy is Swift (it ships with the app, so build 18 keeps its own words), read here from the
-// source, as lab-consent-wording.test.ts reads AIConsent.swift. The engine sends none of these words.
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PRIORITY_WORDS, WHY_THIS_SUGGESTION } from '../../packages/health-core/src/plan-card-words';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/Plan/PlanCardView.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/Plan/PlanCardView.swift'));
 const table = swift.slice(swift.indexOf('enum PlanCardWords'), swift.indexOf('}', swift.indexOf('enum PlanCardWords')));
 const why = /static let why = "([^"]*)"/.exec(table)?.[1];
 const priority = Object.fromEntries([...(/static let priority = \[([^\]]*)\]/.exec(table)?.[1] ?? '').matchAll(/"([^"]*)": "([^"]*)"/g)].map(m => [m[1], m[2]]));

@@ -49,7 +49,11 @@ final class CloudSyncTests: XCTestCase, CloudFixtures {
                 return .init(body: Data(#"{"account_id":"\#(tokenAccount)","email":"Brad@Example.com","email_verified":true}"#.utf8))
             }
             let arg = try! JSONSerialization.jsonObject(with: Data(request.headers["dropbox-api-arg"]!.utf8)) as! [String: Any]
-            if arg["path"] as? String == "/chat-history.json" { return answerChat(request, arg) }
+            if arg["path"] as? String == "/chat-history.json" { return answer(request, arg, &chat) }
+            if arg["path"] as? String == "/apple-health.json" {
+                healthRequests += 1
+                return healthWorks ? answer(request, arg, &health) : .init(status: 500, body: Data("internal_error".utf8))
+            }
             if let path = arg["path"] as? String, path != "/health-roadmap.json", request.url.path.hasSuffix("/files/upload") {
                 documents[path] = request.body
                 return .init(body: Data("{}".utf8))
@@ -73,17 +77,21 @@ final class CloudSyncTests: XCTestCase, CloudFixtures {
 
         /// `/chat-history.json`, which only the website writes (US-25 AC16).
         var chat: (text: String, rev: Int)?
+        /// `/apple-health.json`, the days this app saves (US-81).
+        var health: (text: String, rev: Int)?
+        var healthRequests = 0
+        var healthWorks = true
 
-        private func answerChat(_ request: StubHTTP.Request, _ arg: [String: Any]) -> StubHTTP.Answer {
+        private func answer(_ request: StubHTTP.Request, _ arg: [String: Any], _ slot: inout (text: String, rev: Int)?) -> StubHTTP.Answer {
             if request.url.path.hasSuffix("/files/download") {
-                guard let chat else { return .init(status: 409, body: Data(#"{"error_summary":"path/not_found/"}"#.utf8)) }
-                return .init(headers: ["Dropbox-API-Result": #"{"rev":"r\#(chat.rev)"}"#], body: Data(chat.text.utf8))
+                guard let file = slot else { return .init(status: 409, body: Data(#"{"error_summary":"path/not_found/"}"#.utf8)) }
+                return .init(headers: ["Dropbox-API-Result": #"{"rev":"r\#(file.rev)"}"#], body: Data(file.text.utf8))
             }
             let mode = arg["mode"] as? [String: Any]
             let expected = mode?[".tag"] as? String == "update" ? mode?["update"] as? String : nil
-            guard expected == chat.map({ "r\($0.rev)" }) else { return .init(status: 409, body: Data(#"{"error_summary":"path/conflict/"}"#.utf8)) }
-            chat = (String(decoding: request.body, as: UTF8.self), (chat?.rev ?? 0) + 1)
-            return .init(body: Data(#"{"rev":"r\#(chat!.rev)"}"#.utf8))
+            guard expected == slot.map({ "r\($0.rev)" }) else { return .init(status: 409, body: Data(#"{"error_summary":"path/conflict/"}"#.utf8)) }
+            slot = (String(decoding: request.body, as: UTF8.self), (slot?.rev ?? 0) + 1)
+            return .init(body: Data(#"{"rev":"r\#(slot!.rev)"}"#.utf8))
         }
     }
 
@@ -138,6 +146,8 @@ final class CloudSyncTests: XCTestCase, CloudFixtures {
         await sync.background()
 
         XCTAssertEqual(activeDays(dropbox.record), ["2026-10-03", "2026-10-04"], "the merge kept both devices' rows")
+        // The merged record is drawn on the store's own chain, after background returns.
+        await drawn(store) { self.activeDays(store.recordJSON) == ["2026-10-03", "2026-10-04"] }
         XCTAssertEqual(activeDays(store.recordJSON), ["2026-10-03", "2026-10-04"], "and the screen shows both")
         guard case .synced = sync.status else { return XCTFail("status is \(sync.status)") }
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appending(path: "sync-pending").path(percentEncoded: false)))

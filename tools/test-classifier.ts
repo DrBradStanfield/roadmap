@@ -1,21 +1,4 @@
 #!/usr/bin/env tsx
-/**
- * Pre-router classifier test runner.
- *
- * Reads classifier test entries from tools/test-queries.json (entries with an
- * `expected_classification` field) and asserts the classifier returns the
- * expected token for each.
- *
- * Loads the prompt from app/lib/chat-classifier-prompt.md — same file the
- * server module reads — so harness and prod can never drift.
- *
- * Usage:
- *   source .env && npx tsx tools/test-classifier.ts
- *   source .env && npx tsx tools/test-classifier.ts --runs 1     # cheaper smoke test
- *
- * Pass criterion: every entry's classifier output matches expected_classification.
- * Exit 0 on full pass, 1 on any miss.
- */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -27,13 +10,8 @@ const getArg = (flag: string, defaultValue: string) => getArgOf(args, flag, defa
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// ---------------------------------------------------------------------------
-// CLI args
-// ---------------------------------------------------------------------------
-
 const args = process.argv.slice(2);
-// A count flag given is digits only and 1 or more, the router harness's rule (US-15 AC24c), or the run
-// exits before the key check and any API call. Before, `--runs abc` was NaN: no call, and a pass.
+// Reject invalid counts before any API call. Zero runs would pass without a call.
 const countArg = (flag: string, defaultValue: string) => {
   try {
     return positiveInt(flag, args.includes(flag) ? args[args.indexOf(flag) + 1] : defaultValue);
@@ -45,9 +23,6 @@ const countArg = (flag: string, defaultValue: string) => {
 const runs = countArg('--runs', '3');
 const concurrency = countArg('--concurrency', '2');
 
-// Prefer ANTHROPIC_TEST_API_KEY if set — keeps harness spend isolated from
-// the prod key. Falls back to ANTHROPIC_API_KEY otherwise (matches
-// tools/test-chatbot-matching.ts).
 const apiKey = process.env.ANTHROPIC_TEST_API_KEY || process.env.ANTHROPIC_API_KEY;
 if (!apiKey) {
   console.error('Error: ANTHROPIC_TEST_API_KEY or ANTHROPIC_API_KEY must be set');
@@ -56,14 +31,6 @@ if (!apiKey) {
 const usingTestKey = !!process.env.ANTHROPIC_TEST_API_KEY;
 console.log(`Using ${usingTestKey ? 'ANTHROPIC_TEST_API_KEY (test workspace)' : 'ANTHROPIC_API_KEY (production key — billing shared with prod)'}`);
 
-// ---------------------------------------------------------------------------
-// Prompt + model — loaded from the same file the server module reads.
-// ---------------------------------------------------------------------------
-
-// --model A/Bs a candidate against the production pin. Thinking is off by
-// default, as production; --effort-low is the candidate arm (Haiku 5.5 or the
-// Sonnet 5 family, modelParams in health-core models.ts; --thinking-off is the
-// default, kept as an explicit flag).
 const CLASSIFIER_MODEL = getArg('--model', PRODUCTION_CLASSIFIER_MODEL);
 const thinkingOff = !args.includes('--effort-low');
 const callStats: CallStat[] = [];
@@ -71,10 +38,6 @@ const apiErrors: string[] = [];
 
 const PROMPT_PATH = path.join(__dirname, '..', 'app', 'lib', 'chat-classifier-prompt.md');
 const CLASSIFIER_PROMPT = fs.readFileSync(PROMPT_PATH, 'utf-8');
-
-// ---------------------------------------------------------------------------
-// Single classifier call
-// ---------------------------------------------------------------------------
 
 async function callClassifier(query: string): Promise<{ classification: Classification; raw: string; latencyMs: number }> {
   const t0 = Date.now();
@@ -101,10 +64,6 @@ async function callClassifier(query: string): Promise<{ classification: Classifi
   return { classification: parseClassification(raw), raw, latencyMs: Date.now() - t0 };
 }
 
-// ---------------------------------------------------------------------------
-// Test entries
-// ---------------------------------------------------------------------------
-
 interface TestEntry {
   query: string;
   category?: string;
@@ -125,10 +84,6 @@ if (TESTS.length === 0) {
   process.exit(1);
 }
 
-// ---------------------------------------------------------------------------
-// Run with bounded concurrency
-// ---------------------------------------------------------------------------
-
 interface RunResult {
   test: TestEntry;
   runs: { classification: Classification; raw: string; latencyMs: number }[];
@@ -143,16 +98,13 @@ async function runOne(t: TestEntry): Promise<RunResult> {
     try {
       results.push(await callClassifier(t.query));
     } catch (err) {
-      // A non-2xx, a timeout, a DNS failure or a reset: every thrown call is an
-      // API error in the summary, not only a failed row (2026-09-29).
       const label = err instanceof Error && err.name === 'TimeoutError' ? 'timeout'
         : String((err as { cause?: { code?: string } }).cause?.code ?? (err as Error).message ?? err);
       apiErrors.push(label);
       results.push({ classification: 'ERROR', raw: label.slice(0, 100), latencyMs: 0 });
     }
   }
-  // Pass criterion: ALL runs match expected (a one-word label; no sampling param
-  // is accepted, so runs can differ, and every run must agree).
+  // The production classifier accepts no sampling parameter, so runs can differ.
   const passed = results.every(r => r.classification === t.expected_classification);
   return { test: t, runs: results, passed };
 }
@@ -180,10 +132,6 @@ async function runAll(): Promise<RunResult[]> {
   console.log('\n');
   return out;
 }
-
-// ---------------------------------------------------------------------------
-// Report
-// ---------------------------------------------------------------------------
 
 const results = await runAll();
 const pass = results.filter(r => r.passed).length;

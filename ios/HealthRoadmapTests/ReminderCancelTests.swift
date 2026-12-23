@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import HealthRoadmap
 
@@ -49,9 +50,9 @@ final class ReminderCancelTests: XCTestCase {
         if connected { try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider")) }
         let engine = try HealthEngine(session: StubHTTP.session())
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
-        let sync = CloudSync(engine: engine, store: store, oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()))
-        let chat = ChatHistoryStore(engine: engine, folder: folder, deviceId: "ios-test")
         let client = ReminderCancelClient(attest: AppAttestClient(session: StubHTTP.session()))
+        let sync = CloudSync(engine: engine, store: store, oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()), emailReminders: client)
+        let chat = ChatHistoryStore(engine: engine, folder: folder, deviceId: "ios-test")
         let eraser = DataEraser(store: store, sync: sync, chat: chat, reminders: nil, health: nil, live: nil, emailReminders: client)
         if connected { await sync.start() }
         return (eraser, store)
@@ -121,6 +122,39 @@ final class ReminderCancelTests: XCTestCase {
         await fulfillment(of: [cancelArrived!], timeout: 2)
 
         XCTAssertTrue(sent.isEmpty)
+    }
+
+    /// US-11 AC4c, US-81 AC6: the cancel is asked before this file is, and the file is then emptied.
+    func testTheCancelGoesBeforeTheAppleHealthFileIsTouched_US11_AC4c() async throws {
+        dropbox.put(try optedIn())
+        dropbox.health = (#"{"schemaVersion":1,"meta":{"lamport":1,"eraseEpoch":0,"erasedAt":null},"sharing":{"on":true,"generation":1,"floor":0,"writer":"ios-test","from":null},"days":{"2026-10-01":{"g":1,"w":"ios-test","n":1,"at":"2026-10-01T09:00:00Z","steps":10}}}"#, 1)
+        let (eraser, _) = try await eraser(connected: true)
+        cancelArrived = expectation(description: "the cancel is sent")
+        let (fake, server) = (dropbox!, server!)
+        let healthBefore = OSAllocatedUnfairLock<Int?>(initialState: nil)
+        StubHTTP.handler = { request in
+            guard request.url.path == ReminderCancelClient.path else { return fake.answer(request) }
+            let asked = fake.healthRequests
+            healthBefore.withLock { $0 = asked }
+            return server.answer(request)
+        }
+
+        guard case .erased = await eraser.eraseAll() else { return XCTFail("the erase was refused") }
+        try await assertSentOnce()
+
+        XCTAssertEqual(healthBefore.withLock { $0 }, 0, "nothing asked of the file before the cancel")
+        let file = try JSONSerialization.jsonObject(with: Data(try XCTUnwrap(dropbox.health).text.utf8)) as! [String: Any]
+        XCTAssertEqual((file["days"] as? [String: Any])?.count, 0)
+        XCTAssertEqual((file["sharing"] as? [String: Any])?["on"] as? Bool, false)
+    }
+
+    func testAnAppleHealthFileThatCannotBeReachedIsSaidInTheErasesWords_US81_AC6() async throws {
+        dropbox.put(try optedIn())
+        dropbox.healthWorks = false
+        let (eraser, _) = try await eraser(connected: true)
+
+        guard case .erased(let words) = await eraser.eraseAll() else { return XCTFail("the erase was refused") }
+        XCTAssertTrue(words.contains("Any Apple Health data saved in your cloud folder could not be deleted just now."), words)
     }
 
     func testFailedCancelStillFinishesErase() async throws {

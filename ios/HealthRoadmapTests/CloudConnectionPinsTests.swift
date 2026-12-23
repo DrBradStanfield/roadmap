@@ -1,18 +1,9 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Survey S3 pins (US-25 AC11k, 2026-11-12): what callers of CloudSync see today,
-/// pinned before its connection mode moves into one `CloudConnection` union with a
-/// pure transition. Each test reads only what a caller reads: status, provider,
-/// recordOpen, accountEmail, syncedBefore, the store's screen and record,
-/// the files on disk and the tokens. Opens, erases and re-reads are held with a
-/// StubHTTP.Gate, never a fixed delay. Two polls wait on a state, not a timing:
-/// `untilQueued` (the store's line) and `untilRead` (a read with no hook). Behaviour CloudSyncTests already pins is not
-/// repeated here. A test marked "S3 design question" pins today's behaviour, which
-/// may not be the behaviour wanted: the refactor keeps it unless that is decided.
 @MainActor
 final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
-    /// Record downloads, counted as each request arrives (on URLSession's thread).
+    // Record downloads counted as each request arrives on URLSession's thread.
     final class Count: @unchecked Sendable {
         private let lock = NSLock()
         private var count = 0
@@ -44,7 +35,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    /// The app's parts, as AppParts makes them, on the test folder and the stub.
     private func app(connected: Bool = true) throws -> (store: RecordStore, sync: CloudSync, engine: HealthEngine) {
         if connected { try write("dropbox", "sync-provider") }
         let engine = try HealthEngine(session: StubHTTP.session())
@@ -63,7 +53,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
 
     private var phoneRecord: String { text("health-roadmap.json") ?? "" }
 
-    /// Fulfilled when the next record download reaches the fake Dropbox.
     private func nextDownload() -> XCTestExpectation {
         let arrived = XCTestExpectation(description: "a record download arrives")
         dropbox.onDownload = { [weak dropbox] in
@@ -78,22 +67,17 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(result, .completed, expectation.description, file: file, line: line)
     }
 
-    /// True when `work` returns while a gate still holds the download it would need.
-    /// The timeout is only the failure path: a call that waits on the gate never returns.
     private func returnsWhileHeld(_ work: @escaping @MainActor () async -> Void) async -> Bool {
         let done = XCTestExpectation(description: "returns while the download is held")
         Task { await work(); done.fulfill() }
         return await XCTWaiter().fulfillment(of: [done], timeout: 5) == .completed
     }
 
-    /// Steps asked of the store's line so far (RecordStore's private `chained`, read by
-    /// reflection: the line has no other sign that a step joined it).
+    // Steps queued so far, including completed steps.
     private func steps(_ store: RecordStore) -> Int {
         Mirror(reflecting: store).children.first { $0.label == "chained" }?.value as? Int ?? -1
     }
 
-    /// Waits until the store's line holds more than `count` steps. A poll on that state,
-    /// bounded at 10 s; the interval is not what the test depends on.
     private func untilQueued(_ store: RecordStore, beyond count: Int, file: StaticString = #filePath, line: UInt = #line) async throws {
         let deadline = Date.now.addingTimeInterval(10)
         while steps(store) <= count {
@@ -102,7 +86,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         }
     }
 
-    /// A step that holds the store's line until `release()`.
     private func holdLine(_ store: RecordStore) -> () -> Void {
         let (released, release) = AsyncStream.makeStream(of: Void.self)
         store.chain { for await _ in released { break } }
@@ -121,10 +104,9 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
 
     private let full = #"{"kind":"storage-full","detail":"Dropbox is full."}"#
 
-    // MARK: 1 · Init
 
     func testWithNoCloudOnFileItIsOnThePhoneAndStartOpensNothing() async throws {
-        try write("person@example.com", "sync-account-email") // left by an older build: not read without a provider
+        try write("person@example.com", "sync-account-email")
         try write("dropbox", "sync-history")
         let (store, sync, engine) = try app(connected: false)
         XCTAssertEqual(sync.status, .onPhone)
@@ -137,7 +119,7 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertNil(store.cloudErase)
         XCTAssertEqual(downloads.value, 0, "start with no cloud on file opens nothing")
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-02")))
-        engine.blocking { _ in } // a marker would be set on the engine's queue
+        engine.blocking { _ in } // A marker would be set on the engine's queue.
         XCTAssertNil(text("sync-pending"), "no cloud on file: an edit is not marked for one")
         XCTAssertEqual(store.recordSource, "phone")
     }
@@ -154,7 +136,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(downloads.value, 0, "init opens nothing")
     }
 
-    // MARK: 2 · start()
 
     func testAStartThatLandsIsSyncedOpenAndRemembered() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
@@ -184,7 +165,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertNil(text("sync-history"))
     }
 
-    // MARK: 3 · Single flight
 
     func testAnOpenAskedForDuringAnotherJoinsItAndTheFirstLandsOnce() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
@@ -211,7 +191,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(downloads.value, 1, "the open ran once")
     }
 
-    // MARK: 4 · Edits during an open (A5 and F3 in CloudSyncTests pin the outcome)
 
     func testAnEditWhileOpeningMakesTheOpenGoRoundOnceMore() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
@@ -223,8 +202,7 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         await arrive(read)
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 79, day: "2026-10-02")), "the phone takes it meanwhile")
         XCTAssertEqual(sync.status, .connecting, "an edit while opening does not move the status")
-        // The second try's read is held at a second gate: counted there, before any
-        // save the landed open schedules can read again (PERSIST_DEBOUNCE_MS).
+        // Count the second read before a scheduled save can read again.
         let again = StubHTTP.Gate()
         dropbox.downloadGate = again
         let reread = nextDownload()
@@ -240,11 +218,7 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(activeDays(store.recordJSON), ["2026-10-01", "2026-10-02"])
     }
 
-    /// Every record read is held at its own gate, and an edit lands on the phone
-    /// before the read is let go, so each try sees an edit before its handover decides:
-    /// the order is the test's, not the main queue's. The number of tries (3) is not
-    /// pinned as a read count: a try also reads in the previous session's closing
-    /// save, and each held read here sends one more edit.
+    // A try also reads in the previous session's closing save. Read count cannot tell us the number of tries.
     func testEditsThatKeepArrivingEndBusyStayConnectedAndTheNextForegroundOpens() async throws {
         dropbox.put(try record(days: [], device: "web"))
         let (store, sync, _) = try app()
@@ -282,7 +256,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(days, activeDays(store.recordJSON), "every edit made meanwhile reaches the cloud")
     }
 
-    // MARK: 5 · News (held news before the handover: CloudSyncTests testNewsFromASession...)
 
     func testNewsFromTheShownSessionSetsTheStatusAndNewsFromAnotherIsDropped() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
@@ -308,7 +281,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         await drawn(store) { self.activeDays(store.recordJSON) == ["2026-10-01", "2026-10-09"] }
     }
 
-    // MARK: 6 · Disconnect (during an open: R5; refused while erasing: below, item 8)
 
     func testADisconnectDuringAnOpenWinsAndTheLateOpenIsNotShown() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
@@ -331,19 +303,16 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertNil(text("sync-provider"))
     }
 
-    /// The open's read has resolved and its handover waits in the store's line (held
-    /// by a step the test lets go) when Disconnect runs: the handover must not show it
-    /// (CloudSync.open's generation checks in and after the handover), nor open again.
     func testADisconnectWhileTheResolvedOpenWaitsForTheStoresLineWins() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (store, sync, engine) = try app()
         let release = holdLine(store)
         let held = steps(store)
         let opening = Task { await sync.start() }
-        try await untilQueued(store, beyond: held) // the open resolved; its handover is in line
+        try await untilQueued(store, beyond: held)
         XCTAssertEqual(sync.status, .connecting)
         let disconnecting = Task { await sync.disconnect() }
-        try await untilQueued(store, beyond: held + 1) // the Disconnect closed the session; its showPhone is in line
+        try await untilQueued(store, beyond: held + 1)
         release()
         let copied = await disconnecting.value
         await opening.value
@@ -381,7 +350,7 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(text("sync-history"), "dropbox", "the history stays")
         XCTAssertEqual(activeDays(phoneRecord), ["2026-10-01", "2026-10-02"])
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-03")))
-        engine.blocking { _ in } // a marker would be set on the engine's queue
+        engine.blocking { _ in } // A marker would be set on the engine's queue.
         XCTAssertNil(text("sync-pending"), "after Disconnect an edit is not marked for the cloud")
         XCTAssertEqual(store.recordSource, "phone", "nor named for it")
         let again = await sync.disconnect()
@@ -389,21 +358,19 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(sync.syncedBefore, .dropbox)
     }
 
-    // MARK: 7 · Connect while erasing (first connect, A6 and AC11j: CloudSyncTests)
 
     func testAConnectIsRefusedWhileAnEraseRunsBeforeAndAfterItsSignIn() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (store, sync, engine) = try app()
         await sync.start()
         let refusal = OAuthClient.Failure.refused("Wait for the erase to finish, then connect.")
-        // A sign-in begun before the erase (Codex re-check R2).
         let late = heldSignIn()
         let lateConnect = Task { try await sync.connect(.dropbox, authenticate: late.authenticate) }
         for await _ in late.shown { break }
         let gate = StubHTTP.Gate()
         dropbox.downloadGate = gate
         let read = nextDownload()
-        // A DataEraser on this sync is what Connect waits for (its init wires eraseRunning, AC16e).
+        // DataEraser wires eraseRunning so Connect waits for the erase.
         let eraser = DataEraser(store: store, sync: sync, chat: ChatHistoryStore(engine: engine, folder: folder, deviceId: "ios-test"), reminders: nil, health: nil, live: nil)
         let erase = Task { await eraser.eraseAll() }
         await arrive(read)
@@ -426,7 +393,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         guard case .erased = await erase.value else { return XCTFail("the erase finishes") }
     }
 
-    // MARK: 8 · Erase
 
     func testAnEraseWithNoOpenSessionAnswersNilAndChangesNothing() async throws {
         let (_, phoneOnly, _) = try app(connected: false)
@@ -450,7 +416,7 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         let gate = StubHTTP.Gate()
         dropbox.downloadGate = gate
         let read = nextDownload()
-        // A DataEraser on this sync is what Disconnect waits for (its init wires eraseRunning, AC16e).
+        // DataEraser wires eraseRunning so Disconnect waits for the erase.
         let eraser = DataEraser(store: store, sync: sync, chat: ChatHistoryStore(engine: engine, folder: folder, deviceId: "ios-test"), reminders: nil, health: nil, live: nil)
         let erase = Task { await eraser.eraseAll() }
         await arrive(read)
@@ -482,10 +448,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(activeDays(store.recordJSON), ["2026-10-01"])
     }
 
-    /// An erase made here whose upload fails ends unreachable. That status comes from the
-    /// save loop's own failure news (`op: 'persist'`), which reaches the status before the
-    /// erase returns; the erase's `status == .saving` fallback (CloudSync.erase) is pinned
-    /// only by the unreadable case above.
     func testAnEraseWhoseUploadFailsEndsUnreachable() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (_, sync, _) = try app()
@@ -498,10 +460,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertNotNil(text("sync-pending"), "the erase waits on the phone")
     }
 
-    /// Q2, decided by S3 (US-25 AC11m): engine news that lands mid-erase ("synced" from a
-    /// save or re-read) still shows Synced while the erase runs, but it never decides how
-    /// the erase ends: CloudConnection's `eraseEnded` takes the erase's own result, so an
-    /// erase that was not sent ends unreachable whatever news came first.
     func testEngineNewsMidEraseDecidesTheStatusAnEraseThatFailedEndsOn() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (_, sync, _) = try app()
@@ -523,9 +481,7 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertNotNil(text("sync-pending"), "though the erase waits on the phone")
     }
 
-    /// US-25 AC16g (lead S46): an erase that finishes after its session stopped being shown still
-    /// reaches the store, so it is counted. Here a Disconnect starts while the erase reads; no
-    /// DataEraser is built, so AC16e's wait is not wired. Either order of the two endings counts it.
+    // Without DataEraser, Disconnect does not wait for the erase.
     func testAnEraseWhoseSessionClosedMeanwhileStillReachesTheStore_US25_AC16g() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (store, sync, _) = try app()
@@ -551,7 +507,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertNil(store.cloudErase, "the erase never put the cloud record back over the phone's")
     }
 
-    // MARK: 9 · syncNow
 
     func testSyncNowWithNoCloudDoesNothingAndWithNoSessionOpens() async throws {
         let (_, phoneOnly, _) = try app(connected: false)
@@ -597,8 +552,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertNotNil(store.cloudErase)
     }
 
-    /// Disconnect lands first, then Sync now's re-read: Sync now must not set a status
-    /// over the Disconnect's (CloudSync.syncNow's `shownSession == session` guards).
     func testADisconnectDuringSyncNowIsNotOverwritten() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (store, sync, _) = try app()
@@ -611,7 +564,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         try await disconnectThenLetGo(rereadGate, syncing, sync, store)
     }
 
-    /// The same, with Sync now's re-read failing after the Disconnect (the catch's guard).
     func testADisconnectDuringAFailingSyncNowIsNotOverwritten() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (store, sync, _) = try app()
@@ -631,8 +583,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         try await disconnectThenLetGo(rereadGate, syncing, sync, store)
     }
 
-    /// Waits until `count` more record reads than `before` have arrived (the stub's
-    /// failing read has no onDownload hook). Polls the counter, bounded at 10 s.
     private func untilRead(_ count: Int, after before: Int) async {
         let deadline = Date.now.addingTimeInterval(10)
         while downloads.value < before + count {
@@ -641,8 +591,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         }
     }
 
-    /// Holds the Disconnect's copy-down at a second gate, lets it land, then lets
-    /// Sync now's held re-read go: the Disconnect's status must stand.
     private func disconnectThenLetGo(_ rereadGate: StubHTTP.Gate, _ syncing: Task<Void, Never>, _ sync: CloudSync, _ store: RecordStore,
                                      file: StaticString = #filePath, line: UInt = #line) async throws {
         let copyGate = StubHTTP.Gate()
@@ -663,7 +611,6 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertNil(store.cloudErase, file: file, line: line)
     }
 
-    // MARK: 10 · background and foreground (background's flush: CloudSyncTests testAnEditWhoseFirstWrite...)
 
     func testBackgroundWithNoSessionSendsNothingAndForegroundWithNoCloudDoesNothing() async throws {
         let (_, phoneOnly, _) = try app(connected: false)
@@ -698,20 +645,12 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(sync.recordOpen, "the session stays shown")
         XCTAssertNotNil(store.cloudErase)
         guard case .synced = sync.status else { return XCTFail("no reopen, so not connecting: \(sync.status)") }
-        await arrive(reread) // the re-read the foreground asked for
+        await arrive(reread)
         gate.open()
         XCTAssertEqual(downloads.value, 2)
     }
 
-    // MARK: 11 · The Disconnect gap
 
-    /// Q1, decided by S3 (US-25 AC11m, owner's ruling): this pin froze the gap that state
-    /// lead S22 is. Disconnect used to clear the provider before it awaited the engine's
-    /// close, so the gap read Synced with no cloud named and Sync drew Connect rows. Now
-    /// the closing state keeps the cloud being closed named, and the status reads
-    /// Disconnecting. The store's cloudErase stays set until showPhone, so an edit in the
-    /// gap is still sent to the engine's session, which is already closed: it is refused
-    /// ("The cloud record is not open."), and reaches neither the phone's file nor the cloud.
     func testAnEditDuringDisconnectsCloseIsRefusedAndLandsNowhere() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (store, sync, _) = try app()

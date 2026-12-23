@@ -1,17 +1,12 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC34: the iPhone draws how health-core reads a library page (`libraryReadingJson`). Every page's answer
-/// decodes and carries every word of the page; the drawings sit where health-core puts them; and without an answer
-/// (no door, a throw, an answer that does not read) the app draws the page's own blocks, plainly, in its order.
-/// The grouping rules themselves are health-core's, tested in packages/health-core/src/library/reading.test.ts.
 final class LibraryReadingTests: XCTestCase {
-    /// The page's blocks a reading's pieces were made from, as the page gives them.
     private func blocks(_ pieces: [LibraryReadingPiece]) -> [LibraryBlock] {
         pieces.flatMap { piece -> [LibraryBlock] in
             switch piece {
             case .prose(let runs): [.paragraph(runs.joined())]
-            case .list(let lead, let ordered, let items, let layout, let column):
+            case .list(let lead, let ordered, let items, let layout, let column, _):
                 (lead.map { [.paragraph($0)] } ?? []) + [{ ordered ? .steps($0) : .bullets($0) }(ReadingList(items, ordered: ordered, layout: layout, labelColumn: column).items.map(\.whole))]
             case .paragraph(let text): [.paragraph(text)]
             case .view(let label, let paragraphs): [.view(label: label, paragraphs: paragraphs)]
@@ -22,11 +17,10 @@ final class LibraryReadingTests: XCTestCase {
 
     private func list(_ json: String) throws -> ReadingList {
         let piece = try JSONDecoder().decode(LibraryReadingPiece.self, from: Data(json.utf8))
-        guard case .list(_, let ordered, let items, let layout, let column) = piece else { throw CocoaError(.coderReadCorrupt) }
+        guard case .list(_, let ordered, let items, let layout, let column, _) = piece else { throw CocoaError(.coderReadCorrupt) }
         return ReadingList(items, ordered: ordered, layout: layout, labelColumn: column)
     }
 
-    /// US-77 AC35: with health-core's fields the app draws exactly what they say, whatever its own rule would give.
     func testACurrentAnswerIsDrawnAsSent_US77_AC35() throws {
         let rows = try list(#"{"kind":"list","ordered":false,"layout":"rows","labelColumn":false,"items":[{"label":"A:","text":"B","whole":"A: B"},{"label":"C:","text":"D","whole":"C: D"}]}"#)
         XCTAssertEqual(rows, ReadingList.literal(.rows, column: false, [("A:", "B", "A: B"), ("C:", "D", "C: D")]), "short labels, yet no column: the answer says so")
@@ -45,10 +39,6 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertFalse(ReadingList.literal(.rows, column: true, []).labelColumn(at: .accessibility1), "an accessibility size stacks each label")
     }
 
-    /// US-77 AC35, US-25 AC74: an answer without health-core's fields, or with a layout this build does not know, takes
-    /// the neutral path and keeps no copy of the rule: the list's own order (steps or bullets), no label column, each
-    /// item's words as sent (label then text, nothing trimmed), the page's title alone for an About link, and sources
-    /// open unless health-core says to fold them.
     func testAnAnswerWithoutTheFieldsTakesTheNeutralPath_US77_AC35() throws {
         let labelled = try list(#"{"kind":"list","ordered":false,"items":[{"label":"A:","text":" B"},{"label":"C:","text":" D"}]}"#)
         XCTAssertEqual(labelled, ReadingList.literal(.bullets, column: false, [("A:", " B", "A: B"), ("C:", " D", "C: D")]), "every item labelled, still bullets, words as sent")
@@ -65,8 +55,6 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertFalse(QuestionCard(id: "a", label: "A", lead: "B", sections: [], sources: []).folds)
     }
 
-    /// US-77 AC35: for every page the bundled engine reads, every list carries a layout and every item a whole, and the
-    /// app draws those values unchanged. Whether they are right is health-core's job (library/reading.test.ts).
     func testEveryPageIsDrawnAsTheEngineSendsIt_US77_AC35() throws {
         let engine = try HealthEngine()
         let ids = try engine.blocking { try $0.libraryIndex() }.groups.flatMap(\.pages).map(\.id)
@@ -77,7 +65,7 @@ final class LibraryReadingTests: XCTestCase {
             XCTAssertEqual(reading.foldSources, true, "\(id): health-core folds a page's sources")
             XCTAssertTrue(reading.folds, id)
             for piece in reading.sections.flatMap(\.pieces) {
-                guard case .list(_, let ordered, let items, let layout, let column) = piece else { continue }
+                guard case .list(_, let ordered, let items, let layout, let column, _) = piece else { continue }
                 let sentLayout = try XCTUnwrap(layout, "\(id): health-core sends the layout")
                 XCTAssertTrue(LibraryListLayout.allCases.contains(sentLayout), "\(id): a layout this build knows")
                 let drawn = ReadingList(items, ordered: ordered, layout: layout, labelColumn: column)
@@ -117,9 +105,8 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertEqual(waist.sections.first?.heading, "Measuring your waist")
         XCTAssertEqual(waist.sections.first?.figure, .waistMeasuring)
         XCTAssertEqual(waist.sections.first?.figurePlace, .leads)
-        guard case .list(_, true, let steps, .steps, _) = waist.sections.first?.pieces.first else { return XCTFail("the measuring steps") }
-        let measuring = try XCTUnwrap(engine.blocking { $0.libraryFigure(.waistMeasuring) }, "the bundled engine serves the scene")
-        XCTAssertTrue(measuring.tiesSteps(steps.count), "each step has its moment in the play")
+        guard case .list(_, true, _, .steps, _, let tied) = waist.sections.first?.pieces.first else { return XCTFail("the measuring steps") }
+        XCTAssertEqual(tied, true, "the engine ties each step to its moment in the play (US-77 AC43)")
         XCTAssertEqual(waist.sections.first { $0.heading == "What it is" }?.figure, .waistHeight)
         XCTAssertEqual(try XCTUnwrap(engine.blocking { $0.libraryReading(id: "blood-pressure") }).sections.compactMap(\.figure), [.bloodPressureCuff])
         XCTAssertEqual(try XCTUnwrap(engine.blocking { $0.libraryReading(id: "cholesterol-apob") }).sections.compactMap(\.figure), [.apobParticles])
@@ -127,8 +114,6 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertEqual(urgent.sections.filter { $0.urgent == true }.map(\.heading), ["Call your emergency number now"])
     }
 
-    /// No door, a throw (read as no answer), text that does not read, null, or a piece of a kind this build does not
-    /// know: no reading, so the app draws the page's plain blocks and no word is lost.
     func testWithoutAReadableAnswerThePageDrawsItsPlainBlocks_US77_AC34() throws {
         XCTAssertNil(LibraryReading.read(nil), "an engine before the door, or a throw")
         XCTAssertNil(LibraryReading.read("not json"))
@@ -146,7 +131,7 @@ final class LibraryReadingTests: XCTestCase {
         XCTAssertEqual(plain.sections.map(\.heading), ["A", "B"], "the page's own order")
         XCTAssertEqual(plain.sections.map { blocks($0.pieces) }, page.sections.map(\.blocks), "every block, whole")
         XCTAssertTrue(plain.sections.allSatisfy { $0.figure == nil && $0.urgent == nil }, "no drawing, no urgent ground")
-        guard case .list(nil, false, let items, _, _) = plain.sections[0].pieces[1] else { return XCTFail("bullets") }
+        guard case .list(nil, false, let items, _, _, _) = plain.sections[0].pieces[1] else { return XCTFail("bullets") }
         XCTAssertTrue(items.allSatisfy { $0.label == nil }, "no labels of its own: the rows are health-core's rule")
     }
 
@@ -163,7 +148,6 @@ final class LibraryReadingTests: XCTestCase {
 }
 
 private extension ReadingList {
-    /// A list built from its drawn values, for comparison.
     static func literal(_ layout: LibraryListLayout, column: Bool, _ items: [(String?, String, String)]) -> ReadingList {
         ReadingList(items.map { LibraryReadingItem(label: $0.0, text: $0.1, whole: $0.2) }, ordered: layout == .steps, layout: layout, labelColumn: column)
     }

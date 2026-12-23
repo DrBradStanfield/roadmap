@@ -22,7 +22,7 @@ useHealthToolLifecycle();
 function page(subject: { kind: 'core'; metric: 'waist' } | { kind: 'bp' }, history: ApiMeasurement[] = []) {
   const onSave = vi.fn(async (_tasks: SaveTask[], _erase?: string): Promise<Refused> => new Map());
   const view = render(<ValuePage tiles={[]} onOpen={() => {}} subject={subject} labValues={[]} history={history}
-    ctx={{ grading: { sex: 'male' }, plan: null, unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>);
+    ctx={{ unitOf: () => 'si' }} onSave={onSave} onClose={() => {}} dirtyRef={{ current: false }}/>);
   const shown = () => [...view.container.querySelectorAll('form.md-add .error-message')].map(e => e.textContent);
   const describedBy = (input: HTMLElement) => document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent ?? null;
   return { view, onSave, shown, describedBy };

@@ -1,7 +1,3 @@
-// Design PR 8 (US-52 AC8c, US-13 AC13, AC14): health-core's upload plan classifies every file of
-// one upload together, as the web does, and the view counts what the plan writes. Its comparison
-// with the first iPhone save (lab-review.ts) went with that path (US-52 AC8, retired 2026-12-04).
-// Seeded, no dependency.
 import { describe, expect, it } from 'vitest';
 import { createEmptyFile, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { bulkAppendValues, type BulkRow } from '../../packages/health-core/src/record-edits-bulk';
@@ -11,7 +7,6 @@ import { uploadReview } from '../../packages/health-core/src/upload-review';
 import { uploadView } from '../../packages/health-core/src/upload-view';
 import type { AdditionalLabValue, DocumentResult, ExtractedValue } from '../../packages/health-core/src/lab-extraction';
 
-/** The server's read of one file, as the upload holds it. */
 type Extraction = { classification: string; reportDate: string | null; values?: ExtractedValue[]; additionalValues?: AdditionalLabValue[]; document?: DocumentResult | null };
 
 const NOW = '2026-11-15T00:00:00.000Z';
@@ -31,7 +26,6 @@ function mulberry32(seed: number): () => number {
 const CORE = [['ldl', 3.1, 'mmol/L'], ['hdl', 1.2, 'mmol/L'], ['triglycerides', 1.5, 'mmol/L'], ['hba1c', 39, 'mmol/mol']] as const;
 const LABS = [['Ferritin', 80, 'µg/L'], ['Vitamin B12', 400, 'pmol/L'], ['Ferritin', 900000, 'µg/L']] as const;
 
-/** One lab report over `metrics` (a slice of CORE and LABS), its own days drawn from `days`. */
 function genLab(r: () => number, metrics: { core: typeof CORE[number][]; labs: typeof LABS[number][] }, days: string[]): Extraction {
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   const coin = (p: number) => r() < p;
@@ -58,7 +52,6 @@ const readFile = (id: string, extraction: Extraction, ticks: Record<string, bool
   id, name: `${id}.pdf`, bytes: 1, hash, pages: { count: 1, truncated: false },
   status: { s: 'read', extraction: { unrecognized: [], document: null, ...extraction } as never, choices: { ticks, testDay, previousDay: null, replace: {}, edits: {}, document: {} } },
 });
-/** The caller's way: one review, handed to the plan. */
 const planOf = (s: UploadState, record: RoadmapFile, now: string) => uploadSavePlan(s, record, now, uploadReview(s, record, now), true);
 const open = (files: UploadFile[]): UploadState => ({ phase: 'open', platform: 'phone', run: 1, files, started: NOW, firstRead: null });
 
@@ -87,12 +80,10 @@ describe('the view counts what the plan writes', () => {
       const plan = uploadSavePlan(s, record, NOW, review, true);
       const view = uploadView(s, record, NOW, review, true);
       const written = plan.labRows.reduce((n, l) => n + l.rows.length, 0);
-      // The label's own numbers, read back from its words, against the rows and payloads Save would write.
       if (written || plan.documents.length) {
         expect([seed, num(view.save.label, /(\d+) values?/), num(view.save.label, /(\d+) documents?/)]).toEqual([seed, written, plan.documents.length]);
       }
       expect([seed, view.documents ? num(view.documents.line, /^(\d+)/) : 0]).toEqual([seed, plan.documents.length]);
-      // The sure line counts the sure rows whose value the plan writes, row by row.
       const planned = new Set(plan.labRows.flatMap((l) => l.rows));
       const writes = (fileId: string, ref: string) => review.classification.values.some((v) => v.ref === ref && review.labFiles[v.file].fileId === fileId && v.writes)
         && planned.size > 0;

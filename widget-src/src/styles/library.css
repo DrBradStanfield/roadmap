@@ -49,7 +49,9 @@
 .health-tool .hr-library .hr-prose p { margin: 0; }
 .health-tool .hr-library .hr-prose { margin-block: 12px; }
 .health-tool .hr-library .hr-prose p + p { margin-top: var(--spacing-sm); }
-.health-tool .hr-library .hr-note {
+/* The note callout; a product card's safety text uses it too (US-80 AC19). */
+.health-tool .hr-library .hr-note,
+.health-tool .supplement-safety {
   display: flex;
   align-items: baseline;
   gap: 10px;
@@ -110,11 +112,6 @@
   width: 100%;
   min-height: 48px;
   border-top: 1px solid var(--color-gray-border);
-}
-.health-tool .hr-library .hr-guide span {
-  display: block;
-  color: var(--color-text);
-  font-weight: 400;
 }
 .health-tool .hr-library :is(ul, ol) { padding: 0; margin-block: var(--spacing-md); list-style: none; }
 .health-tool .hr-library li { margin-block: 10px; }
@@ -202,19 +199,6 @@
 }
 .health-tool .hr-library .hr-urgent { background: color-mix(in srgb, var(--color-error) 8%, transparent); }
 .health-tool .hr-library .hr-urgent h4 { color: var(--color-grade-bad-text); }
-.health-tool .hr-guides-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 48px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--color-text);
-  cursor: pointer;
-}
 .health-tool .hr-library .hr-sources > summary {
   display: flex;
   align-items: center;

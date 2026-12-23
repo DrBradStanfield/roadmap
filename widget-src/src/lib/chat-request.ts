@@ -1,14 +1,8 @@
-/**
- * The website chat's requests to /api/chat (chat-api.ts): the guest session
- * token, the shared query and body parts, the one retry for a transient
- * upstream failure, and a guest's lost thread. No conversation logic.
- */
 import * as Sentry from '@sentry/react';
 import type { ChatReply } from './chat-api';
 import { LOCAL_FIRST } from './build-flags';
 import { logOffId, ownLogOffHasBegun, safeRemoveItem, type LogOffId } from './storage';
 
-/** A reply's guest session token, or undefined when it is not a non-empty string (US-15 AC6b). */
 export function tokenOf(data: ChatReply | null): string | undefined {
   return typeof data?.sessionToken === 'string' && data.sessionToken ? data.sessionToken : undefined;
 }
@@ -19,43 +13,27 @@ export function getGuestSessionToken(): string | null {
   try { return localStorage.getItem(GUEST_SESSION_KEY); } catch { return null; }
 }
 
-/** Kept only while `gen`, the log-off id the request was sent under, is still
- *  current and this page's own log-off has not begun (US-09 AC68). */
+/** `gen` is the log-off id the request was sent under. */
 export function setGuestSessionToken(token: string, gen: LogOffId): void {
   if (ownLogOffHasBegun() || gen !== logOffId()) return;
-  try { localStorage.setItem(GUEST_SESSION_KEY, token); } catch { /* noop */ }
+  try { localStorage.setItem(GUEST_SESSION_KEY, token); } catch {}
 }
 
-/** At log-off (US-09 AC68). */
 export function clearGuestSessionToken(): void {
   safeRemoveItem(GUEST_SESSION_KEY);
 }
 
 const TRANSIENT_RETRY_DELAY_MS = 1000;
 
-/**
- * Fetch with ONE retry for transient upstream failures (US-15 AC3). The
- * Shopify app proxy / Fly edge occasionally answers instead of our handler —
- * machine restart or cold start mid-request — as a 5xx with a non-JSON (often
- * empty) body, unlike our handler's JSON errors (Sentry JAVASCRIPT-REMIX-1M,
- * -22). Deterministic answers from our handler (JSON 5xx, 429) are never
- * retried.
- *
- * `retryable`: the send POST is retryable ONLY within an existing
- * conversation — on the stored surfaces the server's consecutive-duplicate
- * dedup (chat-dedup.server.ts) is gated on conversationId, so retrying a
- * thread's FIRST message could mint a ghost conversation + a second LLM
- * spend. On the local-first widget the server keeps no transcript, only a
- * masked question row, so a retry that lands after attempt 1 died
- * mid-pipeline costs one more LLM call and at most one more question row.
- */
+// For stored chats, disable retries on the first send. Deduplication needs a conversationId.
+// A retry can create a second thread and model call.
 export async function fetchWithTransientRetry(input: string, init?: RequestInit, retryable = true): Promise<Response> {
   const first = await fetch(input, init);
   if (!retryable || first.status < 500) return first;
+  // Shopify or Fly can return non-JSON 5xx on restart. Our handler returns JSON.
+  // Local-first retries can cost another model call and masked question row.
   const contentType = first.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) return first;
-  // Keep the transient-failure rate visible in Sentry even when the retry
-  // rescues the request (the machine-level cause is still an open data gap).
   Sentry.captureMessage('Chat transient upstream 5xx, retrying once', {
     level: 'info',
     tags: { feature: 'chat' },
@@ -65,8 +43,7 @@ export async function fetchWithTransientRetry(input: string, init?: RequestInit,
   return fetch(input, init);
 }
 
-/** Query-string fragments shared by the GET endpoints: the guest session token
- *  (if any) and the local-first flag (forces the server's guest path). */
+// localFirst forces the guest path even for signed-in Shopify customers.
 export function chatQueryParts(): string[] {
   const parts: string[] = [];
   const sessionToken = getGuestSessionToken();
@@ -75,10 +52,7 @@ export function chatQueryParts(): string[] {
   return parts;
 }
 
-/** Body fields shared by the POST/DELETE endpoints — the JSON twin of
- *  chatQueryParts(). localFirst tells the server to use the client-supplied
- *  context even if the visitor happens to be a signed-in Shopify customer
- *  (local-first builds have no DB record to read). Brad still pays. */
+// Local-first builds have no database record, so the server uses client-supplied context.
 export function chatBodyParts(sessionToken = getGuestSessionToken()): Record<string, unknown> {
   return {
     ...(sessionToken ? { sessionToken } : {}),
@@ -86,13 +60,9 @@ export function chatBodyParts(sessionToken = getGuestSessionToken()): Record<str
   };
 }
 
-/** The server's own 404 for a thread it does not know (US-15 AC6a), not a proxy's. */
 export const threadNotFound = (status: number, data: ChatReply | null): boolean => status === 404 && data?.error === 'Conversation not found';
 
-/**
- * A guest's 404 for a thread it no longer owns (US-15 AC6a): its IP changed,
- * so it is a new guest. Keep the session the server handed back.
- */
+// An IP change can make this a new guest. Keep the session returned by the server on its own 404.
 export function guestThreadGone(status: number, data: ChatReply | null, gen: LogOffId): boolean {
   if (!threadNotFound(status, data) || data?.isGuest !== true) return false;
   const sessionToken = tokenOf(data);

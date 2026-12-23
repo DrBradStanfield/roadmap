@@ -12,16 +12,14 @@ type Row = FileMeasurement | FileLabValue;
 export const MOVE_TITLE = "Change this test's date";
 export const MOVE_CHANGED = 'This test changed on another device, so nothing moved.';
 
-/** A saved column's header date: ["12 Mar", "'24"]. */
 export function headerDay(date: string): [string, string] {
   const d = new Date(date + 'T00:00');
   return [`${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}`, `'${String(d.getFullYear()).slice(-2)}`];
 }
 
-/** "21 Feb '24", as the column headers read. */
 export const shortDay = (day: string) => headerDay(day).join(' ');
 
-/** The core test a row is, or null for an extra lab row: a core blood test is a flagged lab row (US-66 AC1). */
+// A core blood test is a flagged lab row. Null means an extra lab row.
 export const coreOf = (row: Row): MetricType | null => ('metricName' in row && isCoreRow(row) ? row.metricName as MetricType : null);
 
 const nameOf = (row: Row) => {

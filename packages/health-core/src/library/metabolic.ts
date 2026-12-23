@@ -1,8 +1,3 @@
-/**
- * Library pages: blood pressure, blood sugar and HbA1c, kidney function. Published
- * (Brad, 2026-12-10). Facts from the three clinical files and docs/guideline;
- * library.test.ts pins each threshold to its engine constant.
- */
 import { bullets, note, p, view, type LibraryPage } from './types';
 
 export const BLOOD_PRESSURE_PAGE: LibraryPage = {
@@ -100,7 +95,7 @@ export const BLOOD_SUGAR_PAGE: LibraryPage = {
       p('In the diabetes range, guidelines advise medical management to prevent complications of the heart, kidneys, nerves and eyes.'),
       p('Metformin is a long-used diabetes medicine, and guidelines also consider it for some people with prediabetes. Extended-release forms may cause fewer stomach side effects. SGLT2 inhibitors and GLP-1 medicines protect the heart and kidneys in some people at risk, beyond lowering sugar. Low blood sugar is a risk mainly with insulin and sulfonylureas.'),
       view(
-        'When the plan\'s weight-medicine rule applies (see Weight and waist), Dr Brad\'s order is a GLP-1 medicine first, then an SGLT2 inhibitor, then metformin. For type 2 diabetes these are standard medicines. For weight alone, the SGLT2 and metformin steps are his view: the Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight.',
+        'When the plan\'s weight-medicine rule applies (see Weight and waist), Dr Brad\'s order is a GLP-1 medicine first, then an SGLT2 inhibitor. For type 2 diabetes these are standard medicines. For weight alone, the SGLT2 inhibitor step is his view: the Endocrine Society guideline (2015) suggests against using medicines licensed for other conditions only to lose weight.',
       ),
       note('No doses are given here. Your doctor chooses the medicine and the dose.'),
     ] },

@@ -1,4 +1,5 @@
 // US-78 AC18-19. Capture the saved file and the context the page builds from its plan.
+import { rawDose } from '@roadmap/health-core/mappings';
 import { expect, it, vi } from 'vitest';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import { MemoryAdapter } from '@roadmap/health-core/memory-adapter';
@@ -22,7 +23,7 @@ it('web edits keep both private logs through a conflict and exclude them from ch
   const { file } = await RoadmapStore.create(adapter);
   expect(file).toMatchObject(expectedRows());
   expect(file.measurements).toHaveLength(1);
-  const { inputs, unitSystem } = derivePlanInputs(file);
+  const { inputs, unitSystem } = derivePlanInputs(file, rawDose);
   const context = chatContextOf(inputs, unitSystem, [], [], file.measurements);
   expect(context).toHaveProperty('measurementHistory');
   expect(JSON.stringify(context)).not.toMatch(privateFields);

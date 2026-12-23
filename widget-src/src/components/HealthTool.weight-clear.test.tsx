@@ -87,8 +87,8 @@ describe('US-62 AC38: a saved weight cleared in its box stays cleared, and the p
     expect(await weightRows()).toEqual(before);
     expect(before).toEqual([[90, '2024-03-03', 'active']]);
 
-    // Only "weight history" is a link, and it opens the weight's value page.
-    const link = within(line!).getByRole('link');
+    // The weight history button opens the weight's value page.
+    const link = within(line!).getByRole('button');
     expect(link.textContent).toBe('weight history');
     fireEvent.click(link);
     await waitFor(() => expect(within(view.container.querySelector('.mh-page-host .md-page') as HTMLElement).getByRole('heading', { name: 'Weight' })).toBeTruthy());

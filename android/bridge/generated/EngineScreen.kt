@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: d295d919355b196b
+// contractHash: 1e585fc0c6ee1d1c
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -41,13 +41,6 @@ data class AlcoholWords(
     val stillDrinks: String,
     val choices: List<AlcoholChoice>? = null,
     val dismiss: String? = null
-)
-
-@Serializable
-data class DocumentFile(
-    val name: String,
-    val mimeType: String,
-    val previewName: String? = null
 )
 
 @Serializable
@@ -243,7 +236,8 @@ data class MyData(
     val inputRanges: Map<String, Map<String, MetricInputRange>>? = null,
     val documents: ShelfDocuments? = null,
     val alcoholAnswers: AlcoholAnswers? = null,
-    val planRows: PhonePlanRows? = null
+    val planRows: PhonePlanRows? = null,
+    val topicLabels: List<TopicLabel>? = null
 )
 
 @Serializable
@@ -278,7 +272,10 @@ data class PhonePlanRows(
     val nonHdlOpens: String? = null,
     val egfrOpens: String? = null,
     val egfrHides: String? = null,
-    val tilePages: Map<String, List<String>>
+    val egfrOnPage: String? = null,
+    val tilePages: Map<String, List<String>>,
+    val listsPsa: Boolean? = null,
+    val offersPsa: Boolean? = null
 )
 
 @Serializable
@@ -349,6 +346,7 @@ data class RecordMedicineRow(
     val summary: String? = null,
     val drug: String? = null,
     val dose: Double? = null,
+    val doseUnit: String? = null,
     val choices: List<RecordMedicineChoice>,
     val typedDose: Boolean
 )
@@ -398,82 +396,6 @@ data class ScreenPlan(
     val questions: QuestionCards? = null
 )
 
-@Serializable(with = ShelfBlockSerializer::class)
-sealed interface ShelfBlock {
-
-    @Serializable
-    @SerialName("heading")
-    data class Heading(
-        val level: Long,
-        val text: String
-    ) : ShelfBlock
-
-    @Serializable
-    @SerialName("paragraph")
-    data class Paragraph(
-        val text: String
-    ) : ShelfBlock
-
-    @Serializable
-    @SerialName("bullets")
-    data class Bullets(
-        val items: List<String>
-    ) : ShelfBlock
-
-    @Serializable
-    @SerialName("numbered")
-    data class Numbered(
-        val items: List<ShelfNumberedItem>
-    ) : ShelfBlock
-
-    @Serializable
-    @SerialName("table")
-    data class Table(
-        val rows: List<List<String>>
-    ) : ShelfBlock
-
-    /** A case this build does not list (a later engine added it), by its tag. */
-    @Serializable
-    data class Unknown(val kind: String) : ShelfBlock
-}
-
-/** ShelfBlock read by its "kind": a tag this build does not list reads as Unknown. */
-object ShelfBlockSerializer : JsonContentPolymorphicSerializer<ShelfBlock>(ShelfBlock::class) {
-    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<ShelfBlock> =
-        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
-            "heading" -> ShelfBlock.Heading.serializer()
-            "paragraph" -> ShelfBlock.Paragraph.serializer()
-            "bullets" -> ShelfBlock.Bullets.serializer()
-            "numbered" -> ShelfBlock.Numbered.serializer()
-            "table" -> ShelfBlock.Table.serializer()
-            else -> ShelfBlock.Unknown.serializer()
-        }
-}
-
-@Serializable
-data class ShelfDocument(
-    val id: String,
-    val title: String,
-    val typeLabel: String,
-    val day: String? = null,
-    val content: String,
-    val blocks: List<ShelfBlock>? = null,
-    val sourceFileName: String? = null,
-    val original: DocumentFile? = null
-)
-
-@Serializable
-data class ShelfDocuments(
-    val scans: List<ShelfDocument>,
-    val others: List<ShelfDocument>
-)
-
-@Serializable
-data class ShelfNumberedItem(
-    val marker: String,
-    val text: String
-)
-
 @Serializable
 data class StatTile(
     val key: String,
@@ -521,17 +443,99 @@ data class SupplementEntry(
 )
 
 @Serializable
+data class SupplementInsideRow(
+    val title: String,
+    val card: Suggestion? = null,
+    val note: String? = null
+)
+
+@Serializable
+data class SupplementLayout(
+    val order: List<String>,
+    val taking: String,
+    val cards: String,
+    val add: String
+)
+
+@Serializable
+data class SupplementList(
+    val words: SupplementListWords,
+    val rows: List<SupplementListRow>,
+    val group: SupplementListGroup? = null,
+    val others: List<String>,
+    val lines: List<String>,
+    val fdaLine: String? = null
+)
+
+@Serializable
+data class SupplementListGroup(
+    val title: String,
+    val rows: List<SupplementListRow>
+)
+
+@Serializable
+data class SupplementListRow(
+    val key: String,
+    val name: String,
+    val title: String,
+    val line: String? = null,
+    val card: Suggestion? = null,
+    val dose: Boolean,
+    val product: SupplementProductCard? = null,
+    val ticked: Boolean,
+    val savedName: String? = null,
+    val savedKey: String? = null,
+    val confirmInCard: Boolean? = null
+)
+
+@Serializable
+data class SupplementListWords(
+    val inside: String,
+    val whichOne: String,
+    val placeholder: String,
+    val confirm: String? = null
+)
+
+@Serializable
+data class SupplementPoint(
+    val text: String,
+    val sources: List<PlanReference>
+)
+
+@Serializable
+data class SupplementProductCard(
+    val product: String,
+    val headline: String? = null,
+    val subline: String? = null,
+    val points: List<SupplementPoint>,
+    val lines: List<String>,
+    val link: PlanReference? = null,
+    val inside: List<SupplementInsideRow>,
+    val image: String? = null,
+    val safety: List<String>? = null
+)
+
+@Serializable
 data class SupplementsView(
     val active: List<SupplementEntry>,
     val stopped: List<SupplementEntry>,
     val choices: List<SupplementChoice>,
     val units: List<String>,
-    val takenNames: List<String>? = null
+    val takenNames: List<String>? = null,
+    val layout: SupplementLayout? = null,
+    val list: SupplementList? = null
 )
 
 @Serializable
 data class TileStatus(
     val label: String
+)
+
+@Serializable
+data class TopicLabel(
+    val topic: String,
+    val title: String,
+    val shortcut: String
 )
 
 @Serializable

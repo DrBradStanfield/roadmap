@@ -1,5 +1,5 @@
-// Swift draws and writes the accepted record atomically. An unchanged answer
-// keeps the original bytes so Swift can skip both the write and its marker.
+// With a screen epoch, an unchanged record keeps its original bytes
+// so Swift can skip both the atomic write and its marker.
 import { checkArgs } from './contract';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { guardedEdit, refuse, type EditTarget, type Shown } from './guarded-edit';
@@ -18,7 +18,7 @@ export function editPhoneRecord(recordJson: string, editJson: string, nowIso: st
 }
 
 export function phoneTarget(file: RoadmapFile, recordJson: string, epoch?: number): EditTarget {
-  // Older callers supply no screen. Keep their migrated record even on a no-op.
+  // Without a screen epoch, keep the migrated record even on a no-op.
   let accepted = file;
   return {
     file,
@@ -34,8 +34,7 @@ export function phoneTarget(file: RoadmapFile, recordJson: string, epoch?: numbe
   };
 }
 
-/** One edit, as JSON: `{ ok: true, record }` with the new record as text (and the
- *  outcome's other fields, such as a Health Records batch's counts). A refusal is thrown. */
+/** The JSON outcome carries the new record as text. A refusal is thrown. */
 export function applyEditJson(recordJson: string, editJson: string, nowIso: string, deviceId: string, unitsJson?: string): string {
   checkArgs('applyEditJson', arguments);
   return editPhoneRecord(recordJson, editJson, nowIso, deviceId, unitsJson);

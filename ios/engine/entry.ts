@@ -18,12 +18,15 @@ import { phoneUnitSystem as unitsForPhone } from '../../packages/health-core/src
 import { HEALTH_RECORDS_RULES_VERSION } from '../../packages/health-core/src/health-records-import';
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
-import { usProductSections } from '../../packages/health-core/src/us-products';
+import { productSupplementMenu } from '../../packages/health-core/src/us-products';
 import { editPhoneRecord } from './phone-edit';
+import { appleHealthDays } from './apple-health-days';
 import { moveTestAnswer } from './move-test-door';
 import { movedRecord, idOf, newRecord, readRecord, readView, Refusal } from './my-data';
 import { newerRecord } from './contract-reminder-refusal';
-import { labHistory, metricHistory } from './my-data-forms';
+import { currentValueRows } from '../../packages/health-core/src/blood-tests';
+import { chartState, valueReadings } from '../../packages/health-core/src/chart-state';
+import { labPage, metricHistory } from './my-data-forms';
 import { derivedHistory } from '../../packages/health-core/src/record-derived-rows';
 import { chatEditsPreview } from './chat-edits';
 import { readUnitChoices } from './unit-choices';
@@ -40,6 +43,11 @@ import { checkArgs } from './contract';
 import { uploadPlanOf, uploadStart, uploadStep, uploadUsage, uploadViewOf } from './upload-doors';
 import { medicationEdit, medicationView } from './medication-doors';
 import { uploadSaveRun, type OriginalReader } from './upload-save-door';
+import { onboardingSteps } from '../../packages/health-core/src/onboarding-steps';
+import { ONBOARDING_PLAN_ASK } from './contract-onboarding-plan';
+import { SUPPLEMENT_DOSE_ASK, SUPPLEMENT_SEARCH_ASK } from './contract-supplement-dose';
+import { supplementDoseSave, supplementSearchOptions } from '../../packages/health-core/src/supplement-sheet';
+import { SUPPLEMENT_DOSE_REFUSED } from '../../packages/health-core/src/supplement-dose';
 
 // Swift supplies the cloud adapters’ web APIs (shim.ts). Node runs the parity goldens without them.
 declare const __native: Natives | undefined;
@@ -107,20 +115,22 @@ export function newRecordJson(nowIso: string, deviceId: string, locale: string, 
  *  show the same record (US-25 AC2). `plan` is `{sections, tiles, ms}`: the layout sectionsJson
  *  gives and the record plan's plain numbers as tiles (record-tiles.ts), in the phone's per-test
  *  units. D2's plan budget (ms) runs from input derivation through the tiles, planSections
- *  and US product selection, before My health rows and topicSections. The clock gives whole ms.
+ *  and the supplement list's menu, before My health rows and topicSections. The clock gives whole ms.
  *  A tile that cannot be drawn never blanks the plan
  *  (adversary R7): no tiles instead. A record that cannot be planned gives `{error, planError}`,
  *  `planError` true when it has no usable height, and never blanks My health. My health's rows that cannot be drawn throw the whole call.
- *  `isUS`: the App Store storefront is the US (US-61). `plan.usProducts` is then the sections
- *  ready to draw with Dr Brad's products on the supplement cards of a known adult
- *  (us-products.ts, the web's own overlay); left out when none shows. Anything but `true`,
- *  an app older than it included, gives none.
+ *  `isUS`: the App Store storefront is the US (US-61), read only when no `market` is given. `plan.usProducts`, US-61's
+ *  product cards, is no longer sent (US-80): the products live in `myData.supplements.list`, and an app that reads
+ *  `usProducts` draws `sections` without it.
  *  `movedRecord`: the record as text, when reading `recordJson` moved its blood tests into
  *  one table (US-66 AC14); the app writes it to the phone's file once, as it opens it. Left
  *  out when nothing moved, so the written record never gives it again.
  *  `plan.topics`: the same cards by topic for My health (health-core topicSections, US-73 AC3),
- *  from `usProducts` when it shows, else `sections`, placed against My health's own questions. */
-export function screenJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string, isUS?: boolean): string {
+ *  from `sections`, placed against My health's own questions.
+ *  `market` (US-80): the App Store storefront code; `myData.supplements.list` is the suggested supplement list,
+ *  with Dr Brad's products for a known adult in the US (or `isUS` true with no market), the drink elsewhere but
+ *  New Zealand, and the generic list otherwise. The iPhone is the doctor's posture. */
+export function screenJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string, isUS?: boolean, market?: string): string {
   checkArgs('screenJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
@@ -129,7 +139,9 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     // The alcohol card carries its Dismiss question. It mentions every device only
     // while a cloud record is open here (US-60 AC7).
     alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null),
-    products: (sections, measures) => usProductSections(sections, measures, isUS === true, 'ios'),
+    supplementMenu: (suggestions, results, drinkWarning) => productSupplementMenu(suggestions, {
+      results, drinkWarning, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: 'ios',
+    }),
     startTimer: () => {
       const start = Date.now();
       return () => Date.now() - start;
@@ -148,6 +160,11 @@ export function phoneEdit(recordJson: string, editJson: string, shownEpoch: numb
 export function moveTestJson(request: string): string {
   checkArgs('moveTestJson', arguments);
   return JSON.stringify(moveTestAnswer(request));
+}
+
+export async function appleHealthDaysJson(request: string): Promise<string> {
+  checkArgs('appleHealthDaysJson', arguments);
+  return JSON.stringify(await appleHealthDays(request));
 }
 
 /** What the chat's proposed edits would do (US-67 AC3), as JSON: `{ medications: { lines, undo } | null,
@@ -200,8 +217,12 @@ export function healthWritesJson(recordJson: string, nowIso: string, deviceId: s
 export function historyJson(recordJson: string, metric: string, nowIso: string, deviceId: string, unitsJson?: string, series?: string): string {
   checkArgs('historyJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
-  if (series === 'whtr') return JSON.stringify(derivedHistory(file, nowIso, metric === 'whtr-summary'));
-  return JSON.stringify(series === 'lab' ? labHistory(file, metric) : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson)));
+  const page = series === 'lab' ? labPage(file, metric) : undefined;
+  const history = page?.history ?? (series === 'whtr' ? derivedHistory(file, nowIso, metric === 'whtr-summary')
+    : metricHistory(file, metric, nowIso, readUnitChoices(unitsJson)));
+  const readings = series === 'whtr' ? history.rows : valueReadings(page ? page.lab : currentValueRows(file), metric);
+  const state = chartState(readings, history.metric, page?.lab?.mixedUnits, history.rows.some(row => row.status === 'active'));
+  return JSON.stringify('line' in state ? { ...history, singleReadingLine: state.line } : history);
 }
 
 /** The core and catalogue blood tests a typed name finds, best first, as JSON (health-core labSearch,
@@ -233,6 +254,33 @@ export function phoneUnitSystem(locale: string, timeZone: string, measurement: s
 export function labResultsRulesJson(): string {
   checkArgs('labResultsRulesJson', arguments);
   return JSON.stringify({ version: HEALTH_RECORDS_RULES_VERSION });
+}
+
+/** The iPhone's onboarding plan, as JSON (health-core onboardingSteps' phone.plan, US-54 AC14): the first page and
+ *  each page's next and previous, for `ask` as the contract describes it. Optional, like labSearchJson. */
+export function onboardingPlanJson(ask: string): string {
+  checkArgs('onboardingPlanJson', arguments);
+  return JSON.stringify(onboardingSteps({ rule: 'phone.plan', ...ONBOARDING_PLAN_ASK.parse(JSON.parse(ask)) }));
+}
+
+/** What the supplement sheet sends on Save, as JSON {dose} (health-core supplementDoseSave, US-06 AC35); a dose the
+ *  rule does not allow is refused in health-core's words. Optional, like labSearchJson. */
+export function supplementDoseSaveJson(ask: string): string {
+  checkArgs('supplementDoseSaveJson', arguments);
+  const { text, stored, shown } = SUPPLEMENT_DOSE_ASK.parse(JSON.parse(ask));
+  const save = supplementDoseSave(text, stored, shown);
+  if (save.kind === 'refused') throw new Refusal('invalid-value', SUPPLEMENT_DOSE_REFUSED);
+  return JSON.stringify({ dose: save.dose });
+}
+
+/** The add search's rows in order, as JSON {state, options} (health-core supplementSearchOptions, US-06 AC36): the matching
+ *  choices by key, then the typed name last when it is new. Optional, like labSearchJson. */
+export function supplementSearchJson(ask: string): string {
+  checkArgs('supplementSearchJson', arguments);
+  const { search, choices, taken } = SUPPLEMENT_SEARCH_ASK.parse(JSON.parse(ask));
+  const { state, options } = supplementSearchOptions(search, choices, taken);
+  return JSON.stringify({ state, options: options.map((o) => (o.kind === 'choice'
+    ? { kind: 'choice', key: o.choice.key, name: o.choice.name } : { kind: 'custom', key: null, name: o.name })) });
 }
 
 /** The upload's verdicts for one pick on the phone, as JSON (health-core upload-rules, US-52 AC7):
@@ -389,7 +437,7 @@ function originalGone(error: unknown): boolean {
   return error instanceof StorageError && (error.status === 404 || error.status === 409 || error.reason === 'not-found');
 }
 // The reference library (library.ts, US-77): static pages, the same for every reader; no door takes a record.
-export { aboutPageFor, libraryFigureJson, libraryIndexJson, libraryPageJson } from './library';
+export { aboutPageFor, guideLinkFor, libraryFigureJson, libraryIndexJson, libraryPageJson } from './library';
 
 /** How a library page reads, as JSON (health-core libraryReading, US-77 AC34): its sections in reading order, the
  *  words grouped, each drawing and the urgent ground placed; `null` for an id the library does not hold. Optional. */
@@ -398,6 +446,7 @@ export function libraryReadingJson(id: string): string {
   return JSON.stringify(libraryReading(id));
 }
 
+export { inboxRunJson, inboxStart } from './inbox';
 // Chat (US-52): app-doors.ts.
 export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson, chatDeleteJson, settledJson } from './app-doors';
 /** The phone's reminders (reminders.ts): health-core's record schedule plus the notification days, as JSON.

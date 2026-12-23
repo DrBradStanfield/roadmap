@@ -1,6 +1,7 @@
 // US-58: the "about this measure" guides are display-only text bound by the
 // clinical files. AC1 (which guides), AC2 (no new citation, no new number), AC7 (the
 // Apple Health guides, Brad 2026-10-31: Apple cited only for device facts).
+import { readCode } from '../../../tests/source-code.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +11,7 @@ import { BLOOD_TEST_METRICS, VITAL_METRICS } from './mappings';
 import { ESCALATION_KEY_OF, MEDICATION_KEYS } from './upsert-schemas';
 
 const ROOT = join(__dirname, '../../..');
-const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+const read = (path: string) => path.endsWith('.ts') ? readCode(join(ROOT, path)) : readFileSync(join(ROOT, path), 'utf8');
 const FILES = {
   algorithm: read('health_roadmap_algorithm.md'),
   evidence: ['', '-general', '-flags', '-medicines', '-screening'].map((f) => read(`packages/health-core/src/evidence${f}.ts`)).join(''),
@@ -72,7 +73,7 @@ const SOURCED: Record<string, Array<{ says: string; in: Source; as: string }>> =
     { says: 'by about 25 to 30%', in: 'evidence', as: 'approximately 25–30%' },
   ],
   // Knowler 2002 (DPP): 31% fewer cases with metformin, 58% with lifestyle (Brad 2026-10-27, option A).
-  metformin: [{ says: 'by about a third', in: 'evidence', as: 'by about a third versus placebo; lifestyle change did more' }],
+  metformin: [],
   // The Apple Health guides (AC7): roadmap_text.html states each new number with its citation.
   resting_heart_rate: [
     { says: '46 studies, each 10 bpm higher was linked with about 9% higher risk of death', in: 'html',
@@ -215,6 +216,14 @@ describe('METRIC_GUIDES (US-58)', () => {
       for (const phrase of NOT_QUANTITIES[key] ?? []) {
         expect(text, `${key}: "${phrase}"`).toContain(phrase);
         text = text.split(phrase).join('');
+      }
+      if (key === 'metformin') {
+        const knowler = GUIDE_REFERENCES.find(r => r.url === 'https://doi.org/10.1056/NEJMoa012512')!;
+        expect(knowler.label).toContain('Knowler 2002');
+        expect(METRIC_GUIDES.metformin.sources).toContain(knowler);
+        expect(numberOf(knowler.url)).toBe(122);
+        expect(text).toContain('by about a third');
+        text = text.replace('by about a third', '');
       }
       for (const n of SOURCED[key] ?? []) {
         expect(text, `${key} lists "${n.says}" but does not say it`).toContain(n.says);

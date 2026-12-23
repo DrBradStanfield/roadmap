@@ -46,7 +46,7 @@ function showPlan(props: Partial<React.ComponentProps<typeof ResultsPanel>> = {}
 
 /** Draws plan.pdf in one of two places, as My health does (inside the full form, or below it). */
 function MovingPdfHost({ inForm }: { inForm: boolean }) {
-  const plan = usePlanView({ results, shownErase: '', isValid: true, forms: { medications: [], screenings: [], screeningNote: null }, showEmailCapture: true, formStage: 3, cardsShown: true });
+  const plan = usePlanView({ planned: !!results, knownMinor: !!results.knownMinor, shownErase: '', showEmailCapture: true, formStage: 3 });
   return inForm ? <div className="in-form">{plan.pdf}</div> : <section className="below-form">{plan.pdf}</section>;
 }
 

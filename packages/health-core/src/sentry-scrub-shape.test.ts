@@ -5,14 +5,14 @@
  * The vocabulary's one direct import is the place the generator swaps for literal lists, so the generated server
  * file carries none of the catalogue's graph.
  */
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
 import { describe, it, expect } from 'vitest';
 import { scrubServerEvent } from './sentry-scrub-server';
 import * as browser from './sentry-scrub';
 
 /** Every module a source file imports, static, re-exported or dynamic. */
 const importsOf = (file: string): string[] => {
-  const src = readFileSync(new URL(file, import.meta.url), 'utf8');
+  const src = readCode(new URL(file, import.meta.url));
   return [...src.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g)].map((m) => m[1]);
 };
 

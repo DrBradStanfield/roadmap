@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-56 AC2, AC7a, AC9 (survey row 6): Sleep's page and the other live pages hold their read in
-/// one `LiveRead`, changed only by `transition`. A removal clears what was drawn, a refresh lands
-/// as read, a day read marks that day only, and the card's reading stays to be reached until the
-/// first values land.
 final class LiveReadTests: XCTestCase {
     typealias Read = LiveRead
 
@@ -46,8 +42,8 @@ final class LiveReadTests: XCTestCase {
         }
     }
 
-    /// What the pages read off the state: Sleep's removal check uses the last finished read, the
-    /// other pages the read under way (US-56 AC2, Codex R2).
+    // Sleep checks removals against `done`, the last finished read.
+    // Other pages use `asked`, the read under way.
     func testWhatThePagesReadOffTheState_US56_AC7a() {
         let state = Read.reading(asked: Self.removed, done: Self.first, drawn: .cleared, hours: [Self.monday])
         XCTAssertEqual(state.asked, Self.removed)

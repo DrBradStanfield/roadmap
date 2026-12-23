@@ -1,18 +1,3 @@
-/**
- * POST /api/subscription-action { token, reason? } — the customer's own
- * confirm of a subscription change card (US-59). Commerce only: 404 unless
- * subscription actions are enabled (CHAT_SUBSCRIPTION_ACTIONS=on and
- * CHAT_SURFACE=brand, so never on the education app).
- *
- * The change itself happens in the private customer-service gateway, which
- * checks Shopify's signature on THIS request (forwarded as signed), the
- * one-time token, every eligibility rule and its own limits, then makes one
- * Appstle call and reads it back. This route only checks the app-proxy
- * signature, that a customer is signed in, the JSON shape, and a per-customer
- * rate limit. A JSON content type is required, so another site cannot send a
- * confirm from a plain form; and the token only ever appears in the chat's own
- * response, which another site cannot read.
- */
 import { type ActionFunctionArgs } from 'react-router';
 import * as z from '../../packages/health-core/src/zod-classic';
 import { authenticate } from '../shopify.server';
@@ -28,7 +13,7 @@ import {
   SUBSCRIPTION_REASONS,
 } from '../lib/subscription-gateway.server';
 
-// The gateway has the real limits (3 changes a day); this only stops a loop hammering it.
+// The gateway limits changes to 3 a day. This limit guards against request loops.
 const checkRateLimit = createRateLimiter<PlainKey>(10, 60 * 60_000, 10 * 60_000, { name: 'subscription actions per customer' });
 
 const bodySchema = z.object({
@@ -38,13 +23,15 @@ const bodySchema = z.object({
 
 export async function action({ request }: ActionFunctionArgs) {
   if (request.method !== 'POST') return Response.json({ success: false, error: 'Method not allowed' }, { status: 405 });
+  // Keep subscription actions hidden on the education app.
   if (!subscriptionActionsEnabled()) return Response.json({ success: false, error: 'Not found' }, { status: 404 });
 
-  // Throws the framework's 400 Response when the app-proxy signature is missing or wrong.
+  // Shopify app proxy authentication throws a 400 for a missing or invalid signature.
   await authenticate.public.appProxy(request);
   const customerId = getCustomerId(request);
   if (!customerId) return Response.json({ success: false, error: 'login_required' }, { status: 401 });
 
+  // Requiring JSON blocks plain cross-site forms. Another site cannot read the token in the chat response.
   if (!/^application\/json\b/i.test(request.headers.get('content-type') ?? '')) {
     return Response.json({ success: false, error: 'JSON required' }, { status: 415 });
   }
@@ -55,10 +42,12 @@ export async function action({ request }: ActionFunctionArgs) {
 
   if (!checkRateLimit(customerId)) return Response.json({ success: false, status: 'refused', code: 'busy' }, { status: 429 });
 
+  // Forward this request as signed. The gateway rechecks Shopify’s signature,
+  // the one-time token and eligibility before changing the subscription.
   const result = await postSubscriptionAction(request, parsed.data.token, parsed.data.reason ?? null);
-  // Whatever happened, the next chat turn reads the subscriptions again.
+  // The next chat turn must reread subscriptions whatever the outcome.
   invalidateSubscriptions(customerId);
-  // The usage signal (US-59), counted here because only the server knows the store took it. Name only.
+  // Record only the event name. Only the server knows the store accepted the change.
   if (result.status === 'done' || result.status === 'accepted') void recordServerEvent('subscription_action_confirmed');
   return Response.json({ success: result.status !== 'refused' && result.status !== 'unconfirmed', ...result });
 }

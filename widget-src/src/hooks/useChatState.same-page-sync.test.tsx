@@ -68,3 +68,25 @@ describe('US-15 AC97: two chats on one page, one chat-sync module', () => {
     await waitFor(() => expect(panel.result.current.state.conversations.map((c) => c.id)).not.toContain('A'));
   });
 });
+
+/** The constructor as Firefox runs it with the site's storage blocked (US-09 AC16a). */
+class BlockedChannel { constructor() { throw new DOMException('The operation is insecure.', 'SecurityError'); } }
+
+describe('US-09 AC16b: two chats on one page still mirror each other where the browser refuses a BroadcastChannel', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('text typed in one chat shows in the other', async () => {
+    vi.stubGlobal('BroadcastChannel', BlockedChannel);
+    const { bubble, panel } = twoChats();
+    act(() => bubble.result.current.actions.handleInputChange('hello'));
+    await waitFor(() => expect(panel.result.current.state.inputText).toBe('hello'));
+  });
+
+  it('a new chat started in one chat starts one in the other', async () => {
+    vi.stubGlobal('BroadcastChannel', BlockedChannel);
+    const { bubble, panel } = twoChats();
+    expect(panel.result.current.state.activeConversationId).toBe('A');
+    act(() => bubble.result.current.actions.startNewChat());
+    await waitFor(() => expect(panel.result.current.state.activeConversationId).toBeNull());
+  });
+});

@@ -22,6 +22,7 @@
  * synthetic: W the record before any erase, X and Y two erases at epoch 1,
  * Z one at epoch 2, M a malformed identity (epoch -1).
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -114,7 +115,7 @@ describe('US-16 AC2a: the erase machine case table, generated from the reference
 
   it('matches the hash the iPhone\'s replay was checked against', () => {
     const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/erase-machine-cases.json'))).digest('hex');
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/EraseMachineTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/EraseMachineTableTests.swift'));
     const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
     expect(pinned, 'the table changed: check the iPhone replay against each changed case, then update tableSHA256').toBe(hash);
   });

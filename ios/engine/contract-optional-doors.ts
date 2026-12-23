@@ -6,6 +6,7 @@ import type { Door } from './contract';
 import { callback, flag, text } from './contract-wire';
 import { UPLOAD_STEP } from './contract-upload-step';
 import { UPLOAD_VIEW } from './contract-upload-view';
+import { APPLE_HEALTH_DAYS_ANSWER } from './contract-apple-health-days';
 import { LAB_SEARCH } from './contract-lab-search';
 import { UPLOAD_VERDICTS } from './contract-upload-verdicts';
 import { UPLOAD_SAVE_PLAN } from './contract-upload-save-plan';
@@ -13,6 +14,10 @@ import { UPLOAD_USAGE } from './contract-upload-usage';
 import { UPLOAD_SAVE } from './contract-upload-save';
 import { LIBRARY_READING } from './contract-library-reading';
 import { LIBRARY_FIGURE } from './contract-library-figure';
+import { libraryLink } from './contract-library';
+import { ONBOARDING_PLAN } from './contract-onboarding-plan';
+import { SUPPLEMENT_DOSE_SAVE, SUPPLEMENT_SEARCH } from './contract-supplement-dose';
+import { INBOX_ANSWER } from './contract-inbox';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -21,6 +26,14 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['request', text]],
     returns: "US-04 AC10: eligible blood test rows, a preview, or the result of moving the whole test. Without this door the app offers no move.",
+  },
+  appleHealthDaysJson: {
+    kind: 'promise',
+    envelope: true,
+    optionalDoor: true,
+    args: [['request', text]],
+    result: APPLE_HEALTH_DAYS_ANSWER,
+    returns: "US-81: a Promise of whose apple-health.json is, {kind}: \"off\", \"mine\", \"other\" (another phone writes it) or \"recordChanged\" (the open record is at another erase), after a status, turnOn, takeOver, save or turnOff request naming the erase identity the app showed; or {kind: \"erased\", warning} after an erase request. A cloud that cannot be read or written, or none open, is its cloud failure. An engine before it has no such door: the app's switch says it could not be turned on.",
   },
   labSearchJson: {
     kind: 'sync',
@@ -168,7 +181,7 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['id', text]],
     result: LIBRARY_READING,
-    returns: "US-77 AC34: how the library page id reads, health-core libraryReading, as JSON {sections: [{heading, pieces, figure?, figurePlace?, urgent?}], foldSources?} in reading order, or null for an id the library does not hold. Each piece is prose {runs} (a long paragraph as runs of whole sentences, each with its space, joining back to it exactly), list {lead?, ordered, items: [{label?, text, whole?}], layout?, labelColumn?} (steps, rows or bullets, with an optional lead. AC35 sends whole exactly and removes one separator space from labelled text. Earlier answers keep that space in text), or a paragraph, view or note block as libraryPageJson gives it. figure names the section's drawing (waistMeasuring, waistHeight, bloodPressureCuff, apobParticles), figurePlace leads or after its words; urgent marks a section to act on at once. Presentation only: the words are the page's, whole and in order. An engine before it has no such door: optionalCall answers nil, and the app draws the page's plain blocks.",
+    returns: "US-77 AC34: how the library page id reads, health-core libraryReading, as JSON {sections: [{heading, pieces, figure?, figurePlace?, urgent?}], foldSources?} in reading order, or null for an id the library does not hold. Each piece is prose {runs} (a long paragraph as runs of whole sentences, each with its space, joining back to it exactly), list {lead?, ordered, items: [{label?, text, whole?}], layout?, labelColumn?, tiesFigure?} (steps, rows or bullets, with an optional lead. AC35 sends whole exactly and removes one separator space from labelled text. Earlier answers keep that space in text), or a paragraph, view or note block as libraryPageJson gives it. figure names the section's drawing (waistMeasuring, waistHeight, bloodPressureCuff, apobParticles), figurePlace leads or after its words; in a section with a figure each list's tiesFigure (US-77 AC43) says whether its steps go with the play, one segment each (an engine before it leaves it out and the app marks no step); urgent marks a section to act on at once. Presentation only: the words are the page's, whole and in order. An engine before it has no such door: optionalCall answers nil, and the app draws the page's plain blocks.",
   },
   libraryFigureJson: {
     kind: 'sync',
@@ -176,7 +189,15 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['id', text]],
     result: LIBRARY_FIGURE,
-    returns: "US-77 AC37: a library drawing as data, health-core's shared scene for the figure id (libraryReadingJson's figure), as JSON {scene, palette, contrastWeight, minimumStroke}, or null for a figure with no shared scene. scene is the internal figure format, version 1 (health-core library/figures/scene.ts), checked before it is sent; palette maps each colour name the scene uses to its light, dark, strongLight and strongDark hex; line widths are multiplied by contrastWeight under Increase Contrast and never drawn under minimumStroke points. An engine before it has no such door: optionalCall answers nil, and the app draws no drawing for that figure; every word of the page stays.",
+    returns: "US-77 AC37: a library drawing as data, health-core's shared scene for the figure id (libraryReadingJson's figure), as JSON {scene, palette, contrastWeight, minimumStroke, miterLimit?, figureLabel?, replayLabel?}, or null for a figure with no shared scene. scene is the internal figure format, version 1 (health-core library/figures/scene.ts), checked before it is sent; palette maps each colour name the scene uses to its light, dark, strongLight and strongDark hex; line widths are multiplied by contrastWeight under Increase Contrast and never drawn under minimumStroke points. miterLimit (optional, US-77 AC43) is the miter limit for a stroke without round set; an engine before it leaves it out and the app uses the system default (US-25 AC74). figureLabel and replayLabel (optional, AC43) are the drawing's and Replay's accessible names; an engine before them leaves them out and the app hides the element from accessibility, with no words of its own. An engine before it has no such door: optionalCall answers nil, and the app draws no drawing for that figure; every word of the page stays.",
+  },
+  guideLinkFor: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['place', text], ['key', text]],
+    result: z.nullable(libraryLink),
+    returns: "US-77 AC44: the guide linked at a place, health-core guideLink, as JSON {id, title, label} or null when the place links none. place is value (key: the metric key a value's page shows), question (key: the question card id) or record (key: export, beside the record's export). The label is the words to draw. An engine before it has no such door: optionalCall answers nil, and the app draws no link there.",
   },
   labResultsRulesJson: {
     kind: 'sync',
@@ -184,5 +205,44 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [],
     returns: "Lead M1 (US-72): the lab results rules version, health-core HEALTH_RECORDS_RULES_VERSION, as JSON {version} (a whole number, 4 when added). The app keeps the version its lab results anchor was kept under; a different one clears the anchor, so every result is read again. An engine before it has no such door: optionalCall answers nil, and the app moves nothing: the anchor and the stored version are kept.",
+  },
+  onboardingPlanJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['ask', text]],
+    result: ONBOARDING_PLAN,
+    returns: "US-54 AC14: the iPhone's onboarding plan, health-core onboardingSteps' phone.plan, as JSON {supplied, first, steps: [{step, next, previous}]}: the questions Apple Health supplied that still count (held by the record; a weight only when its day is on or after the same day a Gregorian year before today, US-54 AC9), the first page, and each page's next and previous (null for none), every page in order (health, sex, birth, height, weight, review). ask is JSON {profile: {sex, birth, height} (each held or not), hasWeight, weightDay (the newest weight's day or null), today (the phone's local Gregorian day, YYYY-MM-DD), healthAsked, onlyMissing, fromHealth (the questions Apple Health filled in)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the app asks every page in order from Apple Health with nothing supplied, nothing skipped and no summary, never its own copy of the rule.",
+  },
+  supplementDoseSaveJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['ask', text]],
+    result: SUPPLEMENT_DOSE_SAVE,
+    returns: "US-06 AC35: what the iPhone's supplement sheet sends on Save, health-core supplementDoseSave, as JSON {dose} (a number, or null for no dose): the stored dose as stored when the box still shows the text it was filled with, else the typed dose read. A typed dose the rule does not allow is refused (reason invalid-value) with health-core's words, SUPPLEMENT_DOSE_REFUSED. ask is JSON {text (the box as typed), stored (the stored dose or null), shown (the text the box was filled with)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet saves nothing and shows the generic engine failure, never its own copy of the rule.",
+  },
+  supplementSearchJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['ask', text]],
+    result: SUPPLEMENT_SEARCH,
+    returns: "US-06 AC36: the iPhone's add-a-supplement search, health-core supplementSearchOptions, as JSON {state, options}: state is empty, listed (the typed name is a choice's), recorded (a supplement taken now, so no add) or new; options are the rows in the order drawn, each choice whose name holds the typed name ({kind: \"choice\", key, name}, every choice while nothing is typed), then the typed name last when state is new ({kind: \"custom\", key: null, name}, the name an add saves). ask is JSON {search (the box as typed), choices ([{key, name}], the choices offered), taken (takenNames)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet lists nothing, never its own copy of the rule.",
+  },
+  inboxStart: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['port', callback]],
+    returns: "US-82 AC13: ''. Gives the engine the Inbox port, called before a cloud opens. It takes (request, bytes, done): request is JSON with a kind; bytes, when there are any, is an ArrayBuffer. It answers at once with JSON text, {} unless said here, or anything else when it failed. account: {account}, the connected Dropbox account's id or null. load: {text}, the list on file or null. save {text}; remove; both must have landed. hash (bytes): {hash}, their SHA-256 in lowercase hex. read {id, name, timeoutMs} (bytes, done): sends one file to be read as an Inbox read; done takes the end once, as JSON {line, pages: {count, truncated}}, line the last NDJSON line or null; {status, body, contentType, local}, as uploadStepJson's sendFailed takes them; or {failure: unreadable}. cancelRead {id}: stop that read; its done is ignored from then on. original {id, name, mimeType} (bytes): hold a review's file for uploadSaveJson, by id. forget: close the Inbox review and drop its files. view {answer}: inboxRunJson's answer without a review, whenever it changes. With no port the engine keeps no Inbox. An engine before this has no such door: the app shows no Inbox.",
+  },
+  inboxRunJson: {
+    kind: 'promise',
+    envelope: true,
+    optionalDoor: true,
+    args: [['request', text]],
+    result: INBOX_ANSWER,
+    returns: "US-82 AC13: one Inbox step, by health-core InboxController, answered when it ends. request is JSON {kind}: auto (the check on opening and returning; nothing while the Inbox is off or a review is open), open, enable, press, show or acknowledge (a line's command), off, or reviewed {state, answer: closed | declined}, how a review ended, state its last upload state; a saved one counts as saved whatever the answer. Answers {view, busy, review}. view is null when no Dropbox record is open, else what to draw, every word included: settings {label, checked (null: not known yet)}, message, consent, line {text, detail, label, command}. review, once, is a review to show: state for the upload doors, decline the word on its second button. A step other than reviewed or off is dropped while another runs. A request it cannot read fails (engine-error). An engine before it has no such door.",
   },
 } satisfies Record<string, Door>;

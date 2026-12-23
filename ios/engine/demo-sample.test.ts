@@ -1,15 +1,10 @@
-/**
- * The simulator demo's synthetic record (ios/HealthRoadmap/App/DemoSample.swift, DEBUG only): it reads as a
- * record and fills My health: lipids with ApoB, HbA1c, blood pressure, weight, waist, creatinine, PSA, a lab eGFR,
- * two medicines, screening answers and a supplement, with plain rows and the record plan's cards.
- */
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readRecord } from './my-data';
 import { screenJson } from './entry';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/App/DemoSample.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/App/DemoSample.swift'));
 const json = swift.slice(swift.indexOf('#"""\n') + 5, swift.indexOf('\n"""#'));
 const NOW = '2026-12-09T09:00:00.000Z';
 
@@ -32,7 +27,6 @@ describe('the demo sample record', () => {
     expect(answers.find((f: { key: string }) => f.key === 'ezetimibe')).toMatchObject({ value: 'yes' });
     expect(myData.supplements.active.map((s: { name: string }) => s.name)).toContain('Vitamin D3');
     expect(plan.tiles.map((t: { key: string }) => t.key)).toEqual(['whtr', 'bmi', 'ibw', 'protein', 'nonHdl']);
-    // Non-HDL as on main: total cholesterol 4.5 less HDL 1.4, plain (no status).
     expect(plan.tiles.find((t: { key: string }) => t.key === 'nonHdl')).toMatchObject({ value: '3.1', unit: 'mmol/L' });
     expect(plan.tiles.find((t: { key: string }) => t.key === 'nonHdl').status).toBeUndefined();
     expect(plan.sections.length).toBeGreaterThan(0);

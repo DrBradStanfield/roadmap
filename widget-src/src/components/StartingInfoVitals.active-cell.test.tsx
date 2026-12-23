@@ -26,7 +26,7 @@ describe('US-04 AC1: a vitals editor that closes late leaves the next cell marke
     const view = render(
       <StartingInfoVitals vitalsHistory={history} unitSystem="si"
         onSave={vi.fn()} onCorrectValue={onCorrectValue} formStage={4}
-        plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
+        unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
     );
     const weight = Array.from(view.container.querySelectorAll('.bt-row'))
       .find((r) => r.querySelector('.bt-name-label')?.textContent === 'Weight')!;
@@ -50,7 +50,7 @@ describe('US-04 AC1: a typed cell losing the focus clears only its own mark', ()
     const view = render(
       <StartingInfoVitals vitalsHistory={[]} unitSystem="si"
         onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={4} prefillRef={prefillRef}
-        plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
+        unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
     );
     const draft = (label: string) => Array.from(view.container.querySelectorAll('.bt-row'))
       .find((r) => r.querySelector('.bt-name-label')?.textContent === label)!.querySelector('.bt-cell-draft input') as HTMLInputElement;
@@ -77,7 +77,7 @@ describe('US-04 AC1 / US-05 AC2: a unit switch while correcting a weight', () =>
       return (
         <StartingInfoVitals vitalsHistory={history} unitSystem="si"
           onSave={vi.fn()} onCorrectValue={onCorrectValue} formStage={4}
-          plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={overrides}
+          unitOverrides={overrides}
           onToggleFieldUnit={(field) => setOverrides((o) => ({ ...o, [field]: o[field] === 'conventional' ? 'si' : 'conventional' }))}/>
       );
     }

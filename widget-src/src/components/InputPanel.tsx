@@ -3,47 +3,45 @@
 // state. My health (MyHealth.tsx, US-62 phase 5) lays its parts out by topic,
 // through the slots this hands its `children`.
 import { SectionIcon } from './icons';
-import { useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { sheetTransition } from './RecordSheets';
+import type { FileMedication } from '@roadmap/health-core/roadmap-file';
+import { useReducer, useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import type { UploadOpen } from './UploadModal';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
-import type { PlanForms } from '@roadmap/health-core/plan-forms';
-import { type HealthInputs, type ScreeningInputs, type MedicationInputs } from '@roadmap/health-core/types';
+import type { FormSection } from '@roadmap/health-core/input-form';
+import { type HealthInputs, type ScreeningInputs } from '@roadmap/health-core/types';
 import type { CorrectFn, Refused, SaveTask } from '../lib/matrix-save';
-import { mayStillFit, type Grading } from '../lib/blood-test-cell';
+import { mayStillFit } from '../lib/blood-test-cell';
 import { useRangeWait } from '../lib/useRangeWait';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import type { ApiLabValue, ApiSupplement } from '../lib/api-types';
 import type { FieldUnitToggle, UnitSwitchSource } from '../lib/useBloodDraftUnits';
 import { useLeaveField, type PanelOnboarding } from '../hooks/useOnboarding';
 
-import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiMedication, type ApiScreening, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
-import { type UnitSystem, fromCanonicalValue, toCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
+import { FIELD_METRIC_MAP, type ApiMeasurement, type ApiScreening, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
+import { type LpaUnit, type UnitSystem, fromCanonicalValue, toCanonicalValue, UNIT_DEFS } from '@roadmap/health-core/units';
 import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { identityFieldRange } from '@roadmap/health-core/validation';
 import { formatValue } from '@roadmap/health-core/lab-limits';
-import { rowGradeContext } from '@roadmap/health-core/row-grade';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { localDay } from '@roadmap/health-core/merge';
 import { screeningWrites, readScreening } from '@roadmap/health-core/input-form';
-import { lipidCascadeOn, medicationWrites, weightCascadeOn } from '@roadmap/health-core/medication-form';
 import { FORM_PLACES_START, transition as placeFields, weightBesideHeight } from '@roadmap/health-core/form-places';
 import { monthOptions } from '../lib/month-options';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import { useMoveTest, type MoveTestApi } from './MoveTestPanel';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
-import { useLpaUnit } from '../lib/lpa-unit';
+import { ReadingContext } from './library/ReadingLink';
 import { LibraryRoute } from './library/LibraryRoute';
-import { libraryLabels } from '@roadmap/health-core/library/labels';
 import { useValuePage, type RevealCell } from '../lib/useValuePage';
 import { type RowContext } from './MyDataRows';
 import { ValuePage } from './ValuePage';
 import { WeightStillCounts } from './WeightStillCounts';
 import { AddLabTest } from './AddLabTest';
 import { SupplementsSection } from './SupplementsSection';
-import type { FormSlots, Placement } from './MyHealth';
+import type { FormSlots } from './MyHealth';
 import type { FormKit } from './form-kit';
 import { ScreeningQuestions } from './ScreeningQuestions';
-import { MedicationSection } from './MedicationSection';
 import { BoneDensity } from './BoneDensity';
 import { AboutRows, AlcoholField, BirthFields, SexField } from './AboutYou';
 import { HeightField, useHeightPair } from './HeightField';
@@ -60,6 +58,7 @@ export interface InputPanelProps {
   onChange: <K extends keyof HealthInputs>(field: K, value: HealthInputs[K] | undefined, unit?: UnitSystem) => void;
   errors: Record<string, string>;
   unitSystem: UnitSystem;
+  lpaUnit: LpaUnit;
   onUnitSwitch: UnitSwitchSource; // this tab's unit switch (useUnits): the blood-test matrix re-reads its typed cells
   unitOverrides: Record<string, UnitSystem>;
   onToggleFieldUnit: FieldUnitToggle;
@@ -73,6 +72,7 @@ export interface InputPanelProps {
    *  beneath the matrix (US-21 phase 1). */
   labValues: ApiLabValue[];
   /** US-21 phase 2: present = manual add enabled; called after a saved add. */
+  offersPsa?: boolean;
   onLabValueAdded?: () => void;
   /** `erase`: the erase the values were typed under (US-16 AC2a); the page's shown one by default. */
   onSaveBloodTestBatch: (tasks: SaveTask[], erase?: string) => Promise<Refused>;
@@ -81,8 +81,7 @@ export interface InputPanelProps {
   onCorrectValue?: CorrectFn;
   /** Moves a saved blood test to another day (US-04 AC5), from either blood-test matrix. */
   moveTest?: MoveTestApi;
-  medications: ApiMedication[];
-  onMedicationChange: (medicationKey: string, drugName: string, doseValue: number | null, doseUnit: string | null) => void;
+  onMedicationChange: FormSlots['saveMedicine'];
   screenings: ApiScreening[];
   onScreeningChange: (screeningKey: string, value: string) => void;
   /** The PSA's day, YYYY-MM-DD (US-06 AC15): null until picked, today shows meanwhile. */
@@ -115,30 +114,26 @@ export interface InputPanelProps {
   setShowUploadModal?: (open: UploadOpen) => void;
   /** What the plan was computed from. Null until there is a plan (no valid
    *  sex or height). */
-  planBasis: PlanBasis | null;
-  /** HealthTool's medicine and screening questions (health-core planForms, the engine's too). */
-  forms: PlanForms;
-  /** Whom the blood tests' hints and colours grade for. Null for a known minor
-   *  by the validated birth info, plan or no plan: the form withholds its
-   *  adult targets, hints and colours (US-07 AC6). */
-  grading: Grading;
+  planBasis: Pick<PlanBasis, 'age'> | null;
   /** A chat edit that filled a grid cell (US-16 AC2): the table opens so the
    *  filled cell shows, phone and desktop. Each new edit is a new object. */
+  shownErase?: string;
+  medicationHistory?: FileMedication[];
   revealCell?: RevealCell;
 }
 
 export function InputPanel({
-  children, inputs, onChange: updateField, errors: allErrors, unitSystem, onUnitSwitch,
+  children, inputs, onChange: updateField, errors: allErrors, unitSystem, lpaUnit, onUnitSwitch,
   unitOverrides, onToggleFieldUnit, startUnitOf,
-  previousMeasurements, bloodTestHistory, vitalsHistory, labValues, onLabValueAdded, onSaveBloodTestBatch,
+  previousMeasurements, bloodTestHistory, vitalsHistory, labValues, onLabValueAdded, offersPsa, onSaveBloodTestBatch,
   onCorrectValue, moveTest,
-  medications, onMedicationChange,
+  onMedicationChange,
   screenings, onScreeningChange, psaDate, onPsaDateChange, onPsaCommit,
   supplements, onSupplementChange, onSupplementDelete,
   scheduleLongitudinalSave, flushLongitudinalSave,
   isSavingLongitudinal, hasApiResponse,
   bloodTestFlushRef, vitalsFlushRef, bloodTestPrefillRef, vitalsPrefillRef,
-  onboarding, setShowUploadModal, planBasis, forms, grading, revealCell = null,
+  onboarding, setShowUploadModal, planBasis, shownErase, medicationHistory, revealCell = null,
 }: InputPanelProps) {
   const { stage: formStage, reached, fullForm, aboutYouLow, profileLeft: onProfileLeft, answered, rested, left } = onboarding;
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
@@ -168,14 +163,19 @@ export function InputPanel({
   // Rows replace the grids, which stay mounted but hidden: their drafts, the
   // chat's prefill (US-16 AC2) and the save before an upload all keep working.
   // "All results as a table" shows them; so does a chat edit that filled one.
-  const [lpaUnit] = useLpaUnit(unitSystem);
   const rowCtx = useMemo<RowContext>(() => ({
-    ...rowGradeContext(grading, planBasis),
     unitOf: m => (m === 'lpa' ? lpaUnit : unitOverrides[METRIC_TO_FIELD[m]] ?? unitSystem),
-  }), [grading, planBasis, lpaUnit, unitOverrides, unitSystem]);
+  }), [lpaUnit, unitOverrides, unitSystem]);
   // My data's view state: the open value page, its history entry and the table (lib/useValuePage).
   const panelRef = useRef<HTMLDivElement>(null);
-  const { reading, guides, openReading, openGuides, pageShown, tableShown, openPage, switchPage, closePage, showTable, pageDirty, panelMessages } = useValuePage(revealCell, panelRef);
+  const [sheet, send] = useReducer(sheetTransition, { kind: 'closed' });
+  const [sheetErase, setSheetErase] = useState(shownErase);
+  if (sheetErase !== shownErase) {
+    setSheetErase(shownErase);
+    send({ kind: 'closed' });
+  }
+  const { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, drop, showTable, pageDirty, panelMessages } =
+    useValuePage(revealCell, panelRef, send);
   // The value page's history, one array until the vitals or blood test lists change, so its chart is not drawn again (US-62 AC10c).
   const pageHistory = useMemo(() => [...vitalsHistory, ...bloodTestHistory], [vitalsHistory, bloodTestHistory]);
   // A grid's typed text not yet saved, valid or not (the plan and the chat
@@ -247,10 +247,6 @@ export function InputPanel({
     : rawInputs[field] ?? String(inputs[field as keyof HealthInputs] ?? '');
   const errors = Object.fromEntries(Object.entries(allErrors).filter(([field]) => !rangeWait.waits(field, shownText(field))));
   const typeIn = (field: string, raw: string) => rangeWait.typed(field, raw, mayStillFit(raw, range(field).min, range(field).max));
-  /** Send one medication answer's writes, in order (health-core's rules). */
-  const writeMedication = (meds: MedicationInputs, cascadeMode: boolean, field: string, value: string) => {
-    for (const w of medicationWrites(meds, cascadeMode, field, value)) onMedicationChange(w.medicationKey, w.drugName, w.doseValue, w.doseUnit);
-  };
   const form: FormKit = { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, range, typeIn, blurOnWheel, settleOnEnter, autoSaveGate: hasApiResponse, rangeWait };
 
   /** A saved value as shown, a printed limit with its symbol (US-12 AC20). */
@@ -374,28 +370,12 @@ export function InputPanel({
     for (const [k, v] of screeningWrites(scr, key, value)) onScreeningChange(k, v);
   };
 
-  // The medicine sections draw where HealthTool's forms hold them (health-core planForms: a cascade while the plan's
-  // marker or trigger is on, US-06 AC5, flat once a relevant value is entered), with the forms' intro (US-30 AC13)
-  // and questions (US-30 AC15).
-  const renderMedicines = (id: string, cascade: boolean) => (place: Placement) => {
-    const section = forms.medications.find((s) => s.id === id);
-    return section ? <MedicationSection place={place} writeMedication={writeMedication} medications={medications} cascade={cascade} section={section}/> : null;
-  };
-
-  // The screening sections draw where the forms hold them (health-core planForms, US-30 AC14). Null, not an empty
-  // element, otherwise: My health draws a topic for any element (US-62 AC17). Each draws its section's questions.
-  const screeningSection = (id: string) => forms.screenings.find((s) => s.id === id);
-  const renderScreening = (place: Placement) => {
-    const section = screeningSection('cancer-screening');
-    return section
-      ? <ScreeningQuestions place={place} form={form} screenings={screenings} onScreeningChange={onScreeningChange}
-                            psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}
-                            section={section} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/>
-      : null;
-  };
-  const renderBoneDensity = (place: Placement) => {
-    const section = screeningSection('bone-density');
-    return section ? <BoneDensity place={place} screenings={screenings} section={section} writeScreening={writeScreening} renderScreeningDateInput={renderScreeningDateInput}/> : null;
+  const renderScreening = (section: FormSection) => {
+    const props = { screenings, section, writeScreening, renderScreeningDateInput };
+    return section.id === 'bone-density' ? <BoneDensity {...props}/> :
+      <ScreeningQuestions {...props} form={form} onScreeningChange={onScreeningChange}
+        openPsa={from => openPage({ kind: 'core', metric: 'psa' }, from)}
+        psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}/>;
   };
 
   const aboutCard = (
@@ -404,23 +384,22 @@ export function InputPanel({
     </div>
   );
 
-  return children({
+  const addTest = onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues}
+    coreValues={bloodTestHistory} onCorrect={onCorrectValue} savePsa={offersPsa ? onSaveBloodTestBatch : undefined}/>;
+  const panel = children({
     panelRef, messages: panelMessages, aboutCard, aboutYouLow, unitPill, fullForm, planReady: !!planBasis,
-    pageOpen: !!pageShown || guides,
-    guidesRow: <div className="section-card mh-rows-card no-print">
-      <button type="button" className="hr-guides-row" onClick={e => openGuides(e.currentTarget)}>
-        <span className="md-row-label">{libraryLabels.guides}</span><span aria-hidden="true">›</span>
-      </button>
-    </div>,
-    renderPage: tiles => <>
-      {pageShown && <div hidden={!!reading}>
-        <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} labValues={labValues}
-                 ctx={rowCtx} tiles={tiles} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} onRead={openReading} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
+    sheet, send, pageOpen: !!pageShown,
+    applePage: pageShown?.kind === 'appleHealth' ? { key: pageShown.key, close: closePage, drop } : null,
+    reading: reading && { reader: <LibraryRoute id={reading.id} back={closePage}/>, back: closePage },
+    renderPage: (tiles, tilePages, egfrPage) => <>
+      {pageShown && pageShown.kind !== 'appleHealth' && <div hidden={!!reading} onKeyDown={e => {
+        if (sheet.kind === 'released' && e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) closePage();
+      }}>
+        <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
+                 ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
       </div>}
-      {guides && <div hidden={!!reading}><LibraryRoute destination={{ kind: 'guides' }} open={openReading} back={closePage}/></div>}
-      {reading && <LibraryRoute destination={reading} open={openReading} back={closePage}/>}
     </>,
-    rows: { ctx: rowCtx, open: openPage, vitals: vitalsHistory, blood: bloodTestHistory, labs: labValues, withoutWeight: weightInProfile },
+    rows: { open: openPage, withoutWeight: weightInProfile },
     vitalsCue: unsavedCue(draftedVitals),
     bloodCue: unsavedCue(draftedBlood),
     tableShown,
@@ -428,20 +407,18 @@ export function InputPanel({
     // The grids stay mounted, hidden under the rows: their drafts, the chat's
     // prefill (US-16 AC2) and the save before an upload keep working (US-62 AC11).
     table: (
-      <MyDataTable tableShown={tableShown} showTable={showTable} move={move} setDraftedVitals={setDraftedVitals} setDraftedBlood={setDraftedBlood}
+      <MyDataTable addTest={addTest} tableShown={tableShown} showTable={showTable} move={move} setDraftedVitals={setDraftedVitals} setDraftedBlood={setDraftedBlood}
         formStage={formStage} answered={answered} rested={rested} weightRef={weightRef} weightInProfile={weightInProfile}
         vitalsHistory={vitalsHistory} unitSystem={unitSystem} onSaveBloodTestBatch={onSaveBloodTestBatch} onCorrectValue={onCorrectValue}
-        planBasis={planBasis} unitOverrides={unitOverrides} onToggleFieldUnit={onToggleFieldUnit} startUnitOf={startUnitOf}
+        unitOverrides={unitOverrides} onToggleFieldUnit={onToggleFieldUnit} startUnitOf={startUnitOf}
         vitalsPrefillRef={vitalsPrefillRef} vitalsFlushRef={vitalsFlushRef} bloodTestHistory={bloodTestHistory} onUnitSwitch={onUnitSwitch}
-        isSavingLongitudinal={isSavingLongitudinal} grading={grading} setShowUploadModal={setShowUploadModal} hasApiResponse={hasApiResponse}
-        bloodTestFlushRef={bloodTestFlushRef} bloodTestPrefillRef={bloodTestPrefillRef} labValues={labValues} onLabValueAdded={onLabValueAdded}/>
+        isSavingLongitudinal={isSavingLongitudinal} setShowUploadModal={setShowUploadModal} hasApiResponse={hasApiResponse}
+        bloodTestFlushRef={bloodTestFlushRef} bloodTestPrefillRef={bloodTestPrefillRef} labValues={labValues}/>
     ),
-    addTest: onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues} coreValues={bloodTestHistory} onCorrect={onCorrectValue}/>,
-    weightMedications: renderMedicines('weight-medications', weightCascadeOn(planBasis?.weightMedTrigger)),
-    lipidMedications: renderMedicines('lipid-medications', lipidCascadeOn(planBasis?.lipidMarker)),
+    addTest,
+    saveMedicine: onMedicationChange,
     screening: renderScreening,
-    boneDensity: renderBoneDensity,
-    supplements: () => <SupplementsSection supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>,
+    supplements: (view, menu) => <SupplementsSection view={view} menu={menu} supplements={supplements} onSupplementChange={onSupplementChange} onSupplementDelete={onSupplementDelete}/>,
   });
+  return <ReadingContext.Provider value={openReading}>{panel}</ReadingContext.Provider>;
 }
-

@@ -1,11 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Lead S45 (US-25 AC16f): an erase the store holds with no drawing (its draw failed) is drawn
-/// again when the app comes forward or at midnight, both `RecordStore.redraw` (RootView). Once
-/// drawn, My data shows the erased record and it takes edits again. A redraw that fails again
-/// leaves it held. Built as EraseUnitsGuardTests is: a real cloud session on a fake Dropbox,
-/// erased through DataEraser while the engine's screen draw fails.
 @MainActor
 final class RedrawHeldEraseTests: XCTestCase {
     private var folder: URL!
@@ -28,8 +23,6 @@ final class RedrawHeldEraseTests: XCTestCase {
         UnitChoices().save()
     }
 
-    /// The bundled engine on the stub: its screen draw fails while `__screenFails` is set, and it
-    /// counts the cloud session's edits in `__cloudEdits`.
     private func engine() throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """
@@ -56,7 +49,6 @@ final class RedrawHeldEraseTests: XCTestCase {
         try engine.blocking { try $0.evaluate("__cloudEdits").toInt32() }
     }
 
-    /// A web record with one weight, as EraseUnitsGuardTests makes it.
     private func webRecord() throws -> [String: Any] {
         let engine = try HealthEngine()
         var json = try engine.blocking { try $0.newRecord(now: .now, deviceId: "web", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
@@ -64,13 +56,11 @@ final class RedrawHeldEraseTests: XCTestCase {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
     }
 
-    /// The record file keeps its eraseEpoch in `meta` (roadmap-file.ts).
     private func eraseEpoch(_ json: String) throws -> Int? {
         let record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         return (record["meta"] as? [String: Any])?["eraseEpoch"] as? Int
     }
 
-    /// The record file's active weight rows.
     private func weights(_ json: String) throws -> [[String: Any]] {
         let record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         return (record["measurements"] as? [[String: Any]] ?? []).filter { $0["metricType"] as? String == "weight" && $0["status"] as? String == "active" }
@@ -79,14 +69,12 @@ final class RedrawHeldEraseTests: XCTestCase {
     private struct Held {
         let store: RecordStore
         let engine: HealthEngine
-        /// The erased record the store holds.
         let record: String
         /// Kept alive: the session saves to the cloud only while its CloudSync lives.
         let sync: CloudSync
     }
 
-    /// The cloud record open with a weight, then "Delete all my data" while the engine cannot draw:
-    /// the store holds the erased record with no drawing. The engine still cannot draw on return.
+    /// The engine still cannot draw on return.
     private func heldErase() async throws -> Held {
         dropbox.put(try webRecord())
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
@@ -129,7 +117,6 @@ final class RedrawHeldEraseTests: XCTestCase {
         XCTAssertNotNil(store.myData?.vitals.first { $0.metric == "weight" }?.latest, "the new weight is shown")
     }
 
-    /// Midnight calls the same redraw, at its own time.
     func testAHeldEraseIsDrawnAtMidnight_S45() async throws {
         let held = try await heldErase()
         try screenFails(false, held.engine)
@@ -163,11 +150,6 @@ final class RedrawHeldEraseTests: XCTestCase {
     """#
     private let letter = ##"{"classification":"clinic_letter","reportDate":null,"values":[],"additionalValues":[],"document":{"classification":"clinic_letter","title":"Cardiology follow-up","documentDate":"2026-09-14","contentMarkdown":"# Letter","metadata":{}}}"##
 
-    /// Leads S52 and S56 (US-25 AC16f): an erase held with no drawing is not the window
-    /// (predatesErase is false), so a lab report and a document are still taken there. Both land:
-    /// they reach the cloud session's file and the store's record, on top of the erased record,
-    /// and nothing from before the erase comes back. Moved from PredatesEraseReadersTests, where
-    /// no cloud session was open and only "not refused" could be shown.
     func testAnEraseHeldUndrawnStillTakesALabReportAndADocument_US25_AC16f() async throws {
         let held = try await heldErase()
         let store = held.store
@@ -186,7 +168,7 @@ final class RedrawHeldEraseTests: XCTestCase {
         XCTAssertEqual(outcome.values, 1)
         XCTAssertEqual(outcome.documents, 1)
 
-        // The session throttles its uploads: write now, then read the session's file.
+        // The session throttles uploads. Write before reading the session's file.
         let flushed = try await held.engine.cloudFlush()
         XCTAssertTrue(flushed, "the session saved to the cloud")
         let cloud = try XCTUnwrap(dropbox.file?.text)
@@ -203,8 +185,7 @@ final class RedrawHeldEraseTests: XCTestCase {
         }
     }
 
-    /// The shared upload's state, saving: `lab` and `letter` read, every reviewed row promised.
-    /// `named`: the letter's file in the pick, so two picks are two files.
+    /// `named` is the letter's file name, so two picks are two files.
     private static func saving(lab: String? = nil, letter: String, named name: String = "letter") throws -> String {
         var drive = try UploadPageTests.Drive()
         drive.pick((lab == nil ? [] : ["lab"]) + [name])
@@ -224,8 +205,7 @@ final class RedrawHeldEraseTests: XCTestCase {
         return record["documents"] as? [[String: Any]] ?? []
     }
 
-    /// The cloud record open with a weight, drawn, and the engine's screen draw failing from now on.
-    /// `sync` is kept alive: the session saves to the cloud only while its CloudSync lives.
+    /// Keep `sync` alive. The session saves to the cloud only while its CloudSync lives.
     private func openCloud() async throws -> (store: RecordStore, engine: HealthEngine, sync: CloudSync) {
         dropbox.put(try webRecord())
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
@@ -239,8 +219,6 @@ final class RedrawHeldEraseTests: XCTestCase {
         return (store, engine, sync)
     }
 
-    /// Lead H17 (US-25 AC16f): the cloud session takes an edit whose draw then fails. The store holds
-    /// the edited record with no drawing, never the old one as current; a redraw then shows the edit.
     func testACloudEditWhoseDrawFailsIsHeldUndrawn_H17() async throws {
         let (store, engine, sync) = try await openCloud()
         let before = store.recordJSON
@@ -266,7 +244,6 @@ final class RedrawHeldEraseTests: XCTestCase {
         withExtendedLifetime(sync) {}
     }
 
-    /// Lead H17 (US-25 AC16f): the same for a document saved to the cloud session (saveUploadInTurn).
     func testACloudDocumentSaveWhoseDrawFailsIsHeldUndrawn_H17() async throws {
         let (store, engine, sync) = try await openCloud()
         XCTAssertEqual(try documents(store.recordJSON).count, 0)
@@ -288,10 +265,7 @@ final class RedrawHeldEraseTests: XCTestCase {
         withExtendedLifetime(sync) {}
     }
 
-    /// Lead H113 (US-25 AC11g): the shared upload pins the record as its page opens (UploadSession), and
-    /// every pick's Save is checked against that pin. A first pick whose draw fails leaves the record held
-    /// undrawn at the same erase; the second pick's Save, on the same pin, is saved, not refused as
-    /// "Your record changed": the held record keeps its eraseEpoch apart from its drawing.
+    /// The held record keeps its eraseEpoch apart from its drawing.
     func testASecondPickAfterAHeldUndrawnSaveIsSaved_H113() async throws {
         let (store, engine, sync) = try await openCloud()
         store.pinScreen()
@@ -319,7 +293,6 @@ final class RedrawHeldEraseTests: XCTestCase {
 
     private let otherLetter = ##"{"classification":"clinic_letter","reportDate":null,"values":[],"additionalValues":[],"document":{"classification":"clinic_letter","title":"Renal clinic letter","documentDate":"2026-09-20","contentMarkdown":"# Letter","metadata":{}}}"##
 
-    /// A record drawn as usual is drawn again as before: same record, one more draw.
     func testADrawnRecordIsRedrawnAsBefore_S45() async throws {
         let store = try RecordStore(folder: folder, engine: try engine(), deviceId: "test")
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 87.3, day: "2026-10-20")))

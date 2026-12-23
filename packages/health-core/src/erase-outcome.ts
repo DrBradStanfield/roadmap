@@ -2,13 +2,21 @@
  * What "Delete all my data" says once it ends, keyed by which of its steps
  * finished: the record erase, and the chat history's before it (US-11 AC5).
  * One table, so the web and the iPhone say the same words. Each sentence says
- * only what its step did: the record erase is written last, so the chat step
+ * only what its step did: the record erase follows chat, so the chat step
  * may have finished when the record erase did not.
  */
 
 /** The chat step, once it ran: deleted; not reached; reached in the cloud and not read; or, on this
  *  device, a file that could not be opened (a newer schema, unreadable bytes), so nothing in it was erased. */
 export type EraseChatStep = 'erased' | 'unreached' | 'unread' | 'unopened';
+
+export type AppleHealthEraseOutcome = Exclude<EraseChatStep, 'unopened'>;
+
+export const APPLE_HEALTH_WARNING: Record<AppleHealthEraseOutcome, string> = {
+  erased: '',
+  unreached: 'Any Apple Health data saved in your cloud folder could not be deleted just now. Delete all your data again to finish.',
+  unread: 'Any Apple Health data in your cloud folder could not be read, so it is still there, in apple-health.json. You can delete that file yourself.',
+};
 
 export type EraseOutcome =
   /** The record is erased. */

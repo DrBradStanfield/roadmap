@@ -1,8 +1,3 @@
-// US-06 AC31: the engine's typed add decides "same name" by health-core supplementNameKey, the rule both add sheets
-// use. A stopped supplement typed again in another case, with SS for its sharp s, or with its accent typed the other
-// way restarts that row under its key and stored spelling, with no second key; an active one blocks the add. The
-// stored names here hold characters the engine's own name check refuses, so they are added as the web form adds them.
-// Synthetic names.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -16,7 +11,6 @@ const saved = (outcome: ReturnType<typeof applyEdit>): RoadmapFile => {
   return outcome.file;
 };
 
-/** A record holding `name`, added as the web form adds it, then stopped with the row's own edit (or left active). */
 function holding(name: string, status: 'active' | 'stopped'): { file: RoadmapFile; key: string } {
   const empty = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
   const added = upsertSupplement(empty, { ...customSupplementAdd(name, empty.supplements), doseValue: null, doseUnit: null, status: 'active' }, NOW).file;

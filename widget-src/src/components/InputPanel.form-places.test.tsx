@@ -28,7 +28,7 @@ const props = ({ inputs = {}, fullForm = false, reached = 1, aboutYouLow = false
   labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
   onMedicationChange: vi.fn(), onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), screenings: [],
   onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-  hasApiResponse: true, planBasis: null, grading: {},
+  hasApiResponse: true, planBasis: null,
   onboarding: { stage: fullForm ? 4 : Math.min(reached, 3), reached, fullForm, aboutYouLow, profileLeft: () => false },
 }) as unknown as Parameters<typeof InputPanel>[0];
 

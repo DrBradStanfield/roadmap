@@ -18,6 +18,7 @@
  * an event is {type: open, id} | {type: loaded|unreadable, attempt} | {type: leave}.
  * `attempt` is the reference's opening number; `id` the conversation.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -86,7 +87,7 @@ describe('US-52 AC18: the saved-conversation read table, generated from chat-tur
 
   it('matches the hash the Swift port was checked against', () => {
     const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/chat-thread-read-cases.json'))).digest('hex');
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/ChatThreadReadTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/ChatThreadReadTableTests.swift'));
     const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
     expect(pinned, 'the table changed: check the Swift port against each changed case, then update tableSHA256').toBe(hash);
   });

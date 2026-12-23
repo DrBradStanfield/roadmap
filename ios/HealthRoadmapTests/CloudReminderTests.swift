@@ -1,7 +1,7 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC12b, AC16j. Only a higher erase epoch ends consent on a newer schema.
+/// Only a higher erase epoch ends consent on a newer schema.
 @MainActor
 final class CloudReminderTests: XCTestCase, CloudFixtures {
     private var folder: URL!
@@ -63,7 +63,7 @@ final class CloudReminderTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(scheduler().optedIn)
     }
 
-    /// A newer record whose erase count does not read: no evidence either way.
+    /// An unreadable erase count neither confirms nor rules out an erase.
     private func newerUnknown() throws -> [String: Any] {
         var file = try newer(2)
         var meta = try XCTUnwrap(file["meta"] as? [String: Any])
@@ -80,7 +80,6 @@ final class CloudReminderTests: XCTestCase, CloudFixtures {
         compatible["schemaVersion"] = 1
         cloud.put(compatible)
         await sync.start()
-        // The opt-in's own count, read from the newer record: an erase is ruled out, reminders stay on.
         cloud.put(try newer(2))
         await sync.syncNow()
         await reminders.refresh()
@@ -151,14 +150,13 @@ final class CloudReminderTests: XCTestCase, CloudFixtures {
             if let provider { try Data(provider.utf8).write(to: files.provider) } else { files.remove(files.provider) }
             try Data("2".utf8).write(to: folder.appending(path: "reminders-opt-in"))
             try Data().write(to: paused)
-            center.status = .allowed // iOS allowed notifications earlier: the saved opt-in is what is under test
+            center.status = .allowed
             let reminders = scheduler()
             XCTAssertFalse(files.exists(paused), "\(provider ?? "no file"): gone at launch")
             await reminders.refresh()
             XCTAssertTrue(reminders.optedIn)
             XCTAssertEqual(center.pending.count, 1, provider ?? "no file")
         }
-        // CloudSync's launch cleanup drops it too, with no scheduler to save.
         try Data().write(to: paused)
         let engine = try HealthEngine(session: StubHTTP.session())
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -166,7 +164,6 @@ final class CloudReminderTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(SyncFiles(folder: folder).exists(paused))
     }
 
-    /// US-25 AC16j. Each optional field of the failed news reads alone: a wrong type drops it, never the kind.
     func testFailureNewsReadsEachOptionalFieldAlone() {
         let rows: [(json: String, kind: SyncProblem.Kind, epoch: Int?, phase: String?)] = [
             (#"{"kind":"too-new","eraseEpoch":3,"phase":"open"}"#, .tooNew, 3, "open"),

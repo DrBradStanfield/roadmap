@@ -35,8 +35,8 @@ describe('parseProductEvent', () => {
       if (SERVER_ONLY.has(eventName)) continue;
       // US-62 AC1: these three need their key, tested with it below; US-73 AC14's in its own file.
       if (['tool_opened', 'onboarding_step', 'signin_opened', 'upload_labs_opened'].includes(eventName)) continue;
-      // US-61 AC8: the two US product events need their product; US-07 AC11: measurement_added its measure.
       const metadata = eventName.startsWith('us_product_') ? { metadata: { product: 'sleep' } }
+        : eventName === 'inbox_read' || eventName === 'inbox_saved' ? { metadata: { count: 1 } }
         : eventName === 'measurement_added' ? { metadata: { measure: 'waist' } }
         : eventName === 'save_retry' ? { metadata: { trigger: 'online', outcome: 'landed' } } // US-09 AC30: needs its trigger
         : eventName === 'upload_review' ? { metadata: { saved: 1 } } // US-13 AC13: needs how it ended
@@ -296,9 +296,9 @@ describe('the email-arrival counters', () => {
     }
   });
 
-  it('US-61 AC8: takes the two US product events with a product word, and nothing else', () => {
+  it('US-61 AC8, US-80: takes the two US product events with a product word, and nothing else', () => {
     for (const eventName of ['us_product_shown', 'us_product_link_clicked']) {
-      for (const product of ['microvitamin_plus', 'sleep']) {
+      for (const product of ['microvitamin_plus', 'sleep', 'microvitamin_capsules', 'omega3_whc']) {
         expect(parseProductEvent({ eventName, visitorId: VISITOR, metadata: { product } })).toEqual({
           eventName, visitorId: VISITOR, metadata: { product },
         });
@@ -311,6 +311,8 @@ describe('the email-arrival counters', () => {
         { product: 'sleep', provider: 'dropbox' },
         { product: 'microvitamin' },
         { product: 'fiber' },
+        // US-80 AC26: the drink sends no event; whether its row shows depends on the record.
+        { product: 'potassium_fiber_drink' },
         { product: 'MicroVitamin+' },
         { count: 1 },
       ]) {
