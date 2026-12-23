@@ -35,9 +35,7 @@ xcodebuild build-for-testing -project HealthRoadmap.xcodeproj -scheme HealthRoad
 OUTPUT=$(mktemp)
 trap 'rm -f "$OUTPUT"; scripts/clean-test-clones.sh' EXIT
 FAILED=0
-for PAIR in $TESTS; do
-  CLASS=${PAIR%/*}
-  TEST=${PAIR#*/}
+run_test() {
   xcrun simctl bootstatus "$ID" -b >/dev/null
   xcrun simctl uninstall "$ID" com.drstanfield.healthroadmap 2>/dev/null || true
   # Each test starts at the welcome screen: clear the skip settings app-store-shots.sh writes
@@ -49,6 +47,21 @@ for PAIR in $TESTS; do
       -destination "id=$ID" -derivedDataPath "$DERIVED" -parallel-testing-enabled NO \
       -maximum-concurrent-test-simulator-destinations 1 \
       -only-testing:"HealthRoadmapUITests/$CLASS/$TEST" > "$OUTPUT" 2>&1 || true
+}
+# On a slow machine XCTest can launch the app and find no process ID for it: the machine, not the app.
+launch_lost() {
+  FAILURES=$(grep -F "error: -[" "$OUTPUT") || return 1
+  [ "$(printf '%s\n' "$FAILURES" | wc -l)" -eq 1 ] || return 1
+  case "$FAILURES" in *"] : Application 'com.drstanfield.healthroadmap' does not have a process ID") ;; *) return 1 ;; esac
+}
+for PAIR in $TESTS; do
+  CLASS=${PAIR%/*}
+  TEST=${PAIR#*/}
+  run_test
+  if launch_lost; then
+    echo "retrying once, the app had no process ID at launch: $CLASS.$TEST"
+    run_test
+  fi
   if grep -q "TEST EXECUTE SUCCEEDED" "$OUTPUT"; then
     echo "passed: $CLASS.$TEST"
   else

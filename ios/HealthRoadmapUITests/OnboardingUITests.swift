@@ -126,7 +126,7 @@ final class OnboardingUITests: XCTestCase {
                 .map { "\($0.elementType.rawValue) \($0.identifier) \($0.label)" }.joined(separator: "; ")
             return XCTFail("Apple's Health sheet never appeared after Continue. Sheet: \(seen). Alerts: \(alerts). Page button there: \(next.exists)")
         }
-        if let failure = declineInSheet(sheet) { XCTFail(failure) }
+        if let failure = declineInSheet(sheet, over: app) { XCTFail(failure) }
         app.activate()
         XCTAssertFalse(app.pickerWheels.firstMatch.waitForExistence(timeout: 2),
                        "the sex step is still unanswered: no tap meant for Apple's sheet reached the app")
@@ -134,7 +134,7 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
-    private func declineInSheet(_ sheet: XCUIApplication) -> String? {
+    private func declineInSheet(_ sheet: XCUIApplication, over app: XCUIApplication) -> String? {
         // Apple's sheet runs in its own process. Element taps can fail and isHittable can throw.
         // Off screen, Don't Allow can have an infinite frame and report that it doesn't exist.
         let window = sheet.windows.firstMatch
@@ -149,16 +149,16 @@ final class OnboardingUITests: XCTestCase {
             let screen = window.frame
             return frame.offsetBy(dx: screen.minX - box.minX, dy: screen.minY - box.minY)
         }
+        // XCTest reads Apple's OK as an alert of the app. A tap anywhere else while it shows makes XCTest
+        // press OK itself, then send that tap to whatever is left on screen: the sex question.
+        let ok = app.alerts.buttons["OK"].firstMatch
         // Check the position again. Once the sheet closes, the same tap can answer the sex question.
-        let tap = { (button: XCUIElement, window: XCUIElement, spot: CGRect) -> Bool in
-            guard window.exists, button.exists, let now = onScreen(button, window),
-                  abs(now.midX - spot.midX) < 1, abs(now.midY - spot.midY) < 1 else { return false }
+        let tapDontAllow = { (spot: CGRect) -> Bool in
+            guard window.exists, dontAllow.exists, let now = onScreen(dontAllow, window),
+                  abs(now.midX - spot.midX) < 1, abs(now.midY - spot.midY) < 1, !ok.exists else { return false }
             sheet.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: spot.midX, dy: spot.midY)).tap()
             return true
         }
-        // After Don't Allow, iOS may show OK in its own window.
-        let ok = sheet.buttons["OK"].firstMatch
-        let okWindow = sheet.windows.containing(.button, identifier: "OK").firstMatch
         for attempt in 1...2 where !ok.exists && window.exists {
             // A closing sheet can keep its window briefly. A second tap could hit the app underneath.
             if attempt == 2, window.waitForNonExistence(timeout: 3) { break }
@@ -171,18 +171,12 @@ final class OnboardingUITests: XCTestCase {
                 if attempt == 2 && window.exists { return "Apple's Health sheet has no Don't Allow" }
                 continue
             }
-            guard tap(dontAllow, window, spot) else { continue }
+            guard tapDontAllow(spot) else { continue }
             _ = ok.waitForExistence(timeout: 30)
         }
         guard ok.exists else { return closed("Apple's Health sheet stayed up after Don't Allow") }
-        // OK can appear in the tree before its snapshot is readable.
-        var okSpot = onScreen(ok, okWindow)
-        for _ in 0..<20 where okSpot == nil && ok.exists {
-            RunLoop.current.run(until: .now + 0.5)
-            okSpot = onScreen(ok, okWindow)
-        }
-        guard let okSpot else { return closed("Apple's OK showed but never had a place on screen") }
-        _ = tap(ok, okWindow, okSpot)
+        guard atRest(ok, in: app) else { return closed("Apple's OK showed but never came to rest on screen") }
+        ok.tap()
         return closed("Apple's Health sheet stayed up after Don't Allow and OK")
     }
 
@@ -516,6 +510,16 @@ final class OnboardingUITests: XCTestCase {
         }
     }
 
+    /// Down the page and back up: a long swipe can pass the row, and it draws only once Apple Health has answered.
+    @MainActor
+    private func sweepTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let reached = { element.exists && element.isHittable }
+        for swipe in 0..<48 where !reached() {
+            if swipe % 16 < 8 { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }
+        }
+        return reached()
+    }
+
     // Taps can miss while iOS slides the app in from the switcher.
     @MainActor
     private func atRest(_ element: XCUIElement, in app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
@@ -683,7 +687,7 @@ final class OnboardingUITests: XCTestCase {
             _ = all.waitForExistence(timeout: 40)
         }
         XCTAssertTrue(all.exists, "Apple's Health sheet appears")
-        XCTAssertNil(declineInSheet(sheet), "Apple's sheet closes after Don't Allow")
+        XCTAssertNil(declineInSheet(sheet, over: app), "Apple's sheet closes after Don't Allow")
         app.activate()
         let bar = app.navigationBars["Settings"]
         let done = bar.buttons["Done"]
@@ -692,8 +696,7 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "the settings sheet closes")
 
         let open = app.buttons["Open Settings"]
-        for _ in 0..<12 where !open.waitForExistence(timeout: 5) { app.swipeUp() }
-        XCTAssertTrue(scrollTo(open, in: app), "the row says Open Settings and can be tapped")
+        XCTAssertTrue(sweepTo(open, in: app), "the row says Open Settings and can be tapped")
         XCTAssertFalse(app.buttons["Reconnect"].exists, "never Reconnect")
         // iOS 18 moved Health under Settings > Apps.
         let apps = (Int(UIDevice.current.systemVersion.split(separator: ".").first ?? "") ?? 0) >= 18 ? "Apps › " : ""
