@@ -357,14 +357,8 @@ export class RoadmapStore {
     await saveRecordInto(this.host.mirror.adapter, this.file, ctx);
   }
 
-  async refreshInbox() {
-    for (let i = 0; i < 3; i++) { // an edit made meanwhile is saved first, then read again
-      if (this.session.saveStatus !== 'saved') await this.flush();
-      if (this.session.saveStatus !== 'saved') return false;
-      await this.session.refreshFromRemote('pressed');
-      if (this.session.saveStatus === 'saved') return true;
-    }
-    return false;
+  refreshSaved(): Promise<boolean> {
+    return this.session.refreshSaved();
   }
 
   refreshFromRemote(): Promise<boolean> {

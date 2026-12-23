@@ -20,6 +20,7 @@ export function kotlinFiles(): Record<string, string> {
     [`${FOLDER}/EngineLibraryReading.kt`]: engineContractKotlin('libraryReading'),
     [`${FOLDER}/EngineOptionalAnswers.kt`]: engineContractKotlin('optional'),
     [`${FOLDER}/EngineSupplements.kt`]: engineContractKotlin('supplements'),
+    [`${FOLDER}/EngineInbox.kt`]: engineContractKotlin('inbox'),
     [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin(),
   };
 }

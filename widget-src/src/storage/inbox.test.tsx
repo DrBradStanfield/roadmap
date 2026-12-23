@@ -158,6 +158,15 @@ it('US-82 AC1 pins the web host to the grant that answered get_current_account',
   expect(host.account?.()).toBeNull();
 });
 
+it('US-82 AC11 leaves no Inbox database behind for someone who only opened Settings', async () => {
+  const databases = vi.fn(async () => [] as { name: string }[]), open = vi.fn();
+  vi.stubGlobal('indexedDB', { databases, open });
+  render(<Inbox controller={new InboxController(source(), () => 'si')} place="settings"/>);
+  expect(await screen.findByRole('switch')).toHaveProperty('checked', false);
+  expect(databases).toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+});
+
 it('US-82 AC11 opens once after sync and makes no check before the plan', async () => {
   const cloud = source();
   const first = new InboxSession(webPorts(cloud, () => 'si'));
@@ -231,7 +240,7 @@ it.each(['save','missing','erase','disconnect','account','expired','logout','clo
     await waitFor(() => expect(trackProductEvent).toHaveBeenCalledWith('inbox_saved',{count:1}));
     expect(vi.mocked(trackProductEvent).mock.calls.some(([name]) => name.startsWith('upload_'))).toBe(false);
   } else if (why === 'close' || why === 'decline') {
-    fireEvent.click(screen.getByRole('button',{name:why === 'close' ? 'Close' : /Discard|Cancel/}));
+    fireEvent.click(screen.getByRole('button',{name:why === 'close' ? 'Close' : "Don't add these"}));
   } else if (why === 'disconnect') await adapter.disconnect();
   else if (why === 'expired') {
     bootSignIn({kind:'signedIn',provider:'dropbox'});

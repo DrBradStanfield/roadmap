@@ -33,9 +33,9 @@ const arity = (name: string) => (optional.optionalDoors[name]?.args.length ?? co
 /** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
  *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = ['entry.ts', 'library.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
+  const source = ['entry.ts', 'library.ts', 'inbox.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
-  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts or library.ts`);
+  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, library.ts or inbox.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
 }
 
@@ -112,6 +112,8 @@ describe('bridge contract (US-25 AC18)', () => {
     },
     // With no cloud open every other request answers not-open; its answers are pinned in apple-health-days.test.ts.
     appleHealthDaysJson: { args: ['request'], call: [JSON.stringify({ kind: 'status', erase: '[0,null]' })], notOpen: true, envelope: true },
+    inboxStart: { args: ['port'], call: [() => '{"text":null}'], words: [''], envelope: true }, // US-82 AC13; the port and the answers with a cloud open: inbox.test.ts
+    inboxRunJson: { args: ['request'], call: ['{"kind":"auto"}'], shape: { busy: 'boolean' }, envelope: true },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8

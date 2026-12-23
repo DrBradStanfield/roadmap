@@ -1,6 +1,7 @@
 import { isDocx } from './file-kinds';
 import { originalFile } from './inbox-review';
 import { uploadBundle } from './upload-bundle';
+import { inboxRead } from '@roadmap/health-core/inbox-read';
 import type { InboxPorts } from '@roadmap/health-core/inbox-session';
 import type { UploadEffect, UploadEvent, UploadState } from '@roadmap/health-core/upload-flow';
 import { isUploadFailure, type UploadFailure } from '@roadmap/health-core/upload-failure';
@@ -164,37 +165,24 @@ type Read = InboxPorts['read'];
 export async function readInbox(units: UnitSystem, info: Parameters<Read>[1], original: Parameters<Read>[2],
   { inbox, current, timeoutMs }: Parameters<Read>[3]): ReturnType<Read> {
   const abort = new AbortController();
-  let stop!: (reason: { failure: 'dropped' | 'timeout' }) => void;
-  const interrupted = new Promise<{ failure: 'dropped' | 'timeout' }>(resolve => { stop = resolve; });
-  const end = (failure: 'dropped' | 'timeout') => { stop({ failure }); abort.abort(); };
-  const drop = () => end('dropped');
-  const check = () => { if (!current()) drop(); };
-  // A hidden page can be frozen while the clock runs, so its timeout says nothing about the file.
   let hidden = document.hidden;
-  const hide = () => { hidden ||= document.hidden; };
-  const timer = setTimeout(() => end(hidden ? 'dropped' : 'timeout'), timeoutMs);
-  const watch = setInterval(check, 100);
-  document.addEventListener('visibilitychange', hide);
-  window.addEventListener('pagehide', drop);
-  const run = async (): ReturnType<Read> => {
+  const { answer, drop } = inboxRead({ current, timeoutMs, hidden: () => hidden }, async wanted => {
     const upload = uploadBundle();
     const file = originalFile(info.name, original);
     if (upload.isPdf(file)) await upload.loadPdfReader();
     if (isDocx(file)) await upload.loadZipReader();
-    check();
-    if (abort.signal.aborted) return { failure: 'dropped' };
+    if (!wanted()) return { failure: 'dropped' };
     const read = await readPages(upload, info.name, file);
-    check();
-    if (abort.signal.aborted) return { failure: 'dropped' };
+    if (!wanted()) return { failure: 'dropped' };
     if (!read.pages.length) return { failure: read.failed ?? 'unreadable' };
-    const answer = await sendPages(read.pages, units, { signal: abort.signal, inbox });
-    check();
-    return { ...answer, pages: { count: read.pages.length, truncated: read.truncated } };
-  };
-  try { return await Promise.race([interrupted, run()]); }
+    const sent = await sendPages(read.pages, units, { signal: abort.signal, inbox });
+    return { ...sent, pages: { count: read.pages.length, truncated: read.truncated } };
+  }, () => abort.abort());
+  const hide = () => { hidden ||= document.hidden; };
+  document.addEventListener('visibilitychange', hide);
+  window.addEventListener('pagehide', drop);
+  try { return await answer; }
   finally {
-    clearTimeout(timer);
-    clearInterval(watch);
     document.removeEventListener('visibilitychange', hide);
     window.removeEventListener('pagehide', drop);
   }

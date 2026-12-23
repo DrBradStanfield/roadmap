@@ -4,7 +4,7 @@ import Panel from './Inbox';
 import { useLayoutEffect, useRef, useEffect, useId, useMemo, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { UnitSystem, MetricType } from '@roadmap/health-core/units';
-import { UPLOAD_LABS_LABEL, UPLOAD_EXPLAINER_TEXT } from '@roadmap/health-core/upload-text';
+import { declineLabel, UPLOAD_LABS_LABEL, UPLOAD_EXPLAINER_TEXT } from '@roadmap/health-core/upload-text';
 import { FileNotices } from './UploadNotices';
 import { UploadExplainer } from './UploadExplainer';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -58,7 +58,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
   const picking = phase === 'picking' || phase === 'readFailed';
   const listed = phase === 'reading' || phase === 'reviewing' || phase === 'saving' || phase === 'saveFailed' || phase === 'done';
   const handleClose = flow.close;
-  // Cancel discards the review. × and Escape only hide it.
+  // Cancel discards the review, or declines an Inbox one. × and Escape only hide it.
   const handleDiscard = (counts?: ProductEventMetadata) => {
     if (phase === 'reviewing' || phase === 'saveFailed') flow.endReview(counts);
     flow.discard();
@@ -163,7 +163,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
             <ErrorBoundary feature="upload_review" fallback={
               <div className="upload-review-error" role="alert">
                 <p>Something went wrong showing these results. Your file was read; please try again.</p>
-                <button type="button" className="btn-primary" onClick={() => handleDiscard()}>Cancel</button>
+                <button type="button" className="btn-primary" onClick={() => handleDiscard()}>{declineLabel(flow.upload)}</button>
               </div>
             }>
             <UploadReviewList

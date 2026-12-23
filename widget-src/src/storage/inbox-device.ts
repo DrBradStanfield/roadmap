@@ -1,7 +1,7 @@
 import type { InboxPorts } from '@roadmap/health-core/inbox-session';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 
-export const inboxDatabase = 'health-plan-inbox';
+const inboxDatabase = 'health-plan-inbox';
 type Stored = Parameters<InboxPorts['store']>[0];
 
 function transaction<T, R = Stored | undefined>(
@@ -49,6 +49,13 @@ export const inboxDevice: Pick<InboxPorts, 'load' | 'clear' | 'store' | 'revisio
   }),
 };
 
+export async function mayHaveInbox() {
+  try {
+    return !indexedDB.databases || (await indexedDB.databases()).some(db => db.name === inboxDatabase);
+  } catch { return true; }
+}
+
+/** Opening a missing database creates it, and mayHaveInbox would then find it on every load. */
 export async function hasInbox() {
-  return transaction<boolean, number>(count => count > 0, store => store.count(1));
+  return await mayHaveInbox() && transaction<boolean, number>(count => count > 0, store => store.count(1));
 }

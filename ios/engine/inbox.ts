@@ -1,0 +1,138 @@
+// Never log an Inbox answer. It holds file names and read values.
+import { createInbox, downloadInbox, listInbox } from '../../packages/health-core/src/dropbox-inbox';
+import { eraseLater } from '../../packages/health-core/src/erase-identity';
+import { InboxController } from '../../packages/health-core/src/inbox-controller';
+import { inboxRead } from '../../packages/health-core/src/inbox-read';
+import type { InboxPorts } from '../../packages/health-core/src/inbox-session';
+import { labStreamAnswer } from '../../packages/health-core/src/upload-answer';
+import { initialUpload, transition } from '../../packages/health-core/src/upload-flow';
+import { UPLOAD_TEXT } from '../../packages/health-core/src/upload-text';
+import * as z from '../../packages/health-core/src/zod';
+import { hides, open } from './cloud';
+import { accessToken } from './cloud-adapters';
+import { checkArgs } from './contract';
+import { INBOX_ASK, INBOX_VIEW, type InboxAnswer } from './contract-inbox';
+import { ask, clearList, inboxAccount, installInboxPort, loadList, onInboxEnd, parsed, storeList, type InboxPort } from './inbox-device';
+import { LOCAL, readFailure, readState } from './upload-doors';
+
+const pages = z.optional(z.strictObject({ count: z.int().check(z.nonnegative()), truncated: z.boolean() }));
+const READ = z.union([
+  z.strictObject({ failure: z.literal('unreadable') }),
+  z.strictObject({ line: z.nullable(z.string()), pages }),
+  z.strictObject({ status: z.nullable(z.int()), body: z.nullable(z.string()), contentType: z.nullable(z.string()), local: z.optional(LOCAL) }),
+]);
+
+type Read = Awaited<ReturnType<InboxPorts['read']>>;
+function readAnswer(text: string, hidden: () => boolean): Read {
+  const answer = parsed(text, READ);
+  if ('failure' in answer) return answer;
+  const read = 'line' in answer ? { ...labStreamAnswer(answer.line), pages: answer.pages } : readFailure(answer);
+  // An app in the background loses its connection, which says nothing about the file.
+  return 'failure' in read && read.failure === 'network' && hidden() ? { failure: 'dropped' } : read;
+}
+
+const connected = () => open?.provider === 'dropbox';
+const live = () => {
+  const account = connected() ? inboxAccount() : null;
+  return account ? { account, record: open!.session.file } : null;
+};
+const token = async (account: string) => {
+  const value = await accessToken('dropbox', false);
+  if (live()?.account !== account) throw Error('The Dropbox account changed.');
+  return value;
+};
+
+let reads = 0;
+let checking = false;
+/** The review the app shows. `state` goes to the app once. */
+let review: { erase: string; state: string | null } | null = null;
+
+const ports: InboxPorts = {
+  platform: 'phone', live, now: () => new Date().toISOString(), usage: () => {},
+  create: async account => createInbox(await token(account)),
+  list: async (account, cursor) => listInbox(await token(account), cursor),
+  download: async (account, id, rev) => downloadInbox(await token(account), id, rev),
+  hash: async bytes => ask({ kind: 'hash' }, z.strictObject({ hash: z.string() }), bytes).hash,
+  async read(account, file, original, { current, timeoutMs }) {
+    if (live()?.account !== account || !current()) return { failure: 'dropped' };
+    const id = String(++reads), started = hides;
+    const hidden = () => hides !== started || !open?.visible;
+    return inboxRead({ current, timeoutMs, hidden }, () => new Promise((resolve, reject) => {
+      ask({ kind: 'read', id, name: file.name, timeoutMs }, undefined, original.bytes, text => {
+        try { resolve(readAnswer(text, hidden)); } catch (error) { reject(error); }
+      });
+    }), () => {
+      try { ask({ kind: 'cancelRead', id }); } catch { /* The read is already settled here. */ }
+    }).answer;
+  },
+  async exclusive(work) {
+    if (checking) return false;
+    checking = true;
+    try { await work(); return true; } finally { checking = false; }
+  },
+  openReview(event, originals) {
+    try {
+      for (const { id, name } of event.files) {
+        const original = originals[id];
+        if (original) ask({ kind: 'original', id, name, mimeType: original.mimeType }, undefined, original.bytes);
+      }
+    } catch {
+      ports.discardReview();
+      return false;
+    }
+    review = { erase: event.erase, state: JSON.stringify(transition(initialUpload('phone'), event).state) };
+    return true;
+  },
+  discardReview() {
+    review = null;
+    try { ask({ kind: 'forget' }); } catch { /* The app that shows the review is gone. */ }
+  },
+  load: async () => loadList(),
+  store: async (book, previous) => storeList(book, previous),
+  clear: async consent => clearList(consent),
+  revision: () => crypto.randomUUID(),
+};
+
+const controller = new InboxController(ports, {
+  connected, identify: async () => inboxAccount(), refresh: () => open!.session.refreshSaved(),
+}, async () => loadList() !== null);
+
+function answer(): InboxAnswer {
+  const { settings, message, consent, line } = controller.view;
+  return { view: connected() ? { settings, message, consent, line } : null, busy: controller.pending };
+}
+
+controller.subscribe(() => {
+  try { ask({ kind: 'view', answer: answer() }); } catch { /* The next answer carries the same view. */ }
+});
+onInboxEnd({
+  erased(erase) {
+    if (review && eraseLater(erase, review.erase)) void controller.end('erase');
+  },
+  closed: controller.forget,
+});
+
+export function inboxStart(port: InboxPort): string {
+  checkArgs('inboxStart', arguments);
+  installInboxPort(port);
+  return '';
+}
+
+export async function inboxRunJson(request: string): Promise<string> {
+  checkArgs('inboxRunJson', arguments);
+  const data = parsed(request, INBOX_ASK);
+  if (data.kind === 'reviewed') {
+    const state = readState(data.state);
+    review = null;
+    await controller.run(state.phase === 'done' ? { type: 'saved', outcome: state.outcome } : data.answer);
+  } else if (connected()) {
+    if (data.kind === 'auto') await controller.auto();
+    else if (data.kind === 'off') await controller.end('off');
+    else await controller.run(data.kind);
+  }
+  const now = answer();
+  if (!review?.state || now.busy) return JSON.stringify(now);
+  const { state } = review;
+  review.state = null;
+  return JSON.stringify({ ...now, review: { state, decline: UPLOAD_TEXT.declineInbox } } satisfies InboxAnswer);
+}

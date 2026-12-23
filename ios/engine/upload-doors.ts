@@ -29,7 +29,7 @@ export class Refused extends Error {
 }
 
 
-const LOCAL = z.discriminatedUnion('kind', [
+export const LOCAL = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cannotAttest') }),
   z.strictObject({ kind: z.literal('attestFailed'), stage: ATTEST_PART, code: ATTEST_PART }),
   // The engine cuts the words. Their length must never cause rejection.
@@ -53,6 +53,9 @@ function localFailure(local: z.infer<typeof LOCAL>): { failure: UploadFailure; d
     default: return { failure: 'network', detail: { network: local.kind } };
   }
 }
+export const readFailure = ({ status, body, contentType, local }: { status: number | null; body: string | null; contentType: string | null; local?: z.infer<typeof LOCAL> }) =>
+  (local ? localFailure(local) : appGateFailure(status, body, contentType));
+
 const E = UPLOAD_EVENTS;
 // Never trust known, legacy or failure from the app.
 const WIRE_EVENT = z.discriminatedUnion('type', [
@@ -107,7 +110,7 @@ function engineEvent(state: UploadState, wire: Wire, record: () => RoadmapFile):
     case 'answered': return { ...wire, legacy: legacy(wire.id, wire.extraction) };
     case 'sendFailed': {
       const { status, body, contentType, local, ...rest } = wire;
-      return { ...rest, ...(local ? localFailure(local) : appGateFailure(status, body, contentType)) };
+      return { ...rest, ...readFailure({ status, body, contentType, local }) };
     }
     case 'streamEnded': {
       const { run, id, line, now } = wire;

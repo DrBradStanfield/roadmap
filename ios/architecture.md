@@ -926,6 +926,14 @@ password, not the app. The connect screens now show how sync works (`Sync/SyncDi
 US-25 AC11i): the person's cloud above this iPhone and the website, silver data flowing both ways,
 no line to Dr Brad's server; still under Reduce Motion, capped at 30 frames a second.
 
+**US-82, engine side built 2026-12-23: the Dropbox Inbox.** Two optional doors, so the bridge id stays. `inboxStart` hands the
+engine one port (the list file, hashing, sending a file, the account, the review's files); `inboxRunJson` runs a step and
+answers what to draw, every word included (`ios/engine/inbox.ts`, `inbox-device.ts`).
+- The rules, the order of steps and the end of a read are health-core's, shared with the website. Swift decides nothing.
+- `clearOffFileData` deletes a list kept under an earlier erase, local or remote, and throws until it is gone, so the
+  session tries again. An app without the port keeps no list and runs as before.
+- Closing the cloud closes an open review and keeps the list for the next open.
+
 ### D6 · Apple Health (Brad, 2026-10-21, import deletions ignored)
 
 **Reading.** Vitals HealthKit models (weight, height, waist, blood pressure, glucose; the

@@ -51,9 +51,12 @@ export const UPLOAD_TEXT = {
   replaces: 'Replaces the value in your record.',
   saving: 'Saving...',
   cancel: 'Cancel',
+  declineInbox: "Don't add these",
   close: 'Close',
   preparing: 'Preparing upload...',
 } as const;
+
+export const declineLabel = (s: object): string => ('inbox' in s && s.inbox ? UPLOAD_TEXT.declineInbox : UPLOAD_TEXT.cancel);
 
 export const UPLOAD_EXPLAINER_TEXT = {
   what: 'Add your medical records: a ZIP, PDFs or photos. We read the test results in your lab reports and clinic letters. You review them before anything is saved.',
