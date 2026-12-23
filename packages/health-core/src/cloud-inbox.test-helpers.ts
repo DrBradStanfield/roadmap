@@ -49,6 +49,6 @@ const notice = step(checking, 'unreadable');
 const stopped = step(waiting, 'off');
 const states = { off, initial, idle, listing, checking, sending, waiting,
   reviewing, preparing, notice, stopped, loading, paused: step(initial, 'failed'),
-  loadFailed: { phase: 'loadFailed' }, clearFailed: { phase: 'clearFailed', account: live.account, erase: stored.erase }, storageError: step(idle, 'storeFailed') } satisfies Record<Phase, InboxState>;
+  loadFailed: { phase: 'loadFailed' }, clearFailed: { phase: 'clearFailed', consent: null }, storageError: step(idle, 'storeFailed') } satisfies Record<Phase, InboxState>;
 
 export { now, record, live, hash, file, first, bytes, known, type Phase, type Kind, off, stored, result, actions, step, list, book, restore, initial, idle, listing, checking, sending, waiting, reviewing, preparing, loading, notice, stopped, states };

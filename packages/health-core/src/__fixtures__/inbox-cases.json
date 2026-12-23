@@ -15,7 +15,7 @@
     {"name":"two runs","initial":0,"files":1,"parallel":true,"reads":1,"waiting":1,"backlog":0},
     {"name":"results write fails","initial":0,"files":2,"failWrite":true,"reads":1,"waiting":0,"backlog":0}
   ],
-  "refused": ["daily_limit","inbox_limit","rate_limit","busy","offline","network","server_error","dropped","unreachable","app_refused","attest_failed","cannot_attest","key_refused","key_rate_limit","no_credit"],
+  "refused": ["daily_limit","inbox_limit","rate_limit","busy","offline","network","dropped","unreachable","app_refused","attest_failed","cannot_attest","key_refused","key_rate_limit","no_credit"],
   "notices": ["unreadable","changed"],
   "interruptions": ["reopen","account","erase","off"],
   "steps": [

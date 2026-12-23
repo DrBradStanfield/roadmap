@@ -44,9 +44,9 @@ export function device() {
       d.ledger = JSON.parse(JSON.stringify(book));
       return true;
     },
-    async clear(account, erase) {
+    async clear(consent) {
       const current = d.ledger as { account: string; erase: string } | null;
-      if (current?.account === account && current.erase === erase) d.ledger = null;
+      if (!consent || (current?.account === consent.account && current.erase === consent.erase)) d.ledger = null;
     },
     async list(account, cursor) {
       hit(d.pages ? cursor ? 'nextPage' : 'firstPage' : 'list');

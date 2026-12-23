@@ -1,4 +1,4 @@
-import { consentMatches, ledger, transition, waiting, type Action, type InboxState, type Live, type Original, type Originals } from './cloud-inbox';
+import { consentMatches, ledger, transition, waiting, type Action, type Consent, type InboxState, type Live, type Original, type Originals } from './cloud-inbox';
 import { documentKey } from './document-rows';
 import { eraseIdentityOf } from './erase-identity';
 import { inboxReview } from './inbox-review';
@@ -29,7 +29,7 @@ export interface InboxPorts {
   load(): Promise<unknown>;
   revision(): string; // Fresh across sessions, including after clear.
   store(book: Book, previousRevision: string | null): Promise<boolean>;
-  clear(account: string, erase: string): Promise<void>;
+  clear(consent: Consent | null): Promise<void>; // null deletes whatever is stored, even a damaged list.
 }
 
 type Command = 'enable' | 'open' | 'press' | 'show' | 'closed' | 'declined' | 'acknowledge' | Extract<Action, { type: 'saved' }>;
@@ -42,14 +42,17 @@ export class InboxSession {
 
   async end(type: 'off' | 'logout' | 'erase' = 'off') {
     const s = this.state;
-    const pin = 'book' in s ? s.book : 'account' in s ? s : null;
+    if (s.phase === 'stopped' && type !== 'logout') return;
+    const pin = type === 'logout' ? null : 'book' in s ? s.book : 'account' in s ? s : s.phase === 'clearFailed' ? s.consent : null;
     this.state = transition(s, { type });
     if (s.phase === 'reviewing') this.io.discardReview();
-    if (!pin) return;
     if (this.writing) await this.writing.catch(() => {});
-    const { account, erase } = pin;
-    try { await this.io.clear(account, erase); }
-    catch { this.state = { phase: 'clearFailed', account, erase }; }
+    await this.clear(pin && { account: pin.account, erase: pin.erase });
+  }
+
+  private async clear(consent: Consent | null) {
+    try { await this.io.clear(consent); return true; }
+    catch { this.state = { phase: 'clearFailed', consent }; return false; }
   }
 
   get snapshot(): InboxState {
@@ -77,6 +80,11 @@ export class InboxSession {
     if (!current) return;
     if (current.account !== account || eraseIdentityOf(current.record) !== erase) return this.end();
     if ('book' in prior && stored == null) { this.state = { phase: 'stopped' }; return; }
+    const book = ledger.safeParse(stored).data;
+    if (!('book' in prior) && stored != null && !(book && consentMatches(book, current))) {
+      if (!await this.clear(null) || this.state !== from) return;
+      stored = null;
+    }
     await this.step({ type: 'restore', stored });
   }
 
@@ -86,7 +94,7 @@ export class InboxSession {
       action.hashes = new Set(from.book.entries.filter(e => e.status === 'backlog').map(e => e.file.contentHash));
     try {
       for (let i = 0; i < 4; i++) {
-        if (i || action.type === 'downloaded') {
+        if (i || action.type === 'downloaded' || action.type === 'prepared') {
           const fresh = ledger.safeParse(await this.io.load()).data;
           if (!this.current()) return;
           if (!fresh || !consentMatches(fresh, this.io.live()!)) {
@@ -199,6 +207,7 @@ export class InboxSession {
       switch (answer.failure) {
         case 'rate_limit': case 'daily_limit': case 'inbox_limit':
           return this.step({ type: 'refused', limitedDay: localDay(this.io.now()) });
+        case 'server_error': return this.step({ type: 'refused', attempted: true });
         case 'unreadable': case 'too_large': return this.step({ type: 'unreadable' });
         case 'refused': case 'too_long': case 'timeout': return this.step({ type: 'failed' });
         case 'network':
@@ -207,7 +216,7 @@ export class InboxSession {
       return this.step({ type: 'refused' });
     }
     const extraction = UPLOAD_EXTRACTION.safeParse(answer.extraction);
-    if (!extraction.success) return this.step({ type: 'refused' });
+    if (!extraction.success) return this.step({ type: 'refused', attempted: true });
     await this.step({ type: 'results', result: {
       extraction: extraction.data, at: this.io.now(), bytes: original.bytes.length,
       pages: answer.pages ?? null,

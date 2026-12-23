@@ -41,11 +41,13 @@ type Ledger = z.infer<typeof listed>;
 type Review = Extract<Entry, { status: 'waiting' }>;
 export type Originals = Record<string, Original | false>;
 type Batch = { book: Ledger; queue: readonly File[]; sent: number; originals?: Originals };
+export type Consent = { account: string; erase: string };
 export type Live = { day?: string; account: string; record: RoadmapFile };
 
 export type InboxState =
   | { phase: 'loading' | 'loadFailed' | 'off' | 'stopped' }
-  | { phase: 'loading' | 'clearFailed' | 'storageError'; account: string; erase: string }
+  | ({ phase: 'loading' | 'storageError' } & Consent)
+  | { phase: 'clearFailed'; consent: Consent | null }
   | { phase: 'paused'; book: z.infer<typeof unlisted>; files: readonly File[] }
   | { phase: 'initial'; book: z.infer<typeof unlisted>; cursor?: string; files: readonly File[] }
   | { phase: 'listing'; book: Ledger; cursor?: string; files: readonly File[] }
@@ -60,7 +62,7 @@ export type Action =
   | { type: 'storeFailed' | 'closed' | 'declined' }
   | { type: 'saved'; outcome: SaveOutcome }
   | { type: 'prepared'; originals: Originals; changed: string[] }
-  | { type: 'refused'; limitedDay?: string }
+  | { type: 'refused'; limitedDay?: string; attempted?: true }
   | { type: 'results'; result: z.infer<typeof result> }
   | { type: 'restore'; stored: unknown }
   | { type: 'page'; cursor?: string; files: readonly File[]; more: boolean }
@@ -122,7 +124,7 @@ export function waiting(book: Ledger) {
   return book.entries.filter((e): e is Review => e.status === 'waiting');
 }
 
-export function consentMatches(pin: { account: string; erase: string }, { account, record }: Live) {
+export function consentMatches(pin: Consent, { account, record }: Live) {
   return !!account && pin.account === account && pin.erase === eraseIdentityOf(record);
 }
 
@@ -159,7 +161,9 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
       const entries = candidates(files, book).map((file): Entry => ({ status: 'backlog', file }));
       return ready({ ...book, entries });
     }
-    return advance({ book: state.book, queue: candidates(files, state.book), sent: 0 });
+    const failures = new Map(state.book.entries.map(e => [e.file.contentHash, 'failures' in e ? e.failures : 0]));
+    const queue = candidates(files, state.book).sort((a, b) => (failures.get(a.contentHash) ?? 0) - (failures.get(b.contentHash) ?? 0));
+    return advance({ book: state.book, queue, sent: 0 });
   }
 
   let { book } = state;
@@ -185,12 +189,12 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
 
   if (state.phase === 'checking' || state.phase === 'sending') {
     const { file, failures } = state;
-    if (type === 'refused') return ready(event.limitedDay ? { ...book, limitedDay: event.limitedDay } : book);
+    if (type === 'refused' && !event.attempted) return ready(event.limitedDay ? { ...book, limitedDay: event.limitedDay } : book);
     if (!candidates([file], book).length) return advance(state);
     if (state.phase === 'checking' && type === 'failed') return advance(state);
-    if (type === 'failed' || type === 'unreadable') {
-      const next: Entry = type === 'failed' && failures < 2 ? { status: 'retry', file, failures: failures + 1 } : { status: 'unreadablePending', file };
-      return advance({ ...state, book: put(book, next) });
+    if (type === 'failed' || type === 'unreadable' || type === 'refused') {
+      const next: Entry = type !== 'unreadable' && failures < 2 ? { status: 'retry', file, failures: failures + 1 } : { status: 'unreadablePending', file };
+      return advance({ ...state, book: put(book, next), queue: type === 'refused' ? [] : state.queue });
     }
     if (state.phase === 'checking') {
       if (type === 'uploading') return advance(state);
