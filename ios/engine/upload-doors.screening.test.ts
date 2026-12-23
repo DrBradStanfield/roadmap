@@ -4,7 +4,7 @@ import { uploadSaveJson, uploadSavePlanJson, uploadStepJson, uploadViewJson } fr
 const NOW = '2026-11-02T00:00:00.000Z';
 const extraction = {
   classification: 'scan_result', reportDate: null, unrecognized: [], values: [], additionalValues: [],
-  document: { classification: 'scan_result', title: 'Synthetic scan', documentDate: '2026-10-20', contentMarkdown: 'Synthetic', metadata: { screeningType: 'colorectal' } },
+  document: { classification: 'scan_result', title: 'Synthetic scan', documentDate: '2026-10-20', contentMarkdown: 'Synthetic', metadata: { screeningType: 'colorectal', scanType: 'colonoscopy' } },
 };
 const choices = { ticks: {}, testDay: null, previousDay: null, replace: {}, edits: {}, document: {} };
 const state = (platform: string, ticked = false) => JSON.stringify({
@@ -30,10 +30,11 @@ describe('US-13 AC6: the phone never holds a screening tick', () => {
     }
   });
 
-  it('a phone letter with a screening type saves with no screening date', async () => {
+  it('a phone letter with a screening type saves with no screening date and no method (US-13 AC6a)', async () => {
     const out = JSON.parse(await uploadSaveJson(JSON.stringify({ ...JSON.parse(state('phone')), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null));
     expect(out.ok).toBe(true);
     expect(JSON.parse(out.record).screenings.colorectalLastDate).toBeUndefined();
+    expect(JSON.parse(out.record).screenings.colorectalMethod).toBeUndefined();
     expect(out.outcome.screenings).toBeUndefined();
   });
 });

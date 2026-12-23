@@ -139,7 +139,7 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
       const filed = values || docs.saved.length ? committedFile(written.file, docs) : file;
       // Never replace a screening date with an earlier one.
       const dates = plan.documents.flatMap(({ screening: box }) =>
-        (box?.ticked && box.date !== null && isScreeningDateKey(box.key) ? [[box.key, box.date] as const] : []));
+        (box?.ticked && box.date !== null && isScreeningDateKey(box.key) ? [[box.key, box.date, box.method] as const] : []));
       const { file: out, written: screenings } = writeScreeningDates(filed, dates, now);
       // Check at commit so another writer's copy counts as kept.
       const stored = storedHashes(out);
