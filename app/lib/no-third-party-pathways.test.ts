@@ -4,6 +4,7 @@
  * surface (web chat, blog bubble, embed, Discord, YouTube, MCP search and the
  * router harness) reads the one index and the one loader checked here.
  */
+import { readCode } from '../../tests/source-code.mjs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -37,7 +38,7 @@ describe('US-15 AC39 — no third-party pathway content', () => {
   });
 
   it('the index builder reads only docs/blog and docs/guideline', () => {
-    const script = fs.readFileSync(path.join(ROOT, 'scripts/rebuild-blog-index.ts'), 'utf-8');
+    const script = readCode(path.join(ROOT, 'scripts/rebuild-blog-index.ts'));
     expect(script).not.toContain("'docs/pathway'");
   });
 

@@ -1,3 +1,4 @@
+import { readCode } from '../tests/source-code.mjs';
 import { describe, it, expect, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -396,7 +397,7 @@ describe('US-32 — nothing that could reach the network is imported', () => {
 
   it('imports only health-core sources, siblings, zod and node builtins', async () => {
     for (const file of files) {
-      const source = readFileSync(file, 'utf8');
+      const source = readCode(file);
       const specifiers = [...source.matchAll(/\bfrom\s+'([^']+)'/g)].map((m) => m[1]);
       expect(specifiers.length, file).toBeGreaterThan(1);
       for (const spec of specifiers) {

@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readCode } from '../tests/source-code.mjs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { postMessages } from './anthropic-messages';
@@ -55,7 +56,7 @@ describe('postMessages (US-15 AC94)', () => {
 
   it('no tool outside this client names the Messages endpoint (tests aside)', () => {
     const own = readdirSync(__dirname).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && f !== 'anthropic-messages.ts');
-    const direct = own.filter((f) => readFileSync(join(__dirname, f), 'utf8').includes('api.anthropic.com/v1/messages'));
+    const direct = own.filter((f) => readCode(join(__dirname, f)).includes('api.anthropic.com/v1/messages'));
     expect(direct).toEqual([]);
   });
 });

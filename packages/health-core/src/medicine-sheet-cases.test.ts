@@ -6,6 +6,7 @@
  * listed dose is one the phone can reach: a strength of the medicine it belongs to. `heldDoses` pin a dose the sheet
  * holds as recorded (US-79 AC35). The web and Swift replay all four sections.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -141,7 +142,7 @@ describe('the medicine sheet table (US-77, AC19)', () => {
   // CI runs no Swift: a table changed without replaying it on the phone fails here.
   it('matches the hash the iPhone replay was checked against (MedicineSheetTableTests.swift)', () => {
     const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/medicine-sheet-cases.json'))).digest('hex');
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/MedicineSheetTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/MedicineSheetTableTests.swift'));
     const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
     expect(pinned, 'the table changed: check the Swift against each changed row, then update tableSHA256').toBe(hash);
   });

@@ -1,3 +1,4 @@
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -61,7 +62,7 @@ describe('the rows the iPhone builds from the plan (lead SH-PLANROWS)', () => {
 
   it('the Swift replay was checked against this table (PhonePlanRowsTableTests tableSHA256)', () => {
     const hash = createHash('sha256').update(readFileSync(TABLE)).digest('hex');
-    const swift = readFileSync(join(__dirname, '../HealthRoadmapTests/PhonePlanRowsTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../HealthRoadmapTests/PhonePlanRowsTableTests.swift'));
     expect(/static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1], 'the table changed: check the phone against each changed case, then update tableSHA256').toBe(hash);
   });
 });

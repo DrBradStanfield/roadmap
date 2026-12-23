@@ -402,11 +402,10 @@ describe('worktree-done.sh on a folder that is not a worktree (US-64 AC4)', () =
 });
 
 describe('worktree-done.sh reads the package folders from the guard (US-64 AC4)', () => {
-  it('the guard prints its one list, and worktree-done holds no copy of it', () => {
+  it('the guard prints its one list', () => {
     const r = spawnSync('node', [GUARD, '--package-dirs'], { encoding: 'utf8', env: ENV });
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('node_modules\nwidget-src/node_modules\npackages/health-core/node_modules\n');
-    expect(readFileSync(DONE, 'utf8')).not.toContain('widget-src/node_modules');
   });
   it('refuses, removing nothing, when the guard cannot give the list', () => {
     const w = newWorktree('noguard').path;

@@ -11,6 +11,7 @@
  * (`git diff` the table); (3) set `tableSHA256` (and the row count) in TypedAnswerTableTests.swift to
  * `shasum -a 256` of the new table; (4) run that Swift test class.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -91,7 +92,7 @@ describe('the typed height and weight table (US-54 AC6, US-02 AC11)', () => {
   // CI runs no Swift: a table changed without replaying it on the phone fails here.
   it('matches the hash the iPhone replay was checked against (TypedAnswerTableTests.swift)', () => {
     const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/typed-profile-cases.json'))).digest('hex');
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/TypedAnswerTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/TypedAnswerTableTests.swift'));
     const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
     expect(pinned, 'the table changed: check the Swift against each changed row, then update tableSHA256').toBe(hash);
   });

@@ -4,7 +4,7 @@
  * localStorage key, the Dropbox and Google Drive record writes (health-core helpers the adapters call), and
  * an HTTP PUT (the GitHub and WebDAV adapters). Each may appear only in its listed adapter files, and every
  * listed file must be one of the README's five adapters. A new user of any item is a change to its list.
- * A comment naming a helper counts; the key counts only as a quoted string. A read counts too: read the
+ * The key counts only as a quoted string. A read counts too: read the
  * device copy through its adapter.
  * The registry names the key for log-off clearing and writes nothing. Importing the adapter there would
  * create a cycle. Only the local adapter may use the registry's fileKey helper outside the registry.
@@ -13,7 +13,7 @@
  * taking the method; XMLHttpRequest; a raw Dropbox upload POST or Drive PATCH; an exported key or a renamed
  * re-export of a helper; and files the scan skips (untracked, .jsx, the inline script in index.html, GENERATED).
  */
-import { readFileSync } from 'node:fs';
+import { readCode } from '../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { productionFiles, ROOT } from './file-size-baseline.mjs';
@@ -23,7 +23,7 @@ const ADAPTERS = 'widget-src/src/storage/';
 const web = productionFiles()
   .map(([f]) => String(f))
   .filter((f) => /^widget-src\/(src|standalone)\//.test(f) && !f.includes('.test-helpers.'))
-  .map((f) => ({ f, text: readFileSync(join(ROOT, f), 'utf8') }));
+  .map((f) => ({ f, text: readCode(join(ROOT, f)) }));
 const using = (pattern: RegExp) => web.filter(({ text }) => pattern.test(text)).map(({ f }) => f).sort();
 
 const LOCAL_ADAPTER = `${ADAPTERS}local-storage-adapter.ts`;

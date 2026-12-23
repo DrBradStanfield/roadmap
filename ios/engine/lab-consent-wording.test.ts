@@ -1,10 +1,10 @@
 // Dropbox or Google Drive sync saves the original of a report picked from Files.
 // A photo or scan carries no original.
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/Chat/AIConsent.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/Chat/AIConsent.swift'));
 const labBranch = swift.slice(swift.indexOf('} else {'), swift.indexOf('Button(action: agree)'));
 const labLine = /Text\("(The values you confirm[^"]*)"\)/.exec(labBranch)?.[1] ?? '';
 
