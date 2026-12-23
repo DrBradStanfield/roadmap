@@ -249,7 +249,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     storageBar,
     personButton,
     saveAlert,
-    syncAlert,
+    syncAlert, inboxUnits: unitSystem,
     settingsOpen: settingsShown,
     onSettingsClose: closeSettings,
     settingsHost: isMobile ? accountHost : undefined,

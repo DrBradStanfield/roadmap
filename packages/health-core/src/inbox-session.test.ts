@@ -195,3 +195,28 @@ it('US-82 AC12 counts results across a report with more than one test', async ()
   await s.run('open');
   expect(inboxView(s.snapshot).results?.label).toBe('2 new results from your Inbox');
 });
+
+it('US-82 AC12 gives results priority over the limit and an error priority over results', async () => {
+  const d = device(), s = d.session();
+  await s.run('open');
+  await s.run('enable');
+  d.count = 1;
+  await s.run('open');
+  const state = s.snapshot;
+  if (state.phase !== 'waiting') throw Error();
+  const limited = { ...state, book: { ...state.book, limitedDay: '2026-12-23' } };
+  expect(inboxView(limited).line?.command).toBe('show');
+  expect(inboxView({ ...limited, unavailable: true }).line?.text).toBe(inboxView({ ...limited, unavailable: true }).message);
+});
+
+it('US-82 AC7 offers another check from the error line', async () => {
+  const d = device(), s = d.session();
+  await s.run('open');
+  await s.run('enable');
+  d.count = 1;
+  await s.run('open');
+  d.failure = 'failed-download';
+  await s.run('show');
+  expect(inboxView(s.snapshot).line?.command).toBe('show');
+  expect(inboxView({phase:'loadFailed'}).line?.command).toBe('open');
+});

@@ -1,41 +1,13 @@
-import { answerOutcome, BusyError, ConflictError, fetchOrFail, jsonBody, StorageError, type DocumentAccess, type ReadResult, type StorageAdapter, type StoredFile, type WriteResult } from './adapter';
+import { answerOutcome, BusyError, ConflictError, jsonBody, StorageError, type DocumentAccess, type ReadResult, type StorageAdapter, type StoredFile, type WriteResult } from './adapter';
 import { TRANSFER_DEADLINE_MS } from './transfer-deadline';
+import { DOWNLOAD_URL, LIST_URL, LIST_CONTINUE_URL, PROVIDER, request, parseApiResult, dropboxApiArg, errorSummary, expectNotFound } from './dropbox-request';
+export { DOWNLOAD_URL, dropboxApiArg } from './dropbox-request';
+export { createInbox, listInbox, downloadInbox } from './dropbox-inbox';
 
 export const DROPBOX_TOKEN_URL = 'https://api.dropboxapi.com/oauth2/token';
-export const DOWNLOAD_URL = 'https://content.dropboxapi.com/2/files/download';
 // An upload with no answer may have landed.
 export const UPLOAD_URL = 'https://content.dropboxapi.com/2/files/upload';
-const LIST_URL = 'https://api.dropboxapi.com/2/files/list_folder';
-const LIST_CONTINUE_URL = 'https://api.dropboxapi.com/2/files/list_folder/continue';
 const DELETE_URL = 'https://api.dropboxapi.com/2/files/delete_v2';
-
-const PROVIDER = 'Dropbox';
-
-const request = (url: string | URL, init?: Parameters<typeof fetchOrFail>[2]): Promise<Response> => fetchOrFail(PROVIDER, url, init);
-
-function parseApiResult(res: Response): Record<string, unknown> | null {
-  const header = res.headers.get('dropbox-api-result');
-  if (!header) return null;
-  try {
-    return JSON.parse(header) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
-// Fetch rejects header characters outside ISO-8859-1. Dropbox requires non-ASCII as \uXXXX.
-export function dropboxApiArg(arg: object): string {
-  return JSON.stringify(arg).replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
-}
-
-function errorSummary(text: string): string | null {
-  try {
-    const summary = (JSON.parse(text) as { error_summary?: unknown }).error_summary;
-    return typeof summary === 'string' ? summary : null;
-  } catch {
-    return null;
-  }
-}
 
 // Dropbox uses 409 for every UploadError. A full Dropbox must fail without retrying.
 function uploadRefusal(text: string): Error {
@@ -48,14 +20,6 @@ function uploadRefusal(text: string): Error {
     return new StorageError(`${PROVIDER} is full`, 'Nothing was written. Free up space in Dropbox, then try again.', undefined, 409, 'storage-full', 'refused');
   }
   return new StorageError(`${PROVIDER} write failed (409): ${text}`, undefined, undefined, 409, undefined, 'refused');
-}
-
-// Only a not_found summary means absence on 409. Other errors must never count as a successful delete.
-// Read once because the iOS engine's Response has no clone().
-async function expectNotFound(res: Response, what: string): Promise<void> {
-  const summary = errorSummary(await res.text());
-  if (summary !== null && /^path(_lookup)?\/not_found\b/.test(summary)) return;
-  throw new StorageError(`${PROVIDER} ${what} failed (409): ${summary ?? 'unreadable reply'}`, undefined, undefined, 409, undefined, 'refused');
 }
 
 function pathArg(ref: string): string {

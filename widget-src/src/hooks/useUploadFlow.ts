@@ -1,3 +1,4 @@
+import { originalFile, reviewWindow } from '../lib/inbox-review';
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { checkLabImportQuota } from '../lib/upload-api';
 import { filesCounted, initialUpload, inFlight, transition, type RunRefusal, type UploadEvent, type UploadState } from '@roadmap/health-core/upload-flow';
@@ -72,7 +73,6 @@ export interface UploadFlowOptions {
 export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person }: UploadFlowOptions) {
   const reader: UploadReader = SHOPIFY_SURFACE ? 'server' : 'ownKey';
   const [upload, setUpload] = useState<UploadState>(() => initialUpload('web', reader));
-  // Synchronous state so a second pick or save in the same render sees the first.
   const live = useRef(upload);
   const held = useRef<Held>(emptyHeld());
   const prepared = useRef<Prepared | null>(null);
@@ -86,6 +86,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
   };
   const endReview = useRef((counts: ProductEventMetadata | undefined) => {
     const s = live.current;
+    if ('inbox' in s && s.inbox) return;
     if (!counts || reviewEnded.current === s.run || !hasResults(s)) return;
     reviewEnded.current = s.run;
     trackProductEvent('upload_review', counts);
@@ -95,7 +96,6 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
   const props = useRef({ unitSystem, onComplete, onStart, person });
   props.current = { unitSystem, onComplete, onStart, person };
 
-  // Read changing props through refs so late effects never see a stale render.
   const port = useRef<UploadPort | null>(null);
   if (!port.current) {
     const send = (event: UploadEvent) => {
@@ -105,7 +105,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
       live.current = step.state;
       setUpload(step.state);
       const after = step.state;
-      if ((after.phase === 'open' || after.phase === 'failed') && inFlight(after) === 0 && (before.phase === 'choosing' || inFlight(before) > 0)) readEnded(after);
+      if (event.type !== 'alreadyRead' && (after.phase === 'open' || after.phase === 'failed') && inFlight(after) === 0 && (before.phase === 'choosing' || inFlight(before) > 0)) readEnded(after);
       if (prepared.current && listingEnded(after, prepared.current.run)) prepared.current.listed();
       for (const effect of step.effects) runEffect(port.current!, effect);
     };
@@ -200,13 +200,12 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
 
   const done = upload.phase === 'done' ? upload : null;
   useEffect(() => {
-    if (done) trackProductEvent('upload_saved', { count: done.outcome.values + done.outcome.documents });
+    if (done && !done.inbox) trackProductEvent('upload_saved', { count: done.outcome.values + done.outcome.documents });
   }, [done]);
 
   const files = upload.phase === 'choosing' ? null : upload.files;
   const pickHeld = held.current;
   const reading = inFlight(upload) > 0;
-  // Write held data before sending the event that updates files.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `files` and the pick's held data are what change them
   const { notices } = useMemo(() => (reading ? NO_READ : readOutcome(upload, pickHeld)), [files, pickHeld, reading]);
   const phase = phaseOf(upload);
@@ -219,8 +218,14 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     send({ type: 'discard' });
   }, [send]);
 
-  // Closing hides work in progress. Discarding drops it.
   const close = useCallback(() => {
+    const s = live.current;
+    if ('inbox' in s && s.inbox) {
+      if (s.phase === 'saving') return;
+      reviewWindow.finish?.(s.phase === 'done' ? { type: 'saved', outcome: s.outcome } : 'closed');
+      delete reviewWindow.finish;
+      send({ type: 'discard' });
+    }
     const shown = phaseOf(live.current);
     if (shown === 'picking' || shown === 'readFailed' || shown === 'done') {
       send({ type: 'close' });
@@ -231,6 +236,8 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
 
   const discard = useCallback(() => {
     if (live.current.phase === 'saving') return;
+    if ('inbox' in live.current && live.current.inbox) reviewWindow.finish?.('declined');
+    delete reviewWindow.finish;
     send({ type: 'discard' });
     setSkipArchive(false);
     onClose();
@@ -257,8 +264,31 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     send({ type: 'saveStarted', reviewed, erase: getShownErase() });
   }, [send]);
 
+  const connectInbox = (open: boolean, show: () => void) => {
+    reviewWindow.open = (event, originals, end) => {
+      if (open || live.current.phase !== 'choosing') return false;
+      const originalsHeld = emptyHeld(live.current.run + 1);
+      for (const f of event.files) {
+        const original = originals[f.id];
+        if (original) originalsHeld.files.set(f.id, { file: originalFile(f.name, original) });
+      }
+      held.current = originalsHeld;
+      reviewWindow.finish = end;
+      send(event);
+      show();
+      return true;
+    };
+    reviewWindow.discard = () => {
+      if (!('inbox' in live.current && live.current.inbox)) return;
+      delete reviewWindow.finish;
+      send({ type: 'discard' });
+      onClose();
+    };
+    return () => { delete reviewWindow.open; delete reviewWindow.discard; };
+  };
+
   return {
-    phase, files: phase === 'readFailed' ? pickedFiles(upload) : [], notices, progress: progressOf(upload),
+    connectInbox, phase, files: phase === 'readFailed' ? pickedFiles(upload) : [], notices, progress: progressOf(upload),
     heldNotices: heldNotices(upload, pickHeld),
     readError: readErrorOf(upload), reader,
     skipArchive, skipConnect: () => setSkipArchive(true),

@@ -25,6 +25,7 @@ import { PROXY_PATH, parseJsonResponse, trackProductEvent } from './server-api';
 import { countRefusedSpellings } from './refused-spellings';
 import { clearLocalStorage } from './storage';
 import { readShownEraseFrom } from './stamped-storage';
+import { setInboxSource } from '../storage/inbox-lifetime';
 import { SHOPIFY_SURFACE } from './build-flags';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
@@ -42,11 +43,13 @@ let store: RoadmapStore | null = null;
  *  `cloudUnreachable`: the session runs on-device because the cloud the user
  *  chose could not be read (US-09 AC13). */
 export async function initRoadmapStore(adapter: StorageAdapter, cloudUnreachable = false): Promise<void> {
+  setInboxSource(null);
   setAppleHealthSource(null);
   store = await RoadmapStore.create(adapter, cloudUnreachable);
   // The page about to render shows this erase; it moves the mark as it shows
   // another, and the store refuses a write made against an older one (US-16 AC2a).
   store.showErase(store.eraseIdentity);
+  if (SHOPIFY_SURFACE && !cloudUnreachable) setInboxSource(store, adapter);
   if (!cloudUnreachable && adapter.id !== 'local') setAppleHealthSource(adapter, getEraseIdentity, stillShown);
   // US-66 AC13: the open moved blood tests into one table and wrote it: counts only, never a name or value.
   void store.bloodTablesUnified.then((report) => { if (report) trackProductEvent('blood_tests_unified', report); });

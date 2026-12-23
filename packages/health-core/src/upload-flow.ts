@@ -277,6 +277,6 @@ export function transition(s: UploadState, e: UploadEvent): UploadStep {
       if (s.phase === 'open' && s.files.some((f) => f.status.s === 'read')) return same(s);
       return leave(s);
     }
-    case 'discard': return s.phase === 'choosing' || s.phase === 'saving' ? same(s) : leave(s);
+    case 'discard': return s.phase === 'choosing' || (s.phase === 'saving' && !s.inbox) ? same(s) : leave(s);
   }
 }

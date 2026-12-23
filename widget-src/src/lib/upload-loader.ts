@@ -66,3 +66,8 @@ export function useUploadLoad(open: (opener: Opener) => void): Load {
   }, [open]);
   return useSyncExternalStore(subscribe, () => load);
 }
+
+export function useUploadCode() {
+  const state = useSyncExternalStore(subscribe, () => load);
+  return state.kind === 'ready' ? state.code : null;
+}

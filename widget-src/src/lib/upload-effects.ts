@@ -1,3 +1,7 @@
+import { isDocx } from './file-kinds';
+import { originalFile } from './inbox-review';
+import { uploadBundle } from './upload-bundle';
+import type { InboxPorts } from '@roadmap/health-core/inbox-session';
 import type { UploadEffect, UploadEvent, UploadState } from '@roadmap/health-core/upload-flow';
 import { isUploadFailure, type UploadFailure } from '@roadmap/health-core/upload-failure';
 import { knownAs, type Known } from '@roadmap/health-core/upload-known';
@@ -116,14 +120,13 @@ async function send(port: UploadPort, effect: Extract<UploadEffect, { type: 'sen
   if (!f || !h?.pages) return;
   const reading = new AbortController();
   port.reads.set(id, reading);
-  const { result, errorCode } = await labImport(h.pages, port.unitSystem, { signal: reading.signal, flags })
-    .catch(() => ({ result: null, errorCode: undefined }));
+  const answer = await sendPages(h.pages, port.unitSystem, { signal: reading.signal, flags });
   if (port.reads.get(id) === reading) port.reads.delete(id);
   if (!still(port, run, id, 'sending')) return;
-  if (!result) return port.send({ type: 'sendFailed', run, id, failure: asFailure(errorCode) });
+  if (answer.failure) return port.send({ type: 'sendFailed', run, id, failure: answer.failure });
   delete h.pages; // Only failed sends need pages for retry.
   const name = fileNameOf(f);
-  const extraction = result as unknown as UnifiedExtractionResult;
+  const { extraction } = answer;
   port.send({ type: 'answered', run, id, extraction, legacy: isLegacyUpload(name, extraction), now: new Date().toISOString() });
 }
 
@@ -149,5 +152,50 @@ export function runEffect(port: UploadPort, effect: UploadEffect): void {
       return;
     }
     case 'save': port.save(effect.run, effect.attempt);
+  }
+}
+
+async function sendPages(...args: Parameters<typeof labImport>) {
+  const { result, errorCode } = await labImport(...args).catch(() => ({ result: null, errorCode: undefined }));
+  return result ? { extraction: result as unknown as UnifiedExtractionResult } : { failure: asFailure(errorCode) };
+}
+
+type Read = InboxPorts['read'];
+export async function readInbox(units: UnitSystem, info: Parameters<Read>[1], original: Parameters<Read>[2],
+  { inbox, current, timeoutMs }: Parameters<Read>[3]): ReturnType<Read> {
+  const abort = new AbortController();
+  let stop!: (reason: { failure: 'dropped' | 'timeout' }) => void;
+  const interrupted = new Promise<{ failure: 'dropped' | 'timeout' }>(resolve => { stop = resolve; });
+  const end = (failure: 'dropped' | 'timeout') => { stop({ failure }); abort.abort(); };
+  const drop = () => end('dropped');
+  const check = () => { if (!current()) drop(); };
+  // A hidden page can be frozen while the clock runs, so its timeout says nothing about the file.
+  let hidden = document.hidden;
+  const hide = () => { hidden ||= document.hidden; };
+  const timer = setTimeout(() => end(hidden ? 'dropped' : 'timeout'), timeoutMs);
+  const watch = setInterval(check, 100);
+  document.addEventListener('visibilitychange', hide);
+  window.addEventListener('pagehide', drop);
+  const run = async (): ReturnType<Read> => {
+    const upload = uploadBundle();
+    const file = originalFile(info.name, original);
+    if (upload.isPdf(file)) await upload.loadPdfReader();
+    if (isDocx(file)) await upload.loadZipReader();
+    check();
+    if (abort.signal.aborted) return { failure: 'dropped' };
+    const read = await readPages(upload, info.name, file);
+    check();
+    if (abort.signal.aborted) return { failure: 'dropped' };
+    if (!read.pages.length) return { failure: read.failed ?? 'unreadable' };
+    const answer = await sendPages(read.pages, units, { signal: abort.signal, inbox });
+    check();
+    return { ...answer, pages: { count: read.pages.length, truncated: read.truncated } };
+  };
+  try { return await Promise.race([interrupted, run()]); }
+  finally {
+    clearTimeout(timer);
+    clearInterval(watch);
+    document.removeEventListener('visibilitychange', hide);
+    window.removeEventListener('pagehide', drop);
   }
 }

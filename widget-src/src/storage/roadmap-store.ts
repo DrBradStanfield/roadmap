@@ -357,6 +357,13 @@ export class RoadmapStore {
     await saveRecordInto(this.host.mirror.adapter, this.file, ctx);
   }
 
+  async refreshInbox() {
+    if (this.session.saveMode === 'waiting' || this.session.saveMode === 'saving') await this.flush();
+    if (this.session.saveMode !== 'clean') return false;
+    await this.session.refreshFromRemote('pressed');
+    return this.session.saveMode === 'clean';
+  }
+
   refreshFromRemote(): Promise<boolean> {
     return this.session.refreshFromRemote();
   }

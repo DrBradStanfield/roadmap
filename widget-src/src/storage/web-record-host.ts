@@ -1,3 +1,4 @@
+import { clearInbox } from './inbox-lifetime';
 /**
  * The web's RecordHost (health-core record-host.ts): localStorage is the
  * device tier, and on a cloud it holds the mirror of a save the cloud
@@ -87,6 +88,7 @@ export function markSyncPending(): void {
  *  cloud saves (including lifecycle flushes). */
 export function beginRoadmapLogOff(): void {
   stopRoadmapLocalWrites();
+  void clearInbox('logout').catch(() => {});
   clearSyncPending();
 }
 
@@ -135,6 +137,7 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
     clearOffFileData: (keepOriginals: ReadonlySet<string>, erase: string, shown: string | null) => {
       if (shown !== null && eraseLater(erase, shown) && eraseLater(erase, droppedFor)) {
         droppedFor = erase;
+        if (ownsOffFileData(store.id)) void clearInbox('erase').catch(() => {});
         dropDraftsOnScreen();
       }
       // Storage the page cannot reach at all holds nothing it could clear (US-11 AC6b).
@@ -222,6 +225,8 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
   return {
     ...base,
     tier: 'cloud',
+    account: () => store.id === 'dropbox' && sameSignInAndProvider(store, openedUnder)
+      ? (store as StorageAdapter & { account?(): string | null }).account?.() ?? null : null,
     eraseAppleHealth: (identity) => eraseAppleHealth(store, identity),
     mirror: {
       adapter: device,

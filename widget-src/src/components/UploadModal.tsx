@@ -1,4 +1,7 @@
-import { useRef, useEffect, useId, useMemo, type RefObject } from 'react';
+import { InboxSlot } from '../lib/inbox-slot';
+import { SHOPIFY_SURFACE } from '../lib/build-flags';
+import Panel from './Inbox';
+import { useLayoutEffect, useRef, useEffect, useId, useMemo, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { UnitSystem, MetricType } from '@roadmap/health-core/units';
 import { UPLOAD_LABS_LABEL, UPLOAD_EXPLAINER_TEXT } from '@roadmap/health-core/upload-text';
@@ -13,6 +16,8 @@ import { useIsMobile } from '../lib/useIsMobile';
 import { openBackendPicker } from '../lib/storage-notice';
 import type { ProductEventMetadata } from '../lib/server-api';
 import { opensRow } from '../lib/opens-row';
+
+export const InboxPanel = SHOPIFY_SURFACE ? Panel : null;
 
 interface UploadModalProps {
   unitSystem: UnitSystem;
@@ -48,6 +53,7 @@ const ignoreFileDrop = (e: React.DragEvent) => { if (e.dataTransfer?.types.inclu
 export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, onComplete, onStart, onClose, age, sex, open, opener, onOpen }: UploadModalProps) {
   const person = useMemo(() => (age === undefined && sex === undefined ? undefined : { age, sex }), [age, sex]);
   const flow = useUploadFlow({ unitSystem, onComplete, onStart, onClose, person });
+  useLayoutEffect(() => SHOPIFY_SURFACE ? flow.connectInbox?.(open, onOpen) : undefined);
   const { phase, files, notices, progress, readError, skipArchive, engine } = flow;
   const picking = phase === 'picking' || phase === 'readFailed';
   const listed = phase === 'reading' || phase === 'reviewing' || phase === 'saving' || phase === 'saveFailed' || phase === 'done';
@@ -93,6 +99,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
         </div>
 
         <div className="upload-modal-body">
+          {open && picking && <InboxSlot place="picker" units={unitSystem}/>}
           {phase === 'picking' && notices.length === 0 && <UploadExplainer reader={flow.reader} />}
           {picking && archiveMode === 'device-only' && !skipArchive && (
             <div className="upload-select upload-connect-first">

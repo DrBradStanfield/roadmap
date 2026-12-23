@@ -1,3 +1,4 @@
+import { InboxSlot } from '../lib/inbox-slot';
 import { UPLOAD_LABS_LABEL } from '@roadmap/health-core/upload-text';
 import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -77,6 +78,7 @@ export interface MyHealthProps {
    *  US-09 AC30's reconnect or waiting save (`syncAlert`). On desktop the storage button says them. */
   saveAlert?: ReactNode;
   syncAlert?: ReactNode;
+  inboxUnits?: import('@roadmap/health-core/units').UnitSystem;
   settingsOpen: boolean;
   onSettingsClose: () => void;
   /** A phone's Account tab panel (US-62 AC34): Settings are drawn there, kept mounted, with the
@@ -163,7 +165,7 @@ function ProviderMedicineCard() {
   );
 }
 
-export function MyHealth({ form, plan, tiles, series, screen, storageBar, personButton, saveAlert, syncAlert, settingsOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
+export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storageBar, personButton, saveAlert, syncAlert, settingsOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
   sectionsRef, healthDocuments, onDocumentDeleted, setShowUploadModal, onPlanReadyDismiss, titleRef, readyTitleRef }: MyHealthProps) {
   // The form's row opener changes every render; the rows take a stable one, so memo'd rows stay put.
   const openRef = useRef(form.rows.open);
@@ -293,6 +295,7 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
         </div>
       </div>
     ),
+    <InboxSlot key="inbox" place="settings" units={inboxUnits}/>,
     <Fragment key="reminders">{reminders}</Fragment>,
     !storageFirst && storage,
     (recordHeld || offersDelete(chatHeld)) && (
@@ -312,6 +315,7 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
         {inTab && <>{saveAlert}{syncAlert}</>}
       </div>
       {inTab && education}
+      {plan.planned && !settingsOpen && !form.pageOpen && !pageReader && sheet.kind === 'closed' && <InboxSlot place="plan" units={inboxUnits}/>}
       {inTab
         ? settingsHost && createPortal(<SettingsSheet action={storageBar}>{settingsParts}</SettingsSheet>, settingsHost)
         : settingsOpen && <SettingsSheet onClose={onSettingsClose}>{settingsParts}</SettingsSheet>}
