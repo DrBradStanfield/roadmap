@@ -10,7 +10,7 @@ import { requestFlags } from '../../packages/health-core/src/upload-rules';
 import { UPLOAD_TEXT } from '../../packages/health-core/src/upload-text';
 import * as z from '../../packages/health-core/src/zod';
 import { stampProfile } from '../../packages/health-core/src/state-edits';
-import { cloudTarget, hides, open } from './cloud';
+import { cloudTarget, hides, open, showRecord } from './cloud';
 import { accessToken } from './cloud-adapters';
 import { checkArgs } from './contract';
 import { INBOX_ASK, INBOX_VIEW, type InboxAnswer } from './contract-inbox';
@@ -50,7 +50,9 @@ const ports: InboxPorts = {
   platform: 'phone', live, now: () => new Date().toISOString(),
   write(inbox, erase) {
     const now = new Date().toISOString(), target = cloudTarget(erase, now);
-    return !target.stale() && !target.commit(stampProfile(target.file, { inbox }, now));
+    if (target.stale() || target.commit(stampProfile(target.file, { inbox }, now))) return false;
+    showRecord(open!);
+    return true;
   },
   agreed: () => ask({ kind: 'agreed' }, z.strictObject({ agreed: z.boolean() })).agreed,
   usage(name) {
@@ -107,8 +109,8 @@ const controller = new InboxController(ports, {
 });
 
 function answer(): InboxAnswer {
-  const { settings, message, consent, line, ask, picker } = controller.view;
-  return { view: connected() ? { settings, message, consent, line, ask, picker } : null, busy: controller.pending };
+  const { settings, message, storageError, consent, line, ask, picker } = controller.view;
+  return { view: connected() ? { settings, message: storageError ?? message, consent, line, ask, picker } : null, busy: controller.pending };
 }
 
 controller.subscribe(() => {

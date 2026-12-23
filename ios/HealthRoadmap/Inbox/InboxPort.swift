@@ -57,6 +57,8 @@ final class InboxPort {
         case ("account", _, _, _):
             let account = setup.files.linkedProvider == .dropbox ? setup.files.read(setup.files.account) : nil
             return ["account": account ?? NSNull()]
+        case ("agreed", _, _, _):
+            return ["agreed": AIConsent.labUpload.given]
         case ("load", _, _, _):
             return ["text": try setup.file.load() ?? NSNull()]
         case ("save", _, _, _):

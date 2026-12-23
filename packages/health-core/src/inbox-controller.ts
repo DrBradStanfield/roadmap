@@ -80,7 +80,7 @@ export class InboxController {
       this.running = undefined;
       this.draw(this.view);
     });
-    this.draw(this.view);
+    this.draw();
     return mine;
   };
 
@@ -98,7 +98,7 @@ export class InboxController {
       await this.session.run(command);
       if (active()) this.view = this.viewOf();
     } catch {
-      if (active() && !quiet) this.view = this.viewOf({ phase: 'loadFailed' });
+      if (active()) this.view = quiet ? this.viewOf() : this.viewOf({ phase: 'loadFailed' });
     }
   }
 }

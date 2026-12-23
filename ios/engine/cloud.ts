@@ -102,9 +102,14 @@ function view(at: { id: number; session: RecordSession }): string {
   return JSON.stringify({ record: JSON.stringify(file), erase: at.session.eraseIdentity, session: at.id, eraseEpoch: file.meta.eraseEpoch ?? 0 });
 }
 
+/** An edit the engine made by itself: Swift has no answer to read it from. */
+export function showRecord(at: Open): void {
+  __native.notify('changed', view(at), at.id);
+}
+
 function announce(at: Open): void {
   inboxChanged();
-  __native.notify('changed', view(at), at.id);
+  showRecord(at);
   keepPhoneCopy(at);
 }
 

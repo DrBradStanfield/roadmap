@@ -44,9 +44,11 @@ final class InboxFileTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(exists("sync-provider"), "the list goes before the provider file")
         XCTAssertTrue(sync.recordOpen, "the record opened again")
         try kit.stick(false)
+        Inbox.owesOff = true
         let done = await sync.disconnectOutcome()
         XCTAssertEqual(done, .done(copied: true))
         XCTAssertFalse(kit.hasList)
+        XCTAssertTrue(Inbox.owesOff, "a no still owed goes first when a cloud connects again")
     }
 
     func testASwitchDeletesTheListBeforeAnotherCloudConnects() async throws {
@@ -80,7 +82,9 @@ final class InboxFileTests: XCTestCase, CloudFixtures {
 
     func testSigningInAgainToTheSameAccountKeepsTheList() async throws {
         let (_, sync, inbox) = try kit.launch()
+        kit.add(1)
         await sync.start()
+        await inbox.run(.auto)
         await inbox.run(.enable)
         XCTAssertTrue(kit.hasList)
         try await sync.connect(.dropbox, authenticate: signIn())
@@ -104,8 +108,10 @@ final class InboxFileTests: XCTestCase, CloudFixtures {
         guard case .notWritten = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("it said it erased everything") }
         XCTAssertEqual(store.recordJSON, before)
         try kit.stick(false)
+        Inbox.owesOff = true
         let erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true })
         XCTAssertEqual(erased, .erased(chatErased: true))
         XCTAssertFalse(kit.hasList)
+        XCTAssertFalse(Inbox.owesOff)
     }
 }
