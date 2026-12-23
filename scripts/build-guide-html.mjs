@@ -55,12 +55,14 @@ body = body.replace(
   () => hold(`<div class="rmg-btnrow">${['chatgpt', 'claude'].map(button).join('')}</div>`),
 );
 
+// The hint a box carries without the script, and after a copy the browser refused.
+const HAND_COPY = 'Select the whole block below and copy it.';
 let copyBoxes = 0;
 body = body.replace(/^```(?:bootstrap-prompt|copy-box)\n([\s\S]*?)\n```$/gm, (_, text) => {
   copyBoxes += 1;
   return hold(
     noScript
-      ? `<div class="rmg-promptbox"><p class="rmg-hint">Select the whole block below and copy it.</p><pre>${esc(text)}</pre></div>`
+      ? `<div class="rmg-promptbox"><p class="rmg-hint">${HAND_COPY}</p><pre>${esc(text)}</pre></div>`
       : `<div class="rmg-promptbox"><button class="rmg-copy" type="button">Copy</button><pre>${esc(text)}</pre></div>`,
   );
 });
@@ -152,11 +154,22 @@ const script = noScript || !copyBoxes ? '' : `
 <script>
 document.querySelectorAll('.rmg-copy').forEach(function (el) {
   var pre = el.parentNode.querySelector('pre');
+  var reset;
   el.addEventListener('click', function () {
-    if (navigator.clipboard && pre) navigator.clipboard.writeText(pre.textContent);
-    var was = el.textContent;
-    el.textContent = 'Copied';
-    setTimeout(function () { el.textContent = was; }, 1500);
+    clearTimeout(reset);
+    el.disabled = true;
+    new Promise(function (done) { done(navigator.clipboard.writeText(pre.textContent)); }).then(function () {
+      el.disabled = false;
+      el.textContent = 'Copied';
+      reset = setTimeout(function () { el.textContent = 'Copy'; }, 1500);
+    }, function () {
+      var hint = document.createElement('p');
+      hint.className = 'rmg-hint';
+      hint.textContent = ${JSON.stringify(HAND_COPY)};
+      el.parentNode.replaceChild(hint, el);
+      var selection = getSelection();
+      if (selection) selection.selectAllChildren(pre);
+    });
   });
 });
 </script>`;
