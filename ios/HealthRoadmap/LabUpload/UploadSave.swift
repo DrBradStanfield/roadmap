@@ -5,9 +5,8 @@ import JavaScriptCore
 typealias UploadSaveAnswer = (result: UploadSaveResult, order: Int?)
 
 extension HealthEngine {
-    /// Saves an upload in the `saving` phase; nil from an engine without the door. `originals`:
-    /// file id to MIME type for each original held; `read` gives an original's bytes by file id
-    /// (nil when they cannot be read now), called on the engine's queue as each is written.
+    /// In the `saving` phase, `originals` maps file IDs to MIME types. A missing door returns nil.
+    /// `read` runs on the engine's queue by file ID and returns nil for unreadable originals.
     func uploadSave(state: String, recordJSON: String, erase: String, now: Date, deviceId: String,
                     originals: [String: String], read: @escaping @Sendable (String) -> Data?) async throws -> UploadSaveAnswer? {
         let reader: @convention(block) (String) -> JSValue = { id in
@@ -21,16 +20,13 @@ extension HealthEngine {
                                                          deviceId: deviceId, originalsJson: originalsJSON,
                                                          readOriginal: unsafeBitCast(reader, to: AnyObject.self), read: stamped)
         } catch EngineError.refused(let words, _, _) {
-            // The envelope's refusal (US-25 AC51), in the Save's words, the answer its {ok: false} text gave before. A failed Save still throws.
             return (UploadSaveResult(ok: false, record: nil, erase: nil, message: words, outcome: nil), nil)
         }
         guard let (json, order) = stampedAnswer else { return nil }
         return (try Self.readUploadSaveJson(json), order)
     }
 
-    /// This engine runs the shared upload as the page draws it: its doors answer, its view carries
-    /// the machine's phase, and its save door is there. An older engine over the air answers false,
-    /// and the sheet says the pick was not read. Probed with a state that saves nothing.
+    /// Probe with a state that saves nothing.
     func runsSharedUpload() async -> Bool {
         guard case .answered(let state)?? = try? uploadStart(platform: "phone"),
               case .answered(let view)?? = try? uploadView(state: state, record: "", now: .now, cloudConnected: false, deviceId: "probe"),
@@ -39,7 +35,7 @@ extension HealthEngine {
         return probe != nil
     }
 
-    /// The upload's usage counts (health-core uploadUsageCounts): files known, failed, and seconds to the first read.
+    /// Files known, files failed, and seconds to the first read.
     func uploadUsage(state: String) throws -> UploadUsage? {
         guard case .answered(let json)? = try UploadDoors.answer({ try doorUploadUsageJson(stateJson: state) }) else { return nil }
         return try Self.readUploadUsageJson(json)

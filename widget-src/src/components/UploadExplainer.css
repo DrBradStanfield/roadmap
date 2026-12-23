@@ -22,7 +22,7 @@
 .upload-explainer-report { left: 5px; top: -39px; transform: rotate(6deg); }
 .upload-explainer-line { width: 40px; height: 4px; border-radius: 2px; background: rgba(102, 102, 102, 0.25); }
 .upload-explainer-line--short { width: 26px; }
-.upload-explainer-label { font-size: 11px; line-height: 13px; white-space: nowrap; }
+.upload-explainer-label { font-size: 13px; line-height: 16px; white-space: nowrap; }
 .upload-explainer-scan {
   position: absolute; left: 0; right: 0; top: 0; height: 14px;
   background: linear-gradient(transparent, rgba(0, 124, 106, 0.45), transparent);
@@ -61,7 +61,7 @@
   position: absolute; left: 0; top: 0;
   display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
   border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-  font-size: 12px; font-weight: 600; line-height: 14px; color: var(--color-text); white-space: nowrap;
+  font-size: 13px; font-weight: 600; line-height: 14px; color: var(--color-text); white-space: nowrap;
   opacity: 0; transform: translate(-50%, -50%) scale(0.8);
   animation-name: upload-explainer-chip;
 }

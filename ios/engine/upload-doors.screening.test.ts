@@ -1,7 +1,3 @@
-// US-13 AC6 (owner ruling on the upload list mount note, 2026-11-22): a letter's screening box is the web's alone. The
-// step door takes only the phone's changes (health-core PHONE_CHANGE), so a screening tick answers 'invalid-event'; and
-// every door that reads a state refuses one holding a screening tick ('invalid-state'), whatever platform it claims, as
-// it refuses held text (upload-doors.typed.test.ts). Synthetic values only.
 import { describe, expect, it } from 'vitest';
 import { uploadSaveJson, uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
 

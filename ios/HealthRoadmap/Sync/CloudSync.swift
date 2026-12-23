@@ -84,14 +84,19 @@ final class CloudSync: CloudPort {
     }
 
     let reminders: ReminderScheduler?
-    private let engine: HealthEngine
-    private let store: RecordStore
+    let engine: HealthEngine
+    let emailReminders: ReminderCancelClient
+    let healthDays: HealthDaysMemory
+    let store: RecordStore
     private let oauth: OAuthClient
     private let files: SyncFiles
     private let phone: PhoneFiles
 
-    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient, reminders: ReminderScheduler? = nil) {
+    init(engine: HealthEngine, store: RecordStore, oauth: OAuthClient, reminders: ReminderScheduler? = nil, emailReminders: ReminderCancelClient = ReminderCancelClient(),
+         healthDays: HealthDaysMemory = HealthDaysMemory()) {
         self.reminders = reminders
+        self.healthDays = healthDays
+        self.emailReminders = emailReminders
         self.engine = engine
         self.store = store
         self.oauth = oauth
@@ -124,6 +129,7 @@ final class CloudSync: CloudPort {
         guard !DemoRecord.isOn else { throw OAuthClient.Failure.refused("A demo record never syncs.") }
         #endif
         guard !eraseRunning() else { throw Self.waitForErase }
+        guard self.provider != nil || files.removeInbox() else { throw OAuthClient.Failure.refused(SyncStatusText.connectFailed(provider)) }
         // Before the sign-in shows, so nobody goes through a consent only to be refused (review of PR 1329).
         try verdict(send(.signInStarted(provider)))
         let key = connection.signInKey
@@ -210,7 +216,7 @@ final class CloudSync: CloudPort {
         send(.eraseEnded(session: session, result.success ? .done : .failed(SyncProblem(kind: .unreachable)), at: .now))
         // Done once the screen shows the erased record.
         await shown?.value
-        return result
+        return await emptyHealthDays(after: result)
     }
 
     /// What the engine says of an erase made here, asked at a Disconnect tap (US-25 AC35); nil
@@ -259,7 +265,7 @@ final class CloudSync: CloudPort {
             await stayConnected(closing.attempt)
             return .unreachable
         }
-        guard removeProviderFile() else {
+        guard files.removeInbox(), removeProviderFile() else {
             await stayConnected(closing.attempt)
             return .failed
         }
@@ -417,6 +423,7 @@ final class CloudSync: CloudPort {
         files.remove(files.email)
         files.remove(files.pending)
         files.remove(files.remindersPaused)
+        files.removeInbox()
     }
 
     /// Deletes every cloud's tokens, not only the one disconnected: one cloud is connected at a

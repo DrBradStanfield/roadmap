@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: c1fbf94b8ecf389c
+// contractHash: 1e585fc0c6ee1d1c
 
 import Foundation
 import JavaScriptCore
@@ -216,9 +216,10 @@ extension HealthEngine {
     }
 
     /// `screenJson`: answers at once.
-    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil) throws -> ScreenAnswer {
+    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil, market: String? = nil) throws -> ScreenAnswer {
         var arguments: [Any] = [recordJson, nowIso, deviceId, unitsJson]
         if let isUS { arguments.append(isUS) }
+        if let market { arguments.append(market) }
         return try JSONDecoder().decode(ScreenAnswer.self, from: Data(call("screenJson", arguments).utf8))
     }
 
@@ -255,6 +256,21 @@ extension HealthEngine {
     /// `moveTestJson`'s answer read as MoveTestAnswer: a field this build does not know is ignored, an optional one left out is nil.
     static func readMoveTestJson(_ text: String) throws -> MoveTestAnswer {
         try JSONDecoder().decode(MoveTestAnswer.self, from: Data(text.utf8))
+    }
+
+    /// `appleHealthDaysJson`: answers a Promise; nil from an engine without it.
+    func doorAppleHealthDaysJson(request: String) async throws -> String? {
+        try await optionalCall("appleHealthDaysJson", [request], read: HealthEngine.text)
+    }
+
+    /// `appleHealthDaysJson`, its settled value read by `read` on the engine's queue.
+    func doorAppleHealthDaysJson<T: Sendable>(request: String, read: @escaping (JSValue) throws -> T) async throws -> T? {
+        try await optionalCall("appleHealthDaysJson", [request], read: read)
+    }
+
+    /// `appleHealthDaysJson`'s answer read as AppleHealthDaysAnswer: a field this build does not know is ignored, an optional one left out is nil.
+    static func readAppleHealthDaysJson(_ text: String) throws -> AppleHealthDaysAnswer {
+        try JSONDecoder().decode(AppleHealthDaysAnswer.self, from: Data(text.utf8))
     }
 
     /// `labSearchJson`: answers at once; nil from an engine without it.
@@ -421,16 +437,6 @@ extension HealthEngine {
         try JSONDecoder().decode(MedicationReviewResult.self, from: Data(text.utf8))
     }
 
-    /// `libraryReadingJson`: answers at once; nil from an engine without it.
-    func doorLibraryReadingJson(id: String) throws -> String? {
-        try optionalCall("libraryReadingJson", [id])
-    }
-
-    /// `libraryReadingJson`'s answer read as LibraryReading?: a field this build does not know is ignored, an optional one left out is nil.
-    static func readLibraryReadingJson(_ text: String) throws -> LibraryReading? {
-        try JSONDecoder().decode(LibraryReading?.self, from: Data(text.utf8))
-    }
-
     /// `labResultsRulesJson`: answers at once; nil from an engine without it.
     func doorLabResultsRulesJson() throws -> String? {
         try optionalCall("labResultsRulesJson", [])
@@ -439,6 +445,36 @@ extension HealthEngine {
     /// `labResultsRulesJson`'s answer read as ClinicalRulesVersion: a field this build does not know is ignored, an optional one left out is nil.
     static func readLabResultsRulesJson(_ text: String) throws -> ClinicalRulesVersion {
         try JSONDecoder().decode(ClinicalRulesVersion.self, from: Data(text.utf8))
+    }
+
+    /// `onboardingPlanJson`: answers at once; nil from an engine without it.
+    func doorOnboardingPlanJson(ask: String) throws -> String? {
+        try optionalCall("onboardingPlanJson", [ask])
+    }
+
+    /// `onboardingPlanJson`'s answer read as OnboardingPlanAnswer: a field this build does not know is ignored, an optional one left out is nil.
+    static func readOnboardingPlanJson(_ text: String) throws -> OnboardingPlanAnswer {
+        try JSONDecoder().decode(OnboardingPlanAnswer.self, from: Data(text.utf8))
+    }
+
+    /// `supplementDoseSaveJson`: answers at once; nil from an engine without it.
+    func doorSupplementDoseSaveJson(ask: String) throws -> String? {
+        try optionalCall("supplementDoseSaveJson", [ask])
+    }
+
+    /// `supplementDoseSaveJson`'s answer read as SupplementDoseSave: a field this build does not know is ignored, an optional one left out is nil.
+    static func readSupplementDoseSaveJson(_ text: String) throws -> SupplementDoseSave {
+        try JSONDecoder().decode(SupplementDoseSave.self, from: Data(text.utf8))
+    }
+
+    /// `supplementSearchJson`: answers at once; nil from an engine without it.
+    func doorSupplementSearchJson(ask: String) throws -> String? {
+        try optionalCall("supplementSearchJson", [ask])
+    }
+
+    /// `supplementSearchJson`'s answer read as SupplementSearch: a field this build does not know is ignored, an optional one left out is nil.
+    static func readSupplementSearchJson(_ text: String) throws -> SupplementSearch {
+        try JSONDecoder().decode(SupplementSearch.self, from: Data(text.utf8))
     }
 
     /// `phoneEdit`: answers at once; nil from an engine without it.

@@ -1,9 +1,3 @@
-/**
- * Golden pins for tools/chat-audit-pull.ts before it is split (a pure move). The tool is a CLI with no
- * exports, so these pin what it writes: conversations.md, conversations.html and its console lines,
- * rendered through --from-existing (no Supabase) from SYNTHETIC rows only, plus its (empty) export list.
- * Today's date and the temp folder are normalised. The pull path is pinned by chat-audit-pull.row-cap.test.ts.
- */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -31,6 +25,7 @@ const MARKDOWN = [
   '[bad](javascript:void(0)) [mail](mailto:a@example.com)', 'plain line',
 ].join('\n');
 
+// Use synthetic rows only. The snapshots include conversation text.
 const messages = [
   msg('s1', 'c-shop', 'shopify', 'user', '2026-10-02T09:00:00Z', 'Synthetic shop question?'),
   msg('s2', 'c-shop', 'shopify', 'assistant', '2026-10-02T09:00:05Z', MARKDOWN),

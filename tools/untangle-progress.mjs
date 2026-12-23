@@ -1,16 +1,9 @@
 #!/usr/bin/env node
-// Untangle progress (US-64, docs/untangle/README.md): counts the two ledgers so a checkpoint report
-// needs no hand count. Percent done counts done and closed as 1 and partial as 0.5 over every lead;
-// any other status counts 0. An unknown status is counted under its own name (the ledger test refuses
-// one). A file that does not parse stops the run with exit 2, so a bad row is never dropped.
-// Usage: node tools/untangle-progress.mjs [docs/untangle]
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-// The README's status words, in its order; state-leads adds two.
 const STATUSES = ['done', 'partial', 'in progress', 'not started', 'closed', 'cannot tell'];
-// Per ledger: its header, the column that holds the section, and its allowed statuses.
 export const LEDGERS = {
   leads: { header: 'id,section,title,status,evidence,pr,durability_check,needs_brad', section: 'section',
     statuses: STATUSES },
@@ -35,7 +28,6 @@ export function fields(line) {
   return [...out, cur];
 }
 
-/** Rows of one ledger folder as objects keyed by header. Throws on any file that is not header + one row. */
 export function readLedger(dir, header) {
   const cols = header.split(',');
   return readdirSync(dir).filter((f) => !f.startsWith('.')).sort().map((f) => {
@@ -56,7 +48,6 @@ function split(rows) {
   return { total: rows.length, byStatus: sortStatus(byStatus), percentDone };
 }
 
-// Known statuses in vocabulary order, then unknown ones alphabetically.
 function sortStatus(byStatus) {
   const keys = Object.keys(byStatus).sort((a, b) => {
     const ia = KNOWN.indexOf(a);
@@ -88,7 +79,6 @@ export function progress(root) {
 }
 
 const counts = (byStatus) => Object.entries(byStatus).map(([k, v]) => `${k} ${v}`).join(', ');
-// Done and closed both score 1; the headline names each so the percent reads honestly.
 const headline = (s) => `${s.total} leads, ${s.percentDone}% done or closed `
   + `(done ${s.byStatus.done || 0}, closed ${s.byStatus.closed || 0}, partial ${s.byStatus.partial || 0})`;
 

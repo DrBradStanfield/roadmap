@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// RecordStore's phone/cloud source as one `Source` union (US-25 AC11; the mark, US-72 AC10;
-/// leads S10, S23, H28). These began as pins of the old fields' behaviour; the union PR flipped
-/// them to what it shows now. The engine is held on its own queue or the cloud's reads at a
-/// StubHTTP.Gate, never with a fixed delay. Every cell of the transition: RecordSourceTests.
 @MainActor
 final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
     private var folder: URL!
@@ -22,36 +18,28 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         UnitChoices().save()
     }
 
-    /// The phone's record with one more weight row, as a cloud record: the same eraseEpoch.
+    /// The cloud record must have the phone's eraseEpoch.
     private func cloudRecord(from phone: String, day: String, engine: HealthEngine) throws -> String {
         try XCTUnwrap(engine.blocking { try $0.apply(.add(metric: "weight", value: 80, day: day), to: phone, now: .now, deviceId: "web") }.record)
     }
 
-    /// The days the phone's file holds; none when there is no file yet.
     private func phoneFileDays() -> [String] {
         (try? String(contentsOf: RecordStore.file(in: folder), encoding: .utf8)).map(activeDays) ?? []
     }
 
-    /// Holds the engine's queue until `release()`: every engine call asked for meanwhile waits.
     private func holdEngine(_ engine: HealthEngine) -> () -> Void {
         let held = DispatchSemaphore(value: 0)
         engine.enqueue { _ in held.wait() }
         return { held.signal() }
     }
 
-    /// Fulfilled when the store's source is about to change.
     private func sourceChanges(_ store: RecordStore) -> XCTestExpectation {
         let changed = XCTestExpectation(description: "the source changes")
         withObservationTracking { _ = store.source } onChange: { changed.fulfill() }
         return changed
     }
 
-    // MARK: S10 · showPhone's window
 
-    /// Lead S10: while showPhone reads the phone's file, the screen still shows the cloud's record
-    /// and reports the cloud (`leaving`), so nothing taken in that window is checked against the
-    /// phone. An edit asked then is refused in its turn with the usual words and never reaches the
-    /// phone's file (US-25 AC11).
     func testShowPhoneReportsTheCloudUntilThePhoneRecordLands() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
@@ -65,13 +53,11 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         let leaving = sourceChanges(store)
         let showing = store.showPhone()
         await fulfillment(of: [leaving], timeout: 10)
-        // The step is leaving the cloud and waits for the held loadPhone.
         XCTAssertEqual(store.screen.erase, "e-1", "the screen still reports the cloud")
         XCTAssertEqual(store.mark.erase, "e-1")
         XCTAssertNil(store.recordSource, "no source for Apple Health while it moves")
         XCTAssertEqual(store.recordJSON, cloud, "the record is still the cloud's")
         XCTAssertEqual(store.draws, drawsOnCloud, "and so is the drawing")
-        // An edit asked now, on the screen it sees: it waits behind showPhone.
         let seen = store.screen
         let asked = Task { await store.apply(.add(metric: "weight", value: 82, day: "2026-10-07"), as: seen) }
         release()
@@ -85,8 +71,6 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordJSON, phone)
     }
 
-    /// Shows a cloud record, then starts showPhone with the engine held: returns once the store
-    /// is `leaving`, with the release and the showPhone step.
     private func leavingTheCloud(_ store: RecordStore, engine: HealthEngine) async throws -> (release: () -> Void, showing: Task<Void, Never>) {
         let cloud = try cloudRecord(from: store.recordJSON, day: "2026-10-02", engine: engine)
         await store.showCloud(HealthEngine.CloudView(record: cloud, erase: "e-1", session: 7)).value
@@ -98,14 +82,11 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         return (release, showing)
     }
 
-    /// Lead S10 (review R2): an upload saved during showPhone's read is refused in its turn with
-    /// the existing words before anything is read against the phone's record. Nothing is written:
-    /// neither its value nor its document.
     func testAnUploadSavedWhileLeavingTheCloudIsRefused() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
         let (release, showing) = try await leavingTheCloud(store, engine: engine)
-        store.pinScreen()  // the upload's page opens on the cloud's screen
+        store.pinScreen()
         defer { store.unpinScreen() }
         let opened = store.pinned ?? store.screen
         var drive = try UploadPageTests.Drive()
@@ -125,9 +106,7 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(store.recordJSON.contains("Cardiology follow-up"))
     }
 
-    // MARK: S10b · the cloud session goes with the cloud
 
-    /// Lead S10: the phone's source has no session field, so showPhone leaves none behind.
     func testShowPhoneDropsTheCloudSession() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
@@ -140,7 +119,6 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordSource, "phone")
     }
 
-    /// Lead S10: a real Disconnect (CloudSync, Dropbox stub) ends on the phone with no link and no session.
     func testADisconnectDropsTheCloudSession() async throws {
         let dropbox = CloudSyncTests.FakeDropbox()
         StubHTTP.handler = { dropbox.answer($0) }
@@ -160,11 +138,7 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordSource, "phone")
     }
 
-    // MARK: S23 · one link, set by one event
 
-    /// Lead S23: CloudSync's link (account and pending marker) is one value in the source, set only
-    /// by `link`. A bare showPhone keeps it, so the phone's file has no Apple Health source while a
-    /// cloud is connected (US-72 AC10); Disconnect clears it, and the source is "phone".
     func testTheLinkMovesWithTheSourceAndOnlyCloudSyncSetsIt() async throws {
         let dropbox = CloudSyncTests.FakeDropbox()
         StubHTTP.handler = { dropbox.answer($0) }
@@ -186,9 +160,6 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordSource, "phone")
     }
 
-    /// Review R1 (US-72 AC10): Apple Health's source names the account the shown record was drawn
-    /// under, never a newer link. A switch can link another account while the old cloud's record
-    /// is still shown (its showPhone queued behind a held step); the gate must decide nothing then.
     func testTheSourceIsTheAccountTheShownRecordWasDrawnUnder() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
@@ -199,7 +170,7 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordSource, "dropbox:A")
 
         let release = holdEngine(engine)
-        let held = store.redraw()  // a chained step held on the engine, as an upload would be
+        let held = store.redraw()
         store.link(.init(account: "googleDrive:B", pending: pending))
         XCTAssertNil(store.recordSource, "the shown record is A's: no source while the link says B")
         release()
@@ -210,9 +181,6 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordSource, "googleDrive:B", "B's own record names B")
     }
 
-    /// Review round 2 (US-72 AC10): a re-read of the old cloud in its own session, queued behind a
-    /// held step, lands after a switch linked another account. It keeps the account its session's
-    /// first record was drawn under, so the source stays nil until the new cloud's own record.
     func testASameSessionReReadAfterARelinkKeepsTheDrawnAccount() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
@@ -226,8 +194,8 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordSource, "dropbox:A")
 
         let release = holdEngine(engine)
-        let reread = store.showCloud(view)  // the old session's news, queued behind the held engine
-        store.link(b)                       // the switch's keep
+        let reread = store.showCloud(view)
+        store.link(b)
         release()
         await reread.value
         XCTAssertEqual(store.source, .cloud(.init(erase: "e-1", session: 7, link: b, drawnAccount: "dropbox:A")))
@@ -238,11 +206,7 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(store.recordSource, "googleDrive:B", "B's own record names B")
     }
 
-    // MARK: H28 · a cloud mark never lands on the phone
 
-    /// Lead H28: an Apple Health batch read from the cloud record writes nothing once the phone's
-    /// file is shown, in its turn (US-72 AC10): `applyNow(_:on:)` compares the sides too. Mark.holds
-    /// itself is unchanged, so the chat still reads connecting or disconnecting as no erase (US-67).
     func testACloudMarkDoesNotLandOnThePhoneRecord() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
@@ -259,8 +223,6 @@ final class RecordSourcePinsTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(activeDays(store.recordJSON).contains("2026-10-05"))
     }
 
-    /// Lead H28, the other way (review R3): a batch read on the phone while a cloud connects writes
-    /// nothing once the handover shows the cloud record.
     func testAPhoneMarkDoesNotLandOnTheCloudRecord() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")

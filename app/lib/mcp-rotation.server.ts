@@ -1,4 +1,4 @@
-// US-32 AC72. The switch controls chain starts and whether late use ends a chain.
+// The switch controls chain starts and whether late use ends a chain.
 import { createHmac } from 'node:crypto';
 import { clientHmacKey } from './mcp-config.server';
 import { ACCESS_LIFETIME_SECONDS, REFRESH_LIFETIME_SECONDS, warnUnavailable, type RefreshPayload, type Rotation } from './mcp-grants.server';
@@ -21,7 +21,7 @@ function legacyChain({ clientId, provider, exp, rt, rv }: RefreshPayload): strin
 const endedKey = (chain: string) => sha256Hex('mcp-refresh-ended ' + chain);
 const generationKey = (chain: string, n: number) => sha256Hex('mcp-refresh ' + chain + ' ' + n);
 
-// Round up through the last access hour. Sweep both kinds at most hourly per machine.
+// Round up through the last access hour.
 const keepMs = Math.ceil((REFRESH_LIFETIME_SECONDS + ACCESS_LIFETIME_SECONDS) * 1000 / DAY_MS) * DAY_MS;
 let nextSweep = 0;
 function sweepDue() {

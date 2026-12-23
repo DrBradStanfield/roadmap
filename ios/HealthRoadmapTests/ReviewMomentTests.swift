@@ -2,9 +2,7 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC10 and AC77: the rating request asks only while a plan card is on screen on My health, with the app
-/// active. Plan cards are tracked by anchor as they come and go, so one leaving while another stays keeps the
-/// moment, a card that reports appearing twice is still one card, and the once-a-session analytics event plays no part.
+/// Track visible cards by anchor, independently of the once-a-session analytics event.
 final class ReviewMomentTests: XCTestCase {
     func testTransitionTable() {
         let rows: [(ReviewMoment, ReviewMoment.Event, ReviewMoment)] = [
@@ -36,8 +34,6 @@ final class ReviewMomentTests: XCTestCase {
         }
     }
 
-    /// A card seen, then gone (another page of My health, or scrolled away): the pause that ends then does not ask,
-    /// even when the card reported appearing twice.
     func testACardSeenAndGoneDoesNotAsk() {
         let seen = ReviewMoment.transition(ReviewMoment.transition(.noPlan, .cardAppeared("a")), .cardAppeared("a"))
         XCTAssertTrue(seen.asks(on: .health, scene: .active))

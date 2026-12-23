@@ -1,5 +1,3 @@
-/** Body checks split out of knowledge-batch-check.ts (file-size ratchet, US-64 AC23): number fidelity against the
- *  raw (US-42 AC2), hedging (AC3) and deleted sentences and headings (AC4). */
 import { LIST_ITEM, TOKEN_RE, W, classifyLines, normChars, stripNoise, tokenCounts, tokenise } from "./knowledge-tokenise";
 import { HARDENERS, HEDGES, cleanSentence, clip, countIn, headings, normQuote, quoteSource, sentences, totalIn } from "./knowledge-batch-check-text";
 import type { Ctx, Entry } from "./knowledge-batch-check-report";
@@ -7,10 +5,9 @@ import { Check } from "./knowledge-batch-check-report";
 import type { RawSet } from "./knowledge-batch-check-sources";
 import { primaryIds, refLines } from "./knowledge-batch-check-sources";
 
-/** A quote hit must not start or end inside a number or word: "7 mg for 12 weeks" is not inside "1.7 mg for 12 weeks", nor "500 mg" inside "1 500 mg". */
 const atBoundary = (hay: string, q: string, i: number) => {
   const alnum = /[\p{L}\d]/u, end = i + q.length;
-  const before = alnum.test(hay[i - 1] ?? "") || (/[.,]/.test(hay[i - 1] ?? "") && /\d/.test(hay[i - 2] ?? "")) || (/^\d{3}(?!\d)/.test(q) && /(?<![\d.,])\d{1,3} $/.test(hay.slice(Math.max(0, i - 5), i))); // "1 500"
+  const before = alnum.test(hay[i - 1] ?? "") || (/[.,]/.test(hay[i - 1] ?? "") && /\d/.test(hay[i - 2] ?? "")) || (/^\d{3}(?!\d)/.test(q) && /(?<![\d.,])\d{1,3} $/.test(hay.slice(Math.max(0, i - 5), i)));
   const after = alnum.test(hay[end] ?? "") || (/[.,]/.test(hay[end] ?? "") && /\d/.test(hay[end + 1] ?? "")) || (/(?<![\d.,])\d{1,3}$/.test(q) && /^ \d{3}(?![\d])/.test(hay.slice(end, end + 5)));
   return !(alnum.test(q[0]) && before) && !(alnum.test(q[q.length - 1]) && after);
 };
@@ -20,7 +17,6 @@ export const hasQuote = (hay: string, q: string) => {
   return false;
 };
 
-/** True when the quote starts or ends inside a number-word expression of `hay` ("twenty mg" cut from "one hundred twenty mg"). */
 function splitsNumberWords(hay: string, q: string, i: number): boolean {
   const nw = new RegExp(`^(?:${W})$`, "i");
   const first = /^[a-z]+/i.exec(q)?.[0] ?? "", last = /[a-z]+$/i.exec(q)?.[0] ?? "";
@@ -36,7 +32,6 @@ function splitsNumberWords(hay: string, q: string, i: number): boolean {
   return false;
 }
 
-/** Find `q` in `hay`, then re-tokenise the whole words around each hit: the token must be a whole token there ("7 mmol/L" is not "1.7 mmol/L"). */
 function findWhole(hay: string, q: string, tok: string, lined = false): "ok" | "partial" | "absent" {
   let found = false;
   for (let i = hay.indexOf(q); i >= 0; i = hay.indexOf(q, i + 1)) {
@@ -47,13 +42,12 @@ function findWhole(hay: string, q: string, tok: string, lined = false): "ok" | "
     while (a > 0 && !/\s/.test(hay[a - 1])) a--;
     while (b < hay.length && !/\s/.test(hay[b])) b++;
     const words = tokenise(hay.slice(a, b), { keepRefs: true });
-    // A multi-line quote carries its own comparator line; the flattened raw cannot show it, the bare number must still stand.
+    // Flattened raw loses the comparator line of a multi-line quote. The bare number must still stand.
     if (words.has(tok) || (lined && /^[≥≤><]/.test(tok) && words.has(tok.slice(1)))) return "ok";
   }
   return found ? "partial" : "absent";
 }
 
-/** PMIDs of the PubMed-record references a body line cites ([n] markers), or null when it cites none. */
 function citedPubmedIds(body: string, bodyLine: string): Set<string> | null {
   const byNumber = new Map<number, string>();
   for (const line of refLines(body)) {
@@ -76,7 +70,6 @@ function citedPubmedIds(body: string, bodyLine: string): Set<string> | null {
   return any ? pmids : null;
 }
 
-/** PMIDs of the PubMed records cited by the sentences of `bodyLine` that hold `tok`, or null when they cite none. */
 function citedForEntry(bodyLine: string, tok: string, body: string, tokensOf: (s: string) => Set<string>): Set<string> | null {
   let out: Set<string> | null = null;
   const holding = sentences(bodyLine).filter((x) => tokensOf(x).has(tok));
@@ -87,18 +80,15 @@ function citedForEntry(bodyLine: string, tok: string, body: string, tokensOf: (s
   return out;
 }
 
-/** Body lines where the checker finds `tok`, for the writer to locate. */
 function linesWith(body: string, tok: string): string {
   const hits = classifyLines(body).filter((x) => !x.ref).map((x) => x.line).filter((l) => tokenCounts(l).has(tok)).slice(0, 3).map((l) => `"${clip(l, 120)}"`);
   return hits.length ? `; found in: ${hits.join(" | ")}` : "";
 }
 
-/** Number tokens that grew between each new sentence and its nearest base sentence: a dose swap between sentences shows here even when the whole-body counts are equal. */
+// inPlace means the sentences match once their numbers are masked.
 type PairSentence = { sentence: string; inPlace: boolean };
 type PairInfo = { pairs: Map<string, PairSentence[]>; orphans: { sentence: string; tokens: string[] }[] };
-/** The sentence with its numbers masked: two sentences with the same frame differ only in their values. */
 const frame = (t: string) => stripNoise(normChars(t)).toLowerCase().replace(TOKEN_RE(), "#").replace(/\s+/g, " ").trim();
-// Bare one- or two-digit integers ("type 2", "1 in 36") are identifiers or counts; AC4 covers their sentences.
 const carriesValue = (tok: string) => /^[≥≤><]/.test(tok) || tok.includes(" ") || tok.includes(".") || /^\d{3,}/.test(tok);
 
 export function pairTokenChanges(c: Ctx): PairInfo {
@@ -128,7 +118,7 @@ const relates = (bodyLine: string, sentence: string) => {
   return b.length > 0 && (b.includes(sentence) || sentence.includes(b));
 };
 
-/** New Zealand's emergency number is not a clinical value: "111" in sentences that all read "call 111". */
+// “Call 111” uses New Zealand’s emergency number.
 const emergencyOnly = (body: string, tok: string) => {
   const holding = sentences(body).filter((sn) => tokenCounts(sn, { keepRefs: true }).has(tok));
   return tok === "111" && holding.length > 0 && holding.every((sn) => /call 111/i.test(sn));
@@ -137,9 +127,9 @@ const emergencyOnly = (body: string, tok: string) => {
 export function checkAc2(c: Ctx, added: string[], ac2: Check, raw: RawSet, info: PairInfo): number {
   const rep = c.rep!, tag = `${c.handle}:`;
   const bodyLines = new Set(c.newBody.split(/\r?\n/).map(cleanSentence).filter(Boolean));
-  const proseLines = new Set(classifyLines(c.newBody).filter((x) => !x.ref).map((x) => cleanSentence(x.line)).filter(Boolean)); // reference-list lines never need an entry
+  const proseLines = new Set(classifyLines(c.newBody).filter((x) => !x.ref).map((x) => cleanSentence(x.line)).filter(Boolean));
   const ctxLines = c.newBody.split(/\r?\n/);
-  /** Tokens of a body line as the whole-body pass reads them: a list item inherits the comparator of the line above it. */
+  // A list item can inherit its comparator from the line above the list.
   const lineTokens = (bl: string): Set<string> => {
     const target = cleanSentence(bl), idx = ctxLines.findIndex((l) => cleanSentence(l) === target);
     if (idx < 0 || !LIST_ITEM.test(ctxLines[idx])) return tokenise(bl, { keepRefs: true });
@@ -150,7 +140,6 @@ export function checkAc2(c: Ctx, added: string[], ac2: Check, raw: RawSet, info:
     return new Set([...tokenCounts(`${ctxLines[head]}\n${ctxLines[idx]}`, { keepRefs: true })].filter(([t, n]) => n > (base.get(t) ?? 0)).map(([t]) => t));
   };
   const sources = (prefixed: boolean, src?: string) => (prefixed ? raw.extras.filter((x) => !src || x.repoRel === src) : raw.main ? [{ ...raw.main, path: "" }] : []);
-  /** Validate one entry on its own; returns the numbers it supports (body_line and verbatim quote share them), or null after a FAIL. */
   const verifyEntry = (entry: Entry, n: number): Set<string> | null => {
     const label = `${tag} changed_tokens[${n}]`;
     const fail = (msg: string) => { ac2.fails.push(`${label} ${msg}`); return null; };
@@ -161,8 +150,8 @@ export function checkAc2(c: Ctx, added: string[], ac2: Check, raw: RawSet, info:
     }
     if (!entry.raw_quote.trim()) return fail(`has an empty raw_quote: ${line}`);
     if (/\.\.\.|\u2026/.test(entry.raw_quote)) return fail("raw_quote contains an ellipsis (a paraphrase marker); quote the raw verbatim");
+    // POST and POSITION name one repo file. NIH and EXTRA search every extra_raw file.
     const prefixed = /^\s*(?:NIH|EXTRA|POST:[^:\s]+|POSITION:[^:\s]+):\s*/.exec(entry.raw_quote);
-    // POST:<handle>: and POSITION:<path>: name one repo file (US-50 AC1); NIH: and EXTRA: search every extra_raw.
     const named = quoteSource(entry.raw_quote), src = named?.rel;
     if (named?.kind === "POSITION" && src!.startsWith("docs/blog/")) return fail(`POSITION: names a post (${src}); quote a post with POST:<handle>: ${line}`);
     if (src && !raw.extras.some((x) => x.repoRel === src)) return fail(`raw_quote names ${src}, which is not an extra_raw file: ${line}`);
@@ -185,9 +174,9 @@ export function checkAc2(c: Ctx, added: string[], ac2: Check, raw: RawSet, info:
       }
     }
     if (!hits.size) return fail(partial ? `raw_quote: its numbers are not whole tokens in the raw: ${line}` : `raw_quote is not in the raw file: ${line}`);
-    // A number whose own sentence cites a PubMed record must be quoted from that record's abstract, not licensed-source or NIH text.
     const ok = new Set<string>();
     for (const [tok, ms] of hits) {
+      // A number cited to a PubMed record must be quoted from a cited abstract.
       const cited = c.type === "reference" ? citedForEntry(entry.body_line, tok, c.newBody, lineTokens) : null;
       if (!cited || ms.some((m) => m.pmid !== null && cited.has(m.pmid))) ok.add(tok);
     }
@@ -197,7 +186,7 @@ export function checkAc2(c: Ctx, added: string[], ac2: Check, raw: RawSet, info:
     return ok;
   };
   const entries = rep.changed_tokens.flatMap((e, i) => {
-    return e.void ? [] : [{ e, ok: verifyEntry(e, i) }]; // loadCtx lists the voids
+    return e.void ? [] : [{ e, ok: verifyEntry(e, i) }];
   });
   const valid = entries.filter((x) => x.ok).map((x) => ({ ...x.e, ok: x.ok! }));
   let quoted = 0;
@@ -205,8 +194,6 @@ export function checkAc2(c: Ctx, added: string[], ac2: Check, raw: RawSet, info:
   const pairs = new Map([...info.pairs].filter(([t]) => !emergencyOnly(c.newBody, t)));
   for (const tok of new Set([...added, ...pairs.keys()].filter((t) => !emergencyOnly(c.newBody, t)))) {
     const pl = pairs.get(tok) ?? [];
-    // A token new to the body, or changed in place in a paired sentence (same wording, another value), needs an entry.
-    // One that only relocated into a restructured sentence (count unchanged, already in the base) is a WARN.
     const isNew = added.includes(tok);
     const sents = (isNew ? pl : pl.filter((x) => x.inPlace)).map((x) => x.sentence);
     const moved = !isNew && sents.length === 0;
@@ -215,7 +202,6 @@ export function checkAc2(c: Ctx, added: string[], ac2: Check, raw: RawSet, info:
     const holding = valid.filter((e) => e.ok.has(tok));
     needed.add(tok);
     if (!holding.length) {
-      // Suppress the duplicate diagnostic only when an entry for this token actually failed and said so.
       const attempted = entries.some((x) => !x.ok && lineTokens(x.e.body_line).has(tok) && tokenise(x.e.raw_quote, { keepRefs: true }).has(tok));
       failed.add(tok);
       if (!attempted) ac2.fails.push(isNew
@@ -225,7 +211,6 @@ export function checkAc2(c: Ctx, added: string[], ac2: Check, raw: RawSet, info:
     }
     quoted++;
   }
-  // Each new or changed body line holding a needed number has entries whose quotes together carry all of that line's needed numbers.
   const baseLines = new Set(c.baseBody.split(/\r?\n/).map(cleanSentence));
   for (const line of proseLines) {
     if (baseLines.has(line)) continue;
@@ -234,11 +219,10 @@ export function checkAc2(c: Ctx, added: string[], ac2: Check, raw: RawSet, info:
     const lack = want.filter((t) => !have.has(t));
     if (lack.length) ac2.fails.push(`${tag} body line has no entry quoting ${lack.map((t) => `"${t}"`).join(", ")}: ${clip(line, 120)}`);
   }
-  // A new sentence with no base match that carries a number needs an entry on that sentence.
   for (const o of info.orphans) {
     const toks = o.tokens.filter((t) => !emergencyOnly(c.newBody, t));
-    if (!toks.length || toks.some((tk) => added.includes(tk))) continue; // none, or already reported as a new token
-    const bare = (t: string) => t.replace(/^[≥≤><]/, ""); // a list item's comparator comes from the line above it
+    if (!toks.length || toks.some((tk) => added.includes(tk))) continue;
+    const bare = (t: string) => t.replace(/^[≥≤><]/, "");
     if (!valid.some((e) => relates(e.body_line, o.sentence) && toks.some((t) => [...e.ok].some((k) => bare(k) === bare(t))))) ac2.fails.push(`${tag} new numeric sentence has no entry: ${clip(o.sentence, 120)}`);
   }
   ac2.infos.push(`${tag} ${added.length} new tokens, ${quoted} verified against raw`);
@@ -246,7 +230,6 @@ export function checkAc2(c: Ctx, added: string[], ac2: Check, raw: RawSet, info:
 }
 
 const wordSet = (t: string) => new Set(t.toLowerCase().match(/[a-z]{4,}/g) ?? []);
-/** The candidate sharing the most words with `sent` (Jaccard), or null when none shares a word. */
 function nearest(sent: string, cands: string[]): string | null {
   const a = wordSet(sent);
   let best: string | null = null, score = 0;
@@ -269,7 +252,6 @@ export function checkAc3(c: Ctx, hedgeBefore: number, hedgeAfter: number, ac3: C
     if (!d.pattern) return cleanSentence(d.sentence) === b;
     try { return new RegExp(d.sentence, "i").test(b); } catch { return false; }
   });
-  // The hedge count may fall only by the hedges inside sentences the report lists as deleted, with a justification.
   if (hedgeAfter < hedgeBefore) {
     const excused = baseOnly.filter(declared).reduce((n, b) => n + totalIn(b, HEDGES), 0);
     if (hedgeAfter < hedgeBefore - excused) ac3.fails.push(`${tag} hedge tokens fell ${hedgeBefore} -> ${hedgeAfter}`);
@@ -279,7 +261,6 @@ export function checkAc3(c: Ctx, hedgeBefore: number, hedgeAfter: number, ac3: C
   const wordsOf = (t: string) => new Set(t.toLowerCase().match(/[a-z]+/g) ?? []);
   for (const b of baseOnly) {
     const n = nearest(b, newOnly);
-    // The sentence lives on (not declared deleted, its other words still there): losing a hedge from it is a FAIL.
     const survives = !!n && !declared(b) && [...wordsOf(b)].filter((w) => !hedgeWords.has(w)).every((w) => wordsOf(n).has(w));
     for (const p of HEDGES) {
       if (countIn(b, p) <= (n ? countIn(n, p) : 0)) continue;
@@ -294,7 +275,6 @@ export function checkAc3(c: Ctx, hedgeBefore: number, hedgeAfter: number, ac3: C
   }
 }
 
-/** Body text for AC4: for references and videos the reference list (a "## References" section and "[n] ..." lines) belongs to AC7. A whole-line hyperlink in the body is a sentence. */
 function ac4Body(body: string, type: string | null): string {
   if (type === "guideline") return body;
   return classifyLines(body).filter(({ ref }) => !ref).map((x) => x.line).join("\n");

@@ -1,4 +1,3 @@
-/** What a chat completion returns to its callers (web, Discord, YouTube, the iPhone app). Types only. */
 import type { ProposedEdit } from '../../packages/health-core/src/chat-edits';
 import type { AnthropicStreamEvent, AnthropicUsage } from './anthropic.server';
 import type { RefusalCategory } from '../../packages/health-core/src/models';
@@ -6,15 +5,15 @@ import type { SubscriptionProposal } from './subscription-gateway.server';
 
 export type ChatFailureMode = 'api-error' | 'empty-response' | 'refusal';
 
-/** Closed set for the Sentry `errorKind` tag. Derived from the error's shape, never its text. */
+// Derive the Sentry tag from the error's shape, never its text.
 export type ChatErrorKind = 'timeout' | 'http_5xx' | 'overloaded_529' | 'parse' | 'other';
 
 export interface ChatCompletionResult {
   content: string;
   usage: AnthropicUsage;
-  /** True when the LLM call failed or returned empty and we substituted the fallback message. */
+  // The LLM call failed or returned empty and we substituted the fallback message.
   isFallback: boolean;
-  /** True when the model declined: content is a REFUSAL_RESPONSES line. Not a fallback. */
+  // The model declined. A refusal is not a fallback.
   isRefusal?: boolean;
   refusalCategory?: RefusalCategory;
   /** The API's stop_reason; absent when the call failed. */
@@ -25,15 +24,11 @@ export interface ChatCompletionResult {
   errorDetail?: string;
   /** Sentry grouping key for api-error fallbacks; the only error-derived value that leaves the process. */
   errorKind?: ChatErrorKind;
-  /** Form edits the model proposed via tool_use (additive — empty on normal turns). */
   proposedEdits?: ProposedEdit[];
-  /** Set when the turn made a second call (a value asked about for its unit, US-67 AC2, or a medication answer, US-16 AC3). */
+  // Set when the turn made a second call.
   toolRound?: true;
-  /** A subscription change the model proposed (US-59); the route turns it into a confirm card or drops it. */
   subscriptionProposal?: SubscriptionProposal;
-  /** The model the turn ran on (`opts.model`, else CHAT_MODEL); persistence tags the row with it (US-15 AC78). */
   model?: string;
 }
 
-/** What the web chat streams: the model's deltas, and a status line between a tool round's two calls. */
 export type ChatStreamEvent = AnthropicStreamEvent | { type: 'status'; text: string };

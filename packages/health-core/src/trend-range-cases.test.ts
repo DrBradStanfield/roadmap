@@ -9,6 +9,7 @@
  * against each changed case; (3) set `trendRangeTableSHA256` in MyDataLayoutTests.swift to
  * `shasum -a 256` of the new table; (4) run that Swift test.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,7 +39,7 @@ describe('US-62 AC8a: the trend range cases, generated from trendRange', () => {
 
   it('matches the hash the Swift twin was checked against', () => {
     const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/trend-range-cases.json'))).digest('hex');
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/MyDataLayoutTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/MyDataLayoutTests.swift'));
     const pinned = /static let trendRangeTableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
     expect(pinned, 'the table changed: check Sparkline.range, then update trendRangeTableSHA256').toBe(hash);
   });

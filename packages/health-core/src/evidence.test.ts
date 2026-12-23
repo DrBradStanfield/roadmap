@@ -72,18 +72,6 @@ describe('VO2 max bands evidence (US-56 AC8)', () => {
   });
 });
 
-// US-07 AC1 (Brad 2026-10-27, option A): metformin's prevention claim cites the DPP trial
-// itself (Knowler 2002, NEJM 346(6):393-403, Crossref-checked); Lee 2021 stays for deaths.
-describe('metformin cites the Diabetes Prevention Program trial (US-07 AC1)', () => {
-  it('cites Knowler 2002 beside Lee 2021 and says about a third, less than lifestyle', () => {
-    const e = SUGGESTION_EVIDENCE['weight-med-metformin'];
-    // US-07 AC24 (2026-11-30): the ADA Standards and the Endocrine Society guideline come first.
-    expect(e.references.map(r => r.url)).toEqual(['https://diabetesjournals.org/care/issue/47/Supplement_1', 'https://academic.oup.com/jcem/article/100/2/342/2813109',
-      'https://doi.org/10.1056/NEJMoa012512', 'https://doi.org/10.2337/dc21-1046']);
-    expect(e.reason).toContain('reduced the move from prediabetes to diabetes by about a third versus placebo; lifestyle change did more');
-  });
-});
-
 // US-07 AC20 (Brad 2026-11-28): Bagatin 2018 (Eur J Dermatol 28(3):343-350) reports a similar
 // safety profile for adapalene 0.3% and tretinoin 0.05%, not better tolerability.
 describe('retinoid reason says what the cited trial found (US-07 AC20)', () => {

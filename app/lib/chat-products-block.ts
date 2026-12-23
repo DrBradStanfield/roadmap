@@ -1,20 +1,9 @@
-/**
- * The text of the third cached system block: products.md, then the shared
- * writing style and the answer bank. All four cache breakpoints are in use, so
- * the two shared files ride inside this block instead of a fifth one.
- *
- * Built by chat.server.ts; tools/test-chatbot-matching.ts sends it only through
- * buildSystemBlocks (US-15 AC24a). No server imports: tsx loads it.
- *
- * docs/writing-style.md and docs/chatbot/answer-bank.md come from the private
- * claude_business repo (its tools/sync-shared-docs.mjs); never edit them here.
- * The prompt rules that use them are in chat-system-prompt.md.
- *
- * Every surface gets the same block, answer bank included (US-15 AC29, Brad
- * 2026-10-14: the websites, YouTube and Discord), so there is one cached base.
- */
+// All four cache breakpoints are in use, so the two shared files ride inside this block.
+// Every surface gets the same block, answer bank included, so there is one cached base.
+// No server imports. tsx loads this module.
 export const PRODUCTS_BLOCK_FILES = {
   products: 'docs/products.md',
+  // These two files come from the private claude_business repo. Never edit them here.
   writingStyle: 'docs/writing-style.md',
   answerBank: 'docs/chatbot/answer-bank.md',
 } as const;

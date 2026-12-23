@@ -1,19 +1,13 @@
 import SwiftUI
 
-/// Supplements (US-25 AC8, US-06): the ones taken now, any other from the
-/// catalogue (featured ones starred) or typed by name, and the ones stopped.
-/// Stopping is a soft stop (status "stopped", a history row), never a
-/// removal, and a stopped one can be taken again. The list, its names and its
-/// units come from health-core. The web twin is InputPanel.tsx renderSupplements.
-/// On My health, under the Supplements heading and its cards, with no intro or quick-add
-/// chips (US-73 AC10); the add sheet lists the same featured ones.
 struct SupplementsSection: View {
     let store: RecordStore
     let supplements: SupplementsView
+    var heading: String?
+    var add = SupplementParts.earlierAdd
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
-    /// Opens a supplement's sheet or the add sheet, held by MyDataView (US-73 AC17).
     let show: (MyDataView.Up) -> Void
-    /// A "Taking again" (US-25 AC21e): one at a time; a refusal's words show in the alert.
+    /// Only one “Taking again” save at a time. The alert shows any refusal.
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
@@ -22,30 +16,19 @@ struct SupplementsSection: View {
                 Button { show(.supplement(row)) } label: { SupplementRow(row: row) }
                     .tint(.primary)
             }
-            Button { show(.sheet(.addSupplement)) } label: { Label("Add another supplement", systemImage: "plus.circle.fill") }
+            Button { show(.sheet(.addSupplement)) } label: { Label(add, systemImage: "plus.circle.fill") }
+        } header: {
+            if let heading { PartHeading(text: heading) }
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
 
+        // Stopping keeps the history row so the supplement can be taken again.
         if !supplements.stopped.isEmpty {
-            Section {
-                ForEach(supplements.stopped) { row in
-                    HStack {
-                        SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
-                        Button("Taking again") { take(row) }
-                            .disabled(state.busy)
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                    }
-                }
-            } header: {
-                Text("Stopped")
-            } footer: {
-                Text("Kept in your record with the day you stopped.")
-            }
+            StoppedSupplements(rows: supplements.stopped, busy: state.busy, take: take)
         }
     }
 
-    /// Not a sheet: the section stays open, so a save goes back to editing.
+    // The section stays open, so a save goes back to editing.
     static let closes = false
 
     private func take(_ row: SupplementsView.Row) {
@@ -57,8 +40,7 @@ struct SupplementsSection: View {
     }
 }
 
-/// A supplement's name, its dose, and since when, or for a stopped one the day it stopped.
-private struct SupplementRow: View {
+struct SupplementRow: View {
     let row: SupplementsView.Row
     var stopped = false
 
@@ -78,5 +60,28 @@ private struct SupplementRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Uses `Color.primary`: a section header turns the hierarchical `.primary` grey.
+struct PartHeading: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.headline).foregroundStyle(Color.primary).textCase(nil).accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct SupplementParts: Equatable {
+    static let earlierAdd = "Add another supplement"
+    let takingFirst: Bool
+    let takingHeading: String?
+    let cardsHeading: String?
+    let add: String
+
+    init(_ layout: SupplementLayout?) {
+        takingFirst = layout?.order.first == "taking"
+        (takingHeading, cardsHeading) = (layout?.taking, layout?.cards)
+        add = layout?.add ?? Self.earlierAdd
     }
 }

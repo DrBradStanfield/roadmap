@@ -187,6 +187,20 @@ describe('US-74 waist-to-height and BMI widget', () => {
     expect(active('weight')[0]).toBeCloseTo(81.65, 2);
   });
 
+  it('AC2a: 20 kg typed in Metric, then shown in US as 44 lbs, keeps its BMI and saves as 20 kg, with no error', async () => {
+    render(<WaistToHeightWidget />);
+    type(/^Height/, '170');
+    type(/^Weight/, '20');
+    toUS();
+    expect(box(/^Weight/).value).toBe('44');
+    enter(/^Weight/);
+    expect(screen.queryByText(/^Min /)).toBeNull();
+    expect(box(/^Weight/).getAttribute('aria-invalid')).not.toBe('true');
+    expect(shown('6.9')).toBeTruthy();
+    await saved();
+    expect(active('weight')).toEqual([20]);
+  });
+
   it('B2: a save that throws says nothing and keeps the drafts', async () => {
     vi.spyOn(RoadmapStore.prototype, 'saveChangedMeasurements').mockRejectedValue(new Error('storage down'));
     const { container } = render(<WaistToHeightWidget />);

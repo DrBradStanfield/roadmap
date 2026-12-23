@@ -271,3 +271,54 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
     expect(distanceFromBottom(box)).toBeGreaterThan(100);
   });
 });
+
+describe('US-15 AC55: the jump button matches the list on screen, with no scroll made in it', () => {
+  const jumpButton = (container: HTMLElement) => container.querySelector('.chat-scroll-btn');
+  const click = (text: string) => act(async () => { fireEvent.click(screen.getByText(text)); await frame(); });
+
+  it('the bubble: scrolled up in a long chat, History, then a new chat that fits: no button', async () => {
+    const { container } = render(<ChatSection isLoggedIn={false} />);
+    await screen.findByText(/Synthetic turn 7/);
+    const long = container.querySelector('.chat-messages')!;
+    long.scrollTop = 0;
+    fireEvent.scroll(long);
+    expect(jumpButton(container)).not.toBeNull();
+    await click('History');
+    await click('+ New Chat');
+    if (screen.queryByText('Back')) await click('Back');
+    const box = container.querySelector('.chat-messages')!;
+    expect(box).not.toBe(long); // a new list element
+    expect(distanceFromBottom(box)).toBeLessThanOrEqual(0); // everything fits
+    expect(jumpButton(container)).toBeNull();
+  });
+
+  it('the bubble: at the bottom of a long chat, History, then Back: it opens at its top with the button, which works', async () => {
+    const { container } = render(<ChatSection isLoggedIn={false} />);
+    await screen.findByText(/Synthetic turn 7/);
+    const long = container.querySelector('.chat-messages')!;
+    long.scrollTop = long.scrollHeight;
+    fireEvent.scroll(long);
+    expect(jumpButton(container)).toBeNull();
+    await click('History');
+    await click('Back');
+    const box = container.querySelector('.chat-messages')!;
+    expect(box).not.toBe(long);
+    expect(distanceFromBottom(box)).toBeGreaterThan(100);
+    fireEvent.click(jumpButton(container)!);
+    expect(distanceFromBottom(box)).toBe(0);
+    fireEvent.scroll(box);
+    expect(jumpButton(container)).toBeNull();
+  });
+
+  it('the panel: scrolled up in a long chat, then a new chat in the same list: no button', async () => {
+    const { container } = render(<ChatEmbed isLoggedIn={false} />);
+    await screen.findByText(/Synthetic turn 7/);
+    const box = container.querySelector('.chat-embed-messages')!;
+    box.scrollTop = 0;
+    fireEvent.scroll(box);
+    expect(jumpButton(container)).not.toBeNull();
+    await click('+ New Chat');
+    expect(distanceFromBottom(box)).toBeLessThanOrEqual(0);
+    expect(jumpButton(container)).toBeNull();
+  });
+});

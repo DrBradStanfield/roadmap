@@ -1,27 +1,19 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-56 AC8, AC16: the VO2 max fitness bands. The engine serves the person's bands on My data
-/// (`vo2Bands`: health-core vo2max-bands.ts, its table, labels, note, ages and sexes tested in
-/// vo2max-bands.test.ts and packages/health-core/test/vo2-bands.test.ts); the app places a value in the bands it
-/// is sent and draws their words as sent.
 final class Vo2MaxBandsTests: XCTestCase {
     private let now = try! Date("2026-10-21T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
 
-    /// A row as the engine sends it.
     private static func row(_ json: String) -> Vo2MaxBands {
         try! JSONDecoder().decode(Vo2MaxBands.self, from: Data(json.utf8))
     }
 
-    /// A man aged 40 to 49.
     private let men40 = row(#"{"sex":"male","fromAge":40,"toAge":49,"p20":26.7,"p50":35.3,"p80":45.2,"note":"N","bands":[{"band":"low","label":"Low","from":null,"below":26.7},{"band":"belowAverage","label":"Below Average","from":26.7,"below":35.3},{"band":"aboveAverage","label":"Above Average","from":35.3,"below":45.2},{"band":"high","label":"High","from":45.2,"below":null}]}"#)
-    /// A woman aged 40 to 49.
     private let women40 = row(#"{"sex":"female","fromAge":40,"toAge":49,"p20":19.7,"p50":25.7,"p80":33,"note":"N","bands":[{"band":"low","label":"Low","from":null,"below":19.7},{"band":"belowAverage","label":"Below Average","from":19.7,"below":25.7},{"band":"aboveAverage","label":"Above Average","from":25.7,"below":33},{"band":"high","label":"High","from":33,"below":null}]}"#)
-    /// A man aged 80 to 89: Apple's 18 sits above FRIEND's median of 17.6, so no Below Average.
+    // Dr Brad's rule uses Apple's Low line from age 60. For men 80 to 89,
+    // 18 exceeds FRIEND's median of 17.6, leaving no Below Average band.
     private let men80 = row(#"{"sex":"male","fromAge":80,"toAge":89,"p20":18,"p50":17.6,"p80":21.4,"note":"N","bands":[{"band":"low","label":"Low","from":null,"below":18},{"band":"aboveAverage","label":"Above Average","from":18,"below":21.4},{"band":"high","label":"High","from":21.4,"below":null}]}"#)
 
-    /// US-56 AC16: the bands, their labels and the note under the legend come from the engine
-    /// (health-core), byte for byte as the app showed them before the move; the app has no copy.
     func testTheBandsLabelsAndNoteComeFromTheEngine_US56_AC16() throws {
         let engine = try HealthEngine()
         let now = self.now
@@ -36,8 +28,6 @@ final class Vo2MaxBandsTests: XCTestCase {
         XCTAssertEqual(bands.band(25.7)?.band, .aboveAverage)
     }
 
-    /// US-56 AC16: an engine before the move sends the cut-points only; the app shows no bands
-    /// rather than guessing at them.
     func testAnEngineBeforeTheMoveShowsNoBands_US56_AC16() throws {
         let old = #"{"sex":"female","fromAge":40,"toAge":49,"p20":19.7,"p50":25.7,"p80":33}"#
         XCTAssertNil(try JSONDecoder().decode(Lenient<Vo2MaxBands>.self, from: Data(old.utf8)).value)
@@ -50,6 +40,15 @@ final class Vo2MaxBandsTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(Lenient<Vo2MaxBands>.self, from: Data(#""bands""#.utf8)).value)
     }
 
+    func testNoMatchingBandHasNoPosition_AC8a() {
+        func holding(_ bands: [Vo2MaxBand]) -> Vo2MaxBands {
+            Vo2MaxBands(sex: "male", fromAge: 40, toAge: 49, bands: bands, note: "N")
+        }
+        XCTAssertNil(holding([]).position(30))
+        XCTAssertNil(holding(Array(men40.bands.prefix(3))).position(50))
+        XCTAssertNotNil(men40.position(50))
+    }
+
     func testEachBandIncludesItsLowerBound_AC8() {
         XCTAssertEqual(men40.band(26.6)?.band, .low)
         XCTAssertEqual(men40.band(26.7)?.band, .belowAverage)
@@ -60,8 +59,6 @@ final class Vo2MaxBandsTests: XCTestCase {
     }
 
     func testAValueIsPlacedShownAndPlottedAtOneRoundedValue_AC8() {
-        // 35.27 shows as 35.3: Above Average. 26.64 shows as 26.6: Low. At a tie the value
-        // rounds to even: 35.25 is 35.2 (Below Average), 26.65 is 26.6 (Low), 45.15 is 45.2 (High).
         XCTAssertEqual(Vo2MaxBands.shown(35.27), 35.3)
         XCTAssertEqual(men40.band(35.27)?.band, .aboveAverage)
         XCTAssertEqual(men40.band(26.64)?.band, .low)
@@ -87,7 +84,6 @@ final class Vo2MaxBandsTests: XCTestCase {
         let wide = men40.yDomain(values: [12, 60])
         XCTAssertLessThan(wide.lowerBound, 12)
         XCTAssertGreaterThan(wide.upperBound, 60)
-        // Each band's shading runs from its lower bound to the next one's, the outer two to the axis.
         XCTAssertEqual(men40.shade(men40.present[0], in: domain), domain.lowerBound...26.7)
         XCTAssertEqual(men40.shade(men40.present[1], in: domain), 26.7...35.3)
         XCTAssertEqual(men40.shade(men40.present[3], in: domain), 45.2...domain.upperBound)
@@ -104,8 +100,6 @@ final class Vo2MaxBandsTests: XCTestCase {
         XCTAssertNil(LiveChartDescriptor(metric: .vo2Max, points: [], geometry: geometry, from: geometry.windowStart).summary)
     }
 
-    /// Brad 2026-10-27: from 60 the Low line is Apple's. For men 80 to 89, 18 sits above FRIEND's
-    /// median of 17.6, so the engine sends no Below Average: the legend and the shading leave it out.
     func testAnEmptyBandIsLeftOut_AC8() {
         XCTAssertEqual(men80.present.map(\.band), [.low, .aboveAverage, .high])
         XCTAssertEqual(men80.band(17.9)?.band, .low)
@@ -124,6 +118,8 @@ final class Vo2MaxBandsTests: XCTestCase {
     func testTheCardSaysTheBand_AC8() throws {
         let card = LiveCard(value: 38.4, date: try Date("2026-10-20T12:00:00Z", strategy: .iso8601), trend: [])
         XCTAssertEqual(LiveCardView.spoken(.vo2Max, card: card, when: "Tuesday", band: men40.band(38.4)),
+                       "VO2 max, \(LiveMetric.vo2Max.text(38.4)) millilitres per kilogram per minute, Tuesday, Above Average")
+        XCTAssertEqual(LiveCardView.spoken(.vo2Max, card: card, when: "Tuesday", band: men40.position(card.value)?.band),
                        "VO2 max, \(LiveMetric.vo2Max.text(38.4)) millilitres per kilogram per minute, Tuesday, Above Average")
         XCTAssertEqual(LiveCardView.spoken(.vo2Max, card: card, when: "Tuesday", band: nil),
                        "VO2 max, \(LiveMetric.vo2Max.text(38.4)) millilitres per kilogram per minute, Tuesday")

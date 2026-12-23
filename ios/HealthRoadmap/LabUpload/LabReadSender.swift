@@ -1,35 +1,25 @@
 import Foundation
 
-/// One `send` effect of the shared upload (design PR 14, US-52 AC7e): a file's pages POSTed to the
-/// streaming lab route, its answer handed back unread, for the engine to read (`uploadStepJson`).
-/// It decides nothing: no retry, no limit, no reading of the answer beyond its framing.
+/// Never retry or limit here: the server retries, and the engine limits what runs at once.
 struct LabReadSender: Sendable {
     static let path = "/api/app/v1/lab-read"
 
-    /// What the request asks for, as the effect's `flags` say (health-core requestFlags).
     typealias Flags = UploadFlags
 
-    /// How the request ended, as the engine's events take it.
     enum Outcome: Sendable, Equatable {
-        /// 200: the stream's final line exactly as received, nil when it ended with none (`streamEnded`).
+        /// HTTP 200. The final line, or nil if there was none.
         case ended(line: String?)
-        /// A refusal before any stream, any status but 200: `sendFailed`.
+        /// Any status other than 200, including other 2xx responses.
         case refused(status: Int, body: String, contentType: String?)
-        /// No lab-read answer, as the phone saw it: `sendFailed` with `local` (US-52 AC7e).
         case local(Local)
     }
 
-    /// What the phone saw instead of a lab-read answer (upload-doors.ts LOCAL).
     enum Local: Sendable, Equatable {
-        /// This device cannot prove the app.
         case cannotAttest
-        /// The proof failed at App Attest's `stage`, with `code`, each a short word.
         case attestFailed(stage: String, code: String)
-        /// The App Attest registration was refused, with the words today's iPhone shows.
+        /// App Attest registration or challenge refusal.
         case refused(status: Int, message: String)
-        /// An answer the app could not read.
         case badAnswer
-        /// How the request failed on the way.
         case timeout, dropped, unreachable
 
         var wire: [String: Any] {
@@ -44,8 +34,7 @@ struct LabReadSender: Sendable {
             }
         }
 
-        /// Words cut to the engine's bound (health-core GATE_WORDS_MAX, 200 UTF-16 units), between
-        /// characters, so an emoji of several scalars is never split; the engine cuts again regardless.
+        /// The engine's bound is 200 UTF-16 units. Cut between characters so emoji are never split.
         static func bounded(_ words: String, utf16 limit: Int = 200) -> String {
             var kept = ""
             for character in words {
@@ -55,7 +44,6 @@ struct LabReadSender: Sendable {
             return kept
         }
 
-        /// A request that failed on the way, by its URLError, as AppAttestClient.words tells them apart.
         static func of(_ error: URLError) -> Local {
             switch error.code {
             case .timedOut: .timeout
@@ -66,31 +54,29 @@ struct LabReadSender: Sendable {
     }
 
     var attest: AppAttestClient = .shared
-    /// From the send's start until its headers arrive: waiting behind other sends for the App
-    /// Attest lock and uploading the body. Generous, so a send queued behind four slow uploads
-    /// is never cut off for waiting.
+    /// Until headers arrive, including the App Attest lock and body upload.
+    /// Allow for four slow uploads ahead of this one.
     var openDeadline: Duration = .seconds(600)
-    /// From the headers to the stream's end: the server's read has 90 s after them. Keep-alive
-    /// lines reset URLSession's idle timer, so only this ends a read that never finishes.
+    /// The server has 90 s after headers. Keep-alives reset URLSession's idle timer,
+    /// so only this deadline ends a read that never finishes.
     var readDeadline: Duration = .seconds(120)
 
-    /// The request body: the pages, the unit system, and each flag only when true, as the
-    /// server's schema takes them (`labImportRequestSchema`: literal true or absent).
-    static func body(pages: [LabFileReader.Page], unitSystem: String, flags: Flags) throws -> Data {
+    /// The server's schema takes each flag as literal true or absent.
+    static func body(pages: [LabFileReader.Page], unitSystem: String, flags: Flags, inbox: Bool = false) throws -> Data {
         struct Body: Encodable {
             let pages: [LabFileReader.Page]
             let unitSystem: String
             let ownDates: Bool?
             let undatedPrev: Bool?
             let refusedRows: Bool?
+            let inbox: Bool?
         }
         let on = { (flag: Bool) in flag ? true : nil }
         return try JSONEncoder().encode(Body(pages: pages, unitSystem: unitSystem, ownDates: on(flags.ownDates),
-                                             undatedPrev: on(flags.undatedPrev), refusedRows: on(flags.refusedRows)))
+                                             undatedPrev: on(flags.undatedPrev), refusedRows: on(flags.refusedRows), inbox: on(inbox)))
     }
 
-    /// Sends `body` and answers how it ended, once. Throws only CancellationError: an abort
-    /// cancels the request itself, and nothing is answered for it.
+    /// Throws only CancellationError. An abort cancels the request and answers nothing.
     func send(_ body: Data) async throws -> Outcome {
         let attest = attest
         let opened: AppAttestClient.Opened?
@@ -103,11 +89,10 @@ struct LabReadSender: Sendable {
         case nil: return .local(.timeout)
         case .refused(let http, let text)?: return Self.refused(http, text)
         case .open(let bytes, let http)? where http.statusCode != 200:
-            // Only 200 is accepted; another 2xx is the server's failure, read by the engine.
             return Self.refused(http, (try? await AppAttestClient.errorText(bytes)) ?? Data())
         case .open(let bytes, _)?:
             do {
-                // Past the read deadline (nil), too long; else the stream's end.
+                // Outer nil means timeout. Inner nil means the stream ended without a final line.
                 let line: String?? = try await Self.within(readDeadline) { try await Self.finalLine(bytes) }
                 return line.map { .ended(line: $0) } ?? .local(.timeout)
             } catch {
@@ -116,14 +101,12 @@ struct LabReadSender: Sendable {
         }
     }
 
-    /// What a thrown request means for the engine. Throws CancellationError: an abort answers nothing.
     private static func local(_ error: Error) throws -> Outcome {
         try Task.checkCancellation()
         switch error {
         case is CancellationError: throw CancellationError()
         case AppAttestClient.Failure.notSupported: return .local(.cannotAttest)
         case AppAttestClient.Failure.device(let stage, let code): return .local(Self.attestFailed(stage, code))
-        // The registration's refusal (its words, or the app's when it gave none) or its challenge's.
         case AppAttestClient.Failure.server(let status, let message) where (100...599).contains(status): return .local(.refused(status: status, message: message))
         case AppAttestClient.Failure.badResponse: return .local(.badAnswer)
         case let url as URLError: return .local(.of(url))
@@ -131,9 +114,7 @@ struct LabReadSender: Sendable {
         }
     }
 
-    /// An App Attest step and code as the engine takes them: letters, digits, dash and underscore,
-    /// at most 24 each (health-core ATTEST_PART). A code from outside DeviceCheck reads "<domain>
-    /// <code>": the code is kept whole and the domain shortened to fit beside it.
+    /// Outside DeviceCheck, the code reads "<domain> <code>". Shorten the domain to fit the code.
     static func attestFailed(_ stage: String, _ code: String) -> Local {
         let parts = code.split(separator: " ")
         guard parts.count > 1, let number = parts.last else { return .attestFailed(stage: word(stage), code: word(code)) }
@@ -143,7 +124,7 @@ struct LabReadSender: Sendable {
         return .attestFailed(stage: word(stage), code: domain.isEmpty ? tail : "\(domain)_\(tail)")
     }
 
-    /// Letters, digits, dash and underscore, at most 24; anything else, a domain's dots or a space, becomes "_".
+    /// ATTEST_PART allows up to 24 ASCII letters, digits, dashes or underscores.
     static func word(_ text: String) -> String {
         let kept = text.unicodeScalars.map { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || $0 == "-" || $0 == "_") ? Character($0) : "_" }
         return kept.isEmpty ? "_" : String(kept.prefix(24))
@@ -153,7 +134,6 @@ struct LabReadSender: Sendable {
         .refused(status: http.statusCode, body: String(decoding: text, as: UTF8.self), contentType: http.value(forHTTPHeaderField: "Content-Type"))
     }
 
-    /// `work`'s answer, or nil once `limit` passes (`work` is then cancelled, its request with it).
     private static func within<T: Sendable>(_ limit: Duration, _ work: @escaping @Sendable () async throws -> T) async throws -> T? {
         try await withThrowingTaskGroup(of: T?.self) { group in
             group.addTask { try await work() }
@@ -163,10 +143,8 @@ struct LabReadSender: Sendable {
         }
     }
 
-    /// The stream's last line, skipping blank keep-alive lines and the `{"accepted":true}` line;
-    /// nil when there is none. Lines end at byte 0x0A only (one trailing 0x0D dropped) and
-    /// are read as UTF-8: JSON keeps U+2028, U+2029 and U+0085 unescaped, and they are never line
-    /// ends. A stream cut short answers its whole last line when it had one, else throws its error.
+    /// Split only at LF and drop one trailing CR. JSON allows unescaped U+2028, U+2029 and U+0085.
+    /// If the stream is cut short, keep the last complete result line or throw the error.
     static func finalLine<Bytes: AsyncSequence>(_ bytes: Bytes) async throws -> String? where Bytes.Element == UInt8 {
         let accepted = Array(#"{"accepted":true}"#.utf8)
         var last: [UInt8]?

@@ -2,16 +2,11 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC21d (break-test 2026-11-06): a double tap on a sheet's save, or on a row of the
-/// Add supplement sheet, saves once and finishes once. US-25 AC21e (iPhone survey S5,
-/// 2026-11-11): a sheet's save is one state, changed only by `SheetSave.transition`.
 @MainActor
 final class SheetSaveTests: XCTestCase {
     private typealias State = SheetSave.State<[String]>
     private typealias Event = SheetSave.Event<[String]>
 
-    /// A second tap on a sheet's save while the first is landing claims nothing, and the
-    /// save closes the sheet once, never leaving Cancel disabled. Every sheet saves this way.
     func testASecondTapWhileSavingDoesNothing_US25_AC21d() {
         var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
         XCTAssertTrue(SheetSave.send(&state, .tapped), "the first tap starts the save")
@@ -22,8 +17,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertFalse(state.busy, "Cancel works again")
     }
 
-    /// The no-question sheets' door: a second submit while the first save is landing makes
-    /// no second save call, and the result lands once (the sheet closes once).
     func testASecondSubmitWhileSavingSavesOnce_US25_AC21d() async {
         final class Box { var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil); var saves = 0; var closes = 0 }
         let box = Box()
@@ -44,7 +37,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertEqual(box.state, .done)
     }
 
-    // The events, every one the sheets send, with each kind of landing.
     private static let events: [(String, Event)] = [
         ("tapped", .tapped),
         ("landed saved", .landed(.saved(), closes: true, asks: .findRows)),
@@ -67,11 +59,9 @@ final class SheetSaveTests: XCTestCase {
         ("unitLanded taken", .unitLanded(nil)),
     ]
 
-    /// Every state x every event: the state that follows. Unlisted pairs keep the state.
     func testEveryStateAndEvent_US25_AC21e() {
         let editing: State = .editing(message: "Old words")
         let table: [(State, [String: State])] = [
-            // A "Replace it" with no question open is ignored (owner's ruling N1).
             (.editing(message: nil), ["tapped": .saving, "wordsStale": .editing(message: nil), "unitChosen": .saving]),
             (editing, ["tapped": .saving, "wordsStale": .editing(message: nil), "unitChosen": .saving]),
             (.saving, [
@@ -85,17 +75,15 @@ final class SheetSaveTests: XCTestCase {
                 "landed refused, empty row, holds it": .editing(message: "Held"),
                 "unitLanded refused": .editing(message: "Unit refused"),
                 "unitLanded taken": .editing(message: nil),
-                "declined": .saving, // a dialog's late dismissal after "Replace it"
+                "declined": .saving,
             ]),
             (.findingRows(words: "Held"), [
                 "rowsFound rows": .asking(["row-b"]),
                 "rowsFound empty": .editing(message: "Held"),
                 "rowsFound nil": .editing(message: "Held"),
             ]),
-            // "Replace it" counts only for the rows its dialog asked about.
             (.asking(["row-a"]), ["confirmed row-a": .saving, "declined": .declined(["row-a"])]),
-            // Dismissed: the person sees editing; a late "Replace it" for the same rows still
-            // replaces, and any edit or a new Save forgets the question.
+            // A late confirmation may replace only the rows shown, until an edit or a new Save.
             (.declined(["row-a"]), [
                 "tapped": .saving,
                 "wordsStale": .editing(message: nil),
@@ -112,7 +100,6 @@ final class SheetSaveTests: XCTestCase {
         }
     }
 
-    /// Bug 1: from the refusal to the replace question, Save stays held and a tap claims nothing.
     func testFindingRowsHoldsSaveUntilTheQuestion_US25_AC21e() {
         var state: State = .editing(message: nil)
         XCTAssertTrue(SheetSave.send(&state, .tapped))
@@ -125,7 +112,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertFalse(state.busy)
     }
 
-    /// Bug 2: rows that cannot be read never ask, so no replace names no rows.
     func testRowsThatCannotBeReadShowTheWords_US25_AC21e() {
         for found in [nil, []] as [[String]?] {
             let next = SheetSave.transition(State.findingRows(words: "Held"), .rowsFound(found))
@@ -135,7 +121,6 @@ final class SheetSaveTests: XCTestCase {
         }
     }
 
-    /// Bug 3: a Save during an Lp(a) unit choice does nothing.
     func testASaveDuringAUnitChoiceDoesNothing_US25_AC21e() {
         var state: State = .editing(message: nil)
         XCTAssertTrue(SheetSave.send(&state, .unitChosen))
@@ -146,8 +131,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertTrue(SheetSave.send(&state, .tapped))
     }
 
-    /// Bug 4: two fast "Taking again" taps start one apply; its save leaves the section
-    /// open, so the next tap starts a new one.
     func testTwoFastTapsClaimOnce_US25_AC21e() {
         var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
         XCTAssertTrue(SheetSave.send(&state, .tapped))
@@ -157,7 +140,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertTrue(SheetSave.send(&state, .tapped))
     }
 
-    /// "Replace it" then the dialog's late dismissal: the replace goes ahead.
     func testALateDeclineAfterReplaceIsIgnored_US25_AC21e() {
         var state: State = .asking(["row-a"])
         XCTAssertTrue(SheetSave.send(&state, .confirmed(["row-a"])))
@@ -165,8 +147,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertEqual(state, .saving)
     }
 
-    /// The dialog's dismissal first, then "Replace it": the tap still claims the replace,
-    /// and the rows it sends are the ones its dialog showed (they ride on the event).
     func testADeclineBeforeReplaceStillReplaces_US25_AC21e() {
         var state: State = .asking(["row-a"])
         SheetSave.send(&state, .declined)
@@ -180,9 +160,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertFalse(SheetSave.send(&state, .confirmed(shown)), "a second press starts nothing")
     }
 
-    /// The owner's ruling N1: a "Replace it" that lands after the person dismissed the
-    /// question and then changed the value or the unit is ignored, so the write is what
-    /// they chose. Only the new unit's save is claimed.
     func testALateReplaceAfterAChangeIsIgnored_US25_AC21e() {
         let shown: [String] = ["row-a"]
         var (state, claims) = outcome([.declined, .unitChosen, .unitLanded(nil), .confirmed(shown)])
@@ -193,7 +170,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertEqual(state, .editing(message: nil), "declined, typed, late confirmed")
         XCTAssertEqual(claims, [], "no save")
 
-        // A Day picker change sends wordsStale, as typing does.
         (state, claims) = outcome([.declined, .wordsStale, .confirmed(shown)])
         XCTAssertEqual(state, .editing(message: nil), "declined, day changed, late confirmed")
         XCTAssertEqual(claims, [], "no save")
@@ -203,9 +179,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertEqual(claims, [], "no save")
     }
 
-    /// Starts at the question about row-a and sends `events` in order. `transition` is pure,
-    /// so the outcome depends only on which events come between, not on which turn each
-    /// lands in. `claims`: the events whose `send` started a save.
     private func outcome(_ events: [Event]) -> (State, claims: [String]) {
         var state: State = .asking(["row-a"])
         var claims: [String] = []
@@ -220,8 +193,7 @@ final class SheetSaveTests: XCTestCase {
         return (state, claims)
     }
 
-    /// "Replace it" and the dialog's dismissal, in either order SwiftUI runs them, end in
-    /// the one outcome the person chose; a replace is sent once, with the rows it was shown.
+    // SwiftUI can deliver "Replace it" and the dialog dismissal in either order.
     func testReplaceAndDismissalInEitherOrderEndAsChosen_US25_AC21e() {
         let shown: [String] = ["row-a"]
         var (state, claims) = outcome([.confirmed(shown), .declined])
@@ -237,7 +209,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertEqual(claims, [], "no save")
     }
 
-    /// Each view's choice of landing (R3): a flip of any one fails here.
     func testEachViewsLandingChoice_US25_AC21e() {
         let named = RecordStore.ApplyResult.refused(message: "Held", existingId: "row-a")
         func bp(replace: Bool, _ result: RecordStore.ApplyResult) -> State {
@@ -259,7 +230,6 @@ final class SheetSaveTests: XCTestCase {
         XCTAssertEqual(taken, .editing(message: nil), "the section stays open for the next Taking again")
     }
 
-    /// A closed sheet ignores every later event.
     func testDoneIsTerminal_US25_AC21e() {
         for (name, event) in Self.events {
             XCTAssertEqual(SheetSave.transition(State.done, event), .done, name)

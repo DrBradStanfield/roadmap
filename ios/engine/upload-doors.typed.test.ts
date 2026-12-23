@@ -1,9 +1,7 @@
-// US-13 AC12 (web list PR 1b): text typed into a row is the web's alone. The step door takes only the phone's changes
-// (health-core PHONE_CHANGE), so a typed change answers 'invalid-event'; and every door that reads a state refuses one
-// holding held text ('invalid-state'), whatever platform it claims. Synthetic values only.
 import { describe, expect, it } from 'vitest';
 import { uploadSaveJson, uploadSavePlanJson, uploadStepJson, uploadViewJson } from './upload-doors.test-helpers';
 
+// Synthetic values only.
 const NOW = '2026-11-02T00:00:00.000Z';
 const extraction = {
   classification: 'lab_report', reportDate: '2026-10-01', unrecognized: [], document: null, additionalValues: [],
@@ -33,10 +31,10 @@ describe('US-13 AC12: the phone never holds typed text', () => {
     }
   });
 
-  // Owner ruling on PR 1949: the unit an edit was typed in is the web's alone, refused as held text is.
   it('a state holding an edit\'s typed unit is refused by the step and view doors, on either platform', () => {
     for (const platform of ['phone', 'web']) {
       const s = JSON.parse(state(platform));
+      // The unit an edit was typed in is the web's alone.
       s.files[0].status.choices = { ...choices, edits: { v0: 4.25 }, editUnits: { v0: 'si' } };
       expect(reason(uploadStepJson(JSON.stringify(s), JSON.stringify({ type: 'stop' }), '', 'phone'))).toBe('invalid-state');
       expect(reason(uploadViewJson(JSON.stringify(s), '', NOW, false, 'phone'))).toBe('invalid-state');

@@ -1,10 +1,3 @@
-/**
- * ChatEmbed — always-expanded inline chat panel. The chat history list lives in a
- * hamburger-triggered drawer at all breakpoints.
- *
- * Conversations load lazily via IntersectionObserver — fires only when the
- * panel scrolls into view, giving the health widget priority on page load.
- */
 import React, { useState, useEffect, useRef, useCallback, useReducer } from 'react';
 import { getChatGate } from '../lib/chat-api';
 import { trackProductEvent } from '../lib/server-api';
@@ -25,15 +18,15 @@ interface ChatEmbedProps {
   guestInputs?: ChatContextSource;
   muted?: boolean;
   onProposeEdit?: ChatEditTarget;
-  /** The chat's card: a phone's tab switch sizes it from its measured top (hooks/useTabs). */
+  /** Measured by hooks/useTabs on phone tab switches to size the card from its top. */
   cardRef?: React.RefObject<HTMLDivElement>;
-  /** The store this chat speaks for (US-15 AC77); none is `doctor`. Neither the tool page nor the embed block gives one. */
+  /** The store this chat speaks for. Omission means `doctor`. */
   surface?: ChatSurface;
 }
 
 export function ChatEmbed({ isLoggedIn, guestInputs, muted, onProposeEdit, cardRef, surface }: ChatEmbedProps) {
-  // BYOK gate (standalone build only — null on the Shopify widget).
   const [, refreshGate] = useReducer((x: number) => x + 1, 0);
+  // The standalone build can require a key. The Shopify widget has no gate.
   const gate = getChatGate();
   const copy = chatCopy(surface);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -47,22 +40,17 @@ export function ChatEmbed({ isLoggedIn, guestInputs, muted, onProposeEdit, cardR
 
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // Lazy-load conversations: fire only when this panel enters the viewport
-  // (loadConversationsIfNeeded is idempotent, so repeat enters are no-ops).
-  // Since the embed is placed below the health widget, the widget's API calls
-  // win network priority naturally. A panel shown is counted under its own
-  // name, apart from the pop-up's chat_opened (US-15 AC77; once per tab session).
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     return observeVisibility(root, visible => {
       if (!visible) return;
+      // Count panel views separately from the pop-up's chat_opened, once per tab session.
       trackProductEvent('chat_panel_shown');
       actions.loadConversationsIfNeeded();
     }, { threshold: 0.1 });
   }, [actions.loadConversationsIfNeeded]);
 
-  // Follow a new message or any pending-reply change while the reader is at the latest one
   const follow = useFollowLatest(messagesContainerRef, state.activeConversationId, state.messages, [state.pending]);
 
   const handleSelectConversation = useCallback((id: string) => {

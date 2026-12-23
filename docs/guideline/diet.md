@@ -28,7 +28,7 @@ Heart-healthy dietary patterns should be established early in life (from age 1 y
 
 **Guideline position:** Adjusting energy intake and expenditure to achieve and maintain a healthy body weight is central to cardiovascular health. Obesity affects 21% of children/adolescents and 40% of US adults. Excess body fat contributes to type 2 diabetes, hypertension, and cardiovascular-kidney metabolic syndrome [17]. Adults should engage in at least 150 min/wk of moderate to vigorous physical activity [18]. A range of dietary patterns (DASH, Mediterranean, pescetarian, ovo/lacto vegetarian) support cardiovascular health and healthy weight when implemented as intended [20]. Some popular weight loss diets may result in short-term benefits but have uncertain long-term cardiovascular impact and can worsen cardiovascular risk factors [21].
 
-**Brad's position:** Aligns with AHA. The algorithm uses BMI and waist-to-height ratio (WHtR) as a composite assessment. A BMI 25-29 patient with WHtR < 0.5 is reclassified as normal weight (not overweight). For patients meeting obesity criteria (BMI ≥ 30, or BMI ≥ 25 with WHtR ≥ 0.5), the algorithm recommends lifestyle intervention first, then a GLP-1 medication cascade (semaglutide → dose increase → switch → SGLT2i → metformin). Brad recommends 150+ min/wk cardio plus 2-3 resistance training sessions.
+**Brad's position:** Aligns with AHA. The algorithm uses BMI and waist-to-height ratio (WHtR) as a composite assessment. A BMI 25-29 patient with WHtR < 0.5 is reclassified as normal weight (not overweight). For patients meeting obesity criteria (BMI ≥ 30, or BMI ≥ 25 with WHtR ≥ 0.5), the algorithm recommends lifestyle intervention first, then a GLP-1 medication cascade (semaglutide → dose increase → switch → SGLT2i). Brad recommends 150+ min/wk cardio plus 2-3 resistance training sessions.
 
 **Algorithm links:** `weight-*` suggestions, BMI/WHtR thresholds, GLP-1 cascade (Section 6), `exercise` suggestion.
 
@@ -401,7 +401,7 @@ FODMAPs (fermentable oligosaccharides, disaccharides, monosaccharides, and polyo
 **Fibre:**
 - **Soluble fibre (recommended):** Psyllium husk is ACG-recommended for IBS — it is soluble, gel-forming, and minimally fermented, reducing gas production. Dose: 5-7g/day, titrated slowly.
 - **Insoluble fibre (caution):** Wheat bran and other insoluble fibres may worsen bloating and pain in IBS patients. Should not be the primary fibre source.
-- **Brad's product connection:** MicroVitamin+ Powder includes psyllium husk, 2.5g per serve (version 8, every market; a version 9 with acacia gum is planned; we're aiming to move to it around late January to early February 2027, Brad, 2026-12-07).
+- **Brad's product connection:** MicroVitamin+ Powder is version 9 in every market (label 9.1; Brad, 2026-12-21: the US, then "Yes, all markets") and its fiber is acacia fiber, 5g per serve, not psyllium, so it is not the psyllium recommended above. (Until his second word that day, markets outside the US were written as version 8, with psyllium husk 2.5g per serve.)
 
 **Protein sources for IBS patients:**
 The AHA's priority foods (legumes) are high-FODMAP. IBS-safe protein alternatives that still support heart health:

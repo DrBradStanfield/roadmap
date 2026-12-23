@@ -1,7 +1,3 @@
-// The plan's lipid cards (untangle lead A2-2), moved verbatim from generateSuggestions (suggestions.ts):
-// the plan's one lipid marker and its helpers, the ApoB, LDL, non-HDL, Lp(a), total cholesterol, HDL and
-// very high triglyceride cards, and the lipid medicine cascade. The blood pressure cards sit between the
-// lab cards and the cascade in the plan, so the builder returns the two groups apart.
 import type { HealthInputs, HealthResults, Suggestion } from './types';
 import { isBpAboveGoal } from './bp-tier';
 import { BMI_THRESHOLDS } from './bmi-thresholds';
@@ -17,48 +13,39 @@ import { formatDisplayValue, formatTargetLine, formatGradedValue, getDisplayLabe
 import { fmtMetric, isBmiElevated, medicinesShown, type SuggestionContext } from './suggestions-context';
 
 const fmtHba1c = (v: number, us: UnitSystem) => fmtMetric('hba1c', v, us);
-/** A lipid target as a "<X" statement prints it: the first value, at the
- *  display step, that the plan grades at or above it (US-07 AC5). */
+// "<X" uses the first display step the plan grades at or above the target.
 const fmtLipidTarget = (metric: MetricType, target: number, us: UnitSystem) =>
   `${formatTargetLine(metric, target, us)} ${getDisplayLabel(metric, us)}`;
 
-/** Resolved lipid marker from the ApoB > non-HDL > LDL-c hierarchy */
 export interface LipidMarker {
   kind: 'apoB' | 'nonHdl' | 'ldl';
   label: string;
   value: number;
-  /** The on-treatment target: the value should be below it. */
+  // The on-treatment target.
   target: number;
-  /** At or above the target (Brad, 2026-09-28: the target itself is above target, US-07 AC5). */
+  // Dr Brad counts the target itself as elevated.
   elevated: boolean;
-  /** The marker was printed as a limit that decides (US-12 AC20): shown by its bound. */
+  // Show a limit by its bound.
   limit?: InputLimit;
 }
 
-/** A lipid value at or above its on-treatment target: the target itself is
- *  above target (US-07 AC5). The plan's one marker reads it; the lipid-diet card,
- *  the medicine cascade and the Lp(a) checklist read that marker (US-07 AC28). */
 function atOrAboveTarget(value: number | undefined, target: number): boolean {
   return value !== undefined && value >= target;
 }
 
-/** Map lipid marker kind to its MetricType for unit resolution and display
- *  (non-HDL shares LDL's units) */
+// Non-HDL shares LDL's units (mmol/L or mg/dL).
 function lipidMarkerMetric(marker: LipidMarker): MetricType {
   return marker.kind === 'apoB' ? 'apob' : 'ldl';
 }
 
-/** The marker's value as it prints beside its "<X" target: on the side of X
- *  the plan grades it, whatever unit it was entered in (US-07 AC5). */
+// Keep the displayed value on the side of the target the plan grades it, in either unit.
 function fmtMarkerValue(marker: LipidMarker, us: UnitSystem): string {
   const metric = lipidMarkerMetric(marker);
   const value = marker.limit ? formatLimit(metric, marker.limit, us) : formatGradedValue(metric, marker.value, us, marker.target);
   return `${value} ${getDisplayLabel(metric, us)}`;
 }
 
-/** The plan's one lipid marker (ApoB, else non-HDL, else LDL), judged
- *  against its on-treatment target, from the validated inputs and the results
- *  the plan was computed from. Null with no lipid on record. */
+// Use validated inputs and the results computed from them.
 export function lipidMarkerFor(
   inputs: Pick<HealthInputs, 'apoB' | 'ldlC' | 'limits'>,
   results: Pick<HealthResults, 'nonHdlCholesterol'>,
@@ -72,18 +59,12 @@ export function lipidMarkerFor(
   return null;
 }
 
-/** "Your LDL-c is 3.0 mmol/L. Guidelines set goals by heart risk. Dr Brad aims for below 1.4 mmol/L, ..."
- *  The plan's cholesterol cards and the form's cholesterol intro both say it (US-07 AC23). */
 export function lipidTargetSentence(marker: LipidMarker, unitFor: (metric: MetricType) => UnitSystem): string {
   const metric = lipidMarkerMetric(marker);
   const u = unitFor(metric);
   return lipidTargetText(marker.kind, marker.label, fmtMarkerValue(marker, u), fmtLipidTarget(metric, marker.target, u));
 }
 
-/** The form's cholesterol intro says it after lipidTargetSentence (US-73 AC6, Brad 2026-11-05). */
-export const LIPID_MEDS_IN_STEPS = 'In addition to a great diet, cholesterol-lowering medications can be added in steps, each one to discuss with your doctor.';
-
-/** The lipid cards, in two groups: `labs` stand after the HbA1c cards, `medicines` after the blood pressure cards. */
 export interface LipidSuggestions {
   labs: Suggestion[];
   medicines: Suggestion[];
@@ -93,29 +74,17 @@ export function buildLipidSuggestions(ctx: SuggestionContext): LipidSuggestions 
   return { labs: lipidLabCards(ctx), medicines: lipidMedicineCards(ctx) };
 }
 
-/** The ApoB, LDL, non-HDL, Lp(a), total cholesterol, HDL and very high triglyceride cards. */
 function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, limitLine, bare }: SuggestionContext): Suggestion[] {
   const suggestions: Suggestion[] = [];
 
-  // === Atherogenic marker hierarchy: ApoB > non-HDL > LDL-c ===
-  // Only show the best available marker. ApoB is the gold standard for
-  // atherogenic particle burden; non-HDL is next best; LDL-c is fallback.
-  const apoB = inputs.apoB, hasApoBData = apoB !== undefined; // locals, so the checks below narrow them
+  const apoB = inputs.apoB, hasApoBData = apoB !== undefined;
   const nonHdl = results.nonHdlCholesterol, hasNonHdlData = nonHdl !== undefined;
 
-  // Track whether medication cascade will absorb lipid context,
-  // so we can suppress standalone atherogenic marker cards and total cholesterol.
-  // Only suppress when user has engaged with medication questions (statin status recorded).
-  // When medications is {} (no statin decision), show both standalone cards and cascade.
-  // With no birth year the cascade is withheld (US-07 AC6), so nothing is absorbed.
   const statinStatusRecorded = medications?.statin?.drug !== undefined;
   const lipidMedCascadeActive = medicinesShown(results) && statinStatusRecorded && (lipidMarker?.elevated ?? false);
   let hasElevatedAtherogenicSuggestion = false;
 
-  // ApoB (top of hierarchy — always shown when available)
-  // Suppressed when medication cascade is active (cascade descriptions include specific values)
-  // With no birth year (US-07 AC6) the very-high cards suggest no medicine in
-  // their own text; their "why" reasons explain the guideline and stay.
+  // With no birth year, very-high cards must suggest no medicine in their own text.
   if (hasApoBData && !lipidMedCascadeActive) {
     if (apoB >= APOB_THRESHOLDS.veryHigh) {
       hasElevatedAtherogenicSuggestion = true;
@@ -146,7 +115,6 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
     }
   }
 
-  // LDL cholesterol — only when ApoB and non-HDL are both unavailable
   if (!hasApoBData && !hasNonHdlData && inputs.ldlC !== undefined && !lipidMedCascadeActive) {
     if (inputs.ldlC >= LDL_THRESHOLDS.veryHigh) {
       hasElevatedAtherogenicSuggestion = true;
@@ -177,8 +145,6 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
     }
   }
 
-  // Non-HDL cholesterol — only when ApoB is unavailable
-  // Uses 'ldl' for formatDisplayValue/getDisplayLabel since non-HDL shares the same units (mmol/L / mg/dL)
   if (!hasApoBData && hasNonHdlData && !lipidMedCascadeActive) {
     if (nonHdl >= NON_HDL_THRESHOLDS.veryHigh) {
       hasElevatedAtherogenicSuggestion = true;
@@ -209,15 +175,10 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
     }
   }
 
-  // === Lp(a) — personalized risk context card ===
-  // Lp(a) is genetic and unmodifiable. When elevated, show a personalized
-  // checklist of modifiable risk factors showing which are on/off target.
-  // A normal Lp(a) gets no card: its result row says so (Brad 2026-11-23, US-07 AC18).
   if (inputs.lpa !== undefined) {
     if (inputs.lpa >= LPA_THRESHOLDS.elevated) {
       const checklist: string[] = [];
 
-      // Lipids (ApoB > non-HDL > LDL hierarchy, using on-treatment targets)
       if (lipidMarker) {
         const icon = lipidMarker.elevated ? '\u26A0\uFE0F' : '\u2705';
         const metric = lipidMarkerMetric(lipidMarker);
@@ -231,13 +192,11 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
         checklist.push(...(limited.length ? limited : ['\u2753 Lipids \u2014 not tested (consider getting ApoB or a lipid panel)']));
       }
 
-      // Blood pressure, against the plan's age-dependent target
       if (inputs.systolicBp !== undefined && inputs.diastolicBp !== undefined) {
         const sysTarget = bpTargetFor(results.age);
         const onTarget = !isBpAboveGoal(inputs.systolicBp, inputs.diastolicBp, results.age);
         checklist.push(`${onTarget ? '\u2705' : '\u26A0\uFE0F'} Blood pressure: ${bare('systolicBp', inputs.systolicBp)}/${bare('diastolicBp', inputs.diastolicBp)} mmHg \u2014 target <${sysTarget}/80`);
       } else {
-        // A half saved as a limit shows with its limit, and an exact other half beside it (US-12 AC20).
         const halves = ([['Systolic blood pressure', 'systolicBp', 'systolic_bp'], ['Diastolic blood pressure', 'diastolicBp', 'diastolic_bp']] as const)
           .map(([label, field, metric]) => {
             const value = inputs[field];
@@ -246,13 +205,11 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
         checklist.push(...(halves.some((h) => h.limited) ? halves.flatMap((h) => h.line) : ['\u2753 Blood pressure \u2014 not entered']));
       }
 
-      // BMI — consider healthy if <25 or if 25-29.9 with healthy waist-to-height ratio
       if (results.bmi !== undefined) {
         const onTarget = !isBmiElevated(results.bmiCategory);
         checklist.push(`${onTarget ? '\u2705' : '\u26A0\uFE0F'} BMI: ${results.bmi} \u2014 target <${BMI_THRESHOLDS.overweight}, or <${BMI_THRESHOLDS.obese} with a healthy waist-to-height ratio`);
       }
 
-      // HbA1c
       if (inputs.hba1c !== undefined) {
         const onTarget = inputs.hba1c < HBA1C_THRESHOLDS.prediabetes;
         checklist.push(`${onTarget ? '\u2705' : '\u26A0\uFE0F'} HbA1c: ${shown('hba1c', 'hba1c', inputs.hba1c)} \u2014 target <${fmtHba1c(HBA1C_THRESHOLDS.prediabetes, us('hba1c'))}`);
@@ -261,10 +218,8 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
         checklist.push(...(limited.length ? limited : ['\u2753 HbA1c \u2014 not tested']));
       }
 
-      // Medication status (only when medications are tracked). With no birth
-      // year (US-07 AC6) the "not started" lines go: they suggest a medicine.
-      // What the user takes or did not tolerate stays. The doctor line shows only when
-      // a medicine named is not taken (its line is not ✅), US-07 AC32.
+      // With no birth year, omit "not started" lines because they suggest a medicine.
+      // What the user takes or did not tolerate stays.
       const notStarted = (line: string) => { if (medicinesShown(results)) checklist.push(line); };
       const medsFrom = checklist.length; if (medications) {
         const statinDrug = medications.statin?.drug;
@@ -313,8 +268,6 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
     }
   }
 
-  // Total cholesterol — suppress when elevated atherogenic marker or medication cascade
-  // provides actionable cholesterol suggestions (avoids redundant info in Foundation)
   if (inputs.totalCholesterol !== undefined && !hasElevatedAtherogenicSuggestion && !lipidMedCascadeActive) {
     if (inputs.totalCholesterol >= TOTAL_CHOLESTEROL_THRESHOLDS.high) {
       suggestions.push({
@@ -335,7 +288,7 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
     }
   }
 
-  // HDL cholesterol (thresholds in mmol/L). The line is sex-specific, so no sex, no card (US-07 AC8).
+  // HDL thresholds are in mmol/L.
   if (inputs.hdlC !== undefined && inputs.sex) {
     const lowThreshold = inputs.sex === 'male' ? HDL_THRESHOLDS.lowMale : HDL_THRESHOLDS.lowFemale;
     if (inputs.hdlC < lowThreshold) {
@@ -349,8 +302,6 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
     }
   }
 
-  // Triglycerides — only show urgent warning for very high (pancreatitis risk)
-  // Lower thresholds handled by trig-nutrition suggestion above
   if (inputs.triglycerides !== undefined && inputs.triglycerides >= TRIGLYCERIDES_THRESHOLDS.veryHigh) {
     suggestions.push({
       id: 'trig-very-high',
@@ -364,29 +315,23 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
   return suggestions;
 }
 
-/** The lipid medicine cascade's cards. */
 function lipidMedicineCards({ medications, lipidMarker, us }: SuggestionContext): Suggestion[] {
   const suggestions: Suggestion[] = [];
 
-  // === Medication cascade suggestions ===
-  // Only when lipids are at or above on-treatment targets (using resolved hierarchy marker)
   if (medications && lipidMarker?.elevated) {
     const lipidReason = lipidTargetSentence(lipidMarker, us);
 
     const statinDrug = medications.statin?.drug ?? '';
     const statinDoses = STATIN_DRUGS[statinDrug]?.doses;
     const switchesAtTop = !!statinDoses && shouldSuggestSwitch(statinDrug, statinDoses[statinDoses.length - 1]);
-    // Statins and pregnancy (US-07 AC14): the start card says not to start one, and every card for
-    // someone already on a statin says when to stop (FDA, NICE NG238 1.5.10), the ezetimibe and
-    // PCSK9 inhibitor cards after their own line.
+    // Every card for someone already on a statin must say when to stop in pregnancy
+    // or before trying to conceive (FDA, NICE NG238 1.5.10).
     const onStatinPregnancy = 'The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor.';
-    // The US labels: bempedoic acid is to be stopped in pregnancy; ezetimibe and the PCSK9 inhibitors lack data
-    // (on a statin, the statin line follows).
+    // US labels say to stop bempedoic acid in pregnancy.
+    // Ezetimibe and the PCSK9 inhibitors lack pregnancy data.
     const pregnancyUnstudied = 'Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be.'
       + (statinDoses ? ` ${onStatinPregnancy}` : '');
     const pregnancy = { onStatin: onStatinPregnancy, unstudied: pregnancyUnstudied };
-    // On a statin: statin → ezetimibe → the statin's dose if not recorded, a step up or a PCSK9 inhibitor.
-    // Statin not tolerated: PCSK9 inhibitor → ezetimibe → bempedoic acid (US-06 AC20).
     for (const step of lipidCascade(medications).suggest) {
       const [title, text] = lipidStepCard(step, statinDrug, switchesAtTop, pregnancy);
       suggestions.push({ id: `med-${step}`, category: 'medication', priority: 'attention', title, description: `${lipidReason} ${text}` });

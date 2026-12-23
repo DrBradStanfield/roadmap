@@ -1,38 +1,18 @@
 /**
- * Registry handing the cloud-backed ChatHistoryStore to the chat transports.
- *
- * chat-api.ts is bundled into the PRODUCTION widget, which must not drag in
- * the local-first storage stack — so this module holds only a factory slot
- * (type-only import of the store; its runtime imports are the ones chat-api.ts
- * already bundles: Sentry and the fixed failure words). roadmap-data.ts registers the factory
- * at init time on local-first builds; on production builds nothing ever calls
- * the setter and `getChatHistory()` resolves null, leaving the server CRUD
- * path untouched.
- *
- * LAZY + best-effort by construction: the store is created on the FIRST chat
- * interaction (users who never open chat never pay the cloud read — on Drive
- * an absent chat-history.json would otherwise cost a files.list probe every
- * boot), and a failed create resolves to null (chat still answers, history
- * just doesn't persist) — consumers never need their own catch. A failed open
- * is not kept: the next caller (a turn, a list or thread read) opens again,
- * never a timer (US-15 AC69).
+ * Factory slot with a type-only store import so chat-api.ts does not bundle local-first storage.
+ * Opened lazily on first chat use to avoid a Google Drive files.list probe on boot.
  */
 import * as Sentry from '@sentry/react';
 import type { ChatHistoryStore } from '../storage/chat-history-store';
 import { recordFailure } from './error-diagnostics';
 
 /**
- * The page's one open of the chat-history file (US-15 AC69). `attempt` only
- * grows, so a result names the attempt it began under and a late one from an
- * older attempt changes nothing. One open is in flight at a time and an open
- * session is replaced only by a reset, so the page never holds two sessions
- * (US-11 AC2g): a second one would not wait for the first one's saves.
- * `served` is what callers get: the open, or a re-read of its copy (null: it
- * failed). `readAt` is the erase identity that read is for (null: read again).
- * A re-read in flight is `opening` again, so `open` means the copy was read at
- * `readAt` and a send may take its marks at once (AC2h).
+ * Share one session until reset. A second session would not wait for the first one’s saves.
+ * `served` is the open or latest reread. Null means the read failed.
  */
 type Served = Promise<ChatHistoryStore | null>;
+// Keep attempt increasing across resets to ignore late results.
+// `readAt` is the erase identity for the read. Null forces a reload.
 export type ChatHistoryOpen =
   | { phase: 'closed'; attempt: number }
   | { phase: 'opening'; attempt: number; pending: Promise<ChatHistoryStore>; served: Served; readAt: string | null }
@@ -73,7 +53,6 @@ export function transition(s: ChatHistoryOpen, e: ChatHistoryOpenEvent): ChatHis
 let factory: (() => Promise<ChatHistoryStore>) | null = null;
 let state: ChatHistoryOpen = { phase: 'closed', attempt: 0 };
 const send = (e: ChatHistoryOpenEvent): void => { state = transition(state, e); };
-/** The record's erase identity. */
 let eraseIdentity = (): string => '';
 
 export function setChatHistoryFactory(f: (() => Promise<ChatHistoryStore>) | null, identity = (): string => ''): void {
@@ -82,7 +61,7 @@ export function setChatHistoryFactory(f: (() => Promise<ChatHistoryStore>) | nul
   eraseIdentity = identity;
 }
 
-/** Whether a history layer is registered: then chat never reads the server's history (US-15 AC69). */
+// With a history layer registered, never fall back to server history, even after a failed read.
 export function hasChatHistoryLayer(): boolean {
   return factory !== null;
 }
@@ -90,7 +69,6 @@ export function hasChatHistoryLayer(): boolean {
 type Session = Extract<ChatHistoryOpen, { phase: 'opening' | 'open' }>;
 const live = (): Session | null => (state.phase === 'opening' || state.phase === 'open' ? state : null);
 
-/** The open in flight or done, or a new one when there is none (closed, or the last one failed). */
 function session(): Session {
   const held = live();
   if (held) return held;
@@ -103,11 +81,8 @@ function session(): Session {
 }
 
 /**
- * The cached store, read again first when the record's erase identity moved
- * since it was read (US-11 AC2g): after another device's erase it still holds
- * the erased conversations live. A failed re-read resolves null, so no list
- * from before the erase is served, but it is not kept: the next caller reads
- * again.
+ * Reloads when the erase identity changed so erased conversations from another device are not served.
+ * Resolves null on reload failure so the next caller retries.
  */
 function cached(held: Session): Served {
   const now = eraseIdentity();
@@ -124,20 +99,13 @@ function cached(held: Session): Served {
   return served;
 }
 
-/** The cloud chat-history store, or null (production build, no data layer, or
- *  the cloud read failed; the next call opens again). Never rejects. */
 export function getChatHistory(): Promise<ChatHistoryStore | null> {
   if (!factory) return Promise.resolve(null);
   return cached(session());
 }
 
-/**
- * The store for a question's reply, and the erase marks the question is asked
- * under (US-11 AC2h): taken at once from the open session's copy when it was
- * read at the record's erase identity, or else from the open, which reads it
- * again first (AC2g). Best-effort: a read that throws or fails gives no
- * store, so nothing is saved, and the send neither fails nor waits. Never rejects.
- */
+// Capture erase marks at question time from a current copy. Never delay the send for a read.
+// A failed read means no saved reply.
 export function askChatHistory(): Promise<{ store: ChatHistoryStore | null; askedMarks?: string[] }> {
   try {
     const askedMarks = state.phase === 'open' && state.readAt === eraseIdentity() ? state.store.eraseMarks() : undefined;
@@ -155,15 +123,7 @@ function unavailable(error: unknown): { store: null } {
 }
 
 /**
- * The same store for the erase, which must know whether it was reached
- * (US-11 AC2c). A failed open REJECTS here instead of resolving null, and an
- * open that failed earlier this page is tried again rather than taken from the
- * cache. Null only when no chat layer is registered, where no history exists.
- * A successful open becomes the shared instance, so a chat panel opened
- * afterwards sees the tombstones. When the page's session failed its re-read,
- * it reads again. If that fails too, its copy is erased anyway (tombstoned
- * even when the save fails), so deleting the file by hand lasts, and the open
- * rejects unless that save got through (US-11 AC2g).
+ * Null means no layer is registered. Reject an unsuccessful open so erase can report failure.
  */
 export async function openChatHistory(): Promise<ChatHistoryStore | null> {
   if (!factory) return null;
@@ -172,7 +132,8 @@ export async function openChatHistory(): Promise<ChatHistoryStore | null> {
   const served = await cached(opened);
   if (served) return served;
   const held = await opened.pending.catch(() => null);
+  // If the retry fails, tombstone the in-memory copy even if saving fails.
+  // A successful erase still returns the shared store.
   if (held) return held.reload().then(() => held, (e: unknown) => held.eraseAll().then(() => held, () => { throw e; }));
-  // An open this call began rejects; one it found in flight is tried once more.
   return found ? session().pending : opened.pending;
 }

@@ -1,39 +1,22 @@
-/**
- * The daily cron runner (untangle S-4): an hourly tick that runs a job once a
- * day, on the first tick at or after its target hour, behind its `cron_lock`
- * row so only one machine runs it.
- *
- * Built on the machinery the May-2026 cron debugging hardened (CLAUDE.md
- * "Dangerous Gotchas"): the `< target hour` check, not `!==`, makes it
- * deploy-resilient, since a restart that shifts the interval past the hour
- * still fires today via the lock; tryAcquireCronLock's fixed CAS does the rest,
- * and endCronLock records how the run ended (US-28 AC9).
- */
+// A restart can shift the first tick past the target hour. Later ticks must still run today's job.
 import * as Sentry from '@sentry/react-router';
 import { endCronLock, tryAcquireCronLock, type CronLockName } from './supabase-cron-lock.server';
 import { safeErrorFields } from './safe-error-fields.server';
 import { lockClock, stuckLimitMs, transition, type CronDay } from './cron-day';
 
-/** This machine's name in a `cron_lock` row, the same for every cron. With no
- *  FLY_MACHINE_ID (local, tests) there is no owner: null, which never wins a
- *  day by ownership (US-28 AC9). */
+// Without FLY_MACHINE_ID there is no owner. Null never wins a day by ownership.
 export const MACHINE_ID: string | null = process.env.FLY_MACHINE_ID || null;
-/** MACHINE_ID for a log line. */
 export const MACHINE_LABEL = MACHINE_ID ?? 'none';
 
 const CRON_INTERVAL_MS = 60 * 60 * 1000;
 
-/** A run that finds its lock taken returns this (US-23 AC15): no end state is
- *  written, since the row is another run's now and the keyed end write would
- *  refuse anyway, and the day reopens, so the next tick asks the lock. */
+// The row belongs to another run. Never write an end state after losing the lock.
 export const LOCK_LOST = Symbol('lock lost');
 
 let sharedLineLogged = false;
 
-/** Reminders and the chat purge share one `cron_lock` row across both Fly apps,
- *  and run with the winning app's env, so they run only on health-tool-app
- *  (US-28 AC8, US-23 AC14). Only the exact string 'true' (fly.toml [env]) turns
- *  them on. Logs one fixed line, the first time a machine asks. */
+// Both Fly apps share one lock row and use the winning app's environment.
+// Run reminders and the chat purge only on health-tool-app.
 function sharedCronsOn(): boolean {
   const on = process.env.RUN_SHARED_CRONS === 'true';
   if (!sharedLineLogged) {
@@ -43,8 +26,7 @@ function sharedCronsOn(): boolean {
   return on;
 }
 
-/** One Sentry message, fixed text and tags (the cron, the hours), when a run
- *  outlasts its cron's stuck limit (US-28 AC7). No ids, no error text. */
+// Fixed text and tags only. No ids or error text.
 function reportStuckRun(label: string, feature: string, startedAt: number, now: number): void {
   const hours = Math.round((now - startedAt) / CRON_INTERVAL_MS);
   console.error(`${label} run still going after ${hours} h`);
@@ -52,21 +34,18 @@ function reportStuckRun(label: string, feature: string, startedAt: number, now: 
 }
 
 export interface DailyCron {
-  /** Log prefix, e.g. 'Trending cron'. */
   label: string;
   /** Sentry `feature` tag on a tick's error. */
   feature: string;
   lockName: CronLockName;
-  /** Its lock row is shared by both Fly apps: starts only where sharedCronsOn(). */
+  // Both Fly apps share this lock row.
   shared?: boolean;
   targetHour: number;
-  /** The hour and the lock_date on this cron's own clock. */
+  // The hour and lock_date on this cron's own clock.
   clock: (now: Date) => { hour: number; dateStr: string };
-  /** Logged once when the interval starts. */
   startLog: string;
-  /** The day's work. A throw leaves the day open for the next tick. Its
-   *  returned line is logged after the day is safely marked. `lockedAt` is the
-   *  locked_at its acquire wrote, for stillHoldsLock. */
+  // A throw leaves the day open for the next tick.
+  // Pass the acquired locked_at to stillHoldsLock. The returned line is logged.
   run: (todayStr: string, lockedAt: Date) => Promise<string | void | typeof LOCK_LOST>;
 }
 
@@ -85,10 +64,7 @@ export function dailyCron(cron: DailyCron): { start: () => void; stop: () => voi
       }
       if (step.decision !== 'try' || hour < cron.targetHour) return;
 
-      // Running from before the acquire, so a run that outlasts the hour, or
-      // midnight, is never started twice on this machine. A throw (a lock error
-      // included, US-28 AC2) opens the day so the next tick retries (AC3, AC6);
-      // a failed run marks its row failed, which this machine alone may retake.
+      // Mark running before acquiring the lock so a run outlasting the hour or midnight cannot start twice.
       day = transition(day, { type: 'started', date: todayStr, now: now.getTime() }).day;
       const fail = (error: unknown): never => {
         day = transition(day, { type: 'failed' }).day;
@@ -96,12 +72,11 @@ export function dailyCron(cron: DailyCron): { start: () => void; stop: () => voi
       };
       const lock = await tryAcquireCronLock(MACHINE_ID, todayStr, cron.lockName, lockClock(cron.lockName, now)).catch(fail);
       if (lock !== 'won') {
-        // Closed ends the day here; busy reopens it, so every hourly tick
-        // after the target hour tries again (US-28 AC9).
+        // Busy reopens the day for the next tick. Closed ends it.
         day = transition(day, lock === 'busy' ? { type: 'busy' } : { type: 'held', date: todayStr }).day;
         return;
       }
-      // The acquire wrote `now` as locked_at: the end writes and the fence match it.
+      // The end writes and the lock check must match the acquired locked_at.
       const completed = await cron.run(todayStr, now).catch(async (runError: unknown) => {
         await endCronLock(MACHINE_ID, todayStr, cron.lockName, now, 'failed', new Date());
         return fail(runError);
@@ -111,7 +86,7 @@ export function dailyCron(cron: DailyCron): { start: () => void; stop: () => voi
         return;
       }
       day = transition(day, { type: 'finished' }).day;
-      // A finished day is refused to every machine, this one after a restart included (AC9).
+      // A finished day stays closed to every machine, even after a restart.
       await endCronLock(MACHINE_ID, todayStr, cron.lockName, now, 'finished', new Date());
       if (completed) console.log(completed);
     } catch (error) {
@@ -122,8 +97,7 @@ export function dailyCron(cron: DailyCron): { start: () => void; stop: () => voi
 
   return {
     start() {
-      // These modules self-start on import, so without the 'test' case every
-      // suite that imports one would spawn a real hourly interval.
+      // These modules self-start on import. Tests would spawn real hourly intervals.
       if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
         console.log(`${cron.label} disabled in ${process.env.NODE_ENV}`);
         return;

@@ -33,10 +33,6 @@ const createTestSchema = z.object({
   variants: z.array(abVariantSchema).min(2).max(5),
 });
 
-// ---------------------------------------------------------------------------
-// Metafield helpers
-// ---------------------------------------------------------------------------
-
 async function getShopId(admin: AdminApiContext): Promise<string> {
   const result = await admin.graphql(`query { shop { id } }`);
   return (await result.json()).data.shop.id;
@@ -86,16 +82,11 @@ async function deleteABMetafield(admin: AdminApiContext, shopId: string): Promis
   return !('errors' in body) && body.data?.metafieldsDelete?.userErrors?.length === 0;
 }
 
-// ---------------------------------------------------------------------------
-// Loader
-// ---------------------------------------------------------------------------
-
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   await authenticateOwnerAdmin(request);
 
   try {
     const tests = await getABTests();
-    // Fetch results for all non-draft tests
     const resultsMap: Record<string, ABTestResults> = {};
     const testsWithEvents = tests.filter(t => t.status !== 'draft');
     const resultPromises = testsWithEvents.map(async (t) => {
@@ -112,14 +103,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
 };
 
-// ---------------------------------------------------------------------------
-// Action
-// ---------------------------------------------------------------------------
-
 export const action = async ({ request }: ActionFunctionArgs) => {
-  // US-09 AC12: this route changes the owner's shared experiments, so the
-  // owner gate runs first (the app.trending-test.tsx pattern); the wrapper
-  // then hands the action the admin client for the metafield sync.
+  // Owner gate must run first because this route modifies the owner's shared experiments.
   await authenticateOwnerAdmin(request);
   const { admin } = await authenticateAdmin(request);
   const formData = await request.formData();
@@ -173,7 +158,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           : await deleteABMetafield(admin, shopId);
         if (published) return data({ success: true, error: null });
       } catch {
-        // The database already saved the status. Report the publication failure below.
       }
       return data({ success: false, error: metafieldError });
     }
@@ -182,10 +166,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return data({ success: false, error: 'Unknown intent' });
   }
 };
-
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
 
 function statusTone(status: string): "info" | "success" | "warning" | "critical" | undefined {
   switch (status) {
@@ -234,7 +214,6 @@ function TestResultsCard({ test, results, onAction, isSubmitting }: {
           </s-stack>
         </s-stack>
 
-        {/* Variant details + results */}
         {test.variants.map((variant) => {
           const vr = results?.variantResults.find(r => r.variantId === variant.id);
           const rate = vr && vr.impressions > 0 ? ((vr.conversions / vr.impressions) * 100).toFixed(2) : '0.00';
@@ -278,11 +257,6 @@ function TestResultsCard({ test, results, onAction, isSubmitting }: {
   );
 }
 
-/**
- * A variant value input. Headings get a single-line `s-text-field`; longer
- * targets (subheading / email helper) get a 2-row `s-text-area` — mirroring the
- * original `multiline={2}` Polaris TextField behavior.
- */
 function VariantField({ label, value, onChange, multiline }: {
   label: string;
   value: string;
@@ -360,7 +334,6 @@ export default function ABTesting() {
       <s-stack gap="large">
         {actionError && <s-banner tone="critical">{actionError}</s-banner>}
         {error && <s-section><s-text tone="critical">{error}</s-text></s-section>}
-        {/* Create New Test */}
         <s-section>
           <s-stack gap="base">
             <s-stack direction="inline" justifyContent="space-between">
@@ -405,7 +378,6 @@ export default function ABTesting() {
           </s-stack>
         </s-section>
 
-        {/* All tests with results */}
         {tests.map((test: ABTest) => (
           <TestResultsCard
             key={test.id}

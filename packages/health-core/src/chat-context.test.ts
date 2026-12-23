@@ -12,7 +12,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { buildChatContextJson, chatContextOf, NO_SEX_CHAT_RULE } from './chat-context';
 import { NEEDS_SEX, withLabEgfr } from './plan';
 import { calculateHealthResults } from './calculations';
-import { medicationsToInputs, METRIC_TO_FIELD, screeningsToInputs } from './mappings';
+import { medicationsToInputs, METRIC_TO_FIELD, screeningsToInputs, rawDose } from './mappings';
 import { HISTORY_CAP_PER_METRIC } from './measurement-history';
 import type { HealthInputs } from './types';
 import type { ApiMedication, ApiScreening } from './mappings';
@@ -441,7 +441,7 @@ describe('US-15 AC11: an unlisted drug name gives the plan the widget gives, and
 
   /** The medication steps the widget's plan shows for these rows. */
   const widgetSteps = (rows: ApiMedication[]) =>
-    calculateHealthResults(PLAN_INPUTS as HealthInputs, 'si', medicationsToInputs(rows), {})
+    calculateHealthResults(PLAN_INPUTS as HealthInputs, 'si', medicationsToInputs(rows, rawDose), {})
       .suggestions.filter(s => s.category === 'medication').map(s => s.id);
   /** The medication steps the chat's plan carries for the same rows, and its JSON. */
   const chat = (rows: ApiMedication[]) => {
@@ -637,13 +637,13 @@ describe('US-15 AC31: the context carries the plan\'s own verdicts', () => {
 
   it('US-15 AC31: each card carries the description the widget shows', () => {
     const context = build(INPUTS);
-    const widget = calculateHealthResults(INPUTS as HealthInputs, 'si', medicationsToInputs([]), {}).suggestions;
+    const widget = calculateHealthResults(INPUTS as HealthInputs, 'si', medicationsToInputs([], rawDose), {}).suggestions;
     expect(context.currentSuggestions).toEqual(widget.map(s => ({ id: s.id, category: s.category, priority: s.priority, title: s.title, description: s.description })));
     expect(context.currentSuggestions.find((s: { id: string }) => s.id === 'bp-stage1').description).toMatch(/136\/86 mmHg is in the range the ACC\/AHA guideline calls stage 1 hypertension/);
   });
 
   it('US-15 AC31: derivedValues and missingInputs are the plan\'s own', () => {
-    const results = calculateHealthResults(INPUTS as HealthInputs, 'si', medicationsToInputs([]), {});
+    const results = calculateHealthResults(INPUTS as HealthInputs, 'si', medicationsToInputs([], rawDose), {});
     const context = build(INPUTS);
     expect(context.derivedValues).toEqual({
       bmi: results.bmi, bmiCategory: results.bmiCategory, waistToHeightRatio: results.waistToHeightRatio,
@@ -683,7 +683,7 @@ describe('US-15 AC31: the context carries the plan\'s own verdicts', () => {
     const json = buildChatContextJson(chatContextOf(LPA, 'si', [med('statin', name, dose)], [], []))!;
     const lpa = JSON.parse(json).currentSuggestions.find((s: { id: string }) => s.id === 'lpa-elevated');
     // The widget's card does print it: the premise this test guards.
-    const widget = calculateHealthResults(LPA as HealthInputs, 'si', medicationsToInputs([med('statin', name, dose)]), {})
+    const widget = calculateHealthResults(LPA as HealthInputs, 'si', medicationsToInputs([med('statin', name, dose)], rawDose), {})
       .suggestions.find(s => s.id === 'lpa-elevated')!;
     expect(widget.description).toContain(`${dose}mg`);
     expect(lpa.description).toMatch(/Statin: (Unlisted 20mg|Atorvastatin)\n/);
@@ -693,7 +693,7 @@ describe('US-15 AC31: the context carries the plan\'s own verdicts', () => {
   it('US-15 AC31: a card the shown medications do not give keeps its title and has no description', () => {
     // Semaglutide 2400: the plan reads the dose (switch to tirzepatide); the prompt shows none (add your dose).
     const rows = [med('glp1', 'semaglutide_injection', 2400)];
-    const results = calculateHealthResults(INPUTS as HealthInputs, 'si', medicationsToInputs(rows), {});
+    const results = calculateHealthResults(INPUTS as HealthInputs, 'si', medicationsToInputs(rows, rawDose), {});
     const context = build(INPUTS, rows);
     expect(context.currentSuggestions.map((s: { id: string }) => s.id)).toEqual(results.suggestions.map(s => s.id));
     const card = context.currentSuggestions.find((s: { id: string }) => s.id === 'weight-med-glp1-switch');

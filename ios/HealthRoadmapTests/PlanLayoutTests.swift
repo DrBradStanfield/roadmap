@@ -2,33 +2,26 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC2, US-77: the app lays the record plan out through health-core's `planSections`, as the web lays out
-/// its plan, and every card keeps its evidence.
 final class PlanLayoutTests: XCTestCase {
-    // Pinned, like EngineParityTests: due dates and ages depend on the day.
-    private let now = Date(timeIntervalSince1970: 1_792_585_800) // 2026-10-21T12:30:00Z
+    private let now = Date(timeIntervalSince1970: 1_792_585_800) // Pinned because due dates and ages depend on the day.
 
     private func sample() throws -> String {
         let fixtures = Bundle(for: Self.self)
         return try String(contentsOf: XCTUnwrap(fixtures.url(forResource: "sample.record", withExtension: "json")), encoding: .utf8)
     }
 
-    /// The Plan tab's sections and tiles, through the door the app uses.
     private func view(units: String = "{}") throws -> (sections: [PlanSection], tiles: [StatTile]) {
         let record = try sample()
         return try HealthEngine(bundle: .main).blocking { [now] in try $0.planView(record: record, units: units, now: now, deviceId: "layout-test") }
     }
 
-    /// US-25 AC30: the disclaimer's words, naming Dr Brad's views; the record's last sentences are a draft (2026-12-10). A
-    /// LocalizedStringKey keeps its text in a `key` child.
     @MainActor
     func testTheDisclaimerIsTheApprovedSentence_US25_AC30() {
+        // SwiftUI keeps a LocalizedStringKey’s text in a `key` child.
         let key = Mirror(reflecting: PlanText.disclaimer).children.first { $0.label == "key" }?.value as? String
         XCTAssertEqual(key, "**Disclaimer:** This tool is for educational purposes only and is not a substitute for professional medical advice. Always consult with your healthcare provider before making any health decisions. General information based on published guidelines and Dr Brad's views. It may not apply to your individual situation.")
     }
 
-    /// US-77: the record plan's cards for the sample, in planSections' order: prompts and the screening cards the
-    /// authority's rule gives, the always-shown lifestyle cards, skin and supplements; no medicine or result card.
     func testSampleRecordLaysOutTheRecordPlan() throws {
         let sections = try view().sections
         let layout = sections.map { section in (section.title, section.cards.map { $0.suggestions.map(\.id) }) }
@@ -67,8 +60,6 @@ final class PlanLayoutTests: XCTestCase {
         }
     }
 
-    /// US-25 AC10b (App Review 1.4.1): a closed card marks "Sources" exactly when its suggestion
-    /// has references; one with none or an empty list shows nothing new.
     func testACardMarksSourcesOnlyWhenItHasReferences_US25_AC10b() throws {
         let shown = try view().sections.flatMap(\.cards).flatMap(\.suggestions)
         XCTAssertTrue(shown.contains(where: \.hasSources), "the sample has cited cards")
@@ -84,19 +75,14 @@ final class PlanLayoutTests: XCTestCase {
         XCTAssertTrue(try decoded(#","references":[{"label":"A guideline","url":"https://example.org/a"}]"#).hasSources)
     }
 
-    /// US-25 AC10b: the education line is the welcome screen's sentence, byte for byte, in one place.
     func testTheEducationLineIsTheApprovedSentence_US25_AC10b() {
         XCTAssertEqual(EducationNote.text, "For education only, not medical advice. Talk to your doctor before you change anything about your health or medicines.")
     }
 
-    /// US-52 AC6h: the chat consent's first paragraph, in one place. Shown on screen:
-    /// ReviewPlacementUITests. My health's line under its title is gone (Brad 2026-12-09).
     func testTheDoctorLinesAreTheDecidedSentences_US73_AC13_US52_AC6h() {
         XCTAssertEqual(EducationNote.chatConsent, "This app is educational and is not medical advice. Always discuss your health with your doctor.")
     }
 
-    /// US-77: the record's plain-number tiles reach the screen as the engine wrote them: no status, no evidence,
-    /// each with its "what it is" line. Their wording is pinned in ios/engine/record-no-result-labels.test.ts.
     func testSampleSummaryTilesAreTheRecordsPlainNumbers() throws {
         let tiles = try view(units: #"{"hba1c":"conventional"}"#).tiles
 
@@ -108,8 +94,6 @@ final class PlanLayoutTests: XCTestCase {
         for tile in tiles { XCTAssertFalse(tile.about.isEmpty, tile.key) }
     }
 
-    /// US-25 AC22 (Brad 2026-10-30): each status reads in the web's colour, normal in the
-    /// brand teal-green, every word at WCAG AA (4.5:1) on its capsule, in light and dark.
     func testTileStatusColoursAreTheWebsAndReadable() throws {
         func rgb(_ color: Color, _ style: UIUserInterfaceStyle) -> [CGFloat] {
             var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
@@ -123,7 +107,7 @@ final class PlanLayoutTests: XCTestCase {
         let tones: [String?] = ["normal", "info", "attention", "urgent", nil]
         for style in [UIUserInterfaceStyle.light, .dark] {
             let card = rgb(Color(.secondarySystemGroupedBackground), style)
-            // Color.accentColor is the AccentColor asset; the two paths differ only past 8 bits.
+            // The two paths to the AccentColor asset differ only past 8 bits.
             XCTAssertEqual(rgb(.status("normal"), style).map { Int(($0 * 255).rounded()) },
                            rgb(Color("AccentColor"), style).map { Int(($0 * 255).rounded()) }, "normal is the brand colour")
             XCTAssertEqual(Set(tones.map { rgb(.status($0), style).map { Int($0 * 255) } }).count, tones.count, "five distinct colours")
@@ -137,7 +121,6 @@ final class PlanLayoutTests: XCTestCase {
         }
     }
 
-    /// Re-check F1: a tile Swift cannot decode leaves no tiles, never a blank plan.
     func testAMalformedTileStillGivesTheSections() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """

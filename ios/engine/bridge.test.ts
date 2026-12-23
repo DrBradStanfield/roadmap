@@ -2,6 +2,7 @@
 // contract (bridge-contract.json). The contract's hash is the bridge id a
 // downloaded engine must match, so drift here would let an engine reach an app
 // that cannot serve it. The Swift side: EngineBridgeContractTests.swift.
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,11 +30,12 @@ const optional = JSON.parse(readFileSync(join(__dirname, 'bridge-optional.json')
 const optionalArgs = (name: string) => optional.doors[name]?.optionalArgs ?? [];
 const arity = (name: string) => (optional.optionalDoors[name]?.args.length ?? contract.doors[name].args.length + optionalArgs(name).length);
 
-/** A door's parameter names, in order, read from entry.ts's signature. */
+/** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
+ *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = readFileSync(join(__dirname, 'entry.ts'), 'utf8');
+  const source = ['entry.ts', 'library.ts', 'inbox.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
-  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts`);
+  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, library.ts or inbox.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
 }
 
@@ -59,7 +61,7 @@ const untimed = (text: string) => JSON.stringify(JSON.parse(text, (key, value) =
 
 /** The member names of an exported interface, read from the source. */
 function members(file: string, name: string): string[] {
-  const source = readFileSync(join(__dirname, file), 'utf8');
+  const source = readCode(join(__dirname, file));
   const body = source.slice(source.indexOf(`export interface ${name} {`));
   const block = body.slice(0, body.indexOf('\n}\n'));
   return [...block.matchAll(/^ {2}(\w+)\(/gm)].map((m) => m[1]);
@@ -97,7 +99,7 @@ describe('bridge contract (US-25 AC18)', () => {
   // The Save, a Promise door, with AC51's bridge move; documentOriginal and cloudEraseHeld with AC52's.
   const provider = JSON.stringify(read(sample()));
   const snapshot = JSON.parse(entry.medicationReviewJson(provider, 'phone', false, now, 'phone'));
-  const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; words?: string[]; envelope?: true }> = {
+  const FROZEN_OPTIONAL_DOORS: Record<string, { args: string[]; call: unknown[]; shape?: unknown; bytes?: true; notOpen?: true; words?: string[]; envelope?: true }> = {
     phoneEdit: {
       args: ['recordJson', 'editJson', 'shownEpoch', 'shownUnits', 'shownLpaUnit', 'nowIso', 'deviceId', 'unitsJson'],
       call: [SAMPLE, '{"kind":"units","unitSystem":"si"}', 0, 'si', 'nmol/L', NOW, 'phone', '{}'], shape: { ok: 'boolean', record: 'string' }, envelope: true,
@@ -108,6 +110,10 @@ describe('bridge contract (US-25 AC18)', () => {
         lpaUnit: 'nmol/L', choicesJson: '{}' })],
       shape: { kind: 'string', rowIds: ['string'], title: 'string' },
     },
+    // With no cloud open every other request answers not-open; its answers are pinned in apple-health-days.test.ts.
+    appleHealthDaysJson: { args: ['request'], call: [JSON.stringify({ kind: 'status', erase: '[0,null]' })], notOpen: true, envelope: true },
+    inboxStart: { args: ['port'], call: [() => '{"text":null}'], words: [''], envelope: true }, // US-82 AC13; the port and the answers with a cloud open: inbox.test.ts
+    inboxRunJson: { args: ['request'], call: ['{"kind":"auto"}'], shape: { busy: 'boolean' }, envelope: true },
     labSearchJson: { args: ['text'], call: ['ferr'], shape: [{ name: 'string', key: 'string', kind: 'string', units: ['string'] }], envelope: true },
     bpSysAdvance: { args: ['systolic', 'diastolic'], call: ['120', ''], words: ['advance', 'defer', 'stay'], envelope: true }, // US-02 AC12
     phoneUnitSystem: { args: ['locale', 'timeZone', 'measurement', 'regionMeasurement'], call: ['en-US', 'America/New_York', 'ussystem', 'ussystem'], words: ['conventional', 'si'], envelope: true }, // US-05 AC8
@@ -135,6 +141,18 @@ describe('bridge contract (US-25 AC18)', () => {
       args: ['id'], call: ['weight-waist'], envelope: true,
       shape: { sections: [{ heading: 'string', pieces: [{ kind: 'string' }] }] },
     },
+    libraryFigureJson: { // US-77 AC37
+      args: ['id'], call: ['waistHeight'], envelope: true,
+      shape: { scene: { version: 'number', layers: [{ name: 'string' }] }, palette: 'object', contrastWeight: 'number', minimumStroke: 'number', miterLimit: 'number', figureLabel: 'string', replayLabel: 'string' },
+    },
+    guideLinkFor: { args: ['place', 'key'], call: ['value', 'blood_pressure'], envelope: true, shape: { id: 'string', title: 'string', label: 'string' } }, // US-77 AC44
+    onboardingPlanJson: { // US-54 AC14
+      args: ['ask'], envelope: true,
+      call: [JSON.stringify({ profile: { sex: true, birth: false, height: false }, hasWeight: false, weightDay: null, today: '2026-10-26', healthAsked: false, onlyMissing: false, fromHealth: ['sex'] })],
+      shape: { supplied: ['string'], first: 'string', steps: [{ step: 'string', next: 'string?', previous: 'string?' }] },
+    },
+    supplementDoseSaveJson: { args: ['ask'], call: [JSON.stringify({ text: '5', stored: null, shown: '' })], shape: { dose: 'number?' }, envelope: true }, // US-06 AC35
+    supplementSearchJson: { args: ['ask'], call: [JSON.stringify({ search: 'm', choices: [{ key: 'magnesium', name: 'Magnesium' }], taken: [] })], shape: { state: 'string', options: [{ kind: 'string', key: 'string?', name: 'string' }] }, envelope: true }, // US-06 AC36
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read
     cloudEraseHeld: { args: [], call: [], words: ['none', 'transient', 'definite', 'unknown', 'expired'], envelope: true }, // S50b: 'none' with no cloud open
@@ -197,7 +215,7 @@ describe('bridge contract (US-25 AC18)', () => {
         const answered = await door(...frozen.call);
         return frozen.envelope ? (answered as { value: unknown }).value : answered;
       };
-      if (frozen.bytes) expect(await door(...frozen.call), name).toMatchObject({ ok: false, kind: 'cloud', reason: 'not-open' });
+      if (frozen.bytes || frozen.notOpen) expect(await door(...frozen.call), name).toMatchObject({ ok: false, kind: 'cloud', reason: 'not-open' });
       else if (frozen.words) expect(frozen.words, name).toContain(await answer());
       else expect(shapeFaults(frozen.shape, JSON.parse(await answer() as string)), name).toEqual([]);
     }
@@ -302,7 +320,8 @@ describe('bridge contract (US-25 AC18)', () => {
       '{"name":"healthRecords","type":"ref","ref":"HealthRecordCounts","optional":true}',
     ],
     EngineFailure: ['{"case":"refused","name":"existingId","type":"string","optional":true}'],
-    HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}'],
+    HealthRecordCounts: ['{"name":"undated","type":"int","optional":true}', '{"name":"held","type":"bool","optional":true}',
+      '{"name":"lines","type":"array","items":{"type":"string"},"optional":true}'],
   };
   it('every optional field of a typed answer is in bridge-optional.json and frozen, as it shipped', () => {
     const listed = Object.fromEntries(Object.entries(optional.optionalFields).map(([type, fields]) => [type, fields.map((f) => JSON.stringify(f))]));
@@ -371,7 +390,8 @@ describe('bridge contract (US-25 AC18)', () => {
     const bytes = readFileSync(join(__dirname, 'bridge-contract.json'));
     expect(createHash('sha256').update(bytes).digest('hex').slice(0, 16)).toBe('7f19eeb6cad4bb11');
     expect(contract.doors.screenJson.args).toEqual(['recordJson', 'nowIso', 'deviceId', 'unitsJson']);
-    expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS']);
+    // US-80: the storefront code trails isUS, outside the hash.
+    expect(optional.doors.screenJson.optionalArgs).toEqual(['isUS', 'market']);
   });
 
   // US-72 (D10): an engine without the healthRecords case would throw on it, so the
@@ -392,7 +412,7 @@ describe('bridge contract (US-25 AC18)', () => {
       valueQuantity: { value: 3.1, unit: 'mmol/L' }, issued: '2026-10-02T09:00:00Z', ...date }) });
     const edit = { kind: 'healthRecords', records: [ldl('a', { effectiveDateTime: '2026-10-01' }), ldl('b', { effectivePeriod: { start: 20261001 } }), ldl('c', { effectiveDateTime: '2026-02-30' })] };
     const answer = EDIT_OUTCOME.parse(JSON.parse(entry.applyEditJson(record, JSON.stringify(edit), NOW, 'phone')));
-    expect(answer.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 2, undated: 2 });
+    expect(answer.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 2, undated: 2, held: true, lines: ['LDL cholesterol · 1 Oct 2026'] });
     expect(EDIT_OUTCOME.parse({ ok: true, healthRecords: { added: 0, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 1 } }).healthRecords?.undated).toBeUndefined();
   });
 
@@ -407,7 +427,7 @@ describe('bridge contract (US-25 AC18)', () => {
   });
 
   it('the events the engine sends are the contract events', () => {
-    const source = ['cloud.ts', 'cloud-adapters.ts'].map((file) => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+    const source = ['cloud.ts', 'cloud-adapters.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
     const sent = new Set([...source.matchAll(/__native\.notify\('(\w+)'/g)].map((m) => m[1]));
     expect([...sent].sort()).toEqual([...contract.events].sort());
   });
@@ -420,5 +440,11 @@ describe('bridge contract (US-25 AC18)', () => {
     expect(returns).toContain('myData.vo2Bands is the VO2 max bands row {sex, fromAge, toAge, p20, p50, p80} or null');
     expect(returns).toContain('p20 is the Low line');
     expect(returns).toContain('can exceed p50');
+  });
+});
+
+it('AC47 history carries the optional single-day line for blood pressure', () => {
+  expect(JSON.parse(entry.historyJson(SAMPLE, 'blood_pressure', NOW, 'phone'))).toMatchObject({
+    singleReadingLine: 'A trend shows once there is another reading.',
   });
 });

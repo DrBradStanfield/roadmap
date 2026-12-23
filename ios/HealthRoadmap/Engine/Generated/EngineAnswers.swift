@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: c1fbf94b8ecf389c
+// contractHash: 1e585fc0c6ee1d1c
 
 import Foundation
 
@@ -261,6 +261,7 @@ struct LibraryIndex: Decodable, Equatable, Sendable {
 struct LibraryLink: Decodable, Hashable, Sendable {
     let id: String
     let title: String
+    var label: String?
 }
 
 struct LibraryPage: Decodable, Equatable, Sendable {
@@ -287,6 +288,7 @@ struct MetricHistory: Decodable, Equatable, Sendable {
     var trend: [Double]?
     let excluded: Bool
     var markers: Lenient<[Lenient<HistoryMarker>]>?
+    var singleReadingLine: Lenient<String>?
 }
 
 struct MetricHistoryRow: Decodable, Equatable, Sendable {

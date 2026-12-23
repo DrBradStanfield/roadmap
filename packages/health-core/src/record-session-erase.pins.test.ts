@@ -6,6 +6,7 @@
  * (US-09 AC23, US-11 AC6). `mode` stays private: the erase reads its name
  * through `saveMode` and changes it only through `dispatch`.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -218,7 +219,7 @@ describe('record-session erase split', () => {
   });
 
   it('the importers name the path these pins check', () => {
-    const imports = (rel: string) => readFileSync(join(REPO, rel), 'utf8');
+    const imports = (rel: string) => readCode(join(REPO, rel));
     expect(imports('ios/engine/cloud.ts')).toMatch(/import \{[^}]*\bERASE_UNREACHABLE\b[^}]*\} from '\.\.\/\.\.\/packages\/health-core\/src\/record-session';/);
     const store = imports('widget-src/src/storage/roadmap-store.ts');
     expect(store).toMatch(/type EraseResult, type EraseSteps \} from '@roadmap\/health-core\/record-session';/);

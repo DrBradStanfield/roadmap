@@ -1,8 +1,4 @@
-/**
- * The iPhone app's routes (US-52, ios/architecture.md D8), as plain
- * handlers. The route files under app/routes/api.app.v1.* only call these: a
- * route module's extra exports would pull server code into the client build.
- */
+// Extra exports on route modules would pull server code into the client build.
 import { labImportRequestSchema, type LabImportRequest } from '../../packages/health-core/src/validation';
 import { action as webChatAction } from '../routes/api.chat';
 import { attestConfig, AttestError, challengeValid, newChallenge, validKeyId, verifyAttestation } from './app-attest.server';
@@ -14,16 +10,13 @@ import { BODY_TOO_LARGE, parseSimpleRequestJson } from './local-first-route.serv
 import { clientKey } from './ip-key.server';
 import { chatDocs } from './chat-system-prompt.server';
 
-/** 2 MB, the web chat's own cap (api.chat.ts). */
 const APP_CHAT_BODY_CAP = 2 * 1024 * 1024;
-/** One file's pages: the web's 20 pages as JPEG or text fit well inside it (D8). */
 const APP_LAB_BODY_CAP = 25 * 1024 * 1024;
 
 const json = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export const unavailable = () => json(503, { success: false, error: 'This is not available right now. Please try again later.', reason: 'unavailable' });
 export const postOnly = () => json(405, { success: false, error: 'POST only' });
 
-/** POST attest/challenge: HMAC'd, 5 minutes, so issuing one stores nothing; using one spends it (AC1a). */
 export function appChallenge(request: Request): Response {
   if (request.method !== 'POST') return postOnly();
   if (appRoutesOff() || !attestConfig()) return unavailable();
@@ -35,7 +28,6 @@ const registerRefused = (status: number, reason: string) => {
   return json(status, { success: false, error: 'Registration refused', reason });
 };
 
-/** POST attest/register { keyId, attestation, challenge }: attempts counted per IP before anything is verified (AC1, AC4). */
 export async function appRegister(request: Request, store: KeyStore = supabaseKeyStore): Promise<Response> {
   if (request.method !== 'POST') return postOnly();
   const config = attestConfig();
@@ -47,8 +39,7 @@ export async function appRegister(request: Request, store: KeyStore = supabaseKe
   const body = await parseSimpleRequestJson(request, SMALL_BODY_CAP) as { keyId?: unknown; attestation?: unknown; challenge?: unknown } | typeof BODY_TOO_LARGE | null;
   if (body === BODY_TOO_LARGE) return registerRefused(413, 'too_large');
   if (!body || typeof body !== 'object') return registerRefused(400, 'bad_request');
-  // Checked and spent with no await between, so two requests cannot both use it, and
-  // before the other fields, so a malformed attempt spends it too (AC1a, Codex R1).
+  // Check and spend with no await between (prevents replay) and before field checks (malformed attempts spend it).
   if (!challengeValid(body.challenge) || !appLimits.challenges.take(body.challenge, 1)) return registerRefused(401, 'bad_challenge');
   if (!validKeyId(body.keyId) || typeof body.attestation !== 'string') return registerRefused(400, 'bad_request');
 
@@ -58,15 +49,14 @@ export async function appRegister(request: Request, store: KeyStore = supabaseKe
   } catch (error) {
     return registerRefused(401, error instanceof AttestError ? error.reason : 'bad_attestation');
   }
-  // A success spends the larger success cap instead of an attempt, so an IP's
-  // neighbours are blocked only by failing attempts (AC1b). Reserved before the insert.
+  // Reserve success before insert. Refund the attempt on success so only failures spend the attempt cap.
   const success = appLimits.registered.reserve(ip, 1);
   if (!success) return registerRefused(429, 'limit');
   let inserted;
   try {
     inserted = await store.insert(key);
   } catch {
-    // An outage is not a failed attempt: both units go back, as in the gate.
+    // An outage is not a failed attempt. Refund both units.
     success();
     attempt();
     return registerRefused(503, 'store_unavailable');
@@ -76,57 +66,47 @@ export async function appRegister(request: Request, store: KeyStore = supabaseKe
   return json(200, { success: true });
 }
 
-/**
- * POST chat: the gate, then the web widget's own turn (api.chat.ts), told by
- * a registered symbol in the server-built context that App Attest passed (AC5).
- */
 export async function appChat(request: Request, store?: KeyStore): Promise<Response> {
-  // US-15 AC65: no prompt or chat off is refused before the gate: no key read, daily turn or unit.
+  // Refuse before the gate so unavailable chat spends no key read or rate-limit unit.
   if (appRoutesOff() || chatDocs().kind === 'missing' || process.env.CHAT_ENABLED === 'false') return unavailable();
   const gate = await appGate(request, { kind: 'chat', bodyCap: APP_CHAT_BODY_CAP, store });
   if (gate instanceof Response) return gate;
   const inner = new Request(request.url, { method: 'POST', body: new Uint8Array(gate.body), headers: { 'Content-Type': 'application/json' } });
+  // Only the server-built context may signal that App Attest passed.
   const context = { [Symbol.for('roadmap.us52.app-attested')]: true };
   return webChatAction({ request: inner, params: {}, context } as unknown as Parameters<typeof webChatAction>[0]);
 }
 
-/** POST lab-import: the gate (which also spends the web's file cap, AC4d), then the web's single-file extraction; proposed values back, nothing stored (AC7). */
 export async function appLabImport(request: Request, store?: KeyStore): Promise<Response> {
   const gate = await labGate(request, store);
   return gate instanceof Response ? gate : labRead(gate);
 }
 
-/**
- * A lab request the gate accepted: its counter is spent and its body valid, and
- * `release` frees its capacity admission, when it had one. It holds the parsed
- * request only: the raw body and its text are dropped when `labGate` returns (AC7e).
- */
+// The counter is spent. Call release to free capacity if admitted.
+// Keep only the parsed request, never the raw body or its text.
 export interface AcceptedLab { data: LabImportRequest; start: number; release?: () => void }
 
-/**
- * The lab routes' gate and validation, in order (AC7, AC7e). A Response is the
- * refusal, to answer as it is; anything else means the counter is spent and the
- * read may start. `admit` is the lab read's capacity check (appGate); /lab-import passes none.
- */
 export async function labGate(request: Request, store?: KeyStore, admit?: GateOptions['admit']): Promise<Response | AcceptedLab> {
   if (appRoutesOff()) return unavailable();
-  // From the request's arrival, so a slow upload read by the gate counts too (US-52 AC7d).
+  // Include the gate's upload read in the reported duration.
   const start = Date.now();
-  const gate = await appGate(request, { kind: 'lab', bodyCap: APP_LAB_BODY_CAP, store, admit });
-  if (gate instanceof Response) return gate;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(gate.body.toString('utf8'));
-  } catch {
-    gate.release?.();
-    return json(400, { success: false, error: 'Invalid request' });
+  // The gate needs the marker after verification, before charging the signed read.
+  let parsed: LabImportRequest | null | undefined;
+  function parse(body: Buffer) {
+    if (parsed === undefined) {
+      try { parsed = labImportRequestSchema.safeParse(JSON.parse(body.toString('utf8'))).data ?? null; }
+      catch { parsed = null; }
+    }
+    return parsed;
   }
-  const validation = labImportRequestSchema.safeParse(parsed);
-  if (!validation.success) { gate.release?.(); return json(400, { success: false, error: 'Invalid request' }); }
-  return { data: validation.data, start, release: gate.release };
+  const gate = await appGate(request, { kind: 'lab', bodyCap: APP_LAB_BODY_CAP, store, admit,
+    isInbox: body => parse(body)?.inbox === true });
+  if (gate instanceof Response) return gate;
+  const data = parse(gate.body);
+  if (!data) { gate.release?.(); return json(400, { success: false, error: 'Invalid request' }); }
+  return { data, start, release: gate.release };
 }
 
-/** One accepted file's read, on one 90 s budget, and its slow-import report (AC7c, AC7d). */
 export async function labRead({ data, start }: AcceptedLab): Promise<Response> {
   let retried = false;
   const { response, outcome } = await extractOneFileResult(data, undefined, { timeoutMs: 90_000, oneDeadline: true, onRetry: () => { retried = true; } });
@@ -134,15 +114,8 @@ export async function labRead({ data, start }: AcceptedLab): Promise<Response> {
   return response;
 }
 
-/**
- * A timed-out or slow (over 60 s) phone import reports one Sentry warning of four
- * fixed tags (US-52 AC7d), through `captureAllowListedWarning`: nothing the SDK or
- * the request scope adds (headers naming the key and the upload's size, extra,
- * contexts, modules, server name) is sent. It runs in a trace of its own, so no
- * trace id links it to the request's transaction or its `lab_import_v2` exception; their timestamps can still put them side by side, and
- * together they hold only the error and a time band. A failure here never changes
- * the answer.
- */
+// Send only four fixed tags, without request headers (key, upload size) or scope data.
+// A separate trace prevents linking by trace ID. Timestamps can still line up.
 function reportSlowImport(result: LabOutcome, ms: number, retried: boolean): void {
   try {
     if (result !== 'timeout' && ms <= 60_000) return;
@@ -151,6 +124,6 @@ function reportSlowImport(result: LabOutcome, ms: number, retried: boolean): voi
     const tags = { feature: 'app-lab-import', outcome, duration, retry: retried ? 'yes' : 'no' };
     captureAllowListedWarning('App lab import slow', ['app-lab-import', outcome], { tags });
   } catch {
-    // Telemetry only: the phone's answer stands.
+    // Telemetry must never change the phone's answer.
   }
 }

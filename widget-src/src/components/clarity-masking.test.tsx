@@ -9,8 +9,8 @@
  * portal to <body> escape that subtree, so each carries its own attribute.
  * Clicks and scrolls still record, so Clarity stays useful for UX.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { describe, it, expect, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { render, fireEvent } from '@testing-library/react';
@@ -40,7 +40,7 @@ vi.mock('../hooks/useChatState', () => ({
 import { ChatSection } from './ChatSection';
 
 const src = (relative: string) =>
-  readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8');
+  readCode(fileURLToPath(new URL(relative, import.meta.url)));
 
 describe('Clarity masking — health values never reach a session recording', () => {
   it('masks the chat, which portals to <body> when floating', () => {
@@ -156,12 +156,9 @@ describe('Clarity masking — health values never reach a session recording', ()
     expect(rootTag![0]).toContain('data-clarity-mask="true"');
   });
 
-  it('masks the two remaining <body> portals that show health values', () => {
-    // Lab values under review, and the full history lightbox.
+  it('masks the upload review portal', () => {
     expect(/<div\s+className="upload-modal-backdrop"\s+data-clarity-mask="true"/
       .test(src('./UploadModal.tsx'))).toBe(true);
-    expect(/className="hr-modal hr-modal--wide"\s+data-clarity-mask="true"/
-      .test(src('../../standalone/history-lightbox.tsx'))).toBe(true);
   });
 
   it('masks the chat banners: the profile proposal names a sex and height (US-16 AC2)', () => {

@@ -1,9 +1,3 @@
-/**
- * US-15 AC52: a YouTube fallback or refusal row holds a line the bot never
- * posted. The audit labels it "not posted", so a reviewer does not read it as a
- * reply the viewer saw. Discord and the web did show their line, and keep the
- * plain badge. Synthetic rows, through the tool's --from-existing path.
- */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,12 +26,10 @@ beforeAll(() => {
     row('y4', 'yt-refusal', 'youtube', 'assistant', { failure_mode: 'refusal' }),
     row('d1', 'discord-fallback', 'discord', 'user'),
     row('d2', 'discord-fallback', 'discord', 'assistant', { is_fallback: true, failure_mode: 'api-error' }),
-    // US-27 AC8: a reply the length step dropped is stored, but its turn's routing row says posted false.
     row('y5', 'yt-dropped', 'youtube', 'user'),
     row('y6', 'yt-dropped', 'youtube', 'assistant'),
     row('y7', 'yt-posted', 'youtube', 'user'),
     row('y8', 'yt-posted', 'youtube', 'assistant'),
-    // US-27 AC6: a kept answer withdrawn later has its routing row set back to posted false.
     row('y9', 'yt-withdrawn', 'youtube', 'user'),
     row('y10', 'yt-withdrawn', 'youtube', 'assistant'),
   ];
@@ -65,7 +57,6 @@ describe('US-15 AC52: chat-audit-pull labels a YouTube fallback or refusal as no
   it('in conversations.md', () => {
     expect(md).toContain('⚠️ FALLBACK · not posted');
     expect(md).toContain('⚠️ REFUSAL · not posted');
-    // Discord posted its fallback line: one plain FALLBACK, no "not posted".
     expect(md.match(/⚠️ FALLBACK$/gm)?.length).toBe(1);
     expect(md.match(/not posted/gi)?.length).toBe(4);
   });

@@ -1,9 +1,3 @@
-/**
- * US-65 AC3a (with AC2, and US-31 AC8a and AC10): `edit-record` and a row this
- * build cannot read. Correcting such a row is the repair, so the correction lands
- * and is reported as landed. The echo and the slot-clash hint never show the
- * hidden value, as the MCP write tools never do (US-65 AC3).
- */
 import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,13 +6,11 @@ import { createEmptyFile, type RoadmapFile } from '@roadmap/health-core/roadmap-
 import { ROADMAP_FILE_NAME } from '../packages/health-core/src/adapter';
 import { run } from './edit-record';
 
+// Never show hidden values in the echo or slot-clash hint. They can contain control characters.
 const HIDDEN_WEIGHT = 'heavy-93';
 const HIDDEN_FERRITIN = `high${String.fromCharCode(27)}[2J${String.fromCharCode(7)}text`;
 const HIDDEN_LDL = '3.4 mmol';
 
-/** One unreadable row of each shape: a vital, a non-core lab test and a core blood test; then
- *  lab rows hidden by a name or unit that is not text (a number, or a JSON object that String()
- *  cannot convert), or by a field a correction copies. */
 function fixture(): RoadmapFile {
   const file = createEmptyFile({ deviceId: 'us65_cli', now: '2026-09-01T09:00:00Z' });
   const at = { recordedAt: '2026-07-14', createdAt: '2026-07-14T08:00:00Z', source: 'manual', status: 'active' };
@@ -27,11 +19,11 @@ function fixture(): RoadmapFile {
   file.labValues.push({ id: 'l1', metricName: 'ldl', value: HIDDEN_LDL as never, unit: 'mmol/L', core: true, ...at } as never);
   file.labValues.push({ id: 'n1', metricName: 42, value: 5, unit: 'x', ...at } as never);
   file.labValues.push({ id: 'u1', metricName: 'zzunlisted', value: 5, unit: 42, ...at } as never);
-  // JSON objects whose own toString or valueOf key is not a function: String() throws on them.
+  // String() throws on these JSON objects with a non-callable toString.
   file.labValues.push({ id: 'n2', metricName: { toString: 1 }, value: 5, unit: 'x', ...at } as never);
   file.labValues.push({ id: 'n3', metricName: [{ toString: 'x' }], value: 5, unit: 'x', ...at } as never);
   file.labValues.push({ id: 'u2', metricName: 'zzunlisted', value: 5, unit: { valueOf: 1, toString: 1 }, ...at } as never);
-  file.labValues.push({ id: 'n4', value: 5, unit: 'x', ...at } as never); // no name at all
+  file.labValues.push({ id: 'n4', value: 5, unit: 'x', ...at } as never);
   file.labValues.push({ id: 'r1', metricName: 'ferritin', value: 100, unit: 'µg/L', referenceLow: 'low', ...at, recordedAt: '2026-07-15' } as never);
   return file;
 }
@@ -48,7 +40,6 @@ async function captureRun(argv: string[]): Promise<{ code: number; stdout: strin
   }
 }
 
-/** Run one command on a fresh copy of the fixture; returns what it printed and the file after. */
 async function onFixture(argv: (path: string) => string[]) {
   const dir = mkdtempSync(join(tmpdir(), 'edit-record-unreadable-'));
   const path = join(dir, ROADMAP_FILE_NAME);
@@ -91,7 +82,7 @@ describe('US-65 AC3a: edit-record and a row this build cannot read', () => {
     expect(r.stderr).toContain('That day holds a value this app cannot read (row w1, 2026-07-14)');
     expect(r.stderr).toContain('correct');
     expect(r.stderr).not.toContain(HIDDEN_WEIGHT);
-    expect(r.after.measurements).toHaveLength(1); // a refusal writes nothing
+    expect(r.after.measurements).toHaveLength(1);
   });
 
   it('AC3a, US-31 AC10: correcting a hidden lab value prints no control character', async () => {

@@ -1,4 +1,4 @@
-// US-25 AC64. Capture the phone's answers before decoding. Only the plan clock varies.
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +28,6 @@ const measurements = Array.from({ length: 730 }, (_, i) => ({
 }));
 const long = { ...sample, measurements };
 const stored = readRecord(JSON.stringify(long), now, deviceId);
-// Synthetic rows so every declared field is sent at least once.
 const at = (day: string) => day + 'T08:00:00.000Z';
 const kept = { source: 'manual', status: 'active', correctsId: null };
 const lab = (id: string, metricName: string, value: number, unit: string, day: string, extra = {}) =>
@@ -51,7 +50,8 @@ const full = {
     lab('total-1', 'total_cholesterol', 5.2, 'mmol/L', '2026-09-01'), lab('hdl-1', 'hdl', 1.3, 'mmol/L', '2026-09-01'),
     lab('ferritin-1', 'ferritin', 120, 'µg/L', '2026-09-01', { core: undefined, referenceLow: 30, referenceHigh: 300 }),
     lab('ferritin-0', 'ferritin', 110, 'mmol/L', '2026-03-01', { core: undefined })],
-  medications: sample.medications.map((row: object) => ({ ...row, doseValue: null, doseUnit: null })),
+  medications: [...sample.medications.map((row: object) => ({ ...row, doseValue: null, doseUnit: null })),
+    { id: 'pcsk9i-ml', medicationKey: 'pcsk9i', drugName: 'yes', doseValue: 1, doseUnit: 'mL', updatedAt: at('2026-06-01'), lamport: 1 }],
   medicationHistory: [{ id: 'statin-start', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg', changeType: 'started', updatedAt: at('2026-06-01'), lamport: 1 }],
   supplements: [supplement('vitamin_d', 'Vitamin D', 'active', '2026-01-01', '2026-01-01'), supplement('omega_3', 'Omega-3', 'stopped', '2025-01-01', '2026-02-01')],
   supplementHistory: [supplement('omega_3', 'Omega-3', 'active', '2025-01-01', '2025-01-01'), supplement('omega_3', 'Omega-3', 'stopped', '2025-01-01', '2026-02-01'),
@@ -66,11 +66,12 @@ const full = {
 const records = {
   empty: newRecord(now, deviceId, 'en-NZ', 'Pacific/Auckland'),
   typical: sample, long,
-  conventional: { ...sample, profile: { ...sample.profile, unitSystem: 'conventional' } },
+  conventional: { ...sample, profile: { ...sample.profile, unitSystem: 'conventional' },
+    supplements: [...sample.supplements, supplement('product_microvitamin_capsules', 'MicroVitamin Capsules', 'active', '2026-01-01', '2026-01-01')] },
   erased: buildErasedFile({ stored, own: stored, device: null, ctx: { now, deviceId } }),
   full, pressure: full, labs: full, waist: full,
 };
-// Which history each row asks for: [metric, series].
+// [metric, series]
 const HISTORY: Record<string, [string, string?]> = { full: ['ldl'], pressure: ['blood_pressure'], labs: ['ferritin', 'lab'], waist: ['whtr-summary', 'whtr'] };
 
 function capture(name: string, record: string) {
@@ -115,7 +116,7 @@ function replay(name: string, capture: unknown) {
   if (process.env.WRITE_REQUIRED_ANSWERS) writeFileSync(path, text);
   expect(readFileSync(path, 'utf8') === text).toBe(true);
   const hash = createHash('sha256').update(text).digest('hex');
-  expect(readFileSync(join(__dirname, '../HealthRoadmapTests/RequiredAnswersTests.swift'), 'utf8')).toContain(hash);
+  expect(readCode(join(__dirname, '../HealthRoadmapTests/RequiredAnswersTests.swift'))).toContain(hash);
 }
 
 it('US-25 AC64 captures the same answers for XCTest', () => replay('required', rows));
@@ -171,7 +172,7 @@ it('US-25 AC72 reports a newer record, a save and a fresh read', async () => {
   replay('event', events);
 });
 
-/** Each declared field the answers send as a value, `Type.field` (a union's `Type.case.field`). */
+// `Type.field` or `Type.case.field` for a union.
 async function sentFields(): Promise<Set<string>> {
   const schema = contractSchema();
   const types = schema.types as Record<string, Named>;
@@ -246,7 +247,6 @@ async function sentFields(): Promise<Set<string>> {
   walk(schema.doors.remindersJson.refusal!, DOORS.remindersJson.refusal.parse(refusal));
   const { failed } = await cloudEvents();
   walk(schema.eventPayloads.failed, eventPayloads.failed.parse(JSON.parse(failed)));
-  // US-10 AC23: an erase held by a copy that cannot be read sends its words.
   walk(schema.eventPayloads.failed, eventPayloads.failed.parse((await heldEraseNews(damagedCopy(1))).at(-1)));
   const chat = await chatAnswers();
   const erased = await settle('erasePhoneJson', JSON.stringify(records.empty), JSON.parse(chat.recorded).value);
@@ -267,7 +267,6 @@ async function sentFields(): Promise<Set<string>> {
   }
   expect(check('libraryPageJson', answeredText('libraryPageJson', 'missing'))).toBeNull();
 
-  // A second unreadable copy exercises the warning on an erase that lands (US-10 AC4a).
   const drive = withOtherCopy(new FakeDrive(), '{');
   drive.put(await recordWith(['2026-10-01'], 'web'));
   const answer = drive.answer.bind(drive);
@@ -277,7 +276,6 @@ async function sentFields(): Promise<Set<string>> {
   expect(check('cloudErase', await engine.cloudErase(null, now))).toMatchObject({ success: false });
   check('cloudOpen', await engine.cloudOpen('google-drive', deviceId, false, false));
   expect(check('cloudErase', await engine.cloudErase(null, now))).toMatchObject({ erased: true, warning: expect.any(String) });
-  // US-25 AC16c: a cloud erase of a record opted in to email reminders names its token.
   const optedIn = { ...records.empty, reminderOptIn: { status: 'active' as const, token: 'test-token-good', email: 'user@example.com', provider: 'dropbox' as const, updatedAt: now, lamport: 1 } };
   const optedBox = new FakeDropbox();
   optedBox.put(optedIn);
@@ -293,13 +291,17 @@ it('the synthetic records send every declared field at least once', async () => 
     : shape.type === 'union' ? shape.cases.flatMap((c) => c.fields.map((f) => `${name}.${c.tag}.${f.name}`)) : []);
   const reached = new Set(Object.keys(JSON.parse(readFileSync(join(__dirname, '__fixtures__/required-answer-shapes.json'), 'utf8')).types));
   const sent = await sentFields();
-  expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path))).toEqual([]);
+  // An older app reads the retired product fields as absent.
+  const retired = new Set(['ScreenPlan.usProducts', 'Suggestion.usProduct', 'PlanSection.ownershipLine', 'TopicSection.ownershipLine',
+    'USProduct.name', 'USProduct.line', 'USProduct.url']);
+  expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path) && !retired.has(path))).toEqual([]);
+  expect([...retired].filter((path) => sent.has(path)), 'a retired field is sent again: drop it from the list').toEqual([]);
 });
 
 it('aboutPageFor gives the measure’s link or null', () => {
   const links = rows.map(({ aboutPageFor }) => readerAnswers.aboutPageFor.parse(JSON.parse(aboutPageFor)));
   expect(links[0]).toBeNull();
-  expect(links[1]).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB' });
+  expect(links[1]).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB', label: 'About Cholesterol and ApoB' });
 });
 
 it('screenJson keeps My health when the plan needs details', () => {
@@ -307,7 +309,8 @@ it('screenJson keeps My health when the plan needs details', () => {
   expect(screens.map((s) => s.myData.unitSystem)).toEqual(['si', 'si', 'si', 'conventional', 'si', 'si', 'si', 'si', 'si']);
   expect(screens.map((s) => s.plan.planError === true)).toEqual([true, false, false, false, true, false, false, false, false]);
   expect(screens[1].plan.sections?.length).toBeGreaterThan(0);
-  expect(screens[3].plan.usProducts?.length).toBeGreaterThan(0);
+  expect(screens[3].plan.usProducts).toBeUndefined();
+  expect(screens[3].myData.supplements.list?.rows.some((row) => row.product)).toBe(true);
   expect(screens[4].myData.eraseEpoch).toBe(1);
 });
 
@@ -341,7 +344,6 @@ function newerReminder(eraseEpoch: unknown, schemaVersion = CURRENT_SCHEMA_VERSI
 }
 
 it('US-25 AC76 only the reminders refusal carries a checked header', () => {
-  // Swift reads the header only on this door's own refusal: its generated call alone passes the type.
   expect(engineDoorsSwift().match(/refusal: \w+\.self/g)).toEqual(['refusal: ReminderRefusal.self']);
   expect(engineDoorsSwift()).toContain('call("remindersJson", arguments, refusal: ReminderRefusal.self)');
   const base = newerReminder(3, CURRENT_SCHEMA_VERSION + 1, 'planJson');

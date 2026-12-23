@@ -23,7 +23,7 @@ function renderVitals(vitalsHistory: ApiMeasurement[] = []) {
   const view = render(
     <div>
       <StartingInfoVitals vitalsHistory={vitalsHistory} unitSystem="si" onSave={onSave} onCorrectValue={vi.fn()} formStage={4}
-        plan={{ age: 50, idealBodyWeight: 73, heightCm: 178 }} unitOverrides={{}} onToggleFieldUnit={() => {}}/>
+        unitOverrides={{}} onToggleFieldUnit={() => {}}/>
       <button type="button">Outside</button>
     </div>,
   );

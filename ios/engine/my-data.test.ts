@@ -1,12 +1,8 @@
-// US-25 AC4/AC5: what the app's My data tab reads and writes, through
-// health-core's own write functions. The app runs this same code in
-// JavaScriptCore; these tests run it in Node.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, newRecord, readRecord, Refusal } from './my-data';
 import { myData } from '../../packages/health-core/src/record-rows';
 import { numberJson } from './entry';
 
-/** The engine's number door, as the phone reads it. */
 const readNumber = (text: string): number | undefined => JSON.parse(numberJson(text)) ?? undefined;
 import { metricHistory } from './my-data-forms';
 import { applyEditJson, healthWritesJson, planJson, schemaVersion as engineSchemaVersion, screenJson } from './entry';
@@ -76,7 +72,6 @@ describe('applyEdit (AC4/AC5)', () => {
   it('US-54 AC5c — a refused profile value says it in plain words, with no field key or agent tail', () => {
     const file = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
     expect(applyEdit(file, { kind: 'profile', height: 30 }, NOW)).toEqual({ ok: false, reason: 'invalid-value', message: 'Height must be at least 50 cm.' });
-    // US-54 AC5b: NOW is 21 October 2026, so December 2026 is in the future.
     expect(applyEdit(file, { kind: 'profile', birthYear: 2026, birthMonth: 12 }, NOW)).toEqual({ ok: false, reason: 'invalid-value', message: 'Your birth month cannot be in the future.' });
   });
 
@@ -113,22 +108,16 @@ describe('the number door (AC5, adversary R2)', () => {
     expect(readNumber('٣.٤')).toBe(3.4);
   });
 
-  // US-02 AC7: the phone's sheets have no range, so "1,234" (1234 or 1.234)
-  // reads as neither, and the sheet asks. Grouped thousands read whole.
-  // US-02 AC7: the input ranges a typed "1,234" is read against, by unit, so the
-  // phone picks the one reading in range as the web does. Input bounds, not targets.
   it('My data carries each metric\'s input range by unit, Lp(a) in its own three (US-02 AC7)', () => {
     const { inputRanges } = myData(newRecord(NOW, 'd', 'en-NZ', 'Pacific/Auckland'), NOW);
-    // 45, not 44: 44 lbs is 19.96 kg, under the record's 20 kg floor (US-05 AC2b).
+    // 44 lbs is 19.96 kg, under the record's 20 kg floor.
     expect(inputRanges.weight).toMatchObject({ si: { min: 20, max: 300 }, conventional: { min: 45, max: 661 } });
     expect(inputRanges.height.si).toEqual({ min: 50, max: 250 });
-    expect(inputRanges.triglycerides.conventional).toMatchObject({ min: 0, max: 2000, minExclusive: true }); // US-03 AC7: above 0, the record refuses 0
+    expect(inputRanges.triglycerides.conventional).toMatchObject({ min: 0, max: 2000, minExclusive: true });
     expect(Object.keys(inputRanges.lpa).sort()).toEqual(['conventional', 'mg/L', 'mg/dL', 'nmol/L', 'si']);
     expect(inputRanges.lpa['mg/L']).toEqual({ min: 0, max: 3000, above: 'Max 3000 mg/L', below: 'Min 0 mg/L' });
   });
 
-  // US-02 AC19: the phone shows a typed number's range words while it is typed, so the view
-  // carries the words `add` and `correct` refuse it with, in each unit; none where they refuse nothing.
   it('each range carries the words a typed number past it is refused with (US-02 AC19)', () => {
     const file = newRecord(NOW, 'd', 'en-NZ', 'Pacific/Auckland');
     const { inputRanges } = myData(file, NOW);
@@ -138,7 +127,6 @@ describe('the number door (AC5, adversary R2)', () => {
     const refused = (edit: Parameters<typeof applyEdit>[1]) => { const o = applyEdit(file, edit, NOW); return o.ok ? null : o.message; };
     expect(refused({ kind: 'add', metric: 'waist', value: 250, day: '2026-10-20' })).toBe(inputRanges.waist.si.above);
     expect(refused({ kind: 'add', metric: 'weight', value: 3, day: '2026-10-20' })).toBe(inputRanges.weight.si.below);
-    // Height is a profile answer with its own words; PSA keeps the record's range and words.
     expect(inputRanges.height.si).toEqual({ min: 50, max: 250 });
     expect(inputRanges.psa.si).not.toHaveProperty('above');
   });
@@ -169,8 +157,7 @@ describe('readRecord (AC4, adversary R4)', () => {
     expect(readRecord(JSON.stringify(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland')), NOW, 'phone').measurements).toEqual([]);
   });
 
-  // US-25 AC6b, review R8: the phone hides an exception's text, so the words meant for
-  // the person go as a Refusal, which HealthEngine shows as they are.
+  // The phone hides exception text. Only a Refusal carries words meant for the person.
   it('refuses a file that is not a record, and one a newer app wrote, in the person\u2019s words', () => {
     const refusal = (raw: string) => {
       try { readRecord(raw, NOW, 'phone'); } catch (error) { return error; }
@@ -182,7 +169,6 @@ describe('readRecord (AC4, adversary R4)', () => {
     const record = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
     const tooNew = refusal(JSON.stringify({ ...record, schemaVersion: 999 }));
     expect(tooNew).toMatchObject({ name: 'Refusal', message: 'A newer version of this app wrote this record. Update the app to open it.' });
-    // A broken record is no refusal: its text stays hidden.
     expect(refusal(JSON.stringify({ hello: 1 }))).not.toBeInstanceOf(Refusal);
   });
 });
@@ -251,8 +237,6 @@ describe('medications and supplements (US-06, D4b)', () => {
   });
 });
 
-// US-25 AC13/AC14 (ios/architecture.md D6): Apple Health in and out, through
-// health-core's device-import and device-export (their rules are tested there).
 describe('Apple Health (AC13, AC14)', () => {
   const reading = { externalId: 'hk-1', metricType: 'weight', value: 80, measuredAt: '2026-10-21T08:30:00+13:00' };
 
@@ -268,7 +252,6 @@ describe('Apple Health (AC13, AC14)', () => {
     expect(again).toEqual({ ok: true, file });
   });
 
-  // I-2 step 2: the edit is read where it enters, so a batch that is not a list never reaches a write.
   it('refuses a batch that is not a list', () => {
     const recordJson = JSON.stringify(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
     expect(answered('applyEditJson', recordJson, JSON.stringify({ kind: 'appleHealth', samples: 'nope' }), NOW, 'phone'))
@@ -281,8 +264,6 @@ describe('Apple Health (AC13, AC14)', () => {
   });
 });
 
-// US-72: lab results from Health Records, through health-core's health-records-import
-// (its rules are tested there). The app reads the counts from the edit's answer.
 describe('Health Records (US-72)', () => {
   const ldl = {
     resourceType: 'Observation', id: 'ldl-1', status: 'final', effectiveDateTime: '2026-10-20', meta: { versionId: '1' },
@@ -294,7 +275,8 @@ describe('Health Records (US-72)', () => {
   it('AC2: lands a result as a health_records row, shown in My data, and answers the counts', () => {
     const outcome = applyEdit(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'healthRecords', records: [record] }, NOW);
     if (!outcome.ok) throw new Error(outcome.message);
-    expect(outcome.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0 });
+    // The import page lists the row, never its value.
+    expect(outcome.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0, held: true, lines: ['LDL cholesterol · 20 Oct 2026'] });
     expect(outcome.file.labValues[0]).toMatchObject({ metricName: 'ldl', core: true, value: 2.6, source: 'health_records' });
     expect(myData(outcome.file).bloodTests.find((row) => row.metric === 'ldl')?.latest).toMatchObject({ day: '2026-10-20' });
   });
@@ -302,7 +284,7 @@ describe('Health Records (US-72)', () => {
   it('AC5: hands back the record it was given when nothing is new, so the app writes nothing', () => {
     const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'healthRecords', records: [record] });
     const again = applyEdit(file, { kind: 'healthRecords', records: [record] }, LATER);
-    expect(again).toEqual({ ok: true, file, healthRecords: { added: 0, corrected: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 0 } });
+    expect(again).toEqual({ ok: true, file, healthRecords: { added: 0, corrected: 0, withdrawn: 0, alreadyInRecord: 1, notRead: 0, held: true, lines: [] } });
     if (again.ok) expect(again.file).toBe(file);
   });
 
@@ -317,7 +299,6 @@ describe('Health Records (US-72)', () => {
     expect(metricHistory(withdrawn, 'ldl', LATER).rows.map((row) => [row.value, row.status])).toEqual([['2.6', 'entered-in-error']]);
   });
 
-  // I-2 step 2: the edit is read where it enters, so a batch that is not a list never reaches a write.
   it('refuses a batch that is not a list', () => {
     const recordJson = JSON.stringify(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
     expect(answered('applyEditJson', recordJson, JSON.stringify({ kind: 'healthRecords', records: 'nope' }), NOW, 'phone'))
@@ -328,14 +309,13 @@ describe('Health Records (US-72)', () => {
     const recordJson = JSON.stringify(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'));
     const answer = JSON.parse(applyEditJson(recordJson, JSON.stringify({ kind: 'healthRecords', records: [record] }), NOW, 'phone'));
     expect(Object.keys(answer)).toEqual(['ok', 'record', 'healthRecords']);
-    expect(answer.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0 });
+    expect(answer.healthRecords).toEqual({ added: 1, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0, held: true, lines: ['LDL cholesterol · 20 Oct 2026'] });
     expect(JSON.parse(answer.record).labValues[0].source).toBe('health_records');
     const units = JSON.parse(applyEditJson(recordJson, JSON.stringify({ kind: 'units', unitSystem: 'conventional' }), NOW, 'phone'));
     expect(Object.keys(units)).toEqual(['ok', 'record']);
   });
 });
 
-// US-25 AC9: a metric's history, corrections included, never a removal.
 describe('metricHistory (AC9)', () => {
   it('lists every value newest first, the corrected one entered-in-error, the plan\'s current marked', () => {
     let file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
@@ -351,9 +331,6 @@ describe('metricHistory (AC9)', () => {
   });
 });
 
-// US-25 AC8/AC9, adversary R2/R3: rows the record keeps in odd shapes (no
-// updatedAt or createdAt, a name that is not text, a dose that is not a
-// number, correctsId absent) must not lock the tab or blank the history.
 describe('odd rows the migration keeps (adversary R2, R3)', () => {
   it('lists supplements without throwing, skipping a nameless row and reading a bad dose as none', () => {
     const file = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
@@ -378,7 +355,6 @@ describe('odd rows the migration keeps (adversary R2, R3)', () => {
     expect(rows.map((r) => [r.id === 'legacy', r.correction])).toEqual([[false, false], [true, false]]);
   });
 
-  // c71d283c: a legacy row with no status holds its day, so the page shows it as the current value.
   it('shows a legacy row with no status as the active, current value, as the writes treat it', () => {
     const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'add', metric: 'weight', value: 80, day: '2026-09-01' });
     const { status: _s, ...legacy } = file.measurements[0];
@@ -387,8 +363,6 @@ describe('odd rows the migration keeps (adversary R2, R3)', () => {
   });
 });
 
-// US-25 AC9, Codex R2: a value the plan excludes (out of its accepted range)
-// is never labelled as the one the plan uses.
 describe('metricHistory and the plan\'s exclusions (Codex R2)', () => {
   it('says the plan does not use an excluded current value', () => {
     let file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1966, height: 180 }, { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: '2026-09-01', replace: false });
@@ -401,8 +375,6 @@ describe('metricHistory and the plan\'s exclusions (Codex R2)', () => {
   });
 });
 
-// US-25 AC20: Lp(a)'s three units on the phone, the web's control (US-05 AC2): the
-// record's `profile.lpaUnit`, read and written through health-core as the web does.
 describe('Lp(a) unit (US-05 AC2, US-25 AC20)', () => {
   const lpaRow = (file: RoadmapFile) => myData(file).bloodTests.find((row) => row.metric === 'lpa')!;
   const withLpa = (locale: string, zone: string) =>
@@ -411,10 +383,9 @@ describe('Lp(a) unit (US-05 AC2, US-25 AC20)', () => {
 
   it('with none chosen, US units give mg/dL and any other nmol/L', () => {
     expect(myData(withLpa('en-US', 'America/New_York'))).toMatchObject({ lpaUnit: 'mg/dL' });
-    // Typed 124 in mg/dL, stored 310 nmol/L, shown back at mg/dL's one place.
+    // 124 mg/dL is stored as 310 nmol/L.
     expect(lpaRow(withLpa('en-US', 'America/New_York'))).toMatchObject({ unit: 'mg/dL', latest: { value: '124.0' } });
     expect(myData(withLpa('en-NZ', 'Pacific/Auckland'))).toMatchObject({ lpaUnit: 'nmol/L' });
-    // A hand edit can hold anything: an unknown unit reads as none.
     const odd = withLpa('en-NZ', 'Pacific/Auckland');
     expect(myData({ ...odd, profile: { ...odd.profile, lpaUnit: 'g/L' as never } }).lpaUnit).toBe('nmol/L');
   });
@@ -427,30 +398,26 @@ describe('Lp(a) unit (US-05 AC2, US-25 AC20)', () => {
       expect(metricHistory(chosen, 'lpa', NOW)).toMatchObject({ unit, rows: [{ value }] });
       expect(lpaRow(chosen).trend[0]).toBeCloseTo(Number(value), 6);
     }
-    // Every other test keeps the record's units.
     expect(myData(inUnit(file, 'mg/dL')).bloodTests.find((row) => row.metric === 'ldl')!.unit).toBe('mmol/L');
   });
 
   it('reads a typed value in the chosen unit, and a correction too', () => {
     const base = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
     const stored = (file: RoadmapFile) => valueRows(file).find((row) => row.metricType === 'lpa' && row.status === 'active')!.value;
-    // US-05 AC1's pairs: 156 mg/dL is 390 nmol/L; 93 mg/L is 23.25.
+    // Stored in nmol/L.
     expect(stored(edited(inUnit(base, 'mg/dL'), { kind: 'add', metric: 'lpa', value: 156, day: '2026-09-01' }))).toBeCloseTo(390, 9);
     expect(stored(edited(inUnit(base, 'mg/L'), { kind: 'add', metric: 'lpa', value: 93, day: '2026-09-01' }))).toBeCloseTo(23.25, 9);
     expect(stored(edited(base, { kind: 'add', metric: 'lpa', value: 75, day: '2026-09-01' }))).toBe(75);
     const file = inUnit(withLpa('en-NZ', 'Pacific/Auckland'), 'mg/dL');
     const row = valueRows(file).find((r) => r.metricType === 'lpa')!;
-    // 50 mg/dL over a shown 49.6 corrects it to 125 (US-05 AC2).
     const corrected = edited(file, { kind: 'correct', id: row.id, value: 50 });
     expect(corrected.labValues.find((r) => r.correctsId === row.id)!.value).toBeCloseTo(125, 9);
-    // Over the range, said in the unit typed in, in the web's cell words (review R2, US-25 AC44).
     expect(applyEdit(file, { kind: 'add', metric: 'lpa', value: 301, day: '2026-09-02' }, NOW))
       .toMatchObject({ ok: false, reason: 'out-of-range', message: 'Max 300 mg/dL' });
     expect(applyEdit(inUnit(file, 'mg/L'), { kind: 'correct', id: row.id, value: 3001 }, NOW))
       .toMatchObject({ ok: false, reason: 'out-of-range', message: 'Max 3000 mg/L' });
     expect(applyEdit(inUnit(file, 'nmol/L'), { kind: 'add', metric: 'lpa', value: 751, day: '2026-09-02' }, NOW))
       .toMatchObject({ message: 'Max 750 nmol/L' });
-    // 3000 mg/L is the bound itself: saved, as 750 nmol/L.
     expect(applyEdit(inUnit(file, 'mg/L'), { kind: 'add', metric: 'lpa', value: 3000, day: '2026-09-02' }, NOW).ok).toBe(true);
   });
 
@@ -458,26 +425,20 @@ describe('Lp(a) unit (US-05 AC2, US-25 AC20)', () => {
     const file = withLpa('en-NZ', 'Pacific/Auckland');
     const chosen = applyEdit(file, { kind: 'lpaUnit', unit: 'mg/L' }, LATER);
     if (!chosen.ok) throw new Error(chosen.message);
-    // The web's own write (roadmap-store.ts setLpaUnit).
     expect(chosen.file).toEqual(stampProfile(file, { lpaUnit: 'mg/L' }, LATER));
     expect(chosen.file.profile.fieldStamps?.lpaUnit).toBeDefined();
-    // The stored unit again writes nothing; a unit outside the three is refused.
     expect(applyEdit(chosen.file, { kind: 'lpaUnit', unit: 'mg/L' }, LATER)).toEqual({ ok: true, file: chosen.file });
     expect(applyEdit(file, { kind: 'lpaUnit', unit: 'g/L' as never }, LATER)).toMatchObject({ ok: false, reason: 'invalid-value' });
-    // The web, from the same copy, changes the units meanwhile: both choices survive the merge.
     const web = stampProfile(file, { unitSystem: 'conventional' }, LATER);
     const merged = mergeFiles(chosen.file, web, { deviceId: 'phone', now: LATER });
     expect(merged.profile).toMatchObject({ lpaUnit: 'mg/L', unitSystem: 'conventional' });
     expect(mergeFiles(web, chosen.file, { deviceId: 'web', now: LATER }).profile).toMatchObject({ lpaUnit: 'mg/L', unitSystem: 'conventional' });
-    // The web's later choice wins over the phone's (per-field last write).
     const webLater = stampProfile(chosen.file, { lpaUnit: 'mg/dL' }, '2026-10-21T10:00:00.000Z');
     expect(mergeFiles(chosen.file, webLater, { deviceId: 'phone', now: LATER }).profile.lpaUnit).toBe('mg/dL');
   });
 
 });
 
-// US-60: "Do you drink alcohol?", asked from the reduce-alcohol card and in About you.
-// The phone writes the answer to profile.alcohol; the engine alone drops the card.
 describe('alcohol (US-60)', () => {
   const base = () => edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'male', birthYear: 1970, height: 175 });
   const answer = (file: RoadmapFile, alcohol: 'none' | 'drinks' | null, at = LATER) => {
@@ -506,10 +467,8 @@ describe('alcohol (US-60)', () => {
     const reread = readRecord(JSON.stringify(cleared), LATER, 'phone');
     expect(reread.profile.alcohol).toBeNull();
     expect(myData(reread).profile.alcohol).toBeNull();
-    // The clear is newer than the answer on the other copy, in either order.
     expect(mergeFiles(none, cleared, { deviceId: 'web', now: LATER }).profile.alcohol ?? null).toBeNull();
     expect(mergeFiles(cleared, none, { deviceId: 'phone', now: LATER }).profile.alcohol ?? null).toBeNull();
-    // And an answer given after the clear wins over it.
     const again = answer(cleared, 'drinks', '2026-10-21T11:00:00.000Z');
     expect(mergeFiles(cleared, again, { deviceId: 'web', now: LATER }).profile.alcohol).toBe('drinks');
   });
@@ -532,7 +491,6 @@ describe('alcohol (US-60)', () => {
   });
 });
 
-// US-66: every blood test is a core lab row; the phone's view models and metric ids stay (AC12).
 describe('one blood-test table (US-66)', () => {
   const base = () => newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
 
@@ -561,16 +519,13 @@ describe('one blood-test table (US-66)', () => {
     const core = file.labValues[0];
     const odd = { ...file, labValues: [
       ...file.labValues,
-      // A hand edit: a core row in another unit counts nowhere.
       { ...core, id: 'wrong-unit', value: 120, unit: 'mg/dL', recordedAt: '2026-10-01' },
-      // Not flagged core: an extra lab row, never the LDL row's value.
       { ...core, id: 'plain', value: 2.2, recordedAt: '2026-10-02', core: undefined },
     ] } as RoadmapFile;
     expect(myData(odd, NOW).bloodTests.find((row) => row.metric === 'ldl')).toMatchObject({ latest: { id: core.id, value: '3.1' }, previous: null });
     expect(metricHistory(odd, 'ldl', NOW).rows.map((row) => row.id)).toEqual([core.id]);
   });
 
-  // AC14 on the phone's own file: Swift's loadPhone writes `movedRecord` once, as it opens.
   describe('AC14: the phone\'s file is written once in the new shape, as it opens', () => {
     const moved = (text: string) => (JSON.parse(screenJson(text, NOW, 'phone', '{}')) as { movedRecord?: string }).movedRecord;
     const oldShape = () => JSON.stringify({ ...base(), measurements: [
@@ -606,7 +561,7 @@ describe('one blood-test table (US-66)', () => {
     it('a write the phone refused is asked for again: the same old text gives it on the next open', () => {
       const text = oldShape();
       expect(moved(text)).toBeDefined();
-      expect(moved(text)).toBe(moved(text)); // read from the kept record, never a one-shot flag
+      expect(moved(text)).toBe(moved(text));
     });
   });
 });

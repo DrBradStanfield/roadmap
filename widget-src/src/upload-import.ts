@@ -1,14 +1,9 @@
-/**
- * The upload window's lazy chunk (UploadModal, its flow and the upload engine, upload-entry.ts; US-12 AC34).
- * The first attempt imports it by name, so the build emits it and the chunk shares the entry's modules. A
- * browser keeps a failed module load failed for that URL, so a later attempt asks for the same built file,
- * beside the entry, under `?retry=<attempt>` (`retryUrl`). The chunk imports the entry by its plain relative
- * name, so a retried chunk shares the one entry and its React. Its own module so tests can stand in for the network.
- */
+// Keep the first import literal so the build emits the chunk. Browsers can cache failures.
+// Change only the chunk URL on retry so it shares the same entry and React.
 import { retryUrl } from './lib/retrying-import';
 
-/** The built chunk's file on the storefront (chunkFileNames in vite.config.shopify-prod.ts); the Pages build
- *  writes its hashed name here (lazyChunkNames in vite.shared.ts). */
+// Must match chunkFileNames in vite.config.shopify-prod.ts.
+// lazyChunkNames in vite.shared.ts rewrites this to the hashed name for Pages.
 const UPLOAD_CHUNK = 'health-plan-v2-UploadModal.js';
 
 export type UploadCode = typeof import('./components/UploadModal');

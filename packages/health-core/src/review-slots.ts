@@ -1,33 +1,21 @@
-/**
- * Which upload reading takes a (test, day) slot, and when two readings are the
- * same result: the review's one precedence rule (US-12 AC12, AC14; US-13 AC3),
- * for the import review's groups (`import-review.ts`); the web's old matrix
- * (`review-matrix.ts` `place`) shared it until the list replaced it. Pure.
- */
 import { sameLabQuantity, sameValue, type LabQuantity } from './record-edits';
 import type { Comparator } from './lab-limits';
 
-/** One reading as a slot compares it: a core or vital value by its stored (SI)
- *  number, a lab by its quantity as printed or held. Both keep any comparator. */
 export type Quantity = { valueSI: number; comparator?: Comparator } | { lab: LabQuantity };
 
-/** The same result: a core value by stored number and comparator (its rounded
- *  display can hide a real difference, US-13 AC3), a lab by `sameLabQuantity`
- *  (each side converted by its own name, US-35 AC6). A limit and an exact
- *  value of one number are two results (US-12 AC20). */
+// Rounded display can hide a real difference. A limit and an exact value of one number are two results.
 export function sameReading(a: Quantity, b: Quantity): boolean {
   if ('valueSI' in a && 'valueSI' in b) return sameValue(a.valueSI, b.valueSI) && a.comparator === b.comparator;
   return 'lab' in a && 'lab' in b && sameLabQuantity(a.lab, b.lab);
 }
 
-/** A reading's rank in its slot: a report's own reading (no day of its own)
- *  first, then a dated previous column's, then an undated one's (US-12 AC12, AC14). */
+// Rank 0 is the report's own reading, 1 a dated previous column, 2 an undated one.
 export function readingRank(recordedAt: string | undefined, undated: string): 0 | 1 | 2 {
   return !recordedAt ? 0 : recordedAt === undated ? 2 : 1;
 }
 
 export interface SlotReading {
-  /** The (test, day) slot, as the write keys it (`slotOfRow`). */
+  // The (test, day) slot as the write keys it.
   slot: string;
   rank: 0 | 1 | 2;
   quantity: Quantity;
@@ -37,24 +25,12 @@ export interface SlotReading {
   sent: boolean;
 }
 
-/**
- * - saved: equal to the record's row in that slot.
- * - free: takes an empty slot.
- * - conflict: takes a slot the record holds a different value in.
- * - duplicate: the slot is taken by an equal reading of this upload.
- * - hidden: the slot is taken by a different reading of this upload.
- */
+// Saved matches the record, free is empty, conflict differs from the record.
+// Duplicate matches the upload winner. Hidden differs or involves an edit.
 export type SlotPlace = 'saved' | 'free' | 'conflict' | 'duplicate' | 'hidden';
 
-/**
- * Where each reading lands, in the input's order. Sent readings claim slots by
- * rank, then input order; a winner that only matched the record does not block
- * a differing reading of its own rank, which becomes the conflict (US-13 AC3).
- * An unsent reading is judged against the record alone and claims nothing:
- * unticking a winner frees its slot, and an unticked reading stays shown as
- * what ticking it would do to the record. `held` is the record's reading in a
- * slot, if any.
- */
+// Input order breaks rank ties. A match with the record must not block
+// a differing reading of the same rank.
 export function placeReadings(readings: readonly SlotReading[], held: (slot: string) => Quantity | undefined): SlotPlacement[] {
   const claims = new Map<string, { rank: number; index: number; heldEqual: boolean }>();
   const places: SlotPlacement[] = new Array(readings.length);
@@ -74,6 +50,5 @@ export function placeReadings(readings: readonly SlotReading[], held: (slot: str
   return places;
 }
 
-/** Where one reading lands; `winner`: the input index of the reading that took
- *  the slot from a duplicate or hidden one. */
+// winner is the input index of the reading that took the slot.
 export interface SlotPlacement { place: SlotPlace; winner?: number }

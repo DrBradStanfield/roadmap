@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/react';
-import { CAUSE_CLASS_TAGS, ERROR_CLASS_TAGS, EXPECTED_NETWORK_ERRORS, HTTP_STATUS_TAGS } from './error-diagnostics';
+import { BRANCH_TAGS, CAUSE_CLASS_TAGS, ERROR_CLASS_TAGS, EXPECTED_NETWORK_ERRORS, HTTP_STATUS_TAGS, OP_TAGS } from './error-diagnostics';
 import { scrubSensitiveData, scrubBreadcrumbData, scrubUrl, scrubEventText, dropLongStrings } from '@roadmap/health-core/sentry-scrub';
 import { scrubSpanData } from '@roadmap/health-core/sentry-scrub-server';
 import { isSelfReportBreadcrumb, selfReportIntegration, selfReportTransport } from '../../../instrument-self-report.mjs';
@@ -12,14 +12,10 @@ let initialized = false;
 
 type PathElement = { tagName?: unknown; id?: unknown; className?: unknown; parentNode?: unknown };
 
-/** Classes that say what an element shows: a result's status (the grids'
- *  and the phone rows' and value pages', US-62 AC8), a suggestion's
- *  priority, a document's type, a lab group, My health's status words, urgent
- *  banner and urgent nav dot (US-09 AC7d), and a single-topic widget's
- *  result status (US-74, review P1). */
-const VALUE_CLASS = /^(hr-widget-status|bt-status-|md-status-|mh-status-|mh-banner|mh-nav-dot|status-|suggestion-(info|attention|urgent)|review-doc-type--|health-record-type--|alr-group-icon--)/;
+// These classes can reveal results, priorities, document types or which controls the record shows.
+const VALUE_CLASS = /^(supplement-product-confirm|hr-widget-status|bt-status-|md-status-|mh-status-|mh-banner|mh-nav-dot|status-|suggestion-(info|attention|urgent)|review-doc-type--|health-record-type--|alr-group-icon--)/;
 
-/** The SDK's element path (up to five levels, outermost first) with tag, #id and .classes only. */
+// The SDK's element path runs outermost first, up to five levels.
 function elementPath(target: unknown): string | undefined {
   const parts: string[] = [];
   for (let el = target as PathElement | null; el && typeof el.tagName === 'string' && parts.length < 5;
@@ -32,35 +28,27 @@ function elementPath(target: unknown): string | undefined {
   return parts.length ? parts.reverse().join(' > ') : undefined;
 }
 
-/** Scrub UI, navigation, fetch/xhr and console breadcrumbs of PII/PHI. */
 export function scrubBreadcrumb(breadcrumb: Sentry.Breadcrumb, hint?: Sentry.BreadcrumbHint): Sentry.Breadcrumb | null {
-  // A scrub that throws sends nothing: the SDK's own report is rebuilt at the
-  // transport, and its breadcrumb is dropped (US-09 AC7i).
+  // Drop the SDK's own report breadcrumb. Self-reports are rebuilt at the transport.
   if (isSelfReportBreadcrumb(hint)) return null;
-  // The SDK names a clicked or typed-in element by its aria-label, type, name,
-  // title and alt, and a label can quote values that scrubText misses (the
-  // review's Replace label did, "… zinc value 0.4 … with 0.7 …", until US-13 AC10). Keep tag, id and classes only
-  // (US-09 AC7d), minus the classes that encode a value. Without the element,
-  // cut at the first attribute: the SDK does not escape values, so no pattern
-  // can tell where one ends. `data` goes whole: it held DOM refs and a
-  // component name, nothing we read.
+  // Labels can quote values scrubText misses. The SDK does not escape attribute values,
+  // so without the element, cut at the first attribute.
   if (breadcrumb.category === 'ui.click' || breadcrumb.category === 'ui.input') {
     const event = hint?.event as { target?: unknown } | undefined;
+    // Even a structural breadcrumb could identify a guide by its section styling.
+    const target = event?.target ?? event;
+    if (typeof Element !== 'undefined' && target instanceof Element && target.closest('.hr-library')) return null;
+    if (breadcrumb.message?.includes('.hr-library')) return null;
     breadcrumb.message = elementPath(event?.target ?? event) ?? breadcrumb.message?.split('[')[0].trimEnd()
       .split(' > ').map(part => part.split('.').filter((c, i) => !i || !VALUE_CLASS.test(c)).join('.')).join(' > ');
     delete breadcrumb.data;
   }
-  // Scrub fetch/xhr breadcrumbs (request bodies contain health data)
   if ((breadcrumb.category === 'fetch' || breadcrumb.category === 'xhr') && breadcrumb.data) {
-    // Bodies go, and the URL keeps its origin only — arbitrary WebDAV/GitHub
-    // paths and Drive lookup queries name clinical documents.
+    // Bodies can contain health data. WebDAV and GitHub paths and Drive queries
+    // can name clinical documents.
     breadcrumb.data = scrubBreadcrumbData(breadcrumb.data as Record<string, unknown>);
   }
-  // Scrub navigation breadcrumbs. The SDK records one on every
-  // history.replaceState, and the OAuth return calls replaceState with the
-  // provider's `?code=…&state=…` still on the address, so `from`/`to` carry a
-  // live authorization code. scrubUrl drops the query whole and scrubs the path.
-  // Data of any other shape is left for the text pass (US-09 AC75).
+  // On OAuth return, replaceState can leave a live authorization code in `from` or `to`.
   if (breadcrumb.category === 'navigation' && typeof breadcrumb.data === 'object' && breadcrumb.data !== null
     && !Array.isArray(breadcrumb.data)) {
     const data: Record<string, unknown> = { ...breadcrumb.data };
@@ -69,33 +57,27 @@ export function scrubBreadcrumb(breadcrumb: Sentry.Breadcrumb, hint?: Sentry.Bre
     }
     breadcrumb.data = data;
   }
-  // Scrub console breadcrumbs (may contain emails, health data in log output)
   if (breadcrumb.category === 'console') {
     if (breadcrumb.message) breadcrumb.message = '[Filtered]';
-    // Console argument arrays bypass field-name redaction and may quote files
-    // or results. Keep the occurrence/level, never the argument values.
+    // Console arguments bypass field-name redaction and may quote files or results.
+    // Never keep argument values.
     delete breadcrumb.data;
   }
   return breadcrumb;
 }
 
-/** Scrub PII/PHI from Sentry events before they leave the browser. */
 export function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent | null {
-  // Record errors can quote clinical filenames in messages, causes and fetch
-  // breadcrumbs. These captures carry only closed operation/provider tags.
-  // `erase`: a throwing "Delete all my data" write (US-16 AC2f), the same record errors.
-  // `page-hide`: a save stage that throws as the page hides (US-10 AC14).
+  // Record errors can quote clinical filenames in messages, causes and fetch breadcrumbs.
   const strictArea = ['cloud-sync', 'cloud-connect', 'upload-save', 'erase', 'page-hide'].includes(String(event.tags?.area));
-  // `upload_review`: the review's error boundary (US-13 AC9). Its breadcrumbs
-  // can quote what the review showed (its Replace label named the values until US-13 AC10).
+  // Review breadcrumbs can quote the values shown.
   const strictFeature = ['upload', 'upload_review'].find(feature => feature === event.tags?.feature);
   if (strictArea || strictFeature) {
     const { area, op, backend, branch, uploadErrorCode, cause, errorClass, httpStatus, causeClass } = event.tags!;
     event.tags = {
       ...(strictArea ? { area } : { feature: strictFeature }),
-      ...(['write-document', 'write-document-busy', 'read-document', 'persist', 'log-off', 'copy-down', 'migrate-up', 'load', 'delete-all', 'mirror-write'].includes(String(op)) ? { op } : {}),
+      ...((OP_TAGS as readonly string[]).includes(String(op)) ? { op } : {}),
       ...(['google-drive', 'dropbox', 'github', 'self-host', 'local', 'file', 'memory'].includes(String(backend)) ? { backend } : {}),
-      ...(['measurements', 'documents', 'labValues'].includes(String(branch)) ? { branch } : {}),
+      ...((BRANCH_TAGS as readonly string[]).includes(String(branch)) ? { branch } : {}),
       ...(['rate_limit', 'busy', 'no_files', 'server_error', 'network', 'unknown'].includes(String(uploadErrorCode)) ? { uploadErrorCode } : {}),
       ...(['QuotaExceededError', 'SecurityError', 'TypeError', 'ReferenceError', 'other'].includes(String(cause)) ? { cause } : {}),
       ...(ERROR_CLASS_TAGS.includes(String(errorClass)) ? { errorClass } : {}),
@@ -113,12 +95,7 @@ export function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent | null {
     delete event.contexts;
     delete event.fingerprint;
   }
-  // Drop the SDK's own internal log object when it gets re-captured: after our
-  // processors drop a third-party error (e.g. the Horizon theme's
-  // "@shopify/events" TypeError), the SDK's "An event processor returned
-  // `null`, will not send event." message can escape as a rejected plain
-  // object and come back as "Object captured as exception with keys: message".
-  // Pure self-noise (Sentry 7620498452, 7645126135).
+  // The SDK can recapture its own dropped-event message as a rejected plain object.
   const serializedMessage = (event.extra?.__serialized__ as { message?: unknown } | undefined)?.message;
   if (typeof serializedMessage === 'string' && serializedMessage.startsWith('An event processor returned')) {
     return null;
@@ -127,25 +104,20 @@ export function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent | null {
   if (event.extra) {
     event.extra = scrubSensitiveData(event.extra) as Record<string, unknown>;
   }
-  // The trace's data gets the server's span-data rule, URLs through scrubUrl (US-09 AC75).
   const trace = event.contexts?.trace;
   if (trace?.data) trace.data = scrubSpanData(trace.data, scrubUrl);
   if (event.contexts) {
     event.contexts = scrubSensitiveData(event.contexts) as Record<string, Record<string, unknown>>;
   }
-  // Drop unhandled rejections of non-Error objects — always third-party noise.
   // allowUrls can't filter these because plain-object rejections have no stack trace.
-  // Our code wraps all promises in apiCall() which catches errors properly.
   if (event.exception?.values?.some(v =>
     v.mechanism?.type?.endsWith('onunhandledrejection') && !v.stacktrace?.frames?.length
   )) {
     return null;
   }
 
-  // Drop errors thrown inside third-party Shopify apps that monkey-patch window.fetch
-  // (UpCart, Appstle Subscriptions). Firefox 150 throws a spurious
-  // "url with embedded credentials" TypeError from their wrappers on plain relative URLs.
-  // Our api.ts already catches the resulting fetch failures.
+  // Shopify apps wrap window.fetch. Firefox can report embedded credentials
+  // for plain relative URLs in those wrappers.
   if (event.exception?.values?.some(v =>
     v.stacktrace?.frames?.some(f =>
       typeof f.filename === 'string' &&
@@ -156,38 +128,31 @@ export function scrubEvent(event: Sentry.ErrorEvent): Sentry.ErrorEvent | null {
   }
 
   if (event.request) {
-    // Request body always contains health data in this app — remove entirely
+    // Request bodies can contain health data.
     delete event.request.data;
     if (event.request.url) {
       event.request.url = scrubUrl(event.request.url);
     }
-    // The query goes whole — see scrubUrl.
     delete event.request.query_string;
     delete event.request.cookies;
     if (event.request.headers) {
       delete event.request.headers.cookie;
     }
   }
-  // Scrub breadcrumbs embedded in the event
   if (event.breadcrumbs) {
     event.breadcrumbs = event.breadcrumbs
       .map(b => scrubBreadcrumb({ ...b }))
       .filter((b): b is Sentry.Breadcrumb => b !== null);
   }
-  // Free text is what the key scrub cannot see — a health value written into a
-  // sentence survives in an exception message or an `extra` string. Same rules
-  // as the server (one shared implementation). Stack frames stay intact.
+  // Field-name redaction misses health values in exception messages and `extra` strings.
   scrubEventText(event);
-  // A long string is a paste of something (a body, a prompt, a record) that no
-  // rule reads reliably — keep none of it. Same last step as the server.
+  // No rule reliably scrubs a long pasted body, prompt or record. Keep none of it.
   if (event.extra) event.extra = dropLongStrings(event.extra) as Record<string, unknown>;
   return event;
 }
 
-/** A throw here must never reach the SDK's own error report: the hook returns
- *  null, so nothing is sent, and one fixed line names the error type, never its
- *  message or stack (US-09 AC7i). Naming and logging are guarded too, so the
- *  null always comes back. Exported for the end-to-end test. */
+// A throw must never reach the SDK's own error report. Always return null on failure.
+// Log only the error type, never its message or stack.
 export function failClosed<A extends unknown[], R>(hook: (...args: A) => R | null): (...args: A) => R | null {
   return (...args) => {
     try {
@@ -197,16 +162,15 @@ export function failClosed<A extends unknown[], R>(hook: (...args: A) => R | nul
       try {
         const n = err instanceof Error ? err.name : typeof err;
         if (typeof n === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(n)) name = n;
-      } catch { /* keep 'unknown' */ }
+      } catch {  }
       try {
         console.error('Sentry scrub failed (' + name + '); event dropped');
-      } catch { /* the null still comes back */ }
+      } catch {  }
       return null;
     }
   };
 }
 
-/** A local dev host (US-20 AC5): localhost, its subdomains, and both loopback addresses. */
 export function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1' || hostname === '[::1]';
 }
@@ -219,54 +183,38 @@ export function initSentry() {
   Sentry.init({
     dsn: SENTRY_DSN,
     release: typeof __SENTRY_RELEASE__ !== 'undefined' ? __SENTRY_RELEASE__ : undefined,
-    // A release switches Sentry sessions on (the default browserSessionIntegration
-    // sends one per page load and route change). US-49 AC4 allows errors only.
+    // A release enables sessions by default. Send errors only.
     integrations: (defaults) => [selfReportIntegration, ...defaults.filter((i) => i.name !== 'BrowserSession')],
     transport: selfReportTransport(Sentry.makeFetchTransport),
     environment: local
       ? 'development'
       : window.location.hostname === 'drbradstanfield.github.io'
-        ? 'standalone' // the GitHub Pages front door — separable from the website in Sentry
+        ? 'standalone' 
         : 'production',
-    // Don't send in development
     enabled: !local,
-    // Limit serialization depth for Sentry event payloads
     normalizeDepth: 5,
     ignoreErrors: [
       ...EXPECTED_NETWORK_ERRORS,
-      // iOS WebKit DOMException SYNTAX_ERR (code 12) — browser-level DOM noise
-      // observed on iPad/Chrome Mobile iOS. Not caused by our code.
+      // iOS WebKit DOMException SYNTAX_ERR (code 12).
       /The string did not match the expected pattern/,
-      // DuckDuckGo Privacy Browser injects feature registry code into pages;
-      // these errors are from their content scripts, not our code.
+      // DuckDuckGo Privacy Browser injects feature registry code into pages.
       /feature named `.+` was not found/,
-      // Judge.me review widget errors — third-party script, but attributed to our
-      // bundle because Sentry's setTimeout instrumentation wraps their callbacks.
+      // Sentry wraps Judge.me callbacks in setTimeout and attributes their errors to our bundle.
       /jdgm\./,
-      // Facebook/Instagram in-app browser's native Java bridge failures.
-      // Only occurs in Android WebViews — our app never uses Java bridges.
+      // Facebook and Instagram Android WebViews can fail in the native Java bridge.
       /Java bridge method invocation error/,
-      // Raty star rating plugin (third-party, e.g. Judge.me) — attributed to our
-      // bundle because Sentry's setTimeout instrumentation wraps their callbacks.
+      // Sentry also attributes Raty callbacks to our bundle.
       /\.raty\b/,
-      // Shopify Horizon theme ships native ES modules with bare "@theme/*" import
-      // specifiers (an import-map feature). Old iOS Safari / in-app browsers lack
-      // import-map support and throw this TypeError. The stack is all [native code]
-      // (no URL), so allowUrls can't filter it — match on the message. We never ship
-      // "@theme/" specifiers, so this can't swallow a real error from our bundles.
+      // Old Safari lacks import maps for Shopify Horizon's bare @theme imports.
+      // Native stacks have no URL for allowUrls to filter.
       /Module specifier, .*@theme\/.* does not start with/,
-      // Same Horizon theme on old WebKit: the engine can't parse the theme's modern
-      // "#private" class fields/methods, so module parsing fails with this SyntaxError
-      // (also "[native code]", no URL). Both variants ("Cannot parse class method with
-      // private name." / "Expected a ';' following a class field.") share this prefix.
-      // Our bundles are transpiled (no "#private" fields), so this is theme-only noise.
+      // Old WebKit cannot parse Horizon's private class fields or methods.
       /Unexpected private name #/,
     ],
     allowUrls: [
-      // Current extension entry points and lazy chunks. Match the CDN origin
-      // and complete filename so unrelated scripts and lookalike URLs stay out.
+      // Match the CDN origin and complete filename to exclude lookalike URLs.
       /^https:\/\/cdn\.shopify\.com\/extensions\/[^?#]+\/assets\/(?:health-plan-v2(?:-[\w-]+)?|health-site-chat(?:-[\w-]+)?|health-widgets)\.js(?:[?#].*)?$/,
-      // Pages emits its entry and lazy chunks, hashed, under assets/. Rehosted copies do not report to our project.
+      // Rehosted copies must not report to our project.
       /^https:\/\/drbradstanfield\.github\.io\/roadmap\/assets\/[^/?#]+\.js(?:[?#].*)?$/,
     ],
     beforeSend: failClosed(scrubEvent),

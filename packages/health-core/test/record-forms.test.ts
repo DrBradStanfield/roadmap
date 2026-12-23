@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { calculateHealthResults } from '../src/calculations';
+import { medicationsToInputs, rawDose } from '../src/mappings';
 import { myData } from '../src/record-rows';
 import { applyEdit, newRecord, readRecord } from '../../../ios/engine/my-data';
 import { metricHistory } from '../../../ios/engine/my-data-forms';
@@ -24,6 +26,17 @@ describe('forms (AC8)', () => {
     expect(myData(man60(), NOW).months.past.at(-1)).toBe('2026-10');
   });
 
+  // US-73 AC19: My health's Supplements topic lists what the person takes and the add control first, under "What you
+  // take", then the general cards under their own heading; the add reads "Add a supplement" until one is taken.
+  it('lays out the Supplements topic: what you take first, then the cards; the add words follow what is taken', () => {
+    const none = myData(man60(), NOW).supplements.layout;
+    expect(none).toEqual({ order: ['taking', 'cards'], taking: 'What you take', cards: 'About supplements', add: 'Add a supplement' });
+    const taking = edited(man60(), { kind: 'supplement', supplementKey: 'omega3', supplementName: 'Omega-3', doseValue: 1, doseUnit: 'g', status: 'active' });
+    expect(myData(taking, NOW).supplements.layout.add).toBe('Add another supplement');
+    const stopped = edited(taking, { kind: 'supplement', supplementKey: 'omega3', supplementName: 'Omega-3', doseValue: 1, doseUnit: 'g', status: 'stopped' });
+    expect(myData(stopped, NOW).supplements.layout.add, 'a stopped one is not taken').toBe('Add a supplement');
+  });
+
   it('the record screening footer names where schedules come from; the web form keeps its own (Brad 2026-12-10)', () => {
     expect(myData(man60(), NOW).screenings.find((s) => s.id === 'cancer-screening')?.intro)
       .toBe('Schedules follow published guidelines, named on each test. Discuss all screening decisions with your doctor.');
@@ -45,13 +58,26 @@ describe('forms (AC8)', () => {
     }
   });
 
-  it('a metformin row already in the record is not drawn, and saving another medicine leaves it byte-identical (Brad 2026-12-09)', () => {
+  it('US-06 AC38: a recorded Metformin row is editable and saving another medicine preserves it', () => {
     const held = upsertMedication(man60(), { medicationKey: 'metformin', drugName: 'ir_500', doseValue: null, doseUnit: null }, NOW).file;
     const data = myData(held, NOW);
-    expect(JSON.stringify([data.medications, data.medicines])).not.toMatch(/metformin/i);
+    expect(data.medicines.at(-1)).toMatchObject({ key: 'metformin', summary: 'IR 500mg/day' });
+    expect(JSON.stringify(data.medications)).not.toMatch(/metformin/i);
     const before = JSON.stringify(held.medications.find((m) => m.medicationKey === 'metformin'));
-    const after = edited(held, { kind: 'medicine', key: 'glp1', status: 'taking', drug: 'tirzepatide', dose: 5 });
-    expect(JSON.stringify(after.medications.find((m) => m.medicationKey === 'metformin'))).toBe(before);
+    const after = edited(held,
+      { kind: 'medicine', key: 'glp1', status: 'taking', drug: 'tirzepatide', dose: 15 },
+      { kind: 'medicine', key: 'sglt2i', status: 'notTolerated', drug: null, dose: null });
+    const saved = readRecord(JSON.stringify(after), LATER, 'phone');
+    expect(JSON.stringify(saved.medications.find((m) => m.medicationKey === 'metformin'))).toBe(before);
+    expect(medicationsToInputs(saved.medications, rawDose).metformin).toBe('ir_500');
+    expect(metricHistory(saved, 'hba1c', LATER).markers).toEqual(metricHistory(after, 'hba1c', NOW).markers);
+    const markers = metricHistory(held, 'hba1c', NOW).markers;
+    expect(markers).toHaveLength(1);
+    expect(metricHistory(saved, 'hba1c', LATER).markers).toEqual(expect.arrayContaining(markers));
+    const cards = (rows: RoadmapFile['medications']) => calculateHealthResults(
+      { heightCm: 180, weightKg: 110, sex: 'male', birthYear: 1966 }, 'si', medicationsToInputs(rows, rawDose),
+    ).suggestions;
+    expect(cards(saved.medications)).toEqual(cards(saved.medications.filter(m => m.medicationKey !== 'metformin')));
     expect(() => edited(held, { kind: 'medicationField', field: 'metformin', value: 'none' })).toThrow();
   });
 

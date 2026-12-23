@@ -4,6 +4,7 @@
  * DocumentLightbox runs these functions (its own tests, widget-src/src/components/DocumentLightbox.test.tsx), and the
  * iPhone's DocumentPage replays the original rows (ios/HealthRoadmapTests/DocumentOriginalTableTests.swift).
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,7 +26,7 @@ describe('US-14 AC9: the document original and delete table', () => {
 
   it('matches the hash the Swift replay was checked against', () => {
     const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/document-original-cases.json'))).digest('hex');
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/DocumentOriginalTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/DocumentOriginalTableTests.swift'));
     expect(/static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1], 'the table changed: check the Swift port, then update tableSHA256').toBe(hash);
   });
 

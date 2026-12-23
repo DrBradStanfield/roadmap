@@ -1,105 +1,64 @@
-/**
- * The one screening-rules table (audit A2-1). The rules lived in five copies; each
- * PR moves one copy onto this table, with screening-rules.golden.test.ts proving
- * nothing changed. F, S and R read it (steps 3 to 5), M too (step 6), and Q's ScreeningQuestions
- * and BoneDensity through screeningForm (step 7).
- *   S  plan cards     suggestions.ts (cancer screening and DEXA)
- *   F  form data      input-form.ts screeningForm, screeningWrites
- *   Q  web JSX        ScreeningQuestions.tsx, BoneDensity.tsx
- *   R  reminders      reminder-schedule.ts screeningSchedule
- *   M  upload gate    types.ts SCREENING_MIN_AGE, isScreeningEligible
- *
- * Rows are pure, JSON-serializable data: no functions. What a row names but cannot
- * hold as data lives once in SCREENING_REFS below: a gate that is not an age or a
- * sex (`extraGates`), and age-dependent prose (notes, start cards), which a row names with a `ref`.
- * Rules that are logic, not data, stay as named branches in code: the lung
- * follow-up past 80 or below 20 pack-years, the raised-PSA card and its "up to
- * date" suppression, the DEXA result branches, and the endometrial bleeding card.
- *
- * Ages: [min, max?], inclusive; a sexed rule gives one range per sex.
- *   cardAges   S and R: when the plan card and the reminder apply.
- *   askAges    F and Q: when the questions are asked.
- *   groupAges  F and Q: when the group shows at all (outside askAges, a note only).
- *   uploadMinAge  M: the permissive "save this screening" gate (with uploadSex).
- *
- * "Data present, so ask" (lungGroupShown and lungScreeningAsked show a lung
- * question past 80 or below 20 pack-years once it has an answer) stays lung's own
- * named branch in input-form.ts: as one rule for every row it would open colorectal
- * past 75, which the golden forbids.
- *
- * The three-file check, by row (evidenceKey -> roadmap_text.html section):
- *   colorectal  screening-colorectal  #cancer-screening, "Colorectal Cancer"
- *   breast      screening-breast      #cancer-screening, "Breast Cancer"
- *   cervical    screening-cervical    #cancer-screening, "Cervical Cancer"
- *   lung        screening-lung        #cancer-screening, "Lung Cancer"
- *   prostate    screening-prostate    #cancer-screening, "Prostate Cancer"
- *   endometrial screening-endometrial #cancer-screening, "Endometrial Cancer"
- *   dexa        screening-dexa        #other-health-screening, "Osteoporosis Screening"
- *
- * Imports: health-core only, and types only, since types.ts and reminder-schedule.ts
- * read their views from here. Server code that reads this later deep-imports it
- * (../../packages/health-core/src/screening-rules), never @roadmap/health-core.
- */
+// Use type-only imports. types.ts and reminder-schedule.ts read from here.
+// Server code must deep-import screening-rules, never @roadmap/health-core.
 import type { ReminderCategory } from './reminders';
 import type { ScreeningInputs } from './types';
 
-/** Lung screening's smoking history, ACS 2023: 20 pack-years or more. The plan, the
- *  reminders and both forms read it, so they cannot disagree again (#285). */
+// The ACS 2023 smoking history threshold is 20 pack-years or more.
 export const LUNG_PACK_YEARS = 20;
 
 export type ScreeningId = 'colorectal' | 'breast' | 'cervical' | 'lung' | 'prostate' | 'endometrial' | 'dexa';
+// Both ages are inclusive.
 export type AgeRange = readonly [min: number, max?: number];
 export type Ages = AgeRange | { readonly female: AgeRange; readonly male: AgeRange };
 
-/** A follow-up's name and what the abnormal result means, as the follow-up card says them; `opening` replaces the card's first sentence. */
+// `opening` replaces the card's first sentence.
 export interface Followup { readonly name: string; readonly abnormalMeans: string; readonly opening?: string }
 
 interface Option { readonly value: string; readonly label: string }
-/** A choice option (a method). `months` is its screening interval. */
+// `months` is the screening interval.
 interface Method extends Option {
   readonly months?: number;
-  /** The reminder's label when this method is chosen, if not the row's default. */
   readonly reminderLabel?: string;
   readonly postMonths?: never;
   readonly followup?: never;
 }
-/** A method that carries its follow-up: `postMonths` applies after an abnormal result whose
- *  follow-up is completed (breast: 12 or 24, so it lives on the method). */
+// `postMonths` applies after follow-up of an abnormal result is completed.
 type MethodWithFollowup = Omit<Method, 'postMonths' | 'followup'> & { readonly postMonths: number; readonly followup: Followup };
-/** A result option. `followup` true opens the follow-up questions and card. */
+// `followup` opens the follow-up questions and card.
 interface Result extends Option { readonly followup?: true; readonly postMonths?: never }
-/** A result of a rule whose follow-up is keyed by result: a result-based interval (`months`, keyed
- *  `${id}_${value}` in SCREENING_INTERVALS), or the result that opens the follow-up and carries it. */
 type KeyedResult =
   | (Result & { readonly months?: number })
   | (Option & { readonly followup: Followup; readonly postMonths: number; readonly months?: never });
 
-/** Card text, verbatim. `{due}` is the next-due month ("Mar 2027"); `{packYears}` the answer. */
+// `{due}` is the next-due month ("Mar 2027").
 export interface CardText { readonly title: string; readonly description: string }
 
 export type GateName = 'lungSmoker' | 'lungPackYears';
 export type NoteRef = 'breastByAge' | 'prostateByAge';
 export type Note = { readonly below?: number; readonly above?: number; readonly text: string } | { readonly ref: NoteRef };
 
+// Rows must be JSON-serializable. No functions.
 interface RuleBase {
   readonly id: ScreeningId;
   readonly section: 'cancer-screening' | 'bone-density';
   readonly title: string;
   readonly sex?: 'female' | 'male';
+  // Card ages also apply to reminders.
   readonly cardAges: Ages;
   readonly askAges: Ages;
+  // Outside askAges, the group shows only a note.
   readonly groupAges: Ages;
   readonly uploadMinAge?: number;
   readonly uploadSex?: 'female' | 'male';
   readonly extraGates?: readonly GateName[];
   readonly notStarted: string;
-  /** Answers asked beside the choice, in SCREENING_KEYS order: before it, or after it (before the date). */
+  // In SCREENING_KEYS order, `afterChoice` comes before the date.
   readonly otherKeys?: { readonly before?: readonly string[]; readonly afterChoice?: readonly string[] };
   readonly dateKey?: string;
-  /** Lung keeps its follow-up past the upper age (US-07 AC1g); the pack-years gate is waived too, in code. */
+  // Lung follow-up also waives the pack-years gate.
   readonly followupIgnoresUpperAge: boolean;
-  /** The repeat interval the follow-up's report gave, asked once the follow-up is completed: whole years, 1 to
-   *  `maxYears`, the blank answer `notGiven` (colorectal, Change 2b, US-07 AC1j). Last in the result chain. */
+  // The repeat interval from the follow-up report, in whole years from 1 to `maxYears`.
+  // The blank answer is `notGiven`.
   readonly followupInterval?: { readonly key: string; readonly label: string; readonly notGiven: string; readonly maxYears: number };
   readonly reminder?: { readonly category: ReminderCategory; readonly label: string };
   readonly evidenceKey: string;
@@ -111,9 +70,6 @@ interface RuleBase {
   };
 }
 
-/** The post-follow-up interval and names have one home per rule, and the type says which:
- *  `followupBy: 'choice'` puts them on the methods, `'result'` (DEXA) on the result that opens
- *  the follow-up, keyed by every started method. A row cannot state both. */
 export type ScreeningRule = RuleBase & (
   | {
     readonly followupBy: 'choice';
@@ -290,18 +246,13 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
   },
 ];
 
-/** Breast: mammography moves from optional to recommended at 45 (the start card's priority and
- *  text, and the by-age note), and the note's annual or biennial interval starts at 55. */
 export const BREAST_RECOMMENDED_FROM = 45;
 export const BREAST_ANNUAL_OR_BIENNIAL_FROM = 55;
-/** Colorectal (Brad 2026-11-12): from 35 is Dr Brad's recommendation, the ACS starts at 45; his
- *  sequence is FIT every year until 55, then colonoscopy every 10 years. */
+// Dr Brad recommends yearly FIT from 35 until 55, then colonoscopy every 10 years.
+// The ACS starts at 45.
 export const COLORECTAL_GUIDELINE_FROM = 45;
 export const COLORECTAL_COLONOSCOPY_FROM = 55;
 
-/** Everything a row names but cannot hold as data, each in one place: the gates (`extraGates`)
- *  and the age-dependent prose (a note's or a card's `ref`). screening-rules.test.ts checks the
- *  gates; the golden pin guards the prose. */
 export const SCREENING_REFS: { readonly [K in GateName]: (s: ScreeningInputs) => boolean }
   & { readonly [K in NoteRef]: (age: number) => string }
   & { readonly breastStart: (age: number) => CardText & { readonly priority: 'attention' | 'info' } }
@@ -334,24 +285,21 @@ export const SCREENING_REFS: { readonly [K in GateName]: (s: ScreeningInputs) =>
         ? 'Colorectal screening is recommended. Dr Brad suggests a FIT test every year until 55, then a colonoscopy every 10 years. The American Cancer Society treats these and other tests as equal options. Discuss with your doctor.'
         : 'Colorectal screening is recommended. From 55, Dr Brad suggests a colonoscopy every 10 years. A FIT test every year is also a good option (American Cancer Society). Discuss with your doctor.',
   }),
-  /** DEXA (D5, US-07 AC22): women from 50 and men from 60 is Dr Brad's; guidelines start at 65 (USPSTF 2025) and 70 (BHOF 2022). */
+  // Dr Brad recommends DEXA for women from 50 and men from 60.
+  // Guidelines start at 65 for women (USPSTF 2025) and 70 for men (BHOF 2022).
   dexaStart: (age, sex) => ({ title: 'Consider a DEXA bone density scan', description: age < (sex === 'male' ? 70 : 65)
     ? 'Dr Brad recommends a DEXA scan for all women from 50 and all men from 60. This is earlier than official guidelines, which recommend it for women from 65 and men from 70, or earlier with risk factors such as a previous fracture, smoking or certain medicines. A DEXA scan measures bone density and can find osteoporosis before a fracture. Discuss with your doctor.'
     : sex === 'male' ? 'A DEXA scan measures bone density and can find osteoporosis before a fracture occurs. The Bone Health and Osteoporosis Foundation recommends it at your age. Discuss with your doctor.'
     : 'A DEXA scan measures bone density and can find osteoporosis before a fracture occurs. Guidelines recommend it at your age. Discuss with your doctor.' }),
-  /** The routine up-to-date and overdue cards (never the follow-up's): yearly FIT from 55 adds the colonoscopy line,
-   *  never after an abnormal result (Brad 2026-11-12). */
+  // Add the colonoscopy line only to routine FIT cards, never after an abnormal result.
   colorectalStatus: (card, age, method, result) => method === 'fit_annual' && age >= COLORECTAL_COLONOSCOPY_FROM
     && !opensFollowup(ruleOf('colorectal'), result)
     ? { ...card, description: `${card.description} From 55, Dr Brad suggests moving to a colonoscopy every 10 years. A yearly FIT test is also a good option (American Cancer Society). Discuss with your doctor.` }
     : card,
 };
 
-/** The row with this id. */
 export const ruleOf = (id: ScreeningId): ScreeningRule => SCREENING_RULES.find((r) => r.id === id)!;
 
-/** Whether `age` (and `sex`) fall in a row's ages. A sexed range needs a sex. `ignoreUpper`
- *  drops the upper age (lung's group past 80 while it holds an answer). */
 export function inAges(ages: Ages, age: number, sex: string | undefined, ignoreUpper = false): boolean {
   const range = 'female' in ages ? (sex === 'female' || sex === 'male' ? ages[sex] : undefined) : ages;
   if (!range) return false;
@@ -361,42 +309,32 @@ export function inAges(ages: Ages, age: number, sex: string | undefined, ignoreU
 
 type BirthYearMonth = { birthYear?: number; birthMonth?: number };
 
-/** The age every screening gate reads (US-23 AC6b, AC6c): the plan's cards and the reminders (cardAges),
- *  the questions (askAges, groupAges, through their callers) and the upload gate (uploadMinAge). Whole
- *  years at the UTC month, so one record at one instant gets one answer in every zone. A missing
- *  birth month is January. The age the plan shows (calculateAge) keeps the local month. With no
- *  birth year, `given`: a caller that passes the age itself (generateSuggestions with results only). */
+// All screening gates use whole years at the UTC month so every zone agrees.
+// A missing birth month is January. The displayed age uses the local month.
 export function screeningAge(born: BirthYearMonth, now: Date): number | undefined;
 export function screeningAge(born: BirthYearMonth, now: Date, given: number): number;
 export function screeningAge({ birthYear, birthMonth }: BirthYearMonth, now: Date, given?: number): number | undefined {
   return birthYear ? now.getUTCFullYear() - birthYear - (now.getUTCMonth() + 1 < (birthMonth ?? 1) ? 1 : 0) : given;
 }
 
-/** Whether a row's ages, with the row's own sex, take this person. */
 export const ruleTakes = (r: ScreeningRule, ages: Ages, age: number, sex: string | undefined): boolean =>
   (!r.sex || r.sex === sex) && inAges(ages, age, sex);
 
-/** A row's notes at this age: each fixed note below or above its age, and the by-age prose. */
 export const ruleNotes = (r: ScreeningRule, age: number): string[] => r.notes.flatMap((n) => {
   if ('ref' in n) return [SCREENING_REFS[n.ref](age)];
   return (n.below !== undefined && age < n.below) || (n.above !== undefined && age > n.above) ? [n.text] : [];
 });
 
-/** A row's result answer that opens its follow-up (abnormal; DEXA's osteoporosis). */
 export const followupTrigger = (r: ScreeningRule): string | undefined => r.result?.options.find((o) => o.followup)?.value;
 
-/** Whether this result opens the row's follow-up; never for a row with no result (prostate, endometrial). */
 export const opensFollowup = (r: ScreeningRule, result: string | undefined): boolean => {
   const t = followupTrigger(r);
   return !!t && result === t;
 };
 
-/** A row's result chain keys: the result, then the follow-up's status and date, then its repeat interval (Change 2b). */
 export const chainKeys = (r: ScreeningRule): string[] => (r.result
   ? [r.result.key, `${r.id}_followup_status`, `${r.id}_followup_date`, ...(r.followupInterval ? [r.followupInterval.key] : [])] : []);
 
-/** The repeat interval question, once the follow-up is completed (US-07 AC1j): its key, label and answers,
- *  "Not given" (blank) then 1 to maxYears years. None for another status or a row without one. */
 export function intervalQuestion(r: ScreeningRule, status: string): Array<{ key: string; label: string; options: Array<{ value: string; label: string }> }> {
   const q = r.followupInterval;
   if (!q || status !== 'completed') return [];
@@ -404,32 +342,20 @@ export function intervalQuestion(r: ScreeningRule, status: string): Array<{ key:
   return [{ key: q.key, label: q.label, options: [{ value: '', label: q.notGiven }, ...years] }];
 }
 
-/** The repeat interval an answer closes (US-07 AC1j): a follow-up status other than completed, completed written
- *  over another status (a time an older engine left), or a new method. `before` is the key's stored answer.
- *  The result and "Not yet started" close it with the chain. */
+// `before` is the stored answer. The result and "Not yet started" close the interval with the chain.
 export function intervalClosedBy(key: string, value: string, before = ''): string[] {
   const r = SCREENING_RULES.find((x) => x.choice.key === key || `${x.id}_followup_status` === key);
   if (!r?.followupInterval) return [];
   return (key === r.choice.key ? value !== before : value !== 'completed' || before !== 'completed') ? [r.followupInterval.key] : [];
 }
 
-// ---------------------------------------------------------------------------
-// Views: today's shared constants, derived from the table. F and S read screeningFollowupInfo, M
-// screeningMinAge (types.ts), R screeningScheduleLabels (reminder-schedule.ts). screening-rules.test.ts
-// proves each other view deep-equals the constant it will replace.
-// ---------------------------------------------------------------------------
 
 type Entry = readonly [key: string, months: number];
 const intervalsOf = (options: readonly (Option & { readonly months?: number })[], key = (v: string) => v): Entry[] =>
   options.flatMap((o) => (o.months === undefined ? [] : [[key(o.value), o.months] as const]));
 
-/** SCREENING_INTERVALS, keyed by the bare method value, in today's key order: each method's own
- *  interval in row order, then a value several rows share ('other': colorectal's and cervical's),
- *  then the result-keyed rows (DEXA: dexa_normal, dexa_osteopenia, then dexa_scan, the interval
- *  before a result). This ordering rule is fitted to today's data, not a principle: a new row or
- *  method can need a new rule, and the golden test's key-order check is what catches it.
- *  A shared value takes its first row's months and never throws: a throw at load
- *  blanks the tool. screening-rules.test.ts checks no two rows give one value different months. */
+// Shared method values must agree on months. The first row wins.
+// Never throw at load. It blanks the tool.
 export function screeningIntervals(rules: readonly ScreeningRule[] = SCREENING_RULES): Record<string, number> {
   const methods = rules.flatMap((r) => (r.followupBy === 'choice' ? r.choice.options : []));
   const shared = (v: string) => methods.filter((o) => o.value === v).length > 1;
@@ -444,26 +370,21 @@ export function screeningIntervals(rules: readonly ScreeningRule[] = SCREENING_R
   return out;
 }
 
-/** Each rule's follow-up, keyed `${id}_${method}`: from its methods, or from its result for every started method. */
 function followups(r: ScreeningRule): Array<readonly [string, { readonly postMonths: number; readonly followup: Followup }]> {
   if (r.followupBy === 'choice') return r.choice.options.flatMap((o) => (o.followup ? [[`${r.id}_${o.value}`, o] as const] : []));
   const started = r.choice.options.filter((o) => o.value !== r.notStarted);
   return r.result.options.flatMap((res) => (res.postMonths === undefined ? [] : started.map((m) => [`${r.id}_${m.value}`, res] as const)));
 }
 
-/** POST_FOLLOWUP_INTERVALS, keyed `${id}_${method}`, in row order. */
 export function postFollowupIntervals(rules: readonly ScreeningRule[] = SCREENING_RULES): Record<string, number> {
   return Object.fromEntries(rules.flatMap(followups).map(([key, f]) => [key, f.postMonths]));
 }
 
-/** A follow-up card's words: its name, what the result means, and an `opening` that replaces its first sentence. */
 export interface FollowupInfo { followupName: string; abnormalMeans: string; opening?: string }
-/** SCREENING_FOLLOWUP_INFO, keyed `${id}_${method}`, in row order. */
 export function screeningFollowupInfo(rules: readonly ScreeningRule[] = SCREENING_RULES): Record<string, FollowupInfo> {
   return Object.fromEntries(rules.flatMap(followups).map(([key, f]) => [key, { followupName: f.followup.name, abnormalMeans: f.followup.abnormalMeans, ...(f.followup.opening ? { opening: f.followup.opening } : {}) }]));
 }
 
-/** SCREENING_MIN_AGE: the rows with an upload gate. */
 export function screeningMinAge(rules: readonly ScreeningRule[] = SCREENING_RULES): Record<string, { age: number; sex?: 'male' | 'female' }> {
   const out: Record<string, { age: number; sex?: 'male' | 'female' }> = {};
   for (const r of rules) {
@@ -472,7 +393,6 @@ export function screeningMinAge(rules: readonly ScreeningRule[] = SCREENING_RULE
   return out;
 }
 
-/** SCREENING_KEYS: other keys before, the choice, other keys after, the date, then the result chain. */
 export function screeningKeys(rules: readonly ScreeningRule[] = SCREENING_RULES): string[] {
   return rules.flatMap((r) => [
     ...(r.otherKeys?.before ?? []),
@@ -483,12 +403,10 @@ export function screeningKeys(rules: readonly ScreeningRule[] = SCREENING_RULES)
   ]);
 }
 
-/** REMINDER_CATEGORIES, the screening part, in row order. */
 export function screeningReminderCategories(rules: readonly ScreeningRule[] = SCREENING_RULES): ReminderCategory[] {
   return rules.flatMap((r) => (r.reminder ? [r.reminder.category] : []));
 }
 
-/** SCHEDULE_LABELS, the screening part: each method's own label, then the row's default. */
 export function screeningScheduleLabels(rules: readonly ScreeningRule[] = SCREENING_RULES): Partial<Record<ReminderCategory, string[]>> {
   const out: Partial<Record<ReminderCategory, string[]>> = {};
   for (const r of rules) {

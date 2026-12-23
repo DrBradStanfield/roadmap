@@ -1,14 +1,8 @@
 import UIKit
 
-/// What each source hands the shared upload (design PR 15 follow-up, US-52 AC10, AC13c): picked
-/// files as bytes, never read into pages here (the engine's effects convert them, `Held`). Files:
-/// one file, a ZIP, or a folder's reports; Photos: one photo; Scan: the camera's pages as one PDF.
-/// Off the main thread: a folder and a scan can be large (AC21).
+/// Keep picked files as bytes until the engine converts them to pages.
+/// Keep folder reads and scans off the main thread because they can be large.
 extension LabFileReader {
-    /// A file or folder picked in Files. A file the rules call too large by its listed size is
-    /// never read: it goes by its size alone, and the engine refuses it in its words. A folder with
-    /// no report, over its caps or with too many entries, and a file that will not read are refused
-    /// in the reader's words (`Failure`), before anything is held.
     @concurrent
     static func picked(_ url: URL, ask: AskRules) async throws -> [UploadRunner.Picked] {
         let scoped = url.startAccessingSecurityScopedResource()
@@ -19,24 +13,19 @@ extension LabFileReader {
         return [UploadRunner.Picked(name: name, data: try coordinatedData(url))]
     }
 
-    /// A file too large to read, by its name and listed size: nothing read or held.
+    /// Empty data stands for a file too large to read. The engine refuses it by listed size.
     private static func unread(_ name: String, _ bytes: Int) -> UploadRunner.Picked {
         UploadRunner.Picked(name: name, data: Data(), bytes: bytes)
     }
 
-    /// The reports in a picked folder and the folders inside it: every kind a direct pick reads (the
-    /// engine's `fileTypes`, asked before the walk, US-52 AC19), in name order, at most its
-    /// `filesPerPick`, each named `<folder>/<path inside>`. Every listed size is
-    /// checked before anything is read: a file the rules call too large goes by its size alone, for
-    /// the engine to refuse; the rest may hold `maxBytes` in all, checked again as they are read.
-    /// The folder's reads are held in memory together, so `maxBytes` is the most they take.
+    /// Check every listed size before reading. The folder's files are held in memory together.
     static func picked(folder: URL, maxBytes: Int = maxFolderBytes, ask: AskRules) async throws -> [UploadRunner.Picked] {
         let limits = await ask([], []).limits
         let files = try listed(folder, kinds: limits.fileTypes).sorted { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }
             .prefix(limits.filesPerPick)
         guard !files.isEmpty else { throw Failure.folderEmpty }
         let named = { (url: URL) in "\(folder.lastPathComponent)/\(url.path.dropFirst(folder.path.count).trimmingCharacters(in: CharacterSet(charactersIn: "/")))" }
-        // A size the system does not give is unknown: the reads below are checked instead.
+        // A missing size is unknown. Check the actual bytes as files are read.
         let sized = files.compactMap { file in file.size.map { UploadFile(name: named(file.url), bytes: $0) } }
         let rules = await ask(sized, [])
         let tooLarge = { (file: (url: URL, size: Int?)) in file.size.map { rules.file(named(file.url), $0) == .tooLarge } ?? false }
@@ -54,9 +43,6 @@ extension LabFileReader {
         return picked
     }
 
-    /// A photo from the library, as a JPEG named by the app's word for it, resized as a picked
-    /// picture's page is (`jpeg`: long side 2,000, quality 0.8), so a camera's file size is no limit.
-    /// `working`: told where the resize runs, a test's (US-25 AC21); nil in the app.
     @concurrent
     static func picked(photo data: Data, working: (@Sendable () -> Void)? = nil) async throws -> UploadRunner.Picked {
         working?()
@@ -64,23 +50,14 @@ extension LabFileReader {
         return UploadRunner.Picked(name: "Photo.jpg", data: resized, keepsOriginal: false, redrawn: true)
     }
 
-    /// A photo as the library hands it over (`load`). A load that fails, an iCloud Photos original
-    /// not on the phone while offline say, says the app's words for a photo that will not open,
-    /// never the system's.
+    /// An iCloud Photos original may be unavailable offline. Never show the system error.
     @concurrent
     static func picked(photoLoad load: @Sendable () async throws -> Data?) async throws -> UploadRunner.Picked {
         guard let data = try? await load() else { throw Failure.unreadable("The photo") }
         return try await picked(photo: data)
     }
 
-    /// The document camera's pages as one PDF, a page each, named by the app's word for a scan.
-    /// Each page is the JPEG a picked picture is sent as (`jpeg`: long side 2,000, quality 0.8), and
-    /// those JPEGs are the pages sent (`Picked.pages`): the convert never draws them again, so what
-    /// is sent is what the size check saw. Past the engine's `pdfPages` (asked first) the PDF ends with one blank placeholder
-    /// page, so it says the rest was cut without weighing on the size. A scan the engine's rules
-    /// (`ask`) call too large is built again with its pages smaller, a step at a time (`scanSteps`),
-    /// and the first that fits is used; if none does, the smallest goes, and the engine refuses it
-    /// in its words. `working`: told where the PDF is built, a test's (US-25 AC21); nil in the app.
+    /// Send the same JPEGs used to build the size-checked PDF. Never redraw them.
     @concurrent
     static func picked(scan images: [UIImage], ask: AskRules? = nil, working: (@Sendable () -> Void)? = nil) async throws -> UploadRunner.Picked {
         working?()
@@ -98,11 +75,9 @@ extension LabFileReader {
         return UploadRunner.Picked(name: name, data: scan.pdf, keepsOriginal: false, pages: Document(name: name, pages: pages, truncated: cut))
     }
 
-    /// The smaller pages a long scan steps down to, after today's (long side 2,000, quality 0.8).
     static let scanSteps: [(longSide: CGFloat, quality: CGFloat)] = [(2000, 0.65), (2000, 0.5), (1600, 0.5)]
 
-    /// The pages as one PDF, a JPEG page each, the long side at most `longSide` points, with a blank
-    /// 1-point page after them when the scan was `cut`; and the JPEGs themselves.
+    /// `longSide` is in points. A blank 1-point page signals that the scan was cut.
     private static func scanPDF(_ images: [UIImage], cut: Bool, longSide: CGFloat, quality: CGFloat) throws -> (pdf: Data, jpegs: [Data]) {
         let jpegs = images.compactMap { jpeg($0, longSide: longSide, quality: quality) }
         let pages = jpegs.compactMap(UIImage.init(data:))

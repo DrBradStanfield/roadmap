@@ -1,7 +1,4 @@
-/**
- * The local vitest worker cap (US-71 AC2, AC5), shared by test:all and both vitest configs.
- * No shebang: Vite bundles this file into the configs, and a `#!` mid-bundle is a syntax error.
- */
+// No shebang. Vite bundles this file into the configs, and #! mid-bundle is a syntax error.
 import os from 'node:os';
 
 export const workerCap = (env = process.env, cpus = os.cpus().length) =>

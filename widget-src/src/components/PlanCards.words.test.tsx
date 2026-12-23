@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
-/**
- * US-60 AC9 (lead M22 part (c)): My health's card draws its "why" control and its priority word from
- * health-core's plan-card-words, the table the iPhone's copy is pinned to (ios/engine/plan-card-words.test.ts).
- */
+// AC29 keeps the evidence control and removes priority words.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { Suggestion } from '@roadmap/health-core/types';
 import { SuggestionCard } from './PlanCards';
 
@@ -17,18 +14,22 @@ describe('US-60 AC9: the plan card words on the web', () => {
   it.each([
     ['urgent', 'Urgent'],
     ['attention', 'Next step'],
-  ] as const)('a %s card is labelled "%s"', (priority, words) => {
-    const view = render(<SuggestionCard suggestion={card(priority)} calm/>);
-    expect(view.container.querySelector('.mh-status')?.textContent).toBe(words);
+  ] as const)('a %s card omits "%s"', (priority, words) => {
+    const view = render(<SuggestionCard suggestion={card(priority)}/>);
+    expect(view.getByText('A step')).toBeTruthy();
+    expect(view.container.textContent).not.toContain(words);
   });
 
   it('an info card has no label', () => {
-    const view = render(<SuggestionCard suggestion={card('info')} calm/>);
+    const view = render(<SuggestionCard suggestion={card('info')}/>);
+    expect(view.getByText('A step')).toBeTruthy();
     expect(view.container.querySelector('.mh-status')).toBeNull();
   });
 
-  it('the evidence control reads "Why this suggestion?"', () => {
-    const view = render(<SuggestionCard suggestion={card('info')} calm/>);
-    expect(view.getByRole('button', { name: /Why this suggestion\?/ })).toBeTruthy();
+  it('the opened card heads its evidence "Why this suggestion?"', () => {
+    const view = render(<SuggestionCard suggestion={card('info')}/>);
+    expect(view.queryByText('Why this suggestion?')).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'A step', expanded: false }));
+    expect(view.getByText('Why this suggestion?')).toBeTruthy();
   });
 });

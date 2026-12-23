@@ -1,9 +1,4 @@
-/**
- * Text cut to at most `max` characters at a boundary (US-12 AC13): the last
- * line end, else the last whitespace, else the cap itself, backed out of a
- * number and never between the halves of a surrogate pair. A value is never
- * sent half-written.
- */
+/** `max` counts UTF-16 code units. Never split a surrogate pair or a run of digits, dots and commas. */
 export function cutText(text: string, max: number): string {
   if (text.length <= max) return text;
   const lineEnd = text.lastIndexOf('\n', max);

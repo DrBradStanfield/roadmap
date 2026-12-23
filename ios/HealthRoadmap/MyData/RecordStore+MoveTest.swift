@@ -1,20 +1,14 @@
 import Foundation
 
-/// Moving a saved blood test to another day (US-04 AC11), through the engine's optional door
-/// `moveTestJson`. Reads ask about the record on screen; the move runs in the record's turn (`chain`),
-/// on the record held then, behind the same erase and readable guards as every edit (`applyInTurn`),
-/// and lands as the other edits land: on the phone written and drawn (`commitPhoneDocument`), in the
-/// cloud drawn from the session's stamped record (`showSavedRecord`). A move writes lab rows only, so
-/// Apple Health gets nothing new (device-export.ts writes weight, waist and blood pressure).
+/// A move writes lab rows only. Apple Health gets nothing new.
 extension RecordStore {
-    /// The rows that can move, for the record revision they were read at, and the action's words.
     struct MoveEligible: Equatable {
         let revision: Int
         let ids: Set<String>
         let title: String
     }
 
-    /// What a move's preview and write are asked on: the day picked and the screen the preview was read for.
+    /// `shown` is the screen the preview was read for.
     struct MoveAsk: Equatable {
         let from: String
         let to: String
@@ -22,8 +16,7 @@ extension RecordStore {
         let shown: Screen
     }
 
-    /// The active blood test rows the door offers to move; nil from an engine without the door, an answer
-    /// this build does not know, or a record that cannot be read: then no action shows.
+    /// Show no action if the engine lacks the door or the answer is unknown.
     func moveEligible() async -> MoveEligible? {
         guard hold == .readable else { return nil }
         let revision = revision
@@ -32,9 +25,7 @@ extension RecordStore {
         return MoveEligible(revision: revision, ids: Set(ids), title: title)
     }
 
-    /// The preview for `ask`: the door's own answer (a preview, a refusal in its words, or `changed`),
-    /// read on the record now shown; nil when it cannot be read or the record moved on while it was.
-    /// Writes nothing.
+    /// A preview writes nothing. Discard it if the record moves on.
     func movePreview(_ ask: MoveAsk) async -> MoveTestAnswer? {
         guard hold == .readable, ask.revision == revision else { return nil }
         var request = request(.preview, on: ask.shown)
@@ -45,9 +36,8 @@ extension RecordStore {
         return answer
     }
 
-    /// Moves the test the preview showed, in the record's turn. `seen`: the screen the sheet opened on,
-    /// refused once an erase or a switch of record has replaced it. Only the door's own refusal keeps
-    /// its words; any other failure is the web's save-failure sentence, never the engine's diagnostic.
+    /// `seen` is the screen the sheet opened on. Refuse after an erase or record switch.
+    /// Never show the engine's diagnostic.
     func moveTest(_ ask: MoveAsk, rows: [String], keep: [String: MoveTestFlow.Keep], as seen: Screen) async -> MoveTestFlow.Landing {
         let landing = await chain { await self.moveInTurn(ask, rows: rows, keep: keep, as: seen) }.value
         if landing == .ok { ownSaves += 1 }
@@ -55,8 +45,7 @@ extension RecordStore {
     }
 
     private func moveInTurn(_ ask: MoveAsk, rows: [String], keep: [String: MoveTestFlow.Keep], as seen: Screen) async -> MoveTestFlow.Landing {
-        // The guards every edit passes (applyInTurn): the record the sheet opened on, drawn and readable.
-        guard shows(seen), hold == .readable else { return .failed(.error) }
+        guard admission(.edit, pinHolds: shows(seen)) == .allowed else { return .failed(.error) }
         let before = recordJSON
         var request = request(.move, on: ask.shown)
         (request.from, request.to, request.expectedIds) = (ask.from, ask.to, rows)
@@ -67,7 +56,7 @@ extension RecordStore {
             switch answer {
             case .saved(let next, let nextErase):
                 if let erase = seen.erase {
-                    // The session took it; the screen follows unless it has moved on to another record.
+                    // The session took the save. Do not update a different record's screen.
                     guard cloudErase == erase, let nextErase else { return .ok }
                     await showSavedRecord(next, erase: nextErase, order: order)
                 } else {

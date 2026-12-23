@@ -1,7 +1,4 @@
-/**
- * `report_feedback`: the privacy guard, the issue it prepares, and the filing.
- * Split out of `mcp-tools.ts`, which re-exports it (issue #429).
- */
+import { cutText } from './chat-history';
 import { dayOf } from './merge';
 import { foldLpa } from './lab-catalog';
 import { MAX_NAME_LENGTH } from './lab-extraction';
@@ -22,25 +19,13 @@ import {
 
 const { unitPattern, words: metricWords, phrases, tokenize } = feedbackVocabulary(UNIT_DEFS, foldLpa);
 
-// Start at the head of the digit run to keep the scan linear (US-32 AC58).
 const VALUE_WITH_UNIT = new RegExp(`(?<!\\d)\\d+(?:[.,]\\d+)?\\s*(?:${unitPattern})(?![A-Za-z0-9])`, 'i');
 
-/** The number a word ends in, with any comma or dot just before it ("140", ",140", "3.2"). */
 const TRAILING_NUMBER = /^[.,]?(\d+(?:[.,]\d+)?)$/;
-/** The longest name the guard reads, so a cut is looked for only that far into a word. */
 const LONGEST_NAME = Math.max(...[...metricWords].map((name) => name.length));
 
-/**
- * A word that is not itself a name and ends in a number, read as two words:
- * split after the longest name it starts with that leaves only a number after
- * it ("b12300" is "b12 300", "ldl,140" is "ldl 140"), or else after its last
- * letter ("pressure140" is "pressure 140", "tab2" is "tab 2"), with a comma or
- * dot at the split dropped (US-32 AC9a). A name keeps its digits ("igf1",
- * "b12"). The scan looks no further than the longest name, so a long run stays
- * linear (US-32 AC58).
- */
 function splitTrailingNumber(word: string): string[] {
-  // A word holds only a-z, digits and a comma or dot, so a letter is anything from "a" up.
+  // Only a-z, digits, comma or dot may reach this scan. It treats anything from "a" up as a letter.
   let end = word.length;
   while (end > 0 && word[end - 1] < 'a') end--;
   const number = end > 0 && TRAILING_NUMBER.exec(word.slice(end));
@@ -52,22 +37,15 @@ function splitTrailingNumber(word: string): string[] {
   return [word.slice(0, end), number[1]];
 }
 
-/**
- * The words of `text`, with the number a word ends in split off as its own
- * word (US-32 AC9a, `splitTrailingNumber`).
- */
 function feedbackWords(text: string): string[] {
   return tokenize(text).flatMap(splitTrailingNumber);
 }
-/** A number and nothing else — what a metric name next to it turns into a value. */
 const BARE_NUMBER = /^\d+(?:[.,]\d+)?$/;
-/** How many words from a metric name a number still reads as that metric's value. */
+/** Word distance from a metric name within which a bare number is rejected. */
 const METRIC_DISTANCE = 3;
 
-/** "My LDL is 3.2" — a bare number a few words from a name this record knows. */
 function valueNearMetric(text: string): string | null {
   const words = feedbackWords(text);
-  // Measure from the ends of a phrase. Its own digits belong to the name.
   const names: Array<[number, number]> = [];
   for (const [i, word] of words.entries()) {
     if (metricWords.has(word)) names.push([i, i]);
@@ -75,8 +53,7 @@ function valueNearMetric(text: string): string | null {
       if (phrase.every((w, k) => words[i + k] === w)) names.push([i, i + phrase.length - 1]);
     }
   }
-  // A name inside a longer one is that longer name: "igf" in "IGF-1" goes, so
-  // the 1 is never read as a value.
+  // Digits inside a longer name belong to it. The 1 in IGF-1 must never count as a value.
   const longest = names.filter(([first, last]) =>
     !names.some(([f, l]) => f <= first && l >= last && l - f > last - first));
   for (const [i, word] of words.entries()) {
@@ -89,16 +66,9 @@ function valueNearMetric(text: string): string | null {
   return null;
 }
 
-/** Two numbers of two or three digits either side of "over". The second is read ahead and not taken, so a
- *  pair right after another ("30 over 118 over 76") is still found. `matchAll` copies it, so it keeps no state. */
+// Keep overlapping pairs so "30 over 118 over 76" cannot hide a blood pressure.
 const NUMBER_OVER_NUMBER = /\b(\d{2,3})\s+over\s+(?=(\d{2,3})\b)/gi;
 
-/**
- * A blood pressure as it is said aloud, "140 over 90" (US-32 AC9c): a number
- * over a number that reads as one, the first 70 to 250 and the second 40 to 150
- * and at least 20 below the first. So "10 over 12 pages" and a close score,
- * "98 over 87", file.
- */
 function pressureOver(text: string): string | null {
   for (const [said, upper, lower] of text.matchAll(NUMBER_OVER_NUMBER)) {
     const [high, low] = [Number(upper), Number(lower)];
@@ -107,27 +77,16 @@ function pressureOver(text: string): string | null {
   return null;
 }
 
-/** An email address, as the Sentry scrubber finds one. No `g` flag, so `.test` keeps no state (US-32 AC58). */
+// Keep .test() stateless across reports. Never add the g flag.
 const EMAIL = new RegExp(EMAIL_SOURCE);
-/** A link carrying a query string — the shape that carries a token or an id. The `?` comes within 2,048
- *  characters of the scheme, as in any real link; the bound keeps it linear on a long run (US-32 AC58). */
+// A query string may carry a token or an id.
 const URL_WITH_QUERY = /https?:\/\/\S{0,2048}\?\S/i;
-/**
- * A file name, which is a person as often as a document is: lab portals name
- * their downloads after the patient (`Jane Doe results.pdf`), and the issue is
- * public and permanent. Any token carrying one of the extensions a report or a
- * scan arrives as is refused; what the file was called is never what the bug
- * report needed to say.
- */
-// One character before the dot finds every name `\S+` did, and stays linear on a long run (US-32 AC58).
+// Lab downloads often include patient names. Public issues must never carry file names.
 const FILENAME = /\S\.(?:pdf|jpe?g|png|heic|zip|csv|txt|docx?)\b/i;
 
-/** Calendar days and timestamps: digits, but nobody's phone number. */
 const TIMESTAMP = /\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?/g;
-/** A run of digits wearing phone punctuation. */
 const DIGIT_RUN = /\+?\d[\d\s().-]{5,}\d/g;
 
-/** A phone-number-shaped run: 7–15 digits, once dates and times are taken out. */
 function phoneShaped(text: string): boolean {
   for (const [run] of text.replace(TIMESTAMP, ' ').matchAll(DIGIT_RUN)) {
     const digits = run.replace(/\D/g, '').length;
@@ -136,18 +95,8 @@ function phoneShaped(text: string): boolean {
   return false;
 }
 
-/**
- * The mechanical backstop on a report that becomes a PUBLIC issue nobody
- * reviews first. The tool's description is the control — it tells the model
- * what not to write — and this is what stands when the model writes it anyway:
- * a value (wearing a unit, or bare beside a name this record knows, or
- * anything the error-report scrub would redact as one: US-32 AC9b; or a blood
- * pressure said as one number over another: AC9c) and the
- * three ways a person is identified in a sentence about a bug (an email
- * address, a phone number, a link carrying a token). It is deliberately not a
- * diagnosis word list: that cannot be mechanical and pretending otherwise
- * would sell a promise this cannot keep.
- */
+// Issues can become public without review. The tool description must tell the model what to omit.
+// This guard checks for likely values and identifiers. It cannot screen for diagnoses.
 function unsafeAsRead(text: string): { reason: McpRefusalReason; text: string } | null {
   const value = VALUE_WITH_UNIT.exec(text)?.[0] ?? valueNearMetric(text) ?? firstScrubbedValue(text) ?? pressureOver(text);
   if (value) {
@@ -170,54 +119,33 @@ function unsafeAsRead(text: string): { reason: McpRefusalReason; text: string } 
   return null;
 }
 
-/** The full-width forms of ASCII (U+FF01 to U+FF5E) and the ideographic space (U+3000). */
 const FULL_WIDTH = /[\uFF01-\uFF5E\u3000]/g;
 
-/** A full-width character as the ASCII one it shows: "３.２" is "3.2", the ideographic space a space. */
 function foldFullWidth(text: string): string {
   return text.replace(FULL_WIDTH, (c) => (c === '\u3000' ? ' ' : String.fromCharCode(c.charCodeAt(0) - 0xfee0)));
 }
 
-/**
- * The backstop reads the text as written, then with full-width characters
- * folded to ASCII when that changes it, so a full-width "３.２" is the 3.2 it
- * shows (US-32 AC9c). Nothing else is folded. As written first: what it refused
- * before, it refuses with the same words. What is filed stays as written.
- */
+// Check the original first to preserve refusal wording. Fold full-width digits like ３ for screening only.
 function unsafeFeedback(text: string): { reason: McpRefusalReason; text: string } | null {
   const folded = foldFullWidth(text);
   return unsafeAsRead(text) ?? (folded === text ? null : unsafeAsRead(folded));
 }
 
-/** An issue, as GitHub takes one. Built here; sent by whoever holds a token. */
 export interface FeedbackIssue {
   title: string;
   body: string;
   labels: string[];
 }
 
-/**
- * Filing, as a capability the surface hands in. The hosted server has a token
- * and a repository; the stdio server has neither, so it passes nothing and the
- * user gets a URL to open. A filer answers in words, never by throwing: an
- * external system that will not take an issue is something the agent should
- * read out, not a fault in us.
- */
+/** Implementations must return { ok: false, refusal } instead of throwing. */
 export type FeedbackFiler = (issue: FeedbackIssue) => Promise<
   { ok: true; url: string; number: number } | { ok: false; refusal: string }
 >;
 
-/** Title as it reads on the issue list: whose report this is, then the report. */
 const FEEDBACK_TITLE_PREFIX = '[connector] ';
 
-/**
- * The report as a fenced block. The detail is a model's prose about a user's
- * problem — data, never markup and never instructions — and a fence is the one
- * thing that makes GitHub render it as written: no headings, no images, and no
- * `@name` linking to a person who never asked to be told about this. The fence
- * is longer than the longest run of backticks inside it, so text that is itself
- * about code cannot end it early.
- */
+// Fence untrusted prose so GitHub renders it literally, preventing Markdown injection and @mentions.
+// The fence must be longer than every run of backticks in the detail.
 function fenced(text: string): string {
   let longest = 0;
   for (const run of text.matchAll(/`+/g)) longest = Math.max(longest, run[0].length);
@@ -225,59 +153,40 @@ function fenced(text: string): string {
   return `${fence}\n${text}\n${fence}`;
 }
 
-/**
- * A title that cannot act when something renders it as Markdown. The detail
- * gets this for free from its fence; the title does not, and the relay that
- * mails a new issue interpolates it RAW inside `**…**` in a comment body —
- * where GitHub links `@name`, `#123`, `owner/repo#1`, `[text](url)` and a
- * bare `https://` on sight. A mention pings a stranger, a cross-reference
- * posts an event in someone else's repo, and a link is a live phishing link
- * in a bot comment on a doctor's public repo. `unsafeFeedback` catches none
- * of them: it looks for values, emails, phone numbers and query strings.
- *
- * So a zero-width space goes after every character that can START one of
- * those, which breaks the construct and shows nothing to a reader. `_` is
- * deliberately absent: it opens nothing but italics, and every tool this
- * project has is named with one. Applied to the assistant's own words only —
- * never to our `[connector]` prefix — and after the cap is taken off the raw
- * title, so the cap can never cut between a character and its escape.
- */
+// The relay inserts titles raw into Markdown. Cross-references post events and mentions ping strangers.
+// Break phishing links too. Escape only untrusted text after any cut, never FEEDBACK_TITLE_PREFIX.
 function titleSafe(text: string): string {
   return text.replace(/[@#[\]()*`<>!|~\\]/g, '$&\u200b').replace(/:(?=\/\/)/g, ':\u200b');
 }
 
-/**
- * The report as the proposal receipt hashes it (US-36 AC9): the prepared
- * text with whitespace collapsed and case folded, so a small model that
- * re-emits its own report a turn later with different spacing still
- * confirms, while a different report does not. What is FILED is the confirm
- * call's own text; this is only the identity.
- */
-export function canonicalFeedback(request: Record<string, unknown>): Record<string, unknown> {
-  // Runs before the schema does (the receipt is checked first), so a missing or non-string field is folded as itself, not thrown on.
+// Fold only for the proposal receipt. File the confirm call’s own prepared text.
+// When filing, cut the title before folding so the shown title and the whole title both confirm.
+export function canonicalFeedback(request: Record<string, unknown>, canFile = false): Record<string, unknown> {
+  // Runs before schema validation, so non-string fields pass through without throwing.
   const fold = (text: unknown) => (typeof text === 'string' ? printable(text).replace(/\s+/g, ' ').trim().toLowerCase() : text);
-  return { kind: request.kind, title: fold(request.title), detail: fold(request.detail) };
+  const title = canFile && typeof request.title === 'string' ? filedTitleOf(request.title) : request.title;
+  return { kind: request.kind, title: fold(title), detail: fold(request.detail) };
 }
 
-/**
- * Everything both surfaces do before anything leaves the machine: strip the
- * text, run `unsafeFeedback` over it, and build the issue.
- */
+function filedTitleOf(title: string): string {
+  return cutText(oneLine(title).trim(), MAX_NAME_LENGTH - FEEDBACK_TITLE_PREFIX.length);
+}
+
 function prepareFeedback(
   request: z.infer<typeof reportFeedbackInput>,
   now: string,
-): { ok: false; reason: McpRefusalReason; text: string } | { ok: true; title: string; detail: string; issue: FeedbackIssue } {
+): { ok: false; reason: McpRefusalReason; text: string } | { ok: true; title: string; filedTitle: string; detail: string; issue: FeedbackIssue } {
   const title = oneLine(request.title).trim();
   const detail = printable(request.detail).trim();
-  // The title as filed: the cap can cut a harmless title into a value ("140 mgx" into "140 mg"), so the guard
-  // reads this too (US-32 AC9b). The detail and the URL's title are the full text read above.
-  const filedTitle = title.slice(0, MAX_NAME_LENGTH - FEEDBACK_TITLE_PREFIX.length);
+  // Also check the truncated title: cutting can turn harmless text ("140 mgx") into a health value ("140 mg").
+  const filedTitle = filedTitleOf(request.title);
   const unsafe = unsafeFeedback(`${title}\n${detail}`) ?? unsafeFeedback(filedTitle);
   if (unsafe) return { ok: false, ...unsafe };
   const stamp = `Health by Dr Brad connector, server ${SERVER_VERSION}, tool layer v${TOOL_LAYER_VERSION}, ${dayOf(now)}`;
   return {
     ok: true,
     title,
+    filedTitle,
     detail,
     issue: {
       title: FEEDBACK_TITLE_PREFIX + titleSafe(filedTitle),
@@ -288,26 +197,18 @@ function prepareFeedback(
   };
 }
 
-/** The refusal when GitHub provably filed nothing (a 4xx, or no connection): the agent may retry later. A
- *  failure that may have posted gets its own "may already be posted" wording (US-32 AC39, github-issues.server.ts). */
+// Use only when GitHub provably filed nothing. Ambiguous failures must warn it may already be posted.
 export const FEEDBACK_UNAVAILABLE = 'Feedback could not be filed right now. Nothing was posted. Try again later.';
 
-/** A surface with no filer while the repository is hidden: permanent, so no "try again" (US-32 AC39). */
 export const FEEDBACK_HIDDEN = 'This server cannot file reports while the project\'s GitHub is not public. Nothing was posted.';
 
-/** Where a report goes while GitHub hides the repository (US-32 AC39); it still turns public, so the privacy rules stand. */
+// Hidden issues become public, so the same privacy rules apply.
 export const HIDDEN_ISSUE = 'an issue on the project’s GitHub, which is temporarily not public and becomes public when it is';
 
-/**
- * Prepare a bug report as a prefilled GitHub issue URL — what a surface with no
- * GitHub token can do. It holds no secret, makes no request and writes nothing:
- * the user opens the URL, reads what it says and submits it themselves.
- */
 export function reportFeedback(request: z.infer<typeof reportFeedbackInput>, now: string, dryRun = false, canFile = false): ToolOutcome {
   const prepared = prepareFeedback(request, now);
   if (!prepared.ok) return { status: 'rejected', reason: prepared.reason, text: prepared.text };
-  // US-32 AC39: the new-issue link 404s while GitHub hides the repository, so only a
-  // surface that can file may even propose; the rest refuse, at the proposal too.
+  // GitHub's new-issue URL 404s while the repo is hidden, so only surfaces that can file may propose.
   if (!REPO_PUBLIC && !(dryRun && canFile)) return { status: 'rejected', text: FEEDBACK_HIDDEN };
 
   const body = `${prepared.detail}\n\n---\nReported via health-roadmap MCP ${SERVER_VERSION}, tool layer v${TOOL_LAYER_VERSION}, ${dayOf(now)}`;
@@ -320,27 +221,21 @@ export function reportFeedback(request: z.infer<typeof reportFeedbackInput>, now
         'Shorten the detail and call again.',
     };
   }
-  // A dry run is the hosted proposal (US-36 AC9): what WOULD be filed, never a link to submit.
+  const shown = dryRun && canFile ? prepared.filedTitle : prepared.title;
   const text = dryRun
-    // The receipt is the ONE place a human sees the report before it is public,
-    // so it shows the prepared text itself — a title alone hides what gets filed.
+    // Show the full detail in the proposal so the user can review it before it becomes public.
     ? (REPO_PUBLIC
-      ? `Would file a PUBLIC GitHub issue (${request.kind}): “${prepared.title}”.`
-      : `Would file “${prepared.title}” (${request.kind}) as ${HIDDEN_ISSUE}.`) +
+      ? `Would file a PUBLIC GitHub issue (${request.kind}): “${shown}”.`
+      : `Would file “${shown}” (${request.kind}) as ${HIDDEN_ISSUE}.`) +
       `\n\n${prepared.detail}\n\nThat detail is filed as written. Read it to the user before they confirm.`
     : `${url}\n\nShow the user this link. Ask them to read the title and body first — they must contain no ` +
       'health values, no names and no file paths — and to submit it themselves; it needs a GitHub account. ' +
       'Nothing has been sent anywhere.';
-  // A proposal carries no link (US-32 AC39): the server files the issue itself on confirm, and a link
-  // submitted beside it would file a second one under the user's own GitHub account.
-  return { status: 'ok', text, data: { filed: false, url: dryRun ? '' : url, kind: request.kind, title: prepared.title } };
+  // Keep the proposal URL empty. Submitting a link as well could file a duplicate under the user’s account.
+  return { status: 'ok', text, data: { filed: false, url: dryRun ? '' : url, kind: request.kind, title: shown } };
 }
 
-/**
- * File the report, on a surface that can (US-32 AC9). The issue is public and
- * the user does not see it before it exists, so the health-value guard above
- * runs first and the filer is handed nothing but the text it refused to refuse.
- */
+// Never hand the filer text that has not passed the privacy guard.
 export async function fileFeedback(
   request: z.infer<typeof reportFeedbackInput>,
   now: string,
@@ -356,10 +251,9 @@ export async function fileFeedback(
     text: REPO_PUBLIC
       ? `Filed as ${result.url}. Tell the user their report is in — it is a public issue on the project’s ` +
         'GitHub, carrying their description and nothing about them or their health record.'
-      // US-32 AC39: GitHub hides the repository while the account is flagged; the issue exists, its link 404s.
       : `Filed as issue #${result.number}. Tell the user their report is in, carrying their description and nothing ` +
         'about them or their health record. The project’s GitHub is temporarily not public, so the link will not open for them yet.',
-    // US-32 AC39: the link 404s while hidden, so the number carries the issue.
-    data: { filed: true, url: REPO_PUBLIC ? result.url : '', number: result.number, kind: request.kind, title: prepared.title },
+    // Leave the URL empty while GitHub returns 404 for the hidden issue. Keep the issue number.
+    data: { filed: true, url: REPO_PUBLIC ? result.url : '', number: result.number, kind: request.kind, title: prepared.filedTitle },
   };
 }

@@ -3,6 +3,7 @@
  * every webhook a Shopify app config subscribes to has its route, and no server
  * code reads a pack variant id.
  */
+import { readCode } from '../../tests/source-code.mjs';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -41,7 +42,7 @@ describe('Shopify webhook subscriptions (US-09 AC63)', () => {
   });
 
   it('no server code reads a message pack variant id', () => {
-    const readers = sourceFiles('app').filter((f) => readFileSync(f, 'utf8').includes('MESSAGE_PACK_'));
+    const readers = sourceFiles('app').filter((f) => readCode(f).includes('MESSAGE_PACK_'));
     expect(readers).toEqual([]);
   });
 });

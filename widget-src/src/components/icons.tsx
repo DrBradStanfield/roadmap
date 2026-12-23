@@ -1,18 +1,9 @@
-/**
- * US-62 AC15: the iPhone's colour on the web. Each My health section's title
- * carries a tinted symbol (ios/HealthRoadmap/MyData/SectionTitle.swift), and
- * each plan card leads with its category's symbol on a tinted rounded square
- * (ios/HealthRoadmap/Plan/PlanCardView.swift, CategoryIcon). Same meanings and
- * Apple's system colours; the shapes are our own simple drawings, never traced
- * from SF Symbols (Apple's licence; docs/gotchas.md, 2026-10-25). Decorative:
- * hidden from screen readers, as on the iPhone; the title beside says it.
- */
-import type { CSSProperties, ReactNode } from 'react';
+// Our own simple drawings, never traced from SF Symbols (Apple's licence).
+import type { ReactNode } from 'react';
 
 type IconName = 'person' | 'heart' | 'drop' | 'pills' | 'stethoscope' | 'leaf'
   | 'fork' | 'run' | 'moon' | 'sun' | 'sparkles' | 'scale' | 'bed' | 'ellipsis';
 
-/** Apple's system colours (light appearance), as the iPhone tints them. */
 const TINTS = {
   red: [255, 59, 48], orange: [255, 149, 0], yellow: [255, 204, 0], green: [52, 199, 89],
   mint: [0, 199, 190], teal: [48, 176, 199], blue: [0, 122, 255], indigo: [88, 86, 214],
@@ -39,13 +30,10 @@ const SHAPES: Record<IconName, ReactNode> = {
   sparkles: <g><path d="M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8Z"/><path d="M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9Z"/></g>,
 };
 
-/** A symbol on its own, in the current colour: the person button's, for one (US-62 AC24). */
 export function Glyph({ name, size }: { name: IconName; size: number }) {
   return <Icon name={name} size={size}/>;
 }
 
-/** The chat's speech bubbles, one drawing for the Chat tab and the floating chat button. Stroked
- *  in the current colour by its <svg> (bubble.left.and.text.bubble.right). */
 export const CHAT_BUBBLES = (
   <>
     <path d="M4 5h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-3 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>
@@ -61,15 +49,12 @@ function Icon({ name, size }: { name: IconName; size: number }) {
   );
 }
 
-/** Apple's increased-contrast variants, for the four hues under 3:1 on the page's grey
- *  (#f2f2f7): same hue, as iOS draws them with Increase Contrast on (Brad 2026-11-09). */
+// Apple's increased-contrast variants for the four hues under 3:1 on the page's grey (#f2f2f7).
 const ACCESSIBLE: Partial<Record<Tint, readonly [number, number, number]>> = {
   orange: [201, 52, 0], green: [36, 138, 61], cyan: [0, 113, 164], gray: [108, 108, 112],
 };
 
-const rgb = (tint: Tint, alpha = 1) => `rgba(${TINTS[tint].join(', ')}, ${alpha})`;
 
-/** The My health sections, as SectionTitle.swift and TopicPlan.swift name and tint them. */
 const SECTIONS = {
   aboutYou: ['person', 'orange'],
   weight: ['scale', 'purple'],
@@ -86,30 +71,8 @@ const SECTIONS = {
 } as const satisfies Record<string, readonly [IconName, Tint]>;
 export type SectionKey = keyof typeof SECTIONS;
 
-/** A section title's tinted symbol, before its words: the iPhone's hue, at least 3:1 on white and grey. */
 export function SectionIcon({ section }: { section: SectionKey }) {
   const [name, tint] = SECTIONS[section];
   const color = `rgb(${(ACCESSIBLE[tint] ?? TINTS[tint]).join(', ')})`;
   return <span className="section-icon" data-icon={name} aria-hidden="true" style={{ color }}><Icon name={name} size={20}/></span>;
-}
-
-/** The plan's categories, as CategoryIcon.style(for:) maps them; anything else, sparkles. */
-const CATEGORIES: Record<string, readonly [IconName, Tint]> = {
-  nutrition: ['fork', 'green'],
-  exercise: ['run', 'orange'],
-  bloodwork: ['drop', 'red'],
-  blood_pressure: ['heart', 'pink'],
-  sleep: ['moon', 'indigo'],
-  medication: ['pills', 'teal'],
-  screening: ['stethoscope', 'blue'],
-  supplements: ['leaf', 'mint'],
-  skin: ['sun', 'yellow'],
-};
-
-/** A plan card's category symbol on a 40px rounded square, its tint at 14%. Drawn
- *  at 22px, the visual size of the iPhone's 17pt semibold symbol. */
-export function CategoryIcon({ category }: { category: string }) {
-  const [name, tint] = CATEGORIES[category] ?? ['sparkles', 'purple'];
-  const style: CSSProperties = { color: rgb(tint), background: rgb(tint, 0.14) };
-  return <span className="category-icon" data-icon={name} aria-hidden="true" style={style}><Icon name={name} size={22}/></span>;
 }

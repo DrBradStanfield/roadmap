@@ -1,6 +1,3 @@
-// US-50 AC7: topic-master lint. Static checks run here over fixtures and over the real docs/blog files
-// (inside test:all, never date-dependent). The weekly checks take today's date as an argument and run only
-// from tools/knowledge-lint.ts. Extends the US-43 lint; there is no second lint.
 import { describe, it, expect, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
@@ -144,7 +141,6 @@ describe('US-50 AC7 static: the real docs/blog files', () => {
   });
 });
 
-// US-70 AC1: condition-guide shape, in test:all, on `kind: condition` guidelines only.
 describe('US-70 AC1 static: condition guides (guide-shape)', () => {
   const SOUND = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'condition-guide', 'sound.md'), 'utf8');
   const guide = (raw = SOUND) => entryFrom({ handle: 'g', type: 'guideline', title: 'g' }, raw);
@@ -173,7 +169,6 @@ describe('US-70 AC1 static: condition guides (guide-shape)', () => {
     expect(items(SOUND.replace('Text.', 'Call 111 in NZ or 911 in the US.'))).toEqual(['guide-shape: 1 other version(s) of the emergency line; copy (111 in NZ, 000 in Australia, 911 in the US, 999 in the UK) exactly']);
     expect(items(SOUND.replace(/^- Blood[^\n]*\n- Chest[^\n]*\n/m, ''))).toEqual(['guide-shape: "## Get help now" has no red-flag bullets']);
   });
-  // Review A5: any emergency-number list counts, whatever its first country or number, and Get help now holds bullets only.
   it('counts any emergency-number list, whatever its first country or number: each must be the exact line', () => {
     const other = (list: string) => items(SOUND.replace('## Medicines\n\nText.', `## Medicines\n\nCall ${list}.`));
     const one = ['guide-shape: 1 other version(s) of the emergency line; copy (111 in NZ, 000 in Australia, 911 in the US, 999 in the UK) exactly'];
@@ -196,7 +191,6 @@ describe('US-70 AC1 static: condition guides (guide-shape)', () => {
     expect(items(SOUND.replace('"value":180', '"value":"180"'))).toEqual(['guide-shape: thresholds: item 0 needs {"ref": "CONSTANT.key", "value": <number>}']);
     expect(items(SOUND.replace('reviewed: "2026-11-02"', 'reviewed: 2026-11-02'))).toEqual(['guide-shape: reviewed: must be a quoted valid date, "YYYY-MM-DD"']);
   });
-  // Review A3: one definition, parseFrontmatter(raw)?.kind === 'condition', so a single-quoted kind is a guide too.
   it("treats kind: 'condition', single-quoted, as a guide", () => {
     const single = SOUND.replace('kind: "condition"', "kind: 'condition'");
     expect(items(single)).toEqual([]);
@@ -257,7 +251,6 @@ describe('US-50 AC7 weekly checks (date-dependent, never in test:all)', () => {
       expect(f.map((x) => x.pair!.join('+'))).toEqual(['a+b', 'a+c', 'b+c']);
       expect(new Set(f.map((x) => queueItem(x).id)).size).toBe(3);
       expect(queueItem({ ...f[0], pair: ['b', 'a'] }).id).toBe(queueItem(f[0]).id);
-      // A finding with no pair keeps its old id (rule|handle|item), so existing queue items still dedupe.
       expect(queueItem({ rule: 'grokipedia', handle: 'h', item: 'i' }).id).toBe(createHash('sha256').update('grokipedia|h|i').digest('hex').slice(0, 12));
     });
     it('is silent for masters with no shared DOI, and ignores unrewritten references', () => {
@@ -271,12 +264,10 @@ describe('US-50 AC7 weekly checks (date-dependent, never in test:all)', () => {
     const cfg: MastersConfig = { productIngredients: [], places: [{ topic: 'm', file: 'docs/products.md', snippet: 'Creatine 5 g' }] };
     const file = (extra: string) => () => `Intro.\n\n${extra}Creatine 5 g daily in the blend.\n\nOutro.\n`;
     const ID = 'docs/products.md: Creatine 5 g';
-    /** A waiver for this place, scoped to one current view (round-2 N3). */
     const waiveFor = (t: string): AllowEntry => ({ rule: 'master-places', handle: 'm', item: ID, view: masterViewHash(view(t)), reason: 'Dose unchanged on purpose', date: '2026-10-20', who: 'Brad' });
     const waive = waiveFor('One');
     const stateOf = (o: string) => JSON.parse(readFileSync(join(o, 'docs/loops/chat-health/lint-state.json'), 'utf8')) as LintState;
     const unrewritten = entry('m', 'reference', [], 'Body.\n');
-    /** A master whose view "One" is stored, its place included (seeded through a waiver). */
     const seeded = () => {
       const o = mkRoot({ 'docs/products.md': file('')() });
       writeMasterHashes(o, '2026-10-20', [master('m', undefined, view('One'))], cfg, [waive]);
@@ -288,10 +279,8 @@ describe('US-50 AC7 weekly checks (date-dependent, never in test:all)', () => {
       const changedView = [master('m', undefined, view('Two'))];
       const f = weeklyMasterFindings(changedView, '2026-10-27', s, cfg, read);
       expect(f.map((x) => `${x.rule}:${x.handle}:${x.item}`)).toEqual([`master-places:m:${ID}`]);
-      // Lines added above the anchor move it but do not count as a change.
       writeFileSync(join(o, 'docs/products.md'), file('New line one.\n\nNew paragraph.\n\n')());
       expect(weeklyMasterFindings(changedView, '2026-10-27', s, cfg, read).map((x) => x.rule)).toEqual(['master-places']);
-      // Editing the anchored paragraph counts as a change: no finding.
       writeFileSync(join(o, 'docs/products.md'), 'Creatine 5 g daily, now 6 g in some.\n');
       expect(weeklyMasterFindings(changedView, '2026-10-27', s, cfg, read)).toEqual([]);
     });
@@ -319,17 +308,14 @@ describe('US-50 AC7 weekly checks (date-dependent, never in test:all)', () => {
       writeMasterHashes(o, '2026-10-01', [unrewritten], cfg, []);
       const base = stateOf(o).masters!.m;
       const read = (rel: string) => readFileSync(join(o, rel), 'utf8');
-      // Publish of the first rewrite with the place untouched: held, and the weekly run still sees the drift.
       const one = [master('m', undefined, view('One'))];
       const r1 = writeMasterHashes(o, '2026-10-20', one, cfg, []);
       expect(r1.unwaived.map((f) => f.item)).toEqual([ID]);
       expect(stateOf(o).masters!.m).toEqual(base);
       expect(weeklyMasterFindings(one, '2026-10-27', stateOf(o), cfg, read).map((x) => x.rule)).toEqual(['master-places']);
-      // The place follows the master: the next publish advances it, and the weekly run is silent.
       writeFileSync(join(o, 'docs/products.md'), 'Creatine 5 g daily, now 6 g in some.\n');
       expect(writeMasterHashes(o, '2026-10-28', one, cfg, []).unwaived).toEqual([]);
       expect(weeklyMasterFindings(one, '2026-11-03', stateOf(o), cfg, read)).toEqual([]);
-      // A second change of view with the place untouched is held again; a waiver then lets it advance.
       const two = [master('m', undefined, view('Two'))];
       expect(writeMasterHashes(o, '2026-11-10', two, cfg, []).unwaived).toHaveLength(1);
       expect(weeklyMasterFindings(two, '2026-11-17', stateOf(o), cfg, read).map((x) => x.rule)).toEqual(['master-places']);
@@ -423,7 +409,6 @@ describe('US-50 AC7 lint-topics.json masters section', () => {
   });
 });
 
-/** A scratch repo: one index entry "m" (a reference), a blank lint-state.json, and the given files. */
 function mkRoot(files: Record<string, string>, topics: object = {}): string {
   const o = mkdtempSync(join(tmpdir(), 'kl-masters-'));
   const put = (rel: string, text: string) => { mkdirSync(dirname(join(o, rel)), { recursive: true }); writeFileSync(join(o, rel), text); };

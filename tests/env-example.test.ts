@@ -5,6 +5,7 @@
  * (`env.X`, `env['X']`, and the keys handed to dynamic lookups) and checks both
  * directions. Variables Fly or Node set on their own are left out on purpose.
  */
+import { readCode } from './source-code.mjs';
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -21,21 +22,20 @@ const READS = [
 
 const tracked = (...paths: string[]) =>
   execFileSync('git', ['ls-files', ...paths], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
-const source = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 
 const serverFiles = tracked('app', 'server.ts', 'instrument.server.mjs', 'packages/health-core/src')
   .filter((f) => /\.(ts|tsx|mjs|js)$/.test(f) && !/\.(test|spec)[.-]/.test(f)); // tests and their helpers (`.test-helpers.ts`) are no server
 const readByServer = new Map<string, string>();
 for (const f of serverFiles) {
-  const text = source(f);
+  const text = readCode(join(ROOT, f));
   for (const re of READS) for (const [, name] of text.matchAll(re)) if (!readByServer.has(name)) readByServer.set(name, f);
 }
 
-const listed = [...source('.env.example').matchAll(/^([A-Z][A-Za-z0-9_]*)=/gm)].map(([, name]) => name);
+const listed = [...readFileSync(join(ROOT, '.env.example'), 'utf8').matchAll(/^([A-Z][A-Za-z0-9_]*)=/gm)].map(([, name]) => name);
 // Anything outside the docs that builds, deploys or runs the app.
 const elsewhere = tracked('app', 'server.ts', 'instrument.server.mjs', 'packages', 'tools', 'scripts', 'widget-src', 'vite.config.ts', 'Dockerfile', '.github', 'fly.toml', 'fly.edu.toml')
   .filter((f) => !/\.(md|png|jpe?g|gif|webp|pdf|mp4|woff2?)$/.test(f))
-  .map(source)
+  .map(f => readCode(join(ROOT, f)))
   .join('\n');
 
 describe('.env.example', () => {

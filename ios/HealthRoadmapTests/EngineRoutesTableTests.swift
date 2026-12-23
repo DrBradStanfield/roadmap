@@ -2,18 +2,9 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC57 (with AC18): the engine's fence (`EngineHTTP.routes`) equals the calls the phone's cloud adapter
-/// sends, as packages/health-core/src/__fixtures__/engine-routes-cases.json holds them (made by
-/// ios/engine/engine-routes-cases.test.ts by running `PhoneCloudAdapter` against an in-memory Dropbox and Google
-/// Drive; copied here by ios/scripts/build-engine.mjs). Each table route is one fence route, by provider, method,
-/// host, path and query names, and each fence route is one table route. The counts and the table's hash are pinned,
-/// so a changed table never passes unread; engine-routes-cases.test.ts checks the same hash in CI.
 final class EngineRoutesTableTests: XCTestCase {
-    /// Rows of each section this check was made against; a table with more or fewer fails.
-    private let checkedCounts = ["routes": 7, "drives": 23]
-    /// SHA-256 of the table file's bytes this check was made against. After a regenerated table,
-    /// check EngineHTTP.routes against it, then update this pin.
-    static let tableSHA256 = "887a2a3c81162178a4a49d0a7ab92e1b3779902ba9222f8004bf9a4782504330"
+    private let checkedCounts = ["routes": 10, "drives": 24]
+    static let tableSHA256 = "2d9792e503ff5be9c4727e5c28ce7525013403b37761dde40a2807427b719796"
 
     private func table() throws -> [String: Any] {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "engine-routes-cases", withExtension: "json"),

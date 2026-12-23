@@ -1,13 +1,8 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC11 against the REAL Dropbox, for the scratch account only
-/// (brad@microvitamin.com; never a drstanfield.com account). Skipped unless an
-/// access token for that account is passed at launch:
-///   TEST_RUNNER_DROPBOX_E2E_TOKEN=<token> xcodebuild test ... -only-testing:HealthRoadmapTests/LiveDropboxTests
-/// It writes one blood-test value through the app's own path and reads the file
-/// back from Dropbox, then adds a row to the cloud file as another device would
-/// and checks the app takes it in on a re-read. It never erases.
+// Writes to real Dropbox and leaves the changes in place.
+// Use only the scratch account (brad@microvitamin.com), never a drstanfield.com account.
 @MainActor
 final class LiveDropboxTests: XCTestCase {
     private var token: String!
@@ -31,7 +26,6 @@ final class LiveDropboxTests: XCTestCase {
         if let folder { try? FileManager.default.removeItem(at: folder) }
     }
 
-    /// The cloud file as Dropbox holds it, with its rev.
     private func download() async throws -> (record: [String: Any], rev: String) {
         var request = URLRequest(url: URL(string: "https://content.dropboxapi.com/2/files/download")!)
         request.httpMethod = "POST"
@@ -66,8 +60,7 @@ final class LiveDropboxTests: XCTestCase {
         await sync.start()
         guard case .synced = sync.status else { return XCTFail("could not open the cloud record: \(sync.status)") }
 
-        // 1. The phone writes a blood-test value; it reaches the file in Dropbox.
-        // Two days back: never the future in any zone.
+        // Two days back keeps the date out of the future in every time zone.
         let day = Date.now.addingTimeInterval(-2 * 86_400).formatted(.iso8601.year().month().day())
         let before = rows(try await download().record, metric: "hdl").count
         let saved = await store.apply(.add(metric: "hdl", value: 1.4, day: day))
@@ -81,7 +74,6 @@ final class LiveDropboxTests: XCTestCase {
         XCTAssertTrue(rows(afterPhone.record, metric: "hdl").contains { ($0["recordedAt"] as? String)?.hasPrefix(day) == true },
                       "the phone's value is in Dropbox (\(before) hdl rows before)")
 
-        // 2. Another device adds a row to the cloud file; a re-read brings it to the phone.
         let cloudJSON = String(decoding: try JSONSerialization.data(withJSONObject: afterPhone.record), as: UTF8.self)
         do {
             let other = try engine.blocking { try $0.apply(.add(metric: "ldl", value: 2.6, day: "2026-01-02"), to: cloudJSON, now: .now, deviceId: "web-e2e") }

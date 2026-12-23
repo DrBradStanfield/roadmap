@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77: the library's data as the app reads it from the engine's doors: every page in the library's
-/// order, each page whole, an unknown block left out rather than the page, https-only source links, and
-/// the About link by a measure's key alone.
 final class LibraryModelsTests: XCTestCase {
     func testTheIndexListsTheGroupsInOrderWithEachPagesSummary_US77() throws {
         let engine = try HealthEngine()
@@ -36,8 +33,6 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertEqual(section.blocks, [.paragraph("A"), .view(label: "Dr Brad's view", paragraphs: ["B"]), .steps(["one", "two"]), .note("N"), .bullets(["x"])])
     }
 
-    /// US-77, and US-58 AC4's rule (moved here from MyDataLayoutTests with the guide sheet):
-    /// only an https source is a link; any other scheme, decoded from the engine's JSON, is text.
     func testOnlyAnHttpsSourceIsALink_US77() throws {
         XCTAssertEqual(LibraryPage.Source(label: "A", url: "https://doi.org/10.1/x").link?.host(), "doi.org")
         XCTAssertNil(LibraryPage.Source(label: "A", url: "http://example.org").link)
@@ -47,6 +42,21 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertNil(try decode("http://example.com").link)
         XCTAssertNil(try decode("javascript:alert(1)").link)
         XCTAssertNil(try decode("tel:123").link)
+    }
+
+    func testSourceLinksFollowHealthCoresTable_US77_AC43() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "library-source-link-cases", withExtension: "json"))
+        let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        XCTAssertGreaterThan(rows.count, 10)
+        for row in rows {
+            let address = try XCTUnwrap(row["url"] as? String), link = try XCTUnwrap(row["link"] as? Bool)
+            XCTAssertEqual(LibraryPage.Source(label: "A", url: address).link != nil, link, row["name"] as? String ?? address)
+        }
+        let engine = try HealthEngine()
+        let ids = try engine.blocking { try $0.libraryIndex() }.groups.flatMap(\.pages).map(\.id)
+        let sources = try ids.flatMap { id in try XCTUnwrap(try engine.blocking { try $0.libraryPage(id: id) }, id).sources }
+        XCTAssertGreaterThan(sources.count, 50)
+        for source in sources { XCTAssertNotNil(source.link, source.url) }
     }
 
     func testAnAboutLinkDependsOnTheMeasureAlone_US77() throws {
@@ -59,5 +69,51 @@ final class LibraryModelsTests: XCTestCase {
     func testTheLoadIsFailedWithoutAnAnswer_US77() {
         XCTAssertEqual(LibraryLoad<Int>(nil), .failed)
         XCTAssertEqual(LibraryLoad<Int>(3), .loaded(3))
+    }
+
+    func testAScreeningsQuestionOpensTheEnginesPage_US77_AC41() throws {
+        let engine = try HealthEngine()
+        let screenings = ["colorectal", "breast", "cervical", "lung", "prostate", "dexa"]
+        for screening in screenings {
+            let about = try XCTUnwrap(try engine.blocking { try $0.aboutPage(for: screening) }, screening)
+            let link = try XCTUnwrap(ScreeningInfo.link(screening, about: about), screening)
+            XCTAssertEqual(link.page, about.id, screening)
+            XCTAssertEqual(link.question, ScreeningInfo.question(screening), screening)
+            XCTAssertNil(ScreeningInfo.link(screening, about: nil), "\(screening): no answer, no row")
+        }
+        XCTAssertEqual(ScreeningInfo.link("lung", about: LibraryLink(id: "elsewhere", title: "Elsewhere"))?.page, "elsewhere",
+                       "the page is the engine's answer, whatever it names")
+        XCTAssertNil(ScreeningInfo.link("endometrial", about: LibraryLink(id: "x", title: "X")), "no question, no row")
+    }
+
+    func testEachGuideInContextIsTheEnginesAnswer_US77_AC44() throws {
+        let engine = try HealthEngine()
+        let links = engine.blocking { engine in
+            [GuidePlace.question("protein"), .value("blood_pressure"), .recordExport].map { engine.guideLink($0) }
+        }
+        XCTAssertEqual(links, [
+            LibraryLink(id: "protein", title: "Protein", label: "Read the full guide"),
+            LibraryLink(id: "urgent-care", title: "When to seek urgent care", label: "When to seek urgent care"),
+            LibraryLink(id: "questions-for-doctor", title: "Questions to ask your doctor", label: "Questions to ask your doctor"),
+        ])
+        for link in links.compactMap({ $0 }) {
+            XCTAssertEqual(engine.blocking { $0.libraryRead(id: link.id) }?.page.id, link.id, "\(link.id) opens")
+        }
+        let none = engine.blocking { engine in
+            [GuidePlace.value("apob"), .value("weight"), .question("apob"), .question("blood-pressure"), .value("constructor")].map { engine.guideLink($0) }
+        }
+        XCTAssertEqual(none, [nil, nil, nil, nil, nil], "only the places health-core names carry a guide")
+    }
+
+    func testWithoutTheDoorNoGuideIsLinked_US77_AC44() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let older = """
+            HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.guideLinkFor; return o; })(HealthEngine);
+            """
+        let without = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + older, sourceURL: nil)
+        let links = without.blocking { engine in
+            [GuidePlace.question("protein"), .value("blood_pressure"), .recordExport].map { engine.guideLink($0) }
+        }
+        XCTAssertEqual(links, [nil, nil, nil])
     }
 }

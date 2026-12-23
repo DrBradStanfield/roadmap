@@ -28,7 +28,7 @@ import { didNotConnect, signInRefused, switchStopCause, switchStopMessage } from
 import { PROVIDERS, SIGN_IN_KEYS, providerOf, type CloudBackend } from './providers';
 import { carryEntries, clearLocalStorage, clearOffFileHealthData, healthWritesAllowed, IDENTITY_DAY_KEY, removeByPrefix, safeGetItem, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../src/lib/storage';
 import { CLEARED_ERASE_KEY } from '../src/lib/cleared-erase';
-import { failureTags, recordFailure } from '../src/lib/error-diagnostics';
+import { failureTags, recordFailure, type OpTag } from '../src/lib/error-diagnostics';
 import { browserKeys, RESET_KEYS } from '../src/lib/browser-keys';
 import { clearLogOffSession } from '../src/lib/log-off-session';
 import { deviceRecordStored, logOffRefused, FULL } from '../src/storage/local-storage-adapter';
@@ -103,7 +103,7 @@ export async function startOnBackend(
     if (resolved.backend === 'local' || !isStorageFailure(error)) throw error;
     const failure = recordFailure(error, 'Cloud record could not be loaded');
     console.warn(failure.message);
-    Sentry.captureException(failure, { tags: { area: 'cloud-sync', op: 'load', backend: resolved.backend } });
+    Sentry.captureException(failure, { tags: { area: 'cloud-sync', op: 'load' satisfies OpTag, backend: resolved.backend } });
     const fallback = onDeviceFallback(lostAtLoad(resolved.backend, error));
     await init(fallback.adapter, true);
     return fallback;
@@ -158,7 +158,7 @@ export async function liftLocalInto(adapter: StorageAdapter, backend: Backend): 
   } catch (error) {
     console.warn('Guest-data lift on connect failed');
     Sentry.captureException(recordFailure(error, 'Cloud sync failed'), {
-      tags: { area: 'cloud-sync', op: 'migrate-up', backend, ...failureTags(error) },
+      tags: { area: 'cloud-sync', op: 'migrate-up' satisfies OpTag, backend, ...failureTags(error) },
     });
   }
 }
@@ -311,7 +311,7 @@ export async function logOff(backend: Backend, onCleared: () => void = () => loc
     await adapterFor(backend)?.disconnect();
   } catch (error) {
     console.warn('Cloud disconnect during log-off failed');
-    Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'log-off', backend } });
+    Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'log-off' satisfies OpTag, backend } });
   }
   // Every provider's sign-in on this device (US-09 AC45).
   for (const key of SIGN_IN_KEYS) safeRemoveItem(key);
@@ -322,7 +322,7 @@ export async function logOff(backend: Backend, onCleared: () => void = () => loc
     await new LocalStorageAdapter().disconnect();
   } catch (error) {
     console.warn('Device wipe during log-off failed');
-    Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'log-off-device', backend: 'local' } });
+    Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'log-off-device' satisfies OpTag, backend: 'local' } });
   }
   // Reset the shared HealthTool mirror and its authentication flag.
   clearLocalStorage();
@@ -364,7 +364,7 @@ export async function prepareSwitch(current: Backend): Promise<void> {
     // A log-off elsewhere is not a defect, so it is not reported (as US-09 AC58, AC59 keep it out).
     if (stop.kind !== 'writesRefused') {
       console.warn('Copy-down before switch failed');
-      Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'copy-down', backend: current } });
+      Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'copy-down' satisfies OpTag, backend: current } });
     }
     throw new Error(switchStopMessage(stop, PROVIDERS[current].label));
   }
@@ -392,7 +392,7 @@ export async function copySessionToDevice(provider: CloudBackend): Promise<void>
   } catch (error) {
     if (!healthWritesAllowed()) return; // a log-off refused it: a WritesStoppedError, or a flush it failed
     console.warn('Copy to this browser before leaving the cloud failed');
-    Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'copy-to-device', backend: provider } });
+    Sentry.captureException(error, { tags: { area: 'cloud-sync', op: 'copy-to-device' satisfies OpTag, backend: provider } });
     throw new Error(FULL);
   }
 }

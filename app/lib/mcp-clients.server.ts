@@ -1,9 +1,4 @@
-/**
- * Who is allowed to ask: pinned vendor clients, CIMD, and DCR as the fallback
- * (US-32, design §2/§4).
- *
- * Nothing here may log a URL; `redirectShapes` logs allow-listed words and lengths only.
- */
+// Nothing here may log a URL. Log only allow-listed words and lengths.
 import crypto from 'node:crypto';
 import { sameBytes } from './crypto-compare.server';
 import dns from 'node:dns';
@@ -19,11 +14,7 @@ import { b64url } from './mcp-seal.server';
 import { readCapped } from './capped-body.server';
 import { parseIpv6 } from './ip-groups.server';
 
-/**
- * Which assistant is calling, as a closed enum. Free text in a counter is how
- * a counter becomes a log, and a DCR client's name is attacker-chosen text —
- * so only a pinned client gets a label, and everything else is 'other'.
- */
+// A DCR client's name is attacker-chosen text. Only pinned clients get counter labels.
 export const MCP_CLIENT_LABELS = ['claude', 'claude_code', 'chatgpt', 'codex', 'gemini', 'other'] as const;
 
 export type McpClientLabel = (typeof MCP_CLIENT_LABELS)[number];
@@ -34,23 +25,12 @@ export interface McpClient {
   readonly redirectUris: readonly string[];
 }
 
-/** A pinned client, which alone carries a counter label. */
 interface KnownClient extends McpClient {
   label: McpClientLabel;
 }
 
-/**
- * The only redirect targets we will send a user's browser to with an
- * authorization code. Client metadata is written by the client, so it can
- * claim any redirect it likes; this list is what actually decides.
- *
- * Loopback is the second entry route, per RFC 8252 §7.3: a command-line client
- * has no callback host of its own, so it listens on an ephemeral port on the
- * user's own machine. Enabled 2026-09-02 so Claude Code and Gemini CLI can
- * connect. It is not the CORS allow-list — nothing here grants a browser
- * origin anything — and the code that reaches such a URL is worthless without
- * the PKCE verifier, which never left the process that asked.
- */
+// Client metadata can claim any redirect. Only approved targets may receive a code.
+// Loopback redirects grant no CORS access and still require the PKCE verifier to redeem the code.
 export const ALLOWED_REDIRECTS = [
   'https://claude.ai/api/mcp/auth_callback',
   'https://chatgpt.com/connector_platform_oauth_redirect',
@@ -59,13 +39,8 @@ export const ALLOWED_REDIRECTS = [
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/**
- * Parse a redirect that may only be reached over loopback. `http:` is allowed
- * ONLY here, and the host is matched exactly — `localhost.evil.test` and
- * `127.0.0.1.evil.test` are ordinary public names and get nothing. Userinfo
- * and a fragment are refused outright: both are ways to make one URL read as
- * another.
- */
+// Allow HTTP only on exact loopback hosts. `localhost.evil.test` is public.
+// Userinfo and fragments can make one URL read as another.
 function parseLoopback(uri: string): URL | null {
   let url: URL;
   try {
@@ -78,17 +53,11 @@ function parseLoopback(uri: string): URL | null {
   return LOOPBACK_HOSTS.has(url.hostname) ? url : null;
 }
 
-/** RFC 8252 §7.3 — a loopback redirect matches on everything but the port. */
 export function isLoopbackRedirect(uri: string): boolean {
   return parseLoopback(uri) !== null;
 }
 
-/**
- * The one comparison for "is this the redirect the client registered?" — used
- * at `/authorize`, at `/token`, and nowhere else. Exact string first; a
- * loopback pair may then differ in the port and in NOTHING else, because the
- * port is the one part the client cannot know until it binds.
- */
+// RFC 8252 §7.3 allows only the port to differ. The client cannot know it until it binds.
 export function redirectMatches(registered: string, requested: string): boolean {
   if (registered === requested) return true;
   const a = parseLoopback(registered);
@@ -101,47 +70,18 @@ export function isAllowedRedirect(uri: string): boolean {
   return ALLOWED_REDIRECTS.includes(uri) || isLoopbackRedirect(uri);
 }
 
-/** Which way a refused redirect missed, as the counter's closed word (US-32 AC48). Never the URL. */
 export function redirectMiss(registered: readonly string[], requested: string): McpOAuthDetail<'redirect-uri'> {
   if (!requested) return 'missing';
   const host = (uri: string) => URL.canParse(uri) ? new URL(uri).hostname : null;
   const asked = host(requested);
   const sameHost = registered.filter((r) => host(r) === asked);
   if (!asked || !sameHost.length) return 'unknown-host';
-  // Judged by the registered side: a wrong scheme on a loopback host is still a loopback miss.
+  // A wrong scheme on a registered loopback host still counts as a loopback miss.
   return sameHost.some(isLoopbackRedirect) ? 'loopback-other-path' : 'known-host-other-path';
 }
 
-/**
- * The canonical vendor clients, consulted BEFORE any network fetch.
- *
- * 2026-09-02: `https://claude.ai/oauth/mcp-oauth-client-metadata` answers a
- * datacenter fetch with a Cloudflare managed challenge — 403, `text/html`,
- * `cf-mitigated: challenge` — reproduced from inside the Fly machine, with and
- * without a browser User-Agent. The document is unfetchable from where we run,
- * so every Claude connection died at "We do not recognise the app".
- * `https://chatgpt.com/oauth/client.json` fetches fine today, and is the same
- * class of risk tomorrow.
- *
- * Pre-registration keyed by the client-id metadata document URL is one of the
- * spec's own sanctioned mechanisms: IETF draft-ietf-oauth-client-id-metadata-
- * document-00 §4 says a server SHOULD fetch the document and MAY apply its own
- * policy about which clients it accepts. This IS that policy. The redirect URIs
- * here are the vendors' published redirects PLUS any path we have observed one
- * of them actually use (see ChatGPT below), and every one must pass
- * `isAllowedRedirect` — a test asserts that, so the pins and the policy cannot
- * drift apart — in BOTH directions since 2026-09-16: an allow-listed redirect
- * on a pinned vendor's host that its pin omits is unreachable by that vendor,
- * which is how ChatGPT spent two weeks getting a dead window.
- *
- * Claude Code publishes a SECOND document, `claude-code-client-metadata`,
- * behind the same challenge. Its redirects are loopback: the port belongs to
- * the CLI and is not known until it binds one (RFC 8252 §7.3). Codex, OpenAI's
- * command-line agent, publishes a third — `chatgpt.com/oauth/codex/client.json`,
- * loopback for the same reason. It fetches today; pinning it buys the same two
- * things as the others, a counter label of its own and immunity to the day
- * Cloudflare decides our datacenter is a bot.
- */
+// Cloudflare challenges datacenter fetches of Claude and Claude Code metadata.
+// A pinned vendor cannot use an allowed redirect omitted from its pin.
 export const KNOWN_CLIENTS: ReadonlyMap<string, Readonly<KnownClient>> = new Map([
   [
     'https://claude.ai/oauth/mcp-oauth-client-metadata',
@@ -167,16 +107,7 @@ export const KNOWN_CLIENTS: ReadonlyMap<string, Readonly<KnownClient>> = new Map
       clientId: 'https://chatgpt.com/oauth/client.json',
       name: 'ChatGPT',
       label: 'chatgpt',
-      // Two callbacks, and only the first is in OpenAI's published document.
-      // The second is the Connectors ("links") flow: it has been in
-      // ALLOWED_REDIRECTS since the hosted server shipped (548c1c5), so the
-      // policy already trusted it — but the pin did not carry it, and a pinned
-      // client is refused any redirect its own entry omits. That combination
-      // answers `/authorize` with a NON-redirectable 400: ChatGPT gets a dead
-      // window rather than an error it can show the user. Observed in
-      // production 2026-09-15. Pinned rather than dropped because the pin is
-      // our record of what a vendor USES, not a mirror of what it publishes —
-      // which is the whole reason pinning exists (Cloudflare, above).
+      // OpenAI publishes only the first callback. The Connectors links flow uses the second.
       redirectUris: Object.freeze([
         'https://chatgpt.com/connector_platform_oauth_redirect',
         'https://chatgpt.com/backend-api/aip/connectors/links/oauth/callback',
@@ -192,7 +123,7 @@ export const KNOWN_CLIENTS: ReadonlyMap<string, Readonly<KnownClient>> = new Map
       redirectUris: Object.freeze(['http://127.0.0.1/callback', 'http://localhost/callback']),
     },
   ],
-  // No list: its redirects are per user, judged by `isGeminiRedirect` (mcp-gemini.server.ts).
+  // Gemini redirects are per user, checked by `isGeminiRedirect`.
   [GEMINI_CLIENT_ID, { clientId: GEMINI_CLIENT_ID, name: 'Gemini', label: 'gemini', redirectUris: Object.freeze([]) }],
 ]);
 
@@ -201,7 +132,7 @@ interface ClientMetadata {
   redirect_uris: string[];
 }
 
-/** Only these fields survive registration, in this order, so the id is stable. */
+// Keep these fields in this order so the id is stable.
 function canonicalMetadata(input: unknown): ClientMetadata | null {
   if (!input || typeof input !== 'object') return null;
   const raw = input as Record<string, unknown>;
@@ -245,27 +176,13 @@ function verifySelfContainedClient(clientId: string): McpClient | null {
   return { clientId, name: metadata.client_name, redirectUris: metadata.redirect_uris };
 }
 
-// --- CIMD ------------------------------------------------------------------
 
-/** Bounded cache, 256 entries, oldest evicted first, TTL capped at an hour (design §2). */
 const cimdCache = new Map<string, { client: McpClient; until: number }>();
 const CIMD_CACHE_MAX = 256;
 const CIMD_MAX_TTL_MS = 60 * 60 * 1000;
 
-/**
- * Fetching a URL the caller chose is an SSRF gun pointed at Fly's internal
- * network, so the policy is mandatory and every clause below is load-bearing:
- * https only, every resolved address public, none of the ports `fetch` refused,
- * zero redirects, one 5-second deadline over the whole request, 64 KB cap on
- * the decoded body, `application/json` required, no credentials sent, and the
- * result into the bounded cache above.
- *
- * The address check runs where the socket is opened (US-32 AC47): Node calls
- * this lookup for the connection, every address in the answer must be public,
- * and the socket can only go to an address in that answer. There is no second
- * resolution for a rebinding resolver to answer differently. Node calls no
- * lookup for an IP-literal host, so `fetchClientMetadata` checks those itself.
- */
+// Caller-chosen URLs risk SSRF. Every address must be public at socket lookup.
+// A second resolution would allow DNS rebinding. Node skips lookup for IP literals.
 const lookupPublic: LookupFunction = (hostname, options, callback) => {
   dns.lookup(hostname, { ...options, all: true }, (err, records) => {
     if (err) return callback(err, '');
@@ -278,14 +195,11 @@ const lookupPublic: LookupFunction = (hostname, options, callback) => {
   });
 };
 
-/**
- * No TLS session cache: Node keys a cached session by server name, not
- * address, so a ticket an attacker's server issued could ride a later
- * connection to an internal ip:port ("TLS poison"). No keep-alive either.
- */
+// Node caches TLS sessions by server name. An attacker's ticket could reach an internal address.
+// Disable session caching and keep-alive.
 const CIMD_AGENT = new https.Agent({ maxCachedSessions: 0 });
 
-/** The WHATWG fetch "bad port" list, which `fetch` refused before connecting, plus port 0, which no host serves. */
+// WHATWG fetch bad ports plus port 0.
 const BAD_PORTS = new Set([
   0, 1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109,
   110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530,
@@ -293,21 +207,14 @@ const BAD_PORTS = new Set([
   4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
 ].map(String));
 
-/** One content coding each, decoded strictly (zlib-wrapped deflate, no truncated or stacked codings); any other is refused. A Map, so no inherited key is a decoder. */
+// Allow only one coding. A Map keeps inherited keys from becoming decoders.
 const DECODERS = new Map<string, (() => Transform) | null>([
   ['', null], ['identity', null], ['gzip', zlib.createGunzip], ['x-gzip', zlib.createGunzip],
   ['deflate', zlib.createInflate], ['br', zlib.createBrotliDecompress],
 ]);
 
-/**
- * Refuses a non-public address in the spellings this check parses, not only the
- * compressed mapped form. A public mapped address stays allowed, including a
- * hex spelling the old remainder check refused. Unparseable input is not
- * public.
- */
 export function isPublicAddress(address: string, family: number): boolean {
-  // Node's own parser first: an address it does not read as exactly this family
-  // (empty, padded, hex or leading-zero octets) is not public (US-32 AC45).
+  // Reject spellings Node cannot parse as this family.
   if (isIP(address) !== family) return false;
   if (family === 4) {
     const parts = address.split('.').map(Number);
@@ -338,18 +245,14 @@ function isPublicIpv6(address: string): boolean {
   const groups = parseIpv6(address);
   if (!groups) return false;
   const lastIpv4 = [groups[6] >> 8, groups[6] & 0xff, groups[7] >> 8, groups[7] & 0xff].join('.');
-  // Well-known NAT64, 64:ff9b::/96 (RFC 6052): judge the IPv4 it carries. The rest
-  // of 64:ff9b::/32, local-use 64:ff9b:1::/48 included, stays refused.
+  // Well-known NAT64 (64:ff9b::/96) carries IPv4. Refuse the rest of 64:ff9b::/32.
   if (groups[0] === 0x0064 && groups[1] === 0xff9b) {
     return groups.slice(2, 6).every((group) => group === 0) && isPublicIpv4(lastIpv4);
   }
-  // IPv4-mapped (::ffff:0:0/96) and IPv4-compatible (::/96): judge the IPv4 they
-  // carry. `::` and `::1` carry 0.0.0.0 and 0.0.0.1, which are not public.
+  // IPv4-mapped and IPv4-compatible addresses must pass the embedded IPv4 check.
   const mapped = groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
   if (mapped || groups.slice(0, 6).every((group) => group === 0)) return isPublicIpv4(lastIpv4);
-  // Anything else must be global unicast, 2000::/3 (US-32 AC47). That refuses
-  // unique-local, link-local, site-local, multicast, IPv4-translated and every
-  // other special block outside it without a list; these are the ones inside.
+  // Only global unicast (2000::/3) remains eligible, excluding special blocks inside it.
   if ((groups[0] & 0xe000) !== 0x2000) return false;
   if (groups[0] === 0x2001 && groups[1] < 0x0200) return false; // 2001::/23: Teredo, benchmarking, ORCHID
   if (groups[0] === 0x2001 && groups[1] === 0x0db8) return false; // documentation
@@ -386,9 +289,7 @@ async function fetchClientMetadata(clientId: string, nowMs: number, miss: Client
   } catch {
     return refuse('cimd-invalid');
   }
-  // A MUST in draft-ietf-oauth-client-id-metadata-document-00 §4: the document
-  // has to claim the very URL we fetched it from, or a client could point us at
-  // someone else's metadata and inherit their identity.
+  // The document must claim the URL we fetched or a client could inherit someone else's identity.
   if (doc?.client_id !== clientId) return refuse('cimd-invalid');
   const metadata = canonicalMetadata(doc);
   if (!metadata) return refuse(Array.isArray(doc.redirect_uris) && doc.redirect_uris.length ? 'cimd-redirect-refused' : 'cimd-invalid');
@@ -400,13 +301,8 @@ async function fetchClientMetadata(clientId: string, nowMs: number, miss: Client
   return client;
 }
 
-/**
- * One GET, never followed: a 3xx is refused like any other non-2xx. The
- * deadline covers the body read and its decoding too, and the cap counts
- * decoded bytes, so a decompression bomb stops at 64 KB. Accept, Accept-Encoding
- * and the user-agent (`node`) are the ones `fetch` sent; its accept-language
- * and sec-fetch-mode are not, and the connection closes rather than keeps alive.
- */
+// Never follow redirects. The deadline must cover decoding too.
+// Cap decoded bytes so a decompression bomb stops at 64 KB.
 function getCimdDocument(url: URL): Promise<{ text: string; cacheControl: string | null } | null> {
   return new Promise((resolve) => {
     const settle = (result: { text: string; cacheControl: string | null } | null) => {
@@ -442,12 +338,6 @@ function cacheTtlMs(header: string | null): number {
   return match ? Number(match[1]) * 1000 : 5 * 60 * 1000;
 }
 
-/**
- * Resolve whatever the client called itself. A `c.` prefix is our own
- * self-contained DCR id; a pinned URL is answered from KNOWN_CLIENTS without
- * touching the network; any other URL is a CIMD document we fetch. Nothing
- * else is a client.
- */
 export async function resolveClient(clientId: string, nowMs = Date.now(), miss: ClientMiss = {}): Promise<McpClient | null> {
   miss.detail = 'malformed';
   if (!clientId || clientId.length > 4096) return null;
@@ -455,20 +345,18 @@ export async function resolveClient(clientId: string, nowMs = Date.now(), miss: 
     miss.detail = 'dcr-invalid';
     return verifySelfContainedClient(clientId);
   }
-  // Exact string only: a lookalike id falls through to the fetch path below.
+  // Only exact ids get the pin. Lookalikes must go through the fetch checks.
   const known = KNOWN_CLIENTS.get(clientId);
-  // Switched off, the Gemini pin is no client (US-32 AC63).
   if (known) return clientId === GEMINI_CLIENT_ID && !geminiEnabled() ? null : known;
   if (clientId.startsWith('https://')) return fetchClientMetadata(clientId, nowMs, miss);
   return null;
 }
 
-/** Where `resolveClient` writes why it found no client: the counter's word, never the id (US-32 AC48). */
+// Record only the counter's word, never the client id.
 export interface ClientMiss {
   detail?: McpOAuthDetail<'unknown-client'>;
 }
 
-/** Test seam — the CIMD cache is process-global. */
 export function resetCimdCache(): void {
   cimdCache.clear();
 }

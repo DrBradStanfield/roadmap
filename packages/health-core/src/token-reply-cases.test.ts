@@ -11,6 +11,7 @@
  * Swift reader against each changed case; (3) set `tableSHA256` in TokenReplyTableTests.swift to
  * `shasum -a 256` of the new table; (4) run that Swift test class.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -55,7 +56,7 @@ describe('US-25 AC78: the token-reply table, generated from health-core', () => 
 
   it('matches the hash the Swift reader was checked against', () => {
     const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/token-reply-cases.json'))).digest('hex');
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/TokenReplyTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/TokenReplyTableTests.swift'));
     expect(/static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1], 'the table changed: check the Swift reader, then update tableSHA256').toBe(hash);
   });
 

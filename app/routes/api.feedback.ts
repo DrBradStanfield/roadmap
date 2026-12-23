@@ -10,7 +10,7 @@ import { getCustomerId } from '../lib/route-helpers.server';
 import { createRateLimiter } from '../lib/rate-limiter';
 import { safeErrorFields } from '../lib/safe-error-fields.server';
 
-// 3 submissions per hour per IPv4 address, 10 per IPv6 /64, which can hold many people (US-52 AC4k).
+// The IPv6 bucket is a /64, which can hold many people.
 const FEEDBACK_PER_HOUR = perKindLimit({ v4: 3, 'v6-bucket': 10, unknown: 3 });
 const checkFeedbackRateLimit = createRateLimiter<IpKey>(FEEDBACK_PER_HOUR, 60 * 60_000, 10 * 60_000, { name: 'feedback per IP' });
 
@@ -24,11 +24,9 @@ export async function action({ request }: ActionFunctionArgs) {
     return Response.json({ success: false, error: 'Method not allowed' }, { status: 405 });
   }
 
-  // HMAC verification — proves request came through Shopify app proxy
   await authenticate.public.appProxy(request);
 
-  // Counted as it is checked, before anything can throw: a Resend outage used
-  // to throw past the counter and hand an attacker unlimited inserts.
+  // Count before recording feedback so a Resend outage can't allow unlimited inserts.
   if (!checkFeedbackRateLimit(clientKey(request, 'shopify'))) {
     return Response.json({ success: false, error: 'Too many requests. Please try again later.' }, { status: 429 });
   }
@@ -42,11 +40,10 @@ export async function action({ request }: ActionFunctionArgs) {
       return Response.json({ success: false, error: 'Invalid input' }, { status: 400 });
     }
 
-    // Optional customer ID for context, only when Shopify vouched for it.
+    // Trust the customer ID only when Shopify vouches for it.
     const customerId = getCustomerId(request);
 
-    // Queryable mirror of the email (weekly product-health loop reads this).
-    // Fire-and-forget: a DB failure must never block the feedback email.
+    // A DB failure must never block the feedback email.
     recordFeedbackSubmission(parsed.data.email, parsed.data.message, customerId).catch(() => {});
 
     const sent = await sendFeedbackEmail(parsed.data.email, parsed.data.message, customerId);

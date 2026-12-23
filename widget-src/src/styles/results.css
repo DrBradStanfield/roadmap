@@ -1,12 +1,3 @@
-/* Results Panel */
-.health-results-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 100%;
-}
-
-
 .plan-empty-preview {
   display: flex;
   flex-direction: column;
@@ -38,7 +29,7 @@
 }
 
 .stat-card--awaiting .stat-label {
-  color: #b8bfc5;
+  color: var(--color-text-secondary);
 }
 
 .stat-card--awaiting .stat-value {
@@ -47,8 +38,8 @@
 }
 
 .stat-card--awaiting .stat-status {
-  color: #d3a36d;
-  background: transparent;
+  color: var(--color-text-secondary);
+  background: none;
 }
 
 .plan-empty-example {
@@ -58,11 +49,11 @@
 }
 
 .plan-empty-example-label {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #9aa1a8;
+  color: var(--color-text-secondary);
 }
 
 .plan-empty-example-card {
@@ -74,7 +65,6 @@
   color: var(--color-gray-medium);
 }
 
-/* Quick Stats */
 .results-section-title {
   font-size: 16px;
   font-weight: 600;
@@ -86,6 +76,10 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
+}
+
+.stats-grid.plan-empty-stats {
+  grid-template-columns: repeat(2, 1fr);
 }
 
 /* A lone tile (the onboarding's BMI) spans the row: no void beside it (design re-check 2026-11-06). */
@@ -121,6 +115,16 @@
 .stat-card-open {
   grid-column: 1 / -1;
 }
+
+.stat-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  justify-content: inherit;
+  align-self: stretch;
+  flex: auto;
+}
+.stat-card-clickable .stat-summary { min-height: 44px; min-width: 44px; }
 
 .stat-card-clickable {
   cursor: pointer;
@@ -162,7 +166,7 @@
 
 .stat-label {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-gray-medium);
   margin-bottom: 4px;
   white-space: nowrap;
@@ -177,71 +181,11 @@
 
 .stat-status {
   display: block;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
   margin-top: 4px;
   /* No tone (IBW's height, the protein rate): neutral gray, as on the iPhone. */
   color: var(--color-gray-medium);
-}
-
-.stat-status.status-normal {
-  color: var(--color-brand-text);
-}
-
-.stat-status.status-info {
-  color: #d97706;
-}
-
-.stat-status.status-attention {
-  color: #ea580c;
-}
-
-.stat-status.status-urgent {
-  color: #dc2626;
-}
-
-/* Suggestions */
-.suggestions-group {
-  margin-bottom: 20px;
-}
-
-.suggestions-group:last-child {
-  margin-bottom: 0;
-}
-
-.suggestions-group-title {
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin: 0 0 12px;
-  padding-bottom: 8px;
-  border-bottom: 2px solid;
-}
-
-.suggestions-group-title.urgent {
-  color: var(--color-error);
-  border-color: var(--color-error);
-}
-
-.suggestions-group-title.attention {
-  color: #fd7e14;
-  border-color: #fd7e14;
-}
-
-.suggestions-group-title.info {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-}
-
-.suggestions-group-title.supplements {
-  color: var(--color-brand-text);
-  border-color: var(--color-brand);
-}
-
-.suggestions-group-title.skin {
-  color: #D63384;
-  border-color: #D63384;
 }
 
 /* Suggestion Cards */
@@ -256,52 +200,13 @@
   animation: card-enter 0.3s ease backwards;
 }
 
-.suggestion-card:nth-child(2) { animation-delay: 0.05s; }
-.suggestion-card:nth-child(3) { animation-delay: 0.1s; }
-.suggestion-card:nth-child(4) { animation-delay: 0.15s; }
-.suggestion-card:nth-child(5) { animation-delay: 0.2s; }
-.suggestion-card:nth-child(6) { animation-delay: 0.25s; }
-.suggestion-card:nth-child(7) { animation-delay: 0.3s; }
-.suggestion-card:nth-child(8) { animation-delay: 0.35s; }
-
-.suggestion-card:hover {
+.suggestion-card:where(:not(.plan-empty-example-card)):hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
 }
 
-/* Clickable suggestion body: entire title+description area toggles evidence */
-.suggestion-card-clickable .suggestion-body,
-.suggestion-subsection-clickable .suggestion-body {
-  cursor: pointer;
-}
-
-.suggestion-card-clickable .suggestion-body:hover .suggestion-title,
-.suggestion-subsection-clickable .suggestion-body:hover .suggestion-title {
-  color: var(--color-brand-text);
-}
-.suggestion-attention .suggestion-body:hover .suggestion-title { color: #fd7e14; }
-.suggestion-info .suggestion-body:hover .suggestion-title { color: var(--color-primary); }
-.suggestion-urgent .suggestion-body:hover .suggestion-title { color: var(--color-error); }
-.skin-card .suggestion-body:hover .suggestion-title { color: #D63384; }
-
 .suggestion-card:last-child {
   margin-bottom: 0;
-}
-
-.suggestion-card.suggestion-urgent {
-  border-left-color: var(--color-error);
-}
-
-.suggestion-card.suggestion-attention {
-  border-left-color: #fd7e14;
-}
-
-.suggestion-card.suggestion-info {
-  border-left-color: var(--color-primary);
-}
-
-.suggestion-card.supplement-card {
-  border-left-color: var(--color-brand);
 }
 
 .suggestion-ingredients {
@@ -317,79 +222,13 @@
   margin: 2px 0;
 }
 
-.supplement-card .suggestion-title a {
-  color: var(--color-brand-text);
-}
-
-.supplement-card .suggestion-title a:hover {
-  color: var(--color-brand-text-hover);
-}
-
-.suggestion-card.skin-card {
-  border-left-color: #D63384;
-}
-
-.skin-card .suggestion-title a {
-  color: #D63384;
-}
-
-.skin-card .suggestion-title a:hover {
-  color: #b02a6e;
-}
-
-/* Suggestion highlight for new/changed recommendations */
-.suggestion-highlight {
-  animation: highlight-fade-in 0.5s ease backwards;
-}
-.suggestion-fade-out {
-  animation: highlight-fade-out 0.5s ease forwards !important;
-}
-@keyframes highlight-fade-in {
-  from { background-color: #fff; }
-}
-@keyframes highlight-fade-out {
-  to { background-color: #fff; }
-}
-.suggestion-urgent.suggestion-highlight,
-.suggestion-urgent .suggestion-highlight { background-color: rgba(220, 53, 69, 0.06); }
-.suggestion-attention.suggestion-highlight,
-.suggestion-attention .suggestion-highlight { background-color: rgba(253, 126, 20, 0.06); }
-.suggestion-info.suggestion-highlight,
-.suggestion-info .suggestion-highlight { background-color: rgba(0, 102, 204, 0.06); }
-.supplement-card.suggestion-highlight { background-color: rgba(0, 163, 139, 0.06); }
-.skin-card.suggestion-highlight { background-color: rgba(214, 51, 132, 0.06); }
-
-/* Grouped suggestion card subsections */
-.grouped-card .grouped-subsections {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.suggestion-subsection:not(:last-child) {
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.suggestion-subsection .suggestion-title {
-  margin-bottom: 0.25rem;
-}
-
-.suggestion-subsection .suggestion-desc {
-  margin: 0;
-}
-
 /* US-60: "Reduce alcohol intake"'s Dismiss, and its question. */
-.suggestion-subsection-actions {
-  float: right;
-  margin-left: 8px;
-}
 .suggestion-dismiss {
   background: none;
   border: 1px solid var(--color-gray-border);
   border-radius: 6px;
   color: var(--color-gray-medium);
-  font-size: 12px;
+  font-size: 13px;
   padding: 2px 10px;
   cursor: pointer;
   /* 44px to press on every width (live test 2026-11-06: 21px on desktop). */
@@ -423,62 +262,13 @@
   gap: 8px;
 }
 
-.suggestion-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 /* US-62 AC15: the iPhone's symbols. A section title's tinted symbol sits
-   before its words; a plan card leads with its category's symbol on a 40px
-   square tinted at 14% (radius 12, as CategoryIcon). */
+   before its words; a plan card carries none (US-73 AC24). */
 .section-icon {
   display: inline-flex;
   vertical-align: -3px;
   margin-right: 8px;
 }
-.suggestion-header-lead {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-.category-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-}
-
-.suggestion-badge {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  padding: 3px 8px;
-  border-radius: 4px;
-}
-
-.suggestion-badge.suggestion-urgent {
-  background: #fce4e4;
-  color: var(--color-error);
-}
-
-.suggestion-badge.suggestion-attention {
-  background: #fff3e0;
-  color: #fd7e14;
-}
-
-.suggestion-badge.suggestion-info {
-  background: #e3f2fd;
-  color: var(--color-primary);
-}
-
 .suggestion-title {
   font-size: 15px;
   font-weight: 600;
@@ -487,60 +277,43 @@
 }
 
 .suggestion-desc {
-  font-size: 14px;
+  max-width: 68ch;
+  font-size: 15px;
   color: var(--color-gray-medium);
   margin: 0;
   line-height: 1.5;
   white-space: pre-line;
 }
 
-/* Evidence section: tags + toggle on one line, content below */
-.suggestion-evidence-section {
-  margin-top: 6px;
-}
-
 .suggestion-evidence-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 
 .guideline-tag {
-  display: inline-block;
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.guideline-tag > span {
   color: var(--color-gray-medium);
   background: var(--color-gray-bg, #f5f5f5);
   border: 1px solid var(--color-gray-border);
   border-radius: 10px;
   padding: 1px 8px;
   line-height: 1.6;
-  white-space: nowrap;
-}
-
-.guideline-tag-clickable {
-  cursor: pointer;
-}
-
-.guideline-tag-clickable:hover {
-  background: var(--color-gray-border);
-}
-
-.evidence-toggle {
-  font-size: 13px;
-  color: var(--color-brand-text);
-  cursor: pointer;
-  user-select: none;
-}
-
-.evidence-toggle:hover {
-  text-decoration: underline;
+  overflow-wrap: anywhere;
 }
 
 .evidence-reason {
-  font-size: 13px;
+  max-width: 68ch;
+  font-size: 15px;
   color: var(--color-gray-medium);
-  line-height: 1.55;
+  line-height: 1.5;
   margin: 8px 0 4px;
   white-space: pre-line;
 }
@@ -553,7 +326,7 @@
 }
 
 .evidence-refs a {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-brand-text);
   text-decoration: none;
   line-height: 1.5;
@@ -562,14 +335,4 @@
 .evidence-refs a:hover {
   text-decoration: underline;
 }
-
-/* Evidence links inherit section color */
-.suggestion-attention .evidence-toggle,
-.suggestion-attention .evidence-refs a { color: #fd7e14; }
-.suggestion-info .evidence-toggle,
-.suggestion-info .evidence-refs a { color: var(--color-primary); }
-.suggestion-urgent .evidence-toggle,
-.suggestion-urgent .evidence-refs a { color: var(--color-error); }
-.skin-card .evidence-toggle,
-.skin-card .evidence-refs a { color: #D63384; }
 

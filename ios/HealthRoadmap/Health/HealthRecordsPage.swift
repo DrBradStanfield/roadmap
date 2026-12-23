@@ -3,7 +3,7 @@ import SwiftUI
 
 struct HealthRecordsPage: View {
     let health: AppleHealthSync
-    /// Add medical records closes its sheet. Settings pops just this page.
+    /// Upload labs closes its sheet. Settings pops just this page.
     let done: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var summary: HealthRecordsImport.Summary
@@ -44,7 +44,6 @@ struct HealthRecordsPage: View {
     }
 }
 
-/// The accent button's shape without its fill: an import still to do, beside the page's one filled Done.
 private struct QuietWideButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button(role: configuration.role, action: configuration.trigger) {
@@ -55,7 +54,6 @@ private struct QuietWideButtonStyle: PrimitiveButtonStyle {
     }
 }
 
-/// The page as drawn for one state, apart so TextSizeLayoutTests lays out every state.
 struct HealthRecordsList: View {
     let page: HealthRecordsDisplay
     private var state: HealthRecordsImport { page.labs }

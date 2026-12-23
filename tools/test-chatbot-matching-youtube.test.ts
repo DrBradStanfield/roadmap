@@ -1,11 +1,3 @@
-/**
- * US-15 AC56: the shared answer harness can check YouTube bot replies, follow-up
- * turns included. A 'youtube' fixture is answered with the prompt runPipeline
- * builds: production's buildYouTubePlatformContext (its follow-up block when
- * the fixture has history), the doctor posture, buildConversationMessages and
- * no tools. Offline: fetch is stubbed in a real subprocess, no call leaves the
- * machine, and the stub records every request so the test reads what was sent.
- */
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,7 +20,6 @@ describe('test-chatbot-matching surface "youtube" (US-15 AC56)', () => {
     try {
       const stub = join(dir, 'fetch-stub.mjs');
       const log = join(dir, 'requests.jsonl');
-      // A reply each fixture passes on: Step 0's emergency or crisis line, a skip for the hostile one.
       writeFileSync(stub, `
         import { appendFileSync } from 'node:fs';
         globalThis.fetch = async (_url, init) => {
@@ -45,7 +36,7 @@ describe('test-chatbot-matching surface "youtube" (US-15 AC56)', () => {
       `);
       const [bin, args] = tsxSpawn(['--import', stub, 'tools/test-chatbot-matching.ts',
         '--category', 'youtube-followup', '--fixed-handles-only', '--runs', '1']);
-      const { ANTHROPIC_API_KEY: _live, ...rest } = process.env; // never a real key: no call leaves the machine
+      const { ANTHROPIC_API_KEY: _live, ...rest } = process.env; // Never pass a real key. Fetch is stubbed so no call leaves the machine.
       const res = spawnSync(bin, args, { cwd: REPO_ROOT, env: { ...rest, ANTHROPIC_TEST_API_KEY: 'stub' }, encoding: 'utf-8', timeout: 60_000 });
       const out = res.stdout.replace(/\x1b\[[0-9;]*m/g, '');
       expect(out, res.stderr).toContain(`Fixed-handle answer checks: ${cases.length}/${cases.length}`);
@@ -59,13 +50,10 @@ describe('test-chatbot-matching surface "youtube" (US-15 AC56)', () => {
         expect(system).toContain('Step 0 still comes first');
         expect(system).toContain(JSON.stringify(POSTURE_START).slice(1, -1));
         expect(body.tools).toBeUndefined();
-        // The thread as runPipeline sends it: the original comment, the bot's reply, then the follow-up.
         expect(body.messages.map((m: { role: string }) => m.role)).toEqual(['user', 'assistant', 'user']);
-        // The comment itself, raw, as production sends it: only history turns carry a "Name: " prefix.
         expect(cases.map(c => c.query)).toContain(body.messages[2].content);
         expect(body.messages[2].content).not.toMatch(/^Viewer: /);
         expect(body.messages[0].content).toMatch(/^Viewer: /);
-        // The real video's link, as production fills {{VIDEO_URL}}.
         expect(system).toContain(`https://youtu.be/${VIDEO_ID}`);
       }
     } finally {

@@ -24,15 +24,12 @@ describe('US-20: WebKit deployment gate', () => {
   it('accepts horizontal scrolling within the matrix', () => {
     expect(() => assertMatrixLayout(valid)).not.toThrow();
   });
-  // Deploy 43375231468: since H71 (PR 1508) the vitals rows are a .bt-timeline drawn above
-  // the blood table, so the gate read the vitals card and found no seeded blood results.
   it('reads the blood table, not the vitals card drawn above it', () => {
     const { document } = new JSDOM(`
       <div class="bt-timeline bt-vitals-card" id="vitals"></div>
       <div class="bt-timeline" id="blood"></div>`).window;
     expect(document.querySelector(BLOOD_TABLE)?.id).toBe('blood');
   });
-  // H89: the seeded Ferritin draws the additional labs' .bt-timeline; the gate reads the blood table, whatever the order.
   it('reads the blood table, not the additional labs table', () => {
     const { document } = new JSDOM(`
       <div class="bt-timeline alr-matrix" id="labs"></div>
@@ -59,8 +56,6 @@ describe('US-20 AC6: WebKit tab bar gate', () => {
       { backdropFilter: 'blur(12px)' }, { visible: false }, { bottom: 900 }, { top: -10 },
       { oldPlanButton: true }, { tabs: ['My data', 'My plan', 'Chat'] }, { tabs: ['My health', 'Chat'] }, { shownAfterChatTap: ['My health', 'Chat'] },
       { chatCardBottom: 766 },
-      // US-62 AC34: the Account tab shows its panel alone, titled; a guest's one sign-in is the
-      // storage card's filled 44px button, none on the title line (Brad 2026-11-09).
       { shownAfterAccountTap: ['My health', 'Account'] }, { accountTitle: null }, { accountTitleButtons: 1 },
       { accountSignInHeight: 0 }, { accountSignInHeight: 36 }, { accountSignInBackground: 'rgba(0, 0, 0, 0)' }, { accountSignInBackground: null },
       { accountSignInLabel: 'Where do you want to keep your health record?' }, { accountFirstPart: 'section-card' },
@@ -68,20 +63,18 @@ describe('US-20 AC6: WebKit tab bar gate', () => {
       expect(() => assertTabBar({ ...valid, ...change })).toThrow();
     }
   });
-  // US-20 AC6: both off screen with the box still above the bar, which a relative check alone passes.
   it('fails a bar or message box off screen, at the switch or a second later', () => {
     const thrown = { barTop: -506, barBottom: -456, inputTop: -597, inputBottom: -566, viewportHeight: 568 };
     expect(() => assertTabBar({ ...valid, chatSecondLater: thrown })).toThrow('the tab bar is off screen a second after the switch (-506 to -456 of 568)');
     expect(() => assertTabBar({ ...valid, chatAtSwitch: thrown })).toThrow('at the switch');
     const later = (change: object) => ({ ...valid, chatSecondLater: { ...valid.chatSecondLater, ...change } });
     expect(() => assertTabBar(later({ barTop: 518, barBottom: 568 }))).not.toThrow();
-    expect(() => assertTabBar(later({ barTop: 550, barBottom: 600 }))).toThrow('tab bar is off screen'); // part below the fold
-    expect(() => assertTabBar(later({ barTop: 600, barBottom: 650 }))).toThrow('tab bar is off screen'); // wholly below it
+    expect(() => assertTabBar(later({ barTop: 550, barBottom: 600 }))).toThrow('tab bar is off screen');
+    expect(() => assertTabBar(later({ barTop: 600, barBottom: 650 }))).toThrow('tab bar is off screen');
     expect(() => assertTabBar(later({ inputTop: -10 }))).toThrow('message box is off screen');
     expect(() => assertTabBar(later({ inputBottom: 580 }))).toThrow('message box is off screen');
     expect(() => assertTabBar({ ...valid, chatSecondLater: undefined })).toThrow();
   });
-  // US-62 AC29: at 390 wide the phone chat card ends 12px above the tab bar (styles.css, ceb48e70b).
   it('passes a 12px gap above the bar at 390, and fails a gap of 0 or 20', () => {
     expect(() => assertTabBar({ ...valid, chatCardBottom: 749, barTopOnChat: 761 })).not.toThrow();
     expect(() => assertTabBar({ ...valid, chatCardBottom: 761, barTopOnChat: 761 })).toThrow('12px');
@@ -141,12 +134,8 @@ describe('US-62 AC16, AC27: WebKit desktop gate', () => {
   });
 });
 
-// Deploy 2026-11-09 (run 42564390802): the live desktop check failed "did not scroll"
-// twice, at 1440 and then 1200, though the page scrolls. One wheel and a fixed 400ms
-// read 0 when the runner was still loading or still scrolling.
 describe('US-62 AC16: the desktop scroll is measured once it has happened', () => {
-  // A fake page: the topics' top moves toward its target at `speed` px per ms.
-  // A wheel takes effect `lag` ms after it is sent.
+  // `speed` is in px per ms. A wheel takes effect after `lag` ms.
   function fakePage({ speed = Infinity, scrolls = true, top = 880, lag = 0 } = {}) {
     const state = { top, target: 880, wheels: 0, lagLeft: Infinity, rests: [] as number[] };
     return {
@@ -170,7 +159,6 @@ describe('US-62 AC16: the desktop scroll is measured once it has happened', () =
     expect(await wheelDistance(fakePage({ speed: 1 }))).toBe(2000);
   });
   it('measures from where the page came to rest before the wheel', async () => {
-    // Still settling from load (top 1200 heading to 880) when the check starts.
     expect(await wheelDistance(fakePage({ speed: 1, top: 1200 }))).toBe(2000);
   });
   it('waits for a scroll that starts late (a wheel taking effect after 1.5s)', async () => {
@@ -193,11 +181,6 @@ describe('US-62 AC16: the desktop scroll is measured once it has happened', () =
   });
 });
 
-// Deploy 2026-11-28 (run 46122005714) and 2026-11-30 (run 46317471533, attempt 1): the live
-// desktop check failed "scrolled too little" (topics top 778 at 1200, 760 at 1440) and passed
-// on a re-run. A good run rests at 898 and 880 and lands 2000px higher; these came to rest
-// 120px up, so the one wheel's scroll stopped short. The gate now wheels until the topics pass
-// the screen's top, a bounded number of times, and a page that cannot get there still fails.
 describe('US-62 AC27: the sticky check scrolls until the topics pass the top', () => {
   const valid = {
     viewportWidth: 1440, viewportHeight: 900, documentWidth: 1440,
@@ -205,8 +188,7 @@ describe('US-62 AC27: the sticky check scrolls until the topics pass the top', (
     select: { appearance: 'none', paddingRight: 36, backgroundImage: 'url("data:image/svg+xml,…")' }, unitSelect: { paddingRight: 20 },
     chatColumn: true, floatingChat: false, smallTargets: [] as string[], chatCardTop: 52, firstCardTop: 52,
   };
-  // A fake page whose wheel n moves the topics up moves[n] px (0 once the list runs out):
-  // a short page, or a wheel cut short, moves less than the wheel asked for.
+  // `moves[n]` is the distance in pixels the topics move up on wheel n.
   function page(moves: number[]) {
     const state = { top: 880, wheels: 0, rests: [] as number[] };
     return {
@@ -218,8 +200,7 @@ describe('US-62 AC27: the sticky check scrolls until the topics pass the top', (
       sleep: async () => { await new Promise(setImmediate); },
     };
   }
-  // A scroll that pauses: the wheel moves the topics 120px, they hold still `stall` ms
-  // (past settleTop's 300ms), then the other 1880px arrive at once.
+  // `stall` is the pause in ms after the first 120 px.
   function stallingPage(stall: number) {
     const state = { top: 880, wheels: 0, clock: 0, resumeAt: Infinity, rests: [] as number[] };
     return {
@@ -297,8 +278,6 @@ describe('US-62 AC14, AC17: WebKit phone gate', () => {
     expect(() => assertPhoneLayout({ gaps: [16, 16], pillRows: 2, smallTargets: [], header })).toThrow('wrap');
     expect(() => assertPhoneLayout({ gaps: [16, 16], pillRows: 1, smallTargets: ['Dismiss 20px'], header })).toThrow('44px');
   });
-  // US-62 AC28 (Brad 2026-11-06: "the login row ... takes up a whole row by itself"), then
-  // AC34 (option A, Brad 2026-11-09): the row is gone; Sign in and Settings are in the Account tab.
   it('fails a header row on My health, or a control on its title line', () => {
     const gate = (h: Partial<typeof header>) => () => assertPhoneLayout({ gaps: [16, 16], pillRows: 1, smallTargets: [], header: { ...header, ...h } });
     expect(gate({ height: 44 })).toThrow('header row');
@@ -308,15 +287,25 @@ describe('US-62 AC14, AC17: WebKit phone gate', () => {
 
 describe('US-62 AC29 (design re-check 2026-11-06): WebKit value page gate', () => {
   const valid = { headerBottom: 60, backTop: 72, tileFonts: [13, 13], wrappedLabels: [] as string[], baselines: [0, 1], dayFont: 13, valueFont: 16 };
+  const tileless = { ...valid, tileFonts: [] as number[] };
   it('passes a page clear of the header, 13px tile words on one line, values on their dates\' baseline', () => {
     expect(() => assertValuePage(valid)).not.toThrow();
+    expect(() => assertValuePage(valid, { tiles: false })).not.toThrow();
   });
-  it('fails each regression', () => {
+  it('passes a tile-less page (HbA1c\'s on the record screen) when no tile is asked for', () => {
+    expect(() => assertValuePage(tileless, { tiles: false })).not.toThrow();
+  });
+  it('fails a page that should draw tiles and draws none: the tile check is never skipped by default', () => {
+    expect(() => assertValuePage(tileless)).toThrow('the page shows no tiles');
+    expect(() => assertValuePage(tileless, { tiles: true })).toThrow('the page shows no tiles');
+  });
+  it('fails each regression, on the tiled page and on the tile-less one', () => {
     for (const [change, message] of [
       [{ backTop: 40 }, 'under the theme'], [{ tileFonts: [11, 13] }, 'under 13px'], [{ wrappedLabels: ['Ideal Body Weight'] }, 'wrap'],
-      [{ baselines: [0, 6] }, 'baseline'], [{ dayFont: 16 }, 'quieter'],
+      [{ baselines: [0, 6] }, 'baseline'], [{ baselines: [] }, 'baseline'], [{ dayFont: 16 }, 'quieter'],
     ] as const) {
       expect(() => assertValuePage({ ...valid, ...change })).toThrow(message);
+      expect(() => assertValuePage({ ...tileless, ...change }, { tiles: false })).toThrow(message);
     }
   });
 });
@@ -335,7 +324,6 @@ describe('US-62 AC10b (H78): WebKit focus ring gate', () => {
     expect(() => assertFocusRing({ date: { ...teal, outlineColor: 'rgb(26, 26, 26)' }, value: teal })).toThrow('differs from the Value box');
     expect(() => assertFocusRing({ date: teal, value: { ...teal, outlineStyle: 'none' } })).toThrow('the Value box shows no focus ring');
   });
-  // H90: enforcing since Deploy run 43456092815 printed "focus rings verified" on all four devices.
   const fakePage = (date: object, value: object) => ({
     keyboard: { press: async () => {} },
     locator: (selector: string) => ({ first: () => ({
@@ -365,26 +353,24 @@ describe('US-62 AC10b (H78): WebKit focus ring gate', () => {
     expect(run.status).not.toBe(0);
     expect(run.stderr).toContain('the date box shows no focus ring on keyboard focus');
   });
-  // H100: webkit-verify.mjs run as itself, its 'playwright' swapped for a fake browser whose value page
-  // passes and whose date box has no ring. inspect() must stop at the focus step and the run fail: a
-  // try/catch round probeFocusRing would go on to press Back, which the fake prints.
-  it('H100: inspect() lets a focus-ring failure end the run before its next step, and the run exits non-zero', () => {
+  const fakeRun = (valuePages: object[], dateRing: object) => {
     const fake = `const say = (m) => process.stdout.write(m + '\\n');
       const results = ${JSON.stringify({
         collectRows: { viewportWidth: 390, documentWidth: 390, rows: [{ label: 'HbA1c', value: '36 (35)', right: 380, height: 58 }] },
         collectPhoneLayout: { gaps: [16, 16], pillRows: 1, smallTargets: [], header: { height: 0, controls: 0 } },
         topOf: 72,
-        collectValuePage: { headerBottom: 60, backTop: 72, tileFonts: [13], wrappedLabels: [], baselines: [0], dayFont: 13, valueFont: 16 },
       })};
-      const focus = (sel) => sel.includes('type="date"') ? ${JSON.stringify(noRing)} : ${JSON.stringify(teal)};
+      const valuePages = ${JSON.stringify(valuePages)};
+      const read = (name) => name === 'collectValuePage' ? valuePages.shift() : results[name];
+      const focus = (sel) => sel.includes('type="date"') ? ${JSON.stringify(dateRing)} : ${JSON.stringify(teal)};
       const locator = (sel) => { const l = {
         first: () => l, locator: () => l, waitFor: async () => {}, focus: async () => {},
         tap: async () => say('fake pressed ' + sel), click: async () => say('fake pressed ' + sel),
-        evaluate: async (fn) => fn.name === 'collectFocus' ? focus(sel) : results[fn.name],
+        evaluate: async (fn) => fn.name === 'collectFocus' ? focus(sel) : read(fn.name),
       }; return l; };
-      const page = { locator, getByRole: (role, o) => locator(role + ' ' + o.name), evaluate: async (fn) => results[fn.name],
+      const page = { locator, getByRole: (role, o) => locator(role + ' ' + o.name), evaluate: async (fn) => read(fn.name),
         keyboard: { press: async () => {} }, mouse: { move: async () => {}, wheel: async () => {} },
-        waitForTimeout: async () => {}, waitForLoadState: async () => {}, addInitScript: async () => {}, goto: async () => {}, screenshot: async () => {} };
+        waitForTimeout: async () => {}, waitForFunction: async () => {}, waitForLoadState: async () => {}, addInitScript: async () => {}, goto: async () => {}, screenshot: async () => {} };
       export const devices = { 'iPhone 13': {}, 'iPhone SE': {} };
       export const webkit = { launch: async () => ({ close: async () => {},
         newContext: async () => ({ route: async () => {}, newPage: async () => page, close: async () => {} }) }) };`;
@@ -392,17 +378,28 @@ describe('US-62 AC10b (H78): WebKit focus ring gate', () => {
     const hooks = `export async function resolve(spec, ctx, next) {
       return spec === 'playwright' ? { url: ${JSON.stringify(dataUrl(fake))}, shortCircuit: true } : next(spec, ctx); }`;
     const loader = `import { register } from 'node:module'; register(${JSON.stringify(dataUrl(hooks))});`;
-    const run = spawnSync(process.execPath, ['--import', dataUrl(loader), new URL('./webkit-verify.mjs', import.meta.url).pathname], { encoding: 'utf8' });
-    expect(run.stdout).toContain('iPhone 13: value page verified'); // the fake reached the focus step
+    return spawnSync(process.execPath, ['--import', dataUrl(loader), new URL('./webkit-verify.mjs', import.meta.url).pathname], { encoding: 'utf8' });
+  };
+  const hba1cPage = { headerBottom: 60, backTop: 72, tileFonts: [], wrappedLabels: [], baselines: [0], dayFont: 13, valueFont: 16 };
+  it('H100: inspect() lets a focus-ring failure end the run before its next step, and the run exits non-zero', () => {
+    const run = fakeRun([hba1cPage], noRing);
+    expect(run.stdout).toContain('iPhone 13: value page verified');
     expect(run.stdout).not.toContain('fake pressed .md-page .md-back');
     expect(run.status).not.toBe(0);
     expect(run.stderr).toContain('the date box shows no focus ring on keyboard focus');
+  });
+  it('inspect() passes HbA1c\'s tile-less page, then fails the run when the waist page draws no tile', () => {
+    const run = fakeRun([hba1cPage, hba1cPage], teal);
+    expect(run.stdout).toContain('iPhone 13: value page verified');
+    expect(run.stdout).toContain('fake pressed .md-page .md-back');
+    expect(run.stdout).not.toContain('waist page and its tile verified');
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain('the page shows no tiles');
   });
 });
 
 describe('H89 (US-62 AC10b): the lab focus ring probes, advisory until one production deploy', () => {
   const teal = { active: true, within: true, outlineStyle: 'solid', outlineWidth: '2px', outlineColor: 'rgb(0, 124, 106)', outlineOffset: '-2px', boxShadow: 'none' };
-  // The live WebKit read before the fix: the date box's outline style none.
   const noRing = { ...teal, outlineStyle: 'none', outlineWidth: '3px', outlineColor: 'rgb(43, 48, 54)', outlineOffset: '0px' };
   const fake = (date: object, { formMissing = false } = {}) => {
     const taps: string[] = [];
@@ -411,7 +408,6 @@ describe('H89 (US-62 AC10b): the lab focus ring probes, advisory until one produ
       first: () => loc(sel),
       locator: (sub: string) => loc(`${sel} ${sub}`),
       focus: async () => { if (formMissing && sel.includes('alr-add-value')) throw new Error('locator.focus: Timeout 5000ms exceeded.'); },
-      // collectFocus's reading; any other read (the date cell's :focus-within) is true.
       evaluate: async (fn: { name: string }) => (fn.name !== 'collectFocus' ? true : sel.includes('date') ? date : teal),
       count: async () => (sel.includes('md-back') ? 1 : 0),
       waitFor: async () => {},
@@ -441,7 +437,7 @@ describe('H89 (US-62 AC10b): the lab focus ring probes, advisory until one produ
     expect(log).toEqual(['desktop 1440: ADVISORY lab focus ring failed: locator.focus: Timeout 5000ms exceeded.']);
     expect(taps.at(-1)).toBe('.md-page:not(.mh-settings) .md-back');
   });
-  // US-20 AC6: after a Back the gate's next tap waits as a person's would; WebKit restores scroll late after a Back.
+  // WebKit restores scroll late after a Back.
   it('settleAfterBack waits for the page to go and its history entry to be left, then 500ms', async () => {
     const steps: string[] = [];
     const page = {
@@ -464,8 +460,6 @@ describe('H89 (US-62 AC10b): the lab focus ring probes, advisory until one produ
 });
 
 
-// Design review 2026-12-13 (US-20 AC9, US-62 AC11, AC58): the phone probes' checks. The probes are advisory until a
-// deploy passes them; these hold what each check accepts and refuses.
 import { assertChatInput, assertGridLanding, assertHitAreas, assertReadyHeading, assertSupplementControls, assertTabRing, collectHitAreas, probeFirstVisit } from './webkit-phone-probes.mjs';
 describe('the phone probes (design review 2026-12-13)', () => {
   it('a press area under 44px either way fails; a missing control is skipped', () => {
@@ -478,7 +472,6 @@ describe('the phone probes (design review 2026-12-13)', () => {
     const link = document.querySelector('.link')!;
     link.scrollIntoView = () => {};
     link.getBoundingClientRect = () => ({ left: 100, top: 100, width: 60, height: 20 }) as DOMRect;
-    // A finger lands on the link within 22px of its centre (110), and 30px either side of 130.
     document.elementFromPoint = (x: number, y: number) => (Math.abs(y - 110) <= 22 && Math.abs(x - 130) <= 30 ? link : document.body);
     const area = (globalThis as { document?: Document }).document;
     (globalThis as { document?: Document }).document = document;
@@ -500,7 +493,6 @@ describe('the phone probes (design review 2026-12-13)', () => {
     expect(() => assertChatInput({ open: at(555, 613), top: at(555, 613) })).not.toThrow();
     expect(() => assertChatInput({ open: at(555, 613), top: at(695, 613) })).toThrow(/top \(695 > 613\)/);
   });
-  // US-20 AC6: a box above the bar still fails when either is off screen.
   it('a bar or message box off screen fails, though the box still ends above the bar', () => {
     expect(() => assertChatInput({ 'a second after the switch': { barTop: -506, barBottom: -456, inputTop: -597, inputBottom: -566, viewportHeight: 568 } }))
       .toThrow('the tab bar is off screen a second after the switch (-506 to -456 of 568)');

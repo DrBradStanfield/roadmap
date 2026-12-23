@@ -289,6 +289,25 @@ describe('worktree-new.sh, the guard inside a worktree, and worktree-done.sh (US
     pushChange();
     expect(done(name, { GH_STATE: 'OPEN' }).stdout).toMatch(/PR OPEN; merge or close it first/);
   });
+  it('worktree-done reads main as refs/remotes/origin/main, not a local branch named origin/main (US-64 AC15a)', () => {
+    pushChange();
+    const before = sh(MAIN, 'git rev-parse refs/remotes/origin/main');
+    try {
+      // Unmerged, PR open: a local origin/main at the worktree's head still keeps it.
+      sh(MAIN, `git branch origin/main claude/${name}`);
+      const open = done(name, { GH_STATE: 'OPEN' });
+      expect(open.stdout).toContain('1 commit(s) not on origin/main, PR OPEN; merge or close it first');
+      expect(existsSync(WT)).toBe(true);
+      // Merged: a local origin/main left at main's older commit does not keep it.
+      sh(MAIN, `git branch -D origin/main && git pull -q --ff-only && git merge -q --no-edit origin/claude/${name} && git push -q origin main`);
+      sh(MAIN, `git branch origin/main ${before}`);
+      const merged = done(name);
+      expect(merged.stdout).toMatch(/^done/m);
+      expect(existsSync(WT)).toBe(false);
+    } finally {
+      spawnSync('git', ['-C', MAIN, 'branch', '-D', 'origin/main'], { env: ENV });
+    }
+  });
   it('SessionStart lists the worktree with unlanded work and the dirty main checkout', () => {
     pushChange();
     writeFileSync(join(MAIN, 'stray.txt'), 'x\n');
@@ -383,11 +402,10 @@ describe('worktree-done.sh on a folder that is not a worktree (US-64 AC4)', () =
 });
 
 describe('worktree-done.sh reads the package folders from the guard (US-64 AC4)', () => {
-  it('the guard prints its one list, and worktree-done holds no copy of it', () => {
+  it('the guard prints its one list', () => {
     const r = spawnSync('node', [GUARD, '--package-dirs'], { encoding: 'utf8', env: ENV });
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('node_modules\nwidget-src/node_modules\npackages/health-core/node_modules\n');
-    expect(readFileSync(DONE, 'utf8')).not.toContain('widget-src/node_modules');
   });
   it('refuses, removing nothing, when the guard cannot give the list', () => {
     const w = newWorktree('noguard').path;

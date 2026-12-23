@@ -1,20 +1,12 @@
-// US-21 — stored `labValues` (tests beyond the core 8 matrix), grouped by
-// panel, collapsed by default, icon per group. Expanded groups render in the
-// SAME date-column matrix layout as the core blood-test table (AC1), reusing
-// its cells, scroller and CSS vars, and its saved-value editor: a value is
-// corrected in place, like a core one (AC5).
-
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { groupLabValues, type LabRowsIcon, type LabValueGroup } from '@roadmap/health-core/lab-series';
 import { countLabValuePoints, labGroupMatrix } from '../lib/lab-rows';
-import { AddLabTest } from './AddLabTest';
 import { UnitChip } from './UnitChip';
 import { BatchDateCell, ValueCell, useLiveRegion } from './MatrixSavedCells';
 import type { MoveHeaders } from './MoveTestPanel';
 import { trackProductEvent } from '../lib/server-api';
 import type { CorrectFn } from '../lib/matrix-save';
 import type { ApiLabValue } from '../lib/api-types';
-import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 
 function GroupIcon({ icon }: { icon: LabRowsIcon }) {
   const common = { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true } as const;
@@ -33,7 +25,6 @@ function GroupIcon({ icon }: { icon: LabRowsIcon }) {
         </svg>
       );
     case 'droplet':
-      // Two blood cells (the 'hormones' icon is already a droplet).
       return (
         <svg {...common}>
           <circle cx="5.6" cy="6.1" r="2.9" stroke="currentColor" strokeWidth="1.2"/>
@@ -88,13 +79,8 @@ function ChevronIcon({ expanded }: { expanded: boolean }) {
   );
 }
 
-// The same single-scroller matrix as BloodTestTimeline (rows = tests,
-// columns = dates, sticky name cell, newest column pinned). Memoised: a group
-// once opened stays mounted, and its lab values do not change as the user
-// types elsewhere in the form.
 const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: { group: LabValueGroup; onCorrect?: CorrectFn; move?: MoveHeaders }) {
   const { dates, points } = useMemo(() => labGroupMatrix(group), [group]);
-  // A group opens while the table shows, after the table placed its grids: open at the newest date.
   const scrollRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { if (scrollRef.current) scrollRef.current.scrollLeft = scrollRef.current.scrollWidth; }, []);
   const [say, cellMessages] = useLiveRegion('bt-cell-messages');
@@ -104,8 +90,8 @@ const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: 
         <div ref={scrollRef} className="bt-timeline-scroll">
           <div className="bt-timeline-scroll-inner" style={{ '--bt-col-count': dates.length } as React.CSSProperties}>
             <div className="bt-row bt-header-row">
-              <div className="bt-cell-name bt-cell-header">Metric</div>
-              {/* A lab-only day moves from here; the move takes the whole test, core values too (US-04 AC5). */}
+              <div className="bt-cell-name bt-cell-header">Test</div>
+              {/* The move takes the whole test, core values too. */}
               {dates.map((d, i) => <BatchDateCell key={d} date={d} pinned={i === dates.length - 1} move={move}/>)}
               <div className="bt-row-filler"/>
             </div>
@@ -120,13 +106,12 @@ const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: 
                   const p = points[s.seriesKey]?.[d];
                   const pinned = i === dates.length - 1;
                   if (!p) {
-                    // The space holds the cell open — theme `div:empty
-                    // { display:none }` collapses truly empty cells (gotcha).
+                    // The space holds the cell open. The theme's `div:empty` rule hides empty cells.
                     return <div key={d} className={`bt-cell-value bt-cell-empty${pinned ? ' bt-cell-pinned' : ''}`}>{' '}</div>;
                   }
                   return (
                     <ValueCell key={d} value={p.value} comparator={p.comparator} unit={s.mixedUnits ? p.unit : undefined}
-                               rowId={p.id} status={null} pinned={pinned} onCorrect={onCorrect} say={say}
+                               rowId={p.id} pinned={pinned} onCorrect={onCorrect} say={say}
                                onActivate={() => move?.onHeld(d, true)} onDeactivate={() => move?.onHeld(d, false)}/>
                   );
                 })}
@@ -142,14 +127,12 @@ const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: 
 });
 
 function LabGroupSection({ group, expanded, onToggle, onCorrect, move }: { group: LabValueGroup; expanded: boolean; onToggle: () => void; onCorrect?: CorrectFn; move?: MoveHeaders }) {
-  // Once opened, the matrix stays mounted and is only hidden when the group
-  // closes (US-21 AC5): a correction left open in it still saves, and one the
-  // record refused is still there, with its reason, when the group reopens.
+  // Keep the matrix mounted so an open correction still saves.
+  // A refused correction and its reason must survive reopening.
   const [opened, setOpened] = useState(expanded);
   const bodyRef = useRef<HTMLDivElement>(null);
   const toggle = () => {
-    // Closing the group leaves its editor, as a click-away does. A tap on a
-    // phone leaves the focus where it was, so take it out here.
+    // A tap on a phone can leave focus in the editor when the group closes.
     const focused = document.activeElement;
     if (focused instanceof HTMLElement && bodyRef.current?.contains(focused)) focused.blur();
     setOpened(true);
@@ -172,10 +155,8 @@ function LabGroupSection({ group, expanded, onToggle, onCorrect, move }: { group
   );
 }
 
-export function AdditionalLabRows({ labValues, coreValues, onAdded, onCorrect, move }: {
-  labValues: ApiLabValue[]; onAdded?: () => void; onCorrect?: CorrectFn; move?: MoveHeaders;
-  /** The core blood values, for the add form's same-day check only: never listed here (US-66 AC8). */
-  coreValues?: ApiMeasurement[];
+export function AdditionalLabRows({ labValues, addTest, onCorrect, move }: {
+  labValues: ApiLabValue[]; addTest?: React.ReactNode; onCorrect?: CorrectFn; move?: MoveHeaders;
 }) {
   const groups = useMemo(() => groupLabValues(labValues), [labValues]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
@@ -185,10 +166,7 @@ export function AdditionalLabRows({ labValues, coreValues, onAdded, onCorrect, m
     if (totalCount > 0) trackProductEvent('lab_rows_viewed', { count: totalCount });
   }, [totalCount]);
 
-  // With no data AND no add affordance there is nothing to show. When adding
-  // is available (US-21 phase 2) the section renders so a user can record
-  // their first test without uploading a report.
-  if (groups.length === 0 && !onAdded) return null;
+  if (groups.length === 0 && !addTest) return null;
 
   const toggle = (id: string) => {
     setExpandedIds(prev => {
@@ -204,7 +182,7 @@ export function AdditionalLabRows({ labValues, coreValues, onAdded, onCorrect, m
       {groups.map(g => (
         <LabGroupSection key={g.id} group={g} expanded={expandedIds.has(g.id)} onToggle={() => toggle(g.id)} onCorrect={onCorrect} move={move}/>
       ))}
-      {onAdded && <AddLabTest onAdded={onAdded} labValues={labValues} coreValues={coreValues} onCorrect={onCorrect}/>}
+      {addTest}
     </div>
   );
 }

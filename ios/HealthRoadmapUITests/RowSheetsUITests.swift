@@ -1,13 +1,12 @@
 import XCTest
 
-/// US-73 AC17, on the demo record (`--demo-record --demo-sample`, DEBUG only), never a real one: on a fresh launch, the
-/// first tap on a row of My health that opens a sheet opens it, and the sheet is still up 2 s later. One test per kind.
 final class RowSheetsUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     @MainActor
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
+        // Use the demo record (DEBUG only), never a real one.
         app.launchArguments = ["--demo-record", "--demo-sample", "--ui-testing"]
         app.launch()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Screening")).firstMatch.waitForExistence(timeout: 20),
@@ -15,7 +14,6 @@ final class RowSheetsUITests: XCTestCase {
         return app
     }
 
-    /// Scrolls until `row` is hittable and at rest, taps it, and checks the sheet named by `sheet` opens and stays.
     @MainActor
     private func firstOpenStays(_ row: XCUIElement, sheet: XCUIElement, in app: XCUIApplication, _ what: String) {
         // The list draws a row only near the screen, so it is found by scrolling.
@@ -36,7 +34,7 @@ final class RowSheetsUITests: XCTestCase {
     @MainActor
     func testAddAnotherSupplementOpensItsSheetFirstTime_US73_AC17() throws {
         let app = launch()
-        firstOpenStays(app.buttons["Add another supplement"].firstMatch, sheet: app.navigationBars.firstMatch, in: app, "add supplement")
+        firstOpenStays(app.buttons.matching(NSPredicate(format: "label IN %@", ["Add a supplement", "Add another supplement"])).firstMatch, sheet: app.navigationBars.firstMatch, in: app, "add supplement")
     }
 
     @MainActor
@@ -44,6 +42,30 @@ final class RowSheetsUITests: XCTestCase {
         let app = launch()
         let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Vitamin D3, Since")).firstMatch
         firstOpenStays(row, sheet: app.navigationBars.firstMatch, in: app, "supplement")
+    }
+
+    @MainActor
+    func testARefusedDosesWordsGoWhenTheDoseOrUnitChanges_US06_AC27() throws {
+        let app = launch()
+        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Vitamin D3, Since")).firstMatch
+        firstOpenStays(row, sheet: app.navigationBars["Vitamin D3"], in: app, "supplement")
+        let dose = app.textFields["Dose"].firstMatch, save = app.buttons["Save"].firstMatch
+        let words = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Enter a dose greater than 0")).firstMatch
+        dose.tap()
+        dose.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "0")
+        save.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "0 is refused")
+        dose.typeText(".")
+        XCTAssertTrue(words.waitForNonExistence(timeout: 3), "a changed dose clears the words")
+
+        save.tap()
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "still 0: refused again")
+        let unit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Unit")).firstMatch
+        unit.tap()
+        let other = app.buttons["mg"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5), "the units open")
+        other.tap()
+        XCTAssertTrue(words.waitForNonExistence(timeout: 3), "a changed unit clears the words")
     }
 
     @MainActor

@@ -1,13 +1,9 @@
-/**
- * US-03 AC18: the iPhone engine's doors are screens and stop at the phone's own today, as before; the
- * record's later limit (the latest day on Earth) never widens them. The zone is pinned in this file only.
- */
 process.env.TZ = 'America/Los_Angeles';
 
 import { expect, it } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 
-// 03:00 UTC on 22 Oct is 20:00 on 21 Oct in Los Angeles; 22 Oct has begun in UTC+14.
+// The record allows the latest day on Earth. Screens stop at the phone's today.
 const now = '2026-10-22T03:00:00.000Z';
 const today = '2026-10-21';
 const tomorrow = '2026-10-22';

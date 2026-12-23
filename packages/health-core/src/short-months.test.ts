@@ -3,7 +3,7 @@
  * screening cards' due month, the upload's day words, the web's month pickers and the iPhone
  * engine's chat edit words, and the reminder emails' "Mon YYYY". The copies these files held were the same twelve strings.
  */
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { monthLabel } from './colonoscopy-schedule';
@@ -31,7 +31,7 @@ describe('US-25 AC43: one short month list', () => {
 
   it('each reader imports it and keeps no copy of its own', () => {
     for (const file of READERS) {
-      const code = readFileSync(join(__dirname, '../../..', file), 'utf8');
+      const code = readCode(join(__dirname, '../../..', file));
       expect(code, file).toMatch(/\bSHORT_MONTHS\b/);
       expect(code, file).not.toMatch(/['"]Jan['"]/);
     }

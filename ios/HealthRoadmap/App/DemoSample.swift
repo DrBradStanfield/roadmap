@@ -1,10 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// DEBUG only, never in a release build: a synthetic record for demos in the simulator, written into the
-/// Demo folder by `--demo-record --demo-sample` when that folder holds no record yet (`DemoRecord.writeSample`).
-/// Every value is made up: no person's data. Built through the engine's own edits, so it reads as any record;
-/// ios/engine/demo-sample.test.ts checks it reads and fills My health.
+/// Synthetic demo data only. Never use a real person's values.
 enum DemoSample {
     static let argument = "--demo-sample"
 

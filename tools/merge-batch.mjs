@@ -206,7 +206,8 @@ function linkClones() {
 /** Before reviewers start: the worktree's package clones, then the secret scan. */
 function preflight() {
   linkClones();
-  const hits = secretShapes(git('diff', '-U0', '--no-color', '--no-ext-diff', 'origin/main...HEAD'));
+  // --text: every added line is read as text, whatever .gitattributes says or the bytes hold (AC15).
+  const hits = secretShapes(git('diff', '-U0', '--no-color', '--no-ext-diff', '--text', '--no-textconv', 'refs/remotes/origin/main...HEAD'));
   if (hits.length) stop(5, `pre-flight found secret-shaped text (the batch commits stay; fix the fixture):\n${hits.join('\n')}`);
   console.log('pre-flight ok: no secret-shaped text');
 }
@@ -263,7 +264,7 @@ function main() {
     const head = git('rev-parse', 'FETCH_HEAD').trim();
     if (head !== sha) stop(1, `PR #${pr}: head moved (now ${head.slice(0, 8)}, reviewed ${sha.slice(0, 8)}): needs a new review`);
     for (const s of out) {
-      const shared = bases(s.sha, sha, `PR #${pr}: its ancestry against skipped PR #${s.pr}`).find((b) => !gitOk('merge-base', '--is-ancestor', b, 'origin/main'));
+      const shared = bases(s.sha, sha, `PR #${pr}: its ancestry against skipped PR #${s.pr}`).find((b) => !gitOk('merge-base', '--is-ancestor', b, 'refs/remotes/origin/main'));
       if (shared) stop(1, `PR #${pr} shares commit ${shared.slice(0, 8)} with skipped PR #${s.pr}, not on main; skip both or neither`);
     }
   }
@@ -300,7 +301,7 @@ function main() {
       // Prove before committing: on a mismatch the merge is aborted and the tree is as it was.
       for (const md of unmerged) {
         const merged = plusMinus(git('diff', '--cached', 'HEAD', '--', md));
-        const own = plusMinus(git('diff', `origin/main...${sha}`, '--', md));
+        const own = plusMinus(git('diff', `refs/remotes/origin/main...${sha}`, '--', md));
         if (merged !== own) {
           git('merge', '--abort');
           stop(3, `PR #${pr}: merge would change ${md} by more than the PR's own lines; merge aborted`);

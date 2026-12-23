@@ -1,11 +1,6 @@
-/**
- * Library pages: colorectal, breast and cervical screening. Published (Brad,
- * 2026-12-10). Authorities named as evidence-screening.ts and roadmap_text.html
- * record them; library.test.ts pins each age and interval to the screening table.
- */
 import { bullets, note, p, view, type LibraryPage } from './types';
 
-const ACS = { label: 'American Cancer Society – Screening Guidelines', url: 'https://www.cancer.org/cancer/screening/american-cancer-society-guidelines-for-the-early-detection-of-cancer.html' };
+import { ACS, WOLF_2018, COLORECTAL_NOTE } from './screening-shared';
 
 export const COLORECTAL_PAGE: LibraryPage = {
   id: 'screening-colorectal',
@@ -29,8 +24,7 @@ export const COLORECTAL_PAGE: LibraryPage = {
     ] },
     { heading: 'Where the plan differs', blocks: [
       view(
-        'Dr Brad recommends starting colorectal screening at 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline.',
-        'He suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society treats these tests as equal options.',
+        ...COLORECTAL_NOTE,
         'After a positive test and a colonoscopy, follow the repeat interval in the colonoscopy report, which depends on what was found. If the report gave none, he suggests repeating the colonoscopy every 3 years. This default is his, not a guideline figure.',
       ),
     ] },
@@ -40,7 +34,7 @@ export const COLORECTAL_PAGE: LibraryPage = {
   ],
   sources: [
     ACS,
-    { label: 'Wolf 2018 – Colorectal cancer screening for average-risk adults: 2018 guideline update from the American Cancer Society (CA Cancer J Clin)', url: 'https://doi.org/10.3322/caac.21457' },
+    WOLF_2018,
     { label: 'Siegel 2019 – Rising early-onset colorectal cancer globally (Gut)', url: 'https://doi.org/10.1136/gutjnl-2019-319511' },
     { label: 'Lin 2021 – Screening for colorectal cancer: updated evidence report and systematic review (JAMA)', url: 'https://pubmed.ncbi.nlm.nih.gov/34003220/' },
     { label: 'USPSTF 2021 – Screening for colorectal cancer (JAMA)', url: 'https://pubmed.ncbi.nlm.nih.gov/34003218/' },

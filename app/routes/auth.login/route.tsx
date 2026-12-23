@@ -14,7 +14,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  // login() reads the form itself, unauthenticated (US-09 AC25).
+  // login() reads the form itself, unauthenticated.
   const capped = await cappedRequest(request, SMALL_BODY_CAP);
   if (!capped) return new Response(null, { status: 413 });
   const errors = loginErrorMessage(await login(capped));
@@ -24,11 +24,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   };
 };
 
-// This route renders OUTSIDE the embedded Shopify admin (the merchant isn't
-// authenticated yet), so App Bridge — and therefore the Polaris web components
-// (`s-*`) — is unavailable here. Rather than re-introduce the Polaris React
-// dependency for a single standalone form, this uses plain semantic HTML with
-// inline styles. It's a minimal shop-domain entry form.
+// This route renders outside the embedded Shopify admin.
+// App Bridge and Polaris web components are unavailable here.
 export default function Auth() {
   const loaderData = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();

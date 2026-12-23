@@ -21,6 +21,19 @@ const base = (file: string) => file.slice(file.lastIndexOf('/') + 1);
 const has = (chunk: Rollup.OutputChunk, path: string) => Object.keys(chunk.modules).some((id) => id.includes(path));
 const literal = (code: string, file: string) => code.split(`import("./${file}")`).length - 1;
 
+function checkLibrary(entry: Rollup.OutputChunk, reader: Rollup.OutputChunk) {
+  expect(has(entry, 'library/links.ts')).toBe(true);
+  for (const path of ['library/ReadingBlocks.tsx', 'library/FigureStage.tsx', ...['registry', 'waist-height', 'waist-measure', 'blood-pressure', 'apob', 'author', 'arc', 'resolve', 'sample', 'palette', 'playback'].map(name => 'library/figures/' + name + '.ts')]) {
+    expect(has(entry, path), path).toBe(false);
+    expect(has(reader, path), path).toBe(true);
+  }
+  for (const name of ['care', 'everyday', 'heart', 'metabolic', 'screening-cancer', 'screening-more', 'reading', 'catalogue']) {
+    const path = `library/${name}.ts`;
+    expect(has(entry, path), path).toBe(false);
+    expect(has(reader, path), path).toBe(true);
+  }
+}
+
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 /** The source a map gives for a (0-based) line and column of the built code: a plain base64-VLQ reading. */
 function sourceAt(map: { sources: string[]; mappings: string }, line: number, column: number): string | null {
@@ -52,15 +65,16 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
     beforeAll(async () => { out = await emitted(shopifyProd); }, 180_000);
 
     it('emits the entry, the history chunk, the upload chunk with its JSZip and PDF chunks, and one stylesheet', () => {
-      expect(chunks(out).map((c) => c.fileName).sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-UploadModal.js', 'health-plan-v2-jszip.js', 'health-plan-v2-pdf-extract.js', 'health-plan-v2.js']);
+      expect(chunks(out).map((c) => c.fileName).sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-LibraryReader.js', 'health-plan-v2-UploadModal.js', 'health-plan-v2-jszip.js', 'health-plan-v2-pdf-extract.js', 'health-plan-v2.js']);
       expect(out.filter((o) => o.type === 'asset' && o.fileName.endsWith('.css')).map((o) => o.fileName)).toEqual(['health-plan-v2.css']);
     });
 
     it('the entry imports each lazy chunk once by its fixed name, with no preload list, and under ?retry=n (US-62 AC53, US-12 AC34)', () => {
       const entry = chunk('health-plan-v2.js');
+      checkLibrary(entry, chunk('health-plan-v2-LibraryReader.js'));
       expect(entry.imports).toEqual([]);
-      expect(entry.dynamicImports.sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-UploadModal.js']);
-      for (const file of ['health-plan-v2-HistoryPanel.js', 'health-plan-v2-UploadModal.js']) {
+      expect(entry.dynamicImports.sort()).toEqual(['health-plan-v2-HistoryPanel.js', 'health-plan-v2-LibraryReader.js', 'health-plan-v2-UploadModal.js']);
+      for (const file of ['health-plan-v2-HistoryPanel.js', 'health-plan-v2-LibraryReader.js', 'health-plan-v2-UploadModal.js']) {
         expect(literal(entry.code, file), file).toBe(1);
         expect(entry.code, file).toContain(`import("./${file}"),[])`); // no deps: nothing asked of the store's root
         expect(entry.code, file).toContain(`"${file}"`);
@@ -69,7 +83,7 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
     });
 
     it('the history and upload chunks import only the entry, by its plain name (US-62 AC53, US-12 AC34)', () => {
-      for (const file of ['health-plan-v2-HistoryPanel.js', 'health-plan-v2-UploadModal.js']) {
+      for (const file of ['health-plan-v2-HistoryPanel.js', 'health-plan-v2-LibraryReader.js', 'health-plan-v2-UploadModal.js']) {
         const c = chunk(file);
         expect(c.imports, file).toEqual(['health-plan-v2.js']);
         expect(c.code, file).toMatch(/^(?:var [^;]*;)*import\s*\{[^}]*\}\s*from\s*"\.\/health-plan-v2\.js";/);
@@ -117,17 +131,27 @@ describe.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the tool\'s lazy chunks
     // With source maps on, as the Pages build ships them.
     beforeAll(async () => { out = await emitted(standaloneFactory({ command: 'build', mode: 'production' }), true); }, 180_000);
 
+    it('ships the print styles without the product overlay or report subscription on Pages', () => {
+      const entry = chunks(out).find(c => c.isEntry)!;
+      expect(entry.code.includes('.hr-report .education')).toBe(true);
+      expect(entry.map?.sources.some(path => path.endsWith('us-products.ts'))).toBe(false);
+      expect(entry.code.includes('klaviyoCapture')).toBe(false);
+    });
+
     it('each retry asks for the chunk\'s real hashed name: the history chunk, the upload chunk, its PDF and JSZip chunks (US-62 AC53, US-12 AC34, AC36)', () => {
       const all = chunks(out);
       const lazy = (name: string) => all.find((c) => c.isDynamicEntry && c.name === name)!;
       const entry = all.find((c) => c.isEntry)!;
-      const [history, upload, pdf, jszip] = ['HistoryPanel', 'UploadModal', 'pdf-extract', 'jszip'].map(lazy);
-      for (const c of [history, upload, pdf, jszip]) expect(base(c.fileName)).toMatch(new RegExp(`^${c.name}-[\\w-]{8}\\.js$`));
+      const [history, library, upload, pdf, jszip] = ['HistoryPanel', 'LibraryReader', 'UploadModal', 'pdf-extract', 'jszip'].map(lazy);
+      for (const c of [history, library, upload, pdf, jszip]) expect(base(c.fileName)).toMatch(new RegExp(`^${c.name}-[\\w-]{8}\\.js$`));
+      expect(entry.code).toContain(`"${base(library.fileName)}"`);
+      expect(library.imports).toEqual([entry.fileName]);
+      checkLibrary(entry, library);
       expect(entry.code).toContain(`"${base(history.fileName)}"`);
       expect(entry.code).toContain(`"${base(upload.fileName)}"`);
       expect(upload.code).toContain(`"${base(pdf.fileName)}"`);
       expect(upload.code).toContain(`"${base(jszip.fileName)}"`);
-      for (const c of all) expect(c.code, c.fileName).not.toMatch(/"health-plan-v2-(?:HistoryPanel|UploadModal|pdf-extract|jszip)\.js"/);
+      for (const c of all) expect(c.code, c.fileName).not.toMatch(/"health-plan-v2-(?:HistoryPanel|LibraryReader|UploadModal|pdf-extract|jszip)\.js"/);
       expect(upload.imports).toEqual([entry.fileName]);
       expect(pdf.imports).toEqual([]);
       expect(jszip.imports).toEqual([entry.fileName]);

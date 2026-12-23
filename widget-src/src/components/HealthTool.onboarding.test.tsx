@@ -162,7 +162,7 @@ describe('US-62 AC13: each step reveals the next', () => {
     const view = await open();
     await measurements(view);
     fireEvent.click(view.getByRole('radio', { name: 'Female' }));
-    await waitFor(() => expect(tiles(view)).toEqual(expect.arrayContaining(['BMI', 'Ideal body weight', 'Protein target'])));
+    await waitFor(() => expect(tiles(view)).toEqual(expect.arrayContaining(['BMI', 'Ideal body weight', 'Daily protein'])));
     expect(q(view, '#birthMonth')).toBeTruthy();
     expect(view.getByText(WHY_BIRTH)).toBeTruthy();
     expect(fullForm(view)).toBe(false);
@@ -256,7 +256,7 @@ describe('US-62 AC13: the weight saves when its field is left (B10)', () => {
 
 describe('US-62 AC12, AC13 (Brad 2026-11-02): boxes while typing, rows after', () => {
   const sectionOrder = (view: RenderResult) =>
-    [...view.container.querySelectorAll('.health-input-panel h3')].map(h => h.textContent!.replace('\u25B8', '').trim())
+    [...view.container.querySelectorAll('.health-input-panel h3:not(.bt-timeline-title)')].map(h => h.textContent!.replace('\u25B8', '').trim())
       .filter(t => ['Vitals', 'Blood tests', 'Supplements', 'About you', 'Starting info'].includes(t));
   const aboutRows = (view: RenderResult) => [...view.container.querySelectorAll('.about-row')]
     .map(r => [r.querySelector('.about-row-label')!.textContent, r.querySelector('.about-row-value, .md-row-add')!.textContent]);
@@ -666,6 +666,7 @@ describe('US-62 AC13 review fixes, round 3 (PR 421)', () => {
     act(() => chat.proposeEdit!([{ kind: 'field', field: 'weightKg', displayValue: 80, unitSystem: 'si', date: null }]));
     await waitFor(() => expect((q(view, '#weightKg') as HTMLInputElement).value).toBe('80'));
     const bmi = Array.from(view.container.querySelectorAll('.stat-card')).find((c) => c.querySelector('.stat-label')?.textContent === 'BMI');
+    expect(document.querySelector('.plan-empty-preview, .stat-status[class*=status-normal]')).toBeNull();
     expect(bmi?.querySelector('.stat-value')?.textContent).toBe('27.7'); // 80 kg at 170 cm
     expect(JSON.parse(localStorage.getItem('health_roadmap_vitals_draft') ?? '{}')?.draft?.values?.weight).toBeUndefined();
     expect(weightPlaces(view)).toHaveLength(1);
@@ -803,7 +804,7 @@ describe('US-02 AC9: a range error waits while the number is still being typed',
 
 // Since US-62 AC24 "low" is Settings: the card leaves the page for the sheet behind the person button.
 describe('US-62 AC31: "Your plan is ready." after the onboarding', () => {
-  const BODY = 'Each section below shows where you stand and one next step to discuss with your doctor. Add more numbers, like blood pressure or blood tests, and the suggestions get more specific.';
+  const BODY = 'Each section below shows your numbers and suggestions to discuss with your doctor. Add blood pressure or blood tests to see more.';
   async function finish(view: RenderResult) {
     await measurements(view);
     fireEvent.click(view.getByRole('radio', { name: 'Male' }));

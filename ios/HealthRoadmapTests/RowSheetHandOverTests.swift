@@ -2,9 +2,6 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-73 AC17: My health's row sheets share one host and one named state. A row tapped while another row's sheet is
-/// still sliding away opens its own sheet; nothing is left named as up with no sheet on screen. Hosted in a real
-/// window, the sheets driven through `MyDataView.transition` as MyDataView drives them.
 @MainActor
 final class RowSheetHandOverTests: XCTestCase {
     @Observable final class Page {
@@ -34,13 +31,11 @@ final class RowSheetHandOverTests: XCTestCase {
         }
     }
 
-    /// Up to five seconds for `done`, checked every tenth of a second.
     private func wait(_ why: String, until done: () -> Bool) async throws {
         for _ in 0..<50 where !done() { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertTrue(done(), "\(why): timed out")
     }
 
-    /// The second row is tapped at once, or 0.1 s or 0.25 s into the first sheet's slide away.
     func testARowTappedWhileAnotherSheetClosesOpensItsSheet_US73_AC17() async throws {
         for delay in [0, 100, 250] {
             let why = "tapped \(delay) ms into the close"
@@ -55,7 +50,7 @@ final class RowSheetHandOverTests: XCTestCase {
             try await wait("\(why): the supplement sheet") { window.rootViewController?.presentedViewController != nil }
             try await Task.sleep(for: .milliseconds(600))
 
-            // Its close begins (Done, Save or a swipe sets the binding to nil), then a medicine row asks.
+            // Done, Save or a swipe sets the binding to nil before dismissal finishes.
             page.send(.closed(.supplement))
             if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
             page.send(.show(.medicine(Self.statin)))

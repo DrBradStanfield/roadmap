@@ -14,8 +14,9 @@ import {
   type ApiMeasurement,
   type ApiMedication,
   type ApiScreening,
+  rawDose,
 } from './mappings';
-import { medicationWrites } from './medication-form';
+import { recordMedicationWrite } from './record-medication-form';
 
 describe('FIELD_TO_METRIC / METRIC_TO_FIELD', () => {
   it('are inverses of each other', () => {
@@ -176,7 +177,7 @@ describe('medicationsToInputs', () => {
       { id: '3', medicationKey: 'statin_escalation', drugName: 'not_yet', doseValue: null, doseUnit: null, updatedAt: '' },
       { id: '4', medicationKey: 'pcsk9i', drugName: 'no', doseValue: null, doseUnit: null, updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.statin).toEqual({ drug: 'atorvastatin', dose: 20 });
     expect(inputs.ezetimibe).toBe('yes');
     expect(inputs.statinEscalation).toBe('not_yet');
@@ -187,12 +188,12 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'statin', drugName: 'not_tolerated', doseValue: null, doseUnit: null, updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.statin).toEqual({ drug: 'not_tolerated', dose: null });
   });
 
   it('returns empty object for empty array', () => {
-    const inputs = medicationsToInputs([]);
+    const inputs = medicationsToInputs([], rawDose);
     expect(inputs).toEqual({});
   });
 
@@ -200,7 +201,7 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'unknown', drugName: 'yes', doseValue: null, doseUnit: null, updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(Object.keys(inputs)).toHaveLength(0);
   });
 
@@ -208,7 +209,7 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'ezetimibe', drugName: 'ezetimibe', doseValue: 10, doseUnit: 'mg', updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.ezetimibe).toBe('yes');
   });
 
@@ -216,21 +217,21 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'pcsk9i', drugName: 'pcsk9i', doseValue: 140, doseUnit: 'mg', updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.pcsk9i).toBe('yes');
   });
 
   it('US-06 AC24: the form\'s PCSK9 inhibitor "Yes" round-trips as "yes" with no dose', () => {
-    const [save] = medicationWrites({}, true, 'pcsk9i', 'yes');
+    const save = recordMedicationWrite({}, 'pcsk9i', 'yes')!;
     expect(save).toEqual({ medicationKey: 'pcsk9i', drugName: 'yes', doseValue: null, doseUnit: null });
-    expect(medicationsToInputs([save]).pcsk9i).toBe('yes');
+    expect(medicationsToInputs([save], rawDose).pcsk9i).toBe('yes');
   });
 
   it('preserves ezetimibe status values without dose', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'ezetimibe', drugName: 'not_tolerated', doseValue: null, doseUnit: null, updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.ezetimibe).toBe('not_tolerated');
   });
 
@@ -239,7 +240,7 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'glp1', drugName: 'tirzepatide', doseValue: 5, doseUnit: 'mg', updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.glp1).toEqual({ drug: 'tirzepatide', dose: 5 });
   });
 
@@ -247,7 +248,7 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'glp1', drugName: 'semaglutide_injection', doseValue: 0.25, doseUnit: 'mg', updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.glp1).toEqual({ drug: 'semaglutide_injection', dose: 0.25 });
   });
 
@@ -255,7 +256,7 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'glp1', drugName: 'not_tolerated', doseValue: null, doseUnit: null, updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.glp1).toEqual({ drug: 'not_tolerated', dose: null });
   });
 
@@ -263,7 +264,7 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'sglt2i', drugName: 'empagliflozin', doseValue: 10, doseUnit: 'mg', updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.sglt2i).toEqual({ drug: 'empagliflozin', dose: 10 });
   });
 
@@ -271,7 +272,7 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'metformin', drugName: 'xr_1000', doseValue: null, doseUnit: null, updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.metformin).toBe('xr_1000');
   });
 
@@ -279,7 +280,7 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'bempedoic_acid', drugName: 'bempedoic_acid', doseValue: 180, doseUnit: 'mg', updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.bempedoicAcid).toBe('bempedoic_acid');
   });
 
@@ -287,7 +288,7 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'bempedoic_acid', drugName: 'bempedoic_acid_ezetimibe', doseValue: 180, doseUnit: 'mg', updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.bempedoicAcid).toBe('bempedoic_acid_ezetimibe');
   });
 
@@ -295,7 +296,7 @@ describe('medicationsToInputs', () => {
     const meds: ApiMedication[] = [
       { id: '1', medicationKey: 'bempedoic_acid', drugName: 'not_tolerated', doseValue: null, doseUnit: null, updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.bempedoicAcid).toBe('not_tolerated');
   });
 
@@ -306,7 +307,7 @@ describe('medicationsToInputs', () => {
       { id: '3', medicationKey: 'sglt2i', drugName: 'dapagliflozin', doseValue: 10, doseUnit: 'mg', updatedAt: '' },
       { id: '4', medicationKey: 'metformin', drugName: 'ir_500', doseValue: null, doseUnit: null, updatedAt: '' },
     ];
-    const inputs = medicationsToInputs(meds);
+    const inputs = medicationsToInputs(meds, rawDose);
     expect(inputs.statin).toEqual({ drug: 'atorvastatin', dose: 20 });
     expect(inputs.glp1).toEqual({ drug: 'tirzepatide', dose: 2.5 });
     expect(inputs.sglt2i).toEqual({ drug: 'dapagliflozin', dose: 10 });
@@ -319,7 +320,7 @@ describe('medicationsToInputs: a drug name that is not a string (US-06 AC5, US-1
   it.each(KEYS)('%s: a null, numeric or object name is unanswered, as if no row were recorded', (medicationKey) => {
     for (const drugName of [null, 42, { nested: 'x' }]) {
       const row = { id: '1', medicationKey, drugName: drugName as unknown as string, doseValue: 20, doseUnit: 'mg', updatedAt: '' };
-      expect(medicationsToInputs([row]), JSON.stringify(drugName)).toEqual({});
+      expect(medicationsToInputs([row], rawDose), JSON.stringify(drugName)).toEqual({});
     }
   });
 });
@@ -603,10 +604,10 @@ describe('screeningsToInputs', () => {
     };
     const colorectal = (last: string) => computeReminderSchedule(fileWith(last), now).filter((i) => i.category === 'screening_colorectal');
     // After that now (but long before the real clock): dropped.
-    expect(derivePlanInputs(fileWith('2021-01'), now).screenings.colorectalLastDate).toBeUndefined();
+    expect(derivePlanInputs(fileWith('2021-01'), rawDose, now).screenings.colorectalLastDate).toBeUndefined();
     expect(colorectal('2021-01')).toEqual([]);
     // Before it: kept, so the case above sees the date, not a missing row.
-    expect(derivePlanInputs(fileWith('2020-05'), now).screenings.colorectalLastDate).toBe('2020-05');
+    expect(derivePlanInputs(fileWith('2020-05'), rawDose, now).screenings.colorectalLastDate).toBe('2020-05');
     expect(colorectal('2020-05')).toHaveLength(1);
   });
 

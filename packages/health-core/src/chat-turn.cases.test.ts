@@ -22,6 +22,7 @@
  * then set `tableSHA256` in ChatTurnTableTests.swift to `shasum -a 256` of the table (and
  * `portedCases` if the grid grew), and run that Swift test class.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -122,7 +123,7 @@ describe('US-52 AC23: the chat turn table, checked against chat-turn', () => {
 
   it('matches the hash the Swift port was checked against', () => {
     const hash = createHash('sha256').update(readFileSync(FILE)).digest('hex');
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/ChatTurnTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/ChatTurnTableTests.swift'));
     const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
     expect(pinned, 'the table changed: check the Swift port against each changed case, then update tableSHA256').toBe(hash);
   });

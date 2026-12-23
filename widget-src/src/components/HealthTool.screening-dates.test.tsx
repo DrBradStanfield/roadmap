@@ -38,6 +38,9 @@ async function pageWith(screenings: Array<[string, string]>, selector: string) {
   for (const [key, value] of screenings) await saveScreening(key, value, getShownErase());
   await flushRoadmapStore();
   const view = render(<HealthTool />);
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  fireEvent.click(await view.findByRole('button', { name: selector.includes('dexa') ? /bone density/i : /colorectal/i }));
+  expect(view.getByRole('dialog')).toBeTruthy();
   await waitFor(() => expect(view.container.querySelector(selector)).not.toBeNull());
   return view;
 }

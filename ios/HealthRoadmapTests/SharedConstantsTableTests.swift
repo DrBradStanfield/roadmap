@@ -3,15 +3,10 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC42: the phone's hand-held copies of health-core values equal the table generated
-/// from health-core (packages/health-core/src/__fixtures__/shared-constants.json, made by
-/// shared-constants.test.ts and copied here by ios/scripts/build-engine.mjs). The phone keeps
-/// them as native constants; this test is the pin. A table hash other than this one fails, so
-/// a changed table never passes unread; shared-constants.test.ts checks the same hash in CI.
 final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
-    /// SHA-256 of the table file's bytes these copies were checked against. After a regenerated
-    /// table, check the copies against each changed value, then update this pin.
+    // Must match shared-constants.test.ts in CI.
+    // Check each changed value against the native copies before updating.
     static let tableSHA256 = "6c1064134840c86a7777a4bad68d15cdaf22e640f7d0d521257cb7a99d46ad32"
 
     private func table() throws -> Row {
@@ -69,15 +64,11 @@ final class SharedConstantsTableTests: XCTestCase {
         XCTAssertEqual(LabFileReader.maxFolderBytes, limits["folderBytes"] as? Int)
     }
 
-    /// US-25 AC43: Lp(a)'s unit menu offers health-core's LPA_UNITS, in the web's order.
     @MainActor func testTheLpaUnitsAreHealthCores_US25_AC43() throws {
         let units = RecordStore.lpaUnits
         XCTAssertEqual(units, try XCTUnwrap(try table()["lpaUnits"] as? [String]), "LPA_UNITS")
     }
 
-    /// US-25 AC55: My health's topics are health-core's TOPICS, in order, and the headings that
-    /// carry "Upload labs" are UPLOAD_LABS_PLACEMENTS. (The lipid rows come from the engine's
-    /// `myData.planRows`, US-62 AC60.)
     func testTheTopicsAndUploadPlacementsAreHealthCores_US25_AC55() throws {
         let table = try table()
         XCTAssertEqual(HealthTopic.allCases.map(\.rawValue), try XCTUnwrap(table["topicIds"] as? [String]), "TOPICS")
@@ -85,7 +76,6 @@ final class SharedConstantsTableTests: XCTestCase {
                        try XCTUnwrap(table["uploadLabsPlacements"] as? [String]), "UPLOAD_LABS_PLACEMENTS")
     }
 
-    /// US-25 AC55: the three save words the web says too, for each provider.
     func testTheSaveWordsAreTheWebs_US25_AC55() throws {
         let words = try XCTUnwrap(try table()["syncWords"] as? [String: String])
         for provider in CloudProvider.allCases {
@@ -96,9 +86,6 @@ final class SharedConstantsTableTests: XCTestCase {
         }
     }
 
-    /// US-09 AC76: the sign-in and not-reached words are the web's, with "this iPhone" for the place.
-    /// (The "Sign in again" rows are inline in SyncView and WelcomeView; shared-constants.test.ts
-    /// reads that source against the table.)
     @MainActor func testTheSignInAndNotReachedWordsAreTheWebs_US09_AC76() throws {
         let words = try XCTUnwrap(try table()["syncProblemWords"] as? [String: String])
         XCTAssertEqual(OAuthClient.Failure.signInAgain.errorDescription, try XCTUnwrap(words["signInDetail"]))
@@ -108,7 +95,6 @@ final class SharedConstantsTableTests: XCTestCase {
         }
     }
 
-    /// US-25 AC55: the chat's "record changed" line and the erase's chat line are health-core's words.
     @MainActor func testTheChatAndEraseLinesAreHealthCores_US25_AC55() throws {
         let table = try table()
         XCTAssertEqual(ChatEdits.moved, try XCTUnwrap(table["recordChangedSinceAsked"] as? String), "RECORD_CHANGED_SINCE_ASKED")
@@ -117,13 +103,10 @@ final class SharedConstantsTableTests: XCTestCase {
         XCTAssertTrue(EraseText.notWritten("Reason.", chatErased: true).hasSuffix(line))
     }
 
-    /// US-03 AC14: the blood pressure sheet's line for a pair the wrong way up is PRESSURE_ORDER.
     func testThePressureOrderWordsAreHealthCores_US03_AC14() throws {
         XCTAssertEqual(BloodPressureSheet.pressureOrder, try XCTUnwrap(try table()["pressureOrder"] as? String), "PRESSURE_ORDER")
     }
 
-    /// US-52 AC28: the question cap, the history count and the cut notice are health-core's, and
-    /// ChatLimits.cut gives cutText's answer for each case, an emoji astride the cut among them.
     func testTheChatLimitsAreHealthCores_US52_AC28() throws {
         let chat = try XCTUnwrap(try table()["chat"] as? Row)
         XCTAssertEqual(ChatLimits.maxChars, chat["questionChars"] as? Int, "MAX_CHARS")
@@ -141,7 +124,6 @@ final class SharedConstantsTableTests: XCTestCase {
         XCTAssertEqual(ChatLimits.edit(String(long.dropLast())).cut, false, "a question at the cap is whole")
     }
 
-    /// Only the light values: the web defines no dark ones, and the phone keeps its own.
     func testThePaletteLightValuesAreHealthCores_US25_AC42() throws {
         let table = try table()
         let tints = try XCTUnwrap(table["metricTint"] as? [String: String])
@@ -156,7 +138,6 @@ final class SharedConstantsTableTests: XCTestCase {
         XCTAssertEqual(Self.lightHex(MetricChart.labTint), table["labTint"] as? String, "the lab slate")
     }
 
-    /// "#RRGGBB" of a colour as light mode draws it.
     private static func lightHex(_ color: Color) -> String {
         var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
         UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getRed(&r, green: &g, blue: &b, alpha: &a)

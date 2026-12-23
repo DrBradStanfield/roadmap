@@ -1,7 +1,3 @@
-// Draws the fictional lab report the App Store preview video reads (ios/scripts/app-store-video.sh).
-// Nobody's results: an invented patient, an invented lab, values made up for the video, each
-// printed in the units the app files. Marked "Example" so nobody mistakes it for a real report.
-//   swift ios/scripts/app-store-video-report.swift <out.png>
 import AppKit
 
 let out = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "report.png")
@@ -46,8 +42,8 @@ text("Units", 680, 340, size: 24, weight: .semibold, color: grey)
 text("Reference", 960, 340, size: 24, weight: .semibold, color: grey)
 line(385)
 
-// The values the App Store screenshots' record holds beyond the sample (app-store-shots.sh), on the
-// sample's own test day: once read, the record matches the screenshots and the Chat clip.
+// Keep these invented values on the sample's test day so the record
+// matches the screenshots and the Chat clip.
 let sections: [(String, [(String, String, String, String, Bool)])] = [
     ("LIPIDS", [("Total cholesterol", "5.6", "mmol/L", "< 5.5", true),
                 ("Triglycerides", "1.2", "mmol/L", "< 1.7", false),

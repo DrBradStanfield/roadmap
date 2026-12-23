@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 it('US-06 AC33 lists matching supplement names in choice order', async () => {
   const { container, getByRole } = render(<SupplementsSection supplements={[]} onSupplementChange={vi.fn()} onSupplementDelete={vi.fn()} />);
-  fireEvent.click(getByRole('button', { name: '+ Add another supplement' }));
+  fireEvent.click(getByRole('button', { name: /^\+ Add (a|another) supplement$/ }));
   const box = container.querySelector<HTMLInputElement>('.supplement-add input')!;
   const rows = [
     ['case and substring', 'mEgA'], ['outer spaces', ' omega '], ['single space', 'a b'],

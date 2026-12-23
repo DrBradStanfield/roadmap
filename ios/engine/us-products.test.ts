@@ -1,17 +1,14 @@
-// US-61 AC4, AC5, AC7, AC8 on the iPhone: screenJson carries health-core's own US overlay
-// (us-products.ts) beside the plan, for a known adult on a US App Store storefront only:
-// the sections ready to draw. The plain sections stay the web's planSections, product-free.
-import { withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
+import { readCode } from '../../tests/source-code.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { US_SUPPLEMENT_DESCRIPTIONS } from '../../packages/health-core/src/suggestions';
 import { US_SUPPLEMENT_REFERENCES } from '../../packages/health-core/src/evidence-general';
-import { planSections } from '../../packages/health-core/src/plan-sections';
-import { computeRecordPlan } from '../../packages/health-core/src/record-plan';
-import { US_OWNERSHIP_LINE, usProductSections, type UsPlanSection } from '../../packages/health-core/src/us-products';
+import { marketOf } from '../../packages/health-core/src/us-products';
+import { FDA_LINE } from '../../packages/health-core/src/us-product-cards';
+import { provider } from '../../packages/health-core/src/medication-record.fixtures';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { applyEdit, newRecord, readRecord } from './my-data';
+import { applyEdit, newRecord } from './my-data';
 import { screenJson } from './entry';
 
 const NOW = '2026-10-21T08:00:00.000Z';
@@ -24,72 +21,103 @@ function record(profile: { birthYear?: number; birthMonth?: number }): string {
   return JSON.stringify(outcome.file);
 }
 
-const planOf = (text: string, isUS?: unknown) =>
-  JSON.parse((screenJson as (...a: unknown[]) => string)(text, NOW, 'phone', '{}', isUS)).plan;
-const shownCards = (sections: UsPlanSection[]) => sections.flatMap((s) => s.cards.flatMap((c) => c.suggestions));
+type Card = { id: string; description: string; references?: unknown };
+type Row = { key: string; card?: Card | null; product?: { link?: { url: string } | null; inside: { card?: Card | null }[] } | null };
+const screenOf = (text: string, ...more: unknown[]) => JSON.parse((screenJson as (...a: unknown[]) => string)(text, NOW, 'phone', '{}', ...more));
+const listOf = (text: string, ...more: unknown[]) => screenOf(text, ...more).myData.supplements.list as { rows: Row[]; lines: string[]; fdaLine: string | null };
+const cardsOf = (rows: Row[]) => rows.flatMap((row) => [row.card, ...row.product?.inside.map((i) => i.card) ?? []]).filter((c): c is Card => !!c);
 
-describe('screenJson usProducts (US-61)', () => {
-  it('gives a US adult the blocks in Supplements card order, with the ios UTM tag and one ownership line', () => {
-    const plan = planOf(sample, true);
-    const supplementIds = plan.sections.find((s: { key: string }) => s.key === 'supplements').cards
-      .flatMap((c: { suggestions: { id: string }[] }) => c.suggestions.map((s) => s.id));
-    const blocked = shownCards(plan.usProducts).filter((s) => s.usProduct);
-    const ids = blocked.map((s) => s.id);
-    expect(supplementIds).toHaveLength(13);
-    expect(ids).toEqual(['supplement-micronutrient-base', 'supplement-creatine', 'supplement-collagen',
-      'supplement-lutein-zeaxanthin', 'supplement-tmg', 'supplement-sleep']);
-    expect(ids).toContain('supplement-sleep');
-    for (const { usProduct } of blocked) {
-      expect(usProduct!.url).toMatch(/^https:\/\/microvitamin\.com\/products\/(microvitamin-plus|sleep)\?utm_source=health-tool&utm_medium=ios$/);
+describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)', () => {
+  it('gives a US adult the products, with the ios UTM tag, no Amazon link, the ownership line and the FDA line', () => {
+    for (const args of [[true], [false, 'USA'], [undefined, 'USA']]) {
+      const list = listOf(sample, ...args);
+      expect(list.rows.map((r) => r.key), String(args)).toEqual(['product_microvitamin_plus', 'product_microvitamin_capsules', 'product_sleep', 'product_omega3_whc', 'product_potassium_fiber_drink']);
+      const links = list.rows.map((r) => r.product?.link?.url ?? null);
+      expect(links[3], 'omega-3: no link on the iPhone (AC12)').toBeNull();
+      for (const url of links.slice(0, 3)) expect(url).toMatch(/^https:\/\/microvitamin\.com\/products\/[a-z-]+\?utm_source=health-tool&utm_medium=ios$/);
+      expect(links[4]).toBe('https://microvitamin.com/products/potassium-fiber-drink');
+      expect(JSON.stringify(list)).not.toMatch(/amzn\.to|commission/i);
+      expect(list.lines).toHaveLength(1);
+      expect(list.fdaLine).toBe(FDA_LINE);
     }
-    expect(plan.usProducts.map((s: UsPlanSection) => s.ownershipLine ?? null).filter(Boolean)).toEqual([US_OWNERSHIP_LINE]);
   });
 
-  it('carries each variant card\'s US text and references, and the sections keep the base text', () => {
-    const plan = planOf(sample, true);
-    const base = shownCards(plan.usProducts).find((s) => s.id === 'supplement-micronutrient-base')!;
-    const original = shownCards(plan.sections).find(s => s.id === base.id)!;
-    expect(base.description).toBe(original.description);
-    expect(base.references).toEqual(original.references);
-    const creatine = shownCards(plan.usProducts).find(s => s.id === 'supplement-creatine')!;
-    expect(creatine.description).toBe(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine']);
-    expect(creatine.references).toEqual(US_SUPPLEMENT_REFERENCES['supplement-creatine']);
-    const collagen = shownCards(plan.usProducts).find((s) => s.id === 'supplement-collagen')!;
-    expect(collagen.description).toBe(shownCards(plan.sections).find((s) => s.id === 'supplement-collagen')!.description);
-    // AC3: the plan's own sections never carry a product or a US variant.
-    expect(JSON.stringify(plan.sections)).not.toMatch(/MicroVitamin|microvitamin\.com|usProduct|ownershipLine/);
-    expect(JSON.stringify(plan.sections)).not.toContain(US_SUPPLEMENT_DESCRIPTIONS['supplement-creatine'] + '"');
-    expect(plan.sections).toEqual(planOf(sample, false).sections);
-  });
-
-  // Placement is us-products.ts's alone: the engine ships exactly what it returns.
-  it('ships usProductSections\' own answer, ready to draw', () => {
-    const plan = planOf(sample, true);
-    // The engine places the products in the record plan's sections (US-77).
-    const computed = computeRecordPlan(readRecord(sample, NOW, 'phone'), new Date(NOW))!;
-    const sections = planSections(withAppAlcoholQuestion(computed.suggestions, undefined, false));
-    expect(plan.usProducts).toEqual(JSON.parse(JSON.stringify(usProductSections(sections, computed.measures, true, 'ios'))));
-  });
-
-  it('gives no overlay outside the US, or for anything but a true isUS (an older app sends none)', () => {
-    for (const isUS of [false, undefined]) {
-      expect(planOf(sample, isUS).usProducts, String(isUS)).toBeUndefined();
+  it('opens each card in its US text beside a product, while the plan\'s sections keep the full text (AC9)', () => {
+    const screen = screenOf(sample, true);
+    const shown = cardsOf(screen.myData.supplements.list.rows);
+    for (const id of ['supplement-micronutrient-base', 'supplement-creatine', 'supplement-tmg'] as const) {
+      const card = shown.find((c) => c.id === id)!;
+      expect(card.description, id).toBe(US_SUPPLEMENT_DESCRIPTIONS[id]);
+      expect(card.references, id).toEqual(US_SUPPLEMENT_REFERENCES[id]);
     }
-    // I-2 step 2: an isUS that is not a boolean is refused where it enters (the contract's type).
-    for (const isUS of ['true', 1, 'USA']) expect(() => planOf(sample, isUS), String(isUS)).toThrow('screenJson: isUS');
+    expect(JSON.stringify(screen.plan.sections)).not.toMatch(/MicroVitamin|microvitamin\.com|usProduct|ownershipLine/);
+    expect(screen.plan.sections).toEqual(screenOf(sample, false).plan.sections);
   });
 
-  // D14: the old app (builds 3 and 4, bridge 2d46) calls with four arguments; the new engine
-  // then answers as it did before US-61, with no block and no line.
-  it('gives an old app that sends four arguments no overlay', () => {
-    const plan = JSON.parse(screenJson(sample, NOW, 'phone', '{}')).plan;
-    expect(plan.usProducts).toBeUndefined();
-    expect(plan.sections).toEqual(planOf(sample, true).sections);
+  it('sends no US-61 overlay in any country, or to an app that sends four arguments', () => {
+    for (const args of [[], [true], [false], [true, 'USA'], [false, 'AUS']]) expect(screenOf(sample, ...args).plan.usProducts, String(args)).toBeUndefined();
+    for (const isUS of ['true', 1, 'USA']) expect(() => screenOf(sample, isUS), String(isUS)).toThrow('screenJson: isUS');
   });
 
-  it('gives a known minor and an unknown age no overlay, even in the US (medicinesShown)', () => {
-    expect(planOf(record({ birthYear: 2012, birthMonth: 1 }), true).usProducts).toBeUndefined();
-    expect(planOf(record({}), true).usProducts).toBeUndefined();
-    expect(shownCards(planOf(record({ birthYear: 1970, birthMonth: 1 }), true).usProducts).some((s) => s.usProduct)).toBe(true);
+  it('gives an older app (four arguments) and a storefront with no code the generic list: no product, no FDA line', () => {
+    for (const list of [listOf(sample), listOf(sample, false)]) {
+      expect(list.rows.some((r) => r.product)).toBe(false);
+      expect(list.rows.map((r) => r.key)).toContain('vitamin_d3_k2');
+      expect(list.fdaLine).toBeNull();
+    }
+  });
+
+  it('gives a storefront elsewhere than New Zealand the generic list and the drink; New Zealand no drink (AC4)', () => {
+    const elsewhere = listOf(sample, false, 'AUS');
+    expect(elsewhere.rows.at(-1)!.key).toBe('product_potassium_fiber_drink');
+    expect(elsewhere.rows.at(-1)!.product!.link!.url).toBe('https://potassiumfiber.com');
+    expect(elsewhere.fdaLine).toBeNull();
+    expect(listOf(sample, false, 'NZL').rows.map((r) => r.key)).not.toContain('product_potassium_fiber_drink');
+  });
+
+  it('leaves out the drink for a recorded eGFR below 45, in the US and elsewhere; the person\'s own entry stays (AC26)', () => {
+    const withEgfr = (value: number, ticked = false) => {
+      const record = JSON.parse(sample);
+      record.labValues.push({ ...record.labValues[0], id: `test-egfr-${value}`, metricName: 'egfr', value, unit: 'mL/min/1.73m²' });
+      if (ticked) record.supplements.push({ id: 'test-drink', supplementKey: 'product_potassium_fiber_drink', supplementName: 'Potassium Fiber Drink',
+        doseValue: null, doseUnit: null, status: 'active', startedAt: '2026-05-12T08:00:00Z', updatedAt: '2026-05-12T08:00:00Z', deviceId: 'phone' });
+      return JSON.stringify(record);
+    };
+    for (const args of [[true, 'USA'], [false, 'AUS']]) {
+      expect(listOf(withEgfr(44), ...args).rows.map((r) => r.key), String(args)).not.toContain('product_potassium_fiber_drink');
+      expect(listOf(withEgfr(45), ...args).rows.map((r) => r.key), String(args)).toContain('product_potassium_fiber_drink');
+      expect((listOf(withEgfr(44, true), ...args) as unknown as { others: string[] }).others, String(args)).toContain('product_potassium_fiber_drink');
+    }
+  });
+
+  it('leaves out the drink for a current medicine its warning names, in the US and elsewhere; a stopped one does not (AC27)', () => {
+    const medicine = (providerStatus: string) => {
+      const record = JSON.parse(sample);
+      record.schemaVersion = 5;
+      record.medicationRecords = [{ ...provider, displayName: 'Lisinopril 10 mg oral tablet', providerStatus }];
+      record.medicationDecisions = [];
+      return JSON.stringify(record);
+    };
+    for (const args of [[true, 'USA'], [false, 'AUS']]) {
+      expect(listOf(medicine('active'), ...args).rows.map((r) => r.key), String(args)).not.toContain('product_potassium_fiber_drink');
+      expect(listOf(medicine('stopped'), ...args).rows.map((r) => r.key), String(args)).toContain('product_potassium_fiber_drink');
+    }
+    expect(JSON.stringify(listOf(medicine('active'), true, 'USA'))).not.toMatch(/lisinopril/i);
+  });
+
+  it('gives a known minor and an unknown age no product, even in the US (medicinesShown)', () => {
+    expect(listOf(record({ birthYear: 2012, birthMonth: 1 }), true, 'USA').rows).toEqual([]);
+    expect(listOf(record({}), true, 'USA').rows.some((r) => r.product)).toBe(false);
+    expect(listOf(record({ birthYear: 1970, birthMonth: 1 }), true, 'USA').rows.some((r) => r.product)).toBe(true);
+  });
+});
+
+// The iPhone passes StoreKit's code as it is.
+describe('US-80 AC2: the Swift storefront code is health-core\'s', () => {
+  it('AppStoreCountry.us reads as the US', () => {
+    const swift = readCode(join(__dirname, '../HealthRoadmap/App/AppStoreCountry.swift'));
+    const us = /static let us = "([^"]*)"/.exec(swift)?.[1];
+    expect(us).toBe('USA');
+    expect(marketOf(us)).toBe('US');
   });
 });

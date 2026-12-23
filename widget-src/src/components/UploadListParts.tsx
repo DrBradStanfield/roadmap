@@ -1,12 +1,9 @@
-// The web upload list's plain sections (web list PR 2), each drawn as the engine words it: Not saved, the files, and the
-// done screen. No state, no rule.
 import { useId } from 'react';
 import type { UploadView } from '@roadmap/health-core/upload-view';
 import { FileNotices } from './UploadNotices';
 
 type Section<K extends UploadView['sections'][number]['kind']> = Extract<UploadView['sections'][number], { kind: K }>;
 
-/** "n values not saved", one line per reason, and the footer, as the iPhone draws them (US-12 AC19). */
 export function NotSaved({ section }: { section: Section<'notSaved'> }) {
   const id = useId();
   return (
@@ -18,8 +15,7 @@ export function NotSaved({ section }: { section: Section<'notSaved'> }) {
   );
 }
 
-/** The files and their status; quiet when every file says the same. */
-/** `nameId`: each file name's id, which the rows are named with (US-13 AC28). */
+// Rows use each file name's id from nameId as their label.
 export function Files({ files, failed, retry, nameId }: { files: UploadView['files']; failed: Section<'failed'> | undefined; retry: () => void; nameId: (fileId: string) => string }) {
   const quiet = new Set(files.rows.map((f) => f.status)).size <= 1 && !files.rows.some((f) => f.notFullyRead);
   return (
@@ -33,8 +29,7 @@ export function Files({ files, failed, retry, nameId }: { files: UploadView['fil
   );
 }
 
-/** The done screen. `files`: the files not fully read, each with the engine's line (the Files rows marked `notFullyRead`),
- *  named as today's done screen names them (US-12 AC9). */
+// Only include files marked `notFullyRead`, each with the engine's line.
 export function Done({ done, label, files, onDone }: {
   done: NonNullable<UploadView['done']>; label: string | undefined; files: Array<{ name: string; line: string }>; onDone: () => void;
 }) {
@@ -43,7 +38,7 @@ export function Done({ done, label, files, onDone }: {
       <div className="upload-done-icon">&#10003;</div>
       <p className="upload-done-text">{done.line}</p>
       {[done.archived, done.unstored, ...done.skipped, ...done.notSaved].filter((l): l is string => !!l).map((line, i) => <p key={i} className="upload-done-skipped">{line}</p>)}
-      {/* The modal's own notices list; `text` carries the engine's line, so the reason is never read. */}
+      {/* Keep `text` nonempty or the notice falls back to `openFailed`. */}
       <FileNotices notices={files.map((f) => ({ name: f.name, reason: 'openFailed' as const, text: f.line }))} />
       <button type="button" className="btn-primary upload-done-btn" onClick={onDone}>{label}</button>
     </div>

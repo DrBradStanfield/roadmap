@@ -2,22 +2,8 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { unsubscribeByToken } from '../lib/reminder-v2.server';
 import { recordServerEvent } from '../lib/product-events.server';
 
-/**
- * One-click unsubscribe for v2 reminder emails (decision record §10 — THE
- * reason the capability token exists: clicked from an inbox where the user is
- * not cloud-authed, and it must work without any sign-in).
- *
- *  - GET  ?token=…  → tiny confirm page (a bare link click shouldn't nuke the
- *    opt-in — mail scanners prefetch GETs).
- *  - POST ?token=…  → tombstone the opt-in row (schedule emptied, row kept —
- *    see unsubscribeByToken for why a delete would not stick). This is also
- *    the RFC 8058 List-Unsubscribe-Post target, so inbox-native "Unsubscribe"
- *    buttons work in one click.
- *
- * If the user later reopens the app, the next schedule push returns 404 for
- * the tombstoned token, the app flips its cloud file to cancelled and shows
- * the opt-in again.
- */
+// The token must work without sign-in. Mail scanners prefetch GETs, so GET only asks for confirmation.
+// RFC 8058 inbox buttons POST directly. Keep the tombstone or the opt-out won't stick.
 
 function page(title: string, body: string): Response {
   return new Response(
@@ -53,10 +39,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
   const token = new URL(request.url).searchParams.get('token');
   if (!token) return page('Link invalid', '<p style="color:#555;">This unsubscribe link is missing its token.</p>');
-  const provider = await unsubscribeByToken(token); // idempotent — already-gone tokens land on the same page
-  // The typed lane's PRIMARY opt-out surface is this page, not the widget —
-  // without this event its kill criterion (optout:optin per lane) is blind
-  // (adversarial review, 2026-08-14). Only counted when a row actually died.
+  const provider = await unsubscribeByToken(token); // Already-gone tokens land on the same page.
   if (provider) await recordServerEvent('reminder_optout', { provider });
   return page(
     "You're unsubscribed",

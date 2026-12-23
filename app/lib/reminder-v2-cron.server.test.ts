@@ -1,3 +1,4 @@
+import { readCode } from '../../tests/source-code.mjs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ReminderV2Optin } from './reminder-v2.server';
 
@@ -506,7 +507,7 @@ describe('reminder v2 cron: what a pass sends and records', () => {
 // so a press during the 08:00 UTC run could email the same people twice.
 describe('US-28 AC4: nothing outside the locked cron runs the reminder pass', () => {
   it('no source file in app/ but the cron itself calls processV2Reminders', async () => {
-    const { readdirSync, readFileSync, statSync } = await import('node:fs');
+    const { readdirSync, statSync } = await import('node:fs');
     const path = await import('node:path');
     const appDir = path.resolve(__dirname, '..');
     const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
@@ -515,7 +516,7 @@ describe('US-28 AC4: nothing outside the locked cron runs the reminder pass', ()
       return /\.(ts|tsx)$/.test(name) && !/\.test(-helpers)?\./.test(name) ? [full] : [];
     });
     const callers = walk(appDir)
-      .filter((f) => readFileSync(f, 'utf8').includes('processV2Reminders'))
+      .filter((f) => readCode(f).includes('processV2Reminders'))
       .map((f) => path.relative(appDir, f));
     expect(callers).toEqual(['lib/reminder-v2-cron.server.ts']);
   });

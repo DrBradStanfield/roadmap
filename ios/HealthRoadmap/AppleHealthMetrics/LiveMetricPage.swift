@@ -1,12 +1,9 @@
 import Charts
 import SwiftUI
 
-/// A US-56 metric's page, pushed from its card: sleep opens `SleepPage` (AC9), the rest
-/// `LiveMetricPage` (AC7). Each is handed its card's reading, which it always shows.
 struct LiveHealthPage: View {
     let live: LiveHealth
     let metric: LiveMetric
-    /// The person's VO2 max bands, handed only to VO2 max's page (AC8); nil shows none.
     var bands: Vo2MaxBands? = nil
 
     var body: some View {
@@ -14,40 +11,29 @@ struct LiveHealthPage: View {
         Group {
             if metric == .sleep { SleepPage(live: live, reading: reading) } else { LiveMetricPage(live: live, metric: metric, reading: reading, bands: bands) }
         }
-        // Clarity's fixed screen name "Apple Health metric" while a page shows (usage signal).
+        // Clarity uses the fixed screen name "Apple Health metric".
         .onAppear { live.pagesOpen += 1 }
         .onDisappear { live.pagesOpen -= 1 }
     }
 }
 
-/// Resting heart rate, VO2 max or steps, as Apple Health's page draws them
-/// (AC7): the range picker (D, W, M, 6M, Y), the headline for what is in view, the chart,
-/// a scrub that shows the touched bar's value. Read-only: no "+", no list, no correction,
-/// no Unit menu. Steps as bars; resting heart rate
-/// and VO2 max as points. No target band; VO2 max shades its fitness bands behind the chart,
-/// with a legend under it (AC8). Read from HealthKit each time it shows, on a return to the
-/// app and on unlock (AC2, Codex R1).
 struct LiveMetricPage: View {
     let live: LiveHealth
     let metric: LiveMetric
-    /// The card's reading: the page reads back to it and opens with it in view (Codex R2).
+    /// The card's reading date.
     let reading: Date?
-    /// VO2 max's fitness bands for the person's age and sex (AC8).
     let bands: Vo2MaxBands?
     @State private var range: LiveRange
     @State private var days: [LivePoint] = []
-    /// The days grouped as each range draws them, made on `LiveHistory` off the main thread (adversary R5).
+    /// Days grouped by chart range.
     @State private var grouped: [Calendar.Component: [LivePoint]] = [:]
-    /// D's hours, for each day read so far (`progress.hours`), read as the person moves to a day.
     @State private var hours: [LivePoint] = []
-    /// The wake and appearance the reads above belong to, the days read and whether the days are
-    /// read; a newer wake or appearance reads again.
+    /// The wake and appearance these reads belong to, and which days have been read.
     @State private var progress = LiveRead.unasked
-    /// The range's bars, rebuilt after a read or a range change, never on a redraw (E2).
     @State private var points: [LivePoint] = []
     @State private var scrolledTo: Date
     @State private var selected: LivePoint?
-    /// The day that was today when the page last read, so D follows midnight (N5).
+    /// The day that was today at the last read, so D follows midnight.
     @State private var today: Date
 
     init(live: LiveHealth, metric: LiveMetric, reading: Date?, bands: Vo2MaxBands? = nil) {
@@ -62,11 +48,9 @@ struct LiveMetricPage: View {
         _today = State(initialValue: live.calendar.startOfDay(for: live.now()))
     }
 
-    /// What the reads depend on: a wake, D or not, and on D the days in view. W, M, 6M and Y
-    /// read the same days, so moving between them keeps a read under way (adversary R2).
+    /// W, M, 6M and Y read the same days. Moving between them must keep a read under way.
     struct Wanted: Equatable {
         let wakes: Int
-        /// The metric's history removals (Codex R2): a removal reads again, dropping a read under way.
         let removals: Int
         let day: Bool
         let days: [Date]
@@ -93,7 +77,6 @@ struct LiveMetricPage: View {
             PageHeadline(headline: headline(inView: inView, geometry: geometry))
             chart(geometry: geometry)
         } below: {
-            // AC8's legend: High first, as the chart reads top down, then the source and the caveat.
             if let bands {
                 Section {
                     ForEach(bands.present.reversed(), id: \.self) { Vo2BandRow(band: $0, bands: bands, tint: metric.tint).equatable() }
@@ -107,26 +90,23 @@ struct LiveMetricPage: View {
     }
 
     private var geometry: LiveChartGeometry {
-        // D scrolls back a week, and to the card's reading's day (a 400-day hourly domain took
-        // Swift Charts seconds to lay out); the others across the days read, and to the
-        // card's reading before they are read, so the opening position is in the domain.
+        // Swift Charts takes seconds to lay out a 400-day hourly domain.
+        // Keep the card's reading in the domain before the days are read.
         let first = range == .day ? LiveHealth.pageStart(reaching: reading, back: 7, now: live.now(), calendar: live.calendar)
             : [days.first?.start, reading].compactMap { $0 }.min()
         return LiveChartGeometry(range: range, now: live.now(), calendar: live.calendar, first: first)
     }
 
-    /// Read and drew nothing. A page opened from a card holds its reading, so it is never empty.
     private var isEmpty: Bool {
         (range == .day ? !progress.hours.isEmpty : progress.isRead) && points.isEmpty
     }
 
-    /// D reads the hours of each day in view it has not read; the other ranges read the days, once the
-    /// page leaves D (E4). A wake reads again; a locked phone keeps what was drawn; `ticket`: US-72 AC10.
+    /// A locked phone keeps what was drawn.
     private func load(_ wanted: Wanted, shows: Int, under ticket: LiveHealth.Ticket) async {
         let (store, now, calendar) = (live.reader(ticket), live.now(), live.calendar)
         let fresh = ReadFor(wakes: wanted.wakes, shows: shows, removals: wanted.removals)
         if fresh != progress.asked {
-            // The history was removed (access off, Health emptied): nothing old stays drawn (Codex R2).
+            // Nothing old stays drawn after access is turned off or Health is emptied.
             let clears = LiveRead.removed(since: progress.asked, fresh)
             if clears {
                 days = []
@@ -139,10 +119,8 @@ struct LiveMetricPage: View {
             if let moved = geometry.following(scrolledTo, wasToday: today) { scrolledTo = moved }
             today = calendar.startOfDay(for: now)
         }
-        // A cancelled read (the page left, or the key moved) marks nothing read (N1).
+        // A cancelled read marks nothing read.
         if wanted.day {
-            // The kept week of hours draws at once, then each day in view is read (and kept while
-            // within the last week, AC7a).
             if hours.isEmpty, let kept = await live.history.keptHours(metric, calendar: calendar), live.holds(ticket) {
                 hours = kept
                 rebuild()
@@ -154,8 +132,6 @@ struct LiveMetricPage: View {
                 progress = LiveRead.transition(progress, .dayRead(day))
             }
         } else if !progress.isRead {
-            // The kept history draws at once (a first visit: 400 days), then what changed in Health
-            // is read and kept (AC7a). Reading, merging and grouping run off the main thread.
             if days.isEmpty, let first = await live.firstDays(metric, reaching: reading, under: ticket), live.holds(ticket) {
                 await show(first, calendar: calendar, under: ticket)
             }
@@ -166,7 +142,6 @@ struct LiveMetricPage: View {
         rebuild()
     }
 
-    /// New days, with their weeks and months grouped on `LiveHistory`, then drawn.
     private func show(_ read: [LivePoint], calendar: Calendar, under ticket: LiveHealth.Ticket) async {
         let groups = await live.history.grouped(read, calendar: calendar)
         guard live.holds(ticket) else { return }
@@ -180,7 +155,6 @@ struct LiveMetricPage: View {
         if built != points { points = built }
     }
 
-    // MARK: Headline
 
     private func headline(inView: [LivePoint], geometry: LiveChartGeometry) -> Headline {
         var head = LiveMaths.headline(metric, range: selected == nil ? range : (range == .day ? .day : .week), points: selected.map { [$0] } ?? inView)
@@ -188,14 +162,12 @@ struct LiveMetricPage: View {
         return head
     }
 
-    // MARK: Chart
 
     private func chart(geometry: LiveChartGeometry) -> some View {
         let unit = range.bucket
         let shown = Self.scaled(points, geometry: geometry, from: scrolledTo)
         let yDomain = bands?.yDomain(values: shown.compactMap(\.value))
         return Chart {
-            // AC8: the bands behind the values, each from its lower bound to the next one's.
             if let bands, let yDomain {
                 ForEach(bands.present, id: \.self) { band in
                     let shade = bands.shade(band, in: yDomain)
@@ -204,7 +176,6 @@ struct LiveMetricPage: View {
                         .foregroundStyle(Self.shade(band, tint: metric.tint))
                         .accessibilityHidden(true)
                 }
-                // A thin rule at each cut-point keeps the bands visible in dark mode (adversary R8).
                 ForEach(bands.cuts, id: \.self) { cut in
                     RuleMark(y: .value(metric.unit, cut))
                         .foregroundStyle(metric.tint.opacity(0.4))
@@ -219,7 +190,7 @@ struct LiveMetricPage: View {
                     BarMark(x: .value("Time", point.start, unit: unit), y: .value(metric.label, point.value ?? 0))
                         .foregroundStyle(tint)
                 case .mean:
-                    // With bands, at the value's shown place, so the dot sits in the band it is placed in (AC8).
+                    // Use the shown value so the dot sits in its assigned band.
                     PointMark(x: .value("Time", point.start, unit: unit), y: .value(metric.unit, bands == nil ? point.value ?? 0 : Vo2MaxBands.shown(point.value ?? 0)))
                         .symbolSize(selected == point ? 90 : 40)
                         .foregroundStyle(metric.tint)
@@ -232,14 +203,11 @@ struct LiveMetricPage: View {
         .accessibilityChartDescriptor(LiveChartDescriptor(metric: metric, points: points, geometry: geometry, from: scrolledTo, bands: bands))
     }
 
-    /// The points the y-axis spans: those in view, so years of history do not flatten a
-    /// range (adversary R3); all of them when none is in view.
     static func scaled(_ points: [LivePoint], geometry: LiveChartGeometry, from start: Date) -> [LivePoint] {
         let inView = geometry.inView(points, by: \.start, from: start)
         return inView.isEmpty ? points : inView
     }
 
-    /// A band's shading: deeper for fitter, calm in both modes; its name is always in text.
     static func shade(_ band: Vo2MaxBand, tint: Color) -> Color {
         let opacity: Double = switch band.band {
         case .low: 0.05
@@ -251,17 +219,13 @@ struct LiveMetricPage: View {
     }
 }
 
-/// What both pages share (AC7, AC9): the range picker, the chart or its empty line, the
-/// "From Apple Health" line under it, the read (`key` changes read again), a reset when
-/// the range changes, and anything listed below.
 struct LivePageFrame<Key: Equatable, Content: View, Below: View>: View {
     let metric: LiveMetric
     let ranges: [LiveRange]
     @Binding var range: LiveRange
     let empty: Bool
     let key: Key
-    /// Reads for `key`; its argument counts the page's appearances, so a page shown again
-    /// (back through the tab bar) reads again, as each showing must (AC2, Codex R1 2026-10-26).
+    /// The argument counts the page's appearances, including returns through the tab bar.
     let load: (Int) async -> Void
     let reset: () -> Void
     @ViewBuilder let content: Content
@@ -300,10 +264,6 @@ struct LivePageFrame<Key: Equatable, Content: View, Below: View>: View {
     }
 }
 
-/// The scrolling chart both pages draw (AC7, AC9): axis labels in the page's format (fewer
-/// at accessibility sizes, as `MetricChart`), a range's window scrolled across every
-/// value, and a finger picking the nearest bar in view with a selection haptic, in the
-/// page's calendar.
 struct ScrollingChart<Item: Equatable>: ViewModifier {
     let geometry: LiveChartGeometry
     let items: [Item]
@@ -317,7 +277,7 @@ struct ScrollingChart<Item: Equatable>: ViewModifier {
         content
             .chartXAxis {
                 let start = max(scrolledTo, geometry.domain.lowerBound)
-                // Three at accessibility sizes: with two, both can land on the edges and go unlabelled.
+                // With two labels at accessibility sizes, both can land on the edges and go unlabelled.
                 AxisMarks(preset: .aligned, values: .automatic(desiredCount: textSize.isAccessibilitySize ? 3 : 4)) { value in
                     AxisGridLine()
                     if let date = value.as(Date.self), ChartRange.labels(date, from: start, length: geometry.window) {
@@ -341,7 +301,6 @@ struct ScrollingChart<Item: Equatable>: ViewModifier {
     }
 }
 
-/// The scrubbed bar's rule.
 struct SelectionRule: ChartContent {
     let date: Date
     let unit: Calendar.Component
@@ -353,12 +312,9 @@ struct SelectionRule: ChartContent {
     }
 }
 
-/// The axis spans the readings in view, as Apple Health's does: the means not from zero;
-/// sums from zero.
 private struct LiveYScale: ViewModifier {
     let metric: LiveMetric
     let points: [LivePoint]
-    /// VO2 max's axis with its bands (AC8): every band and every value.
     let domain: ClosedRange<Double>?
 
     func body(content: Content) -> some View {
@@ -372,8 +328,6 @@ private struct LiveYScale: ViewModifier {
     }
 }
 
-/// What VoiceOver's audio graph reads (AC12), as `MetricChart` does: the bars in view only,
-/// not everything read (adversary R8).
 struct LiveChartDescriptor: AXChartDescriptorRepresentable {
     let metric: LiveMetric
     let points: [LivePoint]
@@ -387,7 +341,6 @@ struct LiveChartDescriptor: AXChartDescriptorRepresentable {
         self.bands = bands
     }
 
-    /// AC8: "Fitness bands for women aged 40 to 49: High, 33.0 and above …; Low, below 19.7 …."
     var summary: String? {
         bands.map { bands in "Fitness bands for \(bands.title): " + bands.present.reversed().map(bands.spoken).joined(separator: "; ") + "." }
     }
@@ -408,8 +361,6 @@ struct LiveChartDescriptor: AXChartDescriptorRepresentable {
     }
 }
 
-/// One row of AC8's legend: the band's swatch, name and range, one VoiceOver element.
-/// Equatable, so scrubbing the chart does not rebuild it.
 struct Vo2BandRow: View, Equatable {
     let band: Vo2MaxBand
     let bands: Vo2MaxBands

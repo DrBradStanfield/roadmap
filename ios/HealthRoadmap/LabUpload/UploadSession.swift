@@ -1,10 +1,8 @@
 import Foundation
 import Observation
 
-/// The app's shared upload (design PR 15, US-52 AC8c): one runner wired to the record store's
-/// record and save, the review page's taps sent to it in the order made. While it lives it pins
-/// the record the page opened on (US-25 AC11, lead S52), so an erase or a Disconnect meanwhile
-/// refuses its Save rather than writing into another record; `end()` lets it go.
+/// Pins the record the page opened on until `end()`, so an erase or Disconnect
+/// refuses Save rather than writing into another record.
 @MainActor @Observable
 final class UploadSession {
     @ObservationIgnored let runner: UploadRunner
@@ -12,45 +10,35 @@ final class UploadSession {
     @ObservationIgnored private let engine: HealthEngine
     @ObservationIgnored private let store: RecordStore
     @ObservationIgnored private let analytics: Analytics?
-    /// The last event sent: each waits for the one before, so the engine steps them in tap order.
+    // Each tap must wait for the one before it.
     @ObservationIgnored private var last: Task<Void, Never>?
-    /// The last view decoded, so a redraw with the same text decodes nothing.
     @ObservationIgnored private var drawn: (text: String, page: UploadView?)?
-    /// Every planned letter's Markdown, for the state it was planned from.
+    // Each file's Markdown as Save writes it, for the state it was planned from.
     @ObservationIgnored private var letters: (state: String, byFile: [String: String])?
-    /// The record is pinned until `end()`; the current pick's usage was told (once a pick).
     @ObservationIgnored private var pinned = true
+    /// Whether the current pick's usage was already reported.
     @ObservationIgnored private var told = false
-    /// Save was tapped and its outcome has not drawn yet: Close and every choice wait from the tap (a claim,
-    /// not a mode). Observed: the sheet's Close and swipe-down and the page's controls read it. `tapped` while
-    /// the Save waits for the choices before it to draw, until the runner numbers its event; then Close waits
-    /// until a view drawn through that event no longer says saving, which is once the attempt's `saved` or
-    /// `saveFailed` has stepped and drawn, whatever its text. A Save that ends unsent lets it go (nil).
+    // Close and swipe-down wait from the tap while prior choices draw.
+    // Once queued, wait for a view drawn through that event that no longer says saving.
     private enum Claim { case tapped, queued(Int) }
     private var claim: Claim?
-    /// The latest event a tap sent (a choice, Try again, Stop): its generation, which only grows, and its number once
-    /// queued (nil until then). An older event's number never lands over a newer one's, so Save waits for the last
-    /// event's view (PR 1912 review R2 and ruling).
+    // The latest choice, retry or stop has no number until queued.
+    // An older event must never overwrite a newer number.
     private struct Sent { var generation = 0; var number: Int? = 0 }
     @ObservationIgnored private var sent = Sent()
 
-    /// How a pick went: the engine has it, the reader refused it (its words), or the loaded engine
-    /// cannot run the shared upload (an older one over the air).
+    /// `fallback` means the loaded engine cannot run the shared upload.
     enum Started: Equatable { case running, refused(String), fallback }
 
-    /// `sender`, `frame` and `save` (state, run and attempt to the event to step): a test's
-    /// stand-ins; a nil `save` is the record store's.
     init(engine: HealthEngine, store: RecordStore, analytics: Analytics? = nil, sender: LabReadSender = LabReadSender(),
-         frame: Duration = .milliseconds(16), save: (@Sendable (String, Int, Int) async -> String)? = nil) {
+         held: LabFileReader.Held = LabFileReader.Held(), frame: Duration = .milliseconds(16), save: (@Sendable (String, Int, Int) async -> String)? = nil) {
         self.engine = engine
         self.store = store
         self.analytics = analytics
         store.pinScreen()
-        // Every Save is checked against this record, whatever the pin does later (a Close, a new pick).
+        // Every Save checks against this record, regardless of later pin changes.
         let opened = store.pinned ?? store.screen
-        let held = LabFileReader.Held()
-        // The review is drawn against the record as it is now, or, while none can be read, the last one that
-        // could: the engine never judges the page against no record (adversary R1). Save keeps the pin above.
+        // Use the last readable record for review, or empty text before the first read.
         let lastRead = LastRecord()
         let setup = UploadRunner.Setup(
             deviceId: store.deviceId,
@@ -69,10 +57,6 @@ final class UploadSession {
         watchRecord()
     }
 
-    /// The record moved while the page is open (a sync from another device, an edit elsewhere): the
-    /// page is drawn again from the engine on the record as it is now, so a value another writer put in
-    /// a slot the upload offers shows its conflict without a tap. Not after `end()`. A record that is
-    /// no longer the one the page opened on (an erase, a Disconnect) still refuses its Save (the pin).
     private func watchRecord() {
         let seen = store.revision
         withObservationTracking { _ = store.revision } onChange: { [weak self] in
@@ -84,7 +68,6 @@ final class UploadSession {
         }
     }
 
-    /// The last record that could be read, for a moment when none can (an erase drawing, an unreadable copy).
     @MainActor private final class LastRecord {
         private var text = ""
         func current(_ readable: String?) -> String {
@@ -93,21 +76,19 @@ final class UploadSession {
         }
     }
 
-    /// The page is gone: the record is no longer pinned. Once; the runner's own tasks end with it.
     func end() {
         guard pinned else { return }
         pinned = false
         store.unpinScreen()
     }
 
-    /// Reads a pick into bytes and hands it to the engine. A pick cancelled while it was read (Close
-    /// during a slow File Provider read) is never held or sent.
     func start(_ files: @Sendable () async throws -> [UploadRunner.Picked], needsConsent: Bool) async -> Started {
         guard await engine.runsSharedUpload() else { return .fallback }
         told = false
+        // A pick cancelled during a File Provider read must never be held or sent.
         let picked: [UploadRunner.Picked]
         do { picked = try await files() } catch {
-            // The reader's own refusals keep their words; no system error text reaches the screen.
+            // Never expose system error text on screen.
             return Task.isCancelled ? .running : .refused((error as? LabFileReader.Failure)?.localizedDescription ?? LabUploadSheet.notRead)
         }
         guard !Task.isCancelled else { return .running }
@@ -115,21 +96,13 @@ final class UploadSession {
         return model.state == .unavailable ? .fallback : .running
     }
 
-    /// One tap, as the engine's event, after the taps before it. A Save once sent, Close and Discard first tell
-    /// the pick's usage, once a pick (Clarity names only, never a count, a name or a value): "Lab
-    /// save all" for a Save of two or more files, "Lab save one" for one (US-52 AC8b), then the
-    /// shared upload's own counts as fixed names (US-12 AC30).
-    ///
-    /// A Save tap is never dropped: it waits until every event a tap sent before it (a choice, Try again, Stop) is
-    /// stepped and drawn, then sends back that page's own list (`reviewed`), so Save writes exactly what the page
-    /// displayed (US-13 AC23). If that page says Save is off, nothing is sent and the claim is let go: the page shows
-    /// its own reason. Any of those taps, or a second Save, while the claim holds is not taken.
+    // Report fixed Clarity event names only, never counts, file names or values.
+    // Save must send the page's own `reviewed` list after prior taps draw.
     func send(_ action: UploadAction) {
         switch action {
         case .save:
             guard !saveClaimed else { return }
             claim = .tapped
-            // The page the tap saw, when no tap's event waits to draw; else the one drawn after the last.
             let shown = choicePending ? nil : currentPage
             then { [weak self] runner in
                 guard let self else { return }
@@ -139,7 +112,6 @@ final class UploadSession {
                     self.claim = nil
                     return
                 }
-                // Counted only for a Save that is sent (US-52 AC8c), once a pick.
                 self.tellUsage { [analytics = self.analytics] in analytics?.event(page.files.rows.count >= 2 ? .labSaveAll : .labSaveOne) }
                 let number = await runner.queue(UploadAction.saveEvent(promised: page.reviewed))
                 self.claim = .queued(number)
@@ -163,7 +135,6 @@ final class UploadSession {
         }
     }
 
-    /// Runs `work` after the work of every tap before it, so the engine steps them in tap order.
     private func then(_ work: @escaping @MainActor (UploadRunner) async -> Void) {
         let (runner, before) = (runner, last)
         last = Task {
@@ -172,13 +143,10 @@ final class UploadSession {
         }
     }
 
-    /// The page drawn now; nil while none is.
     private var currentPage: UploadView? {
         if case .drawn(let text) = model.state { page(text) } else { nil }
     }
 
-    /// Once a run: `first`, then "Lab upload known skipped" when a file was already held and "Lab upload
-    /// first read under 30 s" when the first file was read inside 30 seconds, from uploadUsageJson.
     private func tellUsage(_ first: () -> Void) {
         guard !told else { return }
         told = true
@@ -191,20 +159,17 @@ final class UploadSession {
         }
     }
 
-    /// Save was tapped and its outcome has not drawn yet (a claim, not a mode): Close and swipe-down wait.
+    // An unsent Save releases the claim.
     var saveClaimed: Bool {
         guard let claim, case .drawn(let text) = model.state else { return false }
         guard case .queued(let save) = claim else { return true }
         return model.drawnThrough < save || page(text)?.phase == "saving"
     }
 
-    /// The latest event a tap sent is not yet queued, or its view not yet drawn: a Save now waits for that view.
     var choicePending: Bool { sent.number.map { model.drawnThrough < $0 } ?? true }
 
-    /// The doors' words for a call that answered nothing, from the last view drawn.
     var engineError: String? { drawn?.page?.engineError ?? drawn.flatMap { UploadView.words($0.text) } }
 
-    /// The page for the model's view text, decoded once per text.
     func page(_ text: String) -> UploadView? {
         if let drawn, drawn.text == text { return drawn.page }
         let page = UploadView.decoded(text)
@@ -212,8 +177,6 @@ final class UploadSession {
         return page
     }
 
-    /// A letter's Markdown as Save writes it, from the engine's save plan (one plan per state);
-    /// nil when it cannot be read.
     func letter(_ fileId: String) async -> String? {
         guard let state = await runner.stateText else { return nil }
         if let letters, letters.state == state { return letters.byFile[fileId] }
@@ -223,7 +186,6 @@ final class UploadSession {
         return planned[fileId]
     }
 
-    /// What the save door answered, as the engine's event: `saved` with its outcome, or `saveFailed`.
     nonisolated static func event(_ saved: Result<UploadSaveOutcome, LabRefusal>, run: Int, attempt: Int) -> String {
         switch saved {
         case .success(let o):
@@ -239,8 +201,6 @@ final class UploadSession {
     }
 }
 extension HealthEngine {
-    /// Each planned letter's Markdown by file id (health-core uploadSavePlan, `contentMd`): the text
-    /// Save writes. Nil from an engine without the door, or one that refused.
     func uploadLetters(state: String, record: String, cloudConnected: Bool, deviceId: String) throws -> [String: String]? {
         guard case .answered(let plan)? = try UploadDoors.answer({
             try doorUploadSavePlanJson(stateJson: state, recordJson: record, nowIso: Date.now.formatted(Self.iso), cloudConnected: cloudConnected, deviceId: deviceId)

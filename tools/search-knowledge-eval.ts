@@ -1,37 +1,14 @@
 #!/usr/bin/env tsx
-/**
- * Offline recall of the lexical ranker over the router fixtures (US-41 AC5).
- *
- * A hit is any expected handle in the ranker's top 1, 3 or 8 (the tool's max):
- * the router harness's own pass rule, minus the cases a ranker cannot express.
- * `expected: []` asks the router to route nothing, and a ranker always returns
- * its best matches, so those fixtures are skipped for recall. Their
- * `must_not_route` handles are still checked: none may appear in a top 8.
- *
- * The table splits the fixtures by even and odd index. Tuning is done on the
- * even half, so the odd half shows how much it overfits. A chat-filler
- * stopword set (algorithm, take, per, day, best, good) tuned that way gained 2
- * top-3 on the even half and 0 on the odd half (2026-09-29), so it was not
- * kept. The abbreviation map was built with all fixtures in view: neither
- * half holds it out.
- *
- * The gate reads a frozen snapshot, tools/fixtures/search-knowledge-fixtures.json,
- * because the chat-health loop edits tools/test-queries.json weekly. No model call.
- *
- *   npx tsx tools/search-knowledge-eval.ts                   # the snapshot the test gates on
- *   npx tsx tools/search-knowledge-eval.ts --live            # the live fixtures, report only
- *   npx tsx tools/search-knowledge-eval.ts --write-snapshot  # re-freeze the snapshot from the live file
- */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadBlogIndex } from '../app/lib/blog-index.server';
 import { buildIndex, MAX_K, search, VARIANTS, type Entry, type Weights } from '../app/lib/search-knowledge';
 
-/** The live Sonnet 5.5 router on 2026-09-29, over all 304 routed fixtures (13b53de). */
 const ROUTER = { passed: 297, of: 304 };
 
 const LIVE = 'tools/test-queries.json';
+// Gate on a frozen snapshot because the chat-health loop edits LIVE weekly.
 const SNAPSHOT = 'tools/fixtures/search-knowledge-fixtures.json';
 
 export interface Fixture {
@@ -46,12 +23,11 @@ const readJson = (path: string): Fixture[] => JSON.parse(readFileSync(join(proce
 export const loadFixtures = (): Fixture[] => readJson(LIVE);
 export const loadSnapshot = (): Fixture[] => readJson(SNAPSHOT);
 
-/** Only fixtures that name a handle to find. */
+// Skip `expected: []` (route nothing) for recall; callers still check `must_not_route` on all fixtures.
 export function recallFixtures(all: Fixture[]): (Fixture & { expected: string[] })[] {
   return all.filter((f): f is Fixture & { expected: string[] } => Array.isArray(f.expected) && f.expected.length > 0);
 }
 
-/** Why the others are not scored for recall. */
 export function skipCounts(all: Fixture[]): { emptyExpected: number; classificationOnly: number; answerOnly: number } {
   const noExpected = all.filter((f) => !Array.isArray(f.expected));
   return {
@@ -61,14 +37,13 @@ export function skipCounts(all: Fixture[]): { emptyExpected: number; classificat
   };
 }
 
-/** What the snapshot keeps: every fixture the eval reads, and only the fields it reads. */
 export function snapshotOf(all: Fixture[]): Fixture[] {
   return all
     .filter((f) => Array.isArray(f.expected) && (f.expected.length > 0 || f.must_not_route?.length))
     .map(({ query, expected, must_not_route }) => ({ query, expected, ...(must_not_route ? { must_not_route } : {}) }));
 }
 
-/** Every other fixture, by index: 'even' is the tuning half, 'odd' the held-out one. */
+// Tune on even indices and hold out odd ones. Neither half holds out the abbreviation map.
 export function half<T>(fixtures: T[], which: 'even' | 'odd'): T[] {
   return fixtures.filter((_, i) => i % 2 === (which === 'even' ? 0 : 1));
 }

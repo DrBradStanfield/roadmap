@@ -1,11 +1,6 @@
 /**
- * The open record's session, shared by the web widget's RoadmapStore and the
- * iPhone app (ios/architecture.md D4): one working copy, saved one save at a
- * time, re-read and merged, erased, and guarded against writes made for an
- * erase the page no longer shows. What counts as a change to take in or to
- * announce lives in record-session-content.ts. The device itself comes in as
- * a RecordHost.
- * No DOM and no Node: engine-portability.test.ts checks.
+ * Shared by the web widget and iPhone app. Keep DOM and Node dependencies
+ * out of the session (engine-portability.test.ts).
  */
 import { ROADMAP_FILE_NAME, StorageError } from './adapter';
 import { eraseIdentityOf } from './erase-identity';
@@ -25,69 +20,52 @@ import { mayHaveLanded } from './write-refusal';
 
 export { eraseIdentityOf } from './erase-identity';
 
-/** How long a burst of edits waits before one save carries them all. */
 export const PERSIST_DEBOUNCE_MS = 800;
 
-/**
- * How the open page keeps up with a record something else is writing (US-34).
- * The provider says so when it can — the adapter's `watch` — and the two
- * moments a user comes back to the page catch whatever a watch missed. The
- * slow poll is the fallback for backends with no change signal at all; a
- * watch-capable one never runs it. The pause between automatic re-reads is
- * refresh-pause.ts's.
- */
+/** Poll only without adapter watch support. Focus and visibility changes catch missed signals (US-34). */
 export const REMOTE_POLL_MS = 60_000;
-export { REMOTE_THROTTLE_MS } from './refresh-pause'; // the pause; a pressed Sync now skips it (H31)
+export { REMOTE_THROTTLE_MS } from './refresh-pause'; // Sync now bypasses the automatic refresh pause.
 
 export { ERASE_BUSY, ERASE_STALE_TAB, ERASE_UNREACHABLE, type EraseReason, type EraseResult, type EraseSteps } from './record-session-erase';
 
-/** What an awaited save that failed says. */
 const SAVE_FAILED = 'Cloud sync failed — your latest changes are still on this device.';
 
 export { saveRecordInto } from './record-session-mirror';
 
-/**
- * Model: edits change the working copy at once and schedule a debounced,
- * SERIALIZED save (one at a time; a burst becomes one write). The merge
- * (mergeFiles) owns multi-device safety; the session owns when to read,
- * write, mirror, announce and erase.
- */
+/** Edits take effect immediately. Saves are debounced and serialized. */
 export class RecordSession {
-  /** @internal */ current!: RoadmapFile; // set by open()
-  /** @internal The erase identity, epoch and opt-in of the copy this session's last write landed in, as read back
-   *  (the cloud's check, or the device copy's merge). An erase's teardown and the opt-in writer read it (US-11 AC15). */
+  private working!: RoadmapFile;
+  private version = 0;
+  /** Every replacement (including merge and erase) and every in-place edit invalidates readers. */
+  get recordRevision(): number { return this.version; }
+  /** @internal */ get current(): RoadmapFile { return this.working; }
+  set current(file: RoadmapFile) { this.working = file; this.version++; }
+  /** @internal Erase teardown and opt-in writes need the identity, epoch and opt-in
+   * read back from cloud verification or the device merge (US-11 AC15). */
   landedOptIn: ReturnType<typeof landedOf> | undefined;
-  /** @internal An erase's observed opt-in rows, from its start through its final save (I1, record-session-erase.ts); else null. */ eraseSeen: { optIn: RoadmapFile['reminderOptIn'] } | null = null;
-  /** Each read while erasing goes to `observeEraseRead` (record-session-erase.ts, US-11 AC15). */ private observeEraseRead = (file: RoadmapFile, local = this.current): void => {
+  /** @internal Track opt-in rows from erase start through its final save. */ eraseSeen: { optIn: RoadmapFile['reminderOptIn'] } | null = null;
+  /** Every read during erase must contribute to opt-in tracking. */ private observeEraseRead = (file: RoadmapFile, local = this.current): void => {
     if (this.mode.mode === 'erasing') observeEraseRead(this, file, this.mode.phase === 'writing', local);
   };
-  /** The save mode (lead A1), changed only by `dispatch`; below, the debounce
-   *  handle, and `running`, the claim set and cleared with the saving mode. */
+  /** Only dispatch changes mode. Keep running in step with saving mode. */
   private mode: SaveState = SAVE_START;
   private told: SaveTold = { status: saveStatus(SAVE_START), retry: false, eraseHeld: null }; // as last told to the host
   private persistTimer: unknown = null;
   private running: Promise<boolean> | null = null;
-  /** True when a pending mirror existed but could not be read/merged at
-   *  open() — persist success must then LEAVE the marker so the mirror is
-   *  retried next load (e.g. once updated assets can parse its newer schema). */
+  /** A cloud save excludes a skipped mirror. Keep its marker for retry after a schema update. */
   private mirrorSkipped = false;
-  /** When the last re-read started, in epoch millis: the pause's mark (refresh-pause.ts). */
   private lastRefresh = 0;
-  private lastReport: SaveReportKey | null = null; // the last failed save's report key, until a save lands (US-09 AC58)
-  private saveLanded(): void { this.lastReport = null; } // both landing paths: a failure that returns reports again
-  /** Device tier: the stored revision this session last took in, by a load,
-   *  a re-read or its own write. Never a read it did not merge in, such as a
-   *  save's verify-after-write (US-34 AC6). */
+  private lastReport: SaveReportKey | null = null; // Deduplicate failures until a save lands (US-09 AC58).
+  private saveLanded(): void { this.lastReport = null; }
+  /** Only revisions incorporated into this session count. Never use a verification read (US-34 AC6). */
   /** @internal */ revisionSeen: string | null = null;
-  /** On a cloud: the device copy's revision as this page last left it, at
-   *  open, at its departure write or at its failure mirror. An erase taken in
-   *  removes only that copy, never one another page wrote since (US-06 AC13).
-   *  Undefined on a host whose device copy has no synchronous path. */
+  /** An erase may remove only the device copy this cloud page last saw or wrote.
+   * Never remove another page's newer copy. Undefined without synchronous access (US-06 AC13). */
   /** @internal */ deviceCopySeen: string | null | undefined;
   /** The erase the page shows (`showErase`); null until a page says, and
    *  then no write is checked against it. */
   private shown: string | null = null;
-  /** The latest save's `SaveResult.warning`, for the erase to pass on. */
+  /** Pass the latest save warning to the erase caller. */
   /** @internal */ saveWarning: string | undefined;
   private clearReportedFor = ''; // the erase whose failed clear was reported
 
@@ -95,41 +73,32 @@ export class RecordSession {
     /** @internal */ readonly host: RecordHost,
     private readonly deviceId: string,
     /** @internal */ readonly sync: SyncManager<RoadmapFile>,
-    /** The user chose a cloud this session cannot reach, and runs on-device
-     *  meanwhile (US-09 AC13): an erase here is refused (AC23). */
+    /** Device fallback while the chosen cloud is unreachable must refuse erasure (US-09 AC13, AC23). */
     /** @internal */ readonly cloudUnreachable: boolean,
   ) {}
 
-  /** Load the record from the host's store and return a ready session. */
   static async open(host: RecordHost, { cloudUnreachable = false } = {}): Promise<RecordSession> {
     const deviceId = host.deviceId();
-    const sync = recordSync(host.store, deviceId, () => new Date(host.clock.now()).toISOString()); // a clock: the session lives across many writes
+    const sync = recordSync(host.store, deviceId, () => new Date(host.clock.now()).toISOString()); // A session spans many writes. Sample the clock for each.
     const session = new RecordSession(host, deviceId, sync, cloudUnreachable);
-    session.revisionSeen = host.sync?.revision(ROADMAP_FILE_NAME) ?? null; // both before the read
+    session.revisionSeen = host.sync?.revision(ROADMAP_FILE_NAME) ?? null; // Capture both revisions before loading.
     session.deviceCopySeen = deviceCopyRevision(host);
     session.current = session.deviceClosed() ? ROADMAP_DOC.migrate(null, session.ctx()) : await sync.load();
     const mirror = host.tier === 'cloud' ? host.mirror : null;
     if (mirror) {
       mirror.opened();
-      // An erase this load took in leaves no pre-erase copy behind, under the
-      // same guards as one taken in later (US-06 AC13).
+      // Apply the same pre-erase copy safeguards on initial load.
       session.releaseErasedCopy(mirror, true);
     }
-    // A previous cloud session failed to save and mirrored its changes on-device
-    // (saveLoop()'s catch), or a write missed the connect's lift: merge them in and
-    // schedule a save to lift them up; the marker clears once a cloud save does.
-    // Only while the copy is this page's.
+    // Recover failed cloud saves and device writes missed during connection.
+    // Only merge this page's copy. Keep the marker until the cloud save lands.
     if (mirror && session.mirrorOurs(mirror) && (liftMissed(mirror, session.deviceCopySeen) || mirror.pending.get())) {
-      // Fault-tolerant like the mirror-WRITE side: an unreadable mirror must
-      // not brick the load — continue on the cloud file. What happens to the
-      // marker depends on WHY it was unreadable (see the catch below). A plain
-      // merge: a fallback session runs on a file at epoch 0, and against an
-      // erased cloud its rows survive because no erase listed them (US-09
-      // AC23).
+      // An unreadable mirror must never block cloud access. Fallback rows at epoch zero
+      // survive a cloud erase because it never listed them.
       try {
         const ctx = session.ctx();
         const { body } = await mirror.adapter.read(ROADMAP_FILE_NAME);
-        if (body != null && session.mirrorOurs(mirror)) { // again: a log-off may land during the read (US-09 AC2c)
+        if (body != null && session.mirrorOurs(mirror)) { // Log-off can occur during the read (US-09 AC2c).
           session.current = ROADMAP_DOC.merge(ROADMAP_DOC.migrate(body, ctx), session.current, ctx);
           session.dispatch({ type: 'edited' });
         } else if (session.mirrorOurs(mirror)) {
@@ -137,14 +106,10 @@ export class RecordSession {
         }
       } catch (error) {
         if (error instanceof SchemaTooNewError) {
-          // Written by a newer bundle — readable once assets update. Keep the
-          // marker (mirrorSkipped stops persist-success from clearing it).
           session.mirrorSkipped = true;
         } else if (session.mirrorOurs(mirror)) {
-          // Unparseable local data can never be read OR replaced (the mirror
-          // write reads before merging, so it throws on the same bytes). A
-          // sticky marker would show "waiting to sync" forever for data
-          // nothing can recover — clear it; the bytes themselves stay put.
+          // Mirror writes must read before merging, so they cannot replace corrupt bytes.
+          // Leave the bytes intact but avoid a permanent waiting-to-sync notice.
           mirror.pending.clear();
         }
       }
@@ -163,30 +128,27 @@ export class RecordSession {
     return this.sync.backendId;
   }
 
-  /** When the last re-read started, in epoch millis (US-34 throttle). */
+  /** Start of the last refresh in epoch milliseconds. */
   get lastRefreshAt(): number {
     return this.lastRefresh;
   }
 
-  /** What a status line shows of the save (lead A1). */
   get saveStatus(): SaveStatus { return saveStatus(this.mode); }
-  /** @internal The mode's name, for the erase; `mode` stays private. */ get saveMode(): SaveState['mode'] { return this.mode.mode; }
-  /** @internal The last pass failed, wrote nothing and reached no device copy (lead S57). */ get writtenNowhere(): boolean { return writtenNowhere(this.mode); }
-  /** US-09 AC30: a cloud retry is due while this page can still save. */
+  /** @internal Expose only the mode name to erase logic. */ get saveMode(): SaveState['mode'] { return this.mode.mode; }
+  /** @internal The failed pass reached neither storage nor a device copy. */ get writtenNowhere(): boolean { return writtenNowhere(this.mode); }
+  /** Cloud retries require continuing permission to save (US-09 AC30). */
   get retryDue(): boolean { return this.host.tier === 'cloud' && retryOwed(this.mode) && !this.host.mirror.writesStopped(); }
   get retryCanHelp(): boolean { return this.mode.mode === 'failed' && !!this.mode.retryCanHelp && this.retryDue; }
-  /** US-10 AC23: an unreadable Drive copy holds a save whose erase the readable copies lack: its cause, else null. */
+  /** An unreadable Drive copy blocks a save whose erase is missing from readable copies (US-10 AC23). */
   get eraseHeld(): HeldCause | null { return eraseHeld(this.mode); }
-  /** Retry a failed save (LiveRefresh's triggers): the whole save's answer, or null when none is due. */
+  /** LiveRefresh awaits the entire save. Null means no retry is due. */
   retry(): Promise<boolean> | null { return this.retryDue ? this.persist() : null; }
 
-  /** Device tier: the stored revision this session last took in (US-34 AC6). */
   get seenRevision(): string | null { return this.revisionSeen; }
 
-  /** Which erase this copy is at, as one comparable string (US-16 AC2a). */
   get eraseIdentity(): string { return eraseIdentityOf(this.current); }
 
-  /** The erase the page shows: the stamp of a write that brings none. */
+  /** Default identity for writes without their own stamp. */
   showErase(identity: string): void {
     this.shown = identity;
   }
@@ -194,31 +156,25 @@ export class RecordSession {
     return this.shown ?? this.eraseIdentity;
   }
 
-  /** Every write takes `erase`, the erase the page showed when the write was
-   *  asked for (a keystroke, a chat reply, a timer armed), and is refused when
-   *  this copy is at another one, or while its own erase runs, from its confirm:
-   *  the write would carry a pre-erase screen into the erased record (US-16
-   *  AC2a). A refusal is the caller's error answer, never a throw. Required (R5). */
-  refuses(erase: string): boolean {
-    return this.mode.mode === 'erasing' || erase !== this.eraseIdentity;
+  /** Every write must capture the displayed erase when requested, including when arming a timer.
+   * From erase confirmation onward, stale edits could restore pre-erase data. Callers must
+   * return their error result on refusal without throwing (US-16 AC2a). */
+  refuses(erase: string, account?: string): boolean {
+    return this.mode.mode === 'erasing' || erase !== this.eraseIdentity || (account !== undefined && account !== this.host.account?.());
   }
 
-  /**
-   * The one way to change the working copy: `change` mutates the file it is
-   * given, or returns the file that replaces it, and a save is scheduled.
-   * False, and nothing changed, when `refuses(erase)`.
-   */
-  edit(change: (file: RoadmapFile) => RoadmapFile | void, erase: string): boolean {
-    if (this.refuses(erase)) return false;
+  /** Mutate in place or return a replacement. Refusal leaves the file untouched. */
+  edit(change: (file: RoadmapFile) => RoadmapFile | void, erase: string, account?: string): boolean {
+    if (this.refuses(erase, account)) return false;
     const next = change(this.current);
     if (next) this.current = next;
+    else this.version++;
     this.dispatch({ type: 'edited' });
     return true;
   }
 
-  /** Erase the record: `eraseSession` (record-session-erase.ts, US-09 AC23). */
   erase(beforeErase?: () => Promise<void>): Promise<EraseResult> { return eraseSession(this, beforeErase); }
-  /** "Delete all my data": `deleteAllDataSession` (record-session-erase.ts, US-11 AC2). */
+  /** Includes chat deletion (US-11 AC2). */
   deleteAllData(steps: EraseSteps = {}): Promise<EraseResult & { chatErased: boolean }> { return deleteAllDataSession(this, steps); }
 
   /** Force-persist any pending changes (call before navigation). */
@@ -226,18 +182,8 @@ export class RecordSession {
     if (!(await this.persist())) throw new Error(SAVE_FAILED);
   }
 
-  /**
-   * Re-read the record and merge what came back (US-34). Answers false when
-   * nothing changed — including every case where re-reading would be wrong:
-   * a local edit is waiting to go up (the debounce timer, or a save in
-   * flight), so the working copy is AHEAD of the cloud and merging a stale
-   * read over it would fight the pending write; and the file is missing
-   * (another tab's log-off, a file deleted in the cloud): the empty record it
-   * reads as holds nothing the merge takes over this copy (US-10 AC6), so
-   * there is nothing to take in. The device tier re-reads another tab's save
-   * the same way (US-34 AC6). A re-read never writes, so a removed record is
-   * not put back here.
-   */
+  /** A stale read could compete with a pending local write. A missing file contributes
+   * nothing to the merge (US-10 AC6). Never write it back during refresh. */
   async refreshFromRemote(reason: RefreshReason = 'automatic'): Promise<boolean> {
     if (writePending(this.mode) || this.deviceClosed()) return false;
     const at = this.host.clock.now();
@@ -245,43 +191,38 @@ export class RecordSession {
     this.lastRefresh = at;
 
     const before = contentOf(this.current);
-    // The copy this merge is based on. A save can start AND finish while the
-    // read is in the air, and `writePending` is false again by the time it
-    // lands — so the test that the working copy did not move is the working
-    // copy itself, not whether a write happens to be in flight now.
+    // A save can start and finish during the read, leaving writePending false again.
     const local = this.current;
-    // Taken before the read: a write landing in between costs a second read,
-    // never a missed one.
+    // Sampling before the read can cost an extra refresh but cannot miss a write.
     const revision = this.host.sync?.revision(ROADMAP_DOC.fileName) ?? null;
     const merged = mergeFiles(local, await this.sync.load(), this.ctx());
-    // A merge always bumps the file's own clock, so the comparison is on the
-    // CONTENT, not on a version: re-rendering on every poll would count a
-    // change nobody made.
+    // Every merge advances the clock. Comparing versions would invent a change on every poll.
     if (contentOf(merged) === before) {
       this.revisionSeen = revision;
       this.tryClear();
       return false;
     }
-    // A local edit that landed during the read would be lost by taking the
-    // merge — it merged against a copy taken before the edit existed.
+    // Adopting a merge based on a replaced copy would lose intervening edits.
     if (this.current !== local) return false;
     this.revisionSeen = revision;
-    // The counting is the page's: it fires `remote_change_applied` when it
-    // has actually re-rendered. A change of clocks alone is taken in and
-    // announced to nobody: there is nothing new to show.
+    // Adopt clock-only changes silently. The page counts visible changes after rendering.
     announce(this.host, this.adopt(merged));
     return true;
   }
 
-  /**
-   * Last-ditch save for a page closing or hiding, and only of what is
-   * unsaved, a failed save's changes included (US-10 AC5). A store with a
-   * synchronous path merges into the one file every page shares, so the
-   * write has landed when this returns, whatever the async save may come to
-   * await; then it takes the merge in, as a save does. Any other store, and a
-   * refused synchronous write, fall back to the async save; on a cloud the
-   * device copy holds the changes meanwhile (mirrorNow).
-   */
+  /** True once the file holds every edit made here, saved, and the cloud's newest. An edit made meanwhile is saved and the cloud read again. */
+  async refreshSaved(): Promise<boolean> {
+    for (let i = 0; i < 3; i++) {
+      if (this.saveStatus !== 'saved') await this.flush();
+      if (this.saveStatus !== 'saved') return false;
+      await this.refreshFromRemote('pressed');
+      if (this.saveStatus === 'saved') return true;
+    }
+    return false;
+  }
+
+  /** On hide or close, even failed edits need protection (US-10 AC5). A synchronous
+   * merge must land before return. Cloud pages need a device copy while the async save runs. */
   flushSync(): void {
     if (!unsaved(this.mode)) return;
     const store = this.host.sync;
@@ -296,8 +237,8 @@ export class RecordSession {
         announce(this.host, this.adopt(merged));
         return;
       } catch {
-        // Another page's write in between: the async save re-reads, merges and lands it. A newer app's
-        // record, unreadable bytes or a full disk: it meets the same refusal, and reports it (US-10 AC5).
+        // The async save can merge a concurrent write or report persistent failures
+        // such as a newer schema, unreadable bytes or a full disk.
       }
     } else if (this.host.tier === 'cloud') {
       this.mirrorNow(this.host.mirror);
@@ -305,65 +246,50 @@ export class RecordSession {
     void this.persist();
   }
 
-  /** The departure write: `mirrorNowSession` (record-session-mirror.ts, US-06 AC13). */
   private mirrorNow(mirror: DeviceMirror): void { mirrorNowSession(this, mirror); }
 
-  /** Clear this device's off-file health data written before this copy's erase (record-host `clearOffFile`). */
+  /** Only clear off-file health data older than this erase. */
   clearOffFileData(): void {
     clearOffFile(this.host, this.current, this.ctx(), this.shown);
   }
 
-  /** Clear at each load, re-read and erase, reporting a failure once per erase per session: a clear removes only
-   *  what is older than the erase, so the next one is the retry (US-11 AC6, AC7). */
+  /** Retry on load, refresh and erase. Report once per erase per session (US-11 AC6, AC7). */
   tryClear(): void {
     try { this.clearOffFileData(); } catch (error) {
       this.host.report(error, { op: 'clear-off-file', repeat: this.clearReportedFor === this.eraseIdentity });
       this.clearReportedFor = this.eraseIdentity;
     }
   }
-  /** A device page that may not read or write this device's health files: it reads none and saves none (US-09 AC2c). */
+  /** A closed device page must neither read nor write health files (US-09 AC2c). */
   private deviceClosed(): boolean { return this.host.tier === 'device' && this.host.deviceFilesOpen?.() === false; }
-  /**
-   * The device copy is still this cloud page's mirror: no log-off (US-09
-   * AC2c), and no other tab moved this browser off this cloud, whose device
-   * file is then that tab's record (AC2). Read live.
-   */
+  /** Check live. After log-off or a cloud switch, this device file may belong to another tab (US-09 AC2). */
   /** @internal */ mirrorOurs(mirror: DeviceMirror): boolean { return !mirror.writesStopped() && mirror.stillChosen?.() !== false; }
 
   /** @internal */ replaceUnreadable(store: SyncStorage, revision: string | null): Promise<void> { return replaceUnreadableSession(this, store, revision); }
 
-  /** The merge context: this device, and now. */
   /** @internal */ ctx(): SyncContext {
     return { deviceId: this.deviceId, now: new Date(this.host.clock.now()).toISOString() };
   }
 
-  /** Take a merge in as the working copy, and answer what it brought in that
-   *  a person would see, for the caller to announce (null: nothing). One that
-   *  carries an erase made on another device clears this device's off-file
-   *  health data, as the erase clears it where it is made (US-11 AC1, AC6;
-   *  one clear for both, O5) — but never the original of a document the
-   *  merge keeps (US-09 AC20, AC23). */
+  /** Announce only visible changes. Remote erases must clear off-file health data
+   * but never the original of a document the merge keeps (US-11 AC1, US-09 AC20). */
   private adopt(merged: RoadmapFile): RemoteChange | null {
     const seen = visibleContentOf(this.current);
-    // An erase from elsewhere, a later one at the same epoch included (adversary R6).
+    // A different identity at the same epoch also counts.
     const erasedElsewhere = eraseIdentityOf(merged) !== this.eraseIdentity;
-    // Taken in before the clear: an edit the host makes from it lands on the
-    // merge, and a clear that throws never leaves the pre-erase copy nor
-    // hides the erase from the page (US-11 AC7).
+    // Adopt first so host edits target the merge and a failed clear cannot leave
+    // stale data in memory or hide the erase from the page.
     this.current = merged;
     this.observeEraseRead(merged);
     this.tryClear();
-    // Nor a full pre-erase copy of the record on this device (US-06 AC13).
     if (erasedElsewhere && this.host.tier === 'cloud' && !unsaved(this.mode)) this.releaseErasedCopy(this.host.mirror);
     return visibleContentOf(merged) === seen ? null : { erase: erasedElsewhere ? eraseIdentityOf(merged) : null };
   }
 
-  /** The device copy's removal after an erase from elsewhere: `releaseErasedCopySession` (record-session-mirror.ts, US-06 AC13). */
   private releaseErasedCopy(mirror: DeviceMirror, loaded = false): void { releaseErasedCopySession(this, mirror, loaded); }
   /** @internal */ coveredCopy(sync: SyncStorage, preErase = false): { version: string | null } | null { return coveredCopySession(this, sync, preErase); }
 
-  /** Move the save state and run the debounce effects it returns (an edit
-   *  arms a debounced persist); answer where a pass it asks for starts. */
+  /** Return the starting point of any requested save pass. */
   /** @internal */ dispatch(event: SaveEvent): number | null {
     const step = transition(this.mode, event);
     this.mode = step.state;
@@ -374,26 +300,18 @@ export class RecordSession {
       const fire = () => { this.persistTimer = null; void this.persist(); };
       this.persistTimer = effect.type === 'arm' ? this.host.timers.set(fire, PERSIST_DEBOUNCE_MS) : null;
     }
-    this.told = tellSaveStatus(this.host, this.told, { status: saveStatus(this.mode), retry: this.retryCanHelp, eraseHeld: this.eraseHeld }); // once the effects run
+    this.told = tellSaveStatus(this.host, this.told, { status: saveStatus(this.mode), retry: this.retryCanHelp, eraseHeld: this.eraseHeld });
     return pass;
   }
 
   /**
-   * Serialized read-merge-write, run by saveLoop(). A call made while a save
-   * runs joins it, and answers when the whole save ends. It never forces
-   * another pass itself: every change made meanwhile does that (passLanded), so
-   * a debounce firing mid-pass or an empty flush adds no write (US-10 AC5a).
-   * A later pass that fails fails the call too: a false failure, never a false success. Answering at once let
-   * an awaited flush, and so an erase, report a save that had not happened
-   * (US-11 AC7).
-   * @returns false when the save failed (already reported to the host).
+   * Join the entire save. Only intervening edits require another pass. Empty
+   * flushes and redundant timers must not advance the Lamport clock (US-10 AC5a).
+   * A later failure must fail all waiters. Otherwise flush or erase could report
+   * success before the write lands.
+   * @returns false on failure already reported to the host.
    */
   private persist(): Promise<boolean> {
-    // Nothing to save writes nothing: a save always merges, and every merge
-    // moves the lamport on. Covers an empty flush and the debounce left over
-    // from an edit a save's own next pass already took (US-10 AC5a).
-    // A running save is joined, never doubled: `running` is the claim, set and
-    // cleared in the same turns as the saving mode.
     if (this.running) {
       this.dispatch({ type: 'save' });
       return this.running;
@@ -406,80 +324,62 @@ export class RecordSession {
     return this.running ?? Promise.resolve(true);
   }
 
-  /** Re-runs while edits land during the await. `owns`: `running` is still
-   *  this save's, never one a save asked for from adopt() started since. */
+  /** adopt() can start a new save. Never release its claim. */
   private async saveLoop(pass: number | null, owns: () => boolean): Promise<boolean> {
-    // A remote change this save folds in is one refreshFromRemote() will never
-    // find: it stands aside while a write is pending, and the merge below has
-    // already taken the change into the working copy (US-34 AC1). Announce it
-    // here or the screen stays stale until a reload.
+    // Refresh skips pending writes and cannot rediscover changes already merged here.
+    // Announce them or the screen stays stale until reload (US-34 AC1).
     let remoteFolded: RemoteChange | null = null;
     try {
       while (pass !== null) {
-        // A closed device page fails the pass before its read, once awaited: the claim is set by then.
+        // Refuse before reading closed files, but await rejection so running is set first.
         const result = await (this.deviceClosed() ? Promise.reject(new StorageError('Device files closed', undefined, undefined, undefined, 'writes-stopped', 'refused')) : this.sync.save(this.current, undefined, { everyCopy: this.mode.mode === 'erasing' && this.mode.phase === 'writing', observe: this.observeEraseRead }));
         if (this.host.tier === 'cloud' && result.verified) this.host.mirror.verified?.(result.verified.meta.eraseEpoch ?? 0);
-        this.revisionSeen = result.version; // what it wrote, never what its verify read
+        this.revisionSeen = result.version;
         if (result.warning) this.saveWarning = result.warning;
         const next = this.dispatch({ type: 'passLanded', from: pass });
-        // The pass and its claim end together, before adopt() or a listener
-        // can ask for a save: that save starts its own pass, never joins this one.
+        // Release before adopt() or a listener can request a new save.
         if (next === null && owns()) this.running = null;
-        if (next === null) this.saveLanded(); // the final pass landed: before adopt() or a listener can throw
-        // Fold remote changes back in without dropping edits made during the
-        // await; merge is the source of truth for combining the two.
+        if (next === null) this.saveLanded(); // Record success before adopt() or a listener can throw.
+        // Preserve edits made during the await.
         remoteFolded = laterChange(remoteFolded, this.adopt(mergeFiles(this.current, result.file, this.ctx())));
         this.landedOptIn = landedOf(result.verified ?? result.file);
         pass = next;
       }
       announce(this.host, remoteFolded);
-      // A skipped (unreadable) mirror holds data this save did NOT include —
-      // keep its marker so the next load retries it.
       if (this.host.tier === 'cloud' && !this.mirrorSkipped) releaseMarkerSession(this, this.host.mirror);
       return true;
     } catch (error) {
-      // A throw once the last pass landed and its claim ended (an adopt() or a
-      // listener after it): the write stands, and a newer save may own the
-      // mode and the copy. It is reported, and fails neither (US-11 AC7).
+      // A post-save exception cannot undo the write. A newer save may already own the state.
       if (!owns()) {
         this.host.report(error, { op: 'after-save', repeat: false });
         return true;
       }
       this.dispatch({ type: 'passFailed', ...classifySaveFailure(error), ...(mayHaveLanded(error) ? { landed: true } : {}) });
       this.running = null;
-      // A pass that landed before this one failed may have folded a remote
-      // change in: the page must still hear of it (adversary R3).
+      // An earlier successful pass may already have merged a remote change.
       announce(this.host, remoteFolded);
-      if (this.deviceClosed() && error instanceof StorageError && error.reason === 'writes-stopped') return false; // expected: a real cause reports
-      // The background cloud save failed — this MUST be observable (unreported, it's silent data-at-risk),
-      // and the changes must NOT stay memory-only: mirror the working copy on-device so a page close can't
-      // lose it, and leave the marker so the next cloud session merges it back up (US-09 AC4; Sentry
-      // JAVASCRIPT-REMIX-3X — a mid-session token-refresh failure made every save throw while the UI still
-      // showed the connected state). Most persist() call sites are fire-and-forget (`void this.persist()`),
-      // so returning false (not rethrowing) keeps them from re-creating an unhandled rejection; awaited
-      // callers (flush) check the result. Not once another tab moved this browser off this cloud: the
-      // device file is then that tab's record (US-06 AC13, Brad R1).
+      if (this.deviceClosed() && error instanceof StorageError && error.reason === 'writes-stopped') return false; // Expected closure. Report other causes.
+      // Always report cloud failures. A connected UI can conceal token refresh failures.
+      // Mirror unsaved edits and mark them for recovery so closing the page cannot lose them
+      // (US-09 AC4). Never overwrite another tab's record after a cloud switch.
+      // Return false for flush. Throwing would leave background saves with unhandled rejections.
       const mirror = this.host.tier === 'cloud' ? this.host.mirror : null;
       if (mirror && this.mirrorOurs(mirror)) {
         mirror.pending.set();
-        // Deliberately the merged transfer primitive, NOT a plain overwrite: the
-        // device file may hold guest-era data this session never loaded (no
-        // marker set), and an overwrite would destroy its only copy. The merge
-        // preserves it — and lifts it up with the mirror on the next session.
-        // It migrates this copy first. Advance meta.updatedAt so mutable row
-        // and field updatedAt stamps are not rewound to the last successful
-        // sync. Immutable measurement/lab createdAt is kept as written.
-        const held = changesOf(this.mode); // what this write holds (US-09 AC30)
+        // Merge or risk destroying the only copy of guest data this session never loaded.
+        // Advance meta.updatedAt before migration to avoid rewinding mutable timestamps
+        // to the last sync. Preserve measurement and lab createdAt.
+        const held = changesOf(this.mode); // Only credit changes included in this write.
         try {
           const ctx = this.ctx();
           if (ctx.now > this.current.meta.updatedAt) this.current.meta.updatedAt = ctx.now;
           const write = () => saveRecordInto(mirror.adapter, this.current, ctx, this.observeEraseRead);
-          const landed = await write().catch(write); // one retry: a passing refusal (lead S54)
+          const landed = await write().catch(write); // Retry once for transient refusal.
           this.landedOptIn = landedOf(landed.verified ?? landed.file);
           this.dispatch({ type: 'mirrored', changes: held });
           this.deviceCopySeen = deviceCopyRevision(this.host);
         } catch {
-          // Memory-only; past an erase's swap, held when the device copy already carries this erase (S69 R2).
+          // Changes remain in memory alone unless the device already holds the replacement erase.
           if (this.mode.mode === 'erasing' && this.mode.phase === 'writing' && deviceCopyHoldsErase(this)) this.dispatch({ type: 'mirrored', changes: held });
         }
       }

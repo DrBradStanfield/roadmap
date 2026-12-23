@@ -41,7 +41,7 @@ export function parityFixtures(sample) {
   excluded.measurements.find((m) => m.metricType === 'systolic_bp').value = 400;
   fixtures['excluded-value'] = excluded;
 
-  // No height: the engine refuses to plan (PlanError), and the app must say why.
+  // No height: the engine refuses to plan (RecordPlanError), and the app must say why.
   const noHeight = clone(sample);
   delete noHeight.profile.heightCm;
   fixtures['no-height'] = noHeight;

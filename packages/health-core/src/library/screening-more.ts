@@ -1,11 +1,6 @@
-/**
- * Library pages: lung, prostate and bone density screening. Published (Brad,
- * 2026-12-10). Authorities named as evidence-screening.ts and roadmap_text.html
- * record them; library.test.ts pins each age and interval to the engine.
- */
 import { bullets, note, p, view, type LibraryPage } from './types';
 
-const ACS = { label: 'American Cancer Society – Screening Guidelines', url: 'https://www.cancer.org/cancer/screening/american-cancer-society-guidelines-for-the-early-detection-of-cancer.html' };
+import { ACS, WOLF_2023, ACS_PROSTATE, USPSTF_2025, USPSTF_SCREENING, LEBOFF_2022, BONE_DENSITY_NOTE } from './screening-shared';
 
 export const LUNG_PAGE: LibraryPage = {
   id: 'screening-lung',
@@ -34,7 +29,7 @@ export const LUNG_PAGE: LibraryPage = {
   ],
   sources: [
     ACS,
-    { label: 'Wolf 2023 – Screening for lung cancer: 2023 guideline update from the American Cancer Society (CA Cancer J Clin)', url: 'https://doi.org/10.3322/caac.21811' },
+    WOLF_2023,
     { label: 'USPSTF – Lung Cancer Screening Recommendation', url: 'https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/lung-cancer-screening' },
     { label: 'Aberle 2011 – Reduced lung-cancer mortality with low-dose CT screening (N Engl J Med)', url: 'https://pubmed.ncbi.nlm.nih.gov/21714641/' },
     { label: 'NHS – Lung cancer: symptoms', url: 'https://www.nhs.uk/conditions/lung-cancer/symptoms/' },
@@ -73,7 +68,7 @@ export const PROSTATE_PAGE: LibraryPage = {
   ],
   sources: [
     ACS,
-    { label: 'American Cancer Society – Recommendations for Prostate Cancer Early Detection', url: 'https://www.cancer.org/cancer/types/prostate-cancer/detection-diagnosis-staging/acs-recommendations.html' },
+    ACS_PROSTATE,
     { label: 'American Cancer Society – Screening Tests for Prostate Cancer', url: 'https://www.cancer.org/cancer/types/prostate-cancer/detection-diagnosis-staging/tests.html' },
     { label: 'USPSTF 2018 – Screening for prostate cancer (JAMA)', url: 'https://pubmed.ncbi.nlm.nih.gov/29801017/' },
     { label: 'Ilic 2018 – Prostate cancer screening with PSA: systematic review (BMJ)', url: 'https://pubmed.ncbi.nlm.nih.gov/30185521/' },
@@ -101,7 +96,7 @@ export const BONE_DENSITY_PAGE: LibraryPage = {
     ] },
     { heading: 'Where the plan differs', blocks: [
       view(
-        'Dr Brad recommends a scan for all women from 50 and all men from 60. This is earlier than the official guidelines.',
+        ...BONE_DENSITY_NOTE,
         'After a normal scan, the plan sets the next one 5 years later; after osteopenia, 2 years later. After osteoporosis, once the follow-up is done, it sets the next scan 12 months later. NICE and the RACGP advise against repeating a scan within 2 years except in unusual cases.',
       ),
     ] },
@@ -117,9 +112,9 @@ export const BONE_DENSITY_PAGE: LibraryPage = {
     ] },
   ],
   sources: [
-    { label: 'USPSTF 2025 – Screening for osteoporosis to prevent fractures: recommendation statement (JAMA)', url: 'https://doi.org/10.1001/jama.2024.27154' },
-    { label: 'USPSTF – Osteoporosis Screening Recommendation', url: 'https://www.uspreventiveservicestaskforce.org/uspstf/recommendation/osteoporosis-screening' },
-    { label: 'LeBoff 2022 – The clinician\'s guide to prevention and treatment of osteoporosis (Osteoporos Int)', url: 'https://doi.org/10.1007/s00198-021-05900-y' },
+    USPSTF_2025,
+    USPSTF_SCREENING,
+    LEBOFF_2022,
     { label: 'RACGP and Healthy Bones Australia – Osteoporosis: summary of recommendations', url: 'https://www.racgp.org.au/clinical-resources/clinical-guidelines/key-racgp-guidelines/view-all-racgp-guidelines/osteoporosis/summary-of-recommendations' },
     { label: 'RACGP – Osteoporosis: exercise', url: 'https://www.racgp.org.au/clinical-resources/clinical-guidelines/key-racgp-guidelines/view-all-racgp-guidelines/osteoporosis/general-bone-health-maintenance/exercise' },
     { label: 'Sherrington 2020 – Exercise for preventing falls in older people (Br J Sports Med)', url: 'https://pubmed.ncbi.nlm.nih.gov/31792067/' },

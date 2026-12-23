@@ -185,3 +185,9 @@ describe('round six: the engine\'s printed note, letter preview and picker words
     expect(letterButton().textContent).toBe(UPLOAD_TEXT.setDate);
   });
 });
+
+it('US-13 AC3b: committing the finer "131.1" a conflict row shows (report 3.39, saved 3.4 mmol/L, US units) is no edit; "131.2" is one', () => {
+  const host = mount(open([labRead('f0', { values: [core({ valueSI: 3.39, displayValue: 3.39 })] })]), bulkAppendValues(EMPTY, [LDL(3.4)], NOW).file, () => 'conventional');
+  const held = (text: string) => { typeInto('f0:v0', ''); typeInto('f0:v0', text); blur(); return host.see().list.rows[0].held; }; // cleared, then retyped
+  expect([host.see().list.rows[0].shown.text, held('131.1'), held('131.2')]).toEqual(['131.1', '131.5 mg/dL', '131 mg/dL']);
+});

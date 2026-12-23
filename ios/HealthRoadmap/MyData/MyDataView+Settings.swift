@@ -1,18 +1,17 @@
 import SwiftUI
 
-/// The settings sheet's list: About you, reminders, Apple Health and the record. Split out of MyDataView.swift.
 extension MyDataView {
-    // MARK: Settings
 
-    /// `data` nil: the record cannot be drawn, so why, then the record's section (lead H114). One List
-    /// either way, so the erase page RecordSection pushes stays up when the erased record draws (AC16d).
+    /// Nil means the record cannot be drawn.
+    /// Keep one List so the erase page stays up when the erased record draws.
     func settingsList(_ data: MyData?) -> some View {
         List {
             if let data {
                 aboutYou(data)
                 RemindersSection()
                 AppleHealthSection()
-                // US-65: entries the engine could not read are kept unchanged; one calm line says how many.
+                if let inbox { InboxSection(inbox: inbox) }
+                // Entries the engine could not read are kept unchanged.
                 if let note = data.unreadableNote {
                     Section {
                     } footer: {
@@ -59,8 +58,7 @@ extension MyDataView {
             .tint(.primary)
             .disabled(store.unitSwitches > 0)
 
-            // US-60: the answer the reduce-alcohol card's Dismiss asks for; "Not answered" clears it.
-            // The words are the engine's (health-core ALCOHOL_OPTIONS, lead M22); an older engine sends none, so no row.
+            // “Not answered” clears the answer the reduce-alcohol card asks for on dismissal.
             if let answers = data.alcoholAnswers?.value {
                 Picker("Alcohol", selection: binding(data.profile.alcohol?.value) { .alcohol($0) }) {
                     Text(answers.unanswered).tag(MyData.Alcohol?.none)
@@ -77,7 +75,6 @@ extension MyDataView {
         }
     }
 
-    /// Metric or US, compact, a row in About you (AC17).
     private func units(_ data: MyData) -> some View {
         Picker("Units", selection: binding(data.unitSystem) { .units($0) }) {
             Text("Metric").tag("si")

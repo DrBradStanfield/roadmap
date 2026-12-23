@@ -343,14 +343,14 @@ describe('US-11 AC6: a value page open during this tab\'s erase', () => {
     const view = await cloudGuest(new HeldCloud(new MemoryCloud()));
     fireEvent.click(await waitFor(() => mdRow(view, 'Weight')));
     expect(valuePage(view)).not.toBeNull();
-    const back = vi.spyOn(window.history, 'back').mockImplementation(() => {}); // the entry stays until counted
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {}); // the entry stays until counted
     try {
       fireEvent.click(await waitFor(() => deleteButton()));
       await waitFor(() => expect(alerts).toHaveLength(1), { timeout: 3000 });
       await settle(50);
-      expect(back).toHaveBeenCalledTimes(1);
+      expect(go).toHaveBeenCalledExactlyOnceWith(-1);
     } finally {
-      back.mockRestore();
+      go.mockRestore();
     }
   });
 });

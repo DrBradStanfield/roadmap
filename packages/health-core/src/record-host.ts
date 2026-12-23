@@ -7,6 +7,7 @@
  */
 import { httpStatusTag, StorageError, type ReadResult, type StorageAdapter, type WriteResult } from './adapter';
 import { eraseIdentityOf } from './erase-identity';
+import type { AppleHealthEraseOutcome } from './erase-outcome';
 import { mergeFiles } from './merge';
 import { ROADMAP_DOC } from './roadmap-doc';
 import type { RoadmapFile } from './roadmap-file';
@@ -152,6 +153,7 @@ export interface DeviceMirror {
 }
 
 interface HostBase {
+  account?(): string | null;
   store: StorageAdapter;
   /** Health data this device keeps outside the record (drafts, kept answers,
    *  stored originals), each stored with the erase it was written under, and
@@ -240,7 +242,7 @@ export type RecordHost =
       /** True while this page may read and write this device's health files; read at each use, and left out means open (the iPhone), as with ownsOffFileData. */
       deviceFilesOpen?(): boolean;
     })
-  | (HostBase & { tier: 'cloud'; mirror: DeviceMirror; sync?: never });
+  | (HostBase & { tier: 'cloud'; mirror: DeviceMirror; sync?: never; eraseAppleHealth?(identity: string): Promise<AppleHealthEraseOutcome> });
 
 /**
  * At a session's open: a device copy written after the connect's lift read it

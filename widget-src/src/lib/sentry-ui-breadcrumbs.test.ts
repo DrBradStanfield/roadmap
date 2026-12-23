@@ -108,10 +108,16 @@ it('drops the widget result status class from a click breadcrumb', () => {
   expect(bare.message).toBe('form.hr-widget-form > div');
 });
 
-// US-09 AC7d on My health (US-62 phase 5): the real page, an urgent plan, and
-// clicks on what a finding draws. No card id, status class or suggestion id
-// may name what the plan found.
-it('My health: a card body, its Urgent label, the banner, a nav dot and the alcohol Dismiss send no finding', async () => {
+// US-80 AC26: only the drink's card draws this control, and its row depends on the record.
+it('drops the drink card control class from a click breadcrumb', () => {
+  document.body.innerHTML = '<div class="supplement-product"><button class="supplement-product-confirm">Add</button></div>';
+  const target = document.querySelector('button')!;
+  const crumb = scrubBreadcrumb({ category: 'ui.click', message: 'x' }, { event: { target } } as never)!;
+  expect(crumb.message).toBe('body > div.supplement-product > button');
+});
+
+it('US-09 AC7d, US-79 AC29: My health clicks send no finding or value', async () => {
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
   const envelopes: unknown[] = [];
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('min-width'), media: q, addEventListener() {}, removeEventListener() {} }));
   Element.prototype.scrollIntoView ??= () => {};
@@ -120,14 +126,23 @@ it('My health: a card body, its Urgent label, the banner, a nav dot and the alco
   await addMeasurement('hba1c', 50, '2026-10-12', getShownErase());
   await flushRoadmapStore();
   const view = render(createElement(HealthTool));
-  await waitFor(() => expect(view.container.querySelector('.mh-banner')).not.toBeNull());
-  startSentry(envelopes);
   const root = view.container;
-  const urgentCard = root.querySelector('.mh-card .suggestion-urgent')!;
-  fireEvent.click(urgentCard.querySelector('.suggestion-body p')!);
-  fireEvent.click(urgentCard.querySelector('.mh-status')!);
-  fireEvent.click(root.querySelector('.mh-banner')!);
-  fireEvent.click(root.querySelector('.mh-nav-dot')!);
+  await waitFor(() => expect(root.querySelector('.mh-card .suggestion-head')).toBeTruthy());
+  // A card is closed to its title (US-73 AC18): opened before the clicks are counted, so its description can be pressed.
+  const evidence = root.querySelector('.mh-card .suggestion-head')!;
+  fireEvent.click(evidence);
+  startSentry(envelopes);
+  fireEvent.click(evidence.closest('.mh-card')!.querySelector('.suggestion-desc')!);
+  fireEvent.click(evidence);
+  fireEvent.click(root.querySelector('.mh-nav-link')!);
+  fireEvent.click(root.querySelector('.mh-question-row')!);
+  expect(root.querySelector('dialog .hr-library')).toBeTruthy();
+  fireEvent.click(root.querySelector('dialog .md-back')!);
+  fireEvent.click(root.querySelector('[data-topic="screening"] .mh-record-row')!);
+  expect(root.querySelector('dialog .screening-group')).toBeTruthy();
+  fireEvent.click(root.querySelector('dialog .md-back')!);
+  const alcohol = [...root.querySelectorAll('.suggestion-title-text')].find(t => t.textContent === 'Reduce alcohol intake')!;
+  fireEvent.click(alcohol.closest('.suggestion-head')!);
   const dismiss = [...root.querySelectorAll('button')].find(b => b.textContent === 'Dismiss')!;
   expect(dismiss).toBeDefined();
   fireEvent.click(dismiss);
@@ -137,11 +152,18 @@ it('My health: a card body, its Urgent label, the banner, a nav dot and the alco
   expect(envelopes).toHaveLength(1);
   const [, items] = envelopes[0] as [unknown, Array<[unknown, { breadcrumbs?: Sentry.Breadcrumb[] }]>];
   const clicks = items[0][1].breadcrumbs!.filter(b => b.category === 'ui.click').map(b => b.message!);
-  expect(clicks).toHaveLength(5);
+  expect(clicks).toHaveLength(9);
   for (const path of clicks) {
-    expect(path, path).not.toMatch(/hba1c|diabet|pressure|hypert|alcohol|urgent|attention|banner|nav-dot|hr-card/i);
+    expect(path, path).not.toMatch(/hba1c|diabet|pressure|hypert|alcohol|urgent|attention|banner|nav-dot|hr-card|colorectal|prostate|lung|162|101|100|50/i);
   }
-  // The card is named by its place alone; the banner and the dot by their tag.
-  expect(clicks[0]).toMatch(/div#mh-card-\d+\.mh-card > /);
-  expect(clicks[2]).toMatch(/ > button$/);
+  expect(clicks[0]).toMatch(/div#mh-card-\d+-\d+\.mh-card > /);
+  expect(clicks[2]).toContain('mh-nav-link');
+});
+
+it('US-79 AC22: drops library interactions even when the target is deep inside a section', () => {
+  const root = document.createElement('article');
+  root.className = 'hr-library';
+  const target = root.appendChild(document.createElement('summary'));
+  expect(scrubBreadcrumb({ category: 'ui.click' }, { event: { target } })).toBeNull();
+  expect(scrubBreadcrumb({ category: 'ui.click', message: 'div.hr-library > button' })).toBeNull();
 });

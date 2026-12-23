@@ -1,5 +1,3 @@
-// US-25 AC17: blood pressure as one reading on the phone, and height in feet
-// and inches. Both through health-core's own writes and conversions.
 import { describe, expect, it } from 'vitest';
 import { applyEdit } from './my-data';
 import { myData } from '../../packages/health-core/src/record-rows';
@@ -27,7 +25,6 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
   });
 
   it('asks before replacing a day that holds either half, and writes nothing until asked', () => {
-    // A day holding only a diastolic (another writer): the free systolic is not written alone.
     const half = halfAlone(nz(), 'diastolic_bp', 80);
     const outcome = applyEdit(half, { kind: 'bloodPressure', systolic: 120, diastolic: 82, day: '2026-10-20' }, LATER);
     expect(outcome).toMatchObject({ ok: false, reason: 'slot-occupied', existingId: half.measurements[0].id });
@@ -41,9 +38,7 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
     expect(fixed.measurements[0]).toMatchObject({ id: sys.id, status: 'entered-in-error', value: 120 });
     expect(fixed.measurements[1]).toEqual(dia);
     expect(fixed.measurements[2]).toMatchObject({ metricType: 'systolic_bp', value: 130, correctsId: sys.id, status: 'active', recordedAt: '2026-10-20' });
-    // The struck pair is rebuilt from the chain: the diastolic active before the revision.
     expect(history(fixed)).toEqual([['2026-10-20', '130/80', 'active'], ['2026-10-20', '120/80', 'entered-in-error']]);
-    // The exact same pair again writes nothing.
     expect(applyEdit(fixed, { kind: 'bloodPressure', systolic: 130, diastolic: 80, day: '2026-10-20', replace: true, seenIds: seen(fixed) }, LATER)).toEqual({ ok: true, file: fixed });
   });
 
@@ -60,7 +55,6 @@ describe('blood pressure, one reading (US-25 AC17)', () => {
   it('refuses a replacement when the day\'s rows changed under the user (Codex R1, adversary R3)', () => {
     const file = edited(nz(), NOW, { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: '2026-10-20' });
     const shown = seen(file);
-    // Another device corrects the diastolic before Save.
     const dia = file.measurements[1];
     const moved = edited(file, LATER, { kind: 'correct', id: dia.id, value: 78 });
     const outcome = applyEdit(moved, { kind: 'bloodPressure', systolic: 130, diastolic: 80, day: '2026-10-20', replace: true, seenIds: shown }, LATER);
@@ -95,7 +89,6 @@ describe('height in feet and inches (US-25 AC17)', () => {
     const file = edited(us(), NOW, { kind: 'profile', height: 178 / 2.54 });
     expect(myData(file).profile.feetInches).toEqual({ feet: 5, inches: 10 });
     expect(applyEdit(file, { kind: 'profile', heightFeet: 5, heightInches: 10 }, LATER)).toEqual({ ok: true, file });
-    // A real change still writes.
     const changed = applyEdit(file, { kind: 'profile', heightFeet: 5, heightInches: 11 }, LATER);
     expect(changed.ok && changed.file.profile.heightCm).toBeCloseTo(180.34, 5);
   });
@@ -115,7 +108,6 @@ describe('height in feet and inches (US-25 AC17)', () => {
   });
 });
 
-// US-02 AC8: the top number above the bottom, on every save of the pair.
 describe('blood pressure the right way up (US-02 AC8)', () => {
   const ORDER = 'The top number (systolic) must be higher than the bottom number (diastolic).';
   const values = (file: RoadmapFile) => file.measurements.filter((row) => row.status === 'active').map((row) => [row.metricType, row.value]).sort().reverse();
@@ -148,10 +140,8 @@ describe('blood pressure the right way up (US-02 AC8)', () => {
   });
 });
 
-// US-02 AC16: the add door takes no blood pressure half alone; it completes a day holding the other.
-// US-07 AC30, the writers' half: a day holding two active pairs (a file not yet merged) is the pair merge
-// keeps (later createdAt, then the larger id), on the page and in the sheet's replace, never by file order
-// or time of day.
+// On a duplicate day, the page and replacement must use the pair merge keeps.
+// Later createdAt wins, then the larger id, never file order or time of day.
 describe('US-07 AC30: a duplicate day, page and replace agree with the plan', () => {
   const at = (id: string, metricType: string, value: number, time: string, createdAt: string) =>
     createMeasurement({ id, metricType, value, recordedAt: `2026-10-02T${time}`, createdAt });
@@ -186,8 +176,8 @@ describe('US-02 AC16: the add door and half a blood pressure', () => {
   });
 });
 
-// A legacy row with no status is active (blood-tests isActive, c71d283c). The BP sheet's page and
-// its save must agree on the pair the day holds, or the sheet can never save that day.
+// A legacy row with no status is active. The page and save must agree
+// on the pair the day holds or the sheet can never save that day.
 describe('US-25 AC17: a legacy BP half with no status holds its day', () => {
   const legacyHalf = (): RoadmapFile => {
     const file = halfAlone(nz(), 'systolic_bp', 120);
@@ -201,10 +191,8 @@ describe('US-25 AC17: a legacy BP half with no status holds its day', () => {
     const page = metricHistory(file, 'blood_pressure', LATER).rows;
     expect(page.map((row) => [row.value, row.status, row.current])).toEqual([['120/–', 'active', false]]);
     expect(page[0].pairIds).toEqual([id]);
-    // The sheet's first save asks first, offering the held half.
     expect(applyEdit(file, { kind: 'bloodPressure', systolic: 125, diastolic: 80, day: '2026-10-20' }, LATER))
       .toMatchObject({ ok: false, reason: 'slot-occupied', existingId: id });
-    // The replace sends back the ids the page gave.
     const out = applyEdit(file, { kind: 'bloodPressure', systolic: 125, diastolic: 80, day: '2026-10-20', replace: true, seenIds: page[0].pairIds }, LATER);
     if (!out.ok) throw new Error(out.message);
     expect(out.file.measurements.map((row) => [row.metricType, row.value, row.status, row.correctsId ?? null])).toEqual([

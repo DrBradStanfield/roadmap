@@ -1,5 +1,6 @@
 // US-25 AC18: the over-the-air engine release (ios/architecture.md D3).
 // Runs the real release script against a throwaway key and a temp folder.
+import { readCode } from '../../tests/source-code.mjs';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { createHash } from 'node:crypto';
@@ -135,7 +136,7 @@ export async function resolve(specifier, context, next) {
   }, 120_000);
 
   it('the signer imports only Node and engine-signing.mjs', () => {
-    const source = readFileSync(signer, 'utf8');
+    const source = readCode(signer);
     const imports = [...source.matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
     expect(imports.filter((name) => !name.startsWith('node:'))).toEqual(['./engine-signing.mjs']);
   });
@@ -209,25 +210,27 @@ export async function resolve(specifier, context, next) {
   }, 120_000);
 
   // PR 1218 (US-72 AC10): an engine without the erasedAt checks must never reach a build
-  // without the Apple Health disconnect. The committed floor is 11 (build 10 is the highest uploaded).
+  // without the Apple Health disconnect (floor 11). US-80 AC23 (2026-12-21): an engine without
+  // plan.usProducts must never reach a build that draws the earlier product blocks: the committed floor is 22.
   it('refuses a manifest whose minAppBuild is below the committed floor, and keeps the last one', () => {
     const committed = join(__dirname, '..', 'engine-floor.json');
-    expect(JSON.parse(readFileSync(committed, 'utf8')).minAppBuild).toBe(11);
+    const floor = JSON.parse(readFileSync(committed, 'utf8')).minAppBuild as number;
+    expect(floor).toBe(22);
     firstRelease();
     const before = manifestBytes();
     expect(manifest().minAppBuild).toBe(3);
     const carried = probedBuild('2026-10-22T08:00:00Z', ['--floor', committed]);
     expect(carried.run.status).not.toBe(0);
-    expect(carried.run.stderr).toContain('--min-app-build 3 is below the floor 11');
+    expect(carried.run.stderr).toContain(`--min-app-build 3 is below the floor ${floor}`);
     expect(carried.spawned).toBe('');
-    const low = probedBuild('2026-10-22T08:01:00Z', ['--floor', committed, '--min-app-build', '10']);
+    const low = probedBuild('2026-10-22T08:01:00Z', ['--floor', committed, '--min-app-build', String(floor - 1)]);
     expect(low.run.status).not.toBe(0);
     expect(low.spawned).toBe('');
     expect(manifestBytes().equals(before)).toBe(true);
 
-    const at = build('2026-10-22T08:02:00Z', ['--floor', committed, '--min-app-build', '11']);
+    const at = build('2026-10-22T08:02:00Z', ['--floor', committed, '--min-app-build', String(floor)]);
     expect(at.status, at.stderr).toBe(0);
-    expect(manifest().minAppBuild).toBe(11);
+    expect(manifest().minAppBuild).toBe(floor);
   }, 240_000);
 
   // US-52 AC20: a new bridge's folder holds no manifest, and CI passes no --min-app-build, so its first
