@@ -5,7 +5,9 @@ import {
   customSupplementAdd, customSupplementKey, customSupplementMatch, screeningForm, screeningMonths, screeningWrites, supplementTaken,
   type FormField, type FormSection,
 } from './input-form';
+import { SCREENING_INTERVALS } from './followup-due';
 import { recordMedicationForm, recordMedicationWrite } from './record-medication-form';
+import { SCREENING_RULES } from './screening-rules';
 import type { MedicationInputs, ScreeningInputs } from './types';
 
 // US-06 AC1a: additions share identity rules without changing explicit keyed edits.
@@ -358,13 +360,25 @@ describe('screening gates the golden misses', () => {
 });
 
 describe('screeningMonths', () => {
-  it('past: the last ten years up to this month; future: this month to five years on', () => {
+  it('past: the last twenty years up to this month; future: this month to five years on', () => {
     const past = screeningMonths('past', '2026-10-21');
-    expect(past[0]).toBe('2016-01');
+    expect(past[0]).toBe('2006-01');
     expect(past[past.length - 1]).toBe('2026-10');
     const future = screeningMonths('future', '2026-10-21');
     expect(future[0]).toBe('2026-10');
     expect(future[future.length - 1]).toBe('2031-12');
+  });
+
+  it.each(Object.entries(SCREENING_INTERVALS))('US-06 AC16a: %s (%i months): the months offered include one five years past due', (_, interval) => {
+    for (const today of ['2026-01-01', '2026-12-31']) {
+      const done = new Date(Date.UTC(2026, Number(today.slice(5, 7)) - 1 - interval - 60)).toISOString().slice(0, 7);
+      expect(screeningMonths('past', today)).toContain(done);
+    }
+  });
+
+  it('US-06 AC16a: the youngest person asked about a screening is offered no month before their birth', () => {
+    const youngest = Math.min(...SCREENING_RULES.flatMap((r) => ('female' in r.askAges ? [r.askAges.female[0], r.askAges.male[0]] : [r.askAges[0]])));
+    expect(Number(screeningMonths('past', '2026-12-31')[0].slice(0, 4))).toBeGreaterThan(2026 - youngest);
   });
 });
 

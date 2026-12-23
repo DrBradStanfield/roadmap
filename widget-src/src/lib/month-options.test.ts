@@ -13,7 +13,7 @@ const values = (r: ReturnType<typeof monthOptions>) => r.groups.flatMap(g => g.o
 describe('US-06 AC16: monthOptions', () => {
   it.each([
     // when, first, last, count, years
-    ['past', '2026-11', '2016-01', 131, ['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019', '2018', '2017', '2016']],
+    ['past', '2026-11', '2006-01', 251, ['2026', '2025', '2024', '2023', '2022', '2021', '2020', '2019', '2018', '2017', '2016', '2015', '2014', '2013', '2012', '2011', '2010', '2009', '2008', '2007', '2006']],
     ['future', '2026-11', '2031-12', 62, ['2026', '2027', '2028', '2029', '2030', '2031']],
   ] as const)('%s: %s to %s, %i months', (when, first, last, count, years) => {
     const r = monthOptions({ when, today: TODAY });
@@ -39,7 +39,7 @@ describe('US-06 AC16: monthOptions', () => {
 
   it.each([
     // stored, when, extra
-    ['2010-03', 'past', { value: '2010-03', label: 'March 2010' }],
+    ['2003-03', 'past', { value: '2003-03', label: 'March 2003' }],
     ['2027-01', 'past', { value: '2027-01', label: 'January 2027' }],
     ['2025-01', 'future', { value: '2025-01', label: 'January 2025' }],
     ['2024-03-15', 'past', { value: '2024-03-15', label: '15 March 2024' }],
@@ -63,7 +63,7 @@ describe('US-07 AC1j: monthOptions with min', () => {
     // when, min, first, last, count
     ['past', '2025-11', '2026-11', '2025-11', 13],
     ['past', '2026-11', '2026-11', '2026-11', 1],
-    ['past', '2010-01', '2026-11', '2016-01', 131],
+    ['past', '2000-01', '2026-11', '2006-01', 251],
     ['future', '2027-03', '2027-03', '2031-12', 58],
   ] as const)('%s with min %s: %s to %s, %i months', (when, min, first, last, count) => {
     const vs = values(monthOptions({ when, today: TODAY, min }));

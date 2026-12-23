@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Edit } from './contract';
 import { screeningResultQuestions, screeningResults } from '../../packages/health-core/src/screening-test-sheet';
 import { ruleOf } from '../../packages/health-core/src/screening-rules';
+import { computePlan } from '../../packages/health-core/src/plan';
 import { SCREENING_TEST_IDS, createEmptyFile } from '../../packages/health-core/src/roadmap-file';
-import { applyEditJson, newRecordJson, screenJson } from './entry';
+import { applyEditJson, newRecordJson, planJson, screenJson } from './entry';
 import type { Refusal } from './my-data';
 
 const NOW = '2026-09-01T09:00:00.000Z';
@@ -85,11 +86,29 @@ describe('screening test edits through applyEditJson', () => {
     else expect(entries).toMatchObject([{ id: null, method, date: expected, current: true, derived: true }]);
   });
 
+  it.each(['2015-12', '2014-05', '2006-01'])('US-06 AC16a: a last colonoscopy in %s is taken by the form, an added test and a corrected one, and the plan says overdue', (date) => {
+    const cards = (record: string) => {
+      const file = JSON.parse(record);
+      file.profile.heightCm = 165;
+      const web = computePlan(file, new Date(NOW))!.results.suggestions;
+      const phone = JSON.parse(planJson(JSON.stringify(file), NOW, DEVICE)).suggestions as Array<{ id: string }>;
+      return [web, phone].map((list) => list.map((s) => s.id).filter((id) => id.startsWith('screening-colorectal')));
+    };
+    const overdue = [['screening-colorectal-overdue'], ['screening-colorectal-overdue']];
+    const chosen = ok(start(), { kind: 'screening', key: 'colorectal_method', value: 'colonoscopy_10yr' });
+    expect(cards(ok(chosen, { kind: 'screening', key: 'colorectal_last_date', value: date }))).toEqual(overdue);
+    const added = ok(start(), { kind: 'screeningTest', screening: 'colorectal', method: 'colonoscopy_10yr', date, result: 'normal' });
+    expect(cards(added)).toEqual(overdue);
+    const recent = ok(start(), { kind: 'screeningTest', screening: 'colorectal', method: 'colonoscopy_10yr', date: '2024-05', result: 'normal' });
+    expect(cards(ok(recent, { kind: 'screeningTestCorrect', id: history(recent)[0].id, screening: 'colorectal', method: 'colonoscopy_10yr', date, result: 'normal' }))).toEqual(overdue);
+    expect(JSON.parse(screenJson(added, NOW, DEVICE)).myData.months.past).toContain(date);
+  });
+
   it.each<[string, Edit, string]>([
     ['an unknown screening', { kind: 'screeningTest', screening: 'skin', method: 'fit_annual', date: '2025-09', result: null }, 'invalid-value'],
     ['a method the screening lacks', { kind: 'screeningTest', screening: 'colorectal', method: 'annual', date: '2025-09', result: null }, 'invalid-value'],
     ['a future month', fit('2026-10'), 'invalid-value'],
-    ['a month past ten years', fit('2015-09'), 'invalid-value'],
+    ['a month before January twenty years ago', fit('2005-12'), 'invalid-value'],
     ['a result the screening lacks', fit('2025-09', 'osteopenia'), 'invalid-value'],
     ['a correct of an unknown id', { kind: 'screeningTestCorrect', id: 'nope', screening: 'colorectal', method: 'fit_annual', date: '2025-09', result: null }, 'not-found'],
     ['a retract of an unknown id', { kind: 'screeningTestRetract', screening: 'colorectal', id: 'nope' }, 'not-found'],
