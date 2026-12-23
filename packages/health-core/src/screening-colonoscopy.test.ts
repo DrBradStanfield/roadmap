@@ -391,10 +391,10 @@ describe('US-07 AC1j: a stale follow-up time never survives the gate reopening (
 });
 
 describe('US-07 AC1j: the evidence, the algorithm doc and the page carry the approved words', () => {
-  it('the screening-colorectal reason ends with the approved sentence; no new reference', () => {
+  it('the screening-colorectal reason carries the approved sentence; no new reference', () => {
     const sentence = ITEM('3. **evidence-screening.ts')[0];
     const e = SUGGESTION_EVIDENCE['screening-colorectal'];
-    expect(e.reason.endsWith(` ${sentence}`)).toBe(true);
+    expect(e.reason).toContain(` ${sentence} `); // Change 7's sentence follows it (AC1g)
     expect(e.references).toHaveLength(3);
     // The follow-up cards carry it by prefix.
     expect(plan(done('fit_annual', '2025-06'))[0].reason).toBe(e.reason);

@@ -2,7 +2,7 @@ import { followupDateMin, reopenClears, shownColorectalResult } from './colonosc
 import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
-  SCREENING_REFS, SCREENING_RULES, chainKeys, inAges, opensFollowup, ruleNotes, ruleOf, ruleTakes,
+  SCREENING_REFS, SCREENING_RULES, chainKeys, inAges, keepsFollowup, opensFollowup, ruleNotes, ruleOf, ruleTakes,
   intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, type ScreeningInputs } from './types';
@@ -80,7 +80,9 @@ function anyScreeningEligible(age: number, sex: string | undefined, scr: Screeni
   return CANCER.some((r) => groupShown(r, age, sex, scr));
 }
 const groupShown = (r: ScreeningRule, age: number, sex: string | undefined, scr: ScreeningInputs) =>
-  r.id === 'lung' ? lungGroupShown(age, scr) : ruleTakes(r, r.groupAges, age, sex);
+  r.id === 'lung' ? lungGroupShown(age, scr) : ruleTakes(r, r.groupAges, age, sex) || followupAsked(r, age, sex, scr);
+const followupAsked = (r: ScreeningRule, age: number, sex: string | undefined, scr: ScreeningInputs) =>
+  keepsFollowup(r, age, sex, r.result && readScreening(scr, r.result.key));
 
 // Keep LDCT available below 20 pack-years to close an abnormal result's follow-up
 // or pick LDCT again after "Not yet started".
@@ -157,7 +159,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
     const groups: FormGroup[] = [];
     for (const r of CANCER) {
       if (!groupShown(r, age, sex, scr)) continue;
-      const fields = r.id === 'lung' || ruleTakes(r, r.askAges, age, sex) ? asked(r) : [];
+      const fields = r.id === 'lung' || ruleTakes(r, r.askAges, age, sex) || followupAsked(r, age, sex, scr) ? asked(r) : [];
       groups.push({ id: r.id, title: r.title, notes: ruleNotes(r, age), fields });
     }
     sections.push({ id: 'cancer-screening', title: X.title, intro: X.intro, groups });

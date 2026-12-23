@@ -55,7 +55,7 @@ interface RuleBase {
   // In SCREENING_KEYS order, `afterChoice` comes before the date.
   readonly otherKeys?: { readonly before?: readonly string[]; readonly afterChoice?: readonly string[] };
   readonly dateKey?: string;
-  // Lung follow-up also waives the pack-years gate.
+  // An abnormal result keeps its follow-up past the upper age (Dr Brad's rule). Lung also waives the pack-years gate.
   readonly followupIgnoresUpperAge: boolean;
   // The repeat interval from the follow-up report, in whole years from 1 to `maxYears`.
   // The blank answer is `notGiven`.
@@ -105,7 +105,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
       NOT_YET_STARTED,
     ] },
     notStarted: 'not_yet_started', dateKey: 'colorectal_last_date', result: resultOf('colorectal'),
-    followupIgnoresUpperAge: false,
+    followupIgnoresUpperAge: true,
     followupInterval: { key: 'colorectal_followup_interval_years', label: 'Did the colonoscopy report give a follow-up time?', notGiven: 'Not given', maxYears: 10 },
     reminder: { category: 'screening_colorectal', label: 'Colorectal screening' },
     evidenceKey: 'screening-colorectal',
@@ -153,7 +153,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
       NOT_YET_STARTED,
     ] },
     notStarted: 'not_yet_started', dateKey: 'cervical_last_date', result: resultOf('cervical'),
-    followupIgnoresUpperAge: false,
+    followupIgnoresUpperAge: true,
     reminder: { category: 'screening_cervical', label: 'Cervical screening' },
     evidenceKey: 'screening-cervical',
     notes: [{ above: 65, text: 'Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor.' }],
@@ -331,6 +331,14 @@ export const opensFollowup = (r: ScreeningRule, result: string | undefined): boo
   const t = followupTrigger(r);
   return !!t && result === t;
 };
+
+// The form keeps the questions while the abnormal result is stored.
+export const keepsFollowup = (r: ScreeningRule, age: number, sex: string | undefined, result: string | undefined): boolean =>
+  r.followupIgnoresUpperAge && opensFollowup(r, result) && (!r.sex || r.sex === sex) && inAges(r.cardAges, age, sex, true);
+
+// The card and the reminder also need a started method and a last date.
+export const followupRuns = (r: ScreeningRule, age: number, sex: string | undefined, method: string | undefined, lastDate: string | undefined, result: string | undefined): boolean =>
+  !!method && method !== r.notStarted && !!lastDate && keepsFollowup(r, age, sex, result);
 
 export const chainKeys = (r: ScreeningRule): string[] => (r.result
   ? [r.result.key, `${r.id}_followup_status`, `${r.id}_followup_date`, ...(r.followupInterval ? [r.followupInterval.key] : [])] : []);

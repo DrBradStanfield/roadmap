@@ -57,10 +57,10 @@ describe('US-06, US-07 AC1f, AC1g: the lung reminder by smoking, pack-years and 
     expect(lung(60, { lungSmokingHistory: history, lungPackYears: py })).toBe(expected);
   });
 
-  it('keeps the reminder for an abnormal CT below 20 pack-years, until the follow-up is completed', () => {
+  it('keeps the reminder for an abnormal CT below 20 pack-years, the repeat after a completed follow-up included', () => {
     expect(lung(60, { lungPackYears: 19, ...abnormal })).toBe(true);
     expect(lung(60, { lungPackYears: undefined, ...abnormal })).toBe(true);
-    expect(lung(60, { lungPackYears: 19, ...abnormal, lungFollowupStatus: 'completed' })).toBe(false);
+    expect(lung(60, { lungPackYears: 19, ...abnormal, lungFollowupStatus: 'completed' })).toBe(true);
   });
 
   it('keeps the reminder past 80 with a follow-up, and drops it without one', () => {
