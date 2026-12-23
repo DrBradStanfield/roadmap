@@ -1,6 +1,8 @@
 import { Suspense, useId, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { IMPORT_REVIEW_TEXT } from '@roadmap/health-core/import-review';
 import { appleHealthCards, type AppleHealthCard } from '@roadmap/health-core/apple-health-view';
+import { bandStack } from '@roadmap/health-core/apple-health-display';
+import type { Vo2MaxBandPosition } from '@roadmap/health-core/vo2max-band-place';
 import type { Vo2MaxBandsRow } from '@roadmap/health-core/vo2max-bands';
 import { appleHealthSnapshot, readAppleHealth, subscribeAppleHealth } from '../storage/apple-health-reader';
 import { chartTimestamp, formatShortDate } from '../lib/constants';
@@ -55,10 +57,26 @@ function Latest({ card, className, unitClass }: { card: AppleHealthCard; classNa
   </>;
 }
 
+function BandStack({ position, tint }: { position: Vo2MaxBandPosition; tint: string }) {
+  const { count, index, fraction } = position;
+  const step = 30 / count;
+  const height = step - 2;
+  const bottom = 32;
+  return (
+    <svg className="md-row-trend" viewBox="0 0 56 36" aria-hidden="true" focusable="false">
+      {Array.from({ length: count }, (_, i) => (
+        <rect key={i} y={bottom - i * step - height} width="56" height={height} rx={height / 2}
+          fill={i === index ? tint : 'gray'} fillOpacity={i === index ? bandStack.current : bandStack.rest}/>
+      ))}
+      <circle cx="28" cy={bottom - index * step - fraction * height} r="3.25" fill={tint} stroke="white" strokeWidth="1.5"/>
+    </svg>
+  );
+}
+
 export function AppleCards({ cards, open }: { cards: AppleHealthCard[]; open: FormSlots['rows']['open'] }) {
   if (!cards.length) return null;
   return (
-    <div className="section-card mh-rows-card no-print">
+    <div className={`section-card mh-rows-card no-print${cards.some(card => card.position) ? ' mh-banded' : ''}`}>
       {cards.map(card => (
         <button type="button" className="md-row" key={card.key} onClick={e => {
           open({ kind: 'appleHealth', key: card.key }, e.currentTarget);
@@ -68,11 +86,18 @@ export function AppleCards({ cards, open }: { cards: AppleHealthCard[]; open: Fo
             <span className="md-row-label">{card.title}</span>
             <span className="md-row-meta">{formatShortDate(card.latest.day)}</span>
           </span>
-          <RowTrend points={card.trend} tint={card.tint}/>
-          <span className="md-row-reading">
-            <Latest card={card} className="md-row-value" unitClass="md-row-unit"/>
-            {card.band && <span className="md-row-meta">{card.band}</span>}
-          </span>
+          {card.position ? <>
+            <BandStack position={card.position} tint={card.tint}/>
+            <span className="md-row-reading">
+              <span className="md-row-value">{card.position.label}</span>
+              <span className="md-row-meta">{card.latest.text}</span>
+            </span>
+          </> : <>
+            <RowTrend points={card.trend} tint={card.tint}/>
+            <span className="md-row-reading">
+              <Latest card={card} className="md-row-value" unitClass="md-row-unit"/>
+            </span>
+          </>}
         </button>
       ))}
       <Source updated={cards[0].updated}/>
@@ -105,7 +130,7 @@ export function AppleHistory({ card, close }: { card: AppleHealthCard; close: ()
       <h3 ref={title} tabIndex={-1} className="health-section-title md-page-title">{card.title}</h3>
       <p className="md-page-latest">
         <Latest card={card} className="md-page-latest-value" unitClass="md-page-latest-unit"/>
-        {card.band && <span className="md-page-latest-day">{card.band}</span>}
+        {card.position && <span className="md-page-latest-day">{card.position.label}</span>}
         <span className="md-page-latest-day">{formatShortDate(card.latest.day)}</span>
       </p>
       <Source updated={card.updated}/>

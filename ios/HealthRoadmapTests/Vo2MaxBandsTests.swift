@@ -50,6 +50,15 @@ final class Vo2MaxBandsTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(Lenient<Vo2MaxBands>.self, from: Data(#""bands""#.utf8)).value)
     }
 
+    func testNoMatchingBandHasNoPosition_AC8a() {
+        func holding(_ bands: [Vo2MaxBand]) -> Vo2MaxBands {
+            Vo2MaxBands(sex: "male", fromAge: 40, toAge: 49, bands: bands, note: "N")
+        }
+        XCTAssertNil(holding([]).position(30))
+        XCTAssertNil(holding(Array(men40.bands.prefix(3))).position(50))
+        XCTAssertNotNil(men40.position(50))
+    }
+
     func testEachBandIncludesItsLowerBound_AC8() {
         XCTAssertEqual(men40.band(26.6)?.band, .low)
         XCTAssertEqual(men40.band(26.7)?.band, .belowAverage)
@@ -124,6 +133,8 @@ final class Vo2MaxBandsTests: XCTestCase {
     func testTheCardSaysTheBand_AC8() throws {
         let card = LiveCard(value: 38.4, date: try Date("2026-10-20T12:00:00Z", strategy: .iso8601), trend: [])
         XCTAssertEqual(LiveCardView.spoken(.vo2Max, card: card, when: "Tuesday", band: men40.band(38.4)),
+                       "VO2 max, \(LiveMetric.vo2Max.text(38.4)) millilitres per kilogram per minute, Tuesday, Above Average")
+        XCTAssertEqual(LiveCardView.spoken(.vo2Max, card: card, when: "Tuesday", band: men40.position(card.value)?.band),
                        "VO2 max, \(LiveMetric.vo2Max.text(38.4)) millilitres per kilogram per minute, Tuesday, Above Average")
         XCTAssertEqual(LiveCardView.spoken(.vo2Max, card: card, when: "Tuesday", band: nil),
                        "VO2 max, \(LiveMetric.vo2Max.text(38.4)) millilitres per kilogram per minute, Tuesday")

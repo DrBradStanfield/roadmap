@@ -3,7 +3,7 @@
 // built: a clean clone builds with no generation step, and a review sees the Swift diff.
 // contract-drift.test.ts fails when a checked-in file differs from what this writes.
 import { createHash } from 'node:crypto';
-import { measures, sleepWords } from '../../packages/health-core/src/apple-health-display';
+import { bandStack, measures, sleepWords } from '../../packages/health-core/src/apple-health-display';
 import { TREND_DAYS, TREND_FALLBACK, TREND_MINIMUM } from '../../packages/health-core/src/recent-trend';
 import { EDIT, EVENTS, FAILURE, NATIVES, VALUES } from './contract';
 import { eventPayloads } from './contract-reader-answers';
@@ -94,6 +94,8 @@ struct AppleHealthDisplay {
     static let hour = ${quote(sleepWords.hour)}
     static let minute = ${quote(sleepWords.minute)}
     static let inBed = ${quote(sleepWords.inBed)}
+    static let currentBandOpacity = ${bandStack.current}
+    static let otherBandOpacity = ${bandStack.rest}
     static let trendDays = ${TREND_DAYS}
     static let trendMinimum = ${TREND_MINIMUM}
     static let trendFallback = ${TREND_FALLBACK}

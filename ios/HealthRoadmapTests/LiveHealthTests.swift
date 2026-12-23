@@ -633,6 +633,10 @@ final class LiveHealthTests: XCTestCase {
         XCTAssertFalse(first.isEmpty)
         XCTAssertEqual(second, first)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "nothing changed, so nothing is written")
+        store.set(.steps)
+        let third = try await history.refreshNights(store, now: now, calendar: utc)
+        XCTAssertEqual(third, first)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "the anchor moved, so it is kept")
     }
 
     /// AC7a, adversary R2: a later read asks HealthKit only what changed. A late sync re-reads

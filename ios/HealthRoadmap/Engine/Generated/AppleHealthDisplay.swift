@@ -13,6 +13,8 @@ struct AppleHealthDisplay {
     static let hour = "hr"
     static let minute = "min"
     static let inBed = "in bed"
+    static let currentBandOpacity = 0.45
+    static let otherBandOpacity = 0.32
     static let trendDays = 30
     static let trendMinimum = 2
     static let trendFallback = 7
