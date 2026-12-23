@@ -55,7 +55,8 @@ interface RuleBase {
   // In SCREENING_KEYS order, `afterChoice` comes before the date.
   readonly otherKeys?: { readonly before?: readonly string[]; readonly afterChoice?: readonly string[] };
   readonly dateKey?: string;
-  // An abnormal result keeps its follow-up past the upper age (Dr Brad's rule). Lung also waives the pack-years gate.
+  // Past the upper age an abnormal result keeps its follow-up, and any stored answer its questions (Dr Brad's rule).
+  // Lung also waives the pack-years gate.
   readonly followupIgnoresUpperAge: boolean;
   // The repeat interval from the follow-up report, in whole years from 1 to `maxYears`.
   // The blank answer is `notGiven`.
@@ -332,13 +333,17 @@ export const opensFollowup = (r: ScreeningRule, result: string | undefined): boo
   return !!t && result === t;
 };
 
-// The form keeps the questions while the abnormal result is stored.
-export const keepsFollowup = (r: ScreeningRule, age: number, sex: string | undefined, result: string | undefined): boolean =>
-  r.followupIgnoresUpperAge && opensFollowup(r, result) && (!r.sex || r.sex === sex) && inAges(r.cardAges, age, sex, true);
+const keptPastUpperAge = (r: ScreeningRule, age: number, sex: string | undefined): boolean =>
+  r.followupIgnoresUpperAge && (!r.sex || r.sex === sex) && inAges(r.cardAges, age, sex, true);
 
-// The card and the reminder also need a started method and a last date.
+// The form keeps the questions for any answer to the screening's own question, "Not yet started" included,
+// so a pending result can be entered and a changed answer put back. A date alone does not count.
+export const keepsQuestions = (r: ScreeningRule, age: number, sex: string | undefined, choice: string | undefined, result: string | undefined): boolean =>
+  (!!choice || opensFollowup(r, result)) && keptPastUpperAge(r, age, sex);
+
+// The card and the reminder need an abnormal result, a started method and a last date.
 export const followupRuns = (r: ScreeningRule, age: number, sex: string | undefined, method: string | undefined, lastDate: string | undefined, result: string | undefined): boolean =>
-  !!method && method !== r.notStarted && !!lastDate && keepsFollowup(r, age, sex, result);
+  !!method && method !== r.notStarted && !!lastDate && opensFollowup(r, result) && keptPastUpperAge(r, age, sex);
 
 export const chainKeys = (r: ScreeningRule): string[] => (r.result
   ? [r.result.key, `${r.id}_followup_status`, `${r.id}_followup_date`, ...(r.followupInterval ? [r.followupInterval.key] : [])] : []);

@@ -24,6 +24,7 @@ type Answers = Record<string, string | number | undefined>;
 const SMOKER = { lungSmokingHistory: 'former_smoker', lungPackYears: 30, lungScreening: 'annual_ldct' };
 const BASE: Record<Id, Answers> = { colorectal: { colorectalMethod: 'fit_annual' }, cervical: { cervicalMethod: 'hpv_every_5yr' }, lung: SMOKER };
 const METHOD: Record<Id, string> = { colorectal: 'colorectalMethod', cervical: 'cervicalMethod', lung: 'lungScreening' };
+const METHOD_KEY: Record<Id, string> = { colorectal: 'colorectal_method', cervical: 'cervical_method', lung: 'lung_screening' };
 
 const chain = (id: Id, last?: string, result = 'abnormal', status?: string, date?: string): Answers => ({
   ...BASE[id], [`${id}LastDate`]: last, [`${id}Result`]: result, [`${id}FollowupStatus`]: status, [`${id}FollowupDate`]: date,
@@ -47,7 +48,7 @@ function read(id: Id, age: number, answers: Answers, { sex = 'female', now = NOW
   const fields = recordScreeningForms(file, now).screenings.flatMap((s) => s.groups).flatMap((g) => g.fields).map((f) => ('key' in f ? f.key : ''));
   return {
     cards: cards.map((c) => `[${c.priority}] ${c.title} :: ${c.description}`), titles, due,
-    asks: fields.includes(`${id}_result`), asksFollowup: fields.includes(`${id}_followup_status`),
+    asksChoice: fields.includes(METHOD_KEY[id]), asks: fields.includes(`${id}_result`), asksFollowup: fields.includes(`${id}_followup_status`),
     uploads: isScreeningEligible(id, screeningAge({ birthYear: 2026 - age, birthMonth: month }, now), sex),
     // The iPhone and the web page draw the record plan, which has no follow-up cards (US-77 AC16) and its own ages (AC18).
     record: [...(computeRecordPlan(file, now)?.suggestions.filter(mine) ?? []), ...recordReminderSchedule(file, now).filter((i) => i.category === `screening_${id}`)],
@@ -100,14 +101,37 @@ describe('US-07 AC1f, AC1g: an abnormal result keeps its whole follow-up at any 
   it.each([['colorectal', 76, 34], ['cervical', 66, 24], ['lung', 81, 49]] as const)('%s: the routine rules stand without an abnormal, dated, started test', (id, past, below) => {
     const none = { titles: [], due: [] };
     for (const result of ['normal', 'awaiting']) {
-      // Lung keeps its questions for any stored LDCT answer.
-      expect(read(id, past, chain(id, '2026-04', result)), result).toMatchObject({ ...none, asks: id === 'lung', asksFollowup: false });
+      expect(read(id, past, chain(id, '2026-04', result)), result).toMatchObject({ ...none, asks: true, asksFollowup: false });
     }
     const abnormal = chain(id, '2026-04');
     expect(read(id, past, { ...abnormal, [METHOD[id]]: 'not_yet_started' })).toMatchObject(none);
     expect(read(id, past, { ...abnormal, [METHOD[id]]: undefined })).toMatchObject(none);
     expect(read(id, past, chain(id, undefined, 'abnormal', 'completed', '2026-07'))).toMatchObject(none);
     expect(read(id, below, abnormal)).toMatchObject({ ...none, asks: false });
+  });
+
+  // Brad 2026-12-24: "the lung rule (questions stay for any stored answer)". One table for all three, lung included.
+  const STORED: Array<[string, (id: Id) => Answers, asked: boolean]> = [
+    ['a result awaited', (id) => chain(id, '2026-04', 'awaiting'), true],
+    ['a normal result', (id) => chain(id, '2026-04', 'normal'), true],
+    ['a date and no result', (id) => ({ ...BASE[id], [`${id}LastDate`]: '2026-04' }), true],
+    ['only an old test', (id) => chain(id, '2009-05', 'normal'), true],
+    ['the method alone', (id) => BASE[id], true],
+    ['"Not yet started"', (id) => ({ ...BASE[id], [METHOD[id]]: 'not_yet_started' }), true],
+    ['an abnormal result with no method', (id) => ({ ...BASE[id], [METHOD[id]]: undefined, [`${id}Result`]: 'abnormal' }), true],
+    ['nothing', (id) => ({ ...BASE[id], [METHOD[id]]: undefined }), false],
+    ['a date with no method', (id) => ({ ...chain(id, '2026-04', 'normal'), [METHOD[id]]: undefined }), false],
+    ['a method this app does not know', (id) => ({ ...BASE[id], [METHOD[id]]: 'something_else' }), false],
+  ];
+  it.each(STORED)('past the upper age, %s stored: the three screenings show or hide their questions alike, with no card or reminder', (_what, answers, asked) => {
+    for (const [id, ages] of [['colorectal', [76, 86, 95]], ['cervical', [66, 95]], ['lung', [81, 95]]] as const) {
+      for (const age of ages) expect(read(id, age, answers(id)), `${id} ${age}`).toMatchObject({ asksChoice: asked, titles: [], due: [], record: [] });
+    }
+  });
+
+  it('the lower age and sex still gate a stored answer', () => {
+    for (const [id, below] of [['colorectal', 34], ['cervical', 24], ['lung', 49]] as const) expect(read(id, below, chain(id, '2026-04', 'normal')).asksChoice, id).toBe(false);
+    expect(read('cervical', 66, chain('cervical', '2026-04', 'normal'), { sex: 'male' }).asksChoice).toBe(false);
   });
 
   it('sex and smoking history still gate it', () => {
