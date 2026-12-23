@@ -23,9 +23,10 @@ export function generatedFiles(): Record<string, string> {
     'HealthRoadmap/Engine/Generated/EngineDoors.swift': engineDoorsSwift(),
     'HealthRoadmap/Engine/Generated/EngineMoveTest.swift': answerFile('moveTest'),
     'HealthRoadmap/Engine/Generated/EngineAppleHealthDays.swift': answerFile('appleHealthDays'),
-    'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading') + libraryDoorsSwift(),
+    'HealthRoadmap/Engine/Generated/EngineLibraryReading.swift': answerFile('libraryReading') + doorsSwift(LIBRARY_DOORS),
     'HealthRoadmap/Engine/Generated/EngineOptionalAnswers.swift': engineOptionalAnswersSwift(),
     'HealthRoadmap/Engine/Generated/EngineSupplements.swift': answerFile('supplements'),
+    'HealthRoadmap/Engine/Generated/EngineInbox.swift': answerFile('inbox') + doorsSwift(INBOX_DOORS),
   };
 }
 
@@ -142,7 +143,7 @@ export function optionalOnly(schema: Schema): Set<string> {
   return new Set(Object.keys(schema.types).filter((name) => !contract.has(name)));
 }
 
-export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'appleHealthDays' | 'libraryReading' | 'supplements';
+export type Group = 'contract' | 'screen' | 'documents' | 'answers' | 'optional' | 'moveTest' | 'appleHealthDays' | 'libraryReading' | 'supplements' | 'inbox';
 
 /** Keep shared edit and conversion types in the contract file on both platforms. */
 export function typeGroup(schema: Schema) {
@@ -157,9 +158,10 @@ export function typeGroup(schema: Schema) {
   const documents = reached(['ShelfDocuments'], schema.types);
   // US-06 AC36: the supplement sheets' answers in a file of their own, so the optional answers stay under the size cap.
   const supplements = reached(['SupplementDoseSave', 'SupplementSearch'], schema.types);
+  const inbox = reached(['InboxAnswer'], schema.types);
   return (name: string): Group => {
     if (core.has(name)) return 'contract';
-    if (optional.has(name)) return move.has(name) ? 'moveTest' : days.has(name) ? 'appleHealthDays' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : 'optional';
+    if (optional.has(name)) return move.has(name) ? 'moveTest' : days.has(name) ? 'appleHealthDays' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : inbox.has(name) ? 'inbox' : 'optional';
     if (screen.has(name)) return documents.has(name) ? 'documents' : 'screen';
     return 'answers';
   };
@@ -168,7 +170,7 @@ export function typeGroup(schema: Schema) {
 function answerFile(group: Group, schema = contractSchema()): string {
   const whole = group === 'answers' ? Object.values(schema.doors).flatMap(({ settled }) =>
     settled?.whole ? ['', `extension ${swiftType(settled)}: SettledWhole {}`] : []) : [];
-  return [HEADER(contractHash()), 'import Foundation', ...swiftTypes(schema, group), ...whole].join('\n') + '\n';
+  return [HEADER(contractHash()), 'import Foundation', ...(group === 'inbox' ? ['import JavaScriptCore'] : []), ...swiftTypes(schema, group), ...whole].join('\n') + '\n';
 }
 
 function swiftTypes(schema: Schema, group: Group): string[] {
@@ -336,13 +338,14 @@ function swiftUnion(name: string, union: Extract<Named, { type: 'union' }>, deco
 /** The library's optional doors, generated beside its reading types so EngineDoors.swift stays under the size cap. */
 const LIBRARY_DOORS: readonly string[] = ['libraryReadingJson', 'libraryFigureJson', 'guideLinkFor'];
 
-/** The library's optional doors' methods, an extension of HealthEngine at the end of EngineLibraryReading.swift. */
-function libraryDoorsSwift(schema = contractSchema()): string {
-  return ['', 'extension HealthEngine {', ...LIBRARY_DOORS.flatMap((name) => swiftDoor(name, schema.doors[name])), '}'].join('\n') + '\n';
+const INBOX_DOORS: readonly string[] = ['inboxStart', 'inboxRunJson'];
+
+function doorsSwift(names: readonly string[], schema = contractSchema()): string {
+  return ['', 'extension HealthEngine {', ...names.flatMap((name) => swiftDoor(name, schema.doors[name])), '}'].join('\n') + '\n';
 }
 
 /** EngineDoors.swift: one typed method per door on HealthEngine, the app's only way to a door (the library's
- *  optional doors are in EngineLibraryReading.swift). */
+ *  and the Inbox's optional doors are in their own files). */
 export function engineDoorsSwift(schema = contractSchema()): string {
   const lines = [HEADER(contractHash()), 'import Foundation', 'import JavaScriptCore', '', 'extension HealthEngine {'];
   // The manual import needs the whole medicine flow, including the list and choice save.
@@ -353,7 +356,7 @@ export function engineDoorsSwift(schema = contractSchema()): string {
   }
   lines.push('', '    static func medicineDoorsAvailable(_ optionalCall: (String) -> Bool) -> Bool {',
     ...medicines.map((name, i) => `        ${i ? '    && ' : ''}optionalCall("${name}")`), '    }');
-  for (const [name, door] of Object.entries(schema.doors)) if (!LIBRARY_DOORS.includes(name)) lines.push(...swiftDoor(name, door));
+  for (const [name, door] of Object.entries(schema.doors)) if (!LIBRARY_DOORS.includes(name) && !INBOX_DOORS.includes(name)) lines.push(...swiftDoor(name, door));
   for (const [name, payload] of Object.entries(schema.eventPayloads)) {
     const method = `read${name[0].toUpperCase()}${name.slice(1)}Event`;
     const type = swiftType(payload);

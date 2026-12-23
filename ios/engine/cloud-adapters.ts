@@ -59,7 +59,7 @@ class SignInError extends StorageError {
   }
 }
 
-function accessToken(provider: Provider, force: boolean): Promise<string> {
+export function accessToken(provider: Provider, force: boolean): Promise<string> {
   return new Promise((resolve, reject) => {
     __native.accessToken(provider, force, (token, error, signIn, cause) => {
       if (token) resolve(token);

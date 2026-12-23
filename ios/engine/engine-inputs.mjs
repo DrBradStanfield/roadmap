@@ -41,6 +41,10 @@ export const IPHONE_INPUTS = {
     'roadmap-doc.ts', 'save-state.ts', 'sync-manager.ts', 'transfer-deadline.ts',
     'write-refusal.ts',
   ],
+  /** The Dropbox Inbox (US-82), read by ios/engine/inbox.ts. */
+  inbox: [
+    'cloud-inbox.ts', 'dropbox-inbox.ts', 'inbox-controller.ts', 'inbox-read.ts', 'inbox-review.ts', 'inbox-session.ts', 'inbox-view.ts',
+  ],
   /** Uploads with full document extraction, and the document shelf; product-events.ts and its vocabularies type the upload's usage counts. */
   uploads: [
     'conflict-text.ts', 'document-blocks.ts', 'document-path.ts', 'document-rows.ts', 'document-save.ts',

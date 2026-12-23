@@ -4,7 +4,7 @@ import { inFlight, type UploadState } from './upload-flow';
 import { planIsEmpty, uploadSavePlan } from './upload-plan';
 import type { UploadReview } from './upload-review';
 import { SCREENING_BOX_TEXT, type ScreeningPerson } from './upload-screening';
-import { UPLOAD_TEXT } from './upload-text';
+import { declineLabel, UPLOAD_TEXT } from './upload-text';
 import { documentDateLine, saveLabel } from './upload-view';
 
 export interface ScreeningLine { lead: string; type: string; tail: string; checked: boolean; disabled: boolean }
@@ -19,7 +19,7 @@ export function uploadListPage(s: UploadState, record: RoadmapFile, now: string,
   const offered = review.classification.values.some((v) => isOfferedRef(v.ref) && (v.group === 'sure' || v.group === 'unsure' || v.group === 'waiting'));
   return {
     save: saveLabel(s, plan),
-    close: s.phase === 'done' ? UPLOAD_TEXT.done : inFlight(s) || offered || !planIsEmpty(plan) ? UPLOAD_TEXT.cancel : UPLOAD_TEXT.close,
+    close: s.phase === 'done' ? UPLOAD_TEXT.done : inFlight(s) || offered || !planIsEmpty(plan) || ('inbox' in s && s.inbox) ? declineLabel(s) : UPLOAD_TEXT.close,
     letters: plan.documents.map(({ fileId, fields, screening: box }) => ({
       fileId, text: fields.contentMd, preview: letterPreview(fields.contentMd),
       pickerLine: fields.documentDate === null ? UPLOAD_TEXT.setDate : documentDateLine(fields.documentDate),

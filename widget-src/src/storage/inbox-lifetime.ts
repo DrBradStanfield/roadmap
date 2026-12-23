@@ -3,13 +3,7 @@ import type { DropboxAdapter } from './dropbox';
 import type { RoadmapStore } from './roadmap-store';
 import { BACKEND_KEY, safeGetItem, healthWritesAllowed } from '../lib/storage';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
-import { dropInboxBefore, inboxDatabase, inboxDevice } from './inbox-device';
-
-export async function mayHaveInbox() {
-  try {
-    return !indexedDB.databases || (await indexedDB.databases()).some(db => db.name === inboxDatabase);
-  } catch { return true; }
-}
+import { dropInboxBefore, inboxDevice, mayHaveInbox } from './inbox-device';
 
 let stop: ((reason: 'erase' | 'logout') => Promise<void>) | undefined;
 export function onInboxEnd(end: typeof stop) { stop = end; }

@@ -16,6 +16,7 @@ import { eraseResult, type CloudChatStep } from './erase-result';
 import { eraseFor, readErase } from './owed-erase';
 import type { CloudWord } from './cloud-words';
 import { checkArgs } from './contract';
+import { closeInbox, dropInboxBefore, inboxAccount } from './inbox-device';
 
 declare const __native: CloudNatives;
 
@@ -28,6 +29,7 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
   const store = new PhoneCloudAdapter(provider, id);
   return {
     tier: 'cloud',
+    account: () => (provider === 'dropbox' ? inboxAccount() : null),
     store, erase,
     mirror: {
       adapter: phone,
@@ -53,7 +55,7 @@ function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, 
       wipe: async () => __native.phoneRemove(),
       opened: () => {},
     },
-    clearOffFileData: () => {},
+    clearOffFileData: (_keep, at) => dropInboxBefore(at),
     deviceId: () => deviceId,
     clock,
     timers: {
@@ -87,6 +89,8 @@ export interface Open {
 }
 
 export let open: Open | null = null; // Read-only outside this module.
+/** How often the app has gone to the background, so a slow request can tell it was frozen. */
+export let hides = 0;
 let latest = 0;
 // Device id for sending an owed erase without an open session.
 let device: string | null = null;
@@ -116,7 +120,10 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   const superseded = () => id !== latest;
   const previous = open;
   open = null;
-  if (previous) await closeAt(previous, false);
+  if (previous) {
+    closeInbox();
+    await closeAt(previous, false);
+  }
   if (superseded()) throw new Error('superseded');
   const phone = new PhoneFileAdapter();
   const host = hostFor(provider, deviceId, phone, id);
@@ -233,6 +240,7 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
     await keepErasedOnPhone(at, nowIso);
     at.unflushed = 0;
   } else if (erased) {
+    at.session.tryClear(); // the write failed, but the person's erase stands on this phone
     at.unflushed += 1;
     at.host.erase({ type: 'unsent', provider: at.provider, epoch: at.session.file.meta.eraseEpoch ?? 0,
       since: at.host.clock.now(), writes: at.host.store.writesOut });
@@ -264,6 +272,7 @@ export function cloudVisible(): string {
 
 export function cloudHidden(): string {
   checkArgs('cloudHidden', arguments);
+  hides += 1;
   if (!open) return '';
   open.visible = false;
   open.live.hidden();
@@ -352,8 +361,9 @@ export async function cloudClose(copyDown: boolean): Promise<CloudWord<'cloudClo
   checkArgs('cloudClose', arguments);
   latest += 1;
   const at = open;
-  if (!at) return 'none';
   open = null;
+  closeInbox(); // also after an open that failed, whose review is still up
+  if (!at) return 'none';
   return closeAt(at, copyDown);
 }
 

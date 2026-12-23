@@ -210,6 +210,17 @@ export class RecordSession {
     return true;
   }
 
+  /** True once the file holds every edit made here, saved, and the cloud's newest. An edit made meanwhile is saved and the cloud read again. */
+  async refreshSaved(): Promise<boolean> {
+    for (let i = 0; i < 3; i++) {
+      if (this.saveStatus !== 'saved') await this.flush();
+      if (this.saveStatus !== 'saved') return false;
+      await this.refreshFromRemote('pressed');
+      if (this.saveStatus === 'saved') return true;
+    }
+    return false;
+  }
+
   /** On hide or close, even failed edits need protection (US-10 AC5). A synchronous
    * merge must land before return. Cloud pages need a device copy while the async save runs. */
   flushSync(): void {

@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import { SHOPIFY_SURFACE } from './build-flags';
 import { useUploadCode, sendUploadLoad } from './upload-loader';
-import { inboxSource, mayHaveInbox } from '../storage/inbox-lifetime';
+import { mayHaveInbox } from '../storage/inbox-device';
+import { inboxSource } from '../storage/inbox-lifetime';
 
 type Props = { place: 'settings' | 'picker' | 'plan'; units: UnitSystem };
 
