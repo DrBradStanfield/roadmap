@@ -27,10 +27,14 @@ const KNOWN: Record<string, number> = {
   'widget-src/src/lib/chat-history-save-report.test.ts': 1,
   'widget-src/src/lib/sentry-ui-breadcrumbs.test.ts': 1,
   'widget-src/src/lib/upload-api.test.ts': 1,
-  'widget-src/src/components/HealthTool.journey.test.tsx': 1, // raw stored text (positive pin: it can pass by chance, never fail by one)
+  // The next four read raw stored text, `localStorage.getItem(KEY) ?? ''`.
+  'widget-src/src/components/HealthTool.chat-edit-refusals.test.tsx': 3,
+  'widget-src/src/components/HealthTool.chat-erase-reply.test.tsx': 5,
+  'widget-src/src/components/HealthTool.chat-profile.test.tsx': 1,
+  'widget-src/src/components/HealthTool.erase-event-pins.test.tsx': 2,
 };
 
-// The 17 pins KNOWN counts, copied from their files (a named one with the line that sets its name).
+// The 17 JSON.stringify pins KNOWN was made from, copied from their files (a named one with the line that sets its name).
 const TODAY = [
   'const payload = JSON.stringify(envelopes);', "expect(payload).toContain('123');",
   "expect(JSON.stringify(result)).not.toContain('4.1');",
@@ -61,8 +65,11 @@ const NUMBER = /^-?\d+(\.\d+)?$/;
 const SERIALIZED_CALLEE = /^(JSON\.stringify|(?:window\.)?(?:localStorage|sessionStorage)\.getItem|(?:fs\.)?readFileSync|.+\.text)$/;
 const unwrap = (e: ts.Expression): ts.Expression => {
   let x = e;
-  while (ts.isNonNullExpression(x) || ts.isParenthesizedExpression(x) || ts.isAwaitExpression(x) || ts.isAsExpression(x)) x = x.expression;
-  return x;
+  for (;;) {
+    if (ts.isNonNullExpression(x) || ts.isParenthesizedExpression(x) || ts.isAwaitExpression(x) || ts.isAsExpression(x)) x = x.expression;
+    else if (ts.isBinaryExpression(x) && x.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) x = x.left; // `getItem(KEY) ?? ''`
+    else return x;
+  }
 };
 const isStringify = (e: ts.Expression): boolean => { const x = unwrap(e); return ts.isCallExpression(x) && SERIALIZED_CALLEE.test(x.expression.getText()); };
 
@@ -174,6 +181,7 @@ describe('number-pin ratchet (docs/gotchas.md 2026-11-11: use numberPaths)', () 
       ['a file read', "expect(readFileSync(p, 'utf8')).not.toContain('4.2');", 1],
       ['a response body', "expect(await res.text()).not.toContain('4.2');", 1],
       ['sessionStorage, in parentheses with a cast', "expect((sessionStorage.getItem(KEY) as string)).toContain('3.2');", 1],
+      ['raw stored text with a ?? fallback', "expect(localStorage.getItem(KEY) ?? '').toContain('3.2');\nconst raw = localStorage.getItem(KEY) ?? '';\nexpect(raw).not.toContain('81');", 2],
       ['a parsed value', "expect(JSON.parse(localStorage.getItem(KEY)!).value).not.toContain('3.2');", 0],
       ['an example inside a string', `const s = "expect(JSON.stringify(x)).toContain('4.2')";`, 0],
     ];
