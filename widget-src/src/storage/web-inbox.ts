@@ -1,6 +1,6 @@
 import { InboxSession, type InboxPorts } from '@roadmap/health-core/inbox-session';
 import { inboxView, localInboxView } from '@roadmap/health-core/inbox-view';
-import { listInbox, downloadInbox, createInbox } from '@roadmap/health-core/dropbox-rest';
+import { listInbox, downloadInbox, createInbox } from '@roadmap/health-core/dropbox-inbox';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import type { UnitSystem } from '@roadmap/health-core/units';
 import { trackProductEvent } from '../lib/server-api';

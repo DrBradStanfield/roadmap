@@ -2,7 +2,6 @@ import { answerOutcome, BusyError, ConflictError, jsonBody, StorageError, type D
 import { TRANSFER_DEADLINE_MS } from './transfer-deadline';
 import { DOWNLOAD_URL, LIST_URL, LIST_CONTINUE_URL, PROVIDER, request, parseApiResult, dropboxApiArg, errorSummary, expectNotFound } from './dropbox-request';
 export { DOWNLOAD_URL, dropboxApiArg } from './dropbox-request';
-export { createInbox, listInbox, downloadInbox } from './dropbox-inbox';
 
 export const DROPBOX_TOKEN_URL = 'https://api.dropboxapi.com/oauth2/token';
 // An upload with no answer may have landed.
