@@ -151,7 +151,7 @@ actor LiveHistory {
             let read = try await store.changes(.sleep, after: keptAnchor, from: nil)
             if !read.more { change = read }
         }
-        if let kept, let change, change.deleted.isEmpty, change.segments.isEmpty {
+        if let kept, let change, change.deleted.isEmpty, change.segments.isEmpty, change.anchor ?? kept.anchor == kept.anchor {
             try Task.checkCancellation()
             return kept.segments
         }
