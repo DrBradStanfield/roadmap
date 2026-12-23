@@ -9,6 +9,7 @@ final class InboxKit {
         let dropbox = CloudSyncTests.FakeDropbox()
         var files: [(id: String, name: String, data: Data)] = []
         var bodies: [String] = []
+        var listings = 0
         /// How the server answers; nil reads the report.
         var answers: ((Int) -> StubHTTP.Answer)?
 
@@ -17,6 +18,8 @@ final class InboxKit {
             switch request.url.path {
             case "/2/files/create_folder_v2": return ok([:])
             case "/2/files/list_folder":
+                if !dropbox.online { return .init(offline: true) }
+                listings += 1
                 return ok(["has_more": false, "cursor": "end", "entries": files.map { file in
                     [".tag": "file", "id": file.id, "name": file.name, "rev": "r-" + file.id, "size": file.data.count, "content_hash": ManifestCheck.sha256(file.data)]
                 }])
@@ -45,6 +48,7 @@ final class InboxKit {
     init(record: [String: Any]) throws {
         folder = FileManager.default.temporaryDirectory.appending(path: "Inbox \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        Self.forgetAnswers()
         try tokens.save(OAuthTokens(accessToken: "token-1", refreshToken: "r", expiresAt: .distantFuture), for: .dropbox)
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
         try Data("dbid:A".utf8).write(to: folder.appending(path: "sync-account"))
@@ -67,14 +71,13 @@ final class InboxKit {
         return (store, sync, inbox)
     }
 
-    /// Turned on with `count` reports there already, all read and waiting for a review.
+    /// Agreed with `count` reports there already, all read and waiting for a review.
     func waiting(_ count: Int) async throws -> (store: RecordStore, sync: CloudSync, inbox: Inbox) {
         for n in 1...count { add(n) }
         let app = try launch()
         await app.sync.start()
         await app.inbox.run(.auto)
         await app.inbox.run(.enable)
-        await app.inbox.run(.line("press"))
         return app
     }
 
@@ -87,7 +90,16 @@ final class InboxKit {
         if case .drawn(let text) = review.session.model.state { review.session.page(text) } else { nil }
     }
 
+    /// The record's own setting, as the cloud holds it.
+    var setting: Bool? { (cloud.dropbox.record["profile"] as? [String: Any])?["inbox"] as? Bool }
+
+    private static func forgetAnswers() {
+        AIConsent.labUpload.withdraw()
+        Inbox.owesOff = false
+    }
+
     func cleanUp() {
+        Self.forgetAnswers()
         tokens.delete(.dropbox)
         try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: list.path(percentEncoded: false))
         try? FileManager.default.removeItem(at: folder)

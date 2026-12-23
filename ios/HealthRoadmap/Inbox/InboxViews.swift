@@ -3,63 +3,35 @@ import UIKit
 
 extension InboxConsent: Identifiable { var id: String { title } }
 
-/// The switch in Settings.
+/// The switch in Settings. Switching it on can bring up the question there.
 struct InboxSection: View {
     let inbox: Inbox
-    @State private var asking: InboxConsent?
 
     var body: some View {
         if let view = inbox.view {
-            if let on = view.settings.checked {
-                Section {
-                    Toggle(isOn: Binding(get: { on }, set: { if $0 { asking = view.consent } else { run(.off) } })) {
-                        Label {
-                            Text(verbatim: view.settings.label)
-                        } icon: {
-                            if inbox.busy { ProgressView() } else { Image(systemName: "tray.and.arrow.down") }
-                        }
-                    }
-                    .disabled(inbox.busy && !on)
-                    .accessibilityIdentifier("settings.inbox")
-                    .sheet(item: $asking) { InboxCard(consent: $0) { run(.enable) } }
-                }
-            } else if let message = view.message {
-                Section {
-                    Button { run(.open) } label: { Text(verbatim: message) }
-                        .disabled(inbox.busy)
-                        .accessibilityIdentifier("settings.inbox.retry")
-                }
-            }
-        }
-    }
-
-    private func run(_ command: Inbox.Command) { Task { await inbox.run(command) } }
-}
-
-/// The quiet way in at the end of the upload chooser, while the Inbox is off.
-struct InboxOffer: View {
-    let inbox: Inbox
-    @State private var asking: InboxConsent?
-
-    var body: some View {
-        if let view = inbox.view, let consent = view.consent {
+            let settings = view.settings
             Section {
-                Button { asking = consent } label: {
-                    Text(verbatim: view.settings.label).font(.subheadline).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
+                Toggle(isOn: Binding(get: { settings.checked }, set: { on in Task { await inbox.run(on ? .open : .off) } })) {
+                    Label {
+                        Text(verbatim: settings.label)
+                    } icon: {
+                        if inbox.busy { ProgressView() } else { Image(systemName: "tray.and.arrow.down") }
+                    }
                 }
-                .disabled(inbox.busy)
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("labSource.inbox")
-                .sheet(item: $asking) { InboxCard(consent: $0) { Task { await inbox.run(.enable) } } }
+                .disabled(inbox.busy && !settings.checked)
+                .accessibilityIdentifier("settings.inbox")
+            } footer: {
+                if let message = view.message { Text(verbatim: message).accessibilityIdentifier("settings.inbox.message") }
             }
         }
     }
 }
 
-/// Nothing is read before the yes on this card.
+/// The question. Every way out but Agree is a no, and whoever presents the card sends it.
 struct InboxCard: View {
+    let inbox: Inbox
     let consent: InboxConsent
-    let accept: () -> Void
+    let agreed: () -> Void
     @Environment(\.dismiss) private var dismiss
     @ScaledMetric(relativeTo: .body) private var square = 48.0
 
@@ -84,10 +56,12 @@ struct InboxCard: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 Button {
-                    accept()
-                    dismiss()
+                    agreed()
+                    Task { await inbox.run(.enable) }
                 } label: { Text(verbatim: consent.accept) }
                     .buttonStyle(.accent)
+                    // The engine drops an Agree sent while another step runs.
+                    .disabled(inbox.busy)
                     .accessibilityIdentifier("inbox.accept")
                 Button { dismiss() } label: { Text(verbatim: consent.cancel).frame(maxWidth: .infinity, minHeight: 44) }
                     .accessibilityIdentifier("inbox.cancel")
@@ -115,12 +89,8 @@ struct InboxNotice: View {
                 .disabled(busy)
             } else {
                 (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: line.text)
-                        if let detail = line.detail { Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary) }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .accessibilityElement(children: .combine)
+                    Text(verbatim: line.text)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     if let label = line.label, let command = line.command {
                         Button { run(.line(command)) } label: { Text(verbatim: label) }
                             .buttonStyle(InboxButtonStyle())
@@ -149,10 +119,13 @@ private struct InboxButtonStyle: ButtonStyle {
     }
 }
 
-/// Keeps the line still while a review, a sheet, an alert, a cover, the tour or typing is up, so nothing moves under a finger.
+/// Holds the line still and the question back while a review, a sheet, an alert, a cover, the tour or typing is up, so nothing moves under a finger.
 struct InboxLineHold: ViewModifier {
     let inbox: Inbox?
     @Binding var shown: InboxLine?
+    let question: InboxConsent?
+    let presenting: () -> Bool
+    let ask: (InboxConsent) -> Void
     @Environment(TourGuide.self) private var tour: TourGuide?
     @State private var typing = false
 
@@ -167,6 +140,10 @@ struct InboxLineHold: ViewModifier {
                 guard await Self.still(while: { busy }), shown != latest else { return }
                 shown = latest
                 if let latest { AccessibilityNotification.Announcement(latest.text).post() }
+            }
+            .task(id: question) {
+                guard let question, await Self.still(while: { busy || presenting() || inbox?.busy == true }), inbox?.claimQuestion() == true else { return }
+                ask(question)
             }
     }
 

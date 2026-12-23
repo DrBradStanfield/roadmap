@@ -6,10 +6,10 @@ const named = <S extends z.ZodMiniType>(schema: S, id: string) => schema.check(z
 
 /** What the app draws and says for the Inbox: health-core inboxView, less what `line` already says. */
 export const INBOX_VIEW = named(z.object({
-  settings: named(z.object({ label: text, checked: z.nullable(flag) }), 'InboxSettings'),
-  message: nullable,
+  settings: named(z.object({ label: text, checked: flag }), 'InboxSettings'),
+  message: nullable, ask: flag, picker: nullable,
   consent: z.nullable(named(z.object({ title: text, paragraphs: z.array(text), accept: text, cancel: text }), 'InboxConsent')),
-  line: z.nullable(named(z.object({ text, detail: z.optional(text), label: z.optional(nullable), command: z.optional(text) }), 'InboxLine')),
+  line: z.nullable(named(z.object({ text, label: z.optional(nullable), command: z.optional(text) }), 'InboxLine')),
 }), 'InboxView');
 
 export const INBOX_ANSWER = named(z.object({
@@ -19,6 +19,6 @@ export const INBOX_ANSWER = named(z.object({
 export type InboxAnswer = z.infer<typeof INBOX_ANSWER>;
 
 export const INBOX_ASK = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal(['auto', 'open', 'enable', 'press', 'show', 'acknowledge', 'off']) }),
+  z.strictObject({ kind: z.literal(['auto', 'open', 'enable', 'show', 'acknowledge', 'off']) }),
   z.strictObject({ kind: z.literal('reviewed'), state: text, answer: z.enum(['closed', 'declined']) }),
 ]);

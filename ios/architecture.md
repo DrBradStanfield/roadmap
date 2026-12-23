@@ -926,9 +926,21 @@ password, not the app. The connect screens now show how sync works (`Sync/SyncDi
 US-25 AC11i): the person's cloud above this iPhone and the website, silver data flowing both ways,
 no line to Dr Brad's server; still under Reduce Motion, capped at 30 frames a second.
 
-**US-82, built 2026-12-23: the Dropbox Inbox.** Two optional doors, so the bridge id stays. `inboxStart` hands the
+**US-82, always on since 2026-12-24: the Dropbox Inbox.** Two optional doors, so the bridge id stays. `inboxStart` hands the
 engine one port (the list file, hashing, sending a file, the account, the review's files); `inboxRunJson` runs a step and
 answers what to draw, every word included (`ios/engine/inbox.ts`, `inbox-device.ts`).
+- *One permission, `profile.inbox`.* The engine writes it as a normal edit: the pending phone copy, then the cloud. The app
+  keeps no copy; the engine sends `changed` after its own edit so the store holds it too. It answers `agreed` from the Upload labs consent, which the engine asks for only on a record never erased.
+- *When it runs.* `auto` runs when a cloud record opens and on each return to the foreground. The Settings switch sends `open`
+  and `off`, and shows `view.message` under it.
+- *The question.* When `view.ask` comes with the switch on, My health opens `consent` as a sheet, once per app open. It waits
+  while another tab or page shows, or a sheet, an alert, a cover, the tour, typing or a check is under way. After the switch in Settings it opens there, and
+  the switch stays off until the answer. Agree sends `enable`. Not now and a swipe send `off`. It is one case of
+  `MyDataView.Presented`, so nothing opens over it.
+- *Stop sharing* withdraws the Upload labs consent and turns the Inbox off. The app keeps `inbox.owesOff` in its settings (a
+  flag, no health data) until the view shows the switch off. While it is owed, `off` goes before any other command, and
+  nothing is listed or read. Agreeing to the question or to Upload labs again, and Delete all my data, clear it. Disconnect keeps it, so a no still
+  owed goes first when a cloud connects again.
 - The rules, the order of steps and the end of a read are health-core's, shared with the website. Swift decides nothing.
 - `clearOffFileData` deletes a list kept under an earlier erase, local or remote, and throws until it is gone, so the
   session tries again. An app without the port keeps no list and runs as before.
