@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { appleHealthCards } from '@roadmap/health-core/apple-health-view';
+import { vo2MaxBandsFor } from '@roadmap/health-core/vo2max-bands';
+import { AppleCards } from './AppleHealth';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryAdapter } from '@roadmap/health-core/memory-adapter';
@@ -172,4 +175,19 @@ it('US-81 AC8 waits for a nearby section even without IntersectionObserver', asy
 it('US-81 AC8 a failed read shows nothing', async () => {
   await open(file, { fails: true });
   expect(screen.queryByText('From Apple Health')).toBeNull();
+});
+
+it('US-81 AC8, US-56 AC8a puts the band first and keeps the trend without a match', () => {
+  const cards = (age: number) => appleHealthCards(file.days, vo2MaxBandsFor('female', age), new Date(at));
+  const view = render(<AppleCards cards={cards(40)} open={vi.fn()}/>);
+  const row = screen.getByRole('button', { name: /VO2 max.*2.*Above Average.*30\.0 mL\/kg\/min/ });
+  expect(row.querySelector('.md-row-value')?.textContent).toBe('Above Average');
+  expect(row.querySelectorAll('svg[aria-hidden="true"] rect')).toHaveLength(4);
+  expect(row.querySelector('svg circle')).toBeTruthy();
+  expect(row.querySelector('path')).toBeNull();
+  view.rerender(<AppleCards cards={cards(90)} open={vi.fn()}/>);
+  expect(row.querySelector('.md-row-value')?.textContent).toBe('30.0');
+  expect(row.querySelector('.md-row-unit')?.textContent).toBe('mL/kg/min');
+  expect(row.querySelector('.md-row-trend path')).toBeTruthy();
+  expect(row.querySelector('rect')).toBeNull();
 });

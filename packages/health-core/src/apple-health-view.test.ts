@@ -16,7 +16,7 @@ it('US-81 AC8 orders the iPhone cards, dates each separately and uses the newest
     ['fitness', 'Resting Heart Rate', '2026-03-31', '61 bpm', at],
     ['fitness', 'Steps', '2026-03-31', '0 steps', at],
   ]);
-  expect(cards[1].band).toBe('High');
+  expect(cards[1].position?.label).toBe('High');
   expect(cards[0].rows[1].text).toBe('1 hr in bed');
   expect(cards[3].rows.map(r => r.text)).toEqual(['0 steps', '12,346 steps']);
   expect(appleHealthCards({}, null, new Date(at))).toEqual([]);

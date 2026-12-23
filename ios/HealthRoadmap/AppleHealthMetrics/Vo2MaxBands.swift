@@ -20,6 +20,24 @@ extension Vo2MaxBands {
         return present.first { $0.below.map { shown < $0 } ?? true }
     }
 
+    struct Position {
+        let band: Vo2MaxBand
+        let index: Int
+        let fraction: Double
+        let count: Int
+    }
+
+    func position(_ value: Double) -> Position? {
+        guard let band = band(value), let index = bands.firstIndex(of: band) else { return nil }
+        let span = band.from == nil ? index + 1 : band.below == nil ? index - 1 : index
+        guard bands.indices.contains(span), let low = bands[span].from, let high = bands[span].below,
+              high > low else { return nil }
+        let width = high - low
+        let bottom = band.from ?? (low - width)
+        let fraction = min(1, max(0, (Self.shown(value) - bottom) / width))
+        return Position(band: band, index: index, fraction: fraction, count: bands.count)
+    }
+
     var title: String { "\(sex == "male" ? "men" : "women") aged \(fromAge) to \(toAge)" }
 
     func range(_ band: Vo2MaxBand) -> String {

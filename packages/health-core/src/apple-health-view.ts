@@ -3,7 +3,7 @@ import type { AppleHealthFile } from './apple-health-file';
 import { localDay } from './merge';
 import { recentTrend } from './recent-trend';
 import { stampInstant } from './record-time';
-import { vo2MaxBandOf, vo2MaxShown, vo2MaxText } from './vo2max-band-place';
+import { vo2MaxBandPosition, vo2MaxShown, vo2MaxText, type Vo2MaxBandPosition } from './vo2max-band-place';
 import type { Vo2MaxBandsRow } from './vo2max-bands';
 
 type Measure = typeof measures[number];
@@ -13,7 +13,7 @@ export type AppleHealthCard = Measure & {
   latest: Row;
   rows: Row[];
   updated: string;
-  band?: string;
+  position: Vo2MaxBandPosition | null;
   trend: number[];
 };
 
@@ -51,7 +51,7 @@ export function appleHealthCards(days: Days, bands: Vo2MaxBandsRow | null, now: 
     }
     const latest = rows[0];
     if (!latest) return [];
-    const band = measure.key === 'vo2Max' && bands ? vo2MaxBandOf(bands, latest.value)?.label : undefined;
-    return [{ ...measure, latest, rows, updated, band, trend: recentTrend(rows, now).map(r => r.value) }];
+    const position = measure.key === 'vo2Max' && bands ? vo2MaxBandPosition(bands, latest.value) : null;
+    return [{ ...measure, latest, rows, updated, position, trend: recentTrend(rows, now).map(r => r.value) }];
   });
 }

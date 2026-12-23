@@ -1,5 +1,7 @@
 export const sleepWords = { hour: 'hr', minute: 'min', inBed: 'in bed' } as const;
 
+export const bandStack = { current: 0.45, rest: 0.32 } as const;
+
 export const vo2MaxDisplay = {
   key: 'vo2Max', topic: 'fitness', title: 'VO2 max', tint: '#B35C00',
   unit: 'mL/kg/min', spokenUnit: 'millilitres per kilogram per minute', decimals: 1, grouped: false,

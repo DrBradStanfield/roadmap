@@ -3,8 +3,8 @@ import XCTest
 @testable import HealthRoadmap
 
 final class Vo2MaxBandTableTests: XCTestCase {
-    private let checkedCounts = (rows: 24, placements: 170)
-    static let tableSHA256 = "d3b9c15fc91841d2a8d5e65187503e17cc0794f9e3da3e1858e7b17fb8e727ea"
+    private let checkedCounts = (rows: 24, placements: 181)
+    static let tableSHA256 = "2856d47f3531fbc5224fde0d0e0afabeaa9ccaf11cb24a066c33312ea2ef6081"
 
     private struct Table: Decodable {
         let rows: [RowCase]
@@ -29,6 +29,8 @@ final class Vo2MaxBandTableTests: XCTestCase {
         let sex: String
         let age: Int
         let value: Double
+        let index: Int
+        let fraction: Double
         let shown: Double
         let text: String
         let band: Vo2MaxBand.Key?
@@ -70,6 +72,10 @@ final class Vo2MaxBandTableTests: XCTestCase {
             let row = try XCTUnwrap(bands["\(entry.sex) \(entry.age)"], "no row for \(name)")
             XCTAssertEqual(Vo2MaxBands.shown(entry.value), entry.shown, "shown: \(name)")
             XCTAssertEqual(LiveMetric.vo2Max.text(entry.value), entry.text, "text: \(name)")
+            let position = try XCTUnwrap(row.position(entry.value))
+            XCTAssertEqual(position.index, entry.index, name)
+            XCTAssertEqual(position.fraction, entry.fraction, accuracy: 1e-12, name)
+            XCTAssertEqual(position.band.band, entry.band, name)
             XCTAssertEqual(row.band(entry.value)?.band, entry.band, "band: \(name)")
         }
     }

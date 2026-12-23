@@ -40,8 +40,10 @@ struct ValueRow: View {
     }
 
     private func cardBody(_ value: String) -> some View {
-        CardShell(label: label, when: day.map { DayText.when(day: $0, now: .now, calendar: .autoupdatingCurrent) }, trend: trend, tint: tint) {
+        CardShell(label: label, when: day.map { DayText.when(day: $0, now: .now, calendar: .autoupdatingCurrent) }) {
             cardValue(value)
+        } picture: { size in
+            Sparkline(points: trend, tint: tint, size: size)
         }
     }
 
@@ -216,12 +218,11 @@ extension ValueRow {
     }
 }
 
-struct CardShell<Value: View>: View {
+struct CardShell<Value: View, Picture: View>: View {
     let label: String
     let when: String?
-    let trend: [Double]
-    let tint: Color
     @ViewBuilder let value: Value
+    @ViewBuilder let picture: (CGSize) -> Picture
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
@@ -239,7 +240,7 @@ struct CardShell<Value: View>: View {
                 value
                 Spacer(minLength: 12)
                 if !textSize.isAccessibilitySize {
-                    Sparkline(points: trend, tint: tint, size: CGSize(width: 110, height: 40))
+                    picture(CGSize(width: 110, height: 40)).accessibilityHidden(true)
                 }
             }
         }

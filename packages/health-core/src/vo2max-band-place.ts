@@ -21,6 +21,21 @@ export function vo2MaxBandOf(row: Pick<Vo2MaxBandsRow, 'bands'>, value: number):
   return row.bands.find((b) => b.below === null || shown < b.below) ?? null;
 }
 
+export type Vo2MaxBandPosition = { index: number; fraction: number; count: number; label: string };
+
+export function vo2MaxBandPosition(row: Pick<Vo2MaxBandsRow, 'bands'>, value: number): Vo2MaxBandPosition | null {
+  const { bands } = row;
+  const band = vo2MaxBandOf(row, value);
+  if (!band) return null;
+  const index = bands.indexOf(band);
+  const span = band.from === null ? bands[index + 1] : band.below === null ? bands[index - 1] : band;
+  if (span?.from == null || span.below === null || span.below <= span.from) return null;
+  const width = span.below - span.from;
+  const bottom = band.from ?? span.from - width;
+  const fraction = Math.min(1, Math.max(0, (vo2MaxShown(value) - bottom) / width));
+  return { index, fraction, count: bands.length, label: band.label };
+}
+
 export function vo2MaxBandsTitle(row: Pick<Vo2MaxBandsRow, 'sex' | 'fromAge' | 'toAge'>): string {
   return `${row.sex === 'male' ? 'men' : 'women'} aged ${row.fromAge} to ${row.toAge}`;
 }
