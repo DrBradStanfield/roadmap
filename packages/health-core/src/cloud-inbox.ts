@@ -37,7 +37,7 @@ export type InboxState =
   | { phase: 'idle'; book: Ledger }
   | ({ phase: 'checking'; file: File; failures: number } & Batch)
   | ({ phase: 'claiming' | 'sending'; claim: Claim; previous: Ledger } & Batch)
-  | ({ phase: 'notice'; name: string; file: File } & Batch)
+  | ({ phase: 'notice'; reason: 'unreadable' | 'changed'; name: string; file: File } & Batch)
   | { phase: 'waiting' | 'reviewing' | 'saving'; book: Ledger; review: Review }
   | { phase: 'keeping'; book: Ledger; review: Review; original?: false };
 
@@ -76,7 +76,10 @@ function failed(file: File, failures: number): Entry {
 
 function advance({ book, queue, sent }: Batch): InboxState {
   const pending = book.entries.find(e => e.status === 'unreadablePending' || e.status === 'changedPending');
-  if (pending) return { phase: 'notice', name: pending.file.name, file: pending.file, book, queue, sent };
+  if (pending) {
+    const reason = pending.status === 'changedPending' ? 'changed' : 'unreadable';
+    return { phase: 'notice', reason, name: pending.file.name, file: pending.file, book, queue, sent };
+  }
   const [file, ...rest] = queue;
   if (!file || sent >= 10) return ready(book);
   const prior = book.entries.find(e => e.file.contentHash === file.contentHash);
@@ -154,9 +157,8 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
 
   if (state.phase === 'checking' || state.phase === 'sending') {
     const { file, failures } = state.phase === 'checking' ? state : state.claim;
-    if (type === 'refused' || (state.phase === 'checking' && type === 'failed')) {
-      return ready(state.phase === 'checking' ? book : state.previous);
-    }
+    if (type === 'refused') return ready(state.phase === 'checking' ? book : state.previous);
+    if (state.phase === 'checking' && type === 'failed') return advance(state);
     if (type === 'failed' || type === 'unreadable') {
       const next: Entry = type === 'failed' ? failed(file, failures) : { status: 'unreadablePending', file };
       return advance({ ...state, book: put(book, next) });
