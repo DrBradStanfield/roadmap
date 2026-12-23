@@ -189,7 +189,7 @@ describe('US-32 AC41 — read_record hands an assistant what the record says, no
         contentHash: 'sha256-def', mimeType: 'application/pdf', extractedText: 'GONE-TEXT', addedAt: '2026-07-02T00:00:00Z', deleted: true,
       },
     );
-    Object.assign(file.profile, stamp, { reportEmailCaptured: true });
+    Object.assign(file.profile, stamp, { inbox: true, reportEmailCaptured: true });
     Object.assign(file.screenings, stamp);
     // US-09 AC23: an erase's list of the rows it removed.
     file.schemaVersion = 2;
@@ -221,6 +221,7 @@ describe('US-32 AC41 — read_record hands an assistant what the record says, no
     expect(parsed.profile).toMatchObject({ sex: 'male', birthYear: 1971, heightCm: 178, unitSystem: 'si' });
     // An app flag about email capture, not something the record says about the user.
     expect(parsed.profile).not.toHaveProperty('reportEmailCaptured');
+    expect(parsed.profile).not.toHaveProperty('inbox');
     expect(Object.keys(parsed.measurements[0]).sort()).toEqual(['correctsId', 'current', 'id', 'metricType', 'recordedAt', 'source', 'status', 'value']);
     expect(Object.keys(parsed.labValues[0]).sort())
       .toEqual(['correctsId', 'current', 'id', 'metricName', 'recordedAt', 'referenceHigh', 'referenceLow', 'source', 'status', 'unit', 'value']);
@@ -1116,6 +1117,7 @@ describe('US-32 — the dispatcher', () => {
       ['add_measurement', { metricType: 'ldl', value: 2.1, wat: true }],
       ['add_measurement', { metricType: 'ldl', value: 2.1, recordedAt: 'yesterday' }],
       ['correct_value', { id: 'm1' }],
+      ['update_profile', { inbox: true }],
       ['update_profile', { sex: 'other' }],
       ['update_profile', { sex: 'female', wat: true }],
       ['update_profile', { lpaUnit: 'mg/dL' }], // a display preference: out of reach (US-05 AC2)

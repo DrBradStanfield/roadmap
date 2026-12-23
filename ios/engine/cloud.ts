@@ -16,7 +16,7 @@ import { eraseResult, type CloudChatStep } from './erase-result';
 import { eraseFor, readErase } from './owed-erase';
 import type { CloudWord } from './cloud-words';
 import { checkArgs } from './contract';
-import { closeInbox, dropInboxBefore, inboxAccount } from './inbox-device';
+import { inboxChanged, closeInbox, dropInboxBefore, inboxAccount } from './inbox-device';
 
 declare const __native: CloudNatives;
 
@@ -103,6 +103,7 @@ function view(at: { id: number; session: RecordSession }): string {
 }
 
 function announce(at: Open): void {
+  inboxChanged();
   __native.notify('changed', view(at), at.id);
   keepPhoneCopy(at);
 }

@@ -926,9 +926,15 @@ password, not the app. The connect screens now show how sync works (`Sync/SyncDi
 US-25 AC11i): the person's cloud above this iPhone and the website, silver data flowing both ways,
 no line to Dr Brad's server; still under Reduce Motion, capped at 30 frames a second.
 
-**US-82, built 2026-12-23: the Dropbox Inbox.** Two optional doors, so the bridge id stays. `inboxStart` hands the
+**US-82, engine updated 2026-12-24, Swift integration pending.** Two optional doors, so the bridge id stays. `inboxStart` hands the
 engine one port (the list file, hashing, sending a file, the account, the review's files); `inboxRunJson` runs a step and
 answers what to draw, every word included (`ios/engine/inbox.ts`, `inbox-device.ts`).
+- The engine writes `profile.inbox` with the normal pending phone copy and cloud edit. Flush as for any edit.
+  Answer `agreed` with `{agreed: boolean}` from Upload labs. Run `auto` after sync. For `view.ask`, present
+  `consent` once when no sheet or keyboard is active. Agree sends `enable`, Not now and Stop sharing send `off`.
+  Switching on sends `open`. Render `picker` as plain text when present. Without an open Dropbox record `off`
+  clears only the device list. Revoke Upload labs locally, open the same record and complete `off` before
+  running `auto` or claiming the record setting changed. Surface any failure.
 - The rules, the order of steps and the end of a read are health-core's, shared with the website. Swift decides nothing.
 - `clearOffFileData` deletes a list kept under an earlier erase, local or remote, and throws until it is gone, so the
   session tries again. An app without the port keeps no list and runs as before.
