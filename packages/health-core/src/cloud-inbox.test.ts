@@ -18,9 +18,9 @@ const page = (files = [first], more = false) => ({ type: 'page', files, more } a
 type Phase = InboxState['phase'];
 type Kind = InboxEvent['type'];
 const off: InboxState = { phase: 'off' };
-const stored = { account: live.account, erase: '[0,null]', entries: [] };
+const stored = { kind: 'listed', account: live.account, erase: '[0,null]', entries: [] };
 const actions = {
-  enable: {}, restore: { stored }, open: {}, page: page(), press: {}, downloaded: bytes(1),
+  refused: {}, close: {}, enable: {}, restore: { stored }, open: {}, page: page(), press: {}, downloaded: bytes(1),
   uploading: {}, failed: {}, unreadable: {}, acknowledge: {}, claimed: {}, results: {},
   show: {}, decline: {}, save: {}, missing: {}, verified: bytes(1), landed: {}, off: {}, logout: {}, erase: {},
 } satisfies Record<Kind, object>;
@@ -30,7 +30,7 @@ function step(from: InboxState, type: Kind, current = live): InboxState {
 const list = (from: InboxState, files = [first], more = false) =>
   transition(from, { ...live, from, ...page(files, more) });
 function book(state: InboxState) {
-  if (!('book' in state)) throw Error(state.phase);
+  if (!('book' in state) || state.phase === 'initial') throw Error(state.phase);
   return state.book;
 }
 const restore = (stored: unknown) => transition(off, { ...live, from: off, type: 'restore', stored });
@@ -55,12 +55,12 @@ describe('US-82 AC1 to AC8', () => {
     initial: { page: 'idle', failed: 'initial' },
     idle: { open: 'listing', press: 'checking' },
     listing: { page: 'idle', failed: 'idle' },
-    checking: { downloaded: 'claiming', uploading: 'idle', failed: 'idle', unreadable: 'notice' },
-    claiming: { claimed: 'sending', failed: 'idle' },
-    sending: { results: 'waiting', failed: 'idle', unreadable: 'notice' },
+    checking: { refused: 'idle', downloaded: 'claiming', uploading: 'idle', failed: 'idle', unreadable: 'notice' },
+    claiming: { refused: 'idle', claimed: 'sending', failed: 'idle' },
+    sending: { refused: 'idle', results: 'waiting', failed: 'idle', unreadable: 'notice' },
     notice: { acknowledge: 'idle' },
     waiting: { open: 'listing', show: 'reviewing' },
-    reviewing: { decline: 'idle', save: 'saving' },
+    reviewing: { close: 'waiting', decline: 'idle', save: 'saving' },
     saving: { verified: 'keeping', missing: 'keeping', failed: 'waiting' },
     keeping: { landed: 'idle', failed: 'waiting' },
     stopped: {},
@@ -80,6 +80,7 @@ describe('US-82 AC1 to AC8', () => {
 });
 
 it('US-82 AC1 checks live consent at every step and discards all work', () => {
+  expect(step(off, 'enable', { ...live, account: '' })).toEqual(stopped);
   for (const current of [
     { ...live, account: 'two' },
     ...[{ eraseEpoch: 1 }, { erasedAt: now }].map(meta => ({
@@ -229,7 +230,7 @@ it('US-82 AC6 charges each interrupted send once and requires a fresh claim', ()
   }
   const end = restore(book(state));
   expect(end).toMatchObject({ phase: 'notice', name: first.name });
-  expect(book(end).entries).toEqual([{ status: 'unreadable', file: first }]);
+  expect(book(end).entries).toEqual([{ status: 'unreadablePending', file: first }]);
   const done = step(end, 'acknowledge');
   expect(list(step(restore(book(done)), 'open'))).toEqual(done);
 });
@@ -242,10 +243,11 @@ it('US-82 AC7 keeps reviewed values without a missing original until the save la
 });
 
 it('US-82 AC7 names a changed file once, drops the old review and checks the replacement', () => {
-  for (const change of [{ rev: 'b' }, { sha256: hash(2) }, { id: 'other' }]) {
+  for (const change of [{ sha256: hash(2) }, { rev: 'b', sha256: hash(2) }]) {
     const changed = transition(saving, { ...live, from: saving, type: 'verified', ...bytes(1), ...change });
     expect(changed).toMatchObject({ phase: 'notice', name: first.name });
-    expect(book(changed).entries).toEqual([{ status: 'done', file: first }]);
+    expect(book(changed).entries).toEqual([{ status: 'changedPending', file: first }]);
+    expect(restore(book(changed))).toEqual(changed);
     const done = step(changed, 'acknowledge');
     expect(done.phase).toBe('idle');
     expect(restore(book(done))).toEqual(done);
@@ -254,4 +256,95 @@ it('US-82 AC7 names a changed file once, drops the old review and checks the rep
       phase: 'checking', file: replacement, failures: 0, queue: [],
     });
   }
+});
+
+it('US-82 AC2 restores unlisted consent separately from a completed empty folder', () => {
+  const partial = list(initial, [first], true);
+  if (partial.phase !== 'initial') throw Error(partial.phase);
+  expect(partial.book).toEqual({ kind: 'unlisted', account: live.account, erase: stored.erase });
+  expect(restore(partial.book)).toEqual(initial);
+  expect(restore({ ...partial.book, entries: [] })).toEqual(stopped);
+  expect(restore({ ...partial.book, account: 'two' })).toEqual(stopped);
+  expect(restore({ ...partial.book, erase: '[1,null]' })).toEqual(stopped);
+  expect(restore(stored)).toEqual(list(initial, []));
+});
+
+it('US-82 AC2 one press covers the full backlog across opens and changed content qualifies immediately', () => {
+  const files = Array.from({ length: 11 }, (_, i) => file(i + 1));
+  const held = list(initial, files);
+  expect(book(held).entries.filter(e => e.status === 'backlog')).toHaveLength(11);
+  const changed = { ...first, rev: 'b', contentHash: hash(99) };
+  expect(list(step(held, 'open'), [changed])).toMatchObject({ phase: 'checking', file: changed });
+  let state = step(held, 'press');
+  for (let i = 1; i <= 10; i++) {
+    const pending = transition(state, { ...live, from: state, type: 'downloaded', ...bytes(i) });
+    state = step(step(pending, 'claimed'), 'results');
+  }
+  expect(state.phase).toBe('waiting');
+  expect(list(step(restore(book(state)), 'open'), files)).toMatchObject({ phase: 'checking', file: file(11) });
+});
+
+it('US-82 AC3 compares versions and copies independently within a listing and across opens', () => {
+  const sameVersion = { ...first, contentHash: hash(9) };
+  const copy = { ...first, id: 'copy', rev: 'b' };
+  expect(list(listing, [sameVersion])).toEqual(idle);
+  expect(book(list(initial, [first, sameVersion, copy])).entries).toEqual([{ status: 'backlog', file: first }]);
+});
+
+it('US-82 AC4 checks SHA-256 format and compares bytes across distinct Dropbox entries', () => {
+  for (const sha256 of ['a'.repeat(63), 'a'.repeat(65), 'g'.repeat(64), 'A'.repeat(64)]) {
+    expect(transition(checking, { ...live, from: checking, type: 'downloaded', ...bytes(1), sha256 }).phase).toBe('idle');
+  }
+  const from = list(step(waiting, 'open'), [file(2)]);
+  expect(transition(from, { ...live, from, type: 'downloaded', ...bytes(2), sha256: bytes(1).sha256 })).toEqual(waiting);
+});
+
+it.each(['restore', 'open', 'show', 'save'] as const)('US-82 AC5 checks every review on %s', type => {
+  const other = { status: 'waiting', file: file(2), sha256: bytes(2).sha256 };
+  const match = book(waiting).entries[0];
+  for (const entries of [[match, other], [other, match], [match]]) {
+    const stored = { ...book(waiting), entries };
+    const start = restore(stored);
+    const from = type === 'restore' ? off : type === 'save' ? step(start, 'show') : start;
+    const next = transition(from, { ...live, record: known, from, type, stored });
+    expect(book(next).entries).toContainEqual({ status: 'done', file: first });
+    if (type === 'open') expect(next.phase).toBe('listing');
+    else if (entries.length === 1) expect(next.phase).toBe('idle');
+    else {
+      const phase = entries[0] === match || type === 'restore' ? 'waiting' : type === 'show' ? 'reviewing' : 'saving';
+      expect(next).toMatchObject({ phase, review: other });
+    }
+  }
+});
+
+it('US-82 AC5 closing keeps the same review for later', () => {
+  expect(step(reviewing, 'close')).toEqual(waiting);
+});
+
+it.each(['checking', 'claiming', 'sending', 'download'] as const)('US-82 AC6 ends %s without charging a read', phase => {
+  const retry = list(step(step(sending, 'failed'), 'open'), [first, file(2)]);
+  const pending = step(retry, 'downloaded');
+  const from = phase === 'sending' ? step(pending, 'claimed') : phase === 'claiming' ? pending : retry;
+  const end = step(from, phase === 'download' ? 'failed' : 'refused');
+  expect(end).toEqual({ phase: 'idle', book: book(retry) });
+  expect(list(step(restore(book(end)), 'open'))).toMatchObject({ phase: 'checking', failures: 1 });
+});
+
+it('US-82 AC6 restores an unreadable notice until acknowledged', () => {
+  const resumed = restore(book(notice));
+  expect(resumed).toMatchObject({ phase: 'notice', name: first.name });
+  const done = step(resumed, 'acknowledge');
+  expect(book(done).entries).toEqual([{ status: 'done', file: first }]);
+  expect(restore(book(done))).toEqual(done);
+});
+
+it('US-82 AC7 accepts identical bytes at another revision only for the pinned id', () => {
+  const verified = { ...live, from: saving, type: 'verified', ...bytes(1), rev: 'b' } as const;
+  expect(transition(saving, verified)).toEqual(keeping);
+  expect(transition(saving, { ...verified, id: 'other' })).toBe(saving);
+});
+
+it('US-82 AC5 identifies the selected review by its hash after a round trip', () => {
+  const restored: InboxState = JSON.parse(JSON.stringify(reviewing));
+  expect(step(restored, 'save')).toEqual(saving);
 });

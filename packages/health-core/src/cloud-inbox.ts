@@ -9,18 +9,21 @@ const topLevel = text.check(z.refine(name => !name.includes('/') && !name.toLowe
 const file = z.strictObject({ id: text, rev: text, contentHash: hash, name: topLevel });
 const attempts = z.int().check(z.nonnegative(), z.lte(2));
 const entry = z.discriminatedUnion('status', [
-  z.strictObject({ status: z.enum(['backlog', 'done', 'unreadable']), file }),
+  z.strictObject({ status: z.enum(['backlog', 'done', 'unreadablePending', 'changedPending']), file }),
   z.strictObject({ status: z.literal('retry'), file, failures: attempts }),
   z.strictObject({ status: z.literal('claimed'), file, failures: attempts, sha256: hash }),
   z.strictObject({ status: z.literal('waiting'), file, sha256: hash }),
 ]);
-const ledger = z.strictObject({
-  account: text, erase: text, entries: z.array(entry),
+const consent = { account: text, erase: text };
+const unlisted = z.strictObject({ kind: z.literal('unlisted'), ...consent });
+const listed = z.strictObject({
+  kind: z.literal('listed'), ...consent, entries: z.array(entry),
 }).check(z.refine(({ entries }) => new Set(entries.map(e => e.file.contentHash)).size === entries.length));
+const ledger = z.discriminatedUnion('kind', [unlisted, listed]);
 
 type File = z.infer<typeof file>;
 type Entry = z.infer<typeof entry>;
-type Ledger = z.infer<typeof ledger>;
+type Ledger = z.infer<typeof listed>;
 type Review = Extract<Entry, { status: 'waiting' }>;
 type Claim = Extract<Entry, { status: 'claimed' }>;
 type Batch = { book: Ledger; queue: readonly File[]; sent: number };
@@ -29,13 +32,12 @@ type Live = { account: string; record: RoadmapFile };
 export type InboxState =
   | { phase: 'off' }
   | { phase: 'stopped' }
-  | { phase: 'initial'; account: string; erase: string; files: readonly File[] }
+  | { phase: 'initial'; book: z.infer<typeof unlisted>; files: readonly File[] }
   | { phase: 'listing'; book: Ledger; files: readonly File[] }
   | { phase: 'idle'; book: Ledger }
   | ({ phase: 'checking'; file: File; failures: number } & Batch)
-  | ({ phase: 'claiming'; claim: Claim; previous: Ledger } & Batch)
-  | ({ phase: 'sending'; claim: Claim } & Batch)
-  | ({ phase: 'notice'; name: string } & Batch)
+  | ({ phase: 'claiming' | 'sending'; claim: Claim; previous: Ledger } & Batch)
+  | ({ phase: 'notice'; name: string; file: File } & Batch)
   | { phase: 'waiting' | 'reviewing' | 'saving'; book: Ledger; review: Review }
   | { phase: 'keeping'; book: Ledger; review: Review; original?: false };
 
@@ -46,7 +48,7 @@ type Action =
   | { type: 'page'; files: readonly File[]; more: boolean }
   | { type: 'press' }
   | { type: 'downloaded' | 'verified'; id: string; rev: string; sha256: string }
-  | { type: 'uploading' | 'failed' | 'unreadable' | 'acknowledge' }
+  | { type: 'refused' | 'close' | 'uploading' | 'failed' | 'unreadable' | 'acknowledge' }
   | { type: 'claimed' | 'results' | 'show' | 'decline' | 'save' | 'missing' | 'landed' };
 
 export type InboxEvent = { type: 'off' } | { type: 'logout' } | { type: 'erase' } | (Action & Live & { from: InboxState });
@@ -56,16 +58,25 @@ function put(book: Ledger, next: Entry): Ledger {
   return { ...book, entries: [...entries, next] };
 }
 
+function reconcile(book: Ledger, record: RoadmapFile): Ledger {
+  const index = knownIndex(record);
+  const entries = book.entries.map((e): Entry =>
+    e.status === 'waiting' && knownAs(index, e.sha256) ? { status: 'done', file: e.file } : e);
+  return { ...book, entries };
+}
+
 function ready(book: Ledger): InboxState {
   const review = book.entries.find((e): e is Review => e.status === 'waiting');
   return review ? { phase: 'waiting', book, review } : { phase: 'idle', book };
 }
 
 function failed(file: File, failures: number): Entry {
-  return failures >= 2 ? { status: 'unreadable', file } : { status: 'retry', file, failures: failures + 1 };
+  return failures >= 2 ? { status: 'unreadablePending', file } : { status: 'retry', file, failures: failures + 1 };
 }
 
 function advance({ book, queue, sent }: Batch): InboxState {
+  const pending = book.entries.find(e => e.status === 'unreadablePending' || e.status === 'changedPending');
+  if (pending) return { phase: 'notice', name: pending.file.name, file: pending.file, book, queue, sent };
   const [file, ...rest] = queue;
   if (!file || sent >= 10) return ready(book);
   const prior = book.entries.find(e => e.file.contentHash === file.contentHash);
@@ -100,25 +111,20 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
   const erase = eraseIdentityOf(record);
   if (!account) return stopped;
   if (state.phase !== 'off') {
-    const consent = state.phase === 'initial' ? state : state.book;
+    const consent = state.book;
     if (account !== consent.account || erase !== consent.erase) return stopped;
   }
   if (event.from !== state) return state;
 
   if (state.phase === 'off') {
-    if (type === 'enable') return { phase: 'initial', account, erase, files: [] };
+    if (type === 'enable') return { phase: 'initial', book: { kind: 'unlisted', account, erase }, files: [] };
     if (type !== 'restore') return state;
     const parsed = ledger.safeParse(event.stored);
     if (!parsed.success || parsed.data.account !== account || parsed.data.erase !== erase) return stopped;
-    let name: string | undefined;
-    const entries = parsed.data.entries.map(e => {
-      if (e.status !== 'claimed') return e;
-      const next = failed(e.file, e.failures);
-      if (next.status === 'unreadable') name = e.file.name;
-      return next;
-    });
-    const book = { ...parsed.data, entries };
-    return name ? { phase: 'notice', name, book, queue: [], sent: 0 } : ready(book);
+    const book = parsed.data;
+    if (book.kind === 'unlisted') return { phase: 'initial', book, files: [] };
+    const entries = book.entries.map(e => e.status === 'claimed' ? failed(e.file, e.failures) : e);
+    return advance({ book: reconcile({ ...book, entries }, record), queue: [], sent: 0 });
   }
 
   if (state.phase === 'initial' || state.phase === 'listing') {
@@ -127,7 +133,7 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
     const files = [...state.files, ...event.files];
     if (event.more) return { ...state, files };
     if (state.phase === 'initial') {
-      const book = { account, erase, entries: [] };
+      const book: Ledger = { kind: 'listed', account, erase, entries: [] };
       const entries = candidates(files, book).map((file): Entry => ({ status: 'backlog', file }));
       return ready({ ...book, entries });
     }
@@ -136,7 +142,7 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
 
   const { book } = state;
   if ((state.phase === 'idle' || state.phase === 'waiting') && type === 'open') {
-    return { phase: 'listing', book, files: [] };
+    return { phase: 'listing', book: reconcile(book, record), files: [] };
   }
   if (state.phase === 'idle') {
     if (type !== 'press') return state;
@@ -148,12 +154,12 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
 
   if (state.phase === 'checking' || state.phase === 'sending') {
     const { file, failures } = state.phase === 'checking' ? state : state.claim;
+    if (type === 'refused' || (state.phase === 'checking' && type === 'failed')) {
+      return ready(state.phase === 'checking' ? book : state.previous);
+    }
     if (type === 'failed' || type === 'unreadable') {
-      const next = type === 'failed' ? failed(file, failures) : { status: 'unreadable', file } as const;
-      const updated = put(book, next);
-      return next.status === 'unreadable'
-        ? { phase: 'notice', name: file.name, queue: state.queue, sent: state.sent, book: updated }
-        : advance({ ...state, book: updated });
+      const next: Entry = type === 'failed' ? failed(file, failures) : { status: 'unreadablePending', file };
+      return advance({ ...state, book: put(book, next) });
     }
     if (state.phase === 'checking') {
       if (type === 'uploading') return advance(state);
@@ -173,22 +179,29 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
   }
 
   if (state.phase === 'claiming') {
-    if (type === 'failed') return ready(state.previous);
+    if (type === 'failed' || type === 'refused') return ready(state.previous);
     if (type !== 'claimed') return state;
     if (knownAs(knownIndex(record), state.claim.sha256)) {
       return advance({ ...state, book: put(book, { status: 'done', file: state.claim.file }) });
     }
-    return { phase: 'sending', book, claim: state.claim, queue: state.queue, sent: state.sent + 1 };
+    return { ...state, phase: 'sending', sent: state.sent + 1 };
   }
-  if (state.phase === 'notice' && type === 'acknowledge') return advance(state);
-  if (state.phase === 'waiting' && type === 'show') return { ...state, phase: 'reviewing' };
-  if (state.phase === 'reviewing' && type === 'save') return { ...state, phase: 'saving' };
+  if (state.phase === 'notice' && type === 'acknowledge') {
+    return advance({ ...state, book: put(book, { status: 'done', file: state.file }) });
+  }
+  if (state.phase === 'reviewing' && type === 'close') return { ...state, phase: 'waiting' };
+  if ((state.phase === 'waiting' && type === 'show') || (state.phase === 'reviewing' && type === 'save')) {
+    const next = ready(reconcile(book, record));
+    if (next.phase !== 'waiting' || next.review.sha256 !== state.review.sha256) return next;
+    return { ...next, phase: type === 'show' ? 'reviewing' : 'saving' };
+  }
   if (state.phase === 'saving') {
     if (type === 'missing') return { ...state, phase: 'keeping', original: false };
     if (type === 'verified') {
       const { file, sha256 } = state.review;
-      if (matches(file, event) && event.sha256 === sha256) return { ...state, phase: 'keeping' };
-      return { phase: 'notice', name: file.name, book: put(book, { status: 'done', file }), queue: [], sent: 0 };
+      if (event.id !== file.id) return state;
+      if (event.sha256 === sha256) return { ...state, phase: 'keeping' };
+      return advance({ book: put(book, { status: 'changedPending', file }), queue: [], sent: 0 });
     }
   }
   if ((state.phase === 'keeping' && type === 'landed') || (state.phase === 'reviewing' && type === 'decline')) {
