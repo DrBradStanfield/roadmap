@@ -1,0 +1,17 @@
+import { expect, it } from 'vitest';
+import { initialUpload, transition } from './upload-flow';
+import { NO_CHOICES } from './upload-choices';
+import { result, now, bytes } from './cloud-inbox.test-helpers';
+
+it.each(['choosing','consent','open'])('US-82 AC7 opens read files from %s only when free', phase => {
+  const start = initialUpload('web');
+  const state = phase === 'choosing' ? start : transition(start, { type: 'picked', needsConsent: phase === 'consent',
+    now, files: [{ id: 'a', name: 'a.pdf', bytes: 1, kind: 'file' }] }).state;
+  const files = [{ id: 'b', name: 'b.pdf', bytes: 1, hash: bytes(1).sha256, pages: null,
+    status: { s: 'read' as const, extraction: result.extraction, choices: NO_CHOICES } }];
+  const inbox = { account: 'one', erase: '[0,null]' };
+  expect(transition(state, { type: 'alreadyRead', files, now, ...inbox })).toEqual({
+    state: phase === 'choosing' ? { ...start, phase: 'open', run: 1, inbox, files, started: now, firstRead: now } : state,
+    effects: [],
+  });
+});

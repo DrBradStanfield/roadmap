@@ -15,7 +15,7 @@ import type { HealthUploadAPI } from '../upload-entry';
 export type Original = () => Promise<Blob>;
 export type UploadEngine = Pick<HealthUploadAPI, 'uploadSave' | 'uploadReview'>;
 export type WebUploadIO = Omit<UploadSaveIO<Original>, 'write' | 'stopped'>;
-// Read the erase at the press on Save, never after an await.
+// Inbox pins consent at review. Hand uploads pin the erase at Save.
 export type WebSaving = Extract<UploadState, { phase: 'saving' }> & { erase: string };
 
 export const SAVE_FAILED = 'Failed to save. Please try again.';
@@ -41,13 +41,14 @@ export async function saveUploadThrough(
 ): Promise<UploadSaveAnswer> {
   // An erase can land while originals upload. Check before every write, including retries, and at commit.
   const { erase } = s;
-  if (session.refuses(erase)) return ERASED;
+  const stopped = () => session.refuses(erase, s.inbox?.account);
+  if (stopped()) return ERASED;
   const retrying = new Map<string, Blob>();
   const busy = new Set<string>();
   const out = await engine.uploadSave(s, session.file, now, cloudConnected, {
     ...io,
     makesFolders: writeMakesFolders(cloud.backend),
-    stopped: () => session.refuses(erase),
+    stopped,
     // Rethrow failed reads and writes so the engine counts the original as unstored and keeps only its hash.
     write: async (ref, original) => {
       let bytes: Blob;
@@ -58,12 +59,12 @@ export async function saveUploadThrough(
         throw error;
       }
       // An erase during a ZIP member's inflate must send nothing.
-      if (session.refuses(erase)) throw new Error('erase moved');
+      if (stopped()) throw new Error('erase moved');
       try {
         await cloud.write(ref, bytes);
       } catch (error) {
         // A busy refusal may still succeed on retry. Report it as unstored only if it never lands.
-        if (session.refuses(erase)) throw error;
+        if (stopped()) throw error;
         if (busyWait(error) === null) reportUnstored(error, cloud.backend);
         else {
           retrying.set(ref, bytes);
@@ -75,14 +76,14 @@ export async function saveUploadThrough(
     },
     settled: (ref) => { retrying.delete(ref); },
     onWriteError: (error) => {
-      if (busyWait(error) !== null && !session.refuses(erase)) reportUnstored(error, cloud.backend);
+      if (busyWait(error) !== null && !stopped()) reportUnstored(error, cloud.backend);
     },
   }, person);
   if (!out.ok) return out;
   const before = new Set(session.file.measurements.map((m) => m.id));
   let landed: ReturnType<typeof out.commit> | null = null;
   // Commit to the current record to keep edits made while the originals uploaded.
-  if (!session.edit((file) => (landed = out.commit(file)).file, erase) || !landed) return ERASED;
+  if (!session.edit((file) => (landed = out.commit(file)).file, erase, s.inbox?.account) || !landed) return ERASED;
   const { outcome } = landed as ReturnType<typeof out.commit>;
   const added = session.file.measurements.filter((m) => !before.has(m.id) && m.status === 'active' && !m.correctsId) as unknown as ApiMeasurement[];
   return { ok: true, outcome, added };

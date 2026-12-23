@@ -159,13 +159,13 @@ export class RecordSession {
   /** Every write must capture the displayed erase when requested, including when arming a timer.
    * From erase confirmation onward, stale edits could restore pre-erase data. Callers must
    * return their error result on refusal without throwing (US-16 AC2a). */
-  refuses(erase: string): boolean {
-    return this.mode.mode === 'erasing' || erase !== this.eraseIdentity;
+  refuses(erase: string, account?: string): boolean {
+    return this.mode.mode === 'erasing' || erase !== this.eraseIdentity || (account !== undefined && account !== this.host.account?.());
   }
 
   /** Mutate in place or return a replacement. Refusal leaves the file untouched. */
-  edit(change: (file: RoadmapFile) => RoadmapFile | void, erase: string): boolean {
-    if (this.refuses(erase)) return false;
+  edit(change: (file: RoadmapFile) => RoadmapFile | void, erase: string, account?: string): boolean {
+    if (this.refuses(erase, account)) return false;
     const next = change(this.current);
     if (next) this.current = next;
     else this.version++;

@@ -407,7 +407,7 @@ A signature means "the key holder approved this bundle", nothing more.
   refusal, and reads the streaming lab route's last line itself (`streamEnded {run, id, line, now}`), so
   the app never decides read or failed. Steps are strictly serial: one at a time, each given the state
   the last returned. The view costs about 100-200 ms for 200 reports on a phone: at most one call per
-  frame, coalesced, off the main thread. Save is `uploadSaveJson` (shared upload, 2026-11-15): one
+  frame, coalesced, off the main thread. An Inbox save checks the account and erase identity from review before writing originals and at commit (US-82). Save is `uploadSaveJson` (shared upload, 2026-11-15): one
   Promise door, health-core `uploadSave`, writes the values and the document and lab archive rows in one
   step, the archive row listing the rows its values wrote. Swift never touches the cloud: the engine
   writes each original the plan stores, once, asking Swift for its bytes by file id through a callback

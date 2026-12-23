@@ -37,9 +37,11 @@ async function save(
   const state = readState(stateJson);
   let mimeTypes: Record<string, string>;
   try { mimeTypes = ORIGINALS.parse(JSON.parse(originalsJson)); } catch { return refusal('invalid-originals'); }
+  const inbox = 'inbox' in state ? state.inbox : undefined;
+  if (inbox) erase = inbox.erase;
   if (erase && (!at || open !== at)) return refusal('not-open');
   const cap = UPLOAD_LIMITS[state.platform].fileBytes;
-  const gone = () => (open !== at ? refusal('not-open') : at!.session.refuses(erase) ? refusal('erased') : null);
+  const gone = () => (open !== at ? refusal('not-open') : at!.session.refuses(erase, inbox?.account) ? refusal('erased') : null);
   const io: UploadSaveIO<ArrayBuffer> = {
     holds: (fileId) => Object.hasOwn(mimeTypes, fileId),
     // Only store a nonempty ArrayBuffer within the per-file cap.

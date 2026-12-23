@@ -185,7 +185,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
         const { onComplete: complete, person: shown } = props.current;
         const counts = reviewCounts.current;
         const failed = { type: 'saveFailed' as const, run, attempt, message: SAVE_FAILED };
-        // Require the erase shown at the Save press. Never write under a later erase.
+        // The flow pins the erase at Inbox review or at Save for a hand upload.
         void (s.erase === undefined ? Promise.resolve(failed) : sharedSave(uploadBundle(), { ...s, erase: s.erase }, held.current, shown, complete))
           .then((event) => {
             if (event.type === 'saved') endReview.current(counts);

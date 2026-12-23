@@ -132,3 +132,15 @@ describe('the iPhone Save checks for an erase before each original it writes, as
     expect(cloud.commits).toEqual([]);
   });
 });
+
+it('US-82 AC7 checks the account and erase from Inbox review before saving', async () => {
+  const a = session('a');
+  cloud.open = a.at;
+  const inbox = { account: 'a', erase: '[0,null]' };
+  const refuses = vi.fn(() => true);
+  a.at.session.refuses = refuses;
+  const state = JSON.stringify({ ...JSON.parse(STATE), inbox, erase: inbox.erase });
+  const answer = await uploadSaveRun(state, '', '[1,null]', NOW, 'phone', '{}', () => null);
+  expect(JSON.parse(answer)).toMatchObject({ ok: false, reason: 'erased' });
+  expect(refuses).toHaveBeenCalledWith(inbox.erase, inbox.account);
+});

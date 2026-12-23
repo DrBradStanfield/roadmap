@@ -1,20 +1,10 @@
-import { fileNameLine, MAX_FILE_NAME_LENGTH, zipMemberName, type UnifiedExtractionResult } from './lab-extraction';
+import { fileNameLine, MAX_FILE_NAME_LENGTH, zipMemberName } from './lab-extraction';
 import type { FailDetail, UploadFailure } from './upload-failure';
-import type { NotSavedReason } from './import-review';
-import type { MeasurementRefusal } from './record-edits-bulk';
-import type { MetricTypeValue } from './validation';
-import { choose, NO_CHOICES, untick, type ChoiceChange, type FileChoices } from './upload-choices';
-import type { Known } from './upload-known';
-import type { ReviewedValue } from './upload-review';
-import { fileVerdict, requestFlags, UPLOAD_LIMITS, zipMemberVerdict, type RequestFlags, type UploadPlatform, type UploadReader } from './upload-rules';
+import { choose, NO_CHOICES, untick } from './upload-choices';
+import { fileVerdict, requestFlags, UPLOAD_LIMITS, zipMemberVerdict, type UploadPlatform, type UploadReader } from './upload-rules';
 import { LEFT_OUT_TEXT } from './upload-text';
-
-// unreadable means no pages. bytesUnreadable means the device could not read the bytes to hash them.
-// keyRateLimit is the key's per-minute limit. It never stops the run.
-export type FailReason = 'unreadable' | 'bytesUnreadable' | 'zipUnreadable' | 'zipEmpty' | 'timeout' | 'busy' | 'inboxLimit' | 'dailyLimit' | 'declined' | 'tooLong' | 'server' | 'network'
-  | 'keyRefused' | 'noCredit' | 'keyRateLimit' | 'noKey'
-  // On iPhone, cannotAttest means the phone cannot prove the app at all. attestFailed means proof failed this time.
-  | 'appRefused' | 'tooLarge' | 'cannotAttest' | 'attestFailed';
+import type { FailReason, FileStage, FileStatus, Open, Pick, PickedFile, RunRefusal, UploadEffect, UploadEvent, UploadFile, UploadState, UploadStep } from './upload-flow-types';
+export type * from './upload-flow-types';
 
 export const RETRYABLE: Record<FailReason, boolean> = {
   unreadable: false, bytesUnreadable: true, zipUnreadable: false, zipEmpty: false, timeout: true, busy: true, inboxLimit: false, dailyLimit: false, declined: false, tooLong: false, server: true, network: true,
@@ -26,99 +16,9 @@ const SEND_FAILURE: Record<UploadFailure, FailReason> = {
   key_refused: 'keyRefused', no_credit: 'noCredit', key_rate_limit: 'keyRateLimit',
   app_refused: 'appRefused', too_large: 'tooLarge', cannot_attest: 'cannotAttest', attest_failed: 'attestFailed',
 };
-// A whole run refused before any send.
-export type RunRefusal = Extract<FailReason, 'dailyLimit' | 'noKey' | 'server'>;
-
-export type FileStatus =
-  | { s: 'unlisted' }                                      // a picked ZIP waiting for a list slot
-  | { s: 'listing' }
-  | { s: 'waiting' }                                       // Waiting for a hash slot.
-  | { s: 'hashing' }
-  | { s: 'hashed' }                                        // New file waiting for a convert slot.
-  | { s: 'known'; as: Known['as'] | 'legacy'; archiveOnly: boolean } // legacy means matched after the read.
-  | { s: 'refused'; verdict: 'tooLarge' | 'unsupported' | 'tooMany'; more?: number } // more counts unnamed ZIP members.
-  | { s: 'converting' }
-  | { s: 'ready'; attempt: number }                        // Pages held for a send slot.
-  | { s: 'sending'; attempt: number }
-  | { s: 'read'; extraction: UnifiedExtractionResult; choices: FileChoices }
-  | { s: 'failed'; reason: FailReason; attempt: number; detail?: FailDetail } // attempt counts sends tried.
-  | { s: 'stopped' };
-export type FileStage = FileStatus['s'];
-
-// zip is the ZIP's name for a member. The platform holds the pages by file id.
-// original: false means a photo or scan. Never store, count or archive it as an original.
-export interface UploadFile {
-  id: string; name: string; zip?: string; bytes: number; hash: string | null; original?: false;
-  pages: { count: number; truncated: boolean } | null; status: FileStatus;
-}
 // The dedup key of a document with no original.
 export const uploadFileName = (f: { name: string; zip?: string }): string =>
   (f.zip !== undefined ? zipMemberName(f.zip, f.name) : fileNameLine(f.name).slice(0, MAX_FILE_NAME_LENGTH));
-// unstored counts originals missing from the cloud. Skips count reviewed rows another writer took.
-// refused includes review and commit refusals. refusedCodes covers only the commit.
-export interface SaveOutcome {
-  values: number; documents: number; archived: number; unstored?: number; skippedValues?: number; skippedLabValues?: number; screenings?: number;
-  refused?: Array<{ label: string; reason: NotSavedReason } | { line: string }>;
-  refusedCodes?: RefusedCode[];
-}
-// Never include the value or an unknown metric's free text in usage events.
-export type RefusedCode =
-  | { kind: 'measurement'; reason: MeasurementRefusal['reason']; metricType?: MetricTypeValue }
-  | { kind: 'lab'; key: string; reason: 'unit' | 'value'; unit?: string };
-
-// started and firstRead are ISO times.
-// The web sets reader once at upload start to word a failed read.
-interface Pick { platform: UploadPlatform; reader?: UploadReader; run: number; files: UploadFile[]; started: string; firstRead: string | null }
-export type UploadState =
-  | { phase: 'choosing'; platform: UploadPlatform; reader?: UploadReader; run: number } // Last run number.
-  | (Pick & { phase: 'consent' })
-  | (Pick & { phase: 'open' })                                      // Reading and review at once.
-  // reviewed is what the page would write when Save was pressed.
-  // The web saves under the erase stamp shown at that press. The phone uses its session's stamp.
-  | (Pick & { phase: 'saving'; attempt: number; reviewed?: ReviewedValue[]; erase?: string })
-  | (Pick & { phase: 'saveFailed'; attempt: number; message: string })
-  | (Pick & { phase: 'done'; outcome: SaveOutcome })
-  | (Pick & { phase: 'failed'; refused: RunRefusal | null });      // null means only unreadable or empty ZIPs.
-type Open = Extract<UploadState, { phase: 'open' }>;
-
-export interface PickedFile { id: string; name: string; bytes: number; kind: 'file' | 'zip'; original?: false }
-// name is the member's path inside the ZIP.
-export interface ZipMember { id: string; name: string; bytes: number }
-
-export type UploadEvent =
-  | { type: 'picked'; files: PickedFile[]; needsConsent: boolean; now: string }
-  | { type: 'consented' }
-  | { type: 'listed'; run: number; zip: string; members: ZipMember[] }
-  | { type: 'zipFailed'; run: number; zip: string }
-  | { type: 'hashed'; run: number; id: string; hash: string; known: Known | null }
-  | { type: 'hashFailed'; run: number; id: string }
-  | { type: 'converted'; run: number; id: string; pages: number; truncated: boolean }
-  | { type: 'convertFailed'; run: number; id: string; reason: 'unreadable' | 'timeout' }
-  | { type: 'answered'; run: number; id: string; extraction: UnifiedExtractionResult; legacy: boolean; now: string } // legacy means legacyMatch said known.
-  | { type: 'sendFailed'; run: number; id: string; failure: UploadFailure; detail?: FailDetail }
-  | { type: 'runRefused'; run: number; reason: RunRefusal } // Before any send.
-  | { type: 'retry'; id: string | 'all' }
-  | { type: 'stop' }
-  | { type: 'chose'; id: string; change: ChoiceChange; now: string }
-  | { type: 'replacesLost'; lost: Array<{ id: string; ref: string }> }
-  | { type: 'saveStarted'; reviewed?: ReviewedValue[]; erase?: string }
-  | { type: 'saved'; run: number; attempt: number; outcome: SaveOutcome }
-  | { type: 'saveFailed'; run: number; attempt: number; message: string }
-  | { type: 'close' }    // leaves only when nothing read would be lost
-  | { type: 'discard' }; // leaves, dropping what was read
-
-// Answer with the effect's run. For forget, drop the held bytes and pages.
-export type UploadEffect =
-  | { type: 'list'; run: number; id: string }
-  | { type: 'hash'; run: number; id: string }
-  | { type: 'convert'; run: number; id: string }
-  | { type: 'send'; run: number; id: string; attempt: number; flags: RequestFlags }
-  | { type: 'abort'; run: number; ids: string[] }
-  | { type: 'forget'; run: number; ids: string[] }
-  | { type: 'save'; run: number; attempt: number };
-
-export interface UploadStep { state: UploadState; effects: UploadEffect[] }
-
 export function initialUpload(platform: UploadPlatform, reader?: UploadReader): UploadState {
   return { phase: 'choosing', platform, ...readerOf({ reader }), run: 0 };
 }
@@ -141,7 +41,7 @@ const idsIn = (files: UploadFile[], stages: readonly FileStage[]) => files.filte
 const forget = (run: number, ids: string[]): UploadEffect[] => (ids.length ? [{ type: 'forget', run, ids }] : []);
 const abort = (run: number, ids: string[]): UploadEffect[] => (ids.length ? [{ type: 'abort', run, ids }] : []);
 const readerOf = ({ reader }: { reader?: UploadReader }) => (reader ? { reader } : {});
-const pickOf = ({ platform, reader, run, files, started, firstRead }: Pick): Pick => ({ platform, ...readerOf({ reader }), run, files, started, firstRead });
+const pickOf = ({ inbox, platform, reader, run, files, started, firstRead }: Pick): Pick => ({ ...(inbox && { inbox }), platform, ...readerOf({ reader }), run, files, started, firstRead });
 const failed = (f: UploadFile, reason: FailReason, attempt = 0, detail?: FailDetail): UploadFile =>
   ({ ...f, status: { s: 'failed', reason, attempt, ...(detail ? { detail } : {}) } });
 const dailyLimited = (f: UploadFile) => f.status.s === 'failed' && f.status.reason === 'dailyLimit';
@@ -295,6 +195,7 @@ function leave(s: Exclude<UploadState, { phase: 'choosing' }>): UploadStep {
 }
 
 function save(s: Pick, attempt: number, { reviewed, erase }: Extract<UploadEvent, { type: 'saveStarted' }>): UploadStep {
+  erase = s.inbox?.erase ?? erase;
   return { state: { ...pickOf(s), phase: 'saving', attempt, ...(reviewed ? { reviewed } : {}), ...(erase !== undefined ? { erase } : {}) }, effects: [{ type: 'save', run: s.run, attempt }] };
 }
 
@@ -303,6 +204,9 @@ const retries = (f: UploadFile, id: string) => f.status.s === 'failed' && RETRYA
 export function transition(s: UploadState, e: UploadEvent): UploadStep {
   if ('run' in e && e.run !== s.run) return same(s);
   switch (e.type) {
+    case 'alreadyRead':
+      if (s.phase !== 'choosing' || !e.files.length || e.files.some(f => f.status.s !== 'read')) return same(s);
+      return same({ ...s, phase: 'open', inbox: { account: e.account, erase: e.erase }, files: e.files, run: s.run + 1, started: e.now, firstRead: e.now });
     case 'picked': {
       if (s.phase !== 'choosing' || !e.files.length) return same(s);
       const run = s.run + 1;
