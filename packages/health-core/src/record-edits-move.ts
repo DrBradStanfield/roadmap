@@ -7,73 +7,55 @@ import { newId, reject, resolveRecordedAt, sameLabQuantity, sameValue, slotOfRow
 import { createMeasurement, type FileLabValue, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 import type { MeasurementSource } from './validation';
 
-// ---------------------------------------------------------------------------
-// A blood test moved to the day it was drawn (US-04 AC5)
-// ---------------------------------------------------------------------------
-
 type ClinicalRow = FileMeasurement | FileLabValue;
 
-/** A moving row and the active row already on the new day in its slot. */
 export interface MoveClash { moving: ClinicalRow; held: ClinicalRow }
 
-/** One answer per clash, keyed by the held row's id. */
+/** Answer every clash and only clashes, keyed by the held row’s id. */
 export type MoveKeep = Record<string, 'moving' | 'held'>;
 
-/** What a move would do, for the page to show before anything is written. */
 export interface MovePlan {
   /** `YYYY-MM-DD`. */
   to: string;
-  /** Every active blood test row on `from`: core metrics (PSA too) and lab values. Never a vital. */
+  /** All active blood tests on `from`, including PSA. Never a vital. */
   rows: ClinicalRow[];
-  /** A different value already on `to`: the person answers each one. */
   clashes: MoveClash[];
-  /** The same quantity already on `to`: asked nothing; the moving row flips and the held one stays. */
+  /** The held result stays. The moving row becomes `entered-in-error` without prompting. */
   matches: MoveClash[];
-  /** An uploaded document is dated `from`. It keeps its own date. */
+  /** A live document dated `from` keeps its own date. */
   documentDated: boolean;
 }
 
 export interface MoveBloodTestRequest extends EditContext {
   from: string;
   to: string;
-  /** The ids of the plan's `rows`, as the page showed them. */
+  /** Ids of `plan.rows` shown to the user; mismatch aborts the move. */
   expectedIds: string[];
   keep: MoveKeep;
   source?: MeasurementSource;
 }
 
-/** A refused move: a write's refusal, or one of the move's own. Kept apart
- *  from `EditRejectionReason`, the agents' refusal words, since no agent moves
- *  a test. `existing` is one of the two rows on `duplicate-slot`. */
+/** `existing` holds one of the two colliding rows on `duplicate-slot`. */
 export type MoveRejection = Omit<EditRejection, 'reason'> & { reason: EditRejectionReason | 'same-day' | 'empty-day' | 'duplicate-slot' };
 
 export type MoveResult = { ok: true; file: RoadmapFile; rows: ClinicalRow[] } | MoveRejection;
 
-/** A clinical row with the comparator this build reads in it (`effectiveComparator`). */
 const effective = <R extends ClinicalRow>(file: RoadmapFile, row: R): R =>
   withEffectiveComparator<ClinicalRow>('metricType' in row ? file.measurements : file.labValues, row) as R;
-/** Every blood test is a lab row (US-66 AC1); a measurement is a vital. */
 const isBloodTestRow = (row: ClinicalRow) => !('metricType' in row);
 const metricOf = (row: ClinicalRow) => ('metricType' in row ? row.metricType : row.metricName);
 
-/** Every active row on `day` that `pick` takes, measurements then lab values. */
 function activeOn(file: RoadmapFile, day: string, pick: (row: ClinicalRow) => boolean = () => true): ClinicalRow[] {
   const lists: ClinicalRow[][] = [file.measurements, file.labValues];
   return lists.flatMap((list) => list.filter((row) => isActive(row) && dayOf(row.recordedAt ?? '') === day && pick(row)));
 }
 
-/**
- * Plan a move of the blood test on `from` to `to`. The day is checked as any
- * write's is (rule 9). A day holding two active values for one test that
- * moves, on either side, is refused: the person corrects one first, so a
- * move never carries a broken slot onto another day.
- */
 export function planBloodTestMove(file: RoadmapFile, from: string, to: string, ctx: EditContext): MovePlan | MoveRejection {
   const day = resolveRecordedAt(to, ctx);
   if (typeof day !== 'string') return day;
   if (day === from) return reject('same-day', `The test is already on ${from}`);
   const fromSlots = new Map<string, ClinicalRow>();
-  // Each row as this build reads it (US-12 AC20): an older build's stray comparator is not moved on.
+  // Drop any stray comparator from older builds before moving.
   for (const row of activeOn(file, from, isBloodTestRow).map((r) => effective(file, r))) {
     const slot = slotOfRow(row);
     const twin = fromSlots.get(slot);
@@ -106,24 +88,7 @@ export function planBloodTestMove(file: RoadmapFile, from: string, to: string, c
   return { to: day, rows, clashes, matches, documentDated };
 }
 
-/**
- * Move a whole blood test, as one edit, to the day it was really drawn
- * (US-04 AC5). The one correction that changes the day: each active blood
- * test row on `from` flips to `entered-in-error`, and a row on `to` carries
- * its value, unit, reference range and `correctsId`. Its `recordedAt` keeps
- * the old row's form (a bare day, or a datetime). Vitals stay; so does an
- * uploaded document's date.
- *
- * A clash on `to` is the person's answer: `moving` flips the held row too,
- * `held` keeps it and flips the moving row with no child. The same quantity
- * already there asks nothing and is kept, as `held` is.
- *
- * Refused as `value-changed`, writing nothing, unless the active rows on
- * `from` are exactly `expectedIds` and `keep` answers exactly the clashes: a
- * value added, corrected or moved on another device since the page showed the
- * plan, or a day emptied or doubled since, stops the whole move, so nothing
- * half-moves.
- */
+/** A stale set of source ids or clash answers must stop the whole move before any write. */
 export function moveBloodTest(file: RoadmapFile, request: MoveBloodTestRequest): MoveResult {
   const sameIds = (a: string[], b: string[]) => [...a].sort().join('\n') === [...b].sort().join('\n');
   const changed = () => reject('value-changed', `The test on ${request.from} changed since it was shown; read the record again`);
@@ -140,11 +105,10 @@ export function moveBloodTest(file: RoadmapFile, request: MoveBloodTestRequest):
   for (const row of plan.rows) {
     flip.add(row.id);
     const clash = clashOf.get(row.id);
-    if (clash && request.keep[clash.held.id] !== 'moving') continue; // `held`, or the same quantity
+    if (clash && request.keep[clash.held.id] !== 'moving') continue;
     if (clash) flip.add(clash.held.id);
     const recordedAt = plan.to + row.recordedAt.slice(10);
-    // The moved copy keeps its original's root id, so an erase that listed
-    // the original takes it too, on a copy that had not seen the erase (AC5a).
+    // Keep the original's root id so an erase listing the original also erases this moved copy.
     const id = `${rootIdOf(row.id)}#mv-${newId().slice(0, 8)}`;
     added.push('metricType' in row
       ? createMeasurement({ id, metricType: row.metricType, value: row.value, recordedAt, createdAt: now, source, correctsId: row.id, ...comparatorOf(row) })

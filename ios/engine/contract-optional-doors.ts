@@ -6,6 +6,7 @@ import type { Door } from './contract';
 import { callback, flag, text } from './contract-wire';
 import { UPLOAD_STEP } from './contract-upload-step';
 import { UPLOAD_VIEW } from './contract-upload-view';
+import { APPLE_HEALTH_DAYS_ANSWER } from './contract-apple-health-days';
 import { LAB_SEARCH } from './contract-lab-search';
 import { UPLOAD_VERDICTS } from './contract-upload-verdicts';
 import { UPLOAD_SAVE_PLAN } from './contract-upload-save-plan';
@@ -16,6 +17,7 @@ import { LIBRARY_FIGURE } from './contract-library-figure';
 import { libraryLink } from './contract-library';
 import { ONBOARDING_PLAN } from './contract-onboarding-plan';
 import { SUPPLEMENT_DOSE_SAVE, SUPPLEMENT_SEARCH } from './contract-supplement-dose';
+import { INBOX_ANSWER } from './contract-inbox';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -24,6 +26,14 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['request', text]],
     returns: "US-04 AC10: eligible blood test rows, a preview, or the result of moving the whole test. Without this door the app offers no move.",
+  },
+  appleHealthDaysJson: {
+    kind: 'promise',
+    envelope: true,
+    optionalDoor: true,
+    args: [['request', text]],
+    result: APPLE_HEALTH_DAYS_ANSWER,
+    returns: "US-81: a Promise of whose apple-health.json is, {kind}: \"off\", \"mine\", \"other\" (another phone writes it) or \"recordChanged\" (the open record is at another erase), after a status, turnOn, takeOver, save or turnOff request naming the erase identity the app showed; or {kind: \"erased\", warning} after an erase request. A cloud that cannot be read or written, or none open, is its cloud failure. An engine before it has no such door: the app's switch says it could not be turned on.",
   },
   labSearchJson: {
     kind: 'sync',
@@ -219,5 +229,20 @@ export const OPTIONAL_DOORS = {
     args: [['ask', text]],
     result: SUPPLEMENT_SEARCH,
     returns: "US-06 AC36: the iPhone's add-a-supplement search, health-core supplementSearchOptions, as JSON {state, options}: state is empty, listed (the typed name is a choice's), recorded (a supplement taken now, so no add) or new; options are the rows in the order drawn, each choice whose name holds the typed name ({kind: \"choice\", key, name}, every choice while nothing is typed), then the typed name last when state is new ({kind: \"custom\", key: null, name}, the name an add saves). ask is JSON {search (the box as typed), choices ([{key, name}], the choices offered), taken (takenNames)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet lists nothing, never its own copy of the rule.",
+  },
+  inboxStart: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['port', callback]],
+    returns: "US-82 AC13: ''. Gives the engine the Inbox port, called before a cloud opens. It takes (request, bytes, done): request is JSON with a kind; bytes, when there are any, is an ArrayBuffer. It answers at once with JSON text, {} unless said here, or anything else when it failed. account: {account}, the connected Dropbox account's id or null. load: {text}, the list on file or null. save {text}; remove; both must have landed. hash (bytes): {hash}, their SHA-256 in lowercase hex. read {id, name, timeoutMs} (bytes, done): sends one file to be read as an Inbox read; done takes the end once, as JSON {line, pages: {count, truncated}}, line the last NDJSON line or null; {status, body, contentType, local}, as uploadStepJson's sendFailed takes them; or {failure: unreadable}. cancelRead {id}: stop that read; its done is ignored from then on. original {id, name, mimeType} (bytes): hold a review's file for uploadSaveJson, by id. forget: close the Inbox review and drop its files. view {answer}: inboxRunJson's answer without a review, whenever it changes. With no port the engine keeps no Inbox. An engine before this has no such door: the app shows no Inbox.",
+  },
+  inboxRunJson: {
+    kind: 'promise',
+    envelope: true,
+    optionalDoor: true,
+    args: [['request', text]],
+    result: INBOX_ANSWER,
+    returns: "US-82 AC13: one Inbox step, by health-core InboxController, answered when it ends. request is JSON {kind}: auto (the check on opening and returning; nothing while the Inbox is off or a review is open), open, enable, press, show or acknowledge (a line's command), off, or reviewed {state, answer: closed | declined}, how a review ended, state its last upload state; a saved one counts as saved whatever the answer. Answers {view, busy, review}. view is null when no Dropbox record is open, else what to draw, every word included: settings {label, checked (null: not known yet)}, message, consent, line {text, detail, label, command}. review, once, is a review to show: state for the upload doors, decline the word on its second button. A step other than reviewed or off is dropped while another runs. A request it cannot read fails (engine-error). An engine before it has no such door.",
   },
 } satisfies Record<string, Door>;

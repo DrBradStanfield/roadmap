@@ -185,3 +185,13 @@ describe('US-10 AC4b: a cached chat-history id that is no longer live', () => {
     expect(JSON.parse(localStorage.getItem('health_roadmap_gdrive')!).fileIds[CHAT]).toBeUndefined();
   });
 });
+
+it('US-81 AC8 reads Apple Health without storing the file id or contents', async () => {
+  const drive = new Drive();
+  const name = 'apple-health.json';
+  drive.files.push({ id: 'Y', name, content: '{}', version: 1, trashed: false });
+  const adapter = browserAdapter({});
+  const before = JSON.stringify(localStorage);
+  expect((await adapter.read(name)).body).toEqual({});
+  expect(JSON.stringify(localStorage)).toBe(before);
+});

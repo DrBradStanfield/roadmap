@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// S52 follow-up F3 (US-25 AC13, AC16f, AC21): the Apple Health record watcher starts a HealthKit
-/// pass for a new record revision and for the erase window (`predatesErase`) opening or closing,
-/// never for a redraw of the same record (coming forward, midnight). A pass is counted by its
-/// reads: each one reads every kind once (FakeHealthStore.reads; Health Records stay off).
 @MainActor
 final class AppleHealthWatcherTests: XCTestCase {
     private var folder: URL!
@@ -29,7 +25,6 @@ final class AppleHealthWatcherTests: XCTestCase {
         let sync: AppleHealthSync
     }
 
-    /// A drawn record with a weight, Apple Health connected and its connect pass over.
     private func watched() async throws -> Watched {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -42,8 +37,7 @@ final class AppleHealthWatcherTests: XCTestCase {
         return Watched(store: store, health: health, sync: sync)
     }
 
-    /// The passes started since `reads`, once every pass the change started has finished.
-    /// Polled, not one fixed wait, so a slow simulator caught mid-pass is waited out.
+    /// Each pass reads every kind once with Health Records off.
     private func passCount(since reads: Int, _ w: Watched) async -> Int {
         await settle()
         for _ in 0..<300 {
@@ -85,10 +79,8 @@ final class AppleHealthWatcherTests: XCTestCase {
         XCTAssertEqual(passes, 1, "the typed value goes to Health in one pass")
     }
 
-    /// One pass each way. Opening: the pass meets the window, writes nothing typed (`readable` is
-    /// nil) and its imports are refused, so the record is untouched. Closing: the record is
-    /// readable again, so what it holds for Health goes out without waiting for the next edit.
-    /// Neither moves `revision` here: the store keeps the same record text throughout.
+    // While the erase window is open, refuse imports and write no typed values to Health.
+    // When it closes, send them without waiting for the next edit.
     func testTheEraseWindowOpeningAndClosingEachStartOnePass_F3() async throws {
         let w = try await watched()
         let held = try XCTUnwrap(w.store.readable?.json)

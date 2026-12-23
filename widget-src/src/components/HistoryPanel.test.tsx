@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createCoreRow, currentValueRows } from '@roadmap/health-core/blood-tests';
+import { AppleHistory } from './AppleHealth';
+import { appleHealthCards } from '@roadmap/health-core/apple-health-view';
 import { ValuePage } from './ValuePage';
 import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
 import { localDay } from '@roadmap/health-core/merge';
@@ -58,7 +60,8 @@ it.each(['ldl', 'apob', 'total_cholesterol', 'weight', 'triglycerides', 'hba1c',
     const start = { id: '__proto__', drugName: 'atorvastatin', medicationKey: 'statin', changeType: 'started' as const,
       updatedAt: '2026-07-01T00:00:00Z', doseValue: 20, doseUnit: 'mg' };
     file.medicationHistory.push(start, { ...start, id: 'constructor', changeType: 'dose_changed', doseValue: 40 },
-      { ...start, id: 'other', drugName: 'yes', medicationKey: 'glp1', doseValue: null });
+      { ...start, id: 'other', drugName: 'yes', medicationKey: 'glp1', doseValue: null },
+      { ...start, id: 'stop', drugName: 'none', medicationKey: 'glp1', changeType: 'stopped', updatedAt: '2026-07-15', doseValue: null });
     for (const [i, day] of ['2026-06-01', '2026-08-01'].entries()) {
       const reading = { id: day, value: 3 + i, recordedAt: day, createdAt: day };
       if (metric === 'weight') file.measurements.push({ ...reading, metricType: metric, source: 'manual',
@@ -72,6 +75,11 @@ it.each(['ldl', 'apob', 'total_cholesterol', 'weight', 'triglycerides', 'hba1c',
     const lines = charts[0].options.plugins.annotation?.annotations ?? {};
     const buttons = [...view.container.querySelectorAll('.metric-chart-events button')];
     const expected = metricHistory(file, metric, now).markers ?? [];
+    if (metric === 'weight') {
+      const list = view.getByRole('list', { name: /recorded medication changes/ });
+      expect(list.textContent).toContain('Recorded stop: GLP-1');
+      expect(expected.find(marker => marker.id === 'stop')?.label).toBe('Recorded stop: GLP-1');
+    }
     expect(Object.keys(lines)).toEqual(expected.map(m => 'med_' + m.id));
     expect(buttons.map((button, i) => {
       const pin = lines['med_' + expected[i].id];
@@ -148,8 +156,59 @@ it('US-77 AC47 one plotted day lists the change without a chart or a pin control
       updatedAt: '2026-08-01', doseValue: null, doseUnit: null }]}
     tiles={[]} labValues={[]} ctx={{ unitOf: () => 'si' }} onOpen={vi.fn()} onSave={vi.fn()} onClose={vi.fn()} dirtyRef={{ current: false }}/>);
   const list = await view.findByRole('list', { name: /recorded medication changes/ });
-  expect(list.textContent).toContain('Recorded stop: Glp1');
+  expect(list.textContent).toContain('Recorded stop: GLP-1');
   expect(list.querySelector('button')).toBeNull();
   expect(charts).toHaveLength(0);
   expect(trackProductEvent).toHaveBeenCalledWith('medication_history_viewed');
+});
+
+it('US-81 AC8 keeps the formatted duration on a sleep chart point', () => {
+  const raw = { x: 1, y: 425, text: '7 hr 5 min' };
+  render(<TimeSeriesChart title="Sleep" unit="min" color="#000" data={[raw]}/>);
+  expect(charts[0].options.plugins.tooltip.callbacks.label({ raw, parsed: raw })).toBe(raw.text);
+});
+
+function sleepHistory(count: number) {
+  vi.stubGlobal('scrollTo', vi.fn());
+  const at = '2026-01-01T00:00:00Z';
+  const days = Object.fromEntries(Array.from({ length: count }, (_, i) => [
+    new Date(Date.UTC(2015, 0, i + 1)).toISOString().slice(0, 10),
+    { at, g: 1, w: 'A', n: i, sleep: { asleep: 420 + i % 60, start: at, end: at } },
+  ]));
+  const [card] = appleHealthCards(days, null, new Date(at));
+  return render(<AppleHistory card={card} close={vi.fn()}/>);
+}
+
+it('US-81 AC8 plots sleep in hours and keeps the tooltip', async () => {
+  sleepHistory(2);
+  await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+  const { data, options } = charts.at(-1);
+  expect(options.scales.y.title.text).toBe('hours');
+  const raw = data.datasets[0].data[1];
+  expect(raw.y).toBeCloseTo(421 / 60);
+  expect(options.plugins.tooltip.callbacks.label({ raw })).toBe('7 hr 1 min');
+});
+
+it('US-81 AC8 limits history and expands the list alone', async () => {
+  const view = sleepHistory(3650);
+  await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+  const rows = () => view.container.querySelectorAll('.md-history-row');
+  expect(rows()).toHaveLength(90);
+  expect(rows()[0].textContent).toContain('7 hr 49 min');
+  fireEvent.click(view.getByRole('button', { name: /^Show all/ }));
+  expect(rows()).toHaveLength(3650);
+  const points = charts.at(-1).data.datasets[0].data;
+  expect(points).toHaveLength(365);
+  expect(points.at(-1).text).toBe('7 hr 49 min');
+});
+
+it.each([40, 41])('US-81 AC8 Apple chart dots at %i readings', async count => {
+  sleepHistory(count);
+  await waitFor(() => expect(charts.length).toBeGreaterThan(0));
+  const line = charts.at(-1).data.datasets[0];
+  expect(line.pointRadius).toBe(count > 40 ? 0 : 4);
+  expect(line.pointHoverRadius).toBe(7);
+  if (count > 40) expect(line.pointHitRadius).toBeGreaterThanOrEqual(5);
+  render(<TimeSeriesChart title="Weight" unit="kg" color="black" data={line.data}/>);
+  expect(charts.at(-1).data.datasets[0].pointRadius).toBe(4);
 });

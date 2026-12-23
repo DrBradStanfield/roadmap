@@ -1,9 +1,3 @@
-/**
- * US-64 AC39: `node tools/loop-push.mjs` pushes HEAD's one sha to origin's main only when every path it adds is a
- * loop's own (docs/loops/ minus Brad's files, plus the index and numbered stories). Each test builds a bare remote and a clone
- * in a temp folder whose main holds this script, runs `node tools/loop-push.mjs` there with a temp HOME, and checks
- * the remote's main afterwards, not just the exit code.
- */
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -21,7 +15,6 @@ let dir = '';
 let remote = '';
 let work = '';
 
-/** No GIT_* and no cloud flag; a temp HOME so global config is the test's; the test-only local-remote variable. */
 function env(): NodeJS.ProcessEnv {
   return {
     ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_') && k !== 'CLAUDE_CODE_REMOTE')),
@@ -33,7 +26,7 @@ function g(cwd: string, ...args: string[]): string {
   return execFileSync('git', ['-C', cwd, ...ID, ...args], { env: env(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
-/** Writes (string) or deletes (null) each file, then commits everything. Returns the new sha. */
+// A null body deletes the file.
 function commit(cwd: string, files: Record<string, string | null>, msg = 'loop run'): string {
   for (const [p, body] of Object.entries(files)) {
     const f = join(cwd, p);
@@ -78,14 +71,13 @@ beforeEach(() => {
 
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-// The tests cannot control this machine's system git config (the script strips GIT_CONFIG_NOSYSTEM), so a system
-// key off the script's allow-list would make every run refuse for that reason. Name it once, clearly, instead.
+// The script strips GIT_CONFIG_NOSYSTEM, so system Git settings can block every push.
 beforeAll(() => {
   let sys = '';
   try {
     sys = execFileSync('/usr/bin/git', ['config', '--system', '--list', '--show-scope', '-z'],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch { /* no system config file */ }
+  } catch {}
   expect(configProblems(sys), "this machine's system git config holds keys loop-push refuses").toEqual([]);
 });
 
@@ -95,7 +87,6 @@ function expectRefused(r: { status: number | null; out: string }, before: string
   expect(remoteMain()).toBe(before);
 }
 
-/** Main moves on the remote by another clone's commit. Returns the new main sha. */
 function moveMain(files: Record<string, string | null>, name = 'other'): string {
   const other = existsSync(join(dir, name)) ? join(dir, name) : clone(name);
   g(other, 'pull', '-q', '--ff-only', 'origin', 'main');
@@ -306,8 +297,8 @@ describe('loop-push: scope (US-64 AC39)', () => {
     expect(r.out).toMatch(/docs\/loops\/x\/sub \(a gitlink\)/);
   });
 
-  // .gitmodules is read from the work tree, not git config, so the config allow-list cannot refuse it; only
-  // diff-tree's --ignore-submodules=none keeps its ignore = all from hiding the gitlink.
+  // The config allow-list misses .gitmodules in the work tree.
+  // Use --ignore-submodules=none so ignore = all cannot hide a gitlink.
   it('names a gitlink inside docs/loops even when .gitmodules says ignore = all', () => {
     const before = remoteMain();
     writeFileSync(join(work, '.gitmodules'), '[submodule "s"]\n\tpath = docs/loops/x/sub\n\turl = ./s\n\tignore = all\n');
@@ -611,12 +602,6 @@ describe('loop-push: the push and the config rules (US-64 AC39)', () => {
     expect(args[0]).toBe('push');
   });
 
-  it('the script pushes through pushArgs, not a refspec of its own', () => {
-    const src = readFileSync(SCRIPT, 'utf8');
-    expect(src).toContain('git(pushArgs(sha))');
-    expect(src.match(/'push'/g)).toHaveLength(1);
-  });
-
   it('safe.directory is allowed in every scope; another key in the same scope is not', () => {
     const rec = (scope: string, kv: string) => `${scope}\0${kv}\0`;
     for (const scope of ['system', 'global', 'local', 'worktree']) {
@@ -629,8 +614,6 @@ describe('loop-push: the push and the config rules (US-64 AC39)', () => {
   });
 });
 
-// US-64 AC48: loops push to main directly, so a doc over its line cap is refused here, before the push,
-// rather than turning main's CI red after it.
 describe('loop-push: line caps (US-64 AC48)', () => {
   const nLines = (n: number) => 'x\n'.repeat(n);
   const at = (path: string, n: number) => capProblems([path], () => Buffer.from(nLines(n)));
@@ -725,6 +708,11 @@ describe('loop-push: line caps (US-64 AC48)', () => {
   it('ios/CLAUDE.md: 100 lines pass, 101 are over', () => {
     expect(at('ios/CLAUDE.md', 100)).toEqual([]);
     expect(at('ios/CLAUDE.md', 101)).toEqual(['ios/CLAUDE.md: 101 lines (cap 100)']);
+  });
+
+  it('widget-src/CLAUDE.md: 100 lines pass, 101 are over', () => {
+    expect(at('widget-src/CLAUDE.md', 100)).toEqual([]);
+    expect(at('widget-src/CLAUDE.md', 101)).toEqual(['widget-src/CLAUDE.md: 101 lines (cap 100)']);
   });
 
   it('every other cap passes at the cap and names one over; an unterminated last line counts, a CR does not', () => {

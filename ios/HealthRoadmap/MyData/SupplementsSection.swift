@@ -1,23 +1,13 @@
 import SwiftUI
 
-/// Supplements (US-25 AC8, US-06): the ones taken now, any other from the
-/// catalogue (featured ones starred) or typed by name, and the ones stopped.
-/// Stopping is a soft stop (status "stopped", a history row), never a
-/// removal, and a stopped one can be taken again. The list, its names and its
-/// units come from health-core. The web twin is InputPanel.tsx renderSupplements.
-/// On My health, with no intro or quick-add chips (US-73 AC10), before the general cards under the engine's heading
-/// (US-73 AC19); the add sheet lists the same featured ones.
 struct SupplementsSection: View {
     let store: RecordStore
     let supplements: SupplementsView
-    /// Over the list, the engine's ("What you take"); none from an engine without the layout.
     var heading: String?
-    /// The add control's words (`SupplementParts.add`).
     var add = SupplementParts.earlierAdd
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
-    /// Opens a supplement's sheet or the add sheet, held by MyDataView (US-73 AC17).
     let show: (MyDataView.Up) -> Void
-    /// A "Taking again" (US-25 AC21e): one at a time; a refusal's words show in the alert.
+    /// Only one “Taking again” save at a time. The alert shows any refusal.
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
@@ -32,26 +22,13 @@ struct SupplementsSection: View {
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
 
+        // Stopping keeps the history row so the supplement can be taken again.
         if !supplements.stopped.isEmpty {
-            Section {
-                ForEach(supplements.stopped) { row in
-                    HStack {
-                        SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
-                        Button("Taking again") { take(row) }
-                            .disabled(state.busy)
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                    }
-                }
-            } header: {
-                Text("Stopped")
-            } footer: {
-                Text("Kept in your record with the day you stopped.")
-            }
+            StoppedSupplements(rows: supplements.stopped, busy: state.busy, take: take)
         }
     }
 
-    /// Not a sheet: the section stays open, so a save goes back to editing.
+    // The section stays open, so a save goes back to editing.
     static let closes = false
 
     private func take(_ row: SupplementsView.Row) {
@@ -63,8 +40,7 @@ struct SupplementsSection: View {
     }
 }
 
-/// A supplement's name, its dose, and since when, or for a stopped one the day it stopped.
-private struct SupplementRow: View {
+struct SupplementRow: View {
     let row: SupplementsView.Row
     var stopped = false
 
@@ -87,8 +63,7 @@ private struct SupplementRow: View {
     }
 }
 
-/// A heading inside a topic, over one part of it (Supplements' "What you take"): sentence case, in the primary ink
-/// (`Color.primary`: a section header turns the hierarchical `.primary` grey).
+/// Uses `Color.primary`: a section header turns the hierarchical `.primary` grey.
 struct PartHeading: View {
     let text: String
 
@@ -97,9 +72,6 @@ struct PartHeading: View {
     }
 }
 
-/// The Supplements topic's parts in drawing order (US-73 AC19), from the engine's layout: what the person takes with the
-/// add control under `takingHeading`, and the general cards under `cardsHeading`. With no layout, or one that does not
-/// read, the earlier order: the cards, then the list with "Add another supplement", no headings.
 struct SupplementParts: Equatable {
     static let earlierAdd = "Add another supplement"
     let takingFirst: Bool

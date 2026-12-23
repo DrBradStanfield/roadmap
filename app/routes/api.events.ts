@@ -6,10 +6,9 @@ import { BODY_TOO_LARGE, parseSimpleRequestJson } from '../lib/local-first-route
 import { clientKey, type IpKey, type PlainKey } from '../lib/ip-key.server';
 import { parseProductEvent, recordProductEvent } from '../lib/product-events.server';
 
-// 20 events per minute per visitor — a full session emits well under this.
 const checkEventRateLimit = createRateLimiter<PlainKey>(20, 60_000, 5 * 60_000, { name: 'events per visitor' });
-// The visitor id is in the body, so rotating it defeats the limit above. The
-// IP is the one key the caller cannot choose; loose enough for CGNAT.
+// Rotating the visitor id in the body defeats the per-visitor limit.
+// The caller cannot choose the IP. The limit allows for CGNAT.
 const checkEventIpRateLimit = createRateLimiter<IpKey>(600, 60 * 60_000, 10 * 60_000, { name: 'events per IP' });
 
 export async function action({ request }: ActionFunctionArgs) {

@@ -42,7 +42,7 @@ enum DemoRecord {
 
     /// Application Support/Demo in demo mode, else the record's own folder.
     nonisolated static func recordFolder(in base: URL = .applicationSupportDirectory) throws -> URL {
-        try RecordStore.appFolder(in: base, named: isOn ? (unreadable ? "Demo Unreadable" : "Demo") : "Record")
+        try RecordStore.appFolder(in: base, named: isOn ? (unreadable ? "Demo Unreadable" : DemoInbox.isOn ? DemoInbox.folder : "Demo") : "Record")
     }
 
     /// With `--unreadable-record` too, the record is a newer app's file, written at each launch in its
@@ -209,6 +209,7 @@ struct NoLiveHealth: LiveHealthStore {
     let isAvailable = false
     func needsRequest() async throws -> Bool { false }
     func points(_ metric: LiveMetric, from start: Date, to end: Date, every component: Calendar.Component) async throws -> [LivePoint] { [] }
+    func days(_ metric: LiveMetric, from start: Date, to end: Date, anchor: Date) async throws -> [LivePoint] { [] }
     func latest(_ metric: LiveMetric) async throws -> (value: Double?, date: Date)? { nil }
     func sleep(from start: Date, to end: Date) async throws -> [SleepSegment] { [] }
     func earliest(_ metric: LiveMetric) async throws -> Date? { nil }

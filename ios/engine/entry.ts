@@ -18,8 +18,9 @@ import { phoneUnitSystem as unitsForPhone } from '../../packages/health-core/src
 import { HEALTH_RECORDS_RULES_VERSION } from '../../packages/health-core/src/health-records-import';
 import { uploadFileName } from '../../packages/health-core/src/upload-flow';
 import { deviceWrites } from '../../packages/health-core/src/device-export';
-import { usProductSections } from '../../packages/health-core/src/us-products';
+import { productSupplementMenu } from '../../packages/health-core/src/us-products';
 import { editPhoneRecord } from './phone-edit';
+import { appleHealthDays } from './apple-health-days';
 import { moveTestAnswer } from './move-test-door';
 import { movedRecord, idOf, newRecord, readRecord, readView, Refusal } from './my-data';
 import { newerRecord } from './contract-reminder-refusal';
@@ -114,20 +115,22 @@ export function newRecordJson(nowIso: string, deviceId: string, locale: string, 
  *  show the same record (US-25 AC2). `plan` is `{sections, tiles, ms}`: the layout sectionsJson
  *  gives and the record plan's plain numbers as tiles (record-tiles.ts), in the phone's per-test
  *  units. D2's plan budget (ms) runs from input derivation through the tiles, planSections
- *  and US product selection, before My health rows and topicSections. The clock gives whole ms.
+ *  and the supplement list's menu, before My health rows and topicSections. The clock gives whole ms.
  *  A tile that cannot be drawn never blanks the plan
  *  (adversary R7): no tiles instead. A record that cannot be planned gives `{error, planError}`,
  *  `planError` true when it has no usable height, and never blanks My health. My health's rows that cannot be drawn throw the whole call.
- *  `isUS`: the App Store storefront is the US (US-61). `plan.usProducts` is then the sections
- *  ready to draw with Dr Brad's products on the supplement cards of a known adult
- *  (us-products.ts, the web's own overlay); left out when none shows. Anything but `true`,
- *  an app older than it included, gives none.
+ *  `isUS`: the App Store storefront is the US (US-61), read only when no `market` is given. `plan.usProducts`, US-61's
+ *  product cards, is no longer sent (US-80): the products live in `myData.supplements.list`, and an app that reads
+ *  `usProducts` draws `sections` without it.
  *  `movedRecord`: the record as text, when reading `recordJson` moved its blood tests into
  *  one table (US-66 AC14); the app writes it to the phone's file once, as it opens it. Left
  *  out when nothing moved, so the written record never gives it again.
  *  `plan.topics`: the same cards by topic for My health (health-core topicSections, US-73 AC3),
- *  from `usProducts` when it shows, else `sections`, placed against My health's own questions. */
-export function screenJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string, isUS?: boolean): string {
+ *  from `sections`, placed against My health's own questions.
+ *  `market` (US-80): the App Store storefront code; `myData.supplements.list` is the suggested supplement list,
+ *  with Dr Brad's products for a known adult in the US (or `isUS` true with no market), the drink elsewhere but
+ *  New Zealand, and the generic list otherwise. The iPhone is the doctor's posture. */
+export function screenJson(recordJson: string, nowIso: string, deviceId: string, unitsJson?: string, isUS?: boolean, market?: string): string {
   checkArgs('screenJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
@@ -136,7 +139,9 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
     // The alcohol card carries its Dismiss question. It mentions every device only
     // while a cloud record is open here (US-60 AC7).
     alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null),
-    products: (sections, measures) => usProductSections(sections, measures, isUS === true, 'ios'),
+    supplementMenu: (suggestions, results, drinkWarning) => productSupplementMenu(suggestions, {
+      results, drinkWarning, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: 'ios',
+    }),
     startTimer: () => {
       const start = Date.now();
       return () => Date.now() - start;
@@ -155,6 +160,11 @@ export function phoneEdit(recordJson: string, editJson: string, shownEpoch: numb
 export function moveTestJson(request: string): string {
   checkArgs('moveTestJson', arguments);
   return JSON.stringify(moveTestAnswer(request));
+}
+
+export async function appleHealthDaysJson(request: string): Promise<string> {
+  checkArgs('appleHealthDaysJson', arguments);
+  return JSON.stringify(await appleHealthDays(request));
 }
 
 /** What the chat's proposed edits would do (US-67 AC3), as JSON: `{ medications: { lines, undo } | null,
@@ -436,6 +446,7 @@ export function libraryReadingJson(id: string): string {
   return JSON.stringify(libraryReading(id));
 }
 
+export { inboxRunJson, inboxStart } from './inbox';
 // Chat (US-52): app-doors.ts.
 export { chatContextJson, chatListJson, chatMessagesJson, chatRecordExchangeJson, chatDeleteJson, settledJson } from './app-doors';
 /** The phone's reminders (reminders.ts): health-core's record schedule plus the notification days, as JSON.

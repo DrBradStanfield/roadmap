@@ -50,6 +50,14 @@
   column-gap: 12px;
   min-height: 60px;
 }
+.mh-banded .md-row {
+  grid-template-columns: minmax(0, 1fr) auto 122px;
+}
+.mh-banded .md-row-value {
+  overflow-wrap: normal;
+  word-break: normal;
+  line-height: 1.25;
+}
 .about-row {
   display: flex;
   gap: 10px;
@@ -349,6 +357,7 @@ div.md-row { cursor: default; }
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.md-history-row > .md-history-value { line-height: 44px; }
 
 /* A printed limit's symbol before its bound in an editable cell (US-12 AC20).
    Without one, the wrapper is not there for layout. */

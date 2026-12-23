@@ -129,7 +129,7 @@ describe('US-06 AC13: a list change made just before the tab goes away is saved'
     fireEvent.change(view.container.querySelector('.supplement-dose')!, { target: { value: '50' } });
     act(() => leave['visibilitychange: hidden']());
     Reflect.deleteProperty(document, 'visibilityState'); // the user is back
-    fireEvent.click(view.container.querySelector('.supplement-remove')!);
+    fireEvent.click(view.container.querySelector('.supplement-row .supplement-tick') /* US-80 AC13: its tick stops it */!);
     await act(async () => { await new Promise(r => setTimeout(r, 400)); await flushRoadmapStore(); });
     expect(onDevice().supplements.find(s => s.supplementKey === 'custom_test_supplement')?.status).toBe('stopped');
   });
@@ -137,7 +137,7 @@ describe('US-06 AC13: a list change made just before the tab goes away is saved'
   it('a supplement stopped while its dose save waits stays stopped when the page goes', async () => {
     const view = await page('.supplement-dose');
     fireEvent.change(view.container.querySelector('.supplement-dose')!, { target: { value: '50' } });
-    fireEvent.click(view.container.querySelector('.supplement-remove')!); // within the 300 ms
+    fireEvent.click(view.container.querySelector('.supplement-row .supplement-tick') /* US-80 AC13: its tick stops it */!); // within the 300 ms
     await act(async () => { await flushRoadmapStore(); });
     act(() => leave.pagehide());
     await act(async () => { await flushRoadmapStore(); });

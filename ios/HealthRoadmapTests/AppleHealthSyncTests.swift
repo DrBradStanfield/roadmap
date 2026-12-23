@@ -2,10 +2,6 @@ import HealthKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC13–AC15 (ios/architecture.md D6): Apple Health readings land in the
-/// record through the engine, the anchor moves only after the record is on
-/// disk, typed values go back to Health once per version, and a locked phone
-/// waits instead of failing. HealthKit itself is faked (`FakeHealthStore`).
 @MainActor
 final class AppleHealthSyncTests: XCTestCase {
     private var folder: URL!
@@ -56,7 +52,6 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertEqual(rows.first?["source"] as? String, "apple_health")
         XCTAssertEqual(rows.first?["externalId"] as? String, "00000000-0000-0000-0000-000000000001")
         XCTAssertEqual(store.myData?.vitals.first?.latest?.value, "80.0")
-        // On disk, not only on screen.
         XCTAssertEqual(try String(contentsOf: folder.appending(path: "health-roadmap.json"), encoding: .utf8), store.recordJSON)
         guard case .upToDate = sync.status else { return XCTFail("status \(sync.status)") }
     }
@@ -69,8 +64,6 @@ final class AppleHealthSyncTests: XCTestCase {
         await sync(store, engine, health).connect()
         XCTAssertEqual(memory.anchor(for: .weight), health.anchorData(.weight))
 
-        // A record the app cannot read refuses every write: the anchor must stay
-        // put, so the readings come again once the record is readable.
         try "not json".write(to: folder.appending(path: "health-roadmap.json"), atomically: true, encoding: .utf8)
         let (broken, _) = try parts()
         let later = HealthSample(id: UUID(), metric: "waist", value: 90, at: Date(timeIntervalSince1970: 1_792_000_000), timeZone: .gmt)
@@ -83,8 +76,8 @@ final class AppleHealthSyncTests: XCTestCase {
         guard case .failed = brokenSync.status else { return XCTFail("status \(brokenSync.status)") }
     }
 
-    /// iOS answers a read the person refused with no readings, not an error. Keeping
-    /// that answer's anchor would skip every reading already in Health once they allow it.
+    // iOS answers a refused read with no readings. Keeping that anchor would skip
+    // past readings once the person allows access.
     func testNoAnchorIsKeptUntilAKindHasGivenReadings() async throws {
         let (store, engine) = try parts()
         let health = FakeHealthStore()
@@ -99,8 +92,8 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertEqual(try activeRows(store).count, 1)
     }
 
-    /// Health shows only the half of a blood pressure the person allowed. Its anchor
-    /// waits for a whole pair, so allowing the other half later brings in the past.
+    // Health shows only the half of a blood pressure the person allowed.
+    // The anchor waits for a whole pair so the other half can still be imported.
     func testHalfABloodPressureKeepsNoAnchor() async throws {
         let (store, engine) = try parts()
         let health = FakeHealthStore()
@@ -138,8 +131,6 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertEqual(try activeRows(store).count, 1)
     }
 
-    /// US-54 AC3b (a), orchestrator 2026-10-26: Health's year-old weight, confirmed in
-    /// onboarding, is saved as today's Apple Health row, so it is never written back to Health.
     func testAConfirmedStaleHealthWeightIsNeverWrittenBack_US54_AC3b() async throws {
         let (store, engine) = try parts()
         let health = FakeHealthStore()
@@ -156,8 +147,6 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertTrue(health.saved.isEmpty, "never written back to Health")
     }
 
-    /// AC3b, re-check: the confirmed weight carries the row's SI value, not the rounded
-    /// display: Health's 72.57 kg stays 72.57 on a record shown in pounds.
     func testAConfirmedStaleWeightKeepsItsKilograms_US54_AC3b() async throws {
         let (store, engine) = try parts()
         let health = FakeHealthStore()
@@ -175,8 +164,6 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertEqual(today["value"] as? Double ?? 0, 72.57, accuracy: 1e-9)
     }
 
-    /// US-54 AC12 (lead I-5): the stored kilograms are the row's unrounded number in the engine's
-    /// weight history shown in SI (historyJson, a required door); an unknown row is none.
     @MainActor
     func testTheStoredWeightIsTheEnginesHistoryInSI_US54_AC12() async throws {
         let (store, engine) = try parts()
@@ -213,9 +200,6 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertGreaterThan(health.saved.last?.version ?? 0, first.version)
     }
 
-    /// US-25 AC14b: a record holding rows the save path would refuse (a damaged file, a
-    /// hand edit) writes none of them to Health, through the real engine; an in-range
-    /// value beside them still goes, unchanged.
     func testImpossibleValuesInTheRecordNeverReachHealth_US25_AC14b() async throws {
         do {
             let (store, _) = try parts()
@@ -223,7 +207,7 @@ final class AppleHealthSyncTests: XCTestCase {
                 await XCTAssertSaved(await store.apply(.add(metric: "weight", value: kg, day: day)))
             }
         }
-        // Plant the bad values straight into the file. 1e400 reads back as Infinity.
+        // 1e400 reads back as Infinity.
         let file = RecordStore.file(in: folder)
         var text = try String(contentsOf: file, encoding: .utf8)
         for (typed, planted) in [("71", "1e308"), ("72", "-5"), ("73", "1e400")] {
@@ -244,8 +228,7 @@ final class AppleHealthSyncTests: XCTestCase {
 
     func testOneRefusedWriteDoesNotBlockTheOthers() async throws {
         let (store, engine) = try parts()
-        // Both values typed, and Health set to refuse the first, before Health connects:
-        // an edit now waits, so a refresh the first edit started would otherwise run between them.
+        // Type both values before Health connects or a refresh could run between edits.
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 82, day: "2026-10-19")))
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 81, day: "2026-10-20")))
         let shown = store.recordJSON
@@ -259,8 +242,7 @@ final class AppleHealthSyncTests: XCTestCase {
         guard case .failed = sync.status else { return XCTFail("status \(sync.status)") }
     }
 
-    /// A refresh asked for while one runs returns only once that one has saved: an
-    /// observer query tells iOS the background work is done when it returns.
+    // Wait for the save. Returning tells iOS the background work is done.
     func testARefreshDuringARefreshWaitsForIt() async throws {
         let (store, engine) = try parts()
         let health = FakeHealthStore()
@@ -274,9 +256,7 @@ final class AppleHealthSyncTests: XCTestCase {
         await first.value
     }
 
-    /// Adversary R1 (US-25 AC13): Apple wants the observer queries registered as the
-    /// process starts, before the app's parts exist. A delivery waits for the parts, then
-    /// imports, and only then returns (its completion tells iOS the work is done).
+    // Apple wants observer queries registered as the process starts, before the app's parts exist.
     func testLaunchObservesHealthAtOnceAndADeliveryWaitsForTheParts() async throws {
         let (store, engine) = try parts()
         let health = FakeHealthStore()
@@ -295,7 +275,6 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertEqual(try activeRows(store).count, 1, "the delivery returned after the import")
     }
 
-    /// If the parts never come (the launch failed), a delivery returns at once.
     func testADeliveryReturnsAtOnceWhenThePartsNeverCome() async throws {
         let health = FakeHealthStore()
         let memory = HealthSyncMemory(defaults: defaults)
@@ -305,7 +284,6 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertTrue(health.observed.count == HealthKind.allCases.count)
     }
 
-    /// Not connected: launch registers nothing (the connect does, later).
     func testLaunchObservesNothingWhenNotConnected() {
         let health = FakeHealthStore()
         AppleHealthSync.observeAtLaunch(client: health, memory: HealthSyncMemory(defaults: defaults)) { nil }
@@ -323,8 +301,6 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertTrue(health.saved.isEmpty)
     }
 
-    /// US-25 AC15b (break-it pass 2026-10-30): after "Don't Allow" nothing can be written
-    /// and nothing comes in, so the section says Health is not connected, never "Up to date".
     func testAfterDontAllowTheSectionSaysNotConnected_US25_AC15b() async throws {
         let (store, engine) = try parts()
         let health = FakeHealthStore()
@@ -335,7 +311,6 @@ final class AppleHealthSyncTests: XCTestCase {
         XCTAssertEqual(AppleHealthSection.text(sync.status), "Apple Health isn't connected")
     }
 
-    /// A person who allowed reading but not writing still gets their readings: up to date.
     func testReadingsWithoutWriteAccessAreUpToDate_US25_AC15b() async throws {
         let (store, engine) = try parts()
         let health = FakeHealthStore()
@@ -364,18 +339,15 @@ final class AppleHealthSyncTests: XCTestCase {
         await sync.connect()
         let file = folder.appending(path: "health-roadmap.json")
         let written = try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.modificationDate] as? Date
-        health.pending[.weight] = [Self.morning] // the same reading, offered again
+        health.pending[.weight] = [Self.morning]
         await sync.refresh()
         let after = try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))[.modificationDate] as? Date
         XCTAssertEqual(written, after)
     }
 }
 
-/// HealthSample's time: the instant, in the zone it was taken in, with that zone's offset.
 final class HealthSampleTests: XCTestCase {
     func testTheTimeIsTheReadingsOwnZoneWithItsOffset() throws {
-        // 2026-10-20 19:30 UTC is 08:30 on 21 October in Auckland (NZDT, +13)
-        // and 12:30 on 20 October in Los Angeles (PDT, -7).
         let instant = try Date("2026-10-20T19:30:00Z", strategy: .iso8601)
         let auckland = HealthSample(id: UUID(), metric: "weight", value: 80, at: instant, timeZone: TimeZone(identifier: "Pacific/Auckland")!)
         XCTAssertEqual(auckland.measuredAt, "2026-10-21T08:30:00+13:00")
@@ -386,7 +358,7 @@ final class HealthSampleTests: XCTestCase {
 
     func testAWriteForTodayIsNeverInTheFuture() throws {
         let zone = TimeZone(identifier: "Pacific/Auckland")!
-        let now = try Date("2026-10-20T19:30:00Z", strategy: .iso8601) // 08:30 on the 21st in Auckland
+        let now = try Date("2026-10-20T19:30:00Z", strategy: .iso8601)
         let write = HealthWrite(syncId: "a", version: 1, day: "2026-10-21", values: ["weight": 80])
         XCTAssertEqual(write.date(timeZone: zone, now: now), now)
     }
@@ -397,8 +369,8 @@ final class HealthSampleTests: XCTestCase {
         XCTAssertFalse(HealthKitClient.isOwn(bundleIdentifier: "com.withings.wiScaleNG", syncIdentifier: nil, ownBundle: "com.drstanfield.healthroadmap"))
     }
 
-    /// US-25 AC13: Apple refuses `HKCorrelationType` for background delivery, so blood
-    /// pressure is observed as its two halves; the clinical types come last, only where offered.
+    // Apple refuses `HKCorrelationType` for background delivery.
+    // Observe blood pressure as its two halves.
     func testObservedTypesHaveNoCorrelation_US25_AC13() {
         XCTAssertEqual(HealthKitClient.observedTypes([.bloodPressure], labResults: false),
                        [HKQuantityType(.bloodPressureSystolic), HKQuantityType(.bloodPressureDiastolic)])
@@ -420,7 +392,6 @@ final class HealthSampleTests: XCTestCase {
     }
 }
 
-/// The app's parts, handed to a Health delivery when the test says so.
 @MainActor
 final class PartsHandOver {
     private(set) var asked = false

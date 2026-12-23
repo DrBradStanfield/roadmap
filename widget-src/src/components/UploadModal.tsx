@@ -1,7 +1,10 @@
-import { useRef, useEffect, useId, useMemo, type RefObject } from 'react';
+import { InboxSlot } from '../lib/inbox-slot';
+import { SHOPIFY_SURFACE } from '../lib/build-flags';
+import Panel from './Inbox';
+import { useLayoutEffect, useRef, useEffect, useId, useMemo, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { UnitSystem, MetricType } from '@roadmap/health-core/units';
-import { UPLOAD_EXPLAINER_TEXT } from '@roadmap/health-core/upload-text';
+import { declineLabel, UPLOAD_LABS_LABEL, UPLOAD_EXPLAINER_TEXT } from '@roadmap/health-core/upload-text';
 import { FileNotices } from './UploadNotices';
 import { UploadExplainer } from './UploadExplainer';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -14,52 +17,52 @@ import { openBackendPicker } from '../lib/storage-notice';
 import type { ProductEventMetadata } from '../lib/server-api';
 import { opensRow } from '../lib/opens-row';
 
+export const InboxPanel = SHOPIFY_SURFACE ? Panel : null;
+
 interface UploadModalProps {
   unitSystem: UnitSystem;
   metricUnitOverrides?: Partial<Record<MetricType, UnitSystem>>;
-  /** useUnits' `setFieldUnit`: a row's unit press sets the unit its chip names (US-34 AC7a). */
+  /** A row's unit press sets the unit its chip names. */
   onSetFieldUnit?: (field: string, to: UnitSystem) => void;
   /** The page's re-read, after a Save's commit landed. */
   onComplete: () => void | Promise<void>;
   onStart?: () => Promise<void>;
   onClose: () => void;
-  /** The cards' screening age, for a letter's screening box (US-06 AC5, US-13 AC6, US-23 AC6c). */
+  /** The cards' screening age for a letter's screening box. */
   age?: number;
   sex?: 'male' | 'female';
   /** Visibility does not end the session or discard review drafts. */
   open: boolean;
-  /** The control that opened the window, the click's `currentTarget` (Safari does not focus a clicked button,
-   *  so `document.activeElement` is not it); none for the floating indicator. Read when the window opens. */
+  /** Pass the click's `currentTarget`. Safari does not focus a clicked button.
+   *  No opener for the floating indicator. */
   opener?: HTMLElement | null;
   onOpen: () => void;
 }
 
-/** HealthTool's upload window state: hidden, or open from a control (US-12 AC4a). */
 export type UploadOpen = false | { opener: HTMLElement | null };
 
-/** Enter or Space on the drop zone opens the file chooser, as a click does (US-12 AC1b). */
 function browseOnKey(e: React.KeyboardEvent, input: HTMLInputElement | null): void {
   if (!opensRow(e)) return;
   e.preventDefault();
   input?.click();
 }
 
+// A dropped file must never open in the tab over the review.
+const ignoreFileDrop = (e: React.DragEvent) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); };
+
 export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, onComplete, onStart, onClose, age, sex, open, opener, onOpen }: UploadModalProps) {
   const person = useMemo(() => (age === undefined && sex === undefined ? undefined : { age, sex }), [age, sex]);
   const flow = useUploadFlow({ unitSystem, onComplete, onStart, onClose, person });
+  useLayoutEffect(() => SHOPIFY_SURFACE ? flow.connectInbox?.(open, onOpen) : undefined);
   const { phase, files, notices, progress, readError, skipArchive, engine } = flow;
   const picking = phase === 'picking' || phase === 'readFailed';
-  // The list shows the files as each is read, the review, the Save and its done screen (US-12 AC26), drawn with the engine.
   const listed = phase === 'reading' || phase === 'reviewing' || phase === 'saving' || phase === 'saveFailed' || phase === 'done';
   const handleClose = flow.close;
-  // A review that Cancel discards sends its counts; × and Escape only hide it, to
-  // resume (US-12 AC4). The flow sends one per review, none while a Save runs (US-13 AC13).
+  // Cancel discards the review, or declines an Inbox one. × and Escape only hide it.
   const handleDiscard = (counts?: ProductEventMetadata) => {
     if (phase === 'reviewing' || phase === 'saveFailed') flow.endReview(counts);
     flow.discard();
   };
-  // Connect-first gate (decision record: encourage, don't block). 'device-only'
-  // + not skipped → show the connect panel instead of the dropzone.
   const archiveMode = getDocumentArchiveMode();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile(768);
@@ -81,25 +84,21 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
     flow.pick(e.dataTransfer.files);
   };
 
-  // Portal to body so position:fixed resolves against the viewport — the
-  // .health-tool container has a transform/contain that would otherwise pin
-  // the modal inside the (very tall) widget root instead of the viewport.
+  // The transform/contain on .health-tool would pin the modal inside the widget root.
   return <>
     {!open && phase !== 'picking' && <FloatingUploadIndicator progress={progress} phase={phase} onClick={onOpen} buttonRef={indicatorRef} />}
     {createPortal((
-    <div className="upload-modal-backdrop" data-clarity-mask="true" style={!open ? { display: 'none' } : undefined} onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
-      {/* US-12 AC4b: an empty stop at each end of the window, which Tab reaches in WebKit too (it skips buttons by
-          default): the one after the window sends the focus to its first control, the one before it to its last. */}
+    <div className="upload-modal-backdrop" data-clarity-mask="true" style={!open ? { display: 'none' } : undefined} onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
+      onDragOver={ignoreFileDrop} onDrop={ignoreFileDrop}>
+      {/* WebKit skips buttons by default, but Tab reaches these empty stops. */}
       {open && <span tabIndex={0} onFocus={() => focusEnd(dialogRef.current!, 'last')} />}
       <div ref={dialogRef} className={`upload-modal${isMobile ? ' upload-modal--mobile' : ''}`} role="dialog" aria-modal={open} aria-labelledby={titleId}>
         <div className="upload-modal-header">
-          <h3 id={titleId} ref={titleRef} tabIndex={-1}>Upload Health Records</h3>
+          <h3 id={titleId} ref={titleRef} tabIndex={-1}>{UPLOAD_LABS_LABEL}</h3>
           <button className="upload-modal-close" onClick={handleClose} aria-label="Close">&times;</button>
         </div>
 
         <div className="upload-modal-body">
-          {/* What the upload is, before anything is picked (US-12 AC32): 'picking' has no read error, and a pick
-              whose every file was refused leaves its notices, which take the explainer's place. */}
           {phase === 'picking' && notices.length === 0 && <UploadExplainer reader={flow.reader} />}
           {picking && archiveMode === 'device-only' && !skipArchive && (
             <div className="upload-select upload-connect-first">
@@ -157,14 +156,14 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
               <FileNotices notices={notices} />
             </div>
           )}
+          {open && picking && <InboxSlot place="picker" units={unitSystem}/>}
 
           {listed && <FileNotices notices={flow.heldNotices} />}
           {listed && (
-            // A review that throws while rendering is never a dead widget (US-13 AC9).
             <ErrorBoundary feature="upload_review" fallback={
               <div className="upload-review-error" role="alert">
                 <p>Something went wrong showing these results. Your file was read; please try again.</p>
-                <button type="button" className="btn-primary" onClick={() => handleDiscard()}>Cancel</button>
+                <button type="button" className="btn-primary" onClick={() => handleDiscard()}>{declineLabel(flow.upload)}</button>
               </div>
             }>
             <UploadReviewList
@@ -181,19 +180,13 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
   </>;
 }
 
-/** US-12 AC4b: the window's first or last control that can take the focus (not disabled, and shown: not
- *  `display: none`, and not hidden by the browser's `checkVisibility`). */
 function focusEnd(dialog: HTMLElement, end: 'first' | 'last'): void {
   const stops = [...dialog.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')]
     .filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && getComputedStyle(el).display !== 'none' && el.checkVisibility?.() !== false);
-  stops[end === 'first' ? 0 : stops.length - 1].focus();
+  stops[end === 'first' ? 0 : stops.length - 1]?.focus();
 }
 
-/** US-12 AC4a: opening the window moves the focus to its title. Hiding or removing it gives
- *  the focus back to the control that opened it, unless the focus has since gone somewhere
- *  outside the window (another dialog it opened). When no control did, or it has left the page
- *  (the floating indicator leaves as the window shows), the focus goes to the floating
- *  indicator if hiding shows it. Neither move scrolls the page. */
+// Leave focus outside the window if another dialog has taken it.
 function useDialogFocus(open: boolean, opener: HTMLElement | null | undefined, dialogRef: RefObject<HTMLElement>, titleRef: RefObject<HTMLElement>, indicatorRef: RefObject<HTMLElement>) {
   useEffect(() => {
     if (!open) return;

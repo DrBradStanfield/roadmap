@@ -1,45 +1,34 @@
 import Foundation
 import JavaScriptCore
 
-/// What the engine needs from the main actor to sync (US-25 AC11): tokens and news
-/// of what happened. `CloudSync` provides it; ios/engine/cloud-adapters.ts `CloudNatives` is
-/// its twin. The phone's record file and pending marker are `PhoneFiles`, read and
-/// written on the engine's queue.
 @MainActor
 protocol CloudPort: AnyObject, Sendable {
-    /// A current access token; `force` after the provider refused the last one.
+    /// `force` after the provider refused the last token.
     func accessToken(provider: String, force: Bool) async -> TokenAnswer
-    /// What engine session `session` reported, already decoded on the engine's queue.
     func notify(_ news: HealthEngine.CloudNews, session: Int)
 }
 
 enum TokenAnswer: Sendable {
     case token(String)
-    /// The words shown, and why, which the engine reads (ios/engine/shim.ts TokenCause).
+    /// The words shown and the cause the engine reads.
     case failed(String, cause: TokenCause)
 }
 
-/// Why no token came: only signing in again fixes it, the token endpoint never answered
-/// (a retry may), or anything else (a Keychain that will not save, another status).
 enum TokenCause: String, Sendable {
     case signIn = "sign-in", noAnswer = "no-answer", other
 }
 
-/// The primitives JavaScriptCore lacks, which ios/engine/shim.ts builds the
-/// web's fetch, timers and text coding on (architecture.md D2), plus the
-/// `CloudPort` and `PhoneFiles` calls. Installed as the global `__native` before the
-/// bundle runs. JavaScript runs on the engine's queue only: every answer from
-/// URLSession, a timer or the main actor hops there before it touches a JSValue.
-/// The queue never waits on the main thread: news goes there with `async`.
-/// HTTP goes only where `EngineHTTP` allows, and tokens never reach JavaScript
-/// (US-25 AC18): an engine can be updated over the air, the fence cannot.
+/// JavaScript runs on the engine's queue only. Never wait on the main thread.
+/// Tokens never reach JavaScript. The engine can be updated over the air.
 final class EngineNatives {
     weak var cloud: CloudPort?
     var phone: PhoneFiles?
+    /// Nil until the engine takes the Inbox's port.
+    var inbox: InboxPort?
+    var inboxCursors = InboxCursors()
     private let session: URLSession
-    /// The engine's queue (HealthEngine.queue).
     private let queue: DispatchSerialQueue
-    /// A self-test context for a downloaded engine (EngineBoot): every request refused.
+    /// A self-test context for a downloaded engine. Refuse every request.
     private let quarantined: Bool
     private var tasks: [Int: URLSessionTask] = [:]
     /// Requests cancelled before their token arrived.
@@ -81,7 +70,6 @@ final class EngineNatives {
         context.setObject(natives, forKeyedSubscript: "__native" as NSString)
     }
 
-    // MARK: HTTP
 
     private func request(method: String, url: String, headers: String, body: Data?, done: JSValue) -> Int {
         let id = nextId
@@ -90,22 +78,25 @@ final class EngineNatives {
         let refuse = { (why: String) in
             self.queue.async { answer.value.call(withArguments: [0, "", "{}", NSNull(), why, Self.json(["kind": "refused"])]) }
         }
+        let scope = inboxCursors.scope(for: phone?.account)
         let fields = (try? JSONDecoder().decode([String: String].self, from: Data(headers.utf8))) ?? [:]
         guard !quarantined, let address = URL(string: url),
-              case .success(let allowed) = EngineHTTP.check(method: method, url: address, headers: fields)
+              case .success(let allowed) = EngineHTTP.check(method: method, url: address, headers: fields, body: body,
+                                                             cursors: scope.map(inboxCursors.known) ?? []),
+              allowed.inbox == nil || scope != nil
         else {
             refuse("This app does not send that request.")
             return id
         }
         var request = URLRequest(url: address)
         request.httpMethod = method
-        request.httpBody = body
+        request.httpBody = allowed.body
         for (name, value) in allowed.headers { request.setValue(value, forHTTPHeaderField: name) }
-        // The real token, from Swift, onto an allowed call for its own provider only.
+        // The real token goes only on an allowed call for its own provider.
         let owner = EngineQueueOnly(self)
         let port = cloud
         let wanted = EngineQueueOnly(request)
-        let provider = allowed.provider
+        let (provider, inbox) = (allowed.provider, allowed.inbox)
         token(from: port, provider: provider, force: false) { token in
             let natives = owner.value
             if natives.cancelled.remove(id) != nil { return }
@@ -116,15 +107,18 @@ final class EngineNatives {
                 answer.value.call(withArguments: [0, "", "{}", NSNull(), "Not signed in.", Self.json(["kind": "no-token", "cause": cause.rawValue])])
                 return
             }
+            // The account or the cloud session can change while the token is fetched.
+            guard inbox == nil || natives.inboxCursors.scope(for: natives.phone?.account) == scope else {
+                answer.value.call(withArguments: [0, "", "{}", NSNull(), "This app does not send that request.", Self.json(["kind": "refused"])])
+                return
+            }
             var request = wanted.value
             request.setValue("Bearer \(value)", forHTTPHeaderField: "Authorization")
-            natives.send(request, id: id, answer: answer)
+            natives.send(request, id: id, answer: answer, listing: inbox == .list || inbox == .next ? scope : nil)
         }
         return id
     }
 
-    /// Asks the main actor for a token and answers on the engine's queue. The engine
-    /// does not wait: the answer arrives as a new job there.
     private func token(from port: CloudPort?, provider: String, force: Bool, then answer: @escaping @Sendable (TokenAnswer) -> Void) {
         let queue = queue
         Task { @MainActor in
@@ -133,7 +127,7 @@ final class EngineNatives {
         }
     }
 
-    private func send(_ request: URLRequest, id: Int, answer: EngineQueueOnly<JSValue>) {
+    private func send(_ request: URLRequest, id: Int, answer: EngineQueueOnly<JSValue>, listing: InboxCursors.Scope?) {
         let owner = EngineQueueOnly(self)
         let queue = queue
         let task = session.dataTask(with: request) { data, response, error in
@@ -142,15 +136,16 @@ final class EngineNatives {
                 let done = answer.value
                 guard let context = done.context else { return }
                 if let error {
-                    // A cancel came from JavaScript, which has already settled.
+                    // JavaScript has already settled a cancelled request.
                     if (error as? URLError)?.code == .cancelled { return }
-                    // The engine reads the code (ios/engine/shim.ts NativeFailure); 0: not a URLError.
+                    // 0 means the error is not a URLError.
                     let code = (error as? URLError)?.code.rawValue ?? 0
                     done.call(withArguments: [0, "", "{}", NSNull(), error.localizedDescription, Self.json(["kind": "network", "code": code])])
                     return
                 }
                 let http = response as? HTTPURLResponse
                 let status = http?.statusCode ?? 0
+                if let listing, status == 200, let data { owner.value.inboxCursors.keep(from: data, in: listing) }
                 var fields: [String: String] = [:]
                 for (name, value) in http?.allHeaderFields ?? [:] {
                     fields[String(describing: name).lowercased()] = String(describing: value)
@@ -167,7 +162,6 @@ final class EngineNatives {
         task.resume()
     }
 
-    // MARK: Timers
 
     private func timer(after ms: Double, run: JSValue) -> Int {
         let id = nextId
@@ -183,23 +177,20 @@ final class EngineNatives {
         return id
     }
 
-    // MARK: Cloud
 
-    /// The next stamp for a cloud record handed to Swift (HealthEngine.stamp).
     func stamp() -> Int {
         stamps += 1
         return stamps
     }
 
     private func cloudNatives() -> [String: Any] {
-        // The engine calls these on its own queue only (see the type's comment).
         let owner = EngineQueueOnly(self)
         let accessToken: @convention(block) (String, Bool, JSValue) -> Void = { provider, force, done in
             let answer = EngineQueueOnly(done)
             let natives = owner.value
             natives.token(from: natives.quarantined ? nil : natives.cloud, provider: provider, force: force) { result in
                 switch result {
-                // The sentinel, never the token: EngineHTTP swaps it on an allowed call.
+                // The sentinel, never the token.
                 case .token: answer.value.call(withArguments: [EngineHTTP.sentinelPrefix + provider, NSNull(), false])
                 case .failed(let why, let cause): answer.value.call(withArguments: [NSNull(), why, cause == .signIn, cause.rawValue])
                 }
@@ -213,7 +204,7 @@ final class EngineNatives {
                 return Self.json(["error": error.localizedDescription])
             }
         }
-        // Answers the error's words, or "" when the write landed (JavaScript reads "" as none).
+        // "" means the write landed.
         let phoneWrite: @convention(block) (String) -> String = { text in
             do {
                 guard let phone = owner.value.phone else { return "Not connected." }
@@ -228,7 +219,7 @@ final class EngineNatives {
         }
         let pending: @convention(block) (String) -> Int = { op in
             guard let phone = owner.value.phone else { return 0 }
-            // An optional second argument carries the erase with the marker (US-25 AC16i).
+            // An optional second argument carries the erase with the marker.
             if op == "get", let exchange = JSContext.currentArguments()?.dropFirst().first as? JSValue, exchange.isObject {
                 let write = exchange.objectForKeyedSubscript("write")
                 let expected = exchange.objectForKeyedSubscript("expected")
@@ -238,8 +229,7 @@ final class EngineNatives {
             }
             return phone.pending(op)
         }
-        // In order, never waited for: the engine's queue must not block on the main thread.
-        // Decoded here, so main only draws (US-25 AC21).
+        // Deliver in order without blocking the engine's queue on the main thread.
         let notify: @convention(block) (String, String, Int) -> Void = { event, payload, session in
             guard let port = owner.value.cloud else { return }
             let news = HealthEngine.CloudNews(event, payload, order: owner.value.stamp())
@@ -256,9 +246,7 @@ final class EngineNatives {
         return String(decoding: data, as: UTF8.self)
     }
 
-    // MARK: Bytes
 
-    /// A JavaScript ArrayBuffer holding a copy of `data`, freed by the engine's collector.
     static func arrayBuffer(_ data: Data, in context: JSContext) -> JSValue {
         let count = data.count
         let bytes = UnsafeMutableRawPointer.allocate(byteCount: max(count, 1), alignment: 16)
@@ -267,7 +255,6 @@ final class EngineNatives {
         return JSValue(jsValueRef: buffer, in: context)
     }
 
-    /// The bytes of a JavaScript ArrayBuffer; nil for null, undefined or anything else.
     static func data(_ value: JSValue) -> Data? {
         guard let context = value.context?.jsGlobalContextRef, value.isObject,
               JSValueGetTypedArrayType(context, value.jsValueRef, nil) == kJSTypedArrayTypeArrayBuffer,
@@ -279,10 +266,7 @@ final class EngineNatives {
     }
 }
 
-/// Carries a value that is only ever touched on the engine's queue into a closure
-/// the compiler must treat as concurrent (URLSession's completion, a work item).
-/// JSValue and the natives are not Sendable; this is the one place that says
-/// "engine queue only" instead of proving it.
+/// Touch the value only on the engine's queue. The compiler cannot enforce this.
 struct EngineQueueOnly<Value>: @unchecked Sendable {
     let value: Value
     init(_ value: Value) { self.value = value }

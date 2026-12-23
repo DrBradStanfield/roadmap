@@ -1,46 +1,5 @@
-/**
- * Lab results a clinic sent to Apple Health Records, taken into the record
- * (US-72; plan: docs/drafts/apple-health-blood-tests.md §6). The app hands
- * over each clinical record's FHIR JSON as it came; this reads it once and
- * decides what lands.
- *
- * Device-import's rule (a later reading the same day replaces) would block
- * every amendment, which keeps its draw time, so this one keys on two things:
- *  - identity: the HealthKit source, the resource type and the FHIR id (AC5).
- *    Apple: the id is unique only within one type and source. A result contained
- *    in a DiagnosticReport adds the report's id before its own;
- *  - version: `meta.lastUpdated`, `meta.versionId`, the status, value,
- *    comparator and unit together, so a changed result is a new version even
- *    when the server keeps its meta. The row's `externalId` is `identity#version`;
- *    a version marker's is `identity#version|m`, so a marker is known by its id, never by its content.
- * The rules, in the order they are asked:
- *  - a version any row carries, entered-in-error and markers included, never lands again
- *    (a withdrawal still flips an active copy a merge brought back, unless that copy is newer);
- *  - a version not later than any of the identity's rows, markers included (by
- *    lastUpdated, else by whole-number versionId) is stale: it neither replaces nor withdraws;
- *  - `entered-in-error` withdraws: the identity's active row is flipped, and a
- *    version marker carries the withdrawal's version (AC7);
- *  - only `final`, `amended` and `corrected` land; anything else is not read;
- *  - a version dated by `issued` alone keeps the day the result already holds:
- *    `issued` is when that version was released, so an amendment moves it (AC3);
- *  - a version that moves the result to another test or day than its row holds,
- *    active or not, is not read (AC6);
- *  - a newer version with the value, unit and comparator of the identity's
- *    current row lands only a version marker: the record remembers the version,
- *    and the person's rejection or hand edit stands (AC5, AC8). After the lab's
- *    own withdrawal, its newer version lands whatever its value (AC8);
- *  - an identity whose rows are all entered-in-error lands again only in a new
- *    version with another value, or any new version after the lab's own withdrawal
- *    (AC8: the stale rule above holds back an older one);
- *  - a newer version of an identity with an active row and another value replaces
- *    it as a FHIR correction (AC6);
- *  - the import is the source of truth: a result corrects a typed, uploaded or
- *    other-source row holding its (metric, day) when the value, unit or limit
- *    differs, and appends nothing when they match (AC9, Brad 2026-11-02); a
- *    result whose day another row won in a merge, a row that does not correct
- *    its newest landed version, is such a conflict, not the person's call (AC9, R2, R1).
- * A result the app cannot read (AC4) is counted, never guessed.
- */
+// HealthKit FHIR ids are unique only per source and resource type. Contained results also use the report id.
+// `externalId` is `identity#version`. Markers append `|m`.
 import * as z from './zod';
 import { recordedAtOf } from './device-import';
 import { normalizeLabUnit, resolveLabCatalogEntry } from './lab-catalog';
@@ -54,38 +13,14 @@ import { createLabValue, type FileLabValue, type RoadmapFile } from './roadmap-f
 import { recordResults, type Observation, type quantity } from './health-records-fhir';
 
 export interface ClinicalRecordInput { sourceId: string; resourceType: string; fhirVersion: string; json: string }
-/** `undated` (AC18): of `notRead`, those whose date was malformed, unreal, later than now or absent; left out at 0. */
+/** `undated` is the subset of `notRead` with a missing, invalid, or future date; omitted when 0. */
 export interface HealthRecordsCounts { added: number; corrected: number; withdrawn: number; alreadyInRecord: number; notRead: number; undated?: number }
 
-/**
- * These rules' version (US-72, lead M1): bumped when the import starts reading results it used to
- * refuse (a new code, unit or shape). A phone whose lab results anchor was kept under an older
- * version reads every result again; AC5's dedup keeps that safe. The iPhone reads it through the
- * engine's `labResultsRulesJson` door. 2: results dated by `issued`, the MDRD eGFR and the import
- * winning a conflict. 3: results contained in a DiagnosticReport. 4: a result HealthKit took out of
- * a panel, id `DiagnosticReport/<report>#<result>` (AC17). health-records-rules-version.test.ts pins it.
- */
+/** Bump when accepting previously refused codes, units, or shapes so iOS re-reads past its HealthKit anchor. */
 export const HEALTH_RECORDS_RULES_VERSION = 4;
 
-/**
- * LOINC code → a core blood test (`CORE_BLOOD_UNITS`) or a lab catalogue key. Many
- * codes to one test; the printed unit, not the code, chooses the conversion
- * (HL7's own lipid example files HDL under the mass code 2085-9 in mmol/L).
- *
- * Every code checked 2026-11-02 against LOINC 2.83 through the NLM Clinical
- * Tables LOINC API (clinicaltables.nlm.nih.gov/api/loinc_items/v3, LONG_COMMON_NAME
- * and PROPERTY) and tx.fhir.org `CodeSystem/$lookup`; loinc.org itself refused
- * the scripted fetch (403). All on the starting list matched; none dropped.
- *  4548-4 HbA1c/Hb.total in Blood (MFr, %) · 17856-6 the same by HPLC (MFr) ·
- *  59261-8 HbA1c/Hb.total standardized per IFCC-RMP (SFr, mmol/mol) ·
- *  13457-7 LDL by calculation (MCnc) · 18262-6 LDL by direct assay (MCnc) ·
- *  2089-1 LDL (MCnc) · 2093-3 cholesterol (MCnc) · 2085-9 HDL (MCnc) ·
- *  2571-8 triglyceride (MCnc) · 1884-6 ApoB (MCnc) · 2160-0 creatinine (MCnc) ·
- *  14682-9 creatinine (SCnc) · 2857-1 PSA (MCnc) · 10835-7 Lp(a) (MCnc) ·
- *  43583-4 Lp(a) (SCnc) · 2276-4 ferritin (MCnc) · 3016-3 TSH (ACnc).
- * No glucose: a plain serum glucose code does not say fasting (plan §6).
- * Brad checks this list before merge (US-72 gate check).
- */
+// LOINC 2.83 via NLM Clinical Tables (LONG_COMMON_NAME and PROPERTY) and tx.fhir.org CodeSystem/$lookup.
+// Plain serum glucose does not specify fasting.
 export const HEALTH_RECORDS_LOINC: Readonly<Record<string, string>> = {
   '4548-4': 'hba1c', '17856-6': 'hba1c', '59261-8': 'hba1c',
   '13457-7': 'ldl', '18262-6': 'ldl', '2089-1': 'ldl', '39469-2': 'ldl', '22748-8': 'ldl',
@@ -98,38 +33,29 @@ export const HEALTH_RECORDS_LOINC: Readonly<Record<string, string>> = {
   '10835-7': 'lpa', '43583-4': 'lpa',
   '2276-4': 'ferritin',
   '3016-3': 'tsh',
-  // eGFR the lab printed (US-07 AC7): CKD-EPI 2021, CKD-EPI (NLM Clinical Tables, 2026-11-02) and MDRD
-  // (33914-3; Brad 2026-11-02). The race-specific MDRD codes (48642-3, 48643-1) are left out.
+  // Lab-printed eGFR: CKD-EPI 2021, CKD-EPI, and MDRD (33914-3); race-specific MDRD codes (48642-3, 48643-1) excluded.
   '98979-8': 'egfr', '62238-1': 'egfr', '33914-3': 'egfr',
 };
 
 const LOINC = 'http://loinc.org';
 const UCUM = 'http://unitsofmeasure.org';
 const LANDS = new Set(['final', 'amended', 'corrected']);
-/** A version marker's `externalId` is `identity#version|m` (AC5): a 7th part no version holds. */
 const MARKER = 'm';
-/** Codes read in one unit only: the IFCC-standardized HbA1c is a substance fraction, so a % under it is mislabelled (AC4). */
+/** LOINC codes restricted to one unit: IFCC HbA1c (59261-8) is mmol/mol only; % under it is mislabelled. */
 const ONLY_UNIT: Readonly<Record<string, string>> = { '59261-8': 'mmol/mol' };
-/** The unit a Quantity states, as printed: its UCUM code when it has one, else the printed unit.
- *  The version key reads it so, so a stored `externalId` never changes. */
+/** Raw unit (UCUM code if present, else printed unit); used in the version key so stored externalIds stay stable. */
 function statedUnit(q: z.infer<typeof quantity> | undefined): string | undefined {
   return q?.system === UCUM && q.code ? q.code : q?.unit;
 }
 
-/** The unit a Quantity states, in the spelling the record reads (AC2). */
+// Use the stated unit for conversion. HL7's lipid example files HDL in mmol/L under mass code 2085-9.
 function unitOf(q: z.infer<typeof quantity> | undefined): string | undefined {
   const u = statedUnit(q);
   return u === undefined ? u : fromUcum(u);
 }
 
-/**
- * UCUM, as Health Records feeds print it (AC2). No accepted spelling holds a
- * brace or a square bracket, so these can only turn a refusal into a match.
- * Per body surface area is a term of its own; any other {annotation} is a
- * label UCUM gives no value to ("%{HbA1c}" is %); a bracketed unit keeps its
- * letters ("m[IU]/L" is mIU/L, "mm[Hg]" is mmHg). A brace after a space is
- * not UCUM ("mmol/L {H}" is a flag) and is left to be refused.
- */
+// Keep 1.73m2 for body surface area and the letters in bracketed units like m[IU]/L.
+// Attached annotations have no value. A separate flag like {H} in mmol/L {H} must still fail.
 function fromUcum(unit: string): string {
   return unit.trim()
     .replace(/\{1\.73_?m2\}/gi, '1.73m2')
@@ -137,7 +63,6 @@ function fromUcum(unit: string): string {
     .replace(/\[([^[\]\s]+)\]/g, '$1');
 }
 
-/** The one metric the Observation's LOINC codings name, or null for none, two, or a unit a code refuses. */
 function metricOf(obs: Observation, unit: string): string | null {
   const codes = (obs.code.coding ?? []).flatMap((c) =>
     c.system === LOINC && c.code && Object.prototype.hasOwnProperty.call(HEALTH_RECORDS_LOINC, c.code) ? [c.code] : []);
@@ -146,19 +71,13 @@ function metricOf(obs: Observation, unit: string): string | null {
   return metrics.size === 1 ? [...metrics][0] : null;
 }
 
-/** A result's version (AC5): lastUpdated, versionId, status, value, comparator and
- *  stated unit, `|`-joined, with every `#` and `|` taken out so the parts split back. */
+// Content can change without a metadata change. Reserve # and | so stored versions still split into six parts.
 function versionOf(obs: Observation): string {
   const q = obs.valueQuantity;
   return [obs.meta?.lastUpdated, obs.meta?.versionId, obs.status, q?.value, q?.comparator, statedUnit(q)]
     .map((part) => String(part ?? '').replace(/[#|]/g, '')).join('|');
 }
 
-/**
- * A version against the one a row of its identity carries (AC5, AC8): by
- * lastUpdated when both carry one, else by versionId when both are whole
- * numbers (any length, compared as digits): -1 older, 0 equal, 1 newer, null unordered.
- */
 function versionOrder(version: string, rowExternalId: string): number | null {
   const old = versionPartsOf(rowExternalId);
   if (!old) return null;
@@ -170,44 +89,29 @@ function versionOrder(version: string, rowExternalId: string): number | null {
     : /^\d+$/.test(id) && /^\d+$/.test(oldId) ? compareDigits(id, oldId) : null;
 }
 
-/**
- * Whether a version is older than a row's (AC5, AC8). Unordered is not stale.
- * An equal stamp is stale for a new value (an old copy must not undo a newer
- * one) but not for a withdrawal: a lab's withdrawal is honoured (AC7, re-check R1).
- */
+// Equal stamps allow withdrawal but must never let an old value undo a newer one. Unordered is not stale.
 function isStale(version: string, rowExternalId: string, withdrawal: boolean): boolean {
   const order = versionOrder(version, rowExternalId);
   return order !== null && (order < 0 || (order === 0 && !withdrawal));
 }
 
-/** The six parts of the version an `externalId` carries, a marker's included, or null. */
 function versionPartsOf(externalId: string): string[] | null {
   const parts = externalId.slice(externalId.indexOf('#') + 1).split('|');
   return parts.length === 6 || (parts.length === 7 && parts[6] === MARKER) ? parts.slice(0, 6) : null;
 }
 
-/** Whether an `externalId` is a version marker's: identity, `#`, six version parts and `|m`. */
 const isMarkerId = (externalId: string) =>
   externalId.includes('#') && externalId.slice(externalId.indexOf('#') + 1).split('|').length === 7 && externalId.endsWith(`|${MARKER}`);
 
-/** The version an `externalId` names, a marker's suffix taken off: the key `known` holds (AC5). */
 const versionKeyOf = (externalId: string) => (isMarkerId(externalId) ? externalId.slice(0, -MARKER.length - 1) : externalId);
 
-/** Two whole numbers written in digits, compared without Number's precision limit. */
 export function compareDigits(a: string, b: string): number {
   const x = a.replace(/^0+(?=\d)/, '');
   const y = b.replace(/^0+(?=\d)/, '');
   return x.length !== y.length ? Math.sign(x.length - y.length) : x < y ? -1 : x > y ? 1 : 0;
 }
 
-/**
- * The row's `recordedAt` (AC3): the draw (`effectiveDateTime`, else
- * `effectivePeriod.start`), else the release (`issued`), never the download. A day alone is
- * that day at `T00:00:00.000Z`, and is "not yet" only past the latest day on
- * earth, so a UK result dated today is not held back an hour; a time keeps
- * its own offset, as device-import keeps a reading's. Null when absent,
- * unreadable or not yet happened.
- */
+/** Date-only values check against `latestDayOnEarth` so results from ahead timezones are not rejected as future. */
 function drawnAt(effective: string | undefined, now: string): string | null {
   if (effective === undefined) return null;
   if (ISO_DATE.test(effective)) {
@@ -217,19 +121,15 @@ function drawnAt(effective: string | undefined, now: string): string | null {
   return at && isClinicalDay(at) ? at : null;
 }
 
-/** What a readable result would write, a lab row either way (US-66, one blood-test table):
- *  a core row (`core: true`) in its SI unit, or a catalogue row in the catalogue's unit. */
+// Core values use SI units. Other values use the catalogue unit. With a comparator, value is the bound.
 interface Reading {
   core: boolean; metric: string; value: number; unit: string; referenceLow: number | null; referenceHigh: number | null;
   recordedAt: string; comparator?: Comparator;
 }
 
-/** A reading's slot on a day: `core:<key>` or `lab:<key>`, as `slotOfRow` spells a row's. */
 const slotAt = (reading: Reading, recordedAt: string) => `${labRowSlot({ metricName: reading.metric, core: reading.core })}@${dayOf(recordedAt)}`;
 
-/** The row a result would write, `'undated'` when it has no day it can land on (AC3, AC18),
- *  or null when the app cannot read it otherwise (AC2, AC4). `held`: the day its result already
- *  holds, which a new version keeps when its own date is unusable (AC18, R2). */
+// `held` keeps the existing draw date when the new version's date is unusable.
 function readingOf(obs: Observation, now: string, held?: string): Reading | 'undated' | null {
   const q = obs.valueQuantity;
   const unit = unitOf(q);
@@ -237,9 +137,9 @@ function readingOf(obs: Observation, now: string, held?: string): Reading | 'und
   const recordedAt = drawnAt(obs.effectiveDateTime ?? obs.effectivePeriod?.start ?? obs.issued, now) ?? held;
   if (!metric || typeof q?.value !== 'number' || !unit) return null;
   if (!recordedAt) return 'undated';
-  // US-12 AC20: a result printed as a limit keeps its comparator; `value` is the bound. FHIR's `ad` is not read.
+  // FHIR's 'ad' comparator is not supported.
   if (q.comparator !== undefined && !isComparator(q.comparator)) return null;
-  // A bound in another unit than the result's is not read with the result's factor.
+  // Never apply the result's conversion factor to a bound in a different unit.
   const sameUnit = (b: z.infer<typeof quantity> | undefined) => {
     const bu = unitOf(b);
     return typeof b?.value === 'number' && (bu === undefined || normalizeLabUnit(bu) === normalizeLabUnit(unit)) ? b.value : null;
@@ -259,23 +159,16 @@ function readingOf(obs: Observation, now: string, held?: string): Reading | 'und
 
 type Row = FileLabValue;
 
-/** Whether a row was written before another: by createdAt, then, in one batch, by version. */
 function writtenBefore(a: Row, b: Row): boolean {
   const order = Math.sign(Date.parse(a.createdAt) - Date.parse(b.createdAt));
   return order < 0 || (order === 0 && versionOrder(String(b.externalId).slice(String(b.externalId).indexOf('#') + 1), String(a.externalId)) === 1);
 }
 
-/** Whether two rows, or a row and a reading, hold the same value, unit and comparator (AC5, AC9). */
 function sameContent(a: Row, b: Pick<Row, 'value' | 'unit' | 'comparator'>): boolean {
   return sameValue(a.value, b.value) && a.unit === b.unit && comparatorOf(a).comparator === b.comparator;
 }
 
-/**
- * A version marker (AC5): a `health_records` row born entered-in-error whose
- * `externalId` ends in the marker's suffix. It only carries a version the
- * record has seen, so a history leaves it out. The suffix says so; content is
- * never guessed from, so a withdrawn, corrected or rejected result is always shown.
- */
+// Never infer markers from content. Withdrawn, corrected and rejected results must stay visible in history.
 export function isVersionMarker(row: Pick<Row, 'source' | 'status' | 'externalId'>): boolean {
   return row.source === 'health_records' && row.status === 'entered-in-error' && typeof row.externalId === 'string' && isMarkerId(row.externalId);
 }
@@ -285,16 +178,12 @@ export function importHealthRecords(
 ): { file: RoadmapFile; counts: HealthRecordsCounts } {
   const { now } = opts;
   const counts: HealthRecordsCounts = { added: 0, corrected: 0, withdrawn: 0, alreadyInRecord: 0, notRead: 0 };
-  // Every result is a lab row (US-66, one blood-test table): copied once and edited in
-  // place, since a first import can carry years of results.
   const rows = [...file.labValues];
   const known = new Set<string>();
-  /** Each identity's Health Records rows, by index. */
   const byIdentity = new Map<string, number[]>();
   const remember = (at: number) => {
     const { externalId } = rows[at];
     if (typeof externalId !== 'string') return;
-    // AC5: a marker's version is a version the record has seen.
     known.add(versionKeyOf(externalId));
     if (rows[at].source !== 'health_records' || !externalId.includes('#')) return;
     const identity = externalId.slice(0, externalId.indexOf('#'));
@@ -302,14 +191,12 @@ export function importHealthRecords(
     if (held) held.push(at);
     else byIdentity.set(identity, [at]);
   };
-  /** Each (test, day) slot's active row, by index. */
   const taken = new Map<string, number>();
   rows.forEach((row, at) => {
     remember(at);
     if (isActive(row)) taken.set(slotOfRow(row), at);
   });
   let changed = false;
-  /** Not read (AC4); a bad date is counted as undated too (AC18), never its value. */
   const notRead = (undated = false) => {
     counts.notRead++;
     if (undated) counts.undated = (counts.undated ?? 0) + 1;
@@ -328,21 +215,15 @@ export function importHealthRecords(
       counts.withdrawn++;
       changed = true;
     };
-    // AC5: a version already in the record never lands again, after a reinstall too.
-    // AC7: a withdrawal still withdraws an active copy another device's merge brought back,
-    // unless that copy is a newer version: a replayed withdrawal never undoes a later result.
+    // A known withdrawal still withdraws an active copy resurrected by merge, unless that copy is newer.
     if (known.has(externalId)) {
       if (withdrawal && active !== undefined && versionOrder(version, rows[active].externalId as string) !== -1) withdraw(active);
       else counts.alreadyInRecord++;
       continue;
     }
-    // AC5, AC8: a replayed older version neither replaces nor withdraws a newer one.
     if (mine.some((at) => isStale(version, rows[at].externalId as string, withdrawal))) { counts.alreadyInRecord++; continue; }
     const newest = (of: number[]) => of.reduce<number | undefined>((a, b) => (a === undefined || writtenBefore(rows[a], rows[b]) ? b : a), undefined);
-    // The result as the record holds it now: its active row, else its newest.
     const current = active ?? newest(mine);
-    /** AC5: a version marker, so the record remembers a version that changes nothing it shows.
-     *  It carries the content of the version it records: the reading's, when there is one. */
     const mark = (reading?: Reading) => {
       const { comparator: _old, ...base } = rows[current!];
       const content = reading
@@ -353,7 +234,6 @@ export function importHealthRecords(
       changed = true;
     };
 
-    // AC7: the lab withdrew it. The active row goes; a marker carries the withdrawal's version.
     if (withdrawal) {
       if (current === undefined) { notRead(); continue; }
       if (active !== undefined) withdraw(active);
@@ -368,39 +248,28 @@ export function importHealthRecords(
     if (!reading) { notRead(); continue; }
 
     let slot = slotAt(reading, reading.recordedAt);
-    // AC3: `issued` is this version's release, so a version dated by it alone keeps the
-    // day its result already holds; an amendment's later release is not a move.
+    // FHIR `issued` is release time, not draw time; keep the existing day for amendments dated only by `issued`.
     const established = current === undefined ? undefined : rows[current];
     if (established && !obs.effectiveDateTime && !obs.effectivePeriod?.start
       && slotAt(reading, established.recordedAt) === slotOfRow(established)) slot = slotOfRow(established);
-    // A version that moves the result to another test or day is not read: a correction keeps
-    // its slot (agent-access rule 2). Judged against the result's row, active or not (AC6).
     if (established && slotOfRow(established) !== slot) { notRead(); continue; }
-    // AC8: the lab withdrew the result last (its marker carries an entered-in-error version):
-    // the lab's newer version reinstates it, the same value included (Brad 2026-11-02).
     const labWithdrew = active === undefined && established !== undefined && isMarkerId(String(established.externalId))
       && versionPartsOf(String(established.externalId))?.[2] === 'entered-in-error';
     const held = active ?? taken.get(slot);
     const old = held === undefined ? undefined : rows[held];
-    // AC9: the day's active row does not correct the result's newest landed version, through
-    // any chain of corrections: the result lost a merge, not the person's call (adversary R2).
-    // A correction of an older version that a merge put over the lab's amendment lost one too (R1).
-    // Two devices can each land that version under its own row id (AC5): any copy counts (Codex).
     const landed = newest(mine.filter((at) => !isMarkerId(String(rows[at].externalId))));
     const copies = new Set(mine.filter((at) => landed !== undefined && rows[at].externalId === rows[landed].externalId).map((at) => rows[at].id));
+    // Two devices can give one version different row ids. A correction chain to any such copy counts as a user edit.
     const lostMerge = established !== undefined && active === undefined && old !== undefined && !correctsRow(rows, old, copies);
-    // AC5, AC8: the same value, unit and comparator as the result holds now: a
-    // marker only; the person's rejection or hand edit stands.
+    // For unchanged content, preserve the person's edit or rejection. A lab withdrawal can be reversed at the same value.
     if (established && !labWithdrew && !lostMerge && sameContent(established, reading)) { mark(reading); counts.alreadyInRecord++; continue; }
-    // AC9: another institution's result holds the day.
+    // Another Health Records source keeps its slot.
     if (old && active === undefined && old.source === 'health_records') { counts.alreadyInRecord++; continue; }
-    // AC9: the same value typed or uploaded on the day: nothing to correct (a marker
-    // when the result lost the day in a merge, so the record remembers the version).
     if (old && sameContent(old, reading)) { if (lostMerge) mark(reading); counts.alreadyInRecord++; continue; }
     let correctsId: string | null = null;
     let recordedAt = slot === slotAt(reading, reading.recordedAt) ? reading.recordedAt : established!.recordedAt;
+    // A FHIR correction can replace a typed or uploaded value for the same test and day.
     if (held !== undefined && old) {
-      // AC6, AC9: a FHIR correction on the slot's day.
       rows[held] = { ...old, status: 'entered-in-error' };
       correctsId = old.id;
       recordedAt = old.recordedAt;
@@ -408,7 +277,6 @@ export function importHealthRecords(
 
     const { core, metric, unit, value, referenceLow, referenceHigh } = reading;
     const row = { id: newId(), value, referenceLow, referenceHigh, recordedAt, createdAt: now, source: 'health_records' as const, correctsId, ...comparatorOf(reading) };
-    // US-66 (one table): a core result is a core row, so `stampUpdatedAt` stamps the record version 3.
     rows.push(core ? { ...createCoreRow({ ...row, metric }), externalId } : createLabValue({ ...row, metricName: metric, unit, externalId }));
     remember(rows.length - 1);
     taken.set(slot, rows.length - 1);
@@ -420,7 +288,6 @@ export function importHealthRecords(
   return { file: changed ? stampUpdatedAt({ ...file, labValues: rows }, now) : file, counts };
 }
 
-/** Whether `row`, or a row it corrects through `correctsId`, corrects one of the rows `ids` (AC8, AC9). */
 function correctsRow(rows: readonly Row[], row: Row, ids: ReadonlySet<string>): boolean {
   const seen = new Set<string>();
   for (let at: Row | undefined = row; at?.correctsId && !seen.has(at.id);) {
@@ -432,12 +299,6 @@ function correctsRow(rows: readonly Row[], row: Row, ids: ReadonlySet<string>): 
   return false;
 }
 
-/**
- * Each result read once (null when it is not one this reads), in the order the
- * app gave, a report's results in its `result` order, except that two versions
- * of one result in one batch are taken oldest first by `meta.lastUpdated` when
- * both carry it, so the newer one ends up active (`reportResults` for a report).
- */
 function parsedInOrder(records: ClinicalRecordInput[]): Array<{ identity: string; obs: Observation } | { identity: null; obs: null }> {
   const parsed = records.flatMap(recordResults);
   const groups = new Map<string, number[]>();

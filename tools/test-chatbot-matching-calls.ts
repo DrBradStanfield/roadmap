@@ -1,5 +1,3 @@
-// The router harness's paid calls (tools/test-chatbot-matching.ts): the router and answer calls (scored by
-// harness-answers.ts scoreAnswer), and the run loop. apiErrorCount lives here with every call that counts an error.
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, PROMPT_CACHE, modelParams, toStat } from '../packages/health-core/src/models';
 import { withRoadmapRound, type ChatContentBlock } from '../packages/health-core/src/run-roadmap';
 import { preferMasters } from '../app/lib/router-view';
@@ -19,9 +17,8 @@ interface RouteResult {
   rateLimited: boolean;
 }
 
-// A timeout, DNS failure or reset throws instead of returning a status. Return
-// it as a label so each caller scores it like a non-2xx: one slow call must not
-// kill a 304-case run (2026-09-29).
+// A timeout, DNS failure or reset throws instead of returning a status.
+// One slow call must not end the run.
 async function postMessages(body: object, timeoutMs: number): Promise<Response | string> {
   try {
     return await postMessagesOf(apiKey!, body, { timeoutMs });
@@ -31,7 +28,6 @@ async function postMessages(body: object, timeoutMs: number): Promise<Response |
   }
 }
 
-/** One router call on the turn production's router reads (US-15 AC75): the query and the fixture's earlier turns. */
 export async function routeQuery(currentMessage: string, history: TestQuery['history'] = [], retryOnRateLimit = true, record = true): Promise<RouteResult> {
   const t0 = Date.now();
   const body = {
@@ -50,8 +46,7 @@ export async function routeQuery(currentMessage: string, history: TestQuery['his
     return { handles: [], rateLimited: false };
   }
 
-  // Rate-limited: wait for the reset window and retry once. Anthropic returns
-  // retry-after header; default to 30s which matches a typical ITPM refill window.
+  // Anthropic's retry-after header gives the wait in seconds.
   if (res.status === 429 && retryOnRateLimit) {
     const retryAfter = parseInt(res.headers.get('retry-after') ?? '30', 10);
     process.stdout.write(` [429, waiting ${retryAfter}s]`);
@@ -60,8 +55,7 @@ export async function routeQuery(currentMessage: string, history: TestQuery['his
   }
 
   if (!res.ok) {
-    // An errored call must be VISIBLE: silently returning ∅ made a rate-limit
-    // brownout look like a mass routing regression (2026-08-30, W35).
+    // Errors must be visible. Silent empty results look like routing regressions.
     apiErrorCount++;
     const errBody = await res.text().catch(() => '');
     process.stdout.write(` [api-error ${res.status}: ${errBody.slice(0, 200)}]`);
@@ -72,11 +66,8 @@ export async function routeQuery(currentMessage: string, history: TestQuery['his
   if (record) callStats.push(toStat(Date.now() - t0, data.usage));
   const text = data.content?.find(c => c.type === 'text')?.text ?? '';
 
-  // Production's parser (US-15 AC28): prose around the JSON, or a corrected
-  // second object, still routes.
   try {
     const parsed = parseRouterReply(text) as { handles?: unknown } | null;
-    // No handles list is a router_error in production too (RouterOutput).
     if (!Array.isArray(parsed?.handles)) throw new Error('reply has no handles list');
     const handles = parsed.handles
       .filter((h): h is string => typeof h === 'string' && /^[a-z0-9-]+$/.test(h) && h.length <= 120)
@@ -85,17 +76,12 @@ export async function routeQuery(currentMessage: string, history: TestQuery['his
       .slice(0, 3);
     return { handles, rateLimited: false };
   } catch (err) {
-    // A reply nothing parses, or one with no handles list, is a router_error in
-    // production: count it like an API error, never a silent ∅ (chat-health W41).
     apiErrorCount++;
     process.stdout.write(` [parse-error: ${String((err as Error).message ?? err).slice(0, 100)}]`);
     return { handles: [], rateLimited: false };
   }
 }
 
-// ---------------------------------------------------------------------------
-// Run each query N times and compute intersection of handles
-// ---------------------------------------------------------------------------
 
 interface AnswerCheckResult {
   passed: boolean;
@@ -109,11 +95,10 @@ interface QueryResult {
   intersection: string[];
   routingPassed: boolean;
   forbidden: string[];                   // must_not_route handles any run returned
-  answerCheck: AnswerCheckResult | null; // null if not checked
+  answerCheck: AnswerCheckResult | null;
   passed: boolean;
 }
 
-/** A failed answer call: its label (a status or a fetch error) and any detail. */
 class AnswerApiError extends Error {
   constructor(readonly label: string, detail?: string) { super(detail ? `${label}: ${detail}` : label); }
 }
@@ -122,7 +107,6 @@ async function checkAnswer(q: TestQuery, matchedHandles: string[] = []): Promise
   const { system, messages, tools } = answerRequest(q, matchedHandles);
   const body = { ...modelParams(ANSWER_MODEL, CHAT_MAX_TOKENS, CHAT_EFFORT), system, ...(tools ? { tools } : {}) };
 
-  // One Messages call; a 429 waits and retries once. As production (callAnthropicWithUsage): thinking makes an answer take 10-20 s.
   const send = async (fields: object) => {
     for (let retry = true; ; retry = false) {
       const t0 = Date.now();
@@ -144,7 +128,6 @@ async function checkAnswer(q: TestQuery, matchedHandles: string[] = []): Promise
     }
   };
 
-  // As production (getChatCompletion): the form tools' one round, and the plan never runs (US-15 AC110).
   const turn = await withRoadmapRound(messages, send, null, undefined, undefined, false, false)
     .catch((err: unknown) => { if (err instanceof AnswerApiError) return err; throw err; });
   if (turn instanceof AnswerApiError) {
@@ -155,13 +138,11 @@ async function checkAnswer(q: TestQuery, matchedHandles: string[] = []): Promise
   }
   const scored = scoreAnswer(q, turn);
   if (!YOUTUBE_VIDEOS.has(q) || turn.final.stopReason === 'refusal') return scored;
-  // As production's YouTube bot (US-27 AC8, youtube-reply-shorten.server.ts): over 90 words, one shorten call,
-  // and the reply is scored as it would post; a dropped reply fails with its reason.
   const first = scored.response.trim();
   let state = startReplyLength(first);
   if (state.kind !== 'shortening') return scored;
   const messagesAfter = [...messages, { role: 'assistant' as const, content: first }, { role: 'user' as const, content: SHORTEN_INSTRUCTION }];
-  // An API error on the shorten call counts like one on the answer: the run never exits green on it.
+  // A shorten call error must also fail the run.
   const second = await send({ messages: messagesAfter }).catch((err: unknown) => { if (err instanceof AnswerApiError) { apiErrorCount++; return null; } throw err; });
   const secondText = second && second.stopReason !== 'refusal' ? scoreAnswer({}, { ...turn, final: second }).response : null;
   state = transition(state, shortenEvent(secondText));
@@ -172,7 +153,6 @@ async function checkAnswer(q: TestQuery, matchedHandles: string[] = []): Promise
 }
 
 async function runOne(q: TestQuery): Promise<QueryResult> {
-  // A fixed-handle answer check skips the router and answers from its own handles.
   const fixed = !Array.isArray(q.expected);
   const allRuns: string[][] = [];
   for (let i = 0; !fixed && i < runs; i++) {
@@ -195,7 +175,6 @@ async function runOne(q: TestQuery): Promise<QueryResult> {
   let answerCheck: AnswerCheckResult | null = null;
   if (routingPassed && hasAnswerCheck(q)) {
     const answerRuns: AnswerCheckResult[] = [];
-    // As production: routed older posts give way to their masters (US-50 AC14); fixed handles load as given.
     const answerHandles = fixed ? intersection : preferMasters(intersection, FULL_INDEX, q.query).handles;
     for (let i = 0; i < answerCheckRuns; i++) {
       answerRuns.push(await checkAnswer(q, answerHandles));

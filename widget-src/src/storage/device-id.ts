@@ -1,10 +1,5 @@
-/**
- * A stable per-device id, persisted in localStorage. Used by the merge logic as
- * the `lastDeviceId` author stamp and tie-break. It is NOT an account id — the
- * user's cloud account is their identity (implementation plan §5.2). If
- * localStorage is wiped, a new device id is minted; that's fine (merge stays
- * correct, it's only a tie-break).
- */
+// `lastDeviceId` is a merge author stamp and tie-break, not an account id.
+// Wiping localStorage changes the id without affecting merge correctness.
 import { DEVICE_ID_KEY } from '../lib/browser-keys';
 import { healthWritesAllowed, safeGetItem, safeSetItem } from '../lib/storage';
 

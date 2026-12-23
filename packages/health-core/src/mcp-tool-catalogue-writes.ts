@@ -1,4 +1,3 @@
-/** The five writes in `MCP_TOOLS`, in list order: the two adds, then the three two-phase tools. */
 import { REPO_PUBLIC } from './plan';
 import { METRIC_TYPES } from './validation';
 import { PROFILE_FIELDS } from './profile-fields';
@@ -13,14 +12,12 @@ import {
 import { canonicalFeedback, HIDDEN_ISSUE } from './mcp-feedback';
 import { DAY_SCHEMA, inputSchemaOf, invocation, type McpToolDefinition } from './mcp-tool-definition';
 
-/** The first call of a two-phase write answers with these beside its ordinary fields (US-36 AC9). */
 const PROPOSAL_SCHEMA = {
   proposal: { type: 'boolean', description: 'True on the first call of a two-phase write: nothing was written yet.' },
   confirm: { type: 'string', description: 'The receipt to send back, unchanged, after the user’s own yes.' },
   confirmFrom: { type: 'string', description: 'When the receipt becomes usable. Do not call before it.' },
 } as const;
 const TWO_PHASE_NOTE = ' On the hosted server this takes two calls: the first answers with what it would do and a `confirm` receipt; show it to the user and call again with `confirm` and `approval` (the user’s own words, quoted verbatim) only after their own yes, in their own words.';
-/** A permanent tool, published as two-phase (US-36 AC9): the flag, the sentence and the proposal fields out — from one call. `confirm` and `approval` in come from its zod schema. */
 function twoPhase(def: McpToolDefinition): McpToolDefinition {
   return {
     ...def,
@@ -30,7 +27,6 @@ function twoPhase(def: McpToolDefinition): McpToolDefinition {
   };
 }
 
-/** A written row's fields, shared by the three tools that answer with one. */
 const ROW_FIELDS = {
   id: { type: 'string', description: 'The row id — cite this to correct the row later.' },
   value: { type: 'number', description: 'The number as stored.' },
@@ -172,7 +168,7 @@ export const WRITE_TOOLS: readonly McpToolDefinition[] = [
       `behaviour, not the person — dates of results and file paths too. Say it ${REPO_PUBLIC ? 'is' : 'will be'} public before you call it, and only ` +
       'when the user asked you to. Offer it when a tool refuses something they expected, the record cannot hold what ' +
       'they want to track, or a result looks wrong.' +
-      // US-32 AC39: while hidden the tokenless link would 404, so that path refuses and says so itself.
+      // While the repository is hidden, the tokenless link would return 404.
       (REPO_PUBLIC ? ' Without a GitHub token it returns a link for them to submit; the answer says which.' : ''),
     inputSchema: inputSchemaOf('report_feedback', reportFeedbackInput),
     outputSchema: {
@@ -190,11 +186,8 @@ export const WRITE_TOOLS: readonly McpToolDefinition[] = [
       required: ['filed', 'url', 'kind', 'title'],
       additionalProperties: false,
     },
-    // Not read-only and open-world: this one leaves the user's own file behind
-    // and writes something public on someone else's system. Destructive: it
-    // takes nothing away, but a sent issue cannot be unsent, and OpenAI's review
-    // counts an irreversible send as destructive (US-32 AC39). Not idempotent:
-    // two calls file two issues.
+    // OpenAI counts an irreversible send as destructive. A sent issue cannot be unsent.
+    // Two calls file two issues.
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   }),
 ];

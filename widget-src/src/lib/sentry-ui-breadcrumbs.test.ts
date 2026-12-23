@@ -108,6 +108,14 @@ it('drops the widget result status class from a click breadcrumb', () => {
   expect(bare.message).toBe('form.hr-widget-form > div');
 });
 
+// US-80 AC26: only the drink's card draws this control, and its row depends on the record.
+it('drops the drink card control class from a click breadcrumb', () => {
+  document.body.innerHTML = '<div class="supplement-product"><button class="supplement-product-confirm">Add</button></div>';
+  const target = document.querySelector('button')!;
+  const crumb = scrubBreadcrumb({ category: 'ui.click', message: 'x' }, { event: { target } } as never)!;
+  expect(crumb.message).toBe('body > div.supplement-product > button');
+});
+
 it('US-09 AC7d, US-79 AC29: My health clicks send no finding or value', async () => {
   HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
   const envelopes: unknown[] = [];
@@ -119,9 +127,11 @@ it('US-09 AC7d, US-79 AC29: My health clicks send no finding or value', async ()
   await flushRoadmapStore();
   const view = render(createElement(HealthTool));
   const root = view.container;
-  await waitFor(() => expect(root.querySelector('.mh-card .evidence-toggle')).toBeTruthy());
+  await waitFor(() => expect(root.querySelector('.mh-card .suggestion-head')).toBeTruthy());
+  // A card is closed to its title (US-73 AC18): opened before the clicks are counted, so its description can be pressed.
+  const evidence = root.querySelector('.mh-card .suggestion-head')!;
+  fireEvent.click(evidence);
   startSentry(envelopes);
-  const evidence = root.querySelector('.mh-card .evidence-toggle')!;
   fireEvent.click(evidence.closest('.mh-card')!.querySelector('.suggestion-desc')!);
   fireEvent.click(evidence);
   fireEvent.click(root.querySelector('.mh-nav-link')!);
@@ -131,6 +141,8 @@ it('US-09 AC7d, US-79 AC29: My health clicks send no finding or value', async ()
   fireEvent.click(root.querySelector('[data-topic="screening"] .mh-record-row')!);
   expect(root.querySelector('dialog .screening-group')).toBeTruthy();
   fireEvent.click(root.querySelector('dialog .md-back')!);
+  const alcohol = [...root.querySelectorAll('.suggestion-title-text')].find(t => t.textContent === 'Reduce alcohol intake')!;
+  fireEvent.click(alcohol.closest('.suggestion-head')!);
   const dismiss = [...root.querySelectorAll('button')].find(b => b.textContent === 'Dismiss')!;
   expect(dismiss).toBeDefined();
   fireEvent.click(dismiss);
@@ -140,7 +152,7 @@ it('US-09 AC7d, US-79 AC29: My health clicks send no finding or value', async ()
   expect(envelopes).toHaveLength(1);
   const [, items] = envelopes[0] as [unknown, Array<[unknown, { breadcrumbs?: Sentry.Breadcrumb[] }]>];
   const clicks = items[0][1].breadcrumbs!.filter(b => b.category === 'ui.click').map(b => b.message!);
-  expect(clicks).toHaveLength(8);
+  expect(clicks).toHaveLength(9);
   for (const path of clicks) {
     expect(path, path).not.toMatch(/hba1c|diabet|pressure|hypert|alcohol|urgent|attention|banner|nav-dot|hr-card|colorectal|prostate|lung|162|101|100|50/i);
   }

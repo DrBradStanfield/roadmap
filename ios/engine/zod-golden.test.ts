@@ -1,7 +1,3 @@
-// The engine's parse boundary, pinned before its schemas moved from zod's classic build to its mini
-// build (packages/health-core/src/zod-golden.test.ts holds the shared schemas): the contract's wire
-// types and every door's argument check, the forms' supplement check, and the upload doors' reads.
-// Rewrite the golden only for a deliberate change: ZOD_GOLDEN_WRITE=1 npx vitest run <this file>.
 import { afterAll, beforeAll, describe, it, vi } from 'vitest';
 import { callResult, checkGolden, sampleSeeds, schemaTarget, type Schema, type Target } from '../../packages/health-core/src/zod-golden.test-helpers';
 import { zod3Message } from '../../packages/health-core/src/validation';
@@ -19,10 +15,9 @@ const NOW = '2026-06-15T12:00:00.000Z';
 const run = (fn: (x: never) => unknown, seeds: unknown[]): Target => ({ seeds: () => seeds, run: (x) => callResult(() => fn(x as never)) });
 const obj = (x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 
-/** Each door's arguments, one seed of samples per door; the run checks them as the door's first line does. */
 const doorTargets = Object.fromEntries(Object.entries(DOORS).map(([name, door]) => {
   const types = [...door.args, ...('optionalArgs' in door ? door.optionalArgs ?? [] : [])].map(([, type]) => type);
-  // Keyed by position, so a deleted argument leaves a gap rather than shifting the rest.
+  // Key by position so a deleted argument leaves a gap without shifting the rest.
   const seed = Object.fromEntries(types.map((t, i) => [i, sampleSeeds(t)[0]]));
   return [`checkArgs.${name}`, run((values: unknown) => {
     checkArgs(name as DoorName, Array.from(types, (_, i) => obj(values)[i]));
@@ -30,9 +25,7 @@ const doorTargets = Object.fromEntries(Object.entries(DOORS).map(([name, door]) 
   }, [seed])];
 }));
 
-/** The phone's states: no reader (upload-doors.ts PHONE_STATE). */
 const phoneStates = () => sampleSeeds(UPLOAD_STATE).map((s) => { const { reader: _, ...rest } = obj(s); return rest; });
-/** The wire's events (upload-doors.ts WIRE_EVENT): health-core's, less what only the engine knows, plus the phone's own. */
 function wireEvents(): unknown[] {
   const out: unknown[] = [];
   for (const raw of sampleSeeds(UPLOAD_EVENT)) {
@@ -73,7 +66,6 @@ const targets: Record<string, Target> = {
   'supplementCheck(held, same)': schemaTarget(supplementCheck({ supplementName: 'Fish oil' }, 'Fish oil'), { error: zod3Message }),
   uploadStart: run((name: string) => uploadStart(name), ['phone', 'web']),
   readState: { schema: UPLOAD_STATE, seeds: phoneStates, run: (x) => callResult(() => readState(JSON.stringify(x))) },
-  // The wire's events are health-core's with a few changes (wireEvents): its schema still bounds each field.
   uploadStep: { schema: UPLOAD_EVENT, seeds: wireEvents, run: (x) => callResult(() => uploadStep(PHONE_START, JSON.stringify(x), '', 'device-1')) },
 };
 
@@ -81,6 +73,7 @@ describe('zod build change: the engine parse boundary behaves as before (golden 
   beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(NOW)); });
   afterAll(() => { vi.useRealTimers(); });
   it('every target accepts, refuses and returns exactly what the golden holds', async () => {
+    // Rewrite the golden only for a deliberate change.
     await checkGolden(new URL('./__fixtures__/zod-golden.json', import.meta.url).pathname, targets);
   }, 120_000);
 });

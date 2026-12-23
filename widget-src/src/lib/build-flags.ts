@@ -1,17 +1,5 @@
-/**
- * Build-surface flags — the ONE place their semantics are documented.
- * Injected by the vite configs' `define`; undefined (→ false) in the
- * production widget build. Full table: docs/deploy-runbook.md → "Local-first (v2) builds
- * & build flags".
- *
- * LOCAL_FIRST — true on BOTH local-first builds (Shopify v2 + GitHub Pages):
- * the user's plan lives client-side (their own cloud), so "connected" is
- * storage UX only, chat sends the plan as context, and legacy sign-in sync
- * server calls are neutralized.
- *
- * SHOPIFY_SURFACE — true ONLY on the drstanfield.com (Shopify) v2 build,
- * never Pages: gates features that need Brad's server via the app proxy
- * (guest report email, server chat extras). The Pages build has no server.
- */
+// True on Shopify v2 and Pages, false in the production widget. "Connected" means storage only.
+// The plan stays client-side without legacy sign-in sync. Chat sends it as context.
 export const LOCAL_FIRST = import.meta.env.VITE_LOCAL_FIRST === 'true';
+// True only on Shopify v2 for app-proxy features. Pages has no server.
 export const SHOPIFY_SURFACE = import.meta.env.VITE_SHOPIFY_SURFACE === 'true';

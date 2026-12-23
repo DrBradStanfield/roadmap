@@ -1,3 +1,5 @@
+import { InboxSlot } from '../lib/inbox-slot';
+import { UPLOAD_LABS_LABEL } from '@roadmap/health-core/upload-text';
 import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { byNewestDocument, DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
@@ -7,6 +9,7 @@ import { medicationList } from '@roadmap/health-core/health-records-medications'
 import { readableRecordSync } from '../lib/roadmap-data';
 import type { recordScreen } from '../lib/roadmap-data';
 import { supplementLayout, type FormSection } from '@roadmap/health-core/input-form';
+import type { SupplementMenu } from '@roadmap/health-core/supplement-list';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
 import { Medicines, Questions, RecordSheet, Screenings, type Sheet, type Send } from './RecordSheets';
 import { UPLOAD_LABS_PLACEMENTS } from '@roadmap/health-core/product-events';
@@ -19,6 +22,9 @@ import { revealAndFocus, topMargin } from '../lib/reveal';
 import { trackProductEvent } from '../lib/server-api';
 import { observeVisibility } from '../lib/observe-visibility';
 import { MetricRows, TopicHeading, recordRows, type RowModel } from './MyDataRows';
+import { AppleCards, AppleHistory, useAppleHealth } from './AppleHealth';
+import type { PageSubject } from '../lib/value-view-machine';
+import type { AppleHealthCard } from '@roadmap/health-core/apple-health-view';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 import { PlanCardList, QuickStats } from './PlanCards';
 import { PlanEmptyPreview } from './PlanEmptyPreview';
@@ -44,7 +50,8 @@ export interface FormSlots {
   pageOpen: boolean;
   reading: { reader: ReactNode; back: () => void } | null;
   renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>, egfrPage?: { page: string; row: RowModel }) => ReactNode;
-  rows: { open: (s: ValueSubject, from?: Element) => void; withoutWeight: boolean };
+  applePage?: { key: AppleHealthCard['key']; close: () => void; drop: () => void } | null;
+  rows: { open: (s: PageSubject, from?: Element) => void; withoutWeight: boolean };
   vitalsCue: ReactNode;
   bloodCue: ReactNode;
   tableShown: boolean;
@@ -53,7 +60,7 @@ export interface FormSlots {
   addTest: ReactNode;
   saveMedicine: (answer: RecordMedicationSave) => void;
   screening: (section: FormSection) => ReactNode;
-  supplements: (view?: NonNullable<MyHealthProps['screen']>['myData']['supplements']) => ReactNode;
+  supplements: (view?: NonNullable<MyHealthProps['screen']>['myData']['supplements'], menu?: SupplementMenu) => ReactNode;
 }
 
 export interface MyHealthProps {
@@ -71,6 +78,7 @@ export interface MyHealthProps {
    *  US-09 AC30's reconnect or waiting save (`syncAlert`). On desktop the storage button says them. */
   saveAlert?: ReactNode;
   syncAlert?: ReactNode;
+  inboxUnits?: import('@roadmap/health-core/units').UnitSystem;
   settingsOpen: boolean;
   onSettingsClose: () => void;
   /** A phone's Account tab panel (US-62 AC34): Settings are drawn there, kept mounted, with the
@@ -157,7 +165,7 @@ function ProviderMedicineCard() {
   );
 }
 
-export function MyHealth({ form, plan, tiles, series, screen, storageBar, personButton, saveAlert, syncAlert, settingsOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
+export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storageBar, personButton, saveAlert, syncAlert, settingsOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
   sectionsRef, healthDocuments, onDocumentDeleted, setShowUploadModal, onPlanReadyDismiss, titleRef, readyTitleRef }: MyHealthProps) {
   // The form's row opener changes every render; the rows take a stable one, so memo'd rows stay put.
   const openRef = useRef(form.rows.open);
@@ -170,17 +178,37 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
   const rowsOf = useMemo(() => recordRows(screen, series, withoutWeight), [screen, series, withoutWeight]);
   const egfr = rowsOf.bloodTests?.find(row => row.key === 'egfr');
   const data = screen?.myData;
+  const hasContent = (id: TopicId) => rowsOf[id]?.length || plan.layout?.sections.some(s => s.topic === id);
+  const appleTopics = ['sleep', 'fitness'] as const;
+  const targets = appleTopics.filter(id => form.fullForm && hasContent(id))
+    .map(id => `[data-topic="${id}"]`).join(',') || (form.fullForm ? '.mh-sections > .mh-topics' : '.mh-topics');
+  const apple = useAppleHealth(form.panelRef, data && !isDeleting ? targets : null, data?.vo2Bands);
+  const appleCard = apple.find(c => c.key === form.applePage?.key);
+  useEffect(() => {
+    if (!isDeleting && !appleCard) form.applePage?.drop();
+  }, [isDeleting, appleCard, form.applePage]);
   const layout = data?.supplements.layout ?? supplementLayout(0);
   const questions = screen?.plan.questions;
-  const topics = TOPICS.filter(({ topic }) => rowsOf[topic]?.length || topic === 'supplements'
-    || (topic === 'screening' && (data?.screeningNote || data?.screenings.length))
-    || plan.layout?.sections.some(s => s.topic === topic));
+  const topics = TOPICS.filter(({ topic }) => apple.some(c => c.topic === topic) || hasContent(topic) || topic === 'supplements'
+    || (topic === 'screening' && (data?.screeningNote || data?.screenings.length)));
   const jump = (id: string) => revealAndFocus(document.getElementById(`mh-topic-${id}`), 'start');
   const topicSection = ({ topic: id, title }: typeof TOPICS[number]) => {
     const rows = rowsOf[id] ?? [];
     const section = plan.layout?.sections.find(s => s.topic === id);
     const cards = section?.cards ?? [];
     const placementOf = id === 'weight' || id === 'cholesterol' || id === 'bloodPressure' ? questions?.topics[id] : undefined;
+    const appleCards = apple.filter(c => c.topic === id);
+    if (!form.fullForm) {
+      const ids = placementOf ? [...placementOf.underRows, ...placementOf.amongCards, ...placementOf.last] : [];
+      if (!ids.length && !appleCards.length) return null;
+      return (
+        <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
+          <TopicHeading title={title} icon={id} id={`mh-topic-${id}`}/>
+          <AppleCards cards={appleCards} open={form.rows.open}/>
+          <Questions ids={ids} cards={questions?.cards} send={send}/>
+        </section>
+      );
+    }
     const split = placementOf?.cardsAbove ?? cards.length;
     const draw = (start: number, end: number) => {
       const part = cards.slice(start, end);
@@ -189,18 +217,18 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
     // "Upload labs" on the right of three headings (US-73 AC14, Brad's words 2026-11-23), naming its heading.
     const placement = UPLOAD_LABS_PLACEMENTS.find(word => word === id);
     const upload = placement && setShowUploadModal && (
-      <button type="button" className="mh-head-text-btn" {...UPLOAD_INTENT} onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>Upload labs</button>
+      <button type="button" className="mh-head-text-btn" {...UPLOAD_INTENT} onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>{UPLOAD_LABS_LABEL}</button>
     );
     const planCards = <>
       <Questions ids={placementOf?.underRows} cards={questions?.cards} send={send}/>
       {draw(0, split)}
       <Questions ids={placementOf?.amongCards} cards={questions?.cards} send={send}/>
       {draw(split, cards.length)}
-      {section?.ownershipLine && <p className="us-ownership no-print">{section.ownershipLine}</p>}
     </>;
     return (
-      <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`} ref={id === 'supplements' ? plan.supplementsRef : undefined}>
+      <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
         <TopicHeading title={title} icon={id} id={`mh-topic-${id}`} action={upload}/>
+        <AppleCards cards={appleCards} open={form.rows.open}/>
         {id === 'bloodTests' ? (
           <div className="section-card section-card--bt mh-rows-card">
             {!form.tableShown && (
@@ -220,7 +248,9 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
             <RowsCard rows={rows.slice(0, 1)} onOpen={onOpen}/>
             <RowsCard rows={rows.slice(1)} onOpen={onOpen}/>
           </> : rows.length > 0 && <RowsCard rows={rows} onOpen={onOpen} extra={id === 'weight' ? form.vitalsCue : undefined}/>}
-        {id === 'supplements' ? layout.order.map(key => (
+        {/* US-80: the suggested list holds the supplement cards, then the person's own and the add row; with no
+            plan there is no list, and the topic draws as before (US-73 AC19). */}
+        {id === 'supplements' ? screen?.supplementMenu ? form.supplements(data?.supplements, screen.supplementMenu) : layout.order.map(key => (
           <Fragment key={key}>
             <h4 className="mh-taken-title">{layout[key]}</h4>
             {key === 'taking' ? form.supplements(data?.supplements) : planCards}
@@ -265,6 +295,7 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
         </div>
       </div>
     ),
+    <InboxSlot key="inbox" place="settings" units={inboxUnits}/>,
     <Fragment key="reminders">{reminders}</Fragment>,
     !storageFirst && storage,
     (recordHeld || offersDelete(chatHeld)) && (
@@ -284,12 +315,14 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
         {inTab && <>{saveAlert}{syncAlert}</>}
       </div>
       {inTab && education}
+      {!settingsOpen && !form.pageOpen && !pageReader && sheet.kind === 'closed' && <InboxSlot place="plan" units={inboxUnits}/>}
       {inTab
         ? settingsHost && createPortal(<SettingsSheet action={storageBar}>{settingsParts}</SettingsSheet>, settingsHost)
         : settingsOpen && <SettingsSheet onClose={onSettingsClose}>{settingsParts}</SettingsSheet>}
       {/* Settings cover an open value page; it stays mounted, so its typing waits (US-62 AC10). */}
       <div className="mh-page-host" hidden={settingsOpen}>
         {form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {}, egfrPage && egfr ? { page: egfrPage, row: egfr } : undefined)}
+        {form.applePage && appleCard && <AppleHistory card={appleCard} close={form.applePage.close}/>}
         {pageReader}
       </div>
       {form.messages}
@@ -297,6 +330,7 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
       {onPlanReadyDismiss && <PlanReadyCard onDismiss={onPlanReadyDismiss} settled={form.aboutYouLow} titleRef={readyTitleRef}/>}
       {/* The onboarding, as before, until About you goes low (US-62 AC25); then About you sits in Settings. */}
       {!form.aboutYouLow && form.aboutCard}
+      {!form.fullForm && questions && <div className="mh-topics">{TOPICS.map(topicSection)}</div>}
       {!form.planReady ? <PlanEmptyPreview/> : !form.aboutYouLow && tiles.length > 0 && <QuickStats tiles={tiles}/>}
       {form.fullForm && (
         // Desktop: the section list beside the topics (US-62 AC27); a phone: the three pills under the title.
@@ -311,10 +345,10 @@ export function MyHealth({ form, plan, tiles, series, screen, storageBar, person
             {topics.map(topicSection)}
             {/* In the topics' column, so the desktop list beside it reaches it (US-62 AC33). */}
             {documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
-            {screen && <RecordSheet reading={form.pageOpen ? null : form.reading} state={sheet} screen={screen} plan={plan} send={send} fields={form.screening} save={form.saveMedicine}/>}
           </div>
         </div>
       )}
+      {screen && <RecordSheet reading={form.pageOpen ? null : form.reading} state={sheet} screen={screen} plan={plan} send={send} fields={form.screening} save={form.saveMedicine}/>}
       {!form.fullForm && documents.length > 0 && <HealthRecordsSection documents={documents} onDeleted={onDocumentDeleted} />}
       {!settingsOpen && storageCard && <div className="mh-foot-storage" hidden={!storageAtFoot}>{storageCard}</div>}
       {!form.fullForm && plan.pdf}

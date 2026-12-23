@@ -4,6 +4,8 @@
  * "taking, dose not sure" row opens in the full plan without a made-up dose.
  */
 import { describe, expect, it } from 'vitest';
+import { METFORMIN_OPTIONS } from './medication-options';
+import { medicineSheet, sheetPickMedicine, sheetStart } from './record-medicine-sheet';
 import { computePlan } from './plan';
 import { baseRecord } from './record-plan.fixtures';
 import { recordMedicineRows, recordMedicineWrite, type MedicineAnswer } from './record-medicine-rows';
@@ -46,6 +48,43 @@ describe('the medicine sheet writes the rows the record already holds (table)', 
 
 describe('the rows read back what the record holds', () => {
   const write = (file: RoadmapFile, answer: MedicineAnswer) => saveRecordMedication(file, recordMedicineWrite(answer)!, NOW).file;
+
+  it.each(['mg', 'g'])('US-06 AC38: the Metformin option alone sets the dose even with a stored %s value', doseUnit => {
+    const medicationKey = 'metformin';
+    const file = upsertMedication(baseRecord(), { medicationKey, drugName: 'xr_1000', doseValue: 1000, doseUnit }, NOW).file;
+    const held = recordMedicineRows(file.medications).at(-1)!;
+    expect(held).toMatchObject({ key: medicationKey, drug: 'xr_1000', summary: 'XR 1000mg/day', dose: null });
+    expect(held).not.toHaveProperty('doseUnit');
+    const start = sheetStart(held);
+    expect(start.dose?.kind).not.toBe('held');
+    const open = medicineSheet(held, start);
+    expect(open).toMatchObject({ choice: { label: 'XR 1000mg/day' }, layout: { dose: false }, needsDose: false });
+    if (!open.answer || open.answer === 'unchanged') throw new Error('Expected a Metformin answer');
+    expect(write(file, open.answer)).toBe(file);
+    const changed = medicineSheet(held, sheetPickMedicine(held, start, 'ir_500'));
+    expect(changed.choice?.label).toBe('IR 500mg/day');
+    if (!changed.answer || changed.answer === 'unchanged') throw new Error('Expected an IR answer');
+    expect(write(file, changed.answer).medications.find(m => m.medicationKey === medicationKey)).toMatchObject(row('ir_500'));
+  });
+
+  it('US-06 AC38: only a listed formulation and dose gives a Metformin row', () => {
+    const rows = (drugName: string) => recordMedicineRows([{ medicationKey: 'metformin', ...row(drugName) }]);
+    for (const drug of ['none', 'no', 'not_tolerated', 'not_yet', 'other', 'unknown']) expect(rows(drug)).toEqual(recordMedicineRows([]));
+    for (const { value, label } of METFORMIN_OPTIONS.filter(o => /^(ir|xr)_/.test(o.value))) {
+      const held = rows(value).at(-1)!;
+      expect(held).toMatchObject({ key: 'metformin', drug: value, summary: label });
+      const changed = sheetPickMedicine(held, sheetStart(held), 'ir_500');
+      expect(medicineSheet(held, changed).answer).toEqual({ key: 'metformin', status: 'taking', drug: 'ir_500', dose: null });
+    }
+  });
+
+  it.each([['notTaking', 'no'], ['notTolerated', 'not_tolerated']] as const)('US-06 AC38: %s appends the answer and hides Metformin', (status, drug) => {
+    const file = upsertMedication(baseRecord(), { medicationKey: 'metformin', ...row('xr_1000') }, NOW).file;
+    const saved = write(file, { key: 'metformin', status, drug: null, dose: null });
+    expect(saved.medications.find(m => m.medicationKey === 'metformin')?.drugName).toBe(drug);
+    expect(saved.medicationHistory.slice(0, -1)).toEqual(file.medicationHistory);
+    expect(recordMedicineRows(saved.medications)).toEqual(recordMedicineRows([]));
+  });
 
   it('an empty record reads "Add" on every class, the same six for everyone', () => {
     const rows = recordMedicineRows(baseRecord().medications);

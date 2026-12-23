@@ -1,9 +1,7 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC8: the app asks for an App Store rating only once someone has used it:
-/// values saved on at least three separate days, then their plan opened. Never on
-/// the first day, and at most once per app version (Apple caps it at three a year).
+// Apple caps review prompt displays at three a year.
 final class ReviewPromptTests: XCTestCase {
     private let day: TimeInterval = 86_400
     private let start = Date(timeIntervalSince1970: 1_800_000_000)

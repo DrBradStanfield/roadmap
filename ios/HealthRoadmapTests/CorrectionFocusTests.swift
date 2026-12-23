@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC41 (lead H413): when a correction's sheet closes on Show All Data, VoiceOver lands
-/// on the corrected row: the active row that now holds the value's day, or the value itself
-/// when nothing was saved. Run against the real engine's history, before and after a save.
 @MainActor
 final class CorrectionFocusTests: XCTestCase {
     private var folder: URL!
@@ -27,7 +24,6 @@ final class CorrectionFocusTests: XCTestCase {
         let before = try XCTUnwrap(beforeRead)
         let tapped = try XCTUnwrap(before.rows.first { $0.day == "2026-10-19" })
 
-        // Closed with nothing saved: back on the row that was tapped.
         XCTAssertEqual(MetricDetailView.focusAfterCorrection(of: tapped, in: before), tapped.id)
 
         await XCTAssertSaved(await store.apply(.correct(id: tapped.id, value: 82)))

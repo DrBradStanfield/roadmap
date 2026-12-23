@@ -1,4 +1,4 @@
-// US-78 AC24. A draft carries the provider versions the person saw. Only health-core
+// A draft carries the provider versions the person saw. Only health-core
 // decides which versions are still actionable, against the file in the save's turn.
 import { importHealthRecordMedications, medicationList } from '../../packages/health-core/src/health-records-medications';
 import { reviewSnapshot, saveMedicationReview, type Draft } from '../../packages/health-core/src/medication-review';
@@ -64,8 +64,8 @@ export function medicationEdit(edit: Edit, record: string, recordId: string, era
     const draft = DRAFT.parse(JSON.parse(edit.draft));
     const result = saveMedicationReview(current, draft, { recordId, now, incomplete: edit.incomplete });
     if (!result.ok) {
+      // Never commit or return a record on validation failure.
       if (result.reason === 'stale') throw new Refusal('record-changed', 'Your record changed. Check your choices again.');
-      // No record is committed or returned on a validation failure.
       return JSON.stringify({ ok: false, record: '', outcome: { confirmed: 0 }, problem: result.problem });
     }
     const confirmed = draft.choices.filter(({ kind }) => kind === 'taking' || kind === 'stop' || kind === 'keep').length;

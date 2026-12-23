@@ -26,7 +26,7 @@ function stopTime(r: Row): number {
   return stampInstant(date);
 }
 
-// A day-only stop covers the whole local day it names; a stop with a time is compared as an instant.
+// A day-only stop covers the whole local day it names.
 function stopAppliesToAnswer(r: Row, updatedAt: string, now: string) {
   const date = stopDate(r);
   const answer = stampInstant(updatedAt);
@@ -39,8 +39,8 @@ function stopAppliesToAnswer(r: Row, updatedAt: string, now: string) {
 const targetKey = (t: Target) => JSON.stringify([t.key, t.drugs, t.dose]);
 const material = (t: Target) => JSON.stringify([targetKey(t), t.ingredient]);
 
-// A renewal's order is established by provider dates. Merge can change createdAt on a
-// duplicate, so using import time here could reopen a decision on another device.
+// Merge can change createdAt on a duplicate. Using import time could
+// reopen a decision on another device.
 function evidenceTime(r: Row) {
   const date = r.dates.find((d) => ['authoredOn', 'dateWritten', 'effectivePeriod.start'].includes(d.path));
   return Number.isFinite(stopTime(r)) ? stopTime(r) : date ? stampInstant(date.value) : instant(r.lastUpdated);
@@ -77,9 +77,8 @@ function memory(file: RoadmapFile, now: string) {
       if (!matches(context).some((t) => material(t) === signature) ||
         current({ ...anchor, status: 'active' }, decision.createdAt) !== taking) return false;
       const equivalent = (v: Row) => matches(v).some((t) => material(t) === signature);
-      // A sibling order can carry the same treatment through retirement of this order.
-      // A reinstatement on this identity cannot itself bridge its own earlier stop.
-      // It must already have been in place when this order stopped: a later restart is a return, not a bridge.
+      // Only a sibling order can bridge a stop. For a dated stop,
+      // the sibling must already have been in place.
       const covered = (at: number) => currentOrders.some((s) => !group.includes(s) && equivalent(s)
         && (!Number.isFinite(at) || evidenceTime(s) <= at));
       const changed = (v: Row) => {
@@ -125,7 +124,8 @@ export function medicationOffers(file: RoadmapFile, { now, incomplete }: ReviewC
       const answer = file.medications.find((m) => m.medicationKey === key);
       const matches = held?.drug && drugs.length === 1 && drugs[0] === held.drug;
       if (taking) {
-        if (matches && (dose == null || held.dose == null || (dose === held.dose && answer?.doseUnit === 'mg'))) continue;
+        // Skip only when no dose is saved; a saved dose that reads as none still gets the record's dose.
+        if (matches && (dose == null || answer?.doseValue == null || (dose === held.dose && answer.doseUnit === 'mg'))) continue;
       } else if (takingClasses.has(key) || !matches || blockers.has(drugs[0]) ||
         !answer || !stopAppliesToAnswer(row, answer.updatedAt, now)) continue;
       if (remembered(row, target, taking)) continue;

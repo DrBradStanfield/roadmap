@@ -52,7 +52,7 @@ export const isLabEgfr = (s: ValueSubject) => s.kind === 'lab' && s.seriesKey ==
 /** A value's recent days as a small line, as the iPhone draws it (ValueRow.swift
  *  `Sparkline`): the metric's colour, a fading fill under it and a dot on the
  *  newest day. Nothing for fewer than two days. */
-function RowTrend({ points, tint, width = TREND_WIDTH, height = 18, band }: { points: number[]; tint: string; width?: number; height?: number; band?: TrendBand }) {
+export function RowTrend({ points, tint, width = TREND_WIDTH, height = 18, band }: { points: number[]; tint: string; width?: number; height?: number; band?: TrendBand }) {
   // One gradient per row. The id carries no digits, so a render counter can never read as a value (US-09 AC7l).
   const fill = `md-fill${useId().replace(/:/g, '').replace(/\d/g, d => 'abcdefghij'[Number(d)])}`;
   if (points.length < 2) return <span className="md-row-trend" aria-hidden="true">{' '}</span>;
@@ -60,7 +60,7 @@ function RowTrend({ points, tint, width = TREND_WIDTH, height = 18, band }: { po
   const { coords, line, area } = trendGeometry(points, undefined, width, drawn, drawn);
   const [lastX, lastY] = coords[coords.length - 1];
   return (
-    <svg className="md-row-trend" width={width} height={height} aria-hidden="true" focusable="false">
+    <svg className="md-row-trend" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={tint} stopOpacity="0.125"/>

@@ -1,7 +1,3 @@
-/**
- * US-64, docs/untangle/README.md: tools/untangle-progress.mjs counts the ledgers for checkpoint reports.
- * Fixture: quoted commas, a partial, an unknown status, and a row that does not parse.
- */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -45,7 +41,7 @@ describe('untangle-progress (US-64)', () => {
     const r = progress(root);
     expect(r.leads.total).toBe(4);
     expect(r.leads.byStatus).toEqual({ done: 1, partial: 1, 'not started': 1, 'blocked on vendor': 1 });
-    expect(r.leads.percentDone).toBe(38); // (1 + 0.5) / 4 = 37.5, rounded
+    expect(r.leads.percentDone).toBe(38);
     expect(r.leads.notStartedNeedsBrad).toBe(1);
     expect(r.leads.sections['S1 sync']).toEqual({ total: 2, byStatus: { done: 1, partial: 1 }, percentDone: 75 });
     expect(r.leads.sections['S2 bugs'].percentDone).toBe(0);
@@ -54,10 +50,8 @@ describe('untangle-progress (US-64)', () => {
 
   it('counts closed as finished, in progress as 0, and adds a combined total across both ledgers', () => {
     const r = progress(root);
-    // done 1 + closed 1 over 4 leads
     expect(r['state-leads']).toMatchObject({ total: 4, percentDone: 50, notStartedNeedsBrad: 0 });
     expect(r['state-leads'].byStatus).toEqual({ done: 1, 'in progress': 1, 'not started': 1, closed: 1 });
-    // (done 2 + closed 1 + partial 0.5) / 8 = 43.75
     expect(r.combined).toEqual({
       total: 8,
       byStatus: { done: 2, partial: 1, 'in progress': 1, 'not started': 2, closed: 1, 'blocked on vendor': 1 },

@@ -1,9 +1,6 @@
 import QuickLook
 import SwiftUI
 
-/// The letters and scan results at the foot of My health, as the web lists them (US-73 AC12,
-/// HealthRecordsSection): "Scan results", then "Documents", each with a topic's heading and a row
-/// each, newest first; a heading only when it has a row; a row opens its page.
 struct DocumentSections: View {
     let store: RecordStore
     let documents: MyData.Documents
@@ -27,8 +24,6 @@ struct DocumentSections: View {
     }
 }
 
-/// A letter's or scan result's row at the foot of My health (US-73 AC12): its title, then its day,
-/// and under Documents its kind, as the web's row shows its badge (HealthRecordsSection).
 struct DocumentRow: View {
     let document: MyData.Document
     let showsType: Bool
@@ -44,16 +39,11 @@ struct DocumentRow: View {
     }
 }
 
-/// One document's page (US-73 AC12; the web's DocumentLightbox, US-14): its kind, day and file
-/// name, the text read from it, and its original from the cloud when the cloud holds one. The
-/// text is the extraction's markdown, drawn as SwiftUI text: no web view, nothing runs.
 struct DocumentPage: View {
     let store: RecordStore
     let document: MyData.Document
-    /// "View original file": one state (US-14 AC9), changed only through `send`.
     @State private var original: DocumentOriginal = .idle
-    /// The read's effect handle, not its mode: cancelled when the page goes, so nothing is written
-    /// or shown after (review R2).
+    /// Effect handle, never read as the mode. Cancel when the page goes so nothing is written.
     @State private var reading: Task<Void, Never>?
 
     var body: some View {
@@ -65,7 +55,6 @@ struct DocumentPage: View {
                     if let file = document.sourceFileName {
                         Text(file).font(.footnote).foregroundStyle(.secondary)
                     }
-                    // Up here, not under the letter: at large text the letter runs several screens (design review).
                     if document.original != nil {
                         Button(action: openOriginal) {
                             HStack(spacing: 8) {
@@ -90,16 +79,14 @@ struct DocumentPage: View {
         .contentMargins(.top, 0, for: .scrollContent)
         .navigationTitle(document.typeLabel)
         .navigationBarTitleDisplayMode(.inline)
-        // An alert, not a footer: a footer under the letter sat behind the tab bar (design review).
         .messageAlert("Original not opened", Binding(
             get: { if case .failed(let words) = original { words } else { nil } },
             set: { if $0 == nil { send(.dismissed) } }))
         .quickLookPreview(Binding(
             get: { if case .showing(let url) = original { url } else { nil } },
             set: { if $0 == nil { send(.closed) } }))
-        // The copy Quick Look read goes when it closes.
         .onChange(of: original) { old, _ in if case .showing(let url) = old { Self.remove(url) } }
-        // Copies a closed app left behind go when a page opens with none of its own (review R2).
+        // A closed app can leave copies behind. Sweep only with no preview of our own.
         .onAppear { if !original.keepsCopies { Self.sweep() } }
         .onDisappear { reading?.cancel() }
     }
@@ -125,17 +112,15 @@ struct DocumentPage: View {
         }
     }
 
-    /// What tapping "View original file" comes to.
     enum Opened: Equatable {
         case preview(URL)
         case problem(String)
     }
 
-    /// Reads the original and writes it for Quick Look. Nil when the page went away during the
-    /// read (its task cancelled): nothing is written (review R2).
+    /// Nil when cancelled during the read. Nothing is written.
     static func fetch(_ original: MyData.Document.Original, in folder: URL = originals,
                       read: () async -> RecordStore.Original) async -> Opened? {
-        // The engine decides (US-14 AC14); an older engine sends no name, and nothing opens.
+        // The engine decides which files can open. No preview name means no preview.
         guard let name = original.previewName else {
             return .problem("This kind of file cannot be shown on the iPhone. Open it from your cloud storage.")
         }
@@ -150,7 +135,6 @@ struct DocumentPage: View {
         }
     }
 
-    /// What each failure says (PR 972 review R6): what happened, and what to do.
     static func words(_ failure: RecordStore.Failure) -> String {
         switch failure {
         case .signIn: "Your cloud storage needs you to sign in again. Sign in from Sync, then try again."
@@ -161,14 +145,12 @@ struct DocumentPage: View {
         }
     }
 
-    /// The web's words for an original that would not load (DocumentLightbox).
     static let couldNotLoad = "Could not load the original file from your cloud storage."
 
-    /// Where the copies Quick Look reads live, each in a folder of its own.
     nonisolated static var originals: URL { FileManager.default.temporaryDirectory.appending(path: "originals", directoryHint: .isDirectory) }
 
-    /// The bytes in a folder of their own under `folder`, under the file's own name (Quick Look
-    /// reads the kind from it), protected while the phone is locked.
+    /// Quick Look reads the kind from the file name.
+    /// Protect the file while the phone is locked.
     static func write(_ data: Data, named name: String, in folder: URL = originals) throws -> URL {
         let own = folder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
@@ -178,27 +160,22 @@ struct DocumentPage: View {
         return url
     }
 
-    /// A health document never stays on the phone longer than its preview.
+    /// Remove the health document as soon as its preview closes.
     private static func remove(_ url: URL?) {
         guard let url else { return }
         try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
     }
 
-    /// Every copy left in `folder`.
     nonisolated static func sweep(_ folder: URL = originals) {
         try? FileManager.default.removeItem(at: folder)
     }
 }
 
-/// A document's markdown in health-core's blocks (document-blocks.ts, US-14 AC17; the web's viewer draws the same): headings,
-/// lists, tables and paragraphs, with bold and italic inside. Links are drawn as plain text: the
-/// words come from an uploaded file, so nothing in them opens anything.
+/// Links are plain text because the words come from an uploaded file.
 struct DocumentText: View {
     let markdown: String
-    /// The page's title: a first heading that only repeats it is not drawn again.
     var title: String? = nil
-    /// The engine's blocks for `markdown` (health-core documentBlocks, US-14 AC17), drawn when
-    /// present; nil from an older engine, and the page splits the markdown itself, the same rules.
+    /// Nil when the page must split the markdown itself.
     var sent: [Block]? = nil
 
     enum Block: Equatable, Hashable, Sendable {
@@ -222,7 +199,6 @@ struct DocumentText: View {
                 case .numbered(let number, let text):
                     HStack(alignment: .firstTextBaseline, spacing: 8) { Text(number).monospacedDigit(); Text(Self.inline(text)) }
                 case .table(let rows):
-                    // Columns when they fit; else one block per row, so no value is ever cut off (design review).
                     ViewThatFits(in: .horizontal) {
                         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
                             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
@@ -240,7 +216,7 @@ struct DocumentText: View {
                                     Text(Self.inline(row.name)).fontWeight(.semibold)
                                     Text(Self.inline(row.rest)).foregroundStyle(.secondary)
                                 }
-                                // Wraps in full: ViewThatFits otherwise cut the last line to "Ran…".
+                                // ViewThatFits otherwise cuts off the last line.
                                 .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -255,8 +231,6 @@ struct DocumentText: View {
         .textSelection(.enabled)
     }
 
-    /// A table as stacked rows for a narrow screen: each body row's first cell, then its other
-    /// cells, each after its header ("Result 2.4 mmol/L · Range <3.0").
     static func stacked(_ rows: [[String]]) -> [(name: String, rest: String)] {
         guard let header = rows.first else { return [] }
         return rows.dropFirst().map { row in
@@ -268,9 +242,6 @@ struct DocumentText: View {
         }
     }
 
-    /// The markdown's blocks, line by line, for an engine that sends none: a copy of health-core's
-    /// documentBlocks with IPHONE_BLOCK_RULES, pinned by DocumentBlocksPinTests; a first heading
-    /// that only repeats `title` is left out.
     static func blocks(_ markdown: String, title: String?) -> [Block] {
         let all = blocks(markdown)
         if let title, case .heading(_, let text) = all.first,
@@ -292,7 +263,6 @@ struct DocumentText: View {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.count > 1, line.hasPrefix("|"), line.hasSuffix("|") {
                 if !paragraph.isEmpty { blocks.append(.paragraph(paragraph.joined(separator: "\n"))); paragraph = [] }
-                // A separator row (|---|:--:|) draws nothing.
                 if line.allSatisfy({ "|-: ".contains($0) }) { continue }
                 table.append(line.dropFirst().dropLast().split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) })
                 continue
@@ -316,7 +286,6 @@ struct DocumentText: View {
         return blocks
     }
 
-    /// Bold, italic and code inside a line; a link keeps its words and loses its target.
     static func inline(_ text: String) -> AttributedString {
         var string = (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
         for run in string.runs where run.link != nil { string[run.range].link = nil }
@@ -324,9 +293,7 @@ struct DocumentText: View {
     }
 }
 
-/// A document's blocks as the engine sends them (myData.documents[].blocks, US-14 AC17), one per
-/// list item as the page draws them. `blocks` is nil when the answer holds none this app can read
-/// (a kind it does not know, a wrong type), so the page falls back to its own splitter.
+/// An unknown kind or wrong type makes the whole set of blocks nil.
 struct SentBlocks: Decodable, Hashable, Sendable {
     let blocks: [DocumentText.Block]?
 

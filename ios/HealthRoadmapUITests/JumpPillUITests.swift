@@ -1,12 +1,11 @@
 import XCTest
 
-/// US-73 AC17, on the demo record (`--demo-record --demo-sample`, DEBUG only), never a real one: after the
-/// Screening jump pill, the first tap on a screening row opens its sheet, and the sheet stays up.
 final class JumpPillUITests: XCTestCase {
     @MainActor
     func testTheFirstScreeningRowTappedAfterAJumpOpensItsSheet_US73_AC17() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
+        // Use the DEBUG demo record only. Never capture a real record in the screenshot.
         app.launchArguments = ["--demo-record", "--demo-sample", "--ui-testing"]
         app.launch()
 
@@ -14,7 +13,6 @@ final class JumpPillUITests: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: 20), "the jump pills")
         pill.tap()
 
-        // The scroll has settled: the row is hittable and its frame holds still across two looks.
         let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH[c] %@", "Colorectal")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the Colorectal row")
         var last = CGRect.null
@@ -28,7 +26,6 @@ final class JumpPillUITests: XCTestCase {
 
         let sheet = app.navigationBars["Colorectal"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 5), "the screening's sheet opens")
-        // Before AC17 the first sheet opened from a row of the list closed itself about a second later.
         RunLoop.current.run(until: .now + 3)
         XCTAssertTrue(sheet.exists, "the sheet is still up")
         keepScreenshot(app.screenshot(), named: "screening-sheet-after-jump")

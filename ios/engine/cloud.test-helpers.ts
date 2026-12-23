@@ -26,12 +26,20 @@ async function engineSource(): Promise<string> {
   return bundle;
 }
 
+const SLOTS: Record<string, 'file' | 'chat' | 'health'> = { '/health-roadmap.json': 'file', '/chat-history.json': 'chat', '/apple-health.json': 'health' };
+
 /** Dropbox's two content endpoints, in memory, with its rev rules: the record,
  *  and the chat history the website keeps beside it. */
 export class FakeDropbox {
   file: { text: string; rev: number } | null = null;
   /** `/chat-history.json`, which only the website writes (US-25 AC16). */
   chat: { text: string; rev: number } | null = null;
+  /** `/apple-health.json`, the days the iPhone saves (US-81). */
+  health: { text: string; rev: number } | null = null;
+  /** The paths of every request, in order. */
+  paths: string[] = [];
+  /** False: the Apple Health file's endpoints answer 500, the record's still work. */
+  healthAnswers = true;
   /** False: the chat file's endpoints answer 500, the record's still work. */
   chatAnswers = true;
   online = true;
@@ -63,7 +71,8 @@ export class FakeDropbox {
   answer(url: string, headers: Record<string, string>, body: string | null): { status: number; headers: Record<string, string>; body: string } {
     if (headers.authorization !== 'Bearer token-1') return { status: 401, headers: {}, body: 'expired' };
     const arg = JSON.parse(headers['dropbox-api-arg']) as { path: string; mode?: { '.tag': string; update?: string } };
-    if (url.endsWith('/files/upload') && !['/health-roadmap.json', '/chat-history.json'].includes(arg.path)) {
+    this.paths.push(arg.path);
+    if (url.endsWith('/files/upload') && !Object.hasOwn(SLOTS, arg.path)) {
       if (!this.documentsWork) return { status: 500, headers: {}, body: 'internal_error' };
       expect(arg.mode).toEqual({ '.tag': 'overwrite' });
       this.documents.set(arg.path, body!);
@@ -71,17 +80,18 @@ export class FakeDropbox {
     }
     // An original the app filed, read back for My health's document page (US-73 AC12).
     if (url.endsWith('/files/download') && this.documents.has(arg.path)) return { status: 200, headers: {}, body: this.documents.get(arg.path)! };
-    expect(['/health-roadmap.json', '/chat-history.json']).toContain(arg.path);
-    const slot = arg.path === '/chat-history.json' ? 'chat' : 'file';
+    expect(Object.keys(SLOTS)).toContain(arg.path);
+    const slot = SLOTS[arg.path];
     const now = this[slot];
     if (slot === 'chat' && !this.chatAnswers) return { status: 500, headers: {}, body: 'internal_error' };
+    if (slot === 'health' && !this.healthAnswers) return { status: 500, headers: {}, body: 'internal_error' };
     if (url.endsWith('/files/download')) {
       if (!now) return { status: 409, headers: {}, body: '{"error_summary":"path/not_found/"}' };
       return { status: 200, headers: { 'Dropbox-API-Result': JSON.stringify({ rev: `r${now.rev}` }) }, body: now.text };
     }
     if (!this.uploadsWork) return { status: 500, headers: {}, body: 'internal_error' };
     if (this.full) return { status: 409, headers: {}, body: '{"error_summary":"path/insufficient_space/"}' };
-    if (slot === 'file') {
+    if (slot !== 'chat') {
       this.beforeNextUpload?.();
       this.beforeNextUpload = null;
     }
@@ -95,6 +105,7 @@ export class FakeDropbox {
 }
 
 export interface Engine {
+  appleHealthDaysJson(request: string): Promise<string>;
   moveTestJson(request: string): string;
   newRecordJson(now: string, device: string, locale: string, zone: string): string;
   applyEditJson(record: string, edit: string, now: string, device: string): string;

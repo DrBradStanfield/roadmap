@@ -1,24 +1,13 @@
-// A golden of what each schema at a parse boundary accepts, refuses and returns, so a change of
-// the schema library's build (classic to mini) can be shown to change none of it. Each target's
-// seeds are written once (ZOD_GOLDEN_WRITE=1) and then frozen in the golden file; the cases are
-// derived from the seeds alone (every path, a fixed set of mutations), so later runs replay
-// exactly the same inputs. A refusal keeps its issues' code, path and message text, plus a hash
-// of every issue field; an accepted value keeps its output, hashed when long. Edge cases (each
-// bound from the schema's own checks and its neighbours, odd numbers, `__proto__` and
-// `constructor` keys) are added beside them, their inputs frozen in the golden too.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect } from 'vitest';
 
 type Def = Record<string, unknown> & { type: string };
-/** Any schema of either build: both read their definition from `_zod.def` (zod's shared core). */
 export interface Schema { _zod: { def: object }; safeParse(v: unknown, p?: object): { success: boolean; data?: unknown; error?: { issues: unknown[] } } }
-/** `schema`: the schema the run parses with, when the target has one, for its edge cases. */
 export interface Target { seeds: () => unknown[]; run: (input: unknown) => unknown | Promise<unknown>; schema?: Schema }
 
-// --- encoding: JSON plus the values JSON cannot hold ------------------------------------------
 const TAG = '$golden';
-/** An own key set as data: `__proto__` assigned plainly would set the prototype instead. */
+// Uses defineProperty so `__proto__` is set as an own data key instead of mutating the prototype.
 const own = (o: Record<string, unknown>, k: string, v: unknown) => Object.defineProperty(o, k, { value: v, enumerable: true, writable: true, configurable: true });
 export function encode(v: unknown): unknown {
   if (v === undefined) return { [TAG]: 'undefined' };
@@ -63,17 +52,14 @@ const text = (v: unknown) => JSON.stringify(encode(v));
 const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 const kept = (v: unknown) => { const s = text(v); return s.length <= 240 ? s : `#${hash(s)}`; };
 
-// --- results ----------------------------------------------------------------------------------
 type Issue = { code?: string; path?: PropertyKey[]; message?: string };
 const issueLines = (issues: unknown[]) => (issues as Issue[]).map((i) => `${i.code}@${(i.path ?? []).map(String).join('.')}: ${i.message}`);
-/** What a caller sees from one schema parse. */
 export function parseResult(r: { success: boolean; data?: unknown; error?: { issues: unknown[] } }): string {
   if (r.success) return `ok ${kept(r.data)}`;
   const issues = r.error?.issues ?? [];
   return `refused #${hash(text(issues))} ${JSON.stringify(issueLines(issues))}`;
 }
-/** What a caller sees from a function: its return, or what it threw (the error's name is left out:
- *  classic names a thrown parse failure ZodError, mini $ZodError, and nothing branches on it). */
+// Omits error class name because Zod classic throws ZodError while mini throws $ZodError.
 export async function callResult(fn: () => unknown): Promise<string> {
   try {
     return `returned ${kept(await fn())}`;
@@ -89,7 +75,6 @@ export const schemaTarget = (schema: Schema, params?: object): Target => ({
   run: (input) => parseResult(schema.safeParse(input, params)),
 });
 
-// --- seeds: a value per schema (one per top-level union option), built from the schema ----------
 const STRINGS = ['2026-01-15', 'abc', 'medium', 'Test name', '2026-01-15T10:00:00.000Z', 'a', '123', 'https://example.com/x', ''];
 const NUMBERS = [1, 5, 50, 100, 0, 0.5, 2, 10, 1000, 1971, 120, 3.5, 7, 2026, -1];
 const accepts = (s: Schema, v: unknown) => { try { return s.safeParse(v).success; } catch { return false; } };
@@ -140,7 +125,6 @@ function sample(s: Schema, depth = 0, full = true): unknown {
     default: return undefined;
   }
 }
-/** A full seed (every optional key set) and a bare one; a union, a full seed per option (the delete mutations leave each optional key out). */
 export function sampleSeeds(s: Schema): unknown[] {
   const def = s._zod.def as Def;
   const roots = def.type === 'union' ? (def.options as Schema[]) : [s];
@@ -152,7 +136,6 @@ export function sampleSeeds(s: Schema): unknown[] {
   return out;
 }
 
-// --- cases: every path of a seed, a fixed set of mutations ------------------------------------
 const DELETE = Symbol('delete');
 const EXTRA = Symbol('extra');
 const NEAR: Array<[string, unknown]> = [['delete', DELETE], ['null', null], ['undefined', undefined], ['empty', ''], ['word', 'abc'],
@@ -180,7 +163,6 @@ function mutate(seed: unknown, path: Array<string | number>, m: unknown): unknow
   else parent[key] = clone(m);
   return root;
 }
-/** Every case of a target's seeds: label and input. */
 export function cases(seeds: unknown[]): Array<[string, unknown]> {
   const out: Array<[string, unknown]> = [];
   seeds.forEach((seed, i) => {
@@ -198,15 +180,13 @@ export function cases(seeds: unknown[]): Array<[string, unknown]> {
   return out;
 }
 
-// --- edges: each bound from the schema's own checks, and its neighbours -----------------------
-/** The schema that reads the value at `path` of `value`: wrappers peeled, a union's first option that takes it. */
 function schemaAt(s: Schema | undefined, value: unknown, path: Array<string | number>): Schema | undefined {
   let node = s;
   for (let i = 0; node && i <= path.length; i++) {
     for (;;) {
       const d = node._zod.def as Def;
       if (['optional', 'nullable', 'default', 'prefault', 'catch', 'nonoptional', 'readonly'].includes(d.type)) node = d.innerType as Schema;
-      // A preprocess (a transform first) hands the value to `out`; any other pipe reads it with `in`.
+      // Zod preprocess pipes have a transform in `in` and validate with `out`.
       else if (d.type === 'pipe') node = ((d.in as Schema)._zod.def as Def).type === 'transform' ? (d.out as Schema) : (d.in as Schema);
       else if (d.type === 'union') { const at = valueAt(value, path.slice(0, i)); node = (d.options as Schema[]).find((o) => accepts(o, at)) ?? (d.options as Schema[])[0]; }
       else break;
@@ -218,13 +198,11 @@ function schemaAt(s: Schema | undefined, value: unknown, path: Array<string | nu
   return undefined;
 }
 const valueAt = (v: unknown, path: Array<string | number>) => path.reduce<unknown>((o, k) => (o as Record<string | number, unknown> | undefined)?.[k], v);
-/** The check defs that bound the value, a format schema's own included. */
 function checkDefs(s: Schema): Array<Record<string, unknown>> {
   const d = s._zod.def as Def & { checks?: Schema[] };
   return [d, ...(d.checks ?? []).map((c) => c._zod.def as Def)];
 }
 const ODD_NUMBERS: Array<[string, unknown]> = [['-inf', -Infinity], ['-0', -0], ['1e21', 1e21]];
-/** The values to try at one path: each numeric bound v as v, v±1, v±1e-9; each length L as L-1, L, L+1. */
 function edgeValues(s: Schema | undefined, value: unknown): Array<[string, unknown]> {
   const out: Array<[string, unknown]> = [];
   const numeric = typeof value === 'number' || (s && (s._zod.def as Def).type === 'number');
@@ -243,7 +221,6 @@ function edgeValues(s: Schema | undefined, value: unknown): Array<[string, unkno
   }
   return out;
 }
-/** Every edge case of a target's seeds: label and input. */
 export function edgeCases(seeds: unknown[], schema?: Schema): Array<[string, unknown]> {
   const out: Array<[string, unknown]> = [];
   seeds.forEach((seed, i) => {
@@ -262,11 +239,8 @@ export function edgeCases(seeds: unknown[], schema?: Schema): Array<[string, unk
   return out;
 }
 
-// --- the golden file --------------------------------------------------------------------------
-// Seeds and edge inputs are kept as one line of JSON each, so the file reads as one result per line.
-// The edges come first in each target, so adding them left the earlier lines as they were.
+// Replay fixed mutations of saved seeds and reuse saved edge inputs. Do not regenerate either on read.
 type Golden = Record<string, { edges: string[]; edgeResults: string[]; seeds: string[]; results: string[] }>;
-/** Writes the golden (ZOD_GOLDEN_WRITE=1, never under CI) or checks every target against it. */
 export async function checkGolden(file: string, targets: Record<string, Target>): Promise<void> {
   const writing = process.env.ZOD_GOLDEN_WRITE === '1';
   if (writing && process.env.CI) throw new Error('ZOD_GOLDEN_WRITE rewrites the golden: never under CI, where it would pass whatever the schemas do.');

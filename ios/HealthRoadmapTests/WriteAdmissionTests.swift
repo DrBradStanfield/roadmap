@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC80: every way of saving asks one rule (`RecordStore.admission`) whether the record held takes
-/// the write, before the engine is asked. The four writers: a typed value or ordinary edit (`apply`),
-/// a lab report or document (`saveUpload`), a Health Records medication save (`saveMedicationInTurn`)
-/// and a moved test (`moveTest`). Each keeps its own pin and its own refusal words.
 @MainActor
 final class WriteAdmissionTests: XCTestCase {
     private var folder: URL!
@@ -23,16 +19,11 @@ final class WriteAdmissionTests: XCTestCase {
 
     private static func kind(_ writer: Writer) -> RecordStore.WriteKind { writer == .upload ? .upload : .edit }
 
-    // MARK: The rule
-
-    /// Every Hold case against every writer, with the pin holding and stale.
     func testEachHoldMeetsEachWriter_US25_AC80() throws {
         let problem = RecordProblem(CocoaError(.fileReadCorruptFile))
         let changed = RecordStore.WriteAdmission.recordChanged
-        // hold -> (an edit: typed, medication, move; an upload), with the pin holding.
         let rows: [(RecordStore.Hold, edit: RecordStore.WriteAdmission, upload: RecordStore.WriteAdmission)] = [
             (.readable, .allowed, .allowed),
-            // AC16f: a record held undrawn takes no edit until drawn; a lab report or document is still taken.
             (.heldUndrawn, changed, .allowed),
             (.empty, changed, changed),
             (.unreadable(kept: true), .unreadable(problem), .unreadable(problem)),
@@ -49,9 +40,6 @@ final class WriteAdmissionTests: XCTestCase {
         }
     }
 
-    // MARK: Through the store
-
-    /// The bundled engine with its screen draw switchable to fail, counting each call to a door that writes.
     private func engine() throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """
@@ -80,10 +68,9 @@ final class WriteAdmissionTests: XCTestCase {
 
     private static let door: [Writer: String] = [.typed: "phoneEdit", .upload: "uploadSaveJson", .medication: "medicationReviewSaveJson", .move: "moveTestJson"]
 
-    /// What one writer answered: the words it refused with, if it has its own, and whether it refused at all.
     private enum Answer: Equatable { case words(String), moved, failed, other }
 
-    /// One write by `writer`, on the record now shown; `stale`: on a pin from before an erase.
+    // `stale` simulates a pin from before an erase.
     private func write(_ writer: Writer, _ store: RecordStore, stale: Bool) async -> Answer {
         let now = store.screen
         let seen = stale ? RecordStore.Screen(erase: now.erase, epoch: now.epoch, erasures: now.erasures + 1,
@@ -111,7 +98,6 @@ final class WriteAdmissionTests: XCTestCase {
         }
     }
 
-    /// Each writer is refused in its own words, and no door that writes is called; the record and file are unchanged.
     private func assertRefusedBeforeTheEngine(_ store: RecordStore, _ engine: HealthEngine, stale: Bool = false, except admitted: Set<Writer> = [],
                                               words: String, _ label: String) async throws {
         let file = RecordStore.file(in: folder)
@@ -157,7 +143,6 @@ final class WriteAdmissionTests: XCTestCase {
         try await assertRefusedBeforeTheEngine(store, engine, stale: true, words: RecordStore.recordChanged, "a stale pin")
     }
 
-    /// A phone record that cannot be read: each writer's words are the ones it gave before (the problem's own for an edit and an upload).
     func testAnUnreadablePhoneRecordIsRefusedInTheProblemsWords_US25_AC80() async throws {
         let (store, engine) = try await filled()
         try FileManager.default.removeItem(at: folder)
@@ -168,7 +153,6 @@ final class WriteAdmissionTests: XCTestCase {
         try await assertRefusedBeforeTheEngine(store, engine, words: problem.words, "unreadable")
     }
 
-    /// AC16f: a cloud erase held undrawn takes no edit, and still takes a lab report or document.
     func testARecordHeldUndrawnTakesOnlyAnUpload_US25_AC80() async throws {
         let (store, engine) = try await filled()
         let erased = try await engine.eraseOnPhone(recordJSON: store.recordJSON, historyJSON: nil, now: .now, deviceId: store.deviceId).record
@@ -185,6 +169,4 @@ final class WriteAdmissionTests: XCTestCase {
         XCTAssertEqual(store.hold, .predatesErase)
         try await assertRefusedBeforeTheEngine(store, engine, words: RecordStore.recordChanged, "predates an erase")
     }
-
-    // `.empty` cannot be reached through the store (HoldTableTests): the rule's table covers it.
 }

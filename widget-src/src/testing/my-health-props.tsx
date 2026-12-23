@@ -1,5 +1,3 @@
-// Test support: My health around InputPanel alone (US-62 phase 5), with an empty
-// plan, for the suites that test the form. Imported by tests only.
 import { buildRecordScreen } from '@roadmap/health-core/record-screen';
 import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
 import { subjectKey } from '../lib/my-data-rows';
@@ -10,18 +8,16 @@ import { MyHealth, type FormSlots, type MyHealthProps } from '../components/MyHe
 export const NO_PLAN: PlanView = {
   planned: false,
   evidence: { opened: new Set(), toggle: () => {} },
-  supplementsRef: { current: null },
   pdf: null,
   foot: null,
   attention: false,
   report: null,
 };
 
-/** InputPanel's `children`: My health with an empty plan; `page` overrides any of its props (Settings open, say). */
 export function myHealth(page: Partial<Omit<MyHealthProps, 'form'>> = {}) {
   const now = new Date().toISOString();
   const screen = buildRecordScreen(createEmptyFile({ deviceId: 'fixture', now }), now, {}, {
-    idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }), products: null,
+    idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }),
   });
   return {
     children: (form: FormSlots) => (
@@ -33,7 +29,6 @@ export function myHealth(page: Partial<Omit<MyHealthProps, 'form'>> = {}) {
 
 export const MY_HEALTH_PROPS = myHealth();
 
-/** Mount each sheet's actual controls together for field-level tests. */
 export function fieldProps<P extends object>(props: P) {
   const sections = withForms(props).forms.screenings;
   const host = 'children' in props ? props.children as (form: FormSlots) => React.ReactNode : undefined;

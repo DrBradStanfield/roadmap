@@ -1,17 +1,14 @@
 import SwiftUI
 
-/// One large number box with its unit beside it, holding the web's typing rule while
-/// the person edits it (`TypedNumber`). The value entry sheet and onboarding's height
-/// and weight screens draw it; each keeps its own focus.
 struct BigNumberField<Focus: Hashable>: View {
     let placeholder: String
     @Binding var text: String
     var unit: String?
     var kind: TypedNumber = .value
     let focus: FocusState<Focus>.Binding
-    /// The focus value that is this box.
+    /// The focus value for this box.
     let field: Focus
-    /// What VoiceOver reads, and the UI tests' identifier.
+    /// What VoiceOver reads.
     let label: String
     var id = ""
 

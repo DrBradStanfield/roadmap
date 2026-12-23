@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Lead H27's owner rulings (US-72 AC10), each a behaviour fix. D1: a pass that ends locked or
-/// failed after an erase disconnected Apple Health shows "not connected", never the pass's own end
-/// over it. D3: a phone with no Health keeps the section hidden after an erase.
-/// HealthKit is faked (FakeHealthStore).
 @MainActor
 final class AppleHealthRunPinsTests: XCTestCase {
     private var folder: URL!
@@ -48,9 +44,8 @@ final class AppleHealthRunPinsTests: XCTestCase {
         XCTAssertEqual(sync.status, .unavailable, "the Apple Health section stays hidden")
     }
 
-    /// Review R1 (US-72 AC10): a Connect that fails while an erase drains a pass leaves the pass
-    /// its claim, so `drained` still waits and a reconnect queues behind it, never a second pass
-    /// beside it.
+    // After a failed Connect, the erase must still wait for the draining pass.
+    // A reconnect queues behind it, never beside it.
     func testAFailedConnectDuringTheDrainKeepsThePassItsClaim_US72_AC10() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -85,16 +80,7 @@ final class AppleHealthRunPinsTests: XCTestCase {
         XCTAssertTrue(sync.waiting.isEmpty, "every caller was let go")
     }
 
-    /// H27 follow-up (US-72 AC10): a genuine reconnect while an erase drains a pass queues one pass
-    /// (`stopping` + `trigger(true)` → `running(queued: true)`), and that pass runs once the old one
-    /// ends, so Health resumes: working, then up to date, read again from the start.
-    ///
-    /// The old pass cannot end through `gateClosed` here. The gate is checked once, synchronously,
-    /// as a pass begins (`onePass`), and the old pass is already past it. It ends at its next check
-    /// with `.moved` (the erase moved the generation), which runs the queued pass. Nor can a later
-    /// gate close while the run is `running`: `memory.connected` turns false only in `disconnect()`,
-    /// which moves the run to `stopping` first. The table's `running` + `gateClosed` row would drop
-    /// the queued reconnect (asserted last), but nothing sends that event in that state today.
+    // The old pass is already past the gate. The erase moved the generation, so it ends with .moved.
     func testAReconnectDuringTheDrainRunsItsQueuedPass_H27() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -108,23 +94,19 @@ final class AppleHealthRunPinsTests: XCTestCase {
         }
         let memory = HealthSyncMemory(defaults: defaults)
         let sync = AppleHealthSync(store: store, engine: engine, client: health, memory: memory)
-        // 1. Connected, and the connect pass is held at its save to Health.
         let connecting = Task { await sync.connect() }
         while !reached { await Task.yield() }
         let readsBefore = health.sampleAnchors[.weight]?.count ?? 0
 
-        // 2. An erase disconnects Health during the pass: it drains.
         let erase = Task { await sync.erased(wasConnected: true) }
         while sync.run != .stopping { await Task.yield() }
         XCTAssertFalse(memory.connected)
 
-        // 3. The person connects again: one pass queued behind the drain.
         let reconnecting = Task { await sync.connect() }
         while sync.run != .running(queued: true) { await Task.yield() }
         XCTAssertTrue(memory.connected, "the reconnect took")
         XCTAssertEqual(sync.status, .working)
 
-        // 4. The old pass ends; the reconnect's queued pass runs.
         released = true
         await connecting.value
         await reconnecting.value
@@ -137,14 +119,13 @@ final class AppleHealthRunPinsTests: XCTestCase {
         XCTAssertEqual(reads.last, .some(nil), "from the start, as after any erase")
         XCTAssertTrue(sync.waiting.isEmpty, "every caller was let go")
 
-        // The row no caller reaches today: it would leave connected Health showing not connected.
+        // Sending gateClosed while running would drop the queued reconnect
+        // and leave connected Health showing not connected.
         let (run, effect) = AppleHealthSync.Run.transition(.running(queued: true), .gateClosed)
         XCTAssertEqual(run, .disconnected)
         XCTAssertEqual(effect, .release)
     }
 
-    /// The connect pass's one save to Health is held, an erase disconnects Health meanwhile, then
-    /// the save throws `error`, ending the pass locked or failed.
     private func assertNotConnected(afterAPassThat error: Error) async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")

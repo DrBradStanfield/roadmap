@@ -1,8 +1,3 @@
-// US-12 AC20 on the phone: a lab result printed as a limit ("< 2", "> 90") is
-// saved with its symbol, and every string Swift receives says it as printed.
-// The chart gets the bound as a number to plot hollow, and the card's trend
-// leaves it out. Synthetic values. The report's rows are the shared upload's
-// (health-core import-review), as its Save writes them.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 import { myData } from '../../packages/health-core/src/record-rows';
@@ -34,14 +29,11 @@ function edited(file: RoadmapFile, ...edits: Parameters<typeof applyEdit>[1][]):
   }, file);
 }
 
-/** The ticked rows of report `x` on its day, as the shared upload builds them. */
 const reportRows = (x: object, refs: string[], file: RoadmapFile) =>
   classifyImportValues([reportImportFile(x as ImportFile['result'], refs, '2026-10-01', NOW)], file, NOW).rows;
 
-/** Report `x`'s ticked values saved as the shared upload's Save writes them. */
 const imported = (file: RoadmapFile, x: object, refs: string[]) => bulkAppendValues(file, reportRows(x, refs, file), NOW).file;
 
-/** A record the plan can be made for, with LDL typed on 1 Sept and the report's ticked values saved. */
 function withReport(refs = ['v0', 'v1', 'a0', 'a1']): RoadmapFile {
   return imported(edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'),
     { kind: 'profile', sex: 'male', birthYear: 1966, birthMonth: 1, height: 180 },
@@ -58,7 +50,6 @@ describe('US-12 AC20 — lab limits on the phone', () => {
 
   it('saving writes the limit to the record: the bound in value, the code beside it', () => {
     const file = withReport();
-    // LDL and HbA1c are core lab rows (US-66 AC1), each with its own comparator or none.
     const ldl = file.labValues.find((row) => row.core && row.metricName === 'ldl' && row.recordedAt.startsWith('2026-10-01'));
     expect(ldl).toMatchObject({ value: 2, comparator: '<', source: 'lab_import', status: 'active' });
     const hba1c = file.labValues.find((row) => row.core && row.metricName === 'hba1c');
@@ -72,7 +63,6 @@ describe('US-12 AC20 — lab limits on the phone', () => {
     const ldl = myData(withReport(), NOW).bloodTests.find((row) => row.metric === 'ldl')!;
     expect(ldl.latest).toMatchObject({ value: '< 2.0', day: '2026-10-01' });
     expect(ldl.trend).toEqual([3.1, 2.9]);
-    // In US units the bound keeps the places that hold it exactly (health-core limitText).
     const us = edited(withReport(), { kind: 'units', unitSystem: 'conventional' });
     expect(myData(us, NOW).bloodTests.find((row) => row.metric === 'ldl')!.latest?.value).toBe('< 77.34');
   });
@@ -80,6 +70,7 @@ describe('US-12 AC20 — lab limits on the phone', () => {
   it('the history row says the limit and carries its bound for the chart; the record profile adds no grading note (US-77)', () => {
     const history = metricHistory(withReport(), 'ldl', NOW);
     const [limit, ...exact] = history.rows;
+    // The chart plots the bound as a hollow point.
     expect(limit).toMatchObject({ value: '< 2.0', bound: 2, current: true });
     expect(limit).not.toHaveProperty('note');
     expect(exact.map((row) => row.value)).toEqual(['2.9', '3.1']);
@@ -87,7 +78,6 @@ describe('US-12 AC20 — lab limits on the phone', () => {
       expect(row).not.toHaveProperty('bound');
       expect(row).not.toHaveProperty('note');
     }
-    // What Swift decodes: the same row through the door.
     const door = JSON.parse(historyJson(JSON.stringify(withReport()), 'ldl', NOW, 'phone', '{}'));
     expect(door.rows[0]).toMatchObject({ value: '< 2.0', bound: 2 });
   });

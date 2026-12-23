@@ -11,7 +11,7 @@ import { RoadmapStore } from './roadmap-store';
 
 const market = vi.hoisted(() => ({ SHOPIFY_SURFACE: false, country: 'US' }));
 vi.mock('../lib/build-flags', () => market);
-vi.mock('../lib/market-country', () => ({ getMarketCountry: () => market.country }));
+vi.mock('../lib/market-country', () => ({ getMarketCountry: () => market.country, getPageSurface: () => 'doctor' }));
 
 const now = new Date(2026, 9, 21, 12);
 function sample() {
@@ -91,10 +91,11 @@ it('caches until units, local midnight, edit or erase change the answer', async 
   expect(store.recordScreen(tomorrow, units).myData.profile.height).toBeNull();
 });
 
-it('omits products on Pages even in a US market', async () => {
-  const { plan } = (await open()).recordScreen(now, {});
+it('omits products on Pages even in a US market (US-80 AC2)', async () => {
+  const { plan, supplementMenu } = (await open()).recordScreen(now, {});
   expect(plan).toHaveProperty('sections');
   expect(plan).not.toHaveProperty('usProducts');
+  expect(supplementMenu?.rows.map(row => row.product)).toEqual(Array(13).fill(null));
 });
 
 it('uses the typed creatinine day for the plan and keeps the lab page and saved eGFR', async () => {
@@ -160,13 +161,30 @@ it('invalidates when the shop market changes', async () => {
   market.SHOPIFY_SURFACE = true;
   try {
     const store = await open();
+    // US-80: the products are the Supplements list's, never the web plan's cards.
     const us = store.recordScreen(now, {});
-    expect(us.plan).toHaveProperty('usProducts');
+    expect(us.plan).not.toHaveProperty('usProducts');
+    expect(us.supplementMenu?.rows[0].key).toBe('product_microvitamin_plus');
     market.country = 'NZ';
-    expect(store.recordScreen(now, {}).plan).not.toHaveProperty('usProducts');
+    expect(store.recordScreen(now, {}).supplementMenu?.rows[0].key).toBe('microvitamin');
   } finally {
     market.SHOPIFY_SURFACE = false;
     market.country = 'US';
+  }
+});
+
+it('US-80 AC27: an active potassium supplement in the record leaves the drink out of the Shopify list; its link has no UTM tag', async () => {
+  market.SHOPIFY_SURFACE = true;
+  try {
+    const plain = (await open()).recordScreen(now, {}).supplementMenu!;
+    expect(plain.rows.find(row => row.key === 'product_potassium_fiber_drink')?.product?.link?.url).toBe('https://microvitamin.com/products/potassium-fiber-drink');
+    const file = sample();
+    file.supplements.push({ id: 'k', supplementKey: 'custom_potassium_citrate', supplementName: 'Potassium citrate', doseValue: null, doseUnit: null,
+      status: 'active', startedAt: now.toISOString(), updatedAt: now.toISOString(), deviceId: 'seed' } as (typeof file.supplements)[number]);
+    const rows = (await open(file)).recordScreen(now, {}).supplementMenu!.rows.map(row => row.key);
+    expect(rows).toEqual(plain.rows.map(row => row.key).filter(key => key !== 'product_potassium_fiber_drink'));
+  } finally {
+    market.SHOPIFY_SURFACE = false;
   }
 });
 
@@ -184,8 +202,11 @@ it.each([
     Object.assign(file.profile, { birthYear, birthMonth });
     if (lastTest) Object.assign(file.screenings, { colorectalMethod: 'fit_annual', colorectalLastDate: lastTest });
     const store = await open(file);
-    expect(store.recordScreen(at, {})).toEqual(buildRecordScreen(store.file, at.toISOString(), {}, {
-      idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }), products: null,
+    // The web keeps its list's menu beside the answer (US-80); the rest is the shared screen.
+    const { supplementMenu: menu, ...shown } = store.recordScreen(at, {});
+    expect(menu).toBeDefined();
+    expect(shown).toEqual(buildRecordScreen(store.file, at.toISOString(), {}, {
+      idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }),
     }));
   } finally {
     vi.unstubAllEnvs();

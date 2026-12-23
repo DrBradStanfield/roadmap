@@ -29,7 +29,8 @@
     min-height: 44px;
     box-sizing: border-box;
   }
-  .evidence-refs a {
+  .evidence-refs a,
+  .suggestion-link {
     display: inline-flex;
     align-items: center;
     min-height: 44px;

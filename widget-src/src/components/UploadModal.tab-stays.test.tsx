@@ -28,7 +28,7 @@ vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 function Page() {
   const [open, setOpen] = useState<UploadOpen>(false);
   return <>
-    <button type="button" onClick={e => setOpen({ opener: e.currentTarget })}>Upload lab results</button>
+    <button type="button" onClick={e => setOpen({ opener: e.currentTarget })}>Upload labs</button>
     <button type="button">Somewhere else</button>
     <UploadModal open={!!open} opener={open ? open.opener : null} onOpen={() => setOpen({ opener: null })} onClose={() => setOpen(false)} onComplete={() => {}} unitSystem="si" />
   </>;
@@ -37,10 +37,10 @@ function Page() {
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const close = () => button('Close');
 const dropZone = () => button(/^Drop health records here/);
-const title = () => screen.getByRole('heading', { name: 'Upload Health Records' });
+const title = () => screen.getByRole('heading', { name: 'Upload labs' });
 function openWindow() {
   render(<Page />);
-  fireEvent.click(button('Upload lab results'));
+  fireEvent.click(button('Upload labs'));
   expect(document.activeElement).toBe(title());
 }
 
@@ -108,7 +108,7 @@ describe('US-12 AC4b: Tab stays inside the upload window', () => {
     fireEvent.click(close());
     expect(before()).toBeNull();
     expect(after()).toBeNull();
-    fireEvent.click(button('Upload lab results'));
+    fireEvent.click(button('Upload labs'));
     after()!.focus();
     expect(document.activeElement).toBe(close());
   });
@@ -123,6 +123,24 @@ describe('US-12 AC4b: Tab stays inside the upload window', () => {
       expect(document.activeElement).toBe(close()); // Close is now the last control shown
     } finally {
       delete (Element.prototype as { checkVisibility?: unknown }).checkVisibility;
+    }
+  });
+
+  it('when the browser says no control in the window is shown, either stop keeps the focus and raises no error', () => {
+    openWindow();
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent) => { errors.push(e.error); e.preventDefault(); };
+    window.addEventListener('error', onError);
+    Object.defineProperty(Element.prototype, 'checkVisibility', { configurable: true, value: () => false });
+    try {
+      for (const end of [after()!, before()!]) {
+        end.focus();
+        expect(document.activeElement).toBe(end);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      delete (Element.prototype as { checkVisibility?: unknown }).checkVisibility;
+      window.removeEventListener('error', onError);
     }
   });
 });

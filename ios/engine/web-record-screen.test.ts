@@ -15,7 +15,6 @@ it.each(Object.entries(RECORDS))('matches the phone screen for %s', async (_, re
   const store = await RoadmapStore.create(new MemoryAdapter(cloud));
   await store.bloodTablesUnified;
   for (const units of ['{}', UNITS]) {
-    // Check the bridge-only additions before comparing the entire shared answer.
     const phone = JSON.parse(screenJson(json, NOW, DEVICE, units), (key, value) => {
       if (key !== 'alcoholQuestion') return value;
       expect(value).toEqual(appAlcoholQuestion(store.file.profile.alcohol ?? undefined, false));
@@ -23,8 +22,9 @@ it.each(Object.entries(RECORDS))('matches the phone screen for %s', async (_, re
     });
     expect(phone.movedRecord ?? null).toBe(movedRecord(json, NOW, DEVICE));
     delete phone.plan.ms;
-    delete phone.movedRecord; // migration payload returned only by the bridge
-    const web = store.recordScreen(new Date(NOW), JSON.parse(units));
+    delete phone.movedRecord;
+    const { supplementMenu, ...web } = store.recordScreen(new Date(NOW), JSON.parse(units));
+    expect(supplementMenu !== undefined).toBe('sections' in web.plan);
     expect(JSON.parse(JSON.stringify(web))).toEqual(phone);
   }
 });

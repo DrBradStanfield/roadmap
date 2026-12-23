@@ -1,5 +1,3 @@
-// Shared upload PR 3 (US-52 AC7): the optional door uploadVerdictsJson answers the phone's
-// golden pins (packages/health-core/src/__fixtures__/upload-decisions.json, unedited), in order.
 import { describe, expect, it } from 'vitest';
 import table from '../../packages/health-core/src/__fixtures__/upload-decisions.json';
 import { fileVerdict } from '../../packages/health-core/src/upload-rules';
@@ -24,7 +22,7 @@ describe('uploadVerdictsJson (optional door)', () => {
     expect(JSON.parse(uploadVerdictsJson('{}'))).toMatchObject({ files: [], zipMembers: [] });
   });
 
-  // US-52 AC19: the reader's other limits and kinds come from the engine, a folder's walk keeping what a direct pick keeps.
+  // A folder walk must keep what a direct pick keeps.
   it('answers the kinds a picked file is read as, with their types, and the reader\'s page and photo limits', () => {
     const answer = JSON.parse(uploadVerdictsJson('{}'));
     expect(answer.fileTypes).toEqual({ pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', heic: 'image/heic' });
@@ -39,7 +37,7 @@ describe('uploadVerdictsJson (optional door)', () => {
     });
   });
 
-  // US-52 AC24: the PDF text threshold travels with the limits; the phone reads 50 when an older engine sends none.
+  // The phone reads 50 when an older engine sends no PDF text threshold.
   it('answers the PDF page-text threshold with the limits', () => {
     expect(JSON.parse(uploadVerdictsJson('{}')).limits.textPageThreshold).toBe(50);
   });

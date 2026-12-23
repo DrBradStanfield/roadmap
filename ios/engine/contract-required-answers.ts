@@ -1,5 +1,4 @@
-// US-25 AC64. The fields the phone reads. A missing or null optional value reads as nil.
-// These schemas describe the answers. The engine still returns the original text.
+// A missing or null optional value reads as nil.
 import * as z from '../../packages/health-core/src/zod';
 import { text, flag, number } from './contract-wire';
 import { maybe } from './contract-upload-view';
@@ -21,6 +20,34 @@ const field = z.discriminatedUnion('kind', [
 ]).check(z.meta({ id: 'FormField', open: true }));
 const group = z.object({ id: text, title: text, notes: strings, fields: z.array(field) }).check(z.meta({ id: 'FormGroup' }));
 const forms = z.array(z.object({ id: text, title: text, intro: text, groups: z.array(group) }).check(z.meta({ id: 'FormSection' })));
+const reference = z.object({ label: text, url: text }).check(z.meta({ id: 'PlanReference' }));
+const product = z.object({ name: text, line: text, url: text }).check(z.meta({ id: 'USProduct' }));
+const alcoholChoice = z.object({ label: text, answer: word }).check(z.meta({ id: 'AlcoholChoice' }));
+const question = z.object({
+  title: text, message: text, stillDrinks: text, choices: maybe(z.array(alcoholChoice)), dismiss: word,
+}).check(z.meta({ id: 'AlcoholWords' }));
+const suggestion = z.object({
+  id: text, category: text, priority: text, title: text, description: text, link: word, reason: word, guidelines: maybe(strings),
+  references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word,
+}).check(z.meta({ id: 'Suggestion' }));
+const suggestions = z.array(suggestion);
+const point = z.object({ text, sources: z.array(reference) }).check(z.meta({ id: 'SupplementPoint' }));
+const inside = z.object({ title: text, card: maybe(suggestion), note: word }).check(z.meta({ id: 'SupplementInsideRow' }));
+// `image` is an asset catalog name plus its extension.
+const productCard = z.object({
+  product: text, headline: word, subline: word, points: z.array(point), lines: strings, link: maybe(reference), inside: z.array(inside),
+  image: word, safety: maybe(strings),
+}).check(z.meta({ id: 'SupplementProductCard' }));
+const listRow = z.object({
+  key: text, name: text, title: text, line: word, card: maybe(suggestion), dose: flag,
+  product: maybe(productCard), ticked: flag, savedName: word, savedKey: word, confirmInCard: maybe(flag),
+}).check(z.meta({ id: 'SupplementListRow' }));
+const supplementList = z.object({
+  words: z.object({ inside: text, whichOne: text, placeholder: text, confirm: word }).check(z.meta({ id: 'SupplementListWords' })),
+  rows: z.array(listRow),
+  group: maybe(z.object({ title: text, rows: z.array(listRow) }).check(z.meta({ id: 'SupplementListGroup' }))),
+  others: strings, lines: strings, fdaLine: word,
+}).check(z.meta({ id: 'SupplementList' }));
 const supplement = z.object({
   key: text, name: text, dose: maybe(number), unit: word, startedDay: text, stoppedDay: word,
 }).check(z.meta({ id: 'SupplementEntry' }));
@@ -28,10 +55,11 @@ const choice = z.object({ key: text, name: text, featured: flag, dose: maybe(num
 const supplements = z.object({
   active: z.array(supplement), stopped: z.array(supplement), choices: z.array(choice), units: strings, takenNames: maybe(strings),
   layout: maybe(z.object({ order: strings, taking: text, cards: text, add: text }).check(z.meta({ id: 'SupplementLayout' }))),
+  list: maybe(supplementList),
 }).check(z.meta({ id: 'SupplementsView' }));
 const medicineChoice = z.object({ value: text, label: text, doses: numbers }).check(z.meta({ id: 'RecordMedicineChoice' }));
 const medicine = z.object({
-  key: text, topic: text, label: text, status: word, summary: word, drug: word, dose: maybe(number),
+  key: text, topic: text, label: text, status: word, summary: word, drug: word, dose: maybe(number), doseUnit: word,
   choices: z.array(medicineChoice), typedDose: flag,
 }).check(z.meta({ id: 'RecordMedicineRow' }));
 const screening = z.object({
@@ -86,16 +114,6 @@ const data = z.object({
   planRows: maybe(planRows), topicLabels: maybe(z.array(topicLabel)),
 }).check(z.meta({ id: 'MyData' }));
 
-const reference = z.object({ label: text, url: text }).check(z.meta({ id: 'PlanReference' }));
-const product = z.object({ name: text, line: text, url: text }).check(z.meta({ id: 'USProduct' }));
-const alcoholChoice = z.object({ label: text, answer: word }).check(z.meta({ id: 'AlcoholChoice' }));
-const question = z.object({
-  title: text, message: text, stillDrinks: text, choices: maybe(z.array(alcoholChoice)), dismiss: word,
-}).check(z.meta({ id: 'AlcoholWords' }));
-const suggestions = z.array(z.object({
-  id: text, category: text, priority: text, title: text, description: text, link: word, reason: word, guidelines: maybe(strings),
-  references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word,
-}).check(z.meta({ id: 'Suggestion' })));
 const cards = z.array(z.object({ category: text, priority: text, suggestions }).check(z.meta({ id: 'PlanCard' })));
 export const sections = z.array(z.object({ key: text, title: text, cards, ownershipLine: word }).check(z.meta({ id: 'PlanSection' })));
 const topics = z.object({
@@ -107,13 +125,12 @@ const tile = z.object({
   status: maybe(z.object({ label: text }).check(z.meta({ id: 'TileStatus' }))), about: text,
 }).check(z.meta({ id: 'StatTile' }));
 const view = z.object({ screening: text, label: text, paragraphs: strings }).check(z.meta({ id: 'ScreeningView' }));
-// US-77 AC32: the question cards the record offers, and where each sits in its topic.
 const placement = z.object({ underRows: strings, amongCards: strings, cardsAbove: integer, last: strings }).check(z.meta({ id: 'QuestionPlacement' }));
 const questionCard = z.object({
   id: text, label: text, lead: text, intro: word, sections: z.array(section), sources: z.array(source), foldSources: maybe(flag),
 }).check(z.meta({ id: 'QuestionCard' }));
 const questions = z.object({ cards: z.array(questionCard), topics: map(placement) }).check(z.meta({ id: 'QuestionCards' }));
-// The plan has no tag. A failed plan sends only error and planError, and the question cards.
+// A failed plan sends only error, planError and the question cards.
 const plan = z.object({
   sections: maybe(sections), tiles: maybe(z.array(tile)), error: word, planError: maybe(flag),
   usProducts: maybe(sections), topics: maybe(topics), screeningViews: maybe(z.array(view)), questions: maybe(questions),
@@ -148,22 +165,21 @@ export const REMINDERS = z.object({
   eraseEpoch: integer, upcoming: z.array(item), notifications: z.array(notification), firstSeen: maybe(map(text)),
 }).check(z.meta({ id: 'PhoneReminders' }));
 
-// The builder's answer must be assignable to the reader's type. Field names must match
-// in both directions at the top level, in myData and across both plan cases, including
-// optional fields except those explicitly allowed below. The pins and required answers
-// check deeper field sets. The types do not require exact keys at those levels.
+// The types do not require exact keys below the top level, myData and both plan cases.
 type Screen = import('../../packages/health-core/src/record-screen').RecordScreen<import('./documents').DocumentShelf>;
 type Reader = z.infer<typeof SCREEN>;
 type ReadonlyFields<T> = { readonly [K in keyof T]: ReadonlyFields<T[K]> };
 type Fits<Expected, Actual extends Expected> = Actual;
 // The phone reports elapsed plan time, which the required-answer schema omits.
 type ProducerOnlyPlanFields = 'ms';
+// Frozen for older apps but no longer sent.
+type RetiredPlanFields = 'usProducts';
 type Keys<T> = T extends unknown ? keyof T : never;
 export type ScreenCompatibility = [
   Fits<ReadonlyFields<Reader>, Screen>,
   Fits<keyof Screen, keyof Reader>,
   Fits<keyof Screen['myData'], keyof Reader['myData']>,
-  Fits<Keys<Screen['plan']>, keyof Reader['plan']>,
+  Fits<Keys<Screen['plan']>, Exclude<keyof Reader['plan'], RetiredPlanFields>>,
   Fits<keyof Reader, keyof Screen>,
   Fits<keyof Reader['myData'], keyof Screen['myData']>,
   Fits<keyof Reader['plan'] | ProducerOnlyPlanFields, Keys<Screen['plan']>>,

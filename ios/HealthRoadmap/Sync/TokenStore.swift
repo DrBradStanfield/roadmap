@@ -1,24 +1,18 @@
 import Foundation
 import Security
 
-/// A provider's OAuth tokens, as kept in the Keychain.
 struct OAuthTokens: Codable, Equatable, Sendable {
     var accessToken: String
     var refreshToken: String
     var expiresAt: Date
 }
 
-/// The cloud tokens, in the Keychain (US-25 AC11, architecture.md D5): readable
-/// once the phone has been unlocked after a restart, so a sync can run in the
-/// background, and never copied to a backup or another phone
-/// (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). The web keeps the same
-/// tokens in localStorage (widget-src/src/storage/dropbox.ts).
+/// After a restart, background sync can read tokens once the phone has been unlocked.
+/// ThisDeviceOnly prevents migration to another phone from a backup.
 struct TokenStore: Sendable {
-    /// The Keychain service; tests use their own.
+    /// Tests must use their own Keychain service.
     let service: String
     #if DEBUG
-    /// Tests only, and Debug builds only (US-25 AC11q): every save, or every delete, fails, as a
-    /// refusing Keychain does (US-25 AC11m).
     var failsSaves = false
     var failsDeletes = false
     #endif
@@ -53,7 +47,6 @@ struct TokenStore: Sendable {
         return try? JSONDecoder().decode(OAuthTokens.self, from: data)
     }
 
-    /// The item's accessibility class, for the test that pins it.
     func accessibility(_ provider: CloudProvider) -> String? {
         var query = baseQuery(provider)
         query[kSecReturnAttributes as String] = true
@@ -64,7 +57,7 @@ struct TokenStore: Sendable {
         return attributes[kSecAttrAccessible as String] as? String
     }
 
-    /// True once no item is left for the provider.
+    /// True even if the provider already had no item.
     @discardableResult
     func delete(_ provider: CloudProvider) -> Bool {
         #if DEBUG

@@ -1,8 +1,8 @@
 // US-07 AC1: the screening reasons and references moved to evidence-screening.ts
 // (a no-behaviour split). The exported map must keep every screening entry, at
 // the same place in key order, and evidence.ts must not grow its own copy back.
+import { readCode } from '../../../tests/source-code.mjs';
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { SUGGESTION_EVIDENCE } from './evidence';
 import { SCREENING_EVIDENCE } from './evidence-screening';
 
@@ -41,7 +41,7 @@ describe('screening evidence split (US-07 AC1)', () => {
   });
 
   it('evidence.ts and its family files declare no screening- key', () => {
-    const source = ['', '-general', '-flags', '-medicines'].map((f) => readFileSync(new URL(`./evidence${f}.ts`, import.meta.url), 'utf8')).join('');
+    const source = ['', '-general', '-flags', '-medicines'].map((f) => readCode(new URL(`./evidence${f}.ts`, import.meta.url))).join('');
     expect(source).not.toMatch(/['"]screening-/);
   });
 });

@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// How long each engine call holds the main thread (ios/architecture.md D2's limits),
-/// on a record the size a long-time user reaches. Opt-in, because it runs for seconds:
-///   TEST_RUNNER_ENGINE_SPEED=1 xcodebuild test ... -only-testing:HealthRoadmapTests/EngineSpeedTests
-/// Prints one line per call: the median of five runs, in milliseconds; `plan cold` re-reads the record every run.
 final class EngineSpeedTests: XCTestCase {
     private let now = try! Date("2026-10-21T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
 
@@ -19,8 +15,7 @@ final class EngineSpeedTests: XCTestCase {
             let record = try padded(engine, years: years)
             let rows = (try JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any])?["measurements"] as? [Any]
             let label = "\(years)y \(rows?.count ?? 0) rows \(record.utf8.count / 1024) KB"
-            // A new device id each run misses the engine's parsed-record slot (my-data.ts keepRecord):
-            // the cold read. The lines below repeat one text, so all but the first run are served from it.
+            // A new device id each run misses the engine's parsed-record slot.
             var run = 0
             print("ENGINE-SPEED \(label) plan cold \(try median { run += 1; _ = try engine.blocking { [now] in try $0.plan(recordJSON: record, now: now, deviceId: "cold\(run)") } }) ms")
             print("ENGINE-SPEED \(label) plan \(try median { _ = try engine.blocking { [now] in try $0.plan(recordJSON: record, now: now, deviceId: "t") } }) ms")
@@ -32,7 +27,6 @@ final class EngineSpeedTests: XCTestCase {
         }
     }
 
-    /// A daily weight and blood pressure, and a lipid panel and HbA1c every quarter, for `years`.
     private func padded(_ engine: HealthEngine, years: Int) throws -> String {
         var record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "t") }.utf8)) as? [String: Any])
         var rows: [[String: Any]] = []

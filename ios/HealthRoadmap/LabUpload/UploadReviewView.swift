@@ -1,39 +1,39 @@
 import SwiftUI
 
-/// The one review page for a whole upload (design PR 15, US-52 AC8c, US-13 AC13, AC14): drawn
-/// only from the engine's view, results filling in as each file is read, one Save. Every tap is
-/// one engine event (`send`); the page holds no rule, no mode and no word of its own, and draws
-/// every engine string as plain text (never Markdown; only a letter's body goes through
-/// DocumentText). Its local state is plain view state: what is open, a picker's date, a title
-/// being typed. The web twin is widget-src/src/components/UploadModal.tsx.
+/// Keep engine strings plain. Only letter bodies go through `DocumentText`.
 struct UploadReviewView: View {
     let page: UploadView
     let send: (UploadAction) -> Void
-    /// A letter's Markdown, as Save writes it; nil when it cannot be read.
+    /// The letter's Markdown as saved, or nil if unreadable.
     let letter: (String) async -> String?
-    /// The done screen's Done: the sheet closes.
     let finish: () -> Void
-    /// Save was tapped and its outcome has not drawn yet: every control waits (UploadSession `saveClaimed`).
+    /// The Inbox's second way out: these files are never offered again.
+    struct Decline {
+        let label: String
+        let disabled: Bool
+        let action: () -> Void
+    }
+    var decline: Decline?
+    /// Save was tapped and its outcome has yet to appear.
     var saveClaimed = false
 
     @Environment(\.analytics) private var analytics
     @State private var showAll = false
-    /// The documents list, and the letters open in it, by file id.
     @State private var documentsOpen = false
     @State private var openLetters: Set<String> = []
     @State private var notSavedOpen = false
-    /// Pickers open by key ("day:<file>" or "date:<file>"), with the date each shows until Done sends it.
+    /// Open date pickers keyed by "day:<fileId>" or "date:<fileId>".
     @State private var picking: [String: Picking] = [:]
-    /// An open picker: the day tapped (YYYY-MM-DD), nil until one is.
+    /// Day in YYYY-MM-DD. Never assume a day before the first tap.
     private struct Picking { var day: String? }
     @State private var titles: [String: String] = [:]
     @State private var letters: [String: String] = [:]
 
-    /// `open`: Show all, the documents list and these letters start open (the design review's shots).
     init(page: UploadView, send: @escaping (UploadAction) -> Void, letter: @escaping (String) async -> String?,
-         open letters: Set<String> = [], saveClaimed: Bool = false, finish: @escaping () -> Void) {
+         open letters: Set<String> = [], saveClaimed: Bool = false, decline: Decline? = nil, finish: @escaping () -> Void) {
         self.page = page
         self.saveClaimed = saveClaimed
+        self.decline = decline
         self.send = send
         self.letter = letter
         self.finish = finish
@@ -45,7 +45,6 @@ struct UploadReviewView: View {
     var body: some View {
         List {
             if let done = page.done {
-                // Saved: the result, the files, and Done; the review's rows are gone.
                 Section {
                     Text(verbatim: done.line).font(.headline)
                     if let archived = done.archived { Text(verbatim: archived) }
@@ -53,7 +52,6 @@ struct UploadReviewView: View {
                     ForEach(done.skipped ?? [], id: \.self) { Text(verbatim: $0).foregroundStyle(Color.status("attention")) }
                     ForEach(done.notSaved ?? [], id: \.self) { Text(verbatim: $0).foregroundStyle(Color.status("attention")) }
                 }
-                // What was not saved stays named on the done screen, in the review's own words.
                 ForEach(page.identifiedSections, id: \.id) { if case .notSaved = $0.section { section($0.section) } }
                 Section { filesRow }
             } else {
@@ -76,13 +74,11 @@ struct UploadReviewView: View {
                     }
                 }
                 if let progress = page.progress { progressSection(progress) }
-                // Every choice waits while a Save runs: a control shows only what the view says.
                 Group {
                     ForEach(page.identifiedSections, id: \.id) { section($0.section) }
                     if !page.notices.isEmpty {
                         Section { ForEach(page.notices) { fileLine($0.name, $0.line) } }
                     }
-                    // What Save writes, collapsed, in one card.
                     Section {
                         if let sure = page.sure { sureRow(sure) }
                         if let documents = page.documents { documentsRow(documents) }
@@ -92,16 +88,12 @@ struct UploadReviewView: View {
                 .disabled(!editable || saveClaimed)
             }
         }
-        // Save (or Done) stays in reach at the bottom however long the page is.
         .safeAreaInset(edge: .bottom) { bottomBar }
-        // Wide screens (iPad): a readable column, not rows stretched across the page.
         .frame(maxWidth: 700)
         .frame(maxWidth: .infinity)
         .background(Color(.systemGroupedBackground))
         .accessibilityIdentifier("upload.review")
     }
-
-    // MARK: Progress
 
     private func progressSection(_ progress: UploadViewProgress) -> some View {
         Section {
@@ -120,8 +112,6 @@ struct UploadReviewView: View {
         }
     }
 
-    // MARK: Sections that need a decision
-
     @ViewBuilder
     private func section(_ section: UploadViewSection) -> some View {
         switch section {
@@ -129,7 +119,6 @@ struct UploadReviewView: View {
             Section {
                 Text(verbatim: name)
                 if let chosen, let date = DayText.noon(chosen) {
-                    // The picked day, shown and changeable; a change goes to the engine at once.
                     DatePicker(selection: Binding(get: { date }, set: { send(.testDay(fileId: fileId, day: DayText.iso($0))) }),
                                in: ...Date.now, displayedComponents: .date) { Text(verbatim: label) }
                 } else {
@@ -161,13 +150,11 @@ struct UploadReviewView: View {
         }
     }
 
-    /// One value: its words, then its tick, or Replace when the record holds that day's value.
     @ViewBuilder
     private func valueRow(_ row: UploadViewValueRow) -> some View {
         if let replace = row.replace, let held = row.replaces {
             VStack(alignment: .leading, spacing: 8) {
                 valueText(row)
-                // What the record holds that day, beside the switch, as the web's conflict cell shows it.
                 if let held = row.held { Text(verbatim: held).font(.body.monospacedDigit()).foregroundStyle(.secondary) }
                 Toggle(isOn: Binding(get: { row.replacing ?? false }, set: { on in
                     send(.replace(fileId: row.fileId, ref: row.ref, correctsId: on ? held : nil))
@@ -188,10 +175,8 @@ struct UploadReviewView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: row.label)
             if let value = row.value { Text(verbatim: [value, row.unit ?? ""].filter { !$0.isEmpty }.joined(separator: " ")).font(.body.monospacedDigit()) }
-            // The day it saves on, so the same test from two reports is told apart.
             if let dayLine = row.dayLine { Text(verbatim: dayLine).font(.caption).foregroundStyle(.secondary) }
             ForEach([row.question, row.unitNote, row.copy].compactMap { $0 }, id: \.self) { Text(verbatim: $0).font(.caption).foregroundStyle(.secondary) }
-            // The status tone, not system orange: AA contrast as caption text, light and dark.
             ForEach([row.conflict, row.error].compactMap { $0 }, id: \.self) {
                 Text(verbatim: $0).font(.caption).foregroundStyle(Color.status("attention"))
             }
@@ -207,8 +192,6 @@ struct UploadReviewView: View {
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: What Save writes
-
     private func sureRow(_ sure: UploadViewSure) -> some View {
         DisclosureGroup(isExpanded: opened($showAll, .labReviewShowAll)) {
             ForEach(sure.rows) { valueRow($0) }
@@ -221,8 +204,6 @@ struct UploadReviewView: View {
         }
     }
 
-    /// Every new letter, saved by default (Q3 a): each opens to its title, kind, date and text, drawn
-    /// as its saved page is (`DocumentText`), never raw Markdown.
     private func documentsRow(_ documents: UploadViewDocuments) -> some View {
         DisclosureGroup(isExpanded: $documentsOpen) {
             ForEach(documents.rows) { document in
@@ -275,12 +256,9 @@ struct UploadReviewView: View {
         }
     }
 
-    /// A day the person picks: closed, a button in the view's words; open, a calendar and Done,
-    /// which sends the day picked. Done waits until a day is tapped: no day is assumed.
     @ViewBuilder
     private func datePicker(key: String, label: String, opens: String, choose: @escaping (String) -> Void) -> some View {
         if let open = picking[key] {
-            // Opens with no day selected: one tap on any day, today included, enables Done.
             DayCalendar(picked: { picking[key] = .init(day: $0) }, label: label)
             if let done = page.doneLabel {
                 Button {
@@ -300,8 +278,6 @@ struct UploadReviewView: View {
         } label: { Text(verbatim: page.files.row) }
     }
 
-    /// Save with why it waits or why it failed, or Done once saved: the page's one filled button
-    /// (the app's accent style, OnAccent text, AA in dark mode too), a fixed width on a wide screen.
     @ViewBuilder private var bottomBar: some View {
         VStack(spacing: 6) {
             if page.done != nil, let label = page.doneLabel {
@@ -310,7 +286,7 @@ struct UploadReviewView: View {
                     .accessibilityIdentifier("upload.done")
             } else {
                 Button {
-                    // A title still being typed goes first: the events step in the order sent.
+                    // Send unfinished titles before Save. Events run in order.
                     if editable { commitTitles() }
                     send(.save)
                 } label: { Text(verbatim: page.save.label) }
@@ -319,6 +295,10 @@ struct UploadReviewView: View {
                     .accessibilityIdentifier("upload.save")
                 if let why = page.save.why { Text(verbatim: why).font(.footnote).foregroundStyle(.secondary) }
                 if let error = page.save.error { Text(verbatim: error).font(.footnote).foregroundStyle(Color.status("attention")) }
+                if let decline {
+                    Button(action: decline.action) { Text(verbatim: decline.label).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }
+                        .disabled(decline.disabled)
+                }
             }
         }
         .frame(maxWidth: 400)
@@ -328,23 +308,19 @@ struct UploadReviewView: View {
         .background(.bar)
     }
 
-    /// The view says the choices can change; an older view that does not say lets them.
     private var editable: Bool { page.editable ?? true }
-
-    // MARK: Plain view state
 
     private func title(_ document: UploadViewDocument) -> Binding<String> {
         Binding(get: { titles[document.fileId] ?? document.title }, set: { titles[document.fileId] = $0 })
     }
 
-    /// Every title typed and changed goes to the engine, once.
     private func commitTitles() {
         let current = Dictionary(uniqueKeysWithValues: (page.documents?.rows ?? []).map { ($0.fileId, $0.title) })
         for (fileId, typed) in titles where !typed.isEmpty && typed != current[fileId] { send(.title(fileId: fileId, title: typed)) }
         titles = [:]
     }
 
-    /// A disclosure's binding that counts its first opening (never a count or a value).
+    /// Never log counts or values when a disclosure opens.
     private func opened(_ flag: Binding<Bool>, _ event: Analytics.Event) -> Binding<Bool> {
         Binding(get: { flag.wrappedValue }, set: { open in
             if open && !flag.wrappedValue { analytics?.event(event) }

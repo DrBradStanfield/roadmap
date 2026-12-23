@@ -1,6 +1,7 @@
 // US-30 AC9: compare the full plan from the store's saved inputs with the connector and command line.
 // US-79 AC29: check the web's record screen separately, including field unit choices.
 // Run under TZ=UTC, America/Los_Angeles and Pacific/Auckland: one snapshot for all three.
+import { readCode } from '../../../tests/source-code.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -8,7 +9,7 @@ import { planBasisOf, type PlanBasis } from '@roadmap/health-core/plan-basis';
 import { convertValidationErrorsToUnits, getValidationErrors } from '@roadmap/health-core/validation';
 import { computePlan, labEgfrOf, planAndBasis, PlanError, withLabEgfr } from '@roadmap/health-core/plan';
 import { planFromInputs } from '@roadmap/health-core/plan-from-inputs';
-import { medicationsToInputs, mergeLongitudinalInputs, METRIC_TO_FIELD, screeningsToInputs } from '@roadmap/health-core/mappings';
+import { medicationsToInputs, mergeLongitudinalInputs, METRIC_TO_FIELD, screeningsToInputs, rawDose } from '@roadmap/health-core/mappings';
 import { localDay, dayOf } from '@roadmap/health-core/merge';
 import { unitSystemOf, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
 import type { HealthInputs, HealthResults, SuggestionInputs } from '@roadmap/health-core/types';
@@ -81,7 +82,7 @@ async function storePlan(file: RoadmapFile, switchUnits = false) {
   if (planInputs.heightCm) {
     const now = new Date();
     const plan = planFromInputs({
-      inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications),
+      inputs: planInputs, unitSystem, medications: medicationsToInputs(latest.medications, rawDose),
       screenings: screeningsToInputs(latest.screenings, now), psaRows: history, unitOverrides: units, now,
     });
     const { errors } = plan.validation;
@@ -126,7 +127,7 @@ describe('the full plan from stored inputs and computePlan (US-30 AC9)', () => {
   });
 
   it('US-30 AC10: HealthTool reads the record screen once per request and keeps validation for the editors', () => {
-    const code = readFileSync(join(__dirname, 'HealthTool.tsx'), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+    const code = readCode(join(__dirname, 'HealthTool.tsx'));
     expect(code.match(/\brecordScreen\(/g)).toHaveLength(1);
     expect(code).toContain('validateHealthInputs(');
     for (const own of ['calculateHealthResults', 'planFromInputs', 'planBasisOf', 'planPsa']) expect(code, own).not.toMatch(new RegExp(`\\b${own}\\b`));

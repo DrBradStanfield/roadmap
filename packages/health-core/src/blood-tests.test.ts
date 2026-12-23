@@ -10,7 +10,7 @@ import { goldenOf, goldenRecords } from './blood-table.fixtures';
 import { readableView } from './readable-rows';
 import { derivePlanInputs } from './plan';
 import { computeReminderSchedule } from './reminder-schedule';
-import { BLOOD_TEST_METRICS } from './mappings';
+import { BLOOD_TEST_METRICS, rawDose } from './mappings';
 import { mergeFiles, rootIdOf } from './merge';
 import { migrateFile } from './migrate';
 import { appendLabValue } from './record-edits';
@@ -97,7 +97,7 @@ describe('US-66 AC2: the move', () => {
     const out = migrate({ ...record([odd]), profile });
     const without = migrate({ ...record([]), profile });
     const now = new Date('2026-10-01T00:00:00Z');
-    expect(derivePlanInputs(out).inputs.ldlC).toBeUndefined();
+    expect(derivePlanInputs(out, rawDose).inputs.ldlC).toBeUndefined();
     expect(computeReminderSchedule(out, now)).toEqual(computeReminderSchedule(without, now));
   });
 
@@ -325,7 +325,7 @@ describe('US-66 AC2/AC14 with US-12 AC20: a limit survives the move', () => {
       const [row] = file.labValues;
       expect(row).toMatchObject({ core: true, metricName: 'ldl', unit: CORE_BLOOD_UNITS.ldl, comparator: '<' });
       expect(row.value).toBeCloseTo(reportedToCanonical('ldl', value, 'mg/dL')!.valueSI, 9);
-      const { inputs } = derivePlanInputs(file, new Date(OPTS.now));
+      const { inputs } = derivePlanInputs(file, rawDose, new Date(OPTS.now));
       // US-12 AC20: the plan grades a limit only when the bound decides.
       const representative = limitRepresentative('ldlC', '<', row.value);
       expect(inputs.limits?.ldlC).toEqual({ comparator: '<', bound: row.value, graded: representative !== null });

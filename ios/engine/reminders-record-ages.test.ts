@@ -1,8 +1,5 @@
-// US-77 (Brad 2026-12-10): the iPhone's routine screening reminders follow the record's ages, the named authority's
-// age and sex range for each screening (health-core record-screening.ts RECORD_SCREENING_ROWS), so a routine reminder
-// goes only where the record shows that screening's card. Follow-up reminders (after a result that opens a follow-up,
-// and a raised PSA's repeat) are left out (US-77 AC17). The web's schedule (computeReminderSchedule's default) is
-// unchanged.
+// On iPhone, routine screening reminders use each named authority's age and sex range
+// in RECORD_SCREENING_ROWS.
 import { describe, expect, it } from 'vitest';
 import { phoneReminders } from './reminders';
 import { remindersJson } from './entry';
@@ -77,8 +74,6 @@ describe('routine screening reminders follow the record\'s ages (US-77)', () => 
     expect(categories(door(file).upcoming)).toContain('annual_checkin');
   });
 
-  // A completed follow-up shows no card in the record (US-77 AC16), so its reminder follows the record's ages: outside
-  // them it goes, as a routine one does; the web keeps it.
   it.each([
     ['a man of 40, abnormal FIT 2024-01, colonoscopy done 2024-03', person('male', 1986, { colorectalMethod: 'fit_annual', colorectalLastDate: '2024-01', colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2024-03' }), 'screening_colorectal', 'screening-colorectal-followup'],
     ['a woman of 55, osteoporosis 2024-01, follow-up done 2024-03', person('female', 1971, { dexaScreening: 'dexa_scan', dexaLastDate: '2024-01', dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed', dexaFollowupDate: '2024-03' }), 'screening_dexa', 'screening-dexa-followup'],
@@ -90,8 +85,6 @@ describe('routine screening reminders follow the record\'s ages (US-77)', () => 
   });
 });
 
-// Every screening card in the record plan has its reminder where the schedule makes one; no routine reminder goes
-// for a screening with no card that is outside the record's ages.
 describe('the iPhone\'s screening reminders against the record plan\'s own cards (US-77 AC18)', () => {
   const RECORDS: Array<[string, RoadmapFile]> = [
     ...Object.entries(recordGoldenRecords()).map(([n, raw]): [string, RoadmapFile] => [n, migrateFile(raw, { deviceId: 'g', now: at.toISOString() })]),
@@ -106,8 +99,7 @@ describe('the iPhone\'s screening reminders against the record plan\'s own cards
       const f = person(sex as 'male' | 'female', year as number, s, { value: 1.2, day: '2025-06-10' });
       return [`${sex} ${year} ${JSON.stringify(s)}`, { ...f, profile: { ...f.profile, heightCm: 170 } }];
     })),
-    // A birth month or year outside the plan's bounds, which the plan drops (birthInBounds), at the authorities'
-    // boundary ages: the age the gate reads is the plan's, not the raw profile's.
+    // Use the plan's age after it drops out-of-bounds birth months or years.
     ...([[1981, 13], [1982, 13], [1976, 0], [1977, 13], [1961, 13], [1956, 13], [1951, 13], [1850, 6], [2030, 6]] as const)
       .flatMap(([year, month]) => (['male', 'female'] as const).map((sex): [string, RoadmapFile] => {
         const f = person(sex, year, { colorectalMethod: 'fit_annual', colorectalLastDate: '2026-01', dexaScreening: 'dexa_scan', dexaLastDate: '2021-05', dexaResult: 'normal', breastFrequency: 'annual', breastLastDate: '2025-02', prostateDiscussion: 'will_screen' }, { value: 1.2, day: '2025-06-10' });
@@ -117,12 +109,10 @@ describe('the iPhone\'s screening reminders against the record plan\'s own cards
   it.each(RECORDS)('%s', (_name, file) => {
     const cards = (computeRecordPlan(file, at)?.suggestions ?? []).map((x) => x.id).filter((id) => id.startsWith('screening-'));
     const phone = new Set(door(file).upcoming.map((i) => i.category));
-    // The gate's own age path (reminders.ts recordSchedule): the plan's birth info, out-of-bounds parts dropped.
     const age = screeningAge(birthInBounds(file.profile), at);
     const answers = screeningsToInputs(fileScreeningRows(file.screenings), at);
     const followups = followupKinds(file, at);
     for (const item of web(file).filter((i) => i.category.startsWith('screening_'))) {
-      // US-77 AC17: a follow-up or a raised PSA's repeat is never on the iPhone.
       if (followups[item.category]) { expect(phone.has(item.category), `${item.category}: a follow-up`).toBe(false); continue; }
       const id = item.category.slice('screening_'.length);
       const carded = cards.some((c) => c === `screening-${id}` || c.startsWith(`screening-${id}-`));

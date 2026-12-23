@@ -1,7 +1,3 @@
-/**
- * Chat API client — conversations, messages, send/delete.
- * Uses the same Shopify app proxy path as all other API calls.
- */
 import * as Sentry from '@sentry/react';
 import { MAX_HISTORY_MESSAGES } from '@roadmap/health-core/chat-history';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
@@ -18,19 +14,14 @@ import { readSubscriptionCard, type SubscriptionCard } from './subscription-card
 import type { ChatHistoryStore } from '../storage/chat-history-store';
 import { ChatStreamError, readChatStream } from './chat-stream';
 
-// On local-first builds sendMessage tells the server to trust the
-// client-supplied context instead of looking for a DB record.
 import { LOCAL_FIRST } from './build-flags';
 import { logOffId } from './storage';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export interface ChatConversation {
   id: string;
   title: string;
-  /** Absent on a conversation the chat listed itself as its first reply landed (chat-turn.ts `done`). */
+  // Absent when chat lists the conversation as its first reply lands.
   updatedAt?: string;
   createdAt?: string;
 }
@@ -40,12 +31,12 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   createdAt: string;
-  /** Assistant turns only: the server substituted its own text (a fallback or a refusal line), never re-served. */
+  // Never reuse a fallback or refusal line.
   isFallback?: boolean;
-  /** Screen only, never stored or sent: the chat-history file has not taken this reply (US-15 AC89, chat-turn.ts saves). */
+  // The history file has not taken this reply. Screen only, never stored or sent.
   historySave?: 'held' | 'lost';
-  /** Stored with the reply: 'left', its edits applied nowhere, since it landed after the person left its thread
-   *  (US-15 AC92); any other string is a later build's word, kept and never drawn. */
+  // 'left' means the reply arrived after the person left its thread and no edits applied.
+  // Keep unknown strings but never display them.
   notSaved?: string;
 }
 
@@ -55,33 +46,25 @@ export interface SendMessageResult {
   content: string;
   sessionToken?: string;
   isGuest?: boolean;
-  /** A fallback or refusal line: what streamed was not the answer; drop its thinking too. */
+  // Discard streamed text and thinking on fallback or refusal.
   isFallback?: boolean;
-  /** Form edits the model proposed via tool_use (pre-fill the form / update meds). */
   proposedEdits?: ProposedEdit[];
-  /** Parts of the reply's edits refused as unreadable, with the iPhone's words (US-67 AC2). */
   editRefusals?: ChatEditRefusal[];
-  /** A subscription change for the customer to confirm (US-59; commerce, signed in). */
+  // A subscription change for the customer to confirm.
   subscriptionCard?: SubscriptionCard;
 }
 
-/**
- * A streamed delta: the model's thinking summary or the answer text (US-15
- * AC16/AC17), a fixed server progress line, or the titles of the articles
- * loaded for the answer (AC20). A progress line clears the answer text
- * streamed before it (AC38).
- */
+// A progress line clears the answer text streamed before it.
 export type ChatDelta =
   | { type: 'thinking' | 'text' | 'status'; text: string }
   | { type: 'sources'; titles: string[] };
 
-/** How a streamed answer was reached, kept for this session only (US-15 AC17/AC22). */
+// Keep for this session only.
 export interface ChatApproach {
   thinking: string;
   sources: string[];
 }
 
-/** A reply as it streams in: its approach so far, the answer text and the server's latest progress line. */
 export interface ChatPending extends ChatApproach {
   text: string;
   status: string;
@@ -93,11 +76,7 @@ export interface ChatListResult {
   isGuest?: boolean;
 }
 
-/**
- * The JSON `/api/chat` answers with (app/routes/api.chat.ts). The success
- * fields are the server's contract. The guest session token is stored and
- * sent back, so it is checked rather than trusted (US-15 AC6b).
- */
+// Check the guest session token before storing it and sending it back.
 export interface ChatReply {
   success?: boolean;
   error?: string;
@@ -116,49 +95,28 @@ export interface ChatError {
   error: string;
 }
 
-/** Asked as the reply lands, before it is saved: 'left' when its edits apply nowhere (US-15 AC92, chat-turn.ts repliesLeft). */
+// Return 'left' when the reply's edits apply nowhere, before saving.
 export type ReplyMark = (result: SendMessageResult) => 'left' | undefined;
 
-/** A sent turn: the reply or the error, and what the reply's save to the chat-history file said (US-15 AC89). */
 export interface ChatSent { result: SendMessageResult | null; error: ChatError | null; saved?: Promise<SaveChange[]> }
 
-// ---------------------------------------------------------------------------
-// Chat gate — BYOK hook point
-// ---------------------------------------------------------------------------
 
-/**
- * On the standalone build this module is swapped for byok-chat.ts (vite
- * resolveId redirect), whose gate asks for the user's own Anthropic API key.
- * On the Shopify widget there is no gate — chat is served by Brad's server.
- */
 export interface ChatGate {
   needsKey: boolean;
-  /** Returns an error message, or null on success. */
+  // Null means success.
   saveKey(key: string): string | null;
   clearKey(): void;
 }
 
-/** What a refused turn (429 `rate_limited`) shows instead of the code (US-15 AC45). */
 export const CHAT_LIMIT_MESSAGE = 'Chat limit reached. Please try again later.';
 
 export function getChatGate(): ChatGate | null {
   return null;
 }
 
-// ---------------------------------------------------------------------------
-// API functions
-// ---------------------------------------------------------------------------
 
-/**
- * Cloud chat-history store on local-first builds (Phase 6): conversations live
- * in the user's OWN cloud (chat-history.json), not Brad's DB. Resolves null
- * when there's no history layer (never rejects — see chat-history-access.ts),
- * and only then do callers use the server CRUD path. 'unavailable': a layer
- * exists but its file could not be opened, so the call fails as a failed read
- * and the next one opens again, never the server path (US-15 AC69). The
- * LOCAL_FIRST check is redundant defense — the registry is only ever populated
- * on local-first builds — kept as a one-line belt against future registry callers.
- */
+// Only null allows server storage. 'unavailable' means the user's cloud file
+// could not be opened. Never fall back to the server in that case.
 function cloudHistory(): Promise<ChatHistoryStore | 'unavailable' | null> {
   if (!LOCAL_FIRST || !hasChatHistoryLayer()) return Promise.resolve(null);
   return getChatHistory().then((s) => s ?? 'unavailable');
@@ -186,7 +144,6 @@ export async function listConversations(): Promise<ChatListResult | null> {
     const result = await parseJsonResponse<ChatReply>(response);
     if (!result?.success) return null;
 
-    // Persist guest session token if returned
     const sessionToken = tokenOf(result);
     if (sessionToken) setGuestSessionToken(sessionToken, gen);
 
@@ -196,24 +153,19 @@ export async function listConversations(): Promise<ChatListResult | null> {
       isGuest: result.isGuest,
     };
   } catch (error) {
-    console.warn('Chat list failed.'); // as a failed load: the error can quote titles (Codex R1)
-    // Null, never a throw: the list is read again on the next open (C26, US-15 AC64a).
+    console.warn('Chat list failed.'); // The error can quote titles.
     Sentry.captureException(recordFailure(error, 'Chat list failed'), { tags: { feature: 'chat', kind } });
     return null;
   }
 }
 
-/** Settles 'failed' when `signal` aborts; never, without one. */
 const untilAborted = (signal?: AbortSignal) => new Promise<'failed'>((resolve) => {
   if (signal?.aborted) resolve('failed');
   else signal?.addEventListener('abort', () => resolve('failed'), { once: true });
 });
 
-/**
- * A thread's turns. 'gone': the server no longer recognizes this thread, a guest's or a customer's (US-15 AC6a).
- * 'failed': they could not be read (an error answer, a throw, or `signal` aborting), so the
- * thread never shows as empty and no send goes out with an empty history (N2).
- */
+// 'gone' means the server no longer recognizes the thread.
+// Never treat a failed read as empty or send with an empty history.
 export async function loadConversation(conversationId: string, signal?: AbortSignal): Promise<ChatMessage[] | 'gone' | 'failed'> {
   let kind: 'store' | 'fetch' = 'store';
   try {
@@ -226,7 +178,7 @@ export async function loadConversation(conversationId: string, signal?: AbortSig
     const response = await fetchWithTransientRetry(`${PROXY_PATH}/api/chat?${params}`, { signal });
     if (!response.ok) {
       const data = await parseJsonResponse<ChatReply>(response).catch(() => null);
-      if (guestThreadGone(response.status, data, gen) || threadNotFound(response.status, data)) return 'gone'; // a customer's too (R6)
+      if (guestThreadGone(response.status, data, gen) || threadNotFound(response.status, data)) return 'gone'; 
       Sentry.captureMessage('Chat loadConversation failed', {
         level: 'warning',
         tags: { feature: 'chat' },
@@ -237,49 +189,42 @@ export async function loadConversation(conversationId: string, signal?: AbortSig
     const result = await parseJsonResponse<{ success: boolean; messages: ChatMessage[] }>(response);
     return result?.success ? result.messages : 'failed';
   } catch (error) {
-    if (signal?.aborted) return 'failed'; // the caller's timeout, not an error to report
-    console.warn('Chat load failed.'); // never the error: it or its cause can quote chat text (Codex R1)
+    if (signal?.aborted) return 'failed'; 
+    console.warn('Chat load failed.'); // The error or its cause can quote chat text.
     Sentry.captureException(recordFailure(error, 'Chat load failed'), { tags: { feature: 'chat', kind } });
     return 'failed';
   }
 }
 
-/** Same window as the server's chat-dedup.server.ts. */
+// Keep the same window as the server's chat-dedup.server.ts.
 const DEDUP_WINDOW_MS = 60_000;
 
-/**
- * `history` is the conversation so far, from the widget's own file. On
- * local-first builds the server keeps no transcript of the widget's chat, only
- * a masked question row (US-15 AC7), so the earlier turns travel with each request, and a byte-identical resend
- * of the last question is answered from the last reply without a request —
- * the same rule as the server-side dedup the stored surfaces rely on: within
- * the window, and never a fallback.
- */
+// The server keeps no local-first transcript. Send earlier turns with each request.
+// Never reuse a reply whose edits applied nowhere.
 export async function sendMessage(
   message: string,
   conversationId?: string | null,
   guestInputs?: Record<string, unknown> | null,
   history: ChatMessage[] = [],
   onDelta: (delta: ChatDelta) => void = () => {},
-  // Only the widget's own chat applies form edits, so only it asks for the tools (US-15 AC19).
+  // Only the widget's own chat applies form edits.
   canApplyEdits = false,
-  // The reply's name when the server gives none: the screen's, so the history file names it alike (US-15 AC89).
+  // Use the screen's ID in the history file when the server gives none.
   replyId = `a-${Date.now()}`,
   markReply: ReplyMark = () => undefined,
-  // US-50 AC14: the blog post the site chat is open on; only the site chat passes one.
+  // Only site chat passes the open blog post.
   articleHandle: string | null = null,
-  // The log-off id the question is sent under, read before the token (US-09 AC68).
+  // Read the log-off ID before the token.
   gen = logOffId(),
   sessionToken = getGuestSessionToken(),
-  asked = chatAskedUnder(), // the erase the question is asked under (US-11 AC2h)
-  // The reply is saved only under the erase marks taken as the question is
-  // asked, without the send waiting (US-11 AC2h).
+  asked = chatAskedUnder(), 
+  // Save the reply only under the erase marks taken when the question was asked.
   opened: ReturnType<typeof askChatHistory> = LOCAL_FIRST ? askChatHistory() : Promise.resolve({ store: null }),
 ): Promise<ChatSent> {
   if (LOCAL_FIRST && conversationId) {
     const [prevUser, prevAssistant] = history.slice(-2);
     if (prevUser?.role === 'user' && prevUser.content === message && prevAssistant?.role === 'assistant'
-      && !prevAssistant.isFallback && Date.now() - Date.parse(prevAssistant.createdAt) < DEDUP_WINDOW_MS) {
+      && !prevAssistant.isFallback && prevAssistant.notSaved === undefined && Date.now() - Date.parse(prevAssistant.createdAt) < DEDUP_WINDOW_MS) {
       return { result: { conversationId, messageId: null, content: prevAssistant.content }, error: null };
     }
   }
@@ -297,31 +242,23 @@ export async function sendMessage(
           ...chatBodyParts(sessionToken),
           ...(articleHandle ? { articleHandle } : {}),
           stream: true,
-          // US-16 AC2: this build applies a profile edit, so the server may propose one.
           ...(canApplyEdits ? { canApplyEdits: true, canApplyProfileEdits: true } : {}),
         }),
       },
       Boolean(conversationId),
     );
 
-    // The server streams when it can; a JSON reply (an older server, an
-    // error status) takes the unstreamed path unchanged. Any other 200 is
-    // read by its body: a proxy may have rewritten the type. A stream cut
-    // off before `done` is not retried (US-15 AC16): the server finishes and
-    // stores the turn after a disconnect, so a retry would store it twice.
+    // A proxy may rewrite the content type. Never retry a cut stream.
+    // The server can finish after a disconnect and store the turn twice on retry.
     const data = response.ok && !(response.headers.get('content-type') ?? '').includes('application/json')
       ? await readChatStream(response, onDelta)
       : await parseJsonResponse<ChatReply>(response);
 
-    // Persist guest session token if returned
     const newToken = tokenOf(data);
     if (newToken) setGuestSessionToken(newToken, gen);
 
-    // A guest is its token plus its IP, so a new IP is a new guest who does
-    // not own the stored thread (US-15 AC6a). The server refused before any
-    // chat write or model call and handed back a session, so the message goes
-    // once into a new conversation on it, passed directly in case storage
-    // refused the save above. A customer's 404 is shown.
+    // A guest's token and IP determine thread ownership. A new IP loses access.
+    // Pass the new session directly in case storage refused the save.
     if (conversationId && guestThreadGone(response.status, data, gen)) {
       return sendMessage(message, null, guestInputs, [], onDelta, canApplyEdits, replyId, markReply, articleHandle, gen, newToken ?? sessionToken, asked, opened);
     }
@@ -329,7 +266,7 @@ export async function sendMessage(
     if (response.status === 429) return { result: null, error: { error: CHAT_LIMIT_MESSAGE } };
 
     if (!response.ok || !data?.success) {
-      // A 409 is the server's busy answer (US-15 AC63), not a failure: shown, never reported.
+      // 409 is the server's busy response, not a failure to report.
       if (response.status !== 409) Sentry.captureMessage('Chat sendMessage failed', {
         level: 'error',
         tags: { feature: 'chat' },
@@ -346,11 +283,10 @@ export async function sendMessage(
       };
     }
 
-    // The reply's edits are read once, here, as the phone reads them (US-67 AC2): an unknown kind is
-    // left out, and an entry of a known kind that is not its shape refuses every edit of its part.
-    // A missing or non-list `proposedEdits` is no edits, as the iPhone takes it.
+    // Match iPhone handling. Ignore unknown kinds, but a malformed known edit
+    // refuses every edit of its part.
     const read = Array.isArray(data.proposedEdits) ? readProposedEdits(data.proposedEdits) : { edits: [], invalid: [] };
-    // The invalid kinds only: never a value or the reply's words (CLAUDE.md, health values never in telemetry).
+    // Report invalid kinds only. Never send values or reply text to telemetry.
     if (read.invalid.length > 0) {
       Sentry.captureMessage('Chat edits unreadable', { level: 'warning', tags: { feature: 'chat-edits', invalid: [...new Set(read.invalid)].join(',') } });
     }
@@ -367,8 +303,6 @@ export async function sendMessage(
       ...(refusals.length > 0 ? { editRefusals: refusals } : {}),
       ...(readSubscriptionCard(data.subscriptionCard) ? { subscriptionCard: readSubscriptionCard(data.subscriptionCard)! } : {}),
     };
-    // Local-first: the exchange goes into the user's cloud history file, keyed
-    // by the server's canonical conversation id; never awaited here.
     const notSaved = askReplyMark(markReply, result);
     const saved = saveExchange(opened, asked, {
       conversationId: data.conversationId,
@@ -381,7 +315,7 @@ export async function sendMessage(
     });
     return { result, error: null, saved };
   } catch (error) {
-    // Fixed words only: the error can quote the chat (US-15 AC47).
+    // The error can quote the chat. Use fixed words only.
     console.warn('Chat send failed');
     Sentry.captureException(recordFailure(error, error instanceof ChatStreamError ? error.failure : 'Chat send failed'), { tags: { feature: 'chat', kind: 'send' } });
     return { result: null, error: { error: 'Network error' } };
@@ -392,7 +326,7 @@ export async function deleteConversation(conversationId: string): Promise<boolea
   const store = await cloudHistory();
   if (store === 'unavailable') return false;
   if (store) {
-    // Tombstone in the user's cloud. The server holds no copy (US-15 AC7).
+    // The server holds no copy of the user's cloud history.
     try {
       await store.deleteConversation(conversationId);
     } catch {

@@ -364,6 +364,32 @@ describe('merge-batch.mjs --skip and pre-flight (US-64 AC15)', () => {
     expect(r.err).not.toContain('dist-cert');
   });
 
+  // US-64 AC15: every added line is scanned as text, whatever .gitattributes says or the bytes hold.
+  it.each([
+    ['a path its .gitattributes marks binary', 'fx/** binary\n', ''],
+    ['a path its .gitattributes marks -diff', 'fx/** -diff\n', ''],
+    ['a file holding a NUL byte', '', '\u0000'],
+    ['a path whose diff driver has a textconv that prints nothing', 'fx/** diff=quiet\n', ''],
+  ])('pre-flight scans %s and stops with exit 5, naming file:line', (_, attrs, lead) => {
+    git(batch, 'config', 'diff.quiet.textconv', 'true');
+    const sha = pr(96, baseSha, (d) => {
+      if (attrs) write(d, '.gitattributes', attrs);
+      write(d, 'fx/k.txt', `${lead}// fixture\nconst sample = '${pat}';\n`);
+    });
+    const r = runBatch([`96 ${sha}`]);
+    expect(r.out).not.toContain('pre-flight ok');
+    expect(r.code).toBe(5);
+    expect(r.err).toContain('fx/k.txt:2 github_pat');
+    expect(r.err).not.toContain(pat);
+  });
+
+  it('pre-flight passes a binary file with no secret-shaped text', () => {
+    const sha = pr(97, baseSha, (d) => write(d, 'fx/img.bin', '\u0000\u0001PNG\r\n\u001a\nIHDR\u0000\u0000\u0010\n'));
+    const r = runBatch([`97 ${sha}`]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('pre-flight ok');
+  });
+
   it('pre-flight passes a plain test string', () => {
     const sha = pr(86, baseSha, (d) => write(d, 'src/plain.ts', "const label = 'plain test string';\nconst key = 'unitChoices.v1';\n"));
     const r = runBatch([`86 ${sha}`]);
@@ -391,6 +417,35 @@ describe('merge-batch.mjs --skip and pre-flight (US-64 AC15)', () => {
     expect(r.err).toContain('#88');
     expect(r.err).toContain('#87');
     expect(git(batch, 'rev-parse', 'HEAD')).toBe(git(batch, 'rev-parse', 'origin/main'));
+  });
+
+  // US-64 AC15a: main is refs/remotes/origin/main. A local branch named origin/main, made after the batch clone is
+  // reset to main and pointing at a PR's head, changes no answer; each row runs first without it.
+  it.each([
+    ['the pre-flight scan', () => {
+      const sha = pr(84, baseSha, (d) => write(d, 'src/fixture.ts', `// fixture\nconst sample = '${pat}';\n`));
+      return { at: sha, lines: [`84 ${sha}`], extra: [], code: 5, says: 'src/fixture.ts:2 github_pat' };
+    }],
+    ['the --skip ancestry check', () => {
+      const a = pr(87, baseSha, (d) => write(d, 'src/b.txt', 'b by 87\n'));
+      const c = pr(88, a, (d) => write(d, 'src/new.txt', 'new by 88\n'));
+      return { at: a, lines: [`87 ${a}`, `88 ${c}`], extra: ['--skip', '87'], code: 1, says: 'PR #88 shares commit' };
+    }],
+    ['the stories proof (AC13)', () => {
+      const late = pr(31, baseSha, addAc('- AC4 from thirty-one'));
+      const early = pr(32, baseSha, addAc('- AC3 from thirty-two'));
+      return { at: late, lines: [`32 ${early}`, `31 ${late}`], extra: [], code: 0, says: 'proof ok' };
+    }],
+  ])('%s reads main as refs/remotes/origin/main, not a local branch named origin/main (US-64 AC15a)', (_, make) => {
+    const { at, lines, extra, code, says } = make();
+    for (const shadow of [false, true]) {
+      git(batch, 'fetch', '-q', 'origin', 'main');
+      git(batch, 'reset', '-q', '--hard', 'refs/remotes/origin/main');
+      if (shadow) git(batch, 'branch', 'origin/main', at);
+      const r = runBatch(lines, true, extra);
+      expect(r.code, `shadow ${shadow}: ${r.err}`).toBe(code);
+      expect(`${r.out}${r.err}`).toContain(says);
+    }
   });
 
   /** Skipped PR 87 reviewed at A2 (on A1), then force-pushed onto an unrelated commit; kept PR 88 is built on A1. */

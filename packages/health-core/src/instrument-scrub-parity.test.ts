@@ -6,7 +6,7 @@
  * behaves IDENTICALLY to the source. Never edit it by hand: change the source and regenerate;
  * tools/generate-instrument-scrub.test.ts fails CI when it is stale.
  */
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
 import { describe, it, expect } from 'vitest';
 import * as source from './sentry-scrub';
 import * as serverSource from './sentry-scrub-server';
@@ -738,7 +738,7 @@ describe('free-text scrub parity', () => {
   });
 
   it('the server never keeps console breadcrumbs', () => {
-    const server = readFileSync(new URL('../../../instrument.server.mjs', import.meta.url), 'utf8');
+    const server = readCode(new URL('../../../instrument.server.mjs', import.meta.url));
     expect(server).toMatch(/defaults\.filter\(\(i\) => i\.name !== "Console"\)/);
     expect(server).toMatch(/category === "console"\) return null/);
   });

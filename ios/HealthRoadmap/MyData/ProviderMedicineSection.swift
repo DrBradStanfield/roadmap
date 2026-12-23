@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Attach the sheet to My health, outside the recycled rows and the card's styling.
+// Attach to My health, outside the recycled rows and the card's styling.
 struct MedicationPresentation: ViewModifier {
     let page: MedicationPage
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
@@ -39,7 +39,7 @@ struct ProviderMedicineSection: View {
         if case .listed(let current, let past) = page.list {
             Section {
                 VStack(alignment: .leading, spacing: 0) {
-                    CardHeading(category: "medication", title: "From Health Records") { EmptyView() }
+                    CardHeading(title: "From Health Records") { EmptyView() }
                     if let title = page.review.rowTitle {
                         Button { page.send(.open) } label: {
                             HStack(spacing: 12) {
@@ -57,7 +57,7 @@ struct ProviderMedicineSection: View {
                             .contentShape(.interaction, Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        // The button is already one element named by its text; wrapping it made two.
+                        // Wrapping this button makes two accessibility elements.
                         .accessibilityIdentifier("providerMedicines.reviewRow")
                     }
                     section("Current", current)
@@ -130,8 +130,6 @@ struct MedicationReviewSheet: View {
         }
     }
 
-    // Keep errors in reach even when the person is several offers down the form.
-    // Stale replaces the form itself because those choices can no longer be saved.
     private var correction: String? {
         page.review.stale ? nil : page.review.message
     }
@@ -298,7 +296,7 @@ struct MedicineProposal: View {
         button(title, selected: choice == value) { edit(choice == value ? clear : value) }
     }
 
-    // A person moving straight between buttons may have skipped the provider line.
+    // Someone moving straight between buttons may have skipped the provider line.
     private func spokenChoice(_ title: String) -> String {
         let words: [String?] = [offer.row.label, offer.records.first?.displayName, title]
         return words.compactMap { $0 }.joined(separator: ", ")

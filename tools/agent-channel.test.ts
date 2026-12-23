@@ -1,8 +1,3 @@
-/**
- * US-63: tools/agent-channel.mjs reads and posts in one Discord channel. Every test drives
- * run() with a mocked fetch, a temp HOME and temp .env roots, and checks what the caller
- * sees: exit code, stdout, stderr, the requests made and the state file.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -30,7 +25,6 @@ let now: number;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const msg = (id: string, content = `m${id}`, bot = true) => ({ id, content, timestamp: '2026-11-01T00:00:00Z', author: { id: HERMES, username: 'hermes', bot } });
 const env = (extra: Record<string, string> = {}) => ({ [TOKEN_KEY]: TOKEN, [CHANNEL_KEY]: CHANNEL, ...extra });
-// AC17's channel check (GET /channels/<id>) is answered here as a text channel, so fetchMock sees only message requests.
 const routed = (url: string, init: RequestInit) => (/\/channels\/\d+$/.test(url) ? json({ id: CHANNEL, guild_id: '100000000000000001', type: 0 }) : fetchMock(url, init));
 const go = (argv: string[], extra: Record<string, unknown> = {}) =>
   run(argv, { env: env(), fetch: routed, home, root, now: () => now, stdin: async () => '', ...extra });
@@ -94,7 +88,6 @@ describe("US-63 AC1: configuration comes only from the two agent variables in th
 });
 
 describe('US-63 AC1a: the shared-token check compares the values with the white space at each end removed', () => {
-  // Every request is counted here, the AC17 channel check included.
   const shared = async (otherLine: string, toolValue = TOKEN, otherFile = '.env') => {
     const calls: RequestInit[] = [];
     const toolLines = `${TOKEN_KEY}=${toolValue}\n${CHANNEL_KEY}=${CHANNEL}\n`;
@@ -277,7 +270,6 @@ describe('US-63 AC6: nothing private is posted', () => {
     await refusedClean(`was ${old}`, 'OLD_SERVICE_KEY', old);
   });
   it('refuses an unquoted value holding ` #`, whole and cut at the #', async () => {
-    // The cut form alone is long enough in CUT_KEY; only the whole form is in WHOLE_KEY (its cut, `ab`, is short).
     const head = ['hashed', 'fixture', 'head'].join('-');
     const whole = ['ab #', 'tail', 'part'].join('-');
     writeFileSync(join(root, '.env.local'), `CUT_KEY=${head} #note\nWHOLE_KEY=${whole}\n`);
@@ -296,9 +288,9 @@ describe('US-63 AC6: nothing private is posted', () => {
       ENV_SECRET.toUpperCase(),
       ENV_SECRET.split('').join(' '),
       `${ENV_SECRET.slice(0, 6)}\u200b${ENV_SECRET.slice(6)}`,
-      [...ENV_SECRET].map((c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0)).join(''), // fullwidth
-      b64(ENV_SECRET), b64(`x${ENV_SECRET}`), b64(`xy${ENV_SECRET}`), // each byte alignment
-      b64(`\u00ff\u00ff${ENV_SECRET}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), // url-safe
+      [...ENV_SECRET].map((c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0)).join(''),
+      b64(ENV_SECRET), b64(`x${ENV_SECRET}`), b64(`xy${ENV_SECRET}`),
+      b64(`\u00ff\u00ff${ENV_SECRET}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
       Buffer.from(ENV_SECRET).toString('hex').toUpperCase(),
       encodeURIComponent(`${ENV_SECRET}/`),
     ];
@@ -451,7 +443,6 @@ describe('US-63 C3/R7: the cap holds across overlapping runs', () => {
     const sleep = vi.fn(async (_ms: number) => {});
     const r = await go(['post', 'hi'], { sleep });
     expect(r.code).toBe(1);
-    // The real wait, injected instant here: 100 retries, 50 ms apart.
     expect(sleep).toHaveBeenCalledTimes(100);
     expect(sleep.mock.calls.every(([ms]) => ms === 50)).toBe(true);
     expect(r.stderr).toContain('delete it and try again');
@@ -479,7 +470,7 @@ describe('US-63 C3/R7: the cap holds across overlapping runs', () => {
 
 describe('US-63 R6: a redirect is an error, and nothing is re-sent', () => {
   it('a 307 stops the post with one request made', async () => {
-    // Behaves as fetch does: follows a redirect unless told redirect: 'error', which rejects.
+    // Fetch follows a redirect unless redirect: 'error' rejects it.
     fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
       if (url.startsWith('https://elsewhere.example/')) return json({ id: '200000000000000001' });
       if (init.redirect === 'error') throw new TypeError('fetch failed');
@@ -505,7 +496,7 @@ describe('US-63 AC8: errors show the status and Discord code only', () => {
     }
   });
   it('US-63 C2/R5: redacts before the 200 cut, so a token straddling it leaks nothing, and .env values too', async () => {
-    fetchMock.mockImplementation(async () => json({ code: 0, message: `${ENV_SECRET} ${'x'.repeat(165)}${TOKEN}` }, 400)); // the token spans characters 187 to 217
+    fetchMock.mockImplementation(async () => json({ code: 0, message: `${ENV_SECRET} ${'x'.repeat(165)}${TOKEN}` }, 400));
     const r = await go(['read']);
     expect(r.stderr).toContain(`: [redacted] ${'x'.repeat(165)}[redacted]\n`);
     expect(r.stderr).not.toContain(TOKEN.slice(0, 12));

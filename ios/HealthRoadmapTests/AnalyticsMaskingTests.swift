@@ -2,9 +2,8 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC19 (D9, amended 2026-10-22): Clarity sees every screen masked. The window
-/// is masked before Clarity starts, every text input is masked on its own, screen
-/// names are fixed words, and no code anywhere unmasks a view.
+/// Mask the window before Clarity starts and every text input on its own.
+/// Nothing may lift the mask. Only Analytics.swift talks to Clarity.
 @MainActor
 final class AnalyticsMaskingTests: XCTestCase {
     final class FakeSDK: AnalyticsSDK {
@@ -33,26 +32,25 @@ final class AnalyticsMaskingTests: XCTestCase {
         XCTAssertEqual(sdk.calls.last, "screen My health")
     }
 
-    /// US-57's usage signal (D9, Brad 2026-10-25): exactly these fixed words, no value and no
-    /// tile name, and nothing before Clarity starts.
+    /// Only these fixed words. No value or tile name, and nothing before Clarity starts.
     func testEventsAreExactlyTheFixedWords_US57() {
         XCTAssertEqual(Analytics.Event.allCases.map(\.rawValue), [
             "Tour started",
             "Tour tip closed 1", "Tour tip closed 2", "Tour tip closed 3",
             "Tour skipped 1", "Tour skipped 2", "Tour skipped 3",
             "Cloud prompt shown", "Cloud prompt back up", "Cloud prompt not now",
-            "Guide seen", "Guide opened", // US-58's usage signal: no metric or medicine name
-            "Library page opened", // US-77: never which page or card
-            "Record plan shown", // US-77's usage signal: once a session, nothing with it
-            "Alcohol answered", // US-60's usage signal: never the answer
-            "Chat edit proposed", "Chat edit saved", // US-67 AC6: never a value or field name
-            "Health Records asked", "Health Records imported", // US-72 AC13: never a value, a test's name or a count
+            "Guide seen", "Guide opened", // No metric or medicine name.
+            "Library page opened", // Never which page or card.
+            "Record plan shown", // Once a session, nothing with it.
+            "Alcohol answered", // Never the answer.
+            "Chat edit proposed", "Chat edit saved", // Never a value or field name.
+            "Health Records asked", "Health Records imported", // Never a value, a test's name or a count.
             "Medicine list imported", "Medicines reviewed and saved",
-            "Jump pill tapped", "Blood test added", // US-73's usage signal: never which pill, test or value
-            "Lab save all", "Lab save one", // US-52 AC8b: once per save action, never a count or a name
-            "Lab review show all", "Lab review not saved opened", "Lab review untick", // US-13 AC13: never a value, name or count
-            "Lab upload known skipped", "Lab upload first read under 30 s", // US-12 AC30: never a count, name or hash
-            "Upload labs weight", "Upload labs cholesterol", "Upload labs blood tests", // US-73 AC14: the heading, never a value
+            "Jump pill tapped", "Blood test added", // Never which pill, test or value.
+            "Lab save all", "Lab save one", // Once per save action, never a count or a name.
+            "Lab review show all", "Lab review not saved opened", "Lab review untick", // Never a value, name or count.
+            "Lab upload known skipped", "Lab upload first read under 30 s", // Never a count, name or hash.
+            "Upload labs weight", "Upload labs cholesterol", "Upload labs blood tests", // The heading, never a value.
         ])
         let sdk = FakeSDK()
         let analytics = Analytics(sdk: sdk, projectId: "abc", testing: false)
@@ -63,8 +61,6 @@ final class AnalyticsMaskingTests: XCTestCase {
         XCTAssertEqual(sdk.calls.last, "event Guide seen")
     }
 
-    /// S44: a launch's own event (a first-run finish's "Tour started") fired before the window
-    /// reader starts Clarity is sent once it starts, after the screen; later ones go straight through.
     func testAnEventBeforeStartIsSentOnceClarityStarts_S44() {
         let sdk = FakeSDK()
         let analytics = Analytics(sdk: sdk, projectId: "abc", testing: false)
@@ -79,7 +75,6 @@ final class AnalyticsMaskingTests: XCTestCase {
         XCTAssertEqual(sdk.calls.filter { $0 == "event Tour started" }.count, 1)
     }
 
-    /// S44: the wait holds at most the newest `earlyLimit` events; older ones are dropped.
     func testTheWaitBeforeStartIsBounded_S44() {
         let sdk = FakeSDK()
         let analytics = Analytics(sdk: sdk, projectId: "abc", testing: false)
@@ -90,8 +85,6 @@ final class AnalyticsMaskingTests: XCTestCase {
         XCTAssertEqual(events, Array(repeating: "event Guide seen", count: Analytics.earlyLimit), "the oldest went")
     }
 
-    /// S44: where Clarity never starts (under the tests, no project id, or a failed start),
-    /// waiting events never reach it.
     func testWaitingEventsNeverReachClarityWhenItDoesNotStart_S44() {
         let sdk = FakeSDK()
         for analytics in [Analytics(sdk: sdk, projectId: "abc", testing: true), Analytics(sdk: sdk, projectId: nil, testing: false)] {
@@ -107,7 +100,6 @@ final class AnalyticsMaskingTests: XCTestCase {
         XCTAssertEqual(refusing.calls, ["mask window", "start abc"], "a refused start sends no event")
     }
 
-    /// S44: the phase's whole table.
     func testThePhaseTransitions_S44() {
         typealias A = Analytics
         let full = Array(repeating: A.Event.guideSeen, count: A.earlyLimit)
@@ -157,7 +149,6 @@ final class AnalyticsMaskingTests: XCTestCase {
         XCTAssertEqual(sdk.calls, [])
     }
 
-    /// Nothing may lift the mask, every text input is masked, and only Analytics.swift talks to Clarity.
     func testNoCodeUnmasksAndEveryInputIsMasked_AC19() throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "HealthRoadmap")
         guard FileManager.default.fileExists(atPath: app.path(percentEncoded: false)) else {

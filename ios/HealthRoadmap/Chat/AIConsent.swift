@@ -1,19 +1,18 @@
 import SwiftUI
 
-/// The user's agreement to send data to Anthropic through Brad's server (App Review
-/// 5.1.2(i), US-52 AC6/AC7). Kept on the phone with a version: changed wording asks again.
+/// Consent to send data through Dr Brad's server to Anthropic (App Review 5.1.2(i)).
+/// Change the on-device key version when the wording changes to ask again.
 enum AIConsent: String {
     case chat = "consent.chat.v2"
     case labUpload = "consent.labUpload.v1"
 
     var given: Bool { UserDefaults.app.bool(forKey: rawValue) }
     func give() { UserDefaults.app.set(true, forKey: rawValue) }
-    /// "Stop sharing": nothing is sent again until the user agrees again.
+    /// After withdrawal, send nothing until the user agrees again.
     func withdraw() { UserDefaults.app.removeObject(forKey: rawValue) }
 }
 
-/// The consent screen shown before the first message or upload. Nothing is sent
-/// until the user taps Agree.
+/// Send no message or lab report until the user taps Agree.
 struct AIConsentView: View {
     let consent: AIConsent
     let onAgree: () -> Void
@@ -27,7 +26,6 @@ struct AIConsentView: View {
                 Text(consent == .chat ? "Before you chat" : "Before you upload")
                     .font(.title2.bold())
                 if consent == .chat {
-                    // Brad's approved words (2026-12-10), asked again under consent.chat.v2 (US-52 AC6h).
                     Text(EducationNote.chatConsent)
                     Text(Self.chatSharing)
                 } else {
@@ -48,7 +46,6 @@ struct AIConsentView: View {
         }
     }
 
-    /// What chat sends, where it goes and what is kept (Brad 2026-12-10).
     static let chatSharing = "Your questions, the earlier messages in the chat and a summary of your health record go through Dr Brad's server to Anthropic (Claude AI), which writes the replies. Our servers do not store your chats; they are saved on this iPhone. Anthropic does not train its AI on them, and may keep them for a limited time for safety checks. You can stop sharing anytime from the menu."
 
     private func agree() {

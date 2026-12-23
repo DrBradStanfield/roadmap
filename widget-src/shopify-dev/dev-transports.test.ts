@@ -3,7 +3,8 @@
  * absolute Brad-server URLs in widget source are rewritten, in the dev build
  * only, to a prefix the dev server answers itself; Sentry stays off locally.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
+import { readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { BRAD_SERVER_PATTERN, LOCAL_BRAD_SERVER, stubResponse } from './storefront';
@@ -30,7 +31,7 @@ describe('US-20 AC5: dev:shopify keeps every call to Brad\'s server local', () =
   it('the reminders and Google token calls are rewritten to the stubbed local prefix', async () => {
     // One origin constant names the server; the production build keeps it.
     const originId = resolve(root, 'standalone/server-origin.ts');
-    const origin = readFileSync(originId, 'utf8');
+    const origin = readCode(originId);
     expect(origin).toContain("BRAD_SERVER_ORIGIN = 'https://health-tool-app.fly.dev'");
     const devOrigin = transform(origin, originId);
     expect(devOrigin).not.toContain('fly.dev');
@@ -38,7 +39,7 @@ describe('US-20 AC5: dev:shopify keeps every call to Brad\'s server local', () =
 
     // Both calls build their URL from it, and name no server of their own.
     for (const [file, path] of [['standalone/reminders-post.ts', '/api/reminders-v2'], ['standalone/google-config.ts', '/api/google-token']]) {
-      const source = readFileSync(resolve(root, file), 'utf8');
+      const source = readCode(resolve(root, file));
       expect(source).toContain(`\${BRAD_SERVER_ORIGIN}${path}`);
       expect(source).not.toContain('fly.dev');
     }
@@ -60,7 +61,7 @@ describe('US-20 AC5: dev:shopify keeps every call to Brad\'s server local', () =
 
   it('no widget source file names Brad\'s server absolutely once the dev build has read it', () => {
     const left = [...widgetSources(resolve(root, 'src')), ...widgetSources(resolve(root, 'standalone'))]
-      .filter((id) => BRAD_SERVER_PATTERN.test(transform(readFileSync(id, 'utf8'), id)));
+      .filter((id) => BRAD_SERVER_PATTERN.test(transform(readCode(id), id)));
     expect(left).toEqual([]);
   });
 

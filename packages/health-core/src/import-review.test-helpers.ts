@@ -1,4 +1,3 @@
-// Test fixtures for the import review's tests (US-13 AC13). Not shipped: only tests import it.
 import { importRow, valueDays, type ImportFile } from './import-review';
 import type { AdditionalLabValue, ExtractedValue } from './lab-extraction';
 import { bulkAppendValues, type BulkRow } from './record-edits-bulk';
@@ -14,8 +13,6 @@ export const core = (over: Partial<ExtractedValue> = {}): ExtractedValue => ({
 });
 export const extra = (over: Partial<AdditionalLabValue> = {}): AdditionalLabValue => ({ name: 'Ferritin', value: 80, unit: 'µg/L', ...over });
 
-/** A lab report file whose every dated value Save sends, built by `importRow`,
- *  unless `unsent` names it; `replaces` selects Replace (a `correctsId`). */
 export function lab(result: Partial<ImportFile['result']>, opts: { day?: string | null; undatedDay?: string | null; unsent?: string[]; replaces?: Record<string, string> } = {}): ImportFile {
   const full = { classification: 'lab_report', ...result };
   const days = valueDays(full, opts.day === undefined ? DAY : opts.day, opts.undatedDay ?? null);
@@ -28,8 +25,7 @@ export function lab(result: Partial<ImportFile['result']>, opts: { day?: string 
 }
 
 type RowInput = BulkRow extends infer R ? R extends BulkRow ? Omit<R, 'source' | 'recordedAt'> & { recordedAt?: string } : never : never;
-/** A record holding these rows, written by the real write path. A blood pressure half
- *  that path refuses alone (US-02 AC16) is placed as its row, as a record from before the rule holds one. */
+// A record can hold a blood pressure half that the write path refuses alone.
 export function recordWith(rows: RowInput[]): RoadmapFile {
   const run = bulkAppendValues(EMPTY, rows.map((r) => ({ recordedAt: DAY, source: 'manual', ...r }) as BulkRow), NOW);
   const alone = run.measurementRefusals.filter((r) => r.message === PRESSURE_NEEDS_BOTH).map(({ index, metricType }) => {

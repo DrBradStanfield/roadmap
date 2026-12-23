@@ -1,18 +1,11 @@
 #!/usr/bin/env node
-// Is the live page drstanfield.com/pages/roadmap the same article as roadmap_text.html? READ-ONLY: one GET, never a write.
-// It compares VISIBLE TEXT block by block: each p, li and h1-h6, and any other run of text (table cells, quotes,
-// loose div text) as its own block; each img src and alt and each a href as a block of its own. Tags stripped,
-// entities decoded, whitespace and NBSP folded. Raw HTML would differ on every Shopify editor reformat.
-//   node tools/roadmap-page-drift.mjs [--file <path>]  (default: `git fetch --no-tags --no-write-fetch-head origin main`, then roadmap_text.html there)
-// Needs SHOPIFY_EDU_SHOP and SHOPIFY_EDU_ACCESS_TOKEN (read_content) in the environment or the main checkout's .env.
-// Exit 0 IN SYNC, 1 differing blocks printed, 2 fetch/auth/git/usage error.
+// Compares visible text blocks because Shopify's editor reformats raw HTML.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PAGE_ID = 129920467143;
-// The 252 HTML 4 named entities (Latin-1, symbols and Greek, special), plus apos.
 const LATIN1 = 'nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml';
 const GREEK = 'Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa Lambda Mu Nu Xi Omicron Pi Rho _ Sigma Tau Upsilon Phi Chi Psi Omega';
 const OTHER = 'quot 34 amp 38 apos 39 lt 60 gt 62 OElig 338 oelig 339 Scaron 352 scaron 353 Yuml 376 fnof 402 circ 710 tilde 732 sigmaf 962 thetasym 977 upsih 978 piv 982 ensp 8194 emsp 8195 thinsp 8201 zwnj 8204 zwj 8205 lrm 8206 rlm 8207 ndash 8211 mdash 8212 lsquo 8216 rsquo 8217 sbquo 8218 ldquo 8220 rdquo 8221 bdquo 8222 dagger 8224 Dagger 8225 bull 8226 hellip 8230 permil 8240 prime 8242 Prime 8243 lsaquo 8249 rsaquo 8250 oline 8254 frasl 8260 euro 8364 image 8465 weierp 8472 real 8476 trade 8482 alefsym 8501 larr 8592 uarr 8593 rarr 8594 darr 8595 harr 8596 crarr 8629 lArr 8656 uArr 8657 rArr 8658 dArr 8659 hArr 8660 forall 8704 part 8706 exist 8707 empty 8709 nabla 8711 isin 8712 notin 8713 ni 8715 prod 8719 sum 8721 minus 8722 lowast 8727 radic 8730 prop 8733 infin 8734 ang 8736 and 8743 or 8744 cap 8745 cup 8746 int 8747 there4 8756 sim 8764 cong 8773 asymp 8776 ne 8800 equiv 8801 le 8804 ge 8805 sub 8834 sup 8835 nsub 8836 sube 8838 supe 8839 oplus 8853 otimes 8855 perp 8869 sdot 8901 lceil 8968 rceil 8969 lfloor 8970 rfloor 8971 lang 9001 rang 9002 loz 9674 spades 9824 clubs 9827 hearts 9829 diams 9830';
@@ -22,7 +15,6 @@ export const NAMED = Object.fromEntries([
   ...OTHER.split(' ').flatMap((v, i, a) => (i % 2 ? [] : [[v, Number(a[i + 1])]])),
 ].map(([n, cp]) => [n, String.fromCodePoint(cp)]));
 const BLOCK = /^(p|li|h[1-6])$/;
-// Inline tags do not end a loose run of text; every other tag does.
 const INLINE = /^(a|abbr|b|bdi|bdo|cite|code|data|dfn|em|font|i|kbd|mark|q|s|samp|small|span|strong|sub|sup|time|u|var|wbr)$/;
 const ATTRS = { img: ['src', 'alt'], a: ['href'] };
 
@@ -34,11 +26,9 @@ export function decodeEntities(s) {
   });
 }
 
-// JS \s covers NBSP and the Unicode spaces, so they fold with the rest.
 const tidy = (s) => decodeEntities(s).replace(/\s+/g, ' ').trim();
 
-/** A start tag's attributes as HTML reads them: a name, then optionally = and a double-quoted, single-quoted or
- * unquoted value. The first of a repeated name wins. */
+// In HTML the first of a repeated attribute name wins.
 function attrs(tok) {
   const found = {};
   const rest = tok.replace(/^<[a-zA-Z][^\s/>]*/, '');
@@ -46,11 +36,10 @@ function attrs(tok) {
   return found;
 }
 
-/** Visible text blocks in document order: p, li, h1-h6, loose text runs, and img/a attribute pseudo-blocks. */
 export function extractBlocks(html) {
   const src = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, '');
   const out = [];
-  const stack = [''];  // stack[0] collects text outside any p, li or heading
+  const stack = ['']; // stack[0] holds text outside any p, li or heading
   const flush = () => {
     const t = tidy(stack[stack.length - 1]);
     if (t) out.push(t);
@@ -68,7 +57,7 @@ export function extractBlocks(html) {
       if (!tag[1]) stack.push('');
       else if (stack.length > 1) stack.pop();
     } else if (!INLINE.test(name)) {
-      if (stack.length === 1) flush(); else stack[stack.length - 1] += ' ';  // <div>20</div><div>mg</div> is two words
+      if (stack.length === 1) flush(); else stack[stack.length - 1] += ' ';
     }
   }
   while (stack.length > 1) { flush(); stack.pop(); }
@@ -76,7 +65,7 @@ export function extractBlocks(html) {
   return out;
 }
 
-/** Longest-common-subsequence diff of two block lists: [{ live, repo }] per change in order, the missing side null. */
+// A null side means the block is missing there.
 export function diffBlocks(live, repo) {
   const n = live.length, m = repo.length;
   const lcs = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
@@ -91,14 +80,11 @@ export function diffBlocks(live, repo) {
   return ops;
 }
 
-/** Compare two HTML bodies by visible text. */
 export function compareArticles(liveHtml, repoHtml) {
   const diffs = diffBlocks(extractBlocks(liveHtml), extractBlocks(repoHtml));
   return { inSync: diffs.length === 0, diffs };
 }
 
-/** One line per removed or added block. In a run of changes the k-th live block pairs with the k-th repo block,
- * and both show a window around their first differing character. */
 export function formatDiffs(diffs) {
   const clip = (s) => (s.length > 300 ? s.slice(0, 300) + '...' : s);
   const win = (s, at) => (at > 100 ? '...' : '') + s.slice(Math.max(0, at - 100), at + 200) + (s.length > at + 200 ? '...' : '');
@@ -119,7 +105,6 @@ export function formatDiffs(diffs) {
   return lines.join('\n');
 }
 
-/** Parse KEY=VALUE lines (optional `export`, quotes). Keeps only the keys asked for. */
 export function parseEnv(text, keys) {
   const found = {};
   for (const line of text.split('\n')) {
@@ -129,7 +114,7 @@ export function parseEnv(text, keys) {
   return found;
 }
 
-/** An error whose message is fixed text, safe to print. Any other error prints only as "unexpected error". */
+// Only pass messages safe to print. Raw fetch errors can quote the token.
 class DriftError extends Error {}
 
 function mainCheckoutRoot() {

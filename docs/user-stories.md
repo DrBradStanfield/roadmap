@@ -86,6 +86,8 @@ The user-perspective spec for every journey in the tool. Written 2026-08-07, gro
 
 - [US-78 · I see all my medicines from Health Records and choose what goes into my plan](stories/US-78.md)
 
+- [US-82 · I choose which results to add from my Dropbox Inbox · **added 2026-12-23**](stories/US-82.md)
+
 ## Epic E — Chat
 
 - [US-15 · Ask about my plan](stories/US-15.md)
@@ -139,6 +141,9 @@ The user-perspective spec for every journey in the tool. Written 2026-08-07, gro
 - [US-60 · A person who does not drink can dismiss "Reduce alcohol intake"](stories/US-60.md)
 
 - [US-61 · A US adult sees Brad's own products on the plan's supplement cards](stories/US-61.md)
+
+- [US-80 · I tick the supplements I take from a suggested list, and a US adult sees Dr Brad's products there](stories/US-80.md)
+- [US-81 · Apple Health days in the person's own cloud, shown on the web](stories/US-81.md)
 
 - [US-62 · The web app looks and works like the iPhone app](stories/US-62.md)
 

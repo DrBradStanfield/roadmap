@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC4/AC5: the app's edits run health-core's own write functions in
-/// JavaScriptCore, and give what the same functions give in Node
-/// (ios/engine/my-data.test.ts).
 final class RecordEditTests: XCTestCase {
     private let now = try! Date("2026-10-21T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
 
@@ -31,7 +28,6 @@ final class RecordEditTests: XCTestCase {
     func testTheEngineRefusesInItsOwnWords() throws {
         let engine = try HealthEngine()
         let start = try emptyRecord(engine)
-        // A refusal is thrown (US-25 AC49): its reason, and its words as the error's text.
         XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.add(metric: "systolic_bp", value: 400, day: "2026-10-20"), to: start, now: now, deviceId: "test") }) {
             guard case HealthEngine.EngineError.refused(let words, let reason, nil) = $0 else { return XCTFail("\($0)") }
             XCTAssertEqual(reason, .outOfRange)
@@ -61,10 +57,9 @@ final class RecordEditTests: XCTestCase {
     }
 
     func testAUSPhoneGetsUSUnitsWhateverItsClockSettings() throws {
-        // Adversary R3: 24-hour time or a Monday week adds keywords to the locale,
-        // and the region was then read from the keyword, so the record started metric.
         let engine = try HealthEngine()
         let newYork = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        // A 24-hour clock or Monday week start can add keywords to the iOS locale.
         for identifier in ["en_US", "en_US@hours=h23", "en_US@fw=mon"] {
             let record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: identifier), timeZone: newYork) }
             XCTAssertEqual(try engine.blocking { [now] in try $0.myData(recordJSON: record, now: now, deviceId: "test") }.unitSystem, "conventional", identifier)
@@ -72,8 +67,8 @@ final class RecordEditTests: XCTestCase {
     }
 
     func testTheEngineReadsNumbersAsTheWebDoes() throws {
-        // Adversary R2: a German phone read "3.4" as 3.
         let engine = try HealthEngine()
+        // A German phone can read "3.4" as 3 with locale-based parsing.
         XCTAssertEqual(try engine.blocking { try $0.number(from: "3.4") }, 3.4)
         XCTAssertEqual(try engine.blocking { try $0.number(from: "3,4") }, 3.4)
         XCTAssertNil(try engine.blocking { try $0.number(from: "3.4.5") })
@@ -88,9 +83,7 @@ final class RecordEditTests: XCTestCase {
         XCTAssertNil(object["birthYear"], "an unset field is left out, not sent as null")
     }
 
-    /// I-2 step 3 (US-25 AC18c): every RecordEdit case encodes to the JSON the engine reads, from the
-    /// one fixture contract.test.ts parses (ios/engine/__fixtures__/record-edits.json). A key the
-    /// engine does not know would be dropped silently, so the shapes must match exactly.
+    // The engine silently drops unknown keys. Edit shapes must match exactly.
     func testEveryEditEncodesAsTheSharedFixture() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "engine/__fixtures__/record-edits.json")

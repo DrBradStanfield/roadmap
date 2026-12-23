@@ -1,37 +1,6 @@
 #!/usr/bin/env tsx
-/**
- * One-time backfill for US-09 AC27: copy each linked profile's Shopify customer
- * id into its auth user's admin-written `app_metadata`, the only proof the
- * server now accepts. Without it every existing link answers as a guest.
- *
- * A link is copied only when all of these hold:
- * - the auth user was made by our server: admin `createUser({ email_confirm: true })`
- *   confirms the email in the same instant and sends no confirmation email. A
- *   public sign-up with email confirmation on gets `confirmation_sent_at` and
- *   confirms later or never. Under autoconfirm it would get neither and pass
- *   this gate; the never-signed-in gate below carries that case, and public
- *   sign-up is off before this runs (runbook step a);
- * - the profile row and the user's `user_metadata` name the same customer;
- * - the user never signed in, so never held a session that could edit its own metadata;
- * - no other auth user, linked or not, claims that customer id in either metadata.
- * Everything else is skipped and counted. Idempotent: a proven link is left alone.
- *
- * Reads every auth user through SESSION_DATABASE_URL in a READ ONLY transaction
- * (the admin API cannot list every user: listUsers fails past ~300 rows). That
- * connection does not verify the server certificate, so it only narrows the
- * candidates: each is read again over HTTPS (admin getUserById plus the profile
- * row) and every gate runs on that record; a disagreement skips it. Writes go
- * through the admin API. Prints counts only.
- *
- * Accepted residual (orchestrator, 2026-10-21): the duplicate-claimant gate
- * still rests on the pg read alone, since no HTTPS API lists every user. Only
- * someone able to intercept that connection during this one-off admin run could
- * hide a second claimant; live showed 0 duplicates, and sign-up is off first.
- *
- * Usage (dry run is the default; --execute writes):
- *   npx tsx --env-file=.env tools/backfill-shopify-link-proof.ts
- *   npx tsx --env-file=.env tools/backfill-shopify-link-proof.ts --execute
- */
+// Only admin-written `app_metadata` proves the Shopify link.
+// Without it every existing link answers as a guest.
 import { pathToFileURL } from 'url';
 import pg from 'pg';
 import { createClient } from '@supabase/supabase-js';
@@ -46,7 +15,6 @@ export interface AuthRow {
   userClaim: string | null;
   appClaim: string | null;
   appMetadata: Record<string, unknown>;
-  /** the profile's shopify_customer_id, null when unlinked */
   profileCustomerId: string | null;
 }
 
@@ -66,14 +34,15 @@ export interface Plan {
   writes: Array<{ userId: string; customerId: string; appMetadata: Record<string, unknown> }>;
 }
 
-/** createUser with email_confirm stamps the confirmation within milliseconds. */
+// `createUser` with `email_confirm` confirms within milliseconds and sends no email.
+// Autoconfirm can pass this gate too. Turn off public sign-up before running.
 const SERVER_CONFIRM_WINDOW_MS = 5_000;
 const serverCreated = (u: AuthRow) => u.confirmationSentAt == null && u.emailConfirmedAt != null
   && Math.abs(Date.parse(u.emailConfirmedAt) - Date.parse(u.createdAt)) <= SERVER_CONFIRM_WINDOW_MS;
 
 type Verdict = Exclude<keyof Plan['counts'], 'auth_users' | 'linked_profiles'>;
 
-/** Every gate, in order, for one linked user; `claimants` maps a customer id to the users claiming it. */
+// A user who signed in could have edited its own metadata.
 function classify(u: AuthRow, claimants: Map<string, Set<string>>): Verdict {
   const customerId = u.profileCustomerId!;
   if (u.appClaim === customerId) return 'already_proven';
@@ -86,7 +55,6 @@ function classify(u: AuthRow, claimants: Map<string, Set<string>>): Verdict {
   return 'to_write';
 }
 
-/** Decide, without side effects, which links get admin-written proof. */
 export function planBackfill(users: AuthRow[]): Plan & { claimants: Map<string, Set<string>> } {
   const claimants = new Map<string, Set<string>>();
   for (const u of users) {
@@ -113,17 +81,14 @@ export function planBackfill(users: AuthRow[]): Plan & { claimants: Map<string, 
 
 export interface Deps {
   readRows: () => Promise<AuthRow[]>;
-  /** The same row read again over HTTPS (admin API + REST), or null if it cannot be read. */
+  // Read the same row again over HTTPS. The pg read does not verify the server certificate.
   confirm: (userId: string) => Promise<AuthRow | null>;
   update: (userId: string, appMetadata: Record<string, unknown>) => Promise<boolean>;
   readAppClaim: (userId: string) => Promise<string | null>;
 }
 
-/**
- * Dry run unless execute. The pg read is not certificate-verified, so it only
- * narrows candidates: each one is read again over HTTPS and every gate runs on
- * that record; any disagreement skips it. Returns counts only.
- */
+// `listUsers` fails past ~300 rows. Only the unverified pg read checks duplicates.
+// Someone intercepting that connection could hide a second claimant.
 export async function run(deps: Deps, execute: boolean) {
   const plan = planBackfill(await deps.readRows());
   const result = {

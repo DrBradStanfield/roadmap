@@ -1,13 +1,8 @@
 import { ChatMessageBubble } from './ChatMessageBubble';
 import type { ChatPending } from '../lib/chat-api';
 
-/**
- * The reply while it is being written (US-15 AC16/AC17/AC20). The sending
- * instance shows the server's progress line and the articles it loaded, the
- * model's thinking summary live, then the answer filling in; other tabs,
- * which get no deltas, show the pulsing dots.
- */
 export function ChatPendingReply({ isLocalSender, pending: { thinking, text, status, sources } }: { isLocalSender: boolean; pending: ChatPending }) {
+  // Other tabs get no streaming deltas.
   if (!isLocalSender) {
     return (
       <div className="chat-message chat-message--assistant">
@@ -15,8 +10,8 @@ export function ChatPendingReply({ isLocalSender, pending: { thinking, text, sta
       </div>
     );
   }
-  // The live region is a short static line: a screen reader hears the phase,
-  // not every word of the growing summary. The status is a fixed server string.
+  // Use the server's fixed progress lines so screen readers announce the phase
+  // without reading every word of the growing summary.
   const phase = status ? `${status}…` : 'Thinking…';
   const reading = sources.length > 0 && <p className="chat-sources">Reading: {sources.join(' · ')}</p>;
   return (
@@ -25,13 +20,12 @@ export function ChatPendingReply({ isLocalSender, pending: { thinking, text, sta
       {thinking || !text ? (
         <div className="chat-message chat-message--assistant">
           <div className="chat-loading chat-thinking-panel">
-            {/* "Draft notes" only once there are notes: a path that never streams shows "Thinking…". */}
             <span className="chat-thinking-label">{thinking ? 'Thinking (draft notes, not the answer)' : phase}</span>
             {reading}
             {thinking && <p className="chat-thinking-summary">{thinking}</p>}
           </div>
         </div>
-      ) : reading /* no summary: the panel went when text started; the line stays above the answer (AC21) */}
+      ) : reading}
       {text && <ChatMessageBubble msg={{ id: 'streaming', role: 'assistant', content: text, createdAt: '' }} />}
     </>
   );

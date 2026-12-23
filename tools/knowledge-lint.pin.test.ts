@@ -10,13 +10,9 @@ import type {
   AllowEntry, DueItem, Entry, EntryType, Finding, LinkId, LintInputs, LintResult, LintState, MasterPlace, MastersConfig, RuleId, Topic,
 } from './knowledge-lint';
 
-// Story: US-43 (weekly lint), US-50 AC7/AC12 (masters), US-70 AC1 (guides). Golden pins for the file-size split of
-// knowledge-lint.ts (US-64 AC23): the export list (runtime names here; the type names compile only if still exported)
-// and main's full output on one synthetic corpus. Invented text only; the one fixture is tools/fixtures/condition-guide.
-// No network (fetch is stubbed), no model calls, the clock fixed.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..');
-/** The CLI guard pin's argv: it runs on the real checkout, so it must be read-only (T20). */
+// The probe runs on the real checkout. It must write nothing even if lint-state.json is missing.
 const PROBE = ['--init-state', '--probe'];
 type TypeNames = [AllowEntry, DueItem, Entry, EntryType, Finding, LinkId, LintInputs, LintResult, LintState, MasterPlace, MastersConfig, RuleId, Topic];
 export type { TypeNames };
@@ -128,7 +124,6 @@ describe('US-64 AC23 pins for the knowledge-lint split', () => {
     expect({ code, out }).toEqual({ code: 1, out: 'docs/loops/chat-health/lint-state.json exists; --init-state writes only the first one.\n' });
     expect(status()).toBe(before);
   });
-  // T20: the probe above runs on the real checkout, so it must write nothing even with no lint-state.json there.
   it('the CLI guard probe writes nothing, even where lint-state.json is missing', async () => {
     rmSync(join(root, 'docs/loops/chat-health/lint-state.json'));
     const files = () => (readdirSync(root, { recursive: true }) as string[]).sort().map(f => `${f}:${statSync(join(root, f)).mtimeMs}`);

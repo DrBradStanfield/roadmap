@@ -2,18 +2,9 @@
  * AdditionalLabRows (US-21 phase 1) — grouped, collapsed-by-default read-only
  * rows for stored labValues beyond the core 8. Sits inside `.section-card--bt`
  * (which zeros the card's own padding for the matrix above), so this block
- * supplies its own inset. Reuses the `.bt-unit-chip` look, so the `--bt-ink-*`
- * scale is redeclared here — this renders as a sibling of `.bt-timeline`, not
- * a descendant, so it can't inherit that scope's custom properties.
+ * supplies its own inset. Both matrices inherit the ink scale from .health-tool.
  * ============================================================================ */
 .alr-wrap {
-  --bt-ink-50: #f6f7f8;
-  --bt-ink-100: #eceef0;
-  --bt-ink-200: #d7dbdf;
-  --bt-ink-400: #7b858e;
-  --bt-ink-500: #5b6670;
-  --bt-ink-700: #2b3036;
-  --bt-warn: #c58b2a;
   border-top: 1px solid var(--bt-ink-100);
   /* Keep this inset FIXED (non-responsive): `.alr-matrix`'s -16px margin
      cancels it exactly so group matrices align with the core matrix. */
@@ -335,34 +326,7 @@
 }
 .hr-storage-link:hover { color: var(--color-brand-text-hover); }
 
-/* US-61: Brad's product at the foot of a US supplement card. Part of the card,
-   in its own quiet type, never a banner; the ownership line sits once below
-   the last Supplements card. Neither is printed (the PDF clone also drops
-   .no-print). */
-.us-product {
-  margin-top: var(--spacing-md);
-  padding-top: var(--spacing-sm);
-  border-top: 1px solid var(--color-gray-border);
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--color-gray-medium);
-}
-
-.us-product-line {
-  margin: 0 0 var(--spacing-xs);
-}
-
-.us-product-link {
-  font-weight: 600;
-  color: var(--color-brand-text);
-  text-decoration: none;
-}
-
-.us-product-link:hover {
-  color: var(--color-brand-text-hover);
-  text-decoration: underline;
-}
-
+/* The line under the US supplement list (US-80 AC14), never printed (the PDF clone also drops .no-print). */
 .us-ownership {
   margin: 0;
   font-size: 13px;
@@ -371,7 +335,7 @@
 }
 
 @media print {
-  .us-product,
+  .supplement-product,
   .us-ownership {
     display: none !important;
   }

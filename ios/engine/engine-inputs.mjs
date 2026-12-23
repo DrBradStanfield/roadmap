@@ -27,21 +27,27 @@ export const IPHONE_INPUTS = {
   onboarding: ['onboarding-steps.ts'],
   /** Chat with record access: the payload builder the chat door sends (not chat-context.ts, the server half), the saved conversations, and the chat's proposed edits with their escalation answer lists. */
   chat: [
-    'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
+    'chat-edit-dose.ts', 'chat-edit-refusals.ts', 'chat-edits-apply.ts', 'chat-edits.ts', 'chat-history.ts',
     'chat-payload.ts', 'chat-save.ts', 'chat-session.ts', 'escalation-options.ts',
   ],
+  /** The person's own apple-health.json (US-81): its rules and its erase, read by ios/engine/apple-health-days.ts. */
+  appleHealth: ['apple-health-erase.ts', 'apple-health-file.ts'],
   /** Cloud sync and the phone's record session: adapters, merge-on-write, erase. */
   cloud: [
     'adapter.ts', 'drive-rest-files.ts', 'drive-rest-record.ts', 'drive-rest.ts',
-    'dropbox-rest.ts', 'erase-held.ts', 'erase-identity.ts', 'erase-outcome.ts', 'erase.ts', 'live-refresh.ts',
+    'dropbox-request.ts', 'dropbox-rest.ts', 'erase-held.ts', 'erase-identity.ts', 'erase-outcome.ts', 'erase.ts', 'live-refresh.ts',
     'migrate.ts', 'record-host.ts', 'record-session-content.ts', 'record-session-erase.ts',
     'record-session-mirror.ts', 'record-session.ts', 'record-transfer.ts', 'refresh-pause.ts',
     'roadmap-doc.ts', 'save-state.ts', 'sync-manager.ts', 'transfer-deadline.ts',
     'write-refusal.ts',
   ],
+  /** The Dropbox Inbox (US-82), read by ios/engine/inbox.ts. */
+  inbox: [
+    'cloud-inbox.ts', 'dropbox-inbox.ts', 'inbox-controller.ts', 'inbox-read.ts', 'inbox-review.ts', 'inbox-session.ts', 'inbox-view.ts',
+  ],
   /** Uploads with full document extraction, and the document shelf; product-events.ts and its vocabularies type the upload's usage counts. */
   uploads: [
-    'document-blocks.ts', 'document-path.ts', 'document-rows.ts', 'document-save.ts',
+    'conflict-text.ts', 'document-blocks.ts', 'document-path.ts', 'document-rows.ts', 'document-save.ts',
     'file-kinds.ts', 'import-review.ts', 'lab-extraction-contract.ts', 'lab-extraction-files.ts',
     'lab-extraction-parse.ts', 'lab-extraction.ts', 'mcp-oauth-events.ts', 'mcp-vocab.ts',
     'models.ts', 'product-events.ts', 'review-slots.ts', 'upload-answer.ts',
@@ -63,8 +69,8 @@ export const IPHONE_INPUTS = {
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts',
     ...RECORD_SCREEN_INPUTS,
     'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-test-sheet.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
-    'state-edits.ts', 'supplement-dose.ts', 'supplement-sheet.ts', 'typed-number.ts', 'types.ts',
-    'us-products.ts', 'vo2max-bands.ts', 'whtr-series.ts',
+    'state-edits.ts', 'supplement-dose.ts', 'supplement-list.ts', 'supplement-sheet.ts', 'typed-number.ts', 'types.ts',
+    'us-product-cards.ts', 'us-products.ts', 'vo2max-bands.ts', 'whtr-series.ts',
   ],
 };
 
@@ -75,15 +81,16 @@ export const ALLOWED_INPUTS = [...RECORD_PLAN_INPUTS, ...Object.values(IPHONE_IN
 export const PLAN_EXCLUDED_THE_IPHONE_ALLOWS = ['psa-schedule.ts', 'reminder-schedule.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts'];
 
 /** The full plan's parts, a second line behind ALLOWED_INPUTS: the record plan's, less what the iPhone allows, plus
- *  four the record plan never reaches (reference-hints.ts: the core rows' cut-offs, US-77 AC7). screening-rules.ts and colonoscopy-schedule.ts are not here: types.ts and
+ *  files the record plan never reaches (reference-hints.ts: the core rows' cut-offs, US-77 AC7). screening-rules.ts and colonoscopy-schedule.ts are not here: types.ts and
  *  screening-inputs.ts import them, as data the engine never runs for a card. */
 export const EXCLUDED_INPUTS = [
   ...RECORD_PLAN_EXCLUDED.filter((path) => !PLAN_EXCLUDED_THE_IPHONE_ALLOWS.includes(path)),
+  // Keep medication-hints.ts on the list to catch its reintroduction into the bundle.
   'egfr-links.ts', 'medication-hints.ts', 'reference-hints.ts',
 ];
 
 /** Text only an excluded part writes: the record plan's shared text (card ids, grade and eGFR stage words), plus
- *  the full form's medicine intros and step-up hints (medication-hints.ts, Brad 2026-12-09). */
+ *  phrases kept as guards against reintroducing guided medicine hints. */
 export const EXCLUDED_TEXT = [
   ...RECORD_EXCLUDED_TEXT,
   'Are you currently taking any', 'may be more effective', 'A higher dose may', 'what to discuss with your doctor next',

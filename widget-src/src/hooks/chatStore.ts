@@ -1,17 +1,11 @@
-/**
- * The web chat's one copy of its turn and shown chat (the chat-turn reducer,
- * packages/health-core/src/chat-turn.ts), shaped like createEraseStore:
- * `dispatch` steps the pure `transition`, swaps the state, tells subscribers,
- * then runs the effects in order. `getSnapshot` is synchronous, so an async
- * step reads the live state, never a ref. This is the only caller of
- * `transition` (useChatState.one-writer.test.ts).
- */
 import { transition, type ChatEvent, type ChatState, type Effect } from '@roadmap/health-core/chat-turn';
 
 export interface ChatStore {
   subscribe: (listener: () => void) => () => void;
+  // Async steps must read the live state here, never from a ref.
   getSnapshot: () => ChatState;
-  /** Step the state, tell subscribers, then run the effects; resolves when their async work (a request, a read) ends. */
+  // Subscribers see state changes before effects start. Effects can overlap.
+  // Dispatch resolves when all their async work ends.
   dispatch: (event: ChatEvent) => Promise<void>;
 }
 
@@ -35,7 +29,7 @@ export function createChatStore(initial: ChatState, run: (effect: Effect) => Pro
   };
 }
 
-/** Every chat mounted on the page: an erase the page now shows reaches each one (useErase's mark effect, design R6). */
+// Every mounted chat must join so an erase reaches each one.
 const live = new Set<ChatStore>();
 export function joinChats(store: ChatStore): () => void {
   live.add(store);

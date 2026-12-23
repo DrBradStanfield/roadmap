@@ -407,7 +407,7 @@ A signature means "the key holder approved this bundle", nothing more.
   refusal, and reads the streaming lab route's last line itself (`streamEnded {run, id, line, now}`), so
   the app never decides read or failed. Steps are strictly serial: one at a time, each given the state
   the last returned. The view costs about 100-200 ms for 200 reports on a phone: at most one call per
-  frame, coalesced, off the main thread. Save is `uploadSaveJson` (shared upload, 2026-11-15): one
+  frame, coalesced, off the main thread. An Inbox save checks the account and erase identity from review before writing originals and at commit (US-82). Save is `uploadSaveJson` (shared upload, 2026-11-15): one
   Promise door, health-core `uploadSave`, writes the values and the document and lab archive rows in one
   step, the archive row listing the rows its values wrote. Swift never touches the cloud: the engine
   writes each original the plan stores, once, asking Swift for its bytes by file id through a callback
@@ -490,8 +490,8 @@ A signature means "the key holder approved this bundle", nothing more.
 - **Swift holds the tokens; the network is fenced (R3, R4).** The engine's `accessToken`
   native answers the sentinel `native-token:<provider>`, never the token. Native `http`
   (`EngineHTTP`) sends only the allow-listed calls, method, host and path, of the provider
-  the sentinel names: Dropbox `files/download` and `files/upload` (`files/list_folder`
-  went 2026-10-25 with the lab list, US-52 AC11); Drive `files` list, create, get (metadata and media) and the upload
+  the sentinel names: Dropbox `files/download` and `files/upload` (and, for the
+  Inbox folder alone, its listing, next pages and creation, US-82 AC13); Drive `files` list, create, get (metadata and media) and the upload
   create and update. Each route also lists its query parameters (Dropbox none; Drive
   only what drive-rest.ts sends on it: `q`, `spaces`, `fields`, `pageSize`, `pageToken`,
   `alt`, `uploadType`), and every call may carry only the adapters' headers
@@ -605,13 +605,10 @@ memory for no gain. Revisit when Apple Health import becomes a second writer (D6
 
 **The form's questions moved too (2026-10-21, US-25 AC8).** The medication, screening and
 supplement questions (labels, hints, option lists, show-when rules and what each answer
-writes) lived as JSX in `InputPanel.tsx`. They now live in health-core's `input-form.ts`
-as data (`medicationForm`, `screeningForm`, `medicationWrites`, `screeningWrites`); the web
-form imports the text and write rules (net -204 lines there, DOM unchanged, a parity test
-renders it against the descriptions) and the app renders the same descriptions natively.
-Decided in the night session because the alternative, Swift or a second TypeScript copy of
-the cascade steps, is the drift D2 exists to stop. The web still lays its fields out in
-JSX: rendering the web from the descriptions too is a possible follow-up, not needed for parity.
+writes) lived as JSX in `InputPanel.tsx`. Health-core builds the screening questions
+and writes with `screeningForm` and `screeningWrites`. Since 2026-12-21 the guided medicine
+form is retired. Both clients use record medicine rows and sheets. The engine saves
+medicine edits through `saveRecordMedication`.
 
 ### D5 · Storage: on the phone by default, Dropbox or Google Drive optional (Brad, 2026-10-21)
 
@@ -928,6 +925,24 @@ any third-party app (Admin console › API controls), so the likely cause is a s
 password, not the app. The connect screens now show how sync works (`Sync/SyncDiagram.swift`,
 US-25 AC11i): the person's cloud above this iPhone and the website, silver data flowing both ways,
 no line to Dr Brad's server; still under Reduce Motion, capped at 30 frames a second.
+
+**US-82, built 2026-12-23: the Dropbox Inbox.** Two optional doors, so the bridge id stays. `inboxStart` hands the
+engine one port (the list file, hashing, sending a file, the account, the review's files); `inboxRunJson` runs a step and
+answers what to draw, every word included (`ios/engine/inbox.ts`, `inbox-device.ts`).
+- The rules, the order of steps and the end of a read are health-core's, shared with the website. Swift decides nothing.
+- `clearOffFileData` deletes a list kept under an earlier erase, local or remote, and throws until it is gone, so the
+  session tries again. An app without the port keeps no list and runs as before.
+- Closing the cloud closes an open review and keeps the list for the next open.
+- *The app's side* (`HealthRoadmap/Inbox/`). `InboxPort` answers the engine on its queue: a file's raw outcome goes back, never
+  a verdict. `Inbox` holds what the screens draw. Answers carry the engine's stamp, so a late one never replaces a newer one.
+- *Folder listing, Inbox only* (`Engine/InboxFence.swift`; this reverses the 2026-10-25 decision below for one folder). The fence
+  allows `list_folder`, `list_folder/continue` and `create_folder_v2`, and Swift sends a body it built itself: `/Inbox`, or a
+  cursor from a listing it allowed, for the same account and cloud session, held in memory.
+- *The list* is `Record/inbox.json`, protected and kept out of backups as the record is. Disconnect and a switch delete it, checked,
+  before the provider file, and stop if they cannot. Connect, a launch with no cloud and Delete all my data delete it too.
+- *A review ends once*: the sheet's state is read before teardown, sent, and sent again before the next command if that failed. A
+  swipe down is Close, which keeps the results.
+- *The line above the plan* changes only when no sheet, alert, tour or typing is up, so nothing moves under a finger.
 
 ### D6 · Apple Health (Brad, 2026-10-21, import deletions ignored)
 
@@ -1260,8 +1275,8 @@ Apple offers Health Records in the US, UK and Canada; records are FHIR, read-onl
   Brad's rule:** an erase admits the lower-epoch side's rows written after it, so the merge
   can return results drawn before an erase (AC10); the fix is merge-class work, Brad's call.
   US-72 AC5, AC8, AC9 and AC10 claim their own rules only on a phone that already holds the record.
-- **Named in the app (US-72 AC20–21).** Every iPhone opens `HealthRecordsPage` from Add medical records ("Apple Health") or Settings ("Health Records").
-  Add medical records lists Apple Health first where Health Records works and last with the detail "Not available on this iPhone" where it does not. Done closes the sheet or returns to Settings.
+- **Named in the app (US-72 AC20–21).** Every iPhone opens `HealthRecordsPage` from Upload labs ("Apple Health") or Settings ("Health Records").
+  Upload labs lists Apple Health first where Health Records works and last with the detail "Not available on this iPhone" where it does not. Done closes the sheet or returns to Settings.
   Where Health Records is unavailable, Settings says "Not available on this iPhone" and the page shows the heading, explanation, availability message and Done without requesting permission.
   Where available, Settings says "Lab results and medicines" and onboarding adds Lab results and Medicines. "Lab results and medicines your healthcare provider sent to Health Records come in too, so your blood tests fill in and your medicines are ready for you to check."
   VoiceOver reads "Apple Health fills in eight things: sex, birth date, height, weight, waist, blood pressure, lab results, medicines." None of these entry points depends on connection or permission.
@@ -1313,6 +1328,7 @@ Access is asked in onboarding's one Apple Health request, with D6's types (Brad 
 do it in one step"; it replaced asking later from a card on My data). Heart rate, resting heart rate
 and sleep sit in Vitals under blood pressure; VO2 max and steps under a new Fitness heading. Since US-73 (2026-11-05) sleep sits under Sleep and VO2 max, resting heart rate and steps under Fitness; heart rate is gone (Brad dropped its card, round 4), so it is no longer read or kept, and a launch deletes its kept history once (`LiveHistory.forgetDropped`).
 VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note under D2).
+On My health, Swift places the rounded reading on a stack of bands in the trend’s place. Without a matching band the trend stays (US-56 AC8a).
 
 **US-56, built 2026-10-25 (phases 1 and 2), on My data.** `HealthRoadmap/AppleHealthMetrics/`:
 - `LiveHealthStore` is the protocol; `LiveHealthKitStore` the only code reading HealthKit for these
@@ -1337,6 +1353,7 @@ VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note 
   `AppParts` and given to both `LiveHealthKitStore` (the statistics' day and hour anchor) and
   `LiveHealth` (days, nights, labels), so a trip to another zone never labels a day with the
   zone the app launched in.
+- Health-core supplies the card names, units, number formats and trend limits through the generated `AppleHealthDisplay.swift` (US-56 AC1, US-81 AC8). Swift formats HealthKit readings locally.
 - `LiveMaths` (pure, tested) buckets days into weeks and months, works out the headline in view,
   the cards' latest and trend, and sleep's nights. A night recorded only as "In Bed" shows its time
   in bed, on the card and the page (Codex R3). A night runs 6 pm to 6 pm in the phone's zone
@@ -1444,6 +1461,30 @@ VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note 
   below P20, Below Average to P50, Above Average to P80, High from P80, ages 20 to 89. Shaded
   behind the chart with a legend; the card names the newest reading's band. The copy never calls
   them Apple's. Table and route: the bands note under D2.
+
+**US-81, built 2026-12-23: the days in the person's own cloud.** Off until one yes. `AppleHealthDays/`:
+- `AppleHealthDays` holds the switch as one `Phase` with a pure `transition`, and saves. The yes (`HealthDaysMemory`)
+  names the cloud account and the erase identity, so a change of either reads as off.
+- `HealthDays.read` reads the four measures off the main thread through `live.reader` (US-72 AC10), with an anchor of its
+  own per measure: a page's read has already used up `LiveHistory`'s anchors, and only a change list says a sample was
+  deleted. `HealthDaysChange` compares the days with `saved-days.json` (written by `LiveHistory`, removed with the
+  histories). Anchors and saved days move only after the save landed, so a failed save is made again.
+- **Travel:** the pages re-cut their history in the phone's zone of today; saved days must not, or each trip writes
+  shifted copies. `HealthZones` logs the zones the phone was in from the first yes on, noted when the app next runs; each
+  sample is dated in the zone then in force (time before the first entry takes the first zone). Each zone's stretch of
+  HealthKit statistics is its own query, by the samples' start, so a full recompute gives the same days.
+  HealthKit does not say whose days its interval steps by, so a stretch in another zone than the phone's is also cut
+  wherever either zone's clocks change (`HealthZones.cut`), each piece counted from its own zone's midnight.
+- One optional door, `appleHealthDaysJson` (`ios/engine/apple-health-days.ts`), takes a tagged request and answers whose
+  file it is. Requests run one at a time, so an erase waits for a save already on its way and a later save meets the erase.
+  The bridge id and the engine floor stay. No new route: the file uses the record's Dropbox and Drive calls.
+- Saves run when the record opens, when the app comes forward, and after a Health delivery (`AppleHealthSync.delivered`).
+  A background launch opens no cloud session, so it saves nothing: the current erase cannot be known.
+- **The erase is its own step (US-11 AC4c).** The phone's host does not supply `eraseAppleHealth`, because `cloudErase` names the
+  reminders to stop only once it answers. `CloudSync.emptyHealthDays` sends the cancel first (waiting at most 5 s), then
+  asks the door to empty the file, and joins its warning to the erase's (no answer is a warning too). On any phone
+  a held erase or a failed emptying leaves `HealthDaysMemory.owes`, an account and an epoch. `payHealthDaysErase`
+  settles it when that account's record syncs at that erase or a later one.
 
 ### D7 · Reminders: on-device notifications only (Brad, 2026-10-21)
 
@@ -1749,7 +1790,7 @@ and that Anthropic handles it under its API terms, which do not let it train on 
 and may keep it for a limited time (R7: the screen must not read as "kept by nobody";
 Brad to confirm the retention wording against his contract). It sends nothing until the
 user agrees. The agreement is kept on the phone with a version, so changed wording asks
-again, and the chat and upload screens have a "Stop sharing" control that withdraws it.
+again, and the chat and upload screens have a "Stop sharing" control that withdraws it. On the upload screen it also turns the Inbox off (US-82).
 Before submission Brad updates the privacy policy and the App Store privacy label
 (forwarding to a third party that keeps data may count as "collected").
 Since 2026-11-15 (App Review 1.4.1, US-52 AC6h) the chat screen's first paragraph says the app
@@ -1798,8 +1839,8 @@ phones only). Brad decided the order on 2026-10-25.
   token store; the hosted connector still imports from the App folder (US-35 AC2).
 - *Orphans removed (orchestrator, 2026-10-25).* health-core's `dropboxListTree` went with
   its only caller, and the fence no longer allows Dropbox `files/list_folder` or its
-  `/continue`: nothing on the app's path lists a folder (EngineFenceTests
-  `testADropboxFolderListingIsRefused`). The hosted connector's `dropboxListFolder` stays.
+  `/continue`. Since US-82 it allows both for the Inbox folder alone (`InboxFenceTests`); every other folder is still
+  refused. The hosted connector's `dropboxListFolder` stays.
 - *Consent moved to the send.* The AI consent now comes after a file is picked and read on
   the phone, before anything goes to the server. Choosing a source and signing in to
   Dropbox are not AI steps, so asking first got in the way.
@@ -2006,7 +2047,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
 
 **Layout.**
 - `engine/entry.ts`: the one door Swift calls, JSON in and out: `screenJson` (My data and
-  the Plan tab's sections and tiles from one read and one plan, with US-61's product blocks, D14; the self-test calls it too,
+  the Plan tab's sections and tiles from one read and one plan, with the suggested supplement list, D21; the self-test calls it too,
   so it proves what both screens draw), `planJson` and `sectionsJson` (the parity goldens; the
   self-test also checks `planJson`), and `newRecordJson`, `applyEditJson`, `numberJson`. Every door reads the record through health-core's `ROADMAP_DOC.migrate`
   (shape check, then migration), as the web, CLI and connector do. Health-core's `record-screen.ts`
@@ -2169,7 +2210,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     `Engine/` as `HealthEngine+<Feature>.swift` (`+Cloud`, `+Erase`). Both are extensions of
     `HealthEngine`; the core doors (plan, My health, edits) stay in `HealthEngine.swift`. This is
     the split the files already follow, so neither moves.
-  - `LabUpload/`: "Add medical records" (US-52). `LabUploadSheet` (the flow), its one
+  - `LabUpload/`: "Upload labs" (US-52). `LabUploadSheet` (the flow), its one
     named state `LabUploadFlow` (a pure `transition`, AC8c), `LabUploadPicks` (what each source
     hands the upload), `UploadSession`, `UploadRunner` and `UploadReviewView` (the shared upload and
     its one page), `LabReadSender` (a send), `LabUploadExplainer`, `DocumentScanner`,
@@ -2215,6 +2256,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     `HealthSyncMemory` the anchors; `AppleHealthSection` the row in My data.
   - `AppleHealthMetrics/`: US-56's live heart, sleep and fitness metrics, read from HealthKit
     and never in the record; only the cards' last readings are kept, on the phone (D6, US-56 AC2).
+  - `AppleHealthDays/`: US-81's switch, card and saves to the person's own `apple-health.json` (D6).
   - `Plan/`: `Plan.swift` is the slice of the engine's JSON the app reads, evidence included.
     Health-core's `planSections` (packages/health-core/src/plan-sections.ts) sets the sections,
     card order and groups for both the phone and the web's results panel. One plan gives
@@ -2398,6 +2440,9 @@ keeps only VoiceOver's hint. Plan:
   new `alcohol` key, so the chat knows a non-drinker.
 
 ### D14 · Dr Brad's products on the US plan: the App Store storefront decides (Brad, 2026-10-31, US-61)
+
+**Superseded 2026-12-21 by D21 (US-80):** the products moved from the plan's cards into the suggested supplement list; the
+storefront is now passed as its code. What follows is history.
 
 A known adult whose App Store storefront is the US sees, on each mapped supplement card, the
 product that holds it (MicroVitamin+, or Sleep on Melatonin alone, US-07 AC35), and under the last
@@ -2640,10 +2685,16 @@ app" (Brad 2026-11-23). Pinned by
   widens with the breath and settles snug, which a scale says in one track where moving every point would not.
 - **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
   its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
-  divider under the heading, one hairline between rows, none after the last.
+  divider under the heading, one hairline between rows, none after the last. **One card (US-73 AC24, 2026-12-21):**
+  every plan card is a `PlanCardView` of `SuggestionRow`s; each topic's runs of one category and priority join into
+  one card (`PlanCard.grouped`, in `cardSection`); no card or card heading draws an icon, the topic's heading does.
+  A row is closed to its title, Sources mark and chevron (US-73 AC18, 2026-12-21); its `expanded` state opens
+  `SuggestionDetails` (the description first), then the product block and Dismiss. A card's `anchor` is its first
+  suggestion's, so a joined run keeps tour tip 2's target.
 - **One Medications card:** both topics draw `MedicationsSection` from health-core's medicine rows
-  (`record-medicine-rows.ts`) and edit in one sheet. An answer the record build does not ask (a held metformin row, a
-  step-up answer) stays in the file untouched.
+  (`record-medicine-rows.ts`) and edit in one sheet. Step-up answers stay in the file untouched.
+  **Amendment (2026-12-21, US-06 AC38).** A recorded Metformin formulation and dose adds an editable row below
+  the SGLT2 inhibitor. The sheet offers one choice for formulation and daily dose together.
 - **Health Records medicines and schema version 5 (US-78).** The phone and cloud session carry provider versions
   (`medicationRecords`) and choices (`medicationDecisions`) inside the record. The first row in either log requires
   version 5. Both stay out of chat and connector answers. The required bridge and its id stay unchanged. Hold this
@@ -2709,6 +2760,60 @@ What changed and where it is decided:
 - **Generated files.** The two new fields pushed `EngineScreen.swift` past 500 lines, so the screen's document types
   (`ShelfDocuments` and what it reaches) generate into `EngineDocuments.swift` and `EngineDocuments.kt` (group `documents`
   in `contract-swift.ts`), as the library's reading did (US-77 AC34). No type changed; the bridge id did not move.
+
+### D21 · Supplements: the engine's suggested list, ticked on the phone (owner's rulings 2026-12-21, US-80)
+
+My health's Supplements topic draws `myData.supplements.list` (health-core `supplement-list.ts` `shownSupplements` over
+`us-products.ts` `productSupplementMenu`), the list the web draws. It replaces US-61's per-card product blocks (D14).
+- **The engine decides, Swift draws.** Which rows show, which are ticked, the Powder and Capsules rule (`excludedKey`),
+  the "Not in the capsules" group, every product word, link, photo name and safety sentence, the ownership line and the FDA line are the
+  engine's. `SuggestedSupplementsTests` replays health-core's `supplement-list-cases.json` through the bundled engine,
+  so the rule is checked, never copied. Swift holds only the controls' own words (VoiceOver's "Ticked", the hints).
+- **A tick is the supplement save every sheet uses.** `SuggestedSupplementsSection.edit` makes the `.form(.supplement)`
+  edit: a product with its name and no dose; a general row with the add list's dose for its key; a row stopped before as
+  it was; an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
+  One save at a time through `SheetSave.State`, the one mode the section has; which sheet is open stays MyDataView's
+  `Presented`; an opened row is plain view state.
+- **Reuse.** A row is `SuggestionRow` (the plan card's row, now given its title and line apart from the card it
+  opens, its tick as a `lead` before the title so the opened card takes the full width, and its open state held by
+  the row when it has a floating Close), a product's card `SupplementProductBody` inside it, its explainers nested `SuggestionRow`s, the person's rows
+  `SupplementRow` and `StoppedSupplements`, the dose today's `SupplementSheet`.
+- **The storefront code, not a flag.** `AppStoreCountry` keeps StoreKit's code ("USA", "NZL") and the engine gets it as
+  `screenJson`'s optional `market`, so the drink row can follow the country (AC4). A phone that saved only the earlier
+  US flag reads as "USA". `isUS` is still sent, true for "USA", for an engine before US-80.
+- **iPhone only (owner's rulings G1 and AC12).** Omega-3 has no link and no commission line (the engine sends none for
+  `medium: 'ios'`). The FDA line sits under the disclaimer at the foot of My health, for a US adult only, because the
+  engine sends `fdaLine` only then.
+- **Old engines and apps.** An engine without the list leaves it nil (the field is `Lenient`), and the topic draws
+  `SupplementsSection` with the plan's cards as before. The engine no longer sends `plan.usProducts`; Swift no longer reads
+  it, and an app built before US-80 draws the plain sections. **Release order:** an engine release built from this change
+  must carry `--min-app-build` of the first app build that draws the list, or US adults on older builds lose the product
+  blocks with nothing in their place. **The rule (US-80 AC23):** the engine that stops sending the earlier product blocks
+  is released only to builds that draw the list. Pass `--min-app-build N` to `ios/scripts/release-engine.mjs`, where N
+  is the first uploaded build cut from a commit holding the list (the project's build number is 21 on this branch),
+  and raise `ios/engine-floor.json`'s `minAppBuild` to N in the same release commit: the automatic release after a
+  Deploy passes no `--min-app-build` and carries the last manifest's (11 today), so without the floor it would reach
+  older builds. Builds below N then get no engine update until they install N. **Settled 2026-12-21 (owner, "Go with
+  all of your recommendations"):** N is 22, and `ios/engine-floor.json` already holds 22. Build 22 is the first build
+  that draws the list; builds 11 to 21 stop receiving engine updates from the first release built from this change, and
+  keep the engine they hold. Once build 22 is uploaded, release once from the Mac on an up-to-date `main`:
+  `npm run engine:build -- --if-changed --min-app-build 22`, then `node ios/scripts/sign-engine.mjs` (directly, never
+  through npm), then commit and push `ios/engine-release` (engine-updates.md step 4). Until then the automatic release
+  after a Deploy fails, since it carries the last manifest's 11. The bridge id (7f19eeb6cad4bb11) and the record schema (5) are unchanged: the
+  frozen optional fields stay declared (`usProducts`, `usProduct`, `ownershipLine`), listed as retired in
+  `required-answers.test.ts`.
+- **Links (US-80 AC21).** A product link opens only when it is https on a listed host, the host or its `www.`, with no
+  user, password or port: health-core `PRODUCT_LINK_HOSTS` (microvitamin.com and potassiumfiber.com on the iPhone). The
+  engine drops any other link, and `ProductLinks.allows` checks again where the link opens; its host list is a copy
+  pinned by `ios/engine/product-links.test.ts`. It replaces US-61's microvitamin.com pin in `USProduct`'s decoder.
+- **Safety text and photos (US-80 AC19, AC22).** An opened product card draws its photo (the asset catalog image named
+  by the stem of the engine's `image`, decorative) and then its `safety` sentences in `NoteCallout`, the library's note
+  style, before anything else. Closed rows carry no mark (US-73 AC25 retired).
+- **Floating Close (US-80 AC20).** Each list row is its own List row (the card's corners on the first and last), so
+  `ScrollViewReader` can scroll back to it. While an opened card runs past the bottom of the screen, the row draws a
+  Close just above the tab bar: the row measures its window frame against `listVisibleBottom`,
+  which MyDataView reads from the List's window frame less its bottom safe area. Chosen over a pinned
+  section header because the list's rows share one section.
 
 ## Phases
 

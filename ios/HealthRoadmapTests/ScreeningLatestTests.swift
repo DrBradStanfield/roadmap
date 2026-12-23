@@ -1,8 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC10: the sheet's "Latest test" is the current test, the one the plan uses (the engine marks it), not the
-/// newest month; "Past tests" lists the others, newest first. An engine before the mark marks none: the first entry.
 final class ScreeningLatestTests: XCTestCase {
     private func entry(_ date: String, _ method: String, current: Bool?) -> ScreeningHistoryEntry {
         ScreeningHistoryEntry(id: "\(method)-\(date)", method: method, methodLabel: method, date: date, dateLabel: date,
@@ -10,7 +8,6 @@ final class ScreeningLatestTests: XCTestCase {
     }
 
     func testLatestIsTheMarkedCurrentTestAfterAYearTypoFix_US77_AC10() {
-        // Colonoscopy Jun 2021; FIT Sep 2025 corrected to Mar 2019: the FIT stays current, listed below the colonoscopy.
         let entries = [entry("2021-06", "colonoscopy_10yr", current: false), entry("2019-03", "fit_annual", current: true)]
         let (latest, past) = entries.latestAndPast
         XCTAssertEqual(latest, ScreeningTest(method: "fit_annual", date: "2019-03", result: "normal", id: "fit_annual-2019-03"))

@@ -31,8 +31,8 @@ In the US, Canada and UK, the app can also import the lab results and medicines 
 healthcare provider sent to Health Records in Apple Health.
 
 If you allow it, My health also shows your resting heart rate, sleep, VO2
-max and steps from Apple Health, with a chart for each. They stay out of your record
-and never leave your iPhone.
+max and steps from Apple Health, with a chart for each. They stay out of your record,
+and stay on your iPhone unless you choose to save them to your own Dropbox or Google Drive.
 *(For the next version: 0.1 is in review with the old text, "They are shown from Apple
 Health and never kept: they stay out of your record and never leave your iPhone.")*
 
@@ -81,12 +81,13 @@ three together. Brad's rule (2026-10-22): over-declare rather than under-declare
   uploaded report carries the patient's name and Anthropic may keep API inputs for a time.
   Used for tracking: No. Resting heart rate, sleep, VO2 max and steps are not part of
   this: the app reads them from Apple Health and shows them on the phone, never in the
-  record, and they never leave the device (Apple counts data as collected only when it
-  leaves the device).
+  record. If the user turns it on, the app also saves them by day to the user's own Dropbox
+  or Google Drive, which is not collection by us. They never reach our server.
 - **Health & Fitness > Fitness.** Not collected. The app reads steps from Apple Health and
   shows them on the phone, keeping only what its card draws there (the latest reading and
-  the past month's daily values behind its trend line), never in the record; they never
-  leave the device. It reads no
+  the past month's daily values behind its trend line), never in the record. They leave the
+  device only if the user turns on saving to their own Dropbox or Google Drive, which is not
+  collection by us. It reads no
   workouts and no motion sensor data.
 - **User Content > Other User Content.** Collected. Chat questions and the conversation so
   far, and the pages of an uploaded lab report. Purpose: App Functionality only. Linked:

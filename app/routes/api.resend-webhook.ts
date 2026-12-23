@@ -6,32 +6,15 @@ import { deleteByEmail } from '../lib/reminder-v2.server';
 import { recordServerEvent } from '../lib/product-events.server';
 import { cappedBody } from '../lib/capped-body.server';
 
-/**
- * Resend bounce + spam-complaint webhook (US-22 AC3, AC10).
- *
- * ONE endpoint serves both Fly apps: they send through the same Resend
- * account, and this handler writes to the shared Supabase and the single
- * commerce Klaviyo list. Register it on commerce only.
- *
- * Authentication is the Svix signature — this route is called by Resend, not
- * by a storefront, so there is no app-proxy HMAC and no session. An unsigned
- * or stale request is rejected outright; nothing about the request body is
- * trusted until the signature passes.
- *
- * On a permanent bounce or a complaint the address is (1) unsubscribed in
- * Klaviyo so it stops costing per-contact spend and diluting ad audiences, and
- * (2) deleted from reminder_optin_v2 so it can never receive a reminder. A
- * complaint is the loudest possible "I never wanted this" under an opt-out
- * model, so it is treated exactly as harshly as a dead address.
- */
+// Register on commerce only. Both Fly apps share the Resend account and cleanup targets.
+// Resend authenticates with a Svix signature. Trust nothing in the body until it passes.
 export async function action({ request }: ActionFunctionArgs) {
   if (request.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 });
   }
 
-  // Raw body — the signature covers the exact bytes, so it must not be parsed
-  // and re-serialised before verification. Capped first: anyone can reach this
-  // route straight on Fly, signed or not (US-09 AC25).
+  // Anyone can reach this route on Fly, so cap the body first.
+  // The signature covers the exact bytes. Never parse and re-serialise before verification.
   const rawBody = await cappedBody(request, 256 * 1024);
   if (rawBody === null) return new Response('Payload too large', { status: 413 });
   const verdict = verifyResendSignature(
@@ -61,8 +44,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
   let cleanupFailed = false;
   for (const email of emails) {
-    // Both sides are attempted independently: a Klaviyo outage must not leave
-    // a dead address still enrolled for reminders.
+    // A Klaviyo outage must not leave a dead address enrolled for reminders.
     const [suppressed, unenrolled] = await Promise.allSettled([
       suppressInKlaviyo(email),
       deleteByEmail(email),
@@ -90,7 +72,6 @@ export async function action({ request }: ActionFunctionArgs) {
   return Response.json({ ok: true, action: kind, count: emails.length });
 }
 
-/** Resend only POSTs here; a GET is almost always a misconfigured endpoint. */
 export function loader() {
   return new Response('Method not allowed', { status: 405 });
 }

@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC64. The typed screen and history readers stay as lenient as the hand-written ones they
-/// replaced: one malformed part is dropped or falls back, and the rest of the screen still reads.
-/// Cloud replies keep their stamp and erase fallbacks (US-25 AC16h).
 final class RequiredAnswersLenienceTests: XCTestCase {
     private static var myData: [String: Any] { [
         "unitSystem": "si", "lpaUnit": NSNull(), "eraseEpoch": 0, "profile": ["heightUnit": "cm"],
@@ -40,14 +37,12 @@ final class RequiredAnswersLenienceTests: XCTestCase {
         return try JSONDecoder().decode(MetricHistory.self, from: json)
     }
 
-    // 1. A bad marker drops only itself; a markers value that is not a list reads as none.
     func testABadHistoryMarkerDropsOnlyItself() throws {
         let good = ["id": "m1", "day": "2026-01-01", "label": "Started"]
         XCTAssertEqual(try history(markers: [good, ["id": "m2", "day": "2026-02-01"]]).medicationMarkers.map(\.id), ["m1"])
         XCTAssertEqual(try history(markers: "bad").medicationMarkers.map(\.id), [])
     }
 
-    // 2. Each malformed optional section reads as none; My health and the plan still read.
     func testAMalformedOptionalSectionReadsAsNone() throws {
         let bad: [(String, Any, (MyData) -> Bool)] = [
             ("medicines", [["key": "statin", "topic": "cholesterol", "label": "Statin", "choices": []]], { $0.medicines?.value == nil }),
@@ -68,7 +63,6 @@ final class RequiredAnswersLenienceTests: XCTestCase {
         }
     }
 
-    // 3. A malformed alcohol prompt reads as none; its suggestion and the plan still draw.
     func testAMalformedAlcoholPromptKeepsThePlan() throws {
         var item = Self.suggestion
         item["alcoholQuestion"] = ["title": "Still drinking?"]
@@ -80,7 +74,7 @@ final class RequiredAnswersLenienceTests: XCTestCase {
         XCTAssertNil(suggestion.alcoholQuestion?.value)
     }
 
-    // 4. A malformed or unknown block keeps the document, with no blocks: the page falls back to its text.
+    // Without readable blocks, the page falls back to the document's text.
     func testAMalformedDocumentBlockKeepsTheDocument() throws {
         let doc = { (id: String, blocks: Any) -> [String: Any] in
             ["id": id, "title": "Scan", "typeLabel": "Scan", "content": "# Normal", "blocks": blocks]
@@ -97,7 +91,6 @@ final class RequiredAnswersLenienceTests: XCTestCase {
         XCTAssertEqual(scans[2].blocks?.blocks?.count, 1)
     }
 
-    // 5. An alcohol answer that is not a known word reads as none; My health still reads.
     func testANonStringAlcoholReadsAsNone() throws {
         for value: Any in [2, "sometimes"] {
             let drawn = try screen(profile: ["alcohol": value])
@@ -108,8 +101,6 @@ final class RequiredAnswersLenienceTests: XCTestCase {
         XCTAssertEqual(try screen(profile: ["alcohol": "drinks"]).myData.profile.alcohol?.value, .drinks)
     }
 
-    // 6. A bad document row drops only itself and a missing list reads as empty; a plan section
-    //    Swift cannot read fails the plan alone, and bad tiles, products or topics read as none.
     func testABadDocumentRowOrPlanPartStaysLocal() throws {
         let good: [String: Any] = ["id": "d1", "title": "MRI", "typeLabel": "Scan", "content": "Normal"]
         let docs = try XCTUnwrap(try screen(myData: ["documents": ["scans": [["id": "bad"], good]]]).myData.documents?.value)
@@ -126,7 +117,6 @@ final class RequiredAnswersLenienceTests: XCTestCase {
         XCTAssertTrue(drawn.isEmpty)
     }
 
-    // The grouped card's stored flag survives the generated type: it is not read from JSON.
     func testGroupedCardsHideTheirHeading() throws {
         let card: [String: Any] = ["category": "general", "priority": "info", "suggestions": [Self.suggestion], "hidesHeading": true]
         let read = try JSONDecoder().decode(PlanCard.self, from: JSONSerialization.data(withJSONObject: card))
@@ -135,6 +125,17 @@ final class RequiredAnswersLenienceTests: XCTestCase {
         XCTAssertEqual(grouped.count, 1)
         XCTAssertTrue(grouped[0].hidesHeading)
         XCTAssertEqual(grouped[0].suggestions.count, 2)
+    }
+
+    func testAHeadedGroupKeepsItsHeadingWhenACardJoinsIt_US73_AC24() throws {
+        let one = try JSONDecoder().decode(Suggestion.self, from: JSONSerialization.data(withJSONObject: Self.suggestion))
+        let headed = PlanCard(category: "nutrition", priority: "info", suggestions: [one, one])
+        let single = PlanCard(category: "nutrition", priority: "info", suggestions: [one])
+        let joined = PlanCard.grouped([headed, single])
+        XCTAssertEqual(joined.count, 1)
+        XCTAssertEqual(joined[0].suggestions.count, 3)
+        XCTAssertFalse(joined[0].hidesHeading, "Nutrition's heading stays")
+        XCTAssertTrue(PlanCard.grouped([single, headed])[0].hidesHeading, "a run led by a single card has no heading")
     }
 
     func testCloudEraseRequiresOnlySuccessAndErased() throws {

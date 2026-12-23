@@ -1,23 +1,3 @@
-/**
- * Generate docs/user-stories.html from docs/user-stories.md, and guard the .md.
- *
- * The .md is the SOURCE OF TRUTH (agents read/edit it, tests cite its US-ids).
- * The .html is a browser copy, no longer tracked in git (Brad 2026-11-04: every
- * PR rebuilt the 1.7 MB file, so every merge conflicted with every other PR).
- * pages.yml builds it to https://drbradstanfield.github.io/roadmap/user-stories.html;
- * a local copy is `npx tsx scripts/build-user-stories-html.ts` (gitignored).
- *
- * It is also the spec's integrity gate. On 2026-09-01 a session read the .md
- * through a truncating reader, wrote the whole file back, and silently dropped
- * 17 stories (US-12–US-28); nothing noticed for four days. Two checks refuse
- * that now: a US-id the text references but never defines (every run), and,
- * with `--check-against <git-ref>` (CI, against the PR's base), a story the
- * base defines that the .md dropped. A story is retired by keeping its heading
- * and saying so, never removed; ALLOW_STORY_REMOVAL=1 lets a local check through.
- *
- * Usage: npx tsx scripts/build-user-stories-html.ts [--link-base <url>] [source.md] [out.html]
- *        npx tsx scripts/build-user-stories-html.ts --check-against <git-ref> [source.md]
- */
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -26,19 +6,17 @@ import { escapeHtml as esc } from '../tools/escape-html.mjs';
 import { readStories } from '../tools/stories.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-/** Prefix for relative links, so a copy served away from docs/ (Pages) still resolves them. HTML-escaped once, where it is set. */
+// Prefix for relative links. HTML-escape once where set.
 let linkBase = '';
 
-/** Inline markdown: code, bold, links (applied after escaping). */
 function inline(s: string): string {
   return esc(s)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/~~([^~]+)~~/g, '<del>$1</del>')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, text: string, href: string) => {
-      // The Pages copy shares its origin with the self-hosted app and its stored record and keys,
-      // so a link may only go somewhere safe: http(s), mailto, an anchor, or a relative path.
-      // Browsers drop leading control characters before reading a scheme, so a link holding any is refused.
+      // Pages shares an origin with the app, its stored record and keys. Allow only safe schemes.
+      // Browsers strip leading control characters before parsing a scheme, so reject any.
       if (/[\x00-\x1f\x7f]/.test(href)) return text;
       const scheme = href.match(/^([a-z][a-z0-9+.-]*):/i)?.[1].toLowerCase();
       if (scheme && !['http', 'https', 'mailto'].includes(scheme)) return text;
@@ -81,11 +59,8 @@ function render(md: string): { body: string; toc: string } {
   return { body: out.join('\n'), toc: toc.join('\n  ') };
 }
 
-/** Story ids the markdown DEFINES (`### US-12 · …`). */
 const definedIds = (md: string) => new Set([...md.matchAll(/^### US-(\d+)\b/gm)].map((m) => Number(m[1])));
-/** Story ids the markdown MENTIONS anywhere (`US-12`, `US-12/US-15`, `US-12 AC3`). */
 const referencedIds = (md: string) => new Set([...md.matchAll(/\bUS-(\d+)\b/g)].map((m) => Number(m[1])));
-/** The names of the checks that failed, or none. Pure, so the test can drive it without a filesystem. */
 export function integrityProblems(md: string, baselineMd: string | null, allowRemoval: boolean): string[] {
   const defined = definedIds(md);
   const problems: string[] = [];
@@ -105,13 +80,12 @@ export function integrityProblems(md: string, baselineMd: string | null, allowRe
   return problems;
 }
 
-/** The source as `ref` holds it, reassembled when split; null when that commit has no such file (a first build). Throws on a bad ref. */
 function sourceAt(ref: string, src: string): string | null {
   execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: dirname(src), stdio: 'ignore' });
   try {
     return readStories(src, { ref });
   } catch (e) {
-    // Only "that commit has no such path" means a first build; any other failure must not pass the gate.
+    // Only a missing path at that commit means a first build. All other errors must fail the check.
     if (/does not exist in|exists on disk, but not in/.test(String((e as { stderr?: unknown }).stderr ?? ''))) return null;
     throw e;
   }
@@ -133,7 +107,8 @@ function main(): void {
     try {
       baseline = sourceAt(against, SRC);
     } catch (e) {
-      const why = String(e instanceof Error ? e.message : e).trim(); // the message only, never the stack
+      // Log only the message, never the stack.
+      const why = String(e instanceof Error ? e.message : e).trim();
       console.error(`user-stories.md: cannot read git ref ${against || '(empty)'}: ${why}; nothing checked.`);
       process.exit(1);
     }
@@ -213,8 +188,6 @@ ${body}
   console.log(`Wrote ${OUT} (${(html.length / 1024).toFixed(1)} KB)`);
 }
 
-// Importable for its checks (the test), runnable as the build (everything else).
-// Node realpaths the entry module, so a symlinked invocation must be realpathed
-// too — a guard that silently does nothing is the failure class this file exists to kill.
+// Node realpaths import.meta.url, so realpath argv[1] too for symlinked invocations.
 const entry = process.argv[1] && existsSync(process.argv[1]) ? realpathSync(process.argv[1]) : '';
 if (entry === realpathSync(fileURLToPath(import.meta.url))) main();

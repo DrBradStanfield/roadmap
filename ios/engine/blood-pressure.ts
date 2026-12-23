@@ -1,5 +1,3 @@
-// Write blood pressure as one reading on the phone (US-25 AC17).
-// Save both halves on the same day or leave the record unchanged.
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { appendMeasurement, correctValue, findActiveInSlot, resolveRecordedAt } from '../../packages/health-core/src/record-edits';
 import { appendPressurePair } from '../../packages/health-core/src/record-edits-pressure';
@@ -14,13 +12,7 @@ type Outcome =
   | { ok: true; file: RoadmapFile }
   | { ok: false; reason: RefusalReason; message: string; existingId?: string };
 
-/**
- * Both halves, or neither. A new reading is health-core's pair write
- * (`appendPressurePair`); on a day already holding a half, each half is its
- * own write (`appendMeasurement`, or `correctValue` when replacing), applied
- * to the record in turn; the first refusal returns, and the record given is
- * never changed, so a refused half leaves nothing behind.
- */
+// Save both halves on the same day or leave the record unchanged.
 export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string): Outcome {
   const values = [edit.systolic, edit.diastolic];
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) {
@@ -28,29 +20,24 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   }
   const day = resolveRecordedAt(edit.day, { now });
   const held = HALVES.map((metric) => (typeof day === 'string' ? findActiveInSlot(file, 'measurement', metric, day) : undefined));
-  // The web's order (ValuePage.tsx): each changed half's range in its cell words, the top first, then the
-  // pair's order (US-25 AC44). A half the edit leaves as it is is not judged again, as before.
   const range = HALVES.map((metric, index) => (unchanged(held[index], values[index]) ? null : typedRangeError(metric, values[index], 'si'))).find(Boolean);
   if (range) return { ok: false, reason: 'out-of-range', message: range };
   if (pressureInverted(edit.systolic, edit.diastolic)) return { ok: false, reason: 'out-of-range', message: PRESSURE_ORDER };
   if (typeof day !== 'string') return day;
-  // Ask before touching a day that holds either half, so a free half is never written alone.
   const taken = held.find((row) => row !== undefined);
   if (taken && !edit.replace) {
     return { ok: false, reason: 'slot-occupied', message: `Blood pressure already has a value on ${day}.`, existingId: taken.id };
   }
-  // A replace names the rows it saw; if another device has moved them since, the
-  // user is overwriting a value they never saw (Codex R1, adversary R3).
+  // A replacement must name the rows it saw or it could overwrite an unseen value.
   if (edit.replace && !sameIds(edit.seenIds, held.flatMap((row) => (row ? [row.id] : [])))) {
     return { ok: false, reason: 'record-changed', message: CHANGED };
   }
-  // A day holding neither half takes both at once: a half alone is refused (US-02 AC16).
   if (!taken) {
     const pair = appendPressurePair(file, { systolic: edit.systolic, diastolic: edit.diastolic, unit: UNIT, recordedAt: day, now });
     return pair.ok ? { ok: true, file: pair.file } : { ok: false, reason: pair.reason, message: pair.message };
   }
   let next = file;
-  // A lower bottom number goes first, so neither half, written alone, inverts the pair (US-02 AC8).
+  // Write a decrease in diastolic pressure first to avoid inverting the pair between writes.
   const order = held[1] && edit.diastolic < held[1].value ? [1, 0] : [0, 1];
   for (const index of order) {
     const metricType = HALVES[index];
@@ -67,7 +54,6 @@ export function applyPressure(file: RoadmapFile, edit: PressureEdit, now: string
   return { ok: true, file: next };
 }
 
-/** A half the day already holds at this value: the edit leaves it as it is. */
 const unchanged = (old: { value: number } | undefined, value: number) => !!old && Math.abs(old.value - value) < 1e-9;
 
 function sameIds(seen: unknown, held: string[]): boolean {

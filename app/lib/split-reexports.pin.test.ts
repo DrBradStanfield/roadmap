@@ -1,11 +1,11 @@
 // S-14 (untangle ledger): the post-split re-export blocks are gone, so each
 // name has one import path, its defining module. A re-export coming back fails
 // here. supabase.server.ts keeps only the dashboard and A/B names.
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const read = (file: string) => readFileSync(join(__dirname, file), 'utf8');
+const read = (file: string) => readCode(join(__dirname, file));
 
 /** Every `export { ... } from '<module>'` in the file, as module -> names (type-only marks dropped). */
 function reExports(file: string): Record<string, string[]> {

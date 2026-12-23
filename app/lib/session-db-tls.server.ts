@@ -1,8 +1,5 @@
-// US-09 AC31 (GHSA-m5fr-866c-fc8x): the Shopify session store holds each shop's
-// offline Admin API token, so it must reach Postgres over TLS. The store library
-// builds its pg pool from the URL's parts and drops the query string, so
-// `?sslmode=` in SESSION_DATABASE_URL does nothing; only PGSSLMODE turns TLS on.
-// Production refuses to start without it rather than connect in plaintext.
+// Shopify's session store holds each shop's offline Admin API token, so Postgres must use TLS.
+// The store drops the URL query string. Only PGSSLMODE turns TLS on.
 const TLS_MODES = ['require', 'verify-ca', 'verify-full', 'no-verify'];
 
 export function assertSessionDbTls(env: Record<string, string | undefined> = process.env): void {

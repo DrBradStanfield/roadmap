@@ -39,6 +39,7 @@ import { createEmptyFile, type RoadmapFile } from '../../packages/health-core/sr
 import { resetMcpMemory } from '../lib/mcp-grants.server';
 import { resetClaimsState } from '../lib/single-use-claims.test-helpers';
 import { MAX_LAB_ROWS_PER_CALL } from '../../packages/health-core/src/mcp-tool-contract';
+import { MAX_NAME_LENGTH } from '../../packages/health-core/src/lab-extraction';
 import { REPO_PUBLIC } from '../../packages/health-core/src/plan';
 import { type AdapterFactory, mcpEndpoint } from '../lib/mcp.server';
 import { action, loader } from './mcp.$';
@@ -738,6 +739,86 @@ describe('US-36 AC9 — a confirm works once across restarts', () => {
     expect(refused.text).toBe(CLAIM_UNCHECKED);
     expect(storedRecord().labValues).toHaveLength(1);
     expect(cloud.files.get(ROADMAP_FILE_NAME)!.version).toBe(1);
+  });
+});
+
+describe('US-32 AC9d: a server that files binds the title its proposal shows, cut as filed', () => {
+  const ROOM = MAX_NAME_LENGTH - '[connector] '.length;
+  const DETAIL = 'Steps: call correct_value twice.';
+  const titleOf = (lead: string, n: number) => `${lead} the plan page drops a row on save`.repeat(8).slice(0, n);
+  afterEach(() => {
+    delete process.env.GITHUB_ISSUES_TOKEN;
+  });
+  /** A GitHub that files, keeping each issue's title. */
+  function stubGithub(): string[] {
+    process.env.GITHUB_ISSUES_TOKEN = 'test-token-good';
+    const titles: string[] = [];
+    const passThrough = fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (!String(url).startsWith('https://api.github.com/')) return passThrough(url, init);
+      titles.push((JSON.parse(String(init!.body)) as { title: string }).title);
+      return Response.json({ html_url: 'https://github.com/DrBradStanfield/roadmap/issues/8', number: 8 }, { status: 201 });
+    }));
+    return titles;
+  }
+  /** Proposes `title` at `t` s, then confirms 11 s later with the title `resend` picks from the one shown. */
+  async function proposeThenConfirm(access: string, title: string, resend: (shown: string) => unknown, t = 0) {
+    const proposed = await callToolAt(access, 'report_feedback', { kind: 'bug', title, detail: DETAIL }, at(t));
+    expect(proposed.isError).toBe(false);
+    const shown = OUTPUTS.report_feedback.parse(proposed.structured);
+    const confirmed = await callToolAt(access, 'report_feedback', { kind: 'bug', title: resend(shown.title), detail: DETAIL, confirm: shown.confirm, approval: APPROVED }, at(t + 11));
+    return { shown: shown.title, confirmed };
+  }
+  const rows: Array<[string, string, string]> = [
+    ...[ROOM + 1, ROOM + 6, MAX_NAME_LENGTH].map((n): [string, string, string] => [`a ${n}-unit title`, titleOf(`r${n}`, n), titleOf(`r${n}`, n).slice(0, ROOM)]),
+    ['an emoji astride the cut', `${'b'.repeat(ROOM - 1)}\u{1F600} mo`, 'b'.repeat(ROOM - 1)],
+  ];
+  for (const [name, title, shown] of rows) {
+    it(`${name}: a confirm re-sending the shown title, the whole title or a changed tail files the shown title`, async () => {
+      seedEmpty();
+      const access = await connect();
+      const filed = stubGithub();
+      const short = await proposeThenConfirm(access, title, (text) => text);
+      expect(short.shown).toBe(shown);
+      expect(short.confirmed.isError).toBe(false);
+      expect(OUTPUTS.report_feedback.parse(short.confirmed.structured)).toMatchObject({ filed: true, number: 8, title: shown });
+      const whole = await proposeThenConfirm(access, `w${title.slice(1)}`, () => `w${title.slice(1)}`, 20);
+      const tail = await proposeThenConfirm(access, `t${title.slice(1)}`, () => `t${title.slice(1, ROOM + 1)}XX`, 40);
+      expect([whole.confirmed.isError, tail.confirmed.isError]).toEqual([false, false]);
+      expect(filed).toEqual([`[connector] ${shown}`, `[connector] w${shown.slice(1)}`, `[connector] t${shown.slice(1)}`]);
+    });
+  }
+
+  it('another title, one changed within the shown title, or one that is not text is refused; a title past the schema gets no receipt', async () => {
+    seedEmpty();
+    const access = await connect();
+    const filed = stubGithub();
+    const title = titleOf('other', ROOM + 6);
+    const swap = (text: string, i: number) => `${text.slice(0, i)}${text[i] === 'Z' ? 'Y' : 'Z'}${text.slice(i + 1)}`;
+    for (const [i, resend] of [(shown: string) => swap(shown, 50), (shown: string) => swap(shown, ROOM - 1), () => swap(title, 0), () => 'Tool refused a valid day', () => 42].entries()) {
+      const { confirmed } = await proposeThenConfirm(access, title, resend, i * 20);
+      expect(confirmed.isError).toBe(true);
+      expect(confirmed.text).toContain(NOT_OURS);
+    }
+    const long = await callToolAt(access, 'report_feedback', { kind: 'bug', title: titleOf('long', 200), detail: DETAIL }, at(200));
+    expect(long.isError).toBe(true);
+    expect(filed).toEqual([]);
+  });
+
+  // With no token the confirm answers with a link that carries the whole title it was sent, so the receipt binds the whole title.
+  it.runIf(REPO_PUBLIC)('a server with no token binds the whole title: the cut title or a changed tail is refused, the whole title links', async () => {
+    seedEmpty();
+    const access = await connect();
+    const title = titleOf('link', ROOM + 6);
+    for (const [i, resend] of [() => title.slice(0, ROOM), () => `${title.slice(0, ROOM)}XXXXXX`].entries()) {
+      const { shown, confirmed } = await proposeThenConfirm(access, title, resend, i * 20);
+      expect(shown).toBe(title);
+      expect(confirmed.text).toContain(NOT_OURS);
+    }
+    const { confirmed } = await proposeThenConfirm(access, title, (shown) => shown, 40);
+    const link = OUTPUTS.report_feedback.parse(confirmed.structured);
+    expect(link).toMatchObject({ filed: false, title });
+    expect(new URL(link.url).searchParams.get('title')).toBe(title);
   });
 });
 

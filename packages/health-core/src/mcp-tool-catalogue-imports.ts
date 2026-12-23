@@ -1,4 +1,3 @@
-/** The two import tools in `MCP_TOOLS`, in list order: `import_documents`, `file_results`. */
 import { VALID_METRICS } from './lab-extraction';
 import { COMPARATORS } from './lab-limits';
 import { DROPBOX_APP_FOLDER, IMPORT_ACCEPTED_TYPES, IMPORT_FILE_REASONS } from './import-hints';
@@ -7,7 +6,6 @@ import { IMPORT_FILE_STATUSES, IMPORT_ROUTES, SLOT_STATES } from './mcp-tool-out
 import { fileResultsTool, importDocumentsTool } from './mcp-import';
 import { DAY_SCHEMA, inputSchemaOf, invocation, type McpToolDefinition } from './mcp-tool-definition';
 
-/** Both import tools answer in one shape (US-36 AC5): `importDocumentsOutput`, published once. */
 const IMPORT_OUTPUT_SCHEMA: McpToolDefinition['outputSchema'] = {
   type: 'object',
   properties: {
@@ -112,9 +110,6 @@ export const IMPORT_TOOLS: readonly McpToolDefinition[] = [
     name: 'import_documents',
     cost: 'add',
     imports: importDocumentsTool,
-    // A file dropped into ChatGPT is read by the assistant itself and sent
-    // through file_results (US-36 AC7). The old `file` argument, and the server
-    // download behind it, were deleted 2026-09-10 (AC12).
     _meta: invocation('Importing your documents…', 'Import step done'),
     title: 'Import lab files from the Dropbox folder',
     description:
@@ -139,9 +134,7 @@ export const IMPORT_TOOLS: readonly McpToolDefinition[] = [
       'A file with no values (a clinic letter) is listed under `documents`; empty `accept` and `replace` file the documents alone.',
     inputSchema: inputSchemaOf('import_documents', importDocumentsInput),
     outputSchema: IMPORT_OUTPUT_SCHEMA,
-    // Not read-only (the commit writes), destructive (a replace flips a row for
-    // good), not idempotent (a second commit of a spent receipt is refused),
-    // open-world: the file goes to the extraction model.
+    // A replacement is permanent. The file goes to the extraction model.
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   },
   {
@@ -170,10 +163,8 @@ export const IMPORT_TOOLS: readonly McpToolDefinition[] = [
       'A letter with no values is filed from document by an empty commit.',
     inputSchema: inputSchemaOf('file_results', fileResultsInput),
     outputSchema: IMPORT_OUTPUT_SCHEMA,
-    // Not read-only (the commit writes), destructive (a replace flips a row for
-    // good), not idempotent (a spent receipt is refused), CLOSED-world: nothing
-    // leaves the record — no file host, no model. The client's approval
-    // prompt reads these (AC7), so they are load-bearing, not only honest.
+    // The client's approval prompt reads these flags. A replacement is permanent.
+    // This route sends nothing to a file host or extraction model.
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
 ];

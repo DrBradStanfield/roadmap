@@ -18,6 +18,7 @@
  * are covered only as built into the storefront bundles (the last
  * describe below).
  */
+import { readCode } from './source-code.mjs';
 import { assetsDir, missingBundles, storefrontJs } from './storefront-bundles';
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -61,7 +62,7 @@ function shippedFiles(): string[] {
 function hits(): Array<{ file: string; line: number; api: string; safari: string }> {
   const out: Array<{ file: string; line: number; api: string; safari: string }> = [];
   for (const file of shippedFiles()) {
-    readFileSync(join(ROOT, file), 'utf8').split('\n').forEach((text, i) => {
+    readCode(join(ROOT, file)).split('\n').forEach((text, i) => {
       if (isComment(text)) return;
       for (const { api, safari, pattern } of ABOVE_FLOOR) if (pattern.test(text)) out.push({ file, line: i + 1, api, safari });
     });
@@ -83,8 +84,8 @@ describe('US-09 AC41a: no browser API newer than Safari 16.4 (AC41) outside its 
   });
 
   it('each allowed site still holds its feature-detect', () => {
-    expect(readFileSync(join(ROOT, 'packages/health-core/src/adapter.ts'), 'utf8')).toMatch(/typeof AbortSignal\.any === 'function'\s*\n?\s*\? AbortSignal\.any\(/);
-    expect(readFileSync(join(ROOT, 'widget-src/src/lib/promise-with-resolvers.ts'), 'utf8')).toMatch(/if \(typeof P\.withResolvers === 'function'\) return;/);
+    expect(readCode(join(ROOT, 'packages/health-core/src/adapter.ts'))).toMatch(/typeof AbortSignal\.any === 'function'\s*\n?\s*\? AbortSignal\.any\(/);
+    expect(readCode(join(ROOT, 'widget-src/src/lib/promise-with-resolvers.ts'))).toMatch(/if \(typeof P\.withResolvers === 'function'\) return;/);
   });
 });
 

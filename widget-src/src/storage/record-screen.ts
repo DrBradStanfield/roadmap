@@ -6,9 +6,10 @@ import { assembleRecordScreen, prepareRecordScreen } from '@roadmap/health-core/
 import type { RecordSession } from '@roadmap/health-core/record-session';
 import { readableView } from '@roadmap/health-core/readable-rows';
 import { stableStringify, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
-import { usProductSections } from '@roadmap/health-core/us-products';
+import { productSupplementMenu } from '@roadmap/health-core/us-products';
+import { supplementMenu, type SupplementMenu } from '@roadmap/health-core/supplement-list';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
-import { getMarketCountry } from '../lib/market-country';
+import { getMarketCountry, getPageSurface } from '../lib/market-country';
 import { subjectKey } from '../lib/my-data-rows';
 
 function freeze(value: unknown) {
@@ -23,36 +24,37 @@ function readerForSlot(file: RoadmapFile, slot: string, choices: UnitChoices) {
     documentShelf: record => documentShelf(record, d => ({ id: d.id, title: d.title, date: d.documentDate, type: d.documentType })),
   });
 
-  function draw(draft: RecordDraft | undefined, us: boolean) {
-    const answer = assembleRecordScreen(prepared, draft && prepared.project(projectRecordDraft, draft), {
+  function draw(draft: RecordDraft | undefined, market: string | null, posture: 'doctor' | 'brand') {
+    // Supplement ticks must follow rows still being saved, not only the saved record.
+    let menu: SupplementMenu | undefined;
+    const screen = assembleRecordScreen(prepared, draft && prepared.project(projectRecordDraft, draft), {
       idOf: subjectKey,
-      products: SHOPIFY_SURFACE ? (sections, measures) => usProductSections(sections, measures, us, 'web') : null,
+      supplementMenu: (suggestions, results, drinkWarning) => (menu = (SHOPIFY_SURFACE && productSupplementMenu(suggestions, { results, drinkWarning, market, posture, medium: 'web' })) || supplementMenu(suggestions)),
     });
+    const answer: typeof screen & { supplementMenu?: SupplementMenu } = menu ? { ...screen, supplementMenu: menu } : screen;
     if (import.meta.env.DEV) freeze(answer);
     return answer;
   }
 
   let last: { key: string; answer: ReturnType<typeof draw> } | undefined;
   return ({ inputs, medications, screenings }: RecordDraft = {}) => {
-    const us = SHOPIFY_SURFACE && getMarketCountry() === 'US';
+    const market = SHOPIFY_SURFACE ? getMarketCountry() : null;
+    const posture = getPageSurface();
     const confirmed = confirmedInputs(inputs ?? {});
-    // Own keys distinguish a clear (undefined) from omission without reserving a value.
+    // Own keys distinguish a clear (undefined) from omission.
     const fields = Object.keys(confirmed).sort();
-    const key = stableStringify([us, fields, confirmed, medications, screenings]);
+    const key = stableStringify([market, posture, fields, confirmed, medications, screenings]);
     if (key !== last?.key) {
       const draft = fields.length || medications || screenings ? { inputs: confirmed, medications, screenings } : undefined;
-      last = { key, answer: draw(draft, us) };
+      last = { key, answer: draw(draft, market, posture) };
     }
     return last.answer;
   };
 }
 
 function instantInQuarterHour(now: Date) {
-  // Every date rule turns on a whole UTC hour or a local midnight, and every time-zone
-  // offset is a multiple of 15 minutes, so all instants strictly inside one UTC quarter
-  // hour sit on the same side of every rule. One millisecond past the slot's start stands
-  // for them all (the start itself would sit on a boundary), so call order cannot change
-  // the answer and it equals what the real instant gives.
+  // Date rules turn on a whole UTC hour or local midnight, both on quarter-hour boundaries.
+  // One millisecond past the slot's start avoids the boundary.
   const slotMs = 15 * 60_000;
   return new Date(Math.floor(now.getTime() / slotMs) * slotMs + 1).toISOString();
 }
@@ -64,7 +66,7 @@ export function screenReader(session: () => RecordSession) {
     const slot = instantInQuarterHour(now);
     const key = stableStringify([record.recordRevision, record.eraseIdentity, slot, choices]);
     if (cache?.session !== record || cache.key !== key) {
-      // Core reads Lp(a) from the profile. Project the web's legacy choice for display only.
+      // Core reads Lp(a) from the profile. The web's choice is for display only.
       const { lpaUnit, ...systems } = choices;
       const { file } = readableView(record.file);
       const shown = lpaUnit ? { ...file, profile: { ...file.profile, lpaUnit } } : file;

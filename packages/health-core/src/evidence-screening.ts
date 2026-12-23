@@ -1,14 +1,7 @@
-/**
- * Evidence for the screening suggestions (cancer screening and DEXA).
- *
- * Split out of evidence.ts, which spreads SCREENING_EVIDENCE into
- * SUGGESTION_EVIDENCE at the same position, so key order is unchanged.
- * Part of the clinical three-file sync with health_roadmap_algorithm.md
- * and roadmap_text.html.
- */
+/** Keep in sync with health_roadmap_algorithm.md and roadmap_text.html. */
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
 import { ENDOMETRIAL_BLEEDING_EVIDENCE, REFS_SCREENING_ACS } from './screening-bleeding';
-// What the ACS now says about PSA screening (guideline revised 2026-11-12).
+// ACS prostate screening guideline (November 2026).
 const REF_ACS_PROSTATE: SuggestionReference = { label: 'American Cancer Society – Recommendations for Prostate Cancer Early Detection', url: 'https://www.cancer.org/cancer/types/prostate-cancer/detection-diagnosis-staging/acs-recommendations.html' };
 
 export const SCREENING_EVIDENCE: Record<string, SuggestionEvidence> = {
@@ -50,8 +43,8 @@ export const SCREENING_EVIDENCE: Record<string, SuggestionEvidence> = {
     references: [
       ...REFS_SCREENING_ACS,
       { label: 'Goodman 2019 – Finasteride & prostate cancer mortality (NEJM)', url: 'https://doi.org/10.1056/NEJMc1809961' },
-      // What the ACS now says: the interval by age and risk. Not the source of the 2.5 intervals,
-      // which are Dr Brad's, after earlier ACS guidance (Brad 2026-11-14).
+      // ACS 2026 sets intervals by age and risk. The 2.5 ng/mL intervals are Dr Brad's,
+      // based on earlier ACS guidance.
       REF_ACS_PROSTATE,
     ],
   },
@@ -61,9 +54,10 @@ export const SCREENING_EVIDENCE: Record<string, SuggestionEvidence> = {
     guidelines: [],
     references: [
       ...REFS_SCREENING_ACS,
-      // The 4.0 level and its causes (Brad 2026-11-12, PR 1358 R2).
+      // ACS describes 4.0 ng/mL as a common threshold for further tests and lists causes of raised PSA.
       { label: 'American Cancer Society – Screening Tests for Prostate Cancer', url: 'https://www.cancer.org/cancer/types/prostate-cancer/detection-diagnosis-staging/tests.html' },
-      // Repeating a high PSA to confirm it, 2 weeks to 3 months later (Brad 2026-11-14).
+      // ACS advises confirmation preferably 2 weeks to 3 months later.
+      // Repeating every 3 months while PSA stays at or above 4.0 ng/mL is Dr Brad's suggestion.
       REF_ACS_PROSTATE,
     ],
   },

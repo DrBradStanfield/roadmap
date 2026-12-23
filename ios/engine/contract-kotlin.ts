@@ -16,9 +16,11 @@ export function kotlinFiles(): Record<string, string> {
     [`${FOLDER}/EngineDocuments.kt`]: engineContractKotlin('documents'),
     [`${FOLDER}/EngineAnswers.kt`]: engineContractKotlin('answers'),
     [`${FOLDER}/EngineMoveTest.kt`]: engineContractKotlin('moveTest'),
+    [`${FOLDER}/EngineAppleHealthDays.kt`]: engineContractKotlin('appleHealthDays'),
     [`${FOLDER}/EngineLibraryReading.kt`]: engineContractKotlin('libraryReading'),
     [`${FOLDER}/EngineOptionalAnswers.kt`]: engineContractKotlin('optional'),
     [`${FOLDER}/EngineSupplements.kt`]: engineContractKotlin('supplements'),
+    [`${FOLDER}/EngineInbox.kt`]: engineContractKotlin('inbox'),
     [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin(),
   };
 }

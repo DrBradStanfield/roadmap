@@ -1,15 +1,9 @@
-/**
- * ChatKeyGate — shown in place of the chat messages + input when the chat
- * gate (chat-api getChatGate) reports a missing API key. Only ever renders on
- * the standalone build: the Shopify widget's gate is null, so this component
- * is dead code there (tree-shaken with the byok module it accompanies).
- */
 import { useState, useCallback, type Ref } from 'react';
 import type { ChatGate } from '../lib/chat-api';
 
 interface ChatKeyGateProps {
   gate: ChatGate;
-  /** Called after a key is saved so the parent re-renders past the gate. */
+  // The parent must re-render past the gate after a key is saved.
   onConnected: () => void;
   inputRef?: Ref<HTMLInputElement>;
 }

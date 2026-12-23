@@ -1,14 +1,9 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC25: a lab test's page. Its history comes through the history door with series "lab", and
-/// a value is added (`labAdd`) and corrected (`correct`) by the engine's writes, the web's own. The
-/// engine runs in JavaScriptCore here, as on the phone; the rules are tested in Node in
-/// ios/engine/lab-page.test.ts. Synthetic values.
 final class LabPageTests: XCTestCase {
     private let now = try! Date("2026-10-21T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
 
-    /// A new record with lab rows added to its JSON.
     private func record(_ engine: HealthEngine, labs: [[String: Any]]) throws -> String {
         let fresh = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
         var file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(fresh.utf8)) as? [String: Any])
@@ -35,8 +30,6 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(ChartPoint.points(history).map(\.limit), [true, false])
     }
 
-    /// US-25 AC62; US-25 AC74: only the engine's numbers are plotted. A row without them (an engine older
-    /// than the app's own) plots nothing, never its printed text read as a number.
     func testChartNumbersAreTheEnginesOnly_US25_AC62_AC74() throws {
         func points(_ metric: String, _ fields: String) throws -> [ChartPoint] {
             let json = """
@@ -59,8 +52,6 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(unstored.map(\.value), [128.4], "a half without its stored value plots nothing")
     }
 
-    /// VoiceOver's audio graph speaks each point as its row prints it, with the unit, while the point sits at the
-    /// unrounded number: a weight shown in lb and an LDL shown in mg/dL (US-25 AC62).
     func testTheAudioGraphSpeaksTheRowsText_US25_AC62() throws {
         func spoken(_ metric: String, _ unit: String, _ fields: String) throws -> (value: Double, text: String?, label: String?) {
             let json = """
@@ -84,8 +75,6 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(try spoken("ldl", "mmol/L", #""value":"< 0.5","bound":0.5"#).label, "< 0.5", "a limit reads as printed")
     }
 
-    /// #922 (US-12 AC20a): a blood pressure half printed as a limit is drawn hollow, off its line, as
-    /// the web draws it; the other half and the exact pair stay solid points on theirs.
     func testABloodPressureHalfPrintedAsALimitIsDrawnHollow_US12_AC20a() throws {
         let engine = try HealthEngine()
         let fresh = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
@@ -148,8 +137,6 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(correction["kind"] as? String, "correct", "the engine's own correction")
     }
 
-    /// Review R1: a lab test named like a core metric is its own row, page and history, never the
-    /// core metric's: by origin (`series`), never by name.
     func testALabTestNamedWeightIsNotTheCoreWeight_US25_AC25() throws {
         let engine = try HealthEngine()
         let now = self.now
@@ -170,14 +157,12 @@ final class LabPageTests: XCTestCase {
         let coreHistory = try engine.blocking { [now] in try $0.history(recordJSON: saved, metric: "weight", now: now, deviceId: "test", series: coreRow.series) }
         XCTAssertEqual(labHistory.rows.map(\.id), ["w1"])
         XCTAssertNotEqual(coreHistory.rows.map(\.id), ["w1"])
-        // Each page's "+" writes its own table.
         let added = try engine.blocking { [now] in try $0.apply(.labAdd(series: labRow.metric, value: 71, day: "2026-10-01", unit: labRow.unit), to: saved, now: now, deviceId: "test") }
         let after = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try XCTUnwrap(added.record).utf8)) as? [String: Any])
         XCTAssertEqual((after["labValues"] as? [Any])?.count, 2)
         XCTAssertEqual((after["measurements"] as? [Any])?.count, 1)
     }
 
-    /// Review R2: a correction is labelled, hinted and saved in the tapped row's own unit.
     func testACorrectionUsesTheTappedRowsOwnUnit_US25_AC25() throws {
         let engine = try HealthEngine()
         let now = self.now
@@ -192,7 +177,6 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(after.rows.first { $0.value == "13" }?.unit, "µmol/L", "saved in µmol/L")
     }
 
-    /// Review R5: exact lab values chart at their own numbers, not their rounded text.
     func testSmallLabValuesPlotApart_US25_AC25() throws {
         let engine = try HealthEngine()
         let now = self.now
@@ -201,11 +185,6 @@ final class LabPageTests: XCTestCase {
         XCTAssertEqual(ChartPoint.points(history).map(\.value).sorted(), [0.001, 0.004])
     }
 
-    /// Review N1: a lab test filed as "lpa" is read in its own unit, never the record's Lp(a)
-    /// unit (nmol/L): its correction shows and saves its unit, its add is refused, and its page
-    /// has no Lp(a) picker. A lab test filed as "HDL" shows no core HDL guide. Each is printed in a unit
-    /// that does not convert, so US-66 AC5 keeps it a lab test rather than folding it into the
-    /// core value.
     func testALabTestNamedLikeACoreMetricUsesNoneOfItsUnitsGuideOrRange_US25_AC25() throws {
         let engine = try HealthEngine()
         let now = self.now
@@ -220,14 +199,12 @@ final class LabPageTests: XCTestCase {
         let labLpa = try XCTUnwrap(decoded.labTests?.first { $0.metric == "lpa" })
         let coreLpa = try XCTUnwrap(decoded.bloodTests.first { $0.metric == "lpa" })
         XCTAssertEqual(labLpa.unit, "mg")
-        // No Lp(a) unit, so no picker and no Lp(a) reading of the number.
         XCTAssertNil(RecordStore.lpaUnit(for: labLpa, recordUnit: decoded.lpaUnit))
         XCTAssertEqual(RecordStore.lpaUnit(for: coreLpa, recordUnit: decoded.lpaUnit), "nmol/L")
-        // US-66 AC5: a new value goes on the core Lp(a) row, so the lab row's add is refused.
+        // A new value goes on the core Lp(a) row, so the lab row's add is refused.
         XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.labAdd(series: labLpa.metric, value: 42, day: "2026-10-01", unit: labLpa.unit), to: saved, now: now, deviceId: "test") }) {
             guard case HealthEngine.EngineError.refused = $0 else { return XCTFail("\($0)") }
         }
-        // The correction shows mg whatever Lp(a)'s unit, and saves in it.
         let history = try engine.blocking { [now] in try $0.history(recordJSON: saved, metric: "lpa", now: now, deviceId: "test", series: "lab") }
         let older = try XCTUnwrap(history.rows.first { $0.id == "a1" })
         XCTAssertEqual(older.unit, "mg")

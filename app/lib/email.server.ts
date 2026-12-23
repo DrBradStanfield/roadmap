@@ -4,26 +4,16 @@ import * as Sentry from '@sentry/react-router';
 import { recordServerEvent } from './product-events.server';
 import { scrubText } from '../../packages/health-core/src/sentry-scrub';
 
-// ---------------------------------------------------------------------------
-// Resend client
-// ---------------------------------------------------------------------------
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-// Our own origin, for links that must hit our routes (the US-22 click redirect)
-// rather than the storefront. Same source as the reminder cron's unsubscribe URL.
+// Links to our routes must use the app origin.
 export const APP_BASE_URL = process.env.SHOPIFY_APP_URL || 'https://health-tool-app.fly.dev';
-/** Both emails' button: counts the click, then lands on the tool (US-22 AC5,
- *  US-23 AC10). The reminder adds `?src=reminder` to be counted apart. */
 const ROADMAP_OPEN_URL = `${APP_BASE_URL}/roadmap/open`;
 
 const resend = RESEND_API_KEY ? new Resend(RESEND_API_KEY) : null;
 
-// ---------------------------------------------------------------------------
-// Shared helpers
-// ---------------------------------------------------------------------------
 
-/** Escape user-provided strings before interpolating into HTML email templates. */
 export function escapeHtml(str: string): string {
   return str
     .replace(/&/g, '&amp;')
@@ -33,35 +23,17 @@ export function escapeHtml(str: string): string {
     .replace(/'/g, '&#039;');
 }
 
-/**
- * What a Resend failure is safe to say out loud.
- *
- * Every one of these errors ends up at `console.error` and, on Fly, in stdout
- * logs. The recipient address is the whole reason not to interpolate it: a
- * subscriber list is exactly what a log leak hands over. So the message names
- * no address of ours, and Resend's own text — which quotes the address back
- * ("Invalid `to` field: brad@…") — goes through the same free-text scrub the
- * Sentry hooks use before it is repeated.
- */
+// Resend can quote the recipient address in errors. Scrub it before it reaches logs.
 function resendErrorText(error: { name?: string; message?: string }): string {
   return `${error.name ?? 'unknown'} — ${scrubText(error.message ?? JSON.stringify(error))}`;
 }
 
-/** An accepted email has an id; a send with no error and no id is a failure
- *  in every sender, not a success (US-17 AC14). */
 function requireResendId(data: { id?: string } | null): string {
   if (!data?.id) throw new Error('Resend returned no error and no id — unexpected SDK response shape');
   return data.id;
 }
 
-/**
- * Send an email via Resend. Throws on configuration miss OR on Resend API errors.
- *
- * The Resend Node SDK returns `{ data, error }` for API failures (suppression,
- * payload too large, rate limit, invalid recipient) — it does NOT throw. Without
- * inspecting `error`, those failures are silent and the caller treats them as
- * success. Surface them so callers / Sentry actually see them.
- */
+// The Resend SDK returns `{ data, error }` for API failures without throwing.
 export async function sendEmail(
   to: string,
   subject: string,
@@ -82,28 +54,19 @@ export async function sendEmail(
   return { id: requireResendId(data) };
 }
 
-// ---------------------------------------------------------------------------
-// Reminder email builder
-// ---------------------------------------------------------------------------
 
 import { formatReminderDate } from '../../packages/health-core/src/reminders';
 
 
-/**
- * Send a reminder email via Resend. Returns true on success. `signal` aborts
- * the request; the SDK reports the abort as an error, so it returns false.
- */
+// The SDK reports an abort as an error.
 export async function sendReminderEmail(
   to: string,
   html: string,
   preferencesUrl: string,
-  subject = 'Health Reminders', // v1 default; v2 passes its own (Brad, 2026-06-10)
+  subject: string,
   signal?: AbortSignal,
 ): Promise<boolean> {
   if (!resend) {
-    // Production silent-fail trap: if RESEND_API_KEY is somehow unset on Fly,
-    // every reminder send returns false and zero reminders go out without a
-    // single Sentry event. Capture a warning so this becomes visible.
     console.warn('sendReminderEmail: Resend client not configured (RESEND_API_KEY missing)');
     Sentry.captureMessage('sendReminderEmail: Resend not configured', {
       level: 'warning',
@@ -135,16 +98,9 @@ export async function sendReminderEmail(
   }
 }
 
-// ---------------------------------------------------------------------------
-// Feedback email
-// ---------------------------------------------------------------------------
 
 const FEEDBACK_EMAIL = process.env.FEEDBACK_EMAIL || 'brad@drstanfield.com';
 
-/**
- * Send a user feedback email via Resend. Fire-and-forget — never throws.
- * Sets Reply-To to the user's email so the recipient can hit reply.
- */
 export async function sendFeedbackEmail(
   userEmail: string,
   message: string,
@@ -178,9 +134,6 @@ export async function sendFeedbackEmail(
   }
 }
 
-// ---------------------------------------------------------------------------
-// HTML helpers
-// ---------------------------------------------------------------------------
 
 function reminderItem(title: string, description: string, color: string): string {
   return `
@@ -191,19 +144,9 @@ function reminderItem(title: string, description: string, color: string): string
   `;
 }
 
-// ---------------------------------------------------------------------------
-// v2 reminder email builder (local-first §10 — label + due date is ALL we know)
-// ---------------------------------------------------------------------------
 
-/**
- * "Add to calendar" as a plain Google Calendar template URL (US-24 — links,
- * not attachments; Brad 2026-08-14). All-day event on the due date (end date
- * exclusive, so one day = dueAt..dueAt+1). The event description is VISIBLE
- * text in the saved event, so it carries the canonical storefront URL — a
- * fly.dev redirect there reads as phishing (Brad, 2026-08-14). Cost accepted:
- * calendar-sourced return visits go uncounted; only the two email buttons
- * (real hrefs) route through /roadmap/open.
- */
+// Google Calendar all-day events have an exclusive end date.
+// The saved description shows the URL. A fly.dev redirect there reads as phishing.
 export function googleCalendarUrl(label: string, dueAt: string): string {
   const day = dueAt.replace(/-/g, '');
   const next = new Date(`${dueAt}T00:00:00Z`);
@@ -218,12 +161,7 @@ export function googleCalendarUrl(label: string, dueAt: string): string {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
-/**
- * The user's full upcoming calendar, rendered into an email (US-23 AC3).
- * Every reminder email carries this because, for a typed-lane user whose
- * localStorage is long gone, the latest email IS their surviving copy of the
- * plan's schedule (constitution: durability). Labels + dates only.
- */
+// The latest email may be the only surviving copy of the schedule. Labels and dates only.
 function scheduleSection(schedule: Array<{ label: string; dueAt: string }>): string {
   if (schedule.length === 0) return '';
   const rows = [...schedule]
@@ -246,11 +184,7 @@ function scheduleSection(schedule: Array<{ label: string; dueAt: string }>): str
       </div>`;
 }
 
-/**
- * US-23 AC5, every lane since 2026-09-10 — the unsubscribe must be prominent
- * in the BODY: no lane proves the inbox owner asked (a delivered-but-mistyped
- * address belongs to a stranger), and one obvious click has to end it.
- */
+// Unsubscribe must be prominent in the body. A mistyped address can belong to a stranger.
 function prominentUnsubscribeBlock(unsubscribeUrl: string): string {
   return `
       <div style="border:1px solid #e5e7eb;border-radius:6px;padding:14px;margin:24px 0 0;text-align:center;">
@@ -261,35 +195,20 @@ function prominentUnsubscribeBlock(unsubscribeUrl: string): string {
       </div>`;
 }
 
-/**
- * What the server holds, in the footer of both emails (US-22 AC12, US-23
- * AC10). True for every lane: the reminder row is the whole footprint, and no
- * lane's plan is on the server. It replaced "Your health data lives only in
- * your own cloud storage", which was false for the typed lane.
- */
 const SERVER_FOOTPRINT = "Dr Brad's server keeps your reminder calendar and this email address. Your plan is not stored there.";
 
-/** US-17 AC15: one line in every reminder email (DRAFT for Brad). The server's
- *  labels carry no result, so it cannot tell a follow-up from a routine item. It
- *  names the tool, never "your plan", as the button does (US-22 AC12, US-23 AC10). */
+// Labels carry no result, so the server cannot tell a follow-up from a routine item.
 const FOLLOWUP_LINE = 'If you have a follow-up to arrange or a result to record, open the Health Roadmap.';
 
-/** The one button both emails carry (US-22 AC12, US-23 AC10). It opens the tool;
- *  it cannot promise the plan, which lives wherever the reader saved it. */
+// The button cannot promise the plan. It lives wherever the reader saved it.
 const OPEN_TOOL_LABEL = 'Open the Health Roadmap';
 
-/**
- * Build HTML for a v2 reminder email. No name (the server doesn't store one),
- * no values, no reasoning — just which items are due. Personalisation comes
- * from the item labels the user's own browser computed ("Colonoscopy").
- * Takes a structural item type so this shared template layer doesn't depend
- * on the reminders domain module.
- */
+// No name, values or reasoning. The server stores no name.
 export function buildReminderV2EmailHtml(
   dueItems: Array<{ label: string; dueAt: string }>,
   unsubscribeUrl: string,
   options: {
-    /** The complete stored schedule (due + upcoming) — US-23 AC3. */
+    // Include both due and upcoming items.
     fullSchedule?: Array<{ label: string; dueAt: string }>;
   } = {},
 ): string {
@@ -352,21 +271,11 @@ export function buildReminderV2EmailHtml(
 </html>`;
 }
 
-// ---------------------------------------------------------------------------
-// US-22 — plan-ready email
-// ---------------------------------------------------------------------------
 
-/**
- * Which storage the reader chose, as each send site knows it (US-22 AC12): the
- * capture button is the guest's lane (api.measurements), and a reminders
- * opt-in needs a connected cloud (api.reminders-v2).
- */
 export type PlanLane = 'guest' | 'cloud';
 
-/** Where the reader's plan lives, one entry per paragraph. The guest copy must
- *  hold for a Safari user coming back to the same browser (a week without a
- *  visit and Safari may have cleared it) and must never imply the button
- *  brings the plan to another device. */
+// Safari may clear a saved plan after a week without a visit.
+// Never imply the button brings a guest plan to another device.
 const WHERE_YOUR_PLAN_LIVES: Record<PlanLane, string[]> = {
   guest: [
     'Your plan is saved in the browser you made it in, and in the PDF if you saved one. On another phone, computer or browser, the tool starts empty. Safari can also clear a saved plan after a week without a visit.',
@@ -377,25 +286,10 @@ const WHERE_YOUR_PLAN_LIVES: Record<PlanLane, string[]> = {
   ],
 };
 
-/**
- * Build the plan-ready email sent on a new reminder enrolment (US-22 AC1):
- * the capture button's typed address, or a cloud user's opt-in.
- *
- * Carries no measurement, lab value, medication, or result. The button opens
- * the tool, and the copy says where this reader's plan lives, because only
- * their own browser or cloud can bring it back (AC12). Since US-23 it MAY
- * carry the reminder calendar (labels + due dates): that is the constitution's
- * permitted server footprint, it is "what reminders to expect" (US-22 AC1's
- * own words), and for a typed-lane user this email may end up being the only
- * durable copy of their schedule.
- *
- * Its two jobs beyond being useful: a bounce proves the address is dead, and a
- * click proves someone with access to that inbox wanted it (US-22 AC3/AC5).
- */
+// No measurement, lab value, medication or result. The calendar carries labels and due dates only.
 export function buildPlanReadyEmailHtml(
   lane: PlanLane,
   options: {
-    /** Present when the capture also enrolled reminders (US-23 AC1). */
     schedule?: Array<{ label: string; dueAt: string }>;
     unsubscribeUrl?: string;
   } = {},
@@ -443,23 +337,15 @@ export function buildPlanReadyEmailHtml(
 </html>`;
 }
 
-/**
- * Send the plan-ready email (US-22 AC1/AC2). Never throws: both callers are
- * enrolment paths, and a failed send must never fail the enrolment.
- *
- * The CTA points at our own /roadmap/open redirect rather than straight at the
- * store, so the click is counted first-party (AC5) without Resend link-rewriting
- * and without putting the recipient's address in an analytics row.
- */
+// A failed send must never fail enrolment. The redirect counts clicks
+// without putting the recipient's address in an analytics row.
 export async function sendPlanReadyEmail(
   email: string,
   lane: PlanLane,
   options: { schedule?: Array<{ label: string; dueAt: string }>; unsubscribeUrl?: string } = {},
 ): Promise<boolean> {
   try {
-    // replyTo is load-bearing, not decoration: the copy invites a reply, and
-    // RESEND_FROM_EMAIL is a sending address that may not accept inbound mail.
-    // Without this, every reply Brad asked for would vanish.
+    // Keep replyTo. The sending address may not accept inbound mail.
     await sendEmail(email, 'Your Health Roadmap is ready', buildPlanReadyEmailHtml(lane, options), FEEDBACK_EMAIL);
     await recordServerEvent('report_email_sent');
     return true;

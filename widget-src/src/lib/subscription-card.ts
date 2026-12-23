@@ -1,12 +1,5 @@
-/**
- * The subscription change card (US-59): what the chat server sends when the
- * model proposed pausing, skipping or cancelling one of a signed-in customer's
- * subscriptions, the confirm call, and the plain words for each outcome.
- * Shopify commerce surface only; the server sends no card anywhere else.
- * The card's token is the gateway's: one use, 10 minutes, bound to this
- * customer and this subscription as it was when shown. It is kept in memory
- * for this tab only, never written to chat history or synced to other tabs.
- */
+// The one-use token lasts 10 minutes, bound to this customer and subscription as shown.
+// Keep it in memory for this tab only. Never write it to chat history or sync it to other tabs.
 import { PROXY_PATH, parseJsonResponse } from './server-api';
 
 export type SubscriptionCardAction = 'pause' | 'skip' | 'cancel';
@@ -27,7 +20,6 @@ export interface SubscriptionResult { status: 'done' | 'accepted' | 'unconfirmed
 const ACTIONS: readonly string[] = ['pause', 'skip', 'cancel'];
 const str = (v: unknown, max = 200): string | null => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null);
 
-/** The card from a chat reply, or null when it is missing or malformed. */
 export function readSubscriptionCard(value: unknown): SubscriptionCard | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
@@ -46,7 +38,6 @@ export function readSubscriptionCard(value: unknown): SubscriptionCard | null {
   };
 }
 
-/** Post the customer's confirm. Never throws: a network failure is an unconfirmed result. */
 export async function confirmSubscriptionChange(card: SubscriptionCard): Promise<SubscriptionResult> {
   try {
     const response = await fetch(`${PROXY_PATH}/api/subscription-action`, {
@@ -65,7 +56,6 @@ export async function confirmSubscriptionChange(card: SubscriptionCard): Promise
   }
 }
 
-// ── Words (US-59; drafted for Brad's review before going live) ──
 export const SUBSCRIPTION_HELP_LINE =
   "You can change it in your account at https://account.microvitamin.com/, or email brad@microvitamin.com and we'll sort it out.";
 
@@ -73,10 +63,8 @@ export function cardTitle(action: SubscriptionCardAction): string {
   return action === 'pause' ? 'Pause this subscription?' : action === 'skip' ? 'Skip the next order?' : 'Cancel this subscription?';
 }
 
-/** The card's fact lines, plain. */
 export function cardLines(card: SubscriptionCard): string[] {
   const lines = [card.every ? `${card.product}, every ${card.every}` : card.product];
-  // A paused subscription has no next order to show, and pausing it is no alternative (live pilot, 18 Oct).
   if (card.paused) lines.push('Paused');
   else if (card.action === 'skip' && card.nextDate && card.newDate) lines.push(`Your next order moves from ${card.nextDate} to ${card.newDate}.`);
   else if (card.nextDate) lines.push(`Next order: ${card.nextDate}`);
@@ -93,7 +81,6 @@ export function resultText(card: SubscriptionCard, r: SubscriptionResult): strin
   }
   if (r.status === 'accepted') return 'The change has been accepted and should show in your account within a few minutes.';
   if (r.status === 'unconfirmed') return `We couldn't confirm the change. Please check your account in a few minutes. ${SUBSCRIPTION_HELP_LINE}`;
-  // Every refusal ends with where to go instead (US-59 AC8).
   if (r.code && EXPIRED.has(r.code)) return `This card is out of date. Ask in the chat again for a fresh one. ${SUBSCRIPTION_HELP_LINE}`;
   if (r.code === 'busy') return `The store is busy. Please try again in a minute. ${SUBSCRIPTION_HELP_LINE}`;
   if (r.code === 'open_order') return `An order for this subscription has already been placed, and this change wouldn't alter it, so it can't be made here. ${SUBSCRIPTION_HELP_LINE}`;

@@ -6,26 +6,21 @@ import type { ApiLabValue } from './api-types';
 import { getEraseIdentity, loadAllHistorySync, loadLabValuesSync, loadLatestMeasurementsSync } from './roadmap-data';
 import { tabMirror, saveToLocalStorage } from './storage';
 
-/** The saved values the chat mirror is made from (US-15 AC10). */
 export interface MirrorSources {
-  /** The saved profile. */
   profile: Partial<HealthInputs>;
-  /** The newest saved row per metric. */
+  /** Newest saved row per metric. */
   latest: ApiMeasurement[];
   medications: ApiMedication[];
   screenings: ApiScreening[];
-  /** The record's lab rows, for the lab eGFR (US-07 AC7). */
   labRows: readonly ApiLabValue[];
-  /** Every measurement on record, for the PSA flag (US-06 AC21 item 6). */
+  /** Every saved measurement is needed to check whether PSA was raised before. */
   history: readonly ApiMeasurement[];
 }
 
-/** Nothing on record: a new visitor, or another device erased it (US-11). */
+// A new visitor or a record erased on another device.
 export const NO_RECORD: MirrorSources = { profile: {}, latest: [], medications: [], screenings: [], labRows: [], history: [] };
 
-/** The whole mirror, from saved values. Its derived fields, the lab eGFR and the
- *  newest usable PSA with its `raisedBefore`, are worked out here and nowhere
- *  else, so no writer leaves one behind its sources (US-34 AC11). */
+// Derive lab eGFR and PSA here so neither falls behind its saved sources.
 export function mirrorOf(saved: MirrorSources, now: Date) {
   return {
     inputs: saved.profile,
@@ -37,15 +32,13 @@ export function mirrorOf(saved: MirrorSources, now: Date) {
   };
 }
 
-/** The one writer of the chat mirror. A source the caller leaves out is taken as
- *  it stands now: the profile and the lists from this tab (the page's saved
- *  ones, which a held change does not reach, US-34 AC9, AC10), the measurements
- *  and lab rows from the store (none before it opens). Every derived field is
- *  worked out again. It never throws: the save that writes it still settles. */
+/** The only mirror writer. Never throws, so the save still settles. */
 export function writeMirror(saved: Partial<MirrorSources>, savedUnder?: string): void {
   try {
     const erase = getEraseIdentity();
     if (!erase || (savedUnder !== undefined && erase !== savedUnder)) return;
+    // Omitted profile and lists use this tab's saved values, excluding held changes.
+    // Omitted measurements and labs come from the store and are empty before it opens.
     const cached = tabMirror(erase);
     const record = saved.latest ? null : loadLatestMeasurementsSync();
     const m = mirrorOf({

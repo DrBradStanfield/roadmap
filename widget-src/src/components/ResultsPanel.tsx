@@ -1,30 +1,24 @@
-import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import type { TopicLayout } from '@roadmap/health-core/plan-sections';
-import type { UsProduct, UsSuggestion } from '@roadmap/health-core/us-products';
-import { trackProductEvent } from '../lib/server-api';
 import { SHOPIFY_SURFACE } from '../lib/build-flags';
 import { GuideLink } from './GuideLink';
 import { FeedbackForm } from './FeedbackForm';
 import type { AlcoholQuestion } from './AlcoholQuestion';
-import { observeVisibility } from '../lib/observe-visibility';
 import { DoctorVisitReport, type ReportReader } from './DoctorVisitReport';
 import { type OpenEvidence } from './PlanCards';
 import { pdfBox, PlanPdf, storagePulse, useEmailCaptureState, usePlanPrint } from './PlanPdf';
 export interface PlanView {
-  layout?: TopicLayout<UsSuggestion>;
+  layout?: TopicLayout;
   planned: boolean;
   alcoholQuestion?: AlcoholQuestion;
-  /** The reasons open on screen (US-62 AC28). Provide it as OpenEvidenceContext. */
+  // Provide the open reasons as OpenEvidenceContext.
   evidence: OpenEvidence;
-  /** US-61 AC8: on the Supplements section, so its products count once it is on screen. */
-  supplementsRef: React.RefObject<HTMLElement>;
-  /** The PDF box: the email box or Save as PDF, above the pills (Brad 2026-11-09, US-62 AC26). */
+  // The email box or Save as PDF.
   pdf: React.ReactNode;
-  /** The foot: the disclaimer, feedback, Supercharge, privacy. */
   foot: React.ReactNode;
-  /** US-09 AC19: the guest has their PDF, so the storage card may pulse. */
+  // The guest has their PDF, so the storage card may pulse.
   attention: boolean;
-  /** The plan as Save as PDF prints it (US-08): drawn, hidden, only while getReportHtml copies it. */
+  // Rendered hidden only while getReportHtml copies it for Save as PDF.
   report: React.ReactNode;
 }
 
@@ -38,7 +32,6 @@ function PrivacyLink() {
   );
 }
 
-/** The plan's disclaimer, on the page's foot and in its PDF. */
 const DISCLAIMER = 'This tool is for educational purposes only and is not a substitute for professional medical advice. '
   + 'Always consult with your healthcare provider before making any health decisions. '
   + "Suggestions are based on published guidelines and Dr Brad's views, and may not apply to your individual situation.";
@@ -47,25 +40,22 @@ interface PlanViewOptions {
   layout?: PlanView['layout'];
   planned: boolean;
   knownMinor: boolean;
-  /** The erase the screen shows (useErase): the PDF window and the open reasons are this record's. */
+  // The erase the screen shows. The PDF window and open reasons belong to this record.
   shownErase: string;
   readReport?: ReportReader;
   hasUnsavedLongitudinal?: boolean;
   onSaveLongitudinal?: () => Promise<unknown>;
   showEmailCapture?: boolean;
   formStage?: number;
-  /** The plan's cards are on screen (the onboarding hides them until the whole form opens). */
-  cardsShown: boolean;
   alcoholQuestion?: AlcoholQuestion;
 }
 
-export function usePlanView({ layout, planned, knownMinor, shownErase, readReport, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, cardsShown, alcoholQuestion }: PlanViewOptions): PlanView {
+export function usePlanView({ layout, planned, knownMinor, shownErase, readReport, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, alcoholQuestion }: PlanViewOptions): PlanView {
   const { print, handlePrint, forget } = usePlanPrint(planned, hasUnsavedLongitudinal, onSaveLongitudinal);
 
   const capture = useEmailCaptureState();
 
-  // US-07 AC6: a known minor is never asked for an email (either box joins the
-  // mailing list). Their PDF is the gate-skipped page's Save as PDF (US-44 AC2).
+  // Never ask a known minor for an email. Either box joins the mailing list.
   const adult = planned && !knownMinor;
   const pdfMode = pdfBox({ planned, adult, emailCapture: !!showEmailCapture && adult, state: capture.state, gateSkipped: capture.gateSkipped, shopify: SHOPIFY_SURFACE });
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set<string>());
@@ -75,10 +65,8 @@ export function usePlanView({ layout, planned, knownMinor, shownErase, readRepor
     return next;
   }), []);
   const evidence = useMemo(() => ({ opened, toggle: toggleEvidence }), [opened, toggleEvidence]);
-  // US-09 AC19: any erase the screen shows forgets them: this tab's, one whose
-  // write failed but still erased, or another device's once re-read. The email
-  // capture starts afresh too (Brad 2026-11-10), and the PDF box below remounts,
-  // so the typed address and its error go with the erased record.
+  // Reset on every erase shown, even after a failed write or a re-read from another device.
+  // Remount the PDF box so the typed address and its error go with the erased record.
   const [erase, setErase] = useState(shownErase);
   if (erase !== shownErase) {
     setErase(shownErase);
@@ -87,22 +75,6 @@ export function usePlanView({ layout, planned, knownMinor, shownErase, readRepor
     capture.reset();
   }
 
-  // US-61 AC8: once the Supplements section is on screen, one count per product
-  // (trackProductEvent keeps one per product per tab session).
-  const supplementsRef = useRef<HTMLElement>(null);
-  const usProducts = useMemo(() => [...new Set(layout?.sections.flatMap((section) => section.cards.flatMap((card) => card.suggestions.flatMap((s) => s.usProduct?.product ?? []))))].join(' '), [layout]);
-  useEffect(() => {
-    const el = supplementsRef.current;
-    if (!cardsShown || !el || !usProducts) return;
-    let counted = false; // without IntersectionObserver the callback runs before observeVisibility returns
-    return observeVisibility(el, (visible) => {
-      if (!visible || counted) return;
-      counted = true;
-      for (const product of usProducts.split(' ') as UsProduct[]) trackProductEvent('us_product_shown', { product });
-    });
-  }, [usProducts, cardsShown]);
-
-  // US-09 AC19: the storage button's pulse.
   const attention = storagePulse({ shopify: SHOPIFY_SURFACE, state: capture.state, gateSkipped: capture.gateSkipped, knownMinor, pdfOpened: print.opened });
 
   const report = planned && print.phase === 'drawing' && (
@@ -116,10 +88,9 @@ export function usePlanView({ layout, planned, knownMinor, shownErase, readRepor
   );
   const foot = <PlanFoot planned={planned}/>;
 
-  return { layout, planned, alcoholQuestion, evidence, supplementsRef, pdf, foot, attention, report };
+  return { layout, planned, alcoholQuestion, evidence, pdf, foot, attention, report };
 }
 
-/** My health's foot (US-62 AC26): the disclaimer, feedback, Supercharge and the privacy link. */
 function PlanFoot({ planned }: { planned: boolean }) {
   return (
     <div className="mh-foot">
@@ -131,7 +102,6 @@ function PlanFoot({ planned }: { planned: boolean }) {
 
       {planned && SHOPIFY_SURFACE && <FeedbackForm />}
 
-      {/* US-38 AC1: the open-source link, at the foot of the plan, before a plan exists too. */}
       <GuideLink />
 
       {planned && <PrivacyLink/>}

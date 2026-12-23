@@ -1,8 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-73 AC16: My health's one named state for what it has up. The grid runs every state against every event;
-/// each changed cell is written out by hand, and every other cell must leave the state unchanged.
 final class MyHealthPresentedTests: XCTestCase {
     typealias P = MyDataView.Presented
     typealias U = MyDataView.Up
@@ -17,7 +15,6 @@ final class MyHealthPresentedTests: XCTestCase {
                                                    drug: nil, dose: nil, choices: [], typedDose: false)
     private static let card = QuestionCard(id: "weight-sugar", label: "A question", lead: "A lead.", sections: [], sources: [])
 
-    /// A state as a word, so cells compare without Equatable on the engine's row types.
     private func name(_ state: P) -> String {
         name(state.up) + (state.held.map { "+held:\($0)" } ?? "")
     }
@@ -32,6 +29,7 @@ final class MyHealthPresentedTests: XCTestCase {
         case .medicine(let row): "medicine.\(row.id)"
         case .questionCard(let card): "card.\(card.id)"
         case .addingTest(let pick): "addingTest" + (pick.map { ".\(test($0))" } ?? "")
+        case .inboxReview: "inboxReview"
         case .handingOff(let pick): "handingOff.\(test(pick))"
         case .refusal(let words): "refusal:\(words)"
         }
@@ -44,7 +42,6 @@ final class MyHealthPresentedTests: XCTestCase {
     private static let ups: [U] = [.none, .sheet(.sync), .sheet(.settings), .sheet(.labs), .entry(height),
                                    .screening("colorectal"), .supplement(creatine), .sheet(.addSupplement), .medicine(statin),
                                    .questionCard(card), .addingTest(nil), .addingTest(ferritin), .handingOff(ferritin), .refusal("Up")]
-    /// Every state: each `Up` alone and with a held refusal.
     private static let states: [P] = ups.flatMap { [P(up: $0), P(up: $0, held: "Held")] }
     private static let events: [(String, E)] = [
         ("show.sync", .show(.sheet(.sync))), ("show.settings", .show(.sheet(.settings))), ("show.labs", .show(.sheet(.labs))),
@@ -60,13 +57,9 @@ final class MyHealthPresentedTests: XCTestCase {
         ("gone", .gone), ("handedOff.entry", .handedOff(height)), ("handedOff.nil", .handedOff(nil)),
     ]
 
-    /// The cells that change the state, "state x event": what follows. Every other cell leaves it unchanged.
     private static let changes: [String: String] = [
-        // Nothing up: a sheet opens; a refusal shows at once.
         "none x show.sync": "sync", "none x show.settings": "settings", "none x show.labs": "labs",
         "none x show.entry": "entry.height", "none x show.screening": "screening.colorectal", "none x show.addingTest": "addingTest", "none x refused": "refusal:New",
-        // A sheet has closed and its close has not run: another sheet may open, with the refusal still held; a newer
-        // refusal shows at once and replaces it; the close shows the held one.
         "none+held:Held x show.sync": "sync+held:Held", "none+held:Held x show.settings": "settings+held:Held",
         "none+held:Held x show.labs": "labs+held:Held", "none+held:Held x show.entry": "entry.height+held:Held",
         "none+held:Held x show.screening": "screening.colorectal+held:Held",
@@ -76,9 +69,7 @@ final class MyHealthPresentedTests: XCTestCase {
         "none+held:Held x show.medicine": "medicine.statin+held:Held", "none+held:Held x show.card": "card.weight-sugar+held:Held",
         "none+held:Held x show.addingTest": "addingTest+held:Held", "none+held:Held x refused": "refusal:New",
         "none+held:Held x gone": "refusal:Held",
-        // Add blood test's close, with no pick on its way, shows the held one too.
         "none+held:Held x handedOff.nil": "refusal:Held", "none+held:Held x handedOff.entry": "refusal:Held",
-        // A sheet up: a refusal is held (a later one replaces it); its own close clears it, keeping the held refusal.
         "sync x refused": "sync+held:New", "sync x closed.sync": "none",
         "sync+held:Held x refused": "sync+held:New", "sync+held:Held x closed.sync": "none+held:Held",
         "settings x refused": "settings+held:New", "settings x closed.settings": "none",
@@ -87,7 +78,6 @@ final class MyHealthPresentedTests: XCTestCase {
         "labs+held:Held x refused": "labs+held:New", "labs+held:Held x closed.labs": "none+held:Held",
         "entry.height x refused": "entry.height+held:New", "entry.height x closed.entry": "none",
         "entry.height+held:Held x refused": "entry.height+held:New", "entry.height+held:Held x closed.entry": "none+held:Held",
-        // The sheets a row of the list opens, held off the list (US-73 AC17): as any other sheet.
         "screening.colorectal x refused": "screening.colorectal+held:New", "screening.colorectal x closed.screening": "none",
         "screening.colorectal+held:Held x refused": "screening.colorectal+held:New",
         "screening.colorectal+held:Held x closed.screening": "none+held:Held",
@@ -100,7 +90,6 @@ final class MyHealthPresentedTests: XCTestCase {
         "medicine.statin+held:Held x refused": "medicine.statin+held:New", "medicine.statin+held:Held x closed.medicine": "none+held:Held",
         "card.weight-sugar x refused": "card.weight-sugar+held:New", "card.weight-sugar x closed.card": "none",
         "card.weight-sugar+held:Held x refused": "card.weight-sugar+held:New", "card.weight-sugar+held:Held x closed.card": "none+held:Held",
-        // Add blood test: a pick is kept, a second replaces it; its close hands a pick on, or clears.
         "addingTest x refused": "addingTest+held:New", "addingTest x picked.Iron": "addingTest.Iron",
         "addingTest x closed.addingTest": "none",
         "addingTest+held:Held x refused": "addingTest+held:New", "addingTest+held:Held x picked.Iron": "addingTest.Iron+held:Held",
@@ -110,13 +99,11 @@ final class MyHealthPresentedTests: XCTestCase {
         "addingTest.Ferritin+held:Held x refused": "addingTest.Ferritin+held:New",
         "addingTest.Ferritin+held:Held x picked.Iron": "addingTest.Iron+held:Held",
         "addingTest.Ferritin+held:Held x closed.addingTest": "handingOff.Ferritin+held:Held",
-        // The pick on its way: its entry opens (a held refusal waits behind it), or nothing does and the refusal shows.
         "handingOff.Ferritin x refused": "handingOff.Ferritin+held:New",
         "handingOff.Ferritin x handedOff.entry": "entry.height", "handingOff.Ferritin x handedOff.nil": "none",
         "handingOff.Ferritin+held:Held x refused": "handingOff.Ferritin+held:New",
         "handingOff.Ferritin+held:Held x handedOff.entry": "entry.height+held:Held",
         "handingOff.Ferritin+held:Held x handedOff.nil": "refusal:Held",
-        // The alert up: a newer refusal replaces its words; its close clears it.
         "refusal:Up x refused": "refusal:New", "refusal:Up x closed.refusal": "none",
         "refusal:Up+held:Held x refused": "refusal:New", "refusal:Up+held:Held x closed.refusal": "none+held:Held",
     ]
@@ -134,15 +121,12 @@ final class MyHealthPresentedTests: XCTestCase {
         XCTAssertEqual(Set(Self.changes.keys).subtracting(used), [], "every written cell is in the grid")
     }
 
-    /// Review R1: a picker's save in flight is not a presentation. From what My health holds while a pick saves
-    /// (nothing up), the Height row's entry opens. Before, `picking` was a case of the union and dropped it.
+    // A picker's save in flight is not a presentation.
     func testHeightOpensWhileAPickSaves_US73_AC16() {
         XCTAssertEqual(name(MyDataView.transition(P(), .show(.entry(Self.height)))), "entry.height")
         XCTAssertTrue(MyDataView.transition(P(), .show(.entry(Self.height))).sheetUp)
     }
 
-    /// Review R2: a refusal that comes while a sheet is up shows, in the engine's words, once that sheet has gone;
-    /// a later one replaces it.
     func testARefusalWhileASheetIsUpShowsWhenItHasGone_US73_AC16() {
         let words = "Not saved: the record changed. Try again."
         var state = MyDataView.transition(P(up: .entry(Self.height)), .refused("Older"))
@@ -155,8 +139,6 @@ final class MyHealthPresentedTests: XCTestCase {
         XCTAssertEqual(shown, words, "the engine's words, unchanged")
     }
 
-    /// A refusal held behind Add blood test shows once that sheet has gone without a pick; before, its close
-    /// (`handedOff(nil)`) matched only a pick on its way, so the refusal never showed and held the tour's cover.
     func testARefusalBehindAddBloodTestShowsWhenItClosesWithoutAPick_US73_AC16() {
         var state = MyDataView.transition(P(up: .addingTest(nil)), .refused("Held"))
         state = MyDataView.transition(state, .closed(.addingTest))
@@ -165,9 +147,7 @@ final class MyHealthPresentedTests: XCTestCase {
         XCTAssertNil(state.held)
     }
 
-    /// Whatever the order of events the view sends, once nothing is up and no sheet's close is still to run, no
-    /// refusal is held: an omitted cell cannot hide under the grid's "unchanged" default. Seeded, so a failure
-    /// repeats. A close is followed, now or after other events, by its sheet's onDismiss as MyDataView sends it.
+    // A sheet's onDismiss may come after other events. Add blood test hands off an entry or nil.
     func testNoRefusalIsStrandedOverRandomEventOrders_US73_AC16() {
         var rng = SplitMix(seed: 0x73AC16)
         let asks: [E] = [.show(.sheet(.sync)), .show(.sheet(.settings)), .show(.sheet(.labs)), .show(.entry(Self.height)),
@@ -188,7 +168,6 @@ final class MyHealthPresentedTests: XCTestCase {
                 }
                 state = MyDataView.transition(state, event)
                 trail.append("\(event)")
-                // The sheet's onDismiss, as MyDataView sends it: Add blood test hands on its pick's entry, or nil.
                 if case .closed(let shown) = event, shown != .refusal {
                     if shown != .addingTest { dismissals.append(.gone) }
                     else if case .handingOff = state.up { dismissals.append(.handedOff(Self.height)) }
@@ -201,8 +180,6 @@ final class MyHealthPresentedTests: XCTestCase {
         }
     }
 
-    /// US-73 AC17: a supplement sheet whose record stops drawing sends its own close (MyDataView), which frees the page:
-    /// the next row's sheet opens, so no row tap is dropped behind a sheet with nothing in it.
     func testASupplementSheetWithNothingToDrawClosesAndFreesThePage_US73_AC17() {
         for (up, shown) in [(U.supplement(Self.creatine), MyDataView.Shown.supplement), (.sheet(.addSupplement), .sheet(.addSupplement))] {
             var state = MyDataView.transition(P(up: up), .closed(shown))
@@ -213,8 +190,6 @@ final class MyHealthPresentedTests: XCTestCase {
         }
     }
 
-    /// What the tour's cover reads, as main's fields read it: up while a sheet or the alert is, or a refusal
-    /// waits; not while only a pick is on its way to its entry sheet.
     func testSheetUpIsTheTourCover_US73_AC16() {
         for up in Self.ups {
             let drawn: Bool = if case .none = up { false } else if case .handingOff = up { false } else { true }
@@ -224,7 +199,6 @@ final class MyHealthPresentedTests: XCTestCase {
     }
 }
 
-/// A small seeded generator, so the random orders repeat run to run.
 private struct SplitMix {
     var seed: UInt64
     mutating func next() -> UInt64 {

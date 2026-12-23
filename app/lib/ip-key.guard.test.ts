@@ -5,7 +5,8 @@
  * `PlainKey`, which an `IpKey` cannot reach), no key is joined into a plain string, and the address
  * is read outside the helper only where a named ruling keeps the address itself.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
+import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -17,7 +18,7 @@ function appFiles(dir: string): string[] {
     return /\.tsx?$/.test(name) && !/\.test(-helpers)?\.tsx?$/.test(name) ? [path] : [];
   });
 }
-const prod = appFiles(APP).map((file) => ({ file: relative(APP, file), text: readFileSync(file, 'utf8') }));
+const prod = appFiles(APP).map((file) => ({ file: relative(APP, file), text: readCode(file) }));
 const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].length;
 
 /** Reads of the address that are not a limiter key, each with the ruling that keeps it. */

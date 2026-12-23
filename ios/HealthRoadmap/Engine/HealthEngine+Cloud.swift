@@ -1,28 +1,19 @@
 import Foundation
 import JavaScriptCore
 
-/// The engine's cloud doors (ios/engine/cloud.ts, US-25 AC11). The sync itself,
-/// save loop, merge and erase guard included, is health-core's, in JavaScript;
-/// these only carry text across.
 extension HealthEngine {
-    /// The record and the erase it is at, as the engine hands them over.
-    /// Swift adds the order. Older engines leave out eraseEpoch.
+    /// Older engines leave out eraseEpoch.
     typealias CloudView = CloudRecordView
 
-    /// What a cloud session reports through the `notify` native (declared in
-    /// ios/engine/cloud-adapters.ts `CloudNatives`; 'saving' and 'saved' are sent there,
-    /// 'synced', 'failed' and 'changed' in cloud.ts), decoded on the engine's queue
-    /// before it goes to the main thread (US-25 AC21).
     enum CloudNews: Equatable, Sendable {
         case saving, saved, synced, syncedRead
-        /// The engine's failure, from its JSON (`{"kind": "...", "detail": "..."}`).
         case failed(SyncProblem)
         /// A record the session took in, carrying the engine's stamp.
         case changed(CloudView)
-        /// An event this build does not know, or a record that did not decode: dropped.
+        /// An unknown event or a record that did not decode.
         case other
 
-        /// `order`: the engine's stamp when it was sent (`stamp`).
+        /// `order` is the engine's stamp when the event was sent.
         init(_ event: String, _ payload: String, order: Int) {
             switch event {
             case "saving": self = .saving
@@ -38,67 +29,60 @@ extension HealthEngine {
         }
     }
 
-    /// A number that rises with every cloud record the engine hands to Swift, taken on
-    /// the engine's queue. News reaches the main thread in this order, but an edit's
-    /// answer may arrive after news of a re-read made before it: the screen keeps
-    /// the record with the higher stamp (RecordStore).
+    /// An edit's answer can arrive out of order with a re-read.
+    /// Keep the record with the higher stamp.
     func stamp() -> Int { natives.stamp() }
 
-    /// A door's answer as text, stamped as it resolves on the engine's queue, not when
-    /// Swift's continuation runs: news sent after it is stamped later. An answer that is not
-    /// text throws, as `call`'s does (US-25 AC52).
+    /// The answer, stamped as it resolves on the engine's queue, before Swift resumes.
+    /// News sent after it must be stamped later.
     var stamped: (JSValue) throws -> (String, Int) {
         { [natives] answer in (try HealthEngine.text(answer), natives.stamp()) }
     }
 
-    /// Open the cloud record. `firstConnect` merges the phone's record up first.
-    /// `mergePhone`: the phone took edits while an earlier open ran, so the session
-    /// merges the phone's file in whatever its marker says.
-    /// A cloud that cannot be read throws `EngineError.cloud` with its reason (`SyncProblem`, US-25 AC52).
+    /// `firstConnect` merges the phone's record up first.
+    /// `mergePhone` merges the phone's file regardless of its marker, for edits made during an earlier open.
     func cloudOpen(provider: CloudProvider, deviceId: String, firstConnect: Bool, mergePhone: Bool = false) async throws -> CloudView {
+        natives.inboxCursors.forget()
         let (json, order) = try await doorCloudOpen(provider: provider.rawValue, deviceId: deviceId, firstConnect: firstConnect, mergePhone: mergePhone, read: stamped)
         var view = try Self.readCloudOpen(json)
         view.order = order
         return view
     }
 
-    /// One My health edit through the open session, checked against the erase and the
-    /// units the screen showed when the edit began (a sheet's opening).
-    /// `choices`: the per-test units the sheet showed (US-25 AC17e), as JSON.
-    /// `order`: the engine's stamp, taken as it answers (`stamp`).
+    /// Use the erase and units the screen showed when the edit began.
+    /// `choices` holds the per-test units the sheet showed, as JSON.
     func cloudEdit(_ edit: RecordEdit, erase: String, units: String, now: Date, choices: String = "{}", lpaUnit: String) throws -> (outcome: EditOutcome, order: Int) {
         let editJSON = String(decoding: try JSONEncoder().encode(edit), as: UTF8.self)
         let outcome = try doorCloudEdit(editJson: editJSON, erase: erase, shownUnits: units, nowIso: now.formatted(Self.iso), unitsJson: choices, shownLpaUnit: lpaUnit)
         return (outcome, stamp())
     }
 
-    /// The app came to the foreground: re-read, and retry a refused save.
+    /// Returning to the foreground re-reads and retries a refused save.
     func cloudVisible() throws { _ = try doorCloudVisible() }
-    /// The app left the screen.
     func cloudHidden() throws { _ = try doorCloudHidden() }
 
-    /// Re-read now; true when something changed.
+    /// True when something changed.
     func cloudRefresh() async throws -> Bool {
         Self.readCloudRefresh(try await doorCloudRefresh()) == .changed
     }
 
-    /// Save waiting edits now; true when they reached the cloud.
+    /// True when waiting edits reached the cloud.
     func cloudFlush() async throws -> Bool {
         Self.readCloudFlush(try await doorCloudFlush()) == .saved
     }
 
-    /// Close the session. With `copyDown`, merge the cloud record onto the phone first.
-    /// An answer this build does not know reads as `unreachable`: no copy is claimed.
+    /// With `copyDown`, merge the cloud record onto the phone before closing.
+    /// An unknown answer is `unreachable`. No copy is claimed.
     @discardableResult
     func cloudClose(copyDown: Bool) async throws -> CloudCloseAnswer {
+        natives.inboxCursors.forget()
         let answer = Self.readCloudClose(try await doorCloudClose(copyDown: copyDown))
         if case .unknown = answer { return .unreachable }
         return answer
     }
 
-    /// What `cloudEraseHeld` (which flushes first) says of an erase made here (US-25 AC16i, AC35);
-    /// the words: ios/engine/cloud-words.ts. Nil for an unlisted word and for an engine without the
-    /// door: Disconnect runs as before.
+    /// The engine flushes before checking an erase made here.
+    /// Nil means an unknown answer or a missing engine method. Disconnect still proceeds.
     func eraseHeld() async throws -> EraseHeldAnswer? {
         guard let text = try await doorCloudEraseHeld() else { return nil }
         let answer = Self.readCloudEraseHeld(text)

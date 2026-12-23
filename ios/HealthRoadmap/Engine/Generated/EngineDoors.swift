@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: b1b9a373dac61e78
+// contractHash: 1e585fc0c6ee1d1c
 
 import Foundation
 import JavaScriptCore
@@ -216,9 +216,10 @@ extension HealthEngine {
     }
 
     /// `screenJson`: answers at once.
-    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil) throws -> ScreenAnswer {
+    func doorScreenJson(recordJson: String, nowIso: String, deviceId: String, unitsJson: String, isUS: Bool? = nil, market: String? = nil) throws -> ScreenAnswer {
         var arguments: [Any] = [recordJson, nowIso, deviceId, unitsJson]
         if let isUS { arguments.append(isUS) }
+        if let market { arguments.append(market) }
         return try JSONDecoder().decode(ScreenAnswer.self, from: Data(call("screenJson", arguments).utf8))
     }
 
@@ -255,6 +256,21 @@ extension HealthEngine {
     /// `moveTestJson`'s answer read as MoveTestAnswer: a field this build does not know is ignored, an optional one left out is nil.
     static func readMoveTestJson(_ text: String) throws -> MoveTestAnswer {
         try JSONDecoder().decode(MoveTestAnswer.self, from: Data(text.utf8))
+    }
+
+    /// `appleHealthDaysJson`: answers a Promise; nil from an engine without it.
+    func doorAppleHealthDaysJson(request: String) async throws -> String? {
+        try await optionalCall("appleHealthDaysJson", [request], read: HealthEngine.text)
+    }
+
+    /// `appleHealthDaysJson`, its settled value read by `read` on the engine's queue.
+    func doorAppleHealthDaysJson<T: Sendable>(request: String, read: @escaping (JSValue) throws -> T) async throws -> T? {
+        try await optionalCall("appleHealthDaysJson", [request], read: read)
+    }
+
+    /// `appleHealthDaysJson`'s answer read as AppleHealthDaysAnswer: a field this build does not know is ignored, an optional one left out is nil.
+    static func readAppleHealthDaysJson(_ text: String) throws -> AppleHealthDaysAnswer {
+        try JSONDecoder().decode(AppleHealthDaysAnswer.self, from: Data(text.utf8))
     }
 
     /// `labSearchJson`: answers at once; nil from an engine without it.

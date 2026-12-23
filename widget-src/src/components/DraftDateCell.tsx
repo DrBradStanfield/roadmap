@@ -1,5 +1,3 @@
-// Compact "DD Mon / 'YY" button + calendar icon that opens the native date
-// picker.
 
 import { useRef } from 'react';
 import { localDay } from '@roadmap/health-core/merge';
@@ -12,21 +10,15 @@ export interface DraftDateCellProps {
   /** ISO YYYY-MM-DD. Pass YYYY-MM-01 + needsDay when the day is unknown. */
   date: string;
   onChange: (date: string) => void;
-  /** No day chosen yet: "—" for the day, and the picker starts EMPTY.
-   *  Picking a prefilled picker's own day fires no change, so the day it
-   *  was filled with could never be chosen (US-13 AC8). */
+  // Start empty. Picking a prefilled picker's own day fires no change.
   needsDay?: boolean;
-  /** With needsDay, a line shown instead of the date ("Pick a day in Jun 2024"). */
+  // With needsDay, shown instead of the date.
   placeholder?: string;
   ariaLabel?: string;
-  /** A first line above the date. The matrices say "New", so the draft
-   *  column never reads as a second copy of a saved column's date. */
   label?: string;
-  /** A saved column's header (US-04 AC5): its own classes and title, and the
-   *  day picked so far, which the picker holds while the header still shows
-   *  the saved date. */
   className?: string;
   title?: string;
+  // The picker holds the day picked so far while the header still shows the saved date.
   picked?: string;
   disabled?: boolean;
 }

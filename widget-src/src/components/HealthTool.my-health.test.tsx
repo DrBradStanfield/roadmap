@@ -11,14 +11,20 @@ import { trackProductEvent } from '../lib/server-api';
 describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
   it('Weight & diabetes, Sleep, Fitness, Blood pressure, Cholesterol, Screening, Skin, Blood tests, Supplements, Other; an empty one hidden, Blood tests never', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
+    // US-80 AC5: the supplement is a ticked row of the suggested list; its tick stops it, so it has no remove button.
     const controls = view.container.querySelector('.supplement-name + .supplement-controls')!;
-    expect([...controls.children].map(el => el.className)).toEqual(['supplement-dose', 'supplement-unit', 'supplement-remove']);
-    const evidence = view.container.querySelector('.suggestion-evidence-row[role="button"]:has(.guideline-tag)')!;
-    expect(evidence.querySelector('.evidence-label')?.textContent).toContain('Why this suggestion?');
-    const citation = evidence.querySelector('.guideline-tag > span')!;
-    expect(citation.textContent).toBeTruthy();
-    fireEvent.click(citation);
-    expect(evidence.getAttribute('aria-expanded')).toBe('true');
+    expect([...controls.children].map(el => el.className)).toEqual(['supplement-dose', 'supplement-unit']);
+    // A card opens from its title row (US-73 AC18) to its guideline tags and "Why this suggestion?".
+    const tagged = [...view.container.querySelectorAll<HTMLElement>('.suggestion-head')].find(head => {
+      fireEvent.click(head);
+      const found = !!head.closest('.suggestion-subsection')!.querySelector('.guideline-tag');
+      if (!found) fireEvent.click(head);
+      return found;
+    })!;
+    expect(tagged.getAttribute('aria-expanded')).toBe('true');
+    const opened = tagged.closest('.suggestion-subsection')!;
+    expect(opened.querySelector('.evidence-label')?.textContent).toContain('Why this suggestion?');
+    expect(opened.querySelector('.guideline-tag > span')?.textContent).toBeTruthy();
     const ORDER = ['weight', 'sleep', 'fitness', 'bloodPressure', 'cholesterol', 'screening', 'skin', 'bloodTests', 'supplements', 'other'];
     const shown = topics(view);
     expect(shown).toEqual(ORDER.filter(t => shown.includes(t)));
@@ -66,6 +72,30 @@ describe('US-62 AC17: the sections, in the iPhone\'s order', () => {
     return section && { questions: section.querySelector('.mh-record-row') !== null, note: section.querySelector('.mh-screening-note')?.textContent ?? null };
   };
 
+  // US-73 AC18: My health's topic cards close to their title, but a screening sheet draws its suggestions open, as the
+  // iPhone's sheet does: the description shows with no press, and no card control sits in the sheet.
+  it('a screening sheet shows its suggestion with its description, no press needed', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; }; // jsdom has none
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+    const view = await show(() => seedGuest({ sex: 'male', heightCm: 180, birthYear: new Date().getFullYear() - 55, birthMonth: 1, unitSystem: 'si' }, [['weight', 80]], [], DAY));
+    const rows = [...view.container.querySelectorAll<HTMLElement>('.mh-topic[data-topic="screening"] .mh-record-row')];
+    expect(rows.length).toBeGreaterThan(0);
+    let shown = false;
+    for (const row of rows) {
+      fireEvent.click(row);
+      const sheet = view.container.querySelector('dialog')!;
+      const desc = sheet.querySelector('.suggestion-subsection .suggestion-desc');
+      if (desc) {
+        expect(desc.textContent).toBeTruthy();
+        expect(sheet.querySelector('.suggestion-head')).toBeNull();
+        shown = true;
+      }
+      fireEvent.click(sheet.querySelector('.md-back')!);
+      if (shown) break;
+    }
+    expect(shown).toBe(true);
+  });
+
   // US-62 AC41 (Brad 2026-11-26): where no screening question applies, Cancer screening shows the iPhone's note, no questions.
   it('a 25-year-old, too young for any screening, has Cancer screening with its note and no questions', async () => {
     const view = await show(() => seedGuest({ sex: 'male', heightCm: 180, birthYear: new Date().getFullYear() - 25, birthMonth: 1, unitSystem: 'si' }, [['weight', 80]], [], DAY));
@@ -105,7 +135,7 @@ describe('US-79 AC29', () => {
     for (const section of plan.topics.sections) {
       const area = topic(section.topic);
       expect(area.querySelector('h3')?.textContent).toBe(section.title);
-      expect([...area.querySelectorAll('.suggestion-title')].map(t => t.textContent))
+      expect([...area.querySelectorAll('.suggestion-title-text')].map(t => t.textContent))
         .toEqual(section.cards.flatMap(c => c.suggestions.map(s => s.title)));
     }
     const rows = (id: string) => [...topic(id).querySelectorAll('.md-row-label')].map(r => r.textContent);
@@ -254,13 +284,14 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     const heads = [...view.container.querySelectorAll<HTMLElement>('.mh-topic')]
       .filter(t => within(t.querySelector<HTMLElement>('.mh-topic-head')!).queryByRole('button', { name: 'Upload labs' }));
     expect(heads.map(t => t.dataset.topic)).toEqual(['weight', 'cholesterol', 'bloodTests']);
-    expect(view.queryByRole('button', { name: 'Upload lab results' })).toBeNull(); // the bare "+" is gone
+    expect(view.getAllByRole('button', { name: 'Upload labs' })).toHaveLength(3);
+    expect(heads.map(head => head.querySelectorAll('.mh-topic-head button').length)).toEqual([1, 1, 1]);
     for (const head of heads) {
       vi.mocked(trackProductEvent).mockClear();
-      expect(view.queryByRole('dialog', { name: 'Lab upload' })).toBeNull();
+      expect(view.queryByRole('dialog', { name: 'Upload labs' })).toBeNull();
       fireEvent.click(within(head.querySelector<HTMLElement>('.mh-topic-head')!).getByRole('button', { name: 'Upload labs' }));
       // The first press opens the frame while the window's lazy chunk loads (US-12 AC34); the window then shows.
-      expect(await view.findByRole('dialog', { name: 'Lab upload' })).toBeTruthy();
+      expect(await view.findByRole('dialog', { name: 'Upload labs' })).toBeTruthy();
       expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['upload_labs_opened', { placement: head.dataset.topic }]]);
       fireEvent.click(view.getByRole('button', { name: 'Close upload' }));
     }
@@ -285,42 +316,55 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     expect(section.textContent).toContain('Stopped');
     expect(section.textContent).toContain('Magnesium');
     expect(recordScreen(new Date(), {})!.myData.supplements.active).toHaveLength(0);
+    // US-80 AC5: the list shows it unticked too.
+    expect(within(section).getByRole('checkbox', { name: 'Magnesium' })).toHaveProperty('checked', false);
     fireEvent.click(within(section).getByText('Taking again'));
     await waitFor(() => expect(recordScreen(new Date(), {})!.myData.supplements.active).toMatchObject([{ name: 'Magnesium', dose: 300, unit: 'mg' }]));
     expect(section.querySelectorAll('.supplement-row')).toHaveLength(1);
   });
 
+  it('US-80 AC5: a stopped supplement ticked in the list comes back with its dose, as "Taking again" does', async () => {
+    const view = await show(async () => {
+      await RECORDS['urgent results, both cascades, a supplement']();
+      await deleteSupplementApi('magnesium', getShownErase());
+    });
+    const section = view.container.querySelector<HTMLElement>('[data-topic="supplements"]')!;
+    fireEvent.click(within(section).getByRole('checkbox', { name: 'Magnesium' }));
+    await waitFor(() => expect(recordScreen(new Date(), {})!.myData.supplements.active).toMatchObject([{ name: 'Magnesium', dose: 300, unit: 'mg' }]));
+    expect(within(section).getByRole('checkbox', { name: 'Magnesium' })).toHaveProperty('checked', true);
+  });
+
+  // US-80 AC13 (amends US-73 AC19 on the web): the suggested list first, then the person's other supplements and the
+  // add row in core's words; no "What you take" or "About supplements" heading. A plan-less screen keeps the layout.
   async function checkLayout(count: number) {
     const layout = inputForm.supplementLayout(count);
     const view = await show(RECORDS[count ? 'urgent results, both cascades, a supplement' : 'a woman of 52 with her screenings answered']);
     const section = view.container.querySelector<HTMLElement>('[data-topic="supplements"]')!;
     expect(section.querySelectorAll('.supplement-row')).toHaveLength(count);
-    const headings = [...section.querySelectorAll('.mh-taken-title')];
-    expect(headings.map(el => el.textContent)).toEqual(layout.order.map(key => layout[key]));
-    const taking = within(section).getByRole('button', { name: '+ ' + layout.add });
-    const cards = section.querySelector('.mh-card')!;
-    const parts = layout.order.flatMap((key, i) => [headings[i], { taking, cards }[key]]);
-    for (const [i, el] of parts.slice(1).entries()) {
-      expect(parts[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
+    expect(section.querySelectorAll('.mh-taken-title')).toHaveLength(0);
+    expect(section.textContent).not.toContain('About supplements');
+    const add = within(section).getByRole('button', { name: '+ ' + layout.add });
+    const list = section.querySelector('.supplement-list')!;
+    expect(list.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.querySelectorAll('.supplement-list input[type=checkbox]:checked')).toHaveLength(count);
   }
 
-  it.each([0, 1])('US-62 AC23 renders the shared layout for %i taken', checkLayout);
-  it('US-62 AC23 follows changes to core order and words', async () => {
+  it.each([0, 1])('US-62 AC23, US-80 AC13: the suggested list, then the add row, for %i taken', checkLayout);
+  it('US-62 AC23 follows core\'s add words', async () => {
     const spy = vi.spyOn(inputForm, 'supplementLayout').mockReturnValue({
       order: ['cards', 'taking'], taking: 'List', cards: 'Cards', add: 'New item',
     });
     try { await checkLayout(1); } finally { spy.mockRestore(); }
   });
 
-  it('Supplements: my list ending in "Add another supplement", then the cards; no quick-add chips', async () => {
+  it('Supplements: the suggested list, my other supplements, then "Add another supplement"; no quick-add chips', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const section = view.container.querySelector<HTMLElement>('[data-topic="supplements"]')!;
-    const card = section.querySelector('.mh-card');
+    const list = section.querySelector('.supplement-list');
     const mine = section.querySelector('.supplement-row');
-    expect(card && mine && mine.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list && mine && list.compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const add = within(section).getByRole('button', { name: '+ Add another supplement' });
-    expect(add.compareDocumentPosition(card!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mine!.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(view.container.querySelector('.supplement-chip')).toBeNull();
   });
 
@@ -383,8 +427,8 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     act(() => options().at(-1)!.focus());
     expect(search()).not.toBeNull();
     expect(document.activeElement).toBe(options().at(-1));
-    // Out past the last option, onto a supplement's remove button: the row is back.
-    act(() => supplements.querySelector<HTMLButtonElement>('.supplement-remove')!.focus());
+    // Out past the last option, onto a supplement's tick in the list (US-80): the row is back.
+    act(() => supplements.querySelector<HTMLInputElement>('.supplement-tick')!.focus());
     expect(search()).toBeNull();
     expect(row()).not.toBeNull();
   });

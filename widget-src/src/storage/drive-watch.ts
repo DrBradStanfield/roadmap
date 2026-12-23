@@ -1,30 +1,21 @@
-/**
- * Google Drive's change signal (US-34): the loop GoogleDriveAdapter.watch runs.
- * Moved out of drive.ts unchanged (lead A3); the adapter passes a host that
- * exposes only what the loop reads.
- */
 import { answerOutcome, ROADMAP_FILE_NAME, sleepUntilAborted, catchUpAfterFailure, StorageError, jsonBody, fetchOrFail } from '@roadmap/health-core/adapter';
 import { DRIVE_API } from '@roadmap/health-core/drive-rest';
 import { ready, transition } from './watch-retry';
 import { isSignedOut } from './sign-in-state';
 
-/** What the loop reads from the adapter, and nothing more. */
 export interface DriveWatchHost {
-  /** The record's copies as the last read or write found them. */
+  // All record copies found on the last read or write.
+  // A cached id alone may name a losing copy.
   readonly recordIds: ReadonlySet<string>;
   cachedFileId(fileName: string): string | undefined;
   authHeaders(): Promise<Record<string, string>>;
-  /** Rethrows a failed call's error, noting a refused access token first (US-09 AC48). */
+  // Note a refused access token before rethrowing the error.
   refused(error: unknown): never;
 }
 
-/** Drive has no long-poll for a browser (its push channels need a public
- *  webhook), so the change signal is its changes feed, read on a short beat
- *  while the tab is visible. Three seconds is a page that keeps up without
- *  spending a request a second. */
+// Drive has no browser long-poll. Push channels need a public webhook.
 const CHANGES_POLL_MS = 3_000;
 
-/** One page of Drive's changes feed — the fields the watch asks for. */
 interface DriveChangesPage {
   newStartPageToken?: string;
   nextPageToken?: string;
@@ -33,31 +24,23 @@ interface DriveChangesPage {
 
 export async function driveWatchLoop(host: DriveWatchHost, fileName: string, onChange: () => void, signal: AbortSignal): Promise<void> {
   let retry = ready;
-  // The outer loop owns the page token: a failure drops it, and the next
-  // turn asks Drive for a fresh one. A sign-in this page knows has ended stops it
-  // until a reload: no request can succeed (US-09 AC48).
+  // Sign-out must stop both retries and an established watch until reload.
   while (!signal.aborted && !isSignedOut('google-drive')) {
     try {
       let token = await startPageToken(host, signal);
       catchUpAfterFailure(retry.ms, signal, onChange);
-      while (!signal.aborted && !isSignedOut('google-drive')) { // the raise stops an established watch too (Codex R2)
+      while (!signal.aborted && !isSignedOut('google-drive')) {
         const url = `${DRIVE_API}/changes?pageToken=${encodeURIComponent(token)}&pageSize=100`
           + '&fields=newStartPageToken,nextPageToken,changes(fileId)';
         const page: DriveChangesPage = await jsonBody(await changesRequest(host, url, signal));
-        // The record's copies as the last read or write found them, never
-        // only a cached id, which may name a losing copy (US-10 AC4a).
         const ours = [...(fileName === ROADMAP_FILE_NAME ? host.recordIds : []), host.cachedFileId(fileName)].filter(Boolean);
         if (page.changes?.some((c) => !ours.length || ours.includes(c.fileId)) && !signal.aborted) onChange();
-        // `nextPageToken` means more pages of the SAME batch: take it and
-        // read again on the next beat rather than looping the pages here,
-        // because the answer is already "something changed".
+        // Drive's nextPageToken means more pages of the same batch.
         token = page.nextPageToken ?? page.newStartPageToken ?? token;
         retry = transition(retry, 'success');
         await sleepUntilAborted(CHANGES_POLL_MS, signal);
       }
     } catch {
-      // An expired token, a 401 the refresh could not fix, a dead network:
-      // wait longer each time, then start over from a fresh page token.
       retry = transition(retry, { failed: 'google-drive' });
       await sleepUntilAborted(retry.ms, signal);
     }
@@ -71,8 +54,7 @@ async function startPageToken(host: DriveWatchHost, signal: AbortSignal): Promis
   return json.startPageToken;
 }
 
-/** Bounded by the 30 s call deadline as well as the loop's signal: a read Drive
- *  takes and never answers fails into the back-off (US-34 AC1c). */
+// Keep the call deadline as well as the loop signal so a stalled request reaches back-off.
 async function changesRequest(host: DriveWatchHost, url: string, signal: AbortSignal): Promise<Response> {
   const res = await fetchOrFail('Google Drive', url, { headers: await host.authHeaders(), signal });
   if (!res.ok) host.refused(new StorageError(`Google Drive watch failed (${res.status}).`, undefined, undefined, res.status, undefined, answerOutcome(res.status)));

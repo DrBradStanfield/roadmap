@@ -1,11 +1,5 @@
-/**
- * One Sentry warning sent with nothing but what the caller names. The event is
- * rebuilt from an allow-list after the SDK's own processors, so nothing they or
- * the request scope add (headers, extra, contexts, user, breadcrumbs, modules,
- * server name) is sent. It runs in a trace of its own, so no trace id links it
- * to the request's transaction. A failure here never reaches the caller.
- * Used by the slow phone import (US-52 AC7d) and the rescued 429 (US-12 AC1a).
- */
+// Rebuild from an allow-list after SDK processing to exclude request headers, user and breadcrumbs.
+// Use a new trace so no trace ID links the warning to the request.
 import * as Sentry from '@sentry/react-router';
 
 export function captureAllowListedWarning(
@@ -13,8 +7,7 @@ export function captureAllowListedWarning(
 ): void {
   try {
     Sentry.startNewTrace(() => Sentry.withScope((scope) => {
-      // A throw here must never reach the SDK's own error report: the same rule and
-      // line as failClosed in instrument.server.mjs, which cannot be imported (US-09 AC7i).
+      // A throw here must never reach the SDK's own error report.
       scope.addEventProcessor((e) => {
         try {
           return {
@@ -26,16 +19,16 @@ export function captureAllowListedWarning(
           try {
             const n = err instanceof Error ? err.name : typeof err;
             if (typeof n === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(n)) name = n;
-          } catch { /* keep 'unknown' */ }
+          } catch {}
           try {
             console.error('Sentry scrub failed (' + name + '); event dropped');
-          } catch { /* the null still comes back */ }
+          } catch {}
           return null;
         }
       });
       Sentry.captureMessage(message, { level: 'warning', fingerprint });
     }));
   } catch {
-    // Telemetry only: the caller's answer stands.
+    // Telemetry failure must never reach the caller.
   }
 }

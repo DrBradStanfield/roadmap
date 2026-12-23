@@ -1,8 +1,3 @@
-// Test support: the shared Save's web adapter (lib/roadmap-data.ts `saveUpload`, storage/upload-save-store.ts) run
-// from a starting record, reads and review choices over a real RoadmapStore, and its record reduced to what a person
-// keeps: every field of every row, ids named by content and stamps left out, and each stored original's bytes and
-// type. Until mount 3b it ran beside the grid's Save (`todaySave`, gone with the grid). The caller mocks the transport,
-// the hash, the analytics and Sentry (see components/UploadModal.shared-save-records.test.tsx). Imported by tests only.
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { inFlight, type SaveOutcome as SharedOutcome, type UploadState } from '@roadmap/health-core/upload-flow';
@@ -22,43 +17,37 @@ import { drive } from './upload-driver';
 import { stamped } from './upload-save-kit';
 import type { HealthUploadAPI } from '../upload-entry';
 
-/** One picked file: its name, and the key its reader answers to (a ZIP: its members). */
+/** Picked file name and READS key (or ZIP members). */
 export type Pick = { name: string; read: string } | { name: string; members: Array<{ name: string; read: string }> };
 
 export interface Seed {
   name: string;
-  /** The record lives in a cloud (originals kept), else on the device. */
   cloud: boolean;
   /** The cloud refuses every original. */
   failWrite?: boolean;
-  /** Runs as the first original is written: between the plan and the commit (an erase, another writer's edit). */
+  /** Runs between plan and commit at the first original write unless beforeValues is set. */
   midway?: () => Promise<void>;
-  /** Another writer's edit after the review was read and before the Save commits: at the first original write. It is
-   *  handed the cloud, for a writer whose change arrives by sync. */
+  /** Runs at the first original write with the cloud, for a synced edit. */
   beforeValues?: (cloud: MemoryCloud) => Promise<void>;
-  /** The first Save fails (the Save rejects), and the person saves again. */
+  /** Reject the first Save and retry from saveFailed. */
   failFirst?: boolean;
-  /** The starting record, written through the store's own writers. */
   record?: (store: RoadmapStore) => void | Promise<void>;
   files: Pick[];
   person?: ScreeningPerson;
-  /** The person's choices, as the shared state's events: `(file index in picked order, change)`. */
+  /** File index in picked order and change. */
   choices?: (review: UploadReview, s: UploadState) => Array<{ file: number; change: ChoiceChange }>;
 }
 
-/** The counts each Save says it made, comparable across both: values, documents, skipped values, refused lines. */
 export interface Counts { values: number; documents: number; skipped: number; refused: number }
 export interface Side { record: Snapshot; events: Array<[string, unknown]>; sentry: number; done: boolean; counts: Counts | null }
 
-/** The test's hooks into the Save, set by the caller's mocks. */
+// The caller mocks transport, hashing, analytics and Sentry.
 export interface Probes {
   tracked: Array<[string, unknown]>;
   sentryCalls: () => number;
-  /** Fail the next shared Save. */
   failNext: { shared: boolean };
 }
 
-/** A cloud whose originals fail, or that runs the seed's midway step at the first one. */
 class SeedCloud extends MemoryAdapter {
   constructor(cloud: MemoryCloud, private readonly seed: Seed) { super(cloud); }
   private reached = false;
@@ -70,16 +59,14 @@ class SeedCloud extends MemoryAdapter {
   }
 }
 
-/** This tab's own erase, as Settings runs it. */
 export async function eraseHere(): Promise<void> {
   const erase = await deleteUserData();
   if (!erase.success) throw new Error(`Synthetic test: the erase was refused: ${erase.error}`);
 }
 
-/** A fresh record: seeded through a store, then opened by the data layer as the page opens it. */
 async function open(seed: Seed): Promise<MemoryCloud | null> {
   localStorage.clear();
-  // A cloud page runs with its backend remembered, so it owns this device's off-file data and may erase (US-11 AC6).
+  // Remember the backend so the cloud page may erase this device's off-file data.
   if (seed.cloud) localStorage.setItem(BACKEND_KEY, 'memory');
   const cloud = new MemoryCloud();
   const first = await RoadmapStore.create(seed.cloud ? new MemoryAdapter(cloud) : new LocalStorageAdapter());
@@ -91,8 +78,6 @@ async function open(seed: Seed): Promise<MemoryCloud | null> {
 
 const fileOf = (p: Pick) => new File([`read:${'read' in p ? p.read : p.members.map((m) => m.read).join(',')}`], p.name, { type: p.name.endsWith('.zip') ? 'application/zip' : 'application/pdf' });
 
-/** The shared Save's web adapter: the pick read by the web's own effects, the choices sent, then the Save the flow runs
- *  (`sharedSave`), answered with the flow's own event; a failed Save is saved again from `saveFailed`. */
 export async function adapterSave(seed: Seed, upload: HealthUploadAPI, probes: Probes): Promise<Side> {
   const cloud = await open(seed);
   probes.tracked.length = 0;
@@ -106,7 +91,6 @@ export async function adapterSave(seed: Seed, upload: HealthUploadAPI, probes: P
   }
   const { review, view } = uploadScreens(upload, run.state(), recordFileSync()!, now, seed.cloud, () => 'si', seed.person);
   let outcome: SharedOutcome | null = null;
-  // The list offers Save only when its view enables it, as the grid offers none with nothing to write.
   if (view.save.enabled) {
     probes.failNext.shared = !!seed.failFirst;
     for (let attempt = 0; attempt < 2 && run.state().phase !== 'done'; attempt++) {
@@ -127,18 +111,10 @@ export async function adapterSave(seed: Seed, upload: HealthUploadAPI, probes: P
 }
 
 export type Snapshot = Awaited<ReturnType<typeof snapshot>>;
-/** Stamps, the only fields left out besides ids. */
 const STAMPS = new Set(['createdAt', 'addedAt', 'updatedAt', 'lamport', 'deviceId', 'lastDeviceId']);
-/**
- * What a person keeps of a record: every field of every value row and document (metadata keys, extracted text, the
- * original's ref and type included), every id named by the content of the row it names, stamps left out, a value's
- * day compared as the day (`dayForms` names the form each upload wrote); each stored original's bytes and type, read
- * from the cloud; the screening dates. Each table sorted.
- */
 export async function snapshot(written: RoadmapFile, cloud: MemoryCloud | null) {
-  // The forms an upload wrote its values' days in (owner ruling 2026-11-22, U1): a bare day or ISO midnight name one
-  // slot (merge.ts `dayOf`, record-edit-rules.ts `slotKey`), so the tables compare the day and this list names each form.
   const form = (at: string) => (/^\d{4}-\d{2}-\d{2}$/.test(at) ? 'day' : /^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/.test(at) ? 'iso-midnight' : `other ${at}`);
+  // A bare day and ISO midnight name one slot. Preserve the upload's forms separately.
   const dayForms = [...new Set([...written.measurements, ...written.labValues].filter((r) => r.source.startsWith('lab_import')).map((r) => form(r.recordedAt)))].sort();
   const file: RoadmapFile = JSON.parse(JSON.stringify(written).replace(/"recordedAt":"(\d{4}-\d{2}-\d{2})T00:00:00\.000Z"/g, '"recordedAt":"$1"'));
   const name = new Map<string, string>();
@@ -164,7 +140,6 @@ export async function snapshot(written: RoadmapFile, cloud: MemoryCloud | null) 
   };
 }
 
-// --- the reads: synthetic values, plain names, no real person ---
 type Import = Awaited<ReturnType<typeof labImport>>;
 const core = (metric: string, v: number, more: object = {}) => ({ metric, valueSI: v, displayValue: v, displayUnit: metric.endsWith('_bp') ? 'mmHg' : 'mmol/L', displaySystem: 'si', confidence: 'high', ...more });
 const lab = (reportDate: string | null, values: unknown[], additionalValues: unknown[] = [], more: object = {}) =>
@@ -189,16 +164,14 @@ export const READS: Record<string, Import> = {
   letterOther: letter('Synthetic other check', '2025-04-04', { screeningType: 'thyroid' }),
 };
 
-/** The upload bundle: a PDF's page is its text (`read:<key>`); a ZIP lists its members by the keys it names. */
 export const parityBundle = () => ({
   extractFromPdf: async (f: File) => ({ pages: [{ type: 'text', content: await f.text() }], truncated: false }),
   isPdf: (f: File) => f.name.endsWith('.pdf'), isZip: (f: File) => f.name.endsWith('.zip'), isImage: () => false,
   resizeImage: async () => 'base64', docxToText: async () => ({ text: '', truncated: false }),
-  uploadSave, uploadReview, loadPdfReader: async () => {}, loadZipReader: async () => {}, // the reader chunks, here already fetched (US-12 AC33)
+  uploadSave, uploadReview, loadPdfReader: async () => {}, loadZipReader: async () => {},
   getZipEntries: async (zip: File) => (await zip.text()).slice('read:'.length).split(',').map((read, i) => ({
     name: `member-${i}-${read}.pdf`, bytes: 12, entry: { async: async () => new Blob([`read:${read}`]) },
   })),
 }) as unknown as HealthUploadAPI;
 
-/** The reader's answer for a page's text (`read:<key>`). */
 export const readFor = (pages: unknown) => READS[((pages as Array<{ content: string }>)[0].content).slice('read:'.length)];

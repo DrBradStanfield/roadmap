@@ -9,6 +9,7 @@ import { appGateFailure, uploadFailure, type UploadFailure } from './upload-fail
 
 // [upload-api.ts case, status (null: fetch threw), body (null: not JSON; undefined: JSON that would not parse), code]
 const CASES: Array<[string, number | null, unknown, UploadFailure]> = [
+  ['US-82 AC9 Inbox limit', 429, { code: 'inbox_limit' }, 'inbox_limit'],
   ['429 code busy (tooMany)', 429, { code: 'busy' }, 'busy'],
   ['429 code daily_limit', 429, { code: 'daily_limit' }, 'rate_limit'],
   ['429 unknown code', 429, { code: 'later' }, 'rate_limit'],
@@ -45,7 +46,7 @@ describe('each code in upload-flow: a reason of its own, retried as today', () =
   };
   const WANT: Record<UploadFailure, [string, boolean]> = {
     busy: ['busy', true], network: ['network', true], server_error: ['server', true],
-    rate_limit: ['dailyLimit', false], refused: ['declined', false], too_long: ['tooLong', false],
+    inbox_limit: ['inboxLimit', false], rate_limit: ['dailyLimit', false], refused: ['declined', false], too_long: ['tooLong', false],
     // The Pages build's own key (US-12 AC9): a refused key and an empty account never mend; its minute limit may.
     key_refused: ['keyRefused', false], no_credit: ['noCredit', false], key_rate_limit: ['keyRateLimit', true],
     // The iPhone's (US-52 AC7e): the app gate's final refusal and a body too large never mend, nor a phone

@@ -1,37 +1,29 @@
-/**
- * Client-side PDF text/image extraction using pdfjs-dist.
- * A lazy chunk of the upload chunk (upload-entry.ts), loaded only to read a PDF (US-12 AC33).
- */
 import { WITH_RESOLVERS_PREFIX } from './promise-with-resolvers'; // must precede pdfjs-dist
 import * as pdfjsLib from 'pdfjs-dist';
 import workerCode from 'pdfjs-dist/build/pdf.worker.min.mjs?raw';
 import type { PdfFragment } from '@roadmap/health-core/pdf-layout';
 
-// Inline the pdf.js worker as a blob URL so it works from any CDN origin.
-// The ?raw import inlines the worker source at build time.
-// The worker gets the Promise.withResolvers fallback ahead of its own code.
+// Inline the pdf.js worker as a blob URL for any CDN origin, with the Promise.withResolvers polyfill first.
 const workerBlob = new Blob([WITH_RESOLVERS_PREFIX, workerCode], { type: 'application/javascript' });
 pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(workerBlob);
 
-/** The read's limits, from the caller (pdf-read-rules.ts): this chunk imports nothing the upload bundle holds (US-12 AC33). */
+/** Passed by the caller so this lazy chunk imports nothing from the upload bundle. */
 export interface PdfReadRules {
-  /** Pages read; more are counted as truncated (AC9). */
   maxPages: number;
-  /** A text page's characters, its label included (AC13). */
+  /** Characters per text page, including its label. */
   maxPageChars: number;
-  /** A page whose joined runs hold more characters than this is read as text, else rendered as a scan (US-52 AC24). */
+  /** Use text only when runs joined by spaces exceed this character count. */
   textThreshold: number;
   renderScale: (page: { width: number; height: number }) => number;
   pdfJpegQuality: number;
   cutText: (text: string, max: number) => string;
-  /** A text page as today's text with some spaces made TABs or line breaks (rows and columns kept); null when it cannot keep today's order (AC35). */
+  /** Replace spaces with tabs or line breaks. Return null if text order cannot be kept. */
   layoutPage: (fragments: PdfFragment[]) => string | null;
 }
 
 /** A pdf.js text run: transform [a, b, c, d, x, y] in PDF user space. */
 interface TextRun { str?: string; transform?: number[]; width?: number; height?: number }
 
-/** pdf.js's runs as positioned fragments; null when a run with text has no position to place it by. */
 function fragmentsOf(runs: TextRun[]): PdfFragment[] | null {
   const fragments: PdfFragment[] = [];
   for (const { str, transform: t, width, height } of runs) {
@@ -44,21 +36,16 @@ function fragmentsOf(runs: TextRun[]): PdfFragment[] | null {
 
 export interface PageContent {
   type: 'text' | 'image';
+  /** Labelled text or base64 JPEG without the data URL prefix. */
   content: string;
   mimeType?: string;
 }
 
-/**
- * Extract content from a PDF file. Returns an array of page content blocks.
- * Text-based pages → text content (cheaper LLM call).
- * Scanned/image pages → JPEG base64 (vision LLM call).
- * `truncated`: the PDF had more pages than the website reads (US-12 AC9), or
- * a page's text ran past the server's text-page cap and was cut (AC13).
- */
+// truncated covers both skipped pages and text cut to the server cap.
 export async function extractFromPdf(file: File, rules: PdfReadRules, signal?: AbortSignal): Promise<{ pages: PageContent[]; truncated: boolean }> {
   const arrayBuffer = await file.arrayBuffer();
   if (signal?.aborted) throw new Error('stopped'); // not throwIfAborted: Safari before 15.4 lacks it
-  // pdf.js starts a worker for each document: release it once read or failed (AC7a), or when the read is stopped (AC7b).
+  // pdf.js starts a worker per document. Destroy it on finish, error, or abort.
   const task = pdfjsLib.getDocument({ data: arrayBuffer });
   signal?.addEventListener('abort', () => void task.destroy(), { once: true });
   try {
@@ -76,8 +63,6 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars,
   for (let i = 1; i <= pageCount; i++) {
     const page = await pdf.getPage(i);
 
-    // Try text extraction first. Text or scan is decided on the runs joined by spaces, as before AC35,
-    // and it is sent as that joined text whenever the layout gives none (AC35).
     const runs = (await page.getTextContent()).items as TextRun[];
     const joined = runs.map(run => run.str || '').join(' ').trim();
     if (joined.length > textThreshold) {
@@ -88,7 +73,6 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars,
       cut ||= kept.length < text.length;
       pages.push({ type: 'text', content: label + kept });
     } else {
-      // Scanned page — render to canvas → JPEG
       const viewport = page.getViewport({ scale: renderScale(page.getViewport({ scale: 1 })) });
       const canvas = document.createElement('canvas');
       canvas.width = viewport.width;
@@ -98,7 +82,6 @@ async function readPdf(pdf: pdfjsLib.PDFDocumentProxy, { maxPages, maxPageChars,
       await page.render({ canvasContext: ctx, viewport }).promise;
       const dataUrl = canvas.toDataURL('image/jpeg', pdfJpegQuality);
       const base64 = dataUrl.split(',')[1];
-      // Release GPU-backed pixel buffer immediately
       canvas.width = 0;
       canvas.height = 0;
       pages.push({ type: 'image', content: base64, mimeType: 'image/jpeg' });

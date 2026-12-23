@@ -5,8 +5,8 @@
  * context shows its 140 mg. A dose the person states in chat is kept and shows.
  */
 import { describe, expect, it } from 'vitest';
-import { medicationWrites } from './medication-form';
-import { medicationsToInputs, type ApiMedication } from './mappings';
+import { recordMedicationWrite } from './record-medication-form';
+import { medicationsToInputs, type ApiMedication, rawDose } from './mappings';
 import { medicationAnnotations, medicationChanges } from './medication-annotations';
 import { buildChatContextJson, chatContextOf } from './chat-context';
 import { parseProposedEdit, PROPOSE_MEDICATION_EDIT_TOOL } from './chat-edits';
@@ -21,13 +21,12 @@ const PROFILE = { sex: 'male' as const, heightCm: 180, birthYear: 1970 };
 
 describe('US-06 AC24: a PCSK9 inhibitor "Yes" records no dose', () => {
   it('(a) the form\'s Yes writes drug "yes" and no dose', () => {
-    expect(medicationWrites({}, true, 'pcsk9i', 'yes')).toEqual([NEW_ROW]);
-    expect(medicationWrites({}, false, 'pcsk9i', 'yes')).toEqual([NEW_ROW]);
+    expect(recordMedicationWrite({}, 'pcsk9i', 'yes')).toEqual(NEW_ROW);
   });
 
   it('(b) the new row reads "yes"; (c) an old pcsk9i/140 mg row still reads "yes"', () => {
-    expect(medicationsToInputs([api(NEW_ROW)]).pcsk9i).toBe('yes');
-    expect(medicationsToInputs([api(OLD_ROW)]).pcsk9i).toBe('yes');
+    expect(medicationsToInputs([api(NEW_ROW)], rawDose).pcsk9i).toBe('yes');
+    expect(medicationsToInputs([api(OLD_ROW)], rawDose).pcsk9i).toBe('yes');
   });
 
   const pins = (rows: Array<Record<string, unknown>>) => medicationAnnotations(medicationChanges(rows.map((r, i) => (
@@ -75,7 +74,7 @@ describe('US-06 AC24: a PCSK9 inhibitor "Yes" records no dose', () => {
 
   it('(d) no plan card names a PCSK9 dose, from either row', () => {
     for (const row of [OLD_ROW, NEW_ROW]) {
-      const results = calculateHealthResults({ ...PROFILE, apoB: 1.0, lpa: 200 }, 'si', medicationsToInputs([api(row)]));
+      const results = calculateHealthResults({ ...PROFILE, apoB: 1.0, lpa: 200 }, 'si', medicationsToInputs([api(row)], rawDose));
       const text = JSON.stringify(results.suggestions);
       expect(text).toContain('PCSK9 inhibitor: taking');
       expect(text).not.toMatch(/140\s*mg/i);
@@ -101,11 +100,12 @@ describe('US-06 AC24: a PCSK9 inhibitor "Yes" records no dose', () => {
       medicationHistory: [{ id: 'h0', ...OLD_ROW, changeType: 'started', updatedAt: now(1) }] as FileMedication[] };
     const oldHistory = structuredClone(file.medicationHistory);
     for (const [value, d] of [['no', 2], ['yes', 3]] as const) {
-      for (const save of medicationWrites(medicationsToInputs(file.medications), true, 'pcsk9i', value)) file = upsertMedication(file, save, now(d)).file;
+      const save = recordMedicationWrite(medicationsToInputs(file.medications, rawDose), 'pcsk9i', value)!;
+      file = upsertMedication(file, save, now(d)).file;
     }
     expect(file.medicationHistory.slice(0, 1)).toEqual(oldHistory);
     expect(file.medicationHistory.slice(1).map(h => [h.changeType, h.drugName, h.doseValue])).toEqual([['stopped', 'no', null], ['started', 'yes', null]]);
     expect(file.medications).toHaveLength(1);
-    expect(medicationsToInputs(file.medications).pcsk9i).toBe('yes');
+    expect(medicationsToInputs(file.medications, rawDose).pcsk9i).toBe('yes');
   });
 });

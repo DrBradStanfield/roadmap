@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: b1b9a373dac61e78
+// contractHash: 1e585fc0c6ee1d1c
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -52,11 +52,12 @@ enum class EngineDoor(
     LIBRARY_PAGE_JSON("libraryPageJson", DoorKind.SYNC, false, true, false, listOf("id"), listOf(), "LibraryPage?"),
     ABOUT_PAGE_FOR("aboutPageFor", DoorKind.SYNC, false, true, false, listOf("metricKey"), listOf(), "LibraryLink?"),
     REMINDERS_JSON("remindersJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf("firstSeenJson"), "PhoneReminders"),
-    SCREEN_JSON("screenJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId", "unitsJson"), listOf("isUS"), "ScreenAnswer"),
+    SCREEN_JSON("screenJson", DoorKind.SYNC, false, true, false, listOf("recordJson", "nowIso", "deviceId", "unitsJson"), listOf("isUS", "market"), "ScreenAnswer"),
     SECTIONS_JSON("sectionsJson", DoorKind.SYNC, false, true, false, listOf("planJson"), listOf(), "List<PlanSection>"),
     FILE_NAMES_JSON("fileNamesJson", DoorKind.SYNC, false, true, false, listOf("filesJson"), listOf(), "List<String>"),
     SETTLED_JSON("settledJson", DoorKind.SYNC, false, false, false, listOf(), listOf(), null),
     MOVE_TEST_JSON("moveTestJson", DoorKind.SYNC, true, true, false, listOf("request"), listOf(), "MoveTestAnswer"),
+    APPLE_HEALTH_DAYS_JSON("appleHealthDaysJson", DoorKind.PROMISE, true, true, false, listOf("request"), listOf(), "AppleHealthDaysAnswer"),
     LAB_SEARCH_JSON("labSearchJson", DoorKind.SYNC, true, true, false, listOf("text"), listOf(), "List<LabSearchMatch>"),
     BP_SYS_ADVANCE("bpSysAdvance", DoorKind.SYNC, true, true, false, listOf("systolic", "diastolic"), listOf(), "BpAdvance"),
     DOCUMENT_ORIGINAL("documentOriginal", DoorKind.PROMISE, true, true, true, listOf("id"), listOf(), null),
@@ -82,5 +83,7 @@ enum class EngineDoor(
     ONBOARDING_PLAN_JSON("onboardingPlanJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "OnboardingPlanAnswer"),
     SUPPLEMENT_DOSE_SAVE_JSON("supplementDoseSaveJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "SupplementDoseSave"),
     SUPPLEMENT_SEARCH_JSON("supplementSearchJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "SupplementSearch"),
+    INBOX_START("inboxStart", DoorKind.SYNC, true, true, false, listOf("port"), listOf(), null),
+    INBOX_RUN_JSON("inboxRunJson", DoorKind.PROMISE, true, true, false, listOf("request"), listOf(), "InboxAnswer"),
     PHONE_EDIT("phoneEdit", DoorKind.SYNC, true, true, false, listOf("recordJson", "editJson", "shownEpoch", "shownUnits", "shownLpaUnit", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome");
 }

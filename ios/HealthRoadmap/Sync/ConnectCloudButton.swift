@@ -1,15 +1,11 @@
 import AuthenticationServices
 import SwiftUI
 
-/// The one way the app signs in to a cloud (US-25 AC11): Sync's Connect and
-/// "Sign in again" rows, and the welcome screen's, all run `CloudSync.connect`
-/// through this button, so there is one OAuth flow.
 struct ConnectCloudButton<Label: View>: View {
     let sync: CloudSync
     let provider: CloudProvider
-    /// A connect error, shown by the screen's alert: a row can go mid-sign-in (US-25 AC11j).
+    /// The screen shows the connect error because a row can disappear mid-sign-in.
     @Binding var message: String?
-    /// Runs after a sign-in that connected.
     let connected: () -> Void
     @ViewBuilder let label: () -> Label
 
@@ -38,7 +34,6 @@ struct ConnectCloudButton<Label: View>: View {
             }
             connected()
         } catch OAuthClient.Failure.cancelled {
-            // The user closed the sign-in sheet: nothing to say.
         } catch {
             message = error.localizedDescription
         }

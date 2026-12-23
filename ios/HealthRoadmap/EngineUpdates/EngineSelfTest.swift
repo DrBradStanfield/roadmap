@@ -1,9 +1,7 @@
 import Foundation
 
-/// Proves a downloaded engine's doors work before the app trusts it (US-25 AC18):
-/// run in a quarantined context (no network, no token, an in-memory phone file).
-/// It catches accidents, a broken build or a door that drifted, not malice: a
-/// hostile engine could pass it. The signature is what keeps hostile engines out.
+/// Run in quarantine with no network, no token and an in-memory phone file.
+/// A hostile engine could pass this check. The signature keeps hostile engines out.
 enum EngineSelfTest {
     struct Failure: Error, Equatable {
         let step: String
@@ -12,7 +10,6 @@ enum EngineSelfTest {
     private static let now = try! Date("2026-10-21T08:00:00.000Z", strategy: HealthEngine.iso)
     private static let device = "self-test"
 
-    /// Throws `Failure` naming the first step that did not hold.
     static func run(_ engine: isolated HealthEngine, version: Int, schemaVersion: Int) throws {
         func check(_ ok: Bool, _ step: String) throws { if !ok { throw Failure(step: step) } }
         func value(_ name: String) -> Int? { try? engine.evaluate("HealthEngine.\(name)").toNumber()?.intValue }
@@ -23,7 +20,6 @@ enum EngineSelfTest {
             try check((try? engine.evaluate("typeof HealthEngine.\(door)").toString()) == "function", "door \(door)")
         }
 
-        // A record, values in through edits, My health's rows and the plan out.
         var record = try engine.newRecord(now: now, deviceId: device, locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!)
         for edit: RecordEdit in [.profile(sex: "male", birthYear: 1970, birthMonth: 6, height: 178), .add(metric: "weight", value: 81, day: "2026-10-19"), .add(metric: "weight", value: 80, day: "2026-10-20")] {
             let outcome = try engine.apply(edit, to: record, now: now, deviceId: device)
@@ -40,8 +36,8 @@ enum EngineSelfTest {
         try merges(engine, record)
     }
 
-    /// Merge goldens: no row lost or invented, entered-in-error stays sticky, the
-    /// higher eraseEpoch wins, whichever side is local.
+    /// No row lost or invented. Entered-in-error stays sticky.
+    /// The higher eraseEpoch wins, whichever side is local.
     private static func merges(_ engine: isolated HealthEngine, _ a: String) throws {
         func check(_ ok: Bool, _ step: String) throws { if !ok { throw Failure(step: step) } }
         guard let first = rows(a, "measurements")?.first(where: { $0["recordedAt"] as? String ?? "" < "2026-10-20" }),
@@ -72,7 +68,6 @@ enum EngineSelfTest {
         }
     }
 
-    /// A record's rows under `key`, as JSON objects; nil when the text is not a record.
     static func rows(_ json: String, _ key: String) -> [[String: Any]]? {
         (try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])?[key] as? [[String: Any]]
     }

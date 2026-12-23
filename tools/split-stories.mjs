@@ -1,44 +1,4 @@
 #!/usr/bin/env node
-/**
- * Splits the user stories into an index and one file per story: the exact inverse of tools/stories.mjs (US-64 AC33).
- *
- * In:  the monolith docs/user-stories.md, in the working tree or at a git ref. A file that is already an index
- *      is refused; splitting loadStories of its output gives every file back byte for byte.
- * Out: docs/user-stories.md, the index: every line of the text outside the constitution and the stories, kept as is
- *      (H1 and intro, the epic headings and their intros, the blank and `---` lines between stories, Coverage), and
- *      in place of each part one line: `- [The product constitution](stories/_constitution.md)` or
- *      `- [US-NN · <short title>](stories/US-NN.md)`, the short title being the heading's title before " — ".
- *      docs/stories/_constitution.md and docs/stories/US-NN.md: each part runs from its heading (`## The product
- *      constitution…` or `### US-NN · …`) to its last non-blank line before the next `#`, `##` or `###` heading or
- *      `---` line, through toPart (every relative link target gains `../`), ending in one "\n".
- *
- * It refuses, writing nothing (exit 1), when a story id repeats, a short title would not make an index line
- * (empty, or holding `[` or `]`), a `### US-` heading lacks its ` · `, the input already holds index lines, or
- * loadStories of the would-be output is not the input byte for byte (checked in a temporary folder first).
- * It writes into a repo only with no --out, from the toplevel of the checkout it runs in; an --out inside any git work
- * tree, or one that exists as a symlink, a file or a folder with entries, refuses. With git's GIT_DIR, GIT_WORK_TREE,
- * GIT_COMMON_DIR or GIT_INDEX_FILE set it refuses at once. A write that fails says what it had already changed.
- * Writing into the repo, it refuses rather than overwrite parts written after the split (tools/split-stories-guards.mjs):
- * - during a merge (MERGE_HEAD exists), unless the incoming side holds exactly the split of the monolith at the merge
- *   base, which is how an open branch takes the split commit and re-splits its own monolith;
- * - otherwise, when docs/stories/ exists and the index or a part differs from the output, unless --replace is given.
- * A git that cannot run refuses; only git's own "not a git repository" counts as no repo.
- *
- * --normalize rewrites a split tree, from a git repo's toplevel with no merge in progress and no conflict marker
- * line in the tree (the standing check fails on one too), into the split's exact form, and only its shape: it
- * reassembles the tree, splits it again and writes, refusing when the loader refuses or a part's text would change
- * beyond its trailing blank lines and final newline. It fixes a part with no final newline or with trailing blank
- * lines (they move to the index, so the stories text stays the same) and an index line with a long title. It
- * cannot fix, and refuses, naming the line: a `---` or `#`-`###` heading line inside a part (re-splitting would end
- * the story there), a relative link that would gain a `../` (such as a sibling `./US-02.md`), a part no index line
- * lists (it would be deleted).
- *
- * Usage, from the repo root: node tools/split-stories.mjs [--from <git-ref>] [--out <dir>] [--replace] | --normalize
- *   --from       read the stories at a git ref instead of the working tree.
- *   --out        a dry run into <dir>: a new or empty real folder outside any git work tree, or it refuses.
- *   --replace    outside a merge, overwrite a docs/stories/ that differs from the output.
- *   --normalize  put the repo's split tree into the split's exact form (above); takes no other flag.
- */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -50,16 +10,10 @@ export { SplitRefusal };
 
 const STORY = /^### (US-\d+) · (.*)$/;
 const CONSTITUTION = /^## (The product constitution)\b/;
-// What ends a part: the next heading of level 1-3, or a `---` line.
 const BOUNDARY = /^(#{1,3} |---\s*$)/;
 const SHAPE = "one heading, its body to its last non-blank line, one final newline";
 const REPAIR = 'run `node tools/split-stories.mjs --normalize`';
 
-/**
- * Pure: the index text and the part files (name -> text) for a stories text.
- * @param {string} text
- * @returns {{ index: string, parts: Map<string, string> }}
- */
 export function planSplit(text) {
   const lines = text.split('\n');
   const already = lines.find((l) => STORY_LINE.test(l) || CONSTITUTION_LINE.test(l));
@@ -91,11 +45,8 @@ export function planSplit(text) {
   return { index: index.join('\n'), parts };
 }
 
-/**
- * Writes a plan under `root`: the index and docs/stories/, removing any other part file there. Each file goes to
- * `<name>.tmp`, then is renamed into place, so a failed write leaves it as it was. A failure throws
- * SplitRefusal, its `partway` naming what was already created, removed or written.
- */
+// Deletes every .md file in docs/stories missing from the plan.
+// A failure can leave files removed or overwritten. SplitRefusal.partway reports what changed.
 function writePlan(root, { index, parts }) {
   const dir = join(root, 'docs/stories');
   const removed = [];
@@ -116,21 +67,20 @@ function writePlan(root, { index, parts }) {
     return removed;
   } catch (e) {
     try {
-      if (tmp !== undefined) rmSync(tmp, { force: true }); // best effort: the refusal below is the error that matters
+      if (tmp !== undefined) rmSync(tmp, { force: true });
     } catch {}
     const done = [`${written} file${written === 1 ? '' : 's'} written`, removed.length && `${removed.length} removed`, made && 'docs/stories/ created'];
     throw new SplitRefusal(`cannot write under ${root}: ${e.message}`, written || removed.length || made ? `${done.filter(Boolean).join(', ')} under ${root}` : undefined);
   }
 }
 
-/** Throws SplitRefusal unless loadStories of the plan, written to a temporary folder, is `text` byte for byte. */
 export function verifyPlan(text, plan) {
   const tmp = mkdtempSync(join(tmpdir(), 'split-stories-'));
   try {
     try {
       writePlan(tmp, plan);
     } catch (e) {
-      throw new SplitRefusal(e.message); // the temporary folder goes below, so nothing stays written
+      throw new SplitRefusal(e.message);
     }
     const back = loadStories(tmp);
     if (back === text) return;
@@ -143,11 +93,9 @@ export function verifyPlan(text, plan) {
   }
 }
 
-/**
- * Splits the stories under `root` (at `from` when given) into `out`, or the repo itself, after proving the round trip.
- * @returns {{ stories: number, parts: number, indexBytes: number, stale: string[] }}
- */
 export function splitStories({ root = process.cwd(), from, out, replace = false } = {}) {
+  // Outside a merge, --replace overwrites differing parts and the index.
+  // During a merge, the incoming split must match the merge base monolith exactly.
   const guarded = guardedRoot(root, out);
   let text;
   try {
@@ -173,11 +121,10 @@ export function splitStories({ root = process.cwd(), from, out, replace = false 
   };
 }
 
-/** The split tree under `root` and its exact form (the plan of its reassembled text), or the first conflict marker in it. Throws when the loader does. */
 function treeAndPlan(root) {
   if (!existsSync(join(root, 'docs/stories'))) throw new SplitRefusal('there is no split tree here: docs/stories/ does not exist');
   const have = readTree(root);
-  const marker = conflictMarker(have); // on the raw files, before the loader can stumble on a conflict
+  const marker = conflictMarker(have); // Check raw files before loadStories can fail on a conflict.
   if (marker !== undefined) return { marker: `${marker}: resolve the conflict by hand` };
   let text;
   try {
@@ -188,10 +135,6 @@ function treeAndPlan(root) {
   return { have, plan: planSplit(text), text };
 }
 
-/**
- * The standing check: undefined when the split tree under `root` is in the split's exact form; otherwise a report
- * naming the first file out of it, the rule, the repair and that file's first differing line.
- */
 export function shapeReport(root) {
   const { have, plan, marker } = treeAndPlan(root);
   if (marker !== undefined) return marker;
@@ -206,7 +149,6 @@ export function shapeReport(root) {
   return `${d.path} is not in ${rule}: ${REPAIR}\n  line ${k + 1}\n    have: ${at(a)}\n    want: ${at(b)}`;
 }
 
-/** --normalize: rewrites the repo's split tree into its exact form, shape only. Returns the paths it changed. */
 export function normalizeStories({ root = process.cwd() } = {}) {
   checkNormalize(root);
   const { have, plan, text, marker } = treeAndPlan(root);

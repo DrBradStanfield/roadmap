@@ -1253,6 +1253,8 @@
       "sex": "male",
       "age": 20,
       "value": 35.1,
+      "index": 0,
+      "fraction": 0.991150442477876,
       "shown": 35.1,
       "text": "35.1",
       "band": "low"
@@ -1261,6 +1263,8 @@
       "sex": "male",
       "age": 20,
       "value": 35.150000000000006,
+      "index": 1,
+      "fraction": 0,
       "shown": 35.2,
       "text": "35.2",
       "band": "belowAverage"
@@ -1269,6 +1273,8 @@
       "sex": "male",
       "age": 20,
       "value": 35.160000000000004,
+      "index": 1,
+      "fraction": 0,
       "shown": 35.2,
       "text": "35.2",
       "band": "belowAverage"
@@ -1277,6 +1283,8 @@
       "sex": "male",
       "age": 20,
       "value": 35.2,
+      "index": 1,
+      "fraction": 0,
       "shown": 35.2,
       "text": "35.2",
       "band": "belowAverage"
@@ -1285,6 +1293,8 @@
       "sex": "male",
       "age": 20,
       "value": 46.4,
+      "index": 1,
+      "fraction": 0.991150442477876,
       "shown": 46.4,
       "text": "46.4",
       "band": "belowAverage"
@@ -1293,6 +1303,8 @@
       "sex": "male",
       "age": 20,
       "value": 46.45,
+      "index": 1,
+      "fraction": 0.991150442477876,
       "shown": 46.4,
       "text": "46.4",
       "band": "belowAverage"
@@ -1301,6 +1313,8 @@
       "sex": "male",
       "age": 20,
       "value": 46.46,
+      "index": 2,
+      "fraction": 0,
       "shown": 46.5,
       "text": "46.5",
       "band": "aboveAverage"
@@ -1309,6 +1323,8 @@
       "sex": "male",
       "age": 20,
       "value": 46.5,
+      "index": 2,
+      "fraction": 0,
       "shown": 46.5,
       "text": "46.5",
       "band": "aboveAverage"
@@ -1317,6 +1333,8 @@
       "sex": "male",
       "age": 20,
       "value": 54.4,
+      "index": 2,
+      "fraction": 0.9874999999999998,
       "shown": 54.4,
       "text": "54.4",
       "band": "aboveAverage"
@@ -1325,6 +1343,8 @@
       "sex": "male",
       "age": 20,
       "value": 54.45,
+      "index": 2,
+      "fraction": 0.9874999999999998,
       "shown": 54.4,
       "text": "54.4",
       "band": "aboveAverage"
@@ -1333,6 +1353,8 @@
       "sex": "male",
       "age": 20,
       "value": 54.46,
+      "index": 3,
+      "fraction": 0,
       "shown": 54.5,
       "text": "54.5",
       "band": "high"
@@ -1341,6 +1363,8 @@
       "sex": "male",
       "age": 20,
       "value": 54.5,
+      "index": 3,
+      "fraction": 0,
       "shown": 54.5,
       "text": "54.5",
       "band": "high"
@@ -1349,6 +1373,8 @@
       "sex": "male",
       "age": 30,
       "value": 29.7,
+      "index": 0,
+      "fraction": 0.9898989898989897,
       "shown": 29.7,
       "text": "29.7",
       "band": "low"
@@ -1357,6 +1383,8 @@
       "sex": "male",
       "age": 30,
       "value": 29.75,
+      "index": 1,
+      "fraction": 0,
       "shown": 29.8,
       "text": "29.8",
       "band": "belowAverage"
@@ -1365,6 +1393,8 @@
       "sex": "male",
       "age": 30,
       "value": 29.76,
+      "index": 1,
+      "fraction": 0,
       "shown": 29.8,
       "text": "29.8",
       "band": "belowAverage"
@@ -1373,6 +1403,8 @@
       "sex": "male",
       "age": 30,
       "value": 29.8,
+      "index": 1,
+      "fraction": 0,
       "shown": 29.8,
       "text": "29.8",
       "band": "belowAverage"
@@ -1381,6 +1413,8 @@
       "sex": "male",
       "age": 30,
       "value": 39.6,
+      "index": 1,
+      "fraction": 0.9898989898989897,
       "shown": 39.6,
       "text": "39.6",
       "band": "belowAverage"
@@ -1389,6 +1423,8 @@
       "sex": "male",
       "age": 30,
       "value": 39.650000000000006,
+      "index": 2,
+      "fraction": 0,
       "shown": 39.7,
       "text": "39.7",
       "band": "aboveAverage"
@@ -1397,6 +1433,8 @@
       "sex": "male",
       "age": 30,
       "value": 39.660000000000004,
+      "index": 2,
+      "fraction": 0,
       "shown": 39.7,
       "text": "39.7",
       "band": "aboveAverage"
@@ -1405,6 +1443,8 @@
       "sex": "male",
       "age": 30,
       "value": 39.7,
+      "index": 2,
+      "fraction": 0,
       "shown": 39.7,
       "text": "39.7",
       "band": "aboveAverage"
@@ -1413,6 +1453,8 @@
       "sex": "male",
       "age": 30,
       "value": 49.9,
+      "index": 2,
+      "fraction": 0.9902912621359222,
       "shown": 49.9,
       "text": "49.9",
       "band": "aboveAverage"
@@ -1421,6 +1463,8 @@
       "sex": "male",
       "age": 30,
       "value": 49.95,
+      "index": 3,
+      "fraction": 0,
       "shown": 50,
       "text": "50.0",
       "band": "high"
@@ -1429,6 +1473,8 @@
       "sex": "male",
       "age": 30,
       "value": 49.96,
+      "index": 3,
+      "fraction": 0,
       "shown": 50,
       "text": "50.0",
       "band": "high"
@@ -1437,6 +1483,8 @@
       "sex": "male",
       "age": 30,
       "value": 50,
+      "index": 3,
+      "fraction": 0,
       "shown": 50,
       "text": "50.0",
       "band": "high"
@@ -1445,6 +1493,8 @@
       "sex": "male",
       "age": 40,
       "value": 26.599999999999998,
+      "index": 0,
+      "fraction": 0.988372093023256,
       "shown": 26.6,
       "text": "26.6",
       "band": "low"
@@ -1453,6 +1503,8 @@
       "sex": "male",
       "age": 40,
       "value": 26.65,
+      "index": 0,
+      "fraction": 0.988372093023256,
       "shown": 26.6,
       "text": "26.6",
       "band": "low"
@@ -1461,6 +1513,8 @@
       "sex": "male",
       "age": 40,
       "value": 26.66,
+      "index": 1,
+      "fraction": 0,
       "shown": 26.7,
       "text": "26.7",
       "band": "belowAverage"
@@ -1469,6 +1523,8 @@
       "sex": "male",
       "age": 40,
       "value": 26.7,
+      "index": 1,
+      "fraction": 0,
       "shown": 26.7,
       "text": "26.7",
       "band": "belowAverage"
@@ -1477,6 +1533,8 @@
       "sex": "male",
       "age": 40,
       "value": 35.199999999999996,
+      "index": 1,
+      "fraction": 0.9883720930232565,
       "shown": 35.2,
       "text": "35.2",
       "band": "belowAverage"
@@ -1485,6 +1543,8 @@
       "sex": "male",
       "age": 40,
       "value": 35.25,
+      "index": 1,
+      "fraction": 0.9883720930232565,
       "shown": 35.2,
       "text": "35.2",
       "band": "belowAverage"
@@ -1493,6 +1553,8 @@
       "sex": "male",
       "age": 40,
       "value": 35.26,
+      "index": 2,
+      "fraction": 0,
       "shown": 35.3,
       "text": "35.3",
       "band": "aboveAverage"
@@ -1501,6 +1563,8 @@
       "sex": "male",
       "age": 40,
       "value": 35.3,
+      "index": 2,
+      "fraction": 0,
       "shown": 35.3,
       "text": "35.3",
       "band": "aboveAverage"
@@ -1509,6 +1573,8 @@
       "sex": "male",
       "age": 40,
       "value": 45.1,
+      "index": 2,
+      "fraction": 0.9898989898989897,
       "shown": 45.1,
       "text": "45.1",
       "band": "aboveAverage"
@@ -1517,6 +1583,8 @@
       "sex": "male",
       "age": 40,
       "value": 45.150000000000006,
+      "index": 3,
+      "fraction": 0,
       "shown": 45.2,
       "text": "45.2",
       "band": "high"
@@ -1525,6 +1593,8 @@
       "sex": "male",
       "age": 40,
       "value": 45.160000000000004,
+      "index": 3,
+      "fraction": 0,
       "shown": 45.2,
       "text": "45.2",
       "band": "high"
@@ -1533,6 +1603,8 @@
       "sex": "male",
       "age": 40,
       "value": 45.2,
+      "index": 3,
+      "fraction": 0,
       "shown": 45.2,
       "text": "45.2",
       "band": "high"
@@ -1541,6 +1613,8 @@
       "sex": "male",
       "age": 50,
       "value": 22.099999999999998,
+      "index": 0,
+      "fraction": 0.985714285714286,
       "shown": 22.1,
       "text": "22.1",
       "band": "low"
@@ -1549,6 +1623,8 @@
       "sex": "male",
       "age": 50,
       "value": 22.15,
+      "index": 1,
+      "fraction": 0,
       "shown": 22.2,
       "text": "22.2",
       "band": "belowAverage"
@@ -1557,6 +1633,8 @@
       "sex": "male",
       "age": 50,
       "value": 22.16,
+      "index": 1,
+      "fraction": 0,
       "shown": 22.2,
       "text": "22.2",
       "band": "belowAverage"
@@ -1565,6 +1643,8 @@
       "sex": "male",
       "age": 50,
       "value": 22.2,
+      "index": 1,
+      "fraction": 0,
       "shown": 22.2,
       "text": "22.2",
       "band": "belowAverage"
@@ -1573,6 +1653,8 @@
       "sex": "male",
       "age": 50,
       "value": 29.099999999999998,
+      "index": 1,
+      "fraction": 0.985714285714286,
       "shown": 29.1,
       "text": "29.1",
       "band": "belowAverage"
@@ -1581,6 +1663,8 @@
       "sex": "male",
       "age": 50,
       "value": 29.15,
+      "index": 2,
+      "fraction": 0,
       "shown": 29.2,
       "text": "29.2",
       "band": "aboveAverage"
@@ -1589,6 +1673,8 @@
       "sex": "male",
       "age": 50,
       "value": 29.16,
+      "index": 2,
+      "fraction": 0,
       "shown": 29.2,
       "text": "29.2",
       "band": "aboveAverage"
@@ -1597,6 +1683,8 @@
       "sex": "male",
       "age": 50,
       "value": 29.2,
+      "index": 2,
+      "fraction": 0,
       "shown": 29.2,
       "text": "29.2",
       "band": "aboveAverage"
@@ -1605,6 +1693,8 @@
       "sex": "male",
       "age": 50,
       "value": 38.199999999999996,
+      "index": 2,
+      "fraction": 0.9890109890109896,
       "shown": 38.2,
       "text": "38.2",
       "band": "aboveAverage"
@@ -1613,6 +1703,8 @@
       "sex": "male",
       "age": 50,
       "value": 38.25,
+      "index": 2,
+      "fraction": 0.9890109890109896,
       "shown": 38.2,
       "text": "38.2",
       "band": "aboveAverage"
@@ -1621,6 +1713,8 @@
       "sex": "male",
       "age": 50,
       "value": 38.26,
+      "index": 3,
+      "fraction": 0,
       "shown": 38.3,
       "text": "38.3",
       "band": "high"
@@ -1629,6 +1723,8 @@
       "sex": "male",
       "age": 50,
       "value": 38.3,
+      "index": 3,
+      "fraction": 0,
       "shown": 38.3,
       "text": "38.3",
       "band": "high"
@@ -1637,6 +1733,8 @@
       "sex": "male",
       "age": 60,
       "value": 17.9,
+      "index": 0,
+      "fraction": 0.9848484848484846,
       "shown": 17.9,
       "text": "17.9",
       "band": "low"
@@ -1645,6 +1743,8 @@
       "sex": "male",
       "age": 60,
       "value": 17.95,
+      "index": 1,
+      "fraction": 0,
       "shown": 18,
       "text": "18.0",
       "band": "belowAverage"
@@ -1653,6 +1753,8 @@
       "sex": "male",
       "age": 60,
       "value": 17.96,
+      "index": 1,
+      "fraction": 0,
       "shown": 18,
       "text": "18.0",
       "band": "belowAverage"
@@ -1661,6 +1763,8 @@
       "sex": "male",
       "age": 60,
       "value": 18,
+      "index": 1,
+      "fraction": 0,
       "shown": 18,
       "text": "18.0",
       "band": "belowAverage"
@@ -1669,6 +1773,8 @@
       "sex": "male",
       "age": 60,
       "value": 24.5,
+      "index": 1,
+      "fraction": 0.9848484848484846,
       "shown": 24.5,
       "text": "24.5",
       "band": "belowAverage"
@@ -1677,6 +1783,8 @@
       "sex": "male",
       "age": 60,
       "value": 24.55,
+      "index": 2,
+      "fraction": 0,
       "shown": 24.6,
       "text": "24.6",
       "band": "aboveAverage"
@@ -1685,6 +1793,8 @@
       "sex": "male",
       "age": 60,
       "value": 24.560000000000002,
+      "index": 2,
+      "fraction": 0,
       "shown": 24.6,
       "text": "24.6",
       "band": "aboveAverage"
@@ -1693,6 +1803,8 @@
       "sex": "male",
       "age": 60,
       "value": 24.6,
+      "index": 2,
+      "fraction": 0,
       "shown": 24.6,
       "text": "24.6",
       "band": "aboveAverage"
@@ -1701,6 +1813,8 @@
       "sex": "male",
       "age": 60,
       "value": 31.9,
+      "index": 2,
+      "fraction": 0.9864864864864863,
       "shown": 31.9,
       "text": "31.9",
       "band": "aboveAverage"
@@ -1709,6 +1823,8 @@
       "sex": "male",
       "age": 60,
       "value": 31.95,
+      "index": 3,
+      "fraction": 0,
       "shown": 32,
       "text": "32.0",
       "band": "high"
@@ -1717,6 +1833,8 @@
       "sex": "male",
       "age": 60,
       "value": 31.96,
+      "index": 3,
+      "fraction": 0,
       "shown": 32,
       "text": "32.0",
       "band": "high"
@@ -1725,6 +1843,8 @@
       "sex": "male",
       "age": 60,
       "value": 32,
+      "index": 3,
+      "fraction": 0,
       "shown": 32,
       "text": "32.0",
       "band": "high"
@@ -1733,6 +1853,8 @@
       "sex": "male",
       "age": 70,
       "value": 17.9,
+      "index": 0,
+      "fraction": 0.961538461538461,
       "shown": 17.9,
       "text": "17.9",
       "band": "low"
@@ -1741,6 +1863,8 @@
       "sex": "male",
       "age": 70,
       "value": 17.95,
+      "index": 1,
+      "fraction": 0,
       "shown": 18,
       "text": "18.0",
       "band": "belowAverage"
@@ -1749,6 +1873,8 @@
       "sex": "male",
       "age": 70,
       "value": 17.96,
+      "index": 1,
+      "fraction": 0,
       "shown": 18,
       "text": "18.0",
       "band": "belowAverage"
@@ -1757,6 +1883,8 @@
       "sex": "male",
       "age": 70,
       "value": 18,
+      "index": 1,
+      "fraction": 0,
       "shown": 18,
       "text": "18.0",
       "band": "belowAverage"
@@ -1765,6 +1893,8 @@
       "sex": "male",
       "age": 70,
       "value": 20.5,
+      "index": 1,
+      "fraction": 0.961538461538461,
       "shown": 20.5,
       "text": "20.5",
       "band": "belowAverage"
@@ -1773,6 +1903,8 @@
       "sex": "male",
       "age": 70,
       "value": 20.55,
+      "index": 2,
+      "fraction": 0,
       "shown": 20.6,
       "text": "20.6",
       "band": "aboveAverage"
@@ -1781,6 +1913,8 @@
       "sex": "male",
       "age": 70,
       "value": 20.560000000000002,
+      "index": 2,
+      "fraction": 0,
       "shown": 20.6,
       "text": "20.6",
       "band": "aboveAverage"
@@ -1789,6 +1923,8 @@
       "sex": "male",
       "age": 70,
       "value": 20.6,
+      "index": 2,
+      "fraction": 0,
       "shown": 20.6,
       "text": "20.6",
       "band": "aboveAverage"
@@ -1797,6 +1933,8 @@
       "sex": "male",
       "age": 70,
       "value": 25.799999999999997,
+      "index": 2,
+      "fraction": 0.9811320754716985,
       "shown": 25.8,
       "text": "25.8",
       "band": "aboveAverage"
@@ -1805,6 +1943,8 @@
       "sex": "male",
       "age": 70,
       "value": 25.849999999999998,
+      "index": 2,
+      "fraction": 0.9811320754716985,
       "shown": 25.8,
       "text": "25.8",
       "band": "aboveAverage"
@@ -1813,6 +1953,8 @@
       "sex": "male",
       "age": 70,
       "value": 25.86,
+      "index": 3,
+      "fraction": 0,
       "shown": 25.9,
       "text": "25.9",
       "band": "high"
@@ -1821,6 +1963,8 @@
       "sex": "male",
       "age": 70,
       "value": 25.9,
+      "index": 3,
+      "fraction": 0,
       "shown": 25.9,
       "text": "25.9",
       "band": "high"
@@ -1829,6 +1973,8 @@
       "sex": "male",
       "age": 80,
       "value": 17.9,
+      "index": 0,
+      "fraction": 0.9705882352941172,
       "shown": 17.9,
       "text": "17.9",
       "band": "low"
@@ -1837,6 +1983,8 @@
       "sex": "male",
       "age": 80,
       "value": 17.95,
+      "index": 1,
+      "fraction": 0,
       "shown": 18,
       "text": "18.0",
       "band": "aboveAverage"
@@ -1845,6 +1993,8 @@
       "sex": "male",
       "age": 80,
       "value": 17.96,
+      "index": 1,
+      "fraction": 0,
       "shown": 18,
       "text": "18.0",
       "band": "aboveAverage"
@@ -1853,6 +2003,8 @@
       "sex": "male",
       "age": 80,
       "value": 18,
+      "index": 1,
+      "fraction": 0,
       "shown": 18,
       "text": "18.0",
       "band": "aboveAverage"
@@ -1861,6 +2013,8 @@
       "sex": "male",
       "age": 80,
       "value": 21.299999999999997,
+      "index": 1,
+      "fraction": 0.9705882352941183,
       "shown": 21.3,
       "text": "21.3",
       "band": "aboveAverage"
@@ -1869,6 +2023,8 @@
       "sex": "male",
       "age": 80,
       "value": 21.349999999999998,
+      "index": 1,
+      "fraction": 0.9705882352941183,
       "shown": 21.3,
       "text": "21.3",
       "band": "aboveAverage"
@@ -1877,6 +2033,8 @@
       "sex": "male",
       "age": 80,
       "value": 21.36,
+      "index": 2,
+      "fraction": 0,
       "shown": 21.4,
       "text": "21.4",
       "band": "high"
@@ -1885,6 +2043,8 @@
       "sex": "male",
       "age": 80,
       "value": 21.4,
+      "index": 2,
+      "fraction": 0,
       "shown": 21.4,
       "text": "21.4",
       "band": "high"
@@ -1893,6 +2053,8 @@
       "sex": "female",
       "age": 20,
       "value": 27.099999999999998,
+      "index": 0,
+      "fraction": 0.9893617021276598,
       "shown": 27.1,
       "text": "27.1",
       "band": "low"
@@ -1901,6 +2063,8 @@
       "sex": "female",
       "age": 20,
       "value": 27.15,
+      "index": 1,
+      "fraction": 0,
       "shown": 27.2,
       "text": "27.2",
       "band": "belowAverage"
@@ -1909,6 +2073,8 @@
       "sex": "female",
       "age": 20,
       "value": 27.16,
+      "index": 1,
+      "fraction": 0,
       "shown": 27.2,
       "text": "27.2",
       "band": "belowAverage"
@@ -1917,6 +2083,8 @@
       "sex": "female",
       "age": 20,
       "value": 27.2,
+      "index": 1,
+      "fraction": 0,
       "shown": 27.2,
       "text": "27.2",
       "band": "belowAverage"
@@ -1925,6 +2093,8 @@
       "sex": "female",
       "age": 20,
       "value": 36.5,
+      "index": 1,
+      "fraction": 0.9893617021276594,
       "shown": 36.5,
       "text": "36.5",
       "band": "belowAverage"
@@ -1933,6 +2103,8 @@
       "sex": "female",
       "age": 20,
       "value": 36.550000000000004,
+      "index": 2,
+      "fraction": 0,
       "shown": 36.6,
       "text": "36.6",
       "band": "aboveAverage"
@@ -1941,6 +2113,8 @@
       "sex": "female",
       "age": 20,
       "value": 36.56,
+      "index": 2,
+      "fraction": 0,
       "shown": 36.6,
       "text": "36.6",
       "band": "aboveAverage"
@@ -1949,6 +2123,8 @@
       "sex": "female",
       "age": 20,
       "value": 36.6,
+      "index": 2,
+      "fraction": 0,
       "shown": 36.6,
       "text": "36.6",
       "band": "aboveAverage"
@@ -1957,6 +2133,8 @@
       "sex": "female",
       "age": 20,
       "value": 44.699999999999996,
+      "index": 2,
+      "fraction": 0.9878048780487811,
       "shown": 44.7,
       "text": "44.7",
       "band": "aboveAverage"
@@ -1965,6 +2143,8 @@
       "sex": "female",
       "age": 20,
       "value": 44.75,
+      "index": 3,
+      "fraction": 0,
       "shown": 44.8,
       "text": "44.8",
       "band": "high"
@@ -1973,6 +2153,8 @@
       "sex": "female",
       "age": 20,
       "value": 44.76,
+      "index": 3,
+      "fraction": 0,
       "shown": 44.8,
       "text": "44.8",
       "band": "high"
@@ -1981,6 +2163,8 @@
       "sex": "female",
       "age": 20,
       "value": 44.8,
+      "index": 3,
+      "fraction": 0,
       "shown": 44.8,
       "text": "44.8",
       "band": "high"
@@ -1989,6 +2173,8 @@
       "sex": "female",
       "age": 30,
       "value": 21.799999999999997,
+      "index": 0,
+      "fraction": 0.9843750000000003,
       "shown": 21.8,
       "text": "21.8",
       "band": "low"
@@ -1997,6 +2183,8 @@
       "sex": "female",
       "age": 30,
       "value": 21.849999999999998,
+      "index": 0,
+      "fraction": 0.9843750000000003,
       "shown": 21.8,
       "text": "21.8",
       "band": "low"
@@ -2005,6 +2193,8 @@
       "sex": "female",
       "age": 30,
       "value": 21.86,
+      "index": 1,
+      "fraction": 0,
       "shown": 21.9,
       "text": "21.9",
       "band": "belowAverage"
@@ -2013,6 +2203,8 @@
       "sex": "female",
       "age": 30,
       "value": 21.9,
+      "index": 1,
+      "fraction": 0,
       "shown": 21.9,
       "text": "21.9",
       "band": "belowAverage"
@@ -2021,6 +2213,8 @@
       "sex": "female",
       "age": 30,
       "value": 28.2,
+      "index": 1,
+      "fraction": 0.9843749999999998,
       "shown": 28.2,
       "text": "28.2",
       "band": "belowAverage"
@@ -2029,6 +2223,8 @@
       "sex": "female",
       "age": 30,
       "value": 28.25,
+      "index": 1,
+      "fraction": 0.9843749999999998,
       "shown": 28.2,
       "text": "28.2",
       "band": "belowAverage"
@@ -2037,6 +2233,8 @@
       "sex": "female",
       "age": 30,
       "value": 28.26,
+      "index": 2,
+      "fraction": 0,
       "shown": 28.3,
       "text": "28.3",
       "band": "aboveAverage"
@@ -2045,6 +2243,8 @@
       "sex": "female",
       "age": 30,
       "value": 28.3,
+      "index": 2,
+      "fraction": 0,
       "shown": 28.3,
       "text": "28.3",
       "band": "aboveAverage"
@@ -2053,6 +2253,8 @@
       "sex": "female",
       "age": 30,
       "value": 36.9,
+      "index": 2,
+      "fraction": 0.9885057471264366,
       "shown": 36.9,
       "text": "36.9",
       "band": "aboveAverage"
@@ -2061,6 +2263,8 @@
       "sex": "female",
       "age": 30,
       "value": 36.95,
+      "index": 3,
+      "fraction": 0,
       "shown": 37,
       "text": "37.0",
       "band": "high"
@@ -2069,6 +2273,8 @@
       "sex": "female",
       "age": 30,
       "value": 36.96,
+      "index": 3,
+      "fraction": 0,
       "shown": 37,
       "text": "37.0",
       "band": "high"
@@ -2077,6 +2283,8 @@
       "sex": "female",
       "age": 30,
       "value": 37,
+      "index": 3,
+      "fraction": 0,
       "shown": 37,
       "text": "37.0",
       "band": "high"
@@ -2085,6 +2293,8 @@
       "sex": "female",
       "age": 40,
       "value": 19.599999999999998,
+      "index": 0,
+      "fraction": 0.9833333333333337,
       "shown": 19.6,
       "text": "19.6",
       "band": "low"
@@ -2093,6 +2303,8 @@
       "sex": "female",
       "age": 40,
       "value": 19.65,
+      "index": 0,
+      "fraction": 0.9833333333333337,
       "shown": 19.6,
       "text": "19.6",
       "band": "low"
@@ -2101,6 +2313,8 @@
       "sex": "female",
       "age": 40,
       "value": 19.66,
+      "index": 1,
+      "fraction": 0,
       "shown": 19.7,
       "text": "19.7",
       "band": "belowAverage"
@@ -2109,6 +2323,8 @@
       "sex": "female",
       "age": 40,
       "value": 19.7,
+      "index": 1,
+      "fraction": 0,
       "shown": 19.7,
       "text": "19.7",
       "band": "belowAverage"
@@ -2117,6 +2333,8 @@
       "sex": "female",
       "age": 40,
       "value": 25.599999999999998,
+      "index": 1,
+      "fraction": 0.9833333333333337,
       "shown": 25.6,
       "text": "25.6",
       "band": "belowAverage"
@@ -2125,6 +2343,8 @@
       "sex": "female",
       "age": 40,
       "value": 25.65,
+      "index": 1,
+      "fraction": 0.9833333333333337,
       "shown": 25.6,
       "text": "25.6",
       "band": "belowAverage"
@@ -2133,6 +2353,8 @@
       "sex": "female",
       "age": 40,
       "value": 25.66,
+      "index": 2,
+      "fraction": 0,
       "shown": 25.7,
       "text": "25.7",
       "band": "aboveAverage"
@@ -2141,6 +2363,8 @@
       "sex": "female",
       "age": 40,
       "value": 25.7,
+      "index": 2,
+      "fraction": 0,
       "shown": 25.7,
       "text": "25.7",
       "band": "aboveAverage"
@@ -2149,6 +2373,8 @@
       "sex": "female",
       "age": 40,
       "value": 32.9,
+      "index": 2,
+      "fraction": 0.9863013698630135,
       "shown": 32.9,
       "text": "32.9",
       "band": "aboveAverage"
@@ -2157,6 +2383,8 @@
       "sex": "female",
       "age": 40,
       "value": 32.95,
+      "index": 3,
+      "fraction": 0,
       "shown": 33,
       "text": "33.0",
       "band": "high"
@@ -2165,6 +2393,8 @@
       "sex": "female",
       "age": 40,
       "value": 32.96,
+      "index": 3,
+      "fraction": 0,
       "shown": 33,
       "text": "33.0",
       "band": "high"
@@ -2173,6 +2403,8 @@
       "sex": "female",
       "age": 40,
       "value": 33,
+      "index": 3,
+      "fraction": 0,
       "shown": 33,
       "text": "33.0",
       "band": "high"
@@ -2181,6 +2413,8 @@
       "sex": "female",
       "age": 50,
       "value": 18.4,
+      "index": 0,
+      "fraction": 0.977272727272727,
       "shown": 18.4,
       "text": "18.4",
       "band": "low"
@@ -2189,6 +2423,8 @@
       "sex": "female",
       "age": 50,
       "value": 18.45,
+      "index": 0,
+      "fraction": 0.977272727272727,
       "shown": 18.4,
       "text": "18.4",
       "band": "low"
@@ -2197,6 +2433,8 @@
       "sex": "female",
       "age": 50,
       "value": 18.46,
+      "index": 1,
+      "fraction": 0,
       "shown": 18.5,
       "text": "18.5",
       "band": "belowAverage"
@@ -2205,6 +2443,8 @@
       "sex": "female",
       "age": 50,
       "value": 18.5,
+      "index": 1,
+      "fraction": 0,
       "shown": 18.5,
       "text": "18.5",
       "band": "belowAverage"
@@ -2213,6 +2453,8 @@
       "sex": "female",
       "age": 50,
       "value": 22.799999999999997,
+      "index": 1,
+      "fraction": 0.9772727272727277,
       "shown": 22.8,
       "text": "22.8",
       "band": "belowAverage"
@@ -2221,6 +2463,8 @@
       "sex": "female",
       "age": 50,
       "value": 22.849999999999998,
+      "index": 1,
+      "fraction": 0.9772727272727277,
       "shown": 22.8,
       "text": "22.8",
       "band": "belowAverage"
@@ -2229,6 +2473,8 @@
       "sex": "female",
       "age": 50,
       "value": 22.86,
+      "index": 2,
+      "fraction": 0,
       "shown": 22.9,
       "text": "22.9",
       "band": "aboveAverage"
@@ -2237,6 +2483,8 @@
       "sex": "female",
       "age": 50,
       "value": 22.9,
+      "index": 2,
+      "fraction": 0,
       "shown": 22.9,
       "text": "22.9",
       "band": "aboveAverage"
@@ -2245,6 +2493,8 @@
       "sex": "female",
       "age": 50,
       "value": 28.299999999999997,
+      "index": 2,
+      "fraction": 0.9818181818181823,
       "shown": 28.3,
       "text": "28.3",
       "band": "aboveAverage"
@@ -2253,6 +2503,8 @@
       "sex": "female",
       "age": 50,
       "value": 28.349999999999998,
+      "index": 3,
+      "fraction": 0,
       "shown": 28.4,
       "text": "28.4",
       "band": "high"
@@ -2261,6 +2513,8 @@
       "sex": "female",
       "age": 50,
       "value": 28.36,
+      "index": 3,
+      "fraction": 0,
       "shown": 28.4,
       "text": "28.4",
       "band": "high"
@@ -2269,6 +2523,8 @@
       "sex": "female",
       "age": 50,
       "value": 28.4,
+      "index": 3,
+      "fraction": 0,
       "shown": 28.4,
       "text": "28.4",
       "band": "high"
@@ -2277,6 +2533,8 @@
       "sex": "female",
       "age": 60,
       "value": 14.9,
+      "index": 0,
+      "fraction": 0.9782608695652175,
       "shown": 14.9,
       "text": "14.9",
       "band": "low"
@@ -2285,6 +2543,8 @@
       "sex": "female",
       "age": 60,
       "value": 14.95,
+      "index": 1,
+      "fraction": 0,
       "shown": 15,
       "text": "15.0",
       "band": "belowAverage"
@@ -2293,6 +2553,8 @@
       "sex": "female",
       "age": 60,
       "value": 14.96,
+      "index": 1,
+      "fraction": 0,
       "shown": 15,
       "text": "15.0",
       "band": "belowAverage"
@@ -2301,6 +2563,8 @@
       "sex": "female",
       "age": 60,
       "value": 15,
+      "index": 1,
+      "fraction": 0,
       "shown": 15,
       "text": "15.0",
       "band": "belowAverage"
@@ -2309,6 +2573,8 @@
       "sex": "female",
       "age": 60,
       "value": 19.5,
+      "index": 1,
+      "fraction": 0.9782608695652171,
       "shown": 19.5,
       "text": "19.5",
       "band": "belowAverage"
@@ -2317,6 +2583,8 @@
       "sex": "female",
       "age": 60,
       "value": 19.55,
+      "index": 2,
+      "fraction": 0,
       "shown": 19.6,
       "text": "19.6",
       "band": "aboveAverage"
@@ -2325,6 +2593,8 @@
       "sex": "female",
       "age": 60,
       "value": 19.560000000000002,
+      "index": 2,
+      "fraction": 0,
       "shown": 19.6,
       "text": "19.6",
       "band": "aboveAverage"
@@ -2333,6 +2603,8 @@
       "sex": "female",
       "age": 60,
       "value": 19.6,
+      "index": 2,
+      "fraction": 0,
       "shown": 19.6,
       "text": "19.6",
       "band": "aboveAverage"
@@ -2341,6 +2613,8 @@
       "sex": "female",
       "age": 60,
       "value": 24.2,
+      "index": 2,
+      "fraction": 0.9787234042553189,
       "shown": 24.2,
       "text": "24.2",
       "band": "aboveAverage"
@@ -2349,6 +2623,8 @@
       "sex": "female",
       "age": 60,
       "value": 24.25,
+      "index": 2,
+      "fraction": 0.9787234042553189,
       "shown": 24.2,
       "text": "24.2",
       "band": "aboveAverage"
@@ -2357,6 +2633,8 @@
       "sex": "female",
       "age": 60,
       "value": 24.26,
+      "index": 3,
+      "fraction": 0,
       "shown": 24.3,
       "text": "24.3",
       "band": "high"
@@ -2365,6 +2643,8 @@
       "sex": "female",
       "age": 60,
       "value": 24.3,
+      "index": 3,
+      "fraction": 0,
       "shown": 24.3,
       "text": "24.3",
       "band": "high"
@@ -2373,6 +2653,8 @@
       "sex": "female",
       "age": 70,
       "value": 14.9,
+      "index": 0,
+      "fraction": 0.9545454545454547,
       "shown": 14.9,
       "text": "14.9",
       "band": "low"
@@ -2381,6 +2663,8 @@
       "sex": "female",
       "age": 70,
       "value": 14.95,
+      "index": 1,
+      "fraction": 0,
       "shown": 15,
       "text": "15.0",
       "band": "belowAverage"
@@ -2389,6 +2673,8 @@
       "sex": "female",
       "age": 70,
       "value": 14.96,
+      "index": 1,
+      "fraction": 0,
       "shown": 15,
       "text": "15.0",
       "band": "belowAverage"
@@ -2397,6 +2683,8 @@
       "sex": "female",
       "age": 70,
       "value": 15,
+      "index": 1,
+      "fraction": 0,
       "shown": 15,
       "text": "15.0",
       "band": "belowAverage"
@@ -2405,6 +2693,8 @@
       "sex": "female",
       "age": 70,
       "value": 17.099999999999998,
+      "index": 1,
+      "fraction": 0.9545454545454555,
       "shown": 17.1,
       "text": "17.1",
       "band": "belowAverage"
@@ -2413,6 +2703,8 @@
       "sex": "female",
       "age": 70,
       "value": 17.15,
+      "index": 2,
+      "fraction": 0,
       "shown": 17.2,
       "text": "17.2",
       "band": "aboveAverage"
@@ -2421,6 +2713,8 @@
       "sex": "female",
       "age": 70,
       "value": 17.16,
+      "index": 2,
+      "fraction": 0,
       "shown": 17.2,
       "text": "17.2",
       "band": "aboveAverage"
@@ -2429,6 +2723,8 @@
       "sex": "female",
       "age": 70,
       "value": 17.2,
+      "index": 2,
+      "fraction": 0,
       "shown": 17.2,
       "text": "17.2",
       "band": "aboveAverage"
@@ -2437,6 +2733,8 @@
       "sex": "female",
       "age": 70,
       "value": 20.7,
+      "index": 2,
+      "fraction": 0.9722222222222219,
       "shown": 20.7,
       "text": "20.7",
       "band": "aboveAverage"
@@ -2445,6 +2743,8 @@
       "sex": "female",
       "age": 70,
       "value": 20.75,
+      "index": 3,
+      "fraction": 0,
       "shown": 20.8,
       "text": "20.8",
       "band": "high"
@@ -2453,6 +2753,8 @@
       "sex": "female",
       "age": 70,
       "value": 20.76,
+      "index": 3,
+      "fraction": 0,
       "shown": 20.8,
       "text": "20.8",
       "band": "high"
@@ -2461,6 +2763,8 @@
       "sex": "female",
       "age": 70,
       "value": 20.8,
+      "index": 3,
+      "fraction": 0,
       "shown": 20.8,
       "text": "20.8",
       "band": "high"
@@ -2469,6 +2773,8 @@
       "sex": "female",
       "age": 80,
       "value": 14.9,
+      "index": 0,
+      "fraction": 0.7500000000000011,
       "shown": 14.9,
       "text": "14.9",
       "band": "low"
@@ -2477,6 +2783,8 @@
       "sex": "female",
       "age": 80,
       "value": 14.95,
+      "index": 1,
+      "fraction": 0,
       "shown": 15,
       "text": "15.0",
       "band": "belowAverage"
@@ -2485,6 +2793,8 @@
       "sex": "female",
       "age": 80,
       "value": 14.96,
+      "index": 1,
+      "fraction": 0,
       "shown": 15,
       "text": "15.0",
       "band": "belowAverage"
@@ -2493,6 +2803,8 @@
       "sex": "female",
       "age": 80,
       "value": 15,
+      "index": 1,
+      "fraction": 0,
       "shown": 15,
       "text": "15.0",
       "band": "belowAverage"
@@ -2501,6 +2813,8 @@
       "sex": "female",
       "age": 80,
       "value": 15.3,
+      "index": 1,
+      "fraction": 0.7500000000000011,
       "shown": 15.3,
       "text": "15.3",
       "band": "belowAverage"
@@ -2509,6 +2823,8 @@
       "sex": "female",
       "age": 80,
       "value": 15.35,
+      "index": 2,
+      "fraction": 0,
       "shown": 15.4,
       "text": "15.4",
       "band": "aboveAverage"
@@ -2517,6 +2833,8 @@
       "sex": "female",
       "age": 80,
       "value": 15.360000000000001,
+      "index": 2,
+      "fraction": 0,
       "shown": 15.4,
       "text": "15.4",
       "band": "aboveAverage"
@@ -2525,6 +2843,8 @@
       "sex": "female",
       "age": 80,
       "value": 15.4,
+      "index": 2,
+      "fraction": 0,
       "shown": 15.4,
       "text": "15.4",
       "band": "aboveAverage"
@@ -2533,6 +2853,8 @@
       "sex": "female",
       "age": 80,
       "value": 18.299999999999997,
+      "index": 2,
+      "fraction": 0.9666666666666673,
       "shown": 18.3,
       "text": "18.3",
       "band": "aboveAverage"
@@ -2541,6 +2863,8 @@
       "sex": "female",
       "age": 80,
       "value": 18.349999999999998,
+      "index": 2,
+      "fraction": 0.9666666666666673,
       "shown": 18.3,
       "text": "18.3",
       "band": "aboveAverage"
@@ -2549,6 +2873,8 @@
       "sex": "female",
       "age": 80,
       "value": 18.36,
+      "index": 3,
+      "fraction": 0,
       "shown": 18.4,
       "text": "18.4",
       "band": "high"
@@ -2557,14 +2883,128 @@
       "sex": "female",
       "age": 80,
       "value": 18.4,
+      "index": 3,
+      "fraction": 0,
       "shown": 18.4,
       "text": "18.4",
       "band": "high"
     },
     {
       "sex": "female",
+      "age": 20,
+      "value": 17.8,
+      "index": 0,
+      "fraction": 3.7794826370218085e-16,
+      "shown": 17.8,
+      "text": "17.8",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 22.5,
+      "index": 0,
+      "fraction": 0.5000000000000002,
+      "shown": 22.5,
+      "text": "22.5",
+      "band": "low"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 31.9,
+      "index": 1,
+      "fraction": 0.49999999999999983,
+      "shown": 31.9,
+      "text": "31.9",
+      "band": "belowAverage"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 40.7,
+      "index": 2,
+      "fraction": 0.5000000000000004,
+      "shown": 40.7,
+      "text": "40.7",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 48.9,
+      "index": 3,
+      "fraction": 0.5000000000000004,
+      "shown": 48.9,
+      "text": "48.9",
+      "band": "high"
+    },
+    {
+      "sex": "female",
+      "age": 20,
+      "value": 53,
+      "index": 3,
+      "fraction": 1,
+      "shown": 53,
+      "text": "53.0",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 14.6,
+      "index": 0,
+      "fraction": 0,
+      "shown": 14.6,
+      "text": "14.6",
+      "band": "low"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 16.3,
+      "index": 0,
+      "fraction": 0.5,
+      "shown": 16.3,
+      "text": "16.3",
+      "band": "low"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 19.7,
+      "index": 1,
+      "fraction": 0.5,
+      "shown": 19.7,
+      "text": "19.7",
+      "band": "aboveAverage"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 23.1,
+      "index": 2,
+      "fraction": 0.500000000000001,
+      "shown": 23.1,
+      "text": "23.1",
+      "band": "high"
+    },
+    {
+      "sex": "male",
+      "age": 80,
+      "value": 24.8,
+      "index": 2,
+      "fraction": 1,
+      "shown": 24.8,
+      "text": "24.8",
+      "band": "high"
+    },
+    {
+      "sex": "female",
       "age": 40,
       "value": 0,
+      "index": 0,
+      "fraction": 0,
       "shown": 0,
       "text": "0.0",
       "band": "low"
@@ -2573,6 +3013,8 @@
       "sex": "female",
       "age": 40,
       "value": 25.25,
+      "index": 1,
+      "fraction": 0.9166666666666666,
       "shown": 25.2,
       "text": "25.2",
       "band": "belowAverage"
@@ -2581,6 +3023,8 @@
       "sex": "female",
       "age": 40,
       "value": 25.35,
+      "index": 1,
+      "fraction": 0.9499999999999998,
       "shown": 25.4,
       "text": "25.4",
       "band": "belowAverage"
@@ -2589,6 +3033,8 @@
       "sex": "female",
       "age": 40,
       "value": 25.65,
+      "index": 1,
+      "fraction": 0.9833333333333337,
       "shown": 25.6,
       "text": "25.6",
       "band": "belowAverage"
@@ -2597,6 +3043,8 @@
       "sex": "female",
       "age": 40,
       "value": 32.95,
+      "index": 3,
+      "fraction": 0,
       "shown": 33,
       "text": "33.0",
       "band": "high"
@@ -2605,6 +3053,8 @@
       "sex": "female",
       "age": 40,
       "value": 100,
+      "index": 3,
+      "fraction": 1,
       "shown": 100,
       "text": "100.0",
       "band": "high"

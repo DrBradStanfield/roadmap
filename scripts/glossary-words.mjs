@@ -1,9 +1,3 @@
-// Retired-word check for docs/glossary.md. Each rule is one retired word of an agreed glossary entry, matched only
-// where the entry retires it. `copy` is text people read: web and iPhone code (a phrase in string literals and JSX
-// text, a single word in string literals only) and the user guides. `docs` is every other Markdown file outside the
-// skipped folders. Comments, identifiers, log lines, tests, health-core agent code, the Shopify admin, the blog and
-// dated docs are never scanned. Existing uses are recorded in glossary-words-baseline.json; only a rise fails.
-// Run `node scripts/glossary-words.mjs` to check, `--write` to tighten the baseline by hand after a fix or seed a new rule.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -12,12 +6,12 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const BASELINE_PATH = join(ROOT, 'scripts/glossary-words-baseline.json');
 
-// `word` is quoted, as written, in the entry's "Retired" list in docs/glossary.md (glossary-words.test.ts checks).
-// `keep` lists uses the entry keeps on purpose; a line it matches is not counted.
+// `copy` covers text people read in the apps and guides. `docs` covers other scanned Markdown.
+// A `keep` match exempts the whole line for that rule.
 export const RULES = [
   { id: 'G3-wipe', entry: 'G3', word: 'wipe', re: /\bwip(?:e|ed|es|ing)\b/gi, where: ['copy'] },
   { id: 'G13-cloud-provider', entry: 'G13', word: 'cloud provider', re: /\bcloud providers?\b/gi, where: ['copy'] },
-  { id: 'G13-cloud-account', entry: 'G13', word: 'cloud account', re: /\bcloud accounts?\b/gi, where: ['copy'], keep: [/Copies in a cloud account may return if you reconnect/] }, // owner-approved words, US-25 AC68
+  { id: 'G13-cloud-account', entry: 'G13', word: 'cloud account', re: /\bcloud accounts?\b/gi, where: ['copy'], keep: [/Copies in a cloud account may return if you reconnect/] },
   { id: 'G21-ios-app', entry: 'G21', word: 'iOS app', re: /\biOS apps?\b/gi, where: ['copy', 'docs'] },
   { id: 'G21-native-app', entry: 'G21', word: 'native app', re: /\bnative apps?\b/gi, where: ['copy', 'docs'] },
   { id: 'G25-healthkit', entry: 'G25', word: 'HealthKit', re: /\bHealthKit\b/g, where: ['copy'], keep: [/Apple \d{4} – HealthKit/] },
@@ -26,13 +20,10 @@ export const RULES = [
 const HISTORY = /^(docs\/(blog|untangle|drafts|reviews|knowledge-refresh|chat-question-archive|examples|chatbot)\/|CHANGELOG\.md$|docs\/glossary\.md$|docs\/(user-stories|stories\/(US-\d+|_constitution))\.md$)|20\d\d-\d\d/;
 const TESTS = /\.(test|spec)\.|\.golden\.|test-helpers|\.fixtures\.|(^|\/)(tests?|__tests__|__snapshots__|fixtures?|testing)\/|^ios\/HealthRoadmap(UI)?Tests\//;
 const COPY_CODE = /^(widget-src\/(src|standalone)|ios\/(HealthRoadmap|engine)|app\/routes|packages\/health-core\/src)\/.*\.(tsx?|swift)$/;
-// Code in those folders whose strings people do not read: agent text, the Shopify admin, the engine's bridge contract.
 const NOT_COPY = /^(packages\/health-core\/src\/(mcp-|chat-|lab-extraction|models\.ts)|app\/routes\/app\.|ios\/engine\/(contract|golden))/;
-// A log line is developer text, not copy.
 const LOG = /\b(console|logger|log)\.(log|warn|warning|error|info|debug|notice|fault)\(/;
 const LOOP_HISTORY = /^docs\/loops\/(?!(LOOP|REGISTRY)\.md$)/;
 
-/** Which surface a tracked path is, or null when it is not scanned. */
 export function surfaceOf(path) {
   if (HISTORY.test(path) || TESTS.test(path)) return null;
   if (/^docs\/guides\/.*\.md$/.test(path)) return 'copy';
@@ -44,14 +35,12 @@ export function surfaceOf(path) {
 const blank = (s) => s.replace(/[^\n]/g, ' ');
 const QUOTES = ['"""', '"', "'", '`'];
 
-/** Where a comment that starts at i ends, or -1 when none starts there. */
 function commentEnd(src, i) {
   if (src.startsWith('//', i)) { const e = src.indexOf('\n', i); return e < 0 ? src.length : e; }
   if (src.startsWith('/*', i)) { const e = src.indexOf('*/', i + 2); return e < 0 ? src.length : e + 2; }
   return -1;
 }
 
-/** Where the body of a string opened by quote q ends. A single or double quote also ends at the line. */
 function stringEnd(src, from, q) {
   const oneLine = q === '"' || q === "'";
   let j = from;
@@ -74,19 +63,16 @@ function maskCode(src) {
   return { text, strings };
 }
 
-/** Blank everything a rule must not read, keeping line breaks: `text` drops comments (and code in Markdown),
- *  `strings` keeps only the inside of string literals. A phrase with a space cannot be an identifier, so it is
- *  matched in `text` (which also holds JSX text); a single word is matched in `strings` only. */
+// Keep line breaks so matches line up with the original lines.
+// In code, `text` includes JSX text and `strings` keeps only string contents.
 export function mask(src, path) {
   if (!path.endsWith('.md')) return maskCode(src);
   const t = src.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm, blank).replace(/<!--[\s\S]*?-->/g, blank).replace(/`[^`\n]*`/g, blank);
   return { text: t, strings: t };
 }
 
-/** True when a line holds a use the scan does not count: a log line in code, or a use the rule keeps. */
 const skipped = (rule, surface, line) => (surface === 'copy' && LOG.test(line)) || (rule.keep ?? []).some((k) => k.test(line));
 
-/** Uses of each rule in one file: [{ rule, line, text }]. */
 export function scan(path, src, rules = RULES) {
   const surface = surfaceOf(path);
   if (!surface) return [];
@@ -103,7 +89,6 @@ export function scan(path, src, rules = RULES) {
   return hits;
 }
 
-/** { ruleId: { path: count } } over the files git tracks under root. */
 export function countAll(root = ROOT) {
   const files = execFileSync('git', ['ls-files', '-z'], { cwd: root }).toString().split('\0').filter((f) => surfaceOf(f));
   const out = Object.fromEntries(RULES.map((r) => [r.id, {}]));
@@ -113,7 +98,6 @@ export function countAll(root = ROOT) {
   return out;
 }
 
-/** Each (rule, file, count) in a { ruleId: { path: count } } table. */
 const cells = (table) => Object.entries(table).flatMap(([rule, files]) => Object.entries(files).map(([f, n]) => [rule, f, n]));
 const at = (table, rule, f) => table[rule]?.[f] ?? 0;
 const wordOf = (rule) => RULES.find((r) => r.id === rule).word;
@@ -122,11 +106,9 @@ const grownLine = (baseline, [rule, f, n]) => (rule in baseline
   ? `${f}: "${wordOf(rule)}" count ${n}, recorded ${at(baseline, rule, f)}. docs/glossary.md retires it (${rule}); use the entry's word.`
   : `${f}: ${rule} has no baseline yet. Seed it: node scripts/glossary-words.mjs --write`);
 
-/** Problems between a baseline and today's counts: a new or grown use fails; a count that fell passes (Brad 2026-11-28). */
 export const compare = (baseline, now) =>
   cells(now).filter(([rule, f, n]) => n > at(baseline, rule, f)).map((cell) => grownLine(baseline, cell));
 
-/** What --write stores: today's counts, sorted. It refuses to raise a rule the baseline already has, and seeds a new one. */
 export function nextBaseline(baseline, now) {
   const refused = cells(now).filter(([rule, f, n]) => rule in baseline && n > at(baseline, rule, f)).map((cell) => grownLine(baseline, cell));
   const next = Object.fromEntries(Object.entries(now).map(([r, fs]) => [r, Object.fromEntries(Object.entries(fs).sort())]));

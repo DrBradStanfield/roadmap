@@ -1,8 +1,3 @@
-/**
- * Evidence for the result cards: HbA1c, lipids, Lp(a) and blood pressure readings,
- * and the lipid references the medicine cards share. evidence.ts joins these maps
- * into SUGGESTION_EVIDENCE in its key order.
- */
 import type { SuggestionEvidence, SuggestionReference } from './evidence';
 import { GUIDELINES_BP, REFS_BP_LIFESTYLE, REFS_BP_TRIALS, REFS_SODIUM } from './evidence-general';
 import { BP_CRISIS_EVIDENCE } from './bp-crisis';
@@ -40,7 +35,6 @@ export const REFS_LPA: SuggestionReference[] = [
 export const GUIDELINES_LIPIDS = ['ACC/AHA 2026', 'ESC/EAS 2019'];
 
 export const BLOOD_RESULT_EVIDENCE: Record<string, SuggestionEvidence> = {
-  // ── Blood Work: HbA1c ─────────────────────────────────────
 
   'hba1c-diabetic': {
     reason: 'An HbA1c in the range the ADA calls diabetes (≥6.5% / ≥47.5 mmol/mol) indicates sustained high blood sugar levels over the past 2–3 months. Guidelines advise medical management at this level to prevent complications including cardiovascular disease, kidney damage, nerve damage, and vision loss.',
@@ -57,8 +51,6 @@ export const BLOOD_RESULT_EVIDENCE: Record<string, SuggestionEvidence> = {
       { label: 'ADA – Standards of Medical Care in Diabetes', url: 'https://diabetesjournals.org/care/issue/47/Supplement_1' },
     ],
   },
-
-  // ── Blood Work: Atherogenic Lipids ─────────────────────────
 
   'apob-very-high': {
     reason: 'ApoB directly measures the number of atherogenic (artery-clogging) particles in your blood and is considered the most accurate predictor of cardiovascular risk by the European Atherosclerosis Society. Each LDL, VLDL, and Lp(a) particle carries exactly one ApoB molecule, making it a superior marker to LDL cholesterol, which only estimates particle concentration. A very high ApoB indicates significantly elevated cardiovascular risk, and statin therapy is typically recommended. Discuss it with your doctor.\n\nESC/EAS 2019 recommends ApoB below 65 mg/dL for very high risk; based on the Ez-PAVE trial of LDL-C targets and the PESA study, this tool aims lower, for ApoB below 50 mg/dL (0.5 g/L). PESA demonstrated that subclinical atherosclerosis progression is driven by cumulative LDL/ApoB exposure over time, even in young, apparently healthy adults.',
@@ -114,8 +106,6 @@ export const BLOOD_RESULT_EVIDENCE: Record<string, SuggestionEvidence> = {
     references: [...REFS_LIPID_EVIDENCE, ...REFS_PESA],
   },
 
-  // ── Blood Work: Lp(a) ─────────────────────────────────────
-
   'lpa-elevated': {
     reason: 'Lp(a) is genetically determined — you are born with a set level that cannot be changed through diet or lifestyle. The 2026 ACC/AHA Dyslipidemia Guideline recommends measuring Lp(a) at least once in all adults (Class I). Elevated Lp(a) is an independent cardiovascular risk factor. Since Lp(a) itself cannot be lowered (yet), the strategy is to aggressively reduce all other modifiable risk factors: lipids, blood pressure, blood sugar, weight, and medications where indicated.',
     guidelines: ['ACC/AHA 2026', 'EAS 2022'],
@@ -127,8 +117,6 @@ export const BLOOD_RESULT_EVIDENCE: Record<string, SuggestionEvidence> = {
     guidelines: ['ACC/AHA 2026', 'EAS 2022'],
     references: REFS_LPA,
   },
-
-  // ── Blood Work: Other ──────────────────────────────────────
 
   'total-chol-high': {
     reason: 'Total cholesterol is a broad measure that includes both harmful (LDL, VLDL) and protective (HDL) cholesterol. A high level warrants further investigation with a full lipid panel, ideally including ApoB, to determine which components are elevated.',

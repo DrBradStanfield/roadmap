@@ -26,14 +26,8 @@ enum HealthTopic: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The Apple Health cards in this topic (US-56 AC6): sleep under Sleep; VO2 max, resting
-    /// heart rate and steps under Fitness (no heart rate card, Brad round 4).
     var liveMetrics: [LiveMetric] {
-        switch self {
-        case .sleep: [.sleep]
-        case .fitness: [.vo2Max, .restingHeartRate, .steps]
-        default: []
-        }
+        AppleHealthDisplay.order.filter { $0.display.topic == self }
     }
 
     /// The heading's symbol and tint. Its words are the engine's (`HealthPage.title`, US-73 AC23).
@@ -43,7 +37,7 @@ enum HealthTopic: String, CaseIterable, Identifiable {
         case .sleep: ("bed.double.fill", .cyan)
         case .fitness: ("figure.run", .orange)
         case .bloodPressure: ("heart.fill", .red)
-        // The plan's bloodwork icon (CategoryIcon), in the lipid cards' red.
+        // The bloodwork drop, in the lipid cards' red.
         case .cholesterol: ("drop.fill", .red)
         case .screening: ("stethoscope", .indigo)
         case .skin: ("sun.max.fill", .orange)
@@ -73,8 +67,6 @@ struct HealthPage {
     /// Each section's heading and shortcut words, by topic id: the engine's (`myData.topicLabels`, health-core TOPICS,
     /// US-73 AC23); none from an engine without them, and then a heading shows its symbol alone.
     private(set) var labels: [String: TopicLabel] = [:]
-    /// Who owns the products (US-61 AC7), under the supplement cards.
-    private(set) var ownershipLine: String?
     /// Screening suggestions by the group id they sit in, for the groups drawn.
     private(set) var screenings: [String: [Suggestion]] = [:]
     let tiles: PlanTiles
@@ -142,16 +134,11 @@ struct HealthPage {
             if let layout {
                 for section in layout.sections {
                     cards[HealthTopic(rawValue: section.topic) ?? .other, default: []] += section.cards
-                    if let line = section.ownershipLine { ownershipLine = line }
                 }
             } else {
                 cards[.other] = sections.flatMap(\.cards)
-                ownershipLine = sections.compactMap(\.ownershipLine).first
             }
-            for (topic, all) in cards {
-                // Sleep's and Fitness's several general cards read as one, as Nutrition does (Brad 2026-12-09).
-                topics[topic] = Topic(cards: [.sleep, .fitness].contains(topic) ? PlanCard.grouped(all) : all)
-            }
+            for (topic, all) in cards { topics[topic] = Topic(cards: all) }
             if let data, let layout {
                 // Only where a row draws them: a screening group with a question. No row draws a medicine suggestion (US-77).
                 let groups = data.screeningNote == nil ? Set(data.screenings.flatMap(\.groups).filter { !$0.fields.isEmpty }.map(\.id)) : []
@@ -256,8 +243,9 @@ extension MyData {
 
 extension PlanCard {
     /// The card's scroll id on My health, and its List identity: a `.id` on a ForEach row is not
-    /// what List scrolls by, so the banner's scroll found nothing (seen 2026-11-05).
-    var anchor: String { "card.\(id)" }
+    /// what List scrolls by, so the banner's scroll found nothing (seen 2026-11-05). By its first suggestion, so a run of
+    /// cards drawn as one (`PlanCard.grouped`) keeps its first card's anchor, tour tip 2's.
+    var anchor: String { "card.\(suggestions.first?.id ?? "")" }
 
     /// The reduce-alcohol card's question (US-60) goes only to the card holding it; the rest get nil.
     func asking(_ question: AlcoholQuestion) -> AlcoholQuestion? {

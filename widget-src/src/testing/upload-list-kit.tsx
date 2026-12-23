@@ -1,5 +1,4 @@
-// Test support for the web upload list's component tests (web list PR 2): synthetic reads, the host mounted over the
-// real engine, and the person's steps. Not shipped: only tests import it. Synthetic values only.
+// Synthetic values only.
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { DAY, EMPTY, NOW } from '@roadmap/health-core/import-review.test-helpers';
 import type { CellUnit } from '@roadmap/health-core/cell-unit';
@@ -37,5 +36,4 @@ export const typeInto = (key: string, text: string) => {
 export const blur = () => act(() => (document.activeElement as HTMLElement).blur());
 export const save = () => document.querySelector<HTMLButtonElement>('.review-save-btn')!;
 export const showAll = () => fireEvent.click(screen.getByRole('button', { name: /^Show all/ }));
-/** The person opens Show all when the list offers it: it starts closed (T11). */
 export const openAll = () => { const b = screen.queryByRole('button', { name: /^Show all/ }); if (b) fireEvent.click(b); };

@@ -17,6 +17,7 @@ import { readableView } from '@roadmap/health-core/readable-rows';
 import { knownIndex, readIsLegacy, type KnownIndex } from '@roadmap/health-core/upload-known';
 import type { UnifiedExtractionResult } from '@roadmap/health-core/lab-extraction';
 import { RoadmapStore, type DerivedSeries, type BulkMeasurementInput, type CorrectStatus, type MoveOutcome, type ProfileSave } from '../storage/roadmap-store';
+import { setAppleHealthSource } from '../storage/apple-health-reader';
 import { ChatHistoryStore } from '../storage/chat-history-store';
 import { openChatHistory, setChatHistoryFactory } from './chat-history-access';
 import { eraseBegan, setChatEraseReader } from './chat-erase';
@@ -24,6 +25,7 @@ import { PROXY_PATH, parseJsonResponse, trackProductEvent } from './server-api';
 import { countRefusedSpellings } from './refused-spellings';
 import { clearLocalStorage } from './storage';
 import { readShownEraseFrom } from './stamped-storage';
+import { setInboxSource } from '../storage/inbox-lifetime';
 import { SHOPIFY_SURFACE } from './build-flags';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
@@ -41,10 +43,14 @@ let store: RoadmapStore | null = null;
  *  `cloudUnreachable`: the session runs on-device because the cloud the user
  *  chose could not be read (US-09 AC13). */
 export async function initRoadmapStore(adapter: StorageAdapter, cloudUnreachable = false): Promise<void> {
+  setInboxSource(null);
+  setAppleHealthSource(null);
   store = await RoadmapStore.create(adapter, cloudUnreachable);
   // The page about to render shows this erase; it moves the mark as it shows
   // another, and the store refuses a write made against an older one (US-16 AC2a).
   store.showErase(store.eraseIdentity);
+  if (SHOPIFY_SURFACE && !cloudUnreachable) setInboxSource(store, adapter);
+  if (!cloudUnreachable && adapter.id !== 'local') setAppleHealthSource(adapter, getEraseIdentity, stillShown);
   // US-66 AC13: the open moved blood tests into one table and wrote it: counts only, never a name or value.
   void store.bloodTablesUnified.then((report) => { if (report) trackProductEvent('blood_tests_unified', report); });
   // Both surfaces init here, so this is the one place the live re-read starts
@@ -401,15 +407,16 @@ export async function deleteUserData(): Promise<{ success: boolean; error?: stri
   let commit = null as EraseCommit | null;
   // The erase's observed set and the copy that took its write, handed over by the erase (US-11 AC15); memory only.
   const seen: EraseSeen = { observed: undefined, landed: undefined };
-  const before = store.eraseIdentity;
-  const { chatErased, ...result } = await store.deleteAllData({
+  const erasing = store;
+  const before = erasing.eraseIdentity;
+  const { chatErased, ...result } = await erasing.deleteAllData({
     teardown: prepare ? async () => { commit = await prepare(); } : undefined,
     chat,
     reminders: (observed, landed) => { seen.observed = observed; seen.landed = landed; },
+    // The erased copy stands, landed or held for a retry (useErase's signal): only
+    // then does the server step run, once. A refused erase cancels nothing (S59).
+    afterErase: async () => { if (erasing.eraseIdentity !== before) await commit?.(seen); },
   });
-  // The erased copy stands, landed or held for a retry (useErase's signal): only
-  // then does the server step run, once. A refused erase cancels nothing (S59).
-  if (store.eraseIdentity !== before) await commit?.(seen);
   const ran = step as EraseChatStep | null; // set in the closures above, which TS's narrowing does not see
   return { ...result, chat: ran && (chatErased ? 'erased' : ran) };
 }

@@ -1,8 +1,5 @@
 import Foundation
 
-/// Sends one question to the server's chat (US-52 AC5) and streams the answer back
-/// as events. The body is what the web widget sends (widget-src/src/lib/chat-api.ts):
-/// the question, the conversation's earlier turns, and the record's chat context.
 struct ChatClient: Sendable {
     struct Turn: Encodable, Sendable {
         let role: String
@@ -11,12 +8,8 @@ struct ChatClient: Sendable {
 
     var attest: AppAttestClient = .shared
 
-    /// The chat context's largest size: years of dated values fit in far less.
     static let maxContextBytes = 512 * 1024
 
-    /// The top-level keys health-core's `chatContextOf` produces (chat-context.ts): every
-    /// `HealthInputs` field (types.ts) plus its own four. Anything else is dropped.
-    /// ios/engine/chat-context-keys.test.ts fails if health-core's set drifts from this.
     static let contextKeys: Set<String> = [
         "heightCm", "weightKg", "waistCm", "sex", "birthYear", "birthMonth",
         "hba1c", "ldlC", "totalCholesterol", "hdlC", "triglycerides", "apoB", "creatinine", "psa", "lpa",
@@ -24,22 +17,18 @@ struct ChatClient: Sendable {
         "medications", "screenings", "measurementHistory",
     ]
 
-    /// The engine's chat context was not the shape the server expects.
     struct ContextRefused: LocalizedError {
         var errorDescription: String? { "Your record could not be prepared for the chat." }
     }
 
-    /// The request body, as JSON. `contextJSON` is the engine's `chatContextOf` output, embedded as it is.
     static func body(message: String, conversationId: String, history: [Turn], contextJSON: String) throws -> Data {
-        // The engine can be updated over the air (US-25 AC18), so the one thing it hands
-        // to our server is checked here: a JSON object with a unit system, under a cap,
-        // and only the keys chatContextOf produces leave the phone (Codex R3).
+        // The engine can update over the air. Only allowlisted top-level keys
+        // from chatContextOf may leave the phone in the chat context.
         guard contextJSON.utf8.count <= maxContextBytes,
               let whole = try JSONSerialization.jsonObject(with: Data(contextJSON.utf8)) as? [String: Any],
               whole["unitSystem"] is String
         else { throw ContextRefused() }
         let context = whole.filter { contextKeys.contains($0.key) }
-        // The latest turns only, as the web sends (US-52 AC28).
         let turns = history.suffix(ChatLimits.maxHistoryMessages).map { ["role": $0.role, "content": $0.content] }
         return try JSONSerialization.data(withJSONObject: [
             "message": message,
@@ -47,12 +36,11 @@ struct ChatClient: Sendable {
             "history": turns,
             "guestInputs": context,
             "stream": true,
-            // The app applies the chat's form edits (US-67 AC1): only then does the server offer its edit tools.
+            // Tells the server this app applies form edits, so it offers edit tools.
             "edits": 1,
         ])
     }
 
-    /// The answer's events, line by line. Ends after the `done` line.
     func ask(body: Data) -> AsyncThrowingStream<ChatStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {

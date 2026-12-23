@@ -1,18 +1,3 @@
-/**
- * Trending blog articles cron job.
- *
- * Once per day, queries Shopify Admin (ShopifyQL) for landing-page `sessions`
- * over the last 7 days and the prior baseline window. Computes a fold-change
- * ratio (current_7d / baseline_weekly) per article, filters by age + view
- * floors, and writes the top 5 to the `health_roadmap.trending_articles` shop
- * metafield.
- *
- * The storefront (Liquid section blog-newspaper-header) reads the metafield
- * to render a "Trending" sidebar.
- *
- * Runs on the shared daily runner (daily-cron.server.ts): hourly tick, first
- * tick ≥ TARGET_HOUR_NZ, distributed lock via Supabase.
- */
 import { unauthenticated, type AdminApiContext } from '../shopify.server';
 import type { CronLockName } from './supabase-cron-lock.server';
 import { loadBlogIndex, type BlogIndexEntry } from './blog-index.server';
@@ -20,46 +5,28 @@ import { withTimeout, nzNowParts } from './cron-helpers.server';
 import { dailyCron, MACHINE_LABEL } from './daily-cron.server';
 import { ownStore, storeKind } from './store.server';
 
-// 3am NZ. DST-aware via nzNowParts (Pacific/Auckland through Intl) and
-// lock_date is NZ-local so the day boundary matches NZ midnight, not UTC.
+// The lock date follows NZ midnight.
 const TARGET_HOUR_NZ = 3;
 
-// The education store runs as a SEPARATE Fly app (`health-tool-edu`) from the
-// SAME codebase, but it SHARES this app's Supabase project. So both apps' crons
-// contend for the same `cron_lock` rows. Each store therefore needs its OWN
-// trending lock, or only one store's metafield gets written per day (whichever
-// machine wins the shared lock). The lock name is selected by the store this
-// app serves (store.server.ts); the edu store's lock row is seeded in
-// supabase/rls-policies.sql. When the store identity check fails (S-17), this
-// app acts as no store: no cron, no lock, and the manual trigger refuses.
+// Both stores share Supabase. Each needs its own lock or only one metafield gets written.
 const STORE = ownStore();
-// Null when the store is unknown, so no reader can name either store's lock.
+// An unknown store must never claim either lock.
 export const TRENDING_LOCK_NAME: CronLockName | null =
   STORE && (STORE.kind === 'edu' ? 'trending_cron_edu' : 'trending_cron');
 
-// Articles younger than this are dropped — they don't have a clean baseline
-// window. Must be >= the leading edge of QUERY_PRIOR_BASELINE (-45d), otherwise
-// the baseline window extends past the article's publication date and the
-// ratio is inflated by zero-traffic days.
+// Must cover the entire baseline window. Days before publication inflate the ratio.
 const MIN_ARTICLE_AGE_DAYS = 45;
 const MIN_CURRENT_7D_VIEWS = 50;
-// Denominator floor: score = current7d / max(baselineWeekly, this). Clamps
-// tiny baselines so they can't inflate the ratio — never excludes an article.
-// (Bumped from 10: shorter 37d window gives each low-traffic day more weight.)
+// A denominator floor must never exclude an article.
 const MIN_BASELINE_WEEKLY_VIEWS = 12;
 const TOP_N = 5;
-// Baseline window length in days. Must match the SINCE/UNTIL range of
-// QUERY_PRIOR_BASELINE or the per-week rate calculation drifts.
+// Must match QUERY_PRIOR_BASELINE or the weekly rate drifts.
 const BASELINE_WINDOW_DAYS = 37;
 
 const ARTICLE_URL_RE = /^\/(?:[a-z-]+\/)?blogs\/articles\/([\w-]+)\/?$/;
 
-// Offset by 1 day on the leading edge to allow for Shopify analytics data lag (24-48h typical)
-// `sessions` is the only dataset in 2025-10 Admin API ShopifyQL with URL-level data.
-// `sessions` is also the named metric (ShopifyQL doesn't use count() — metrics are
-// pre-aggregated names). Grouping by landing_page_path counts sessions that entered
-// the site at each URL. For blog articles, most traffic is external (search/social)
-// so landing-page sessions is a reasonable trending proxy.
+// Allow a day for Shopify analytics lag. ShopifyQL uses pre-aggregated metric names.
+// Landing-page sessions count visits that entered at each URL.
 const QUERY_LAST_7D =
   'FROM sessions SHOW sessions GROUP BY landing_page_path SINCE -8d UNTIL -1d ORDER BY sessions DESC LIMIT 500';
 const QUERY_PRIOR_BASELINE =
@@ -73,7 +40,6 @@ const cron = STORE && TRENDING_LOCK_NAME && dailyCron({
   feature: 'trending_cron',
   lockName: TRENDING_LOCK_NAME,
   targetHour: TARGET_HOUR_NZ,
-  // NZ-local date, so the day boundary matches NZ midnight.
   clock: nzNowParts,
   startLog: `Trending cron started (will run on first tick ≥ ${TARGET_HOUR_NZ}:00 NZ daily, machine: ${MACHINE_LABEL}, shop: ${STORE.shopDomain}, lock: ${TRENDING_LOCK_NAME})`,
   run: async () => {
@@ -90,9 +56,7 @@ interface UrlViewRow {
   views: number;
 }
 
-/** Throw if the Shopify admin GraphQL response carries top-level `errors`.
- *  Without this, response shapes like `{ errors: [...], data: null }` slip
- *  past userErrors checks and the cron silently no-ops. */
+// Shopify can return top-level errors with null data, bypassing userErrors checks.
 function assertNoTopLevelErrors(body: { data?: unknown; errors?: unknown }, context: string): void {
   if (Array.isArray(body?.errors) && body.errors.length > 0) {
     throw new Error(`${context}: top-level GraphQL errors: ${JSON.stringify(body.errors)}`);
@@ -133,9 +97,7 @@ async function runShopifyQL(admin: AdminApiContext, query: string): Promise<UrlV
     throw new Error(`ShopifyQL columns missing landing_page_path/sessions: ${JSON.stringify(columns)}`);
   }
 
-  // Rows come back as objects keyed by column name, e.g.
-  //   { landing_page_path: "/blogs/articles/foo", sessions: "419" }
-  // Note: `sessions` is returned as a string even though the column dataType is INTEGER.
+  // Shopify returns `sessions` as a string even though its column type is INTEGER.
   const rawRows = node.tableData.rows;
   const rows: UrlViewRow[] = [];
   if (Array.isArray(rawRows)) {
@@ -158,7 +120,6 @@ async function getShopId(admin: AdminApiContext): Promise<string> {
   return id;
 }
 
-/** Exported for unit tests. */
 export async function writeTrendingMetafield(
   admin: AdminApiContext,
   shopId: string,
@@ -197,24 +158,15 @@ export async function writeTrendingMetafield(
     throw new Error(`Metafield write userErrors: ${JSON.stringify(userErrors)}`);
   }
 
-  // Verify the mutation actually returned the written metafield — proves the
-  // write committed, not just that the request didn't error.
   const written = node.metafields ?? [];
   if (written.length === 0) {
     throw new Error(`Metafield write returned empty metafields array (no row written): ${JSON.stringify(body)}`);
   }
 
-  // Commit check: assert the record Shopify echoed back carries the value we
-  // submitted. This catches the silent-failure mode (Shopify echoes the
-  // existing record with the OLD value — nothing committed) without the false
-  // alarm of the previous updatedAt-freshness guard: `metafieldsSet` is
-  // idempotent, so submitting a value identical to the stored one is a
-  // successful no-op that legitimately returns the OLD updatedAt (the
-  // "Metafield write returned stale updatedAt" Sentry noise, daily whenever
-  // the trending list didn't change — e.g. `[]` over `[]`).
+  // Check the echoed value. Shopify can echo an old record, and an idempotent write
+  // legitimately returns the old updatedAt.
   const echoed = String(written[0].value ?? '');
-  // Tolerate JSON whitespace normalization by Shopify (value is compact
-  // JSON.stringify output, so re-stringifying the echo normalizes both sides).
+  // Shopify may normalize JSON whitespace.
   let normalizedEcho: string;
   try { normalizedEcho = JSON.stringify(JSON.parse(echoed)); } catch { normalizedEcho = echoed; }
   if (normalizedEcho !== value) {
@@ -233,16 +185,12 @@ interface TrendingEntry {
   baselineWeekly: number;
 }
 
-/** How a traffic handle resolves for one store: which blog-index entry it
- *  belongs to, and the handle that store actually serves the article under
- *  (= what goes in the metafield so the store's Liquid `articles[...]` lookup
- *  resolves). */
+// Use the store's own handle in the metafield so Liquid can resolve the article.
 export interface StoreHandle {
   storeHandle: string;
   entry: BlogIndexEntry;
 }
 
-/** Extract the article handle from a full blog-post URL, or null. */
 function handleFromUrl(url: string | undefined): string | null {
   if (!url) return null;
   try {
@@ -253,21 +201,8 @@ function handleFromUrl(url: string | undefined): string | null {
   }
 }
 
-/**
- * Key the blog index by every handle the given store's traffic can appear
- * under. The two stores publish the same articles under DIFFERENT handles:
- * the index `handle` is the drstanfield.com (education) handle; the
- * microvitamin.com (commerce) handle only exists inside `commerceUrl`.
- *
- * Commerce store: key by the commerce handle, and ALSO alias the education
- * handle to the same entry — until the 2026-06-24 domain split,
- * drstanfield.com pointed at the commerce store, so that store's baseline
- * sessions live under the education handles. Without the alias every article
- * fails a view floor on one side of the split and the trending list is
- * permanently `[]` (the bug that emptied the microvitamin.com sidebar).
- * Entries with no `commerceUrl` don't exist on the commerce store and are
- * excluded.
- */
+// Commerce traffic can appear under either handle. The index handle is the education
+// handle and the commerce handle comes from `commerceUrl`.
 export function buildStoreHandleMap(
   entries: BlogIndexEntry[],
   shopDomain: string,
@@ -281,7 +216,7 @@ export function buildStoreHandleMap(
     const commerceHandle = handleFromUrl(entry.commerceUrl);
     if (!commerceHandle) continue;
     map.set(commerceHandle, { storeHandle: commerceHandle, entry });
-    // Alias, not overwrite: another entry's own handle wins over this alias.
+    // Another entry's own handle wins over this alias.
     if (!map.has(entry.handle)) {
       map.set(entry.handle, { storeHandle: commerceHandle, entry });
     }
@@ -289,8 +224,6 @@ export function buildStoreHandleMap(
   return map;
 }
 
-/** Sum views per store handle, resolving traffic handles (and locale-prefixed
- *  URLs) through the store's handle map. */
 function aggregateByStoreHandle(
   rows: UrlViewRow[],
   handleMap: Map<string, StoreHandle>,
@@ -312,8 +245,6 @@ function aggregateByStoreHandle(
   return totals;
 }
 
-/** Pure function — accepts pre-fetched data so it's testable without network.
- *  `handleMap` comes from `buildStoreHandleMap` for the target store. */
 export function computeTrending(
   current7dRows: UrlViewRow[],
   priorBaselineRows: UrlViewRow[],
@@ -340,12 +271,9 @@ export function computeTrending(
 
     const baselineSessions = priorBaselineByHandle.get(handle) ?? 0;
     const baselineWeekly = (baselineSessions / BASELINE_WINDOW_DAYS) * 7;
-    // Clamp the denominator — never exclude sub-floor articles (that emptied
-    // the microvitamin sidebar, July 2026; see docs/newspaper-blog-trending.md).
     const score = current7d / Math.max(baselineWeekly, MIN_BASELINE_WEEKLY_VIEWS);
     const entry = { handle, score, current7d, baselineWeekly };
-    // The session floor gates SURGE qualification only; sub-floor articles
-    // stay eligible as fallback fill (below).
+    // The session floor gates surge qualification only. Keep other articles eligible for fill.
     if (current7d >= MIN_CURRENT_7D_VIEWS) {
       qualifiers.push(entry);
     } else {
@@ -356,11 +284,6 @@ export function computeTrending(
   qualifiers.sort((a, b) => b.score - a.score);
   const ranked = qualifiers.slice(0, TOP_N);
 
-  // Fallback fill: weekly publishing concentrates traffic in posts younger
-  // than the age gate, so the surge list structurally yields 0-1 entries most
-  // days. Pad the remainder with the most-read ≥45d articles by raw 7d
-  // traffic ("most read", not "surging"). Qualifiers always rank above fill;
-  // fill rows keep their honest score so the payload shape is unchanged.
   if (ranked.length < TOP_N) {
     fillPool.sort((a, b) => b.current7d - a.current7d);
     ranked.push(...fillPool.slice(0, TOP_N - ranked.length));
@@ -368,7 +291,6 @@ export function computeTrending(
   return ranked;
 }
 
-/** Run the full algorithm and write the metafield. Exported for the manual-trigger test route. */
 export async function computeAndWriteTrending(): Promise<TrendingEntry[]> {
   if (!STORE) throw new Error('Store identity check failed: this app acts as no store (see its boot log)');
   const { shopDomain } = STORE;
