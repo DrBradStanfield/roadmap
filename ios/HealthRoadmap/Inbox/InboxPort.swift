@@ -30,7 +30,7 @@ final class InboxPort {
     private unowned let natives: EngineNatives
     /// The originals of the review being prepared.
     private var held = LabFileReader.Held()
-    private var reads: [String: Task<Void, Never>] = [:]
+    private var reads: [String: (task: Task<Void, Never>, done: JSValue)] = [:]
 
     init(engine: isolated HealthEngine, setup: Setup) {
         self.engine = engine
@@ -69,7 +69,7 @@ final class InboxPort {
             guard let limit = request.timeoutMs, let flags = request.flags else { throw NotAnswered() }
             read(id, name, bytes, flags, within: .milliseconds(limit), done: done)
         case ("cancelRead", let id?, _, _):
-            reads.removeValue(forKey: id)?.cancel()
+            reads.removeValue(forKey: id)?.task.cancel()
         case ("original", let id?, let name?, let bytes?):
             held.hold(bytes, as: id, name: name)
         case ("forget", _, _, _):
@@ -91,17 +91,17 @@ final class InboxPort {
 
     private func read(_ id: String, _ name: String, _ bytes: Data, _ flags: UploadFlags, within limit: Duration, done: JSValue) {
         guard let engine else { return }
-        let (port, done) = (EngineQueueOnly(self), EngineQueueOnly(done))
-        reads[id] = Task.detached { [setup] in
+        let port = EngineQueueOnly(self)
+        let task = Task.detached { [setup] in
             let background = await BackgroundTask(name: "Read an Inbox file")
             let answer = try? await Self.read(name, bytes, flags, within: limit, engine: engine, setup: setup)
             await background.end()
             guard let answer else { return }
             engine.enqueue { _ in
-                guard port.value.reads.removeValue(forKey: id) != nil else { return }
-                done.value.call(withArguments: [answer])
+                port.value.reads.removeValue(forKey: id)?.done.call(withArguments: [answer])
             }
         }
+        reads[id] = (task, done)
     }
 
     /// What happened, as it happened: the engine decides what it means. Throws only when cancelled.

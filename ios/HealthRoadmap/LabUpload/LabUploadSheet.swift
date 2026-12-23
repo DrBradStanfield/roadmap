@@ -43,6 +43,7 @@ struct LabUploadSheet: View {
                             Menu {
                                 Button("Stop sharing", systemImage: "hand.raised", role: .destructive) {
                                     AIConsent.labUpload.withdraw()
+                                    if let inbox { Task { await inbox.stopSharing() } }
                                     send(.restart)
                                 }
                             } label: { Image(systemName: "ellipsis.circle") }

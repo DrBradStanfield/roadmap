@@ -88,6 +88,25 @@ final class InboxTests: XCTestCase, CloudFixtures {
         XCTAssertNil(store.pinned)
     }
 
+    func testStopSharingTurnsTheInboxOffEvenBeforeTheCloudOpens() async throws {
+        for opened in [true, false] {
+            let kit = try InboxKit(record: record(days: ["2026-10-01"], device: "web"))
+            defer { kit.cleanUp() }
+            let first = try await kit.waiting(1)
+            XCTAssertTrue(kit.hasList)
+            let app = opened ? first : try kit.launch()
+            await app.inbox.stopSharing()
+            XCTAssertFalse(kit.hasList)
+
+            kit.add(2)
+            let next = try kit.launch()
+            await next.sync.start()
+            await next.inbox.run(.auto)
+            XCTAssertEqual(next.inbox.view?.settings.checked, false)
+            XCTAssertEqual(kit.cloud.bodies.count, 1, "no new file is sent")
+        }
+    }
+
     func testADisconnectHidesTheInboxClosesItsReviewAndDeletesTheList() async throws {
         let (_, sync, inbox) = try await kit.waiting(1)
         _ = try await kit.review(inbox)

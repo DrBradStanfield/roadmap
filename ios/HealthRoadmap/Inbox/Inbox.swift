@@ -48,6 +48,7 @@ final class Inbox {
     @ObservationIgnored private var ending: String?
     private let engine: HealthEngine
     private let store: RecordStore
+    private var file: InboxFile { InboxFile(folder: store.file.deletingLastPathComponent()) }
 
     init(engine: HealthEngine, store: RecordStore, sender: LabReadSender = LabReadSender()) {
         self.engine = engine
@@ -62,6 +63,12 @@ final class Inbox {
     func run(_ command: Command) async {
         await settle()
         await ask(["kind": command.kind])
+    }
+
+    /// "Stop sharing" covers the Inbox too. The engine turns it off only while the cloud is open, so the list goes either way.
+    func stopSharing() async {
+        await run(.off)
+        try? file.remove()
     }
 
     /// Takes how the review ended before its sheet tears it down. A second call for the same review does nothing.
@@ -108,6 +115,7 @@ final class Inbox {
 
     private func forget(at order: Int) {
         forgottenAt = order
+        ending = nil
         guard let gone = review else { return }
         review = nil
         gone.tearDown()

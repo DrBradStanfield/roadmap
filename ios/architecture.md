@@ -1790,7 +1790,7 @@ and that Anthropic handles it under its API terms, which do not let it train on 
 and may keep it for a limited time (R7: the screen must not read as "kept by nobody";
 Brad to confirm the retention wording against his contract). It sends nothing until the
 user agrees. The agreement is kept on the phone with a version, so changed wording asks
-again, and the chat and upload screens have a "Stop sharing" control that withdraws it.
+again, and the chat and upload screens have a "Stop sharing" control that withdraws it. On the upload screen it also turns the Inbox off (US-82).
 Before submission Brad updates the privacy policy and the App Store privacy label
 (forwarding to a third party that keeps data may count as "collected").
 Since 2026-11-15 (App Review 1.4.1, US-52 AC6h) the chat screen's first paragraph says the app
