@@ -60,6 +60,10 @@ Read my health record.
     expect(html).not.toContain('```sh');
   });
 
+  it('US-38 AC9: wraps a long line in a code box, so a phone never scrolls sideways', () => {
+    expect(html).toMatch(/\.rmguide pre code\{[^}]*white-space:pre-wrap;overflow-wrap:anywhere/);
+  });
+
   it('renders a fence that follows prose with no blank line, leaving no token behind', () => {
     expect(html).toContain('<pre><code>npx tsx tools/get-plan.ts record.json</code></pre>');
     expect(html).not.toContain('@@');

@@ -45,12 +45,20 @@ const token = async (account: string) => {
 };
 
 let reads = 0;
-let checking = false;
+/** The check under way, and whether it has named a read yet: once a check, so nobody can count files. */
+let check: { readNamed: boolean } | null = null;
 /** The review the app shows. `state` goes to the app once. */
 let review: { erase: string; state: string | null } | null = null;
 
 const ports: InboxPorts = {
-  platform: 'phone', live, now: () => new Date().toISOString(), usage: () => {},
+  platform: 'phone', live, now: () => new Date().toISOString(),
+  usage(name) {
+    if (name === 'inbox_read') {
+      if (!check || check.readNamed) return;
+      check.readNamed = true;
+    }
+    try { ask({ kind: 'usage', name }); } catch { /* A label that fails must not undo the step it names. */ }
+  },
   create: async account => createInbox(await token(account)),
   list: async (account, cursor) => listInbox(await token(account), cursor),
   download: async (account, id, rev) => downloadInbox(await token(account), id, rev),
@@ -68,9 +76,9 @@ const ports: InboxPorts = {
     }).answer;
   },
   async exclusive(work) {
-    if (checking) return false;
-    checking = true;
-    try { await work(); return true; } finally { checking = false; }
+    if (check) return false;
+    check = { readNamed: false };
+    try { await work(); return true; } finally { check = null; }
   },
   openReview(event, originals) {
     try {
