@@ -103,4 +103,14 @@ describe('US-71 AC15 ui-test.sh', () => {
     expect(r.status).toBe(1);
     expect(r.out).toContain('FAILED: AlphaUITests.testOne');
   });
+
+  it.each([
+    ['the assertions it stopped at', 'noise\\nOne.swift:9: error: -[One testOne] : the sheet never appeared\\n** TEST EXECUTE FAILED **', ['    One.swift:9: error: -[One testOne] : the sheet never appeared']],
+    ['its last lines when none is named', 'The runner lost the device\\n** TEST EXECUTE FAILED **', ['    The runner lost the device', '    ** TEST EXECUTE FAILED **']],
+  ])('a failed test says why: %s', (_, output, why) => {
+    writeFileSync(join(dir, 'bin', 'xcodebuild'), `#!/bin/sh\ncase "$*" in *-only-testing:*) printf '${output}\\n'; exit 65;; esac\n`, { mode: 0o755 });
+    const r = run('testOne', 'testTwo');
+    expect(r.status).toBe(1);
+    expect(r.out.trimEnd().split('\n')).toEqual(['FAILED: AlphaUITests.testOne', ...why, 'FAILED: AlphaUITests.testTwo', ...why]);
+  });
 });
