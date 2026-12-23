@@ -1,9 +1,3 @@
-/**
- * tools/flake-watch.mjs (US-64 AC36): given a workflow run, list the jobs whose latest attempt passed after an
- * earlier attempt failed, and name the test files that failed in that attempt. On 2026-11-21 run 44860674548
- * went red on `unit (2, UTC)` (tools/split-stories.test.ts, a git lock racing a copy), passed on a rerun,
- * and nothing recorded it. The fixtures are that run's real attempts, annotations and log, trimmed.
- */
 import { describe, it, expect } from 'vitest';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +11,6 @@ const json = (name: string) => JSON.parse(fx(name));
 const RUN = 44860674548;
 const FAILED_JOB = 136713072392;
 
-/** A fake API: path -> value; a missing path throws, as a 404 or 403 would. */
 const fakeApi = (routes: Record<string, unknown>) => ({
   json: async (p: string) => { if (!(p in routes)) throw new Error(`HTTP 404 ${p}`); return routes[p]; },
   text: async (p: string) => { if (!(p in routes)) throw new Error(`HTTP 403 ${p}`); return routes[p] as string; },

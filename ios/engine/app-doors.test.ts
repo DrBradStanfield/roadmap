@@ -1,5 +1,3 @@
-// US-52 AC5, AC6, AC20: the engine doors the app's chat uses, and the first lab import's
-// doors gone, run in Node (AppChatLabTests.swift runs the chat's in JavaScriptCore).
 import { readCode } from '../../tests/source-code.mjs';
 import { REPLY_NOT_SAVED } from '../../packages/health-core/src/chat-turn';
 import { describe, expect, it } from 'vitest';
@@ -25,11 +23,11 @@ function record(...edits: Parameters<typeof applyEdit>[1][]): RoadmapFile {
   }, newRecord(NOW, DEVICE, 'en-NZ', 'Pacific/Auckland'));
 }
 
-/** An async door, then its settled answer, as Swift reads it. */
 async function door(call: () => string) {
   expect(call()).toBe('');
   await Promise.resolve();
   await new Promise((r) => setTimeout(r, 0));
+  // Read once immediately after settlement, as Swift does, so a later failure cannot reuse this answer.
   return JSON.parse(settledJson());
 }
 
@@ -45,7 +43,6 @@ describe('US-52 AC5: the chat context', () => {
     expect(context.sex).toBe('female');
     expect(context.ldlC).toBe(2.9);
     expect(context.measurementHistory.ldl).toHaveLength(2);
-    // Byte for byte what health-core builds for the same inputs.
     expect(context).toEqual(JSON.parse(JSON.stringify(chatContextOf(
       { ...context, unitSystem: undefined, medications: undefined, screenings: undefined, measurementHistory: undefined }, 'si', [], [],
       currentValueRows(file),
@@ -70,7 +67,7 @@ describe('US-52 AC6: chat history through ChatSession', () => {
     expect(first.saved).toBe(true);
     const deleted = await door(() => chatDeleteJson(first.value, 'c1', NOW, DEVICE));
     const reply = await door(() => chatRecordExchangeJson(deleted.value, exchange, NOW, DEVICE));
-    // ok with the unchanged file, as a released app reads it; saved false is the optional addition.
+    // An ok result can leave the file unchanged. The optional saved flag says whether the reply was stored.
     expect(reply).toEqual({ ok: true, value: deleted.value, saved: false });
   });
 
@@ -112,7 +109,6 @@ describe('US-52 AC13d: every stored file name is health-core\'s', () => {
 });
 
 describe('US-25 AC6b: a settled door marks words meant for the person (review R8)', () => {
-  // US-25 AC51: the settled answer is the envelope, a Refusal refused with its reason, any other failure failed.
   it('a Refusal settles as refused; any other failure does not', async () => {
     expect(await door(() => erasePhoneJson('[]', null, NOW, DEVICE)))
       .toEqual({ kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' });
@@ -125,8 +121,6 @@ describe('US-25 AC6b: a settled door marks words meant for the person (review R8
       .toMatchObject({ ok: false, kind: 'refused', reason: 'record-too-new' });
   });
 
-  // US-25 AC51 review: settledJson reads its answer once, as Swift does right after each settle call,
-  // so a door that fails before it reaches settle never hands back the earlier door's answer.
   it('a door that throws before its work starts leaves no earlier door\'s answer in settledJson', async () => {
     const pending = { kind: 'failed', ok: false, reason: 'engine-error', message: 'pending' };
     const failsAtOnce: Array<() => unknown> = [

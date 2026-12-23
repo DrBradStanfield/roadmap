@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { postMessages } from './anthropic-messages';
 
-// US-15 AC94 (T-4): the one Messages request the local paid tools send. A fake fetch only.
+// Use only a fake fetch for these paid API requests.
 describe('postMessages (US-15 AC94)', () => {
   const capture = () => {
     const calls: Array<{ url: string; init: RequestInit }> = [];
@@ -37,8 +37,6 @@ describe('postMessages (US-15 AC94)', () => {
     await expect(postMessages('test-token-good', {}, { fetchImpl })).rejects.toThrow('fetch failed');
   });
 
-  // T-4: test-classifier.ts and test-tool-edits.ts sent this request by hand before they called
-  // postMessages (10 s and 60 s timeouts). The init must be what they sent, key for key.
   it.each([10_000, 60_000])('with a %i ms timeout sends the request the classifier and edit tests sent by hand', async (timeoutMs) => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     const { calls, fetchImpl } = capture();

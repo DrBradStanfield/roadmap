@@ -1,8 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// A release's signed description (US-25 AC18). Written by ios/scripts/release-engine.mjs
-/// as canonical JSON: keys sorted, no whitespace, nothing else.
+/// Canonical JSON (sorted keys, no whitespace) written by ios/scripts/release-engine.mjs.
 struct EngineManifest: Codable, Equatable {
     let appId: String
     let bridge: String
@@ -19,8 +18,7 @@ struct EngineManifest: Codable, Equatable {
     let version: Int
 }
 
-/// Decides whether a manifest may be trusted. The signature is checked over the exact
-/// bytes before anything reads them; then every field. Pure, so tests call it directly.
+/// Checks the signature over the exact bytes before decoding any field.
 enum ManifestCheck {
     /// Signatures cover this prefix plus the manifest bytes (engine-signing.mjs DOMAIN).
     static let domain = Data("health-roadmap-engine-manifest/v1\n".utf8)
@@ -30,7 +28,6 @@ enum ManifestCheck {
         case appTooOld, notNewer, belowFloor, expired, fromTheFuture, badFields
     }
 
-    /// What this phone requires of a manifest.
     struct Expect {
         var bridge = EngineRelease.bridge
         var appId = EngineRelease.appId
@@ -82,7 +79,7 @@ enum ManifestCheck {
         return manifest
     }
 
-    /// A version, UTC yyyymmddHHMM, as an instant; nil if it is not one.
+    /// Versions use UTC yyyyMMddHHmm.
     static func versionDate(_ version: Int) -> Date? {
         let text = String(version)
         guard text.count == 12 else { return nil }
@@ -96,14 +93,14 @@ enum ManifestCheck {
         return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))
     }
 
-    /// A `manifest.sig` file's signature: base64 text, a trailing newline allowed.
-    /// Anything else gives empty bytes, which no key verifies.
+    /// `manifest.sig` is base64 text. Surrounding whitespace and newlines are allowed.
+    /// Invalid base64 gives empty bytes, which no key verifies.
     static func signature(_ file: Data) -> Data {
         let text = String(decoding: file, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return Data(base64Encoded: text) ?? Data()
     }
 
-    /// Lowercase hex SHA-256 of `data`.
+    /// Lowercase hex.
     static func sha256(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }

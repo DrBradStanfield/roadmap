@@ -1,11 +1,3 @@
-/**
- * US-47 (docs/user-stories.md): documentation Artifacts built from Markdown.
- * tools/md-artifact.mjs embeds the .md unchanged plus a build-time map
- * {relative target path -> URL} (the linked doc's Artifact, else GitHub; else
- * left out with a warning). The page's marked walkTokens hook applies the map
- * to Markdown link tokens only, so the real parser decides what is a link. The
- * hook (tools/md-artifact-links.mjs) is tested here as a pure function.
- */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, realpathSync } from 'node:fs';
@@ -86,8 +78,8 @@ beforeAll(() => {
   writeFileSync(join(repo, '.gitignore'), 'output/\n');
   git('add', '-A');
   mkdirSync(join(repo, 'output'));
-  writeFileSync(join(repo, 'output', 'draft.txt'), 'n\n'); // gitignored
-  writeFileSync(join(repo, 'stray.txt'), 'n\n'); // untracked
+  writeFileSync(join(repo, 'output', 'draft.txt'), 'n\n');
+  writeFileSync(join(repo, 'stray.txt'), 'n\n');
   result = spawnSync('node', [TOOL, join(repo, 'main.md')], { encoding: 'utf8' });
   html = readFileSync(join(repo, '.artifacts', 'main.html'), 'utf8');
   md = JSON.parse(html.match(/window\.__MD__ = (".*?");\n/s)![1]);
@@ -125,14 +117,13 @@ describe('md-artifact link map (build time)', () => {
       'notes.txt': `${GH}/blob/main/notes.txt`,
       'sub/': `${GH}/tree/main/sub`,
       'my file.txt': `${GH}/blob/main/my%20file.txt`,
-      'notes(1).md': `${GH}/blob/main/notes(1).md`, // balanced parens, and the \( escaped form
-      'image.png': `${GH}/blob/main/image.png`, // collected liberally; the page never touches images
-      'notes:x.md': `${GH}/blob/main/notes%3Ax.md`, // a colon that is not a scheme is a path
+      'notes(1).md': `${GH}/blob/main/notes(1).md`,
+      'image.png': `${GH}/blob/main/image.png`,
+      'notes:x.md': `${GH}/blob/main/notes%3Ax.md`,
       'my%20file.txt': `${GH}/blob/main/my%20file.txt`,
-      // reached only after a CRLF / bare CR (inline and reference), so these prove the line-ending fix (Codex)
       'crlf.txt': `${GH}/blob/main/crlf.txt`, 'cr.txt': `${GH}/blob/main/cr.txt`, 'crref.txt': `${GH}/blob/main/crref.txt`,
     });
-    // A literal '__proto__' key would set the prototype, so check that own key separately (Codex).
+    // A literal '__proto__' key would set the prototype.
     expect(Object.hasOwn(links, '__proto__')).toBe(true);
     expect(Object.getOwnPropertyDescriptor(links, '__proto__')!.value).toBe(`${GH}/blob/main/__proto__`);
   });
@@ -159,15 +150,12 @@ describe('md-artifact link map (build time)', () => {
   });
 });
 
-// The page's rewrite (linkHook, inlined into the page) as a pure function, fed the tokens marked
-// hands its walkTokens hook, with the map this file's build made. No network, no browser (test audit T21).
-// Which spans marked calls a link (code and raw HTML are not) is marked's own parsing, not checked here.
 describe('md-artifact page link rewrite (linkHook)', () => {
   const walk = (token: Record<string, string>) => { linkHook(links).walkTokens(token); return token; };
   const href = (h: string) => walk({ type: 'link', href: h }).href;
 
   it('the page runs exactly this function on the build map', () => {
-    // The module's source text, as node's toString inlines it (vitest's transform would reformat linkHook.toString()).
+    // Vitest's transform would reformat linkHook.toString().
     const source = readFileSync(resolve(__dirname, 'md-artifact-links.mjs'), 'utf8');
     expect(html).toContain(`var linkHook = ${source.slice(source.indexOf('function linkHook')).trimEnd()};`);
     expect(html).toContain('window.marked.use(linkHook(window.__LINKS__));');
@@ -178,7 +166,6 @@ describe('md-artifact page link rewrite (linkHook)', () => {
       plan: href('sub/plan.md#goals'), bare: href('sub/plan.md'),
       notes: href('notes.txt#L3'), dir: href('sub/'), spaced: href('my%20file.txt'), spacedRaw: href('my file.txt'),
       parens: href('notes(1).md'), colon: href('notes:x.md'),
-      // marked's hrefs after a CRLF / bare CR, and the __proto__ key (Codex)
       crlf: href('crlf.txt'), cr: href('cr.txt'), crref: href('crref.txt'), proto: href('__proto__'),
     }).toEqual({
       plan: `${ART}#goals`, bare: ART,

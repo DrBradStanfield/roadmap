@@ -3,18 +3,10 @@ import Darwin
 import Foundation
 import os
 
-/// Debug builds only, and only when the launch argument `-mainWatchdogLog <path>` names a
-/// log: watches the main thread, which is for UI alone (Brad 2026-10-22, US-25 AC21c).
-/// A background thread pings main every 50 ms; when main took 100 ms or more to answer,
-/// it appends "<timestamp> main stalled N ms" to that file. A tool for timing by hand,
-/// not a test: the rule itself is enforced by the compiler and the engine's precondition.
 enum MainThreadWatchdog {
-    /// The launch argument that names the log file, followed by its path.
     static let fileArgument = "-mainWatchdogLog"
-    /// Main may stay away this long before it counts as stalled.
     static let threshold: Duration = .milliseconds(100)
 
-    /// Starts on launch, if the argument names a log; otherwise does nothing.
     static func start(arguments: [String] = ProcessInfo.processInfo.arguments) {
         guard let index = arguments.firstIndex(of: fileArgument), arguments.indices.contains(index + 1) else { return }
         let file = URL(fileURLWithPath: arguments[index + 1])
@@ -35,8 +27,7 @@ enum MainThreadWatchdog {
             DispatchQueue.main.async { answered.withLock { $0 = ping } }
             while answered.withLock({ $0 }) != ping {
                 Thread.sleep(forTimeInterval: 0.005)
-                // This thread did not run either (the app was suspended, or a debugger
-                // paused it): not main's stall, so the wait starts again.
+                // App suspension or a debugger pause can stop both threads.
                 if clock.now - tick > .milliseconds(50) { sent = clock.now }
                 tick = clock.now
             }
@@ -55,8 +46,6 @@ enum MainThreadWatchdog {
     }
 }
 
-/// Debug builds only: milliseconds since the process started, logged at the launch's
-/// milestones, so a change to launch can be timed (US-25 AC21).
 enum LaunchClock {
     private static let log = Logger(subsystem: "com.drstanfield.healthroadmap", category: "launch")
 

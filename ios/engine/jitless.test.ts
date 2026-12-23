@@ -1,6 +1,3 @@
-// The engine bundle never builds a function at runtime: zod runs jitless
-// (packages/health-core/src/zod.ts), so its compiled-parser path is dead. The
-// bundle runs here as the app runs it, in an empty vm context, with Function trapped.
 import { describe, expect, it } from 'vitest';
 import vm from 'node:vm';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -56,7 +53,6 @@ describe('US-25: the engine bundle runs zod jitless (no new Function)', () => {
     const sample = JSON.parse(readFileSync(join(repo, 'docs/examples/health-roadmap.sample.json'), 'utf8'));
     let planned = 0;
     for (const record of Object.values(parityFixtures(sample))) {
-      // Each door answers {ok, value} or its failure (I-10); a refused record (no height) is still a parse.
       const plan = ctx.HealthEngine.planJson(JSON.stringify(record), '2026-10-21T12:30:00.000Z', 'jitless');
       if (plan.ok && ctx.HealthEngine.sectionsJson(plan.value).ok) planned++;
     }

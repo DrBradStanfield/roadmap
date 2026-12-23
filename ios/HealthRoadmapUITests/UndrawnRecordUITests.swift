@@ -1,14 +1,12 @@
 import XCTest
 
-/// US-11 (lead H114): when My health cannot draw the record, Settings (Export, Delete all my data)
-/// and Sync (Disconnect) can still be reached from the "could not be opened" page. Runs on the demo
-/// record (`--demo-record`, DEBUG only); `--unreadable-record` (DEBUG only, DemoRecord.swift) writes a
-/// newer app's file in its own folder, so the record cannot be opened and nothing real is touched.
 final class UndrawnRecordUITests: XCTestCase {
     @MainActor
     func testDeleteAndSyncReachWhenTheRecordCannotBeOpened_US11_H114() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
+        // Keep --demo-record with --unreadable-record (DEBUG only) so the newer app's file
+        // is written in the demo folder and never touches the owner's record.
         app.launchArguments = ["--demo-record", "--ui-testing", "--unreadable-record"]
         app.launch()
 

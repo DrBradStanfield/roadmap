@@ -1,6 +1,3 @@
-// US-67 AC2b: the iPhone engine door saves a chat dose stated in micrograms as
-// mg, through the server's own parser, and its screen reads the mg dose; a dose
-// the parser asks about reaches the engine as no edit, so nothing is saved.
 import { describe, expect, it } from 'vitest';
 import { applyEdit } from './my-data';
 import { chatEditsJson, screenJson } from './entry';
@@ -42,7 +39,6 @@ describe('US-67 AC2b: the iPhone engine saves a chat dose in micrograms as mg, o
   });
 });
 
-// US-67 AC9: a saved microgram dose reads on the iPhone as the web reads it, and the screen asks for no write.
 describe('US-67 AC9: the iPhone engine reads a saved microgram dose in mg, or as no dose', () => {
   const withMeds = (...rows: Array<[string, string, number, string]>): RoadmapFile => ({
     ...nz(), medications: rows.map(([medicationKey, drugName, doseValue, doseUnit], i) =>
@@ -56,12 +52,13 @@ describe('US-67 AC9: the iPhone engine reads a saved microgram dose in mg, or as
     return { screen, medicine, field };
   };
 
+  // A null or absent movedRecord means the app has nothing to write back.
   it('semaglutide 250 mcg reads as 0.25 mg: the row, its dose and the form', () => {
     const file = withMeds(['glp1', 'semaglutide_injection', 250, 'mcg']);
     const { screen, medicine, field } = read(file);
     expect(medicine('glp1')).toMatchObject({ summary: 'Semaglutide injection 0.25 mg', dose: 0.25 });
     expect(field('glp1_dose')).toMatchObject({ value: '0.25' });
-    expect(screen.movedRecord ?? null).toBeNull(); // the screen asks the app to write nothing back
+    expect(screen.movedRecord ?? null).toBeNull();
   });
 
   it('atorvastatin 20 mcg reads as no dose, and the row shows 20 mcg as saved', () => {
@@ -69,6 +66,6 @@ describe('US-67 AC9: the iPhone engine reads a saved microgram dose in mg, or as
     const { screen, medicine, field } = read(file);
     expect(medicine('statin')).toMatchObject({ status: 'taking', summary: 'Atorvastatin 20 mcg', dose: null });
     expect(field('statin_dose')).toMatchObject({ value: '' });
-    expect(screen.movedRecord ?? null).toBeNull(); // the screen asks the app to write nothing back
+    expect(screen.movedRecord ?? null).toBeNull();
   });
 });

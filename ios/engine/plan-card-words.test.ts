@@ -1,7 +1,3 @@
-// US-60 AC9 (lead M22 part (c), Brad 2026-12-13): the plan card's "why" heading and its priority words are
-// the web's on both apps, from one table in packages/health-core/src/plan-card-words.ts. The web imports it;
-// the iPhone's copy is Swift (it ships with the app, so build 18 keeps its own words), read here from the
-// source, as lab-consent-wording.test.ts reads AIConsent.swift. The engine sends none of these words.
 import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

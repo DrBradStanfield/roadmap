@@ -1,6 +1,3 @@
-// US-25 AC31: the iPhone's token refresh waits as long as the web's. The refresh runs in
-// Swift (OAuthClient), outside the engine, so the number is written twice; this fails
-// if the Swift copy drifts from TRANSFER_DEADLINE_MS.tokenRefresh.
 import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +5,6 @@ import { TRANSFER_DEADLINE_MS } from '../../packages/health-core/src/transfer-de
 
 const swift = readCode(join(__dirname, '../HealthRoadmap/Sync/OAuthClient.swift'));
 
-/** The declared seconds, only when a plain number is the whole right-hand side of its line. */
 const declaredSeconds = (source: string): string | undefined =>
   source.match(/static let refreshDeadline: TimeInterval = (\d+(?:\.\d+)?)[ \t]*$/m)?.[1];
 

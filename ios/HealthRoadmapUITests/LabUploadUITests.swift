@@ -1,8 +1,6 @@
 import XCTest
 
-/// US-52 AC10 on screen: "+" offers Files first, then Photos and Scan, and no Dropbox or
-/// Google Drive list (Brad 2026-10-25). Starts past onboarding with an empty record:
-/// the flags go in the launch arguments' defaults, never into the app's settings.
+/// The flags go in the launch arguments' defaults, never into the app's settings.
 final class LabUploadUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -26,7 +24,7 @@ final class LabUploadUITests: XCTestCase {
         XCTAssertTrue(files.waitForExistence(timeout: 5), "Files is offered")
         XCTAssertTrue(photos.exists, "Photos is offered")
         XCTAssertLessThan(files.frame.minY, photos.frame.minY, "Files comes first")
-        // The document camera exists only on a real phone; where it shows, it comes last.
+        // The document camera is unavailable in the simulator.
         let scan = app.buttons["labSource.scan"]
         if scan.exists { XCTAssertLessThan(photos.frame.minY, scan.frame.minY, "Scan comes after Photos") }
         XCTAssertTrue(app.staticTexts["Files reaches Dropbox, Google Drive and iCloud Drive when their apps are on this iPhone. The app gets only the file you pick."].exists,

@@ -1,16 +1,11 @@
-// US-32 AC56, AC56a: a CLI's "am I the entry script" check compares real paths. Node gives import.meta.url as the
-// real path but keeps process.argv[1] as typed, so a plain compare never matches when the CLI is started through a
-// symlinked folder: it prints nothing and exits 0 (docs/gotchas.md, 2026-11-28). This ratchet stops new scripts
-// using the plain compare; the files that still have it today are listed below.
+// Node resolves symlinks in import.meta.url but keeps them in process.argv[1].
+// A plain comparison can make a CLI exit silently through a symlinked folder.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ROOT } from './file-size-baseline.mjs';
 
-// Files that still compare with argv[1] as typed. Fix them in small PRs. Only growth fails: a new file with the plain
-// compare. A listed file that was fixed or deleted passes, keeps its entry until someone removes it by hand, and prints
-// a note asking for that (Brad 2026-11-28, as in scripts/file-size-ratchet.test.ts).
 const KNOWN_UNSAFE = [
   'scripts/explicit-any-baseline.mjs',
   'scripts/file-size-baseline.mjs',
@@ -37,33 +32,24 @@ const KNOWN_UNSAFE = [
   'tools/test-time-budget.mjs',
 ];
 
-// The entry checks in the files AC56 and AC56a fixed, and in the one that had the safe form first, copied with ARGV for
-// process.argv[1]. Each must read as safe, so a detector that matches nothing, or calls the fix unsafe, fails here.
-// Copies, so deleting or rewriting one of those CLIs cannot fail this test.
 const AC56 = "const entry = ARGV && existsSync(ARGV) ? realpathSync(ARGV) : '';\nif (entry === realpathSync(fileURLToPath(import.meta.url))) {";
 const FIXED: Array<[string, string]> = [
   ['scripts/build-master-html.mjs', "const entry = ARGV && existsSync(ARGV) ? realpathSync(ARGV) : '';\nif (entry === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));"],
   ['scripts/build-user-stories-html.ts', "const root = join(dirname(fileURLToPath(import.meta.url)), '..');\nconst entry = ARGV && existsSync(ARGV) ? realpathSync(ARGV) : '';\nif (entry === realpathSync(fileURLToPath(import.meta.url))) main();"],
   ['scripts/test-all-locked.mjs', "const entry = ARGV && fs.existsSync(ARGV) ? fs.realpathSync(ARGV) : '';\nif (entry === fs.realpathSync(fileURLToPath(import.meta.url))) {"],
   ['tools/knowledge-lint.ts', `${AC56}\n  const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');`],
-  // tools/agent-channel.mjs, edit-record.ts, get-plan.ts, mcp-server.ts, search-knowledge.ts and webkit-verify.mjs.
   ['the AC56 lines', AC56],
 ];
 
 const ARGV1 = /\bprocess\.argv\[1\]/;
-// The module's own path: import.meta.url, or import.meta.filename on newer Node.
 const META = /\bimport\.meta\.(?:url|filename)\b/;
-// realpath (or realpathSync, either with .native) applied straight to argv[1].
 const REALPATH_ARGV1 = /\brealpath(?:Sync)?(?:\.native)?\(\s*process\.argv\[1\]/;
 const COMPARE = /[!=]==?/;
 
 type EntryCheck = { line: number; safe: boolean };
 
-// Finds the lines that compare import.meta.url or import.meta.filename with argv[1], on one line, either directly or
-// through a variable set from either side (`const entry = ...`, `const __filename = fileURLToPath(import.meta.url)`).
-// A check is safe when argv[1] goes through realpath. Comment lines are skipped.
-// Limit: a compare split across lines, argv taken apart by destructuring or read other than as process.argv[1], and a
-// second plain compare in a listed file are not seen.
+// The scan can miss split comparisons and destructured argv.
+// Extra plain comparisons in a listed file do not fail the check.
 function entryChecks(source: string): EntryCheck[] {
   const lines = source.split('\n');
   const code = (l: string) => !/^\s*(\/\/|\/\*|\*)/.test(l);
@@ -93,13 +79,11 @@ const unsafeNow = new Map(
   scanned.map((f) => [f, entryChecks(readFileSync(join(ROOT, f), 'utf8')).filter((c) => !c.safe)] as const).filter(([, bad]) => bad.length > 0),
 );
 
-/** Files off the list with a plain compare. These fail. */
 const fresh = (known: string[], unsafe: Map<string, EntryCheck[]>): string[] => [...unsafe]
   .filter(([f]) => !known.includes(f))
   .map(([f, bad]) => `${f}:${bad.map((c) => c.line).join(',')}: compares import.meta.url (or .filename) with process.argv[1] as typed, ` +
     'so the CLI does nothing when started through a symlinked folder. Resolve both sides, as tools/get-plan.ts does.');
 
-/** Listed files without a plain compare now (fixed or deleted). These pass; the note asks for the entry to be removed by hand. */
 const fixedSince = (known: string[], unsafe: Map<string, EntryCheck[]>): string[] => known
   .filter((f) => !unsafe.has(f))
   .map((f) => `${f} no longer compares argv[1] as typed. Not a failure: please remove it from KNOWN_UNSAFE in scripts/cli-entry-check.test.ts by hand.`);

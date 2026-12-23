@@ -3,10 +3,6 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-// Story: US-50 (YouTube bot), US-15 AC48 (skips). Golden pins for the file-size split of
-// youtube-comment-dryrun.ts (US-64 AC23). The tool exports nothing and runs on import, so these
-// pins import it as the CLI runs: argv set, fetch stubbed, the YouTube shell-out mocked, writes caught.
-// Synthetic text only: an invented "zeta" post and invented comments. No network, no real key ('stub').
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VIDEO_ID = 'zzSynthVid1';
 const SYNTH_BODY = 'Synthetic body: zeta is an invented supplement for this pin.';
@@ -118,6 +114,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// The CLI runs on import. Set argv and stub fetch, the YouTube command and writes first.
+// Use synthetic comments only and never a real key.
 const run = (...cli: string[]) => {
   process.argv = ['node', 'tools/youtube-comment-dryrun.ts', ...cli];
   return import('./youtube-comment-dryrun');

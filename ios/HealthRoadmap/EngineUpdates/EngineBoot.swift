@@ -2,12 +2,8 @@ import CryptoKit
 import Foundation
 import os
 
-/// Picks the engine at launch (US-25 AC18, ios/architecture.md D3). A downloaded engine
-/// runs only from a fresh launch, never mid-session, and only after it is checked again
-/// here: its stored manifest's signature and fields, its bytes' hash, then a self-test
-/// in a quarantined context. The bytes checked are the bytes run: the file is read once.
-/// Anything wrong, and the bundled engine runs. The reads, the checks and the loads run
-/// off the main thread (US-25 AC21); only the trial mark is set on it.
+/// Runs a downloaded engine only from a fresh launch, never mid-session.
+/// The bytes checked are the bytes run: the file is read once.
 struct EngineBoot: Sendable {
     let folder: EngineFolder?
     let bundled: BundledEngine
@@ -19,7 +15,6 @@ struct EngineBoot: Sendable {
     /// engine is tried for the first time, and a crash cannot count against one.
     var foreground: Bool
 
-    /// Which engine runs, and why: for the log and the tests.
     struct Choice {
         let engine: HealthEngine
         /// The downloaded version running, nil for the bundled engine.
@@ -31,12 +26,10 @@ struct EngineBoot: Sendable {
     @MainActor
     func start() async throws -> Choice {
         let (choice, trial) = try await pick()
-        // The mark stays until the user's own record is shown (My health or the plan).
         if let trial, let folder { choice.engine.trial = EngineTrial(version: trial, folder: folder, bundled: bundled.facts.version) }
         return choice
     }
 
-    /// The engine to run, and the version it puts on trial, if any.
     @concurrent
     private func pick() async throws -> (Choice, trial: Int?) {
         if let picked = await downloaded() { return picked }
@@ -48,15 +41,12 @@ struct EngineBoot: Sendable {
         let bundledVersion = bundled.facts.version
         guard let folder, var state = try? folder.readState(bundled: bundledVersion) else { return nil }
 
-        // A trial that never finished: that launch crashed or hung before the user's
-        // own record was shown. Judged only on a foreground launch (R8): a
-        // background launch leaves the mark for the next foreground one.
+        // A background launch leaves an unfinished trial for the next foreground launch.
         if foreground, let trying = state.trying {
             Self.log.notice("engine \(trying, privacy: .public) did not finish its trial launch: marked bad")
             state.bad.append(trying)
             state.trying = nil
         }
-        // Older than the app's own engine (an App Store update), below the floor, or bad: gone.
         for version in folder.stagedVersions() where version <= bundledVersion || version < state.floor || state.bad.contains(version) {
             folder.remove(version)
         }
@@ -90,7 +80,7 @@ struct EngineBoot: Sendable {
         case wrongVersion, hashMismatch, notText
     }
 
-    /// Checks one staged engine end to end and returns the live engine built from it.
+    // Recheck the manifest's signature and fields and the bundle hash before running downloaded code.
     func load(_ staged: EngineFolder.Staged, floor: Int) async throws -> HealthEngine {
         let expect = ManifestCheck.Expect(
             appId: appId, appBuild: appBuild, schemaVersion: bundled.facts.schemaVersion,
@@ -107,16 +97,12 @@ struct EngineBoot: Sendable {
             engine.attach(nil, phone: PhoneFiles(record: nil, pending: nil))
             try EngineSelfTest.run(engine, version: manifest.version, schemaVersion: manifest.schemaVersion)
         }
-        // Then the real context, from the same bytes.
         return try HealthEngine(source: source, sourceURL: folder?.url.appending(path: "\(manifest.version).js"), session: session)
     }
 }
 
-/// A downloaded engine on its first foreground launch (US-25 AC18). Its "trying"
-/// mark stays set until it has shown the user's own record, so a crash or hang on the
-/// real record, not only on the self-test's fixture, counts against it at the next
-/// launch. The store confirms it in one place (`RecordStore.display`), when the user's own
-/// record has been drawn and planned (a plan, or health-core's PlanError), never when the plan threw.
+/// Keep the trial mark through drawing and planning the user's own record so crashes and hangs count.
+/// Confirm on a plan or health-core's PlanError, never when the plan threw.
 @MainActor
 final class EngineTrial {
     let version: Int
@@ -130,8 +116,7 @@ final class EngineTrial {
         self.bundled = bundled
     }
 
-    /// The engine drew and planned the user's record: it is proven. Confirmed only once
-    /// the state is written, so a failed write is tried again at the next draw.
+    // Confirm only after the state is written. Retry a failed write at the next draw.
     func confirm() {
         guard !confirmed, var state = try? folder.readState(bundled: bundled) else { return }
         if state.trying == version { state.trying = nil }

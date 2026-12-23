@@ -1,6 +1,3 @@
-// US-80 on the iPhone (amends US-61 AC4, AC5, AC7, AC8): screenJson carries health-core's suggested supplement list in
-// myData.supplements.list, the products in it for a known adult on a US App Store storefront. The plan's own sections
-// stay the web's planSections, product-free, and no US-61 overlay (plan.usProducts) is sent in any country.
 import { readCode } from '../../tests/source-code.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,7 +35,6 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
       const links = list.rows.map((r) => r.product?.link?.url ?? null);
       expect(links[3], 'omega-3: no link on the iPhone (AC12)').toBeNull();
       for (const url of links.slice(0, 3)) expect(url).toMatch(/^https:\/\/microvitamin\.com\/products\/[a-z-]+\?utm_source=health-tool&utm_medium=ios$/);
-      // AC27: the drink's link is the plain page, with no UTM tag.
       expect(links[4]).toBe('https://microvitamin.com/products/potassium-fiber-drink');
       expect(JSON.stringify(list)).not.toMatch(/amzn\.to|commission/i);
       expect(list.lines).toHaveLength(1);
@@ -60,7 +56,6 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
 
   it('sends no US-61 overlay in any country, or to an app that sends four arguments', () => {
     for (const args of [[], [true], [false], [true, 'USA'], [false, 'AUS']]) expect(screenOf(sample, ...args).plan.usProducts, String(args)).toBeUndefined();
-    // I-2 step 2: an isUS that is not a boolean is refused where it enters (the contract's type).
     for (const isUS of ['true', 1, 'USA']) expect(() => screenOf(sample, isUS), String(isUS)).toThrow('screenJson: isUS');
   });
 
@@ -117,8 +112,7 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
   });
 });
 
-// The iPhone passes StoreKit's code as it is; its one literal, the US code an engine before US-80 reads as isUS, is
-// the code health-core's marketOf reads as the US.
+// The iPhone passes StoreKit's code as it is.
 describe('US-80 AC2: the Swift storefront code is health-core\'s', () => {
   it('AppStoreCountry.us reads as the US', () => {
     const swift = readCode(join(__dirname, '../HealthRoadmap/App/AppStoreCountry.swift'));

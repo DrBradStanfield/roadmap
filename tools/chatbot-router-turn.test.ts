@@ -2,9 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// US-15 AC94 (H424): the router harness sends the router the turn production's router reads (AC75).
-// Production's side runs for real (classifyTurn, routeQuery); only its model transport is faked, so
-// the text it sends is the one a live turn sends. No network, no real key.
+// Fake only the model transport so the router sends the same text as a live turn.
 const fake = vi.hoisted(() => ({ ref: null as null | import('../app/lib/chat-router-history.test-helpers').ModelFake }));
 vi.mock('../app/lib/anthropic.server', async (original) => {
   const real = await original<typeof import('../app/lib/anthropic.server')>();
@@ -21,7 +19,6 @@ import { runHarness, textReply } from './test-chatbot-matching-inprocess';
 
 type Turn = { role: 'user' | 'assistant'; content: string };
 
-/** The router text production sends for this question after these turns. */
 async function productionText(query: string, history: Turn[]): Promise<string> {
   fake.ref!.reset();
   const { turn } = await classifyTurn(query, history, 'CHAT');
@@ -69,7 +66,6 @@ describe('the harness router turn is production\'s (US-15 AC94)', () => {
         return textReply('{"handles": []}');
       },
     });
-    // The warm-up call first ("Current query: health"), then the fixture's.
     expect(routerTexts, run.err).toEqual(['Current query: health', expected]);
     expect(expected).toContain('First: What supplements should I take?');
   }, 60_000);

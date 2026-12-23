@@ -1,15 +1,9 @@
 import Foundation
 
-/// A chat reply's edits and its banners' Save and Undo (US-67).
-/// Split out of RecordStore.swift.
 extension RecordStore {
-    // MARK: Chat edits (US-67); the record's mark is RecordStore+Mark.swift
-
-    /// A chat reply's edits, taken in one turn: the engine's preview against the record now,
-    /// and its medication part written at once, as the web's is (US-67 AC3).
     struct ChatEditsTaken: Sendable {
         let preview: ChatEditsPreview
-        /// What writing the medication part did; nil when the reply has none.
+        /// Nil when the medication part is absent or refused in the preview.
         let medications: ApplyResult?
         /// The medication part changed the record.
         let changed: Bool
@@ -17,8 +11,8 @@ extension RecordStore {
         let mark: Mark
     }
 
-    /// What became of a reply's edits: nothing is written or shown when the record was
-    /// erased since the question was asked (`moved`) or the engine could not read them.
+    /// `moved` means the record was erased since the question was asked.
+    /// Write and show nothing for `moved` or `unreadable`.
     enum ChatEditsOutcome: Sendable {
         case taken(ChatEditsTaken)
         case moved
@@ -30,8 +24,7 @@ extension RecordStore {
             guard asked.holds(at: self.mark) else { return .moved }
             guard let preview = try? await self.engine.chatEdits(recordJSON: self.recordJSON, edits: edits, now: .now, deviceId: self.deviceId, today: today, units: self.unitChoices.json)
             else { return .unreadable }
-            // No medication part, or one the engine refused: nothing is written now. A part with
-            // no Undo is still written (US-67 N3).
+            // Save the medication part even when there is no Undo.
             guard let meds = preview.medications, meds.refusal == nil else {
                 return .taken(ChatEditsTaken(preview: preview, medications: nil, changed: false, mark: self.mark))
             }
@@ -43,9 +36,8 @@ extension RecordStore {
         return outcome
     }
 
-    /// A chat banner's Save or Undo, refused when the record was erased since the banner was
-    /// made (`mark`): on the phone an erase leaves `cloudErase` nil, so `applyInTurn`'s check
-    /// alone cannot see it. `changed`: the record moved.
+    /// A phone erase leaves `cloudErase` nil, so `applyInTurn` alone cannot see it.
+    /// Refuse Save or Undo if the record was erased since `mark`.
     func applyChatEdit(_ edit: RecordEdit, on mark: Mark) async -> (result: ApplyResult, changed: Bool) {
         let answer = await chain { () -> (ApplyResult, Bool) in
             guard mark.holds(at: self.mark) else {

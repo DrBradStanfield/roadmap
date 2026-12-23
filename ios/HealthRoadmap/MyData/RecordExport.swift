@@ -1,13 +1,12 @@
 import CoreTransferable
 import UniformTypeIdentifiers
 
-/// "Export my record" (US-25 AC16): the record as the one file the web keeps,
-/// `health-roadmap.json`, in the web's schema, for the share sheet. The app
-/// saves no copy itself: the bytes go to the share sheet, which writes the file.
+/// The share sheet writes the file. The app saves no export copy.
 struct RecordExport: Transferable {
     static let fileName = "health-roadmap.json"
 
-    /// The record as shown: the phone's file, or the cloud record when one is open.
+    /// The record as shown, in the web's schema.
+    /// Use the open cloud record, otherwise the phone's file.
     let json: String
 
     static var transferRepresentation: some TransferRepresentation {

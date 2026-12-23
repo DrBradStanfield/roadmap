@@ -1,4 +1,3 @@
-// Weekly PR cycle time for the product-health loop (docs/loops/product-health/LOOP.md, GitHub source).
 import { describe, it, expect } from 'vitest';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,11 +5,9 @@ import { join } from 'node:path';
 import { cycleTime, toRows, isoWeekLabel, median, p90, main, fetchWithGh } from './pr-cycle-time.mjs';
 
 const H = 3_600_000;
-// Window end: Monday 2026-11-16 00:00Z, so the current window is ISO week 2026-W46.
 const END = Date.parse('2026-11-16T00:00:00Z');
 const human = { login: 'someone', is_bot: false };
 let n = 0;
-/** A PR merged `mergedHoursBeforeEnd` before END that was open `openHours`. */
 const pr = (mergedHoursBeforeEnd: number, openHours: number, extra: Record<string, unknown> = {}) => {
   const merged = END - mergedHoursBeforeEnd * H;
   return {

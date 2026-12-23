@@ -1,13 +1,7 @@
 import UIKit
 import XCTest
 
-/// Screenshots for reading the wording on the real screens: Settings, the lab upload's first
-/// screen, Chat's consent before agreeing, the BMI, HbA1c and eGFR pages down to their range
-/// line, My health screen by screen, and every plan step that names a medicine, opened to its
-/// sources. It checks no wording (the unit tests do) and taps nothing that sends: never Agree,
-/// never a source in the upload sheet. What it could not reach goes in its "notes" attachment.
-/// Opt-in: ios/scripts/review-shots.sh seeds the fictional record and sets
-/// TEST_RUNNER_REVIEW_SHOTS; any other run skips.
+/// Tap nothing that sends. Never tap Agree or a source in the upload sheet.
 final class ReviewScreenshots: XCTestCase {
     private var app: XCUIApplication!
     private var shots = 0
@@ -19,8 +13,7 @@ final class ReviewScreenshots: XCTestCase {
             throw XCTSkip("Run by ios/scripts/review-shots.sh, which seeds the record.")
         }
         continueAfterFailure = true
-        // US-80: `TEST_RUNNER_REVIEW_SUPPLEMENTS=1 ios/scripts/review-shots.sh <folder>` shoots the suggested supplement
-        // list instead, outside the US then in it (the DEBUG storefront stand-in, AppStoreCountry.forced).
+        // Set it as TEST_RUNNER_REVIEW_SUPPLEMENTS: xcodebuild passes on only that prefix.
         if ProcessInfo.processInfo.environment["REVIEW_SUPPLEMENTS"] == "1" { return supplements() }
         launch()
         guard app.tabBars.buttons["My health"].waitForExistence(timeout: 20) else {
@@ -28,12 +21,11 @@ final class ReviewScreenshots: XCTestCase {
             shoot("launch")
             return finish()
         }
-        sleep(3) // the page is built once its series are read
+        sleep(3)
 
         settings()
         labUploadSheet()
         chatConsent()
-        // BMI has no row of its own: it sits on Weight's page. eGFR sits on Creatinine's.
         for (name, prefixes) in [("Weight-BMI", ["Weight,"]), ("HbA1c", ["HbA1c,", "HbA1c"]), ("Creatinine-eGFR", ["Creatinine,", "eGFR,"])] {
             valuePage(name, prefixes: prefixes)
         }
@@ -42,18 +34,15 @@ final class ReviewScreenshots: XCTestCase {
         finish()
     }
 
-    /// Launches the app on the seeded record, on the given storefront when one is named.
     @MainActor
     private func launch(storefront: String? = nil) {
         app = XCUIApplication()
         app.launchArguments = ["--ui-testing"] + (storefront.map { ["-StorefrontCountry", $0] } ?? [])
-        // A closed local port: nothing this test does reaches a server.
+        // Use a closed local port so requests cannot reach a live server.
         app.launchEnvironment["HEALTH_ROADMAP_SERVER"] = "http://127.0.0.1:3109"
         app.launch()
     }
 
-    /// US-80: the suggested supplement list outside the US, then a US adult's: the list, the Capsules ticked with
-    /// "Not in the capsules", the Capsules card open, the D3 and K2 explainer in it, and the disclaimer's FDA line.
     @MainActor
     private func supplements() {
         var rows: XCUIElementQuery { app.buttons.matching(identifier: "plan.suggestion") }
@@ -72,7 +61,6 @@ final class ReviewScreenshots: XCTestCase {
             scrollUntil(top, isAbove: 0.2)
             shoot("supplements \(name)")
             guard storefront == "USA" else { continue }
-            // Owner 2026-12-21 (B): the photo in line with the headline; the drink's tick opens its card (US-80 AC24).
             top.tap()
             sleep(1)
             shoot("supplements powder card")
@@ -103,7 +91,6 @@ final class ReviewScreenshots: XCTestCase {
                 scrollUntil(d3, isAbove: 0.25)
                 shoot("supplements D3 and K2 explainer")
             } else { note("no D3 and K2 row") }
-            // US-80 AC20: part way down the long opened card, the floating Close sits above the tab bar; it shuts the card.
             app.swipeDown(velocity: .slow)
             sleep(1)
             shoot("supplements floating close")
@@ -116,7 +103,6 @@ final class ReviewScreenshots: XCTestCase {
         finish()
     }
 
-    // MARK: Screens
 
     @MainActor
     private func settings() {
@@ -156,7 +142,6 @@ final class ReviewScreenshots: XCTestCase {
         sleep(2)
     }
 
-    /// Opens the value's page and shoots it screen by screen; notes when no range line is on it.
     @MainActor
     private func valuePage(_ name: String, prefixes: [String]) {
         scrollToTop()
@@ -175,7 +160,6 @@ final class ReviewScreenshots: XCTestCase {
         sleep(1)
     }
 
-    /// My health from top to bottom, every card closed, the medication questions on the way.
     @MainActor
     private func pageSweep() {
         scrollToTop()
@@ -183,7 +167,6 @@ final class ReviewScreenshots: XCTestCase {
         openedCard()
     }
 
-    /// A card is closed to its title (US-73 AC18): the Skin topic with its first card opened, then closed again.
     @MainActor
     private func openedCard() {
         scrollToTop()
@@ -195,8 +178,6 @@ final class ReviewScreenshots: XCTestCase {
         card.tap()
     }
 
-    /// Every plan step whose words name a medicine, opened, title to sources; and every medication
-    /// question's info sheet, where the plan's medicine steps are placed (US-73 AC6).
     @MainActor
     private func medicineCards() {
         let words = ["statin", "medication", "medicine", "glp-1", "tirzepatide", "semaglutide", "ezetimibe",
@@ -214,7 +195,7 @@ final class ReviewScreenshots: XCTestCase {
             if let found = cards.first(where: { !done.contains($0.label) && names($0.label) && onScreen($0) }) {
                 let label = found.label
                 done.insert(label)
-                // By its label, not its index: the index goes stale once the list moves.
+                // Use the label. The index goes stale once the list moves.
                 let card = app.buttons.matching(identifier: "plan.suggestion").matching(NSPredicate(format: "label == %@", label)).firstMatch
                 n += 1
                 let title = String(label.prefix(44)).filter { $0.isLetter || $0.isNumber || $0 == " " || $0 == "-" }
@@ -250,7 +231,6 @@ final class ReviewScreenshots: XCTestCase {
                 sleep(1)
                 continue
             }
-            // To the page's foot: the supplement cards now sit after the add control (US-73 AC19).
             let before = screenKey()
             drag(0.45)
             if screenKey() == before { break }
@@ -262,7 +242,6 @@ final class ReviewScreenshots: XCTestCase {
         for label in seen.sorted() { notes.append("  \(label)") }
     }
 
-    // MARK: Helpers
 
     @MainActor
     private func finish() {
@@ -277,13 +256,12 @@ final class ReviewScreenshots: XCTestCase {
 
     @MainActor
     private func shoot(_ name: String) {
-        sleep(1) // let animations settle
+        sleep(1)
         shots += 1
         keepScreenshot(XCUIScreen.main.screenshot(), named: String(format: "%02d %@", shots, name))
     }
 
-    /// The screen without its status bar and right edge (the scroll indicator), to tell when a drag
-    /// no longer moves it.
+    /// Exclude the status bar and scroll indicator to tell when a drag no longer moves the screen.
     @MainActor
     private func screenKey() -> Data {
         let image = XCUIScreen.main.screenshot().image
@@ -293,7 +271,6 @@ final class ReviewScreenshots: XCTestCase {
         return cg.cropping(to: rect).map { UIImage(cgImage: $0).pngData() ?? Data() } ?? Data()
     }
 
-    /// Shoots the screen, then drags on, until the screen stops changing or `limit` shots.
     @MainActor
     private func sweep(_ name: String, limit: Int) {
         var index = 1
@@ -307,7 +284,7 @@ final class ReviewScreenshots: XCTestCase {
         }
     }
 
-    /// A slow drag of `fraction` of the screen height: positive moves the content up (scrolls down).
+    /// `fraction` is a fraction of the screen height. Positive moves the content up.
     @MainActor
     private func drag(_ fraction: CGFloat) {
         let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -324,7 +301,6 @@ final class ReviewScreenshots: XCTestCase {
         sleep(1)
     }
 
-    /// Drags down the page until an element matching `predicate` sits whole on screen.
     @MainActor
     private func scrollFind(_ predicate: NSPredicate, in query: XCUIElementQuery) -> XCUIElement? {
         for _ in 0..<40 {
@@ -339,7 +315,6 @@ final class ReviewScreenshots: XCTestCase {
         return nil
     }
 
-    /// Drags until `element`'s top is near `fraction` of the screen height (AppStoreScreenshots' method).
     @MainActor
     private func scrollUntil(_ element: XCUIElement, isAbove fraction: Double) {
         let target = app.frame.height * fraction

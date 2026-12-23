@@ -1,11 +1,3 @@
-/**
- * US-27 AC7: the YouTube bot's 90-word cap holds for safety replies too, with the emergency line inside it.
- * The four `youtube-length` fixtures in tools/test-queries.json are synthetic questions of the four kinds that
- * ran long on Haiku in chat-health W49 (chest tightness, a very high vitamin D dose, and two ordinary long asks).
- * The harness scores a reply on `max_words` (URLs left out, as the prompt counts) and, for the two safety ones,
- * on the emergency line. Offline: fetch is stubbed, so these tests only feed replies in; the paid run that
- * asks Haiku for the replies waits on the owner's yes.
- */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -68,7 +60,6 @@ describe('max_words scoring (US-27 AC7)', () => {
 });
 
 describe('the paid run only feeds replies in (US-27 AC7)', () => {
-  // The command the owner approves, minus the key: --fixed-handles-only on the category, Haiku as production.
   const ARGS = ['--category', 'youtube-length', '--fixed-handles-only', '--runs', '1', '--answer-model', 'claude-haiku-5-5'];
   async function run(reply: (query: string) => string | Response) {
     const sent: string[] = [];

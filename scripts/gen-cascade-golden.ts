@@ -1,10 +1,3 @@
-/**
- * Writes packages/health-core/src/medication-cascades.golden.json from one
- * version's calculateHealthResults. How and when to run it:
- * packages/health-core/src/medication-cascades.golden.ts.
- *
- *   npx tsx scripts/gen-cascade-golden.ts <path to calculations.ts> <commit>
- */
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

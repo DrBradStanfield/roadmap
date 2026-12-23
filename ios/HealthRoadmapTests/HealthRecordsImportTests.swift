@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-72 AC20: Health Records named in the app. The Apple Health page's one state and its words,
-/// the import through the one existing path,
-/// onboarding's words, and the demo's Health Records. HealthKit is faked (`FakeHealthStore`).
 @MainActor
 final class HealthRecordsImportTests: XCTestCase {
     private typealias S = HealthRecordsImport
@@ -35,7 +32,6 @@ final class HealthRecordsImportTests: XCTestCase {
         return (store, AppleHealthSync(store: store, engine: engine, client: health, memory: memory, medicationMemory: MedicationMemory(defaults: defaults)))
     }
 
-    /// Every state against every event: the whole table.
     func testTheTransitionTable_US72_AC20() {
         let imported = S.imported(1, names: ["Name · Day"])
         let failure = S.failed("New")
@@ -77,8 +73,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertTrue(S.imported(1, names: []).lines.isEmpty)
     }
 
-    /// AC22: the page draws the engine's lines as sent. An engine before them, or a field Swift cannot
-    /// read, gives the count with no list, and the save's answer still decodes.
     func testThePageDrawsTheEnginesLinesAndAnOlderEngineGivesTheCountAlone_US72_AC22() throws {
         func ended(_ fields: String) throws -> S.Ended {
             let json = #"{"ok":true,"healthRecords":{"added":2,"corrected":1,"withdrawn":0,"alreadyInRecord":0,"notRead":0"# + fields + "}}"
@@ -102,7 +96,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(S.Ended(saved: nil).outcome, .noneAdded)
     }
 
-    // MARK: The page's words, state by state
 
     func testEachStateSaysItsWords_US72_AC20() {
         XCTAssertEqual(S.noneAdded.outcome?.headline, "No new lab results to add.")
@@ -132,7 +125,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(HealthRecordsText.done, "Done")
     }
 
-    /// The Sharing path names the app as the Health app lists it.
     func testTheSharingPathNamesTheAppsDisplayName_US72_AC20() throws {
         let name = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
         XCTAssertEqual(HealthRecordsText.appName, name)
@@ -149,7 +141,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(HealthRecordsText.settingsStatus, "Lab results and medicines")
     }
 
-    // MARK: Only where Health Records works
 
     func testOnboardingNamesLabsAndMedicinesOnlyWhereHealthRecordsWorks_US72_AC20() {
         let without = OnboardingView.healthDetail(labResults: false)
@@ -163,7 +154,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(HealthFillScene.spoken(labResults: true), "Apple Health fills in eight things: sex, birth date, height, weight, waist, blood pressure, lab results, medicines.")
     }
 
-    // MARK: The import, by starting state
 
     private var memory: HealthSyncMemory { HealthSyncMemory(defaults: defaults) }
     private static var result: HealthRecord { DemoHealthRecords.labResults[1] }
@@ -394,8 +384,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(health.saved.count, 1)
     }
 
-    /// Never asked (or the onboarding page skipped): Health's lab results sheet alone, then lab results
-    /// alone. No full request, no vitals read, no observer, no anchor, and Apple Health stays not connected.
     func testNeverAskedAsksForLabResultsAloneAndStaysNotConnected_US72_AC20() async throws {
         let health = recordsStore()
         health.pendingRecords = [Self.result]
@@ -416,7 +404,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertNil(memory.labResultsAnchor, "no anchor kept")
         XCTAssertNotNil(memory.labResultsAsked)
 
-        // Again: read from the start, the result already in the record, so up to date, and still not connected.
         health.pendingRecords = [Self.result]
         let again = await sync.importHealthRecords().task.value
         XCTAssertEqual(again, .upToDate)
@@ -448,7 +435,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(health.recordAnchors.last, .some(anchor), "automatic reads still use the anchor")
     }
 
-    /// Connected before Health Records was asked for: Health's lab results sheet first, then the read.
     func testConnectedBeforeHealthRecordsAsksForThemThenImports_US72_AC20() async throws {
         let health = FakeHealthStore()
         let (_, sync) = try parts(health)
@@ -462,8 +448,7 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(health.requests, 1)
     }
 
-    /// "Don't Allow" in the full request: Connect connected anyway; HealthKit hides the
-    /// refusal, so nothing comes, which the page says as none found.
+    // HealthKit hides the read refusal, so the page reports no results.
     func testDeclinedFindsNone_US72_AC20() async throws {
         let health = recordsStore()
         health.writable = []
@@ -501,7 +486,6 @@ final class HealthRecordsImportTests: XCTestCase {
         XCTAssertEqual(connected, .failed(HealthStoreError.locked.localizedDescription))
     }
 
-    // MARK: The demo's Health Records (DEBUG)
 
     func testTheDemoOffersHealthRecordsOnlyWhenAsked_US72_AC20() {
         XCTAssertFalse(DemoRecord.health(arguments: []).supportsHealthRecords, "screenshots and other demos unchanged")
@@ -512,8 +496,6 @@ final class HealthRecordsImportTests: XCTestCase {
         }
     }
 
-    /// The UI test's "Imported 3 lab results.": the demo's three results all land through the engine,
-    /// then up to date; the empty demo lands none.
     func testTheDemosThreeResultsLand_US72_AC20() async throws {
         let (_, sync) = try parts(DemoRecord.health(arguments: ["--demo-health-records"]))
         let first = await sync.importHealthRecords().task.value

@@ -1,12 +1,5 @@
-// S69 (US-11 AC4c): the iPhone opens a RecordSession only over the cloud host.
-// A device-tier erase now puts the copy back on a definite refusal
-// (record-session-erase.ts). The iPhone never meets that path: its phone-only
-// erase is eraseOnPhone (erase.ts), which Swift writes itself, and its one
-// device-tier host (app-doors.ts memoryHost) serves the chat history only.
-// A source scan, not a behavioural test: the question is which hosts the
-// engine's code can hand to RecordSession.open, and only the source answers
-// that for code no test runs yet. A device-tier RecordSession on the phone
-// must come back through this question first.
+// Before opening a device-tier RecordSession on the phone, review erase handling.
+// A device-tier erase puts the copy back on a definite refusal.
 import { readCode } from '../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';

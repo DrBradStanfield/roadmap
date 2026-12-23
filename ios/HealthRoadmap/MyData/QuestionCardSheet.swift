@@ -1,10 +1,6 @@
 import SwiftUI
 
-/// A question card, open (`QuestionCard`): the question as its title, a one-line lead, any opening paragraph, then each short section
-/// under a small heading, its bullets or steps drawn by the library's own block views, then the sources, then any guide
-/// health-core links at the card's foot (US-77 AC44: protein's full page). Static
-/// text, the same for every reader. A comfortable measure on wide screens, Dynamic Type throughout, a heading trait
-/// on every heading. While Clarity can see it, the screen is named "Library", as a library page is (US-77).
+/// While Clarity can see it, the screen is named "Library".
 struct QuestionCardSheet: View {
     let card: QuestionCard
     let engine: HealthEngine
@@ -12,7 +8,7 @@ struct QuestionCardSheet: View {
     @Environment(LibraryPresence.self) private var presence: LibraryPresence?
     @Environment(\.analytics) private var analytics
     @Environment(\.dismiss) private var dismiss
-    /// About 70 characters of body text a line, so a line is easy to follow on an iPad.
+    /// About 70 characters of body text per line.
     @ScaledMetric(relativeTo: .body) private var measure = 620.0
 
     var body: some View {
@@ -54,7 +50,7 @@ struct QuestionCardSheet: View {
         .firmTopEdge()
         .doneToolbar(dismiss)
         .task(id: card.id) { guide = await engine.guideLink(.question(card.id)) }
-        // The library's usage signal: that a page was opened, never which.
+        // Record that a page was opened, never which.
         .onAppear {
             presence?.pagesOpen += 1
             analytics?.event(.libraryPageOpened)

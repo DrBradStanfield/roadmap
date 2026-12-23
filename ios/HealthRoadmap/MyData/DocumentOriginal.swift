@@ -1,34 +1,28 @@
 import Foundation
 
-/// "View original file" on a document's page (US-14 AC9): health-core's `originalTransition`
-/// (document-original.ts), ported. DocumentOriginalTableTests replays its table
-/// (__fixtures__/document-original-cases.json). The phone shows the original in Quick Look over
-/// the page and its notice in an alert, so it has one state the web has not (`showing`), three
-/// events (`cancelled`, `closed`, `dismissed`), and an open read ends in `showing`, where the
-/// web's ends in `idle`. The page holds no delete, so `deleteTransition` has no port.
 enum DocumentOriginal: Equatable {
     case idle
     case opening
-    /// The notice, in an alert until it is dismissed.
+    /// The notice shown in an alert until dismissed.
     case failed(String)
-    /// The original's temporary copy, in Quick Look until it closes (phone only).
+    /// Temporary copy shown in Quick Look.
     case showing(URL)
 
     enum Event: Equatable {
         case open
         case opened(URL)
         case missing(String)
-        /// The page went during the read (phone only).
+        /// The page disappeared during the read.
         case cancelled
-        /// Quick Look closed (phone only).
+        /// Quick Look closed.
         case closed
-        /// The notice's alert was dismissed (phone only).
+        /// The notice's alert was dismissed.
         case dismissed
     }
 
     static func transition(_ state: Self, _ event: Event) -> Self {
         switch (state, event) {
-        // Quick Look covers the button, so an open while it shows changes nothing.
+        // Quick Look covers the open button.
         case (.opening, .open), (.showing, .open): state
         case (_, .open): .opening
         case (.opening, .opened(let url)): .showing(url)
@@ -38,7 +32,7 @@ enum DocumentOriginal: Equatable {
         }
     }
 
-    /// A read under way or a copy in Quick Look: the page's copies must stay (review R2).
+    /// Temporary copies must stay during a read or while Quick Look is open.
     var keepsCopies: Bool {
         switch self {
         case .opening, .showing: true

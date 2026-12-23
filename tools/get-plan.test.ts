@@ -1,12 +1,3 @@
-/**
- * US-30 — get_plan, the suggestion engine as a local CLI.
- *
- * The load-bearing test is AC2 parity: the CLI's derivation and the widget's
- * data layer must read the SAME plan out of the same bytes. It runs a real
- * RoadmapStore over a real record file and reproduces HealthTool's
- * `effectiveInputs` merge, so a drift in either half fails here rather than in
- * a user's plan.
- */
 import { readCode } from '../tests/source-code.mjs';
 import { describe, it, expect, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
@@ -36,7 +27,6 @@ import { loadRecord, renderHtml, renderText, run } from './get-plan';
 const CTX = { deviceId: 'us30_test', now: '2026-09-01T09:00:00Z' };
 const NOW = new Date('2026-09-01T09:00:00Z');
 
-/** A representative record, built through the real code paths (as US-29 does). */
 function fixture(): RoadmapFile {
   const file = createEmptyFile(CTX);
   Object.assign(file.profile, {
@@ -49,7 +39,6 @@ function fixture(): RoadmapFile {
       id: `m${String(++n).padStart(3, '0')}`, metricType, value, recordedAt,
       createdAt: `${recordedAt}T08:00:00Z`, source: 'lab_import',
     }));
-  // Two lipid panels: the plan must use the 2026 one, not the 2024 one.
   m('ldl', 3.4, '2024-02-11'); m('total_cholesterol', 5.9, '2024-02-11'); m('hdl', 1.1, '2024-02-11');
   m('ldl', 2.1, '2026-07-14'); m('total_cholesterol', 4.4, '2026-07-14'); m('hdl', 1.2, '2026-07-14');
   m('triglycerides', 1.9, '2026-07-14'); m('apob', 0.92, '2026-07-14'); m('lpa', 42, '2026-07-14');
@@ -75,11 +64,9 @@ function fixture(): RoadmapFile {
     lab('tsh', 2.3, 'mIU/L', '2026-07-14', 'l2'),
     lab('ferritin', 96, 'ug/L', '2024-02-11', 'l3'),
   );
-  // A merge + migrate round-trip: the bytes an agent (and the CLI) actually read.
   return migrateFile(JSON.parse(JSON.stringify(mergeFiles(file, createEmptyFile(CTX), CTX))), CTX);
 }
 
-/** Run the CLI with stdio captured; the spies are always restored. */
 async function captureRun(argv: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const out = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
@@ -99,28 +86,17 @@ function writeFixture(file: RoadmapFile): { dir: string; path: string } {
   return { dir, path };
 }
 
-/**
- * The widget's path: RoadmapStore.loadLatestMeasurements + HealthTool's
- * effectiveInputs. The merge below is copied from `effectiveInputs` in
- * widget-src/src/components/HealthTool.tsx (the `LONGITUDINAL_FIELDS` loop over
- * `previousMeasurements`), minus its `authState.isLoggedIn` guard — a record
- * file only exists for a connected user. It is a parity ORACLE, so it is a copy
- * on purpose; the cost is that editing HealthTool's merge without editing this
- * copy makes the test agree with itself. Change one, change both.
- * `draft` is an unsaved dated creatinine, lent over the record as HealthTool's
- * `lent`/`lentDays` lend it (inputDay gives the plan the draft's own day).
- */
+// Keep this input assembly in sync with HealthTool.tsx effectiveInputs.
+// Changes to the widget alone can pass here unnoticed.
 async function widgetInputs(file: RoadmapFile, draft?: { value: number; day: string }): Promise<Partial<HealthInputs>> {
   const cloud = new MemoryCloud();
   cloud.files.set(ROADMAP_FILE_NAME, { json: JSON.stringify(file), version: 1 });
   const latest = (await RoadmapStore.create(new MemoryAdapter(cloud))).loadLatestMeasurements();
-  // As HealthTool: the lab eGFR candidate and the creatinine's day, a draft's own, else the saved row's (US-07 AC7).
   const creatinine = latest.previousMeasurements.find((m) => m.metricType === 'creatinine');
   return withLabEgfr(mergeLongitudinalInputs({ ...latest.inputs, ...(draft ? { creatinine: draft.value } : {}) }, latest.previousMeasurements),
     draft ? draft.day : creatinine ? dayOf(creatinine.recordedAt) : null, labEgfrOf(file.labValues), localDay(new Date()));
 }
 
-/** The web form's plan and its chat (chatContextOf, as HealthTool sends it, then the server's builder) over `web`. */
 function webPlanAndChat(file: RoadmapFile, web: Partial<HealthInputs>) {
   const plan = calculateHealthResults(planInputsFrom(web, validateHealthInputs(web, NOW))!, 'si', undefined, undefined, undefined, NOW);
   const chat = JSON.parse(buildChatContextJson(chatContextOf(web, 'si', [], [], currentValueRows(file)))!);
@@ -158,29 +134,25 @@ describe('US-30 AC2 — the CLI computes what the widget computes', () => {
     expect(cli.suggestions).toEqual(widget.suggestions);
   });
 
-  // US-07 AC7 (Brad 2026-11-05): the age on the creatinine's day, and none under 18 on it,
-  // on every surface: the web plan, the iPhone plan (computePlan) and both chats.
+  // Dr Brad's rule uses age on the creatinine date, including a draft's own date.
+  // Do not calculate eGFR if the person was under 18 on that date.
   it.each([
     ['a creatinine from ten years ago (45 then, 55 now)', 1971, '2016-07-14', Math.round(calculateEGFR(88, 45, 'male'))],
     ['a creatinine taken at 17, by someone 18 now', 2008, '2026-02-14', undefined],
   ])('%s: every surface computes the same eGFR', async (_name, birthYear, day, expected) => {
     const file = fixture();
     file.profile.birthYear = birthYear;
-    // The migrated file keeps creatinine as a core blood-test row (US-66).
     const row = file.labValues.find((l) => l.metricName === 'creatinine')!;
     Object.assign(row, { recordedAt: `${day}T00:00:00.000Z`, createdAt: `${day}T08:00:00Z` });
     const iphone = computePlan(file, NOW);
     const web = await widgetInputs(file);
     const { plan: webPlan, chat: webChat } = webPlanAndChat(file, web);
     const iphoneChat = JSON.parse(buildChatContextJson(JSON.parse(chatContextJson(JSON.stringify(file), NOW.toISOString(), 'us07')))!);
-    // The creatinine reached every surface, so "no eGFR" is the age rule's, not a missing value's.
     expect([iphone.inputs.creatinine, web.creatinine, webChat.creatinine, iphoneChat.latestValues.creatinine]).toEqual([88, 88, '88', '88']);
     expect([iphone.results.eGFR, webPlan.eGFR, webChat.eGFR, iphoneChat.derivedValues.eGFR ?? undefined])
       .toEqual([expected, expected, expected, expected]);
   });
 
-  // US-07 AC7 (Brad 2026-11-05): an unsaved dated creatinine draft. The form's plan
-  // reads the draft's own day (HealthTool's inputDay), so the chat must too.
   it.each([
     ['a draft taken at 17 by an adult (born Jan 2008, 2025-12-01), none saved', 2008, false, '2025-12-01', undefined],
     ['a draft from 2010 by someone born 1950 (60 then), a newer one saved', 1950, true, '2010-06-01', Math.round(calculateEGFR(60, 60, 'male'))],
@@ -192,7 +164,7 @@ describe('US-30 AC2 — the CLI computes what the widget computes', () => {
     const { plan, chat } = webPlanAndChat(file, web);
     expect([web.creatinine, chat.creatinine]).toEqual([60, '60']);
     expect([plan.eGFR, chat.eGFR]).toEqual([expected, expected]);
-    // The card the eGFR gates (eGFR >= 45): on both, or on neither.
+    // The high-potassium card requires eGFR >= 45.
     expect([plan.ids.includes('high-potassium'), chat.ids.includes('high-potassium')]).toEqual([expected !== undefined, expected !== undefined]);
   });
 });
@@ -210,8 +182,6 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     expect(text).toContain('https://doi.org/10.1016/j.jacc.2025.11.016');
   });
 
-  // US-07 AC6 (2026-10-14): ten years old at NOW. The values print; the BMI
-  // category, eGFR and the schedule do not, and the plan is the one card.
   it('US-07 AC6: a minor\'s text shows the values and the adults-only card, and no adult reading', () => {
     const file = fixture();
     file.profile.birthYear = 2016;
@@ -233,8 +203,6 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     ]);
     expect(json.schemaVersion).toBe(1);
     expect(json.profile).toMatchObject({ sex: 'male', age: 55, heightCm: 178 });
-    // `id` is the row id `edit-record.ts correct --id` takes: the hint that
-    // sends a reader here for ids is only honest if they are printed.
     expect(json.currentValues).toContainEqual({ id: 'm004', metric: 'ldl', label: 'LDL cholesterol', value: '2.1', unit: 'mmol/L', date: '2026-07-14' });
     expect(json.labValues).toEqual([
       { id: 'l1', key: 'ferritin', label: 'Ferritin', value: 210, unit: 'µg/L', date: '2026-07-14' },
@@ -252,10 +220,8 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     expect(html).toMatch(/^<!doctype html>/);
     expect(html).not.toMatch(/<script/i);
     expect(html).not.toMatch(/<link/i);
-    // Reference links are allowed; www.who.int is the WHO 2026 dementia guideline (US-07 AC1, 2026-10-21);
-    // NHLBI, FDA and NICE are the BP crisis, statin pregnancy and salt substitute sources (US-07 AC12-AC14);
-    // DailyMed holds the lipid drug labels' pregnancy sections (US-06 AC20, 2026-11-09); academic.oup.com, kdigo.org
-    // and the USPSTF hold the Endocrine Society 2015, KDIGO 2024 and USPSTF 2022 guidelines (US-07 AC24 to AC27, 2026-11-30).
+    // WHO 2026 covers dementia. NHLBI covers BP crisis, FDA statin pregnancy and NICE salt substitutes.
+    // DailyMed has lipid drug pregnancy labels. See Endocrine Society 2015, KDIGO 2024 and USPSTF 2022.
     const htmlWithoutGuideLinks = html
       .replaceAll('href="https://clinicaltrials.gov/study/NCT02422745"', '')
       .replaceAll('href="https://pubmed.ncbi.nlm.nih.gov/29480918/"', '');
@@ -272,7 +238,6 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
 
   it('AC1/AC4: a record whose only rows are unknown metrics shows the empty state, not an empty table', () => {
     const file = fixture();
-    // The blood tests are core rows in labValues (US-66 AC1); only the extra lab rows stay.
     file.labValues = file.labValues.filter((l) => !l.core);
     file.measurements = file.measurements
       .filter((m) => m.metricType === 'weight')
@@ -297,12 +262,10 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
     expect(text).not.toContain(String.fromCharCode(27));
     expect(text).not.toContain(String.fromCharCode(7));
     expect(text).toContain('Ferritin[2J');
-    expect(text.split('\n').length).toBeGreaterThan(20); // newlines survive
+    expect(text.split('\n').length).toBeGreaterThan(20);
     expect(renderHtml(plan)).not.toMatch(/<script/i);
   });
 
-  // US-30 AC8: the report's own lines survive, but a newline inside a lab
-  // name or unit must not start a line that reads as the tool's own.
   it('US-30 AC8: a newline in a lab name or unit cannot forge a line of the text report', () => {
     const file = fixture();
     for (const [id, metricName, unit] of [
@@ -335,14 +298,11 @@ describe('US-30 AC1/AC3/AC4 — the three output modes', () => {
   });
 });
 
-// US-09 AC23 (adversary R6): an erase makes the record schemaVersion 2; a core
-// blood row makes it 3 (US-66 AC15). The text and HTML name the record's own
-// version; the JSON plan keeps its shape's.
 describe('US-09 AC23 — the report names the record\'s real schemaVersion', () => {
   it('prints schemaVersion 2 for a listed vitals-only record, 3 once it holds blood tests, and the JSON plan stays at 1', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'get-plan-'));
     const path = join(dir, 'health-roadmap.json');
-    const vitals = { ...fixture(), labValues: fixture().labValues.filter((row) => row.core !== true) }; // the migrated blood tests out
+    const vitals = { ...fixture(), labValues: fixture().labValues.filter((row) => row.core !== true) };
     writeFileSync(path, JSON.stringify({ ...vitals, schemaVersion: 2, erasedRows: { fromEpoch: 1, ids: ['gone'] }, meta: { ...fixture().meta, eraseEpoch: 1 } }));
     const html = join(dir, 'plan.html');
     try {
@@ -385,14 +345,6 @@ describe('US-30 AC5 — an untrusted file fails clearly, never with a stack', ()
     expect(() => computePlan(createEmptyFile(CTX), NOW)).toThrow(/no usable height \(/);
   });
 
-  /**
-   * The hint is shared: an MCP agent reads it, and so does a terminal user via
-   * `--html`/stderr, who has no `update_profile` — `tools/edit-record.ts` has
-   * only `add` and `correct`. So it must name the FIELDS and offer both routes,
-   * never one surface's mechanism. Asserted here rather than by a `not.toContain`
-   * in the app suite: `npm test` runs health-core, and a negative assertion
-   * passes just as happily when the hint degrades to saying nothing.
-   */
   it('hints in words that are true for the command line and an assistant alike', () => {
     let hint = '';
     try {
@@ -401,14 +353,12 @@ describe('US-30 AC5 — an untrusted file fails clearly, never with a stack', ()
       hint = (error as { hint?: string }).hint ?? '';
     }
     expect(hint).toMatch(/height/);
-    expect(hint).not.toMatch(/male or female/); // US-07 AC8: the plan needs a height, not a sex
-    expect(hint).toMatch(/in the app/);           // the route the CLI user has
-    expect(hint).toMatch(/update_profile/);       // the route an assistant has
+    expect(hint).not.toMatch(/male or female/);
+    expect(hint).toMatch(/in the app/);
+    expect(hint).toMatch(/update_profile/);
   });
 
   it('loads a null-riddled file through migrateFile and still computes', async () => {
-    // Old shape on disk (blood tests in measurements), so nulling labValues
-    // leaves the core values to arrive through the move (US-66 AC2).
     const file = toOldShape(fixture());
     const mangled = {
       ...file,
@@ -443,7 +393,7 @@ describe('US-30 AC5 — an untrusted file fails clearly, never with a stack', ()
     expect((await captureRun([path, '--html', join(dir, 'plan.html')])).code).toBe(0);
     expect((await captureRun([path, '--wat'])).code).toBe(1);
 
-    expect(readFileSync(path, 'utf8')).toBe(before); // AC6: read-only
+    expect(readFileSync(path, 'utf8')).toBe(before);
     rmSync(dir, { recursive: true, force: true });
   });
 });
@@ -457,7 +407,6 @@ describe('US-30 AC1 — nothing that could reach the network is imported', () =>
       expect(spec).toMatch(/^(zod|node:(fs|os|path|url|crypto)|\.\.\/packages\/health-core\/src\/[a-z-]+|\.\/escape-html\.mjs)$/);
     }
     expect(source).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|https?:\/\/[^\s'"]*\/(api|v1))\b/);
-    // The escaper is allowed only while it imports nothing itself (US-64 AC30).
     const escaper = readCode(join(dirname(fileURLToPath(import.meta.url)), 'escape-html.mjs'));
     expect(escaper).not.toMatch(/\bimport\b|\brequire\s*\(|\bfrom\s+['"]/);
   });
@@ -482,8 +431,7 @@ describe('US-30 follow-up — --html never writes over the record', () => {
 
     expect((await captureRun([path, '--html', html])).code).toBe(0);
 
-    // The report carries the same values as the record; a 0644 default would
-    // hand every other account on the machine the plan the record hides.
+    // 0600 keeps health values private from other local accounts on the machine.
     expect(statSync(html).mode & 0o777).toBe(0o600);
     rmSync(dir, { recursive: true, force: true });
   });
@@ -513,7 +461,6 @@ describe('US-30 follow-up — --html never writes over the record', () => {
 });
 
 describe('US-30 follow-up — an ignored value is never shown as a plan input', () => {
-  /** The fixture plus a hand-edited LDL far outside the schema's range. */
   const outOfRange = (): RoadmapFile => {
     const file = fixture();
     file.measurements.push(createMeasurement({
@@ -557,7 +504,6 @@ describe('US-30 follow-up — an ignored value is never shown as a plan input', 
   it('US-29 AC4 / US-30 AC5: omits malformed undated measurements without reporting a tool bug', async () => {
     const file = fixture();
     file.measurements = file.measurements.map((m) => ({ ...m, recordedAt: undefined as unknown as string }));
-    // The core blood tests are lab rows now (US-66 AC1): undate them too.
     file.labValues = file.labValues.map((l) => (l.core ? { ...l, recordedAt: undefined as unknown as string } : l));
     const { dir, path } = writeFixture(file);
     const originalBytes = readFileSync(path);
@@ -565,14 +511,11 @@ describe('US-30 follow-up — an ignored value is never shown as a plan input', 
     const result = await captureRun([path]);
     expect(result.stderr).not.toContain('This is a bug');
     expect(result.code).toBe(0);
-    // The migration boundary drops malformed rows, rather than presenting an
-    // undated stored observation as a current plan value (US-29 AC4).
     expect(result.stdout).not.toContain('LDL cholesterol');
     const json = await captureRun([path, '--json']);
     expect(json.code).toBe(0);
     expect(JSON.parse(json.stdout).currentValues).toEqual([]);
     expect(JSON.parse(json.stdout).inputs.ldlC).toBeUndefined();
-    // US-30 AC6: omission in a read-only result is not a write to the source.
     expect(readFileSync(path)).toEqual(originalBytes);
     expect(readdirSync(dir)).toEqual([basename(path)]);
     rmSync(dir, { recursive: true, force: true });
@@ -597,7 +540,6 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
     writeFileSync(path, JSON.stringify({ sex: 'male', age: 52, heightCm: 178, values, ...extra }));
     return path;
   };
-  /** The plan with the per-run noise (row ids, clock) removed. */
   const stable = (json: string) => JSON.stringify(JSON.parse(json), (k, v) => k === 'id' || k === 'generatedAt' ? undefined : v);
 
   it('prints the plan an equivalent record file prints (text and --json)', async () => {
@@ -619,14 +561,12 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
     const fromValues = await captureRun(['--from-values', values, '--json']);
     expect(fromValues.code).toBe(0);
     expect(stable(fromValues.stdout)).toBe(stable(fromFile.stdout));
-    // Same report, except it says where the numbers came from.
     const text = (await captureRun(['--from-values', values])).stdout;
     expect(text).toContain('from the values you gave.');
     expect(text.replace('the values you gave', 'your record file')).toBe((await captureRun([path])).stdout);
     rmSync(fileDir, { recursive: true, force: true });
   });
 
-  // US-02 AC16: a blood pressure is both numbers, as every writer takes it.
   it('US-02 AC16: takes a blood pressure as its two rows of one date, and refuses half of one, computing nothing', async () => {
     const pair = await captureRun(['--from-values', spec([{ metric: 'diastolic_bp', value: 85, date: '2026-08-20' }, { metric: 'systolic_bp', value: 130, date: '2026-08-20' }]), '--json']);
     expect(pair.code).toBe(0);
@@ -666,8 +606,7 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
     expect(asTest.code).toBe(0);
     expect(JSON.parse(asTest.stdout).inputs.ldlC).toBeCloseTo(3.2, 2);
     expect(stable(asTest.stdout)).toBe(stable(asMetric.stdout));
-    expect(JSON.parse(asTest.stdout).labValues).toEqual([]); // a core value, never an extra lab row
-    // One slot: the same test under both names on one day is refused.
+    expect(JSON.parse(asTest.stdout).labValues).toEqual([]);
     const both = await captureRun(['--from-values', spec([
       { metric: 'ldl', value: 3.2, unit: 'mmol/L', date: '2026-08-20' },
       { test: 'LDL Cholesterol', value: 3.3, unit: 'mmol/L', date: '2026-08-20' },
@@ -769,7 +708,6 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
     expect(tall.stderr).toContain('heightCm');
   });
 
-  // US-07 AC8: sex is optional; the plan says what its absence costs, and never prints "male".
   it('plans numbers with no sex: --json nulls what needs it and lists needsSex; the text says sex not given', async () => {
     const path = join(dir, 'nosex.json');
     writeFileSync(path, JSON.stringify({ age: 52, heightCm: 178, values: [{ metric: 'weight', value: 80, unit: 'kg' }] }));
@@ -782,7 +720,6 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
     const text = await captureRun(['--from-values', path]);
     expect(text.code).toBe(0);
     expect(text.stdout).toContain('sex not given');
-    // The text is NEEDS_SEX itself, so the CLI and get_plan's needsSex cannot drift.
     for (const item of NEEDS_SEX) expect(text.stdout).toContain(item);
     expect(text.stdout.split('\n')[1]).not.toMatch(/\bmale\b/);
   });
@@ -800,9 +737,7 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
   it('reads stdin for `-` and writes no file anywhere', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'get-plan-cwd-'));
     const script = join(dirname(fileURLToPath(import.meta.url)), 'get-plan.ts');
-    // The repo's own tsx, never `npx tsx`: from a temp cwd outside the repo
-    // npx cannot see node_modules and may fetch tsx from the registry, which
-    // timed out the CI deploy gate (2026-10-22).
+    // From a temporary directory, npx may miss the repo's node_modules and fetch tsx from the registry.
     const tsx = join(dirname(script), '..', 'node_modules', '.bin', 'tsx');
     const result = spawnSync(tsx, [script, '--from-values', '-'], {
       cwd, encoding: 'utf8',

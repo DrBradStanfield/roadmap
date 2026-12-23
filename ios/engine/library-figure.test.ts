@@ -34,8 +34,7 @@ it('US-77 AC37 every registered scene passes validateScene when the engine loads
   for (const id of scenes.keys()) expect(JSON.parse(libraryFigureJson(id)).scene, id).toEqual(JSON.parse(JSON.stringify(scenes.get(id))));
 });
 
-// Every colour, line weight and the miter limit come from the door's answer (US-77 AC43). Without the limit the stroke
-// takes the system's default (US-25 AC74): Swift keeps no number of its own.
+// Without the miter limit the stroke takes the system's default.
 it('US-77 AC36, AC39, AC43 the iPhone keeps no colour or miter limit of its own', () => {
   expect(existsSync(new URL('../HealthRoadmap/Library/FigureInk.swift', import.meta.url))).toBe(false);
   expect(JSON.parse(libraryFigureJson('waistHeight')).miterLimit).toBe(miterLimit);
@@ -44,8 +43,7 @@ it('US-77 AC36, AC39, AC43 the iPhone keeps no colour or miter limit of its own'
   expect(swift).toContain('miterLimit = answer.miterLimit\n');
 });
 
-// The names come with the drawing (US-77 AC43). Swift keeps no words of its own: without the engine's names the
-// drawing and Replay are hidden from VoiceOver (US-25 AC74).
+// Without the engine's names the drawing and Replay are hidden from VoiceOver.
 it('US-77 AC36, AC43 the figure and Replay carry health-core\'s accessible names, and Swift none of its own', () => {
   expect(JSON.parse(libraryFigureJson('waistMeasuring'))).toMatchObject({ figureLabel, replayLabel });
   const swift = ['FigurePlayback.swift', 'SceneDrawing.swift', 'LibraryBlocks.swift'].map(f => read('../HealthRoadmap/Library/' + f)).join('\n');

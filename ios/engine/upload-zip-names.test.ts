@@ -1,6 +1,3 @@
-// PR 1908 review (US-52 AC8c, AC13d; US-12 AC9): a ZIP member in the shared upload goes by the name the
-// old iPhone path and the web file it under, `zip/member` (health-core zipMemberName), for the legacy
-// match, the save's sourceFileName, the Files list and the failure lines. Synthetic names and text only.
 import { describe, expect, it } from 'vitest';
 import { fileNamesJson, uploadStepJson, uploadViewJson } from './entry';
 import { uploadSaveJson } from './upload-doors.test-helpers';
@@ -70,8 +67,6 @@ describe('a ZIP member goes by its archive-qualified name (PR 1908 review, US-52
   });
 });
 
-// PR 1908 review 3 (US-52 AC13d): a picked file's name is matched, stored and shown as the old iPhone
-// path stores it (fileNamesJson: health-core fileNameLine, cut to MAX_FILE_NAME_LENGTH).
 describe('a picked file goes by the old path\'s one-line name (PR 1908 review 3, US-52 AC13d)', () => {
   const plain = (name: string, status: unknown) => ({ id: 'f0', name, bytes: 1, hash: 'sha256-new', pages: { count: 1, truncated: false }, status });
   const oldName = (name: string) => (JSON.parse(fileNamesJson(JSON.stringify([{ name }]))) as string[])[0];

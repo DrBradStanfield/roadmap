@@ -1,8 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC11m: CloudConnection's transition, cell by cell (every state by every event),
-/// its status function, and random runs against a model of the files and the engine.
 final class CloudConnectionTests: XCTestCase {
     private typealias C = CloudConnection
 
@@ -14,7 +12,6 @@ final class CloudConnectionTests: XCTestCase {
     private let another = "Disconnect from Dropbox first, then connect Google Drive."
     private let otherAccount = "That is a different Dropbox account from the one this iPhone syncs with. To use it, disconnect first, then connect it."
 
-    // The states each row starts from: attempt 4, a connection made at attempt 2.
     private let phone = C.phone(attempt: 4)
     private var closed: C { .closed(.init(provider: .dropbox, attempt: 4, connectedAt: 2)) }
     private var opening: C { .opening(.init(provider: .dropbox, attempt: 4, connectedAt: 2, firstConnect: false)) }
@@ -45,14 +42,12 @@ final class CloudConnectionTests: XCTestCase {
         Row(state: state, event: event, next: next, effects: effects, line: line)
     }
 
-    /// A row whose state does not change and which has no effect.
     private func drop(_ state: C, _ events: [C.Event], line: UInt = #line) -> [Row] {
         events.map { Row(state: state, event: $0, next: state, effects: [], line: line) }
     }
 
     private var rows: [Row] {
         var rows: [Row] = []
-        // phone(4)
         rows += drop(phone, [.launched(nil), .launched(.dropbox), .signInStarted(.googleDrive), .keepFailed(attempt: 4, p, onFile: true),
                              .openStarted, .edited, .opened(attempt: 4, session: 9, at: t1), .openFailed(attempt: 4, p),
                              .news(session: 7, .saving, at: t1), .syncStarted, .syncEnded(session: 7, .done, at: t1),
@@ -64,37 +59,32 @@ final class CloudConnectionTests: XCTestCase {
                 .opening(.init(provider: .dropbox, attempt: 5, connectedAt: 5, firstConnect: true)), [.keep, .open(attempt: 5)]),
             row(phone, .signInReturned(key: 4, provider: .dropbox, otherAccount: true),
                 .opening(.init(provider: .dropbox, attempt: 5, connectedAt: 5, firstConnect: true)), [.keep, .open(attempt: 5)]),
-            row(phone, .signInReturned(key: 3, provider: .dropbox, otherAccount: false), phone, [.cancel]), // S21
+            row(phone, .signInReturned(key: 3, provider: .dropbox, otherAccount: false), phone, [.cancel]),
         ]
 
-        // closed(Dropbox, 4)
         rows += drop(closed, [.launched(.dropbox), .signInStarted(.dropbox), .keepFailed(attempt: 4, p, onFile: true), .edited,
                               .opened(attempt: 4, session: 9, at: t1), .openFailed(attempt: 4, p), .news(session: 7, .synced, at: t1),
                               .syncStarted, .syncEnded(session: 7, .done, at: t1), .eraseEnded(session: 7, .done, at: t1),
                               .disconnectEnded(attempt: 4), .closeFailed(attempt: 4)])
         rows += [
-            row(closed, .signInStarted(.googleDrive), closed, [.refuse(another)]), // AC11l
+            row(closed, .signInStarted(.googleDrive), closed, [.refuse(another)]),
             row(closed, .signInReturned(key: 2, provider: .dropbox, otherAccount: false), trying(attempt: 5), [.keep, .open(attempt: 5)]),
             row(closed, .signInReturned(key: 2, provider: .googleDrive, otherAccount: false), closed, [.refuse(another)]),
             row(closed, .signInReturned(key: 1, provider: .dropbox, otherAccount: false), closed, [.cancel]),
-            // Begun on the phone just before this connection: another cloud is refused with words (AC11l's backstop).
             row(closed, .signInReturned(key: 1, provider: .googleDrive, otherAccount: false), closed, [.refuse(another)]),
-            // Begun under a connection a Disconnect ended: dropped silently, whatever is connected (Codex C3).
             row(closed, .signInReturned(key: 0, provider: .googleDrive, otherAccount: false), closed, [.cancel]),
-            row(closed, .signInReturned(key: 2, provider: .dropbox, otherAccount: true), closed, [.refuse(otherAccount)]), // A6
+            row(closed, .signInReturned(key: 2, provider: .dropbox, otherAccount: true), closed, [.refuse(otherAccount)]),
             row(closedWith(p), .openStarted, trying(attempt: 5), [.open(attempt: 5)]),
             row(closed, .disconnectStarted, .closing(.init(provider: .dropbox, attempt: 5))),
         ]
 
-        // opening(Dropbox, 4)
         rows += drop(opening, [.launched(.dropbox), .signInStarted(.dropbox), .keepFailed(attempt: 3, p, onFile: true), .openStarted,
                                .opened(attempt: 3, session: 9, at: t1), .openFailed(attempt: 3, p), .news(session: 9, .saving, at: t1),
                                .syncStarted, .syncEnded(session: 7, .done, at: t1), .eraseEnded(session: 7, .done, at: t1),
                                .disconnectEnded(attempt: 4), .closeFailed(attempt: 4)])
         let held = C.Held(news: [9: view], failures: [9: full])
         rows += [
-            row(opening, .signInStarted(.googleDrive), opening, [.refuse(another)]), // AC11j
-            // Owner's item 3: the open restarts under the new tokens.
+            row(opening, .signInStarted(.googleDrive), opening, [.refuse(another)]),
             row(opening, .signInReturned(key: 2, provider: .dropbox, otherAccount: false), trying(attempt: 5), [.keep, .open(attempt: 5)]),
             row(trying(first: true), .signInReturned(key: 2, provider: .dropbox, otherAccount: false), trying(attempt: 5, first: true), [.keep, .open(attempt: 5)]),
             row(opening, .signInReturned(key: 2, provider: .googleDrive, otherAccount: false), opening, [.refuse(another)]),
@@ -113,13 +103,12 @@ final class CloudConnectionTests: XCTestCase {
             row(opening, .disconnectStarted, .closing(.init(provider: .dropbox, attempt: 5))),
         ]
 
-        // open(Dropbox, 4, session 7)
         rows += drop(open, [.launched(.dropbox), .signInStarted(.dropbox), .keepFailed(attempt: 3, p, onFile: true), .openStarted,
                             .opened(attempt: 4, session: 9, at: t1), .openFailed(attempt: 4, p), .news(session: 9, .failed(p), at: t1),
                             .news(session: 7, .other, at: t1), .syncEnded(session: 7, .waiting, at: t1), .syncEnded(session: 9, .done, at: t1),
                             .eraseEnded(session: 9, .done, at: t1), .disconnectEnded(attempt: 4), .closeFailed(attempt: 4)])
         rows += [
-            row(open, .signInStarted(.googleDrive), open, [.refuse(another)]), // AC11l
+            row(open, .signInStarted(.googleDrive), open, [.refuse(another)]),
             row(open, .signInReturned(key: 2, provider: .dropbox, otherAccount: false), trying(attempt: 5), [.keep, .showPhone, .open(attempt: 5)]),
             row(open, .signInReturned(key: 2, provider: .googleDrive, otherAccount: false), open, [.refuse(another)]),
             row(open, .keepFailed(attempt: 4, p, onFile: true), closedWith(p), [.closeSession(attempt: 4), .showPhone]),
@@ -132,21 +121,19 @@ final class CloudConnectionTests: XCTestCase {
             row(open, .syncStarted, openWith(.saving)),
             row(openWith(.saving), .syncEnded(session: 7, .done, at: t1), openWith(.clean(t1))),
             row(openWith(.saving), .syncEnded(session: 7, .failed(p), at: t1), openWith(.failed(p))),
-            // Q2: the erase's own result decides; news mid-erase never does.
             row(openWith(.clean(t0)), .eraseEnded(session: 7, .failed(p), at: t1), openWith(.failed(p))),
             row(openWith(.saving), .eraseEnded(session: 7, .done, at: t1), openWith(.clean(t1))),
             row(openWith(.failed(full)), .eraseEnded(session: 7, .failed(p), at: t1), openWith(.failed(full))),
             row(open, .disconnectStarted, .closing(.init(provider: .dropbox, attempt: 5))),
         ]
 
-        // closing(Dropbox, 4)
         rows += drop(closing, [.launched(.dropbox), .keepFailed(attempt: 4, p, onFile: true), .openStarted, .edited,
                                .opened(attempt: 3, session: 9, at: t1), .openFailed(attempt: 3, p), .news(session: 7, .synced, at: t1),
                                .syncStarted, .syncEnded(session: 7, .done, at: t1), .eraseEnded(session: 7, .done, at: t1),
                                .disconnectEnded(attempt: 3), .closeFailed(attempt: 3)])
         rows += [
-            row(closing, .signInStarted(.dropbox), closing, [.cancel]), // S22
-            row(closing, .disconnectStarted, closing, [.cancel]), // Codex C1: no second close
+            row(closing, .signInStarted(.dropbox), closing, [.cancel]),
+            row(closing, .disconnectStarted, closing, [.cancel]),
             row(closing, .signInReturned(key: 4, provider: .dropbox, otherAccount: false), closing, [.cancel]),
             row(closing, .disconnectEnded(attempt: 4), .phone(attempt: 4)),
             row(closing, .disconnectEnded(attempt: 4, close: .copied), .phone(attempt: 4, copiedFrom: .dropbox)),
@@ -176,7 +163,6 @@ final class CloudConnectionTests: XCTestCase {
         }
     }
 
-    /// No default arm here either: a new case does not compile until the table names it.
     private static func name(of state: C) -> String {
         switch state {
         case .phone: "phone"
@@ -226,7 +212,6 @@ final class CloudConnectionTests: XCTestCase {
         XCTAssertEqual(change(local), .takeCount)
     }
 
-    // MARK: Status
 
     func testTheStatusOfEachState_US25_AC11m() {
         let cases: [(C, Bool, CloudSync.Status)] = [
@@ -248,14 +233,12 @@ final class CloudConnectionTests: XCTestCase {
         XCTAssertEqual(SyncStatusText.disconnectFailed(.googleDrive), "Couldn't disconnect from Google Drive. Try again.")
     }
 
-    // MARK: Random runs against a model
 
-    /// The files, the tokens and the engine, as CloudSync's effects change them.
     private struct World {
         var state = C.phone(attempt: 0)
         var onFile: CloudProvider?
         var tokens: Set<CloudProvider> = []
-        /// The engine's open session, and the attempt of the open it runs (only the newest runs).
+        // `running` is the attempt of the newest open.
         var engineSession: Int?
         var running: Int?
         var nextSession = 1
@@ -267,7 +250,6 @@ final class CloudConnectionTests: XCTestCase {
             return effects
         }
 
-        /// The transition alone: connect keeps the sign-in before it runs the rest.
         mutating func take(_ event: C.Event) -> [C.Effect] {
             let step = C.transition(state, event)
             state = step.next
@@ -277,9 +259,6 @@ final class CloudConnectionTests: XCTestCase {
         mutating func run(_ effects: [C.Effect]) {
             for effect in effects {
                 switch effect {
-                // cloudOpen closes the session it replaces; a close supersedes an open in flight.
-                // The model runs an effect at once, so the attempt it names is always current:
-                // the delay between a step and its effect is tested in CloudSyncTests (R1).
                 case .open(let attempt): (engineSession, running) = (nil, attempt)
                 case .closeSession: (engineSession, running) = (nil, nil)
                 case .unkeep: tokens = []
@@ -289,7 +268,6 @@ final class CloudConnectionTests: XCTestCase {
         }
     }
 
-    /// SplitMix64, seeded: the same runs every time.
     private struct Seeded: RandomNumberGenerator {
         var state: UInt64
         mutating func next() -> UInt64 {
@@ -301,9 +279,6 @@ final class CloudConnectionTests: XCTestCase {
         }
     }
 
-    /// (a) the provider on file is the state's after every step, and tokens are kept only
-    /// beside it; (b) only a sign-in whose attempt is current keeps anything; (c) at most one
-    /// session is open, and it is the one shown: none a late open made is left behind.
     func testRandomRunsKeepTheFilesTheTokensAndTheEngineInStep_US25_AC11m() {
         var random = Seeded(state: 20_261_112)
         for run in 0..<1_500 {
@@ -326,9 +301,9 @@ final class CloudConnectionTests: XCTestCase {
     private func act(_ world: inout World, _ choice: Int, _ random: inout Seeded) {
         let cloud: CloudProvider = Bool.random(using: &random) ? .dropbox : .googleDrive
         switch choice {
-        case 0: // a sign-in begins
+        case 0:
             if world.send(.signInStarted(cloud)).isEmpty { world.signIns.append((world.state.signInKey, cloud)) }
-        case 1: // a sign-in returns, and its keep may fail
+        case 1:
             guard !world.signIns.isEmpty else { return }
             let signIn = world.signIns.remove(at: Int.random(in: 0..<world.signIns.count, using: &random))
             let key = world.state.signInKey
@@ -344,7 +319,7 @@ final class CloudConnectionTests: XCTestCase {
             }
         case 2: _ = world.send(.openStarted)
         case 3: _ = world.send(.edited)
-        case 4: // the engine's open lands or fails
+        case 4:
             guard let attempt = world.running else { return }
             world.running = nil
             if Bool.random(using: &random) {
@@ -354,14 +329,14 @@ final class CloudConnectionTests: XCTestCase {
             } else {
                 _ = world.send(.openFailed(attempt: attempt, SyncProblem(kind: .unreachable)))
             }
-        case 5: // a late result from an attempt that ended: the engine superseded it
+        case 5:
             let stale = world.state.attempt - Int.random(in: 1...3, using: &random)
             _ = world.send(Bool.random(using: &random) ? .opened(attempt: stale, session: 999, at: .now) : .openFailed(attempt: stale, SyncProblem(kind: .busy)))
         case 6: _ = world.send(.news(session: Int.random(in: 1...world.nextSession, using: &random), .failed(SyncProblem(kind: .storageFull)), at: .now))
-        case 7: // Disconnect begins: cloudClose closes the session and supersedes an open
+        case 7:
             _ = world.send(.disconnectStarted)
             if case .closing = world.state { (world.engineSession, world.running) = (nil, nil) }
-        case 8: // the provider file goes, then the cleanup; or it stays and the cloud reopens
+        case 8:
             guard case .closing(let closing) = world.state else { return }
             if Int.random(in: 0..<4, using: &random) == 0 {
                 _ = world.send(.closeFailed(attempt: closing.attempt))

@@ -1,11 +1,10 @@
-/** The diff report split out of knowledge-batch-check.ts (file-size ratchet, US-64 AC23): its schema and addenda
- *  (US-42 AC2), the Check result, and loading each handle's report and files into a Ctx. */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sha256, splitFrontmatter } from "./knowledge-batch-check-text";
 
 export type Status = "PASS" | "FAIL" | "WARN";
+// `match` is the full failure text after the handle prefix or its SHA-256.
 export interface Exception { check: string; handle: string; match: string; reason: string; by: string; date: string }
 export interface Result { id: string; title: string; status: Status; evidence: string[]; excepted?: Exception[] }
 export interface Entry { body_line: string; raw_quote: string; notes?: string; void?: boolean; void_reason?: string }
@@ -15,7 +14,7 @@ export interface Report {
   raw_path: string;
   raw_sha256: string;
   old_raw_path: string | null;
-  /** One entry per body line and its verbatim source quote; the checker derives the numbers. A `token` field is ignored. */
+  // One entry per body line with its verbatim quote. The checker derives numbers and ignores `token`.
   changed_tokens: Entry[];
   deleted_sentences: { sentence: string; justification: string; pattern?: boolean; void?: boolean }[];
   headings_before: string[];
@@ -24,24 +23,20 @@ export interface Report {
   product_mentions_before: number;
   product_mentions_after: number;
   notes: string;
-  /** True when the handle is not in docs/blog/index.json yet; the type then comes from the frontmatter. */
+  // An unindexed handle must declare `new`. Its type comes from frontmatter.
   new?: boolean;
-  /** Optional further raw sources; a raw_quote prefixed "NIH: " or "EXTRA: " is matched in these. */
+  // Quotes prefixed “NIH: ” or “EXTRA: ” use these sources.
   extra_raw?: { path: string; sha256: string; void?: boolean }[];
-  /** Topic masters (US-50): one entry per Current view sentence, its quote prefixed POST:<handle>: or POSITION:<path>:. */
+  // One entry per Current view sentence. Prefix quotes with POST:<handle>: or POSITION:<path>:.
   current_view_basis?: { sentence: string; source?: string; quote: string; void?: boolean }[];
 }
 
 const ADDENDUM_APPEND = ["extra_raw", "changed_tokens", "current_view_basis", "deleted_sentences", "ask_brad", "needs_pubmed", "positions_drift", "grokipedia_claims"];
-// grokipedia_claims and positions_drift are informational: no check reads them. needs_pubmed is not voidable: it carries safety work items.
+// Never void needs_pubmed. It carries safety work items.
 export const ADDENDUM_VOID = ["changed_tokens", "current_view_basis", "deleted_sentences", "extra_raw", "ask_brad", "grokipedia_claims", "positions_drift"];
 
-/**
- * Reports are append-only (US-42 AC2): a correction is a <handle>.addendum-<N>.json beside the report, applied in
- * numeric order. {append: {<section>: [...], notes: "..."}, void: [{section, index, reason}], set: {proposed_summary_correction}}.
- * A void's index counts the array merged before its addendum. A void may give a reason to a base void that has none (the
- * repair path for a base report that fails validation). Returns a merged copy; the input is never changed.
- */
+// Reports are append-only. Supply addenda in numeric order from 1 without gaps.
+// Void indices refer to the merged array before that addendum.
 export function applyAddenda(base: Record<string, unknown>, addenda: { name: string; data: unknown }[]): { report: Record<string, unknown>; errors: string[]; infos: string[]; sources: Record<string, string> } {
   if (!addenda.length) return { report: base, errors: [], infos: [], sources: {} };
   const r: Record<string, unknown> = JSON.parse(JSON.stringify(base));
@@ -97,7 +92,6 @@ export function applyAddenda(base: Record<string, unknown>, addenda: { name: str
   return { report: r, errors, infos, sources };
 }
 
-/** void and void_reason, allowed on every voidable section (ADDENDUM_VOID). */
 const VOID_PROPS = {
   void: { type: "boolean", description: "true: the entry is retired: it counts in no check and is listed as a VOID line (reports are append-only); false is the same as absent" },
   void_reason: { type: "string", description: "required, non-empty, when void is true" },
@@ -107,7 +101,7 @@ export const REPORT_SCHEMA = {
   $schema: "http://json-schema.org/draft-07/schema#",
   title: "knowledge-batch diff report (one <handle>.json per article)",
   type: "object",
-  additionalProperties: true, // other extra keys are ignored
+  additionalProperties: true,
   required: ["handle", "type", "raw_path", "raw_sha256", "old_raw_path", "changed_tokens", "deleted_sentences",
     "headings_before", "headings_after", "proposed_summary_correction", "product_mentions_before",
     "product_mentions_after", "notes"],
@@ -120,7 +114,7 @@ export const REPORT_SCHEMA = {
     changed_tokens: {
       type: "array",
       items: {
-        type: "object", additionalProperties: true, required: ["body_line", "raw_quote"], // a legacy `token` is ignored
+        type: "object", additionalProperties: true, required: ["body_line", "raw_quote"],
         properties: {
           body_line: { type: "string", description: "an exact current line of the body" },
           raw_quote: { type: "string", description: "verbatim source text (6 words or 30 characters) sharing a number with body_line" },
@@ -157,7 +151,6 @@ export const REPORT_SCHEMA = {
       items: { type: "object", required: ["sentence", "quote"], properties: { sentence: { type: "string" }, source: { type: "string" }, quote: { type: "string" }, ...VOID_PROPS } },
     },
     ask_brad: { type: "array", items: { type: "object", required: ["item", "why"], properties: { item: { type: "string" }, why: { type: "string" }, ...VOID_PROPS } } },
-    // Read by no check. Entries are strings or objects; only an object entry can be voided.
     grokipedia_claims: { type: "array", items: { anyOf: [{ type: "string" }, { type: "object", additionalProperties: true, properties: { claim: { type: "string" }, outcome: { type: "string" }, ...VOID_PROPS } }] } },
     needs_pubmed: { type: "array", items: { anyOf: [{ type: "string" }, { type: "object", additionalProperties: true, properties: { claim: { type: "string" }, study_as_named: { type: "string" } } }] } },
     positions_drift: { type: "array", items: { anyOf: [{ type: "string" }, { type: "object", additionalProperties: true, properties: { file: { type: "string" }, line_text: { type: "string" }, master_says: { type: "string" }, ...VOID_PROPS } }] } },
@@ -211,7 +204,7 @@ export function validateReport(o: unknown): string[] {
     else (r[k] as unknown[]).forEach((x, i) => { if (typeof x !== "string" && (!x || typeof x !== "object" || Array.isArray(x))) e.push(`${k}[${i}]: string or object expected`); });
   }
   for (const k of ADDENDUM_VOID) if (Array.isArray(r[k])) (r[k] as { void?: unknown; void_reason?: unknown }[]).forEach((x, i) => {
-    if (!x || x.void === undefined || x.void === false) return; // false is the same as absent
+    if (!x || x.void === undefined || x.void === false) return;
     if (x.void !== true) e.push(`${k}[${i}].void: boolean expected`);
     else if (typeof x.void_reason !== "string" || !x.void_reason.trim()) e.push(`${k}[${i}].void_reason: void entry without void_reason`);
   });
@@ -226,8 +219,6 @@ export function validateReport(o: unknown): string[] {
   return e;
 }
 
-// ---------- git helpers ----------
-
 export function git(root: string, args: string[]): string {
   return execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
 }
@@ -236,25 +227,23 @@ export function gitShow(root: string, base: string, rel: string): string | null 
 }
 export const readOpt = (p: string) => (existsSync(p) ? readFileSync(p, "utf8") : null);
 
-// ---------- the checks ----------
-
 export interface Options {
   root: string; batch: string; handles: string[]; reportsDir: string; base: string; outRel?: string;
-  /** Allowed raw roots (default: the knowledge-map-raw roots in knowledge-batch-check-sources.ts). */
+  /** Defaults to the knowledge-map-raw roots in knowledge-batch-check-sources.ts. */
   rawRoots?: string[];
   exceptions?: Exception[];
-  /** Topic-master batch (US-50 AC1): the master frontmatter keys are allowed and the MASTER body check runs. */
+  /** Allows master frontmatter keys and runs the MASTER body check. */
   masters?: boolean;
-  /** With masters: each master with a view must carry sound key safety points (US-50 AC12, keySafetyErrors). */
+  /** With `masters`, requires valid key safety points on masters with a view. */
   keySafetyPoints?: boolean;
-  /** Condition-guide batch (US-70 AC1): guide index entries may be added or changed and the GUIDE check runs. */
+  /** Allows guide index changes and runs the GUIDE check. */
   guides?: boolean;
   checkIds?: boolean; headStatus?: (url: string) => number; delayMs?: number; idCap?: number;
 }
 export interface Row {
   handle: string; type: string; file: string; rawRel: string; rawSha: string; bodySha: string; tokensNew: number; quoted: number;
   deleted: number; hedgeBefore: number; hedgeAfter: number; productsBefore: number; productsAfter: number;
-  /** The diff report, then each addendum applied to it, in order, with the sha256 of each file. */
+  // Base report first, then addenda in application order.
   reportFiles?: { name: string; sha256: string }[];
 }
 
@@ -263,7 +252,6 @@ export const DIR_FOR: Record<string, string> = { guideline: "guideline", referen
 export class Check {
   fails: string[] = []; warns: string[] = []; infos: string[] = [];
   constructor(readonly id: string, readonly title: string) {}
-  /** An exception matches only the FAIL's full text after "<handle>: " (or that text's sha256). */
   result(exceptions: Exception[] = [], used: Set<Exception> = new Set()): Result {
     const excepted: Exception[] = [], notes: string[] = [];
     const fails = this.fails.filter((f) => {
@@ -292,7 +280,6 @@ const fmType = (text: string | null) => (text && /^type:\s*"?([A-Za-z]+)"?\s*$/m
 export function loadCtx(o: Options, base: string, handle: string, ac2: Check, index: Map<string, { type?: string }>): Ctx {
   const rp = join(o.reportsDir, `${handle}.json`);
   let rep: Report | null = null;
-  // Addenda: <handle>.addendum-<N>.json, N = 1, 2, 3 ... with no gap. The report and its addenda are only ever read.
   const prefix = `${handle}.addendum`, files: { name: string; sha256: string }[] = [];
   const addenda: { name: string; n: number }[] = [];
   for (const f of existsSync(o.reportsDir) ? readdirSync(o.reportsDir) : []) {
@@ -313,8 +300,7 @@ export function loadCtx(o: Options, base: string, handle: string, ac2: Check, in
         const text = read(name);
         try { loaded.push({ name, data: JSON.parse(text) }); } catch (e) { ac2.fails.push(`${handle}: ${name}: not JSON: ${(e as Error).message}`); }
       }
-      // Addenda apply even to an invalid base report: a void may supply a missing void_reason (the repair path).
-      // Addenda repair a base report only when its every error is a void with no reason; any other error needs a fresh report.
+      // Only missing void reasons can be repaired by addendum. Other errors need a fresh report.
       const baseErrs = validateReport(base), repairable = baseErrs.every((x) => /\.void_reason: void entry without void_reason$/.test(x));
       const merged = repairable ? applyAddenda(base, loaded) : { report: base, errors: [], infos: [], sources: {} as Record<string, string> };
       const parsed = merged.report, errs = [...merged.errors, ...validateReport(parsed)];
@@ -324,12 +310,11 @@ export function loadCtx(o: Options, base: string, handle: string, ac2: Check, in
       else {
         rep = parsed as unknown as Report;
         ac2.infos.push(...merged.infos.map((v) => `${handle}: ${v}`));
-        // Every void, inline or from an addendum; --out renders it without the reason text.
         for (const k of ADDENDUM_VOID) ((parsed[k] ?? []) as { void?: boolean; void_reason?: string }[]).forEach((x, i) => { if (x.void) ac2.infos.push(`${handle}: VOID ${k} ${i} [${merged.sources[`${k} ${i}`] ?? "base"}]: ${x.void_reason}`); });
       }
     } catch (e) { ac2.fails.push(`${handle}: report is not JSON: ${(e as Error).message}`); }
   }
-  // The type comes from the index, never from the report; a handle absent from the index must say "new".
+  // Never trust the report to determine the type.
   const entry = index.get(handle);
   let type: string | null = entry ? entry.type ?? "video" : null;
   const dirs = type ? [DIR_FOR[type]] : ["blog", "guideline"];

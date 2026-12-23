@@ -2,9 +2,6 @@ import DeviceCheck
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC7e: the app gate's refusals, the phone's App Attest outcomes and a request that failed on
-/// the way, as the upload's view draws them through the real engine: today's iPhone words, and Try
-/// again only where it mends.
 @MainActor
 final class UploadRefusalTests: XCTestCase {
     typealias Kit = UploadTestKit
@@ -18,7 +15,7 @@ final class UploadRefusalTests: XCTestCase {
     private static let ok = StubHTTP.Answer(body: Data(#"{"ok":true}"#.utf8))
     private static let challenge = StubHTTP.Answer(body: Data(#"{"challenge":"c"}"#.utf8))
 
-    /// `count` pictures picked; the failed section's lines, its Try again, and each file's reason.
+    // `count` is the number of pictures picked.
     private func failed(count: Int = 1, attest: Kit.Attest = Kit.Attest(), stored: String? = "key", openDeadline: Duration = .seconds(20),
                         challenge: StubHTTP.Answer = challenge, register: StubHTTP.Answer = ok,
                         _ answer: @escaping @Sendable (Int) -> StubHTTP.Answer) async throws -> (lines: [String], retry: Bool, reasons: [String]) {
@@ -49,9 +46,6 @@ final class UploadRefusalTests: XCTestCase {
         .init(status: status, headers: Kit.json, body: Data(#"{"success":false,"error":"\#(error)","reason":"\#(reason)"}"#.utf8))
     }
 
-    // MARK: The gate
-
-    /// A 401 after the app's one retry for a lost key: the gate's words, no Try again.
     func testAFinal401ShowsTheGatesWordsWithoutTryAgain() async throws {
         let got = try await failedLine { n in
             n == 1 ? Self.gate(401, "This request was not signed by the app.", "unknown_key") : Self.gate(401, "This request was not signed by the app.", "bad_signature")
@@ -73,7 +67,6 @@ final class UploadRefusalTests: XCTestCase {
         XCTAssertFalse(got.retry)
     }
 
-    /// The gate's 400 for an upload that did not arrive whole: the network's fault, so Try again.
     func testAnUploadThatDidNotArriveWholeOffersTryAgain() async throws {
         let got = try await failedLine { _ in Self.gate(400, "The request did not arrive whole. Please try again.", "body_read_failed") }
         XCTAssertEqual(got.line, "The request did not arrive whole. Please try again.")
@@ -86,21 +79,17 @@ final class UploadRefusalTests: XCTestCase {
         XCTAssertTrue(got.retry)
     }
 
-    /// A refusal with no words of its own: today's fallback line.
     func testARefusalWithNoWordsShowsTodaysFallback() async throws {
         let got = try await failedLine { _ in .init(status: 413, headers: ["Content-Type": "text/html"], body: Data("<html>".utf8)) }
         XCTAssertEqual(got.line, "The server could not answer just now. Please try again later.")
         XCTAssertFalse(got.retry)
     }
 
-    /// A read that failed on the server (a streamed 5xx): the server's own words, and Try again.
     func testAStreamedServerFailureKeepsTheServersWords() async throws {
         let got = try await failedLine { _ in Kit.read("{\"accepted\":true}\n{\"status\":500,\"body\":{\"success\":false,\"error\":\"Failed to process request\"}}\n") }
         XCTAssertEqual(got.line, "Failed to process request")
         XCTAssertTrue(got.retry)
     }
-
-    // MARK: On the way
 
     func testNoConnectionShowsTodaysWordsWithTryAgain() async throws {
         let got = try await failedLine { _ in .init(offline: true) }
@@ -120,9 +109,6 @@ final class UploadRefusalTests: XCTestCase {
         XCTAssertTrue(got.retry)
     }
 
-    // MARK: App Attest
-
-    /// A device without App Attest: nothing is sent; today's line, no Try again.
     func testADeviceThatCannotAttestSendsNothing() async throws {
         let got = try await failedLine(attest: Kit.Attest(supported: false)) { _ in Kit.read() }
         XCTAssertEqual(got.line, "Chat and lab upload need a device that can prove the app is genuine (Apple App Attest). This device cannot.")
@@ -130,7 +116,6 @@ final class UploadRefusalTests: XCTestCase {
         XCTAssertEqual(server.count, 0)
     }
 
-    /// An assertion that fails: nothing is sent; today's line with its step and code, and Try again.
     func testAFailedAssertionShowsItsStepAndCodeWithTryAgain() async throws {
         let got = try await failedLine(attest: Kit.Attest(assertFails: DCError(.invalidKey))) { _ in Kit.read() }
         XCTAssertEqual(got.line, "This iPhone could not prove the app is genuine, so nothing was sent. Please try again. (App Attest assert \(DCError.Code.invalidKey.rawValue))")
@@ -138,8 +123,8 @@ final class UploadRefusalTests: XCTestCase {
         XCTAssertEqual(server.count, 0)
     }
 
-    /// A registration refused under 500: the server's words and no Try again, so taps cannot spend
-    /// registrations; its 429 is the registration's limit, not the upload's day, so the run goes on.
+    // No Try again on a 4xx so taps cannot spend registrations.
+    // A 429 here means the registration limit. The upload run continues.
     func testARefusedRegistrationShowsItsWordsWithoutTryAgain() async throws {
         for (status, reason) in [(401, "bad_attestation"), (409, "key_exists"), (429, "limit")] {
             let got = try await failed(count: 2, stored: nil, register: Self.gate(status, "The app could not be registered (\(reason)).", reason)) { _ in Kit.read() }
@@ -150,7 +135,6 @@ final class UploadRefusalTests: XCTestCase {
         }
     }
 
-    /// A registration the server could not take (5xx), or a challenge that failed: Try again.
     func testARegistrationTheServerCouldNotTakeOffersTryAgain() async throws {
         let register = try await failedLine(stored: nil, register: Self.gate(503, "This is not available right now. Please try again later.", "unavailable")) { _ in Kit.read() }
         XCTAssertEqual(register.line, "This is not available right now. Please try again later.")
@@ -160,8 +144,6 @@ final class UploadRefusalTests: XCTestCase {
         XCTAssertTrue(challenge.retry)
     }
 
-    /// Codex re-check: a refusal's words of 1,001 family emoji are cut to the engine's bound by the phone
-    /// and again by the engine; the run goes on, the file shows the cut words, and Try again.
     func testARefusalsLongWordsAreCutNeverRefused() async throws {
         let long = String(repeating: "👨‍👩‍👧", count: 1001) // one Character, 5 scalars, 8 UTF-16 units
         let got = try await failedLine(stored: nil, register: Self.gate(503, long, "unavailable")) { _ in Kit.read() }
@@ -169,8 +151,6 @@ final class UploadRefusalTests: XCTestCase {
         XCTAssertTrue(got.retry)
     }
 
-    /// The step and code are short words: a domain's dots and spaces never reach the engine, and a
-    /// code from outside DeviceCheck is kept whole beside a shortened domain.
     func testAnAttestWordIsShortAndPlain() {
         XCTAssertEqual(LabReadSender.word("3"), "3")
         XCTAssertEqual(LabReadSender.word(""), "_")

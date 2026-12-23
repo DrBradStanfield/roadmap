@@ -86,6 +86,8 @@ The user-perspective spec for every journey in the tool. Written 2026-08-07, gro
 
 - [US-78 · I see all my medicines from Health Records and choose what goes into my plan](stories/US-78.md)
 
+- [US-82 · I choose which results to add from my Dropbox Inbox · **added 2026-12-23**](stories/US-82.md)
+
 ## Epic E — Chat
 
 - [US-15 · Ask about my plan](stories/US-15.md)

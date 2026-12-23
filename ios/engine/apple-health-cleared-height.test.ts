@@ -1,6 +1,3 @@
-// US-25 AC13i: Apple Health's height fills a height never set, and one the person cleared (a stamped null, US-10 AC9)
-// only from a reading measured after the clear; an older reading, as at a Connect that reads everything, leaves the
-// clear in place. A held number is never replaced (AC13). Each case runs the import and the phone's `appleHealth` edit.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 import { importDeviceSamples, type DeviceSample } from '../../packages/health-core/src/device-import';
@@ -14,12 +11,11 @@ const height = (measuredAt: string, value = 172): DeviceSample => ({ externalId:
 
 const blank = () => newRecord('2026-10-01T00:00:00.000Z', 'phone', 'en-NZ', 'Pacific/Auckland');
 const held = () => stampProfile(blank(), { heightCm: 180 }, '2026-10-02T00:00:00.000Z');
-/** The web's clear (US-10 AC9): the key kept as a stamped null. */
+// A cleared height keeps its key as a stamped null.
 const clearedAt = (at: string) => stampProfile(held(), { heightCm: null } as unknown as Partial<RoadmapProfile>, at);
 const cleared = () => clearedAt(CLEARED);
-/** Another field saved after the clear: the profile's own stamp moves on, the height's does not. */
 const clearedThenSex = () => stampProfile(cleared(), { sex: 'female' }, '2026-10-15T00:00:00.000Z');
-/** A clear by a writer that stamps no fields: the profile's own stamp is the clear's, as the merge reads it. */
+// Without field stamps, the merge uses the profile's stamp for the clear.
 const clearedUnstamped = (): RoadmapFile => {
   const file = cleared();
   const { fieldStamps: _, ...profile } = file.profile;
@@ -32,7 +28,6 @@ const AFTER = '2026-10-10T09:00:00+13:00';
 describe('US-25 AC13i: Apple Health fills a cleared height only from a reading measured after the clear', () => {
   afterEach(() => { vi.unstubAllEnvs(); });
 
-  // The merge reads a stamp with no zone as UTC (`stampInstant`). Each zone is set here, so the machine's own does not count.
   it.each(['UTC', 'Pacific/Auckland', 'America/Los_Angeles'])('a clear stamped with no zone is read as UTC on a phone in %s', (zone) => {
     vi.stubEnv('TZ', zone);
     const file = clearedAt('2026-10-03T00:00:00');
@@ -41,7 +36,6 @@ describe('US-25 AC13i: Apple Health fills a cleared height only from a reading m
   });
 
   it('a clear whose stamp is not a time leaves the clear in place', () => {
-    // The profile's own stamp is the clear's here, as the merge reads it.
     const file = clearedUnstamped();
     file.profile.updatedAt = 'unknown';
     expect(importDeviceSamples(file, [height(AFTER)], { now: NOW, source: 'apple_health' }).file).toBe(file);
@@ -52,9 +46,7 @@ describe('US-25 AC13i: Apple Health fills a cleared height only from a reading m
     ['cleared, a reading measured after the clear', cleared, [AFTER], 172],
     ['cleared, a reading measured before the clear', cleared, [OLDER], null],
     ['cleared, a reading at the instant of the clear', cleared, ['2026-10-03T00:00:00Z'], null],
-    // The day where it was taken is 3 October, the instant is 2 October 11:30Z: instants compare, not days.
     ['cleared, the clear\'s own day in Auckland but an earlier instant', cleared, ['2026-10-03T00:30:00+13:00'], null],
-    // The day where it was taken is 2 October, the instant is 3 October 01:00Z.
     ['cleared, the day before in Honolulu but a later instant', cleared, ['2026-10-02T15:00:00-10:00'], 172],
     ['cleared, all of history at Connect, every reading before the clear', cleared, ['2019-05-01T08:00:00+12:00', '2024-05-01T08:00:00+12:00', OLDER], null],
     ['cleared, history with one reading after the clear, given first', cleared, [AFTER, '2019-05-01T08:00:00+12:00'], 172],
@@ -64,7 +56,6 @@ describe('US-25 AC13i: Apple Health fills a cleared height only from a reading m
     ['held (180 cm), a later reading', held, [AFTER], 180],
   ])('%s', (_name, make, at, want) => {
     const file = make();
-    // Only the newest reading says 172, so a fill from any other shows.
     const newest = Math.max(...at.map((t) => Date.parse(t)));
     const samples = at.map((t) => height(t, Date.parse(t) === newest ? 172 : 150));
     const imported = importDeviceSamples(file, samples, { now: NOW, source: 'apple_health' });

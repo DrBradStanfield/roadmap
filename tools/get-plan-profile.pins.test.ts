@@ -1,6 +1,3 @@
-// Lead I-7: pins for the CLI's one profile write (get-plan --from-values,
-// `recordFromValues`), taken on main before `updateProfile` left mcp-tools.ts:
-// the profile built in memory, and the refusal line for a value out of range.
 import { describe, expect, it } from 'vitest';
 import { recordFromValues } from './get-plan';
 

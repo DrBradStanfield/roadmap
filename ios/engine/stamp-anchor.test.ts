@@ -1,12 +1,3 @@
-// Lead TA-2: no write the iPhone engine makes saves a last-write-wins stamp
-// later than the saved record's own `meta.updatedAt` (migrate.ts clamps one, and
-// it can then lose a tie, US-10 AC8). Every Edit kind runs through the door
-// Swift calls for the phone's own file (applyEditJson), with the phone's clock
-// an hour ahead of the record and an hour behind it; so do the phone's erase
-// (eraseOnPhone, which erasePhoneJson settles), the merge door and a new record.
-// The record text the door answers, the bytes Swift writes, is walked raw
-// (stamp-anchor.test-helpers.ts). The cloud doors (cloudEdit, cloudFlush,
-// cloudErase) are in cloud.test.ts. Test-only, synthetic records.
 import { describe, expect, it } from 'vitest';
 import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
 import { labSlotKey } from '../../packages/health-core/src/lab-catalog';
@@ -21,23 +12,19 @@ const NEW_DAY = '2026-08-25';
 const TODAY = '2026-09-01';
 const DEVICE = 'ios-1';
 
+// Migration clamps last-write-wins stamps later than meta.updatedAt.
+// A clamped stamp can lose a merge tie.
 function expectNoStampAhead(written: unknown): void {
   expect(stampCount(written)).toBeGreaterThan(0);
   expect(stampsAheadOfMeta(written)).toEqual([]);
 }
 
-/** One edit through the phone file's door: the record text it answers, or a throw with its refusal. */
 function edited(recordText: string, edit: Edit, now: string): string {
   const outcome = JSON.parse(applyEditJson(recordText, JSON.stringify(edit), now, DEVICE)) as { ok: boolean; record?: string; message?: string };
   if (!outcome.ok || !outcome.record) throw new Error(`refused: ${outcome.message}`);
   return outcome.record;
 }
 
-/**
- * Every Edit kind, each as the app sends it; typed by kind, so a new kind fails
- * the engine typecheck until it is listed. `before`: an edit run first, to give
- * the edit something to act on.
- */
 const EDITS: Record<Edit['kind'], Array<{ edit: Edit; before?: Edit }>> = {
   profile: [{ edit: { kind: 'profile', height: 181 } }],
   bloodPressure: [{ edit: { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: NEW_DAY } }],
@@ -87,7 +74,7 @@ describe('TA-2: every engine edit door write stamps nothing past meta.updatedAt'
       let record = JSON.stringify(stampedRecord(T0));
       if (before) record = edited(record, before, now);
       const written = edited(record, edit, now);
-      expect(written).not.toBe(record); // it wrote
+      expect(written).not.toBe(record);
       expectNoStampAhead(JSON.parse(written));
     });
   }

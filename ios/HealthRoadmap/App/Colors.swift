@@ -1,11 +1,6 @@
 import SwiftUI
 
-/// The app's colour helpers, used on every tab (Brad 2026-10-23): a fixed colour per
-/// light and dark mode, a system hue calmed for dark mode, and the label colour on an
-/// accent-filled button. No twin: the web's colours are CSS.
 extension Color {
-    /// The same hue, calmer on a dark background (Brad 2026-10-23: system red and purple
-    /// glare on black); unchanged in light mode.
     var softInDark: Color {
         let base = UIColor(self)
         return Color(uiColor: UIColor { traits in
@@ -17,11 +12,6 @@ extension Color {
         })
     }
 
-    /// The status tones of the web (styles.css `.stat-status`, the suggestion badges),
-    /// recoloured for AA contrast and the brand, not the web's hexes: one map for the tiles
-    /// and the plan's badges. Normal is the brand teal-green, the accent colour (Brad
-    /// 2026-10-30); amber, orange and red are deepened in light mode and lifted in dark so
-    /// each reads at WCAG AA as text on its own capsule; no tone is gray.
     static func status(_ tone: String?) -> Color {
         switch tone {
         case "normal": .accentColor
@@ -32,10 +22,10 @@ extension Color {
         }
     }
 
-    /// How strongly a status colour fills its capsule: light enough that its text passes AA.
+    /// Keep the fill light enough for each tone's text to pass WCAG AA on its capsule.
     static let statusFill = 0.12
 
-    /// A fixed colour for each mode, 0xRRGGBB.
+    /// Both colours use 0xRRGGBB.
     init(light: UInt32, dark: UInt32) {
         func rgb(_ hex: UInt32) -> UIColor {
             UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
@@ -46,13 +36,9 @@ extension Color {
 }
 
 extension View {
-    /// The label on an accent-filled button: OnAccent while it can be tapped, the
-    /// system's dimmed colour while disabled (review R3).
     func onAccentLabel() -> some View { modifier(OnAccentLabel()) }
 }
 
-/// The app's filled accent button: a headline label, full width, OnAccent text (US-25
-/// AC17c). Onboarding, the welcome screen, the tour's tip and the cloud prompt use it.
 struct AccentButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button(role: configuration.role, action: configuration.trigger) {
@@ -75,8 +61,6 @@ private struct OnAccentLabel: ViewModifier {
     }
 }
 
-/// A status word in its colour on a capsule of the same hue: the tiles' status and the
-/// plan's priority badge (Brad 2026-10-30).
 struct StatusCapsule: View {
     let label: String
     let tone: String?

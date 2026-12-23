@@ -1,8 +1,4 @@
-// US-25 AC2: the parsed-record slot (my-data.ts readRecord; ios/architecture.md D2):
-// a call on the record text the last call read or wrote skips the parse and the
-// migration. The slot hands every door the SAME object, so no door may write to
-// it. Each door runs here against a deep-frozen cached record (a write throws in
-// strict mode) and must answer exactly what it answers from a cold read.
+// The slot hands every door the same object. No door may write to it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyEdit, newRecord, readRecord, type Edit } from './my-data';
 import {
@@ -18,7 +14,6 @@ const NOW = '2026-10-21T08:00:00.000Z';
 const LATER = '2026-10-21T09:00:00.000Z';
 const DEVICE = 'ios-cache';
 
-// Ids and the document clock, pinned, so a cold and a cached run write the same rows.
 let ids = 0;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -38,12 +33,10 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-/** Replaces the slot with a different text before the next read. */
 function forget(): void {
   readRecord(JSON.stringify({ schemaVersion: 1 }), NOW, DEVICE);
 }
 
-/** A cold read, as before the slot. */
 function cold(text: string, now = NOW, deviceId = DEVICE): RoadmapFile {
   return ROADMAP_DOC.migrate(JSON.parse(text), { deviceId, now });
 }
@@ -54,7 +47,6 @@ const letter = {
 };
 const letterChoice = { kind: 'document', sourceFileName: 'Letter.pdf', title: 'Heart clinic', documentDate: '2026-09-14', mimeType: 'application/pdf' };
 
-/** A record with a row in every array a door reads: values, a correction, pressure, drugs, a document, an opt-in. */
 function richText(): string {
   let file = newRecord(NOW, DEVICE, 'en-NZ', 'Pacific/Auckland');
   const edits: Edit[] = [
@@ -82,7 +74,6 @@ function richText(): string {
   });
 }
 
-/** The door's answer from a cold read, then from the cached record frozen: both the same, nothing written to it. */
 async function sameFrozen(text: string, door: () => string | Promise<string>): Promise<string> {
   forget();
   ids = 0;
@@ -97,7 +88,6 @@ async function sameFrozen(text: string, door: () => string | Promise<string>): P
   return fromKept;
 }
 
-/** Every door that reads a record, on `text`. */
 function readingDoors(text: string): Array<[string, () => string | Promise<string>]> {
   return [
     ['plan', () => planJson(text, NOW, DEVICE)],
@@ -119,7 +109,6 @@ function newRecordText(): string {
   return JSON.stringify(newRecord(NOW, 'web', 'en-NZ', 'Pacific/Auckland'));
 }
 
-/** Every edit kind the app sends, valid against richText's record. */
 function edits(text: string): Array<[string, Edit]> {
   const weight = cold(text).measurements.find((row) => row.metricType === 'weight' && row.status === 'active')!;
   const pressure = cold(text).measurements.filter((row) => row.metricType.endsWith('_bp')).map((row) => row.id);
@@ -152,11 +141,9 @@ describe('the parsed-record slot never changes an answer (ios/architecture.md D2
     it(`apply ${name}: the same answer from the frozen cached record, and its output kept as a cold read of it`, async () => {
       const answer = JSON.parse(await sameFrozen(text, () => applyEditJson(text, JSON.stringify(edit), NOW, DEVICE))) as { ok: boolean; record: string };
       expect(answer.ok).toBe(true);
-      // Its output is read once, cold, then served from the slot: what a cold read gives.
       const kept = readRecord(answer.record, NOW, DEVICE);
       expect(readRecord(answer.record, NOW, DEVICE)).toBe(kept);
       expect(kept).toStrictEqual(cold(answer.record));
-      // And the reading doors answer from it, frozen, as from a cold read of its text.
       deepFreeze(kept);
       const doors = readingDoors(answer.record).slice(0, 8); // the ones that leave the slot alone
       const fromKept = doors.map(([, door]) => door());
@@ -191,7 +178,6 @@ describe('what the slot serves', () => {
     expect(readRecord(`${text} `, NOW, DEVICE)).not.toBe(kept);
     readRecord(text, NOW, DEVICE);
     expect(readRecord(text, NOW, 'other-phone')).not.toBe(kept);
-    // The device is in the key because a record with no lastDeviceId takes the reader's.
     const { lastDeviceId: _drop, ...meta } = JSON.parse(text).meta as Record<string, unknown>;
     const anonymous = JSON.stringify({ ...JSON.parse(text), meta });
     expect(readRecord(anonymous, NOW, 'a').meta.lastDeviceId).toBe('a');

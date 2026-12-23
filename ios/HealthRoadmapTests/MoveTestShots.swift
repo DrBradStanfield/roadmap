@@ -2,10 +2,6 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-04 AC11 design shots: Show All Data with "Change this test's date", the move sheet with a
-/// preview, and one with a clash, at a small phone's width (375 pt), light and dark, and the clash
-/// once at an accessibility text size. Opt-in: TEST_RUNNER_MOVE_SHOTS=<folder> writes the PNGs there;
-/// any other run skips. A made-up record in a temporary folder; no server.
 @MainActor
 final class MoveTestShots: XCTestCase {
     func testShootTheMoveScreens_US04_AC11() async throws {

@@ -1,7 +1,3 @@
-/**
- * US-64 AC40: no AC id is defined twice inside one story, and `tools/next-ac.mjs` offers the next id free on
- * origin/main and on every open PR, so two workers running at once do not pick the same one.
- */
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -10,8 +6,7 @@ import { join } from 'node:path';
 import { collectVersions, duplicateAcIds, leadingAcIds, liveSource, main, nextAcId, PR_LIMIT, prRef } from './next-ac.mjs';
 import { loadStories } from './stories.mjs';
 
-// Duplicates main already held when this test landed (2026-11-25). The list may only shrink: fix one, delete
-// its name here. A new duplicate fails the test.
+// This list may only shrink. When you fix a duplicate, delete its name here.
 const KNOWN_DUPLICATES = ['US-06 AC10', 'US-06 AC11', 'US-06 AC12', 'US-07 AC1a', 'US-09 AC31', 'US-32 AC14'];
 
 const STORIES = [
@@ -57,7 +52,6 @@ describe('the AC id parser (US-64 AC40)', () => {
 describe('next-ac.mjs reads main and every open PR (US-64 AC40)', () => {
   const fake = (branches: Record<string, string>, prs: { number: number; headRefName: string }[]) => {
     const calls: string[] = [];
-    // The refs a run has created and not yet deleted, as a real repo would hold them.
     const refs = new Set<string>();
     return {
       calls,

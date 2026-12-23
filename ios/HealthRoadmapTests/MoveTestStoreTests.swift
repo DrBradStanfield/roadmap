@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-04 AC11: on the iPhone a person moves a whole saved blood test to another day from Show All
-/// Data, as the web does. Run through the sheet's own model (`MoveTestModel`) and the store, on the
-/// bundled engine's `moveTestJson`, on the phone's file and in a cloud record.
 @MainActor
 final class MoveTestStoreTests: XCTestCase {
     private var folder: URL!
@@ -24,10 +21,6 @@ final class MoveTestStoreTests: XCTestCase {
     private struct NoPreview: Error {}
     private var tokens: TokenStore?
 
-    // MARK: Helpers
-
-    /// The bundled engine; its move door counts each move asked (`__moves`) and throws while `__moveFails` is set.
-    /// `door`: JavaScript that stands in for the door, for an older engine.
     private func engine(door: String? = nil, session: URLSession = EngineHTTP.shared) throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let wrapped = door ?? """
@@ -45,8 +38,7 @@ final class MoveTestStoreTests: XCTestCase {
         try engine.blocking { try $0.evaluate("__moves").toInt32() }
     }
 
-    /// A phone store holding one blood test on `from` (LDL, HDL, PSA) beside a weight, and an LDL on `to`
-    /// when `held` is set. In SI units, so the words are known.
+    // held is the LDL value already on the destination day, in SI units.
     private func phoneStore(engine: HealthEngine? = nil, held: Double? = 2.9) async throws -> RecordStore {
         let store = try RecordStore(folder: folder, engine: engine ?? self.engine(), deviceId: "test")
         await XCTAssertSaved(await store.apply(.units("si")))
@@ -57,7 +49,6 @@ final class MoveTestStoreTests: XCTestCase {
         return store
     }
 
-    /// The same blood test in a Dropbox record the app has open, as CloudSyncTests opens one, with the eraser beside it.
     private func cloudStore() async throws -> (store: RecordStore, eraser: DataEraser, dropbox: CloudSyncTests.FakeDropbox) {
         let seed = try await phoneStore(held: nil)
         let dropbox = CloudSyncTests.FakeDropbox()
@@ -90,7 +81,6 @@ final class MoveTestStoreTests: XCTestCase {
 
     private func day(_ row: [String: Any]?) -> String? { (row?["recordedAt"] as? String).map { String($0.prefix(10)) } }
 
-    /// The sheet as a person opens it on a result drawn on `from`, the day picked and its preview read.
     private func opened(_ store: RecordStore, picking day: String) async -> MoveTestModel {
         let model = MoveTestModel(store: store, source: from, seen: store.screen)
         model.pick(day)
@@ -106,8 +96,6 @@ final class MoveTestStoreTests: XCTestCase {
         return (question, rows, report, clashes, success)
     }
 
-    // MARK: Tests
-
     func testOnlyActiveBloodTestsOfferChangeDate() async throws {
         let store = try await phoneStore()
         let ldl = try XCTUnwrap(try active(store.recordJSON, "ldl").first { day($0) == from }?["id"] as? String)
@@ -116,7 +104,6 @@ final class MoveTestStoreTests: XCTestCase {
         let eligible = try XCTUnwrap(read)
         XCTAssertEqual(eligible.title, "Change this test's date")
         XCTAssertEqual(eligible.revision, store.revision)
-        // Show All Data: an eligible row's date is the move control (a title); every other date is plain (nil).
         let control = { (row: MetricHistory.Row) in AllDataView.moveTitle(row, in: eligible, revision: store.revision) }
         let correctOnly = "Tap a value to correct it. The old value stays in your record, struck through and kept as a mistake."
         for metric in ["ldl", "hdl", "psa"] {
@@ -162,7 +149,6 @@ final class MoveTestStoreTests: XCTestCase {
     }
 
     func testPreviewNamesTheWholeTestWithoutGrades() async throws {
-        // A report dated the day: the record as the phone's file holds it, with a document added.
         let seed = try await phoneStore(held: nil)
         var record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(seed.recordJSON.utf8)) as? [String: Any])
         record["documents"] = [["id": "d", "title": "Labs", "type": "pathology_report", "date": from, "fileRef": "", "contentHash": "",
@@ -196,7 +182,6 @@ final class MoveTestStoreTests: XCTestCase {
         XCTAssertEqual(store.recordJSON, before)
         model.answer(hdl.heldId, .moving)
         XCTAssertTrue(model.canMove)
-        // A new day asks again: the answers and the preview start over.
         model.pick("2024-02-22")
         XCTAssertFalse(model.canMove, "Move waits for the new day's preview")
         XCTAssertEqual(model.answers, [:])
@@ -204,7 +189,7 @@ final class MoveTestStoreTests: XCTestCase {
 
     func testMoveKeepsOrUsesExactlyWhatIChose() async throws {
         for choice in [MoveTestFlow.Keep.held, .moving] {
-            try? FileManager.default.removeItem(at: RecordStore.file(in: folder))  // a fresh record each round
+            try? FileManager.default.removeItem(at: RecordStore.file(in: folder))
             let engine = try engine()
             let store = try await phoneStore(engine: engine)
             let source = try XCTUnwrap(try active(store.recordJSON, "ldl").first { day($0) == from }?["id"] as? String)
@@ -218,7 +203,6 @@ final class MoveTestStoreTests: XCTestCase {
             XCTAssertEqual(words.success, "Moved to 21 Feb '24.")
             XCTAssertEqual(model.flow, .closed(opened: 1))
 
-            // After reopening, from the file on disk.
             let reopened = try RecordStore(folder: folder, engine: engine, deviceId: "test")
             let json = reopened.recordJSON
             let ldl = try active(json, "ldl")
@@ -240,7 +224,6 @@ final class MoveTestStoreTests: XCTestCase {
             XCTAssertEqual(MoveTestSheet.focusAfterMove(to: to, in: history), ldl.first?["id"] as? String)
             let weightRead = await reopened.chart(for: "weight")?.history
             XCTAssertEqual(weightRead?.rows.filter(\.isActive).map(\.day), [from], "the weight stays on its day")
-            // Apple Health: a move of lab rows gives it nothing new to write.
             let writesAfter = try await engine.healthWrites(recordJSON: json, now: .now, deviceId: "test")
             XCTAssertEqual(writesAfter, writes)
         }
@@ -251,17 +234,14 @@ final class MoveTestStoreTests: XCTestCase {
         let model = await opened(store, picking: to)
         let rows = try preview(model).rows.map(\.id)
         let ask = try XCTUnwrap(model.key?.ask)
-        // The test changes underneath (another device's correction): the preview waits for the new record.
         let ldl = try XCTUnwrap(try active(store.recordJSON, "ldl").first?["id"] as? String)
         await XCTAssertSaved(await store.apply(.correct(id: ldl, value: 3.3)))
         XCTAssertFalse(model.canMove, "the old preview is not the record's")
         let corrected = store.recordJSON
-        // A move pressed on the old preview is refused by the engine in the web's words.
         let changed = await store.moveTest(ask, rows: rows, keep: [:], as: model.seen)
         XCTAssertEqual(changed, .changed(message: "This test changed on another device, so nothing moved."))
         XCTAssertEqual(store.recordJSON, corrected)
 
-        // An erase since the sheet opened: nothing moves into the erased record.
         let seen = store.screen
         let fresh = try XCTUnwrap(model.key?.ask)
         let erased = await store.erasePhone(historyJSON: nil) { _ in true }
@@ -278,7 +258,7 @@ final class MoveTestStoreTests: XCTestCase {
         let model = await opened(store, picking: to)
         XCTAssertTrue(model.canMove)
         XCTAssertFalse(model.screenMoved)
-        await store.showPhone().value  // Disconnect: back to the phone's own file
+        await store.showPhone().value
         XCTAssertNil(store.cloudErase)
         XCTAssertTrue(model.screenMoved, "the sheet closes with the changed words")
         XCTAssertFalse(model.canMove)
@@ -298,7 +278,6 @@ final class MoveTestStoreTests: XCTestCase {
         XCTAssertEqual(stale, .changed(message: "This test changed on another device, so nothing moved."))
         XCTAssertEqual(store.recordJSON, corrected)
 
-        // The fresh preview moves, through the session: drawn at once and sent to the cloud.
         await model.refresh()
         let (task, _) = try XCTUnwrap(model.press())
         let landed = await task.value
@@ -310,7 +289,6 @@ final class MoveTestStoreTests: XCTestCase {
             .filter { $0["metricName"] as? String == "ldl" && $0["status"] as? String == "active" }
         XCTAssertEqual(cloudLdl.map(day), [to])
 
-        // An erase since the sheet opened: nothing moves into the erased record.
         let again = await opened(store, picking: from)
         let seen = again.seen
         let back = RecordStore.MoveAsk(from: to, to: from, revision: store.revision, shown: store.screen)
@@ -331,7 +309,6 @@ final class MoveTestStoreTests: XCTestCase {
             let clash = try XCTUnwrap(try preview(model).clashes.first)
             model.answer(clash.heldId, .moving)
             XCTAssertTrue(model.canMove)
-            // Another device's correction lands under the open sheet; the sheet reads the preview again.
             let ldl = try active(store.recordJSON, "ldl")
             switch changed {
             case "moving":
@@ -344,7 +321,7 @@ final class MoveTestStoreTests: XCTestCase {
                 await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 81, day: "2024-04-01")))
             }
             await model.refresh()
-            await model.refresh()  // the task the view runs again for the panel it reopened
+            await model.refresh()
             XCTAssertNotNil(try preview(model), changed)
             if changed == "other" {
                 XCTAssertEqual(model.answers, [clash.heldId: .moving], "an unrelated change keeps the answer")
@@ -366,8 +343,8 @@ final class MoveTestStoreTests: XCTestCase {
         let clash = try XCTUnwrap(try preview(model).clashes.first)
         model.answer(clash.heldId, .moving)
         let source = try XCTUnwrap(try active(store.recordJSON, "ldl").first { day($0) == from }?["id"] as? String)
-        // The record's turns, held so the order is: another device's correction, the refreshed preview, then the write.
         let (first, releaseFirst) = AsyncStream.makeStream(of: Void.self)
+        // The refreshed preview must arrive after the correction but before the queued write.
         let (second, releaseSecond) = AsyncStream.makeStream(of: Void.self)
         store.chain { for await _ in first { break } }
         let corrected = store.chain { await store.applyInTurn(.correct(id: source, value: 4.8), as: store.screen) }
@@ -378,7 +355,7 @@ final class MoveTestStoreTests: XCTestCase {
         releaseFirst.yield()
         let correction = await corrected.value
         XCTAssertEqual(correction, .saved())
-        await model.refresh()  // the refreshed preview arrives while the write is still waiting
+        await model.refresh()
         XCTAssertTrue(model.saving)
         releaseSecond.yield()
         let landed = await task.value
@@ -427,7 +404,6 @@ final class MoveTestStoreTests: XCTestCase {
     }
 
     func testOlderEngineHidesTheAction() async throws {
-        // Positive control: the same record with the door offers the move.
         let current = try await phoneStore()
         let offered = await current.moveEligible()
         XCTAssertFalse(try XCTUnwrap(offered).ids.isEmpty, "the record has movable rows")

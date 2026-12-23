@@ -1,6 +1,4 @@
-// US-25 AC2, AC22: one door answers both My data and the Plan tab (screenJson), from
-// one read of the record and one plan, so the two always show the same record. Since US-77
-// that plan is the record plan (computeRecordPlan), its numbers drawn as plain tiles.
+// My data and the Plan tab must show the same record.
 // A plan that cannot be made never blanks My data.
 import { appAlcoholQuestion, withAppAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
 import { shownSupplements, supplementMenu } from '../../packages/health-core/src/supplement-list';
@@ -23,12 +21,10 @@ vi.mock('../../packages/health-core/src/record-plan', async (original) => {
   const real = await original<typeof recordPlanModule>();
   return { ...real, recordPlanWithKidney: vi.fn(real.recordPlanWithKidney) };
 });
-// The screen plans through recordPlanWithKidney (the plan and the eGFR the supplement list reads, US-80 AC26).
 const planOnce = vi.mocked(recordPlanModule.recordPlanWithKidney);
 const NOW = '2026-10-21T08:00:00.000Z';
 const sample = readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8');
 const UNITS = '{"hba1c":"conventional","ldl":"conventional"}';
-/** The sample with a waist and a creatinine, so the plan gains the waist-to-height and eGFR tiles. */
 const withWaistAndCreatinine = (() => {
   const record = JSON.parse(sample);
   for (const [metricType, value] of [['waist', 90], ['creatinine', 70]] as const) {
@@ -39,7 +35,6 @@ const withWaistAndCreatinine = (() => {
   }
   return JSON.stringify(record);
 })();
-/** The sample, answered "I don't drink" (US-60): no reduce-alcohol card at any weight. */
 const noDrink = (() => {
   const record = JSON.parse(sample);
   record.profile = { ...record.profile, alcohol: 'none' };
@@ -60,29 +55,24 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const plan = recordPlanModule.computeRecordPlan(file, new Date(NOW), choices)!;
     const tiles = recordTiles(plan, choices);
     const rows = myData(file, NOW, choices);
-    // US-62 AC60: the rows built from the plan, over the same rows and tiles.
     const sections = planSections(withAppAlcoholQuestion(plan.suggestions, appAlcoholQuestion(file.profile.alcohol ?? undefined, false)));
-    // US-80: the generic suggested list (no storefront given), ticked from the record's own rows.
     const list = shownSupplements(supplementMenu(sections.flatMap((s) => s.cards.flatMap((c) => c.suggestions))), file.supplements);
     const data = { ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(), topicLabels: TOPICS, supplements: { ...rows.supplements, list }, planRows: phonePlanRows(rows, tiles, idOf) };
     const sent = JSON.parse(screenJson(record, NOW, 'phone', units));
-    // US-77: the record plan's general alcohol card, left out only after "I don't drink" (Brad 2026-12-09).
+    // Dr Brad's rule: leave out the general alcohol card only after "I don't drink".
     const ids = sent.plan.sections.flatMap((s: { cards: { suggestions: { id: string }[] }[] }) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
     expect(ids.includes('reduce-alcohol')).toBe(record !== noDrink);
     expect(ids).toContain('protein-target');
-    // Plain tiles: no tone and no explainer that grades.
     expect(sent.plan.tiles.every((t: { status?: { tone?: string }; evidence?: unknown }) => !t.status?.tone && t.evidence === undefined)).toBe(true);
     expect(sent).toEqual({
       myData: JSON.parse(JSON.stringify(data)),
       plan: {
         sections: JSON.parse(JSON.stringify(sections)), tiles: JSON.parse(JSON.stringify(tiles)),
-        // US-73 AC3: the same cards by topic, placed against My data's own questions.
         topics: JSON.parse(JSON.stringify(topicSections(sections, data))), ms: expect.any(Number),
         screeningViews: JSON.parse(JSON.stringify(plan.screeningViews)),
-        // US-77 AC32: the question cards, placed against these same topics in this same call.
         questions: JSON.parse(JSON.stringify(placeQuestionCards((topic) => topicSections(sections, data).sections.find((s) => s.topic === topic)?.cards ?? [], false))),
       },
-      // The sample is an old-shape record: the app writes it once, moved (US-66 AC14).
+      // The sample is an old-shape record. The app writes it back once.
       movedRecord: JSON.stringify(file),
     });
   });

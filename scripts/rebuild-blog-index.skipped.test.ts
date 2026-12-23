@@ -1,15 +1,4 @@
-/**
- * US-50 AC2a: the index rebuild exits 1, naming each article it leaves out and
- * why, so CI's "Verify blog index is in sync" step (.github/workflows/ci.yml)
- * goes red on an article that would never reach docs/blog/index.json. The step
- * runs the rebuild and then `git diff --quiet docs/blog/index.json`; a skipped
- * file changes nothing in the index, so only the rebuild's exit can catch it.
- *
- * The rebuild and the readers that serve an article (parseFrontmatter, used by
- * the chatbot's matched content, the YouTube context and the MCP knowledge
- * tool) agree: the rebuild refuses exactly the files whose frontmatter
- * parseFrontmatter cannot read a title from. Synthetic articles in a temp dir.
- */
+// A skipped file can leave the index unchanged. Only the rebuild's exit can catch it.
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,7 +9,6 @@ import { parseFrontmatter } from '../app/lib/frontmatter';
 
 const GOOD = '---\ntitle: "Synthetic good article"\n---\n\nBody.\n';
 
-/** Runs the rebuild in a temp tree holding a good blog article and `md` as docs/<dir>/new-article.md. */
 function rebuild(md: string, dir = 'blog') {
   const root = mkdtempSync(join(tmpdir(), 'blog-index-'));
   try {
@@ -51,7 +39,6 @@ const CASES: [label: string, md: string, why: string | null][] = [
 describe('rebuild-blog-index: an article left out of the index fails the run (US-50 AC2a)', () => {
   it.each(CASES)('%s', (_label, md, why) => {
     const r = rebuild(md);
-    // The readers agree: refused exactly when parseFrontmatter finds no title.
     expect(Boolean(parseFrontmatter(md)?.title)).toBe(why === null);
     expect(r.handles).toContain('good-article');
     if (why === null) {

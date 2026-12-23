@@ -1,17 +1,3 @@
-/**
- * US-32 AC56: the record tools run when they are started through a symlink.
- *
- * Each tool runs its CLI only when it is the script Node was asked to run. Node
- * resolves the entry module to its real path, so `import.meta.url` names the
- * real file while `process.argv[1]` keeps the path as typed. Compared as they
- * were, a path through a symlinked folder (a repo inside ~/Dropbox on a Mac, or
- * under /tmp) never matched: the tool printed nothing and exited 0, and the MCP
- * server exited without answering, so Claude Desktop got no server.
- * scripts/build-user-stories-html.ts already resolves both sides.
- *
- * The tools run as child processes through a symlink to this checkout, with the
- * same call through the real path as a control. Synthetic record only.
- */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -27,8 +13,10 @@ let dir: string;
 let linked: string;
 let record: string;
 
+// Synthetic record only.
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), 'record-tools-entry-'));
+  // Node resolves import.meta.url to the real file, but process.argv[1] can retain the symlink.
   linked = join(dir, 'repo');
   symlinkSync(ROOT, linked, 'dir');
   record = join(dir, 'health-roadmap.json');
@@ -38,7 +26,6 @@ beforeAll(() => {
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-/** Run one tool by an absolute path under `root`, from a folder outside the repo. */
 function run(root: string, tool: string, args: string[], input = '') {
   return spawnSync(process.execPath, [TSX, join(root, 'tools', tool), ...args], {
     cwd: dir, encoding: 'utf8', input, timeout: 60_000, env: { PATH: process.env.PATH ?? '', TZ: 'UTC' },

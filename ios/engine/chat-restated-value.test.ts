@@ -1,8 +1,3 @@
-// US-67 AC4a: the iPhone chat decides whether a stated value changes a held one by the web's
-// rule (US-03 AC3): the number the record shows, restated in the unit it was stated in, or the
-// stored value itself, writes nothing. The web's chat pre-fills a weight or waist in its stated
-// unit and a blood test (Lp(a) aside) in the record's unit, rounded; this test drives the web's
-// matrix save (`routeTasksToSaves`) in the stated unit, the rule the iPhone now shares.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 import { chatEditsJson } from './entry';
@@ -30,7 +25,6 @@ function saved(file: RoadmapFile, edits: unknown): RoadmapFile {
 
 type Decision = 'nothing' | 'correct' | 'add';
 
-/** What the iPhone chat does: its banner (preview) and its Save, which must agree. */
 function phone(file: RoadmapFile, edit: ProposedFieldEdit): Decision {
   const preview = JSON.parse(chatEditsJson(JSON.stringify(file), JSON.stringify([edit]), NOW, 'phone', TODAY)) as ChatEditsPreview;
   const after = saved(file, [edit]);
@@ -39,7 +33,7 @@ function phone(file: RoadmapFile, edit: ProposedFieldEdit): Decision {
   return lines.length === 0 ? 'nothing' : lines[0].replaces === null ? 'add' : 'correct';
 }
 
-/** The web's matrix save with the same chat value, typed in the chat's stated unit. */
+// Use the stated unit. Web chat pre-fills blood tests other than Lp(a) in the record's unit.
 async function web(file: RoadmapFile, edit: ProposedFieldEdit): Promise<Decision> {
   const metric = FIELD_TO_METRIC[edit.field] as MetricType;
   const rows = [...file.measurements, ...file.labValues] as Array<{ id: string; metricType?: string; metricName?: string; value: number; recordedAt: string; createdAt: string; status?: string }>;

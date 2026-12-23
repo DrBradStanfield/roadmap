@@ -1,9 +1,3 @@
-/**
- * US-63 AC13-AC15: tools/agent-channel.mjs `history` pages back without touching the read cursor, `read` and
- * `history` list attachments without URLs, and `fetch` downloads one text attachment from the CDN. Every test
- * drives run() with a mocked fetch (never the network), a temp HOME and a temp .env root, and checks what the
- * caller sees: exit code, stdout, stderr, the requests made, the state file and the saved file.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -30,7 +24,6 @@ let fetchMock: ReturnType<typeof vi.fn>;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const msg = (id: string, extra: Record<string, unknown> = {}) => ({ id, content: `m${id}`, timestamp: '2026-11-01T00:00:00Z', author: { id: HERMES, username: 'hermes', bot: true }, ...extra });
 const att = (extra: Record<string, unknown> = {}) => ({ id: ATT_ID, filename: 'report.md', size: 11, content_type: 'text/markdown; charset=utf-8', url: cdn(), proxy_url: `https://media.discordapp.net/x?ex=${QUERY_MARK}`, ...extra });
-// AC17's channel check (GET /channels/<id>) is answered here as a text channel, so fetchMock sees only the other requests.
 const routed = (url: string, init: RequestInit) => (/\/channels\/\d+$/.test(url) ? json({ id: CHANNEL, guild_id: '100000000000000001', type: 0 }) : fetchMock(url, init));
 const go = (argv: string[], extra: Record<string, unknown> = {}) =>
   run(argv, { env: {}, fetch: routed, home, root, now: () => Date.UTC(2026, 10, 1), stdin: async () => '', ...extra });
@@ -40,7 +33,6 @@ const urls = () => fetchMock.mock.calls.map((c) => String(c[0]));
 const downloads = () => join(home, '.health-roadmap', 'agent-channel-downloads');
 const saved = (name = 'report.md') => join(downloads(), `${MSG_ID}-${ATT_ID}-${name}`);
 
-/** The API returns the message with this attachment; any other URL is the CDN, answering `cdnBody`. */
 const serve = (extra: Record<string, unknown> = {}, cdnBody: () => Response = () => new Response('hello world')) =>
   fetchMock.mockImplementation(async (url: string) => (url === `${URL_ONLY}/${MSG_ID}` ? json(msg(MSG_ID, { attachments: [att(extra)] })) : cdnBody()));
 
@@ -178,19 +170,19 @@ describe('US-63 AC15: fetch downloads one text attachment, its URL from the API 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
   it('stops reading once the bytes received pass 2 MB, and saves nothing', async () => {
+    // The 2 MiB cap is 32 chunks of 64 KiB. Keep the stream finite so a missing cap cannot hang it.
     let pulls = 0;
-    // 64 chunks of 64 KB (4 MB): finite, so a missing cap fails the test instead of hanging it.
     serve({}, () => new Response(new ReadableStream({ pull(c) { pulls += 1; if (pulls > 64) c.close(); else c.enqueue(new Uint8Array(64 * 1024)); } })));
     const r = await go(['fetch', MSG_ID, ATT_ID]);
     expect(r.code).toBe(1);
     expect(r.stderr).toContain('over the 2 MB cap; nothing saved');
-    expect(pulls).toBeLessThan(40); // 2 MB is 32 chunks; the rest is never read
+    expect(pulls).toBeLessThan(40);
     expect(readdirSync(downloads())).toEqual([]);
   });
   it('follows no redirect: a fetch that would follow one fails, and a 302 answer is refused', async () => {
-    // Behaves as fetch does: follows a redirect unless told redirect: 'error', which rejects.
     fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
       if (url === `${URL_ONLY}/${MSG_ID}`) return json(msg(MSG_ID, { attachments: [att()] }));
+      // Fetch follows redirects by default. With redirect set to 'error' it rejects.
       if (init.redirect === 'error') throw new TypeError(`fetch failed ${url}`);
       return new Response('followed');
     });
@@ -272,7 +264,6 @@ describe('US-63 AC7/AC9: history and fetch check the state under the lock before
         expect(r.code).toBe(1);
         expect(r.stderr).toContain(reason);
       }
-      // Only a held lock waits: 100 retries per command, 50 ms apart (injected instant here).
       expect(sleep).toHaveBeenCalledTimes(reason.startsWith('delete') ? 200 : 0);
       expect(sleep.mock.calls.every(([ms]) => ms === 50)).toBe(true);
       expect(fetchMock).not.toHaveBeenCalled();

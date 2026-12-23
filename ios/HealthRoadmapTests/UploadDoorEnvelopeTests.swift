@@ -1,13 +1,9 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC50 (I-10 step 3): the shared upload's five sync doors answer the envelope, and the app
-/// reads a refusal from its kind and reason (`UploadDoors.answer`), never from the answer's text.
-/// A failed door stays a thrown fault, never words for the person.
 final class UploadDoorEnvelopeTests: XCTestCase {
     private static let choosing = #"{"phase":"choosing","platform":"phone","run":0}"#
 
-    /// The bundled engine, with `standIn` (JavaScript run after it) replacing doors on `HealthEngine`.
     private func engine(_ standIn: String = "") throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         return try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + standIn, sourceURL: nil, session: StubHTTP.session())
@@ -18,8 +14,6 @@ final class UploadDoorEnvelopeTests: XCTestCase {
         return refusal
     }
 
-    /// Mutations: drop `UploadDoors.answer`'s catch of `EngineError.refused` (each call throws), or
-    /// build its Refusal with a nil reason (the reasons no longer match).
     func testEachDoorsRefusalIsReadFromItsReasonWithTheDoorsWords_US25_AC50() async throws {
         let engine = try engine()
         let start = try await engine.perform { try $0.uploadStart(platform: "android") }
@@ -51,8 +45,6 @@ final class UploadDoorEnvelopeTests: XCTestCase {
         }
     }
 
-    /// The usage and save-plan readers answer a value for a state that reads, and nil for one refused.
-    /// Mutation: drop the refused catch, and the refused calls throw instead of answering nil.
     func testTheUsageAndSavePlanReadersCountNothingForARefusal_US25_AC50() async throws {
         let engine = try engine()
         let usage = try await engine.perform { try $0.uploadUsage(state: Self.choosing) }
@@ -65,8 +57,7 @@ final class UploadDoorEnvelopeTests: XCTestCase {
         XCTAssertNil(refusedLetters, "a refused save plan gives no letters")
     }
 
-    /// The bundled door called with a wrong-typed argument is failed, thrown with its reason.
-    /// Mutation: read every `EngineError` as a refusal, and the fault's text would reach the page.
+    // Treating a fault as a refusal would show its internal error text on the page.
     func testAFailedDoorThrowsAndIsNeverARefusal_US25_AC50() async throws {
         let engine = try engine()
         do {
@@ -78,15 +69,12 @@ final class UploadDoorEnvelopeTests: XCTestCase {
         }
     }
 
-    /// A reason a later engine adds reads as unknown, with the engine's words.
-    /// Mutation: build the Refusal with a nil reason.
     func testAReasonAddedLaterReadsAsUnknownWithTheEnginesWords_US25_AC50() async throws {
         let engine = try engine(#"HealthEngine.uploadStartJson = function () { return { kind: 'refused', ok: false, reason: 'added-later', message: "A later engine's words." }; };"#)
         let start = try await engine.perform { try $0.uploadStart(platform: "phone") }
         XCTAssertEqual(refusal(start), UploadDoors.Refusal(reason: .unknown("added-later"), message: "A later engine's words."))
     }
 
-    /// The answer's text is the value, whatever it holds. Mutation: bring back the `{"ok":false` prefix match.
     func testAnAnsweredValueIsNeverReadAsARefusalByItsText_US25_AC50() async throws {
         let text = #"{"ok":false,"reason":"invalid-state","message":"m"}"#
         let engine = try engine("HealthEngine.uploadViewJson = function () { return { ok: true, value: '\(text)' }; };")

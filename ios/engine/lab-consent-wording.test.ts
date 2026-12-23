@@ -1,17 +1,10 @@
-// US-52 AC13e: the lab-upload consent screen says where the report goes. When
-// the record syncs with Dropbox or Google Drive, the save files a picked file's
-// original in that cloud (AC13d, RecordStore.saveDocument -> documentSave), so
-// "The report itself is not kept" was false. A photo or a scan carries no
-// original, so the line speaks of a report picked from Files. The screen's
-// third paragraph already says "Dr Brad's server keeps none of it", so this line
-// does not say it again. Read from the Swift source, as chat-context-keys.test.ts
-// reads ChatClient.swift; the screen itself is checked in the simulator.
+// Dropbox or Google Drive sync saves the original of a report picked from Files.
+// A photo or scan carries no original.
 import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const swift = readCode(join(__dirname, '../HealthRoadmap/Chat/AIConsent.swift'));
-// The lab-upload screen's own sentences sit in the view's lab branch (the chat screen's words are AIConsent.chatSharing).
 const labBranch = swift.slice(swift.indexOf('} else {'), swift.indexOf('Button(action: agree)'));
 const labLine = /Text\("(The values you confirm[^"]*)"\)/.exec(labBranch)?.[1] ?? '';
 

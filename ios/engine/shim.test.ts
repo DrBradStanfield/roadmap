@@ -1,7 +1,3 @@
-// US-25 AC11: the web APIs health-core's cloud adapters need, built for
-// JavaScriptCore over the natives Swift supplies (shim.ts). Run here in an
-// empty vm context, which like JavaScriptCore has ECMAScript and nothing else,
-// with a fake native standing in for URLSession and the main queue.
 import { describe, expect, it } from 'vitest';
 import vm from 'node:vm';
 import { build } from 'esbuild';
@@ -12,8 +8,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 interface Sent { method: string; url: string; headers: Record<string, string>; body: string | null; id: number }
 
-/** A fake of the Swift natives: requests are recorded and answered by the test;
- *  timers run when the test says. */
 function fakeNative() {
   const sent: Sent[] = [];
   const answers = new Map<number, (status: number, statusText: string, headers: string, body: ArrayBuffer | null, error: string | null, why?: string | null) => void>();
@@ -59,6 +53,7 @@ async function shimmed() {
     stdin: { contents: "export { installShim } from './shim';", resolveDir: here, loader: 'ts' },
     bundle: true, format: 'iife', globalName: 'Shim', target: 'safari17', platform: 'neutral', write: false, logLevel: 'silent',
   });
+  // JavaScriptCore has no browser APIs. Keep Node's web globals out of the context.
   const ctx = vm.createContext({});
   vm.runInContext(out.outputFiles[0].text, ctx);
   const fake = fakeNative();
@@ -109,7 +104,6 @@ describe('the JavaScriptCore shim (US-25 AC11)', () => {
     expect(await pending).toEqual([true, 'The Internet connection appears to be offline.']);
   });
 
-  // US-25 AC16i (lead H134): the native layer's typed reason rides on the TypeError, its words unchanged.
   it('a native failure rejects with a TypeError carrying its typed reason, unreadable when it cannot be read; none from builds 11 to 13', async () => {
     const { fake, run } = await shimmed();
     const read = "(e) => JSON.stringify([e instanceof TypeError, e.name, e.message, e.native ?? null])";
@@ -141,7 +135,6 @@ describe('the JavaScriptCore shim (US-25 AC11)', () => {
     run('c.abort()');
     expect(await pending).toEqual(['AbortError', true]);
     expect(fake.cancelled).toEqual([fake.sent[0].id]);
-    // An answer arriving after the abort is ignored.
     fake.answer(fake.sent[0].id, 200, 'late');
     const early = run<Promise<unknown>>("fetch('https://x', { signal: c.signal }).then(() => 'ok', (e) => e.name)");
     expect(await early).toBe('AbortError');

@@ -1,17 +1,12 @@
 import Foundation
 
-/// The new-user flow (US-54): Apple Health, then four questions, less those Health
-/// answered, which the last step lists (AC3b), then My health.
-/// Pure, so the rules are tested without screens (OnboardingStepsTests).
 enum OnboardingStep: Int, CaseIterable, Comparable {
     case health, sex, birth, height, weight, review
 
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 
-    /// The four questions, for the progress bar.
     static let questions: [Self] = [.sex, .birth, .height, .weight]
 
-    /// A question's name, as VoiceOver reads it on the summary (AC3b).
     var name: String {
         switch self {
         case .sex: "Sex"
@@ -24,17 +19,11 @@ enum OnboardingStep: Int, CaseIterable, Comparable {
 }
 
 enum OnboardingSteps {
-    /// A record that lacks any of sex, birth year or height needs the flow (AC1).
-    /// One that holds all three, an existing user's or a tester's, skips it. A birth with a fault
-    /// (`birthFault`) is not held, as the web's birth step reads it (US-54 AC11).
     static func needsFlow(_ profile: MyData.Profile, now: Date = .now) -> Bool {
         profile.sex == nil || !birthKept(profile, now: now) || profile.height == nil
     }
 
-    /// US-54 AC11: why the record's birth is asked again, in the words the engine refuses it with
-    /// (health-core onboarding-steps.ts `birthFault`, the web's `birthKept`): a year before 1900 or after
-    /// this one, else a month after this one, as the zone furthest ahead counts them (a year alone reads
-    /// January). Nil when there is no birth, or it is kept.
+    /// Use the zone furthest ahead. A year alone counts as January.
     static func birthFault(_ profile: MyData.Profile, now: Date = .now) -> String? {
         guard let year = profile.birthYear else { return nil }
         if year < DayText.earliestBirthYear { return "Birth year must be after \(DayText.earliestBirthYear)." }
@@ -42,26 +31,22 @@ enum OnboardingSteps {
         return (profile.birthMonth ?? 1) > DayText.latestBirthMonth(year: year, now: now) ? "Your birth month cannot be in the future." : nil
     }
 
-    /// The record holds a birth the plan keeps (US-54 AC11).
     static func birthKept(_ profile: MyData.Profile, now: Date = .now) -> Bool {
         profile.birthYear != nil && birthFault(profile, now: now) == nil
     }
 
-    /// The record was erased since the questions were finished, on this phone or any
-    /// other (a higher erase count arrives through the cloud), and lost its answers:
-    /// ask again (US-54 AC7, Brad 2026-10-22).
+    /// A higher erase count can arrive through the cloud from another phone.
     static func erasedSince(_ onboardedEpoch: Int, epoch: Int?, profile: MyData.Profile) -> Bool {
         (epoch ?? 0) > onboardedEpoch && needsFlow(profile)
     }
 
-    /// The steps Apple Health filled in, kept as their names only, never a value (adversary R2).
+    /// Encodes which steps Apple Health filled in as step IDs only, never health values.
     static func encode(_ steps: Set<OnboardingStep>) -> String { steps.map { String($0.rawValue) }.sorted().joined(separator: ",") }
     static func decode(_ text: String) -> Set<OnboardingStep> {
         Set(text.split(separator: ",").compactMap { Int($0).flatMap(OnboardingStep.init(rawValue:)) }.filter(OnboardingStep.questions.contains))
     }
 
-    /// Health's sex and birth month and year as one profile edit, only what the record lacks
-    /// (AC3b, AC5); nil when there is nothing to save.
+    /// Apple Health must fill only what the record lacks.
     static func healthEdit(_ given: HealthCharacteristics, profile: MyData.Profile) -> RecordEdit? {
         let sex = profile.sex == nil ? given.sex : nil
         let birth = profile.birthYear == nil ? given.birthYear : nil
@@ -69,11 +54,10 @@ enum OnboardingSteps {
         return .profile(sex: sex, birthYear: birth, birthMonth: birth == nil ? nil : given.birthMonth)
     }
 
-    /// `typed`: a typed weight, in the record's units, which "Replace it" would write.
+    /// `typed` is the exact weight “Replace it” would write, in the record's units.
     enum Change: Equatable { case stay, unchanged, edit(RecordEdit, typed: Double? = nil) }
 
-    /// Read the answer, units and day at the point of use, including after conversion (US-54 AC5).
-    /// Only an untouched stale weight needs the Apple Health edit.
+    /// Read the answer, units and day at the point of use, including after conversion.
     @MainActor
     static func change(
         for step: OnboardingStep, answers: @autoclosure () -> OnboardingView.Answers, profile: MyData.Profile?,
@@ -92,7 +76,7 @@ enum OnboardingSteps {
             return profile?.birthYear == answer.birthYear && profile?.birthMonth == answer.birthMonth
                 ? .unchanged : .edit(.profile(birthYear: answer.birthYear, birthMonth: answer.birthMonth))
         case .height:
-            // An untouched height saves nothing in either unit (AC6).
+            // An untouched height saves nothing in either unit.
             guard answer.height.edited else { return .unchanged }
             return await answer.height.edit(recordUnits: recordUnits(), convert: convert).map { Change.edit($0) } ?? .stay
         case .weight:
@@ -101,56 +85,45 @@ enum OnboardingSteps {
                 return await confirmedWeight().map { Change.edit($0) } ?? .stay
             }
             if await answer.weight.repeats(recordWeight, recordUnits: recordUnits(), convert: convert) { return .unchanged }
-            // A replacement writes this same number (AC5).
             let typed = await answers().weight.saved(recordUnits: recordUnits(), convert: convert)
             return typed.map { Change.edit(.add(metric: "weight", value: $0, day: today()), typed: $0) } ?? .stay
         }
     }
 
-    /// Health's year-old weight, confirmed in onboarding, as today's Apple Health reading
-    /// (AC3b, orchestrator 2026-10-26): an `apple_health` row, so it is never written back.
+    /// Save a confirmed stale weight as today's Apple Health reading so it is never written back.
     static func confirmedWeight(kilograms: Double, now: Date, timeZone: TimeZone = .current) -> RecordEdit {
         .appleHealth([HealthSample(id: UUID(), metric: "weight", value: kilograms, at: now, timeZone: timeZone)])
     }
 
-    /// A weight row's stored kilograms, unrounded: its `number` in the engine's weight history with
-    /// the weight shown in SI, whose cell is the stored value (US-54 AC12, lead I-5); nil for no such row.
+    /// In SI history, `number` holds the unrounded stored weight.
     static func storedKilograms(rowId: String, recordJSON: String, engine: HealthEngine, deviceId: String) async -> Double? {
         let history = try? await engine.history(recordJSON: recordJSON, metric: "weight", now: .now, deviceId: deviceId, units: #"{"weight":"si"}"#)
         return history?.rows.first { $0.id == rowId }?.number
     }
 
-    /// What VoiceOver reads for a summary line: its name, then the answer, a US height in words.
     static func spoken(_ step: OnboardingStep, text: String, profile: MyData.Profile) -> String {
         let words = step == .height ? profile.feetInches.map { "\($0.feet) feet \($0.inches) inches" } : nil
         return "\(step.name), \(words ?? text)"
     }
 
-    /// A summary line (AC3b): the record's answer in its own words and units.
     static func summary(_ step: OnboardingStep, profile: MyData.Profile, weight: (value: String, unit: String)?) -> String? {
         switch step {
         case .sex: profile.sex.map(MyData.sexLabel)
         case .birth: profile.birthYear.map { year in profile.birthMonth.map { "Born \(DayText.monthName($0)) \(year)" } ?? "Born \(year)" }
-        // A US height as the web prints it, 5'10" (the engine's heightText, US-25 AC45); VoiceOver says it in words (`spoken`).
         case .height: profile.feetInches.map { profile.heightText ?? $0.text } ?? profile.height.map { "\($0) \(profile.heightUnit)" }
         case .weight: weight.map { "\($0.value) \($0.unit)" }
         case .health, .review: nil
         }
     }
 
-    /// The unit choice to write for the phone's region (AC6): `engine`, the units the engine
-    /// gives this phone (`HealthEngine.regionUnits`, health-core's `phoneUnitSystem`, US-05 AC8).
-    /// Only for a new record: never one with values, and never a record that came from the
-    /// cloud (review R5). Nil: write nothing.
+    /// Never apply the phone's regional units to a record with values or one from the cloud (`onlyMissing`).
     static func regionUnits(hasValues: Bool, onlyMissing: Bool, current: String, engine: String?) -> String? {
         guard !hasValues, !onlyMissing, let engine, engine != current else { return nil }
         return engine
     }
 }
 
-/// Sex and date of birth as Apple Health holds them (AC3), reduced to what the
-/// record keeps: "female" or "male" (other or not set gives nothing) and the birth
-/// month and year. The day of birth is never kept.
+/// The day of birth is never kept.
 struct HealthCharacteristics: Equatable {
     var sex: String?
     var birthYear: Int?
@@ -158,8 +131,7 @@ struct HealthCharacteristics: Equatable {
 
     static let none = HealthCharacteristics()
 
-    /// `sex` is HealthKit's biological sex as text ("female", "male", "other",
-    /// "notSet"), so this stays free of HealthKit types for the tests.
+    /// `sex` is HealthKit's biological sex as text.
     init(sex: String? = nil, birth: DateComponents? = nil) {
         self.sex = (sex == "female" || sex == "male") ? sex : nil
         if let year = birth?.year, let month = birth?.month, (1...12).contains(month) {

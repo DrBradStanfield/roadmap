@@ -1,28 +1,15 @@
 import Foundation
 
-/// A library drawing as data: health-core's figure format, version 1 (packages/health-core/src/library/figures/scene.ts),
-/// served by `libraryFigureJson`. The frame is `aspect` wide and 1 tall, y down. Layers draw in order; each has shapes
-/// (paths of lines, curves and arcs; ellipses; lines; rounded rects), a fill (a colour name or a linear or radial
-/// gradient), a stroke, an opacity, a clip and a transform, and any point, fraction or angle may move over the play as keyframes,
-/// on the play's progress or on a named phase's eased progress. Read it with `FigureScene.read`, which hands each
-/// track its phase's window.
-///
-/// The engine's `validateScene` owns the values: a scene only ever arrives from a signed engine that checked it. This
-/// reader checks the structure (the version, every key, kind and easing; `SceneArt` the colour names) and only the
-/// values its own code needs to be safe: keyframe times strictly increasing within 0...1, at least two keyframes, an
-/// aspect within 0.25...4, a duration within 0.1...30, segment ends strictly increasing in (0, 1] and ending at 1, a
-/// stroke width, ellipse, arc, rect and radial gradient radii above 0, each phase inside the play and starting before it ends, a track's
-/// phase one the scene names, a trimmed layer of one path or line, and validateScene's array caps. Anything else
-/// fails the read, and the app then draws no drawing; the words stay (US-25 AC74). The shared table
-/// `figure-scene-cases.json` pins this against validateScene.
+/// The v1 frame is `aspect` wide and 1 tall, with y increasing downwards.
+/// Use `FigureScene.read(_:)` so tracks receive their phase windows.
 struct FigureScene: Decodable, Equatable, Sendable {
     let aspect: Double
-    /// One play's length, in seconds, and where each of its segments ends, 0 to 1.
+    /// Duration in seconds. Segment ends are fractions of the play in (0, 1].
     let duration: Double
     let segmentEnds: [Double]
     let layers: [Layer]
 
-    /// A scene from the door's JSON, each track given its phase's window as it is read.
+    /// Only read scenes validated by the signed engine. This reader checks only some values.
     static func read(_ data: Data) throws -> FigureScene {
         let decoder = JSONDecoder()
         decoder.userInfo[.scenePhases] = ScenePhases()
@@ -55,7 +42,7 @@ struct FigureScene: Decodable, Equatable, Sendable {
         case path(Outline)
         case ellipse(center: Track<FigurePoint>, rx: Double, ry: Double)
         case line(from: Track<FigurePoint>, to: Track<FigurePoint>)
-        /// A path or a line: where a trim starts is agreed on every renderer.
+        /// Only paths and lines have an agreed trim start across renderers.
         var hasStart: Bool {
             switch self {
             case .path, .line: true
@@ -63,7 +50,7 @@ struct FigureScene: Decodable, Equatable, Sendable {
             }
         }
 
-        /// From one corner to the other, its corners circular with this radius (clamped to half the shorter side).
+        /// Corner radius in frame units, clamped to half the shorter side.
         case rect(from: Track<FigurePoint>, to: Track<FigurePoint>, radius: Double)
 
         init(from decoder: Decoder) throws {
@@ -88,7 +75,6 @@ struct FigureScene: Decodable, Equatable, Sendable {
         }
     }
 
-    /// A path: a start point, then lines and curves, closed or open.
     struct Outline: Decodable, Equatable, Sendable {
         let start: Track<FigurePoint>
         let segments: [Segment]
@@ -107,7 +93,7 @@ struct FigureScene: Decodable, Equatable, Sendable {
         case line(to: Track<FigurePoint>)
         case quad(control: Track<FigurePoint>, to: Track<FigurePoint>)
         case cubic(first: Track<FigurePoint>, second: Track<FigurePoint>, to: Track<FigurePoint>)
-        /// A line to the arc's start, then the ellipse's arc between two parametric angles, in degrees.
+        /// Line to arc start, then elliptical arc between parametric angles in degrees.
         case arc(center: Track<FigurePoint>, rx: Double, ry: Double, from: Track<Double>, to: Track<Double>)
 
         init(from decoder: Decoder) throws {
@@ -131,11 +117,11 @@ struct FigureScene: Decodable, Equatable, Sendable {
         }
     }
 
-    /// A solid colour by its palette name, or a linear or radial gradient (`kind`) in frame units.
+    /// Palette colour name, or a linear/radial gradient in frame units.
     enum Fill: Decodable, Equatable, Sendable {
         case colour(String)
         case linear(from: FigurePoint, to: FigurePoint, stops: [Stop])
-        /// From its centre out to its radius, the last stop held beyond.
+        /// Last stop colour is held beyond `radius`.
         case radial(center: FigurePoint, radius: Double, stops: [Stop])
 
         struct Stop: Decodable, Equatable, Sendable {
@@ -177,8 +163,7 @@ struct FigureScene: Decodable, Equatable, Sendable {
         }
     }
 
-    /// Scales a layer by `scale` (x and y, 1 when absent) about the origin, turns it by `rotate` degrees (clockwise,
-    /// y down), then moves it by `translate`.
+    /// Scale about the origin (default 1), rotate clockwise in degrees, then translate.
     struct Transform: Decodable, Equatable, Sendable {
         let translate: Track<FigurePoint>
         let rotate: Track<Double>
@@ -196,7 +181,7 @@ struct FigureScene: Decodable, Equatable, Sendable {
         let colour: String
         let width: Double
         let round: Bool
-        /// How much of the shape is drawn, from its start.
+        /// Fraction of the shape drawn from its start.
         let trim: Track<Double>?
 
         init(from decoder: Decoder) throws {
@@ -215,7 +200,7 @@ struct FigureScene: Decodable, Equatable, Sendable {
         aspect = try c.decode(Double.self, forKey: "aspect")
         duration = try c.decode(Double.self, forKey: "duration")
         segmentEnds = try capped(c.decode([Double].self, forKey: "segmentEnds"), 32, decoder)
-        // The phases first, so each track read after them takes its window.
+        // Decode phases before layers so each track can look up its phase window.
         let phases = try c.decodeIfPresent([String: FigurePhase].self, forKey: "phases") ?? [:]
         try require(phases.count <= 32, decoder, "more than 32 phases")
         (decoder.userInfo[.scenePhases] as? ScenePhases)?.windows = phases
@@ -224,7 +209,6 @@ struct FigureScene: Decodable, Equatable, Sendable {
         try require(segmentEnds.last == 1 && increasing(segmentEnds, after: 0), decoder, "segments end in order at 1")
     }
 
-    /// Every colour name the scene draws with.
     var colourNames: Set<String> {
         Set(layers.flatMap { layer -> [String] in
             var names = layer.stroke.map { [$0.colour] } ?? []
@@ -248,7 +232,6 @@ struct FigurePoint: Decodable, Equatable, Sendable {
     }
 }
 
-/// A value that can be mixed part of the way to another: what a keyframed track eases between.
 protocol Mixable: Decodable, Equatable, Sendable {
     static func mix(_ start: Self, _ end: Self, _ f: Double) -> Self
 }
@@ -263,7 +246,7 @@ extension FigurePoint: Mixable {
     }
 }
 
-/// A named window of the play: a track on it runs on its eased progress, smoothstep from `from` to `to`.
+/// Normalized play window [from, to] with smoothstep progress.
 struct FigurePhase: Decodable, Equatable, Sendable {
     let from, to: Double
 
@@ -277,7 +260,6 @@ struct FigurePhase: Decodable, Equatable, Sendable {
     func progress(_ t: Double) -> Double { FrameSpace.ease(t, from, to) }
 }
 
-/// The scene's phases while it is read (`FigureScene.read`), so a track can find the window it names.
 final class ScenePhases: @unchecked Sendable {
     var windows: [String: FigurePhase] = [:]
 }
@@ -286,8 +268,6 @@ extension CodingUserInfoKey {
     static let scenePhases = CodingUserInfoKey(rawValue: "scenePhases")!
 }
 
-/// A value fixed for the whole play, or keyframes at progress points eased between (linear, smoothstep, or held),
-/// on the play's progress or a phase's.
 enum Track<Value: Mixable>: Decodable, Equatable, Sendable {
     case fixed(Value)
     case keyed(easing: Easing, frames: [Frame], phase: FigurePhase?)
@@ -308,7 +288,7 @@ enum Track<Value: Mixable>: Decodable, Equatable, Sendable {
         if let value = try? decoder.singleValueContainer().decode(Value.self) { self = .fixed(value); return }
         let c = try strictContainer(decoder, ["easing", "frames", "phase"])
         let frames = try capped(c.decode([Frame].self, forKey: "frames"), 128, decoder)
-        // Strictly increasing times within 0...1: no keyframe pair divides by zero.
+        // Equal keyframe times would divide by zero.
         try require(frames.count >= 2 && frames.last!.at <= 1 && increasing(frames.map(\.at), after: -1) && frames[0].at >= 0,
                     decoder, "keyframes in order within the play")
         var phase: FigurePhase?
@@ -319,8 +299,7 @@ enum Track<Value: Mixable>: Decodable, Equatable, Sendable {
         self = .keyed(easing: try c.decode(Easing.self, forKey: "easing"), frames: frames, phase: phase)
     }
 
-    /// The value at progress `t`, as health-core's sample.ts gives it: the first and last values held outside the
-    /// frames, eased between the two around `t`, or around its phase's progress at `t`.
+    /// Use phase progress when named. Hold the end values outside the frames.
     func at(_ play: Double) -> Value {
         switch self {
         case .fixed(let value): return value
@@ -335,7 +314,6 @@ enum Track<Value: Mixable>: Decodable, Equatable, Sendable {
     }
 }
 
-/// A key by its name, so each reader lists the fields it knows.
 struct SceneField: CodingKey, ExpressibleByStringLiteral {
     let stringValue: String
     var intValue: Int? { nil }
@@ -345,19 +323,16 @@ struct SceneField: CodingKey, ExpressibleByStringLiteral {
     init?(intValue: Int) { nil }
 }
 
-/// An object's fields, refused when it holds one the reader does not list.
 private func strictContainer(_ decoder: Decoder, _ known: Set<String>) throws -> KeyedDecodingContainer<SceneField> {
     let c = try decoder.container(keyedBy: SceneField.self)
     if let extra = c.allKeys.first(where: { !known.contains($0.stringValue) }) { throw unreadable(decoder, "no field \(extra.stringValue)") }
     return c
 }
 
-/// Each value strictly above the one before it, the first above `after`.
 private func increasing(_ values: [Double], after: Double) -> Bool {
     zip([after] + values, values).allSatisfy { $0 < $1 }
 }
 
-/// validateScene's array caps.
 private func capped<T>(_ items: [T], _ cap: Int, _ decoder: Decoder) throws -> [T] {
     try require(items.count <= cap, decoder, "more than \(cap)")
     return items

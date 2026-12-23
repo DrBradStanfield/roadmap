@@ -1,7 +1,3 @@
-/**
- * US-64 AC29: tools/untangle-measures.mjs gives the untangle's finish measures as numbers. Each pure measure is fed a
- * fixture and checked for what a caller sees; the CLI is run once for its refusals. No network.
- */
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
@@ -40,18 +36,18 @@ describe('modeFlags (US-64 AC29)', () => {
     const src = [
       'const busy = useRef(false);',
       'const count = useRef(0);',
-      'const held = useRef(null);', // untyped null: counted, as the legend says
+      'const held = useRef(null);',
       'const t = useRef<ReturnType<typeof setTimeout> | null>(null);',
-      'const el = useRef<HTMLDivElement>(null);', // a typed DOM ref: not a mode
-      'const cb = useRef<(() => void) | null>(null);', // a callback ref: not a mode
-      'const list = useRef([]);', // not a flag
+      'const el = useRef<HTMLDivElement>(null);',
+      'const cb = useRef<(() => void) | null>(null);',
+      'const list = useRef([]);',
       'const [open, setOpen] = useState(false);',
       'const [on, setOn] = useState<boolean>(initial);',
       'const [shown, setShown] = useState(!saved);',
-      'const [n, setN] = useState(0);', // not boolean
+      'const [n, setN] = useState(0);',
       'const id = setTimeout(() => setOpen(false), 200);',
       'clearTimeout(id);',
-      "if (s.phase === 'idle') go();", // a union read: never a flag
+      "if (s.phase === 'idle') go();",
       '// const x = useRef(false);',
     ].join('\n');
     expect(modeFlags(src)).toEqual({ refFlag: 4, boolState: 3, timers: 1, total: 8 });
@@ -63,15 +59,15 @@ describe('specialCases (US-64 AC29)', () => {
     const src = [
       "if (metric === 'lpa') convert();",
       "const label = provider === 'drive' ? 'Google Drive' : 'Dropbox';",
-      "if (field === 'sex' || field === 'heightCm') drop();", // two literals: two cases
+      "if (field === 'sex' || field === 'heightCm') drop();",
       "if (typeof v === 'string') parse();",
       "if (e.type === 'answered') next();",
-      "if (s.phase !== 'idle') return s;", // a union read: the cure
+      "if (s.phase !== 'idle') return s;",
       "const files = state.phase === 'reading' ? state.files : [];",
       "if (document.visibilityState === 'hidden') stage();",
-      "const isLpa = metric === 'lpa';", // no branch on this line
-      "const lpa = key === 'lpa' ?? fallback;", // ?? is not a ternary
-      "const u = id === 'ldl' && row?.unit;", // ?. is not a ternary
+      "const isLpa = metric === 'lpa';",
+      "const lpa = key === 'lpa' ?? fallback;",
+      "const u = id === 'ldl' && row?.unit;",
       "/* if (x === 'y') z(); */",
     ].join('\n');
     expect(specialCases(src)).toBe(4);
@@ -86,7 +82,7 @@ describe('fan-in and fan-out (US-64 AC29)', () => {
       "export { c } from './c';",
       "import './side-effect';",
       "const d = await import('./d');",
-      "import React from 'react';", // a package: not counted
+      "import React from 'react';",
     ].join('\n');
     expect(importsOf(src)).toEqual(['./a', '../lib/b.js', './c', './side-effect', './d']);
 
@@ -114,7 +110,6 @@ describe('fan-in and fan-out (US-64 AC29)', () => {
     expect(isProductionFile('ios/AppTests/StoreTests.swift')).toBe(false);
     expect(isProductionFile('types/global.d.ts')).toBe(false);
     expect(isProductionFile('docs/x.md')).toBe(false);
-    // One rule: every test file the measures skip is a test for co-change too.
     for (const t of ['a/b.test.ts', 'a/b.spec.tsx', 'a/__tests__/b.ts', 'tests/b.ts', 'ios/AppTests/StoreTests.swift']) {
       expect([t, isTestFile(t), isProductionFile(t)]).toEqual([t, true, false]);
     }
@@ -168,7 +163,7 @@ describe('coChange (US-64 AC29)', () => {
           'src/b.test.ts',
         ],
       },
-      { sha: '2', files: ['src/x.ts', 'src/y.ts'] }, // neither is a target
+      { sha: '2', files: ['src/x.ts', 'src/y.ts'] },
       { sha: '3', files: ['src/a.ts', ...Array.from({ length: 45 }, (_, i) => `src/sweep${i}.ts`)] },
     ];
     expect(coChange(commits, (f: string) => f === 'src/a.ts')).toEqual([
@@ -203,8 +198,7 @@ describe('CLI (US-64 AC29)', () => {
     expect(r.files[0]).toMatchObject({ overCap: false, modeFlags: { total: expect.any(Number) }, specialCases: expect.any(Number) });
     expect(r.files[0].lines).toBeGreaterThan(0);
     expect(r.totals.files).toBe(1);
-    // CI clones one commit, so the pairs may be empty there: check the shape.
-    // The root-target and pairing rules have their own tests above.
+    // CI shallow-clones one commit, so pairs may be empty there.
     expect(Array.isArray(r.coChange.perFile['tools/agent-channel.mjs'])).toBe(true);
     expect(Array.isArray(r.coChange.overall)).toBe(true);
     expect(Object.keys(r.legend)).toEqual(expect.arrayContaining(['refFlag', 'boolState', 'timers', 'specialCases', 'coChange', 'fanInOut']));

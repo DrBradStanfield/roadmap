@@ -1,12 +1,9 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC17 (root fix R29, lead C24): a saved conversation's read is one state, and a
-/// read that fails is a failed state, never an empty conversation a question could go to.
 final class ChatThreadReadTests: XCTestCase {
     typealias S = ChatThreadRead
 
-    /// The transition table is generated from the web's chat-turn.ts (ChatThreadReadTableTests, US-52 AC18).
     func testAQuestionWaitsWhileAReadIsUnderWayOrFailed_US52_AC17() {
         let states = [S.ready(attempt: 2), .loading(id: "c1", attempt: 2), .failed(id: "c1", attempt: 2)]
         XCTAssertEqual(states.map(\.canAsk), [true, false, false], "a question waits while a read is under way or failed")
@@ -19,8 +16,6 @@ final class ChatThreadReadTests: XCTestCase {
         return folder
     }
 
-    /// A history file the engine cannot read answers a failed state, not an empty conversation;
-    /// Try again once it reads opens the conversation, and New chat lets the failure go.
     @MainActor
     func testAnUnreadableConversationIsAFailedStateNeverAnEmptyOne_US52_AC17() async throws {
         let folder = try folder()
@@ -36,17 +31,16 @@ final class ChatThreadReadTests: XCTestCase {
         XCTAssertFalse(chat.thread.canAsk, "no question goes without the conversation's turns")
 
         try saved.write(to: file)
-        let again = await chat.open("c1").value // Try again
+        let again = await chat.open("c1").value
         XCTAssertEqual(again?.map(\.content), ["Q", "A."])
         XCTAssertTrue(chat.thread.canAsk)
 
         try Data("not json".utf8).write(to: file)
         _ = await chat.open("c1").value
-        chat.leave() // New chat
+        chat.leave()
         XCTAssertTrue(chat.thread.canAsk)
     }
 
-    /// A read the screen left (New chat while it ran) answers nothing and leaves no failure.
     @MainActor
     func testALeftReadThatFailsLeavesNoFailure_US52_AC17() async throws {
         let folder = try folder()
@@ -69,7 +63,6 @@ final class ChatThreadReadTests: XCTestCase {
         XCTAssertEqual(states.map { ListState.transition($0, .deleting("c1")) }, [.loaded([]), .unavailable])
     }
 
-    // US-15 AC89. Each answer keeps its own outcome.
     func testHistorySaveTable_US15_AC89() {
         typealias S = ChatHistorySave
         let states: [S] = [.unmarked, .saved, .unsaved]
@@ -86,7 +79,7 @@ final class ChatThreadReadTests: XCTestCase {
         XCTAssertNil(transcript.retryQuestion)
     }
 
-    // US-15 AC108: saved is optional beside value; an engine before it sends none, read as saved.
+    // Older engines omit `saved`. Read its absence as saved.
     func testRecordAnswerReadsSavedBesideValue_US15_AC108() throws {
         func read(_ json: String) throws -> ChatRecorded { try JSONDecoder().decode(ChatRecorded.self, from: Data(json.utf8)) }
         XCTAssertTrue(try read(#"{"ok":true,"value":"{}"}"#).holdsReply)

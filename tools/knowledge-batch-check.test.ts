@@ -8,11 +8,10 @@ import {
   type Report, type Result, REPORT_SCHEMA, applyAddenda, exampleReport, isGuideText, keySafetyErrors, main, normQuote, productMentions, renderReport, runBatch, validateExceptions,
   sentences, sha256, tokenise, validateReport,
 } from "./knowledge-batch-check";
-// The licensed supplement-testing site, built from parts so this public repo never spells it (Brad 2026-11-09).
+// Build the licensed supplement-testing site from parts so this public repo never spells it.
 const TESTER_HOST = [["consumer", "lab"].join(""), "com"].join(".");
 
-// Story: US-42 "Knowledge refresh" (docs/user-stories.md); each describe names its AC.
-// Synthetic fixtures only (tools/fixtures/knowledge-batch/). No real raw text, no model calls.
+// Synthetic fixtures only. No real raw text or model calls.
 const FIX = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "knowledge-batch");
 const fx = (n: string) => readFileSync(join(FIX, n), "utf8");
 
@@ -113,7 +112,6 @@ describe("US-42 AC2/AC11 report schema and CLI", () => {
   });
 });
 
-// ---- batch runs against a throwaway git repo ----
 
 let root: string, reports: string;
 const sh = (args: string[]) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
@@ -134,8 +132,6 @@ const run = (over: Partial<Parameters<typeof runBatch>[0]> = {}) => {
 };
 const fails = (r: Result) => r.evidence.filter((e) => e.startsWith("FAIL "));
 
-// The repo is built once and copied per test: git spawns are slow, a copy is not (test audit T06).
-// The describes that never touch a repo get none.
 const PURE = new Set(["US-42 AC2 tokeniser", "US-42 AC4/AC7 sentences and products", "US-42 AC2/AC11 report schema and CLI",
   "US-42 AC2 tokeniser units and comparators (R7)", "US-42 AC7 product counting (R9)", "US-42 AC2 references sections, unit spellings, aged N (R14)", "US-50 AC12 keySafetyErrors"]);
 const pure = (ctx: { task: { suite?: { name: string } } }) => PURE.has(ctx.task.suite?.name ?? "");
@@ -143,7 +139,7 @@ let template: string;
 beforeAll(() => {
   template = root = mkdtempSync(join(tmpdir(), "kb-tmpl-"));
   sh(["init", "-q"]); sh(["config", "user.email", "t@t"]); sh(["config", "user.name", "t"]);
-  // A commit's detached auto-maintenance can remove .git/objects/maintenance.lock mid-cpSync (CI run 44860674548).
+  // Git's detached auto-maintenance can remove .git/objects/maintenance.lock mid-cpSync.
   sh(["config", "maintenance.auto", "false"]);
   put("docs/blog/alpha.md", fx("alpha.base.md"));
   put("docs/guideline/beta.md", fx("beta.base.md"));
@@ -202,7 +198,7 @@ describe("US-42 AC1 index and frontmatter", () => {
     put("docs/blog/alpha.md", fx("alpha.new.md").replace("200 mg in adults", "300 mg in adults"));
     const r = run();
     expect(fails(r.AC1)).toEqual([]);
-    expect(fails(r.AC6)).toEqual([]); // AC6 lets an AC1-accepted index change through
+    expect(fails(r.AC6)).toEqual([]);
   });
   it("requires the new summary line to equal the proposed correction after whitespace collapse", () => {
     put("docs/blog/index.json", INDEX.replace("200 mg in adults", "300 mg in adults"));
@@ -292,7 +288,7 @@ describe("US-42 AC2 raw fidelity", () => {
   it("accepts 1,000 mg in the raw as 1 g in the body", () => {
     put("docs/blog/alpha.md", fx("alpha.new.md").replace("2 g may", "2 g may").replace("Take it", "Take 1 g.\nTake it"));
     reps.alpha.changed_tokens.push({ body_line: "Take 1 g.", raw_quote: "Doses of 2,000 mg were not studied" });
-    expect(fails(run().AC2).join()).toContain('"1000 mg"'); // 2,000 mg is not 1 g: quote lacks the token
+    expect(fails(run().AC2).join()).toContain('"1000 mg"');
     reps.alpha.changed_tokens[1].raw_quote = "Doses of 1,000 mg were not studied";
     writeFileSync(join(reports, "alpha.raw.txt"), "In the trial, participants took 300 mg in adults. Doses of 1,000 mg were not studied.");
     reps.alpha.raw_sha256 = sha256(readFileSync(join(reports, "alpha.raw.txt")));
@@ -302,7 +298,7 @@ describe("US-42 AC2 raw fidelity", () => {
 
 describe("US-42 AC2 multiset and body_line", () => {
   it("fails a changed dose whose new value already occurs elsewhere in the body", () => {
-    put("docs/blog/alpha.md", fx("alpha.new.md").replace("300 mg in adults", "2 g in adults")); // "2 g" was already in the base once
+    put("docs/blog/alpha.md", fx("alpha.new.md").replace("300 mg in adults", "2 g in adults"));
     reps.alpha.changed_tokens = [];
     expect(fails(run().AC2).join()).toContain('"2000 mg"');
   });
@@ -427,7 +423,7 @@ describe("US-42 AC7 identifiers", () => {
     expect(fails(go(false)).join()).not.toContain("99999999");
     expect(seen).toEqual([]);
     expect(fails(go(true)).join()).toContain("alpha: pmid 99999999 returned 404");
-    expect(fails(go(true)).join()).not.toContain("no abstract file"); // the new-reference abstract rule stays new-only
+    expect(fails(go(true)).join()).not.toContain("no abstract file");
   });
   it("--check-ids is off by default, FAILs on 404, and caps at 60", () => {
     cited();
@@ -793,7 +789,7 @@ describe("US-42 AC2/AC7 reference batch rules", () => {
     expect(r.evidence.join()).toContain("matched in extra_raw " + nih);
     reps.alpha.changed_tokens[0].raw_quote = "EXTRA: adults need 300 mg in adults";
     expect(fails(run().AC2)).toEqual([]);
-    reps.alpha.changed_tokens[0].raw_quote = "NIH: participants took 300 mg in adults"; // only in the main raw
+    reps.alpha.changed_tokens[0].raw_quote = "NIH: participants took 300 mg in adults";
     expect(fails(run().AC2).join()).toContain("not in the raw file");
     reps.alpha.changed_tokens[0].raw_quote = "NIH: adults need 300 mg in adults";
     reps.alpha.extra_raw = [{ path: nih, sha256: "0".repeat(64) }];
@@ -962,8 +958,8 @@ describe("US-42 AC2 tokeniser units and comparators (R7)", () => {
   it("gives /day to a dose unit with daily or per day up to three words later, but not through 'and'", () => {
     expect(t("150 mg enteric coated, daily")).toEqual(["150 mg/day"]);
     expect(t("150 mg enteric coated tablets per day")).toEqual(["150 mg/day"]);
-    expect(t("150 mg of the pure powder daily")).toEqual(["150 mg"]); // four words
-    expect(t("for 4 weeks, taken daily")).toEqual(["4 week"]); // a duration is not a dose
+    expect(t("150 mg of the pure powder daily")).toEqual(["150 mg"]);
+    expect(t("for 4 weeks, taken daily")).toEqual(["4 week"]);
   });
   it("applies a comparator word that ends a line with ':' to the numbers on the list items below it", () => {
     expect(t("Seek care if you have more than:\n- 3 episodes\n- 5 mg a day")).toEqual([">3", ">5 mg/day"].sort());
@@ -980,7 +976,7 @@ describe("US-42 AC2 tokeniser units and comparators (R7)", () => {
     for (const [text, key] of cases) expect(t(text), text).toEqual([key]);
     expect(t("no  more  than 2 cups")).toEqual(["≤2"]);
     expect(t("no more than 2 cups")).not.toEqual(t("more than 2 cups"));
-    expect(t("Recover the hover 5 mg")).toEqual(["5 mg"]); // "over" inside a word is not a comparator
+    expect(t("Recover the hover 5 mg")).toEqual(["5 mg"]);
   });
   it("gives both ends of a range the unit, whichever separator it uses", () => {
     const pct = ["40 %", "60 %"];
@@ -1045,7 +1041,7 @@ describe("US-42 AC2 tokeniser units and comparators (R7)", () => {
     expect(t("20 micrograms/L")).toEqual(t("20 mcg/L"));
     expect(t("4 MICROGRAMS/l")).toEqual(t("4 mcg/L"));
     expect(t("5 milligrams/dL")).toEqual(t("5 mg/dL"));
-    expect(t("5 grams/L")).toEqual(["5 g/L"]); // a concentration, not 5000 mg/L
+    expect(t("5 grams/L")).toEqual(["5 g/L"]);
     expect(t("5 grams/L")).toEqual(t("5 g/L"));
     expect(t("3 nanograms/mL")).toEqual(t("3 ng/mL"));
     expect(t("3 ng/ml")).toEqual(["3 ng/mL"]);
@@ -1115,7 +1111,7 @@ describe("US-42 AC7 product counting (R9)", () => {
   it("keeps the omega-3 carve-out off when the brand is within 40 characters", () => {
     expect(productMentions("omega-3 fatty acids, made by MicroVitamin")).toBe(2);
     expect(productMentions("Omega-3 leaflet by Dr. Brad")).toBe(1);
-    expect(productMentions("Omega 3 fish oil by Dr Brad")).toBe(0); // "Omega 3" with a space is never the product name
+    expect(productMentions("Omega 3 fish oil by Dr Brad")).toBe(0);
     expect(productMentions("omega-3 fatty acids help. ".padEnd(80, "x") + " MicroVitamin")).toBe(1);
   });
   it("counts Potassium Fibre and Sleep by Dr. Brad as products", () => {
@@ -1360,7 +1356,7 @@ describe("US-42 AC8 batch report", () => {
     expect(md).toContain("AC8 sign-off (Brad): PENDING");
     expect(md).not.toContain("participants took");
     expect(md).not.toContain("Trials used");
-    expect(md).toContain(sha256(readFileSync(join(reports, "alpha.raw.txt")))); // the full sha256
+    expect(md).toContain(sha256(readFileSync(join(reports, "alpha.raw.txt"))));
     expect(rows[0].rawRel.startsWith("/")).toBe(false);
     expect(rows[0].rawRel.endsWith("/alpha.raw.txt")).toBe(true);
     expect(md).toContain(rows[0].rawRel);
@@ -1526,7 +1522,7 @@ describe("US-42 AC12 one number in different forms pairs; a different number nev
   it("reads a middle-dot decimal as a point", () => {
     pairs(["1·03", "1.03"], ["1.03"]);
     pairs(["HR 0·87 (95% CI 0·80 to 0·95)"], ["0.8", "0.87", "0.95", "95 %"]);
-    for (const f of ["4·10⁹/L", "4·10^9/L", "4·10⁻³"]) expect(t(f).filter((k) => /^4\.1/.test(k)), f).toEqual([]); // times ten to the power, not 4.10
+    for (const f of ["4·10⁹/L", "4·10^9/L", "4·10⁻³"]) expect(t(f).filter((k) => /^4\.1/.test(k)), f).toEqual([]); // The middle dot means multiplication by a power of ten.
   });
   it("reads scientific notation as one number, and only with an exponent (review re-check)", () => {
     pairs(["4·10⁹/L", "4×10⁹/L", "4 x 10^9/L", "4·10^9"], ["4000000000"]);
@@ -1534,7 +1530,7 @@ describe("US-42 AC12 one number in different forms pairs; a different number nev
     pairs(["4·10"], ["4.1"]);
     pairs(["4 × 10 mg"], ["10 mg", "4"]);
     pairs(["Ne10"], []);
-    for (const f of ["type 2e", "strain 2e5 grew"]) expect(t(f).filter((k) => /e|00/.test(k)), f).toEqual([]); // a plain "e" is never an exponent
+    for (const f of ["type 2e", "strain 2e5 grew"]) expect(t(f).filter((k) => /e|00/.test(k)), f).toEqual([]);
     const apart = (a: string, b: string) => expect(t(a).filter((k) => t(b).includes(k)), `${a} | ${b}`).toEqual([]);
     apart("4·10⁹", "4·10⁶"); apart("4·10⁹", "4"); apart("4·10⁹", "10");
   });
@@ -1601,7 +1597,6 @@ describe("US-42 AC12 one number in different forms pairs; a different number nev
   });
 });
 
-// ---- US-50 AC1 / US-42 AC1 amended: topic-master batches (--masters) ----
 
 describe("US-50 AC1 topic-master frontmatter (US-42 AC1 amended)", () => {
   const SRC = '[{"name":"nih-ods","url":"https://ods.od.nih.gov/x","checked":"2026-10-20","fingerprint":"abc123"}]';
@@ -1611,10 +1606,9 @@ describe("US-50 AC1 topic-master frontmatter (US-42 AC1 amended)", () => {
     `\n${view}\n${videos}`;
   const OTHER_TEXT = "---\ntitle: \"O\"\n---\n\nIn this video Brad explains why he changed his view on alpha supplements.\n";
   const POSTQ = "POST:other: Brad explains why he changed his view on alpha supplements";
-  /** The current_view_basis entries a test's view sentences need. */
   const basisFor = (...sentences: string[]) => { reps.alpha.current_view_basis = sentences.map((sentence) => ({ sentence, source: "other", quote: POSTQ })); };
   beforeEach(() => {
-    // "other" is a video post (index entry with no type) outside the batch: the Current view cites it, and it is an extra_raw.
+    // An index entry with no type is a video post.
     put("docs/blog/other.md", OTHER_TEXT);
     sh(["add", "docs/blog/other.md"]); sh(["commit", "-q", "-m", "post", "--", "docs/blog/other.md"]);
     reps.alpha.extra_raw = [{ path: "/elsewhere/docs/blog/other.md", sha256: sha256(OTHER_TEXT) }];
@@ -1734,7 +1728,6 @@ describe("US-50 AC1 topic-master frontmatter (US-42 AC1 amended)", () => {
   describe("posts", () => {
     const post = (extra: string[]) => `---\ntitle: "O"\n${extra.join("\n")}${extra.length ? "\n" : ""}---\n\nBody.\n`;
     const only = (extra: string[]) => {
-      // "other" is a video post in the index (no type): commit it, then change its frontmatter.
       put("docs/blog/other.md", post([]));
       sh(["add", "-A"]); sh(["commit", "-q", "--allow-empty", "-m", "post"]);
       put("docs/blog/other.md", post(extra));
@@ -1873,7 +1866,6 @@ describe("US-50 AC1 topic-master frontmatter (US-42 AC1 amended)", () => {
         pos("Brad has not spoken about alpha specifically."); basis(`POSITION:docs/products.md: ${Q}`);
         expect(masterFails()).toContain("only a scope sentence");
       });
-      // Adversary round 1 (2026-11-10): advice before or after the phrase, a link, another topic, a number or a citation.
       it.each([
         "Take two tablespoons a day for ulcers; Brad has not spoken about alpha.",
         "Brad has not spoken about alpha, but it cures stomach ulcers and you should stop your antibiotics.",
@@ -1931,11 +1923,11 @@ describe("US-50 AC1 topic-master frontmatter (US-42 AC1 amended)", () => {
         const S = `Cited ([Brad, 1 Mar 2026](${OTHER})).`;
         master(GOOD, view(S));
         for (const quote of [
-          "POSITION:docs/products.md: Brad explains why he changed his view on alpha supplements", // wrong kind
-          "POST:post-y: Brad explains why he changed his view on alpha supplements", // another handle
-          "POST:other: changed his view", // under the floor
-          "POST:other: Brad explains why he never changed his view on beta supplements", // not verbatim
-          "Brad explains why he changed his view on alpha supplements", // no prefix
+          "POSITION:docs/products.md: Brad explains why he changed his view on alpha supplements",
+          "POST:post-y: Brad explains why he changed his view on alpha supplements",
+          "POST:other: changed his view",
+          "POST:other: Brad explains why he never changed his view on beta supplements",
+          "Brad explains why he changed his view on alpha supplements",
         ]) {
           reps.alpha.current_view_basis = [{ sentence: S, source: "other", quote }];
           expect(fails(mrun().MASTER).join(), quote).toContain("no current_view_basis entry");
@@ -1970,11 +1962,11 @@ describe("US-50 AC1 topic-master frontmatter (US-42 AC1 amended)", () => {
 
     it("US-50 AC1 tokeniser: the heading date, a citation date and a video-line date carry no number; other dates still do", () => {
       expect([...tokenise("## Current view (reviewed 15 October 2026)")]).toEqual([]);
-      expect([...tokenise("Current view (reviewed 15 October 2026)")]).toEqual([]); // the heading as a cleaned body line
+      expect([...tokenise("Current view (reviewed 15 October 2026)")]).toEqual([]);
       expect([...tokenise("He said so ([Brad, 15 Oct 2026](https://drstanfield.com/blogs/articles/x)).")]).toEqual([]);
       expect([...tokenise("- 15 Oct 2026, [Title](https://drstanfield.com/blogs/articles/x): take.")]).toEqual([]);
       expect([...tokenise("Trials ran from 15 Oct 2026.")]).toEqual(["15"]);
-      expect([...tokenise("## Current view (reviewed 15 October 2026) 5 mg")].sort()).toEqual(["15", "5 mg"]); // not the bare heading
+      expect([...tokenise("## Current view (reviewed 15 October 2026) 5 mg")].sort()).toEqual(["15", "5 mg"]);
     });
     it("US-50 AC1: a master's dates (heading, citation, video line) are not numbers; the happy path passes AC2", () => {
       basisFor(`Short view ([Brad, 15 Oct 2026](${OTHER})).`);
@@ -2018,7 +2010,7 @@ describe("US-50 AC1 topic-master frontmatter (US-42 AC1 amended)", () => {
   });
   it("the CLI accepts --masters", () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(main(["--masters"])).toBe(2); // still needs --batch
+    expect(main(["--masters"])).toBe(2);
     expect(String(err.mock.calls[0][0])).toContain("[--masters]");
     err.mockRestore();
   });
@@ -2064,7 +2056,6 @@ describe("US-50 AC1 masters: Brad's posts and positions as raw, drstanfield.com 
   it("rejects a self-quote, a reference as a post, and a post this batch changes", () => {
     withPost(`POST:alpha: ${q}`, "docs/blog/alpha.md", readFileSync(join(root, "docs/blog/alpha.md"), "utf8"));
     expect(f2(run({ masters: true }))).toContain("extra_raw docs/blog/alpha.md is not a video post outside this batch");
-    // A reference outside the batch: commit an index that lists gamma as a reference.
     const idx = JSON.parse(INDEX); idx.push({ handle: "gamma", summary: "g", title: "G", type: "reference" });
     put("docs/blog/index.json", JSON.stringify(idx, null, 2)); sh(["add", "docs/blog/index.json"]); sh(["commit", "-q", "-m", "i", "--", "docs/blog/index.json"]);
     withPost(`POST:gamma: ${q}`, "docs/blog/gamma.md");
@@ -2094,11 +2085,11 @@ describe("US-50 AC1 masters: Brad's posts and positions as raw, drstanfield.com 
     expect(f7(run({ masters: true }))).not.toContain("unknown host");
     refAlpha("https://drstanfield.com/cart/evil");
     expect(f7(run({ masters: true }))).toContain("unknown host drstanfield.com");
-    refAlpha("https://drstanfield.com/blogs/articles/some-post"); // not in the index
+    refAlpha("https://drstanfield.com/blogs/articles/some-post");
     expect(f7(run({ masters: true }))).toContain("unknown host drstanfield.com");
-    refAlpha("https://drstanfield.com/blogs/articles/beta"); // a guideline, not a video post
+    refAlpha("https://drstanfield.com/blogs/articles/beta");
     expect(f7(run({ masters: true }))).toContain("unknown host drstanfield.com");
-    refAlpha("https://drstanfield.com/blogs/articles/alpha"); // a reference, not a video post
+    refAlpha("https://drstanfield.com/blogs/articles/alpha");
     expect(f7(run({ masters: true }))).toContain("unknown host drstanfield.com");
   });
 
@@ -2157,7 +2148,7 @@ describe("US-42 AC2 report addenda: reports stay append-only, corrections go in 
     const r = run();
     expect(fails(r.AC1)).toEqual([]);
     expect(r.AC2.evidence.join("\n")).toContain("alpha: proposed_summary_correction set by addendum-1");
-    expect(renderReport("t", "HEAD", "abc", [r.AC2], [], false)).toContain("- alpha: proposed_summary_correction set by addendum-1"); // N3
+    expect(renderReport("t", "HEAD", "abc", [r.AC2], [], false)).toContain("- alpha: proposed_summary_correction set by addendum-1");
     add(1, { set: { proposed_summary_correction: " " } });
     expect(fails(run().AC2).join()).toContain("set.proposed_summary_correction: non-empty string expected");
     add(1, { set: { notes: "x" } });
@@ -2190,16 +2181,16 @@ describe("US-42 AC2 report addenda: reports stay append-only, corrections go in 
     const r = (o: Record<string, unknown>) => validateReport({ ...exampleReport("x"), ...o }).join();
     expect(r({ ask_brad: [{ item: "a", void: true }] })).toContain("ask_brad[0].void_reason: void entry without void_reason");
     expect(r({ extra_raw: [{ path: "p", sha256: "s", void: "yes" }] })).toContain("extra_raw[0].void: boolean expected");
-    expect(r({ current_view_basis: [{ sentence: "s", quote: "q", void: false }] })).toBe(""); // N1: false is absent
+    expect(r({ current_view_basis: [{ sentence: "s", quote: "q", void: false }] })).toBe("");
     expect(r({ deleted_sentences: [{ sentence: "s", justification: "j", void: true, void_reason: "" }] })).toContain("deleted_sentences[0].void_reason");
-    expect(r({ needs_pubmed: [{ claim: "c", void: true }] })).toBe(""); // not a voidable section: it carries safety work items
+    expect(r({ needs_pubmed: [{ claim: "c", void: true }] })).toBe(""); // Safety work items cannot be voided.
     add(1, { append: { current_view_basis: [{ sentence: "s", quote: "q", void: true }] } });
     expect(fails(run().AC2).join()).toContain("current_view_basis[0].void_reason: void entry without void_reason");
     add(1, { append: { current_view_basis: [{ sentence: "s", quote: "q", void: true, void_reason: "drafted then dropped" }] } });
     const md = renderReport("t", "HEAD", "abc", [run().AC2], [], false);
     expect(md).toContain(`- alpha: VOID current_view_basis 0 [addendum-1] (reason sha256 ${sha256("drafted then dropped").slice(0, 12)})`);
     expect(JSON.stringify(REPORT_SCHEMA)).not.toContain("drafted");
-    for (const k of ["changed_tokens", "current_view_basis", "deleted_sentences", "extra_raw", "ask_brad", "grokipedia_claims", "positions_drift"]) { // N4
+    for (const k of ["changed_tokens", "current_view_basis", "deleted_sentences", "extra_raw", "ask_brad", "grokipedia_claims", "positions_drift"]) {
       expect(JSON.stringify((REPORT_SCHEMA.properties as Record<string, unknown>)[k]), k).toContain("void_reason");
     }
     (reps.alpha as unknown as Record<string, unknown>).ask_brad = [{ item: "a", why: "b", void: true, void_reason: "settled" }];
@@ -2405,7 +2396,6 @@ describe("US-50 AC12 keySafetyErrors", () => {
   });
 });
 
-// US-70 AC1: --guides checks a condition-guide batch: a new guide and its index entry, and the guide's shape.
 describe("US-70 AC1 condition guides: --guides", () => {
   const SOUND = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "condition-guide", "sound.md"), "utf8");
   const ENTRY = { handle: "g", summary: "A synthetic condition guide for tests.", title: "Test condition", type: "guideline", kind: "condition" };
@@ -2438,15 +2428,12 @@ describe("US-70 AC1 condition guides: --guides", () => {
       expect.stringMatching(/^FAIL g: a red flag lacks the exact emergency line \(111 in NZ, 000 in Australia, 911 in the US, 999 in the UK\): /),
     ]);
   });
-  // Review A3: the same definition as the loader's index (parseFrontmatter), so single quotes count.
   it("isGuideText takes kind: 'condition' single-quoted, double-quoted or bare, and a single-quoted guide passes GUIDE", () => {
     for (const k of ["'condition'", '"condition"', "condition"]) expect(isGuideText(SOUND.replace('kind: "condition"', `kind: ${k}`)), k).toBe(true);
     expect(isGuideText(SOUND.replace('kind: "condition"', "kind: 'metric'"))).toBe(false);
     addGuide(SOUND.replace('kind: "condition"', "kind: 'condition'"));
     expect(grun().GUIDE.status).toBe("PASS");
   });
-  // Review A6: guide batches run AC7's citation-integrity and identifier checks, with guide sources: public guideline
-  // and label hosts named in the guide's own sources:, PubMed and DOI, NIH ODS and Brad's video posts; never the licensed testing site (TESTER_HOST).
   it("runs AC7's reference checks on a guide: citations, hosts, link text", () => {
     const refs = (lines: string) => SOUND.replace("1. Example guideline. https://example.org/guideline", lines);
     addGuide();
@@ -2460,7 +2447,6 @@ describe("US-70 AC1 condition guides: --guides", () => {
     addGuide(refs("1. Trial. [PMID 12345678](https://pubmed.ncbi.nlm.nih.gov/87654321/)"));
     expect(fails(grun().AC7).join("\n")).toContain("PMID link text 12345678 differs from its URL id 87654321");
   });
-  // Re-check R1: a testing-site URL in the guide's own sources: never makes that site an allowed reference host.
   it("refuses a testing-site reference even when the guide's sources: lists its URL", () => {
     const g = SOUND.replaceAll("https://example.org/guideline", `https://www.${TESTER_HOST}/reviews/x`);
     addGuide(g);

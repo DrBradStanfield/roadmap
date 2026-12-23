@@ -1,14 +1,5 @@
-// Frames the App Store screenshots (ios/app-store.md step 6): each raw 1206 × 2622 capture
-// from app-store-shots.sh goes inside a drawn iPhone frame (no Apple artwork), under its
-// headline on the brand green or the launch grey, with a call-out cropped from the same
-// capture where one helps. Writes 1206 × 2622 PNGs with no alpha, App Store Connect's 6.3-inch
-// iPhone slot. CoreGraphics and AppKit only.
-//
-// A capture taken elsewhere (Chat's, from Brad's iPhone: the simulator cannot reach the chat
-// server) goes in <out>/drop-in/<slot>.png, e.g. drop-in/5.png, as a raw 1206 × 2622 screenshot.
-// It replaces that slot's simulator capture and is framed the same way. Slot 5 with nothing
-// dropped in is a marked placeholder.
-//   swift ios/scripts/app-store-compose.swift ios/build/app-store-shots ios/build/app-store-assets/screenshots
+// App Store Connect's 6.3-inch iPhone slot takes 1206 × 2622 PNGs.
+// The simulator cannot reach the chat server. Use a raw capture in <out>/drop-in/5.png.
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -16,18 +7,16 @@ import UniformTypeIdentifiers
 let width = 1206, height = 2622
 let W = CGFloat(width), H = CGFloat(height)
 
-// MARK: Brand (ios/HealthRoadmap/Assets.xcassets, light appearance)
 
 func rgb(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: a) }
-let accent = rgb(0.043, 0.478, 0.333)      // AccentColor
-let accentDeep = rgb(0.024, 0.318, 0.220)  // the accent, darker, for the gradient's foot
-let accentLift = rgb(0.075, 0.560, 0.400)  // the accent, lighter, for its head
-let launch = rgb(0.949, 0.949, 0.969)      // LaunchBackground
-let launchTint = rgb(0.890, 0.937, 0.910)  // the launch grey with a little accent in it
-let onAccent = rgb(1, 1, 1)                // OnAccent
-let ink = rgb(0.055, 0.165, 0.125)         // headline on the grey: near black, a touch of green
+let accent = rgb(0.043, 0.478, 0.333)
+let accentDeep = rgb(0.024, 0.318, 0.220)
+let accentLift = rgb(0.075, 0.560, 0.400)
+let launch = rgb(0.949, 0.949, 0.969)
+let launchTint = rgb(0.890, 0.937, 0.910)
+let onAccent = rgb(1, 1, 1)
+let ink = rgb(0.055, 0.165, 0.125)
 
-// MARK: Slots
 
 enum Ground { case green, light }
 
@@ -56,9 +45,7 @@ struct Slot {
     var placeholder: String? = nil
 }
 
-// Crops are in the capture's pixels: 1206 × 2622, the 6.3-inch iPhone at 3×.
 let slots: [Slot] = [
-    // Search shows the first two: the biggest phone, and Weight & diabetes lifted off it.
     Slot(number: 1, raw: "1 my health", out: "1-my-plan", lines: ["Your next health steps,", "in one list"], ground: .green,
          screenWidth: 980, centerX: W / 2, top: 540,
          callout: Callout(crop: CGRect(x: 47, y: 480, width: 1112, height: 752), width: 1110, shift: CGSize(width: 0, height: 50))),
@@ -77,7 +64,6 @@ let slots: [Slot] = [
          screenWidth: 900, centerX: W / 2, top: 640),
 ]
 
-// MARK: Drawing helpers (the canvas is drawn top-left first: y grows downward)
 
 func roundedRect(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
     CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
@@ -88,7 +74,6 @@ func loadImage(_ url: URL) -> CGImage? {
     return CGImageSourceCreateImageAtIndex(source, 0, nil)
 }
 
-/// Draws an image into `rect` the right way up on the flipped canvas.
 func draw(_ image: CGImage, in rect: CGRect, _ ctx: CGContext) {
     ctx.saveGState()
     ctx.translateBy(x: rect.minX, y: rect.maxY)
@@ -107,7 +92,6 @@ func attributed(_ text: String, _ font: NSFont, _ color: CGColor, align: NSTextA
     return NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor(cgColor: color)!, .paragraphStyle: paragraph, .kern: kern])
 }
 
-/// Draws text in a box on the flipped canvas (NSGraphicsContext flipped to match).
 func drawText(_ text: NSAttributedString, in rect: CGRect, _ ctx: CGContext) {
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
@@ -115,7 +99,6 @@ func drawText(_ text: NSAttributedString, in rect: CGRect, _ ctx: CGContext) {
     NSGraphicsContext.restoreGraphicsState()
 }
 
-// MARK: The headline: one size for all six, the largest at which every line fits
 
 let headlineMax: CGFloat = 108
 let headlineWidth: CGFloat = W - 2 * 84
@@ -129,10 +112,7 @@ let headlineSize: CGFloat = {
     return size
 }()
 
-// MARK: The phone
 
-/// The drawn iPhone: a dark body a little larger than the screen, a fine lighter rim, the
-/// screen inside with its own corners, and the Dynamic Island over the status bar.
 func drawPhone(_ screen: CGImage?, screenRect: CGRect, ground: Ground, placeholder: String?, _ ctx: CGContext) {
     let scale = screenRect.width / W
     let bezel = 30 * scale
@@ -140,7 +120,6 @@ func drawPhone(_ screen: CGImage?, screenRect: CGRect, ground: Ground, placehold
     let body = screenRect.insetBy(dx: -bezel, dy: -bezel)
     let bodyRadius = screenRadius + bezel
 
-    // Soft depth: a wide, low shadow, then a tight one at the edge.
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: 60), blur: 120, color: rgb(0, 0.08, 0.05, ground == .green ? 0.55 : 0.28))
     ctx.addPath(roundedRect(body, bodyRadius)); ctx.setFillColor(rgb(0.09, 0.09, 0.10)); ctx.fillPath()
@@ -150,7 +129,6 @@ func drawPhone(_ screen: CGImage?, screenRect: CGRect, ground: Ground, placehold
     ctx.addPath(roundedRect(body, bodyRadius)); ctx.setFillColor(rgb(0.09, 0.09, 0.10)); ctx.fillPath()
     ctx.restoreGState()
 
-    // The rim: a lighter band at the very edge, brighter at the top, like brushed metal.
     ctx.saveGState()
     ctx.addPath(roundedRect(body.insetBy(dx: 2, dy: 2), bodyRadius - 2))
     ctx.setLineWidth(5 * max(scale, 0.6))
@@ -160,7 +138,6 @@ func drawPhone(_ screen: CGImage?, screenRect: CGRect, ground: Ground, placehold
     ctx.drawLinearGradient(rim, start: CGPoint(x: body.minX, y: body.minY), end: CGPoint(x: body.maxX, y: body.maxY), options: [])
     ctx.restoreGState()
 
-    // The screen.
     ctx.saveGState()
     ctx.addPath(roundedRect(screenRect, screenRadius)); ctx.clip()
     if let screen {
@@ -168,7 +145,6 @@ func drawPhone(_ screen: CGImage?, screenRect: CGRect, ground: Ground, placehold
     } else {
         ctx.setFillColor(launch); ctx.fill(screenRect)
         if let placeholder {
-            // Dashed inner border and words: plainly a stand-in, never mistaken for the app.
             ctx.setStrokeColor(rgb(0.6, 0.6, 0.64)); ctx.setLineWidth(4); ctx.setLineDash(phase: 0, lengths: [18, 14])
             ctx.addPath(roundedRect(screenRect.insetBy(dx: 40 * scale, dy: 40 * scale), screenRadius - 40 * scale)); ctx.strokePath()
             let text = attributed(placeholder, font(46, .medium), rgb(0.42, 0.42, 0.46))
@@ -178,12 +154,11 @@ func drawPhone(_ screen: CGImage?, screenRect: CGRect, ground: Ground, placehold
     }
     ctx.restoreGState()
 
-    // The Dynamic Island: 126 × 37 pt, 11 pt from the top, on the 402 pt wide screen.
+    // Dynamic Island at 402 pt screen width, 126 × 37 pt, 11 pt from the top.
     let island = CGRect(x: screenRect.midX - 189 * scale, y: screenRect.minY + 33 * scale, width: 378 * scale, height: 111 * scale)
     ctx.addPath(roundedRect(island, island.height / 2)); ctx.setFillColor(rgb(0, 0, 0)); ctx.fillPath()
 }
 
-/// A crop of the capture, larger, on a card that breaks out past the phone's edge.
 func drawCallout(_ callout: Callout, from screen: CGImage, at center: CGPoint, ground: Ground, _ ctx: CGContext) {
     guard let crop = screen.cropping(to: callout.crop) else { return }
     let size = CGSize(width: callout.width, height: callout.width * callout.crop.height / callout.crop.width)
@@ -201,17 +176,15 @@ func drawCallout(_ callout: Callout, from screen: CGImage, at center: CGPoint, g
     ctx.setStrokeColor(rgb(0, 0, 0, 0.08)); ctx.setLineWidth(2); ctx.strokePath()
 }
 
-// MARK: One screenshot
 
 func compose(_ slot: Slot, screen: CGImage?, icon: CGImage?) -> CGImage {
-    // RGB with no alpha channel: App Store Connect refuses screenshots with one.
+    // App Store Connect refuses screenshots with an alpha channel.
     let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
     ctx.translateBy(x: 0, y: H); ctx.scaleBy(x: 1, y: -1) // top-left origin
     ctx.setAllowsAntialiasing(true); ctx.setShouldAntialias(true)
     let space = CGColorSpace(name: CGColorSpace.sRGB)
 
-    // The ground: a gentle vertical gradient, and a soft glow behind the headline.
     let colors: [CGColor] = slot.ground == .green ? [accentLift, accent, accentDeep] : [launch, launch, launchTint]
     let ground = CGGradient(colorsSpace: space, colors: colors as CFArray, locations: [0, 0.45, 1])!
     ctx.drawLinearGradient(ground, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 0, y: H), options: [])
@@ -219,7 +192,6 @@ func compose(_ slot: Slot, screen: CGImage?, icon: CGImage?) -> CGImage {
     let glow = CGGradient(colorsSpace: space, colors: [glowColor, rgb(1, 1, 1, 0)] as CFArray, locations: [0, 1])!
     ctx.drawRadialGradient(glow, startCenter: CGPoint(x: W / 2, y: 260), startRadius: 0, endCenter: CGPoint(x: W / 2, y: 260), endRadius: 900, options: [])
 
-    // The brand line: the app's icon and name.
     let textColor = slot.ground == .green ? onAccent : ink
     let name = attributed("Health Roadmap", font(40, .semibold), slot.ground == .green ? rgb(1, 1, 1, 0.92) : accent, align: .left)
     let iconSize: CGFloat = 64, gap: CGFloat = 18
@@ -238,12 +210,10 @@ func compose(_ slot: Slot, screen: CGImage?, icon: CGImage?) -> CGImage {
     }
     drawText(name, in: CGRect(x: brandX + iconSize + gap, y: brandY + (iconSize - name.size().height) / 2, width: nameWidth + 4, height: 60), ctx)
 
-    // The headline.
     let lineHeight = headlineSize * 1.08
     let headline = attributed(slot.lines.joined(separator: "\n"), font(headlineSize, .bold), textColor, lineHeight: lineHeight, kern: -headlineSize * 0.01)
     drawText(headline, in: CGRect(x: 40, y: 236, width: W - 80, height: lineHeight * CGFloat(slot.lines.count) + 40), ctx)
 
-    // The phone, turned if the slot says so.
     let screenSize = CGSize(width: slot.screenWidth, height: slot.screenWidth * H / W)
     let scale = slot.screenWidth / W
     let bezel = 30 * scale
@@ -258,7 +228,6 @@ func compose(_ slot: Slot, screen: CGImage?, icon: CGImage?) -> CGImage {
     ctx.restoreGState()
 
     if let callout = slot.callout, let screen {
-        // Where the crop's centre lands on the drawn (and perhaps turned) phone, then the shift.
         var point = CGPoint(x: screenRect.minX + callout.crop.midX * scale, y: screenRect.minY + callout.crop.midY * scale)
         let turn = slot.degrees * .pi / 180, dx = point.x - screenRect.midX, dy = point.y - screenRect.midY
         point = CGPoint(x: screenRect.midX + dx * cos(turn) - dy * sin(turn), y: screenRect.midY + dx * sin(turn) + dy * cos(turn))
@@ -267,7 +236,6 @@ func compose(_ slot: Slot, screen: CGImage?, icon: CGImage?) -> CGImage {
     return ctx.makeImage()!
 }
 
-// MARK: Main
 
 let args = CommandLine.arguments
 guard args.count == 3 else { print("usage: app-store-compose.swift <captures dir> <out dir>"); exit(2) }
@@ -277,8 +245,7 @@ try FileManager.default.createDirectory(at: dropIn, withIntermediateDirectories:
 let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let icon = loadImage(here.appendingPathComponent("../HealthRoadmap/Assets.xcassets/AppIcon.appiconset/AppIcon.png").standardized)
 
-// The UI test measures where its call-outs sit (crops.json, capture pixels): they follow the
-// scroll, which lands a little differently each run. The slots' own crops are the fallback.
+// crops.json uses capture pixels. The scroll lands a little differently each run.
 var measured: [String: [Double]] = [:]
 if let data = try? Data(contentsOf: raws.appendingPathComponent("crops.json")),
    let json = try? JSONSerialization.jsonObject(with: data) as? [String: [Double]] { measured = json }
@@ -293,7 +260,7 @@ for slot in slots {
     }
     if screen == nil && slot.placeholder == nil { print("missing \(source.path)"); failed = true; continue }
     if source == dropped { print("slot \(slot.number): drop-in \(dropped.lastPathComponent)") }
-    // A dropped-in capture's layout is unknown: no call-out is cropped from it.
+    // A dropped-in capture's layout is unknown.
     var slot = slot
     if source == dropped { slot.callout = nil }
     if let callout = slot.callout, source != dropped, let r = measured[String(slot.number)], r.count == 4 {

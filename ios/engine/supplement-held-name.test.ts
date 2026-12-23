@@ -1,4 +1,3 @@
-// US-06 AC1d: the iPhone engine changes the dose of, stops and restarts a supplement the web form saved, whatever characters its stored name holds.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 import { applyEditJson } from './entry';
@@ -10,13 +9,11 @@ const NOW = '2026-10-21T08:00:00.000Z';
 const LATER = '2026-10-21T09:00:00.000Z';
 const REFUSED = { ok: false, reason: 'invalid-value', message: 'Supplement name contains invalid characters' };
 
-/** A record holding one supplement added as the web form adds it: no check on the name's characters. */
 function webAdded(name: string): RoadmapFile {
   const file = newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
   return upsertSupplement(file, { ...customSupplementAdd(name, file.supplements), doseValue: null, doseUnit: null, status: 'active' }, NOW).file;
 }
 
-/** The edit the app sends for a row it shows (FormModels.swift): the stored key and name. */
 function rowEdit(file: RoadmapFile, change: { doseValue?: number | null; doseUnit?: string | null; status?: string }) {
   const { supplementKey, supplementName } = file.supplements[0];
   return { kind: 'supplement' as const, supplementKey, supplementName, doseValue: null, doseUnit: null, status: 'active', ...change };
@@ -28,7 +25,6 @@ function applied(file: RoadmapFile, edit: Parameters<typeof applyEdit>[1], now =
   return outcome.file;
 }
 
-// Each holds a character the phone's name pattern refuses: &, an accent, a colon, %, a curly apostrophe, non-Latin letters.
 const WEB_NAMES = ['D3 & K2', 'Créatine', 'Omega-3: EPA', 'Zinc 50%', 'St John’s wort', '維他命'];
 
 describe('a supplement the web saved under a name the phone would not take (US-06 AC1d)', () => {
@@ -46,7 +42,6 @@ describe('a supplement the web saved under a name the phone would not take (US-0
     const row = file.supplements[0];
     const stopped = applied(file, rowEdit(file, { status: 'stopped' }));
     expect(stopped.supplements[0]).toMatchObject({ id: row.id, supplementName: name, status: 'stopped' });
-    // Typed in another case: the stored row and its spelling are kept (AC1a).
     const restarted = applied(stopped, { kind: 'customSupplement', name: name.toUpperCase() }, '2026-10-21T10:00:00.000Z');
     expect(restarted.supplements).toHaveLength(1);
     expect(restarted.supplements[0]).toMatchObject({ id: row.id, supplementKey: row.supplementKey, supplementName: name, status: 'active' });
@@ -77,7 +72,6 @@ describe('what the phone still refuses (US-06 AC1d)', () => {
   it('another name the pattern refuses, sent for a key the record holds', () => {
     const file = webAdded('D3 & K2');
     expect(applyEdit(file, { ...rowEdit(file, {}), supplementName: 'D3 & K2 & A' }, LATER)).toEqual(REFUSED);
-    // Not a match in another case or with spaces around it: only the stored name itself passes.
     expect(applyEdit(file, { ...rowEdit(file, {}), supplementName: 'd3 & k2' }, LATER)).toEqual(REFUSED);
     expect(applyEdit(file, { ...rowEdit(file, {}), supplementName: ' D3 & K2' }, LATER)).toEqual(REFUSED);
     const plain = webAdded('Taurine');
@@ -91,8 +85,6 @@ describe('what the phone still refuses (US-06 AC1d)', () => {
     const split = 'Cre\u0301atine';
     expect(split.normalize('NFC')).toBe(row.supplementName);
     expect(applyEdit(file, { ...rowEdit(file, { doseValue: 2, doseUnit: 'mg' }), supplementName: split }, LATER)).toEqual(REFUSED);
-    // The row's own edit, with the stored name, starts it again. Typing the name that way does too (US-06 AC31,
-    // supplement-name-rule.test.ts).
     const stopped = applied(file, rowEdit(file, { status: 'stopped' }));
     const restarted = applied(stopped, rowEdit(stopped, { status: 'active' }), '2026-10-21T10:00:00.000Z');
     expect(restarted.supplements).toHaveLength(1);

@@ -1,45 +1,6 @@
 #!/usr/bin/env node
-/**
- * md-artifact.mjs — build a claude.ai Artifact page FROM a Markdown file.
- *
- * Standing rule (Brad, 2026-10-12, both repos): the .md is the single source of
- * truth for every planning document and piece of documentation. The Artifact is
- * a VIEW built from it by this tool — never hand-edited HTML. Edit the .md,
- * rebuild, republish to the same URL.
- *
- * How it stays drift-proof: the page embeds the .md text verbatim and renders it
- * in the browser (marked + mermaid, pinned from cdnjs). There is no conversion
- * step that could silently diverge, so the page can only ever say what the .md
- * says. If the CDN is unreachable the page falls back to showing the raw .md.
- *
- * Usage (from either repo):
- *   node ~/Documents/roadmap/tools/md-artifact.mjs <file.md>
- * Output: <repo>/.artifacts/<name>.html (gitignored — a build product, not a
- * source). The tool prints the Artifact URL recorded in the .md's front matter;
- * publish the output there (Artifact tool: `file_path` = output, `url` = that URL).
- * First publish: no URL yet — publish, then add it to the front matter:
- *
- *   ---
- *   artifact: https://claude.ai/artifact/<id>
- *   ---
- *
- * Mermaid: ```mermaid fences render as diagrams. Tables, task lists and all
- * GitHub-flavoured Markdown render as on GitHub.
- *
- * Links: a relative link would 404 on claude.ai. The embedded Markdown is NOT
- * modified; the build maps every candidate relative target path (collected
- * liberally, code included), resolved against the .md's own directory, to the
- * linked .md's `artifact:` URL, else its GitHub blob/tree URL on main (only for
- * files git tracks; owner/repo from that repo's `origin`). A missing, untracked,
- * gitignored or Windows (C:\...) target stays out of the map and prints
- * `unresolved link` when a cheap check says it is outside code. On the page a
- * marked walkTokens hook swaps the href of each Markdown `link` token in the
- * map, keeping its #fragment, so the real parser decides what is a link: code
- * and images are never touched, and raw HTML (including <a href>) is left as
- * written. Scheme URLs (`x://`, mailto:, tel:, data:, javascript:), #anchors
- * and /paths are left alone; a colon that is not a scheme (`notes:x.md`) is a
- * path.
- */
+// Usage: node tools/md-artifact.mjs <file.md>. Publish the page it writes in .artifacts/ to the `artifact:` URL in
+// the file's front matter; on a first publish, add that line afterwards.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,10 +19,9 @@ if (!src || !src.endsWith('.md')) die('usage: node md-artifact.mjs <file.md>');
 const abs = path.resolve(src);
 if (!fs.existsSync(abs)) die(`not found: ${abs}`);
 
+// Edit the Markdown, never the generated HTML. Rebuild and republish to the same URL.
 const raw = abs.endsWith(path.sep + path.normalize(INDEX)) ? readStories(abs) : fs.readFileSync(abs, 'utf8');
 
-// Front matter: a leading --- block of `key: value` lines. Only `artifact` and
-// `title` are read; anything else is ignored and stays out of the rendered page.
 function frontMatter(text) {
   const meta = {};
   const fm = text.match(/^---\n([\s\S]*?)\n---\n?/);
@@ -78,7 +38,6 @@ const h1 = mdBody.match(/^#\s+(.+)$/m);
 const title = (meta.title || (h1 && h1[1]) || path.basename(abs, '.md'))
   .replace(/[`*_]/g, '').replace(/\s+[—–-]\s+.*$/, '').trim();
 
-// The git repo holding `dir` and its GitHub web base, cached per directory.
 const repos = new Map();
 function repoOf(dir) {
   if (!repos.has(dir)) {
@@ -103,7 +62,6 @@ if (!repo) die('the .md must live inside a git repository');
 const repoRoot = repo.root;
 const rel = path.relative(repoRoot, abs);
 
-// Map relative link targets (see header).
 const counts = { artifact: 0, github: 0, unresolved: 0 };
 function isTracked(r, relPath, dir) {
   r.files ??= new Set(execFileSync('git', ['-C', r.root, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0'));
@@ -112,12 +70,12 @@ function isTracked(r, relPath, dir) {
   for (const f of r.files) if (f && f.startsWith(pre)) return true;
   return false;
 }
-// A path (no #fragment, as marked hands it over) -> its URL, or null.
+// Relative links would break on claude.ai.
 function resolveTarget(p) {
   let file = p;
   try { file = decodeURI(p); } catch {}
   file = path.resolve(path.dirname(abs), file);
-  if (/^[a-z]:[\\/]/i.test(p) || !fs.existsSync(file)) return null; // a Windows path never resolves
+  if (/^[a-z]:[\\/]/i.test(p) || !fs.existsSync(file)) return null;
   file = path.join(fs.realpathSync(path.dirname(file)), path.basename(file)); // git reports real paths
   const dir = fs.statSync(file).isDirectory();
   if (!dir && file.endsWith('.md')) {
@@ -126,14 +84,13 @@ function resolveTarget(p) {
   }
   const r = repoOf(dir ? file : path.dirname(file));
   const relPath = r && path.relative(r.root, file).split(path.sep).join('/');
-  // Only tracked files exist on GitHub: untracked or gitignored ones would 404.
+  // Untracked files can give a 404 on GitHub.
   if (!r || !r.web || relPath.startsWith('..') || !isTracked(r, relPath, dir)) return null;
   counts.github++;
   return `${r.web}/${dir ? 'tree' : 'blob'}/main/${relPath.split('/').map(encodeURIComponent).join('/')}`;
 }
 
-// The destination at i: <angle> form, else up to whitespace or an unbalanced
-// `)` (CommonMark's balanced-parentheses rule).
+// CommonMark link destination: <angle> form, or up to whitespace or an unbalanced ")".
 function destAt(s, i) {
   if (s[i] === '<') return s.slice(i).match(/^<([^<>\n]*)>/)?.[1];
   let depth = 0, j = i;
@@ -142,19 +99,18 @@ function destAt(s, i) {
   }
   return s.slice(i, j);
 }
-// Whether the `]` at i closes an image's (possibly nested-bracket) alt text.
 function closesImage(s, i) {
   for (let depth = 0; --i >= 0;) if (s[i] === ']') depth++; else if (s[i] === '[' && depth-- === 0) return s[i - 1] === '!';
 }
-// The body with fences, code spans, raw <pre>/<code> and maybe-indented code
-// blanked: a cheap "not code" guess, used ONLY to decide whether to warn.
+// Use this guess about code only for warnings.
 const blank = m => m.replace(/[^\n]/g, ' ');
 const prose = mdBody
   .replace(/^[ \t>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(`{3,}|~{3,})[^]*?(?:^[ \t>]*\1|(?![^]))/gm, blank)
   .replace(/(`+)[^`](?:[^\n]|\n(?![ \t]*\n))*?\1|<(pre|code)\b[^]*?<\/\2\s*>/gi, blank)
   .replace(/(?<=\n[ \t]*\n)(?:(?: {4}|\t)[^\n]*\n?)+/g, blank);
 const SKIP = /^(#|\/|[a-z][a-z0-9+.-]*:\/\/|(mailto|tel|data|javascript):)/i;
-const resolved = new Map(); // path as marked will hand it over -> URL or null
+// Keys are unescaped paths without fragments. A null URL means unresolved.
+const resolved = new Map();
 const warned = new Set();
 function collect(target, at, linkish) {
   if (target == null) return;
@@ -173,11 +129,9 @@ const links = Object.fromEntries([...resolved].filter(([, url]) => url));
 const outDir = path.join(repoRoot, '.artifacts');
 const out = path.join(outDir, path.basename(abs, '.md') + '.html');
 
-// Embed the Markdown as a JSON string. `<` is escaped to < so no sequence in
-// the document can close the script element early.
+// Escape "<" to \u003c so embedded Markdown cannot close the <script> tag.
 const mdJson = JSON.stringify(mdBody).replace(/</g, '\\u003c');
-// Embedded as a JSON string and parsed on the page, so every key (even "__proto__")
-// stays an own property of the map; an object literal would not keep that one.
+// Parse JSON so even "__proto__" stays an own property of the map.
 const linksJson = JSON.stringify(JSON.stringify(links)).replace(/</g, '\\u003c');
 const built = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
@@ -258,7 +212,7 @@ window.__LINKS__ = JSON.parse(${linksJson});</script>
     doc.appendChild(pre);
     return;
   }
-  // Relative links: the build mapped each target path to a URL (see header).
+  // Relative links: the build mapped each target path to a URL.
   // Only Markdown link tokens change, so code, code spans, images and raw HTML
   // (including <a href>) keep exactly what the .md says.
   // linkHook: tools/md-artifact-links.mjs, inlined as source.

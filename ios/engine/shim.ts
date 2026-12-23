@@ -1,39 +1,23 @@
-// The web APIs health-core's cloud adapters use (adapter.ts fetchOrFail,
-// dropbox-rest.ts, drive-rest.ts), built for JavaScriptCore, which has
-// ECMAScript and nothing else (ios/architecture.md D2). Swift supplies five
-// primitives (HealthEngine natives): an HTTP request over URLSession, a timer
-// on the main queue, and UTF-8 both ways. Everything here is the least the
-// adapters touch, not a general polyfill: fetch, Response, Headers, Blob,
-// AbortController, AbortSignal (timeout, any), DOMException, setTimeout,
-// clearTimeout, TextEncoder and TextDecoder. A global the runtime already has
-// is never replaced. Tested in Node (shim.test.ts) and in JavaScriptCore
-// (ios/HealthRoadmapTests/ShimTests.swift).
+// JavaScriptCore lacks the web APIs used by the cloud adapters.
 
-/** Why the native layer gave no token (CloudSync.accessToken): only signing in again fixes it,
- *  the token endpoint never answered, or anything else (a Keychain that will not save, another
- *  status). Sent as the fourth argument of accessToken's done; builds 11 to 13 send none. */
+// 'sign-in' requires signing in again. 'no-answer' means the token endpoint never answered.
 export type TokenCause = 'sign-in' | 'no-answer' | 'other';
 const TOKEN_CAUSES: readonly string[] = ['sign-in', 'no-answer', 'other'];
 
-/** Why the native layer answered a request with no response, sent as JSON beside its words
- *  (EngineNatives.swift; an Android layer sends the same): it refused to send it (its allow-list,
- *  or a quarantined engine), it had no token for it, or the platform's network call failed, with
- *  its NSURLErrorDomain code, a number (an Android layer maps its exceptions to the same codes).
- *  'unreadable': a reason was sent that this engine cannot read. */
+// 'refused' means the allow-list or engine quarantine blocked the request.
+// Network codes use NSURLErrorDomain on both platforms.
 export type NativeFailure =
   | { kind: 'refused' }
   | { kind: 'no-token'; cause: TokenCause }
   | { kind: 'network'; code: number }
   | { kind: 'unreadable' };
 
-/** A token cause from the native layer: undefined when it sent none, 'other' when it is not one this engine knows. */
 export function readTokenCause(value: unknown): TokenCause | undefined {
   if (value === undefined || value === null) return undefined;
   return typeof value === 'string' && TOKEN_CAUSES.includes(value) ? value as TokenCause : 'other';
 }
 
-/** The typed reason in http's sixth argument: undefined only when none was sent (null or
- *  absent); 'unreadable' when one was sent that this engine cannot read. */
+// Missing reasons yield undefined. A reason sent but not understood is 'unreadable'.
 function readNativeFailure(json: unknown): NativeFailure | undefined {
   if (json === undefined || json === null) return undefined;
   const value = parsed(json) as { kind?: unknown; cause?: unknown; code?: unknown } | null | undefined;
@@ -43,7 +27,6 @@ function readNativeFailure(json: unknown): NativeFailure | undefined {
   return { kind: 'unreadable' };
 }
 
-/** `json` parsed, or undefined when it is not JSON text. */
 function parsed(json: unknown): unknown {
   try {
     return typeof json === 'string' ? JSON.parse(json) : undefined;
@@ -52,16 +35,14 @@ function parsed(json: unknown): unknown {
   }
 }
 
-/** A request the native layer answered with no response. A TypeError, as browsers reject a
- *  network failure, so fetchOrFail and every message shown are unchanged; `native` is the typed
- *  reason, undefined from builds 11 to 13. */
+/** Extends TypeError so fetchOrFail treats native failures like browser network errors. */
 export class NativeError extends TypeError {
   constructor(message: string, readonly native: NativeFailure | undefined) {
     super(message);
   }
 }
 
-/** What Swift gives the engine. Bodies cross as ArrayBuffers; headers as JSON. */
+// Headers and the optional failure reason cross as JSON strings.
 export interface Natives {
   http(
     method: string, url: string, headers: string, body: ArrayBuffer | null,
@@ -76,18 +57,15 @@ export interface Natives {
 
 type BodyPart = string | ArrayBuffer | ArrayBufferView | ShimBlob;
 
-/** The exact bytes of a view, as an ArrayBuffer of its own. */
 function bufferOf(view: ArrayBuffer | ArrayBufferView): ArrayBuffer {
-  // isView, not instanceof ArrayBuffer: a buffer made by the host can come
-  // from another realm, where instanceof answers false.
+  // Use isView, not instanceof ArrayBuffer: host buffers can cross realms.
   if (!ArrayBuffer.isView(view)) return view.slice(0);
   return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;
 }
 
 let native: Natives;
 
-/** The bytes as text, as browsers decode UTF-8: one leading byte order mark dropped. Swift's
- *  String(decoding:as:) keeps it, and a record saved with one would not parse (US-25 AC11r). */
+/** Strip leading BOM: Swift String(decoding:as:) keeps it, breaking JSON parsing. */
 function decoded(bytes: ArrayBuffer): string {
   const text = native.utf8Decode(bytes);
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
@@ -179,7 +157,7 @@ class ShimAbortSignal {
   throwIfAborted(): void {
     if (this.aborted) throw this.reason;
   }
-  /** Called by the controller and by `timeout`/`any` only. */
+  // Only the controller and the signal factories should call fire.
   fire(reason: unknown): void {
     if (this.aborted) return;
     this.aborted = true;
@@ -193,13 +171,11 @@ class ShimAbortSignal {
     signal.fire(reason);
     return signal;
   }
-  /** Aborts after `ms` on the native timer, with the TimeoutError browsers use. */
   static timeout(ms: number): ShimAbortSignal {
     const signal = new ShimAbortSignal();
     native.setTimer(ms, () => signal.fire(new ShimDOMException('The operation timed out.', 'TimeoutError')));
     return signal;
   }
-  /** Aborts when the first of `signals` does, with its reason. */
   static any(signals: ShimAbortSignal[]): ShimAbortSignal {
     const signal = new ShimAbortSignal();
     for (const each of signals) {
@@ -255,10 +231,6 @@ interface FetchInit {
   signal?: ShimAbortSignal;
 }
 
-/** fetch over the native request. Rejects with a TypeError on a network
- *  failure (as browsers do, so fetchOrFail's catch reads it as "did not
- *  answer"), and with the signal's reason on an abort, which also cancels
- *  the native request. */
 function shimFetch(url: string | { toString(): string }, init: FetchInit = {}): Promise<ShimResponse> {
   const { signal } = init;
   if (signal?.aborted) return Promise.reject(signal.reason);
@@ -297,7 +269,6 @@ class ShimTextDecoder {
   }
 }
 
-/** Put each missing API on `target` (the engine's global object). */
 export function installShim(target: Record<string, unknown>, natives: Natives): void {
   native = natives;
   const apis: Record<string, unknown> = {
