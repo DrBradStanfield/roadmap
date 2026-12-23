@@ -103,7 +103,7 @@ const ports: InboxPorts = {
 };
 
 const controller = new InboxController(ports, {
-  connected, identify: async () => inboxAccount(), refresh: () => open!.session.refreshSaved(),
+  connected, setting: () => open?.session.file.profile.inbox, identify: async () => inboxAccount(), refresh: () => open!.session.refreshSaved(),
 });
 
 function answer(): InboxAnswer {

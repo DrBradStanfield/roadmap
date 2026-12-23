@@ -70,7 +70,7 @@ const source = () => {
   return {
     account: () => 'one' as string | null, token: async () => 'test', record: () => current,
     write: (inbox: boolean) => { current = { ...current, profile: { ...current.profile, inbox } }; return true; },
-    refresh: vi.fn(async () => true), identify: async () => 'one', connected: () => true,
+    setting: () => current.profile.inbox, refresh: vi.fn(async () => true), identify: async () => 'one', connected: () => true,
   };
 };
 it.each(cases.checks)('US-82 AC11 web $name', async c => {
@@ -276,12 +276,37 @@ it.each(['typing', 'dialog'])('US-82 AC12 waits for %s and asks once', async why
   expect(requests).toHaveBeenCalledTimes(2);
 });
 
+it('US-82 AC12 ignores a closed dialog a shop theme keeps in the page', async () => {
+  count = 1;
+  const shown = Element.prototype.checkVisibility;
+  Element.prototype.checkVisibility = function () { return !this.closest('.theme'); };
+  try {
+    const controller = new InboxController(source(), () => 'si');
+    render(<><div className="theme" role="dialog" aria-modal="true">Search</div><Inbox place="plan" controller={controller}/></>);
+    expect(await screen.findByText('Agree')).toBeTruthy();
+  } finally { Element.prototype.checkVisibility = shown; }
+});
+
+it('US-82 AC14 the switch shows the answer in the record while offline', async () => {
+  const cloud = source();
+  cloud.write(false);
+  cloud.refresh.mockResolvedValue(false);
+  const controller = new InboxController(cloud, () => 'si');
+  render(<Inbox controller={controller} place="settings"/>);
+  await controller.auto();
+  window.dispatchEvent(new Event('storage'));
+  expect(screen.getByRole('switch')).toHaveProperty('checked', false);
+  fireEvent.click(screen.getByRole('switch'));
+  expect(await screen.findByRole('alert')).toHaveProperty('textContent', "We couldn't load your Inbox. Try again.");
+  expect(screen.getByRole('switch')).toHaveProperty('checked', false);
+});
+
 it('US-82 AC10 retries a local failure without contacting Dropbox before consent', async () => {
   const cloud = source();
   const controller = new InboxController(cloud, () => 'si');
   vi.stubGlobal('indexedDB', { open() { throw Error(); } });
   render(<><Inbox controller={controller} place="plan"/><Inbox controller={controller} place="settings"/></>);
-  const retry = await screen.findByText("We couldn't load your Inbox. Try again.");
+  const retry = await screen.findByRole('button', { name: "We couldn't load your Inbox. Try again." });
   vi.stubGlobal('indexedDB',database());
   fireEvent.click(retry);
   await waitFor(() => expect(controller.phase).toBe('quiet'));

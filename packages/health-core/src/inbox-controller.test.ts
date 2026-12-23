@@ -11,7 +11,7 @@ const deferred = () => {
 
 async function waitingReview() {
   const d = device();
-  const source = { connected: () => true, identify: async () => d.account as string | null, refresh: vi.fn(async () => true) };
+  const source = { connected: () => true, setting: () => d.io.live()?.record.profile.inbox, identify: async () => d.account as string | null, refresh: vi.fn(async () => true) };
   const c = new InboxController(d.io, source);
   await c.run('enable');
   d.count = 1;
@@ -56,7 +56,7 @@ it('US-82 AC12 never checks by itself while a review is open, and checks again a
 it('US-82 AC11 checks by itself unless the record says off', async () => {
   const d = device();
   const refresh = vi.fn(async () => true);
-  const c = new InboxController(d.io, { connected: () => true, identify: async () => 'one', refresh });
+  const c = new InboxController(d.io, { connected: () => true, setting: () => d.io.live()?.record.profile.inbox, identify: async () => 'one', refresh });
   await c.end('off');
   await c.auto();
   expect(c.view.settings.checked).toBe(false);
@@ -97,7 +97,7 @@ it('US-82 AC1 forgets an open review with its connection, keeps the list and ign
 it('US-82 AC14 another device answers while the question is open', async () => {
   const d = device();
   d.count = 1;
-  const c = new InboxController(d.io, { connected: () => true, identify: async () => d.account, refresh: async () => true });
+  const c = new InboxController(d.io, { connected: () => true, setting: () => d.io.live()?.record.profile.inbox, identify: async () => d.account, refresh: async () => true });
   await c.auto();
   expect(c.view.ask).toBe(true);
   const other = d.session();

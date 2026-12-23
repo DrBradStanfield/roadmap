@@ -10,7 +10,7 @@ const consent = {
   accept: 'Agree', cancel: 'Not now',
 };
 
-export function inboxView(s: InboxState, setting?: boolean) {
+export function inboxView(s: InboxState, setting?: boolean | null) {
   const checked = setting !== false && s.phase !== 'off' && !(s.phase === 'asking' && s.manual);
   const count = s.phase === 'waiting' ? waiting(s.book).reduce((sum, { result: { extraction } }) =>
     sum + (extraction.classification === 'lab_report' ? Math.max(1, offeredValues(extraction).length) : 1), 0) : 0;

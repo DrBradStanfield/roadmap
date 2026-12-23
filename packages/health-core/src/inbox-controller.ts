@@ -1,8 +1,11 @@
+import type { InboxState } from './cloud-inbox';
 import { InboxSession, type InboxPorts } from './inbox-session';
 import { inboxView } from './inbox-view';
 
 export interface InboxSource {
   connected(): boolean;
+  /** The record's own answer, known offline too. */
+  setting(): boolean | null | undefined;
   /** True once the record holds everything saved here and in the cloud. */
   refresh(): Promise<boolean>;
   identify(): Promise<string | null>;
@@ -16,12 +19,15 @@ export class InboxController {
   private running?: Promise<void>;
   private generation = 0;
   private version = 0;
-  view = inboxView({ phase: 'loading' });
+  view: ReturnType<typeof inboxView>;
 
   constructor(readonly io: InboxPorts, protected source: InboxSource) {
     io.changed = this.refreshed;
     this.session = this.fresh();
+    this.view = this.viewOf({ phase: 'loading' });
   }
+
+  private viewOf = (state: InboxState = this.session.snapshot) => inboxView(state, this.source.connected() ? this.source.setting() : undefined);
 
   /** A replaced session sees no account, so whatever it was doing stops. */
   private fresh() {
@@ -37,7 +43,7 @@ export class InboxController {
   snapshot = () => this.version;
   get pending() { return !!this.running; }
   get phase() { return this.session.snapshot.phase; }
-  protected draw(view = inboxView(this.session.snapshot)) {
+  protected draw(view = this.viewOf()) {
     this.view = view;
     this.version++;
     this.listeners.forEach(fn => fn());
@@ -90,9 +96,9 @@ export class InboxController {
         if (command === 'open' && !quiet && this.phase === 'off') command = 'switch';
       }
       await this.session.run(command);
-      if (active()) this.view = inboxView(this.session.snapshot);
+      if (active()) this.view = this.viewOf();
     } catch {
-      if (active() && !quiet) this.view = inboxView({ phase: 'loadFailed' });
+      if (active() && !quiet) this.view = this.viewOf({ phase: 'loadFailed' });
     }
   }
 }

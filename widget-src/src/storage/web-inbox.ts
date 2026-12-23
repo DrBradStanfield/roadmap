@@ -1,6 +1,5 @@
 import type { InboxPorts } from '@roadmap/health-core/inbox-session';
 import { InboxController as SharedInbox, type InboxSource } from '@roadmap/health-core/inbox-controller';
-import { inboxView } from '@roadmap/health-core/inbox-view';
 import { dropboxInbox } from '@roadmap/health-core/dropbox-inbox';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import type { UnitSystem } from '@roadmap/health-core/units';
@@ -52,7 +51,6 @@ export class InboxController extends SharedInbox {
 
   constructor(source: Source, units: () => UnitSystem) {
     super(webPorts(source, units), source);
-    this.view = inboxView({ phase: 'loading' }, source.record().profile.inbox);
     this.io.openReview = (event, originals) =>
       reviewWindow.open?.(event, originals, answer => void this.run(answer)) ?? false;
   }
@@ -81,6 +79,7 @@ export function pageInbox(units: UnitSystem) {
       account: adapter.account, token: adapter.token, identify: adapter.identify,
       connected: () => inboxSource() === source,
       write: (value, erase) => source.store.setInbox(value, erase),
+      setting: () => source.store.file.profile.inbox,
       refresh: () => source.store.refreshSaved(), record: () => source.store.file,
     }, () => page!.units);
     page = { controller, units, source };

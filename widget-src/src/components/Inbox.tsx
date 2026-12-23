@@ -13,7 +13,8 @@ function focusChanged(draw: () => void) {
 }
 
 const occupied = () => !!document.activeElement?.closest('textarea,input:not([type=checkbox],[type=radio]),[contenteditable]:not([contenteditable=false])')
-  || !!document.querySelector('dialog[open]:not(.inbox-consent),[role=dialog]:not([aria-modal=false],[hidden]),[role=alertdialog],[aria-modal=true]:not([hidden])');
+  || [...document.querySelectorAll('dialog[open]:not(.inbox-consent),[role=dialog]:not([aria-modal=false]),[role=alertdialog],[aria-modal=true]')]
+    .some(dialog => dialog.checkVisibility?.({ visibilityProperty: true }) ?? !dialog.closest('[hidden]'));
 
 function Question({ controller }: { controller: InboxController }) {
   const ref = useModalDialog(document.activeElement as HTMLElement);
@@ -40,7 +41,7 @@ export function Inbox({ controller, place }: { controller: InboxController; plac
   const editing = useSyncExternalStore(focusChanged, occupied);
   useSyncExternalStore(controller.subscribe, controller.snapshot);
   useEffect(() => controller.mount(place), [controller, place]);
-  const { settings, picker, ask } = controller.view;
+  const { settings, picker, ask, message, storageError } = controller.view;
   // While someone types, the notice neither appears nor goes, so nothing moves under their finger.
   const shown = useRef(controller.view.line);
   if (!editing) shown.current = controller.view.line;
@@ -65,5 +66,6 @@ export function Inbox({ controller, place }: { controller: InboxController; plac
       <input type="checkbox" role="switch" checked={settings.checked} disabled={pending && !settings.checked}
         onChange={() => settings.checked ? void controller.end('off') : void run('open')}/>
     </label>
+    {(storageError ?? message) && <p role="alert">{storageError ?? message}</p>}
   </>;
 }

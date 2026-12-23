@@ -95,7 +95,7 @@ document has `fileRef: ""`.
    clock for each field; it is not part of what the record says, so skip it when reading.
    `read_record` leaves it out, with the rest of the sync bookkeeping (US-32 AC41): `meta`,
    every row's `createdAt` and `lamport`, `updatedAt` except on `medicationHistory` and `supplementHistory` (there
-   it is the date of the change), `externalId`, `profile.reportEmailCaptured`, `profile.inbox` (the person alone controls automatic Dropbox Inbox reads), the reminder
+   it is the date of the change), `externalId`, `profile.reportEmailCaptured`, `profile.inbox` (the person alone controls automatic Dropbox Inbox reads; never write it), the reminder
    opt-in and settings, recommendation snapshots, deleted documents and each document's
    storage fields. Row ids stay.
 5. Skip any document with `deleted: true`. The row stays in the file forever; the user

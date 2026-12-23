@@ -78,7 +78,7 @@ export class InboxSession {
     const s = this.state, live = this.io.live();
     if (!('book' in s || 'account' in s)) return s;
     if (!live) return { phase: 'loading' };
-    const pin = 'book' in s ? s.book : s, value = live.record.profile.inbox;
+    const pin = 'book' in s ? s.book : s, value = live.record.profile.inbox ?? undefined;
     if (!consentMatches(pin, live)) void this.end();
     else if ('book' in s && value !== true) {
       void this.end();
