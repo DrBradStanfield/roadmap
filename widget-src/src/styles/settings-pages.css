@@ -193,7 +193,7 @@
 }
 .md-page .md-page-tiles .stat-card,
 .md-page .md-page-tiles .stat-card:hover {
-  flex: 1 1 0;
+  flex: 1 1 44px;
   align-items: flex-start;
   justify-content: flex-start;
   text-align: left;
@@ -209,12 +209,13 @@
   border-left: var(--tile-divider);
   padding: 8px 12px 8px var(--tile-left, 12px);
 }
-.md-page .md-page-tiles .stat-card:first-child {
+.md-page .md-page-tiles .stat-card:first-child,
+.md-page .md-page-tiles:has(.stat-card-open) .stat-card {
   --tile-left: 0;
   --tile-divider: none;
 }
-.md-page .md-page-tiles .stat-card-open {
-  flex-basis: 100%;
+.md-page .md-page-tiles .stat-card.stat-card-open {
+  flex: 1 1 100%;
 }
 /* Tile words 13px or more, on one line each (design re-check 2026-11-06). */
 .md-page .md-page-tiles .stat-card > span:not(.stat-value) {
