@@ -9,5 +9,5 @@ export function inboxReview({ book, originals }: Extract<InboxState, { phase: 'r
     ...(originals[sha256] === false ? { original: false } : {}),
     status: { s: 'read', extraction: result.extraction, choices: NO_CHOICES },
   }));
-  return { type: 'alreadyRead' as const, files, now: reviews[0].result.at };
+  return { type: 'alreadyRead' as const, account: book.account, erase: book.erase, files, now: reviews[0].result.at };
 }

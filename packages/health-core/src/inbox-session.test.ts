@@ -19,13 +19,13 @@ it.each(cases.checks)('US-82 AC2–5, AC11–12 $name', async c => {
   const run = session.run(c.press ? 'press' : 'open');
   if (c.parallel) await session.run('open');
   await run;
-  if (c.parallel) expect(d.trace.filter(x => x === 'restore')).toHaveLength(2);
+  if (c.parallel) expect(d.trace.filter(x => x === 'restore')).toHaveLength(3);
   const view = inboxView(session.snapshot);
   expect(view.backlog?.count ?? 0).toBe(c.backlog);
   expect(view.results?.count ?? 0).toBe(c.waiting);
   expect(d.sent).toHaveLength(c.reads);
   expect(d.trace.filter(x => x === 'list')).toHaveLength(c.press ? 1 : 2);
-  if (c.failWrite) expect(book(s.snapshot).entries).toEqual([]);
+  if (c.failWrite) expect(s.snapshot.phase).toBe('storageError');
   if (c.press) {
     const next = d.session();
     await next.run('open');
@@ -39,7 +39,7 @@ it.each(cases.refused)('US-82 AC6 %s stops at the first file and preserves attem
   await s.run('open');
   await s.run('enable');
   d.count = 1;
-  d.failure = 'network';
+  d.failure = 'timeout';
   await s.run('open');
   d.failure = failure;
   d.count = 2;
@@ -86,28 +86,6 @@ it.each(cases.notices)('US-82 AC6–7 %s survives until acknowledgement', async 
     await again.run('open');
     expect(d.sent).toEqual([bytes(1).sha256, bytes(99).sha256]);
   }
-});
-
-it('US-82 AC5 awaits the claim before a read', async () => {
-  const d = device();
-  const s = d.session();
-  await s.run('open');
-  await s.run('enable');
-  d.count = 1;
-  const store = d.io.store;
-  let release!: () => void;
-  const blocked = new Promise<void>(resolve => { release = resolve; });
-  let entered!: () => void;
-  const pending = new Promise<void>(resolve => { entered = resolve; });
-  d.io.store = async (...args) => { entered(); await blocked; return store(...args); };
-  const run = s.run('open');
-  await pending;
-  await new Promise<void>(resolve => setImmediate(resolve));
-  expect(s.snapshot.phase).toBe('claiming');
-  expect(d.sent).toEqual([]);
-  release();
-  await run;
-  expect(d.trace.slice(-3)).toEqual(['claim', 'read', 'results']);
 });
 
 it('US-82 AC1, AC3, AC5 preserves waiting hashes across generated command sequences', async () => {

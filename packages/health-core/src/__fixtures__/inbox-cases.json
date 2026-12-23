@@ -13,9 +13,9 @@
     {"name":"ten per check","initial":0,"files":12,"reads":10,"waiting":10,"backlog":0},
     {"name":"backlog","initial":12,"files":12,"press":true,"reads":10,"waiting":10,"backlog":0},
     {"name":"two runs","initial":0,"files":1,"parallel":true,"reads":1,"waiting":1,"backlog":0},
-    {"name":"claim fails","initial":0,"files":2,"failWrite":true,"reads":0,"waiting":0,"backlog":0}
+    {"name":"results write fails","initial":0,"files":2,"failWrite":true,"reads":1,"waiting":0,"backlog":0}
   ],
-  "refused": ["daily_limit","inbox_limit","rate_limit","busy","offline","app_refused","attest_failed","cannot_attest","key_refused","key_rate_limit","no_credit"],
+  "refused": ["daily_limit","inbox_limit","rate_limit","busy","offline","network","server_error","dropped","unreachable","app_refused","attest_failed","cannot_attest","key_refused","key_rate_limit","no_credit"],
   "notices": ["unreadable","changed"],
   "interruptions": ["reopen","account","erase","off"],
   "steps": [
@@ -27,7 +27,6 @@
     {"step": "list", "phase": "waiting", "reads": 1},
     {"step": "download", "phase": "waiting", "reads": 1},
     {"step": "hash", "phase": "waiting", "reads": 1},
-    {"step": "claim", "phase": "waiting", "reads": 1},
     {"step": "read", "phase": "waiting", "reads": 2},
     {"step": "results", "phase": "waiting", "reads": 2},
     {"step": "verify", "phase": "waiting", "reads": 1},

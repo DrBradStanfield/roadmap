@@ -153,6 +153,7 @@ export interface DeviceMirror {
 }
 
 interface HostBase {
+  account?(): string | null;
   store: StorageAdapter;
   /** Health data this device keeps outside the record (drafts, kept answers,
    *  stored originals), each stored with the erase it was written under, and

@@ -9,8 +9,9 @@ it.each(['choosing','consent','open'])('US-82 AC7 opens read files from %s only 
     now, files: [{ id: 'a', name: 'a.pdf', bytes: 1, kind: 'file' }] }).state;
   const files = [{ id: 'b', name: 'b.pdf', bytes: 1, hash: bytes(1).sha256, pages: null,
     status: { s: 'read' as const, extraction: result.extraction, choices: NO_CHOICES } }];
-  expect(transition(state, { type: 'alreadyRead', files, now })).toEqual({
-    state: phase === 'choosing' ? { ...start, phase: 'open', run: 1, files, started: now, firstRead: now } : state,
+  const inbox = { account: 'one', erase: '[0,null]' };
+  expect(transition(state, { type: 'alreadyRead', files, now, ...inbox })).toEqual({
+    state: phase === 'choosing' ? { ...start, phase: 'open', run: 1, inbox, files, started: now, firstRead: now } : state,
     effects: [],
   });
 });

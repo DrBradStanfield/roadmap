@@ -47,7 +47,7 @@ it('US-82 AC8 retries a failed clear before loading', async () => {
   const clear = d.io.clear;
   d.io.clear = async () => { throw Error(); };
   await s.end();
-  expect(inboxView(s.snapshot).storageError).toBeTruthy();
+  expect(inboxView(s.snapshot).storageError).toMatch(/try again/i);
   d.io.clear = clear;
   await s.run('open');
   expect(d.ledger).toBeNull();
@@ -94,7 +94,7 @@ it('US-82 AC4 shares document keys with hand uploads in both directions', async 
   expect(known.documents[0].contentHash).toMatch(/^sha256-/);
   expect(d.sent).toEqual([bytes(2).sha256]);
   await s.run('show');
-  const open = transition(initialUpload('web'), s.review!).state;
+  const open = transition(initialUpload('web'), d.review!).state;
   const saving = transition(open, { type: 'saveStarted' }).state;
   const save = await uploadSave(saving, d.record, now, true, {
     holds: () => true, original: () => new Uint8Array(2), mimeType: () => 'application/pdf',
@@ -115,7 +115,7 @@ it('US-82 AC7 hands over verified and missing files, keeping failed downloads wa
   const download = d.io.download;
   d.io.download = async (account,id) => id === '1' ? 'failed-download' : id === '2' ? 'missing' : download(account,id);
   await s.run('show');
-  expect(s.review?.files).toMatchObject([{ original: false }, { hash: bytes(3).sha256 }]);
+  expect(d.review?.files).toMatchObject([{ original: false }, { hash: bytes(3).sha256 }]);
   for (const extra of [{ unstored: 1 }, { refused: [{ line: 'Unavailable' }] }]) {
     await s.run({ type: 'saved', outcome: { values: 0, documents: 0, archived: 0, ...extra } });
     expect(book(s.snapshot).entries.every(e => e.status === 'waiting')).toBe(true);
@@ -127,24 +127,26 @@ it('US-82 AC7 hands over verified and missing files, keeping failed downloads wa
   expect(inboxView(s.snapshot).message).toBeTruthy();
 });
 
-it('US-82 AC5 a second open during a read leaves the live claim alone', async () => {
+it('US-82 AC5 a second open during a read shows the stored list', async () => {
   const { d, s } = await enabled();
   d.count = 1;
   const read = d.io.read, other = d.session();
-  let opened!: Promise<void>;
+  let opened!: Promise<void>, during = '';
   d.io.read = async (...args) => {
     d.io.read = read;
     opened = other.run('open');
     await new Promise(resolve => setImmediate(resolve));
+    during = other.snapshot.phase;
     return read(...args);
   };
   await s.run('open');
   await opened;
+  expect(during).toBe('idle');
   expect(d.sent).toHaveLength(1);
   expect(s.snapshot.phase).toBe('waiting');
 });
 
-it('US-82 AC8 clearing waits for the device write and prevents sending', async () => {
+it('US-82 AC8 clearing waits for the device write before deleting results', async () => {
   const { d, s } = await enabled();
   d.count = 1;
   const store = d.io.store;
@@ -157,9 +159,9 @@ it('US-82 AC8 clearing waits for the device write and prevents sending', async (
   };
   await s.run('open');
   await ended;
-  expect(d.trace).toContain('claim');
+  expect(d.trace).toContain('results');
   expect(d.ledger).toBeNull();
-  expect(d.sent).toEqual([]);
+  expect(d.sent).toHaveLength(1);
 });
 
 it('US-82 AC1 missing live data suspends a check until sync resumes', async () => {
@@ -186,7 +188,7 @@ it('US-82 AC5 a cleared ledger stops a session even when the folder is empty', a
   expect(other.snapshot.phase).toBe('stopped');
 });
 
-it('US-82 AC5 concurrent listings reload the winning claim once', async () => {
+it('US-82 AC5 concurrent opens list once', async () => {
   const { d, s } = await enabled();
   const other = d.session();
   await other.run('open');
@@ -194,9 +196,8 @@ it('US-82 AC5 concurrent listings reload the winning claim once', async () => {
   d.trace.length = 0;
   await Promise.all([s.run('open'), other.run('open')]);
   expect(d.sent).toHaveLength(1);
-  expect(d.trace.filter(t => t === 'claim')).toHaveLength(2);
-  expect(d.trace.filter(t => t === 'restore')).toHaveLength(3);
-  for (const session of [s, other]) expect(book(session.snapshot)).toEqual(d.ledger);
+  expect(d.trace.filter(t => t === 'list')).toHaveLength(1);
+  expect(other.snapshot.phase).toBe('idle');
 });
 
 it('US-82 AC5 switching off also stops a waiting review in another session', async () => {
@@ -207,7 +208,7 @@ it('US-82 AC5 switching off also stops a waiting review in another session', asy
   await other.run('open');
   await s.end();
   await other.run('show');
-  expect(other.review).toBeNull();
+  expect(d.review).toBeNull();
   expect(other.snapshot.phase).toBe('stopped');
 });
 
@@ -232,7 +233,7 @@ it('US-82 AC7 changes are named once while the other files reach review', async 
   await s.run('show');
   expect(s.snapshot).toMatchObject({ phase: 'notice', name: '1.pdf' });
   await s.run('acknowledge');
-  expect(s.review?.files.map(f => f.hash)).toEqual([bytes(2).sha256]);
+  expect(d.review?.files.map(f => f.hash)).toEqual([bytes(2).sha256]);
   await s.run('closed');
   await s.run('show');
   expect(s.snapshot.phase).toBe('reviewing');
@@ -261,8 +262,53 @@ it('US-82 AC7 gives upload the pinned bytes and keeps a mismatched id waiting', 
   await s.run('open');
   await s.run('show');
   expect(accounts).toEqual(Array(7).fill(d.account));
-  expect(s.review?.files.map(f => f.hash)).toEqual([bytes(2).sha256]);
+  expect(d.review?.files.map(f => f.hash)).toEqual([bytes(2).sha256]);
   expect(s.snapshot).toMatchObject({ originals: { [bytes(2).sha256]: { id: '2', rev: 'b', bytes: Uint8Array.of(2, 1) } } });
   await s.run({ type: 'saved', outcome: { values: 1, documents: 0, archived: 0 } });
   expect(book(s.snapshot).entries.map(e => e.status)).toEqual(['waiting', 'done']);
+});
+
+it('US-82 AC5 stops before sending or storing the next file after switch off', async () => {
+  const { d, s } = await enabled(), other = d.session();
+  await other.run('open');
+  d.count = 2;
+  const download = d.io.download;
+  d.io.download = async (...args) => {
+    if (args[1] === '2') { await other.end(); d.trace.length = 0; }
+    return download(...args);
+  };
+  await s.run('open');
+  expect(s.snapshot.phase).toBe('stopped');
+  expect(d.sent).toHaveLength(1);
+  expect(d.trace).toEqual(['download', 'hash', 'restore']);
+  expect(d.ledger).toBeNull();
+});
+
+it('US-82 AC8 a stale stop preserves renewed consent', async () => {
+  const { d, s } = await enabled(), other = d.session();
+  await other.run('open');
+  await other.end();
+  d.record = { ...d.record, meta: { ...d.record.meta, eraseEpoch: 1 } };
+  const next = d.session();
+  await next.run('open');
+  await next.run('enable');
+  await s.end();
+  expect(d.ledger).toEqual(book(next.snapshot));
+});
+
+it('US-82 AC7 a busy picker leaves results waiting and a stop discards one open review', async () => {
+  const { d, s } = await enabled();
+  d.count = 1;
+  await s.run('open');
+  let discarded = 0;
+  d.io.discardReview = () => { discarded++; };
+  d.io.openReview = () => false;
+  await s.run('show');
+  expect(s.snapshot.phase).toBe('waiting');
+  d.io.openReview = () => true;
+  await s.run('show');
+  expect(s.snapshot.phase).toBe('reviewing');
+  await s.end();
+  await s.end();
+  expect(discarded).toBe(1);
 });

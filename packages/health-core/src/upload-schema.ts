@@ -55,7 +55,7 @@ const cellUnitWord = z.enum([...UNIT_SYSTEMS, ...LPA_UNITS]);
 const cellUnit = z.nullable(cellUnitWord);
 const documentFix = strict({ title: z.optional(text), kind: z.optional(text), date: z.optional(maybeText) });
 const webDocumentFix = z.extend(documentFix, { screening: z.optional(z.boolean()) });
-export const choices = strict({
+const choices = strict({
   ticks: z.record(z.string(), z.boolean()), testDay: maybeText, previousDay: maybeText,
   replace: z.record(z.string(), z.string()), edits: z.record(z.string(), z.number()), document: webDocumentFix,
   columnDays: z.optional(z.record(z.string(), z.string())), typed: z.optional(z.record(z.string(), strict({ text: z.string(), unit: cellUnit }))),
@@ -87,7 +87,7 @@ const file = strict({
   id: text, name: text, zip: z.optional(text), bytes: z.number(), hash: maybeText, original: z.optional(z.literal(false)),
   pages: z.nullable(strict({ count, truncated: z.boolean() })), status,
 });
-const pick = { platform, reader, run: count, files: z.array(file), started: text, firstRead: maybeText };
+const pick = { inbox: z.optional(strict({ account: text, erase: text })), platform, reader, run: count, files: z.array(file), started: text, firstRead: maybeText };
 const notSavedReason = z.enum(NOT_SAVED_REASONS);
 const reviewed = z.optional(z.array(strict({ file: text, ref: text, lab: z.boolean() })));
 export const REFUSED_CODE_KEYS: ReadonlySet<string> = new Set<string>([...LAB_CATALOG.map((e) => e.key), ...METRIC_TYPES]);

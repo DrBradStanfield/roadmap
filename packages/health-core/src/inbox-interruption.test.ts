@@ -29,7 +29,7 @@ it.each(cases.interruptions.flatMap(action => cases.steps.map(row => ({ action, 
     expect(cut, d.trace.join(',')).toBeGreaterThan(0);
     expect(d.trace.slice(cut)).toEqual([]);
     expect(s.snapshot.phase).toBe('stopped');
-    expect(s.review).toBeNull();
+    expect(d.review).toBeNull();
     expect(d.ledger).toBeNull();
     if (action !== 'reopen') return;
     d.ledger = disk;
@@ -41,3 +41,28 @@ it.each(cases.interruptions.flatMap(action => cases.steps.map(row => ({ action, 
     expect(d.sent).toHaveLength(reads);
     if (['firstPage','nextPage','listed'].includes(step)) expect(book(next.snapshot).entries[0].status).toBe('backlog');
   });
+
+it.each(['cut', 'dropped', 'timeout', 'throw'] as const)('US-82 AC6 three reads end with %s', async failure => {
+  const d = device(), first = d.session();
+  await first.run('open');
+  await first.run('enable');
+  d.count = 1;
+  const read = d.io.read;
+  for (let i = 0; i < 3; i++) {
+    const session = d.session();
+    const live = d.io.live;
+    d.io.read = async () => {
+      if (failure === 'cut') d.io.live = () => null;
+      if (failure === 'throw') throw Error();
+      return { failure: failure === 'cut' ? 'dropped' : failure };
+    };
+    await session.run('open');
+    d.io.live = live;
+    if (failure === 'timeout' && i === 2) expect(session.snapshot).toMatchObject({ phase: 'notice', reason: 'unreadable' });
+    else expect(session.snapshot.phase).not.toBe('notice');
+  }
+  d.io.read = read;
+  const clean = d.session();
+  await clean.run('open');
+  expect(clean.snapshot.phase).toBe(failure === 'timeout' ? 'notice' : 'waiting');
+});

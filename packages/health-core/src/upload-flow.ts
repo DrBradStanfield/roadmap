@@ -41,7 +41,7 @@ const idsIn = (files: UploadFile[], stages: readonly FileStage[]) => files.filte
 const forget = (run: number, ids: string[]): UploadEffect[] => (ids.length ? [{ type: 'forget', run, ids }] : []);
 const abort = (run: number, ids: string[]): UploadEffect[] => (ids.length ? [{ type: 'abort', run, ids }] : []);
 const readerOf = ({ reader }: { reader?: UploadReader }) => (reader ? { reader } : {});
-const pickOf = ({ platform, reader, run, files, started, firstRead }: Pick): Pick => ({ platform, ...readerOf({ reader }), run, files, started, firstRead });
+const pickOf = ({ inbox, platform, reader, run, files, started, firstRead }: Pick): Pick => ({ ...(inbox && { inbox }), platform, ...readerOf({ reader }), run, files, started, firstRead });
 const failed = (f: UploadFile, reason: FailReason, attempt = 0, detail?: FailDetail): UploadFile =>
   ({ ...f, status: { s: 'failed', reason, attempt, ...(detail ? { detail } : {}) } });
 const dailyLimited = (f: UploadFile) => f.status.s === 'failed' && f.status.reason === 'dailyLimit';
@@ -195,6 +195,7 @@ function leave(s: Exclude<UploadState, { phase: 'choosing' }>): UploadStep {
 }
 
 function save(s: Pick, attempt: number, { reviewed, erase }: Extract<UploadEvent, { type: 'saveStarted' }>): UploadStep {
+  erase = s.inbox?.erase ?? erase;
   return { state: { ...pickOf(s), phase: 'saving', attempt, ...(reviewed ? { reviewed } : {}), ...(erase !== undefined ? { erase } : {}) }, effects: [{ type: 'save', run: s.run, attempt }] };
 }
 
@@ -205,7 +206,7 @@ export function transition(s: UploadState, e: UploadEvent): UploadStep {
   switch (e.type) {
     case 'alreadyRead':
       if (s.phase !== 'choosing' || !e.files.length || e.files.some(f => f.status.s !== 'read')) return same(s);
-      return same({ ...s, phase: 'open', files: e.files, run: s.run + 1, started: e.now, firstRead: e.now });
+      return same({ ...s, phase: 'open', inbox: { account: e.account, erase: e.erase }, files: e.files, run: s.run + 1, started: e.now, firstRead: e.now });
     case 'picked': {
       if (s.phase !== 'choosing' || !e.files.length) return same(s);
       const run = s.run + 1;

@@ -54,13 +54,13 @@ export type RefusedCode =
 
 // started and firstRead are ISO times.
 // The web sets reader once at upload start to word a failed read.
-export interface Pick { platform: UploadPlatform; reader?: UploadReader; run: number; files: UploadFile[]; started: string; firstRead: string | null }
+export interface Pick { inbox?: { account: string; erase: string }; platform: UploadPlatform; reader?: UploadReader; run: number; files: UploadFile[]; started: string; firstRead: string | null }
 export type UploadState =
   | { phase: 'choosing'; platform: UploadPlatform; reader?: UploadReader; run: number } // Last run number.
   | (Pick & { phase: 'consent' })
   | (Pick & { phase: 'open' })                                      // Reading and review at once.
   // reviewed is what the page would write when Save was pressed.
-  // The web saves under the erase stamp shown at that press. The phone uses its session's stamp.
+  // Inbox keeps the erase shown at review. Other web uploads use the Save press. The phone uses its session's stamp.
   | (Pick & { phase: 'saving'; attempt: number; reviewed?: ReviewedValue[]; erase?: string })
   | (Pick & { phase: 'saveFailed'; attempt: number; message: string })
   | (Pick & { phase: 'done'; outcome: SaveOutcome })
@@ -72,7 +72,7 @@ export interface PickedFile { id: string; name: string; bytes: number; kind: 'fi
 export interface ZipMember { id: string; name: string; bytes: number }
 
 export type UploadEvent =
-  | { type: 'alreadyRead'; files: UploadFile[]; now: string }
+  | { type: 'alreadyRead'; account: string; erase: string; files: UploadFile[]; now: string }
   | { type: 'picked'; files: PickedFile[]; needsConsent: boolean; now: string }
   | { type: 'consented' }
   | { type: 'listed'; run: number; zip: string; members: ZipMember[] }

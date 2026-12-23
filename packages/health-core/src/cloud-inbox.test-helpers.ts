@@ -22,7 +22,7 @@ const result = { extraction: { classification: 'lab_report', reportDate: null, v
   at: now, bytes: 1, pages: { count: 1, truncated: false } };
 const actions = {
   storeFailed: {}, refused: {}, closed: {}, enable: {}, restore: { stored }, open: {}, page: page(), press: {}, downloaded: bytes(1),
-  uploading: {}, failed: {}, unreadable: {}, acknowledge: {}, claimed: {}, results: { result },
+  uploading: {}, failed: {}, unreadable: {}, acknowledge: {}, results: { result },
   show: {}, declined: {}, saved: { outcome: { values: 1, documents: 0, archived: 0 } },
   prepared: { originals: { [bytes(1).sha256]: false }, changed: [] }, off: {}, logout: {}, erase: {},
 } satisfies Record<Kind, object>;
@@ -41,15 +41,14 @@ const initial = step(off, 'enable');
 const idle = list(initial);
 const listing = step(idle, 'open');
 const checking = step(idle, 'press');
-const claiming = step(checking, 'downloaded');
-const sending = step(claiming, 'claimed');
+const sending = step(checking, 'downloaded');
 const waiting = step(sending, 'results');
 const preparing = step(waiting, 'show');
 const reviewing = step(preparing, 'prepared');
 const notice = step(checking, 'unreadable');
 const stopped = step(waiting, 'off');
-const states = { off, initial, idle, listing, checking, claiming, sending, waiting,
+const states = { off, initial, idle, listing, checking, sending, waiting,
   reviewing, preparing, notice, stopped, loading, paused: step(initial, 'failed'),
-  loadFailed: { phase: 'loadFailed' }, clearFailed: { phase: 'clearFailed' }, storageError: step(idle, 'storeFailed') } satisfies Record<Phase, InboxState>;
+  loadFailed: { phase: 'loadFailed' }, clearFailed: { phase: 'clearFailed', account: live.account, erase: stored.erase }, storageError: step(idle, 'storeFailed') } satisfies Record<Phase, InboxState>;
 
-export { now, record, live, hash, file, first, bytes, known, type Phase, type Kind, off, stored, result, actions, step, list, book, restore, initial, idle, listing, checking, claiming, sending, waiting, reviewing, preparing, loading, notice, stopped, states };
+export { now, record, live, hash, file, first, bytes, known, type Phase, type Kind, off, stored, result, actions, step, list, book, restore, initial, idle, listing, checking, sending, waiting, reviewing, preparing, loading, notice, stopped, states };

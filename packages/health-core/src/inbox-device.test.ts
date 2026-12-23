@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { book, bytes } from './cloud-inbox.test-helpers';
+import { book, bytes, file, known } from './cloud-inbox.test-helpers';
 import { device } from './inbox.test-helpers';
 import { inboxView } from './inbox-view';
 
@@ -56,13 +56,10 @@ it.each(['results','acknowledge'])('US-82 AC8 recovers a failed write after %s',
     await s.run('show');
   }
   const store = d.io.store;
-  d.io.store = async (b, current) => {
-    if (b.kind === 'listed' && b.entries[0]?.status === 'claimed') return store(b, current);
-    throw Error();
-  };
+  d.io.store = async () => { throw Error(); };
   await s.run(step === 'results' ? 'open' : 'acknowledge');
   expect(inboxView(s.snapshot).storageError).toBeTruthy();
-  expect(s.review).toBeNull();
+  expect(d.review).toBeNull();
   d.io.store = store;
   const next = d.session();
   await next.run('open');
@@ -112,4 +109,62 @@ it('US-82 AC6 acknowledges a notice while it is being stored and continues once'
   expect(d.sent).toEqual([bytes(1).sha256, bytes(2).sha256]);
   expect(s.snapshot.phase).toBe('waiting');
   expect(d.ledger).toEqual(book(s.snapshot));
+});
+
+it.each(['saved', 'declined', 'acknowledge', 'press'] as const)('US-82 AC5 preserves concurrent edits on %s', async action => {
+  for (let n = 1; n <= 8; n++) {
+    const d = device(), s = d.session();
+    await s.run('open');
+    if (action === 'press') d.count = 1;
+    await s.run('enable');
+    d.count = 1;
+    if (action === 'acknowledge') d.failure = 'unreadable';
+    await s.run('open');
+    await s.run('show');
+    const store = d.io.store;
+    const additions = Array.from({ length: n }, (_, i) => ({ status: 'backlog' as const, file: file(i + 2) }));
+    let conflicts = 0;
+    d.io.store = async (next, revision) => {
+      if (conflicts < Math.min(n, 2)) {
+        const current = d.ledger as ReturnType<typeof book>;
+        const entries = conflicts++ ? [...current.entries].reverse() : [...additions, ...current.entries];
+        await store({ ...current, entries, revision: d.io.revision() }, current.revision);
+      }
+      return store(next, revision);
+    };
+    await s.run(action === 'saved' ? { type: action, outcome: { values: 1, documents: 0, archived: 0 } } : action);
+    expect((d.ledger as ReturnType<typeof book>).entries).toEqual(expect.arrayContaining([
+      ...additions, expect.objectContaining({ file: expect.objectContaining({ id: '1' }), status: action === 'press' ? 'waiting' : 'done' }),
+    ]));
+  }
+});
+
+it('US-82 AC5 restores known results to storage and bounds repeated refusals', async () => {
+  const d = device(), s = d.session();
+  await s.run('open');
+  await s.run('enable');
+  d.count = 1;
+  await s.run('open');
+  d.record = known;
+  let writes = 0;
+  d.io.store = async () => { writes++; return false; };
+  await s.run('open');
+  expect(s.snapshot.phase).toBe('storageError');
+  expect(writes).toBeGreaterThan(1);
+  expect(writes).toBeLessThan(10);
+});
+
+it('US-82 AC5 skips a file settled during download', async () => {
+  const d = device(), s = d.session();
+  await s.run('open');
+  await s.run('enable');
+  d.count = 2;
+  d.hook = step => {
+    if (step !== 'hash' || d.sent.length) return;
+    const { id, rev, contentHash } = file(1);
+    d.ledger = { ...book(s.snapshot), revision: d.io.revision(), entries: [{ status: 'done', file: { id, rev, contentHash } }] };
+    d.hook = () => {};
+  };
+  await s.run('open');
+  expect(d.sent).toEqual([bytes(2).sha256]);
 });

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { transition } from './cloud-inbox';
-import { live, hash, file, first, bytes, known, stored, result, step, list, book, restore, initial, idle, listing, checking, claiming, sending, waiting, reviewing, preparing, loading, notice, stopped } from './cloud-inbox.test-helpers';
+import { live, hash, file, first, bytes, known, stored, result, step, list, book, restore, initial, idle, listing, checking, sending, waiting, reviewing, preparing, loading, notice, stopped } from './cloud-inbox.test-helpers';
 
 it('US-82 AC2 holds every initial page until a press and waits for the final ordinary page', () => {
   const partial = list(initial, [first], true);
@@ -30,10 +30,8 @@ it('US-82 AC4 excludes known files before counting ten sends', () => {
   let state = list(step(list(initial, []), 'open'), Array.from({ length: 12 }, (_, i) => file(i + 1)));
   state = step(state, 'downloaded', { ...live, record: known });
   expect(book(state).entries).toEqual([{ status: 'done', file: { id: first.id, rev: first.rev, contentHash: first.contentHash } }]);
-  expect(step(claiming, 'claimed', { ...live, record: known }).phase).toBe('idle');
   for (let i = 2; i <= 11; i++) {
     state = transition(state, { ...live, from: state, type: 'downloaded', ...bytes(i) });
-    state = step(state, 'claimed');
     expect(state).toMatchObject({ phase: 'sending', sent: i - 1 });
     state = step(state, 'results');
   }
@@ -41,13 +39,12 @@ it('US-82 AC4 excludes known files before counting ten sends', () => {
   expect(book(state).entries.filter(e => e.status === 'waiting')).toHaveLength(10);
 });
 
-it('US-82 AC5 requires the claim, ignores late replies and restores reviews by hash', () => {
-  expect(step(checking, 'claimed')).toBe(checking);
-  expect(book(claiming).entries).toMatchObject([{ status: 'claimed', sha256: bytes(1).sha256 }]);
+it('US-82 AC5 ignores late replies and restores reviews by hash', () => {
+  expect(book(sending)).toEqual(book(checking));
   expect(restore(book(waiting))).toEqual(waiting);
   expect(list(step(restore(book(waiting)), 'open'))).toEqual(waiting);
   const retry = step(step(sending, 'failed'), 'open');
-  const fresh = step(step(list(retry), 'downloaded'), 'claimed');
+  const fresh = step(list(retry), 'downloaded');
   expect(fresh.phase).toBe('sending');
   expect(transition(fresh, { ...live, from: sending, type: 'results', result })).toBe(fresh);
 });
@@ -64,7 +61,7 @@ it('US-82 AC6 stops after three attempts and names unreadable content once', () 
     expect(state.phase).toBe('idle');
     state = list(step(restore(book(state)), 'open'));
     expect(state).toMatchObject({ phase: 'checking', failures });
-    state = step(step(state, 'downloaded'), 'claimed');
+    state = step(state, 'downloaded');
   }
   expect(step(state, 'failed')).toMatchObject({ phase: 'notice', name: first.name });
   expect(notice).toMatchObject({ phase: 'notice', reason: 'unreadable', name: first.name });
@@ -95,37 +92,6 @@ it('US-82 AC2 discards partial listings and starts again with the full folder', 
     expect(back).toEqual(prior);
     expect(list(step(back, 'open'), [file(3)])).toMatchObject({ phase: 'checking', file: file(3), queue: [] });
   }
-});
-
-it('US-82 AC5 ends the check with the previous book if storing the claim fails', () => {
-  const retry = list(step(step(sending, 'failed'), 'open'), [first, file(2)]);
-  for (const start of [retry, list(step(list(initial, []), 'open'), [first, file(2)])]) {
-    const pending = step(start, 'downloaded');
-    expect(pending.phase).toBe('claiming');
-    const back = step(pending, 'failed');
-    expect(back).toEqual({ phase: 'idle', book: book(start) });
-    expect(transition(back, { ...live, from: pending, type: 'claimed' })).toBe(back);
-  }
-});
-
-it('US-82 AC6 charges each interrupted send once and requires a fresh claim', () => {
-  let state = sending;
-  for (const failures of [1, 2]) {
-    const back = restore(book(state));
-    expect(book(back).entries).toEqual([{ status: 'retry', file: first, failures }]);
-    expect(restore(book(back))).toEqual(back);
-    const next = list(step(back, 'open'));
-    expect(step(next, 'claimed')).toBe(next);
-    const pending = step(next, 'downloaded');
-    expect(pending).toMatchObject({ phase: 'claiming', claim: { failures, sha256: bytes(1).sha256 } });
-    state = step(pending, 'claimed');
-    expect(state.phase).toBe('sending');
-  }
-  const end = restore(book(state));
-  expect(end).toMatchObject({ phase: 'notice', name: first.name });
-  expect(book(end).entries).toEqual([{ status: 'unreadablePending', file: first }]);
-  const done = step(end, 'acknowledge');
-  expect(list(step(restore(book(done)), 'open'))).toEqual(done);
 });
 
 it('US-82 AC7 names a changed file once, drops the old review and checks the replacement', () => {
@@ -162,7 +128,7 @@ it('US-82 AC2 one press covers the full backlog across opens and changed content
   let state = step(held, 'press');
   for (let i = 1; i <= 10; i++) {
     const pending = transition(state, { ...live, from: state, type: 'downloaded', ...bytes(i) });
-    state = step(step(pending, 'claimed'), 'results');
+    state = step(pending, 'results');
   }
   expect(state.phase).toBe('waiting');
   expect(list(step(restore(book(state)), 'open'), files)).toMatchObject({ phase: 'checking', file: file(11) });
@@ -205,10 +171,10 @@ it('US-82 AC5 closing keeps the same review for later', () => {
   expect(step(reviewing, 'closed')).toEqual(waiting);
 });
 
-it.each(['checking', 'claiming', 'sending'] as const)('US-82 AC6 ends %s without charging a read', phase => {
+it.each(['checking', 'sending'] as const)('US-82 AC6 ends %s without charging a read', phase => {
   const retry = list(step(step(sending, 'failed'), 'open'), [first, file(2)]);
   const pending = step(retry, 'downloaded');
-  const from = phase === 'sending' ? step(pending, 'claimed') : phase === 'claiming' ? pending : retry;
+  const from = phase === 'sending' ? pending : retry;
   const end = step(from, 'refused');
   expect(end).toEqual({ phase: 'idle', book: book(retry) });
   expect(list(step(restore(book(end)), 'open'))).toMatchObject({ phase: 'checking', failures: 1 });
