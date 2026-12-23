@@ -73,8 +73,9 @@ jobs:
       # 2026-09-02 — this gate job is the only check for manual deploys.
       # auto-ship's own 30-min wait step (not this environment) is the Tier 3
       # veto window; the veto here is cancelling the run. verify-live closes
-      # the issue on success — an issue left open means a deploy failed or is
-      # in flight.
+      # the issue on success, and older ones a failed deploy left open (US-46
+      # AC23) — an issue left open means a deploy failed or is in flight, and
+      # none has been verified since.
       - name: Veto-window notification (issue → email)
         id: notify
         env:
@@ -116,7 +117,7 @@ jobs:
               "Cancel the run within those minutes. Once a Shopify or Fly step has started, cancelling may not undo it: ${url}" \
               "" \
               "---" \
-              "This issue auto-closes when live verification passes (a still-open issue = failed or in-flight deploy)." \
+              "This issue auto-closes when live verification passes for this deploy or a later one (a still-open issue = failed or in-flight deploy)." \
               "Fleet dashboard: https://drbradstanfield.github.io/roadmap/fleet.html")" \
             | grep -oE '[0-9]+$')
           echo "issue=${n}" >> "$GITHUB_OUTPUT"
@@ -497,6 +498,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read # whether an older notice's run has ended (US-46 AC23)
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -542,3 +544,32 @@ jobs:
               "" \
               "Verified by real-WebKit smoke against both live stores (widget mounts, no console errors)." \
               "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}")"
+
+      - name: Close older Deploying notices (a later deploy is verified)
+        # US-46 AC23: a notice is the bot's own issue, titled as the gate titles it, opened before this
+        # deploy's. It stays open while its run has not ended (one being re-run waits in the deploy queue),
+        # and when this deploy covered fewer surfaces. Production is verified by now, so a failure here warns.
+        if: needs.gate.outputs.notify_issue != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.gate.outputs.notify_issue }}
+          SURFACES: ${{ inputs.surfaces }}
+        run: |
+          set -uo pipefail
+          # number, run id (the last run link in the body is the gate's own) and surfaces of each older notice.
+          notices=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.title | startswith("🚀 Deploying: ")) and .number < (env.ISSUE | tonumber))
+              | (.body // "") as $b | [.number, ([$b | scan("/actions/runs/([0-9]+)")[0]] | last // "none"), ([$b | scan("Surfaces: ([a-z-]+) ·")[0]] | last // "none")] | @tsv') \
+            || { echo "::warning::Could not list the older Deploying notices; none was closed."; exit 0; }
+          while read -r n run surfaces; do
+            [ -n "${n}" ] || continue
+            [ "${SURFACES}" = all ] || [ "${SURFACES}" = "${surfaces}" ] \
+              || { echo "#${n} stays open: it covers ${surfaces}, this deploy ${SURFACES}."; continue; }
+            # Re-running all jobs opens a second notice for the same run: the earlier attempt has ended.
+            if [ "${run}" != "${GITHUB_RUN_ID}" ]; then
+              status=$(timeout 30 gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run}" --jq '.status' </dev/null) || status=unreadable
+              [ "${status}" = completed ] || { echo "#${n} stays open: its run ${run} is ${status}."; continue; }
+            fi
+            gh issue close "${n}" -R "${GITHUB_REPOSITORY}" --comment "A later deploy is live and verified, so this notice is closed. Its own run ended without closing it: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${run}. The later one: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" </dev/null \
+              || echo "::warning::Could not close #${n}."
+          done <<<"${notices}"
