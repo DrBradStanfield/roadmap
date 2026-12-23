@@ -17,6 +17,7 @@
  * (3) set `tableSHA256` (and `portedCases` if the list grew) in TypedNumberTableTests.swift
  * to `shasum -a 256` of the new table; (4) run that Swift test class.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -80,7 +81,7 @@ describe('US-25 AC33: the number box table, generated from health-core', () => {
 
   it('matches the hash the Swift port was checked against', () => {
     const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/typed-number-cases.json'))).digest('hex');
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/TypedNumberTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/TypedNumberTableTests.swift'));
     const pinned = /static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1];
     expect(pinned, 'the table changed: check the Swift port against each changed case, then update tableSHA256').toBe(hash);
   });
@@ -88,7 +89,7 @@ describe('US-25 AC33: the number box table, generated from health-core', () => {
   // CI runs no Swift, so a width changed only in Swift is caught here too: each declaration
   // must be one whole line of plain numbers, or the match fails.
   it('the Swift widths equal TYPED_NUMBER_FIELDS', () => {
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmap/MyData/TypedNumber.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmap/MyData/TypedNumber.swift'));
     const field = (name: string, limit = '') => {
       const m = new RegExp(`^[ \\t]*static let ${name} = TypedNumber\\(whole: (\\d+), decimals: (\\d+)${limit}\\)[ \\t]*$`, 'm').exec(swift);
       expect(m, `TypedNumber.${name} is declared on one line`).not.toBeNull();
@@ -106,12 +107,12 @@ describe('US-25 AC33: the number box table, generated from health-core', () => {
   // US-06 AC27, AC35: the phone's dose sheet shows the engine's refusal, health-core's sentence; the Swift replay
   // (SupplementSheetTableTests) checks the engine's words against this one, byte for byte.
   it('the Swift replay checks the engine against SUPPLEMENT_DOSE_REFUSED', () => {
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/SupplementSheetTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/SupplementSheetTableTests.swift'));
     const sentence = /^[ \t]*static let doseRefused = "([^"\\]*)"[ \t]*$/m.exec(swift)?.[1];
     expect(sentence, 'SupplementSheetTableTests.doseRefused is one plain string on one line').toBe(SUPPLEMENT_DOSE_REFUSED);
     const app = join(__dirname, '../../../ios/HealthRoadmap');
     const copies = readdirSync(app, { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.swift'))
-      .filter((path) => readFileSync(join(app, path), 'utf8').includes('This dose was not saved'));
+      .filter((path) => readCode(join(app, path)).includes('This dose was not saved'));
     expect(copies, 'the app keeps no copy of the sentence').toEqual([]);
   });
 });

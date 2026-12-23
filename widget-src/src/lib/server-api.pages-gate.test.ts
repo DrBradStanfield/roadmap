@@ -2,7 +2,8 @@
  * US-09 — server-api calls that need Brad's server must no-op on the GitHub
  * Pages build, so the Pages bundle never ships the fetch.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -54,7 +55,7 @@ describe('A/B tracking, retired (US-09 AC62)', () => {
 
   it('no widget, theme block or app source sends, reads or serves an A/B event', () => {
     const named = [...sources('widget-src/src'), ...sources('extensions/health-tool-widget/blocks'), ...sources('app')]
-      .filter((f) => /\/api\/ab\b|hr_ab|trackAB|getABAssignments|recordABEvent/.test(readFileSync(join(root, f), 'utf8')));
+      .filter((f) => /\/api\/ab\b|hr_ab|trackAB|getABAssignments|recordABEvent/.test(readCode(join(root, f))));
     expect(named).toEqual([]);
     expect(existsSync(join(root, 'app/routes/api.ab.ts'))).toBe(false);
   });

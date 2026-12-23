@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { lipidCascade, weightCascade } from './medication-cascades';
@@ -16,7 +16,7 @@ describe('completed medicine cascades', () => {
 
 // The clients record medicines without reproducing plan gates or guided intros.
 it('the web components and the engine hold no copy of the rule or the intros (US-30 AC12, AC13)', () => {
-  const code = (path: string) => readFileSync(join(__dirname, '../../..', path), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+  const code = (path: string) => readCode(join(__dirname, '../../..', path));
   expect(code('widget-src/src/components/RecordSheets.tsx')).toContain('recordMedicineWrite(');
   for (const path of ['widget-src/src/components/InputPanel.tsx', 'widget-src/src/components/RecordSheets.tsx', 'widget-src/src/components/MyHealth.tsx', 'ios/engine/my-data-forms.ts', 'packages/health-core/src/record-forms.ts']) {
     for (const copy of [/\.elevated\b/, /MedTrigger\?\.on\b/, /\['glp1', 'glp1_dose'/, /\blipidTargetSentence\b/, /\blipidIntro\b/, /\bweightIntro\b/]) {

@@ -3,7 +3,8 @@
 // adapter.ts). Its adapters are built bare, so the default refusal holds, and
 // no server source imports the shared document functions that bypass it.
 // A convention without this test would rest on memory (adversary R2, 2026-10-22).
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -20,7 +21,7 @@ function sources(dir: string): string[] {
 
 describe('hosted MCP server: no document writes (US-14)', () => {
   it('builds its cloud adapters bare, so they refuse document reads and writes', () => {
-    const server = readFileSync(join(APP, 'lib/mcp.server.ts'), 'utf8');
+    const server = readCode(join(APP, 'lib/mcp.server.ts'));
     const built = [...server.matchAll(/new (Drive|Dropbox)Adapter\(([^)]*)\)/g)];
     expect(built.length).toBeGreaterThan(0);
     for (const [call, , args] of built) expect(args.split(',').length, call).toBe(1);
@@ -28,7 +29,7 @@ describe('hosted MCP server: no document writes (US-14)', () => {
 
   it('no server source imports the shared document functions', () => {
     for (const file of sources(APP)) {
-      const text = readFileSync(file, 'utf8');
+      const text = readCode(file);
       for (const name of BYPASSES) expect(text.includes(name), `${file} uses ${name}`).toBe(false);
     }
   });

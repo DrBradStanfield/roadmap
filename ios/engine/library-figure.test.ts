@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
+import { existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { waistHeight } from '../../packages/health-core/src/library/figures/waist-height';
 import { bloodPressure } from '../../packages/health-core/src/library/figures/blood-pressure';
@@ -12,7 +13,7 @@ import { libraryFigureJson } from './entry';
 import { sentScenes } from './library';
 import { OPTIONAL_DOORS } from './contract-optional-doors';
 
-const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const read = (path: string) => readCode(new URL(path, import.meta.url));
 
 it('US-77 AC37, AC38, AC39 the iPhone draws all four drawings from the shared scenes, served by an optional door, with no Swift copy', () => {
   for (const [id, scene] of [['waistMeasuring', waistMeasure], ['waistHeight', waistHeight], ['bloodPressureCuff', bloodPressure], ['apobParticles', apob]] as const) {

@@ -1,3 +1,4 @@
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,16 +8,16 @@ import { chatContextJson } from './app-doors';
 import { buildChatContextJson } from '../../packages/health-core/src/chat-context';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/Chat/ChatClient.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/Chat/ChatClient.swift'));
 const block = swift.slice(swift.indexOf('static let contextKeys'), swift.indexOf(']', swift.indexOf('static let contextKeys')));
 // The app filters only top-level keys. A mismatch can silently drop data or let extra keys through.
 const allowed = new Set([...block.matchAll(/"(\w+)"/g)].map((m) => m[1]));
 
 function producible(): Set<string> {
-  const types = readFileSync(join(__dirname, '../../packages/health-core/src/types.ts'), 'utf8');
+  const types = readCode(join(__dirname, '../../packages/health-core/src/types.ts'));
   const body = types.slice(types.indexOf('export interface HealthInputs {'));
   const fields = [...body.slice(0, body.indexOf('\n}')).matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1]);
-  const chat = readFileSync(join(__dirname, '../../packages/health-core/src/chat-context.ts'), 'utf8');
+  const chat = readCode(join(__dirname, '../../packages/health-core/src/chat-context.ts'));
   const own = chat.slice(chat.indexOf('export type ChatContextPayload'));
   const extras = [...own.slice(0, own.indexOf('};')).matchAll(/^ {2}(\w+)\??:/gm)].map((m) => m[1]);
   return new Set([...fields, ...extras]);
@@ -61,7 +62,7 @@ describe('an older binary never takes an engine whose chat context it would stri
     expect(contract.doors.chatContextJson.returns).toContain('labEgfrOutdated');
     expect(contract.doors.chatContextJson.returns).toContain('limits');
     expect(contract.doors.chatContextJson.returns).toContain('must not run this engine');
-    const release = readFileSync(join(__dirname, '../HealthRoadmap/Engine/Generated/EngineContract.swift'), 'utf8');
+    const release = readCode(join(__dirname, '../HealthRoadmap/Engine/Generated/EngineContract.swift'));
     expect(release).toContain(`static let bridge = "${bridge}"`);
   });
 });

@@ -1,6 +1,7 @@
 // US-64 AC42: app and test TypeScript add no explicit `any`; a file's count never rises.
 // Only a rise fails; a fall keeps its entry until someone tightens it by hand (Brad 2026-11-28).
-import { existsSync, readFileSync } from 'node:fs';
+import { readCode } from '../tests/source-code.mjs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { anyCounts, countExplicitAny, fresh, grown, isScanned, readBaseline, scannedFiles } from './explicit-any-baseline.mjs';
@@ -45,7 +46,7 @@ describe('explicit-any ratchet (US-64 AC42)', () => {
     }
     // The scrubber's one alias, as its own comment explains it, recorded at 1.
     expect(baseline.files[ALLOWED_EXCEPTIONS[0]]).toBe(1);
-    expect(readFileSync(join(ROOT, ALLOWED_EXCEPTIONS[0]), 'utf8')).toContain('type Loose = any;');
+    expect(readCode(join(ROOT, ALLOWED_EXCEPTIONS[0]))).toContain('type Loose = any;');
   });
 
   describe('the counter', () => {

@@ -2,12 +2,12 @@
 // health-core's upload-flow.ts; the hook keeps, beside it, only view state (the connect-first skip),
 // the state read synchronously, data held by file id or run, and synchronous claims. A boolean,
 // a timer or a second phase here would be a mode beside the state (.claude/skills/untangle).
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const source = readFileSync(join(__dirname, 'useUploadFlow.ts'), 'utf8');
-const read = readFileSync(join(__dirname, '../lib/upload-read.ts'), 'utf8');
+const source = readCode(join(__dirname, 'useUploadFlow.ts'));
+const read = readCode(join(__dirname, '../lib/upload-read.ts'));
 /** The field names of one interface in upload-read.ts. */
 const fieldsOf = (name: string) => {
   const line = read.match(new RegExp(`export interface ${name} \\{ (.*) \\}\\n`));

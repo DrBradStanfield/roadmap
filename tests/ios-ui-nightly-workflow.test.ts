@@ -1,5 +1,6 @@
 // US-64 AC50: the nightly iOS UI run. Pins its triggers, runner, per-job permissions and settings, and runs
 // the real report step under a fake `gh`: a failed night comments on the open issue, or opens one for Brad.
+import { readCode } from "./source-code.mjs";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -97,9 +98,10 @@ describe("nightly iOS UI tests (US-64 AC50)", () => {
       expect(r.names.length).toBeGreaterThan(30);
       expect(r.names.every((n) => /^[A-Za-z]+\/test[A-Za-z0-9_]+$/.test(n))).toBe(true);
     });
-    it("the send test's file still says it reaches the chat server", () => {
-      expect(readFileSync(join(__dirname, "..", "ios", "HealthRoadmapUITests", "ChatKeyboardUITests.swift"), "utf8"))
-        .toContain("Sending reaches the real chat server");
+    it("the skipped test is the one that taps Send", () => {
+      const swift = readCode(join(__dirname, "..", "ios", "HealthRoadmapUITests", "ChatKeyboardUITests.swift"));
+      const senders = swift.split(/\bfunc /).filter(body => body.includes('app.buttons["Send"].tap()'));
+      expect(senders.map(body => body.split("(")[0])).toEqual([SEND.split("/")[1]]);
     });
     it("a skipped name that is no UI test any more fails the run before any test starts", () => {
       const r = runTests("ChatKeyboardUITests/testRenamed");

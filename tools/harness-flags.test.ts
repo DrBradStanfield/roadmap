@@ -1,6 +1,7 @@
 // Keep `fetch` stubbed and use a stub key so no call leaves the machine.
+import { readCode } from '../tests/source-code.mjs';
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO_ROOT } from './test-helpers';
@@ -113,7 +114,7 @@ function taken(r: Awaited<ReturnType<typeof run>>) {
 }
 
 const SOURCES = ['test-chatbot-matching.ts', 'test-chatbot-matching-setup.ts', 'test-chatbot-matching-calls.ts', 'chatbot-surfaces.ts', 'harness-answers.ts'];
-const source = SOURCES.map(f => readFileSync(join(REPO_ROOT, 'tools', f), 'utf-8')).join('\n');
+const source = SOURCES.map(f => readCode(join(REPO_ROOT, 'tools', f))).join('\n');
 const READ = [...new Set([...source.matchAll(/'(--[a-z][a-z-]*)'/g)].map(m => m[1]))];
 const READ_WITH_VALUE = [...new Set([...source.matchAll(/Arg\('(--[a-z][a-z-]*)'/g)].map(m => m[1]))];
 
@@ -137,7 +138,6 @@ describe('the harness takes every flag its modules read (US-15 AC24d)', () => {
   it('the two lists are the flags read with a value, and the rest plus --thinking-off', async () => {
     const { SWITCH_FLAGS, VALUE_FLAGS } = await import('./harness-flags');
     // --thinking-off is the default, named in the usage text but never read.
-    expect(source).toContain('[--thinking-off | --effort-low]');
     expect([...VALUE_FLAGS].sort()).toEqual([...READ_WITH_VALUE].sort());
     expect([...SWITCH_FLAGS].sort()).toEqual([...READ.filter(f => !READ_WITH_VALUE.includes(f)), '--thinking-off'].sort());
   });

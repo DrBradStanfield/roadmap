@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PRIORITY_WORDS, WHY_THIS_SUGGESTION } from '../../packages/health-core/src/plan-card-words';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/Plan/PlanCardView.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/Plan/PlanCardView.swift'));
 const table = swift.slice(swift.indexOf('enum PlanCardWords'), swift.indexOf('}', swift.indexOf('enum PlanCardWords')));
 const why = /static let why = "([^"]*)"/.exec(table)?.[1];
 const priority = Object.fromEntries([...(/static let priority = \[([^\]]*)\]/.exec(table)?.[1] ?? '').matchAll(/"([^"]*)": "([^"]*)"/g)].map(m => [m[1], m[2]]));

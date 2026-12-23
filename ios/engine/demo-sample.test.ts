@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readRecord } from './my-data';
 import { screenJson } from './entry';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/App/DemoSample.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/App/DemoSample.swift'));
 const json = swift.slice(swift.indexOf('#"""\n') + 5, swift.indexOf('\n"""#'));
 const NOW = '2026-12-09T09:00:00.000Z';
 

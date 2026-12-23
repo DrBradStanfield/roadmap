@@ -1,5 +1,6 @@
 // US-25 AC18: the over-the-air engine release (ios/architecture.md D3).
 // Runs the real release script against a throwaway key and a temp folder.
+import { readCode } from '../../tests/source-code.mjs';
 import { spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { createHash } from 'node:crypto';
@@ -135,7 +136,7 @@ export async function resolve(specifier, context, next) {
   }, 120_000);
 
   it('the signer imports only Node and engine-signing.mjs', () => {
-    const source = readFileSync(signer, 'utf8');
+    const source = readCode(signer);
     const imports = [...source.matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
     expect(imports.filter((name) => !name.startsWith('node:'))).toEqual(['./engine-signing.mjs']);
   });

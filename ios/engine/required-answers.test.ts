@@ -1,3 +1,4 @@
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -115,7 +116,7 @@ function replay(name: string, capture: unknown) {
   if (process.env.WRITE_REQUIRED_ANSWERS) writeFileSync(path, text);
   expect(readFileSync(path, 'utf8') === text).toBe(true);
   const hash = createHash('sha256').update(text).digest('hex');
-  expect(readFileSync(join(__dirname, '../HealthRoadmapTests/RequiredAnswersTests.swift'), 'utf8')).toContain(hash);
+  expect(readCode(join(__dirname, '../HealthRoadmapTests/RequiredAnswersTests.swift'))).toContain(hash);
 }
 
 it('US-25 AC64 captures the same answers for XCTest', () => replay('required', rows));

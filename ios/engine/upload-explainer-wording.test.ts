@@ -1,9 +1,10 @@
+import { readCode } from '../../tests/source-code.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { UPLOAD_EXPLAINER_TEXT } from '../../packages/health-core/src/upload-text';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/LabUpload/LabUploadExplainer.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/LabUpload/LabUploadExplainer.swift'));
 const css = readFileSync(join(__dirname, '../../widget-src/src/components/UploadExplainer.css'), 'utf8');
 const swiftResults = /static let results = \[([^\]]*)\]/.exec(swift)?.[1].match(/"([^"]*)"/g)?.map(s => s.slice(1, -1)) ?? [];
 const swiftTitles = [...swift.matchAll(/title: "([^"]*)"/g)].map(m => m[1]);

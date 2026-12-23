@@ -5,7 +5,8 @@
  * alone. The in-memory maps left unbounded on purpose are a named list below. The confirm-receipt
  * set is bounded but never drops a live id (US-52 AC16, one-use-bound.test.ts).
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -147,13 +148,13 @@ describe('US-52 AC4f: one policy, and a named list of unbounded maps', () => {
 
   it('names no other policy anywhere in app/', () => {
     const banned = new RegExp(['when' + 'Full', "'re" + "fuse'"].join('|'));
-    expect(appFiles(app).filter((file) => banned.test(readFileSync(file, 'utf8')))).toEqual([]);
+    expect(appFiles(app).filter((file) => banned.test(readCode(file)))).toEqual([]);
   });
 
   it('names every limit map; none is unbounded, and none is one-use', () => {
     const sites: string[] = [];
     for (const file of prod) {
-      const text = readFileSync(file, 'utf8');
+      const text = readCode(file);
       for (const call of text.matchAll(/(?<!function )create(RateLimiter|QuotaCounter)(?:<\w+>)?\(/g)) {
         // The call through its options object, which closes with `})`.
         const site = text.slice(call.index, text.indexOf('})', call.index) + 2);
@@ -171,7 +172,7 @@ describe('US-52 AC4f: one policy, and a named list of unbounded maps', () => {
   it('every other module-level Map is bounded or on a named list', () => {
     const unbounded: string[] = [];
     for (const file of prod) {
-      const text = readFileSync(file, 'utf8');
+      const text = readCode(file);
       for (const [, name] of text.matchAll(/^(?:export )?const (\w+)(?::[^=]+)? = new Map\b/gm)) {
         if (!text.includes(`${name}.size`) && !text.includes(`boundedMap(${name}`)) unbounded.push(name);
       }
