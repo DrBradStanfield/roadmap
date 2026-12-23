@@ -4,6 +4,9 @@
  * same rules through standalone/connect.ts.
  */
 import { describe, expect, it } from 'vitest';
+import { stampProfile } from './state-edits';
+import { migrateFile } from './migrate';
+import { mergeFiles } from './merge';
 import { copyCloudDown, liftDeviceCopy } from './record-transfer';
 import { MemoryAdapter, MemoryCloud } from './memory-adapter';
 import { ROADMAP_FILE_NAME, StorageError } from './adapter';
@@ -102,4 +105,19 @@ describe('copyCloudDown (US-09 AC2)', () => {
     }
     await expect(copyCloudDown(host(new Unreachable(), device).host)).rejects.toThrow('unreachable');
   });
+});
+
+it.each([true, false])('US-82 AC14 carries inbox=%s through connect and an unrelated older-client save', async inbox => {
+  const cloud = new MemoryAdapter(), device = new MemoryAdapter();
+  const ctx = { deviceId: 'old', now: new Date(NOW).toISOString() };
+  const local = stampProfile(record([]), { inbox, heightCm: 175 }, ctx.now);
+  put(device, local);
+  put(cloud, record(['existing']));
+  await liftDeviceCopy(host(cloud, device).host);
+  const connected = get(cloud);
+  expect(connected.profile).toMatchObject({ inbox, heightCm: 175 });
+  expect(connected.profile.fieldStamps?.inbox).toEqual(local.profile.fieldStamps?.inbox);
+  const old = stampProfile(migrateFile(JSON.parse(JSON.stringify(connected)), ctx), { sex: 'female' }, ctx.now);
+  expect(old.profile.inbox).toBe(inbox);
+  expect(mergeFiles(record([]), old, ctx).profile).toMatchObject({ inbox, sex: 'female' });
 });

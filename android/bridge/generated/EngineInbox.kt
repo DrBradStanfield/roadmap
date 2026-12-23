@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 1e585fc0c6ee1d1c
+// contractHash: e58271cce8c09fab
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -35,7 +35,6 @@ data class InboxConsent(
 @Serializable
 data class InboxLine(
     val text: String,
-    val detail: String? = null,
     val label: String? = null,
     val command: String? = null
 )
@@ -49,13 +48,15 @@ data class InboxReview(
 @Serializable
 data class InboxSettings(
     val label: String,
-    val checked: Boolean?
+    val checked: Boolean
 )
 
 @Serializable
 data class InboxView(
     val settings: InboxSettings,
     val message: String?,
+    val ask: Boolean,
+    val picker: String?,
     val consent: InboxConsent?,
     val line: InboxLine?
 )

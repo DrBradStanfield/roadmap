@@ -80,6 +80,7 @@ export interface RoadmapProfile extends FieldStamped {
   lpaUnit?: LpaUnit;
   /** Set only to true after email submission so Shopify never asks again. */
   reportEmailCaptured?: boolean;
+  inbox?: boolean;
   /** Absent: never answered. null: explicitly cleared (stamped clear). */
   alcohol?: AlcoholAnswer | null;
 }

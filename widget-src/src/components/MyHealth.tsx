@@ -80,6 +80,7 @@ export interface MyHealthProps {
   syncAlert?: ReactNode;
   inboxUnits?: import('@roadmap/health-core/units').UnitSystem;
   settingsOpen: boolean;
+  chatOpen: boolean;
   onSettingsClose: () => void;
   /** A phone's Account tab panel (US-62 AC34): Settings are drawn there, kept mounted, with the
    *  storage state on their title line, and My health's title line holds no controls. Null until
@@ -165,7 +166,7 @@ function ProviderMedicineCard() {
   );
 }
 
-export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storageBar, personButton, saveAlert, syncAlert, settingsOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
+export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storageBar, personButton, saveAlert, syncAlert, settingsOpen, chatOpen, onSettingsClose, settingsHost, reminders, storageCard, onDelete, recordHeld, isDeleting, storageAtFoot,
   sectionsRef, healthDocuments, onDocumentDeleted, setShowUploadModal, onPlanReadyDismiss, titleRef, readyTitleRef }: MyHealthProps) {
   // The form's row opener changes every render; the rows take a stable one, so memo'd rows stay put.
   const openRef = useRef(form.rows.open);
@@ -315,7 +316,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         {inTab && <>{saveAlert}{syncAlert}</>}
       </div>
       {inTab && education}
-      {!settingsOpen && !form.pageOpen && !pageReader && sheet.kind === 'closed' && <InboxSlot place="plan" units={inboxUnits}/>}
+      {!settingsOpen && !chatOpen && !form.pageOpen && !pageReader && sheet.kind === 'closed' && <InboxSlot place="plan" units={inboxUnits}/>}
       {inTab
         ? settingsHost && createPortal(<SettingsSheet action={storageBar}>{settingsParts}</SettingsSheet>, settingsHost)
         : settingsOpen && <SettingsSheet onClose={onSettingsClose}>{settingsParts}</SettingsSheet>}

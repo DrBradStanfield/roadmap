@@ -43,7 +43,7 @@ struct LabUploadSheet: View {
                             Menu {
                                 Button("Stop sharing", systemImage: "hand.raised", role: .destructive) {
                                     AIConsent.labUpload.withdraw()
-                                    if let inbox { Task { await inbox.stopSharing() } }
+                                    inbox?.stopSharing()
                                     send(.restart)
                                 }
                             } label: { Image(systemName: "ellipsis.circle") }
@@ -186,7 +186,12 @@ struct LabUploadSheet: View {
                 }
             }
             if let health, !records { recordsCard(health) }
-            if let inbox { InboxOffer(inbox: inbox) }
+            if let words = inbox?.view?.picker {
+                Section {
+                } footer: {
+                    Text(verbatim: words).accessibilityIdentifier("labSource.inbox")
+                }
+            }
         }
     }
 

@@ -43,8 +43,7 @@
 @media (prefers-reduced-motion: reduce) {
   .inbox-switch.inbox-switch input, .inbox-switch.inbox-switch input::before { transition: none; }
 }
-.hr-sync.inbox-consent { display: block; margin-top: 12px; }
-.upload-modal .hr-sync.inbox-consent { margin: 16px 0 0; padding: 16px; }
+.health-tool .mh-sheet.inbox-consent { box-sizing: border-box; width: min(440px, 94vw); padding: 18px; max-height: 90dvh; overflow: auto; }
 .inbox-consent.inbox-consent h3 {
   margin: 0 0 8px;
   font-size: 16px;
@@ -53,11 +52,10 @@
   color: var(--color-text);
 }
 .inbox-consent.inbox-consent p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
-.inbox-consent-actions { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
-.inbox-consent-actions .hr-sync-link { margin: 0; min-height: 44px; }
+.inbox-consent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 14px; }
+.inbox-consent-actions button { margin: 0; min-height: 44px; min-width: 44px; }
 .inbox-notice.inbox-notice { flex-wrap: nowrap; align-items: center; gap: 12px; }
 .inbox-notice-text { min-width: 0; overflow-wrap: anywhere; }
-.inbox-notice-files { display: block; margin-top: 2px; font-size: 13px; color: #5a6b73; }
 .inbox-notice .hr-sync-btn { flex: none; }
 .inbox-notice .hr-sync-link { margin: 0; text-align: left; }
 @media (max-width: 768px) { .inbox-notice .hr-sync-btn { min-height: 44px; } }

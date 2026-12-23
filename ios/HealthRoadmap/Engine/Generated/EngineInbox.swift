@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 1e585fc0c6ee1d1c
+// contractHash: e58271cce8c09fab
 
 import Foundation
 import JavaScriptCore
@@ -20,7 +20,6 @@ struct InboxConsent: Codable, Equatable, Hashable, Sendable {
 
 struct InboxLine: Codable, Equatable, Hashable, Sendable {
     let text: String
-    let detail: String?
     let label: String?
     let command: String?
 }
@@ -32,12 +31,14 @@ struct InboxReview: Codable, Equatable, Hashable, Sendable {
 
 struct InboxSettings: Codable, Equatable, Hashable, Sendable {
     let label: String
-    let checked: Bool?
+    let checked: Bool
 }
 
 struct InboxView: Codable, Equatable, Hashable, Sendable {
     let settings: InboxSettings
     let message: String?
+    let ask: Bool
+    let picker: String?
     let consent: InboxConsent?
     let line: InboxLine?
 }
