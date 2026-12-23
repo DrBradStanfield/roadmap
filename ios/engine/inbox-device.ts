@@ -6,6 +6,7 @@ import * as z from '../../packages/health-core/src/zod';
 export type InboxPort = (request: string, bytes?: ArrayBuffer, done?: (answer: string) => void) => unknown;
 type Request = { kind: 'account' | 'load' | 'remove' | 'hash' | 'forget' } | { kind: 'save'; text: string }
   | { kind: 'original'; id: string; name: string; mimeType: string } | { kind: 'view'; answer: object }
+  | { kind: 'usage'; name: 'inbox_enabled' | 'inbox_read' | 'inbox_saved' }
   | { kind: 'read'; id: string; name: string; timeoutMs: number; flags: RequestFlags } | { kind: 'cancelRead'; id: string };
 
 let port: InboxPort | null = null;

@@ -42,6 +42,7 @@ final class Inbox {
     /// The review to show, until it ends.
     private(set) var review: Review?
 
+    @ObservationIgnored var analytics: Analytics?
     @ObservationIgnored private var shownAt = 0
     @ObservationIgnored private var forgottenAt = 0
     /// How the last review ended, until the engine has taken it.
@@ -57,7 +58,8 @@ final class Inbox {
         engine.startInbox(.init(file: InboxFile(folder: folder), files: SyncFiles(folder: folder), sender: sender,
                                 unitSystem: { [weak store] in store?.myData?.unitSystem ?? "si" },
                                 show: { [weak self] in self?.show($0, at: $1) },
-                                forget: { [weak self] in self?.forget(at: $0) }))
+                                forget: { [weak self] in self?.forget(at: $0) },
+                                used: { [weak self] in self?.analytics?.event($0) }))
     }
 
     func run(_ command: Command) async {

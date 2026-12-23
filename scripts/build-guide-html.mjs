@@ -147,6 +147,7 @@ const style = `<style>
 .rmguide .rmg-copy.rmg-copy{position:absolute;top:11px;right:11px;background:#2c3e4d;color:#d5e2ec;border:0;border-radius:6px;
  padding:6px 13px;font:650 13px/1 -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer;width:auto;min-height:0}
 .rmguide code{font:500 .92em/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#eff3f6;padding:2px 6px;border-radius:4px}
+.rmguide pre code{display:block;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .rmguide .rmg-md{margin:34px 0 0;font-size:13.5px;line-height:1.5;color:#5c6b7a}
 </style>`;
 
