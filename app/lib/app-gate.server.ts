@@ -1,8 +1,9 @@
 // Check the key before reading the body so a script with no key cannot make us buffer its upload.
 // Fail closed if config or the key store is unavailable.
+import { INBOX_LIMIT, INBOX_LIMIT_TEXT } from '../../packages/health-core/src/upload-failure';
 import { readCappedBytes } from './capped-body.server';
 import { clientKey, type IpKey, type PlainKey } from './ip-key.server';
-import { createQuotaCounter, dailyFileCap, DAY_MS, envCap, machineFiles } from './rate-limiter';
+import { createQuotaCounter, dailyFileCap, DAY_MS, envCap, INBOX_DAILY_LIMIT, machineFiles } from './rate-limiter';
 import { supabaseAdmin } from './supabase-client.server';
 import {
   assertionSignatureValid, attestConfig, AttestError, devBypassAllowed, parseAssertion,
@@ -56,6 +57,7 @@ export function appRoutesOff(env: NodeJS.ProcessEnv = process.env): boolean {
 }
 
 export const appLimits = {
+  inbox: createQuotaCounter<PlainKey>(INBOX_DAILY_LIMIT, DAY_MS, 30 * 60_000, { name: 'Inbox files per key' }),
   ip: { chat: createQuotaCounter<IpKey>(200, DAY_MS, 30 * 60_000, { name: 'app chat per IP' }), lab: createQuotaCounter<IpKey>(200, DAY_MS, 30 * 60_000, { name: 'app lab per IP' }) },
   machine: {
     chat: createQuotaCounter<PlainKey>(envCap('APP_CHAT_DAILY_CAP', process.env.APP_CHAT_DAILY_CAP, 500), DAY_MS, 30 * 60_000, { name: 'app chat per machine' }),
@@ -81,6 +83,11 @@ const refuse = (status: number, reason: string, error: string) =>
 
 const unauthorized = (reason: string) => refuse(401, reason, 'This request was not signed by the app.');
 const unavailable = () => refuse(503, 'unavailable', 'This is not available right now. Please try again later.');
+function inboxLimit(kind: AppUseKind) {
+  logRefusal(kind, INBOX_LIMIT);
+  return Response.json({ success: false, code: INBOX_LIMIT, error: INBOX_LIMIT_TEXT },
+    { status: 429, headers: { 'Cache-Control': 'no-store' } });
+}
 const overLimit = () => refuse(429, 'limit', 'Daily limit reached. Please try again tomorrow.');
 
 // Log only a fixed refusal reason with the kind. No key id, IP or content.
@@ -89,6 +96,7 @@ function logRefusal(kind: AppUseKind, reason: string): void {
 }
 
 export interface GateOptions {
+  isInbox?: (body: Buffer) => boolean;
   kind: AppUseKind; bodyCap: number; store?: KeyStore; env?: NodeJS.ProcessEnv;
   // `full` must reserve nothing for a claimed key. Call `take` after verification, before spending the counter.
   // Capacity refusals spend nothing. The caller releases on success. The gate releases on later refusal.
@@ -112,9 +120,14 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
     if (!body || body === 'too_large') return refuse(413, 'too_large', 'Request too large');
     const release = opts.admit?.take(`dev:${dev}`);
     if (release === null) { logRefusal(kind, 'capacity'); return unavailable(); }
-    if (appLimits.dev[kind].take(dev, 1) && reserveShared(kind, ip)) return release ? { body, release } : { body };
+    const inbox = opts.isInbox?.(body);
+    const quota = appLimits.dev[kind];
+    const allowed = inbox
+      ? quota.remaining(dev) >= 2 && reserveShared(kind, ip, `dev:${dev}`) && quota.take(dev, 1)
+      : quota.take(dev, 1) && reserveShared(kind, ip);
+    if (allowed) return release ? { body, release } : { body };
     release?.();
-    return overLimit();
+    return inbox ? inboxLimit(kind) : overLimit();
   }
 
   const config = attestConfig(env);
@@ -171,14 +184,20 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
     const keyRefund = appLimits.keyFailures.reserve(keyId, 1);
     if (!keyRefund) { logRefusal(kind, 'key_failure_limit'); return overLimit(); }
     // A shared refusal must advance the counter without spending the key's daily allowance.
-    const shared = reserveShared(kind, ip);
-    const outcome: UseOutcome | null = await store.use(keyId, assertion.counter, kind, shared ? PER_KEY_DAILY[kind] : 0).catch(() => null);
+    const inbox = opts.isInbox?.(body);
+    const shared = reserveShared(kind, ip, inbox ? keyId : undefined);
+    const cap = PER_KEY_DAILY[kind] - (inbox ? 1 : 0);
+    const outcome: UseOutcome | null = await store.use(keyId, assertion.counter, kind, shared ? cap : 0).catch(() => null);
     if (outcome !== 'ok') shared?.();
     if (outcome === 'unknown') return keyFailed('unknown_key');
     if (outcome === 'stale') return keyFailed('stale_counter');
     keyRefund();
     if (!outcome) { logRefusal(kind, 'store_unavailable'); return unavailable(); }
-    if (outcome === 'limit') { if (shared) logRefusal(kind, 'key_limit'); return overLimit(); }
+    if (outcome === 'limit') {
+      if (inbox) return inboxLimit(kind);
+      if (shared) logRefusal(kind, 'key_limit');
+      return overLimit();
+    }
     accepted = true;
     return release ? { body, release } : { body };
   } finally {
@@ -187,17 +206,20 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
   }
 }
 
-function reserveShared(kind: AppUseKind, ip: IpKey): (() => void) | null {
+function reserveShared(kind: AppUseKind, ip: IpKey, inboxKey?: string): (() => void) | null {
+  if (inboxKey && (appLimits.ip[kind].remaining(ip) < 2 || appLimits.machine[kind].remaining('machine') < 2 ||
+    machineFiles.remaining('machine') < 2)) return null;
   const ipBack = appLimits.ip[kind].reserve(ip, 1);
   if (!ipBack) { logRefusal(kind, 'ip_limit'); return null; }
   const machineBack = appLimits.machine[kind].reserve('machine', 1);
   if (!machineBack) { ipBack(); logRefusal(kind, 'machine_limit'); return null; }
   const fileBack = kind === 'lab' ? machineFiles.reserve('machine', 1) : () => {};
-  if (fileBack) return () => { ipBack(); machineBack(); fileBack(); };
-  ipBack();
-  machineBack();
-  logRefusal(kind, 'file_limit');
-  return null;
+  if (!fileBack) { ipBack(); machineBack(); logRefusal(kind, 'file_limit'); return null; }
+  const refund = () => { ipBack(); machineBack(); fileBack(); };
+  if (!inboxKey) return refund;
+  const inboxBack = appLimits.inbox.reserve(inboxKey, 1);
+  if (!inboxBack) { refund(); return null; }
+  return () => { refund(); inboxBack(); };
 }
 
 // Use the raw bytes the app hashed. Never round-trip through UTF-8.

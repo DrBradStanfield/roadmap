@@ -61,7 +61,7 @@ const choices = strict({
   columnDays: z.optional(z.record(z.string(), z.string())), typed: z.optional(z.record(z.string(), strict({ text: z.string(), unit: cellUnit }))),
   editUnits: z.optional(z.record(z.string(), cellUnitWord)),
 });
-const failReason = z.enum(['unreadable', 'bytesUnreadable', 'zipUnreadable', 'zipEmpty', 'timeout', 'busy', 'dailyLimit', 'declined', 'tooLong', 'server', 'network', 'keyRefused', 'noCredit', 'keyRateLimit', 'noKey', 'appRefused', 'tooLarge', 'cannotAttest', 'attestFailed']);
+const failReason = z.enum(['unreadable', 'bytesUnreadable', 'zipUnreadable', 'zipEmpty', 'timeout', 'busy', 'inboxLimit', 'dailyLimit', 'declined', 'tooLong', 'server', 'network', 'keyRefused', 'noCredit', 'keyRateLimit', 'noKey', 'appRefused', 'tooLarge', 'cannotAttest', 'attestFailed']);
 // App Attest step or code only. Never include other error text.
 export const ATTEST_PART = z.string().check(z.regex(/^[A-Za-z0-9_-]{1,24}$/));
 export const NETWORK_FAILURE = z.enum(NETWORK_FAILURES);

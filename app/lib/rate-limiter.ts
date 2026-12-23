@@ -109,6 +109,8 @@ export function createQuotaCounter<K extends string = never>(limit: number, wind
   };
 }
 
+// Two full Inbox checks leave ten of the iPhone key's thirty reads for hand uploads.
+export const INBOX_DAILY_LIMIT = 20;
 const DEFAULT_DAILY_FILE_CAP = 2000;
 
 // The cap is per machine and per app. It resets on deploy.

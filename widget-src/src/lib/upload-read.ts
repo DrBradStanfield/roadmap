@@ -32,7 +32,10 @@ export const NO_FILES_TEXT = 'No readable files found. Please check your files a
 export const fileNameOf = (f: UploadFile) => (f.zip !== undefined ? zipMemberName(f.zip, f.name) : f.name);
 
 // The notice's reason is also its upload_outcome count.
-const UNREAD: Partial<Record<FailReason, { reason: FileNoticeReason; text?: string }>> = {
+const UNREAD: Record<FailReason, { reason: FileNoticeReason; text?: string } | undefined> = {
+  unreadable: undefined, bytesUnreadable: undefined, zipUnreadable: undefined, zipEmpty: undefined, timeout: undefined, noKey: undefined,
+  appRefused: undefined, tooLarge: undefined, cannotAttest: undefined, attestFailed: undefined,
+  inboxLimit: { reason: 'limitError', text: FAIL_TEXT.inboxLimit },
   busy: { reason: 'serverError', text: BUSY_NOTICE_TEXT },
   dailyLimit: { reason: 'limitError' },
   declined: { reason: 'refused' },

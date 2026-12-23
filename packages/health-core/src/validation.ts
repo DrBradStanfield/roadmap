@@ -226,6 +226,7 @@ export const labImportPageSchema = z.object({
 }).check(z.refine(page => page.type !== 'text' || page.content.length <= IMPORT_LIMITS.websiteTextPageChars, { message: 'Text page too long', path: ['content'] }));
 
 export const labImportRequestSchema = z.object({
+  inbox: z.optional(z.literal(true)),
   pages: z.array(labImportPageSchema).check(z.minLength(1), z.maxLength(100)),
   unitSystem: z.optional(z.enum(['si', 'conventional'])),
   // Widget supports filing each value on its own recordedAt date.

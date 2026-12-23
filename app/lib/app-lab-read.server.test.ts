@@ -86,7 +86,7 @@ let counter: number;
 let slots: ReturnType<typeof createReadSlots>;
 
 function reset() {
-  for (const c of [appLimits.failures, appLimits.keyFailures, appLimits.register, appLimits.registered, appLimits.challenges, appLimits.ip.chat, appLimits.ip.lab, appLimits.machine.chat, appLimits.machine.lab, appLimits.dev.chat, appLimits.dev.lab, machineFiles]) c.reset();
+  for (const c of [appLimits.inbox, appLimits.failures, appLimits.keyFailures, appLimits.register, appLimits.registered, appLimits.challenges, appLimits.ip.chat, appLimits.ip.lab, appLimits.machine.chat, appLimits.machine.lab, appLimits.dev.chat, appLimits.dev.lab, machineFiles]) c.reset();
   log = [];
   store = memoryStore(log);
   counter = 0;
@@ -453,5 +453,73 @@ describe('US-52 AC7e: an unexpected throw reaches Sentry', () => {
     expect(got.at(-1)).toEqual({ status: 500, body: { success: false, error: 'Failed to process request' } });
     expect(Sentry.captureException).toHaveBeenCalledWith(boom);
     expect(vi.mocked(Sentry.captureException).mock.calls.find((c) => c[0] === boom)).toHaveLength(1);
+  });
+});
+
+describe('US-82 AC9 signed Inbox reads', () => {
+  it.each(['key', 'IP', 'app machine', 'shared files'])('keeps the last %s read for hand upload', async limit => {
+    await registered();
+    const row = store.rows.get(device.keyId)!;
+    const ip = ipBucket('203.0.113.9');
+    if (limit === 'key') row.uses.lab = 29;
+    if (limit === 'IP') appLimits.ip.lab.take(ip, 199);
+    if (limit === 'app machine') appLimits.machine.lab.take('machine', appLimits.machine.lab.remaining('machine') - 1);
+    if (limit === 'shared files') machineFiles.take('machine', machineFiles.remaining('machine') - 1);
+    const before = () => [
+      row.uses.lab, appLimits.inbox.remaining(device.keyId), appLimits.ip.lab.remaining(ip),
+      appLimits.machine.lab.remaining('machine'), machineFiles.remaining('machine'),
+    ];
+    const left = before();
+    vi.mocked(console.log).mockClear();
+    const res = await appLabRead(signed(NEW, { ...body, inbox: true }), store);
+    expect(vi.mocked(console.log).mock.calls).toEqual([[JSON.stringify({ evt: 'app_gate_refused', kind: 'lab', reason: 'inbox_limit' })]]);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ code: 'inbox_limit' });
+    expect(row.count).toBe(1);
+    expect(before()).toEqual(left);
+    expect(mocks.extract).not.toHaveBeenCalled();
+    expect(await lines(await appLabRead(signed(NEW, body), store))).toContainEqual(expect.objectContaining({ status: 200 }));
+  });
+
+  it.each(['stale', 'store'])('refunds the Inbox reservation on %s failure', async failure => {
+    await registered();
+    const left = () => appLimits.inbox.remaining(device.keyId);
+    const before = left();
+    if (failure === 'store') vi.spyOn(store, 'use').mockRejectedValueOnce(new Error());
+    else store.rows.get(device.keyId)!.count = 1;
+    const res = await appLabRead(signed(NEW, { ...body, inbox: true }), store);
+    expect(res.status).toBe(failure === 'store' ? 503 : 401);
+    expect(left()).toBe(before);
+  });
+
+  it('charges a malformed marked request as an ordinary read', async () => {
+    await registered();
+    const left = appLimits.inbox.remaining(device.keyId);
+    const files = machineFiles.remaining('machine');
+    expect((await appLabRead(signed(NEW, { inbox: true, pages: [] }), store)).status).toBe(400);
+    expect(store.rows.get(device.keyId)!.uses.lab).toBe(1);
+    expect(machineFiles.remaining('machine')).toBe(files - 1);
+    expect(appLimits.inbox.remaining(device.keyId)).toBe(left);
+    expect(mocks.extract).not.toHaveBeenCalled();
+  });
+
+  it('admits one concurrent read at the last Inbox place', async () => {
+    await registered();
+    appLimits.inbox.take(device.keyId, appLimits.inbox.remaining(device.keyId) - 1);
+    const read = () => appLabRead(signed(NEW, { ...body, inbox: true }), store);
+    const replies = await Promise.all([read(), read()]);
+    expect(replies.map(r => r.status).sort()).toEqual([200, 429]);
+    expect(await replies.find(r => !r.ok)!.json()).toMatchObject({ code: 'inbox_limit' });
+    await lines(replies.find(r => r.ok)!);
+    expect(store.rows.get(device.keyId)!.uses.lab).toBe(1);
+    expect(mocks.extract).toHaveBeenCalledOnce();
+  });
+
+  it('limits the verified key to twenty automatic reads', async () => {
+    await registered();
+    const read = () => appLabRead(signed(NEW, { ...body, inbox: true }), store);
+    for (let i = 0; i < 20; i++) expect((await lines(await read())).length).toBe(2);
+    expect(await (await read()).json()).toMatchObject({ code: 'inbox_limit' });
+    expect(store.rows.get(device.keyId)!.uses.lab).toBe(20);
   });
 });

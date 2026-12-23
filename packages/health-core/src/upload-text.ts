@@ -4,7 +4,7 @@ import { METRIC_LABELS } from './mappings';
 import { SHORT_MONTHS } from './record-time';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import type { MeasurementRefusal } from './record-edits-bulk';
-import type { FailDetail } from './upload-failure';
+import { INBOX_LIMIT_TEXT, type FailDetail } from './upload-failure';
 import type { FailReason, RunRefusal } from './upload-flow';
 import type { UploadPlatform, UploadReader } from './upload-rules';
 import { PRESSURE_ORDER, type DocumentType } from './validation';
@@ -162,6 +162,7 @@ export const FAIL_TEXT: Record<FailReason, string> = {
   zipEmpty: EMPTY_ZIP_TEXT,
   timeout: FILE_NOTICE_TEXT.openFailed,
   busy: BUSY_NOTICE_TEXT,
+  inboxLimit: INBOX_LIMIT_TEXT,
   dailyLimit: FILE_NOTICE_TEXT.limitError,
   declined: FILE_NOTICE_TEXT.refused,
   tooLong: FILE_NOTICE_TEXT.tooLong,

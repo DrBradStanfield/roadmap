@@ -6,7 +6,7 @@ import type { ApiMeasurement, ApiMedication, ApiScreening } from '@roadmap/healt
 import type { MeasurementRefusal } from '@roadmap/health-core/record-edits-bulk';
 import type { AdditionalLabValue, RefusedLabValue, UnreadLabValue } from '@roadmap/health-core/lab-extraction';
 export type { AdditionalLabValue };
-import type { ExtractionStopCode } from '@roadmap/health-core/models';
+import type { WebUploadFailure } from '@roadmap/health-core/upload-failure';
 
 export interface ApiReminderPreference {
   reminderCategory: string;
@@ -115,7 +115,7 @@ export type QuotaCheck =
 
 // Only the Pages key gives key_refused, no_credit or key_rate_limit (per minute).
 // busy means server load. no_files means no picked file gave pages.
-export type UploadErrorCode = 'rate_limit' | 'key_rate_limit' | 'busy' | 'no_files' | 'server_error' | 'network' | 'key_refused' | 'no_credit' | ExtractionStopCode;
+export type UploadErrorCode = WebUploadFailure | 'no_files';
 
 export interface BulkSaveResult {
   saved: ApiMeasurement[];

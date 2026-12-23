@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as z from '../../../packages/health-core/src/zod-classic';
+import { emptyHeld, readOutcome } from './upload-read';
 import { checkLabImportQuota, labImport } from './upload-api';
 import { labImportPageSchema, labImportRequestSchema } from '../../../packages/health-core/src/validation';
 
@@ -126,9 +127,17 @@ describe('US-12 AC10: the quota preflight says why it refused', () => {
 // US-12 AC9 (H65): a 429 says which with a code. Busy is not the daily limit;
 // a missing or unknown code reads as the daily limit, as an older server meant.
 describe('US-12 AC9 H65: a 429 is read by its code', () => {
+  it('US-82 AC9 names the Inbox limit on the file notice', () => {
+    const { notices } = readOutcome({
+      phase: 'open', platform: 'web', run: 1, started: 'T', firstRead: null,
+      files: [{ id: 'a', name: 'a.pdf', bytes: 1, hash: 'h', pages: null, status: { s: 'failed', reason: 'inboxLimit', attempt: 1 } }],
+    }, emptyHeld(1));
+    expect(notices).toMatchObject([{ reason: 'limitError', text: 'Daily Inbox limit reached. Please try again tomorrow.' }]);
+  });
   const DAILY = { error: 'Daily upload limit reached. You can upload more tomorrow.', errorCode: 'rate_limit' };
   const BUSY = { error: 'Server busy. Please try again later.', errorCode: 'busy' };
   const cases: Array<[string, () => Response, typeof DAILY]> = [
+    ['US-82 AC9 Inbox limit', () => jsonResponse({ code: 'inbox_limit' }, 429), { errorCode: 'inbox_limit', error: 'Daily Inbox limit reached. Please try again tomorrow.' }],
     ['code busy', () => jsonResponse({ success: false, error: 'Server busy. Please try again later.', code: 'busy' }, 429), BUSY],
     ['code daily_limit', () => jsonResponse({ success: false, error: 'Daily upload limit reached. You can upload more tomorrow.', code: 'daily_limit' }, 429), DAILY],
     ['no code', () => jsonResponse({ success: false, error: 'Daily upload limit reached. You can upload more tomorrow.' }, 429), DAILY],

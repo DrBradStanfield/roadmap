@@ -1,8 +1,13 @@
 import { EXTRACTION_STOP_CODES } from './models';
 import * as z from './zod';
 
+export const INBOX_LIMIT = 'inbox_limit' as const;
+export const INBOX_LIMIT_TEXT = 'Daily Inbox limit reached. Please try again tomorrow.';
+const SERVER_FAILURES = ['rate_limit', INBOX_LIMIT, 'busy', 'server_error', 'network', ...EXTRACTION_STOP_CODES] as const;
+export type ServerUploadFailure = (typeof SERVER_FAILURES)[number];
+
 // Key failures come only from the Pages build's own Anthropic key, never a server answer.
-const WEB_FAILURES = ['rate_limit', 'busy', 'server_error', 'network', ...EXTRACTION_STOP_CODES, 'key_refused', 'no_credit', 'key_rate_limit'] as const;
+const WEB_FAILURES = [...SERVER_FAILURES, 'key_refused', 'no_credit', 'key_rate_limit'] as const;
 export type WebUploadFailure = (typeof WEB_FAILURES)[number];
 export const UPLOAD_FAILURES = [...WEB_FAILURES,
   // iPhone only. App Attest can be unavailable or its proof can fail.
@@ -10,15 +15,18 @@ export const UPLOAD_FAILURES = [...WEB_FAILURES,
 export type UploadFailure = (typeof UPLOAD_FAILURES)[number];
 export const isUploadFailure = (code: string | undefined): code is WebUploadFailure => (WEB_FAILURES as readonly string[]).includes(code ?? '');
 
-const tooManyAnswer = z.object({ code: z.enum(['daily_limit', 'busy']) });
+export const tooManyAnswer = z.object({ code: z.enum(['daily_limit', INBOX_LIMIT, 'busy']) });
 const stopAnswer = z.object({ errorCode: z.enum(EXTRACTION_STOP_CODES) });
 
 /** Only for failed reads. A thrown fetch gives a null status.
  *  Pass parsed JSON, null for a missing or non-JSON body, undefined if JSON failed to parse. */
-export function uploadFailure(status: number | null, body: unknown): WebUploadFailure {
+export function uploadFailure(status: number | null, body: unknown): ServerUploadFailure {
   if (status === null) return 'network';
   // A 429 without a recognized code means the daily limit.
-  if (status === 429) return tooManyAnswer.safeParse(body).data?.code === 'busy' ? 'busy' : 'rate_limit';
+  if (status === 429) {
+    const code = tooManyAnswer.safeParse(body).data?.code;
+    return !code || code === 'daily_limit' ? 'rate_limit' : code;
+  }
   if ((status === 422 || (status >= 200 && status < 300)) && body === undefined) return 'network';
   if (status === 422) return stopAnswer.safeParse(body).data?.errorCode ?? 'server_error';
   return 'server_error';
@@ -54,6 +62,7 @@ export function appGateFailure(status: number | null, text: string | null, conte
   const failure = status === 400 && said.reason === 'body_read_failed' ? 'network'
     : status !== null && status >= 400 && status < 500 && ![413, 422, 429].includes(status) ? 'app_refused'
       : status === 413 ? 'too_large' : uploadFailure(status, body);
+  if (failure === INBOX_LIMIT) return { failure };
   const message = status !== null && status >= 400 && status !== 422 ? boundedWords(said.error) : null;
   return message ? { failure, detail: { message } } : { failure };
 }
