@@ -217,7 +217,7 @@ it.each(['save','missing','erase','disconnect','account','expired','logout','clo
   count = 1;
   render(<Page controller={ctl}/>);
   fireEvent.click(await screen.findByText('Agree'));
-  const results = await screen.findByText('1 new result from your Inbox');
+  const results = await screen.findByText('1 new file from your Inbox');
   expect(results.closest('[aria-live=polite][data-clarity-mask]')).toBeTruthy();
   if (why === 'missing') requests.mockResolvedValueOnce(Response.json({error_summary:'path/not_found/...'},{status:409}));
   fireEvent.click(screen.getByRole('button',{name:'Review'}));
@@ -253,7 +253,7 @@ it.each(['save','missing','erase','disconnect','account','expired','logout','clo
   }
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   if (why === 'expired' || why === 'account') expect(await inboxDevice.load()).toMatchObject({entries:[{status:'waiting'}]});
-  else if (why === 'close') expect(await screen.findByText('1 new result from your Inbox')).toBeTruthy();
+  else if (why === 'close') expect(await screen.findByText('1 new file from your Inbox')).toBeTruthy();
   else if (why === 'save' || why === 'missing' || why === 'decline') await waitFor(async () =>
     expect(await inboxDevice.load()).toMatchObject({ entries:[{status:'done'}] }));
   else await waitFor(async () => expect(await inboxDevice.load()).toBeUndefined());
