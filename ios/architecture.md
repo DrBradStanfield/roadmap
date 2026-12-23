@@ -1310,6 +1310,7 @@ Access is asked in onboarding's one Apple Health request, with D6's types (Brad 
 do it in one step"; it replaced asking later from a card on My data). Heart rate, resting heart rate
 and sleep sit in Vitals under blood pressure; VO2 max and steps under a new Fitness heading. Since US-73 (2026-11-05) sleep sits under Sleep and VO2 max, resting heart rate and steps under Fitness; heart rate is gone (Brad dropped its card, round 4), so it is no longer read or kept, and a launch deletes its kept history once (`LiveHistory.forgetDropped`).
 VO2 max shows FRIEND fitness bands for the person's age and sex (the bands note under D2).
+On My health, Swift places the rounded reading on a stack of bands in the trend’s place. Without a matching band the trend stays (US-56 AC8a).
 
 **US-56, built 2026-10-25 (phases 1 and 2), on My data.** `HealthRoadmap/AppleHealthMetrics/`:
 - `LiveHealthStore` is the protocol; `LiveHealthKitStore` the only code reading HealthKit for these
