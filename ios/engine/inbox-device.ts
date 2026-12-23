@@ -11,7 +11,7 @@ let port: InboxPort | null = null;
 export function installInboxPort(installed: InboxPort): void { port = installed; }
 
 // The Inbox's own code, which imports the cloud's: the cloud reaches it through here.
-let ending: { erased(erase: string): void; closed(): void } | null = null;
+let ending: { reviewBefore(erase: string): void; erased(): void; closed(): void } | null = null;
 export function onInboxEnd(handlers: NonNullable<typeof ending>): void { ending = handlers; }
 
 export const parsed = <S extends z.ZodMiniType>(answer: unknown, schema: S): z.infer<S> => {
@@ -67,9 +67,12 @@ export const inboxAccount = (): string | null =>
 /** Ends an open review from before `erase`, then deletes a list kept under an earlier one. Throws when it is still there. */
 export function dropInboxBefore(erase: string): void {
   if (!port) return;
-  ending?.erased(erase);
+  ending?.reviewBefore(erase);
   const list = loadList(); // a damaged one names no erase, so any erase is later
-  if (list !== null && eraseLater(erase, held.safeParse(list).data?.erase ?? '')) removeList();
+  if (list !== null && eraseLater(erase, held.safeParse(list).data?.erase ?? '')) {
+    ending?.erased();
+    removeList();
+  }
 }
 
 /** The connection closed. The list stays for the next open. */

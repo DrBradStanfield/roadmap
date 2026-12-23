@@ -30,6 +30,6 @@ export function inboxRead({ current, timeoutMs, hidden }: { current: () => boole
   limit = setTimeout(() => stop(hidden() ? 'dropped' : 'timeout'), timeoutMs);
   const look = () => { if (wanted()) watch = setTimeout(look, 100); };
   watch = setTimeout(look, 100);
-  work(wanted).then(read => { if (wanted()) settle(read); }, error => settle(Promise.reject(error)));
+  work(wanted).then(read => { if (wanted()) settle(read); }, error => { if (open) settle(Promise.reject(error)); });
   return { answer, drop: () => stop('dropped') };
 }

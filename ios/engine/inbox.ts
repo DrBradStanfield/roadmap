@@ -33,7 +33,8 @@ function readAnswer(text: string, hidden: () => boolean): Read {
 
 const connected = () => open?.provider === 'dropbox';
 const live = () => {
-  const account = connected() ? inboxAccount() : null;
+  let account: string | null = null;
+  try { account = connected() ? inboxAccount() : null; } catch { /* Not known right now, as while a cloud opens. */ }
   return account ? { account, record: open!.session.file } : null;
 };
 const token = async (account: string) => {
@@ -106,9 +107,10 @@ controller.subscribe(() => {
   try { ask({ kind: 'view', answer: answer() }); } catch { /* The next answer carries the same view. */ }
 });
 onInboxEnd({
-  erased(erase) {
+  reviewBefore(erase) {
     if (review && eraseLater(erase, review.erase)) void controller.end('erase');
   },
+  erased: () => void controller.end('erase'),
   closed: controller.forget,
 });
 
@@ -118,13 +120,20 @@ export function inboxStart(port: InboxPort): string {
   return '';
 }
 
+function ending({ state, answer }: { state: string; answer: 'closed' | 'declined' }) {
+  try {
+    const upload = readState(state);
+    if (upload.phase === 'done') return { type: 'saved' as const, outcome: upload.outcome };
+  } catch { /* A state nobody can read still ends the review as the person chose. */ }
+  return answer;
+}
+
 export async function inboxRunJson(request: string): Promise<string> {
   checkArgs('inboxRunJson', arguments);
   const data = parsed(request, INBOX_ASK);
   if (data.kind === 'reviewed') {
-    const state = readState(data.state);
     review = null;
-    await controller.run(state.phase === 'done' ? { type: 'saved', outcome: state.outcome } : data.answer);
+    await controller.run(ending(data));
   } else if (connected()) {
     if (data.kind === 'auto') await controller.auto();
     else if (data.kind === 'off') await controller.end('off');

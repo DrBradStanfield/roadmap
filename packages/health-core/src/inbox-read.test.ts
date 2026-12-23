@@ -35,3 +35,16 @@ it('US-82 AC6 passes on an answer and a thrown error, and leaves no timer', asyn
   await expect(inboxRead(options, async () => { throw Error('test'); }, () => {}).answer).rejects.toThrow('test');
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it('US-82 AC6 swallows an error thrown after the read ended', async () => {
+  const unhandled = vi.fn();
+  process.on('unhandledRejection', unhandled);
+  let fail!: (error: Error) => void;
+  const { answer, drop } = inboxRead({ current: () => true, timeoutMs: 1000, hidden: () => false }, () => new Promise((_, no) => { fail = no; }), () => fail(Error('test')));
+  drop();
+  expect(await answer).toEqual({ failure: 'dropped' });
+  vi.useRealTimers();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  process.off('unhandledRejection', unhandled);
+  expect(unhandled).not.toHaveBeenCalled();
+});

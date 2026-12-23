@@ -19,7 +19,7 @@ export function uploadListPage(s: UploadState, record: RoadmapFile, now: string,
   const offered = review.classification.values.some((v) => isOfferedRef(v.ref) && (v.group === 'sure' || v.group === 'unsure' || v.group === 'waiting'));
   return {
     save: saveLabel(s, plan),
-    close: s.phase === 'done' ? UPLOAD_TEXT.done : inFlight(s) || offered || !planIsEmpty(plan) ? declineLabel(s) : UPLOAD_TEXT.close,
+    close: s.phase === 'done' ? UPLOAD_TEXT.done : inFlight(s) || offered || !planIsEmpty(plan) || ('inbox' in s && s.inbox) ? declineLabel(s) : UPLOAD_TEXT.close,
     letters: plan.documents.map(({ fileId, fields, screening: box }) => ({
       fileId, text: fields.contentMd, preview: letterPreview(fields.contentMd),
       pickerLine: fields.documentDate === null ? UPLOAD_TEXT.setDate : documentDateLine(fields.documentDate),

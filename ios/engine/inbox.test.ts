@@ -166,6 +166,36 @@ describe('US-82 AC12 on the iPhone: the review', () => {
   });
 });
 
+describe('US-82 AC7 on the iPhone: a review that ends badly', () => {
+  it('is closed by a Disconnect after the cloud could not be opened again', async () => {
+    const p = await inboxPhone();
+    await p.waiting();
+    await p.ask('show');
+    p.dropbox.online = false;
+    await p.engine.cloudOpen('dropbox', 'phone', false, false).catch(() => {});
+    expect(await p.engine.cloudClose(true)).toBe('none');
+    expect(p.port.originals.size).toBe(0);
+  });
+
+  it('ends as the person chose when its state cannot be read', async () => {
+    const p = await inboxPhone();
+    await p.waiting();
+    await p.ask('show');
+    await p.ask('reviewed', { state: '{}', answer: 'declined' });
+    expect(p.entries()).toMatchObject([{ status: 'done' }]);
+  });
+
+  it('comes back at the next check when the phone could not store its ending', async () => {
+    const p = await inboxPhone();
+    await p.waiting();
+    const { review } = await p.ask('show');
+    p.port.failing = 'account';
+    await p.ask('reviewed', { state: review!.state, answer: 'declined' }).catch(() => {});
+    p.port.failing = '';
+    expect((await p.ask('open')).view!.line?.text).toBe(word(1));
+  });
+});
+
 describe('US-82 AC10 on the iPhone: an erase', () => {
   it('made here ends the review and deletes the list', async () => {
     const p = await inboxPhone();
@@ -198,6 +228,24 @@ describe('US-82 AC10 on the iPhone: an erase', () => {
     p.port.list = '{"results":';
     await p.engine.cloudErase(null, NOW, () => '');
     expect(p.port.list).toBeNull();
+  });
+
+  it('deletes the list and ends the review when the cloud refuses the write', async () => {
+    const p = await inboxPhone();
+    await p.waiting();
+    await p.ask('show');
+    p.dropbox.uploadsWork = false;
+    expect(JSON.parse(await p.engine.cloudErase(null, NOW, () => ''))).toMatchObject({ erased: true, success: false });
+    expect(p.port.list).toBeNull();
+    expect(p.port.originals.size).toBe(0);
+  });
+
+  it('takes the line about waiting files away', async () => {
+    const p = await inboxPhone();
+    p.dropbox.add(1, 2);
+    expect((await p.ask('enable')).view!.line).not.toBeNull();
+    await p.engine.cloudErase(null, NOW, () => '');
+    await vi.waitFor(() => expect(p.port.views.at(-1)!.view!.line).toBeNull());
   });
 
   it('a list kept since the erase stays, in any session that opens', async () => {

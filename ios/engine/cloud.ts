@@ -120,7 +120,10 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   const superseded = () => id !== latest;
   const previous = open;
   open = null;
-  if (previous) await closeAt(previous, false);
+  if (previous) {
+    closeInbox();
+    await closeAt(previous, false);
+  }
   if (superseded()) throw new Error('superseded');
   const phone = new PhoneFileAdapter();
   const host = hostFor(provider, deviceId, phone, id);
@@ -237,6 +240,7 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
     await keepErasedOnPhone(at, nowIso);
     at.unflushed = 0;
   } else if (erased) {
+    at.session.tryClear(); // the write failed, but the person's erase stands on this phone
     at.unflushed += 1;
     at.host.erase({ type: 'unsent', provider: at.provider, epoch: at.session.file.meta.eraseEpoch ?? 0,
       since: at.host.clock.now(), writes: at.host.store.writesOut });
@@ -357,9 +361,9 @@ export async function cloudClose(copyDown: boolean): Promise<CloudWord<'cloudClo
   checkArgs('cloudClose', arguments);
   latest += 1;
   const at = open;
-  if (!at) return 'none';
   open = null;
-  closeInbox();
+  closeInbox(); // also after an open that failed, whose review is still up
+  if (!at) return 'none';
   return closeAt(at, copyDown);
 }
 
