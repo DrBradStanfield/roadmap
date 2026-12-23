@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC18: the update check against a stubbed GitHub. It fetches only the
-/// manifest, its signature and then the bundle, carries nothing of the user's, and
-/// stages only what verifies.
 @MainActor
 final class EngineUpdaterTests: XCTestCase {
     private var fixture: EngineReleaseFixture!
@@ -124,8 +121,6 @@ final class EngineUpdaterTests: XCTestCase {
         XCTAssertEqual(folder.stagedVersions(), [])
     }
 
-    /// Review R4: the check's last write re-reads the state, so a trial confirmed
-    /// while the bundle downloads is kept.
     func testATrialConfirmedDuringADownloadIsKept() async throws {
         let onTrial = fixture.version(daysAfterBundled: 1).version
         var state = EngineFolder.State()
@@ -143,11 +138,6 @@ final class EngineUpdaterTests: XCTestCase {
         XCTAssertEqual(after.highWater, release.version)
     }
 
-    /// US-25 AC21 (Codex and adversary R1): the check's first pass reads the state,
-    /// stamps lastCheck and writes it back. A trial confirmed while that pass runs must
-    /// not be overwritten. `now()` is called inside the pass, so it pauses there: it
-    /// asks the main actor to confirm and waits. On main, the pass and the confirm are
-    /// serialized and the confirm runs after the pass.
     func testATrialConfirmedDuringTheFirstPassIsKept() async throws {
         let onTrial = fixture.version(daysAfterBundled: 1).version
         var state = EngineFolder.State()
@@ -155,6 +145,8 @@ final class EngineUpdaterTests: XCTestCase {
         try folder.write(state)
         let trial = EngineTrial(version: onTrial, folder: folder, bundled: fixture.bundled.facts.version)
         let time = now
+        // The first pass must not overwrite a trial confirmation when saving lastCheck.
+        // On the main actor the confirmation runs after the pass.
         let paused = EngineUpdater(
             folder: folder, bundled: fixture.bundled.facts, session: StubHTTP.session(configuration: EngineHTTP.configuration()),
             base: base, keys: fixture.keys, appBuild: 5,
@@ -171,9 +163,7 @@ final class EngineUpdaterTests: XCTestCase {
         XCTAssertEqual(after.proven, [onTrial], "the first pass overwrote the confirmed trial")
     }
 
-    /// US-25 AC18: the "trying" mark is cleared once the user's record is drawn. A
-    /// confirm whose state write fails (the folder cannot be written) is tried again at
-    /// the next draw, so the next launch does not mark a good release bad.
+    // Retry so the next launch does not mark a good release bad.
     func testAConfirmWhoseWriteFailsIsTriedAgainAtTheNextDraw() throws {
         let onTrial = fixture.version(daysAfterBundled: 1).version
         var state = EngineFolder.State()

@@ -1,10 +1,3 @@
-/**
- * US-41 — the knowledge base searched from the shell, with no model.
- *
- * The ranker is pinned on a tiny synthetic corpus, so a scoring change shows up
- * as a named failure, and on the real index, so the CLI still reads all of it.
- * The recall floor over the router fixtures lives in search-knowledge-eval.test.ts.
- */
 import { describe, it, expect, vi } from 'vitest';
 import fs, { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -17,7 +10,6 @@ import { DEFAULT_EXCERPT_CHARS, POSTURE, run } from './search-knowledge';
 import { bestSection, buildIndex, MAX_K, search, tokenize } from '../app/lib/search-knowledge';
 import { REPO_ROOT, tsxSpawn } from './test-helpers';
 
-/** Run the CLI with stdio captured; the spies are always restored. */
 function captureRun(argv: string[]): { code: number; stdout: string; stderr: string } {
   const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
   const out = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
@@ -180,7 +172,6 @@ describe('US-41 AC1 — a lexical ranker, no model', () => {
       for (const spec of specifiers) expect(spec).toMatch(pattern);
       expect(source).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|anthropic)\b/i);
     }
-    // From node:fs the CLI takes these two only, so no write call is imported (US-41 AC2).
     const cli = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'search-knowledge.ts'), 'utf8');
     expect([...cli.matchAll(/^import\s+([^;]+?)\s+from\s+'node:fs'/gm)].map((m) => m[1].replace(/\s+/g, ' '))).toEqual(['{ existsSync, realpathSync }']);
   });
@@ -289,9 +280,9 @@ describe('US-41 AC3/AC4 — posture first, bodies under a cap', () => {
     const [bin, args] = tsxSpawn(['tools/search-knowledge.ts', ...argv]);
     const child = spawn(bin, args, { cwd: REPO_ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     let bytes = 0;
-    // A slow reader: the pipe fills, so an exit before the drain would cut the output short.
     child.stdout.on('data', (chunk: Buffer) => {
       bytes += chunk.length;
+      // A slow reader fills the pipe. Exiting before it drains can cut the output short.
       child.stdout.pause();
       setTimeout(() => child.stdout.resume(), 5);
     });
@@ -336,8 +327,6 @@ describe('US-41 AC3/AC4 — posture first, bodies under a cap', () => {
     expect(captureRun(['iron', '--max-chars', '-5']).code).toBe(1);
   });
 
-  // US-15 AC24c: positiveInt also reads the router harness's counts, so a digit string past the safe range
-  // ('1' and 309 zeros is Infinity to Number) is refused, not run as Infinity or a rounded number.
   it('refuses a number past the safe range, for --k and --max-chars too (US-15 AC24c)', () => {
     const huge = '1' + '0'.repeat(309);
     expect(tool.positiveInt('--k', '9007199254740991')).toBe(9007199254740991);

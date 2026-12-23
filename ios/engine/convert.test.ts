@@ -1,6 +1,3 @@
-// US-54 AC6: onboarding's height and weight unit switches are for entry only. A typed
-// value is converted once, by health-core's factors through this door, to the units the
-// engine's edit reads; the record's units never change.
 import { describe, expect, it } from 'vitest';
 import { applyEditJson, convertJson, newRecordJson } from './entry';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -15,6 +12,7 @@ function apply(record: string, edit: object): RoadmapFile {
   return JSON.parse(outcome.record);
 }
 
+// Onboarding unit switches are for entry only. Convert once to the units the edit reads.
 describe('convertJson (US-54 AC6)', () => {
   it('gives a weight in the other units, unrounded for the edit and as the record shows it', () => {
     const lb = convert('weight', 70, 'si', 'conventional');
@@ -27,7 +25,7 @@ describe('convertJson (US-54 AC6)', () => {
   it('re-shows a recorded weight in either unit and back unchanged (Codex 70 kg, adversary 70.5 kg)', () => {
     for (const [kg, lb] of [['70.0', '154'], ['70.5', '155']]) {
       expect(convert('weight', Number(kg), 'si', 'conventional').text).toBe(lb);
-      // Back to kg the box re-reads the record, so it is the record's own text, not lb converted.
+      // Back in kg, re-read the record. Converting rounded pounds back loses precision.
       expect(convert('weight', Number(kg), 'si', 'si').text).toBe(kg);
     }
   });
@@ -41,7 +39,7 @@ describe('convertJson (US-54 AC6)', () => {
 
   it('refuses an unknown metric, units or value', () => {
     expect(() => convertJson('shoe', 1, 'si', 'si')).toThrow();
-    // An inherited key is no metric (adversary R-N5): `in` would let it through.
+    // An inherited key is no metric. `in` would let it through.
     expect(() => convertJson('constructor', 1, 'si', 'si')).toThrow('convertJson: unknown metric');
     expect(() => convertJson('weight', 1, 'si', 'imperial')).toThrow();
     expect(() => convertJson('weight', Number.NaN, 'si', 'conventional')).toThrow();

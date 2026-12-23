@@ -1,15 +1,3 @@
-/**
- * US-30 AC1a: a plan over 64 KB arrives whole when get-plan's output is read through a pipe; a closed pipe
- * ends the run quietly, any other write error with exit code 1.
- *
- * The tool ended with `process.exit(code)` straight after its one write. A pipe takes about 64 KB at once
- * and Node sends the rest later, so the exit dropped it: the reader got the first 65,536 bytes and exit 0.
- * The two long-plan rows fail on the old ending; the rows titled `control:` pass on it.
- *
- * Each row runs the real tool as a child process whose output goes through a shell pipe. So the result
- * does not depend on timing, the reader starts only after the tool's write call has returned: a small
- * preload, acting only in the tool's process, tells the reader through a named pipe. Synthetic records only.
- */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,7 +11,7 @@ const TSX = join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 const TOOL = join(ROOT, 'tools', 'get-plan.ts');
 const PIPE_SIZE = 65_536;
 
-// Tells the reader once: after the tool's first write to stdout has returned, or when the tool ends.
+// Node can finish a pipe write later. Exiting immediately can drop the rest of the plan.
 const TELL_READER = `import { writeFileSync } from 'node:fs';
 if (process.argv[1] === process.env.PIPE_TEST_TOOL) {
   let told = false;
@@ -33,7 +21,7 @@ if (process.argv[1] === process.env.PIPE_TEST_TOOL) {
   process.on('exit', tell);
 }
 `;
-// $@ is the tool's command. The reader waits for one byte on the gate, then runs $READER on the pipe.
+// To avoid a timing race, start the reader only after the write call returns.
 const THROUGH_PIPE = 'mkfifo "$GATE" && { "$@"; echo $? > "$CODE"; } | { head -c 1 "$GATE" > /dev/null; $READER > "$OUT"; }';
 
 let dir: string;
@@ -46,7 +34,6 @@ beforeAll(() => {
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-/** A made-up record with `extraLabs` more distinct lab tests, so the plan can be made as long as a row needs. */
 function recordWith(extraLabs: number): string {
   const values = JSON.stringify({ sex: 'female', age: 47, heightCm: 165, values: [
     { metric: 'ldl', value: 3.4, unit: 'mmol/L', date: '2026-06-02' }, { test: 'ferritin', value: 88, unit: 'ug/L', date: '2026-06-02' },
@@ -59,7 +46,7 @@ function recordWith(extraLabs: number): string {
   return path;
 }
 
-/** Run get-plan with its stdout on a shell pipe. `code` is get-plan's own exit code, not the reader's. */
+/** `code` is get-plan's own exit code. */
 function throughPipe(args: string[], reader = 'cat') {
   const run = join(dir, `run-${runs++}`);
   const shell = spawnSync('/bin/sh', ['-c', THROUGH_PIPE, 'sh', process.execPath, TSX, TOOL, ...args], {
@@ -104,8 +91,7 @@ describe('US-30 AC1a: a plan over 64 KB arrives whole through a pipe', () => {
     expect(piped.stderr).toMatch(/^get_plan: /);
   }, 120_000);
 
-  // Passes on the old ending too. It is here for the listener: without it the new ending prints a stack and exits 1.
-  // The plan is several times the pipe's size, so part of the write is still waiting when the reader goes.
+  // The plan must exceed the pipe's capacity so a write is still pending when the reader closes.
   it('control: a reader that closes the pipe after ten bytes ends the run with exit code 0 and nothing on stderr', () => {
     const piped = throughPipe([recordWith(3000), '--json'], 'head -c 10');
     expect(piped.shell).toBe(0);
@@ -114,8 +100,7 @@ describe('US-30 AC1a: a plan over 64 KB arrives whole through a pipe', () => {
     expect(piped.stderr).toBe('');
   }, 120_000);
 
-  // Any other write error is not swallowed. Output on a descriptor opened for reading only fails with EBADF on
-  // macOS and Linux alike, so this row needs no platform guard. A full disk (ENOSPC) is not produced here.
+  // Writing to a read-only descriptor fails with EBADF on macOS and Linux.
   it('a write error other than a closed pipe ends the run with exit code 1 and one line on stderr', () => {
     const record = recordWith(0);
     const readOnly = openSync(record, 'r');

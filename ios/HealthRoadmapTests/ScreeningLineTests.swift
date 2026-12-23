@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 AC23: a screening test's line ("Sep 2025 · FIT test (annual) · Normal" under Past tests, and the My health
-/// row's "FIT test (annual) · Sep 2025 · Normal") takes its method and result words from the engine's history entry,
-/// for every method and result, whatever the form asks at the person's age; the month stays in the phone's language,
-/// as the other dated rows show it. A table over every method x result (and none) x three ages, through a real engine.
 @MainActor
 final class ScreeningLineTests: XCTestCase {
     private var folder: URL!
@@ -31,7 +27,7 @@ final class ScreeningLineTests: XCTestCase {
             let shown = ScreeningRecord.sections(store.myData?.screenings ?? []).flatMap(\.records).filter(\.recordsTests)
             XCTAssertFalse(shown.isEmpty, "born \(birthYear): a screening records tests")
             for screening in shown {
-                // The engine's own result list for this screening (the add sheet's), a source apart from the history.
+                // The add sheet's result list is independent of the history.
                 let results = try XCTUnwrap(store.myData?.screeningResults?.value?[screening.id], screening.id)
                 for method in screening.methods {
                     for result in results.map(Optional.some) + [nil] {
@@ -47,7 +43,6 @@ final class ScreeningLineTests: XCTestCase {
                         checked += 1
                     }
                 }
-                // The My health row: the current test in the same words, method first.
                 let record = try XCTUnwrap(ScreeningRecord.find(screening.id, in: store.myData))
                 let history = store.myData?.screeningHistory?.value?[screening.id] ?? []
                 let marked = try XCTUnwrap(history.first { $0.current == true }, "\(screening.id): a current test")
@@ -58,8 +53,6 @@ final class ScreeningLineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(checked, 90, "the table ran (99 rows at the time of writing)")
     }
 
-    /// At 66 the form no longer asks cervical's method or result: the result still reads in the engine's words. The
-    /// method is left out, as for a one-method screening, since the form offers none (`methods` is empty).
     func testACervicalResultReadsInWordsWhenTheFormNoLongerAsksIt_US77_AC23() async throws {
         let store = try RecordStore(folder: folder, engine: try HealthEngine(), deviceId: "test")
         await XCTAssertSaved(await store.apply(.profile(sex: "female", birthYear: 1960, birthMonth: 4, height: 165)))
@@ -71,8 +64,6 @@ final class ScreeningLineTests: XCTestCase {
         XCTAssertEqual(cervical.line(entry, dateFirst: true), "\(ScreeningRecord.shortMonth(month)) · Awaiting results")
     }
 
-    /// Once the form no longer asks about a screening, its Latest test reads as one line, the current test's: cervical
-    /// at 66 and colorectal at 80. While the form asks (at 50) the line is nil and the form's own rows show.
     func testTheLatestTestKeepsALineWhenTheFormNoLongerAsks_US77_AC10() async throws {
         let year = Calendar(identifier: .gregorian).component(.year, from: .now)
         for (id, method, age, asks) in [("cervical", "hpv_every_5yr", 66, false), ("colorectal", "fit_annual", 80, false),

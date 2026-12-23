@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC15 with cloud sync (AC11): an Apple Health import takes the typed
-/// values' path, so in the cloud it goes through the engine's session (the save
-/// loop, the merge, the erase guard), and a sheet's pin never refuses it.
-/// HealthKit is faked (FakeHealthStore); Dropbox is CloudSyncTests' stub.
 @MainActor
 final class AppleHealthCloudTests: XCTestCase {
     private var folder: URL!
@@ -33,7 +29,6 @@ final class AppleHealthCloudTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
     }
 
-    /// The app's parts as AppParts makes them, connected to the stubbed Dropbox.
     private func app() throws -> (RecordStore, CloudSync, AppleHealthSync, FakeHealthStore) {
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))
         let engine = try HealthEngine(session: StubHTTP.session())
@@ -48,7 +43,6 @@ final class AppleHealthCloudTests: XCTestCase {
         return (store, sync, healthSync, health)
     }
 
-    /// An empty record from the web, as the cloud holds it.
     private func webRecord() throws -> [String: Any] {
         let json = try HealthEngine().blocking { try $0.newRecord(now: .now, deviceId: "web", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
         return try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
@@ -76,8 +70,6 @@ final class AppleHealthCloudTests: XCTestCase {
         XCTAssertNotNil(HealthSyncMemory(defaults: defaults).anchor(for: .weight), "and the anchor moved after it was taken")
     }
 
-    /// US-72 AC18 in the cloud: a batch of only a bad-dated lab result leaves the cloud record as it
-    /// was, yet its counts reach the sync (Codex R1: `shown` dropped them), so Settings says it.
     func testABadDatedLabResultIsSaidThroughTheCloudSession_US72_AC18() async throws {
         dropbox.put(try webRecord())
         let (store, sync, healthSync, health) = try app()
@@ -96,8 +88,7 @@ final class AppleHealthCloudTests: XCTestCase {
         XCTAssertTrue(HealthSyncMemory(defaults: defaults).labResultsUndated)
     }
 
-    /// A sheet opened before a remote erase pins the old erase; a typed value from it
-    /// is refused (AC11g), but an import is not a sheet and is checked against now.
+    /// A sheet pins the old erase. Check an import against the current erase.
     func testAnOpenSheetDoesNotRefuseAnImport() async throws {
         let before = try webRecord()
         dropbox.put(before)

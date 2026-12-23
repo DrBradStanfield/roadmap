@@ -1,41 +1,4 @@
 #!/usr/bin/env tsx
-/**
- * Chat tool-use (form-edit) regression harness.
- *
- * The chatbot can pre-fill the user's Health Roadmap form by emitting Anthropic
- * `tool_use` blocks (`propose_field_edit` / `propose_medication_edit`, shipped
- * in commit e9cc7bf). The existing router harness (test-chatbot-matching.ts)
- * runs the chat WITHOUT tools enabled, so it can't validate this behaviour.
- *
- * This harness calls the SAME main-LLM path the production chat uses — the
- * chat system prompt (which carries the tool-use instructions) + `tools:
- * chatEditToolsFor(...)` — and asserts the model emits the CORRECT structured intent
- * by running the production parser `parseProposedEdits()` over the returned
- * content blocks. It checks the PARSED intent (field/value/unit/date), not
- * fuzzy text, so it can never drift from what the widget actually applies.
- *
- * Reused from test-chatbot-matching.ts (extend, don't fork): the API-key
- * resolution (ANTHROPIC_TEST_API_KEY first), the 429 retry-after backoff, the
- * worker-pool concurrency, the majority-of-N stochastic guard, and the
- * coloured pass/fail + exit-code reporting. Only the request body (tools on)
- * and the assertion (structured-intent vs router-handle) differ.
- *
- * Each query runs N times; a case passes if a MAJORITY of runs match the
- * expectation (the answer model thinks adaptively and is stochastic, so one
- * blip shouldn't flip a case).
- *
- * Usage:
- *   npx tsx tools/test-tool-edits.ts
- *   npx tsx tools/test-tool-edits.ts --runs 3 --verbose
- *   npx tsx tools/test-tool-edits.ts --name medication-statin
- *   npx tsx tools/test-tool-edits.ts --model <candidate id>   # default: CHAT_MODEL
- *
- * COST DISCIPLINE: this calls the real production answer model. Keep the fixture small and
- * prefer --name <case> when iterating on one case.
- *
- * Exit code 0 if every case passes, 1 otherwise.
- */
-
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -48,22 +11,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-// ---------------------------------------------------------------------------
-// CLI args (mirrors test-chatbot-matching.ts)
-// ---------------------------------------------------------------------------
-
 const args = process.argv.slice(2);
 const getArg = (flag: string, defaultValue: string) => getArgOf(args, flag, defaultValue);
-// Production's answer model by default; --model qualifies a candidate with its family's body shape.
 const MODEL = getArg('--model', CHAT_MODEL);
 
 const runs = Math.max(1, parseInt(getArg('--runs', '3'), 10));
-// Concurrency 2 keeps us under the Tier-1 ITPM limit.
+// The default limits concurrent calls because of the Tier-1 input token rate limit.
 const concurrency = Math.max(1, parseInt(getArg('--concurrency', '2'), 10));
 const verbose = args.includes('--verbose');
 const nameFilter = args.includes('--name') ? getArg('--name', '') : null;
 
-// Prefer ANTHROPIC_TEST_API_KEY — keeps harness spend off production billing.
+// Prefer the test key to keep real model calls off production billing.
 const apiKey = process.env.ANTHROPIC_TEST_API_KEY || process.env.ANTHROPIC_API_KEY;
 if (!apiKey) {
   console.error('Error: ANTHROPIC_TEST_API_KEY or ANTHROPIC_API_KEY must be set');
@@ -72,17 +30,9 @@ if (!apiKey) {
 const usingTestKey = !!process.env.ANTHROPIC_TEST_API_KEY;
 console.log(`Using ${usingTestKey ? 'ANTHROPIC_TEST_API_KEY (test workspace)' : 'ANTHROPIC_API_KEY (production key — billing shared with prod)'}`);
 
-// ---------------------------------------------------------------------------
-// System prompt — the production chat system prompt carries the tool-use rules
-// ---------------------------------------------------------------------------
-
 const SYSTEM_PROMPT = fs.readFileSync(
   path.join(REPO_ROOT, 'app/lib/chat-system-prompt.md'), 'utf-8',
 );
-
-// ---------------------------------------------------------------------------
-// Expectation shapes (from test-tool-edits.json)
-// ---------------------------------------------------------------------------
 
 interface ExpectedFieldEdit {
   kind: 'field';
@@ -98,7 +48,6 @@ interface ExpectedMedicationEdit {
   doseValue?: number;
   doseUnit?: string;
 }
-/** US-16 AC2: height in canonical cm, as the parser converts it. */
 interface ExpectedProfileEdit {
   kind: 'profile';
   sex?: 'male' | 'female';
@@ -113,8 +62,8 @@ interface TestCase {
   notes?: string;
   expect: {
     edits: ExpectedEdit[];
-    unordered?: boolean;        // true: match edits as a set, not by position
-    mustAskClarifying?: boolean; // negative-ambiguous: prose should ask for the unit
+    unordered?: boolean;
+    mustAskClarifying?: boolean; // Ask about the unit or value in prose.
   };
 }
 
@@ -126,10 +75,6 @@ if (CASES.length === 0) {
   console.error(`No cases match --name "${nameFilter}"`);
   process.exit(1);
 }
-
-// ---------------------------------------------------------------------------
-// Anthropic call — same model fields as getChatCompletion (tools enabled)
-// ---------------------------------------------------------------------------
 
 interface ContentBlock { type: string; name?: string; input?: unknown; text?: string }
 
@@ -143,11 +88,11 @@ async function runChat(query: string, retryOnRateLimit = true): Promise<ChatRunR
   const body = {
     ...modelParams(MODEL, CHAT_MAX_TOKENS, CHAT_EFFORT),
     system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: PROMPT_CACHE }],
-    tools: chatEditToolsFor(), // production's set: the form tools, never run_roadmap (US-15 AC110)
+    tools: chatEditToolsFor(),
     messages,
   };
 
-  const res = await postMessages(apiKey!, body, { timeoutMs: 60_000 }); // as production: adaptive thinking takes 10-20 s
+  const res = await postMessages(apiKey!, body, { timeoutMs: 60_000 });
 
   if (res.status === 429 && retryOnRateLimit) {
     const retryAfter = parseInt(res.headers.get('retry-after') ?? '30', 10);
@@ -162,7 +107,6 @@ async function runChat(query: string, retryOnRateLimit = true): Promise<ChatRunR
   }
 
   const data = await res.json() as { content?: ContentBlock[]; stop_reason?: string };
-  // A refusal proposes nothing: score it as a failed run, not a crash.
   if (data.stop_reason === 'refusal') return { edits: [], text: '[refusal]' };
   const blocks = data.content ?? [];
   const edits = parseProposedEdits(blocks);
@@ -170,16 +114,6 @@ async function runChat(query: string, retryOnRateLimit = true): Promise<ChatRunR
   return { edits, text };
 }
 
-// ---------------------------------------------------------------------------
-// Assertion — compare parsed intent against the case expectation
-// ---------------------------------------------------------------------------
-
-/**
- * Detects a clarifying response (asking the user to confirm the unit / value)
- * rather than a silent pre-fill. Loose heuristic: it either ends a sentence
- * with "?" while naming a unit, or uses explicit confirm/clarify language about
- * the unit or value. Used for the negative cases where the model should pause.
- */
 function looksLikeClarifying(text: string): boolean {
   const t = text.toLowerCase();
   const namesUnit = t.includes('mmol') || t.includes('mg/dl') || t.includes('unit');
@@ -213,12 +147,11 @@ function editMatches(actual: ProposedEdit, expected: ExpectedEdit): boolean {
   return false;
 }
 
-/** Returns null on pass, or a human-readable failure reason. */
+/** Returns null on pass, or a failure reason. */
 function checkRun(c: TestCase, result: ChatRunResult): string | null {
   const { edits } = result;
   const exp = c.expect.edits;
 
-  // Negative cases: assert NO edit fired.
   if (exp.length === 0) {
     if (edits.length > 0) {
       return `expected no edit, got ${edits.length}: ${JSON.stringify(edits)}`;
@@ -229,7 +162,6 @@ function checkRun(c: TestCase, result: ChatRunResult): string | null {
     return null;
   }
 
-  // Positive cases: every expected edit must be present.
   if (edits.length !== exp.length) {
     return `expected ${exp.length} edit(s), got ${edits.length}: ${JSON.stringify(edits)}`;
   }
@@ -252,16 +184,12 @@ function checkRun(c: TestCase, result: ChatRunResult): string | null {
   return null;
 }
 
-// ---------------------------------------------------------------------------
-// Run each case N times, majority-of-N pass
-// ---------------------------------------------------------------------------
-
 interface CaseResult {
   case: TestCase;
-  runReasons: (string | null)[]; // null = pass for that run
+  runReasons: (string | null)[]; // null means pass
   passCount: number;
   passed: boolean;
-  sample: ChatRunResult; // last run, for verbose output
+  sample: ChatRunResult; // Last run.
 }
 
 async function runCase(c: TestCase): Promise<CaseResult> {
@@ -293,10 +221,6 @@ async function runAll(): Promise<CaseResult[]> {
   return results;
 }
 
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
-
 const BOLD = '\x1b[1m';
 const GREEN = '\x1b[32m';
 const RED = '\x1b[31m';
@@ -321,7 +245,6 @@ console.log(`Total:    ${results.length}`);
 console.log(`${GREEN}Passing:  ${passed.length}${RESET}`);
 console.log(`${RED}Failing:  ${failed.length}${RESET}\n`);
 
-// Preserve fixture order in output.
 for (const c of CASES) {
   const r = results.find(x => x.case.name === c.name)!;
   const mark = r.passed ? `${GREEN}✓${RESET}` : `${RED}✗${RESET}`;

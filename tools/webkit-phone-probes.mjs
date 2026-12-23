@@ -1,13 +1,9 @@
-// The phone probes of the WebKit gate (tools/webkit-verify.mjs) from the design review of 2026-12-13
-// (US-20 AC6, US-62 AC11, AC31): what only a real WebKit on the live store shows. Each is ADVISORY until it
-// has passed on one production deploy: it prints, never throws. The assert functions are unit-tested.
 import assert from 'node:assert/strict';
 import { devices } from 'playwright';
 
 const MIN_TARGET = 43.5;
 
-// Passed directly to Playwright's evaluate; keep it self-contained. The extent a press reaches on each
-// element's centre lines (elementFromPoint), so a transparent hit area counts as a person's finger does.
+// Passed directly to Playwright's evaluate. Keep it self-contained.
 export function collectHitAreas(selectors) {
   return selectors.map((selector) => {
     const el = document.querySelector(selector);
@@ -22,13 +18,12 @@ export function collectHitAreas(selectors) {
   });
 }
 
-/** Every listed control a person can press over at least 44 x 44 CSS px (a missing one is skipped). */
+// Hit areas are measured in CSS pixels.
 export function assertHitAreas(areas) {
   const small = areas.filter((a) => !a.missing && (a.width < MIN_TARGET || a.height < MIN_TARGET));
   assert.deepEqual(small.map((a) => `${a.selector} ${a.width}x${a.height}`), [], 'tap targets under 44px');
 }
 
-/** US-62 AC31: the focused "Your plan is ready." heading draws no focus box and the tool's own font. */
 export function assertReadyHeading(data) {
   assert(data.focused, 'the plan-ready heading did not take the focus');
   assert.equal(data.fontFamily, data.textFontFamily, 'the plan-ready heading is not in the tool\'s font');
@@ -36,7 +31,7 @@ export function assertReadyHeading(data) {
   assert.equal(data.outlineStyle, 'none', 'the plan-ready heading draws a focus outline');
 }
 
-// Passed directly to Playwright's evaluate; keep it self-contained. Where the Chat tab's bar and message box sit.
+// Passed directly to Playwright's evaluate. Keep it self-contained.
 export function collectChatPlace() {
   const box = document.querySelector('.hr-tabpanel:not([hidden]) .chat-embed textarea')?.getBoundingClientRect();
   const bar = document.querySelector('.hr-tabbar').getBoundingClientRect();
@@ -52,13 +47,11 @@ function scrollDetails(m) {
   return `scrollY=${m.scrollY}, scrollHeight=${m.scrollHeight}, maxScrollY=${m.maxScrollY}`;
 }
 
-/** US-20 AC6: on the Chat tab the bar and the message box are whole inside the viewport, both edges bound. */
 export function assertChatOnScreen(m, when) {
   assert(m.barTop >= -0.5 && m.barBottom <= m.viewportHeight + 0.5, `the tab bar is off screen ${when} (${m.barTop} to ${m.barBottom} of ${m.viewportHeight}) ${scrollDetails(m)}`);
   assert(m.inputTop >= -0.5 && m.inputBottom <= m.viewportHeight + 0.5, `the chat's message box is off screen ${when} (${m.inputTop} to ${m.inputBottom} of ${m.viewportHeight}) ${scrollDetails(m)}`);
 }
 
-/** US-20 AC6: the chat's message box is on screen and whole above the tab bar, at every reading. */
 export function assertChatInput(data) {
   for (const [when, m] of Object.entries(data)) {
     assertChatOnScreen(m, when);
@@ -66,14 +59,12 @@ export function assertChatInput(data) {
   }
 }
 
-/** US-62 AC11: each grid opens with a whole date column beside the sticky names, never a sliver. */
 export function assertGridLanding(grids) {
   for (const g of grids) {
     assert(g.firstLeft >= -0.5, `the ${g.grid} grid opens with a date column cut ${-g.firstLeft}px under its names`);
   }
 }
 
-/** Supplement dose and unit: 16px text (no iOS zoom on focus), 44px tall. */
 export function assertSupplementControls(controls) {
   for (const c of controls) {
     assert(c.fontSize >= 16, `${c.selector} text is ${c.fontSize}px: iOS zooms the page on focus`);
@@ -81,7 +72,6 @@ export function assertSupplementControls(controls) {
   }
 }
 
-/** A tab reached by keyboard draws its ring inside itself, so the screen's edge never cuts it. */
 export function assertTabRing(tab) {
   assert(tab.focusVisible, 'no tab took the keyboard focus');
   assert(tab.outlineStyle !== 'none' && parseFloat(tab.outlineOffset) < 0, `the tab's ring is not inside it (${tab.outlineStyle} ${tab.outlineOffset})`);
@@ -98,7 +88,7 @@ const advisory = async (where, name, log, run) => {
   try { log(`${where}: ADVISORY ${name} verified ${JSON.stringify(await run())}`); } catch (error) { log(`${where}: ADVISORY ${name} failed: ${error.message}`); }
 };
 
-// US-62 AC59. Report only the control and its size. Never read a field's value. The two dialogs sit on the body.
+// Report only the control and its size. Never read a field's value.
 const probeControlFonts = (page, where, log) => advisory(where, 'control fonts', log, async () => {
   const roots = '.health-tool, .chat-section, .upload-modal, .hr-modal .hr-sync-form';
   const small = await page.evaluate((roots) => [...document.querySelectorAll(`:is(${roots}) :is(input, select, textarea)`)]
@@ -109,7 +99,6 @@ const probeControlFonts = (page, where, log) => advisory(where, 'control fonts',
   return 'every visible control 16px or more';
 });
 
-// My health on a seeded record: the small links and the supplement row.
 export async function probeMyHealthTargets(page, where, log = console.log) {
   await probeControlFonts(page, where, log);
   await advisory(where, 'tap targets', log, async () => {
@@ -127,10 +116,9 @@ export async function probeMyHealthTargets(page, where, log = console.log) {
   });
 }
 
-// The table just shown: where each grid's first whole column starts, from its sticky names' edge.
 export async function probeGridLanding(page, where, log = console.log) {
   await advisory(where, 'grid landing', log, async () => {
-    await page.waitForTimeout(600); // past the grids' own scroll on mount
+    await page.waitForTimeout(600); // Wait past the grids' own scroll on mount.
     await probeControlFonts(page, where, log);
     const grids = await page.evaluate(() => [...document.querySelectorAll('.md-table .bt-timeline-scroll')]
       .filter((el) => !el.closest('.alr-matrix'))
@@ -145,13 +133,10 @@ export async function probeGridLanding(page, where, log = console.log) {
   });
 }
 
-// On the Chat tab: the message box at the switch, with the page scrolled to its top, and the keyboard's ring
-// on a tab. Puts the page back where it was.
 export async function probeChatAndTabs(page, where, log = console.log) {
   const measure = () => page.evaluate(collectChatPlace);
   const y = await page.evaluate(() => window.scrollY);
   await advisory(where, 'chat message box', log, async () => {
-    // The gate already read the place at the switch and a second later (US-20 AC6); no second wait here.
     const data = { 'at the switch': await measure() };
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.waitForTimeout(300);
@@ -174,9 +159,6 @@ export async function probeChatAndTabs(page, where, log = console.log) {
   });
 }
 
-// A first visit on its own guest context (no seeded record, every write and tracker aborted): the unit pills, then the
-// onboarding's landing on "Your plan is ready." with synthetic answers.
-// The whole visit is advisory too: a slow page or store asset prints a failure, never fails the gate.
 export async function probeFirstVisit(browser, url, where, log = console.log) {
   await advisory(where, 'first visit', log, async () => {
     const ctx = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
@@ -214,13 +196,9 @@ export async function probeFirstVisit(browser, url, where, log = console.log) {
   });
 }
 
-/** The value page's chart code, a lazy chunk the page starts loading as it opens. */
 export const CHART_CHUNK = /HistoryPanel[^/]*\.js(\?|$)/;
 
-// US-62 AC61: after Back from a value page, a later switch to Chat keeps the tab bar and the message box on screen
-// while the chart code is still loading. The chunk's response is held, never changed, from the first page's opening
-// until 50ms after the Chat tap, so its load ends inside the switch. The page is opened and closed twice, half a
-// second on each, as a person reading two values. ADVISORY until it has passed on one production deploy.
+// Hold the chart response until after the Chat tap so its load ends inside the switch.
 export async function probeChatAfterBack(browser, url, seed, where, log = console.log) {
   let release = () => {};
   const check = async () => {
@@ -241,7 +219,6 @@ export async function probeChatAfterBack(browser, url, seed, where, log = consol
       for (let i = 0; i < 2; i++) {
         await row.tap();
         await page.locator('.md-page-title').waitFor({ state: 'visible', timeout: 15000 });
-        // A page that never asks for the chart code is a failed check, never a stuck gate.
         await Promise.race([chartAsked, new Promise((_, no) => setTimeout(() => no(new Error('the chart code was never asked for')), 15000))]);
         await page.waitForTimeout(500);
         await page.locator('.md-page .md-back').first().tap();
@@ -260,6 +237,5 @@ export async function probeChatAfterBack(browser, url, seed, where, log = consol
       await ctx.close();
     }
   };
-  // To make it a hard check: `log(\`${where}: chat after Back verified ${JSON.stringify(await check())}\`);`
   await advisory(where, 'chat after Back', log, check);
 }

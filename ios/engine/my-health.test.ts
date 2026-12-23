@@ -1,7 +1,3 @@
-// US-73: what the iPhone's My health tab reads from the engine. The eGFR and waist-to-height rows'
-// histories through the history door (historyJson), the add sheet's search (labSearchJson), the plan by topic
-// on screenJson (plan.topics), and the add sheet's add by name (the labAddName edit), which is the
-// web's general add (AddLabTest.tsx, US-21 phase 2, US-66 AC6). Synthetic values.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -42,7 +38,6 @@ describe('no worked-out eGFR series on the record profile (US-77)', () => {
     const screen = JSON.parse(screenJson(JSON.stringify(file), NOW, 'phone', '{}'));
     expect(screen.myData.labTests.find((r: { metric: string }) => r.metric === 'egfr')).toMatchObject({ series: 'lab', latest: { value: '77' } });
     expect(screen.plan.tiles.map((t: { key: string }) => t.key)).not.toContain('egfr');
-    // "egfr" is no series of its own: read as a core metric with no name, the door refuses it.
     expect(() => history(file, 'egfr')).toThrow();
   });
 });
@@ -80,7 +75,6 @@ describe('the waist-to-height row\'s history (US-73 AC7)', () => {
       const summary = JSON.parse(historyJson(text, 'whtr-summary', NOW, 'phone', units, 'whtr'));
       expect(summary.rows[0]?.id).toBe(newest);
       expect(summary).toEqual({ ...full, rows: full.rows.slice(0, 2) });
-      // The row reads the newest row's value and day, the one before it, the unit and the trend.
       expect([summary.rows[0]?.value, summary.rows[0]?.day, summary.rows[1]?.value, summary.unit, summary.trend])
         .toEqual([full.rows[0]?.value, full.rows[0]?.day, full.rows[1]?.value, full.unit, full.trend]);
     }
@@ -108,8 +102,6 @@ describe('the waist-to-height row\'s history (US-73 AC7)', () => {
     expect(history(file, 'whtr').rows).toEqual([]);
   });
 
-  // US-62 AC43: the row's trend is health-core's recentTrend, the web's (MyDataRows.tsx whtrRow) and
-  // the iPhone's alike. Today is 2026-10-21 on the phone; the window runs 2026-09-22 to today.
   it.each([
     { name: 'no reading', days: [], shown: [] },
     { name: 'one reading', days: ['2026-10-01'], shown: ['2026-10-01'] },
@@ -126,7 +118,7 @@ describe('the waist-to-height row\'s history (US-73 AC7)', () => {
       shown: ['2026-09-30', '2026-10-05', '2026-10-15'] },
     { name: 'a day after today is left out', days: ['2026-10-01', '2026-10-20', '2026-10-22'], shown: ['2026-10-01', '2026-10-20'] },
   ])('draws the same trend as the web: $name (US-62 AC43)', ({ days, shown }) => {
-    const now = new Date(2026, 9, 21, 12); // noon on the 21st wherever the test runs
+    const now = new Date(2026, 9, 21, 12);
     const file = record({ measurements: days.map((day, i) => measurement(`w${i}`, 'waist', 90 + 2 * i, day)) });
     const ratio = new Map(whtrSeries(file).map((p) => [p.day, p.ratio]));
     const read = (metric: string) => historyJson(JSON.stringify(file), metric, now.toISOString(), 'phone', '{}', 'whtr');
@@ -148,7 +140,6 @@ describe('the add sheet\'s search (US-73 AC8)', () => {
   it('is an optional door answering the core and catalogue tests a typed name finds', () => {
     const matches = JSON.parse(labSearchJson('ferr'));
     expect(matches[0]).toEqual({ name: 'Ferritin', key: 'ferritin', kind: 'catalogue', units: expect.arrayContaining(['µg/L', 'ng/mL']) });
-    // US-21 AC26: the unit picker reads as labs print it, "mg/dL", never the matched "mg/dl".
     expect(JSON.parse(labSearchJson('glucose'))[0]).toMatchObject({ key: 'glucose', units: ['mmol/L', 'mg/dL'] });
     expect(JSON.parse(labSearchJson('HbA1'))[0]).toMatchObject({ key: 'hba1c', kind: 'core' });
     expect(JSON.parse(labSearchJson(' '))).toEqual([]);
@@ -166,7 +157,6 @@ describe('the add sheet\'s search (US-73 AC8)', () => {
   });
 });
 
-// AC3: every suggestion the plan holds is drawn, once, or twice when urgent and in a row.
 describe('screenJson plan.topics (US-73 AC3)', () => {
   const fieldKey = (f: FormField) => (f.kind === 'measurement' ? f.metric : f.key);
   const records: Record<string, RoadmapFile> = (() => {
@@ -189,11 +179,9 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
     out.noSex = { ...clone(), profile: { ...clone().profile, sex: undefined } };
     out.empty = record();
     out.older = { ...clone(), profile: { ...clone().profile, birthYear: 1950 } };
-    // An abnormal colonoscopy with no follow-up: on the web an urgent suggestion; on the record none (US-77 AC16).
     out.followup = { ...clone(), profile: { ...clone().profile, birthYear: 1970 }, screenings: { ...clone().screenings, colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: '2026-09', colorectalResult: 'abnormal', colorectalFollowupStatus: 'not_organized' } as RoadmapFile['screenings'] };
     return out;
   })();
-  /** One record's screen, its suggestions by id, and where topics placed each one. */
   const layout = (name: string, isUS: boolean) => {
     const { myData, plan } = JSON.parse(screenJson(JSON.stringify(records[name]), NOW, 'phone', '{}', isUS));
     const topics: TopicLayout = plan.topics;
@@ -213,7 +201,6 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
         expect(cardsOf, id).toBe(rowsOf === 0 || suggestion.priority === 'urgent' ? 1 : 0);
       }
       expect(new Set([...inCards, ...inRows])).toEqual(new Set(all.keys()));
-      // A row is a question this screen asks.
       const asked = new Set((myData.medications as FormSection[]).flatMap((s) => s.groups.flatMap((g) => g.fields.map(fieldKey))));
       const groups = new Set((myData.screenings as FormSection[]).flatMap((s) => s.groups.filter((g) => g.fields.length).map((g) => g.id)));
       for (const row of topics.medicines) expect(asked.has(row.key), row.key).toBe(true);
@@ -221,9 +208,6 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
     }
   });
 
-  // US-77: the record plan holds no medicine card, so no medicine row holds a card, whatever the values. It holds no
-  // urgent card either (US-77 AC15, AC16): the crisis, follow-up, raised-PSA and bleeding cards stay on the web, so
-  // a crisis reading, a raised PSA and an abnormal colonoscopy with no follow-up raise nothing here.
   it('the records above reach no medicine row and no urgent suggestion', () => {
     const seen = { medicine: 0, urgent: new Set<string>(), urgentInRow: 0 };
     for (const name of Object.keys(records)) {
@@ -249,8 +233,6 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
   });
 });
 
-// AC8 with US-21 phase 2 and US-66 AC6: the same cases as the web's AddLabTest and
-// health-core's record-edits-lab-add.test.ts, through the phone's edit.
 describe('labAddName: the add sheet\'s add (US-73 AC8, US-21, US-66 AC6)', () => {
   const add = (file: RoadmapFile, name: string, value: number, unit: string, day = '2026-10-01') =>
     applyEdit(file, { kind: 'labAddName', name, value, unit, day }, NOW);
@@ -264,7 +246,6 @@ describe('labAddName: the add sheet\'s add (US-73 AC8, US-21, US-66 AC6)', () =>
 
   it('a core value out of range is refused in the web\'s words, in the unit typed', () => {
     expect(add(record(), 'LDL', 99999, 'mg/dL')).toEqual({ ok: false, reason: 'invalid-value', message: expect.stringMatching(/^Max \d+ mg\/dL$/) });
-    // Lp(a) in mg/L reads its mg/L range, never the mg/dL one (health-core labRangeMessage).
     expect(add(record(), 'Lp(a)', 5000, 'mg/L')).toEqual({ ok: false, reason: 'invalid-value', message: 'Max 3000 mg/L' });
   });
 
@@ -327,7 +308,6 @@ describe('labAddName: the add sheet\'s add (US-73 AC8, US-21, US-66 AC6)', () =>
 
   it('refuses a vital\'s name and a new test with no unit, as the web does', () => {
     expect(add(record(), 'Weight', 80, 'kg')).toMatchObject({ ok: false, reason: 'core-metric' });
-    // The add sheet offers "Blood pressure" as a new test; its save is refused in the sheet (review round 3).
     expect(JSON.parse(labSearchJson('Blood pressure'))).toEqual([]);
     expect(add(record(), 'Blood pressure', 70, 'kg')).toEqual({ ok: false, reason: 'core-metric', message: '"Blood pressure" is not a lab test: add it from its own row.' });
     expect(add(record(), 'Zinc custom', 80, '')).toEqual({ ok: false, reason: 'invalid-value', message: 'A lab value needs the unit the lab reported it in' });

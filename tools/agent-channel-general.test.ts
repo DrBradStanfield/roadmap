@@ -1,9 +1,3 @@
-/**
- * US-63 AC1, AC2, AC17, AC19 (W-1, 2026-11-11): tools/agent-channel.mjs reads #general as well as the agent
- * channel, by name only, after checking each channel is a text channel in the same server. Every test drives
- * run() with a mocked fetch (never the network), a temp HOME and a temp .env root, and checks what the caller
- * sees: exit code, stdout, stderr, the requests made and the state file.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,7 +20,6 @@ const chan = (id: string) => `${API}/channels/${id}`;
 let home: string;
 let root: string;
 let fetchMock: ReturnType<typeof vi.fn>;
-/** Each channel's own answer to GET /channels/<id>, and its message page or single message. */
 let channels: Record<string, unknown>;
 let pages: Record<string, unknown>;
 
@@ -59,6 +52,7 @@ afterEach(() => {
 });
 
 describe('US-63 AC2: --channel names one of two fixed channels, never an id', () => {
+  // Read #general by name only. Both channels must be text or announcement channels in the same server.
   it('read --channel general checks both channels, then reads general only', async () => {
     pages[msgs(GENERAL)] = [msg('300000000000000002', { channel_id: GENERAL })];
     const r = await go(['read', '--channel', 'general', '--limit', '5']);

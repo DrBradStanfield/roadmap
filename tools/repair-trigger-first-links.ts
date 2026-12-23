@@ -1,34 +1,14 @@
 #!/usr/bin/env tsx
-/**
- * One-time repair for issue #309 (US-09 AC27a): link the profiles that the auth
- * trigger filed with no customer id between AC27 going live (2026-10-21) and
- * its fix. Supabase Auth inserts the user before it writes app_metadata, so
- * the trigger saw no customer id; the server then refused the link, and every
- * later turn hit "email exists" and stayed a guest.
- *
- * Candidates are every profile created since 2026-10-21 with no customer id,
- * read in pages (guests among them carry no proof and are skipped), so an
- * orphan whose refusal was never audited is found too. One is linked only
- * when all of these hold, each read over HTTPS:
- * - the profile's shopify_customer_id is null;
- * - its auth user's admin-written app_metadata names a customer (the proof);
- * - no profile already holds that customer id.
- * The write is conditional on the column still being null. Prints counts only.
- *
- * Usage (dry run is the default; --execute writes):
- *   npx tsx --env-file=.env tools/repair-trigger-first-links.ts
- *   npx tsx --env-file=.env tools/repair-trigger-first-links.ts --execute
- */
 import { pathToFileURL } from 'url';
 import { createClient } from '@supabase/supabase-js';
 import { requireMergedCode } from './write-gate.mjs';
 
 export interface Candidate {
-  /** the profile's shopify_customer_id; undefined when no profile row exists */
+  /** undefined when no profile row exists, null when unlinked. */
   profileCustomerId: string | null | undefined;
-  /** app_metadata.shopify_customer_id on the auth user, null when absent */
+  /** Only the auth user's admin-written app_metadata.shopify_customer_id counts as proof. */
   proof: string | null;
-  /** whether another profile already holds the proven customer id */
+  /** Another profile already holds the proven customer id. */
   proofTaken: boolean;
 }
 
@@ -41,7 +21,6 @@ export function verdict(c: Candidate): Verdict {
   return c.proofTaken ? 'customer_taken' : 'link';
 }
 
-/** Every id the pager yields, page after page, until a short page. */
 export async function allPages(page: (from: number, to: number) => Promise<string[]>, size = 500): Promise<string[]> {
   const ids: string[] = [];
   for (let from = 0; ; from += size) {
@@ -56,7 +35,8 @@ async function main(execute: boolean): Promise<void> {
   if (!url || !key) throw new Error('SUPABASE_URL and SUPABASE_SERVICE_KEY are required');
   const db = createClient(url, key, { auth: { persistSession: false } });
 
-  // Not audit rows: a refusal that failed before its audit row still leaves an orphan.
+  // Supabase Auth can insert the user before writing app_metadata, leaving the profile unlinked.
+  // Scan profiles because a refusal can fail before its audit row is written.
   const ids = await allPages(async (from, to) => {
     const { data, error } = await db.from('profiles').select('id')
       .is('shopify_customer_id', null).gte('created_at', '2026-10-21').order('id').range(from, to);
@@ -81,13 +61,15 @@ async function main(execute: boolean): Promise<void> {
     const v = verdict({ profileCustomerId: profile ? profile.shopify_customer_id : undefined, proof, proofTaken });
     counts[v]++;
     if (v !== 'link' || !execute) continue;
-    // No .select(): PostgREST returns [] after a self-mutating WHERE. Verify apart.
+    // Never overwrite a link made since the read. Keep the null check on the write.
+    // Verify separately because PostgREST can return [] when the update changes the filtered column.
     const { error: wErr } = await db.from('profiles').update({ shopify_customer_id: proof }).eq('id', id).is('shopify_customer_id', null);
     const { data: after } = await db.from('profiles').select('id').eq('id', id).eq('shopify_customer_id', proof!).maybeSingle();
     if (wErr || !after) { counts.write_failed++; continue; }
     counts.linked++;
     await db.from('audit_logs').insert({ user_id: id, action: 'IDENTITY_LINK_REPAIRED', resource_type: 'user', resource_id: id });
   }
+  // Print counts only. Keep user and customer ids out of the output.
   console.log(JSON.stringify({ mode: execute ? 'execute' : 'dry-run', candidates: ids.length, ...counts }));
 }
 

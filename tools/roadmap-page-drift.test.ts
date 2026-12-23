@@ -1,7 +1,3 @@
-/**
- * US-64 AC16: tools/roadmap-page-drift.mjs compares the live roadmap page with roadmap_text.html by visible
- * text. Fixtures and stubs only, no network.
- */
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs tool
@@ -13,7 +9,6 @@ const TOKEN = 'zqxjzqxjzqxjzqxj';
 const SHOP = 'edu-store.myshopify.com';
 const SHA = 'abc1234';
 
-/** Run main with stubs; returns the exit code, what it wrote and the calls it made. */
 async function run(opts: { argv?: string[]; env?: Record<string, string>; dotEnv?: string | null; page?: unknown; status?: number; fetchThrows?: Error; gitFails?: string; repoHtml?: string } = {}) {
   const out: string[] = [], err: string[] = [], gitCalls: string[][] = [], fetchCalls: { url: string; init: RequestInit }[] = [];
   const deps = {
@@ -104,7 +99,7 @@ describe('US-64 AC16: roadmap page drift', () => {
     const text = formatDiffs([{ live: `${head} 15 pack-years`, repo: null }, { live: null, repo: `${head} 20 pack-years` }]);
     expect(text).toContain('15 pack-years');
     expect(text).toContain('20 pack-years');
-    expect(text).toContain('char 1002'); // 1000 x's and a space, then the digit
+    expect(text).toContain('char 1002');
     expect(text.length).toBeLessThan(1200);
   });
   it('parseEnv reads only the keys asked for, with quotes and export', () => {

@@ -1,7 +1,3 @@
-// US-25 AC16 (US-11 on the iPhone): "Delete all my data" while the record is
-// the phone's own file. The erase is health-core's (erase.ts), the chat
-// history's is ChatSession.eraseAll; this door only runs them in the web's
-// order. The cloud erase is in cloud.test.ts.
 import { describe, expect, it } from 'vitest';
 import { decide, eraseOnPhone } from './erase';
 import { chatRecordExchangeJson, settledJson } from './app-doors';
@@ -78,7 +74,7 @@ describe('US-25 AC68, US-11 AC9: what one read of the phone file lets the erase 
 
   it.each([
     [read, { kind: 'erase', stored }],
-    // A newer app's record keeps its own refusal and is never offered local removal.
+    // Never offer local removal for a newer app's record.
     [{ kind: 'failed', error: newer }, { kind: 'blocked', error: newer }],
     [{ kind: 'failed', error: shape, schemaVersion: 999 }, { kind: 'blocked', error: newer }],
     [{ kind: 'failed', error: shape, schemaVersion: 1 }, { kind: 'confirmLocal', error: shape }],

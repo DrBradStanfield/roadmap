@@ -6,8 +6,6 @@ import { guardedEdit, refuse, type EditTarget } from './guarded-edit';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
 describe('the shared refusal table (I-2 step 4, US-25 AC11g, AC17e, AC25; US-05 AC2; US-66 AC6)', () => {
-  /** On another device since the sheet opened: US units, Lp(a) in mg/dL. A weight, a core LDL,
-   *  a ferritin (a lab row, not core) and a core Lp(a). */
   async function changedRecord(): Promise<RoadmapFile> {
     const web = await recordWith(['2026-10-01'], 'web');
     const lab = (id: string, metricName: string, value: number, unit: string, core: boolean) => ({
@@ -21,11 +19,10 @@ describe('the shared refusal table (I-2 step 4, US-25 AC11g, AC17e, AC25; US-05 
   }
   const metric = { units: 'si', lpaUnit: 'nmol/L' };
   const us = { units: 'conventional', lpaUnit: 'nmol/L' };
-  // [row, the edit (given the record), what the sheet showed, shown before an erase since, the answer]
+  // [row, edit, units the sheet showed, erased since the sheet opened, expected answer]
   const ROWS: Array<[string, (file: RoadmapFile) => object, { units: string; lpaUnit: string }, boolean, string]> = [
     ['a new value after a units change', () => ({ kind: 'add', metric: 'weight', value: 81, day: '2026-10-02' }), metric, false, 'units-changed'],
     ['a measurement\'s correction after a units change', (file) => ({ kind: 'correct', id: file.measurements[0].id, value: 81 }), metric, false, 'units-changed'],
-    // D2 (owner, review R7): only a measurement or a core lab row depends on the record's units.
     ['a core lab row\'s correction after a units change', () => ({ kind: 'correct', id: 'ldl-1', value: 3.0 }), metric, false, 'units-changed'],
     ['a lab row\'s correction after a units change (its own unit)', () => ({ kind: 'correct', id: 'ferritin-1', value: 85 }), metric, false, 'ok'],
     ['a height after a units change', () => ({ kind: 'profile', height: 170 }), metric, false, 'units-changed'],
@@ -34,12 +31,9 @@ describe('the shared refusal table (I-2 step 4, US-25 AC11g, AC17e, AC25; US-05 
     ['an Lp(a) correction after its unit changed', () => ({ kind: 'correct', id: 'lpa-1', value: 60 }), us, false, 'units-changed: Lp(a)'],
     ['an occupied day', () => ({ kind: 'add', metric: 'weight', value: 170, day: '2026-10-01' }), us, false, 'slot-occupied'],
     ['any edit after an erase since', () => ({ kind: 'profile', sex: 'female' }), us, true, 'erased'],
-    // Review (adversary 4 R2): the guards run in order; the units refusal comes before the erase's.
     ['a new value after a units change and an erase since', () => ({ kind: 'add', metric: 'weight', value: 81, day: '2026-10-02' }), metric, true, 'units-changed'],
-    // An edit that changes nothing saves nothing (the US units the record already holds).
     ['the units the record already holds', () => ({ kind: 'units', unitSystem: 'conventional' }), us, false, 'ok, unchanged'],
   ];
-  /** The answer, telling the record's units from Lp(a)'s by their words. */
   const answerOf = (out: { ok: boolean; reason?: string; message?: string }) =>
     (out.ok ? 'ok' : out.reason === 'units-changed' && out.message?.includes('Lp(a)') ? 'units-changed: Lp(a)' : out.reason);
 
@@ -82,7 +76,7 @@ describe('the shared refusal table (I-2 step 4, US-25 AC11g, AC17e, AC25; US-05 
     };
     const out = guardedEdit(target, EDIT.parse(edit(file)), { ...shown, choicesJson: '{}' }, NOW);
     expect(answerOf(out)).toBe(expected.replace(', unchanged', ''));
-    // Review (adversary 4 R1): a save is committed and answered; a refusal or no change commits nothing.
+    // A refusal or no change must commit nothing.
     if (expected === 'ok') {
       expect(file).not.toBe(before);
       expect(JSON.parse((out as { record: string }).record)).toEqual(JSON.parse(JSON.stringify(file)));

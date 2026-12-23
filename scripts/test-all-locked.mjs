@@ -1,11 +1,5 @@
 #!/usr/bin/env node
-/**
- * `npm run test:all` for a Mac running many sessions: one full local run at a
- * time across every checkout and worktree (US-71), with a worker cap.
- * The lock is a directory in the git common dir, shared by all worktrees.
- * CI skips the lock and the cap. A run with file or other non-flag arguments
- * (a targeted run) skips the lock but keeps the cap. Extra args go to vitest.
- */
+// The git common dir shares the lock across worktrees.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +11,7 @@ export function lockDir() {
   try {
     const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     if (common) return path.join(common, 'test-all.lock');
-  } catch { /* not a git checkout */ }
+  } catch { }
   return path.join(os.tmpdir(), 'roadmap-test-all.lock');
 }
 
@@ -27,7 +21,6 @@ const alive = (pid) => {
 const groupAlive = (pgid) => {
   try { process.kill(-pgid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
 };
-/** Held while the wrapper or the vitest process group still runs. */
 export const holderAlive = (h) => !!h && (alive(h.pid) || (!!h.child && groupAlive(h.child)));
 
 export function readHolder(dir) {
@@ -36,13 +29,12 @@ export function readHolder(dir) {
 
 const writeOwner = (dir, info) => fs.writeFileSync(path.join(dir, 'owner.json'), JSON.stringify(info));
 
-/** Record the vitest pid (its own process group) so a killed wrapper keeps the lock held. */
+// The vitest pid is its process group ID so a killed wrapper leaves the lock held.
 export function recordChild(dir, pid) {
   const h = readHolder(dir);
   if (h && h.pid === process.pid) writeOwner(dir, { ...h, child: pid });
 }
 
-/** One try. Returns true when we now hold the lock; false when someone live does. */
 export function tryAcquire(dir, info = { pid: process.pid, started: new Date().toISOString(), cwd: process.cwd() }) {
   try {
     fs.mkdirSync(dir);
@@ -51,16 +43,15 @@ export function tryAcquire(dir, info = { pid: process.pid, started: new Date().t
     const holder = readHolder(dir);
     if (holderAlive(holder)) return false;
     if (!holder) {
-      // owner.json not written yet, or unreadable: stale only once the directory is old.
+      // A new owner may not have written owner.json yet.
       try { if (Date.now() - fs.statSync(dir).mtimeMs < 10_000) return false; } catch { return false; }
     }
-    // Rename first: of several racing takers only one rename succeeds. Then check what we
-    // moved is the lock we judged stale; if a fresh owner got in between, put it back.
+    // Rename first so only one racing taker wins. Check what moved in case a fresh owner got in.
     const aside = `${dir}.stale-${process.pid}-${Date.now()}`;
     try { fs.renameSync(dir, aside); } catch { return false; }
     const moved = readHolder(aside);
     if (holder ? moved?.pid !== holder.pid : holderAlive(moved)) {
-      try { fs.renameSync(aside, dir); } catch { /* a newer lock exists; leave the aside */ }
+      try { fs.renameSync(aside, dir); } catch { }
       return false;
     }
     fs.rmSync(aside, { recursive: true, force: true });
@@ -93,7 +84,6 @@ export async function acquire(dir, { timeoutMs = 60 * 60_000, pollMs = 3000, log
 
 export { workerCap, inCI };
 export const timeoutMinutes = (env = process.env) => (Number(env.TEST_ALL_LOCK_TIMEOUT_MIN) > 0 ? Number(env.TEST_ALL_LOCK_TIMEOUT_MIN) : 60);
-/** A targeted run names a test path or glob. A flag's value (`--reporter verbose`, `-t foo`) is not one. */
 export const isTargeted = (extra) =>
   extra.some((a, i) => !a.startsWith('-') && !(i > 0 && extra[i - 1].startsWith('-') && !extra[i - 1].includes('=')) &&
     (a.includes('/') || a.includes('.test.') || /\.(ts|tsx|mjs|js)$/.test(a)));
@@ -116,24 +106,23 @@ async function main() {
   if (!bin) { console.error('test:all: no node_modules/.bin/vitest found above ' + process.cwd()); process.exit(1); }
   const locked = !inCI() && !isTargeted(extra);
   const dir = lockDir();
-  // TEST_ALL_LOCK_POLL_MS is for tests only; unset, acquire() keeps its 3 s poll.
   const poll = Number(process.env.TEST_ALL_LOCK_POLL_MS) > 0 ? { pollMs: Number(process.env.TEST_ALL_LOCK_POLL_MS) } : {};
   if (locked) await acquire(dir, { timeoutMs: timeoutMinutes() * 60_000, ...poll });
 
-  // Handlers before spawn: a signal that lands as vitest starts must not kill us by default
-  // and strand vitest with the lock. They run from the event loop, so `child` is set by then.
+  // Install handlers before spawn so a signal during startup cannot strand vitest with the lock.
+  // The event loop runs them after `child` is set.
   let firstSignal = 0;
   let exitCode = null;
   for (const [name, num] of [['SIGINT', 2], ['SIGTERM', 15]]) {
     process.on(name, () => {
-      // npm forwards one Ctrl-C as several signals within milliseconds: only a later one escalates.
+      // npm forwards one Ctrl-C as several signals within milliseconds.
       if (!firstSignal) { firstSignal = Date.now(); exitCode = 128 + num; kill(name); }
       else if (Date.now() - firstSignal > 1000) kill('SIGKILL');
     });
   }
-  // Own process group (not in CI), so signals and the lock cover vitest's workers too.
+  // Outside CI, the process group lets signals and the lock cover vitest's workers too.
   const child = spawn(bin, vitestArgs(extra), { stdio: 'inherit', detached: !inCI() });
-  const kill = (sig) => { try { process.kill(inCI() ? child.pid : -child.pid, sig); } catch { /* gone */ } };
+  const kill = (sig) => { try { process.kill(inCI() ? child.pid : -child.pid, sig); } catch { } };
   if (locked) {
     try { recordChild(dir, child.pid); } catch (e) { kill('SIGKILL'); release(dir); console.error(`test:all: ${e.message}`); process.exit(1); }
   }
@@ -144,7 +133,7 @@ async function main() {
   });
 }
 
-// Node gives import.meta.url as the real path and argv[1] as typed, so both are resolved (US-32 AC56a).
+// Node gives import.meta.url as the real path and argv[1] as typed.
 const entry = process.argv[1] && fs.existsSync(process.argv[1]) ? fs.realpathSync(process.argv[1]) : '';
 if (entry === fs.realpathSync(fileURLToPath(import.meta.url))) {
   main().catch((e) => { console.error(e.message); process.exit(1); });

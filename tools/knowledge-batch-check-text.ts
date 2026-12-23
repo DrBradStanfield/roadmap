@@ -1,12 +1,8 @@
-/** Text rules split out of knowledge-batch-check.ts (file-size ratchet, US-64 AC23), shared with knowledge-lint.ts:
- *  frontmatter and master keys (US-50 AC1), key safety points (US-50 AC12), condition guides (US-70 AC1), sentences,
- *  hedges and product mentions. */
 import { createHash } from "node:crypto";
 import { parseFrontmatter } from "../app/lib/frontmatter";
 import { ISO_DATE } from "../packages/health-core/src/validation";
 import { MONTH, classifyLines, normChars, unescapeMd } from "./knowledge-tokenise";
 
-// ---------- text helpers ----------
 
 export const sha256 = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");
 
@@ -15,7 +11,6 @@ export function splitFrontmatter(text: string): { front: string; body: string } 
   return m ? { front: m[0], body: text.slice(m[0].length) } : { front: "", body: text };
 }
 
-/** The value after `key:` on its own frontmatter line, or null when the key has no line. */
 export const fmValue = (front: string, key: string) => new RegExp(`^${key}:[ \t]*(.*)$`, "m").exec(front)?.[1].trim() ?? null;
 
 export function validDate(s: string): boolean {
@@ -24,11 +19,10 @@ export function validDate(s: string): boolean {
 }
 const SOURCE_KEYS = ["name", "url", "checked", "fingerprint"];
 export const SOURCE_NAMES = ["nih-ods", "brad-video", "pubmed"];
-// The licensed supplement-testing site, built from parts so this public repo never spells it (Brad 2026-11-09).
+// The licensed supplement-testing site is built from parts so this public repo never spells it.
 export const TESTER = ["Consumer", "Lab"].join("");
 export const jsonOf = (v: string): unknown => { try { return JSON.parse(v); } catch { return undefined; } };
 
-/** Shape errors of one master frontmatter value (US-50 AC1), or null. `value` is the text after `key:` on its line. */
 export function masterKeyError(key: string, value: string, names = SOURCE_NAMES): string | null {
   if (!value) return "needs its value on the same line";
   if (key === "router") return value === "hidden" ? null : 'must be exactly "hidden"';
@@ -49,33 +43,24 @@ export function masterKeyError(key: string, value: string, names = SOURCE_NAMES)
   return null;
 }
 
-/** The repo file a POST:<handle>: or POSITION:<path>: quote names, and the quote after the prefix (US-50 AC1). */
 export const quoteSource = (q: string) => {
   const m = /^\s*(POST|POSITION):([^:\s]+):\s*/.exec(q);
   return m ? { kind: m[1], rel: m[1] === "POST" ? `docs/blog/${m[2]}.md` : m[2], text: q.slice(m[0].length) } : null;
 };
-/** The master's view heading (US-50 AC1), shared with knowledge-lint.ts; group 1 is set for a Current view. */
+// Group 1 is set for a Current view.
 export const VIEW_HEADING = /^##\s+(?:(Current view \(reviewed [^)]+\))|Current evidence position)\s*$/;
-/** The contract's first sentence of a Current evidence position (claude_business docs/roadmap-chat/knowledge-refresh/master-writer-contract.md). */
-/** Frontmatter keys that appear more than once. */
 export const duplicateKeys = (front: string) => {
   const keys = front.split(/\r?\n/).map((l) => /^([A-Za-z_][\w-]*):/.exec(l)?.[1]).filter((k): k is string => !!k);
   return [...new Set(keys.filter((k, i) => keys.indexOf(k) !== i))];
 };
 
-/** Normal form for substring matching of raw quotes. */
 export const normQuote = (s: string) => unescapeMd(normChars(s)).replace(/\s+/g, " ").trim().toLowerCase();
 
 export const squash = (t: string) => t.replace(/\s+/g, " ").trim();
-/** The writer contract's cap on a master's "## Key safety points" section, heading and body (US-50 AC12). */
+// The cap includes the heading and body.
 export const MAX_KEY_POINTS_CHARS = 1_500;
-/** A bullet line, kept identical to app/lib/youtube-context.ts. */
+// Keep identical to app/lib/youtube-context.ts.
 export const BULLET_LINE = /^[ \t]*(?:[-*]|\d+\.)[ \t]+\S/;
-/**
- * What is wrong with a master's "## Key safety points" section (US-50 AC12), shared with knowledge-lint.ts: a body with
- * a view section needs one directly after it, of 3 to 8 bullets and at most MAX_KEY_POINTS_CHARS, every bullet citing
- * [n] markers that all resolve to reference lines. Empty when it is sound or the body has no view.
- */
 export function keySafetyErrors(body: string): string[] {
   const lines = body.split(/\r?\n/);
   let fence = false;
@@ -112,12 +97,11 @@ export function keySafetyErrors(body: string): string[] {
   return errors;
 }
 
-/** Condition guides (US-70 AC1): public sources only, so no licensed name in `sources:`. */
+// Condition guides use public sources only. No licensed name in `sources:`.
 export const GUIDE_SOURCE_NAMES = ["guideline", "label", "pubmed", "nih-ods", "brad-video"];
 export const MAX_GUIDE_CHARS = 35_000;
-/** The emergency line every red flag carries, copied exactly (plan section 3, "ruling 17"). */
+// Every red flag must carry this exact emergency line.
 export const EMERGENCY_LINE = "(111 in NZ, 000 in Australia, 911 in the US, 999 in the UK)";
-/** The template's level-2 headings, in order (plan section 3). */
 export const GUIDE_SECTIONS: [string, RegExp][] = [
   ["In short", /^## In short$/], ["Get help now", /^## Get help now$/], ["What it is", /^## What it is$/],
   ["Your numbers", /^## Your numbers$/], ["What helps", /^## What helps$/], ["Medicines", /^## Medicines$/],
@@ -125,15 +109,8 @@ export const GUIDE_SECTIONS: [string, RegExp][] = [
   ["Who needs extra care", /^## Who needs extra care$/], ["When to see your doctor", /^## When to see your doctor$/],
   ["Where guidelines differ", /^## Where guidelines differ$/], ["Common questions", /^## Common questions$/], ["References", /^## References$/],
 ];
-/** True for a file marked `kind: condition`, by the one definition the index uses (parseFrontmatter: any quotes). */
 export const isGuideText = (text: string) => parseFrontmatter(text)?.kind === "condition";
 
-/**
- * What is wrong with a condition guide (US-70 AC1), shared with knowledge-lint.ts: its keys, the 35,000-character
- * cap on the whole file, the twelve template sections once each and in order, "## Get help now" holding only
- * one-line red-flag bullets, each with the exact emergency line, and no other emergency-number list anywhere (any
- * "111 in NZ", "000 in Australia", "911 in the US" or "999 in the UK" outside an exact line). Empty when it is sound.
- */
 export function guideErrors(text: string): string[] {
   const { front, body } = splitFrontmatter(text);
   const errors: string[] = [];
@@ -171,13 +148,11 @@ export function guideErrors(text: string): string[] {
     if (!bullets.length) errors.push('"## Get help now" has no red-flag bullets');
     for (const b of bullets) if (!b.includes(EMERGENCY_LINE)) errors.push(`a red flag lacks the exact emergency line ${EMERGENCY_LINE}: ${clip(b, 100)}`);
   }
-  // Any emergency-number list counts, whatever comes first: each country's number must sit inside an exact line.
   const variants = Math.max(...EMERGENCY_LINE.slice(1, -1).split(", ").map((n) => text.split(n).length)) - text.split(EMERGENCY_LINE).length;
   if (variants > 0) errors.push(`${variants} other version(s) of the emergency line; copy ${EMERGENCY_LINE} exactly`);
   return errors;
 }
 
-/** A "(Brad's current guidance, 15 Oct 2026)" citation (US-50). */
 export const GUIDANCE = new RegExp(`\\(Brad['’]s current guidance, \\d{1,2} ${MONTH} \\d{4}\\)`);
 
 
@@ -212,7 +187,6 @@ export const totalIn = (text: string, list: string[]) => list.reduce((n, p) => n
 
 export const PRODUCT_NAMES = ["MicroVitamin+", "MicroVitamin", "Sleep by Dr. Brad", "Sleep by Dr Brad", "Omega-3", "Potassium Fibre", "Potassium Fiber"];
 const PRODUCT_RE = new RegExp(PRODUCT_NAMES.map((n) => n.replace(/[+.]/g, "\\$&")).join("|"), "gi");
-// Generic omega-3 (fatty acids, fish oil, leaflets, link text) is not the product, unless the brand is within 40 characters.
 const OMEGA = "omega[- ]?3";
 const OMEGA_GENERIC = new RegExp(`${OMEGA}(?=[\\s\\S]{0,30}?(?:fatty acid|fish oil|leaflet|and cardiovascular))`, "gi");
 const OMEGA_IN_LINK = /\[[^\]]*\](?=\()/g;

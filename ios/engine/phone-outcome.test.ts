@@ -1,9 +1,5 @@
-// US-10 AC17 (root fix R6, PR 3b): the iPhone's own raise sites name their outcome. A token
-// refresh Swift says got no answer is raised before its call ('no-answer'), and a phone file
-// write Swift refused left the file as it was ('refused': Swift writes atomically). Before,
-// neither named one, so a save that met either inside its write marked it may have landed
-// (write-refusal.ts afterWrite). Read through SyncManager.save, as the session's save and erase
-// read it: `mayHaveLanded` is what decides whether a failed erase is put back.
+// Swift writes atomically, so a refused write leaves the file as it was.
+// `mayHaveLanded` decides whether a failed erase is put back.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '../../packages/health-core/src/adapter';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
@@ -36,7 +32,6 @@ describe('US-10 AC17: the iPhone adapters name their outcome', () => {
     let asks = 0;
     let uploads = 0;
     natives({
-      // The read's token is granted; the write's gets no answer, as Swift words it.
       accessToken: (_p: string, _f: boolean, done: (t: string | null, e: string | null, s: boolean) => void) =>
         (++asks === 1 ? done('test-token-good', null, false) : done(null, 'Dropbox did not answer.', false)),
     });

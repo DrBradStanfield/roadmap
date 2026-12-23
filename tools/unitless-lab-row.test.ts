@@ -1,6 +1,3 @@
-// US-65 AC1a: a lab row beyond the core tests whose unit is missing or null stays readable (AC1), and every
-// reader in READERS reads it as the same row with an empty unit: the plans, the record's reminders, get_plan,
-// My data on the web and the iPhone, and the iPhone engine's doors. No reader gives it a unit it was not stored with.
 import { describe, expect, it } from 'vitest';
 import { ROADMAP_DOC } from '../packages/health-core/src/roadmap-doc';
 import { callTool } from '../packages/health-core/src/mcp-tools';
@@ -20,9 +17,6 @@ const now = new Date(NOW);
 const lab = (id: string, metricName: string, value: number, unit: string, recordedAt: string) =>
   createLabValue({ id, metricName, value, unit, recordedAt, createdAt: `${recordedAt}T08:00:00.000Z` });
 
-/** The male record's ferritin, plus a Cholesterol/HDL ratio, a lab eGFR and an uncatalogued test, each with
- *  its catalogue unit, and `id`'s unit set to `unit` (removed when `drop`). As text, as the iPhone reads it.
- *  Its newest weight, 900 kg, is one the plan leaves out, so the iPhone weight page's `excluded` comes from the plan. */
 function recordText(id: string, unit: unknown, drop = false): string {
   const raw = RECORDS.male();
   raw.measurements.push(createMeasurement({ id: 'm-weight-out', metricType: 'weight', value: 900, recordedAt: '2026-12-01', createdAt: '2026-12-01T08:00:00.000Z' }));
@@ -35,14 +29,13 @@ function recordText(id: string, unit: unknown, drop = false): string {
   if (drop) delete row.unit; else row.unit = unit;
   return JSON.stringify(raw);
 }
-/** screenJson's answer with `plan.ms`, the milliseconds the plan took, set to 0: it differs from call to call. */
+// plan.ms is the time the plan took in milliseconds. It varies between calls.
 function withoutTiming(json: string): unknown {
   const out = JSON.parse(json) as { plan: object };
   return { ...out, plan: { ...out.plan, ms: 0 } };
 }
 const viewOf = (text: string) => readableView(ROADMAP_DOC.migrate(JSON.parse(text), { deviceId: 'test-device', now: NOW })).file;
 
-/** What each reader gives for the record, as JSON text, or the error it threw. */
 const READERS: Record<string, (text: string) => unknown> = {
   get_plan: (text) => callTool('get_plan', {}, { file: viewOf(text), now: NOW }),
   'the full plan (CLI get-plan)': (text) => computePlan(viewOf(text), now),

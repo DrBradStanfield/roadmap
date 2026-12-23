@@ -1,6 +1,3 @@
-// US-65 (Brad 2026-11-01): the iPhone opens a record holding entries this
-// engine cannot read. Before, one unknown metric or a height that was a word
-// threw the whole screen call, and the person saw none of their record.
 // Synthetic values only.
 import { describe, expect, it } from 'vitest';
 import { applyEditJson, chatContextJson, healthWritesJson, historyJson, newRecordJson, planJson, remindersJson, screenJson } from './entry';
@@ -48,7 +45,7 @@ describe('US-65: the engine opens a record with unreadable entries', () => {
   });
 
   it('Health writes follow a correction back through a hidden Apple Health row, so nothing is written', () => {
-    // h1 came from Apple Health and is hidden (its externalId is a number); w2 corrects it by hand.
+    // A numeric externalId hides h1.
     const h1 = { ...weight, id: 'h1', source: 'apple_health', status: 'entered-in-error', externalId: 5 };
     const w2 = { ...weight, id: 'w2', value: 81, source: 'manual_correction', correctsId: 'h1', createdAt: '2026-10-02T00:00:00Z' };
     expect(JSON.parse(healthWritesJson(JSON.stringify({ ...base, profile, measurements: [h1, w2] }), NOW, 'phone'))).toEqual([]);
@@ -60,7 +57,7 @@ describe('US-65: the engine opens a record with unreadable entries', () => {
     const out = JSON.parse(applyEditJson(record, JSON.stringify({ kind: 'add', metric: 'weight', value: 81, day: '2026-10-31' }), NOW, 'phone'));
     expect(out.ok).toBe(true);
     expect(JSON.parse(out.record).measurements.find((m: { value: number }) => m.value === 81)).toBeTruthy();
-    expect(unitsOf(JSON.parse(out.record))).toBe('si'); // the cloud path's units check (cloud.ts) reads this
+    expect(unitsOf(JSON.parse(out.record))).toBe('si');
   });
 
   it('a lab name that is a number, a cleared height and a hidden document still open My data', () => {

@@ -1,11 +1,9 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// The question cards are short static education (Brad 2026-12-09): a lead, 3 to 5 headed sections of short lines, no
-/// Metformin, nothing about the reader's own record, sources at the end. The text lives once in health-core (US-79 AC6,
-/// pinned word for word by library/question-cards.test.ts); the app reads it in the screen answer's `plan.questions`, from the same call as the plan.
+/// Question cards are static education. Keep the reader's own record out of them.
 final class QuestionCardTests: XCTestCase {
-    private let now = Date(timeIntervalSince1970: 1_792_585_800) // 2026-10-21T12:30:00Z
+    private let now = Date(timeIntervalSince1970: 1_792_585_800)
 
     private static func lines(_ block: LibraryPage.Block) -> [String] {
         switch block {
@@ -15,7 +13,6 @@ final class QuestionCardTests: XCTestCase {
         }
     }
 
-    /// The bundled engine's answer for the sample record (a woman of 42), through the screen the app draws.
     private func answer() throws -> QuestionCards {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sample.record", withExtension: "json"))
         let record = try String(contentsOf: url, encoding: .utf8)
@@ -23,7 +20,6 @@ final class QuestionCardTests: XCTestCase {
         return try XCTUnwrap(drawn.questions, "the bundled engine sends plan.questions")
     }
 
-    /// US-79 AC6, AC7: the screen carries the engine's cards for an adult, each placed in one topic the app knows.
     func testTheEngineSendsEveryCardForAnAdult_US79_AC6() throws {
         let answer = try answer()
         XCTAssertEqual(answer.cards.map(\.id), ["weight-sugar", "protein", "apob", "blood-pressure"], "no eGFR or Lp(a) card")
@@ -54,8 +50,6 @@ final class QuestionCardTests: XCTestCase {
         }
     }
 
-    /// US-79 AC7: a screen answer with no question cards (an engine before them) or ones that do not read keeps its
-    /// plan and leaves My health whole, with no question row.
     func testNoQuestionsOrUnreadableOnesShowNoQuestionRows_US79_AC7() throws {
         let plan = { (questions: String) in try JSONDecoder().decode(ScreenPlan.self, from: Data(#"{"sections":[],"tiles":[]\#(questions)}"#.utf8)) }
         for (what, questions) in [("an engine before them", ""), ("not an object", #","questions":"not json""#),

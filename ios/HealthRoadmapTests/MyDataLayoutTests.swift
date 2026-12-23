@@ -3,9 +3,6 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC17: blood pressure as one reading, height in feet and inches, and the
-/// metric page's range picker. The engine's rules run in JavaScriptCore here and
-/// in Node in ios/engine/blood-pressure.test.ts.
 final class MyDataLayoutTests: XCTestCase {
     private let now = try! Date("2026-10-21T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
 
@@ -17,12 +14,9 @@ final class MyDataLayoutTests: XCTestCase {
         try XCTUnwrap((JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any])?["measurements"] as? [[String: Any]])
     }
 
-    /// US-25 AC17: the right-most strip of the chart is visible, so it is pickable.
     func testScrubbingPicksEveryDayInViewIncludingTheRightMostStrip() {
         let days = (0...10).map { Date(timeIntervalSince1970: 1_792_000_000 + Double($0) * 86_400) }
         let week: TimeInterval = 7 * 86_400
-        // Daily readings, a week window scrolled to the middle of day 0 (Codex's case): day 7 and
-        // day 8 (inside the margin) are pickable, day 0 (before the left edge) is not.
         let scrolled = days[0].addingTimeInterval(43_200)
         let picked = MetricChart.inView(days, scrolledTo: scrolled, window: week)
         XCTAssertTrue(picked.contains(days[7]))
@@ -31,7 +25,6 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertFalse(picked.contains(days[0]))
     }
 
-    /// US-25 AC17: a range opens on the newest value, not today.
     func testARangeOpensOnTheNewestValue() {
         let newest = Date(timeIntervalSince1970: 1_792_000_000)
         XCTAssertEqual(ChartRange.month.start(ending: newest), DayText.utc.date(byAdding: .month, value: -1, to: newest))
@@ -40,8 +33,6 @@ final class MyDataLayoutTests: XCTestCase {
 
 
 
-    /// US-58 AC4b (2026-10-26): every row opens its page; an empty metric's page has no readings
-    /// ("No data yet", "Add your first value"); its About link is the library's (US-77).
     func testAnEmptyMetricOpensAPage_US58() throws {
         let engine = try HealthEngine()
         let empty = try record(engine)
@@ -56,7 +47,6 @@ final class MyDataLayoutTests: XCTestCase {
     func testABloodPressureSavesBothHalvesOrNeither() throws {
         let engine = try HealthEngine()
         let empty = try record(engine)
-        // A refusal is thrown in the engine's words (US-25 AC49), nothing written.
         XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 120, diastolic: 300, day: "2026-10-20", replace: false), to: empty, now: now, deviceId: "test") }) {
             guard case HealthEngine.EngineError.refused = $0 else { return XCTFail("\($0)") }
         }
@@ -78,7 +68,6 @@ final class MyDataLayoutTests: XCTestCase {
 
         let shown = try XCTUnwrap(engine.blocking { [now] in try $0.history(recordJSON: first, metric: MyData.bloodPressure, now: now, deviceId: "test") }.rows.first?.pairIds)
         XCTAssertEqual(shown.count, 2)
-        // A replace that names other rows than the day holds is refused (Codex R1).
         XCTAssertThrowsError(try engine.blocking { [now] in try $0.apply(.bloodPressure(systolic: 125, diastolic: 80, day: "2026-10-20", replace: true, seenIds: [shown[0]]), to: first, now: now, deviceId: "test") }) {
             guard case HealthEngine.EngineError.refused(_, .recordChanged?, _) = $0 else { return XCTFail("\($0)") }
         }
@@ -109,25 +98,16 @@ final class MyDataLayoutTests: XCTestCase {
         }
     }
 
-    // MARK: The range picker
 
     private func day(_ text: String) -> Date { DayText.date(text)! }
 
-    /// US-25 AC17 (Brad 2026-10-25): no All. The picker offers W, M, 6M and Y, a year at
-    /// most, as Apple Health's; the page opens on the narrowest range holding every value,
-    /// else a year, and scrolls back across the rest.
     func testThePickerStopsAtAYearAndOpensOnTheNarrowestRangeHoldingEveryValue() {
         XCTAssertEqual(ChartRange.allCases, [.week, .month, .sixMonths, .year])
-        // Values across three years: a year, scrolled back for the rest.
         let spread = ["2023-10-01", "2025-06-01", "2026-06-01", "2026-09-01"].map(day)
         XCTAssertEqual(ChartRange.opening(for: spread), .year)
-        // Nine months: only a year holds them.
         XCTAssertEqual(ChartRange.opening(for: ["2026-01-01", "2026-09-30", "2026-10-19"].map(day)), .year)
-        // Seven weeks: six months.
         XCTAssertEqual(ChartRange.opening(for: ["2026-09-01", "2026-10-19"].map(day)), .sixMonths)
-        // Two weeks: a month.
         XCTAssertEqual(ChartRange.opening(for: ["2026-10-05", "2026-10-19"].map(day)), .month)
-        // Exactly a week, two days, one value, both halves of one blood pressure: a week.
         XCTAssertEqual(ChartRange.opening(for: ["2026-10-15", "2026-10-21"].map(day)), .week)
         XCTAssertEqual(ChartRange.opening(for: ["2026-10-18", "2026-10-20"].map(day)), .week)
         XCTAssertEqual(ChartRange.opening(for: [day("2026-08-18")]), .week)
@@ -146,8 +126,6 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertNil(ChartRange.nearest(to: day("2026-10-14"), in: [], by: \.self))
     }
 
-    /// US-25 AC17 (Brad 2026-10-23): each metric has its own graph colour, readable as a
-    /// line on its card (about 3:1) in light and dark, and no two metrics share one.
     func testEveryMetricHasItsOwnReadableChartColour() {
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)
@@ -169,8 +147,6 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertEqual(MetricChart.colors(for: MyData.bloodPressure).count, 2, "systolic and diastolic")
     }
 
-    /// US-62 AC8/AC9: a row reads its target and previous value from the engine (health-core's
-    /// rowTarget, never worked out here), and a row from an engine before them reads none.
     func testARowReadsItsTargetAndPreviousValueFromTheEngine_US62() throws {
         let engine = try HealthEngine()
         let now = self.now
@@ -194,7 +170,6 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertNil(ldl.target, "a core row prints no line (US-77 AC7)")
         XCTAssertNil(decoded.bloodTests.first { $0.metric == "hba1c" }?.previous, "one reading has no previous")
 
-        // An engine before US-62's rows sends neither field: the row draws its date alone.
         let strip = { (rows: Any?) in (rows as? [[String: Any]] ?? []).map { $0.filter { $0.key != "target" && $0.key != "previous" } } }
         myData["bloodTests"] = strip(myData["bloodTests"])
         myData["vitals"] = strip(myData["vitals"])
@@ -205,8 +180,6 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertNil(olderLdl.target)
     }
 
-    /// US-62 AC8: the section's value column makes room for the widest previous value too, so
-    /// a row's bracketed "(74)" never pushes its value out of line.
     func testTheValueColumnHoldsTheWidestPreviousValue_US62() {
         let column = ValueRow.Column([("3.4", "2.9", "mmol/L", nil), ("38", nil, "mmol/mol", nil), (nil, nil, "mmol/L", nil), ("120", "1000", "nmol/L", nil)])
         XCTAssertEqual(column.value, "000")
@@ -216,15 +189,12 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertNil(ValueRow.Column([("3.4", nil, "mmol/L", nil)]).previous)
     }
 
-    /// My data as the engine's one door draws it.
     private func screenMyData(_ engine: HealthEngine, _ record: String) throws -> [String: Any] {
         let now = self.now
         let raw = try engine.blocking { [now] in try $0.call("screenJson", [record, now.formatted(HealthEngine.iso), "test", "{}"]) }
         return try XCTUnwrap((JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])?["myData"] as? [String: Any])
     }
 
-    /// US-77 AC7: the record profile's rows are plain. The engine sends no grade, spoken grade or note for a core
-    /// row, and no target or cut-off line, however high a value; the row says only the value and the one before it.
     func testARowIsPlain_US77() throws {
         let engine = try HealthEngine()
         let now = self.now
@@ -252,14 +222,9 @@ final class MyDataLayoutTests: XCTestCase {
 
 
 
-    /// SHA-256 of trend-range-cases.json's bytes `Sparkline.range` was checked against. After a
-    /// regenerated table, check the twin against each changed case, then update this pin.
+    // Check `Sparkline.range` against each changed case before updating this pin.
     static let trendRangeTableSHA256 = "d164c8217f01882b81188ba813e6cd0bea1ec6e8420a4d3cd9d0d6e2141b4d1a"
 
-    /// US-62 AC8a (Brad 2026-11-09): a trend's vertical range is at least ±5% of the latest value,
-    /// so 0.57 to 0.58 draws nearly flat while a real change fills the line. The cases are generated
-    /// from health-core's `trendRange` (packages/health-core/src/__fixtures__/trend-range-cases.json,
-    /// made by trend-range-cases.test.ts, copied here by ios/scripts/build-engine.mjs; US-25 AC43).
     func testATrendsRangeIsAtLeastFivePercentEachWay_US62_AC8a() throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "trend-range-cases", withExtension: "json"),
                                 "the case table is missing; run ios/scripts/build-engine.mjs")
@@ -277,9 +242,7 @@ final class MyDataLayoutTests: XCTestCase {
         }
     }
 
-    /// US-62 AC8a: the band a row's trend is drawn over is its ink, capped at 0.8 x its width and
-    /// centred, the web's `trendBand`. While the baselines arrive one at a time it can be no band
-    /// at all (the last above the first), and then there is none: a backwards range would trap.
+    // Baselines arrive one at a time. A backwards range would trap.
     func testARowsTrendBandIsCappedAndCentred_US62_AC8a() throws {
         XCTAssertEqual(ValueRow.trendBand(capTop: 5, baseline: 32, width: 56), 5...32)
         let capped = try XCTUnwrap(ValueRow.trendBand(capTop: 5, baseline: 85, width: 56))
@@ -291,10 +254,7 @@ final class MyDataLayoutTests: XCTestCase {
         XCTAssertNil(ValueRow.trendBand(capTop: 5, baseline: .nan, width: 56))
     }
 
-    /// US-62 AC8a, #1002 R1: under Bold Text the label draws bold, so the room its longest word asks
-    /// for (which decides whether the trend keeps its place) is measured bold. Measured regular, a
-    /// word that only just fit could break mid-word at XL to XXXL. (The cap height comes from the same
-    /// font, but San Francisco's is the same in both weights, so there is nothing to assert there.)
+    // Under Bold Text, measuring the longest word at regular weight can break it mid-word at XL to XXXL.
     func testARowMeasuresItsLabelBoldUnderBoldText_US62_AC8a() {
         for size in [DynamicTypeSize.xLarge, .xxLarge, .xxxLarge] {
             let regular = ValueRow.bodyFont(size, .regular), bold = ValueRow.bodyFont(size, .bold)
@@ -307,8 +267,6 @@ final class MyDataLayoutTests: XCTestCase {
     }
 
 
-    /// US-62 AC8, US-25 AC17: the lab tests beyond the core ones come from the engine as rows, with
-    /// the web's label, "Ref" target, newest and previous value and unit.
     func testLabTestRowsComeFromTheEngine_US62() throws {
         let engine = try HealthEngine()
         var file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(try record(engine).utf8)) as? [String: Any])
@@ -333,7 +291,7 @@ final class MyDataLayoutTests: XCTestCase {
 }
 
 extension UIColor {
-    /// WCAG contrast ratio of two resolved colours, 1 to 21.
+    // WCAG contrast ratio, 1 to 21.
     static func contrast(_ one: UIColor, _ two: UIColor) -> CGFloat {
         func luminance(_ color: UIColor) -> CGFloat {
             var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0

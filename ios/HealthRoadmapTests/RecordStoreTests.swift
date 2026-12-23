@@ -3,16 +3,12 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC4: the record lives in one file on the phone. A write reaches the
-/// disk before the screen shows it, a refused write changes nothing, and a
-/// record the app cannot read is never overwritten.
 @MainActor
 final class RecordStoreTests: XCTestCase {
     private var folder: URL!
 
     override func setUp() async throws {
-        // A space in the name, as in "Application Support", where the app keeps the record:
-        // a percent-encoded path once made the app miss its own file and start a new one.
+        // A percent-encoded space in Application Support can hide the existing record.
         folder = FileManager.default.temporaryDirectory.appending(path: "Record Store \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // A run killed before its tearDown can leave a per-test unit saved on the simulator.
@@ -36,7 +32,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(onDisk, store.recordJSON)
         XCTAssertTrue(onDisk.contains("\"measurements\":[]"))
         XCTAssertNotNil(store.myData)
-        // Staged beside the record, then moved: nothing else is left behind.
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)), ["health-roadmap.json"])
     }
 
@@ -69,9 +64,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(store.myData?.vitals.first?.latest?.value, "82.0")
     }
 
-    /// US-57 AC9: the cloud prompt counts the person's own saves: a My data edit, or a lab
-    /// report's values. An Apple Health import, a units choice, a refusal and an edit that
-    /// changed nothing count for nothing. (Onboarding's answers are left out by RootView.)
     func testOnlyThePersonsOwnSavesAreCounted_US57() async throws {
         let store = try store()
         XCTAssertEqual(store.ownSaves, 0)
@@ -83,10 +75,8 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(store.ownSaves, 1, "an edit no sheet opened (Apple Health) does not")
         await XCTAssertSaved(await store.apply(.units("conventional")))
         XCTAssertEqual(store.ownSaves, 1, "a units choice does not")
-        // A lab report's Save: UploadSessionGuardsTests (the shared upload's one Save).
     }
 
-    /// Review R5: an edit the engine finds changes nothing is not a save.
     func testAnEditThatChangesNothingIsNotCounted_US57() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.profile(sex: "male")))
@@ -97,8 +87,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(store.ownSaves, 1, "so nothing is counted")
     }
 
-    /// A value page asks for its history on every redraw; the answer is cached per
-    /// record, so a correction must show at once (US-25 AC9, the cache in RecordStore).
     func testTheValueHistoryFollowsACorrection() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20")))
@@ -118,8 +106,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertNotNil(waist, "another metric is asked for afresh")
     }
 
-    /// US-25 AC21, adversary R1 (2026-10-26): a page opened after an erase or a unit switch
-    /// never shows the earlier values: the kept charts are dropped, so it waits for its read.
     func testAnEraseOrAUnitSwitchDropsTheKeptCharts_AC21() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.add(metric: "ldl", value: 2.9, day: "2026-10-20")))
@@ -136,9 +122,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertNil(store.shownChart(for: "weight"), "nothing in the old units")
     }
 
-    /// The kept histories are keyed on the record's revision: one from an older revision is
-    /// dropped once another metric is read for the new one, and two asks for the same metric
-    /// and revision share one engine call's answer.
     func testHistoriesFromOlderRevisionsAreDropped() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20")))
@@ -155,8 +138,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(store.shownChart(for: "waist")?.history, a)
     }
 
-    /// US-58 AC4c (S25): a failed history read is not kept for its revision, so Try again, or the
-    /// page opened again, calls the engine again; a chart that lands is kept and read once.
     func testAFailedReadIsNotKeptSoAskingAgainReadsAgain_US58() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """
@@ -194,8 +175,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(store.revision, revision, "all at one revision")
     }
 
-    /// S25, owner's R1 ruling (US-58 AC4c): whether a failed read's page says its values are kept
-    /// rests on the screen last drawn, and never on one from before an erase whose draw failed.
     func testAScreenFromBeforeAFailedEraseDrawSaysNothing_US58() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20")))
@@ -203,17 +182,13 @@ final class RecordStoreTests: XCTestCase {
         let waist = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "waist" })
         XCTAssertEqual(MetricDetailView.screenHasReading(weight, in: store), true)
         XCTAssertEqual(MetricDetailView.screenHasReading(waist, in: store), false)
-        // An erased cloud view handed over before the screen shown: its draw fails, the erase counts.
         await store.showErased(HealthEngine.CloudView(record: store.recordJSON, erase: "e1", session: 1, order: 0)).value
-        // S52: a record from before the erase reads as no record, so My data says "Your record did not load".
         XCTAssertTrue(store.predatesErase)
         XCTAssertNil(store.readable, "nothing from before the erase is readable")
         XCTAssertNil(store.myData, "My data shows its record-did-not-load state")
         XCTAssertNil(store.problem, "the fallback heading, Your record did not load")
         XCTAssertNil(store.plan)
         XCTAssertNil(MetricDetailView.screenHasReading(weight, in: store), "it predates the erase")
-        // The app comes back to the front, or midnight passes: the same pre-erase record drawn again
-        // is still from before the erase (checkpoint 1 review, lead 1).
         await store.redraw().value
         XCTAssertNil(store.readable, "a redraw of the erased record is still unreadable")
         XCTAssertNil(store.myData)
@@ -221,29 +196,22 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertNil(MetricDetailView.screenHasReading(waist, in: store))
     }
 
-    /// Owner's ruling (b) on PR 1595: an erase view refused only because a newer record from the
-    /// engine, stamped after the erase, is already drawn leaves nothing predating the erase. An erase
-    /// the engine cannot draw is held undrawn, and a newer record whose own draw failed never makes
-    /// it stale (US-25 AC16f): neither leaves anything predating it either.
+    // A failed draw advances the cloud stamp only if the store holds the erase.
     func testOnlyAStaleEraseViewUnderANewerDrawnRecordCatchesTheScreenUp_US58() async throws {
         let engine = try HealthEngine()
         let cloud = try engine.blocking { try $0.newRecord(now: .now, deviceId: "web") }
 
-        // The session's next record, already erased, landed before the erase view.
         let stale = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         await stale.showCloud(HealthEngine.CloudView(record: cloud, erase: "e2", session: 1, order: 2)).value
         await stale.showErased(HealthEngine.CloudView(record: cloud, erase: "e2", session: 1, order: 1)).value
         XCTAssertFalse(stale.predatesErase, "the record shown was stamped after the erase")
 
-        // The engine cannot draw the erase view: it is held all the same, with no drawing (AC16f).
         let threw = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         await threw.showErased(HealthEngine.CloudView(record: "not a record", erase: "e2", session: 1, order: 3)).value
         XCTAssertEqual(threw.recordJSON, "not a record", "the erase view is the record held")
         XCTAssertNil(threw.myData)
         XCTAssertFalse(threw.predatesErase, "nothing from before the erase is shown")
 
-        // An older cloud record is drawn; a newer one at the same erase was handed over but never drawn: it
-        // never moved the stamp, so the erase view between them is not stale and lands (Codex R1 on PR 1599).
         let undrawn = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         await undrawn.showCloud(HealthEngine.CloudView(record: cloud, erase: "e1", session: 1, order: 3)).value
         await undrawn.showCloud(HealthEngine.CloudView(record: "not a record", erase: "e1", session: 1, order: 5)).value
@@ -252,9 +220,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(undrawn.recordJSON, erased, "the erase landed")
         XCTAssertFalse(undrawn.predatesErase, "a record only handed over never makes an erase stale")
 
-        // The newer one is the session's next erase and cannot be drawn: it is held undrawn and holds the
-        // erase (AC16f's rule, lead S63), so the stamp moves to it and the older erase view behind it is
-        // stale. Nothing older lands over it (PR 1599's scenario re-derived: RemoteEraseTakenInTests).
         let heldNewer = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         await heldNewer.showCloud(HealthEngine.CloudView(record: cloud, erase: "e1", session: 1, order: 3)).value
         await heldNewer.showCloud(HealthEngine.CloudView(record: "not a record", erase: "e2", session: 1, order: 5)).value
@@ -263,7 +228,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(heldNewer.recordJSON, "not a record", "the newer held record stays: it holds the erase")
         XCTAssertFalse(heldNewer.predatesErase, "nothing from before the erase is shown")
 
-        // A cloud record was drawn, then the phone's file: no cloud stamp stands for the screen.
         let phone = try RecordStore(folder: folder, engine: engine, deviceId: "test")
         await phone.showCloud(HealthEngine.CloudView(record: cloud, erase: "e1", session: 1, order: 7)).value
         await phone.showPhone().value
@@ -271,9 +235,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertTrue(phone.predatesErase, "the phone's file drawn since resets the stamp")
     }
 
-    /// US-25 AC21 (checkpoint 1 review, lead 2): after an erase whose draw failed, a value page opened
-    /// afterwards reads nothing from the erased record: no chart is returned or kept, so its values are
-    /// never drawn again. The page then says only that they could not be read.
     func testAPageOpenedAfterAFailedEraseDrawNeverChartsTheErasedRecord_US25_AC21() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20")))
@@ -281,7 +242,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertNotNil(store.shownChart(for: "weight"), "kept before the erase")
         let weight = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }, "the page's row, taken before the erase")
         await store.showErased(HealthEngine.CloudView(record: store.recordJSON, erase: "e1", session: 1, order: 0)).value
-        // S52: a record from before the erase reads as no record, so My data says "Your record did not load".
         XCTAssertNil(store.readable, "nothing from before the erase is readable")
         XCTAssertNil(store.myData, "My data shows its record-did-not-load state")
         XCTAssertNil(store.problem, "the fallback heading, Your record did not load")
@@ -292,7 +252,6 @@ final class RecordStoreTests: XCTestCase {
         let read = await store.chart(for: "weight")
         XCTAssertNil(read, "a page opened now reads nothing from the erased record")
         XCTAssertNil(store.shownChart(for: "weight"), "and nothing is kept for the next page")
-        // A read that ran across the erase and was kept anyway is still never handed to a page.
         let stale = try XCTUnwrap(MetricReadTests.chart(["80.0"]))
         store.histories["weight"] = RecordStore.KeptHistory(stamp: RecordStore.Stamp(revision: store.revision, draws: nil), chart: stale)
         XCTAssertNil(store.shownChart(for: "weight"), "never drawn from the erased record")
@@ -302,14 +261,9 @@ final class RecordStoreTests: XCTestCase {
                                    revision: store.revision, problem: store.problem, kept: store.shownChart(for: "weight"),
                                    hasReadings: true, screenHasReading: MetricDetailView.screenHasReading(weight, in: store))
         XCTAssertEqual(MetricReadTests.named(page), "failed: unknown", "no claim either way, and Try again")
-        // The page's words for failed(.unknown): the first sentence alone, never "still in your record".
         XCTAssertEqual(MetricRead.couldNotRead(weight.label, stillInRecord: false), "Your \(weight.label) values could not be read.")
     }
 
-    /// Adversary R2, Codex (US-25 AC9, AC20): a history read for an older record or unit is
-    /// never current, and a correction's "Now" hint comes only from a history in the sheet's
-    /// own unit. Lp(a) at 100 nmol/L, the unit moves to mg/dL, a tap before the history is
-    /// read again: the hint is never "100 mg/dL".
     func testAStaleHistoryNeverGivesACorrectionItsHint() async throws {
         let store = try store()
         await XCTAssertSaved(await store.setLpaUnit("nmol/L").value)
@@ -322,7 +276,7 @@ final class RecordStoreTests: XCTestCase {
         await XCTAssertSaved(await store.setLpaUnit("mg/dL").value)
         XCTAssertNil(store.shownHistory(for: "lpa"), "the old unit's history is not current")
         XCTAssertNil(store.shownChart(for: "lpa"), "dropped: a page never draws the old unit (US-25 AC21, adversary R1)")
-        let seen = store.screen // the tap, before the page reads the history again
+        let seen = store.screen
         XCTAssertEqual(seen.lpaUnit, "mg/dL")
         XCTAssertNil(store.correctionHint(for: value.id, metric: "lpa", unit: seen.lpaUnit, on: seen), "no hint rather than 100 mg/dL")
 
@@ -330,13 +284,9 @@ final class RecordStoreTests: XCTestCase {
         let hint = store.correctionHint(for: value.id, metric: "lpa", unit: seen.lpaUnit, on: seen)
         XCTAssertNotNil(hint, "the fresh history, in mg/dL, gives it")
         XCTAssertNotEqual(hint, value.value)
-        // A sheet still on the old unit's screen gets no hint from the mg/dL history either.
         XCTAssertNil(store.correctionHint(for: value.id, metric: "lpa", unit: "nmol/L", on: seen.showing(lpaUnit: "nmol/L")))
     }
 
-    /// Re-check N1 (US-25 AC9, AC20): the hint is in the sheet's own unit for every metric.
-    /// An 80 kg weight's correction is open, the record flips units, the history is read
-    /// again: no hint, never "176.4 kg".
     func testACorrectionHintIsNeverInAnotherUnit() async throws {
         let store = try store()
         let (_, other) = otherUnits(store)
@@ -344,7 +294,7 @@ final class RecordStoreTests: XCTestCase {
         let first = await store.chart(for: "weight")?.history
         let read = try XCTUnwrap(first)
         let value = try XCTUnwrap(read.rows.first)
-        let seen = store.screen // the tap
+        let seen = store.screen
         XCTAssertEqual(store.correctionHint(for: value.id, metric: "weight", unit: read.unit, on: seen), value.value)
 
         await XCTAssertSaved(await store.apply(.units(other)))
@@ -355,8 +305,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertNotNil(store.correctionHint(for: value.id, metric: "weight", unit: fresh.unit, on: store.screen))
     }
 
-    /// US-25 AC25 (review R2): a lab correction's hint is the tapped row's value, in that row's own
-    /// unit, and none in another: the older zinc row at 12 µmol/L in a series now reported in µg/dL.
     func testALabCorrectionHintIsInTheRowsOwnUnit_US25_AC25() async throws {
         let engine = try HealthEngine()
         let now = Date()
@@ -375,12 +323,10 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertNil(store.correctionHint(for: "z1", metric: "zinc custom", unit: "µmol/L", on: store.screen), "nor from a core history of that name")
     }
 
-    /// Re-check N2: the revision moves only when the record or the per-test units change,
-    /// so a page keyed on it never asks the engine again for nothing.
     func testTheRevisionMovesOnlyOnAChange() async throws {
         let store = try store()
         let before = store.revision
-        await store.showPhone().value // the same file, read again
+        await store.showPhone().value
         XCTAssertEqual(store.revision, before, "the same record")
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-19")))
         XCTAssertGreaterThan(store.revision, before)
@@ -394,9 +340,6 @@ final class RecordStoreTests: XCTestCase {
 
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1975, birthMonth: 6, height: 178)))
         XCTAssertTrue(suggestionIds(store.plan).contains("measure-bp"), "no reading yet: the blood pressure prompt (US-77 AC8)")
-        // One reading, both halves in one edit, as BloodPressureSheet saves it: a lone half is refused (US-02 AC16).
-        // 150/95 takes the prompt away and adds no result card (US-77 AC7); 182/95 reaches the plan and adds no card
-        // either: the record holds no crisis card (AC15).
         await XCTAssertSaved(await store.apply(.bloodPressure(systolic: 150, diastolic: 95, day: "2026-10-20", replace: false)))
         XCTAssertFalse(suggestionIds(store.plan).contains { $0 == "measure-bp" || $0.hasPrefix("bp-") }, "\(suggestionIds(store.plan))")
         let before = suggestionIds(store.plan)
@@ -406,8 +349,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertFalse(suggestionIds(store.plan).contains("bp-crisis"))
     }
 
-    /// US-25 AC2: one edit is one engine call that draws both My data and the plan, and
-    /// the Plan tab reads the plan the store kept: the record is never planned twice.
     func testOneEditDrawsMyDataAndThePlanInOneEngineCall() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """
@@ -432,16 +373,13 @@ final class RecordStoreTests: XCTestCase {
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(300))
         window.isHidden = true
-        // Only its two worked-out rows' series (US-73 AC7): no plan of its own.
         XCTAssertEqual(try doors().split(separator: " ").filter { $0 != "historyJson" }, [], "My health draws the stored plan and plans nothing itself")
     }
 
-    /// Codex R1, adversary R1: the plan reads the date (ages, screening due dates), so a return
-    /// to the foreground draws the same record again, at the time it returns.
     func testAReturnRedrawsThePlanOfAnUnchangedRecord() async throws {
         let store = try store()
         let year = Calendar.current.component(.year, from: .now)
-        // 44 now and 45 a year on: the record plan's colorectal screening starts at 45 (record-screening.ts, US-77 AC9).
+        // The record plan starts colorectal screening at 45.
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: year - 44, birthMonth: 1, height: 178)))
         XCTAssertFalse(suggestionIds(store.plan).contains("screening-colorectal"))
         let record = store.recordJSON
@@ -450,10 +388,7 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertTrue(suggestionIds(store.plan).contains("screening-colorectal"), "a birthday crossed the age gate: \(suggestionIds(store.plan))")
     }
 
-    /// Codex R1: the engine's minor-to-adult switch falls at midday UTC on the 1st of the birth
-    /// month (health-core isKnownMinor judges the date at UTC-12), not at local midnight. A
-    /// return within one local day, either side of it, must redraw. 1 January at 11:30 and
-    /// 12:30 UTC is one calendar day in both test zones (UTC; Auckland on daylight time, +13).
+    // The engine judges age at UTC-12, so the birth month starts at noon UTC.
     func testAReturnWithinOneLocalDayCrossesTheMiddayUTCSwitchToAdult() async throws {
         let store = try store()
         let year = Calendar.current.component(.year, from: .now) + 1
@@ -476,8 +411,7 @@ final class RecordStoreTests: XCTestCase {
     }
 
     func testTheRecordIsKeptOutOfBackups() throws {
-        // Brad 2026-10-21: the record is left out of backups. The mark is on the folder,
-        // because every save replaces the file; so the file must sit in that folder.
+        // Exclude the folder, not the file, because atomic saves replace the file.
         let store = try RecordStore(folder: RecordStore.appFolder(in: folder), engine: HealthEngine(), deviceId: "test")
         var holder = store.file.deletingLastPathComponent()
         holder.removeAllCachedResourceValues()
@@ -485,9 +419,7 @@ final class RecordStoreTests: XCTestCase {
     }
 
     func testTheDeviceIdIsKeptOutOfBackupsWithTheRecord() throws {
-        // D5: a phone restored from a backup must not reuse the old phone's id, or two
-        // phones would write one cloud record as the same device. The id lives in the
-        // record's folder, which backups leave out, so a restore starts with a new one.
+        // A restored phone needs a new id or both phones sync as the same device.
         let marked = try RecordStore.appFolder(in: folder)
         let id = try RecordStore.deviceId(in: marked)
         XCTAssertTrue(id.hasPrefix("ios-"))
@@ -498,7 +430,6 @@ final class RecordStoreTests: XCTestCase {
     }
 
     func testJSONThatIsNotARecordIsNeverOverwritten() async throws {
-        // Adversary R4: the engine's migration turned `null` into an empty record.
         try Data("null".utf8).write(to: file)
         let store = try store()
         XCTAssertNotNil(store.problem)
@@ -519,8 +450,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "not a record")
     }
 
-    /// US-25 AC6b (break-it pass 2026-10-30): a record the engine cannot read is
-    /// explained in plain words, never the JavaScript exception's text.
     func testAnUnreadableRecordIsExplainedWithoutTheEnginesExceptionText_US25_AC6b() throws {
         try Data("{\"schemaVersion\": 1, \"measurements\": [".utf8).write(to: file)
         let problem = try XCTUnwrap(try store().problem?.words)
@@ -530,8 +459,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertTrue(problem.contains("nothing will be saved over it"), problem)
     }
 
-    /// Review R8: the engine's words for the person (its Refusal) stay visible, through a
-    /// plain call and a settled door alike; an exception's text stays hidden.
     func testTheEnginesWordsForThePersonStayVisible_US25_AC6b() throws {
         try Data("[]".utf8).write(to: file)
         let notRecord = try XCTUnwrap(try store().problem?.words)
@@ -548,8 +475,6 @@ final class RecordStoreTests: XCTestCase {
         }
     }
 
-    /// #923 (the web's US-65 AC7): only a record the app refuses "could not be opened"; a file
-    /// that would not read, which may be fine, "did not load" and says to open the app again.
     func testOnlyARefusedRecordSaysItCouldNotBeOpened_US65_AC7() throws {
         let refusals: [Data] = [Data("not a record".utf8), Data("[]".utf8), Data("{\"schemaVersion\": 999, \"measurements\": []}".utf8), Data([0xFF, 0xFE, 0x00, 0xD8])]
         for bytes in refusals {
@@ -568,28 +493,22 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertTrue(unread.words.hasPrefix("Your saved record did not load, so nothing will be saved over it."), unread.words)
         XCTAssertTrue(unread.words.hasSuffix("Close the app and open it again to try again."), unread.words)
 
-        // An exception that is not a refusal is a fault in the app, not in the record: reopening
-        // may not mend it, so the line says what to do if it keeps happening (PR 1051 review R3).
         let fault = RecordProblem(HealthEngine.EngineError.callFailed("TypeError: undefined is not an object"))
         XCTAssertFalse(fault.refused)
         XCTAssertEqual(fault.heading, "Your record did not load")
         XCTAssertTrue(fault.words.hasSuffix("Close the app and open it again; if this keeps happening, contact us."), fault.words)
-        // By the failure's reason, never its text (US-25 AC49).
+        // Judge refusal by the failure reason, never the exception text.
         XCTAssertTrue(RecordProblem.refuses(HealthEngine.EngineError.callFailed("RecordShapeError: Not a health-roadmap.json", reason: .invalidRecord)))
         XCTAssertFalse(RecordProblem.refuses(HealthEngine.EngineError.callFailed("SyntaxError: JSON Parse error")))
     }
 
-    /// US-54 AC5b, AC5c (break-it pass 2026-10-30): a future birth month and an
-    /// out-of-range height are refused in the person's words, nothing written.
     func testARefusedProfileValueSaysItInPlainWords_US54_AC5c() async throws {
         let store = try store()
         let before = store.recordJSON
-        // Next month of this year, as the zone furthest ahead (UTC+14) counts months: the
-        // month rule, not the schema's birth-year cap. There is none in December.
+        // Use a later month in UTC+14 within the local year to avoid the schema’s year cap.
         var furthestAhead = Calendar(identifier: .gregorian)
         furthestAhead.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 14 * 3600))
         let (year, month) = (furthestAhead.component(.year, from: .now), furthestAhead.component(.month, from: .now))
-        // Skipped while UTC+14 is already in next year (31 Dec): the schema's year cap counts the local year.
         if month < 12, year == Calendar(identifier: .gregorian).component(.year, from: .now) {
             guard case .refused(let future, _) = await store.apply(.profile(birthYear: year, birthMonth: month + 1)) else {
                 return XCTFail("a birth month in the future must be refused")
@@ -601,9 +520,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(store.recordJSON, before)
     }
 
-    // MARK: Per-test units (US-25 AC17e)
-
-    /// The record's units, and the other ones: the choice a test is switched to.
     private func otherUnits(_ store: RecordStore) -> (record: String, other: String) {
         let record = store.myData?.unitSystem ?? "si"
         return (record, record == "si" ? "conventional" : "si")
@@ -624,18 +540,16 @@ final class RecordStoreTests: XCTestCase {
         store.pinScreen()
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-20")))
         store.unpinScreen()
-        // 80 typed in the weight's own units: 80 kg, or 80 lb (36.3 kg).
+        // The sheet takes kg or lb. Stored weight is in kg.
         XCTAssertEqual(try storedWeight(store), other == "si" ? 80 : 36.287, accuracy: 0.01)
     }
 
-    /// US-25 AC11g, the phone twin of CloudSyncTests' R1 (I-1 design note, erase-epoch gap): a
-    /// sheet pinned before an erase of the phone's file. Its Screen holds no eraseEpoch and both
-    /// sides' cloud erase are nil, so only a pin that tells the erase apart refuses the old
-    /// sheet's value: Screen carries the eraseEpoch and erase count, checked by Mark.holds.
+    // Both cloud erase markers are nil on the phone.
+    // The pin must check the erase epoch and count before saving.
     func testASheetOpenedBeforeAPhoneEraseCannotSaveIntoTheErasedRecord_US25_AC11g() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-01")))
-        store.pinScreen() // a sheet opens on the pre-erase record
+        store.pinScreen()
         guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         let erased = try String(contentsOf: file, encoding: .utf8)
         guard case .refused = await store.apply(.add(metric: "weight", value: 81, day: "2026-10-02")) else {
@@ -646,19 +560,16 @@ final class RecordStoreTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 81, day: "2026-10-02")), "a sheet opened after the erase saves")
     }
 
-    /// US-25 AC11g: an upload opened before an erase of the phone's file is refused as a whole,
-    /// with applyInTurn's words, and nothing is written. Both cloud erases are nil, so only the
-    /// pin's eraseEpoch and erase count (Mark.holds) tell the erase apart. A real saving state, so
-    /// only the store's guard can refuse it.
     func testAnUploadOpenedBeforeAPhoneEraseIsRefused_US25_AC11g() async throws {
         let store = try store()
-        store.pinScreen() // the upload opens on the pre-erase record
+        store.pinScreen()
         defer { store.unpinScreen() }
         let opened = store.pinned ?? store.screen
         var drive = try UploadPageTests.Drive(record: store.recordJSON)
         drive.pick(["lab", "letter"])
         drive.read("lab", UploadPageTests.lab(values: UploadPageTests.ldl))
         drive.read("letter", UploadPageTests.letter())
+        // Use a real saving state so only the store’s guard can refuse the upload.
         drive.step(UploadAction.saveEvent(promised: try drive.page().reviewed))
         guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         let erased = try String(contentsOf: file, encoding: .utf8)
@@ -691,14 +602,11 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertTrue(store.unitChoices.isEmpty)
     }
 
-    /// Codex R1: a master switch that cannot be saved keeps the choices with the record
-    /// they belong to, so labels and reading still agree.
     func testAFailedMasterSwitchKeepsEveryChoice() async throws {
         let store = try store()
         let (record, other) = otherUnits(store)
         let weight = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" })
         await store.switchUnits(for: weight, to: other).value
-        // A folder where the record file was: the write fails.
         try FileManager.default.removeItem(at: file)
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
         guard case .refused = await store.apply(.units(other)) else { return XCTFail("the switch was saved") }
@@ -717,8 +625,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertTrue(store.unitChoices.isEmpty)
     }
 
-    /// US-25 AC20: Lp(a)'s menu writes the record's `profile.lpaUnit`, as the web's control
-    /// does; the row, its history and a typed value follow it. On disk before the screen.
     func testLpaUnitMenuWritesTheRecordAndATypedValueIsReadInIt() async throws {
         let store = try store()
         await XCTAssertSaved(await store.setLpaUnit("mg/L").value)
@@ -735,19 +641,15 @@ final class RecordStoreTests: XCTestCase {
         let record = try JSONSerialization.jsonObject(with: Data(store.recordJSON.utf8)) as? [String: Any]
         let lpa = (record?["labValues"] as? [[String: Any]])?.first { $0["core"] as? Bool == true && $0["metricName"] as? String == "lpa" }
         XCTAssertEqual(try XCTUnwrap(lpa?["value"] as? Double), 125, accuracy: 1e-9, "500 mg/L is 125 nmol/L")
-        // Choosing it again writes nothing.
         let before = try Data(contentsOf: file)
         await XCTAssertSaved(await store.setLpaUnit("mg/L").value)
         XCTAssertEqual(try Data(contentsOf: file), before)
     }
 
-    /// US-25 AC20 (review R1): the entry sheet's own picker sets the unit, so a first Lp(a)
-    /// value is typed in the lab's unit; the sheet's screen carries it, so the value is
-    /// read in the unit shown at Save.
     func testAnLpaUnitChosenInTheOpenSheetReadsItsValue() async throws {
         let store = try store()
         let row = try XCTUnwrap(store.myData?.bloodTests.first { $0.metric == "lpa" })
-        var seen = store.screen // the entry sheet opens, showing the default unit
+        var seen = store.screen
         let sheet = ValueEntrySheet(title: row.label, unit: row.unit, current: nil, asksForDay: true) { _, _ in .saved() }
             .lpaUnits(store, row) { seen = seen.showing(lpaUnit: $0) }
         let choose = try XCTUnwrap(sheet.chooseUnit)
@@ -760,8 +662,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(lpa?["value"] as? Double), 125, accuracy: 1e-9, "500 mg/L is 125 nmol/L")
     }
 
-    /// US-25 AC21 (merge review R1): Lp(a)'s menu holds entry from the tap itself, before its
-    /// task first runs, so a tap queued behind it cannot open a sheet on the old unit.
     func testAnLpaUnitChoiceHoldsEntryFromTheTap() async throws {
         let store = try store()
         let choosing = store.setLpaUnit("mg/L")
@@ -770,8 +670,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(store.unitSwitches, 0)
     }
 
-    /// US-25 AC20 (merge review R3): a correction keeps its sheet when Lp(a)'s unit is chosen
-    /// in it. The sheet's item gets a new screen, never a new id, so it is not re-presented.
     func testACorrectionKeepsItsSheetWhenItsScreenMoves() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.add(metric: "lpa", value: 100, day: "2026-10-19")))
@@ -784,8 +682,6 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(before.id, after.id)
     }
 
-    /// US-58 AC4b: on an empty metric's page, "Add your first value" (and the "+") opens the
-    /// entry sheet for that metric as My data shows it now.
     func testAddingOnAnEmptyPageOpensTheEntrySheet_US58() async throws {
         let store = try store()
         let row = try XCTUnwrap(store.myData?.bloodTests.first { $0.metric == "apob" })
@@ -799,16 +695,13 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(seen.units, store.screen.units)
     }
 
-    /// US-25 AC20: on the phone's file too, an Lp(a) value or correction typed before its unit
-    /// changed under the sheet is refused; another test's value saves. A refused choice says why.
     func testAnLpaValueTypedBeforeItsUnitChangedIsRefusedOnThePhone() async throws {
         let store = try store()
         await XCTAssertSaved(await store.apply(.add(metric: "lpa", value: 100, day: "2026-10-19")))
         let lpaHistory = await store.chart(for: "lpa")?.history
         let rowId = try XCTUnwrap(lpaHistory?.rows.first?.id)
         let before = try XCTUnwrap(store.myData?.lpaUnit)
-        let seen = store.screen // the sheet opens
-        // A change the sheet did not make (applyNow, as an import would come in).
+        let seen = store.screen
         await XCTAssertSaved(await store.applyNow(.lpaUnit(before == "mg/L" ? "nmol/L" : "mg/L")))
         guard case .refused(let message, _) = await store.apply(.add(metric: "lpa", value: 50, day: "2026-10-20"), as: seen) else {
             return XCTFail("a value typed in the old unit must not be read in the new one")
@@ -820,14 +713,11 @@ final class RecordStoreTests: XCTestCase {
         XCTAssertEqual(refused, "Lp(a) is in nmol/L, mg/dL or mg/L.")
     }
 
-    /// US-52 AC13d (R5): a document save's record lands on the phone's file only over the
-    /// record the save began from; an edit made while it ran is never written over.
     func testADocumentSaveNeverWritesOverAnEditMadeWhileItRan() async throws {
         let store = try store()
         let before = store.recordJSON
         await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 80, day: "2026-10-01")))
         let edited = store.recordJSON
-        // A save that began on `before` answers a record without the edit: refused.
         let stale = try await store.commitPhoneDocument(before, over: before)
         XCTAssertFalse(stale)
         XCTAssertEqual(store.recordJSON, edited)

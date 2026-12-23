@@ -1,33 +1,4 @@
 #!/usr/bin/env tsx
-/**
- * YouTube comment dry-run — preview what the bot WOULD reply, no posting.
- *
- * Pulls real comments from a YouTube video, runs them through the exact
- * production chatbot pipeline (classifier → conditional router → main LLM
- * with cached blocks 1-3 + the matching blog post as platform-context),
- * and writes an HTML preview page. Brad reviews the preview to validate
- * the bot's selections + reply quality before we ship the auto-poster.
- *
- * Reuses the same prompt files production reads:
- *   - app/lib/chat-classifier-prompt.md
- *   - app/lib/chat-router-prompt.md (via test-chatbot-matching pattern)
- *   - app/lib/chat-system-prompt.md
- *   - docs/products.md
- *   - health_roadmap_algorithm.md
- *   - docs/blog/index.json (router handle index)
- *   - docs/blog/<slug>.md (per-video platform-context, looked up by youtube: frontmatter)
- *   - app/lib/youtube-context.ts (the bot's platform-context builder; its prompt comes from the chat docs)
- *
- * Auth for YouTube comment fetch: shells out to claude_business/tools/youtube-analytics.js
- * (read-only OAuth as b.d.stanfield@gmail.com — same token used for analytics).
- *
- * Usage:
- *   source .env && npx tsx tools/youtube-comment-dryrun.ts <videoUrlOrId>
- *   source .env && npx tsx tools/youtube-comment-dryrun.ts https://youtu.be/cFF5KV5hFsU
- *   source .env && npx tsx tools/youtube-comment-dryrun.ts cFF5KV5hFsU --limit 30
- *
- * Output: tools/output/youtube-dryrun-<videoId>.html
- */
 
 import fs from 'fs';
 import path from 'path';
@@ -52,9 +23,6 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 const CLAUDE_BUSINESS_TOOLS = '/Users/bradstanfield/Documents/claude_business.nosync/tools';
 
-// ---------------------------------------------------------------------------
-// CLI args
-// ---------------------------------------------------------------------------
 
 const args = process.argv.slice(2);
 const getArg = (flag: string, defaultValue: string) => getArgOf(args, flag, defaultValue);
@@ -77,12 +45,7 @@ if (!apiKey) {
 }
 const usingTestKey = !!process.env.ANTHROPIC_TEST_API_KEY;
 
-// ---------------------------------------------------------------------------
-// Load prompts + cached blocks (same files production reads)
-// ---------------------------------------------------------------------------
 
-// The production router view and index block (US-50 AC3): a dry run hides
-// exactly what production hides, and states the view's entry count.
 const ROUTER_VIEW = routerView(loadBlogIndex());
 
 const CLASSIFIER_PROMPT = fs.readFileSync(path.join(REPO_ROOT, 'app/lib/chat-classifier-prompt.md'), 'utf-8');
@@ -95,9 +58,6 @@ const PRODUCTS_DOC = fs.readFileSync(path.join(REPO_ROOT, 'docs/products.md'), '
 const VALID_HANDLES = new Set(ROUTER_VIEW.map(e => e.handle));
 const ROUTER_INDEX_BLOCK = routerIndexBlock(ROUTER_VIEW);
 
-// ---------------------------------------------------------------------------
-// Look up matching blog post by youtube: frontmatter via shared blog-index
-// ---------------------------------------------------------------------------
 
 function loadBlogPostForVideo(videoId: string): BlogPost {
   const entry = findBlogByVideoId(videoId);
@@ -114,9 +74,6 @@ function loadBlogPostForVideo(videoId: string): BlogPost {
   };
 }
 
-// ---------------------------------------------------------------------------
-// Fetch comments via the existing read-only YouTube tool
-// ---------------------------------------------------------------------------
 
 function fetchComments(videoId: string, count: number): YouTubeComment[] {
   const result = spawnSync('node', [
@@ -131,8 +88,7 @@ function fetchComments(videoId: string, count: number): YouTubeComment[] {
     throw new Error(`YouTube fetch failed: ${result.stderr}\n${result.stdout}`);
   }
 
-  // The tool prints human-readable to stdout and JSON to stderr (per its source).
-  // Find the first '[' in stderr and parse from there.
+  // The tool prints human-readable output to stdout and JSON to stderr.
   const stderr = result.stderr;
   const jsonStart = stderr.indexOf('[');
   if (jsonStart === -1) throw new Error(`No JSON found in YouTube tool stderr:\n${stderr}`);
@@ -140,11 +96,7 @@ function fetchComments(videoId: string, count: number): YouTubeComment[] {
   return JSON.parse(jsonText) as YouTubeComment[];
 }
 
-// ---------------------------------------------------------------------------
-// Pipeline: classifier → conditional router → main LLM
-// ---------------------------------------------------------------------------
 
-/** What callAnthropic keeps: the reply, or the status and a clipped error body, or the refusal. */
 interface CallRaw { status?: number; error?: string; stop_reason?: string; content?: Array<{ type: string; text?: string }> }
 
 async function callAnthropic(body: object): Promise<{ ok: boolean; text: string; raw: CallRaw }> {
@@ -154,16 +106,14 @@ async function callAnthropic(body: object): Promise<{ ok: boolean; text: string;
     return { ok: false, text: '', raw: { status: res.status, error: errBody.slice(0, 300) } };
   }
   const data = await res.json() as { content?: Array<{ type: string; text?: string }>; stop_reason?: string };
-  // A refusal is not an answer (US-15 AC14): production skips the comment.
   if (data.stop_reason === 'refusal') return { ok: false, text: '', raw: { stop_reason: 'refusal' } };
-  // Thinking blocks come first on Sonnet; join every text block, as production does.
+  // Thinking blocks come first on Sonnet.
   const text = (data.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join('');
-  // No text is a transport failure, as production's "No text in Anthropic response" throw: it fails open.
   if (!text && data.stop_reason !== 'max_tokens') return { ok: false, text: '', raw: { status: res.status, error: 'No text in Anthropic response' } };
   return { ok: true, text, raw: data };
 }
 
-/** `error` in production's shape (chat-classifier.server.ts), so the bot's skip rule applies as is. */
+// The bot's skip rule expects production's error format.
 async function classify(comment: string): Promise<{ classification: Classification; raw: string; error: string | null }> {
   const body = {
     ...modelParams(CLASSIFIER_MODEL, CLASSIFIER_MAX_TOKENS),
@@ -181,7 +131,7 @@ async function classify(comment: string): Promise<{ classification: Classificati
 
 async function routeQuery(comment: string): Promise<{ handles: string[]; raw: string; error: string | null }> {
   const body = {
-    ...routerParams(YOUTUBE_MODEL), // the bot's router model (US-15 AC78) and reply schema (AC102)
+    ...routerParams(YOUTUBE_MODEL),
     system: [
       { type: 'text', text: ROUTER_PROMPT, cache_control: PROMPT_CACHE },
       { type: 'text', text: ROUTER_INDEX_BLOCK, cache_control: PROMPT_CACHE },
@@ -207,13 +157,10 @@ async function routeQuery(comment: string): Promise<{ handles: string[]; raw: st
 }
 
 async function callMainLLM(comment: string, blogPost: BlogPost, matchedHandles: string[]): Promise<{ text: string; error: string | null }> {
-  // The bot's own builder: the video's post plus the topic masters' current views (US-50 AC6).
   const matched = loadMatchedContent(matchedHandles);
   const matchedContent = matched.content;
   const platformContext = buildYouTubePlatformContext(VIDEO_ID, blogPost.entry, blogPost.body, loadedHandles(matchedHandles, matched.content ? matched : null));
 
-  // System block construction mirrors production: cached blocks 1-3 (system prompt
-  // + algorithm + products), then per-request platform context + matched content.
   const cachedBlocks = [
     { type: 'text', text: SYSTEM_PROMPT, cache_control: PROMPT_CACHE },
     { type: 'text', text: ALGORITHM_DOC, cache_control: PROMPT_CACHE },
@@ -227,7 +174,6 @@ async function callMainLLM(comment: string, blogPost: BlogPost, matchedHandles: 
   }
 
   const body = {
-    // The bot's own answer model, so a dry run matches production (US-15 AC78).
     ...modelParams(YOUTUBE_MODEL, CHAT_MAX_TOKENS, CHAT_EFFORT),
     system: [...cachedBlocks, ...perRequestBlocks],
     messages: [{ role: 'user', content: comment }],
@@ -238,9 +184,6 @@ async function callMainLLM(comment: string, blogPost: BlogPost, matchedHandles: 
   return { text: result.text.trim(), error: null };
 }
 
-// ---------------------------------------------------------------------------
-// Run pipeline per comment with bounded concurrency
-// ---------------------------------------------------------------------------
 
 async function processOne(c: YouTubeComment, blogPost: BlogPost): Promise<DryRunResult> {
   const filter = filterComment(c);
@@ -249,7 +192,7 @@ async function processOne(c: YouTubeComment, blogPost: BlogPost): Promise<DryRun
   }
 
   const cls = await classify(c.text);
-  // As production (US-15 AC48): a refusal or a non-label answer is skipped too; a transport error still fails open.
+  // A refusal or a non-label answer is skipped. A transport error still fails open.
   const unreadable = isUnreadableAnswer(cls);
   if (SILENT_ON_YOUTUBE.has(cls.classification) || unreadable) {
     return {
@@ -267,7 +210,6 @@ async function processOne(c: YouTubeComment, blogPost: BlogPost): Promise<DryRun
     routerError = r.error;
   }
 
-  // As production (US-50 AC14): older posts give way to their masters, except this video's post or one the comment names.
   const routedTurn = cls.classification === 'ROUTE' || cls.classification === 'ERROR';
   const main = await callMainLLM(c.text, blogPost, routedTurn ? preferMasters(handles, loadBlogIndex(), c.text, { keep: [blogPost.entry.handle] }).handles : handles);
 
@@ -309,14 +251,10 @@ async function runAll(comments: YouTubeComment[], blogPost: BlogPost): Promise<D
   }
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
   process.stdout.write('\n');
-  // Preserve original (likes-desc) order
   out.sort((a, b) => comments.indexOf(a.comment) - comments.indexOf(b.comment));
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// HTML output
-// ---------------------------------------------------------------------------
 
 function renderHTML(results: DryRunResult[], blogPost: BlogPost): string {
   const totalComments = results.length;
@@ -436,9 +374,6 @@ ${results.map((r, i) => rowHtml(r, i)).join('')}
 </body></html>`;
 }
 
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
 
 async function main() {
   const RESET = '\x1b[0m', BOLD = '\x1b[1m', GREY = '\x1b[90m';

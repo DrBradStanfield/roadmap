@@ -1,22 +1,17 @@
 import SwiftUI
 
-/// One screening's sheet, the same shape for every screening: the plan's line on it, the test recorded now,
-/// a button to record a new one, the tests kept, the screening's other questions as the engine's form asks
-/// them, then a question that opens its information card. It reads the record live, so a save shows at once.
 struct ScreeningSheet: View {
     let store: RecordStore
     let screeningId: String
     let tests: ScreeningTests
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
-    /// The plan's cards on this screening (`HealthPage.screenings`).
+    /// The plan's cards for this screening from `HealthPage.screenings`.
     let suggestions: [Suggestion]
-    /// Opens the PSA's page or entry; the sheet closes first.
     let openPSA: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    /// The test steps pushed: a new test, or an edit of the latest.
     @State private var route: TestRoute?
-    /// The screening's library page, as the engine names it; none, no question row.
+    // The screening's library page. Without it there is no question row.
     @State private var guide: LibraryLink?
 
     private enum TestRoute: Hashable {
@@ -30,7 +25,6 @@ struct ScreeningSheet: View {
                 if let data = store.myData, let screening = ScreeningRecord.find(screeningId, in: data) {
                     list(screening, data: data)
                 } else {
-                    // The screening no longer shows (the record changed under the sheet).
                     Color.clear.onAppear { dismiss() }
                 }
             }
@@ -81,7 +75,6 @@ struct ScreeningSheet: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             }
-            // The other tests: the latest sits under "Latest test" above (Brad 2026-12-09). Each opens Edit.
             if !past.isEmpty {
                 Section(ScreeningText.pastTests) {
                     ForEach(past, id: \.self) { test in
@@ -93,8 +86,6 @@ struct ScreeningSheet: View {
                     }
                 }
             }
-            // Every other question the engine's form asks, as on main: with no test recorded, the method
-            // ("Not yet started" too), its date and result as well; with one, those sit in the latest test.
             if !others.isEmpty || !screening.notes.isEmpty {
                 Section {
                     ForEach(screening.notes, id: \.self) { note in
@@ -123,7 +114,6 @@ struct ScreeningSheet: View {
         .navigationTitle(screening.title)
     }
 
-    /// One recorded answer in a plain row: the engine's question, then the answer as its option names it.
     @ViewBuilder
     private func plain(_ field: FormField?, _ value: String, shown: Bool = true) -> some View {
         if shown, let field, !value.isEmpty {
@@ -135,10 +125,9 @@ struct ScreeningSheet: View {
     }
 }
 
-/// The plan's card on a screening, quietly: its due line, or its title, with the authority it follows. `full`
-/// gives the title and the whole description, as the sheet shows them.
 struct ScreeningPlanLine: View {
     let suggestion: Suggestion
+    // Show the title and whole description instead of the due line or title alone.
     var full = false
 
     var body: some View {
@@ -158,7 +147,6 @@ struct ScreeningPlanLine: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// A due card's description ("Next screening due Sep 2026."); any other card's title.
     static func line(_ suggestion: Suggestion) -> String {
         suggestion.id.hasSuffix("-overdue") || suggestion.id.hasSuffix("-upcoming") ? suggestion.description : suggestion.title
     }

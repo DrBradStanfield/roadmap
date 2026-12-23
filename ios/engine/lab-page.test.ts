@@ -1,8 +1,5 @@
-// US-25 AC25: a lab test's page on the iPhone, as the web's lab value page (ValuePage.tsx): its
-// history through the history door (historyJson with series "lab"), and adding and correcting a
-// value through the web's own writes (bulkAppendValues, correctValue), so the record keeps its
-// FHIR rules: append-only, a correction names the row it replaces and flips it to
-// entered-in-error, one active row per test and day. Synthetic values.
+// FHIR corrections are append-only. Mark the replaced row entered-in-error.
+// Keep one active row per test and day.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 import { myData } from '../../packages/health-core/src/record-rows';
@@ -44,7 +41,6 @@ describe('the history door for a lab test (US-25 AC25)', () => {
     ]);
     expect(history.rows[0].bound).toBe(20);
     expect(history.rows[1].bound).toBeUndefined();
-    // The web's lab rows are never graded, so no limit note there either.
     expect(history.rows.every((r) => !('note' in r))).toBe(true);
   });
 
@@ -65,14 +61,13 @@ describe('the history door for a lab test (US-25 AC25)', () => {
 
   it('an exact value carries its unrounded number for the chart; the text is for reading (review R5)', () => {
     const history = labHistory(record([lab('t1', 'tsh', 0.001, 'mIU/L', '2026-08-01'), lab('t2', 'tsh', 0.004, 'mIU/L', '2026-09-01')]), 'tsh');
-    // Below 0.1 the text keeps two significant figures (US-21 AC25, Brad 2026-11-04); it read "0" for both.
+    // Brad's display rule keeps two significant figures below 0.1.
     expect(history.rows.map((r) => [r.value, r.number])).toEqual([['0.004', 0.004], ['0.001', 0.001]]);
   });
 
   it('answers through historyJson with series "lab", and as before without it', () => {
     const text = JSON.stringify(ferritin());
     expect(JSON.parse(historyJson(text, 'ferritin', NOW, 'phone', '{}', 'lab')).rows).toHaveLength(4);
-    // Without it, as before AC25: a lab key is no core metric, and the read fails (the app then shows no history).
     expect(() => historyJson(text, 'ferritin', NOW, 'phone', '{}')).toThrow();
   });
 });
@@ -108,7 +103,6 @@ describe('adding and correcting a lab value (US-25 AC25)', () => {
     expect(old.status).toBe('entered-in-error');
     expect(fresh).toMatchObject({ metricName: 'ferritin', value: 85, unit: 'µg/L', recordedAt: '2026-08-01T00:00:00.000Z', correctsId: 'f1', status: 'active', source: 'manual_correction' });
     expect(out.file.labValues.filter((r) => r.recordedAt.startsWith('2026-08-01') && r.status === 'active')).toHaveLength(1);
-    // A correction is exact: correcting the limit "< 20" leaves the symbol behind.
     const limit = applyEdit(ferritin(), { kind: 'correct', id: 'f4', value: 15 }, NOW);
     if (!limit.ok) throw new Error(limit.message);
     expect(limit.file.labValues.at(-1)!.comparator).toBeUndefined();
@@ -128,7 +122,6 @@ describe('adding and correcting a lab value (US-25 AC25)', () => {
     expect(out.file.labValues.at(-1)).toMatchObject({ metricName: 'Zinc custom', value: 85, unit: 'µg/dL' });
   });
 
-  // Codex R1: a legacy row with no status holds its day, as an active row does (one active row per test and day).
   describe('a legacy row with no status holds its day (Codex R1)', () => {
     const legacyJson = () => {
       const { status: _status, ...legacy } = lab('z1', 'Zinc custom', 80, 'µg/dL', '2026-08-01');
@@ -163,7 +156,6 @@ describe('adding and correcting a lab value (US-25 AC25)', () => {
 });
 
 describe('a lab test and a core metric by origin, never by name (review R1)', () => {
-  // A custom lab test filed as "Weight", beside the core weight.
   const both = () => {
     const file = applyEdit(record([lab('w1', 'Weight', 70, 'kg', '2026-08-01')]), { kind: 'add', metric: 'weight', value: 80, day: '2026-08-01' }, NOW);
     if (!file.ok) throw new Error(file.message);
@@ -190,7 +182,7 @@ describe('a lab test and a core metric by origin, never by name (review R1)', ()
 });
 
 describe('a lab add writes in the unit the sheet showed (review R3)', () => {
-  // The sheet showed µg/dL; a newer µmol/L row synced in before Save.
+  // The sheet showed µg/dL. A newer µmol/L row synced in before Save.
   const zinc = () => record([lab('z1', 'zinc_custom', 80, 'µg/dL', '2026-08-01'), lab('z2', 'zinc_custom', 12, 'µmol/L', '2026-09-01')]);
 
   it('saves in the shown unit, not the series\' newest', () => {
@@ -208,9 +200,6 @@ describe('a lab add writes in the unit the sheet showed (review R3)', () => {
 });
 
 
-// US-66 AC8 with US-25 AC25: core blood tests live in labValues as core rows. A core row is never a
-// lab test page; an old "creatinine" lab row kept apart (AC5, FOLD_CREATININE off) keeps its own page,
-// which lists and adds to that row's series, never the core creatinine beside it.
 describe('core rows and the lab test pages (US-66 AC8)', () => {
   const coreCreatinine = (id: string, value: number, day: string) =>
     lab(id, 'creatinine', value, 'µmol/L', day, { core: true, referenceLow: null, referenceHigh: null, source: 'manual' });

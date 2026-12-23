@@ -1,9 +1,5 @@
-/**
- * US-64 AC30a: norm() lowercases what Shopify lowercases on save, a tag's name and its
- * attribute names, and keeps attribute values as written. A guide fix that changes only
- * the case of a link or an alt text (YouTube ids are case-sensitive) then compares as a
- * change, and publish-guides.mjs writes it.
- */
+// Shopify lowercases tag and attribute names on save.
+// Keep attribute values as written. YouTube ids are case-sensitive.
 import { describe, expect, it } from 'vitest';
 import { norm } from './guide-compare.mjs';
 import { expectLinearGrowth } from '../packages/health-core/src/linear-growth.test-helpers';
@@ -35,7 +31,6 @@ describe('guide-compare norm (US-64 AC30a): attribute values keep their case', (
     expect(norm('<A HREF="https://example.com/Watch?v=AbC" Title=Big>T</A>')).toBe('<a href="https://example.com/Watch?v=AbC" title=Big>T</a>');
   });
 
-  // Growth, not speed (US-71 AC12): one long closed tag of many attributes.
   it('stays linear on a long tag of many attributes', async () => {
     const unit = ' Data-X="AbC" T=Ab';
     await expectLinearGrowth(unit, 12_500, (size) => `<a${unit.repeat(size / unit.length)}>`, (s) => expect(norm(s)).toContain('data-x="AbC" t=Ab'));

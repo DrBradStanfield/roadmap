@@ -1,7 +1,3 @@
-// US-25 AC34: a failed save of an erase whose write may have reached the cloud reads 'unknown'
-// for cloudEraseHeld, never 'definite'. Run through the real SyncManager, with a fake adapter
-// whose answers are scripted. A refusal before anything was written stays 'definite', and the
-// passing failures stay 'transient' (AC16i).
 import { describe, expect, it } from 'vitest';
 import { answerOutcome, StorageError, type StorageAdapter } from '../../packages/health-core/src/adapter';
 import { SyncManager } from '../../packages/health-core/src/sync-manager';
@@ -11,22 +7,17 @@ import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith, relaunch } from '.
 
 const CTX = { deviceId: 'ios-1', now: '2026-12-02T00:00:00.000Z' };
 
-/** A provider's answer to a call, as its adapter throws it. */
 const answered = (code: number, upload: boolean) =>
   new StorageError(`write failed (${code})`, undefined, undefined, code, undefined, answerOutcome(code, upload));
 
 interface Script {
-  /** Thrown by the save's first read, before any write. */
   firstRead?: StorageError;
-  /** Thrown by the write; otherwise the write lands. */
   write?: StorageError;
-  /** Thrown by the read after a write that landed (the verify read). */
   verifyRead?: StorageError;
 }
 
-/** Save once through SyncManager; the error it throws, and whether a write landed. The adapter has
- *  Dropbox's shape: one upload, then SyncManager's own read-back. It skips the phone's token layer
- *  (PhoneCloudAdapter: its 401 retry) and each provider's own steps inside a write. */
+// The fake models one Dropbox upload and read-back.
+// It skips the phone's 401 retry and provider steps inside a write.
 async function save(script: Script): Promise<{ error: unknown; landed: boolean }> {
   let reads = 0;
   let landed = false;
@@ -59,7 +50,8 @@ describe('US-25 AC34: an erase that may have reached the cloud reads unknown', (
 
   it('an upload answered with a status outside the refusals (410) may have landed: unknown', async () => {
     const { error, landed } = await save({ write: answered(410, true) });
-    expect(landed).toBe(false); // the fake never confirms it; the provider's answer leaves it open
+    // The fake never confirms the write. The provider's answer leaves it open.
+    expect(landed).toBe(false);
     expect((error as StorageError).outcome).toBe('may-have-landed');
     expect(eraseFailure(error)).toBe('unknown');
   });
@@ -96,8 +88,6 @@ describe('US-25 AC34 controls: refusals before anything landed stay definite, pa
   });
 });
 
-// The whole erase, through the engine (cloud.ts, the record session's saves, the fake native):
-// once an erase reached or may have reached the cloud, a later refusal never reads definite.
 interface Erased { success: boolean; erased: boolean; view: { erase: string } | null }
 
 async function dropboxOpen() {
@@ -108,6 +98,7 @@ async function dropboxOpen() {
   return { dropbox, engine, state };
 }
 
+// Once an erase may have reached the cloud, a later refusal must never make it definite.
 describe('US-25 AC34: across the saves of one erase', () => {
   it('A: the erase upload lands but its answer is a gateway timeout, then the sign-in ends: unknown', async () => {
     const { dropbox, engine, state } = await dropboxOpen();
@@ -121,7 +112,7 @@ describe('US-25 AC34: across the saves of one erase', () => {
     };
     const result = JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased;
     expect(result).toMatchObject({ success: false, erased: true });
-    expect(dropbox.record.meta.eraseEpoch).toBe(1); // it landed
+    expect(dropbox.record.meta.eraseEpoch).toBe(1);
     state.signedOut = true;
     expect(await engine.cloudEraseHeld()).toBe('unknown');
   });
@@ -136,7 +127,7 @@ describe('US-25 AC34: across the saves of one erase', () => {
 
   it.each(['full', '500'])('US-25 AC16i: verified erase, later edit pending (%s): none', async (failure) => {
     const { dropbox, engine, state } = await dropboxOpen();
-    dropbox.full = true; // the erase is refused, nothing written: held
+    dropbox.full = true;
     const result = JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased;
     expect(result).toMatchObject({ success: false, erased: true });
     dropbox.full = false;
@@ -148,19 +139,19 @@ describe('US-25 AC34: across the saves of one erase', () => {
     expect(await engine.cloudEraseHeld()).toBe('none');
     expect(state.pending).toBe(true);
     expect(state.owed).toBe('');
-    expect(dropbox.record.meta.eraseEpoch).toBe(1); // the erase is in the cloud
+    expect(dropbox.record.meta.eraseEpoch).toBe(1);
   });
 
   it('a passing failure after the erase may have landed still holds: transient', async () => {
     const { dropbox, engine } = await dropboxOpen();
-    dropbox.uploadsWork = false; // a 500 on an upload: it may have landed
+    dropbox.uploadsWork = false;
     expect(JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased).toMatchObject({ success: false, erased: true });
     expect(await engine.cloudEraseHeld()).toBe('transient');
   });
 });
 
-// Google Drive throws a LostUpdateError (a ConflictError) after a write that landed: the record
-// was missing at its read-back, or a create landed beside another copy (drive-rest-record.ts).
+// Drive can report a lost update after a write lands if read-back finds no record
+// or a create lands beside another copy.
 describe('US-25 AC34: Google Drive', () => {
   async function driveOpen() {
     const drive = new FakeDrive();
@@ -177,7 +168,7 @@ describe('US-25 AC34: Google Drive', () => {
     drive.answer = (url, headers, body, method) => {
       if (patched && method === 'GET' && url.includes('/files/file-1') && url.includes('alt=media')) {
         patched = false;
-        state.signedOut = true; // the save's retry, and every save after it, is refused
+        state.signedOut = true;
         return { status: 404, headers: {}, body: '' };
       }
       const real = answer(url, headers, body, method);
@@ -185,16 +176,13 @@ describe('US-25 AC34: Google Drive', () => {
       return real;
     };
     expect(JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased).toMatchObject({ success: false, erased: true });
-    expect(drive.record.meta.eraseEpoch).toBe(1); // it landed
+    expect(drive.record.meta.eraseEpoch).toBe(1);
     expect(await engine.cloudEraseHeld()).toBe('unknown');
   });
 
   it('control: the erase write meets a version conflict at its own check, nothing stored, then the sign-in ends: definite', async () => {
     const { drive, engine, state } = await driveOpen();
     const answer = drive.answer.bind(drive);
-    // The record write's own version check is the second version read in a row after a search for the
-    // record (a load reads the bytes between them). Another device moves the file there, every time,
-    // so the write throws a plain ConflictError before its PATCH: nothing is sent.
     let search = '';
     let previous = '';
     let checks = 0;
@@ -203,6 +191,7 @@ describe('US-25 AC34: Google Drive', () => {
       const u = new URL(url);
       const at = `${method} ${u.pathname} ${u.searchParams.get('alt') ?? ''}`;
       if (u.pathname === '/drive/v3/files') search = u.searchParams.get('q') ?? '';
+      // The second consecutive version read is the write check. A load reads bytes between them.
       const check = at === 'GET /drive/v3/files/file-1 ' && previous === at && search.includes('health-roadmap.json');
       previous = at;
       if (method === 'PATCH' && body?.includes('"eraseEpoch":1')) erasePatches += 1;
@@ -213,8 +202,8 @@ describe('US-25 AC34: Google Drive', () => {
       return answer(url, headers, body, method);
     };
     expect(JSON.parse(await engine.cloudErase(null, NOW, () => '')) as Erased).toMatchObject({ success: false, erased: true });
-    expect(checks).toBeGreaterThan(0); // the write was entered and stopped at its check
-    expect(erasePatches).toBe(0); // no PATCH carried the erase, so no lost update can follow
+    expect(checks).toBeGreaterThan(0);
+    expect(erasePatches).toBe(0);
     expect(drive.file!.text).not.toContain('"eraseEpoch":1');
     expect(state.events.some(([event, payload]) => event === 'failed' && /conflict/i.test(payload))).toBe(true);
     state.signedOut = true;
@@ -236,8 +225,8 @@ describe('US-25 AC16i: an app whose marker native ignores the erase argument', (
   });
 });
 
-// Owner ruling 2026-12-13: a marker cleared with no save behind it takes the erase with it, since the
-// phone holds no copy that could carry it. The cloud keeps its unerased record (US-25 AC16i).
+// Without a readable phone copy, clearing the marker loses the unsent erase.
+// The cloud keeps its unerased record.
 describe('US-25 AC16i: a clear with no save drops the owed erase', () => {
   it.each([
     ['the marker is stale: no phone copy', null],
@@ -258,8 +247,7 @@ describe('US-25 AC16i: a clear with no save drops the owed erase', () => {
   });
 });
 
-// With no session open (a relaunch whose open failed), the ask at a Disconnect tap tries to send the
-// owed erase before it answers (US-25 AC16i).
+// With no session open, the Disconnect check tries to send the owed erase before answering.
 describe('US-25 AC16i: no session open, an owed erase is tried at the ask', () => {
   async function relaunchedOffline() {
     const { dropbox, engine, state } = await dropboxOpen();

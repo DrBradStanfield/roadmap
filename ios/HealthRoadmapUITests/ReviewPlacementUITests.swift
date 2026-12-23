@@ -1,7 +1,6 @@
 import XCTest
 
-/// US-25 AC10b (App Review 1.4.1): where the app says it is education, not medical advice, and
-/// that each step cites its sources. The words are pinned in PlanLayoutTests.
+/// Apple App Review 1.4.1 requires the education notice and source citations in these places.
 final class ReviewPlacementUITests: XCTestCase {
     private let educationLine = "For education only, not medical advice. Talk to your doctor before you change anything about your health or medicines."
 
@@ -9,7 +8,6 @@ final class ReviewPlacementUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Chat's empty state shows the education line, under the starter questions.
     @MainActor
     func testChatsEmptyStateShowsTheEducationLine_US25_AC10b() throws {
         let app = XCUIApplication()
@@ -23,7 +21,6 @@ final class ReviewPlacementUITests: XCTestCase {
         keepScreenshot(app.screenshot(), named: "chat empty")
     }
 
-    /// US-52 AC22: the doctor note sits under the question box, as on the web, and stays there.
     @MainActor
     func testTheDoctorNoteUnderTheQuestionBox_US52_AC22() throws {
         let app = XCUIApplication()
@@ -41,7 +38,6 @@ final class ReviewPlacementUITests: XCTestCase {
         keepScreenshot(app.screenshot(), named: "chat doctor note")
     }
 
-    /// US-52 AC6h (App Review 1.4.1): the chat consent screen's first paragraph is the doctor line.
     @MainActor
     func testChatConsentLeadsWithTheDoctorLine_US52_AC6h() throws {
         let app = XCUIApplication()
@@ -59,9 +55,7 @@ final class ReviewPlacementUITests: XCTestCase {
         XCTAssertLessThanOrEqual(line.frame.maxY, sent.frame.minY + 1, "before what is sent")
     }
 
-    /// The screens Brad checks by eye, on the fictional sample record (`--demo-record`, DEBUG only).
-    /// Opt-in: TEST_RUNNER_REVIEW_SHOTS=1 with Application Support/Demo/health-roadmap.json seeded;
-    /// any other run skips.
+    /// Use the fictional sample record in Application Support/Demo/health-roadmap.json.
     @MainActor
     func testShootTheReviewPlacements() throws {
         guard ProcessInfo.processInfo.environment["REVIEW_SHOTS"] == "1" else {
@@ -69,7 +63,6 @@ final class ReviewPlacementUITests: XCTestCase {
         }
         let app = XCUIApplication()
         app.launchArguments = ["--demo-record", "--ui-testing"]
-        // TEST_RUNNER_REVIEW_TEXT_SIZE, e.g. UICTContentSizeCategoryAccessibilityXXXL: the card shot only.
         let textSize = ProcessInfo.processInfo.environment["REVIEW_TEXT_SIZE"]
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launch()
@@ -77,25 +70,22 @@ final class ReviewPlacementUITests: XCTestCase {
         XCTAssertTrue(myHealth.waitForExistence(timeout: 15), "the tabs, not onboarding")
         myHealth.tap()
 
-        // A closed card with its Sources mark: by the mark's identifier where the tree exposes it,
-        // else the card that carries the mark's accessibility label.
         let cited = app.descendants(matching: .any).matching(NSPredicate(format:
             "identifier == 'plan.sourcesMark' OR (identifier == 'plan.suggestion' AND label CONTAINS 'Has sources')")).firstMatch
         for _ in 0..<40 where !(cited.exists && cited.isHittable) { app.swipeUp() }
         XCTAssertTrue(cited.isHittable, "a card that cites sources marks it while closed")
         print("REVIEW_SHOTS sources mark found by identifier: \(cited.identifier)")
         if textSize != nil {
-            // At accessibility sizes the mark sits under the summary: lift the card so it shows above the tab bar.
+            // At accessibility sizes the mark can sit behind the tab bar.
             let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
             middle.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
                          withVelocity: XCUIGestureVelocity(300), thenHoldForDuration: 0.5)
         }
         sleep(1)
-        // The whole screen: on an iPad an iPhone app sits in a window, and its own shot is cut.
+        // On an iPad an iPhone app sits in a window, and its own shot is cut.
         keepScreenshot(XCUIScreen.main.screenshot(), named: "card sources")
         if textSize != nil { return }
 
-        // The foot of My health: the disclaimer, unchanged.
         let foot = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Disclaimer'")).firstMatch
         for _ in 0..<25 where !(foot.exists && foot.isHittable) { app.swipeUp() }
         XCTAssertTrue(foot.isHittable, "the disclaimer at the foot of My health")
@@ -113,7 +103,7 @@ final class ReviewPlacementUITests: XCTestCase {
         let chat = app.tabBars.buttons["Chat"]
         XCTAssertTrue(chat.waitForExistence(timeout: 15), "the tabs, not onboarding")
         chat.tap()
-        // The consent screen is about sharing data; agreeing sends nothing until a question is asked.
+        // Agreeing sends nothing until a question is asked.
         let agree = app.buttons["Agree and continue"]
         if agree.waitForExistence(timeout: 3) { agree.tap() }
     }

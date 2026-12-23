@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-60: "Do you drink alcohol?", asked by the reduce-alcohol card's Dismiss and in
-/// About you. The answer goes through the engine's profile write; the engine alone
-/// decides which cards the plan holds (ios/engine/my-data.test.ts holds the Node side).
 final class AlcoholQuestionTests: XCTestCase {
     private let now = try! Date("2026-10-21T08:00:00.000Z", strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
 
@@ -13,7 +10,6 @@ final class AlcoholQuestionTests: XCTestCase {
         return try XCTUnwrap(outcome.record)
     }
 
-    /// A man of 56 at 175 cm and 100 kg: BMI 32.7, so the engine suggests reducing alcohol.
     private func heavyRecord(_ engine: HealthEngine) throws -> String {
         var record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
         record = try apply(engine, .profile(sex: "male", birthYear: 1970, height: 175), to: record)
@@ -40,10 +36,9 @@ final class AlcoholQuestionTests: XCTestCase {
         XCTAssertEqual(try answer(engine, drinks), .drinks)
         let cleared = try apply(engine, .alcohol(nil), to: drinks)
         XCTAssertNil(try answer(engine, cleared))
-        // Cleared is stored as null, as every cleared profile field is, so it merges as a write.
+        // Cleared is stored as null so it merges as a write.
         let profile = try XCTUnwrap((JSONSerialization.jsonObject(with: Data(cleared.utf8)) as? [String: Any])?["profile"] as? [String: Any])
         XCTAssertTrue(profile["alcohol"] is NSNull)
-        // Another profile edit keeps the answer.
         let kept = try apply(engine, .profile(birthMonth: 6), to: none)
         XCTAssertEqual(try answer(engine, kept), .noDrinking)
     }
@@ -77,8 +72,6 @@ final class AlcoholQuestionTests: XCTestCase {
         XCTAssertNil(PlanCardView(card: card).dismiss(for: alcohol), "no action given, no button")
     }
 
-    /// Only the card holding reduce-alcohol is handed the question; the rest get nil, so
-    /// they stay comparable. A drinker's card is handed it too (Brad 2026-11-01).
     @MainActor
     func testOnlyTheReduceAlcoholCardIsHandedTheQuestion_US60() throws {
         func card(_ ids: String...) throws -> PlanCard {
@@ -93,13 +86,8 @@ final class AlcoholQuestionTests: XCTestCase {
         let drinker = AlcoholQuestion(answered: .drinks) { asked += 1; return { _ in } }
         _ = try XCTUnwrap(try card("reduce-alcohol").asking(drinker), "a drinker's card gets the question").ask()
         XCTAssertEqual(asked, 2)
-        // A non-drinker has no reduce-alcohol card, so no Dismiss: the engine's plan decides
-        // (testTheEngineAloneRemovesTheCardForIDontDrink_US60), as on the web (lead M22).
     }
 
-    /// The right prompt per answer (US-60 AC3, Brad 2026-11-01): unanswered asks whether
-    /// they drink; a drinker is asked whether they still do. VoiceOver's hint is the iPhone's;
-    /// the words and buttons are the engine's (AC7, lead M22, tested below).
     @MainActor
     func testEachAnswerGetsItsOwnPrompt_US60() throws {
         XCTAssertEqual(AlcoholQuestion(answered: nil) { { _ in } }.hint, "Asks whether you drink alcohol")
@@ -107,8 +95,6 @@ final class AlcoholQuestionTests: XCTestCase {
         XCTAssertEqual(AlcoholQuestion(answered: .drinks) { { _ in } }.hint, "Asks whether you still drink alcohol")
     }
 
-    /// Lead M22: the dialog's buttons are the engine's, in its order. An answer saves it; none ("I still drink")
-    /// saves nothing and explains; an answer this app does not know is left out; no buttons, no Dismiss.
     @MainActor
     func testTheDialogDrawsTheEnginesButtons_US60_AC7() throws {
         func dismiss(_ choices: String?, word: String? = "Dismiss") throws -> AlcoholDismiss? {
@@ -127,9 +113,7 @@ final class AlcoholQuestionTests: XCTestCase {
         XCTAssertNil(try dismiss(#"[{"label":"I drink","answer":"drinks"}]"#, word: nil), "an older engine sends no word")
     }
 
-    /// US-60 AC7: the bundled engine sends the question's words on the reduce-alcohol card, by answer
-    /// (health-core alcohol-question-words.ts appAlcoholQuestion; the app keeps no copy). No cloud is
-    /// open in the engine here, so the record is on this phone alone and the line claims no other device.
+    /// No cloud is open here, so the record is on this phone alone and the line claims no other device.
     func testTheEngineSendsTheQuestionsWords_US60_AC7() throws {
         let engine = try HealthEngine()
         func words(_ record: String) throws -> AlcoholWords? {
@@ -144,15 +128,12 @@ final class AlcoholQuestionTests: XCTestCase {
                                                      choices: options, dismiss: "Dismiss"))
         XCTAssertEqual(try words(try apply(engine, .alcohol(.drinks), to: start)), AlcoholWords(title: "Do you still drink alcohol?", message: "Tell us if this has changed.", stillDrinks: stays,
                                                                                          choices: [AlcoholChoice(label: "I've stopped", answer: "none"), AlcoholChoice(label: "I still drink", answer: nil)], dismiss: "Dismiss"))
-        // Settings' Alcohol row (lead M22): the web's About you words.
         let answers = try XCTUnwrap(try engine.blocking { [now] in try $0.myData(recordJSON: start, now: now, deviceId: "test") }.alcoholAnswers?.value)
         XCTAssertEqual(answers.unanswered, "Not answered")
         XCTAssertEqual(answers.options.map(\.label), ["I don't drink", "I drink"])
         XCTAssertEqual(answers.options.map(\.value), ["none", "drinks"])
     }
 
-    /// US-60 AC7: the card's Dismiss draws the words the engine sent, whatever they are; an older
-    /// engine's card, or words that do not read, show no Dismiss and never hide the card.
     @MainActor
     func testTheCardDrawsTheEnginesWords_US60_AC7() throws {
         func suggestion(_ words: String?) throws -> Suggestion {

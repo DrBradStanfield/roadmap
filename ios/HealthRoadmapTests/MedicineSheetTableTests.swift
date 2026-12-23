@@ -3,20 +3,11 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-77 (with AC19): the phone's medicine sheet (`MedicineSheet`) answers every row of the table health-core
-/// states its rules in (packages/health-core/src/__fixtures__/medicine-sheet-cases.json, made by
-/// medicine-sheet-cases.test.ts from record-medicine-sheet.ts and copied here by ios/scripts/build-engine.mjs):
-/// `cases` against `choice`, `layout`, `needsDose` and `answer`; `openings` against `start`, then `answer`;
-/// `medicineChanges` against the medicine-change rule; `heldDoses` in their own test. The class rows are the bundled engine's, for a record with
-/// Metformin held. An unknown name fails, and so do row counts and a table hash other than the ones checked here, so a
-/// changed table never passes unread; medicine-sheet-cases.test.ts checks the same hash in CI. Whether the record
-/// write takes each answer (`written`) is the engine's, checked there, not here.
 final class MedicineSheetTableTests: XCTestCase {
     private typealias Row = [String: Any]
-    /// Rows of each section this replay was checked against; a table with more or fewer fails.
     private let checkedCounts = ["cases": 41, "openings": 11, "medicineChanges": 7]
-    /// SHA-256 of the table file's bytes this replay was checked against. After a regenerated table,
-    /// check the Swift against each changed row, then update this pin.
+    /// After regenerating the table, check the Swift against each changed row
+    /// before updating this pin.
     static let tableSHA256 = "9bd6256ccd03aca75fdf157ab5c99fa99ddb9638aefe1b0c894393f2635eb26c"
 
     private enum Unknown: Error { case name(String) }
@@ -30,10 +21,9 @@ final class MedicineSheetTableTests: XCTestCase {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? Row)
     }
 
-    /// The engine's class rows for a record that holds Metformin, by key.
     private func classRows() throws -> [String: MyData.MedicineRow] {
         let engine = try HealthEngine()
-        let now = Date(timeIntervalSince1970: 1_792_972_800) // 2026-10-26
+        let now = Date(timeIntervalSince1970: 1_792_972_800)
         var record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: .gmt) }
         let outcome = try engine.blocking { [record, now] in try $0.apply(.profile(sex: "male", birthYear: 1970, height: 175), to: record, now: now, deviceId: "test") }
         record = try XCTUnwrap(outcome.record)
@@ -52,7 +42,6 @@ final class MedicineSheetTableTests: XCTestCase {
         return status
     }
 
-    /// The table's held answers as the sheet's: a listed strength, a held dose, a typed dose with its text, "Not sure", or none.
     private func answers(_ value: Any?) throws -> MedicineSheet.Answers {
         let held = try XCTUnwrap(value as? Row, "held answers")
         var answers = MedicineSheet.Answers(status: try status(held["status"]), drug: held["drug"] as? String)
@@ -81,7 +70,6 @@ final class MedicineSheetTableTests: XCTestCase {
         MedicineSheet.answer(row: row, status: held.status, choice: MedicineSheet.choice(row: row, drug: held.drug), dose: held.dose, typed: held.typed)
     }
 
-    /// A class row as the record holds `record`'s status, medicine and dose.
     private func holding(_ row: MyData.MedicineRow, _ record: Any?) throws -> MyData.MedicineRow {
         let record = try XCTUnwrap(record as? Row, "record")
         return MyData.MedicineRow(key: row.key, topic: row.topic, label: row.label,
@@ -136,7 +124,7 @@ final class MedicineSheetTableTests: XCTestCase {
         }
     }
 
-    /// US-79 AC35: a recorded dose the sheet does not list, or in a unit other than mg, is held until a new choice.
+    /// Keep an unlisted dose or a dose in a unit other than mg until a new choice.
     func testHeldDoses_US79_AC35() throws {
         let rows = try classRows()
         let entries = try XCTUnwrap(try table()["heldDoses"] as? [Row])
@@ -154,13 +142,11 @@ final class MedicineSheetTableTests: XCTestCase {
             XCTAssertNil(answer(row, opened), "an unchanged Save sends nothing: \(name)")
             let layout = MedicineSheet.layout(status: .taking, row: row, choice: MedicineSheet.choice(row: row, drug: row.drug), dose: opened.dose)
             XCTAssertEqual(layout, .init(medicine: row.choices.count > 1, dose: true, words: .dose), "layout: \(name)")
-            // Leaving Taking saves only the status.
             XCTAssertFalse(MedicineSheet.unchanged(status: .notTaking, dose: opened.dose), name)
             var left = opened
             left.status = .notTaking
             XCTAssertEqual(answer(row, left), .medicine(key: row.key, status: "notTaking", drug: nil, dose: nil), "not taking: \(name)")
 
-            // The sheet asks this on opening too, with the recorded medicine: the held dose stays.
             XCTAssertEqual(MedicineSheet.dose(opened.dose, afterPicking: opened.drug, row: row), opened.dose, "the same medicine: \(name)")
             var next = opened
             next.drug = entry["change"] as? String ?? opened.drug
@@ -177,7 +163,6 @@ final class MedicineSheetTableTests: XCTestCase {
         }
     }
 
-    /// A row with no unit, as an engine before the field sends it, reads as mg.
     func testARowWithNoUnitReadsAsMg_US79_AC35() throws {
         let row = try JSONDecoder().decode(MyData.MedicineRow.self, from: Data(#"""
         {"key":"ezetimibe","topic":"cholesterol","label":"Ezetimibe","status":"taking","drug":"ezetimibe","dose":10,
@@ -187,7 +172,6 @@ final class MedicineSheetTableTests: XCTestCase {
         XCTAssertEqual(MedicineSheet.start(row).dose, .listed(10))
     }
 
-    /// The sheet on screen for a held dose. Opt-in: TEST_RUNNER_MEDICINE_SHOTS=<folder> writes the PNG there.
     @MainActor
     func testShootAHeldDose_US79_AC35() async throws {
         guard let folder = ProcessInfo.processInfo.environment["MEDICINE_SHOTS"] else {

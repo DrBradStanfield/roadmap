@@ -1,6 +1,3 @@
-// US-06 AC35: the iPhone's supplement sheet asks what Save sends through the optional door supplementDoseSaveJson, as
-// the app loads it (bundle.ts, the envelope). Every dose row of the shared table answers through the door as
-// health-core's supplementDoseSave does; SupplementSheetTableTests replays the same rows in the app's real engine.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

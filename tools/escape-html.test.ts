@@ -1,8 +1,4 @@
-/**
- * tools/escape-html.mjs is the one HTML escaper for scripts/ and tools/ (untangle T-7). Ten scripts
- * and tools each carried their own copy, some escaping & < > only, so a quote in an attribute broke
- * out in some and not others. The last test fails when a new local copy appears.
- */
+// Escaping only & < > lets a quote break out of an attribute.
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
@@ -34,7 +30,6 @@ describe('escapeHtml (US-64 AC30)', () => {
 });
 
 describe('no local HTML escaper in scripts/ or tools/ (US-64 AC30)', () => {
-  // A replace of & with &amp; is an HTML escaper: a regex (/&/g, /&/gu, /[&]/g), replaceAll('&', ...) or a lookup map.
   const ESCAPER = /\/(?:&|\[&\])\/[a-z]*\s*,\s*['"`]&amp;|replaceAll\(\s*['"`]&['"`]\s*,\s*['"`]&amp;|['"]&['"]\s*:\s*['"`]&amp;/;
 
   it('recognises each spelling of an escaper, and not an unescaper', () => {

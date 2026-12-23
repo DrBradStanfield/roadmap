@@ -1,8 +1,3 @@
-// US-25 AC52 (untangle lead I-10, step 5a): the cloud's Promise doors answer the envelope, in the
-// built bundle as JavaScriptCore runs it (cloud.test-helpers.ts `phone`): each resolves
-// {ok: true, value}, its value exact, or its failure, and never rejects. A cloud the door cannot
-// read is `cloud` with the reason Swift words (SyncProblem.swift), a fault `failed`; no cloud door
-// answers `refused`. US-25 AC53 (step 5b): cloudErase too, its answer as the value.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type * as z from '../../packages/health-core/src/zod';
@@ -12,14 +7,12 @@ import { FakeDropbox, NOW, phone, recordWith } from './cloud.test-helpers';
 type Envelope = { ok: true; value: unknown } | z.infer<typeof FAILURE>;
 type Doors = Record<string, (...args: unknown[]) => unknown>;
 
-/** What a door's Promise settles to, as the app's reader sees it: a rejection is a test failure. */
 async function settled(doors: Doors, name: string, ...args: unknown[]): Promise<Envelope> {
   return await (doors[name](...args) as Promise<Envelope>).catch((error: unknown) => {
     throw new Error(`${name} rejected: ${String(error)}`);
   });
 }
 
-/** Dropbox with one record, the bundle's raw doors and the wrapped engine. */
 async function cloud() {
   const dropbox = new FakeDropbox();
   dropbox.put(await recordWith(['2026-10-01'], 'web'));
@@ -38,7 +31,7 @@ describe('US-25 AC52: the cloud\'s Promise doors answer the envelope', () => {
     const view = JSON.parse((opened as { value: string }).value) as { record: string; erase: string; session: number };
     expect(Object.keys(view)).toEqual(['record', 'erase', 'session', 'eraseEpoch']);
     expect((JSON.parse(view.record) as { measurements: unknown[] }).measurements).toHaveLength(1);
-    await settled(doors, 'cloudRefresh'); // takes in what the open's own save sent
+    await settled(doors, 'cloudRefresh');
     expect(await settled(doors, 'cloudRefresh')).toEqual({ ok: true, value: 'same' });
     dropbox.put(await recordWith(['2026-10-01', '2026-10-02'], 'web'));
     expect(await settled(doors, 'cloudRefresh')).toEqual({ ok: true, value: 'changed' });
@@ -100,8 +93,6 @@ describe('US-25 AC52: the cloud\'s Promise doors answer the envelope', () => {
     expect(await settled(doors, 'documentOriginal', 7)).toEqual(wrongType('documentOriginal', 'id'));
   });
 
-  // US-25 AC53 (step 5b): cloudErase answers it too. An erase's outcome, a cloud it could not
-  // reach included, is its value, as its text was; only a fault is a failure.
   it('cloudErase resolves its answer as the value; an unreachable cloud is still its answer; a fault is failed', async () => {
     const { doors, engine } = await cloud();
     await engine.cloudOpen('dropbox', 'ios-1', false, false);

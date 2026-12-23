@@ -2,12 +2,6 @@ import UserNotifications
 import XCTest
 @testable import HealthRoadmap
 
-/// Leads S70 and S63 (US-25 AC16j): an erase made on another device that this phone takes in moves the
-/// store's erase count in the step that lands it (`land`, `Mark.erased(by:)`), as this phone's own
-/// erase does. So the kept charts drop at once (S70), the reminders opt-in and first-seen days end
-/// even when the record cannot be read (S63), and the open chat drops. A same-session view whose
-/// erase moved is held even when the engine cannot draw it (AC16f), never the pre-erase record
-/// shown. An undrawn edit, a link change or a connect is no evidence of an erase.
 @MainActor
 final class RemoteEraseTakenInTests: XCTestCase {
     private var folder: URL!
@@ -24,7 +18,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         UnitChoices().save()
     }
 
-    /// The bundled engine; its screen draw fails while `__screenFails` is set (RedrawHeldEraseTests).
     private func engine() throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """
@@ -43,7 +36,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         _ = try engine.blocking { try $0.evaluate("__screenFails = \(fails)") }
     }
 
-    /// A web record with one weight per day given, as the cloud holds it before the erase.
     private func weighed(_ engine: HealthEngine, days: [String] = ["2026-10-01"]) throws -> String {
         var json = try engine.blocking { try $0.newRecord(now: .now, deviceId: "web") }
         for (index, day) in days.enumerated() {
@@ -52,7 +44,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         return json
     }
 
-    /// Another device's erase of `record`: the engine's own erase, so its eraseEpoch is one higher.
     private func erased(_ record: String, _ engine: HealthEngine) throws -> String {
         try engine.blocking { try $0.eraseOnPhone(recordJSON: record, historyJSON: nil, now: .now, deviceId: "web") }.record
     }
@@ -61,7 +52,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         try RecordStore(folder: folder, engine: engine, deviceId: "test")
     }
 
-    /// A cloud record with a weight drawn (session 1, order 1) and its chart kept.
     private func charted(_ engine: HealthEngine) async throws -> (RecordStore, String) {
         let store = try store(engine)
         let before = try weighed(engine)
@@ -72,10 +62,7 @@ final class RemoteEraseTakenInTests: XCTestCase {
         return (store, before)
     }
 
-    // MARK: S70
 
-    /// S70: a remote erase that lands drops the kept chart in the same step, so an open value page
-    /// never draws the pre-erase values while its re-read runs.
     func testARemoteEraseDropsTheKeptChart_S70() async throws {
         let engine = try engine()
         let (store, before) = try await charted(engine)
@@ -87,7 +74,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
 
         XCTAssertEqual(store.recordJSON, erased, "the erase landed")
         XCTAssertNil(store.shownChart(for: "weight"), "no pre-erase chart is handed back")
-        // The open page still holds its read at the old revision: with no kept chart it never draws values.
         let page = MetricRead.page(.chart(revision: shownAt, kept), revision: store.revision, problem: nil,
                                    kept: store.shownChart(for: "weight"), hasReadings: false, screenHasReading: nil)
         if case .chart = page { XCTFail("the open page draws the pre-erase chart") }
@@ -95,10 +81,7 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertFalse(store.predatesErase, "the record shown is the erased one")
     }
 
-    // MARK: S63
 
-    /// S63 shape (a): the session read the erase but the engine cannot draw it. Same session, its
-    /// erase moved: the erased record is held with no drawing (AC16f), never the pre-erase one shown.
     func testARemoteEraseTheEngineCannotDrawIsHeld_S63() async throws {
         let engine = try engine()
         let (store, before) = try await charted(engine)
@@ -115,8 +98,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertFalse(store.predatesErase)
     }
 
-    /// S63: a remote erase the engine cannot draw, with a reminders read that fails: the opt-in and
-    /// the first-seen days go, and nothing stays pending.
     func testARemoteEraseEndsRemindersWhenTheReadFails_S63() async throws {
         let engine = try engine()
         let (store, before) = try await charted(engine)
@@ -142,8 +123,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertEqual(center.pending.count, 0)
     }
 
-    /// The guard on S63: an edit the engine cannot draw (lead H17), a same-erase re-read it cannot
-    /// draw, and a link change are no erase. The count stays, and reminders stay on.
     func testAnUndrawnEditIsNotAnErase_S63() async throws {
         let engine = try engine()
         let (store, before) = try await charted(engine)
@@ -169,10 +148,7 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertTrue(scheduler.optedIn, "a failed draw ends no reminders")
     }
 
-    // MARK: H200: a relaunch or connect (handOver) onto a remote erase
 
-    /// The engine's own erase identity of `record` (erase-identity.ts eraseIdentityOf, "[epoch, erasedAt]")
-    /// and its eraseEpoch, as cloud.ts view() sends them.
     private func identity(_ record: String) throws -> (erase: String, epoch: Int) {
         let file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(record.utf8)) as? [String: Any])
         let meta = try XCTUnwrap(file["meta"] as? [String: Any])
@@ -181,13 +157,12 @@ final class RemoteEraseTakenInTests: XCTestCase {
         return ("[\(epoch),\(at)]", epoch)
     }
 
-    /// The view the engine sends for `record`, with its real identity and eraseEpoch (nil: an older engine).
+    /// A nil eraseEpoch means an older engine.
     private func view(_ record: String, session: Int, order: Int, epoch known: Bool = true) throws -> HealthEngine.CloudView {
         let (erase, epoch) = try identity(record)
         return HealthEngine.CloudView(record: record, erase: erase, session: session, order: order, eraseEpoch: known ? epoch : nil)
     }
 
-    /// The phone's own file with a weight, drawn at eraseEpoch 0 (or left undrawn), its chart kept.
     private func phoneShown(_ engine: HealthEngine, drawn: Bool = true) async throws -> (RecordStore, String) {
         let before = try weighed(engine)
         try Data(before.utf8).write(to: folder.appending(path: "health-roadmap.json"))
@@ -203,9 +178,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         return (store, before)
     }
 
-    /// H200 (S63 shape a through a new session): a relaunch opens a session whose first record is
-    /// another device's erase, which the engine cannot draw. It is held undrawn and counted once,
-    /// never the phone's pre-erase copy left shown.
     func testARelaunchOnARemoteEraseTheEngineCannotDrawIsHeld_H200() async throws {
         let engine = try engine()
         let (store, before) = try await phoneShown(engine)
@@ -224,7 +196,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertFalse(store.predatesErase)
     }
 
-    /// H200: the same relaunch, with a reminders read that fails: the opt-in and first-seen days go.
     func testARelaunchOnARemoteEraseEndsRemindersWhenTheReadFails_H200() async throws {
         let engine = try engine()
         let (store, before) = try await phoneShown(engine)
@@ -250,8 +221,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertEqual(center.pending.count, 0)
     }
 
-    /// The guard on H200: an undrawable first record at the same eraseEpoch, one from an older engine
-    /// (no eraseEpoch), and one over an undrawn phone copy (no epoch drawn) are no evidence: not held.
     func testAnUndrawableHandOverWithNoEpochEvidenceIsNotHeld_H200() async throws {
         let cases: [(why: String, phoneDrawn: Bool, erase: Bool, known: Bool)] = [
             ("the same eraseEpoch", true, false, true),
@@ -273,9 +242,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         }
     }
 
-    /// PR 1599's rule for H200: a relaunch's held erase E (session 2, order 3) and the same session's
-    /// older pre-erase answer P (order 2), each as the handover or the news after it, in both orders and
-    /// with E drawable or not. P never lands over E, and the erase is counted once.
     func testAnOlderPreEraseAnswerNeverLandsOverAHandedOverErase_EveryOrder_H200() async throws {
         for drawable in [true, false] {
             for eFirst in [true, false] {
@@ -307,7 +273,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         }
     }
 
-    // MARK: Mark.erased(by:)
 
     func testMarkErasedByTable() {
         typealias Mark = RecordStore.Mark
@@ -322,17 +287,12 @@ final class RemoteEraseTakenInTests: XCTestCase {
             (Mark(erase: "e2", epoch: nil, erasures: 0), true, "undrawn, but the cloud erase moved"),
         ]
         for row in rows { XCTAssertEqual(base.erased(by: row.now), row.want, row.why) }
-        // From an undrawn mark, a phone mark (no cloud erase): only a moved count is evidence.
         XCTAssertFalse(Mark(erase: "e1", epoch: nil, erasures: 0).erased(by: Mark(erase: "e1", epoch: 4, erasures: 0)), "undrawn before")
         XCTAssertFalse(Mark(erase: nil, epoch: 0, erasures: 0).erased(by: Mark(erase: "e1", epoch: 0, erasures: 0)), "a connect")
         XCTAssertTrue(Mark(erase: nil, epoch: nil, erasures: 2).erased(by: Mark(erase: nil, epoch: nil, erasures: 3)), "the count alone")
     }
 
-    // MARK: PR 1599's scenario, every order
 
-    /// Codex R1 on PR 1599, re-derived for S63's hold: a record drawn at e1 (order 1), then the
-    /// session's erase view E (e2, order 3) and an older pre-erase answer P (e1, order 2), in every
-    /// order and with E drawable or not. P never lands over E: once E is in, P is stale.
     func testAnOlderPreEraseAnswerNeverLandsOverARemoteErase_EveryOrder_S63() async throws {
         let engine = try engine()
         let before = try weighed(engine)
@@ -362,8 +322,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         }
     }
 
-    /// The same, with this phone's own erase (showErased) as E: drawable or not, in either order,
-    /// the pre-erase answer never lands over it, and the erase is counted once.
     func testAnOlderPreEraseAnswerNeverLandsOverAnOwnErase_EveryOrder_S63() async throws {
         let engine = try engine()
         let before = try weighed(engine)
@@ -391,9 +349,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         }
     }
 
-    /// Codex R1 / adversary F2 on PR 1768: during this phone's cloud erase, the session's save loop
-    /// sends the erased record as news, which lands and is counted. The erase's own result then
-    /// arrives stale (`showErased`, `.stale`): it holds that same erase, so it counts nothing more.
     func testAnOwnCloudEraseCountsOnceWhenItsNewsLandsFirst_S63() async throws {
         let engine = try engine()
         let (store, before) = try await charted(engine)
@@ -408,9 +363,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertEqual(store.recordJSON, erased)
     }
 
-    /// Codex R1 on 73a7b728, adversary re-check F1: the news can be stamped BEFORE the erase's own
-    /// result (the flush announces it, the door stamps its answer later). The result then lands
-    /// (drawn or held) on the same erase land already counted: it counts nothing more.
     func testAnOwnCloudEraseCountsOnceWhenItsNewsIsStampedFirst_S63() async throws {
         for drawable in [true, false] {
             let engine = try engine()
@@ -427,12 +379,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         }
     }
 
-    /// Adversary re-check F3: `land` remembers an erase in `countedErases` only when it counted it.
-    /// From an unreadable phone file (a problem, no epoch, no cloud erase) a cloud record at e2 is no
-    /// evidence of an erase, so nothing is counted or remembered, and the erase's own result then
-    /// counts it. A store-level invariant, not a reachable user path: the session's news reaches the
-    /// store only once its session is shown (`HealthEngine.CloudView.session`: news from any other
-    /// is dropped).
     func testAnEraseLandNeverCountedIsCountedByItsOwnResult_S63() async throws {
         let engine = try engine()
         try Data("null".utf8).write(to: folder.appending(path: "health-roadmap.json"))
@@ -449,10 +395,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertFalse(store.predatesErase)
     }
 
-    /// Adversary re-check F2, owner's yes: the news lands the erase (counted), a reopen's new session
-    /// shows the same erased record, then the erase's own result fails (its session no longer shown).
-    /// The record shown holds that erase by construction: nothing is counted again, and nothing is
-    /// marked as predating it (US-25 AC16g, AC16j).
     func testAFailedOwnEraseResultWhoseEraseLandCountedCountsNothingMore_S63() async throws {
         let engine = try engine()
         let (store, before) = try await charted(engine)
@@ -468,9 +410,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertEqual(store.recordJSON, erased)
     }
 
-    /// AC16g still holds for an erase that came back with no record: it is counted and marks the
-    /// record as predating it, even after an erase land counted with no cloud erase (this phone's
-    /// own file), so a missing view never matches a remembered erase.
     func testAnEraseWithNoRecordIsStillCountedAndPredatesAfterAPhoneErase_AC16g() async throws {
         let engine = try engine()
         let store = try store(engine)
@@ -483,8 +422,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertTrue(store.predatesErase, "and the record shown is marked as predating it")
     }
 
-    /// A stale own erase result under a later record at ANOTHER erase (its news never landed) is still
-    /// counted: the later record proves it was read after the erase, not that the erase was counted.
     func testAStaleOwnEraseUnderALaterEraseIsStillCounted_S63() async throws {
         let engine = try engine()
         let (store, before) = try await charted(engine)
@@ -499,12 +436,7 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertEqual(store.recordJSON, second)
     }
 
-    // MARK: Behaviour changes
 
-    /// Behaviour change (a): the open chat drops on a remote erase. ChatView drops its transcript on
-    /// a move of `store.erasures` (ChatView.swift .onChange), and a reply in flight checks the same
-    /// count (`live()`), so it is dropped and never saved. Pinned at the store: the count moves once,
-    /// and a mark taken before the erase (a question's `asked`) no longer holds.
     func testARemoteEraseMovesTheCountTheOpenChatDropsOn() async throws {
         let engine = try engine()
         let (store, before) = try await charted(engine)
@@ -514,15 +446,10 @@ final class RemoteEraseTakenInTests: XCTestCase {
 
         XCTAssertNotEqual(store.erasures, askedAt, "the chat's onChange and live() see the erase")
         XCTAssertFalse(asked.holds(at: store.mark), "a reply's edits never apply to the erased record")
-        // A re-read of the erased record moves nothing more.
         await store.showCloud(HealthEngine.CloudView(record: store.recordJSON, erase: "e2", session: 1, order: 3)).value
         XCTAssertEqual(store.erasures, askedAt + 1)
     }
 
-    /// Behaviour change (b): a switch to another account's record at another erase moves the count,
-    /// but nothing treats it as the person erasing: Apple Health stays connected with its anchors,
-    /// the per-test units are kept, and the after-erase questions do not start (DataEraser's
-    /// `startsOver`, which RootView follows, stays still).
     func testASwitchToAnotherEraseMovesTheCountButKeepsHealthUnitsAndQuestions() async throws {
         let suite = "RemoteEraseTakenInTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -547,7 +474,6 @@ final class RemoteEraseTakenInTests: XCTestCase {
         await store.showCloud(HealthEngine.CloudView(record: recordA, erase: "e-a", session: 1)).value
         await appleHealth.refresh()
         let counted = store.erasures
-        // B's record: another account's, erased once (a higher epoch and its own erase identity).
         store.link(.init(account: "googleDrive:B", pending: pending))
         await store.showCloud(HealthEngine.CloudView(record: try erased(recordA, engine), erase: "e-b", session: 2)).value
         await appleHealth.refresh()

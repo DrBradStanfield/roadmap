@@ -1,10 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC11m: the connection equals what a relaunch reads from disk, on every way a
-/// Disconnect or a connect can fail. A file that cannot be removed is made immutable
-/// (the user-immutable flag), so only that file stays; a fresh engine, store and
-/// CloudSync on the same folder and Keychain play the relaunch.
 @MainActor
 final class CloudDisconnectTests: XCTestCase, CloudFixtures {
     private var folder: URL!
@@ -28,8 +24,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    /// The app's parts on the test folder; `tokens` is the Keychain the OAuth client keeps to,
-    /// or `oauth` the client itself.
     private func app(connected: Bool = true, tokens kept: TokenStore? = nil, oauth: OAuthClient? = nil) throws -> (store: RecordStore, sync: CloudSync) {
         if connected { try write("dropbox", "sync-provider") }
         let engine = try HealthEngine(session: StubHTTP.session())
@@ -38,7 +32,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         return (store, CloudSync(engine: engine, store: store, oauth: client))
     }
 
-    /// Google's token and account answers beside the fake Dropbox, so a Drive sign-in completes.
     private func answerGoogleToo() {
         let fake = dropbox!
         let scope = CloudProvider.driveFileScope
@@ -54,7 +47,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         }
     }
 
-    /// Connects Google Drive with a sign-in that returns at once.
     private func connectDrive(_ sync: CloudSync) async throws {
         answerGoogleToo()
         let drive = heldSignIn()
@@ -63,8 +55,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(sync.provider, .googleDrive)
     }
 
-    /// Dropbox connected and open; its Disconnect meets a Keychain that refuses to delete, so
-    /// Dropbox's token is left. The Keychain still refuses deletes; the caller switches it back.
+    // The Keychain still refuses deletes. The caller switches it back.
     private func dropboxTokenLeftByADisconnect() async throws -> (CloudSync, OAuthClient) {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         try write("dbid:A", "sync-account")
@@ -79,7 +70,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         return (sync, oauth)
     }
 
-    /// The next launch: a fresh engine, store and CloudSync on the same folder and Keychain.
     private func relaunch() throws -> CloudSync {
         try app(connected: false).sync
     }
@@ -96,15 +86,12 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         FileManager.default.fileExists(atPath: folder.appending(path: name).path(percentEncoded: false))
     }
 
-    /// Makes a file immutable (true) or not, so its removal fails.
     private func stick(_ name: String, _ on: Bool) {
         let path = folder.appending(path: name).path(percentEncoded: false)
         guard FileManager.default.fileExists(atPath: path) else { return }
         try? FileManager.default.setAttributes([.immutable: on], ofItemAtPath: path)
     }
 
-    /// A relaunch reads the provider `sync` names, finds the tokens beside its provider file,
-    /// and opens exactly when it can.
     private func assertARelaunchReadsTheSame(_ sync: CloudSync, opens: Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
         if let onFile = text("sync-provider").flatMap(CloudProvider.init(rawValue:)) {
             XCTAssertNotNil(tokens.load(onFile), "never a provider file without tokens", file: file, line: line)
@@ -115,11 +102,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(next.recordOpen, opens, file: file, line: line)
     }
 
-    // MARK: Disconnect
 
-    /// The provider file cannot be removed: the Disconnect did not happen. Nothing else is
-    /// touched, the cloud stays connected with its tokens and opens again, and a relaunch
-    /// reads the same cloud.
     func testADisconnectWhoseProviderFileStaysKeepsTheCloud_US25_AC11m() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         try write("dbid:A", "sync-account")
@@ -140,8 +123,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         try await assertARelaunchReadsTheSame(sync, opens: true)
     }
 
-    /// The provider file goes but the account file stays: the Disconnect happened, and the
-    /// next launch removes what is left, a token whose removal failed included.
     func testADisconnectWhoseCleanupFailsEndsOnThePhoneAndTheNextLaunchFinishesIt_US25_AC11m() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         try write("dbid:A", "sync-account")
@@ -156,7 +137,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(exists("sync-account"), "the removal failed")
         try await assertARelaunchReadsTheSame(sync, opens: false)
         stick("sync-account", false)
-        try tokens.save(OAuthTokens(accessToken: "token-1", refreshToken: "r", expiresAt: .distantFuture), for: .dropbox) // as if signOut failed
+        try tokens.save(OAuthTokens(accessToken: "token-1", refreshToken: "r", expiresAt: .distantFuture), for: .dropbox)
         try write("1", "sync-pending")
         _ = try relaunch()
         XCTAssertFalse(exists("sync-account"), "the next launch removed it")
@@ -164,8 +145,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertNil(tokens.load(.dropbox), "and the token left behind")
     }
 
-    /// Codex C1 on PR 1350: a second Disconnect while the first copies down changes nothing
-    /// and closes nothing; a connect meanwhile is dropped; the files end agreeing with the state.
     func testASecondDisconnectWhileTheFirstClosesChangesNothing_US25_AC11m() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         try write("dbid:A", "sync-account")
@@ -196,8 +175,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(tokens.load(.dropbox) != nil, sync.provider == .dropbox, "the Keychain agrees with the state")
     }
 
-    /// Codex C2 on PR 1350: the Keychain refuses to delete on Disconnect. The account file stays
-    /// as the mark that a token is left, and the next launch removes the token.
+    // The account file marks a token left after a failed delete.
     func testATokenTheKeychainKeptIsRemovedAtTheNextLaunch_US25_AC11m() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         try write("dbid:A", "sync-account")
@@ -213,7 +191,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(exists("sync-account"))
     }
 
-    /// Fulfilled when the next record download reaches the fake Dropbox.
     private func nextDownload() -> XCTestExpectation {
         let arrived = XCTestExpectation(description: "a record download arrives")
         dropbox.onDownload = { [weak dropbox] in
@@ -228,10 +205,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(result, .completed, expectation.description, file: file, line: line)
     }
 
-    /// The owner's ruling (2026-11-12): a copy-down that fails never stops Disconnect. With a
-    /// session open and the cloud unreachable, the engine's copy answers 'unreachable';
-    /// Disconnect goes on, ends on the phone and answers `copied: false`, for which Sync shows
-    /// its existing words ("<cloud> could not be reached, so changes made on other devices…").
+    // A failed copy does not stop Disconnect. Changes on other devices may be missing.
     func testACopyDownThatFailsStillEndsOnThePhone_US25_AC11m() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (store, sync) = try app()
@@ -247,9 +221,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertNil(tokens.load(.dropbox))
     }
 
-    /// Codex and adversary, round 2 on PR 1350: a token left by a failed delete never outlives
-    /// the next cloud. Google Drive connects while deletes still fail, so its sweep cannot remove
-    /// Dropbox's token; then Drive's Disconnect, with deletes working, removes every cloud's.
     func testATokenLeftByAFailedDeleteGoesWithTheNextCloudsDisconnect_US25_AC11m() async throws {
         let (sync, oauth) = try await dropboxTokenLeftByADisconnect()
         try await connectDrive(sync)
@@ -261,9 +232,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(tokens.load(.googleDrive) == nil, "and Drive's")
     }
 
-    /// The primary check of Disconnect's sweep (owner, round 2): Google Drive is connected and a
-    /// leftover Dropbox token is planted in the Keychain with no connect after it, so no connect's
-    /// sweep can have removed it. Drive's Disconnect removes every cloud's tokens.
     func testDisconnectRemovesALeftoverTokenOfAnotherCloud_US25_AC11m() async throws {
         tokens.delete(.dropbox)
         try write("google-drive", "sync-provider")
@@ -277,7 +245,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(tokens.load(.googleDrive) == nil, "and Drive's")
     }
 
-    /// The same, sooner: once Google Drive's connect has kept its tokens, Dropbox's left token goes.
     func testATokenLeftByAFailedDeleteGoesOnceAnotherCloudConnects_US25_AC11m() async throws {
         let (sync, oauth) = try await dropboxTokenLeftByADisconnect()
         oauth.tokens.failsDeletes = false
@@ -286,8 +253,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertTrue(tokens.load(.googleDrive) != nil, "Drive's is kept")
     }
 
-    /// A first connect whose keep fails goes back to the phone and removes every cloud's tokens,
-    /// a stale one of another cloud included (the unkeep).
     func testAFailedFirstConnectRemovesEveryCloudsTokens_US25_AC11m() async throws {
         var refusing = tokens!
         refusing.failsSaves = true
@@ -308,9 +273,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(exists("sync-account"), "every delete worked, so the mark went")
     }
 
-    /// A connect's sweep never touches the connected cloud's token: with a stale Dropbox token
-    /// on a phone with no cloud, connecting Google Drive removes Dropbox's and keeps Drive's,
-    /// and a relaunch reads Drive connected.
     func testAConnectSweepsOtherCloudsTokensAndKeepsItsOwn_US25_AC11m() async throws {
         let (_, sync) = try app(connected: false)
         XCTAssertNotNil(tokens.load(.dropbox), "a stale token with no cloud on file")
@@ -322,10 +284,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(tokens.load(.googleDrive)?.refreshToken, "r-g")
     }
 
-    // MARK: Connect
 
-    /// The Keychain refuses the tokens on a first connect: nothing is kept, no sync file is
-    /// written, and the phone stays on its own record.
     func testAFirstConnectWhoseTokensCannotBeKeptLeavesNothing_US25_AC11m() async throws {
         tokens.delete(.dropbox)
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
@@ -345,13 +304,11 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         try await assertARelaunchReadsTheSame(sync, opens: false)
     }
 
-    /// A sync file cannot be written after the tokens were kept on a first connect: the
-    /// tokens go again, and no provider file is left without them.
     func testAFirstConnectWhoseFileWriteFailsRemovesItsTokens_US25_AC11m() async throws {
         tokens.delete(.dropbox)
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (_, sync) = try app(connected: false)
-        try FileManager.default.createDirectory(at: folder.appending(path: "sync-account-email"), withIntermediateDirectories: false) // a write there fails
+        try FileManager.default.createDirectory(at: folder.appending(path: "sync-account-email"), withIntermediateDirectories: false)
         do {
             try await sync.connect(.dropbox, authenticate: signIn())
             XCTFail("a connect whose files cannot be written cannot connect")
@@ -364,8 +321,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertFalse(exists("sync-account-email"), "the next launch removed the leftover")
     }
 
-    /// Signing in again to the connected cloud, the Keychain refuses the new tokens: the
-    /// cloud stays connected on its old tokens, closed, and a relaunch reads the same.
     func testASecondSignInWhoseTokensCannotBeKeptStaysConnected_US25_AC11m() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         var refusing = tokens!
@@ -381,8 +336,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         }
         XCTAssertEqual(sync.provider, .dropbox, "still connected")
         XCTAssertFalse(sync.recordOpen, "closed, nothing behind the phone's record")
-        // The step's showPhone is queued, not awaited: the screen reports the cloud until the
-        // phone's record lands (US-25 AC11o).
+        // showPhone is queued. The screen reports the cloud until the phone's record lands.
         await drawn(store) { store.cloudErase == nil }
         XCTAssertNil(store.cloudErase)
         XCTAssertEqual(tokens.load(.dropbox)?.refreshToken, "r", "the old tokens stay")
@@ -390,9 +344,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         try await assertARelaunchReadsTheSame(sync, opens: true)
     }
 
-    // MARK: An erase not sent (S50b, US-25 AC16i)
 
-    /// Dropbox open, then an erase made here whose upload fails with a 500: not sent.
     private func eraseNotSent(engine: HealthEngine? = nil) async throws -> CloudSync {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         try write("dbid:A", "sync-account")
@@ -426,8 +378,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(text("sync-provider"), "dropbox")
     }
 
-    /// No session open after the relaunch, and the cloud answers again: the Disconnect's ask sends
-    /// the erase before it answers, so the Disconnect goes ahead with the cloud erased.
     func testAnOfflineRelaunchSendsTheEraseAtTheAsk_US25_AC16i() async throws {
         _ = try await eraseNotSent()
         dropbox.online = false
@@ -441,13 +391,10 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertEqual(cloudEpoch(), 1)
     }
 
-    /// A Disconnect while the erase is unsent over a passing failure waits: still open, the
-    /// provider file and tokens kept. Once uploads work, the next Disconnect sends it and lands.
     func testADisconnectWaitsWhileAnEraseIsUnsentOverAPassingFailure_US25_AC16i() async throws {
         let sync = try await eraseNotSent()
         let held = await sync.disconnectOutcome()
         XCTAssertEqual(held, .eraseUnsent)
-        // What Sync shows for it (SyncView.disconnect): the erase's own sentence, unchanged.
         XCTAssertEqual(EraseText.unsent(.dropbox), "Your record is erased on this iPhone, but Dropbox could not take the erase just now. The app sends it when Dropbox answers; until then the copy there is unchanged.")
         guard case .open = sync.connection else { return XCTFail("the Disconnect went ahead: \(sync.connection)") }
         XCTAssertEqual(sync.provider, .dropbox)
@@ -463,7 +410,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertNil(text("sync-provider"))
     }
 
-    /// An engine without the door (optionalCall answers nil) runs today's Disconnect unchanged.
     func testAnEngineWithoutTheDoorDisconnectsAsBefore_US25_AC16i() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let without = "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.cloudEraseHeld; return o; })(HealthEngine);"
@@ -476,8 +422,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertNotEqual(cloudEpoch(), 1, "today's residual: the erase is still unsent")
     }
 
-    /// The bound (owner, 2026-11-14): 24 hours after the erase's first failed send, the hold ends
-    /// and Disconnect runs as today. The engine's clock jumps a day as the door is asked.
+    // Disconnect can proceed 24 hours after the first failed send, even with the erase unsent.
     func testADisconnectGoesAheadAsTodayOnceTheUnsentErase24HoursOld_US25_AC16i() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let later = "HealthEngine = (function (e) { var o = Object.assign({}, e), real = Date.now; o.cloudEraseHeld = function () { Date.now = function () { return real() + 86400000; }; return e.cloudEraseHeld(); }; return o; })(HealthEngine);"
@@ -490,7 +435,6 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         XCTAssertNotEqual(cloudEpoch(), 1, "as today: the erase is still unsent")
     }
 
-    /// notSent's words stay byte for byte (S50b moved its first sentence out).
     func testTheNotSentWordsAreUnchanged_US25_AC16i() {
         XCTAssertEqual(EraseText.notSent(provider: .dropbox, chatErased: true, cloudChat: .erased),
                        "Your record is erased on this iPhone, but Dropbox could not take the erase just now. The app sends it when Dropbox answers; until then the copy there is unchanged. Your chat history and reminders are deleted. Any website chat history in Dropbox is deleted too.")
@@ -498,11 +442,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
                        "Your record is erased on this iPhone, but Google Drive could not take the erase just now. The app sends it when Google Drive answers; until then the copy there is unchanged. Your reminders are deleted. Your chat history could not be deleted, so it is still on this iPhone. Your website conversations in Google Drive are still there. Try again to delete them.")
     }
 
-    // MARK: Wiring
 
-    /// CloudSync's status is the status function of its connection and the pending marker,
-    /// at every point a caller reads it; a launch with a cloud on file opens it on start, so
-    /// connecting is never a resting state.
     func testTheStatusIsReadFromTheConnectionOnly_US25_AC11m() async throws {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (store, sync) = try app()

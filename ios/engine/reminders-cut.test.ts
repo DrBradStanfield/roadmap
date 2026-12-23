@@ -1,8 +1,3 @@
-// US-25 AC32: the engine alone decides how many reminders the phone schedules and at
-// what hour. Swift schedules what it is handed: each notification carries its hour, and
-// the list is already cut to iOS's 64, soonest first; Swift's one hour literal is a fallback
-// for an engine that sends no hour, pinned equal below. The schedule is passed in here so
-// each row makes an exact number of notification days.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -25,9 +20,8 @@ function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** `count` annual items due on distinct days 400 days on and later: inside the 730-day horizon,
- *  and a year's repeat falls past it, so each makes exactly one notification day. `perDay`
- *  items share each day. */
+// count is the number of distinct days, with perDay items each.
+// Starting 400 days out puts annual repeats beyond the 730-day horizon.
 function items(today: string, count: number, perDay = 1): ReminderScheduleItem[] {
   return Array.from({ length: count * perDay }, (_, i) => ({
     category: (i % perDay === 0 ? 'annual_checkin' : 'blood_test_lipids') as ReminderScheduleItem['category'],
@@ -37,12 +31,12 @@ function items(today: string, count: number, perDay = 1): ReminderScheduleItem[]
   }));
 }
 
-// Wall-clock instants: a zone west and east of UTC, each on its daylight-saving change day.
 const ZONES = [
-  { tz: 'America/Los_Angeles', now: '2026-11-01T08:00:00.000' }, // clocks fall back at 02:00
-  { tz: 'Pacific/Auckland', now: '2026-09-27T08:00:00.000' },    // clocks spring forward at 02:00
+  { tz: 'America/Los_Angeles', now: '2026-11-01T08:00:00.000' },
+  { tz: 'Pacific/Auckland', now: '2026-09-27T08:00:00.000' },
   { tz: 'UTC', now: '2026-10-21T08:00:00.000' },
 ];
+// The engine keeps the soonest notifications up to the iOS limit of 64.
 const ROWS = [
   { days: 0, kept: 0 },
   { days: 1, kept: 1 },
@@ -92,11 +86,9 @@ describe('US-25 AC32: the phone schedules the engine\'s list, cut and timed by t
 });
 
 const swift = readFileSync(join(__dirname, '../HealthRoadmap/Reminders/ReminderScheduler.swift'), 'utf8');
-/** Swift lines that cut a list: any `.prefix(`, `.dropLast(` or a `limit` constant. */
 const cuts = (source: string): string[] => source.split('\n').filter((line) => /\.prefix\(|\.dropLast\(|\blet limit\b/.test(line));
-/** The fallback hour, only when a plain number is the whole right-hand side of its line. */
+// Swift uses the fallback only when the engine sends no hour.
 const fallbackHour = (source: string): string | undefined => source.match(/^[ \t]*static let fallbackHour = (\d+)[ \t]*$/m)?.[1];
-/** Every line that sets an hour to a number literal (`hour: 9`, `hour = 9`, `Hour = 9`). */
 const hourLiterals = (source: string): string[] => source.split('\n').filter((line) => /hour\w*\s*[:=]\s*\d/i.test(line));
 
 describe('US-25 AC32: ReminderScheduler.swift keeps no cut, and one hour: the fallback', () => {

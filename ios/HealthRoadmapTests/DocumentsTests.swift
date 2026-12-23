@@ -1,8 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-73 AC12: the letters and scan results at the foot of My health, as the web lists them
-/// (HealthRecordsSection), and each one's page (the web's DocumentLightbox).
 @MainActor
 final class DocumentsTests: XCTestCase {
     private static func document(_ id: String, type: String = "clinic_letter", date: String? = "2026-01-01", fileRef: String = "", mimeType: String = "",
@@ -44,8 +42,6 @@ final class DocumentsTests: XCTestCase {
         XCTAssertEqual(shelf.others[0].dayText, "Date unknown")
     }
 
-    /// An older engine sends no `documents`; a malformed list reads as empty, and a row this app
-    /// cannot read (no title, a day that is no text) drops only itself (review R1).
     func testAMalformedListOrRowNeverHidesTheOthers_US73_AC12() throws {
         let decoded = try JSONDecoder().decode(MyData.Documents.self, from: Data(#"{"scans": 3}"#.utf8))
         XCTAssertTrue(decoded.isEmpty)
@@ -57,8 +53,6 @@ final class DocumentsTests: XCTestCase {
         XCTAssertEqual(mixed.others.map(\.id), ["good"])
     }
 
-    /// Review R1: a legacy row with no title or date, beside valid measurements, still draws My data
-    /// and the other documents, through the engine's own screen.
     func testALegacyRowDrawsBesideTheOthers_US73_AC12() throws {
         let shelf = try XCTUnwrap(screen([["id": "legacy", "type": "clinic_letter"], Self.document("valid", date: "2026-09-14")]).documents?.value)
         XCTAssertEqual(shelf.others.map(\.id), ["valid", "legacy"])
@@ -89,8 +83,6 @@ final class DocumentsTests: XCTestCase {
         ])
     }
 
-    /// Design review: a first heading that repeats the page's title is not drawn twice, and a table
-    /// too wide for the screen reads as one block per row, every value kept.
     func testTheRepeatedTitleIsDroppedAndAWideTableStacks_US73_AC12() {
         XCTAssertEqual(DocumentText.blocks("# Cardiology follow-up\nSeen.", title: "cardiology follow-up "), [.paragraph("Seen.")])
         XCTAssertEqual(DocumentText.blocks("# Summary\nSeen.", title: "Cardiology follow-up").first, .heading(level: 1, text: "Summary"))
@@ -99,16 +91,15 @@ final class DocumentsTests: XCTestCase {
         XCTAssertEqual(stacked.map(\.rest), ["Result 2.4 mmol/L · Range <3.0"])
     }
 
-    /// Words from an uploaded file never open anything: a link keeps its text and loses its target.
+    // Words from an uploaded file must never open anything.
     func testALinkInADocumentIsPlainText_US73_AC12() {
         let text = DocumentText.inline("See [the clinic](https://example.test/x) and **bold**")
         XCTAssertEqual(String(text.characters), "See the clinic and bold")
         XCTAssertTrue(text.runs.allSatisfy { $0.link == nil })
     }
 
-    /// US-14 AC14: the engine decides what opens in Quick Look, by health-core's one rule (the
-    /// web's too): the extension decides, with none the stored type does, and only a passive kind
-    /// opens. Swift keeps no table of its own.
+    // Only passive files may open in Quick Look. Use the extension, or the stored type if absent.
+    // Refuse conflicting types and aliases.
     func testOneRuleDecidesWhatPreviews_US14_AC14() throws {
         let cases: [(file: String, type: String, preview: String?)] = [
             ("2026-09-14 Letter.pdf", "application/pdf", "2026-09-14 Letter.pdf"),
@@ -122,10 +113,8 @@ final class DocumentsTests: XCTestCase {
             ("Notes.docx", "", nil),
             ("Letter", "", nil),
             ("Page", "text/html", nil),
-            // A passive name over a stated type that is not its own does not open, nor the reverse.
             ("Letter.pdf", "text/html", nil),
             ("Diagram.svg", "image/png", nil),
-            // Only the canonical type passes: aliases are refused.
             ("Scan.jpg", "image/jpg", nil),
             ("Scan.jpeg", "image/pjpeg", nil),
             ("Letter.pdf", "application/x-pdf", nil),
@@ -143,8 +132,7 @@ final class DocumentsTests: XCTestCase {
         }
     }
 
-    /// US-14 AC14: an engine before the rule sends no preview name, and the page opens nothing:
-    /// stricter than the rule, never looser. The original is not even read.
+    // Without a preview name from the engine, never even read the original.
     func testAnOlderEngineOpensNoOriginal_US14_AC14() async {
         var read = false
         let outcome = await DocumentPage.fetch(MyData.Document.Original(name: "Letter.pdf", mimeType: "application/pdf")) {
@@ -155,7 +143,6 @@ final class DocumentsTests: XCTestCase {
         XCTAssertFalse(read)
     }
 
-    /// Review R2: leaving the page while the original is read writes nothing.
     func testLeavingDuringTheReadWritesNothing_US73_AC12() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Originals \(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -170,7 +157,6 @@ final class DocumentsTests: XCTestCase {
         let outcome = await read.value
         XCTAssertNil(outcome)
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
-        // Not left: the copy is written, and a sweep removes every copy.
         let kept = await DocumentPage.fetch(original, in: folder) { .file(Data("%PDF".utf8)) }
         guard case .preview(let url)? = kept else { return XCTFail("no preview") }
         XCTAssertEqual(try Data(contentsOf: url), Data("%PDF".utf8))
@@ -178,8 +164,6 @@ final class DocumentsTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
     }
 
-    /// The original is read through the engine's optional door, which this app's engine has: with
-    /// no cloud open it refuses, and on the phone alone the store says there is no cloud to read.
     func testTheOriginalIsReadOnlyFromAnOpenCloud_US73_AC12() async throws {
         let engine = try HealthEngine()
         do {
@@ -196,9 +180,6 @@ final class DocumentsTests: XCTestCase {
         XCTAssertEqual(outcome, .noCloud)
     }
 
-    /// PR 972 review R6: each way an original fails to load says what happened and what to do,
-    /// read from the engine's cloud failure (US-25 AC52); anything unclassed reads as unreachable,
-    /// and a fault's text is never parsed for a reason.
     func testEachFailureSaysWhy_US73_AC12() async throws {
         let failed = { (reason: CloudReason) in RecordStore.failure(HealthEngine.EngineError.cloud(reason)) }
         XCTAssertEqual(failed(.notOpen), .opening)
@@ -224,7 +205,6 @@ final class DocumentsTests: XCTestCase {
         XCTAssertEqual(unavailable, .problem(DocumentPage.couldNotLoad))
     }
 
-    /// The preview's copy lives in its own folder under the app's temporary directory, by its own name.
     func testTheOriginalIsWrittenUnderItsOwnNameForQuickLook_US73_AC12() throws {
         let url = try DocumentPage.write(Data("%PDF".utf8), named: "2026-09-14 Letter.pdf")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

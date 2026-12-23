@@ -1,9 +1,3 @@
-/**
- * tools/test-time-budget.mjs (US-64 AC36): a vitest reporter that writes each file's time and each test's
- * time and timeout, and a CLI that prints the slowest files and warns, never fails, on a file over budget
- * or a test past half its own timeout. Main went red on 2026-11-21 when a property test hit its timeout
- * on a loaded runner; nothing had warned that it ran at three quarters of it.
- */
 import { describe, it, expect } from 'vitest';
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';

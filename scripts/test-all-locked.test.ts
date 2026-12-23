@@ -1,4 +1,3 @@
-/** US-71: one local `test:all` at a time, shared across worktrees. */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,7 +13,7 @@ afterEach(() => fs.rmSync(base, { recursive: true, force: true }));
 
 const deadPid = () => {
   const r = spawnSync(process.execPath, ['-e', '']);
-  return r.pid as number; // exited, so no longer alive
+  return r.pid as number;
 };
 
 describe('test:all lock (US-71 AC1)', () => {
@@ -108,7 +107,6 @@ describe('lock holder liveness and takeover races (US-71 AC1)', () => {
   });
 
   it('puts back a fresh lock it renamed away by mistake', () => {
-    // A's stale lock is judged dead, but by the time we rename, the directory is B's live lock.
     const dead = deadPid();
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, 'owner.json'), JSON.stringify({ pid: dead, started: 's', cwd: 'c' }));
@@ -157,10 +155,8 @@ describe('the real script (US-71 AC1-AC3)', () => {
     fs.mkdirSync(path.join(proj, 'node_modules', '.bin'), { recursive: true });
     execFileSync('git', ['init', '-q'], { cwd: proj });
   });
-  // A failed waitFor skips the test's own kill: SIGKILL any wrapper still up and each fake vitest, or
-  // both run forever. Locally the fake runs detached, so its pid is its group: kill the group. In CI
-  // mode it shares the wrapper's group, so -pid answers ESRCH (T13): kill the pid too. Runs before base is removed.
-  // Only after a failure: a passing test reaped its own, and a logged pid may since name another process.
+  // Only after a failure. A logged pid may since name another process.
+  // SIGKILL the wrapper and fake vitest or both run forever.
   const spawned: ReturnType<typeof spawn>[] = [];
   const pids = () => path.join(base, 'vitest-pids.txt');
   afterEach((ctx) => {
@@ -169,12 +165,12 @@ describe('the real script (US-71 AC1-AC3)', () => {
       try { process.kill(pid, 'SIGKILL'); } catch (e) { if (!['ESRCH', 'EPERM'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e; }
     };
     for (const c of spawned.splice(0)) if (c.exitCode === null && c.signalCode === null) kill(c.pid!);
-    // The fake notes its pid as it boots; the wrapper's owner.json names it from spawn, before that.
+    // Runs before base is removed. owner.json names the child before the fake logs its pid.
     const groups = fs.existsSync(pids()) ? fs.readFileSync(pids(), 'utf8').split('\n').filter(Boolean).map(Number) : [];
     const child = readHolder(path.join(proj, '.git', 'test-all.lock'))?.child;
+    // Kill the detached group locally. In CI it shares the wrapper's group, so kill the pid too.
     for (const g of new Set(child ? [...groups, child] : groups)) { kill(-g); kill(g); }
   });
-  // The fake vitest logs start/end with the lock's presence, then behaves as MODE says.
   const fakeVitest = (body: string) => {
     const bin = path.join(proj, 'node_modules', '.bin', 'vitest');
     fs.writeFileSync(bin, `#!${process.execPath}
@@ -191,7 +187,6 @@ ${body}`, { mode: 0o755 });
     return c;
   };
   const exited = (c: ReturnType<typeof spawn>) => new Promise<number | null>((r) => c.once('exit', (code) => r(code)));
-  /** Polls up to 5 s, then fails the test naming what never came. */
   const waitFor = async (what: string, f: () => boolean) => {
     for (let i = 0; i < 200; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 25)); }
     throw new Error(`timed out waiting for ${what}; the log holds: ${JSON.stringify(logText())}`);
@@ -219,22 +214,19 @@ ${body}`, { mode: 0o755 });
   });
 
   it('a SIGTERM landing the moment vitest is spawned still reaches the handler (exits 143, not killed)', async () => {
-    // A preload makes the wrapper signal itself as spawn() returns: the instant a busy wrapper
-    // may be descheduled while vitest boots and the caller signals. No handler yet = killed.
+    // The wrapper needs its signal handler before spawn or SIGTERM can kill it as spawn returns.
     const hook = path.join(base, 'term-after-spawn.mjs');
     fs.writeFileSync(hook, `import cp from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 const real = cp.spawn;
 cp.spawn = (...a) => { const c = real(...a); process.kill(process.pid, 'SIGTERM'); return c; };
 syncBuiltinESMExports();`);
-    // Exits on SIGTERM (default action or handler); a safety exit if the wrapper died without forwarding.
     fakeVitest("process.on('SIGTERM', () => process.exit(0)); setTimeout(() => process.exit(1), 5000);");
     expect(await exited(run([], {}, ['--import', hook]))).toBe(143);
     expect(fs.existsSync(path.join(proj, '.git', 'test-all.lock'))).toBe(false);
   });
 
   it('SIGTERM stops the child, exits 143 and releases the lock', async () => {
-    // 'ready' comes after the child's handler, and the wrapper's handlers precede the spawn.
     fakeVitest("process.on('SIGTERM', () => setTimeout(() => { note('child-term'); process.exit(0); }, 200)); note('ready'); setInterval(() => {}, 1000);");
     const c = run();
     await waitFor("'ready' (the fake vitest's SIGTERM handler installed)", () => logText().includes('ready'));
@@ -255,7 +247,7 @@ syncBuiltinESMExports();`);
     await new Promise((r) => setTimeout(r, 1200));
     c.kill('SIGTERM');
     expect(await exited(c)).toBe(143);
-    expect(() => process.kill(pid, 0)).toThrow(); // SIGKILL reached the child: it is gone
+    expect(() => process.kill(pid, 0)).toThrow();
     expect(fs.existsSync(path.join(proj, '.git', 'test-all.lock'))).toBe(false);
   });
 
@@ -283,7 +275,6 @@ syncBuiltinESMExports();`);
     fakeVitest("note('begin'); setTimeout(() => { note('finish'); process.exit(0); }, 500);");
     const a = run();
     await waitFor("the first run's 'begin' line", () => logText().includes('begin'));
-    // The script's own 3 s poll, shortened here: the order, not the interval, is under test.
     const b = run([], { TEST_ALL_LOCK_POLL_MS: '50' });
     await Promise.all([exited(a), exited(b)]);
     const ev = logText().split('\n').filter((l) => l === 'begin' || l === 'finish');
@@ -321,7 +312,6 @@ syncBuiltinESMExports();`);
 
 describe('every local vitest run is capped, targeted ones too (US-71 AC5)', () => {
   const repo = path.resolve(__dirname, '..');
-  // In-process: a fresh import (cache-busted) evaluates the config under the stubbed env.
   let fresh = 0;
   const readCap = async (config: string, env: Record<string, string>) => {
     for (const [k, v] of Object.entries({ CI: '', TEST_ALL_MAX_WORKERS: '', ...env })) vi.stubEnv(k, v);

@@ -1,6 +1,3 @@
-// The shared upload's one Save door (US-52 AC8c, US-14 AC10): uploadSaveJson writes a pick's values and
-// its document and lab archive rows in one step, on the phone's record or through the open cloud
-// session, and answers what the app's `saved` event carries. Synthetic values, names and bytes only.
 import { describe, expect, it } from 'vitest';
 import { NO_CHOICES as NO } from '../../packages/health-core/src/upload-choices';
 import { newRecordJson, uploadStepJson, uploadViewJson } from './entry';
@@ -28,7 +25,7 @@ describe('uploadSaveJson on the phone\'s record (US-52 AC8c)', () => {
     const record = JSON.parse(first.record) as RoadmapFile;
     const archive = record.documents.find((d) => d.metadata?.[LAB_ARCHIVE_FLAG] === true)!;
     expect(listedRows(archive)).toHaveLength(2);
-    // Off-cloud no original is kept: the rows carry the bytes' hash alone (US-14 AC10).
+    // Off-cloud no original is kept. The rows carry the bytes' hash alone.
     expect(record.documents.map((d) => [d.contentHash, d.fileRef])).toEqual(expect.arrayContaining([['sha256-letter', ''], ['sha256-lab', '']]));
     const again = JSON.parse(await uploadSaveJson(MIXED, first.record, '', NOW, 'phone', ORIGINALS, bytesOf)) as Answer;
     expect(again).toMatchObject({ ok: true, outcome: { values: 0, documents: 0, archived: 0 } });
@@ -38,7 +35,6 @@ describe('uploadSaveJson on the phone\'s record (US-52 AC8c)', () => {
   it('refuses, writing nothing, a report waiting for its day, a state not saving, and unreadable input', async () => {
     const refused = async (state: string, originals = ORIGINALS) => JSON.parse(await uploadSaveJson(state, '', '', NOW, 'phone', originals, bytesOf)) as Answer;
     expect(await refused(saving([read('lab', lab(null))]))).toMatchObject({ ok: false, reason: 'not-ready', message: 'Choose the day of the test' });
-    // US-13 AC27: an out-of-range value is refused alone; the rest of the report saves.
     expect(await refused(saving([read('lab', lab('2026-10-01', 500))]))).toMatchObject({ ok: true, outcome: { values: 1 } });
     expect(await refused(MIXED.replace('"saving"', '"open"').replace(',"attempt":1,"files"', ',"files"'))).toMatchObject({ ok: false, reason: 'not-saving' });
     expect(await refused('{', ORIGINALS)).toMatchObject({ ok: false, reason: 'invalid-state' });
@@ -53,7 +49,6 @@ describe('uploadSaveJson on the phone\'s record (US-52 AC8c)', () => {
 
   it('US-65, US-52 AC20: a hidden active row holds its day, so the save lands no second active row there and counts what it wrote', async () => {
     const DAY = '2026-10-01T00:00:00Z';
-    // An LDL the engine cannot read (its value is a word), active on the report's day: hidden, kept as it is.
     const hidden = { id: 'l1', metricType: 'ldl', value: 'synthetic', recordedAt: DAY, createdAt: DAY, source: 'manual', status: 'active', correctsId: null, externalId: null };
     const base = JSON.parse(newRecordJson(NOW, 'phone', 'en-NZ', 'Pacific/Auckland')) as RoadmapFile;
     const start = JSON.stringify({ ...base, measurements: [hidden] });
@@ -63,7 +58,7 @@ describe('uploadSaveJson on the phone\'s record (US-52 AC8c)', () => {
     const onDay = (key: string) => [...record.measurements.map((m) => ({ key: m.metricType, day: m.recordedAt, status: m.status })),
       ...record.labValues.map((l) => ({ key: l.metricName, day: l.recordedAt, status: l.status }))]
       .filter((r) => r.key === key && r.day.startsWith('2026-10-01') && r.status === 'active');
-    // One active row per (metric, day): the hidden LDL keeps the slot; Ferritin, free, is written.
+    // One active row per (metric, day). The hidden LDL keeps the slot.
     expect(onDay('ldl')).toHaveLength(1);
     expect(onDay('Ferritin')).toHaveLength(1);
     expect(answer.outcome.values).toBe(1);
@@ -101,9 +96,9 @@ describe('uploadSaveJson through the cloud session (US-52 AC8c, US-14 AC5)', () 
     const reader = (id: string) => (asked.push(id), bytesOf(id));
     const answer = JSON.parse(await engine.uploadSaveJson(MIXED, '', erase, NOW, 'ios-1', ORIGINALS, reader)) as Answer;
     expect(answer).toMatchObject({ ok: true, outcome: { values: 2, documents: 1, archived: 0, unstored: 0 } });
-    expect(asked.sort()).toEqual(['lab', 'letter']); // only the files the plan stores; never the failed one
+    expect(asked.sort()).toEqual(['lab', 'letter']);
     expect([...dropbox.documents.values()].sort()).toEqual(['%PDF lab', '%PDF letter']);
-    expect(state.pending).toBe(true); // on the phone first, marked for the cloud (US-09 AC4)
+    expect(state.pending).toBe(true); // Saved on the phone, pending in the cloud.
     expect(await engine.cloudFlush()).toBe('saved');
     const saved = dropbox.record;
     expect(saved.documents.every((d) => d.fileRef !== '')).toBe(true);
@@ -137,7 +132,6 @@ describe('uploadSaveJson through the cloud session (US-52 AC8c, US-14 AC5)', () 
     expect(dropbox.documents.size).toBe(2);
   });
 
-  /** A Dropbox whose document puts wait until `release`, counting them. */
   function slowOriginals() {
     const dropbox = new FakeDropbox();
     let release!: () => void;
@@ -158,7 +152,7 @@ describe('uploadSaveJson through the cloud session (US-52 AC8c, US-14 AC5)', () 
     const { engine, erase } = await opened(slow.dropbox);
     const saving = engine.uploadSaveJson(MIXED, '', erase, NOW, 'ios-1', ORIGINALS, bytesOf);
     expect(JSON.parse(engine.cloudEdit(JSON.stringify({ kind: 'add', metric: 'weight', value: 81, day: '2026-10-02' }), erase, 'si', NOW))).toMatchObject({ ok: true });
-    await engine.cloudFlush(); // a save pass lands: the session takes a new working copy
+    await engine.cloudFlush();
     const answer = JSON.parse(await saving) as Answer;
     expect(answer).toMatchObject({ ok: true, outcome: { values: 2, documents: 1, unstored: 0 } });
     const record = JSON.parse(answer.record) as RoadmapFile;

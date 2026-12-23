@@ -2,22 +2,11 @@ import CryptoKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-14 AC17: the phone's own markdown splitter (`DocumentText.blocks`, the fallback when an older
-/// engine sends a document without its blocks) is a copy of health-core's `documentBlocks` with the
-/// iPhone's rules. This pins the copy: for every case in the table generated from health-core
-/// (packages/health-core/src/__fixtures__/document-blocks-cases.json, made by
-/// document-blocks-cases.test.ts and copied here by ios/scripts/build-engine.mjs), the phone splits
-/// the case's markdown under its title and must give the same blocks, one per list item. A case
-/// count or table hash other than this one fails, so a changed table is never passed unread;
-/// document-blocks-cases.test.ts checks the hash against the committed table in CI, which runs no Swift.
 final class DocumentBlocksPinTests: XCTestCase {
-    /// The cases in the table this test last passed against; a table with more or fewer fails.
     private let portedCases = 37
-    /// SHA-256 of the table file's bytes this test last passed against. After a regenerated table,
-    /// run this test against it, then update this pin.
+    /// document-blocks-cases.test.ts checks this hash against the committed table in CI.
     static let tableSHA256 = "01d1bb6e1976c5c11027f9f70f99364c9fca841dbf75031e43285d6bad0d3943"
 
-    /// A table block as the phone's enum; nil for a kind it does not know.
     private func block(_ row: [String: Any]) -> DocumentText.Block? {
         let text = row["text"] as? String ?? ""
         switch row["kind"] as? String {
@@ -48,8 +37,6 @@ final class DocumentBlocksPinTests: XCTestCase {
         }
     }
 
-    /// The engine sends each document's blocks (myData.documents[].blocks), and the page draws them:
-    /// for every case, as one record's documents, they are what the phone's own splitter gives.
     @MainActor
     func testTheEngineSendsTheBlocksThePageDraws_US14_AC17() throws {
         let data = try Data(contentsOf: try XCTUnwrap(Bundle(for: Self.self).url(forResource: "document-blocks-cases", withExtension: "json")))
@@ -70,8 +57,8 @@ final class DocumentBlocksPinTests: XCTestCase {
         }
     }
 
-    /// An older engine sends no blocks, and one this app cannot read (a kind it does not know) reads
-    /// as none: the document still lists, and the page splits its markdown itself.
+    /// The document must stay listed even if its blocks are missing or unreadable.
+    /// The page splits its markdown itself.
     func testMissingOrUnknownBlocksFallBackToThePhonesSplitter_US14_AC17() throws {
         let row = { (blocks: String) in #"{"id":"d","title":"Letter","typeLabel":"Clinic Letter","day":null,"content":"+ a","sourceFileName":null,"original":null"# + blocks + "}" }
         let decode = { (json: String) in try JSONDecoder().decode(MyData.Document.self, from: Data(json.utf8)) }

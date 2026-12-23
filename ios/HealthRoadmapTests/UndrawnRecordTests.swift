@@ -1,13 +1,8 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-11 (lead H114): My health's words when the record cannot be drawn, read from the store's
-/// Hold (UndrawnRecord.text), and a pin that a cloud record held with no drawing still erases
-/// through the open session from that page's Settings. Built as RedrawHeldEraseTests is: a real
-/// cloud session on a fake Dropbox while the engine's screen draw fails.
 @MainActor
 final class UndrawnRecordTests: XCTestCase {
-    /// Each hold gives today's heading and words; only a drawn record gives none (no page).
     func testEachHoldsWords_US11_H114() {
         let refused = RecordProblem(HealthEngine.EngineError.refused("A newer version of this app wrote this record. Update the app to open it."))
         let failed = RecordProblem(HealthEngine.EngineError.loadFailed("test"))
@@ -27,8 +22,6 @@ final class UndrawnRecordTests: XCTestCase {
         }
         XCTAssertTrue(refused.words.hasPrefix("Your saved record could not be opened, so nothing will be saved over it."), refused.words)
     }
-
-    // MARK: A held cloud record erases
 
     private var folder: URL!
     private var tokens: TokenStore!
@@ -50,7 +43,6 @@ final class UndrawnRecordTests: XCTestCase {
         UnitChoices().save()
     }
 
-    /// The bundled engine on the stub: its screen draw fails while `__screenFails` is set.
     private func engine() throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """
@@ -65,7 +57,6 @@ final class UndrawnRecordTests: XCTestCase {
         return try HealthEngine(source: source, sourceURL: url, session: StubHTTP.session())
     }
 
-    /// A web record with one weight.
     private func webRecord() throws -> [String: Any] {
         let engine = try HealthEngine()
         var json = try engine.blocking { try $0.newRecord(now: .now, deviceId: "web", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }
@@ -86,9 +77,6 @@ final class UndrawnRecordTests: XCTestCase {
             .filter { $0["metricType"] as? String == "weight" && $0["status"] as? String == "active" }.count
     }
 
-    /// A cloud edit whose draw fails leaves the record held with no drawing (lead H17): My health
-    /// shows the "did not load" page. Delete all my data from its Settings erases through the open
-    /// session: the cloud file holds the higher eraseEpoch and no weight, so no copy stays there.
     func testACloudRecordHeldUndrawnIsErasedThroughTheSession_US11_H114() async throws {
         dropbox.put(try webRecord())
         try Data("dropbox".utf8).write(to: folder.appending(path: "sync-provider"))

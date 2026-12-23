@@ -2,8 +2,6 @@ import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
-/// US-56: the pure maths behind the Apple Health cards and pages (AC2, AC6, AC7, AC9),
-/// on fixtures; no HealthKit.
 final class LiveMathsTests: XCTestCase {
     private func calendar(_ zone: String) throws -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -14,7 +12,6 @@ final class LiveMathsTests: XCTestCase {
 
     private func at(_ text: String) throws -> Date { try Date(text, strategy: .iso8601) }
 
-    // MARK: Values
 
     func testSleepIsWrittenInHoursAndMinutes_AC6() {
         XCTAssertEqual(LiveMaths.duration(7 * 3600 + 32 * 60).map { "\($0.number) \($0.unit)" }, ["7 hr", "32 min"])
@@ -33,7 +30,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(HealthTopic.fitness.liveMetrics, [.vo2Max, .restingHeartRate, .steps], "no heart rate card (Brad, round 4)")
     }
 
-    // MARK: Buckets and headlines
 
     func testWeeksAndMonthsBucketDaysAsAppleHealthDoes_AC7() throws {
         let calendar = try calendar("UTC")
@@ -63,13 +59,11 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(LiveMaths.headline(.restingHeartRate, range: .day, points: []).parts, [])
     }
 
-    // MARK: Cards
 
     func testACardShowsTheNewestDayAndAWeekOfTrend_AC6() throws {
         let start = try at("2026-10-01T00:00:00Z")
         let days = (0..<10).map { LivePoint(start: start.addingTimeInterval(Double($0) * 86_400), value: Double(60 + $0)) }
             + [LivePoint(start: start.addingTimeInterval(20 * 86_400), value: nil)]
-        // Long after the last day, so the trend is the last seven readings (AC14).
         let (later, utc) = (try at("2026-12-01T00:00:00Z"), try calendar("UTC"))
         let card = try XCTUnwrap(LiveMaths.card(days: days.shuffled(), today: later, calendar: utc))
         XCTAssertEqual(card.value, 69)
@@ -78,24 +72,19 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertNil(LiveMaths.card(days: [], today: later, calendar: utc), "no data: no card")
     }
 
-    /// AC14 (Brad 2026-10-25, as Apple Health): the last 30 days' readings, today and the 29
-    /// before; with fewer than two there, the last seven however old.
+    // Dr Brad's trend rule uses today and the 29 days before.
+    // With fewer than two readings, use the last seven however old.
     func testACardsTrendIsTheLast30DaysOrTheLastSeven_AC14() throws {
         let calendar = try calendar("Pacific/Auckland")
         let today = try at("2026-10-26T09:00:00+13:00")
         let day = { (back: Int) in calendar.date(byAdding: .day, value: -back, to: calendar.startOfDay(for: today))! }
         let points = { (backs: [Int]) in backs.enumerated().map { LivePoint(start: day($1), value: Double($0)) } }
-        // 40 days back to today: the last 30 are the days 29 back to today.
         let daily = points(Array((0...40).reversed()))
         XCTAssertEqual(LiveMaths.card(days: daily, today: today, calendar: calendar)?.trend, (11...40).map(Double.init))
-        // One reading in the 30 days: the last seven, ending on it.
         let sparse = points([300, 250, 200, 150, 120, 90, 60, 45, 3])
         XCTAssertEqual(LiveMaths.card(days: sparse, today: today, calendar: calendar)?.trend, [2, 3, 4, 5, 6, 7, 8])
-        // None in the 30 days and fewer than seven in all: all of them.
         XCTAssertEqual(LiveMaths.card(days: points([200, 100, 45]), today: today, calendar: calendar)?.trend, [0, 1, 2])
-        // Two in the 30 days: only those.
         XCTAssertEqual(LiveMaths.card(days: points([200, 100, 60, 45, 29, 0]), today: today, calendar: calendar)?.trend, [4, 5])
-        // Sleep's nights follow the same rule.
         let nights = (0..<40).map { back in
             LiveMaths.nights([SleepSegment(stage: .asleep, start: day(back).addingTimeInterval(-3600), end: day(back).addingTimeInterval(Double(back % 3 + 5) * 3600), source: "watch")], calendar: calendar)[0]
         }
@@ -118,7 +107,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(card.date, try at("2026-10-22T00:00:00Z"))
         XCTAssertEqual(card.trend, [7, 7.5])
         XCTAssertFalse(card.inBed)
-        // Codex R3: a newest night recorded only as In Bed shows as time in bed, as Apple Health shows it.
         let inBed = try XCTUnwrap(LiveMaths.card(nights: nights, today: today, calendar: calendar))
         XCTAssertEqual(inBed.value, 8 * 3600)
         XCTAssertEqual(inBed.date, try at("2026-10-23T00:00:00Z"))
@@ -127,8 +115,7 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertNil(LiveMaths.card(nights: [], today: today, calendar: calendar))
     }
 
-    /// Codex R3, AC9: a history recorded only as In Bed (the iPhone's sleep schedule, an
-    /// older app) keeps its card and its page, labelled time in bed.
+    // The iPhone's sleep schedule can record only In Bed.
     func testAnInBedOnlyHistoryShowsTimeInBed_R3_AC9() throws {
         let calendar = try calendar("UTC")
         let nights = LiveMaths.nights([
@@ -152,7 +139,7 @@ final class LiveMathsTests: XCTestCase {
 
     func testTheCardSaysTimeTodayOrTheDay_AC6() throws {
         let calendar = try calendar("Pacific/Auckland")
-        let now = try at("2026-10-24T23:00:00Z") // 12:00 on the 25th in Auckland
+        let now = try at("2026-10-24T23:00:00Z")
         let earlier = try at("2026-10-24T21:42:00Z")
         XCTAssertEqual(DayText.when(earlier, time: true, now: now, calendar: calendar),
                        earlier.formatted(Date.FormatStyle(date: .omitted, time: .shortened, calendar: calendar, timeZone: calendar.timeZone)))
@@ -163,11 +150,9 @@ final class LiveMathsTests: XCTestCase {
                        older.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar, timeZone: calendar.timeZone)), "then the short date")
     }
 
-    /// US-25 AC17 (Brad 2026-10-25): every My data card, a vital's included, writes its day as
-    /// Apple Health does: Today, Yesterday, then the short date.
     func testAVitalsCardSaysTodayYesterdayOrTheDate_US25_AC17() throws {
         let calendar = try calendar("Pacific/Auckland")
-        let now = try at("2026-10-24T23:00:00Z") // 12:00 on the 25th in Auckland
+        let now = try at("2026-10-24T23:00:00Z")
         XCTAssertEqual(DayText.when(day: "2026-10-25", now: now, calendar: calendar), "Today")
         XCTAssertEqual(DayText.when(day: "2026-10-24", now: now, calendar: calendar), "Yesterday")
         let older = try XCTUnwrap(DayText.noon("2026-10-20", timeZone: calendar.timeZone))
@@ -176,7 +161,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(DayText.when(day: "not a day", now: now, calendar: calendar), "not a day")
     }
 
-    // MARK: Sleep nights
 
     func testANightIsDatedTheMorningItEndsInAnyZone_AC2_AC9() throws {
         for zone in ["Pacific/Auckland", "America/Los_Angeles", "UTC"] {
@@ -200,8 +184,7 @@ final class LiveMathsTests: XCTestCase {
         }
     }
 
-    /// Adversary R5: the 6 pm cut is the local hour, not 6 h of seconds. Santiago's clocks go
-    /// back at midnight on 5 April 2026, so 18:30 plus six real hours is 23:30 the same day.
+    // Santiago's clocks go back at midnight, so 18:30 plus six real hours is 23:30 the same day.
     func testThe6pmCutIsTheLocalHourWhereClocksChangeAtMidnight_R5() throws {
         let calendar = try calendar("America/Santiago")
         func local(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
@@ -211,7 +194,7 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(LiveMaths.nightDay(of: evening, calendar: calendar), calendar.startOfDay(for: local(5, 12)), "from 6 pm, the next morning's")
         let before = SleepSegment(stage: .asleep, start: local(4, 17, 59), end: local(4, 18, 30), source: "watch")
         XCTAssertEqual(LiveMaths.nightDay(of: before, calendar: calendar), calendar.startOfDay(for: local(4, 12)), "before 6 pm, that day's")
-        // September: clocks jump forward at midnight; the cut still holds.
+        // In September the clocks jump forward at midnight.
         let spring = SleepSegment(stage: .asleep, start: local(5, 23).addingTimeInterval(153 * 86_400), end: local(5, 23).addingTimeInterval(153 * 86_400 + 3600), source: "watch")
         XCTAssertEqual(LiveMaths.nightDay(of: spring, calendar: calendar),
                        calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: spring.start)!), "a September night")
@@ -225,7 +208,6 @@ final class LiveMathsTests: XCTestCase {
             SleepSegment(stage: .core, start: try at("2026-10-23T23:00:00Z"), end: try at("2026-10-24T02:00:00Z"), source: "watch"),
             SleepSegment(stage: .awake, start: try at("2026-10-24T02:00:00Z"), end: try at("2026-10-24T02:15:00Z"), source: "watch"),
             SleepSegment(stage: .deep, start: try at("2026-10-24T02:15:00Z"), end: try at("2026-10-24T03:15:00Z"), source: "watch"),
-            // A repeated sample overlaps its neighbour: counted once.
             SleepSegment(stage: .rem, start: try at("2026-10-24T03:15:00Z"), end: try at("2026-10-24T05:00:00Z"), source: "watch"),
             SleepSegment(stage: .rem, start: try at("2026-10-24T04:00:00Z"), end: try at("2026-10-24T05:15:00Z"), source: "watch"),
         ]
@@ -270,7 +252,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(LiveMaths.stageAverages([]), [:])
     }
 
-    /// Adversary R3: a nap after 6 pm today is dated tomorrow, so D opens on last night.
     func testDOpensOnTheNewestNightUpToToday_R3() throws {
         let calendar = try calendar("UTC")
         let nights = LiveMaths.nights([
@@ -283,9 +264,7 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(LiveMaths.card(nights: nights, today: today, calendar: calendar)?.date, today)
     }
 
-    // MARK: Pages
 
-    /// Codex R2: a page opens with its card's reading in view, however old, in every range.
     func testAPageOpensWithItsCardsReadingInView_R2() throws {
         let calendar = try calendar("Pacific/Auckland")
         let now = try at("2026-10-25T02:00:00Z")
@@ -304,7 +283,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(LiveMetric.vo2Max.empty, "No VO2 max data in Apple Health for this time.", "the display name, not \"vo2 max\"")
     }
 
-    /// Adversary R8: the audio graph describes the bars in view only.
     func testTheAudioGraphDescribesOnlyWhatIsInView_R8() throws {
         let calendar = try calendar("UTC")
         let now = try at("2026-10-25T12:00:00Z")
@@ -321,7 +299,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(SleepRangeDescriptor(nights: sleep, geometry: nights, from: nights.windowStart).makeChartDescriptor().series.first?.dataPoints.count, 7)
     }
 
-    /// Codex R3: an In Bed-only history's audio graphs say time in bed, not time asleep.
     func testInBedOnlyAudioGraphsSayTimeInBed_R3() throws {
         let calendar = try calendar("UTC")
         let now = try at("2026-10-23T12:00:00Z")
@@ -342,8 +319,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(SleepNightDescriptor(night: asleep[0], rows: SleepStage.drawn, calendar: calendar).makeChartDescriptor().title, "Sleep stages")
     }
 
-    /// N4: with nights asleep and nights only in bed in view, the audio graph plots what the
-    /// headline averages: time asleep, of the nights with sleep.
     func testAMixedWeeksAudioGraphPlotsTimeAsleep_N4() throws {
         let calendar = try calendar("UTC")
         let nights = LiveMaths.nights([
@@ -358,11 +333,9 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(SleepPage.headline(nights).title, "Avg. Time Asleep", "as the headline reads")
     }
 
-    /// N5: after midnight, a D window on the day that was today moves to the new today; one
-    /// the person scrolled back stays.
     func testDFollowsMidnight_N5() throws {
         let calendar = try calendar("Pacific/Auckland")
-        let now = try at("2026-10-25T12:30:00Z") // 01:30 on the 26th in Auckland
+        let now = try at("2026-10-25T12:30:00Z")
         let geometry = LiveChartGeometry(range: .day, now: now, calendar: calendar, first: now.addingTimeInterval(-7 * 86_400))
         let today = calendar.startOfDay(for: now)
         let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: today))
@@ -373,8 +346,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertNil(geometry.following(today, wasToday: today), "the same day: nothing moves")
     }
 
-    /// N7: the sleep chart lands on the card's night once the nights arrive, even when the
-    /// range changed before they did; afterwards it stays where the person left it.
     func testSleepLandsOnTheCardsNight_N7() throws {
         let calendar = try calendar("UTC")
         let now = try at("2026-10-25T12:00:00Z")
@@ -388,8 +359,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(SleepPage.landed(opening: false, scrolledTo: early, geometry: after, reading: night), early)
     }
 
-    /// Review 2026-10-25: a scrolling chart labels no tick within 6% of a visible edge, where
-    /// the label would be cut ("/lay", "Mo").
     func testAxisLabelsSkipTheEdges() {
         let start = Date(timeIntervalSince1970: 0)
         let week = 7 * 86_400.0
@@ -399,7 +368,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertTrue(ChartRange.labels(start.addingTimeInterval(6 * 86_400), from: start, length: week))
     }
 
-    /// The aggregation drives each metric's statistics, headline, mark and card rule.
     func testEachMetricsAggregation() {
         XCTAssertEqual(LiveMetric.allCases.map(\.aggregation), [.mean, .sum, .mean, .sum])
         XCTAssertEqual(LiveMetric.allCases.map(\.opening), [.week, .day, .sixMonths, .day])
@@ -411,9 +379,6 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertEqual(LiveMaths.covered([]), 0)
     }
 
-    /// Austin's report, 2026-11-03: on D each stage's name sat on a gridline, struck through.
-    /// As Apple Health: every name inside its own band, no line through it, its bar clear of
-    /// it, lines only between bands; at every text size, the largest included.
     func testEachStageNameSitsInItsBandClearOfTheLinesAndBars_AC9a() {
         for size in DynamicTypeSize.allCases {
             let label = SleepBands.labelHeight(size)
@@ -438,17 +403,14 @@ final class LiveMathsTests: XCTestCase {
         XCTAssertGreaterThan(SleepBands.labelHeight(.accessibility5), SleepBands.labelHeight(.large), "the name grows with the text")
     }
 
-    // MARK: Colours and the screen name
 
-    /// AC6 with US-25 AC17: each new metric's graph colour is in the one palette, whose
-    /// test (MyDataLayoutTests) checks every colour is its own and 3:1 on its card.
     func testEveryLiveMetricHasAPaletteColour_AC6() {
         for metric in LiveMetric.allCases {
             XCTAssertNotNil(MetricChart.palette[metric.paletteKey], metric.label)
         }
     }
 
-    /// The usage signal: one fixed screen name, no metric and no value in it.
+    // Keep the metric and its value out of the usage signal.
     func testTheMetricPagesScreenNameIsFixed() {
         XCTAssertEqual(Analytics.Screen.appleHealthMetric.rawValue, "Apple Health metric")
     }

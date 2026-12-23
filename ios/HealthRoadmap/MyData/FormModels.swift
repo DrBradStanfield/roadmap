@@ -8,7 +8,7 @@ extension FormField {
         .month(key: key, label: label, value: value, when: future ? "future" : "past", min: min)
     }
 
-    /// Its id in a list: two fields of one kind this build does not know stay apart by place.
+    /// Two unknown fields of one kind stay apart by position.
     func id(at index: Int) -> String {
         switch self {
         case .measurement(let metric, _): "measurement:\(metric)"
@@ -17,7 +17,7 @@ extension FormField {
         }
     }
 
-    /// The key its answer and the plan's suggestions on it go by: a dated value's metric.
+    /// The key for the answer and the plan's suggestions.
     var key: String {
         switch self {
         case .choice(let key, _, _, _), .month(let key, _, _, _, _), .number(let key, _, _, _): key
@@ -43,19 +43,17 @@ extension SupplementChoice: Identifiable {
 extension SupplementEntry: Identifiable {
     var id: String { key }
 
-    /// "Since 6 Nov 2026", or for a stopped one "Stopped 6 Nov 2026" (US-73 AC10b).
     func dayLine(stopped: Bool) -> String {
         guard stopped else { return "Since \(DayText.short(startedDay))" }
         return stoppedDay.map { "Stopped \(DayText.short($0))" } ?? "Stopped"
     }
 }
 
-/// Every value recorded for one metric, newest first (US-25 AC9).
+/// Values for one metric, newest first.
 extension MetricHistory {
     typealias Row = MetricHistoryRow
     typealias MedicationMarker = HistoryMarker
 
-    /// Skip a malformed marker without losing the chart.
     var medicationMarkers: [MedicationMarker] { markers?.value?.compactMap(\.value) ?? [] }
 }
 
@@ -65,21 +63,17 @@ extension MetricHistoryRow: Identifiable {
 
 extension HistoryMarker: Identifiable {}
 
-/// An answer to a form question, or a supplement change (`FormEdit` and the
-/// supplement edit in ios/engine/my-data.ts).
 enum FormEdit: Equatable {
     case medicationField(field: String, value: String)
-    /// A medicine sheet's answer (Brad 2026-12-09): the class key, notTaking | taking | notTolerated, the medicine
-    /// when taking, and the dose in mg or nil for "not sure".
+    /// The class key and status (notTaking, taking or notTolerated).
+    /// When taking, supply the medicine and dose in mg or nil for "not sure".
     case medicine(key: String, status: String, drug: String?, dose: Double?)
     /// '' clears the answer.
     case screening(key: String, value: String)
-    /// A supplement's current state; `stopped` is the soft stop, never a removal.
+    /// `stopped` is a soft stop, never a removal.
     case supplement(key: String, name: String, dose: Double?, unit: String?, stopped: Bool)
-    /// A supplement typed by name; the engine makes its key.
     case customSupplement(name: String)
 
-    /// The wire edit (Engine/Generated/EngineContract.swift), generated from ios/engine/contract.ts.
     var wire: EngineEdit {
         switch self {
         case .medicationField(let field, let value): .medicationField(field: field, value: value)

@@ -1,10 +1,3 @@
-/**
- * tools/stories.mjs reads the user stories as one text from either shape: the monolith
- * docs/user-stories.md, or the split index with one file per story (the stories-split plan, PR 1).
- * These pin both shapes, on disk and at a git ref, and the reassembly rule in the module header.
- * US-64 AC11: the story-loss gate reads through this loader, so it must fail closed (a missing part,
- * an unreadable stories tree, an index with no stories/ folder, a story listed twice).
- */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,9 +9,6 @@ import { fromPart, isStoriesPath, loadStories, readStories, toPart } from './sto
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REAL = loadStories();
 
-// The monolith a split must give back, byte for byte. Its quirks are on purpose: a story with no blank
-// line before the next heading, a blank line inside a story, a `---` between stories, and links of
-// every kind (relative, already `../`, absolute, anchor).
 const CONSTITUTION = '## The product constitution\nRule one, see [plan](drafts/plan.md).';
 const US01 = '### US-01 · One — **shipped**\n- AC1 see [ios](../ios/architecture.md), [web](https://x.test/a) and [top](#us-02).';
 const US02 = '### US-02 · Two\n- AC1 two [g](git-workflow.md)\n\n- AC2 after a blank';
@@ -32,7 +22,6 @@ const INDEX = [
   '## Epic A — Things', '', '- [US-01 · One](stories/US-01.md)', '- [US-02 · Two](stories/US-02.md)', '', '---', '',
   '- [US-03 · Three](stories/US-03.md)', '', '## Coverage priorities', '1. done', '',
 ].join('\n');
-// What the split writes: each part ends in one newline, and its relative links gain `../`.
 const PARTS: Record<string, string> = {
   '_constitution.md': 'see [plan](../drafts/plan.md)',
   'US-01.md': '[ios](../../ios/architecture.md), [web](https://x.test/a) and [top](#us-02)',
@@ -54,7 +43,6 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-/** Writes the split fixture under `root`/docs, each part made by toPart from the monolith's own text. */
 function writeSplit(root: string) {
   mkdirSync(join(root, 'docs/stories'), { recursive: true });
   writeFileSync(join(root, 'docs/user-stories.md'), INDEX);
@@ -73,7 +61,7 @@ describe('the real split tree and legacy monoliths', () => {
   });
 
   it('toPart then fromPart gives the real file back: the link transform is its own exact inverse', () => {
-    expect(toPart(REAL)).not.toBe(REAL); // the file has relative links, so the transform does something
+    expect(toPart(REAL)).not.toBe(REAL);
     expect(fromPart(toPart(REAL))).toBe(REAL);
   });
 
@@ -160,9 +148,9 @@ describe('fails closed rather than return a raw index that defines no story (US-
     git(dir, 'init', '-q');
     commit(dir, 'split');
     const tree = git(dir, 'rev-parse', 'HEAD:docs/stories').trim();
-    rmSync(join(dir, '.git/objects', tree.slice(0, 2), tree.slice(2)), { force: true }); // a broken tree: `cat-file -e` exits 1, silent
+    // With the tree object missing, `git cat-file -e` exits 1 silently.
+    rmSync(join(dir, '.git/objects', tree.slice(0, 2), tree.slice(2)), { force: true });
     rmSync(join(dir, 'docs'), { recursive: true });
-    // has() rethrows git's own error; the no-stories-folder guard would throw its own message instead.
     expect(() => loadStories(dir, { ref: 'HEAD' })).toThrow(/Command failed: git cat-file -e HEAD:\.\/docs\/stories/);
     expect(() => loadStories(dir, { ref: 'HEAD' })).not.toThrow(/no stories\/ folder/);
   });

@@ -1,9 +1,3 @@
-// US-25 AC49 (I-10 step 2): the reads and edits answer one failure envelope, as the app loads them
-// (bundle.ts): {ok: true, value} with value the door's text, byte for byte, or the failure; never a
-// throw. And the hashed bridge file holds each contract door's wire, so a wire change moves the id.
-// US-25 AC50 (I-10 step 3): the shared upload's five sync doors answer it too, a refusal in its words.
-// US-25 AC51 (I-10 step 4): the upload's Promise doors and the settle doors, at the end of the file.
-// US-25 AC53 (I-10 step 5b): cloudErase too; settledJson is the one door outside.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,13 +16,11 @@ const NOW = '2026-10-21T08:00:00.000Z';
 const SAMPLE = readFileSync(join(__dirname, '../../docs/examples/health-roadmap.sample.json'), 'utf8');
 const plan = entry.planJson(SAMPLE, NOW, 'phone');
 const UPLOAD_CHOOSING = JSON.stringify({ phase: 'choosing', platform: 'phone', run: 0 });
-/** A saving phone upload holding one read lab report with one value (AC51's Save). */
 const UPLOAD_SAVING = JSON.stringify({ phase: 'saving', platform: 'phone', run: 1, started: NOW, firstRead: NOW, attempt: 1,
   files: [{ id: 'f1', name: 'a.pdf', bytes: 1, hash: 'h-a', pages: { count: 1, truncated: false }, status: { s: 'read', choices: { ticks: {}, testDay: null, previousDay: null, replace: {}, edits: {}, document: {} },
     extraction: { classification: 'lab_report', reportDate: '2026-10-01', values: [{ metric: 'ldl', valueSI: 3.1, displayValue: 3.1, displayUnit: 'mmol/L', displaySystem: 'si', confidence: 'high' }], additionalValues: [], unrecognized: [], document: null } } }] });
 const LETTER = JSON.stringify({ classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], document: { classification: 'clinic_letter', title: 'Synthetic letter', documentDate: '2026-09-14', contentMarkdown: '# Letter', metadata: {} } });
 const LETTER_CHOICE = JSON.stringify({ kind: 'document', sourceFileName: 'Letter.pdf', title: 'Synthetic letter', documentDate: null, mimeType: 'application/pdf', contentHash: 'sha256-letter' });
-/** One call of every envelope door, on the sample record where it takes one. */
 const CALLS: Record<string, unknown[]> = {
   phoneEdit: [SAMPLE, '{"kind":"units","unitSystem":"si"}', 0, 'si', 'nmol/L', NOW, 'phone', '{}'],
   applyEditJson: [SAMPLE, JSON.stringify({ kind: 'units', unitSystem: 'conventional' }), NOW, 'phone', '{}'],
@@ -72,7 +64,6 @@ const CALLS: Record<string, unknown[]> = {
   uploadSavePlanJson: [UPLOAD_CHOOSING, '', NOW, false, 'phone'],
   uploadUsageJson: [UPLOAD_CHOOSING],
 };
-/** screenJson's text with its timing left out, which differs call to call. */
 const untimed = (text: string) => JSON.stringify(JSON.parse(text, (key, value) => (key === 'ms' ? undefined : value)));
 const call = (door: unknown, args: unknown[]) => (door as (...a: unknown[]) => unknown)(...args);
 
@@ -82,7 +73,6 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
   it('every sync door but settledJson answers the envelope', () => {
     const sync = (Object.entries(DOORS) as [string, Door][]).filter(([, door]) => door.kind === 'sync').map(([name]) => name);
     expect(sync.filter((name) => !enveloped.includes(name))).toEqual(['settledJson']);
-    // cloudEdit refuses with no cloud open: the refusal test below.
     expect([...Object.keys(CALLS), 'cloudEdit'].sort()).toEqual(sync.filter((name) => name !== 'settledJson').sort());
   });
 
@@ -114,7 +104,6 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(call(engine.historyJson, ['not json', 'ldl', NOW, 'phone'])).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record', message: expect.stringMatching(/^SyntaxError: /) });
     expect(call(engine.screenJson, [JSON.stringify({ ...JSON.parse(SAMPLE), measurements: 'x' }), NOW, 'phone']))
       .toEqual({ kind: 'failed', ok: false, reason: 'invalid-record', message: 'RecordShapeError: Not a health-roadmap.json — its measurements is not a list' });
-    // A call of the wrong type (checkArgs) never echoes the value.
     expect(call(engine.planJson, [42, NOW, 'phone'])).toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: "TypeError: planJson: recordJson is not the contract's type" });
   });
 
@@ -130,14 +119,10 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(call(engine.uploadUsageJson, [42])).toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: "TypeError: uploadUsageJson: stateJson is not the contract's type" });
   });
 
-  // US-25 AC53 (I-10 step 5b, the last): every door, sync, Promise or settle, contract or optional,
-  // answers the envelope but one. settledJson: its text already is the settle doors' envelope
-  // (AC51), so it reads one, never wraps one. And no door escapes the list: every function the
-  // app's HealthEngine holds is a contract door, so none answers outside the envelope unlisted.
+  // settledJson already reads the work's envelope. Never wrap it again.
   it('every door answers the envelope but settledJson, and the app reaches no door outside the list', () => {
     const doors = Object.entries(DOORS) as [string, Door][];
     expect(doors.filter(([, door]) => !door.envelope).map(([name]) => name)).toEqual(['settledJson']);
-    // Each envelope door the app holds is the wrapped one, never entry.ts's plain door.
     expect(doors.filter(([name, door]) => door.envelope && engine[name] === (entry as Record<string, unknown>)[name]).map(([name]) => name)).toEqual([]);
     const held = Object.entries(engine).filter(([, value]) => typeof value === 'function').map(([name]) => name);
     expect(held.filter((name) => !(name in DOORS))).toEqual([]);
@@ -166,7 +151,6 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
       expect(contract.doors[name].wire.args.map((a) => a.name), name).toEqual(door.args.map(([arg]) => arg));
     }
     expect(contract.doors.applyEditJson.wire.result).toEqual({ type: 'ref', ref: 'EditOutcome' });
-    // Required fields only: the optional ones are frozen in bridge-optional.json (bridge.test.ts).
     expect(contract.types.EditOutcome.fields?.map((f) => f.name)).toEqual(['ok']);
     for (const list of ['RefusalReason', 'CloudReason', 'FailedReason']) expect(contract.types[list], list).toEqual({ type: 'enum', open: true });
     expect(Object.keys(contract.types)).not.toContain('EngineEdit');
@@ -182,7 +166,6 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(hashed({ ok: z.boolean(), record: z.optional(z.string()), more: z.optional(z.int()) }, 'ProbeOptional')).toBe(base);
     expect(hashed({ ok: z.boolean(), record: z.optional(z.string()), more: z.int() }, 'ProbeRequired')).not.toBe(base);
     expect(hashed({ ok: z.string(), record: z.optional(z.string()) }, 'ProbeRetyped')).not.toBe(base);
-    // A union's case too (the failure): an optional field added to a case keeps it.
     const failure = (more: z.core.$ZodShape, id: string) => {
       const named = new Map<string, Named>();
       wireType(z.discriminatedUnion('kind', [z.object({ kind: z.literal('a'), message: z.string(), ...more })]).check(z.meta({ id })), named);
@@ -192,9 +175,6 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(failure({ hint: z.string() }, 'ProbeCaseRequired')).not.toBe(failure({}, 'ProbeCaseBase'));
   });
 
-  // Review F1: the types block holds every type an answer reaches, through optional fields too. So an
-  // optional field keeps the id only when its type is a primitive or a type already hashed; one whose
-  // type is a new named type moves it.
   it('an optional field of a new named type moves the bridge id; of a primitive or a hashed type, it does not', () => {
     const counts = z.object({ added: z.int() }).check(z.meta({ id: 'ProbeCounts' }));
     const types = (fields: z.core.$ZodShape, id: string) => {
@@ -208,7 +188,6 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(types({ fresh: z.optional(z.object({ n: z.int() }).check(z.meta({ id: 'ProbeFresh' }))) }, 'NewType')).not.toBe(base);
   });
 
-  // Review N1: the esbuild output, run as the app runs it, so instanceof holds after bundling.
   const built = mkdtempSync(join(tmpdir(), 'engine-'));
   afterAll(() => rmSync(built, { recursive: true, force: true }));
   it('the built bundle sets HealthEngine, and its envelope doors answer refused and failed', async () => {
@@ -224,22 +203,18 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
     expect(app.screenJson('not json', NOW, 'phone')).toMatchObject({ kind: 'failed', reason: 'invalid-record' });
     expect(app.screenJson(JSON.stringify({ ...JSON.parse(record), measurements: 'x' }), NOW, 'phone')).toMatchObject({ kind: 'failed', reason: 'invalid-record' });
     expect(app.convertJson('nope', 1, 'si', 'si')).toMatchObject({ kind: 'failed', reason: 'engine-error' });
-    // US-25 AC50: the upload's doors, bundled: a state as the value, and a refusal in its words.
     expect(JSON.parse(app.uploadStartJson('phone').value!)).toEqual({ phase: 'choosing', platform: 'phone', run: 0 });
     expect(app.uploadStartJson('android')).toEqual({ kind: 'refused', ok: false, reason: 'invalid-platform', message: 'The upload was started for an unknown device.' });
     expect(app.uploadStepJson('{', '{"type":"stop"}', '', 'phone')).toMatchObject({ kind: 'refused', reason: 'invalid-state' });
     expect(app.uploadViewJson(UPLOAD_CHOOSING, 'not json', NOW, false, 'phone')).toMatchObject({ kind: 'refused', reason: 'invalid-record' });
-    // US-25 AC51: the Promise doors resolve the envelope, the settle doors answer it in two halves.
     const saveAnswer = await (app.uploadSaveJson(UPLOAD_SAVING, '', '', NOW, 'phone', '{}', () => null) as unknown as Promise<{ ok: boolean; value?: string }>);
     expect(JSON.parse(saveAnswer.value!)).toMatchObject({ ok: true, outcome: { values: 1 } });
     await expect(app.uploadSaveJson(UPLOAD_CHOOSING, '', '', NOW, 'phone', '{}', () => null))
       .resolves.toEqual({ kind: 'refused', ok: false, reason: 'not-saving', message: 'The upload is not saving.' });
     await expect(app.documentSave('', LETTER, LETTER_CHOICE, null, '{}', NOW, 'phone')).resolves.toMatchObject({ kind: 'refused', reason: 'not-open' });
     expect(app.erasePhoneJson('[]', null, NOW, 'phone')).toEqual({ ok: true, value: '' });
-    await new Promise((r) => setTimeout(r, 0)); // JavaScriptCore runs the settle's work before the call returns; Node, a tick later
+    await new Promise((r) => setTimeout(r, 0)); // JavaScriptCore runs the work before return. Node runs it a tick later.
     expect(JSON.parse(app.settledJson() as unknown as string)).toEqual({ kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' });
-    // US-25 AC53: cloudErase resolves the envelope, its value the erase's answer (no cloud open: not
-    // erased, nothing changed); it never rejects. A wrong-typed call: cloud-door-envelope.test.ts.
     const erase = await (app.cloudErase(null, NOW) as unknown as Promise<{ ok: boolean; value?: string }>);
     expect(erase).toEqual({ ok: true, value: expect.any(String) });
     const words = 'Your cloud storage could not be reached, so nothing was deleted. Try again once it answers.';
@@ -250,9 +225,6 @@ describe('US-25 AC49: the reads and edits answer one failure shape (I-10)', () =
   }, 60_000);
 });
 
-// US-25 AC51 (I-10 step 4): the upload's Promise doors and the settle doors answer the envelope. A
-// Promise door resolves {ok: true, value} or the failure and never rejects; a settle door answers
-// {ok: true, value: ''} or its failure at once, and settledJson's text is the work's envelope.
 const later = (name: string, ...args: unknown[]) => (engine[name] as (...a: unknown[]) => Promise<{ ok: boolean; value?: string } & Record<string, unknown>>)(...args);
 const settledNow = () => JSON.parse((engine.settledJson as () => string)()) as Record<string, unknown>;
 
@@ -298,7 +270,6 @@ describe('US-25 AC51: the upload\'s Promise doors and the settle doors answer th
     expect(await settle('erasePhoneJson', '[]', null, NOW, 'phone'))
       .toEqual({ now: { ok: true, value: '' }, settled: { kind: 'refused', ok: false, reason: 'invalid-record', message: 'This file is not a health record.' } });
     expect((await settle('erasePhoneJson', JSON.stringify({ ...JSON.parse(SAMPLE), measurements: 'x' }), null, NOW, 'phone')).settled).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
-    // A throw before the work starts is the call's own failure.
     expect((engine.chatRecordExchangeJson as (...a: unknown[]) => unknown)(null, 'not json', NOW, 'phone')).toMatchObject({ kind: 'failed', ok: false, reason: 'invalid-record' });
     expect((engine.chatListJson as (...a: unknown[]) => unknown)(42, NOW, 'phone')).toMatchObject({ kind: 'failed', ok: false, reason: 'engine-error' });
   });

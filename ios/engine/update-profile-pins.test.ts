@@ -1,7 +1,3 @@
-// Lead I-7: pins for the iPhone engine's profile writes (my-data.ts `profile`,
-// chat-edits.ts's profile part), taken on main before `updateProfile` left
-// mcp-tools.ts. They go through the engine's own doors only, so the move cannot
-// edit them: the resulting profile and meta, and each refusal's words.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 import { parseProposedEdit } from '../../packages/health-core/src/chat-edits';
@@ -137,7 +133,6 @@ describe('I-7 pins: chat profile edit', () => {
         "updatedAt": "2026-11-02T08:00:00.000Z",
       }
     `);
-    // The shape the server sends for a height out of range: updateProfile refuses it.
     expect(chat(metric(), [{ kind: 'profile', sex: null, heightCm: 400 }])).toMatchInlineSnapshot(`
       {
         "message": "Your height is outside what the record accepts. Nothing was saved.",

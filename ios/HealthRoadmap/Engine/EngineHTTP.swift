@@ -1,12 +1,7 @@
 import Foundation
 
-/// The fence around the engine's network (US-25 AC18, ios/architecture.md D3). Because
-/// the engine can be updated over the air, Swift, not JavaScript, decides what it may
-/// send: only the Dropbox and Google Drive calls health-core's dropbox-rest.ts and
-/// drive-rest.ts make for the record, over https, with no redirect. JavaScript never
-/// holds a token: it gets the sentinel `native-token:<provider>`, and Swift swaps in the
-/// real token only on an allowed call for that provider. So no engine, however it was
-/// changed, can send the record or a token anywhere new.
+/// The engine can change over the air, so JavaScript gets only `native-token:<provider>`.
+/// Swift supplies the token only for that provider's allowed HTTPS routes. Never follow redirects.
 enum EngineHTTP {
     static let sentinelPrefix = "native-token:"
 
@@ -14,18 +9,12 @@ enum EngineHTTP {
         let provider: String
         let method: String
         let host: String
-        /// Path segments; "*" is one Drive file id.
+        /// "*" is one Drive file id.
         let path: [String]
-        /// The query parameters this call may carry; Dropbox's carry none.
         var query: Set<String> = []
     }
 
-    /// Every call the adapters make on the app's path, with the query parameters
-    /// drive-rest.ts sends on each. Not here, because the app never makes them:
-    /// Dropbox delete_v2, get_metadata, longpoll (push is web-only) and list_folder (no
-    /// folder listing since 2026-10-25, US-52 AC11), Drive DELETE and permissions. Lab
-    /// originals (US-52 AC13d) use the record's own routes: Dropbox files/download and
-    /// files/upload, and Drive's folder lookup, folder create and multipart upload.
+    /// Intentionally excludes Dropbox delete_v2/list_folder/get_metadata/longpoll and Drive DELETE/permissions.
     static let routes: [Route] = [
         Route(provider: "dropbox", method: "POST", host: "content.dropboxapi.com", path: ["2", "files", "download"]),
         Route(provider: "dropbox", method: "POST", host: "content.dropboxapi.com", path: ["2", "files", "upload"]),
@@ -37,20 +26,17 @@ enum EngineHTTP {
         Route(provider: "google-drive", method: "PATCH", host: "www.googleapis.com", path: ["upload", "drive", "v3", "files", "*"], query: ["uploadType", "fields"]),
     ]
 
-    /// The headers the adapters set (lowercase; the shim lowercases them), besides the sentinel.
+    /// Keep these names lowercase. The check lowercases incoming names.
     static let headers: Set<String> = ["content-type", "dropbox-api-arg", "accept", "content-length"]
-    /// Credentials refused in a query whatever the route, in any case.
+    /// Keep these names lowercase. Refuse them in any case on every route.
     static let credentialParameters: Set<String> = ["access_token", "authorization", "oauth_token", "key"]
 
     enum Refusal: Error, Equatable {
-        /// Not an allowed method, host, path or query parameter.
         case notAllowed
-        /// A header or query parameter that is not the adapters', or the wrong sentinel.
+        /// An unexpected header, a credential in the query or the wrong sentinel.
         case credentialHeader
     }
 
-    /// The provider whose token this request may carry, and its headers without the
-    /// sentinel; or why it is refused.
     static func check(method: String, url: URL, headers: [String: String]) -> Result<(provider: String, headers: [String: String]), Refusal> {
         guard url.scheme == "https", url.user == nil, url.password == nil, url.port == nil || url.port == 443,
               let host = url.host()?.lowercased()
@@ -85,9 +71,7 @@ enum EngineHTTP {
         }
     }
 
-    /// The engine's own session: no cookies, no cache, a plain User-Agent, and no
-    /// redirect followed. OAuthClient and chat keep their own sessions. One for the app:
-    /// a session holds its delegate until invalidated, so engines share it.
+    /// Shared across engines because URLSession retains its delegate until invalidated.
     static let shared = session()
 
     static func session() -> URLSession {
@@ -107,8 +91,8 @@ enum EngineHTTP {
     }
 }
 
-/// Refuses every redirect: the answer is the redirect itself, which the engine reads
-/// as a failed call. Set on the session and on each task, so a test's session refuses too.
+/// Set on both session and task so test sessions refuse redirects too.
+/// URLSession returns the redirect response itself.
 final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     static let shared = NoRedirects()
 

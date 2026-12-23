@@ -1,8 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC6d: a chat answer that fails or is stopped never loses the question,
-/// is never sent back as history, never piles up, and is told in plain words.
 final class ChatFailureTests: XCTestCase {
     private func answered(_ question: String, _ answer: String, in transcript: inout ChatTranscript) {
         let index = transcript.ask(question)
@@ -63,9 +61,8 @@ final class ChatFailureTests: XCTestCase {
         XCTAssertNil(empty.stop(), "nothing in flight, nothing handed back")
     }
 
-    /// Review R3: once `done` arrives the answer is in and is saved to history, so Stop is too
-    /// late. It must not take the answer off or hand the question back: reopening the
-    /// conversation would then send a "stopped" turn, and sending it again would save it twice.
+    // After `done`, Stop must not hand the question back. Reopening can send the saved
+    // turn as history, and asking again could save it twice.
     func testStopIsTooLateOnceTheAnswerIsIn_US52_AC6d() {
         var transcript = ChatTranscript()
         let index = transcript.ask("Q1")
@@ -82,7 +79,6 @@ final class ChatFailureTests: XCTestCase {
         XCTAssertEqual(transcript.finish(1, content: nil), "final", "no final reply keeps what streamed")
     }
 
-    /// While waiting, no empty grey answer bubble: the answer shows once its first words arrive.
     func testNoEmptyAnswerBubbleWhileWaiting_US52_AC6d() {
         var transcript = ChatTranscript()
         let index = transcript.ask("Q1")
@@ -100,7 +96,6 @@ final class ChatFailureTests: XCTestCase {
         XCTAssertEqual(other, "Something went wrong, so this question has no answer. Please try again.")
     }
 
-    /// The break-it pass's 502: an HTML page, no JSON error. No status code reaches the screen.
     func testAGatewayErrorPageIsToldInPlainWords_US52_AC6d() async {
         StubHTTP.handler = { _ in StubHTTP.Answer(status: 502, headers: ["Content-Type": "text/html"], body: Data("<html><body>Bad gateway</body></html>".utf8)) }
         let client = AppAttestClient(session: StubHTTP.session())
@@ -114,8 +109,6 @@ final class ChatFailureTests: XCTestCase {
         }
     }
 
-    /// Stop: cancelling the turn ends the stream at once and cancels the request,
-    /// even one whose server never answers.
     func testStoppingCancelsARequestThatHangs_US52_AC6d() async throws {
         StubHTTP.handler = { _ in StubHTTP.Answer(hang: true) }
         let stoppedBefore = StubHTTP.stopped

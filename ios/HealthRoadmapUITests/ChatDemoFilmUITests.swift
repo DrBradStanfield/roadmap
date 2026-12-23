@@ -1,10 +1,7 @@
 import XCTest
 
-/// Films Chat answering on a real iPhone from the fictional sample record (US-25 AC23), never the
-/// owner's: `--demo-record` (DEBUG only, DemoRecord.swift) runs on Application Support/Demo
-/// with cloud sync, Apple Health and reminders off. Opt-in: set TEST_RUNNER_CHAT_DEMO_FILM=1
-/// on a Debug device run, after docs/examples/health-roadmap.sample.json was copied into
-/// that folder as health-roadmap.json; any other run skips.
+/// Film only the fictional sample in Application Support/Demo/health-roadmap.json, never the owner's record.
+/// `--demo-record` is DEBUG only and turns off cloud sync, Apple Health and reminders.
 final class ChatDemoFilmUITests: XCTestCase {
     @MainActor
     func testChatAnswersFromTheDemoRecord() throws {
@@ -26,8 +23,7 @@ final class ChatDemoFilmUITests: XCTestCase {
         XCTAssertTrue(starter.waitForExistence(timeout: 5), "the starter question")
         starter.tap()
 
-        // History is disabled while an answer streams, and enabled again once it ends, finished
-        // or failed: so the error line, "No answer." and the cut-off message are checked too (Codex low).
+        // History is enabled again even if the answer failed.
         let history = app.buttons["History"]
         let state = { (enabled: Bool, timeout: TimeInterval) in
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == %@", NSNumber(value: enabled)), object: history)], timeout: timeout)

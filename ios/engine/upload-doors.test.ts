@@ -1,8 +1,3 @@
-// Shared upload PR 12 (US-52 AC8c): the upload doors agree with health-core, as a caller sees them.
-// Seeded event sequences (mulberry32, the upload-flow.property.test.ts pattern) drive the step door
-// and, beside it, health-core's transition with the same event made whole by health-core's own
-// rules; after each step the view, save plan and usage doors answer exactly as health-core does.
-// Malformed input answers the refusal and never throws. Synthetic rows, names and hashes only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UPLOAD_STEP } from './contract-upload-step';
 import { uploadSavePlanJson, uploadStartJson, uploadStepJson, uploadUsageJson, uploadViewJson } from './upload-doors.test-helpers';
@@ -36,7 +31,6 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-// --- A record: a stored document, an archive-only one, a hashless older letter, an LDL on DAY. ---
 const doc = (over: Partial<FileDocument>): FileDocument => ({
   id: 'd', title: 'Synthetic letter', type: 'clinic_letter', date: '2026-01-01', fileRef: 'Clinic letters/x.pdf',
   contentHash: '', mimeType: 'application/pdf', extractedText: 'Synthetic', addedAt: NOW, metadata: {}, sourceFileName: 'x.pdf', ...over,
@@ -52,7 +46,6 @@ const RECORD: RoadmapFile = {
 const RECORD_TEXT = JSON.stringify(RECORD);
 const HELD_ID = [...RECORD.measurements, ...RECORD.labValues][0].id;
 
-// --- Reads the server can answer ----------------------------------------------------------------
 const core = (metric: string, v: number, confidence = 'high') => ({ metric, valueSI: v, displayValue: v, displayUnit: 'mmol/L', displaySystem: 'si', confidence });
 const READS: UnifiedExtractionResult[] = [
   { classification: 'lab_report', reportDate: DAY, values: [core('ldl', 3.1), core('hdl', 1.2, 'low')] as never, additionalValues: [{ name: 'Ferritin', value: 80, unit: 'µg/L' }], unrecognized: [], document: null },
@@ -60,7 +53,6 @@ const READS: UnifiedExtractionResult[] = [
   { classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: { classification: 'clinic_letter', title: 'Synthetic letter', documentDate: '2026-01-01', contentMarkdown: '## Plan', metadata: {} } },
   { classification: 'other', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: null },
 ];
-/** A failed send as the app saw it: the app gate's refusals among them (US-52 AC7e). */
 const SEND_ANSWERS: Array<{ status: number | null; body: string | null; contentType: string | null }> = [
   { status: null, body: null, contentType: null },
   { status: 429, body: '{"code":"busy"}', contentType: 'application/json' },
@@ -75,7 +67,6 @@ const SEND_ANSWERS: Array<{ status: number | null; body: string | null; contentT
   { status: 400, body: '{"success":false,"error":"Invalid request"}', contentType: 'application/json' },
   { status: 503, body: '{"success":false,"error":"This is not available right now. Please try again later.","reason":"unavailable"}', contentType: 'application/json' },
 ];
-/** A send with no lab-read answer, as the phone saw it, and what the engine makes of it (an oracle written out, not computed). */
 const LOCALS = [
   [{ kind: 'cannotAttest' }, { failure: 'cannot_attest' }],
   [{ kind: 'attestFailed', stage: 'assert', code: '3' }, { failure: 'attest_failed', detail: { stage: 'assert', code: '3' } }],
@@ -89,7 +80,6 @@ const LOCALS = [
 const NAMES = ['old.pdf', 'a.pdf', 'b.jpg', 'c.docx', '__MACOSX/e.pdf'];
 
 type Wire = Record<string, unknown> & { type: string };
-/** One wire event (what Swift sends) and health-core's whole event for it. */
 function genEvent(r: () => number, s: UploadState, mint: () => string): { wire: Wire; whole: UploadEvent } {
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   const coin = (p: number) => r() < p;
@@ -150,7 +140,7 @@ function genEvent(r: () => number, s: UploadState, mint: () => string): { wire: 
       { replace: 'v0', correctsId: coin(0.5) ? HELD_ID : null }, { edit: 'v1', value: coin(0.5) ? 1.4 : null },
       { document: { title: 'Fixed title', date: pick(['2026-02-01', null, '2999-01-01']) } },
     ]) })],
-    // The app echoes what the page it showed would write (the view's `reviewed`), opaque; the door adds nothing.
+    // The app must echo the view's `reviewed` unchanged.
     [3, () => (r() < 0.5 ? same({ type: 'saveStarted' }) : same({ type: 'saveStarted', reviewed: [{ file: 'f', ref: 'v0', lab: false }] }))],
     [2, () => same({ type: 'saved', run, attempt: 'attempt' in s ? s.attempt : 1, outcome: { values: 1, documents: 0, archived: 0 } })],
     [1, () => same({ type: 'saveFailed', run, attempt: 'attempt' in s ? s.attempt : 1, message: 'Could not save.' })],
@@ -162,7 +152,6 @@ function genEvent(r: () => number, s: UploadState, mint: () => string): { wire: 
   return kinds[0][1]();
 }
 
-/** A Replace whose target no longer holds its slot on RECORD, dropped and its value unticked, as the doors do. */
 function withoutLost(s: UploadState): UploadState {
   const lost = lostReplaces(uploadReview(s, RECORD, new Date().toISOString()), s);
   return lost.length ? transition(s, { type: 'replacesLost', lost }).state : s;
@@ -183,7 +172,6 @@ describe('upload doors agree with health-core (shared upload PR 12, US-52 AC8c)'
       const len = 1 + Math.floor(r() * 80);
       const events: Wire[] = [];
       for (let i = 0; i < len; i++) {
-        // The doors drop a Replace whose target left its slot before each event and in each view (replacesLost).
         s = withoutLost(s);
         const { wire, whole } = genEvent(r, s, mint);
         events.push(wire);
@@ -211,7 +199,6 @@ describe('upload doors agree with health-core (shared upload PR 12, US-52 AC8c)'
         if (plan.counts.values && plan.counts.documents) seen.planned++;
       }
     }
-    // The generator reaches what the enrichment and the review are about.
     for (const [name, k] of Object.entries(seen)) expect([name, k > 0]).toEqual([name, true]);
   });
 
@@ -250,8 +237,6 @@ describe('upload doors refuse malformed input, through the envelope, and never t
     expect(refusal(uploadViewJson(JSON.stringify(OPEN), '[1]', NOW, true, DEV))).toBe('invalid-record');
   });
 
-  // Review R2 (Codex): what runs is what was checked. A change naming two kinds, or one with a wrong
-  // type, matches no strict branch and is refused; every step that answers gives a state the schema takes.
   it('adversarial events: conflicting keys and wrong types are refused; every answered step is a valid state', () => {
     const read = { ...OPEN, files: [{ id: 'f', name: 'a.pdf', bytes: 1, hash: 'h', pages: { count: 1, truncated: false },
       status: { s: 'read', extraction: READS[0], choices: { ticks: {}, testDay: null, previousDay: null, replace: {}, edits: {}, document: {} } } }] };
@@ -264,7 +249,7 @@ describe('upload doors refuse malformed input, through the envelope, and never t
       { type: 'stop', extra: 1 }, { type: 'retry', id: 7 }, { type: 'converted', run: 1, id: 'f', pages: -1, truncated: false },
       { type: 'picked', files: [{ id: 'x', name: 'x', bytes: 1, kind: 'folder' }], needsConsent: false, now: NOW },
       { type: 'streamEnded', run: 1, id: 'f', line: 5, now: NOW }, { type: 'sendFailed', run: 1, id: 'f', status: '429', body: null, contentType: null },
-      // US-52 AC7e: the phone's App Attest outcome is a short step and code, nothing more; never `detail` from the app.
+      // App Attest takes only a short stage and code. Never accept `detail` from the app.
       { type: 'sendFailed', run: 1, id: 'f', status: null, body: null, contentType: null, local: { kind: 'attestFailed', stage: 'assert', code: 'com.apple 3' } },
       { type: 'sendFailed', run: 1, id: 'f', status: null, body: null, contentType: null, local: { kind: 'cannotAttest', stage: 'x' } },
       { type: 'sendFailed', run: 1, id: 'f', status: null, body: null, contentType: null, detail: { message: 'x' } },
@@ -314,7 +299,6 @@ describe('upload doors refuse malformed input, through the envelope, and never t
     for (let seed = 1; seed <= 200; seed++) {
       const r = mulberry32(seed);
       const state = JSON.parse(JSON.stringify(read));
-      // Retype or drop one value somewhere in the state.
       const paths: Array<[Record<string, unknown>, string]> = [];
       const walk = (o: unknown) => {
         if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { paths.push([o as Record<string, unknown>, k]); walk(v); }
@@ -369,12 +353,11 @@ describe('upload view cost (shared upload PR 12)', () => {
       status: { s: 'read', extraction: { ...READS[0], reportDate: `2025-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, values, additionalValues: [] }, choices: { ticks: {}, testDay: null, previousDay: null, replace: {}, edits: {}, document: {} } },
     }));
     const state = JSON.stringify({ phase: 'open', platform: 'phone', run: 1, started: NOW, firstRead: NOW, files });
-    uploadViewJson(state, RECORD_TEXT, NOW, true, DEV); // warm the record read
+    uploadViewJson(state, RECORD_TEXT, NOW, true, DEV);
     const runs = 5;
     const start = performance.now();
     for (let i = 0; i < runs; i++) expect(JSON.parse(uploadViewJson(state, RECORD_TEXT, NOW, true, DEV)).summary).toMatch(/^200 files/);
     const ms = (performance.now() - start) / runs;
-    // A "not catastrophic" bound, not a speed claim: about 25 ms a call on 2026-11-26 (lead TA-3).
     expect(ms).toBeLessThan(1500);
   });
 });
@@ -392,15 +375,13 @@ describe('the doors drop a Replace whose target another writer took away (owner 
     expect(row).toMatchObject({ ref: 'v0', ticked: false, conflict: null, replaces: null });
     const step = JSON.parse(uploadStepJson(JSON.stringify(open), JSON.stringify({ type: 'chose', id: 'f', change: { tick: 'v0', on: true }, now: NOW }), deleted, DEV));
     expect(step.state.files[0].status.choices).toMatchObject({ replace: {}, ticks: { v0: true } });
-    // With no record the app can read (''), nothing is dropped, in a step or a view (adversary R1).
+    // An empty record string means the app cannot read the record. Keep all replacements.
     const kept0 = JSON.parse(uploadStepJson(JSON.stringify(open), JSON.stringify({ type: 'stop' }), '', DEV));
     expect(kept0.state.files[0].status.choices).toMatchObject({ replace: { v0: record.labValues[0].id }, ticks: {} });
-    // Nor with one that will not read: the door drops nothing, as for '' (health-core `dropLostReplaces`, web list PR 1a).
     const unread = JSON.parse(uploadStepJson(JSON.stringify(open), JSON.stringify({ type: 'stop' }), '{', DEV));
     expect(unread.state.files[0].status.choices).toMatchObject({ replace: { v0: record.labValues[0].id }, ticks: {} });
     const blind = JSON.parse(uploadViewJson(JSON.stringify(open), '', NOW, false, DEV));
     expect([...blind.sections.flatMap((x: { kind: string; rows?: unknown[] }) => (x.kind === 'unsure' ? x.rows : [])), ...(blind.sure?.rows ?? [])][0]).toMatchObject({ ticked: true });
-    // With the target still there, nothing changes.
     const kept = JSON.parse(uploadViewJson(JSON.stringify(open), JSON.stringify(record), NOW, false, DEV));
     expect(kept.sections.find((x: { kind: string }) => x.kind === 'unsure').rows[0]).toMatchObject({ replacing: true });
   });

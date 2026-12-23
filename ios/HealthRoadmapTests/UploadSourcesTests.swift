@@ -3,9 +3,7 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC8c, AC10, AC13c: every source takes the shared upload's one page, as a file from Files
-/// does: a photo, a scan, a folder. Each pick goes through `UploadSession.start` as the sheet starts
-/// it, then the real engine; the server is StubHTTP. Synthetic files only.
+/// Synthetic files only.
 @MainActor
 final class UploadSourcesTests: XCTestCase {
     typealias Kit = UploadTestKit
@@ -17,7 +15,6 @@ final class UploadSourcesTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         server = Kit.Server()
         StubHTTP.stopped = 0
-        // Each read answers a letter, titled by the read's number.
         let server = server
         StubHTTP.handler = { _ in
             let n = server.seen.withLock { $0.append(""); return $0.count }
@@ -58,10 +55,6 @@ final class UploadSourcesTests: XCTestCase {
         }
     }
 
-    // MARK: Photos and Scan
-
-    /// A photo goes through the same consent, read and review as a file: nothing leaves the phone
-    /// before the agree, then one read, one row named "Photo.jpg", and one Save that writes it.
     func testAPhotoGoesThroughConsentReadAndReviewAsAFileDoes_US52_AC10() async throws {
         let store = try phone()
         let upload = session(store)
@@ -82,7 +75,6 @@ final class UploadSourcesTests: XCTestCase {
         XCTAssertTrue(store.recordJSON.contains("Letter 1"))
     }
 
-    /// A scan of several pages is ONE file in the upload: one row, one read, one letter.
     func testAScanOfSeveralPagesIsOneEntry_US52_AC10() async throws {
         let store = try phone()
         let upload = session(store)
@@ -96,15 +88,10 @@ final class UploadSourcesTests: XCTestCase {
         XCTAssertEqual(page(upload)?.documents?.rows.count, 1)
     }
 
-    // MARK: A folder
-
-    /// A folder of 5 reports, 2 already in the record: one page and one Save; the 2 are counted
-    /// and never sent or offered.
     func testAFolderOfFiveIsOnePageWithOneSaveAndKnownFilesNeverSent_US52_AC13c() async throws {
         let store = try phone()
         let records = folder.appending(path: "Records", directoryHint: .isDirectory)
         try files(["r1.png", "r2.png", "r3.png", "r4.png", "r5.png"], in: records)
-        // Two of them saved first, from Files one at a time.
         let first = session(store)
         _ = await first.start({ [try await LabFileReader.picked(records.appending(path: "r1.png"), ask: LabSourceTests.rules),
                                  try await LabFileReader.picked(records.appending(path: "r2.png"), ask: LabSourceTests.rules)].flatMap { $0 } },
@@ -132,10 +119,6 @@ final class UploadSourcesTests: XCTestCase {
         XCTAssertEqual(self.page(upload)?.done?.line, "Saved 3 documents.")
     }
 
-    /// A folder's file names reach the engine raw (`<folder>/<path inside>`) and the engine files them
-    /// by its one rule (uploadFileName): a line break becomes one space, a control character goes, and
-    /// the name is cut to 255. The names saved are the ones the old folder path saved (its
-    /// `"\(base)/\(inside)"` through fileNamesJson), pinned here as literals.
     func testAFoldersNamesAreFiledByTheEnginesRuleAsBefore_US52_AC13d() async throws {
         let store = try phone()
         let records = folder.appending(path: "Records", directoryHint: .isDirectory)
@@ -155,8 +138,7 @@ final class UploadSourcesTests: XCTestCase {
         XCTAssertEqual(names, ["Records/2025/line break.png", longName, "Records/bell.png"].sorted())
     }
 
-    /// A hashless legacy letter (saved by the old path, no contentHash) picked again from a folder is
-    /// known by its filed name, never filed twice.
+    /// Keep the filed name stable. It identifies duplicate letters without a content hash.
     func testAHashlessLegacyLetterFromAFolderIsKnown_US52_AC13d() async throws {
         StubHTTP.handler = { _ in
             let line = #"{"status":200,"body":{"success":true,"data":\#(UploadPageTests.letter("Legacy letter", date: nil))}}"#
@@ -177,10 +159,7 @@ final class UploadSourcesTests: XCTestCase {
         XCTAssertEqual(store.recordJSON, before, "nothing filed twice")
     }
 
-    // MARK: Refusals
-
-    /// A file over its cap is refused in the engine's words on the page, never read or sent; the
-    /// other file in the pick still reads.
+    /// Never read or send an oversized file.
     func testAnOversizedFileIsRefusedInTheEnginesWords_US52_AC7() async throws {
         let store = try phone()
         let upload = session(store)
@@ -200,7 +179,6 @@ final class UploadSourcesTests: XCTestCase {
         XCTAssertEqual(held, 0, "a refused file is forgotten")
     }
 
-    /// Close while a pick is first read, from each source: the pick is never held or sent.
     func testCloseDuringTheFirstReadOfEachSourceHoldsAndSendsNothing_US52_AC7a() async throws {
         let store = try phone()
         let records = folder.appending(path: "Close", directoryHint: .isDirectory)
@@ -215,7 +193,6 @@ final class UploadSourcesTests: XCTestCase {
         ]
         for (source, read) in sources {
             let upload = session(store)
-            // The sheet's Close cancels the task reading the pick (LabUploadSheet.leave).
             let started = await Task { @MainActor in
                 await upload.start({
                     let picked = try await read()
@@ -234,8 +211,6 @@ final class UploadSourcesTests: XCTestCase {
         }
     }
 
-    /// A pick from each source after a run that was refused, or that finished, starts cleanly: the
-    /// sheet makes a new session for it, and it reads.
     func testAPickAfterARefusedOrFinishedRunStartsCleanly_US52_AC8c() async throws {
         let store = try phone()
         let empty = folder.appending(path: "Empty", directoryHint: .isDirectory)
@@ -263,10 +238,6 @@ final class UploadSourcesTests: XCTestCase {
         XCTAssertEqual(server.count, 2)
     }
 
-    // MARK: Screenshots
-
-    /// A photo and a scan on the one page, read and saved, for the design review. Runs only when
-    /// TEST_RUNNER_UPLOAD_SHOTS names a folder (UploadReviewShots).
     func testShootAPhotoAndAScanOnThePage() async throws {
         guard let out = ProcessInfo.processInfo.environment["UPLOAD_SHOTS"] else { throw XCTSkip("no shots folder") }
         let store = try phone()
@@ -289,10 +260,6 @@ final class UploadSourcesTests: XCTestCase {
         }
     }
 
-    // MARK: Off the main thread
-
-    /// US-25 AC21: every report is converted (PDF read, picture resized) on the shared pool, never
-    /// the main thread, whatever the source.
     func testReportsAreConvertedOffTheMainThread_US25_AC21() async throws {
         let places = OSAllocatedUnfairLock(initialState: [String]())
         let held = LabFileReader.Held(beforeKeeping: { _ in places.withLock { $0.append(Thread.isMainThread ? "main" : "pool") } })

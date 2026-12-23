@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { planBackfill, run, type AuthRow } from './backfill-shopify-link-proof';
 
-// US-09 AC27: the one-time copy of server-written links into app_metadata.
 const T = '2026-07-01T00:00:00.000Z';
-/** An auth user as admin createUser({ email_confirm: true }) leaves it, linked to `customer`. */
+/** An auth user as admin createUser({ email_confirm: true }) leaves it. */
 const created = (id: string, customer: string | null, extra: Partial<AuthRow> = {}): AuthRow => ({
   id, createdAt: T, emailConfirmedAt: '2026-07-01T00:00:00.004Z', confirmationSentAt: null, lastSignInAt: null,
   userClaim: customer, appClaim: null, appMetadata: { provider: 'email' }, profileCustomerId: customer, ...extra,
@@ -20,9 +19,9 @@ describe('planBackfill', () => {
       created('f', '6', { userClaim: '7' }),
       created('g', '8', { lastSignInAt: '2026-10-01T00:00:00Z' }),
       created('h', '9'),
-      created('i', '9', { profileCustomerId: null }), // an unlinked second claimant of 9
+      created('i', '9', { profileCustomerId: null }),
       created('j', '10'),
-      created('k', null, { appClaim: '10', profileCustomerId: null }), // an app_metadata claimant of 10
+      created('k', null, { appClaim: '10', profileCustomerId: null }),
     ]);
     expect(plan.counts).toEqual({
       auth_users: 11, linked_profiles: 9, already_proven: 1, to_write: 2,
@@ -67,8 +66,8 @@ describe('run', () => {
     expect(update).toHaveBeenCalledTimes(1);
   });
 
-  // The pg read is not certificate-verified, so it only narrows candidates; the
-  // HTTPS admin record decides.
+  // The pg read is not certificate-verified, so it only narrows candidates.
+  // The HTTPS admin record decides.
   it.each<[string, Partial<AuthRow> | null]>([
     ['missing from the admin API', null],
     ['signed in per the admin API', { lastSignInAt: '2026-10-01T00:00:00Z' }],

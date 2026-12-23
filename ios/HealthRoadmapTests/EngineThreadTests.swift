@@ -1,9 +1,6 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// Engine work runs on the engine's own queue, never the main thread (Brad 2026-10-22,
-/// ios/architecture.md D2 stage 2). The plan, an edit and My data wait on nothing from
-/// the main thread, and the engine's queue never waits on the main thread.
 @MainActor
 final class EngineThreadTests: XCTestCase {
     private var folder: URL!
@@ -27,19 +24,16 @@ final class EngineThreadTests: XCTestCase {
         await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1970, birthMonth: 6, height: 178)))
         await XCTAssertSaved(await store.applyNow(.add(metric: "weight", value: 80, day: "2026-10-20")))
         let before = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }?.unit)
-        await store.switchUnits(for: weight, to: other).value // My data, drawn again
-        await store.showPhone().value // the phone's file, read and drawn
+        await store.switchUnits(for: weight, to: other).value
+        await store.showPhone().value
         guard case .planned(let tiles, let sections) = store.plan else { return XCTFail("the store keeps the plan with My data") }
         XCTAssertFalse(sections.isEmpty)
-        // Adversary R6: the plan moved with the units, not only My data.
         let shown = try XCTUnwrap(store.myData?.vitals.first { $0.metric == "weight" }?.unit)
         XCTAssertNotEqual(shown, before)
         XCTAssertEqual(tiles.first { $0.key == "ibw" }?.unit, shown, "the plan's weight tile is in the weight's units")
 
     }
 
-    /// Stage 3 (US-25 AC21): a value's history page, a typed number, onboarding's unit
-    /// conversion, a trial's confirm and the chat history all await the engine; none waits.
     func testHistoryNumbersConversionsTheTrialAndChatNeverBlockTheMainThread() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -60,8 +54,6 @@ final class EngineThreadTests: XCTestCase {
 
     }
 
-    /// Launch (US-25 AC21): the engine's load, the first read of the record and the sync's
-    /// attach run off the main thread, and the attach still lands before any later engine call.
     func testLaunchNeverBlocksTheMainThreadAndTheAttachLandsFirst() async throws {
         let engine = try await EngineBoot(folder: nil, bundled: BundledEngine(), foreground: true).start().engine
         let store = try await RecordStore.open(folder: folder, engine: engine, deviceId: "test")
@@ -76,8 +68,6 @@ final class EngineThreadTests: XCTestCase {
         let engine = try HealthEngine()
         let onMain = await engine.onMainThread()
         XCTAssertFalse(onMain, "an awaited engine call runs off the main thread")
-        // The tests' `blocking` runs on the engine's queue too, off the waiting main thread,
-        // so JavaScript runs there without tripping the engine's precondition (US-25 AC21b).
         let off = engine.blocking { engine in
             dispatchPrecondition(condition: .onQueue(engine.queue))
             return !Thread.isMainThread
@@ -86,9 +76,8 @@ final class EngineThreadTests: XCTestCase {
         XCTAssertNoThrow(try engine.blocking { try $0.newRecord(now: .now, deviceId: "test") })
     }
 
-    /// The engine's queue never waits on the main thread: nothing in the natives waits for
-    /// it (`main.sync`) or assumes it is already there (`assumeIsolated`), either of which
-    /// would deadlock while a test waits from main in `blocking`.
+    /// While main waits in `blocking`, `main.sync` would deadlock.
+    /// Engine natives run off main, so `MainActor.assumeIsolated` would trap.
     func testTheNativesNeverWaitOnTheMainThread() throws {
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appending(path: "HealthRoadmap/Engine/EngineNatives.swift")

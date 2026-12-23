@@ -1,7 +1,4 @@
-// US-25 AC48: the engine bundle is minified for whitespace and syntax only. Identifiers keep
-// their names, so a JavaScriptCore error still quotes the source in a Swift test failure or a
-// simulator session. It stays byte-reproducible and ships no source map. A door's failure
-// carries the exception's text (bundle.ts), so that text must still name the source.
+// Keep identifier names so JavaScriptCore errors still quote the source.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,7 +18,6 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 type Engine = Record<string, (...args: string[]) => unknown>;
 
-/** A door's answer, run in the bundle as the app runs it (global HealthEngine, bundle.ts). */
 function answer(call: (engine: Engine) => unknown): unknown {
   const ctx = vm.createContext({});
   vm.runInContext(first.toString('utf8'), ctx);
@@ -38,7 +34,6 @@ describe('engine bundle, minified (US-25 AC48)', () => {
   });
 
   it("a door's TypeError still names the source's identifiers", () => {
-    // fileNamesJson maps the files it is given; an object has no map. Renamed, this read "t.map".
     expect(answer((e) => e.fileNamesJson('{}')))
       .toEqual({ kind: 'failed', ok: false, reason: 'engine-error', message: 'TypeError: files.map is not a function' });
   });

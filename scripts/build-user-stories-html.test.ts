@@ -1,12 +1,3 @@
-/**
- * The user-stories build is the spec's integrity gate (user-stories.md
- * "Maintenance contract"). On 2026-09-01 commit 2285724 wrote the .md back
- * from a truncated read and silently dropped US-12–US-28; the build then
- * regenerated the .html from that source, so the two copies agreed and the
- * loss survived four days. These pin the two refusals that would have failed
- * that build (now a CI check against the PR's base, US-64 AC11), and that the
- * real spec passes them today.
- */
 import { describe, it, expect } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync, symlinkSync } from 'node:fs';
@@ -23,7 +14,6 @@ const TSX = join(here, '..', 'node_modules', '.bin', 'tsx');
 const story = (n: number) => `### US-${String(n).padStart(2, '0')} · Story ${n}\nAs a user, I do thing ${n}.\n- Tests: ✅ pinned.\n`;
 const spec = (...ids: number[]) => `# User Stories\n\n## Epic A — Things\n\n${ids.map(story).join('\n')}`;
 
-/** Run the real script on a scratch source in a scratch folder. */
 function run(md: string, args: string[] = [], env: NodeJS.ProcessEnv = {}, setup?: (dir: string, src: string) => void) {
   const dir = mkdtempSync(join(tmpdir(), 'stories-'));
   try {
@@ -39,7 +29,6 @@ function run(md: string, args: string[] = [], env: NodeJS.ProcessEnv = {}, setup
 }
 const build = (md: string) => run(md);
 
-/** A scratch repo whose one commit holds `baseMd` as stories.md; the working copy then becomes the run's source. */
 const committed = (baseMd: string) => (dir: string, src: string) => {
   const git = (...a: string[]) => execFileSync('git', a, { cwd: dir, stdio: 'ignore' });
   const working = readFileSync(src, 'utf8');
@@ -103,18 +92,17 @@ describe('build-user-stories-html.ts — the build', () => {
     expect(html).toContain('<a href="https://x.test/a">site</a>');
     expect(html).toContain('<a href="/abs">root</a>');
     expect(build(md).html).toContain('<a href="git-workflow.md">the workflow</a>');
-    // The page's own navigation link takes the base too.
     expect(html).toContain('<a href="https://github.com/o/r/blob/main/docs/architecture-v2.md">← Architecture (v2)</a>');
   });
 
   it('never publishes a script: unsafe link schemes become plain text, quotes cannot leave the href, and a CSP blocks scripts', () => {
-    // The Pages copy shares its origin with the self-hosted app's stored record and keys (Codex R1, 2026-11-04).
+    // The Pages copy shares its origin with the self-hosted app's stored record and keys.
     const md = `${spec(1)}\n[a](javascript:alert%281%29) [b](JavaScript:x) [c](data:text/html,x) [d](vbscript:x) [e](foo"onmouseover=alert(1)) [f](mailto:a@b.test) [g](\x01javascript:alert(1)) [h](java\x09script:x)\n`;
     for (const html of [build(md).html!, run(md, ['--link-base', 'https://github.com/o/r/blob/main/docs/']).html!]) {
       expect(html).not.toMatch(/href="(javascript|data|vbscript):/i);
-      expect(html).not.toMatch(/href="[^"]*[\x00-\x1f]/); // a browser strips these and then reads the scheme (re-check N1)
+      expect(html).not.toMatch(/href="[^"]*[\x00-\x1f]/); // A browser strips leading controls before reading the scheme.
       expect(html).toMatch(/<p>a b c d /);
-      expect(html).toMatch(/ g\) \[h\]/); // g is plain text; h never parses as a link (\s ends an href)
+      expect(html).toMatch(/ g\) \[h\]/);
       expect(html).not.toContain('"onmouseover');
       expect(html).toContain('foo&quot;onmouseover=alert(1">e</a>');
       expect(html).toContain('<a href="mailto:a@b.test">f</a>');
@@ -124,8 +112,7 @@ describe('build-user-stories-html.ts — the build', () => {
   });
 
   it('runs the build when invoked through a symlink, rather than silently doing nothing', () => {
-    // Node realpaths the entry module; a guard comparing import.meta.url to a
-    // symlinked argv[1] exited 0 with no output and no file (review catch, 2026-09-06).
+    // Node resolves the entry module's real path. `argv[1]` may be a symlink.
     const dir = mkdtempSync(join(tmpdir(), 'stories-link-'));
     try {
       const link = join(dir, 'link.ts');
@@ -200,7 +187,6 @@ describe('build-user-stories-html.ts --check-against — the CI gate (US-64 AC11
 });
 
 describe('the split stories (tools/stories.mjs): the build reads the reassembled text', () => {
-  // The source is an index; stories/ beside it holds one file per story.
   const index = (...ids: number[]) =>
     `# User Stories\n\n## Epic A — Things\n\n${ids.map((n) => `- [US-${String(n).padStart(2, '0')} · Story ${n}](stories/US-${String(n).padStart(2, '0')}.md)`).join('\n\n')}\n`;
   const parts = (...ids: number[]) => (dir: string) => {
@@ -243,9 +229,8 @@ describe('the split stories (tools/stories.mjs): the build reads the reassembled
       writeFileSync(src, working);
     });
     expect(r.ok).toBe(false);
-    // The loader's own reason, not only "cannot read git ref" (adversary R3): the missing part, named.
     expect(r.stderr).toContain('stories/US-03.md');
-    expect(r.stderr).not.toMatch(/\n\s+at /); // no stack
+    expect(r.stderr).not.toMatch(/\n\s+at /);
   });
 });
 
@@ -253,7 +238,6 @@ describe('docs/user-stories.md — the spec actually shipped', () => {
   it('defines every story it references, and every story code and tests cite is there', () => {
     const md = loadStories();
     expect(integrityProblems(md, null, false)).toEqual([]);
-    // The 17 stories lost on 2026-09-01, by id: never again silently.
     const defined = new Set([...md.matchAll(/^### US-(\d+)\b/gm)].map((m) => Number(m[1])));
     for (let id = 12; id <= 28; id++) expect(defined.has(id), `US-${id}`).toBe(true);
     expect(md).toMatch(/^## Epic D /m);

@@ -1,5 +1,3 @@
-// The iPhone engine answers with the web's words where the two clients said different things
-// (Brad's ruling 2026-12-04): what each door answers, for the app to show as it is.
 import { describe, expect, it } from 'vitest';
 import { applyEdit, newRecord } from './my-data';
 import { myData } from '../../packages/health-core/src/record-rows';
@@ -17,9 +15,7 @@ const metricRecord = () => newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland');
 const usRecord = () => newRecord(NOW, 'phone', 'en-US', 'America/New_York');
 const refusal = (outcome: ReturnType<typeof applyEdit>) => (outcome.ok ? 'saved' : outcome.message);
 
-// US-25 AC44: a value typed past its range is refused in the web's cell words, in the unit typed.
 describe('out-of-range words on the iPhone (US-25 AC44)', () => {
-  // PSA keeps the record's words: the web says its range two ways (the screening form and the upload).
   const typed = (Object.keys(UNIT_DEFS) as MetricType[]).filter((m) => m !== 'height' && m !== 'psa');
 
   it('answers every metric\'s add and correction with typedRangeError, in both unit systems and Lp(a)\'s three units', () => {
@@ -29,7 +25,6 @@ describe('out-of-range words on the iPhone (US-25 AC44)', () => {
         const base = unit === 'conventional' ? usRecord() : metricRecord();
         const file = metric === 'lpa' ? stampProfile(base, { lpaUnit: unit as 'mg/L' }, NOW) : base;
         const { min, max, minExclusive } = cellRange(metric, unit);
-        // Below: half the floor, or the floor itself when it is excluded (a floor of 0 included has no below to type).
         for (const value of [max * 2 + 1, ...(minExclusive ? [min] : min > 0 ? [min / 2] : [])]) {
           const outcome = metric.endsWith('_bp')
             ? applyEdit(file, { kind: 'bloodPressure', systolic: metric === 'systolic_bp' ? value : 120, diastolic: metric === 'diastolic_bp' ? value : 80, day: DAY }, NOW)
@@ -41,14 +36,11 @@ describe('out-of-range words on the iPhone (US-25 AC44)', () => {
   });
 
   it('pins the old and new words a person reads', () => {
-    // Was "Weight must be at most 300 kg (got 408.2336184920758)" on a US phone.
     expect(refusal(applyEdit(usRecord(), { kind: 'add', metric: 'weight', value: 900, day: DAY }, NOW))).toBe('Max 661 lbs');
     expect(refusal(applyEdit(metricRecord(), { kind: 'add', metric: 'weight', value: 900, day: DAY }, NOW))).toBe('Max 300 kg');
-    // A per-test unit (the web's chip) on a metric record: the unit the row shows.
     expect(refusal(applyEdit(metricRecord(), { kind: 'add', metric: 'weight', value: 900, day: DAY }, NOW, { weight: 'conventional' }))).toBe('Max 661 lbs');
     expect(refusal(applyEdit(usRecord(), { kind: 'add', metric: 'ldl', value: 26.8, day: DAY }, NOW, { ldl: 'si' }))).toBe('Max 12.9 mmol/L');
     expect(refusal(applyEdit(metricRecord(), { kind: 'add', metric: 'ldl', value: 0, day: DAY }, NOW))).toBe('Must be above 0 mmol/L');
-    // Blood pressure's range comes before its order, as on the web: was the order sentence.
     expect(refusal(applyEdit(metricRecord(), { kind: 'bloodPressure', systolic: 30, diastolic: 80, day: DAY }, NOW))).toBe('Min 60 mmHg');
     expect(refusal(applyEdit(metricRecord(), { kind: 'bloodPressure', systolic: 120, diastolic: 301, day: DAY }, NOW))).toBe('Max 150 mmHg');
   });
@@ -61,7 +53,6 @@ describe('out-of-range words on the iPhone (US-25 AC44)', () => {
 
   it('range-checks only the blood pressure half an edit changes, so a day holding an old 260 can still take a new bottom number', () => {
     const saved = (applyEdit(metricRecord(), { kind: 'bloodPressure', systolic: 120, diastolic: 80, day: DAY }, NOW) as { ok: true; file: RoadmapFile }).file;
-    // A top number saved before the range held (260 > 250), as an old record can hold it.
     const legacy: RoadmapFile = { ...saved, measurements: saved.measurements.map((m) => (m.metricType === 'systolic_bp' ? { ...m, value: 260 } : m)) };
     const seenIds = legacy.measurements.map((m) => m.id);
     const bottom = applyEdit(legacy, { kind: 'bloodPressure', systolic: 260, diastolic: 85, day: DAY, replace: true, seenIds }, NOW);
@@ -78,7 +69,6 @@ describe('out-of-range words on the iPhone (US-25 AC44)', () => {
   });
 });
 
-// US-25 AC46: the iPhone refuses a typed value at the bound the field shows, as the web's cell does.
 describe('the shown bound decides on the iPhone (US-25 AC46)', () => {
   const typed = (Object.keys(UNIT_DEFS) as MetricType[]).filter((m) => m !== 'height' && m !== 'psa' && !m.endsWith('_bp'));
   const fileIn = (metric: MetricType, unit: CellUnit) => {
@@ -121,7 +111,6 @@ describe('the shown bound decides on the iPhone (US-25 AC46)', () => {
   });
 });
 
-// US-06 AC29: the screen names the supplements already taken, so the add sheet hides Add for them.
 describe('the supplements already taken (US-06 AC29)', () => {
   const withSupplements = () => [
     { kind: 'customSupplement', name: 'Taurine ' } as const,
@@ -142,7 +131,6 @@ describe('the supplements already taken (US-06 AC29)', () => {
   });
 });
 
-// US-25 AC45: height and sex answers in the web's forms, from health-core formatHeightDisplay and sexLabel.
 describe('height and sex answers (US-25 AC45)', () => {
   const profile = (input: object) => parseProposedEdit('propose_profile_edit', input)!;
   const review = (file: RoadmapFile, edits: unknown) =>

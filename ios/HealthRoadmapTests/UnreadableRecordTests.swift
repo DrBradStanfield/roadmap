@@ -1,16 +1,12 @@
 import XCTest
 @testable import HealthRoadmap
 
-/// US-25 AC11p (lead S27): a failed read of the phone's file keeps no record text. showPhone's
-/// read fails only when the file is missing and a first record cannot be made (RecordFile
-/// `loadPhone`); deleting the store's folder makes that happen. After it, chat, Apple Health,
-/// reminders and the lab review read nothing until a read succeeds, never the cloud record
-/// the screen showed before.
+// After a failed phone read, chat, Apple Health, reminders and lab review must read nothing
+// until a read succeeds, never the cloud record the screen showed before.
 @MainActor
 final class UnreadableRecordTests: XCTestCase {
     private var folder: URL!
-    /// The reminders' opt-in lives beside the record in the app; here it is kept apart, so
-    /// deleting the record's folder cannot remove it and the test sees the scheduler keep it.
+    // Keep the opt-in apart so deleting the record's folder cannot remove it.
     private var remindersFolder: URL!
     private var defaults: UserDefaults!
     private var suite: String!
@@ -31,13 +27,11 @@ final class UnreadableRecordTests: XCTestCase {
 
     private var phoneFile: URL { RecordStore.file(in: folder) }
 
-    /// The phone's record with one typed weight more, as a cloud record: the same eraseEpoch.
+    // The cloud record has the same eraseEpoch as the phone's record.
     private func cloudRecord(from phone: String, engine: HealthEngine) throws -> String {
         try XCTUnwrap(engine.blocking { try $0.apply(.add(metric: "weight", value: 80, day: "2026-10-02"), to: phone, now: .now, deviceId: "web") }.record)
     }
 
-    /// A store showing a cloud record, the phone's file then made unreadable: a first record
-    /// can no longer be created where the folder was.
     private func onTheCloudThenUnreadable(_ engine: HealthEngine) async throws -> RecordStore {
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
         let cloud = try cloudRecord(from: store.recordJSON, engine: engine)
@@ -47,8 +41,6 @@ final class UnreadableRecordTests: XCTestCase {
         return store
     }
 
-    /// AC11p: a failed read after the cloud keeps no cloud text, and an edit is refused with the
-    /// problem's own words; nothing reaches the phone's file.
     func testAFailedReadAfterTheCloudKeepsNoCloudText_US25_AC11p() async throws {
         let engine = try HealthEngine()
         let store = try await onTheCloudThenUnreadable(engine)
@@ -62,7 +54,6 @@ final class UnreadableRecordTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: phoneFile.path(percentEncoded: false)), "the phone's file is not written")
     }
 
-    /// AC11p: a failed re-read of the phone's own file keeps no text either.
     func testAFailedReReadOfThePhoneKeepsNoText_US25_AC11p() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
@@ -75,8 +66,6 @@ final class UnreadableRecordTests: XCTestCase {
         XCTAssertEqual(store.recordJSON, "")
     }
 
-    /// AC11p: an upload's Save on an unreadable record is refused with the problem's words, not a
-    /// fault from reading an empty record.
     func testAnUploadOnAnUnreadableRecordGivesTheProblemsWords_US25_AC11p() async throws {
         let engine = try HealthEngine()
         let store = try await onTheCloudThenUnreadable(engine)
@@ -91,7 +80,6 @@ final class UnreadableRecordTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: phoneFile.path(percentEncoded: false)))
     }
 
-    /// AC11p: Apple Health writes nothing from the cloud record once the phone's read failed.
     func testAFailedReadAfterTheCloudWritesNothingToAppleHealth_US25_AC11p() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
@@ -99,7 +87,6 @@ final class UnreadableRecordTests: XCTestCase {
         let sync = AppleHealthSync(store: store, engine: engine, client: health, memory: HealthSyncMemory(defaults: defaults))
         await sync.connect()
         XCTAssertTrue(health.saved.isEmpty, "the phone's new record has no typed value")
-        // A cloud record with a typed weight Health has not been sent.
         let cloud = try cloudRecord(from: store.recordJSON, engine: engine)
         await store.showCloud(HealthEngine.CloudView(record: cloud, erase: "e-1", session: 7)).value
         try FileManager.default.removeItem(at: folder)
@@ -109,13 +96,10 @@ final class UnreadableRecordTests: XCTestCase {
         XCTAssertTrue(health.saved.isEmpty, "the cloud record's weight is not written: \(health.saved.map(\.values))")
     }
 
-    /// AC11p (owner): reminders pause and resume. The failed read removes every pending
-    /// reminder and keeps the opt-in; the next good read schedules them again.
     func testRemindersPauseOnAFailedReadAndResumeOnAGoodOne_US25_AC11p() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
         let center = FakeNotificationCenter()
-        // As AppParts makes it: the engine reads the store's record text.
         let reminders = ReminderScheduler(center: center, folder: remindersFolder, erasures: { store.erasures }) { firstSeen in
             try await engine.reminders(recordJSON: store.recordJSON, now: .now, deviceId: store.deviceId, firstSeen: firstSeen)
         }
@@ -133,7 +117,6 @@ final class UnreadableRecordTests: XCTestCase {
         XCTAssertTrue(reminders.optedIn, "the opt-in is kept")
         XCTAssertTrue(FileManager.default.fileExists(atPath: remindersFolder.appending(path: "reminders-opt-in").path(percentEncoded: false)))
 
-        // A good read: the folder is back, so a first record is made and read.
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         await store.showPhone().value
         XCTAssertNil(store.problem)
@@ -142,11 +125,8 @@ final class UnreadableRecordTests: XCTestCase {
         XCTAssertTrue(reminders.optedIn)
     }
 
-    /// AC11p (owner): after the failed read the chat has no context to send. ChatView's send
-    /// (ChatView.swift) builds the context from `store.recordJSON` first and sends only after;
-    /// a throw there ends the turn before `ChatClient.body` and `ask`, with the chat's failure
-    /// words. This pins the context's throw and the words; the zero-request half needs a seam
-    /// in ChatView's send (lead S27 report).
+    // If building chat context throws, ChatView must stop before ChatClient.body and ask.
+    // This test checks the throw and the failure words only.
     func testTheChatHasNoContextToSendAfterAFailedRead_US25_AC11p() async throws {
         let engine = try HealthEngine()
         let store = try await onTheCloudThenUnreadable(engine)

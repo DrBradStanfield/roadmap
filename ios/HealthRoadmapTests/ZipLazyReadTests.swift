@@ -5,14 +5,9 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-52 AC7f: a ZIP is listed from its central directory before any member is read, and each
-/// file or member is hashed and converted on demand. Synthetic fixtures only.
 final class ZipLazyReadTests: XCTestCase {
-    // MARK: refusals, pinned on the read-all reader before the lazy one replaced it
 
-    /// One row per refusal the reader made before AC7f, through the old entry point: each ZIP
-    /// fails or reads exactly as it did. Single faults only: with two faults in one ZIP, a size
-    /// or format fault the central directory shows is now named before an earlier member's bad bytes.
+    // With two faults, a central directory error can come before an earlier member's bad bytes.
     func testLimitsAndRefusalsAreUnchanged() async throws {
         let png = Self.png, small = Self.caps(member: 100_000, members: 200, total: 1_000_000)
         let rows: [(String, Data, LabFileReader.Rules, String)] = [
@@ -24,7 +19,6 @@ final class ZipLazyReadTests: XCTestCase {
             ("stored sizes differ", Self.zip([.init("a.png", png, size: png.count - 1)]), .swift, "notAZip"),
             ("member over the cap", Self.zip([.init("a.png", png)]), Self.caps(member: png.count - 1, members: 200, total: 1_000_000), "tooLarge"),
             ("total over the cap", Self.zip([.init("a.png", png), .init("b.png", png)]), Self.caps(member: 100_000, members: 200, total: png.count * 2 - 1), "tooLarge"),
-            // US-12 AC39: the ZIP lists; the member past the cap is never read (the shared upload state names it).
             ("more members than the cap", Self.zip([.init("a.png", png), .init("b.png", png)]), Self.caps(member: 100_000, members: 1, total: 1_000_000), #"unreadable("labs.zip#1")"#),
             ("bad local header", Self.zip([.init("a.png", png, badLocal: true)]), small, "notAZip"),
             ("bytes past the end", Self.zip([.init("a.png", png, deflate: true, compressed: 900_000)]), small, "notAZip"),
@@ -34,9 +28,7 @@ final class ZipLazyReadTests: XCTestCase {
             ("only skipped members", Self.zip([.init("notes.txt", Data("x".utf8)), .init("__MACOSX/._a.png", png)]), .swift, "empty"),
             ("a folder entry is skipped", Self.zip([.init("dir/", Data()), .init("dir/a.png", png)]), .swift, "read 1"),
             ("a member that is no picture", Self.zip([.init("a.png", Data("no picture".utf8))]), .swift, #"unreadable("labs.zip/a.png")"#),
-            // Review round 1 (item 4): a deflated member with no bytes but a size is no ZIP, never a crash.
             ("deflated, no bytes, a size", Self.zip([.init("a.png", png, deflate: true, compressed: 0)]), small, "notAZip"),
-            // An empty file is read as one: no picture in it, so unreadable, stored or deflated.
             ("an empty stored member", Self.zip([.init("empty.png", Data())]), .swift, #"unreadable("labs.zip/empty.png")"#),
             ("an empty deflated member", Self.zip([.init("empty.png", Data(), method: 8)]), .swift, #"unreadable("labs.zip/empty.png")"#),
             ("the ZIP itself too large", Self.zip([.init("a.png", png)]),
@@ -51,8 +43,6 @@ final class ZipLazyReadTests: XCTestCase {
         }
     }
 
-    /// A member converted on its own gives the pages the whole-ZIP read gives, and those are the
-    /// pages of the same bytes picked as a file.
     func testAMembersPagesAreThoseOfTheSameFile() async throws {
         let pdf = Self.textPdf
         let zip = Self.zip([.init("r.pdf", pdf, deflate: true), .init("b.png", Self.png)])
@@ -63,10 +53,7 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertTrue(whole[0].pages[0].content.contains("Synthetic Lab Report"))
     }
 
-    // MARK: on demand (AC7f)
 
-    /// Listing reads the central directory only: with every member's header and bytes wiped,
-    /// the ZIP still lists each member's path and size; only reading one finds the damage.
     func testListingReadsNoMemberBytes() throws {
         let (zip, start) = Self.built([.init("a.png", Self.png), .init("dir/", Data()), .init("b/c.pdf", Self.textPdf, deflate: true), .init("notes.txt", Data("x".utf8))])
         var wiped = zip
@@ -74,15 +61,12 @@ final class ZipLazyReadTests: XCTestCase {
         let held = LabFileReader.Held()
         held.hold(wiped, as: "z", name: "labs.zip")
         let members = try held.list("z", rules: .swift)
-        // Every file member, with no rule applied: health-core's `listed` judges each (notes.txt too).
         XCTAssertEqual(members.map(\.entry.name), ["a.png", "b/c.pdf", "notes.txt"])
         XCTAssertEqual(members.map(\.entry.size), [Self.png.count, Self.textPdf.count, 1])
         XCTAssertEqual(Set(members.map(\.id)).count, 3)
         XCTAssertThrowsError(try held.hash(members[0].id)) { XCTAssertEqual(String(describing: $0), "notAZip") }
     }
 
-    /// A member is inflated only when it is asked for, so a corrupt later member leaves the
-    /// earlier ones readable; the whole-ZIP read still refuses that ZIP (the pin above).
     func testACorruptLaterMemberLeavesEarlierOnesReadable() throws {
         let zip = Self.zip([.init("a.png", Self.png, deflate: true), .init("b.png", Self.png, deflate: true, garble: true)])
         let held = LabFileReader.Held()
@@ -96,8 +80,6 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertThrowsError(try held.convert(members[1].id, rules: .swift)) { XCTAssertEqual(String(describing: $0), "notAZip") }
     }
 
-    /// A ZIP's kept members are checked when it is listed, as the whole-ZIP read checks them; a member
-    /// the rules skip is listed unchecked, and is still refused when read on its own, before any copy.
     func testAMemberReadAloneKeepsTheRefusals() throws {
         let held = LabFileReader.Held()
         let faulty = Self.zip([.init("a.png", Self.png, flags: 1), .init("b.png", Self.png, compressed: 0xFFFF_FFFF),
@@ -114,16 +96,12 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertThrowsError(try held.hash(bigMember.id)) { XCTAssertEqual(String(describing: $0), "tooLarge") }
     }
 
-    /// Item 3: `Held` keeps the caps itself. Over the member count or the total, a ZIP is refused
-    /// at its listing; members the rules skip are listed unchecked, yet reading them stops at the
-    /// total, each member counted once however often it is read. Each member is ~9.9 MB of zeros.
     func testHeldKeepsTheCapsAcrossLazyReads() throws {
         let zeros = Data(count: 9_900_000)
         let held = LabFileReader.Held()
         held.hold(Self.zip((0..<300).map { .init(String(format: "r%03d.pdf", $0), zeros, deflate: true) }), as: "m", name: "many.zip")
         XCTAssertThrowsError(try held.list("m", rules: .swift)) { XCTAssertEqual(String(describing: $0), "tooLarge") }
         XCTAssertThrowsError(try held.hash("m#0")) { XCTAssertEqual(String(describing: $0), #"unreadable("m#0")"#) }
-        // That one passes the total (200 MB) first. 201 small members list (US-12 AC39); the one past the count is never read.
         held.hold(Self.zip((0..<201).map { .init(String(format: "c%03d.pdf", $0), Data("x".utf8)) }), as: "c", name: "count.zip")
         XCTAssertEqual(try held.list("c", rules: .swift).count, 201)
         XCTAssertThrowsError(try held.hash("c#200")) { XCTAssertEqual(String(describing: $0), #"unreadable("c#200")"#) }
@@ -140,9 +118,6 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertNoThrow(try held.hash(members[1].id), "a member read again is not counted again")
     }
 
-    /// US-12 AC39: a ZIP with more members than the cap lists every one; only the first 200 kept are checked and read.
-    /// Each member past them is garbled and, at 201, declares a size over the per-file cap: neither refuses the ZIP,
-    /// and a read of one is refused before any inflate (unreadable, never notAZip). The engine's side: upload-flow.zip-members.test.ts.
     func testAZipPastTheMemberCapReadsOnlyTheFirst200_US12_AC39() throws {
         for count in [199, 200, 201, 250, 251, 5000] {
             let members: [Member] = (0..<count).map { i in
@@ -164,9 +139,6 @@ final class ZipLazyReadTests: XCTestCase {
     static let keepNothing = LabFileReader.Rules(file: LabFileReader.swiftVerdict, member: { _ in .unsupported },
                                                  maxMemberBytes: LabFileReader.maxFileBytes, maxMembers: 200, maxTotalBytes: 100_000_000)
 
-    /// The bytes' hash is the web's `sha256Blob` (widget-src/src/lib/archive-payloads.ts) for the
-    /// same bytes: bytes 0 to 255, then the line below. Expected value computed once in Node by
-    /// running sha256Blob itself (tsx) and checked with node:crypto, 2026-11-15.
     func testAHashIsTheWebsSha256Blob() throws {
         let fixture = Data(0...255) + Data("Synthetic report bytes for US-52 AC7f.\n".utf8)
         let expected = "sha256-9aae0fc6e3b0b4c34b79f6b0af5cbea105ddb1771d6bcd0bdda40d72c6e527e4"
@@ -179,7 +151,6 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertEqual(try held.hash(member.id), expected, "a member hashes its inflated bytes")
     }
 
-    /// One member converted on demand gives the pages the same bytes give picked as a file.
     func testConvertingOneMemberGivesTheSamePages() async throws {
         let held = LabFileReader.Held()
         held.hold(Self.zip([.init("b.png", Self.png), .init("r.pdf", Self.textPdf, deflate: true)]), as: "z", name: "labs.zip")
@@ -191,8 +162,6 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertEqual(try held.convert(members[0].id, rules: .swift).pages, png.first?.pages)
     }
 
-    /// A file's own bytes convert too; `forget` drops what an id holds, and a forgotten ZIP
-    /// takes its members with it.
     func testForgetDropsTheBytes() throws {
         let held = LabFileReader.Held()
         held.hold(Self.png, as: "p", name: "scan.png")
@@ -205,9 +174,6 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertThrowsError(try held.convert(member.id, rules: .swift)) { XCTAssertEqual(String(describing: $0), #"unreadable("z#0")"#) }
     }
 
-    /// Re-check 2: the shared machine forgets members by their own ids (upload-flow.ts). A forgotten
-    /// member is unreadable, its siblings are not; once every member is forgotten, the ZIP's bytes go.
-    /// An id the reader never kept is a no-op.
     func testForgettingMembersOneByOne() throws {
         let held = LabFileReader.Held()
         let zip = Self.zip([.init("a.png", Self.png), .init("b.png", Self.png, deflate: true)])
@@ -224,9 +190,7 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertEqual(held.heldBytes, 0)
     }
 
-    /// US-12 AC39: a ZIP of 65,535 members (the most a ZIP without ZIP64 lists) forgotten one id at a time, as `listed`
-    /// forgets those past the limit, is linear: each forget marks one member in place. Copying the forgotten set per id
-    /// took seconds here; the bound leaves room for a loaded machine. The ZIP's bytes go with its last member.
+    // 65,535 is the most members a ZIP without ZIP64 lists.
     func testForgettingAHugeListingIsLinear_US12_AC39() throws {
         let held = LabFileReader.Held()
         let zip = Self.zip((0..<65_535).map { .init(String(format: "r%05d.pdf", $0), Data("x".utf8)) })
@@ -235,16 +199,12 @@ final class ZipLazyReadTests: XCTestCase {
         let started = Date()
         held.forget(Array(ids.dropLast()))
         let seconds = Date().timeIntervalSince(started)
-        // Linear work takes a fraction of a second; the per-id copy took over seven. The room between is for a busy Mac.
         XCTAssertLessThan(seconds, 4.0, "forgetting took \(seconds) s")
         XCTAssertEqual(held.heldBytes, zip.count, "a member still held keeps the ZIP")
         held.forget([ids[ids.count - 1]])
         XCTAssertEqual(held.heldBytes, 0)
     }
 
-    /// The forgets upload-flow.ts emits for a ZIP of three reports, one read, one known, one failed,
-    /// plus a hidden `__MACOSX` entry, in order: `listed` forgets the hidden one (`opening`), `hashed`
-    /// with a known answer forgets the known one, and `saved` forgets every file in the pick.
     func testTheMachinesForgetsForAZipOfThree() throws {
         let held = LabFileReader.Held()
         let zip = Self.zip([.init("read.png", Self.png), .init("known.png", Self.png), .init("failed.png", Data("no picture".utf8)),
@@ -252,20 +212,18 @@ final class ZipLazyReadTests: XCTestCase {
         held.hold(zip, as: "z", name: "labs.zip")
         let ids = try held.list("z", rules: .swift).map(\.id)
         let (read, known, failed, hidden) = (ids[0], ids[1], ids[2], ids[3])
-        held.forget([hidden])                       // listed: hidden and refused members
+        held.forget([hidden])
         _ = try held.hash(known)
-        held.forget([known])                        // hashed, known and not archive-only
+        held.forget([known])
         XCTAssertNoThrow(try held.convert(read, rules: .swift))
         XCTAssertThrowsError(try held.convert(failed, rules: .swift))
         let readPages = try XCTUnwrap(held.pages(read)).reduce(0) { $0 + $1.content.utf8.count }
         XCTAssertEqual(held.heldBytes, zip.count + readPages, "read (with its pages) and failed still held")
-        held.forget([read, known, failed])          // saved: every file in the pick
+        held.forget([read, known, failed])
         XCTAssertEqual(held.heldBytes, 0)
         for id in ids { XCTAssertThrowsError(try held.hash(id)) }
     }
 
-    /// PR 1849 review (Codex R1, adversary S2): pages are kept only for the hold they were made
-    /// from. Forgotten while it converts: nothing kept, nothing held.
     func testAConvertForgottenMidwayKeepsNoPages() throws {
         let box = OSAllocatedUnfairLock<LabFileReader.Held?>(initialState: nil)
         let held = LabFileReader.Held(beforeKeeping: { id in box.withLock { $0 }?.forget([id]) })
@@ -274,14 +232,12 @@ final class ZipLazyReadTests: XCTestCase {
         _ = try held.convert("f", rules: .swift)
         XCTAssertNil(held.pages("f"))
         XCTAssertEqual(held.heldBytes, 0)
-        // A member forgotten as it converts, likewise.
         held.hold(Self.zip([.init("a.png", Self.png), .init("b.png", Self.png)]), as: "z", name: "labs.zip")
         let members = try held.list("z", rules: .swift)
         _ = try held.convert(members[0].id, rules: .swift)
         XCTAssertNil(held.pages(members[0].id))
     }
 
-    /// The id held again by a newer pick while an old convert runs: the newer pick's pages stand.
     func testAnOldConvertNeverOverwritesANewerHold() throws {
         let other = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 10)).pngData { _ in }
         let box = OSAllocatedUnfairLock<(held: LabFileReader.Held?, fired: Bool)>(initialState: (nil, false))
@@ -300,8 +256,6 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertEqual(held.pages("f"), newer)
     }
 
-    /// Item 2: a ZIP held again under the same id, or forgotten and held again, never reads its
-    /// members by the old ZIP's directory: until it is listed, a member id is unreadable.
     func testAReheldZipNeverReadsTheOldDirectory() throws {
         let other = UIGraphicsImageRenderer(size: CGSize(width: 30, height: 10)).pngData { _ in }
         let a = Self.zip([.init("a.png", Self.png)])
@@ -318,7 +272,6 @@ final class ZipLazyReadTests: XCTestCase {
         XCTAssertThrowsError(try held.hash("z#0")) { XCTAssertEqual(String(describing: $0), #"unreadable("z#0")"#) }
     }
 
-    // MARK: fixtures
 
     static let png = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).pngData { context in
         UIColor.gray.setFill(); context.fill(CGRect(x: 0, y: 0, width: 20, height: 20))
@@ -335,7 +288,6 @@ final class ZipLazyReadTests: XCTestCase {
                             maxMemberBytes: member, maxMembers: members, maxTotalBytes: total)
     }
 
-    /// One member as written, with what a test wants to break in it.
     struct Member {
         let name: String, data: Data, deflate: Bool, flags: Int, method: Int?, compressed: Int?, size: Int?, badLocal: Bool, garble: Bool
         init(_ name: String, _ data: Data, deflate: Bool = false, flags: Int = 0, method: Int? = nil, compressed: Int? = nil,
@@ -345,9 +297,9 @@ final class ZipLazyReadTests: XCTestCase {
         }
     }
 
-    /// A ZIP with a central directory; `start` is where that directory begins.
     static func zip(_ members: [Member]) -> Data { built(members).data }
 
+    // `start` is where the central directory begins.
     static func built(_ members: [Member]) -> (data: Data, start: Int) {
         var out = Data()
         var central = Data()

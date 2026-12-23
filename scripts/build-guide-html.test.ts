@@ -1,11 +1,3 @@
-/**
- * US-32 — the guide publishing pipeline.
- *
- * `build-guide-html.mjs` is the only thing between a guide master and what a
- * reader sees on the site, and nothing ran it but a human eye. These pin the
- * markdown it claims to render (a fenced block, a blockquote, a code span) and
- * the two ways a new guide can break it (no prompt fence, no front matter).
- */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, readdirSync, readFileSync } from 'node:fs';
@@ -22,11 +14,9 @@ const GUIDES = join(here, '..', 'docs', 'guides');
 
 const RAW = 'https://raw.githubusercontent.com/DrBradStanfield/roadmap/main/docs/guides/';
 
-/** Every guide the repo publishes. Each is built once, in the beforeAll below. */
 const SHIPPED = readdirSync(GUIDES).filter((n) => n.endsWith('.md') && n !== 'README.md');
 const built = new Map<string, string>();
 
-/** Run the builder over a scratch guide. The scratch directory never survives. */
 function build(markdown: string): { html: string; stderr: string; ok: boolean } {
   const dir = mkdtempSync(join(tmpdir(), 'guide-'));
   try {
@@ -91,15 +81,11 @@ Read my health record.
   });
 });
 
-// US-38 AC7: a guide link goes only to a web or mail address, a site path or an
-// anchor, by the rule the master builder already uses (safeHref). A javascript:
-// link used to come out as a live <a href>.
 describe('build-guide-html.mjs — links (US-38 AC7)', () => {
   const refused = [
     'javascript:location=document.domain', 'JavaScript:location=1', 'data:text/html;base64,PHA+', 'vbscript:msgbox',
     ' javascript:location=1', 'java\tscript:location=1', 'java\nscript:location=1', '\u0001javascript:location=1',
     '&#106;avascript:location=1', '&#x6A;avascript:location=1', '//example.com/x', 'connect-chatgpt',
-    // A site path whose next character is a backslash, whitespace or a control character, and two web forms.
     '/\\evil.example', '/\t/evil.example', '/\n/evil.example', '/ /evil.example', '/\u0001/evil.example',
     '/\u007f/evil.example', '/\u0085/evil.example',
     ' https://example.com/', 'https:example.com',
@@ -117,13 +103,12 @@ describe('build-guide-html.mjs — links (US-38 AC7)', () => {
     expect(out).toHaveLength(refused.length);
     out.forEach((p) => expect(p).not.toMatch(/<a\b|href/));
     expect(out).toEqual(refused.map((u, i) => `<p>Case ${i}: [go](${escapeHtml(u)}).</p>`));
-    // A site-path label does not make a link safe: only the url is checked.
+    // A site path in the label cannot make a javascript: URL safe.
     expect(paragraphs(['javascript:x'], '/docs')).toEqual(['<p>Case 0: [/docs](javascript:x).</p>']);
   });
 
   it('US-38 AC7: keeps web, mail, site-path and anchor links exactly as before', () => {
     expect(paragraphs(kept.map(([u]) => u))).toEqual(kept.map(([, href], i) => `<p>Case ${i}: <a href="${href}">go</a>.</p>`));
-    // A kept link's label is still formatted.
     expect(paragraphs(['https://example.com/'], '**b** `c`')).toEqual(['<p>Case 0: <a href="https://example.com/"><strong>b</strong> <code>c</code></a>.</p>']);
   });
 
@@ -138,16 +123,13 @@ describe('build-guide-html.mjs — links (US-38 AC7)', () => {
 a fence
 \`\`\``);
     expect(html).toContain('<p>Case 0: [**bold** &quot;quoted&quot; `code`](javascript:x) and <strong>this</strong> stays bold.</p>');
-    // Alone in its paragraph it keeps the paragraph (a fence still gets none); written inside a code span it stays code.
     expect(html).toContain('\n<p>[go](javascript:x)</p>\n<p><code>[go](javascript:x)</code></p>\n<pre><code>a fence</code></pre>');
     expect(html).not.toMatch(/@@T/);
-    // A link that only forms once a code span holding "]" is parked is refused by the later check; that code span stays formatted.
+    // Parking the code span hides the closing bracket. Check the resulting link again.
     expect(paragraphs(['javascript:x'], 'a`]`')).toEqual(['<p>Case 0: [a<code>]</code>](javascript:x).</p>']);
   });
 });
 
-// US-38 AC6: a list in a guide is a list on the page. Without this the lines of
-// a list ran together into one paragraph of dashes on the live guides.
 describe('build-guide-html.mjs — lists', () => {
   let html = '';
   beforeAll(() => {
@@ -201,9 +183,6 @@ describe('build-guide-html.mjs — a guide that is missing something', () => {
   });
 
   it('leaves prose that merely looks like a placeholder exactly as written', () => {
-    // The builder parks generated HTML behind @@-tokens. A guide explaining
-    // that is prose, and prose is never a token — even when the build is
-    // holding a fragment under the very index the prose names.
     const { html } = build(
       `${FRONT_MATTER}The old builder emitted @@FENCE0@@ and @@T0@@ into the page.\n\n\`\`\`sh\nnpm test\n\`\`\`\n`,
     );
@@ -212,8 +191,6 @@ describe('build-guide-html.mjs — a guide that is missing something', () => {
   });
 
   it('holds a fence that starts a line, never one quoted mid-line', () => {
-    // An unanchored fence regex takes the backticks inside a blockquote for an
-    // opener and swallows everything up to the next real fence.
     const { html } = build(
       `${FRONT_MATTER}> Run \`\`\`npm test\`\`\` before you push.\n\n\`\`\`sh\nnpm run build\n\`\`\`\n`,
     );
@@ -231,9 +208,6 @@ describe('build-guide-html.mjs — a guide that is missing something', () => {
   });
 
   it('leaves a diagram marker inside a fenced block as literal text', () => {
-    // A guide documenting the marker syntax writes it in a code fence — and
-    // docs/guides/README.md does. The diagram pass runs after the fences are
-    // parked, so the fence keeps its text and a marker outside one still renders.
     const { html } = build(
       `${FRONT_MATTER}Write it like this:\n\n\`\`\`md\n[diagram:local-first]\n\`\`\`\n\nAnd it renders:\n\n[diagram:local-first]\n`,
     );
@@ -256,8 +230,6 @@ describe('build-guide-html.mjs — a guide that is missing something', () => {
 });
 
 describe('build-guide-html.mjs — the connector buttons and copy boxes', () => {
-  // The buttons went live on 2026-09-02: they stopped being greyed "coming
-  // soon" spans and became links to the step lists further down the page.
   const CONNECT = `${FRONT_MATTER}[connect:chatgpt]\n[connect:claude]
 
 The address both assistants ask for:
@@ -278,8 +250,6 @@ Steps.
   it('renders a live provider as a real link, not a disabled span', () => {
     const { html } = build(CONNECT);
     expect(html).toContain('<div class="rmg-btnrow">');
-    // The greyed span is what "coming soon" looked like. Only the stylesheet
-    // still names that class.
     expect(html).not.toContain('<span class="rmg-btn rmg-btn-soon"');
     expect(html).not.toContain('Coming soon');
     expect(html).toContain('<a class="rmg-btn" href="#connect-claude-on-the-web">');
@@ -292,8 +262,6 @@ Steps.
   });
 
   it('renders the connector buttons in a guide with no bootstrap-prompt fence', () => {
-    // The buttons used to be gated on the prompt fence, because they carried
-    // the prompt in their href. They carry a link now, so the gate is gone.
     const { html, stderr } = build(CONNECT);
     expect(stderr).not.toMatch(/bootstrap-prompt/);
     expect(html).not.toContain('[connect:');
@@ -312,13 +280,10 @@ Two:
 Read my health record.
 \`\`\`
 `);
-    // Two boxes, two buttons, each holding its own text — the script copies a
-    // button's own <pre>, so a second box cannot serve the first one's text.
     expect(html.match(/<div class="rmg-promptbox">/g)).toHaveLength(2);
     expect(html.match(/<button class="rmg-copy" type="button">Copy<\/button>/g)).toHaveLength(2);
     expect(html).toContain('<pre>https://mcp.drstanfield.com/mcp</pre>');
     expect(html).toContain('<pre>Read my health record.</pre>');
-    // Nothing is baked into the script any more.
     expect(html).not.toContain('RMG_PROMPT');
   });
 });
@@ -326,13 +291,10 @@ Read my health record.
 describe('build-guide-html.mjs — the link to the markdown master', () => {
   it('names the guide\'s own file, inside the wrapper and before the script', () => {
     const { html } = build(`${FRONT_MATTER}Prose.\n\n\`\`\`bootstrap-prompt\nRead my health record.\n\`\`\`\n`);
-    // The scratch guide is scratch.md, so the link must say scratch.md. While the
-    // repository 404s (US-32 AC39), the raw link would too: point at the published guide.
     expect(html).toContain(REPO_PUBLIC
       ? `<p class="rmg-md">This guide is also published as plain Markdown for AI agents: <a href="${RAW}scratch.md">docs/guides/scratch.md</a>. The Markdown is the master; this page is built from it.</p>`
       : '<p class="rmg-md">This page is built from docs/guides/scratch.md, which is not public while the project’s GitHub is not. The published guide is <a href="https://drstanfield.com/blogs/guides/scratch">drstanfield.com/blogs/guides/scratch</a>.</p>');
     expect(html.includes('raw.githubusercontent.com')).toBe(REPO_PUBLIC);
-    // Inside the .rmguide wrapper (its close is the last </div>), before the script.
     expect(html.indexOf('rmg-md')).toBeLessThan(html.lastIndexOf('</div>'));
     expect(html.lastIndexOf('</div>')).toBeLessThan(html.indexOf('<script>'));
   });
@@ -353,28 +315,18 @@ describe('build-guide-html.mjs — the guides actually shipped', () => {
       expect(html, guide).toContain('<div class="rmguide">');
       expect(html, guide).not.toContain('@@');
       expect(html, guide).not.toContain('[diagram:');
-      // US-38 AC6: no list reaches the page as a paragraph of dashes or numbers.
       expect(html, guide).not.toMatch(/<p>(?:- |\d+\. )/);
-      // A copy box exists to carry a block: only a guide that has one.
       const source = readFileSync(join(GUIDES, guide), 'utf8');
       const carriesBox = source.includes('```bootstrap-prompt') || source.includes('```copy-box');
       expect(html.includes('<div class="rmg-promptbox">'), guide).toBe(carriesBox);
-      // Every published guide points an agent at its own markdown master, or,
-      // while the repository is hidden (US-32 AC39), names it and links the published guide.
       if (REPO_PUBLIC) expect(html, guide).toContain(`<a href="${RAW}${guide}">docs/guides/${guide}</a>`);
       else expect(html, guide).toMatch(new RegExp(`This page is built from docs/guides/${guide}, .*<a href="https://drstanfield\\.com/blogs/guides/[a-z-]+">`));
-      // A button pointing at a step list on the same page is only honest if
-      // that heading is really there: renaming the heading must fail here, not
-      // leave a reader clicking a button that scrolls nowhere.
       for (const [, id] of html.matchAll(/<a class="rmg-btn" href="#([^"]+)"/g)) {
         expect(html, `${guide}: no heading with id ${id}`).toContain(`<h2 id="${id}">`);
       }
     }
   });
 
-  // US-29 AC3: the setup prompt's hard write rules stand whatever happens. While the
-  // repository is hidden (US-32 AC39) the spec it points at will not open, and an AI
-  // without the spec must not write: it reads and explains, and says why.
   it('keeps the setup prompt\'s hard rules, and forbids writing when the spec cannot be read', () => {
     const source = readFileSync(join(GUIDES, 'getting-started.md'), 'utf8');
     const prompt = source.slice(source.indexOf('```bootstrap-prompt'), source.indexOf('```', source.indexOf('```bootstrap-prompt') + 3));
@@ -386,7 +338,7 @@ describe('build-guide-html.mjs — the guides actually shipped', () => {
       '- Before every write, copy the record to a backup beside it',
       '- Validate against the schema before you save. With no schema, you save nothing.\n',
     ]) expect(prompt, rule).toContain(rule);
-    // Building a file is a write, so it too needs the schema in hand.
+    // Building a new file is a write and requires the schema too.
     expect(prompt).toContain('only if you read the schema, offer to build a minimal valid one from it');
     expect(prompt).not.toMatch(/if you could read it/i);
     if (!REPO_PUBLIC) expect(prompt).toContain('do not write to my file at all');
@@ -396,10 +348,8 @@ describe('build-guide-html.mjs — the guides actually shipped', () => {
     expect(built.get('getting-started.md')?.match(/<figure class="rmg-fig">/g) ?? []).toHaveLength(4);
   });
 
+  // Duplicate SVG ids can send every arrowhead and accessible name to the first figure.
   it('gives every id on the page a single owner', () => {
-    // Four SVGs on one page each carry a marker, a title and a desc. Unprefixed
-    // ids collide silently: the arrowheads and the accessible name of every
-    // figure would resolve to whichever copy came first.
     for (const [guide, html] of built) {
       const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id);
       expect(ids.filter((id, i) => ids.indexOf(id) !== i), `${guide}: duplicate id`).toEqual([]);
@@ -415,9 +365,8 @@ describe('build-guide-html.mjs — the guides actually shipped', () => {
     }
   });
 
+  // Browsers may download a Markdown link instead of opening the published guide.
   it('never links a reader at a .md file except the markdown master on raw.githubusercontent.com', () => {
-    // A guide links guides, and a guide is published as HTML. A .md href sends
-    // the reader to a file the browser offers to download.
     for (const [guide, html] of built) {
       for (const [, href] of html.matchAll(/href="([^"]+\.md)"/g)) {
         expect(href.startsWith('https://raw.githubusercontent.com/'), `${guide}: ${href}`).toBe(true);
@@ -427,13 +376,10 @@ describe('build-guide-html.mjs — the guides actually shipped', () => {
 });
 
 describe('docs/guides/assets/*.svg — the contract the builder\'s stylesheet implies', () => {
-  // An SVG is inserted verbatim. Nothing but these checks stands between a new
-  // diagram and a page that renders wrong with every other test green.
   const SVGS = readdirSync(join(GUIDES, 'assets')).filter((n) => n.endsWith('.svg'));
   let stylesheet = '';
   beforeAll(() => {
     expect(SVGS.length).toBeGreaterThan(0);
-    // The rules the SVGs rely on are the ones a built page carries, not a copy.
     stylesheet = build(`${FRONT_MATTER}Prose.\n`).html.match(/<style>[\s\S]*?<\/style>/)?.[0] ?? '';
     expect(stylesheet).not.toBe('');
   });
@@ -450,10 +396,8 @@ describe('docs/guides/assets/*.svg — the contract the builder\'s stylesheet im
     }
   });
 
+  // The stylesheet caps SVG width at 400px. A wider viewBox shrinks every label.
   it('draws on a 400-wide canvas', () => {
-    // The shared stylesheet caps .rmg-fig svg at max-width:400px, so a viewBox
-    // wider than 400 is scaled down and every label shrinks with it. Height is
-    // free. Only the root <svg> is checked: a <marker> has its own tiny viewBox.
     for (const name of SVGS) {
       const svg = readFileSync(join(GUIDES, 'assets', name), 'utf8');
       const root = svg.match(/<svg\b[^>]*>/)?.[0] ?? '';

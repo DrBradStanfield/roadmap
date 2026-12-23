@@ -3,10 +3,6 @@ import UIKit
 import XCTest
 @testable import HealthRoadmap
 
-/// US-72 (ios/architecture.md D6): lab results from Health Records come in through the
-/// vitals' path. Asked only where Apple offers them, sent to the engine as they came in
-/// one `healthRecords` edit, the anchor kept until a batch brings results and moved only
-/// after the record is saved, and two fixed Clarity words. HealthKit is faked.
 @MainActor
 final class AppleHealthRecordsTests: XCTestCase {
     private var folder: URL!
@@ -35,7 +31,6 @@ final class AppleHealthRecordsTests: XCTestCase {
 
     private var memory: HealthSyncMemory { HealthSyncMemory(defaults: defaults) }
 
-    /// The parts, with Clarity started on a fake so the events can be read.
     private func parts(_ health: FakeHealthStore) throws -> (RecordStore, AppleHealthSync, FakeSDK) {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "test")
@@ -47,7 +42,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         return (store, sync, sdk)
     }
 
-    /// An R4 HbA1c result as a provider sends it (LOINC 4548-4, NGSP %), drawn 2026-10-01.
+    // R4 HbA1c (LOINC 4548-4, NGSP %).
     private static func hba1c(id: String = "obs-1", version: String = "1", status: String = "final", value: Double = 5.6,
                               drawn: String = "2026-10-01T09:00:00Z") -> HealthRecord {
         let json = """
@@ -59,8 +54,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         return HealthRecord(sourceId: "com.apple.health.clinical.test|Test Hospital", resourceType: "Observation", fhirVersion: "4.0.1", json: json)
     }
 
-    /// A DSTU2 panel as a US lab sends it: one DiagnosticReport, its HbA1c and LDL contained
-    /// (no meta of their own), referenced from `result`. Synthetic values.
+    // A DSTU2 DiagnosticReport references contained results with no meta of their own.
     private static func panel() -> HealthRecord {
         let json = """
         {"resourceType":"DiagnosticReport","id":"panel-1","status":"final","meta":{"lastUpdated":"2026-10-02T09:00:00Z"},\
@@ -75,7 +69,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         return HealthRecord(sourceId: "com.apple.health.clinical.test|Test Hospital", resourceType: "DiagnosticReport", fhirVersion: "1.0.2", json: json)
     }
 
-    /// A result HealthKit took out of a panel, as it hands one over (AC17). Synthetic values.
+    // HealthKit gives each panel result its own Observation with id `DiagnosticReport/<report>#<result>`.
     private static func fromPanel(_ id: String, loinc: String, value: Double, unit: String) -> HealthRecord {
         let json = """
         {"resourceType":"Observation","id":"DiagnosticReport/panel-1#\(id)","status":"final",\
@@ -89,12 +83,10 @@ final class AppleHealthRecordsTests: XCTestCase {
     private func rows(_ store: RecordStore, source: String = "health_records") throws -> [[String: Any]] {
         let record = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(store.recordJSON.utf8)) as? [String: Any])
         let measurements = record["measurements"] as? [[String: Any]] ?? []
-        // Every result is a lab row, a core test's included (one blood-test table): none in measurements.
         XCTAssertFalse(measurements.contains { $0["source"] as? String == "health_records" })
         return (measurements + (record["labValues"] as? [[String: Any]] ?? [])).filter { $0["source"] as? String == source }
     }
 
-    // MARK: AC1, AC13: asked only where it works, in the one request
 
     func testWhereRecordsWorkTheOneRequestAsksAndSaysSo_US72_AC1_AC13() async throws {
         let health = FakeHealthStore()
@@ -104,7 +96,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(health.requests, 1, "one request, lab results inside it (D6, D12)")
         XCTAssertEqual(sdk.events, ["Health Records asked"])
 
-        // Asked again later (a second connect): HealthKit says no sheet is needed, so no event.
         await sync.connect()
         XCTAssertEqual(sdk.events, ["Health Records asked"])
     }
@@ -120,18 +111,13 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertTrue(try rows(store).isEmpty)
     }
 
-    /// AC1 on the real client: lab results are read-only and never in the app's write set,
-    /// and the base request still holds exactly the vitals and US-56's types.
     func testLabResultsAreReadOnlyAndOnlyAddedWhereSupported_US72_AC1() {
         XCTAssertEqual(HealthKitClient.labResults, HKClinicalType(.labResultRecord))
         XCTAssertFalse(HealthKitClient.requested.share.contains(HealthKitClient.labResults))
         XCTAssertFalse(HealthKitClient.requested.read.contains(HealthKitClient.labResults), "added only when supportsHealthRecords")
     }
 
-    // MARK: AC1, AC13: asked once on coming forward
 
-    /// Connected before this build: coming on screen asks for lab results once when
-    /// HealthKit says a request is needed, then imports.
     func testAnAlreadyConnectedPersonIsAskedOnceOnForeground_US72_AC1_AC13() async throws {
         memory.connected = true
         let health = FakeHealthStore()
@@ -148,9 +134,8 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(health.labRequests, 1, "asked once")
     }
 
-    /// Austin's report (TestFlight 2026-11-09): with no Health Records account, or after
-    /// closing the sheet, HealthKit keeps saying a request is needed. Coming on screen
-    /// asks once, ever: not on the next return, not after a relaunch.
+    // With no Health Records account or after the sheet closes,
+    // HealthKit keeps saying a request is needed.
     func testAPersonHealthKitKeepsAskingAboutIsAskedOnlyOnce_US72_AC1() async throws {
         memory.connected = true
         let health = FakeHealthStore()
@@ -168,8 +153,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(health.labRequests, 1, "remembered across launches")
     }
 
-    /// Connect showed the lab results sheet already: coming on screen never asks again,
-    /// even while HealthKit still says a request is needed.
     func testConnectingCountsAsTheOneAsk_US72_AC1() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -215,7 +198,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(health.labRequests, 1, "a later need still gets its one ask")
     }
 
-    /// A request that fails shows no sheet: nothing is remembered and the next return asks.
     func testAFailedRequestIsNotTheOneAsk_US72_AC1() async throws {
         memory.connected = true
         let health = FakeHealthStore()
@@ -232,10 +214,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertNotNil(memory.labResultsAsked)
     }
 
-    // MARK: AC14: Import lab results from Settings
 
-    /// "Ask Before Sharing" with new results: after the one automatic ask, a tap on Import lab results
-    /// shows Health's sheet again, counts the ask and imports what was shared.
     func testImportAsksAgainAndImports_US72_AC14() async throws {
         memory.connected = true
         let health = FakeHealthStore()
@@ -256,7 +235,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(try rows(store).count, 1)
     }
 
-    /// Nothing for HealthKit to ask about: the tap still reads, without counting an ask.
     func testThePageReadsWhenNoRequestIsNeeded_US72_AC14() async throws {
         memory.connected = true
         let health = FakeHealthStore()
@@ -272,7 +250,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertNil(memory.labResultsAsked)
     }
 
-    /// A background wake (an observer delivery) imports, and never asks: no sheet can show.
+    // No sheet can show on a background wake.
     func testABackgroundDeliveryNeverAsks_US72_AC1() async throws {
         memory.connected = true
         let health = FakeHealthStore()
@@ -285,10 +263,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(try rows(store).count, 1, "it still imports")
     }
 
-    // MARK: The rules version
 
-    /// A build that reads results the last one refused reads every result again: the
-    /// stored rules version differs, so the lab results anchor is dropped once.
     func testANewRulesVersionReadsEveryResultAgain_US72() async throws {
         memory.connected = true
         memory.labResultsAnchor = Data("older build".utf8)
@@ -306,7 +281,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertNotNil(health.recordAnchors[1], "once: the next read starts from the anchor")
     }
 
-    /// A US lab's panel (a DiagnosticReport of contained results) lands each result as a row.
     func testAPanelOfContainedResultsLandsEachResult_US72() async throws {
         memory.connected = true
         let health = FakeHealthStore()
@@ -318,8 +292,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertNotNil(memory.labResultsAnchor)
     }
 
-    /// What HealthKit hands over for a US lab's panel (AC17): each result its own Observation,
-    /// its id `DiagnosticReport/<report>#<result>`. Each lands as a row.
     func testAResultTakenOutOfAPanelLands_US72_AC17() async throws {
         memory.connected = true
         let health = FakeHealthStore()
@@ -331,8 +303,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertNotNil(memory.labResultsAnchor)
     }
 
-    /// Rules version 4 (a result HealthKit took out of a panel now lands, AC17): a phone whose
-    /// anchor was kept under version 3, past every such result it refused, reads every result again.
     func testAnAnchorKeptUnderRulesVersion3IsReadAgain_US72() async throws {
         let answered = try await HealthEngine().labResultsRulesVersion()
         XCTAssertEqual(answered, 4, "the engine's version equals build 18's constant, so no phone reads its results again on release (M1)")
@@ -348,8 +318,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(memory.labResultsRules, 4)
     }
 
-    /// US-72 AC19 (lead M1): the version is the engine's. An engine without the `labResultsRulesJson` door,
-    /// which the app never runs, moves nothing: the anchor and the kept version stay.
     func testAnEngineWithoutTheRulesDoorKeepsTheAnchor_US72_AC19() async throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let strip = "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.labResultsRulesJson; return o; })(HealthEngine);"
@@ -369,9 +337,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(memory.labResultsRules, 3)
     }
 
-    // MARK: AC2, AC5: the edit sent
 
-    /// The engine's door (my-data.ts `healthRecords`): each result as it came, Swift parsing nothing.
     func testTheBatchGoesToTheEngineAsItCame_US72_AC2_AC5() throws {
         let record = HealthRecord(sourceId: "src|Clinic", resourceType: "Observation", fhirVersion: "1.0.2", json: #"{"id":"a"}"#)
         let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(RecordEdit.healthRecords([record]))) as? [String: Any])
@@ -380,11 +346,9 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(records, [["sourceId": "src|Clinic", "resourceType": "Observation", "fhirVersion": "1.0.2", "json": #"{"id":"a"}"#]])
     }
 
-    /// The engine's counts come back beside the record, and decode.
     func testTheEnginesCountsDecode_US72_AC13() throws {
         let json = #"{"ok":true,"record":"{}","healthRecords":{"added":1,"corrected":0,"withdrawn":2,"alreadyInRecord":3,"notRead":4}}"#
         let outcome = try JSONDecoder().decode(EditOutcome.self, from: Data(json.utf8))
-        // An engine before AC18 sends no `undated`: it still decodes.
         XCTAssertEqual(outcome.healthRecords, HealthRecordCounts(added: 1, corrected: 0, withdrawn: 2, alreadyInRecord: 3, notRead: 4, undated: nil, held: nil, lines: nil))
         XCTAssertTrue(outcome.healthRecords?.landed == true)
         XCTAssertFalse(HealthRecordCounts(added: 0, corrected: 0, withdrawn: 1, alreadyInRecord: 5, notRead: 2, undated: nil, held: nil, lines: nil).landed, "a withdrawal lands no row")
@@ -393,7 +357,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(EditOutcome.self, from: Data(#"{"ok":true,"record":"{}"}"#.utf8)).healthRecords)
     }
 
-    // MARK: Through the engine: rows, anchor, events
 
     func testAResultLandsAsAHealthRecordsRowAndSaysImported_US72_AC2_AC13() async throws {
         let health = FakeHealthStore()
@@ -409,12 +372,10 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual((landed.first?["recordedAt"] as? String)?.prefix(10), "2026-10-01", "the draw, not the download (AC3)")
         XCTAssertEqual(memory.labResultsAnchor, health.recordsAnchorData(), "the anchor moved once the record was saved")
         XCTAssertEqual(sdk.events, ["Health Records asked", "Health Records imported"])
-        // On disk, not only on screen.
         XCTAssertEqual(try String(contentsOf: RecordStore.file(in: folder), encoding: .utf8), store.recordJSON)
         guard case .upToDate = sync.status else { return XCTFail("status \(sync.status)") }
     }
 
-    /// AC5, AC13: the same version again lands nothing, and says nothing.
     func testTheSameResultAgainLandsNothingAndSendsNoEvent_US72_AC5_AC13() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -427,7 +388,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(sdk.events.filter { $0 == "Health Records imported" }.count, 1)
     }
 
-    /// AC6 through the app: an amended version replaces the row as a correction; the event says imported.
     func testAnAmendedResultCorrectsTheRow_US72_AC6() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -443,7 +403,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(sdk.events.filter { $0 == "Health Records imported" }.count, 2)
     }
 
-    // MARK: The anchor (D6's rules)
 
     /// iOS answers a refused read with nothing. Keeping that anchor would skip every result
     /// already in Health once the person allows lab results in Settings.
@@ -462,7 +421,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(try rows(store).count, 1)
     }
 
-    /// A record the app cannot read refuses the batch: the anchor stays, so it comes again.
     func testARefusedSaveKeepsTheAnchor_US72() async throws {
         try "not json".write(to: RecordStore.file(in: folder), atomically: true, encoding: .utf8)
         let health = FakeHealthStore()
@@ -492,8 +450,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertNotNil(memory.labResultsAnchor)
     }
 
-    /// The import waits its turn in the store's one line: a typed save asked for meanwhile
-    /// lands too, and neither overwrites the other.
     func testAnImportAndATypedSaveNeverOverlap_US72() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -508,10 +464,7 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(try rows(store, source: "manual").count, 1, "the typed weight")
     }
 
-    // MARK: AC18: a result skipped for a bad date, said until seen
 
-    /// A batch of only a bad-dated result changes nothing in the record, yet the engine's counts
-    /// still reach the sync (Codex R1: the unchanged path dropped them), so Settings says it.
     func testABatchOfOnlyABadDateChangesNothingYetIsSaid_US72_AC18() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -524,7 +477,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         guard case .upToDate = sync.status else { return XCTFail("status \(sync.status)") }
     }
 
-    /// A batch that lands one result and skips another sets it too.
     func testABatchThatChangesTheRecordAndSkipsOneIsSaid_US72_AC18() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -535,8 +487,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertTrue(sync.undatedFooter)
     }
 
-    /// Kept over a restart (a new sync over the same defaults) and over a clean pass, which cannot
-    /// bring the skipped result back; cleared once Settings showed it and the person left.
     func testTheNoticeSurvivesARestartAndACleanPassUntilSeen_US72_AC18() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -559,7 +509,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(AppleHealthSection.undated, "Some results could not be read.")
     }
 
-    /// An erase disconnects Apple Health and drops the notice with the lab results anchor (AC10).
     func testAnEraseClearsTheNotice_US72_AC18() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -621,7 +570,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         }
     }
 
-    /// A later withdrawal is that import's news: it lists nothing, and no import holds a row any more.
     func testALaterWithdrawalAddsNothing_US72_AC22() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -634,7 +582,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(second, .noneAdded)
     }
 
-    /// The list comes with the save's answer, so a failed redraw no longer hides it.
     func testSavedWithoutADrawingStillListsTheEnginesRows_US72_AC22() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
@@ -680,7 +627,6 @@ final class AppleHealthRecordsTests: XCTestCase {
         XCTAssertEqual(state.lines, Array(names.prefix(6)) + ["and 2 more"])
     }
 
-    /// Lab results alone count as access: the section never says Health isn't connected.
     func testResultsWithoutVitalsAreUpToDate_US72() async throws {
         let health = FakeHealthStore()
         health.supportsHealthRecords = true
