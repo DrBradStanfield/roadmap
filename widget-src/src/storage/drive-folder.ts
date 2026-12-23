@@ -30,9 +30,11 @@ export const liveFolderId = (s: DriveFolderHost): Promise<string> => inTurn(s, (
 async function checkedFolderId(s: DriveFolderHost): Promise<string> {
   const id = await s.ensureFolderId();
   if (await driveFileIsLive(await s.getToken(), id)) return id;
-  const { folderId: _gone, subfolders: _under, folderName: _named, ...rest } = s.stored ?? {};
-  s.stored = rest;
-  setSignIn(CONFIG_KEY, s.stored, s.gen);
+  if (s.stored) { // null after a disconnect, and writing it would mark Drive connected again
+    const { folderId: _gone, subfolders: _under, folderName: _named, ...rest } = s.stored;
+    s.stored = rest;
+    setSignIn(CONFIG_KEY, s.stored, s.gen);
+  }
   return s.ensureFolderId();
 }
 
@@ -77,8 +79,10 @@ export async function ensureFolderName(s: DriveFolderHost, folderId: string, kno
 export const liveSubfolderId = (s: DriveFolderHost, folderName: string): Promise<string> => inTurn(s, async () => {
   const cached = s.stored?.subfolders?.[folderName];
   if (cached && await driveFileIsLive(await s.getToken(), cached)) return cached;
-  const { [folderName]: _gone, ...subfolders } = s.stored?.subfolders ?? {};
-  s.stored = { ...(s.stored ?? {}), subfolders };
+  if (s.stored) {
+    const { [folderName]: _gone, ...subfolders } = s.stored.subfolders ?? {};
+    s.stored = { ...s.stored, subfolders };
+  }
   return ensureSubfolderId(s, folderName, () => checkedFolderId(s));
 });
 

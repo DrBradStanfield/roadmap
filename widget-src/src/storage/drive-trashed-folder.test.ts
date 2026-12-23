@@ -20,6 +20,8 @@ let calls: string[];
 /** Runs once, just before the next file upload lands. */
 let beforeUpload: (() => void) | null;
 let lookupStatus: number | null;
+/** Runs once, while a folder lookup is under way. */
+let duringLookup: (() => Promise<void>) | null;
 
 const item = (id: string) => items.find((i) => i.id === id);
 const inTrash = (i?: Item): boolean => !!i && (!!i.trashed || inTrash(item(i.parent ?? '')));
@@ -55,6 +57,7 @@ async function drive(input: string | URL, init: RequestInit = {}): Promise<Respo
     return Response.json({ id, version: String(++found!.version) });
   }
   if (found) {
+    if (found.folder) { const run = duringLookup; duringLookup = null; await run?.(); }
     if (found.folder && lookupStatus) return new Response('unavailable', { status: lookupStatus });
     if (url.searchParams.get('alt')) return new Response(found.content);
     return Response.json({ id, name: found.name, version: String(found.version), createdTime: NOW, trashed: inTrash(found) });
@@ -81,7 +84,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', drive);
   items = [];
   calls = [];
-  beforeUpload = lookupStatus = null;
+  beforeUpload = lookupStatus = duringLookup = null;
   add({ id: 'app', name: DRIVE_FOLDER_NAME, folder: true });
   add({ id: 'labs', name: 'Lab results', parent: 'app', folder: true });
   localStorage.setItem('health_roadmap_gdrive', JSON.stringify({ folderId: 'app', folderName: DRIVE_FOLDER_NAME, subfolders: { 'Lab results': 'labs' } }));
@@ -146,6 +149,21 @@ describe('US-10 AC4d: the record and originals are created in a live Drive folde
     lookupStatus = null;
     await upload('Lab results/a.pdf');
     expect(live('a.pdf')[0].parent).toBe('labs');
+  });
+
+  it.each([
+    ['two uploads queued', ['Lab results/a.pdf', 'Lab results/b.pdf'], false],
+    ['a subfolder lookup answers trashed', ['Lab results/a.pdf'], true],
+    ['an app folder lookup answers trashed', ['a.pdf'], true],
+  ])('a disconnect while %s leaves Drive disconnected and creates nothing', async (_when, refs, inLookup) => {
+    const { adapter, upload } = open();
+    if (inLookup) { trash('app'); duringLookup = () => adapter.disconnect(); }
+    const uploads = Promise.allSettled(refs.map(upload));
+    if (!inLookup) await adapter.disconnect();
+    expect((await uploads).map((u) => u.status)).toEqual(refs.map(() => 'rejected'));
+    expect(adapter.isConnected()).toBe(false);
+    expect([localStorage.getItem('health_roadmap_gdrive'), localStorage.getItem('health_roadmap_gdrive_tokens')]).toEqual([null, null]);
+    expect(items).toHaveLength(2);
   });
 
   it('with live folders: one folder lookup per upload and per record create, none on a later save', async () => {
