@@ -65,7 +65,7 @@ jobs:
           all=$(grep -H -o -E 'func test[A-Za-z0-9_]+\(' ios/HealthRoadmapUITests/*.swift |
             sed -E 's#^ios/HealthRoadmapUITests/([^/]+)\.swift:func (test[A-Za-z0-9_]+)\(#\1/\2#')
           for name in ${UI_TEST_SKIP}; do
-            printf '%s\n' "${all}" | grep -qxF "${name}" \
+            grep -qxF "${name}" <<< "${all}" \
               || { echo "::error::UI_TEST_SKIP names ${name}, which is no UI test now: update the list."; exit 1; }
           done
           run=$(printf '%s\n' "${all}" | grep -vxF -f <(printf '%s\n' ${UI_TEST_SKIP}))
