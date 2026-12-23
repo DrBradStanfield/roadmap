@@ -124,13 +124,20 @@ Lab upload is optional and asks your permission the first time. The app opens th
 your iPhone. It sends the text of each page, or a picture of a page that has no text, to our
 server, which passes it to Anthropic's API to read the test names, values, units and dates.
 The file's name is not sent. The values come back to your iPhone for you to check, and only
-the ones you confirm are saved in your record. Our server keeps none of it, and the app does
-not keep the report.
+the ones you confirm are saved in your record. Our server keeps none of it. If your
+record syncs with Dropbox or Google Drive, a report you pick from Files or your Inbox is also
+saved there when you save its results.
 
-If you turn on your Inbox, the app checks the Inbox folder in your Dropbox each time you open
-it. It reads each new file the same way as an upload, without asking again, even if the file
-belongs to someone else. The results wait on this iPhone until you review them. Turning Inbox
-off, disconnecting Dropbox or deleting all your data clears them from this iPhone.
+When Dropbox is connected, the app makes an Inbox folder in it and checks that folder each
+time you open the app. When it first finds a file, it asks before it reads anything. If you
+have already agreed to lab upload on this iPhone, it does not ask again. After that it reads
+each new file the same way as an upload, even if the file belongs to someone else. Your
+answer is saved in your record, so it holds on your other devices. The results wait on this
+iPhone until you review them. You can turn Inbox off at any time in Settings. Turning it off,
+disconnecting Dropbox or deleting all your data clears the waiting results from this iPhone.
+
+"Delete all my data" does not delete the report files in your Dropbox or Google Drive,
+including those in your Inbox folder. You can delete those there.
 
 ## What Anthropic keeps
 
