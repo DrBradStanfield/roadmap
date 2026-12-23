@@ -16,7 +16,7 @@ website's chat was corrected (it keeps replies too, on the blog bubble). Republi
 30 October 2026. Re-audited 2026-10-30 for US-15 AC44 (the website keeps a copy of health
 questions). Republished 31 October 2026, when the archive was switched on. On 2026-11-05 heart rate
 came out (US-73: the app no longer shows it, so it no longer reads or keeps it); republish
-once that build ships.
+once that build ships. On 2026-12-24 the Inbox paragraph was added under Lab upload (US-82, version 0.6.3).
 
 This policy covers the Health Roadmap iPhone app, made by DR BRAD, INC. It adds to our
 main [privacy policy](https://drstanfield.com/policies/privacy-policy). The website has its
@@ -126,6 +126,11 @@ server, which passes it to Anthropic's API to read the test names, values, units
 The file's name is not sent. The values come back to your iPhone for you to check, and only
 the ones you confirm are saved in your record. Our server keeps none of it, and the app does
 not keep the report.
+
+If you turn on your Inbox, the app checks the Inbox folder in your Dropbox each time you open
+it. It reads each new file the same way as an upload, without asking again, even if the file
+belongs to someone else. The results wait on this iPhone until you review them. Turning Inbox
+off, disconnecting Dropbox or deleting all your data clears them from this iPhone.
 
 ## What Anthropic keeps
 
