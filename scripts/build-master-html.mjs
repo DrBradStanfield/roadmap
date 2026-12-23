@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // No raw HTML from the .md may reach the page.
+// References are renumbered: an old
+// #ref-n bookmark can now point at a different source.
 import { existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { basename, dirname, resolve } from 'node:path';

@@ -33,7 +33,7 @@ extension HealthEngine {
     /// Keep the record with the higher stamp.
     func stamp() -> Int { natives.stamp() }
 
-    /// Stamp the answer as it resolves on the engine's queue, before Swift resumes.
+    /// The answer, stamped as it resolves on the engine's queue, before Swift resumes.
     /// News sent after it must be stamped later.
     var stamped: (JSValue) throws -> (String, Int) {
         { [natives] answer in (try HealthEngine.text(answer), natives.stamp()) }

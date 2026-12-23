@@ -22,7 +22,7 @@ extension HealthEngine {
         var epoch: Int?
     }
 
-    /// Stamp on the engine's queue as it answers to order cloud records against session updates.
+    /// Stamped on the engine's queue as it answers to order cloud records against session updates.
     /// Nil if the engine has no move-test door.
     func moveTest(_ request: MoveTestRequest) throws -> (answer: MoveTestAnswer, order: Int)? {
         let json = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
