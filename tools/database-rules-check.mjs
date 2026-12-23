@@ -44,6 +44,9 @@ export function twoSessionSteps(text) {
   if (sql) throw new Error(`unfinished statement: ${sql}`);
   const unused = Object.keys(EXPECTED).filter((note) => !steps.some((s) => s.note === note));
   if (unused.length) throw new Error(`the checks file no longer has: ${unused.join(' | ')}`);
+  // A waiting step's answer is compared at the COMMIT that releases it, so one must come before the next wait or the end.
+  const stuck = steps.filter((s) => s.sql === 'COMMIT;' || s.note?.startsWith('waits')).find((s, i, turns) => s.sql !== 'COMMIT;' && turns[i + 1]?.sql !== 'COMMIT;');
+  if (stuck) throw new Error(`a waiting step was never released: ${stuck.sql}`);
   return steps;
 }
 

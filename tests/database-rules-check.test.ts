@@ -1,6 +1,6 @@
 // US-32 AC72a: the database rules job. The SQL itself runs in that job (Docker); this holds its shape in place.
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
@@ -32,22 +32,24 @@ describe('database rules job (US-32 AC72a)', () => {
     ]);
     expect(text).not.toContain('${{');
   });
-  it('starts Postgres by digest with no network, passes no environment on, and removes it when a step fails', () => {
+  const runWith = (cases: string) => { // a docker that records its arguments and does what `cases` (shell) say
     const dir = mkdtempSync(join(tmpdir(), 'database-rules-'));
-    try {
-      // A docker that records its arguments and refuses the first psql.
-      writeFileSync(join(dir, 'docker'), `#!/bin/sh\necho "$*" >> "${dir}/log"\ncase "$*" in *psql*) exit 3;; esac\n`);
-      chmodSync(join(dir, 'docker'), 0o755);
-      const run = spawnSync(process.execPath, [join(ROOT, 'tools/database-rules-check.mjs')], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, encoding: 'utf8' });
-      expect(run.status).toBe(1);
-      const calls = readFileSync(join(dir, 'log'), 'utf8').trim().split('\n');
-      expect(calls).toHaveLength(4);
-      expect(calls[0]).toMatch(/^run -d --name (database-rules-check-\d+) --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres@sha256:[0-9a-f]{64} -c client_min_messages=warning$/);
-      const name = calls[0].split(' ')[3];
-      expect(calls[1]).toBe(`exec ${name} pg_isready -q -h 127.0.0.1`);
-      expect(calls[2]).toBe(`exec -i ${name} psql -XqAt -v ON_ERROR_STOP=1 -U postgres -f -`);
-      expect(calls[3]).toBe(`rm -f -v ${name}`);
-    } finally { rmSync(dir, { recursive: true, force: true }); }
+    writeFileSync(join(dir, 'docker'), `#!/bin/sh\ncd "${dir}"; echo "$*" >> log; touch sql\ncase "$*" in ${cases} esac\n`, { mode: 0o755 });
+    const run = spawnSync(process.execPath, [join(ROOT, 'tools/database-rules-check.mjs')], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, encoding: 'utf8' });
+    const [log, sql] = ['log', 'sql'].map((f) => readFileSync(join(dir, f), 'utf8'));
+    rmSync(dir, { recursive: true, force: true });
+    return { status: run.status, calls: log.trim().replaceAll(/database-rules-check-\d+/.exec(log)![0], 'NAME').split('\n'), sql };
+  };
+  const PSQL = 'exec -i NAME psql -XqAt -v ON_ERROR_STOP=1 -U postgres';
+  it('starts Postgres by digest with no network, passes no environment on, and removes it when a step fails', () => {
+    const { status, calls } = runWith('*psql*) exit 3;;');
+    expect([status, ...calls]).toEqual([1, expect.stringMatching(/^run -d --name NAME --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres@sha256:[0-9a-f]{64} -c client_min_messages=warning$/),
+      'exec NAME pg_isready -q -h 127.0.0.1', `${PSQL} -f -`, 'rm -f -v NAME']);
+  });
+  it('applies the rules file twice, runs the checks file, then opens the two sessions and their lock watcher', () => {
+    const { calls, sql } = runWith(`*psql*' -f -'*) cat >> sql;; *psql*) for i in $(seq 100); do [ $(grep -c 'postgres$' log) -lt 3 ] || exit 3; sleep 0.1; done;;`); // files pass; a session waits (10 s at most) for all three to open, then fails
+    expect(calls.slice(2)).toEqual([`${PSQL} -f -`, ...Array(2).fill(`${PSQL} -f - --single-transaction`), `${PSQL} -f -`, ...Array(3).fill(PSQL), 'rm -f -v NAME']);
+    expect(sql).toBe([FILES.standIn, FILES.rules, FILES.rules, FILES.checks].map((f) => readFileSync(join(ROOT, 'supabase', f), 'utf8')).join(''));
   });
   it('reads the two-session checks from the checks file and refuses one it does not know or cannot find', () => {
     const steps = twoSessionSteps(checks);
@@ -61,5 +63,7 @@ describe('database rules job (US-32 AC72a)', () => {
     }
     expect(() => twoSessionSteps(checks.split('-- Use two psql')[0])).toThrow('no two-session block');
     expect(() => twoSessionSteps(`${checks}-- SELECT 1\n`)).toThrow('unfinished statement');
+    const parts = checks.split('-- COMMIT;\n'); // without one of its three COMMITs, the wait before it is never released
+    for (const i of [1, 2, 3]) expect(() => twoSessionSteps([parts.slice(0, i), parts.slice(i)].map((p) => p.join('-- COMMIT;\n')).join(''))).toThrow('a waiting step was never released');
   });
 });
