@@ -5,6 +5,7 @@
  * reference no browser global and import nothing from `node:`. This walks the
  * import graph from each entry and checks the source, comments stripped.
  */
+import { stripComments } from '../../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -38,10 +39,6 @@ const FORBIDDEN: Array<[string, RegExp]> = [
 /** Globals a module feature-detects (`typeof x !== 'undefined'`), so it runs
  *  where they are missing. */
 const GUARDED: Record<string, string[]> = { 'units-locale.ts': ['navigator'] };
-
-function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
-}
 
 /** Code only: the text of string and template literals blanked (user-facing
  *  prose, model prompts), the code inside a template's `${...}` kept, so a

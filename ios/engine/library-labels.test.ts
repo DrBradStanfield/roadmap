@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { expect, it } from 'vitest';
 import { libraryLabels } from '../../packages/health-core/src/library/labels';
 
 it('keeps the Swift library controls in sync with health-core', () => {
-  const swift = readFileSync(new URL('../HealthRoadmap/Library/LibraryLabels.swift', import.meta.url), 'utf8');
+  const swift = readCode(new URL('../HealthRoadmap/Library/LibraryLabels.swift', import.meta.url));
   const { sources, unavailable } = libraryLabels;
   const declarations = swift.split('\n').map(line => line.trim()).filter(line => line.startsWith('static let '));
   const expected = Object.entries({ sources, unavailable }).map(([key, text]) =>

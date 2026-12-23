@@ -1,8 +1,8 @@
 // US-07 AC33: evidence.ts and card-wording.ts are split by card family. Two rules
 // hold the split: the general files load neither the medicine nor the flag code,
 // and every family map is joined into SUGGESTION_EVIDENCE once, with no key in two maps.
+import { readCode } from '../../../tests/source-code.mjs';
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { SUGGESTION_EVIDENCE } from './evidence';
 import * as general from './evidence-general';
 import * as flags from './evidence-flags';
@@ -14,7 +14,7 @@ const FORBIDDEN = ['evidence-flags.ts', 'evidence-medicines.ts', 'card-wording.t
 
 /** The local files a file loads at run time (type-only imports are erased), followed transitively. */
 function valueImports(file: string, seen = new Set<string>()): Set<string> {
-  const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+  const source = readCode(new URL(`./${file}`, import.meta.url));
   for (const [, kind, spec] of source.matchAll(/^(?:import|export)\s+(type\s+)?[^;]*?from\s+'(\.\/[\w.-]+)'/gm)) {
     const target = `${spec.slice(2)}.ts`;
     if (kind || seen.has(target)) continue;

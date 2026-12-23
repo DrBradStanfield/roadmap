@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TRANSFER_DEADLINE_MS } from '../../packages/health-core/src/transfer-deadline';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/Sync/OAuthClient.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/Sync/OAuthClient.swift'));
 
 const declaredSeconds = (source: string): string | undefined =>
   source.match(/static let refreshDeadline: TimeInterval = (\d+(?:\.\d+)?)[ \t]*$/m)?.[1];

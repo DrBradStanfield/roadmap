@@ -7,6 +7,7 @@
  * suite runs from the repo root). `fetch` is stubbed for the OAuth dance and
  * then cleared: a knowledge call that reached the network would show here.
  */
+import { readCode } from '../../tests/source-code.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -380,7 +381,7 @@ describe('US-41 AC9 — the user\'s AI pays: no network, no model, no record', (
   });
 
   it('imports no model client and no network module', () => {
-    const source = readFileSync(new URL('../lib/mcp-knowledge.server.ts', import.meta.url), 'utf8');
+    const source = readCode(new URL('../lib/mcp-knowledge.server.ts', import.meta.url));
     const specifiers = [...source.matchAll(/\bfrom\s+'([^']+)'/g)].map((m) => m[1]);
     expect(specifiers.sort()).toEqual([
       '../../packages/health-core/src/mcp-tool-definition', // type-only

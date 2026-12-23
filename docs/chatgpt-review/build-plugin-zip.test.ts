@@ -8,6 +8,7 @@
  * through its own validator, which checks each test case's tools against the
  * same list.
  */
+import { readCode } from '../../tests/source-code.mjs';
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -60,6 +61,6 @@ describe('docs/chatgpt-review/plugin — the package', () => {
 
   it('takes the logo from the app icon at build time, so no copy is committed (US-32 AC40)', () => {
     expect(existsSync(join(HERE, 'plugin/assets'))).toBe(false);
-    expect(read('build-plugin-zip.mjs')).toContain("'../../demo-video/public/app-icon.png'");
+    expect(readCode(join(HERE, 'build-plugin-zip.mjs'))).toContain("'../../demo-video/public/app-icon.png'");
   });
 });

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
@@ -85,7 +85,7 @@ describe('US-25 AC32: the phone schedules the engine\'s list, cut and timed by t
   });
 });
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/Reminders/ReminderScheduler.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/Reminders/ReminderScheduler.swift'));
 const cuts = (source: string): string[] => source.split('\n').filter((line) => /\.prefix\(|\.dropLast\(|\blet limit\b/.test(line));
 // Swift uses the fallback only when the engine sends no hour.
 const fallbackHour = (source: string): string | undefined => source.match(/^[ \t]*static let fallbackHour = (\d+)[ \t]*$/m)?.[1];

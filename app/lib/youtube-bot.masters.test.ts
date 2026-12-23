@@ -5,6 +5,7 @@
  * sit in their own labelled block and never in "Referenced Blog Articles", so
  * the reply-or-skip rule's input is unchanged.
  */
+import { readCode } from '../../tests/source-code.mjs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -517,7 +518,7 @@ describe('omega-3 in the assembled platform prompts (US-50 AC11, US-15 AC79)', (
 // US-50 AC6: the dry-run preview builds its context through the bot's function,
 // so it adds master views too. It is a paid script, so this checks its source.
 describe('youtube-comment-dryrun shares the context builder (US-50 AC6)', () => {
-  const src = fs.readFileSync('tools/youtube-comment-dryrun.ts', 'utf-8');
+  const src = readCode('tools/youtube-comment-dryrun.ts');
   it('imports buildYouTubePlatformContext from youtube-context and keeps no copy', () => {
     expect(src).toMatch(/import \{[^}]*\bbuildYouTubePlatformContext\b[^}]*\} from '\.\.\/app\/lib\/youtube-context'/);
     expect(src).not.toMatch(/function buildYouTubePlatformContext/);
@@ -531,7 +532,7 @@ describe('youtube-comment-dryrun shares the context builder (US-50 AC6)', () => 
 // US-50 AC3: the dry run routes through the production router view and index
 // block, so it hides exactly what production hides, and states the view's count.
 describe('youtube-comment-dryrun uses the router view (US-50 AC3)', () => {
-  const src = fs.readFileSync('tools/youtube-comment-dryrun.ts', 'utf-8');
+  const src = readCode('tools/youtube-comment-dryrun.ts');
   it('builds its allow-list, index block and entry count from routerView', () => {
     expect(src).toMatch(/import \{[^}]*\brouterView\b[^}]*\brouterIndexBlock\b[^}]*\} from '\.\.\/app\/lib\/router-view'/);
     expect(src).toContain('routerView(loadBlogIndex())');

@@ -1,3 +1,4 @@
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,6 +42,6 @@ it('US-56 AC6, AC9, AC14 and US-81 AC8 share the card cases', async () => {
 
 it('pins the cases replayed by AppleHealthDisplayTableTests', () => {
   const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/apple-health-display-cases.json'))).digest('hex');
-  const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/AppleHealthDisplayTableTests.swift'), 'utf8');
+  const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/AppleHealthDisplayTableTests.swift'));
   expect(swift).toContain(`static let tableSHA256 = "${hash}"`);
 });

@@ -3,8 +3,9 @@
  * shorten call on the same Haiku model, inside the same handling of the same comment. Only the classifier,
  * the database, the retry sleep and the network are stubbed; no call leaves the machine.
  */
+import { readCode } from '../../tests/source-code.mjs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
@@ -145,7 +146,7 @@ describe('US-27 AC8: the web chat never shortens', () => {
   it('only the YouTube pipeline imports the shorten step', () => {
     const dir = join(process.cwd(), 'app');
     const files = (readdirSync(dir, { recursive: true }) as string[]).filter(f => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
-    const importers = files.filter(f => /from '\.{1,2}\/(lib\/)?youtube-reply-shorten\.server'/.test(readFileSync(join(dir, f), 'utf-8')));
+    const importers = files.filter(f => /from '\.{1,2}\/(lib\/)?youtube-reply-shorten\.server'/.test(readCode(join(dir, f))));
     expect(importers).toEqual(['lib/youtube-bot-pipeline.server.ts']);
   });
 });

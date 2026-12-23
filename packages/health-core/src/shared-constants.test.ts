@@ -21,6 +21,7 @@
  * copies against the changed values; (3) set `tableSHA256` in SharedConstantsTableTests.swift
  * to `shasum -a 256` of the new table; (4) run that Swift test class.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -88,8 +89,8 @@ function generate() {
   };
 }
 
-const swiftTests = () => readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/SharedConstantsTableTests.swift'), 'utf8');
-const swiftSource = (file: string) => readFileSync(join(__dirname, '../../../ios/HealthRoadmap', file.includes('/') ? file : `MyData/${file}`), 'utf8');
+const swiftTests = () => readCode(join(__dirname, '../../../ios/HealthRoadmapTests/SharedConstantsTableTests.swift'));
+const swiftSource = (file: string) => readCode(join(__dirname, '../../../ios/HealthRoadmap', file.includes('/') ? file : `MyData/${file}`));
 
 describe('US-25 AC42: the iPhone\'s copied constants, generated from health-core', () => {
   it('equals the committed table', async () => {

@@ -2,6 +2,7 @@
 // contract (bridge-contract.json). The contract's hash is the bridge id a
 // downloaded engine must match, so drift here would let an engine reach an app
 // that cannot serve it. The Swift side: EngineBridgeContractTests.swift.
+import { readCode } from '../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,7 +33,7 @@ const arity = (name: string) => (optional.optionalDoors[name]?.args.length ?? co
 /** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
  *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = ['entry.ts', 'library.ts'].map((file) => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+  const source = ['entry.ts', 'library.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
   if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts or library.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
@@ -60,7 +61,7 @@ const untimed = (text: string) => JSON.stringify(JSON.parse(text, (key, value) =
 
 /** The member names of an exported interface, read from the source. */
 function members(file: string, name: string): string[] {
-  const source = readFileSync(join(__dirname, file), 'utf8');
+  const source = readCode(join(__dirname, file));
   const body = source.slice(source.indexOf(`export interface ${name} {`));
   const block = body.slice(0, body.indexOf('\n}\n'));
   return [...block.matchAll(/^ {2}(\w+)\(/gm)].map((m) => m[1]);
@@ -424,7 +425,7 @@ describe('bridge contract (US-25 AC18)', () => {
   });
 
   it('the events the engine sends are the contract events', () => {
-    const source = ['cloud.ts', 'cloud-adapters.ts'].map((file) => readFileSync(join(__dirname, file), 'utf8')).join('\n');
+    const source = ['cloud.ts', 'cloud-adapters.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
     const sent = new Set([...source.matchAll(/__native\.notify\('(\w+)'/g)].map((m) => m[1]));
     expect([...sent].sort()).toEqual([...contract.events].sort());
   });

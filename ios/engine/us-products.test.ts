@@ -1,3 +1,4 @@
+import { readCode } from '../../tests/source-code.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -114,7 +115,7 @@ describe('screenJson: the supplement list on the iPhone (US-80 AC2, AC12, AC14)'
 // The iPhone passes StoreKit's code as it is.
 describe('US-80 AC2: the Swift storefront code is health-core\'s', () => {
   it('AppStoreCountry.us reads as the US', () => {
-    const swift = readFileSync(join(__dirname, '../HealthRoadmap/App/AppStoreCountry.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../HealthRoadmap/App/AppStoreCountry.swift'));
     const us = /static let us = "([^"]*)"/.exec(swift)?.[1];
     expect(us).toBe('USA');
     expect(marketOf(us)).toBe('US');

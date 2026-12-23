@@ -1,3 +1,4 @@
+import { readCode } from '../tests/source-code.mjs';
 import { describe, it, expect, vi } from 'vitest';
 import fs, { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -166,13 +167,13 @@ describe('US-41 AC1 — a lexical ranker, no model', () => {
       '../app/lib/search-knowledge.ts': /^\.\/search-knowledge-abbreviations\.json$/,
     };
     for (const [file, pattern] of Object.entries(allowed)) {
-      const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), file), 'utf8');
+      const source = readCode(join(dirname(fileURLToPath(import.meta.url)), file));
       const specifiers = [...source.matchAll(/\bfrom\s+'([^']+)'/g)].map((m) => m[1]);
       expect(specifiers.length).toBeGreaterThan(0);
       for (const spec of specifiers) expect(spec).toMatch(pattern);
       expect(source).not.toMatch(/\b(fetch|XMLHttpRequest|WebSocket|anthropic)\b/i);
     }
-    const cli = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'search-knowledge.ts'), 'utf8');
+    const cli = readCode(join(dirname(fileURLToPath(import.meta.url)), 'search-knowledge.ts'));
     expect([...cli.matchAll(/^import\s+([^;]+?)\s+from\s+'node:fs'/gm)].map((m) => m[1].replace(/\s+/g, ' '))).toEqual(['{ existsSync, realpathSync }']);
   });
 });
@@ -204,7 +205,7 @@ describe('US-41 AC2 — the query is never persisted', () => {
 
   it('writes nothing in the source: no file write, no log call (the CLI and the core)', () => {
     for (const file of ['search-knowledge.ts', '../app/lib/search-knowledge.ts']) {
-      const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), file), 'utf8');
+      const source = readCode(join(dirname(fileURLToPath(import.meta.url)), file));
       expect(source).not.toMatch(/\b(writeFile|appendFile|createWriteStream|console\.(log|warn|error|info))\b/);
     }
   });

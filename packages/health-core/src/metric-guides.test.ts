@@ -1,6 +1,7 @@
 // US-58: the "about this measure" guides are display-only text bound by the
 // clinical files. AC1 (which guides), AC2 (no new citation, no new number), AC7 (the
 // Apple Health guides, Brad 2026-10-31: Apple cited only for device facts).
+import { readCode } from '../../../tests/source-code.mjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +11,7 @@ import { BLOOD_TEST_METRICS, VITAL_METRICS } from './mappings';
 import { ESCALATION_KEY_OF, MEDICATION_KEYS } from './upsert-schemas';
 
 const ROOT = join(__dirname, '../../..');
-const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+const read = (path: string) => path.endsWith('.ts') ? readCode(join(ROOT, path)) : readFileSync(join(ROOT, path), 'utf8');
 const FILES = {
   algorithm: read('health_roadmap_algorithm.md'),
   evidence: ['', '-general', '-flags', '-medicines', '-screening'].map((f) => read(`packages/health-core/src/evidence${f}.ts`)).join(''),

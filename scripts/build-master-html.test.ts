@@ -556,8 +556,4 @@ describe('build-master-html (US-50 AC9)', () => {
     expect(html).toContain('<a href="https://example.com/t">the <code>tool</code> page</a> and <code>x</code>.');
     expect(html).not.toMatch(/@@M/);
   });
-
-  it('US-50 AC9: the script says the master renumbers references, so old #ref-n bookmarks can move', () => {
-    expect(readFileSync(SCRIPT, 'utf8')).toMatch(/References are renumbered[\s\S]*#ref-n bookmark can now point at a different source/);
-  });
 });

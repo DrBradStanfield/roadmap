@@ -9,6 +9,7 @@
  * After a change: (1) regenerate with `npx vitest run <this file> -u`; (2) set `tableSHA256` in
  * DocumentKeyTableTests.swift to `shasum -a 256` of the new table; (3) run that Swift test class.
  */
+import { readCode } from '../../../tests/source-code.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,7 +43,7 @@ describe('US-35 AC6: the document key cases', () => {
 
   it('matches the hash the Swift test was checked against', () => {
     const hash = createHash('sha256').update(readFileSync(join(__dirname, '__fixtures__/document-key-cases.json'))).digest('hex');
-    const swift = readFileSync(join(__dirname, '../../../ios/HealthRoadmapTests/DocumentKeyTableTests.swift'), 'utf8');
+    const swift = readCode(join(__dirname, '../../../ios/HealthRoadmapTests/DocumentKeyTableTests.swift'));
     expect(/static let tableSHA256 = "([0-9a-f]{64})"/.exec(swift)?.[1], 'the table changed: check the Swift test, then update tableSHA256').toBe(hash);
   });
 

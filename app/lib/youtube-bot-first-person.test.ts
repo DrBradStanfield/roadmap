@@ -4,6 +4,7 @@
  * the drink. No AI disclosure. The web chat (both stores) and Discord keep their voice and link rules.
  * runPipeline is real; the classifier, router and answer call are stubbed, and the post's fetch is faked.
  */
+import { readCode } from '../../tests/source-code.mjs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'fs';
 
@@ -33,7 +34,7 @@ const youtube = readFileSync('app/lib/chat-youtube-prompt.md', 'utf-8');
 const system = readFileSync('app/lib/chat-system-prompt.md', 'utf-8');
 const doctor = readFileSync('app/lib/chat-posture-doctor.md', 'utf-8');
 const brand = readFileSync('app/lib/chat-posture-brand.md', 'utf-8');
-const discordSrc = readFileSync('app/lib/platform-chat.server.ts', 'utf-8');
+const discordSrc = readCode('app/lib/platform-chat.server.ts');
 
 const thread = { topLevelCommentId: 'c1', videoId: 'vid1', authorDisplayName: 'V', authorChannelId: null, text: 'What is in the Potassium Fiber drink?', publishedAt: '2026-11-27T00:00:00Z' };
 const entry = { title: 'A video', handle: 'a-video', url: 'u', tags: [], publishedAt: '2025-03-12T00:00:00Z' };

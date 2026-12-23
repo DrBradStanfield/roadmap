@@ -5,6 +5,7 @@
  * skipped job is not a red one; a shard count that disagrees with the matrix
  * silently drops or repeats test files.
  */
+import { readCode } from './source-code.mjs';
 import { describe, it, expect } from 'vitest';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -78,7 +79,7 @@ describe('ci.yml jobs (US-64 AC12)', () => {
     expect(tz('schedule', '0 12 * * *')).toEqual(['UTC', 'America/Los_Angeles', 'Pacific/Auckland']);
     expect((ciYaml.on.schedule as { cron: string }[]).map((s) => s.cron)).toEqual(['0 3 * * *', '0 12 * * *']);
     expect(unit).toMatch(/TZ: \$\{\{ matrix\.tz \}\}/);
-    const config = readFileSync(join(ROOT, 'vitest.config.ts'), 'utf8');
+    const config = readCode(join(ROOT, 'vitest.config.ts'));
     expect(config).toMatch(/setupFiles: \['\.\/tests\/setup-locale\.ts'\]/);
     expect(navigator.language).toBe('en-GB');
   });
@@ -98,7 +99,7 @@ describe('ci.yml jobs (US-64 AC12)', () => {
       expect(zones, `${event_name} ${schedule ?? ''}`).toContain('UTC');
     }
     // The test reads exactly that value, so an unset variable (a local run) still runs the build.
-    const bundles = readFileSync(join(ROOT, 'widget-src/us-products-bundles.test.ts'), 'utf8');
+    const bundles = readCode(join(ROOT, 'widget-src/us-products-bundles.test.ts'));
     expect(bundles).toContain("it.skipIf(process.env.ZONE_FREE_TESTS === 'skip')('the Pages build carries none of them");
   });
 
@@ -279,7 +280,7 @@ describe('ci-shuffle.yml: the nightly shuffled run (TA-X03)', () => {
     expect(wf.permissions).toEqual({ contents: 'read' });
     expect(wf.jobs.shuffled['timeout-minutes']).toBeGreaterThan(0);
     // merge-gated's stop-the-line check reads ci.yml runs only, so this file's red run cannot stop the line.
-    const gate = readFileSync(join(ROOT, 'tools/merge-gated.sh'), 'utf8');
+    const gate = readCode(join(ROOT, 'tools/merge-gated.sh'));
     expect(gate).toContain('gh run list --workflow ci.yml --branch main');
     expect(gate).not.toContain('ci-shuffle');
   });

@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FAILURE_KINDS } from './cloud-words';
 import { CLOUD_REASON } from './contract';
 
-const swift = readFileSync(join(__dirname, '../HealthRoadmap/Sync/SyncProblem.swift'), 'utf8');
+const swift = readCode(join(__dirname, '../HealthRoadmap/Sync/SyncProblem.swift'));
 
 // 'busy' means the cloud connection kept changing during open.
 const APP_ONLY = ['busy'];

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readCode } from '../../tests/source-code.mjs';
 import { REPLY_NOT_SAVED } from '../../packages/health-core/src/chat-turn';
 import { describe, expect, it } from 'vitest';
 import {
@@ -52,8 +52,8 @@ describe('US-52 AC5: the chat context', () => {
 
 describe('US-52 AC6: chat history through ChatSession', () => {
   it('US-15 AC84, AC89: the phone uses the web history lines', () => {
-    const swift = (file: string) => readFileSync(new URL(`../HealthRoadmap/Chat/${file}.swift`, import.meta.url), 'utf8');
-    const web = readFileSync(new URL('../../widget-src/src/components/ChatThreadList.tsx', import.meta.url), 'utf8');
+    const swift = (file: string) => readCode(new URL(`../HealthRoadmap/Chat/${file}.swift`, import.meta.url));
+    const web = readCode(new URL('../../widget-src/src/components/ChatThreadList.tsx', import.meta.url));
     const words = web.match(/HISTORY_UNAVAILABLE = '([^']+)'/)?.[1];
     expect(words).toBeTruthy();
     expect(swift('ChatHistoryStore')).toContain(JSON.stringify(words));
