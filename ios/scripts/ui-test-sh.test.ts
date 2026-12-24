@@ -103,4 +103,58 @@ describe('US-71 AC15 ui-test.sh', () => {
     expect(r.status).toBe(1);
     expect(r.out).toContain('FAILED: AlphaUITests.testOne');
   });
+
+  it.each([
+    ['the assertions it stopped at', 'noise\\nOne.swift:9: error: -[One testOne] : the sheet never appeared\\n** TEST EXECUTE FAILED **', ['    One.swift:9: error: -[One testOne] : the sheet never appeared']],
+    ['its last lines when none is named', 'The runner lost the device\\n** TEST EXECUTE FAILED **', ['    The runner lost the device', '    ** TEST EXECUTE FAILED **']],
+  ])('a failed test says why: %s', (_, output, why) => {
+    writeFileSync(join(dir, 'bin', 'xcodebuild'), `#!/bin/sh\ncase "$*" in *-only-testing:*) printf '${output}\\n'; exit 65;; esac\n`, { mode: 0o755 });
+    const r = run('testOne', 'testTwo');
+    expect(r.status).toBe(1);
+    expect(r.out.trimEnd().split('\n')).toEqual(['FAILED: AlphaUITests.testOne', ...why, 'FAILED: AlphaUITests.testTwo', ...why]);
+  });
+
+  const NO_PID = "One.swift:9: error: -[HealthRoadmapUITests.AlphaUITests testOne] : Application 'com.drstanfield.healthroadmap' does not have a process ID";
+  const ASSERTION = 'One.swift:12: error: -[HealthRoadmapUITests.AlphaUITests testOne] : XCTAssertTrue failed - the row';
+  // Prints attempts[n] on the nth test run; the last one repeats.
+  function attempts(...outputs: string[]) {
+    outputs.forEach((o, i) => writeFileSync(join(dir, `attempt-${i + 1}`), `${o}\n`));
+    writeFileSync(join(dir, 'bin', 'xcodebuild'), `#!/bin/sh
+case "$*" in *-only-testing:*) ;; *) exit 0;; esac
+echo test >> "$FAKE_LOG"
+n=$(grep -c '^test$' "$FAKE_LOG")
+[ "$n" -le ${outputs.length} ] || n=${outputs.length}
+cat "${dir}/attempt-$n"
+`, { mode: 0o755 });
+    const r = run('testOne');
+    return { ...r, lines: r.out.trimEnd().split('\n'), steps: r.steps.slice(2) };
+  }
+  const RETRIED = 'retrying once, the app had no process ID at launch: AlphaUITests.testOne';
+
+  it('a launch with no process ID runs once more, on a fresh install, and says so', () => {
+    const r = attempts(`${NO_PID}\n** TEST EXECUTE FAILED **`, '** TEST EXECUTE SUCCEEDED **');
+    expect(r.status).toBe(0);
+    expect(r.steps).toEqual(['uninstall', 'test', 'uninstall', 'test']);
+    expect(r.lines).toEqual([RETRIED, 'passed: AlphaUITests.testOne', 'All UI tests passed.']);
+  });
+
+  it('a second launch with no process ID fails the run', () => {
+    const r = attempts(`${NO_PID}\n** TEST EXECUTE FAILED **`);
+    expect(r.status).toBe(1);
+    expect(r.steps).toEqual(['uninstall', 'test', 'uninstall', 'test']);
+    expect(r.lines).toEqual([RETRIED, 'FAILED: AlphaUITests.testOne', `    ${NO_PID}`]);
+  });
+
+  it.each([
+    ['an assertion', ASSERTION],
+    ['an assertion beside the launch error', `${NO_PID}\n${ASSERTION}`],
+    ['an assertion that quotes the launch error', `${ASSERTION}: Application 'com.drstanfield.healthroadmap' does not have a process ID`],
+    ["another app's launch error", NO_PID.replace('com.drstanfield.healthroadmap', 'com.apple.Preferences')],
+    ['no named error', 'The runner lost the device'],
+  ])('%s is never run again', (_, output) => {
+    const r = attempts(`${output}\n** TEST EXECUTE FAILED **`, '** TEST EXECUTE SUCCEEDED **');
+    expect(r.status).toBe(1);
+    expect(r.steps).toEqual(['uninstall', 'test']);
+    expect(r.out).not.toContain('retrying');
+  });
 });

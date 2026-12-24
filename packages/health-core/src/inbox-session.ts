@@ -1,4 +1,4 @@
-import { consentMatches, ledger, transition, waiting, type Action, type Consent, type InboxState, type Live, type Original, type Originals } from './cloud-inbox';
+import { consentMatches, ledger, transition, waiting, type Action, type Consent, type InboxState, type Live, type Original, type Originals, type Stored } from './cloud-inbox';
 import { documentKey } from './document-rows';
 import { eraseIdentityOf } from './erase-identity';
 import { inboxReview } from './inbox-review';
@@ -7,7 +7,6 @@ import type { LabAnswer } from './upload-answer';
 import { fileVerdict, type UploadPlatform } from './upload-rules';
 import { UPLOAD_EXTRACTION } from './upload-schema';
 
-type Book = Extract<InboxState, { book: unknown }>['book'];
 type File = Extract<InboxState, { phase: 'checking' }>['file'];
 type Read = (LabAnswer & { pages?: { count: number; truncated: boolean } })
   | { failure: 'timeout' | 'dropped' | 'unreachable' | 'offline' | 'daily_limit' | 'unreadable' };
@@ -17,25 +16,27 @@ export interface InboxPorts {
   platform: UploadPlatform;
   changed?(): void;
   usage?(name: 'inbox_enabled' | 'inbox_saved' | 'inbox_read', metadata?: { count: number }): void;
-  create?(account: string): Promise<void>;
+  write(value: boolean, erase: string): boolean;
+  agreed(): boolean;
+  create(account: string): Promise<void>;
   live(): Live | null;
   now(): string;
-  list(account: string, cursor?: string): Promise<{ files: File[]; cursor?: string }>;
+  list(account: string, cursor?: string): Promise<{ files: File[]; cursor?: string; missing?: true }>;
   download(account: string, id: string, rev?: string): Promise<Original | 'missing' | 'uploading' | 'failed-download' | 'offline'>;
   hash(bytes: Uint8Array): Promise<string>;
   // Enforce timeoutMs. A background interruption is dropped, never timeout.
-  read(account: string, file: File, original: Original, options: { inbox: true; timeoutMs: number; current: () => boolean }): Promise<Read>;
+  read(account: string, file: File, original: Original, options: { inbox: true; timeoutMs: number; current: () => boolean; permitted: () => Promise<boolean> }): Promise<Read>;
   // Return false immediately when another check holds the device lock.
   exclusive(work: () => Promise<void>): Promise<boolean>;
   openReview(event: ReturnType<typeof inboxReview>, originals: Originals): boolean;
   discardReview(): void;
   load(): Promise<unknown>;
   revision(): string; // Fresh across sessions, including after clear.
-  store(book: Book, previousRevision: string | null): Promise<boolean>;
+  store(book: Stored, previousRevision: string | null): Promise<boolean>;
   clear(consent: Consent | null): Promise<void>; // null deletes whatever is stored, even a damaged list.
 }
 
-type Command = 'enable' | 'open' | 'press' | 'show' | 'closed' | 'declined' | 'acknowledge' | Extract<Action, { type: 'saved' }>;
+type Command = 'enable' | 'open' | 'switch' | 'show' | 'closed' | 'declined' | 'acknowledge' | Extract<Action, { type: 'saved' }>;
 
 export class InboxSession {
   private state: InboxState = { phase: 'loading' };
@@ -43,14 +44,29 @@ export class InboxSession {
   private writing?: Promise<boolean>;
   constructor(private readonly io: InboxPorts) {}
 
-  async end(type: 'off' | 'logout' | 'erase' = 'off') {
+  async end(type: 'off' | 'logout' | 'erase' = 'erase') {
     const s = this.state;
-    if (s.phase === 'stopped' && type !== 'logout') return;
-    const pin = type === 'logout' ? null : 'book' in s ? s.book : 'account' in s ? s : s.phase === 'clearFailed' ? s.consent : null;
+    const live = this.io.live();
+    const pin = type === 'logout' ? null : 'book' in s ? s.book : 'account' in s ? s : s.phase === 'clearFailed' ? s.consent :
+      live && { account: live.account, erase: eraseIdentityOf(live.record) };
     this.state = transition(s, { type });
     if (s.phase === 'reviewing') this.io.discardReview();
+    if (type === 'off' && !live) this.state = { phase: 'storageError' };
+    else if (type === 'off' && pin && live && consentMatches(pin, live)) this.write(false, pin);
     if (this.writing) await this.writing.catch(() => {});
-    await this.clear(pin && { account: pin.account, erase: pin.erase });
+    if (pin || type === 'logout' || s.phase === 'clearFailed') await this.clear(pin);
+  }
+
+  private write(value: boolean, { account, erase }: Consent) {
+    try {
+      if (this.io.write(value, erase) && this.io.live()?.record.profile.inbox === value) {
+        if (value) this.io.usage?.('inbox_enabled');
+        else this.state = { phase: 'off', account, erase };
+        return true;
+      }
+    } catch { /* Show the storage error below. */ }
+    this.state = { phase: 'storageError', account, erase };
+    return false;
   }
 
   private async clear(consent: Consent | null) {
@@ -59,11 +75,17 @@ export class InboxSession {
   }
 
   get snapshot(): InboxState {
-    const live = this.io.live();
-    if (!live && this.state.phase === 'off') return { phase: 'loading' };
-    if ('book' in this.state || this.state.phase === 'storageError') {
-      if (!live) return { phase: 'loading' };
-      if (!consentMatches('book' in this.state ? this.state.book : this.state, live)) void this.end();
+    const s = this.state, live = this.io.live();
+    if (!('book' in s || 'account' in s)) return s;
+    if (!live) return { phase: 'loading' };
+    const pin = 'book' in s ? s.book : s, value = live.record.profile.inbox ?? undefined;
+    if (!consentMatches(pin, live)) void this.end();
+    else if ('book' in s && value !== true) {
+      void this.end();
+      this.state = { phase: value === false ? 'off' : 'quiet', account: pin.account, erase: pin.erase };
+    } else if (s.phase === 'asking' || s.phase === 'off' || s.phase === 'quiet' || s.phase === 'looking') {
+      const expected = s.phase === 'off' || s.phase === 'asking' && s.manual ? false : undefined;
+      if (value !== expected) this.state = { phase: value === false ? 'off' : 'loading', account: pin.account, erase: pin.erase };
     }
     return this.state;
   }
@@ -78,13 +100,11 @@ export class InboxSession {
     let stored;
     try { stored = await this.io.load(); }
     catch { if (this.state === from) this.state = { phase: 'loadFailed' }; return; }
-    if (this.state !== from) return;
     const current = this.io.live();
-    if (!current) return;
-    if (current.account !== account || eraseIdentityOf(current.record) !== erase) return this.end();
+    if (!current || this.snapshot !== from) return;
     if ('book' in prior && stored == null) { this.state = { phase: 'stopped' }; return; }
     const book = ledger.safeParse(stored).data;
-    if (!('book' in prior) && stored != null && !(book && consentMatches(book, current))) {
+    if (stored != null && (current.record.profile.inbox !== true || !book || !consentMatches(book, current))) {
       if (!await this.clear(null) || this.state !== from) return;
       stored = null;
     }
@@ -93,34 +113,28 @@ export class InboxSession {
 
   private async step(action: Action) {
     let from = this.snapshot;
-    if (action.type === 'press' && from.phase === 'idle')
-      action.hashes = new Set(from.book.entries.filter(e => e.status === 'backlog').map(e => e.file.contentHash));
     try {
       for (let i = 0; i < 4; i++) {
         if (i || action.type === 'downloaded' || action.type === 'prepared') {
-          const fresh = ledger.safeParse(await this.io.load()).data;
-          if (!this.current()) return;
-          if (!fresh || !consentMatches(fresh, this.io.live()!)) {
-            this.state = { phase: 'stopped' };
-            return;
-          }
-          if (!('book' in from) || fresh.kind !== from.book.kind) {
-            from = this.state = { phase: 'loading' };
+          const fresh = await this.fresh();
+          if (!fresh) return;
+          if (action.type === 'restore') {
             action = { type: 'restore', stored: fresh };
-          } else from = this.state = { ...from, book: fresh } as InboxState;
+            this.state = from;
+          } else if ('book' in from) from = this.state = { ...from, book: fresh };
+          else return;
         }
         const live = this.io.live();
         if (!live || from !== this.state) return;
         const next = this.state = transition(from, { ...action, from, ...live, day: localDay(this.io.now()) });
         if (!('book' in next)) return;
-        const prior = 'book' in from ? from.book : action.type === 'restore' ? action.stored as Book : null;
-        if (prior === next.book || (action.type === 'restore' && (prior?.kind !== 'listed' ||
-          next.book.kind !== 'listed' || next.book.entries.every((e, j) => e.status === prior.entries[j].status)))) return;
+        const prior = 'book' in from ? from.book : action.type === 'restore' ? action.stored as Stored : null;
+        if (prior === next.book || (action.type === 'restore' && prior &&
+          next.book.entries.every((e, j) => e.status === prior.entries[j].status))) return;
         const book = { ...next.book, revision: this.io.revision() };
         this.state = { ...next, book } as InboxState;
         this.writing = Promise.resolve().then(() => this.io.store(book, prior?.revision ?? null));
         if (await this.writing) {
-          if (action.type === 'enable') this.io.usage?.('inbox_enabled');
           if (action.type === 'results') this.io.usage?.('inbox_read', { count: 1 });
           if (action.type === 'saved') this.io.usage?.('inbox_saved', { count: action.outcome.values + action.outcome.documents });
           return;
@@ -138,16 +152,23 @@ export class InboxSession {
     const task = (this.pending ?? Promise.resolve()).then(async () => {
       const s = this.snapshot;
       if (command === 'open' && s.phase === 'clearFailed') return this.end();
-      if ((command === 'open' && ['loading', 'loadFailed', 'off', 'paused', 'idle', 'waiting'].includes(s.phase))
+      if ((command === 'open' && ['loading', 'loadFailed', 'off', 'quiet', 'idle', 'waiting'].includes(s.phase))
         || (command === 'show' && s.phase === 'waiting')) await this.load();
+      const loaded = this.snapshot;
+      const adopt = command === 'open' && loaded.phase === 'quiet' || command === 'switch' && loaded.phase === 'off';
+      if (command === 'enable' && (loaded.phase === 'asking' || loaded.phase === 'quiet') ||
+        adopt && loaded.erase === '[0,null]' && this.io.agreed()) {
+        if (!this.write(true, loaded)) return;
+        this.state = { phase: 'loading' };
+        await this.load();
+        command = 'open';
+      } else if (command === 'enable') return;
       await this.step(typeof command === 'string' ? { type: command } : command);
       const next = this.snapshot;
       if (next.phase === 'preparing') { this.io.changed?.(); await this.prepare(next); }
-      if (next.phase === 'initial' || next.phase === 'listing' || next.phase === 'checking') {
-        if (!await this.io.exclusive(() => this.check())) {
-          if (next.phase === 'checking') await this.load();
-          else await this.step({ type: 'failed' });
-        }
+      if ((next.phase === 'looking' || next.phase === 'listing' || next.phase === 'checking') && !await this.io.exclusive(() => this.check())) {
+        if (next.phase === 'checking') await this.load();
+        else await this.step({ type: 'failed' });
       }
       const review = this.snapshot;
       if (review.phase === 'reviewing' && s.phase !== 'reviewing' && !this.io.openReview(inboxReview(review), review.originals))
@@ -164,18 +185,20 @@ export class InboxSession {
   }
 
   private async check() {
-    while (this.current()) {
+    for (;;) {
       this.io.changed?.();
-      const s = this.state;
+      const s = this.snapshot;
       if (s.phase === 'checking') await this.send(s.book.account, s.file);
-      else if (s.phase === 'initial' || s.phase === 'listing') {
-        if (s.phase === 'initial' && !s.cursor && this.io.create) {
-          try { await this.io.create(s.book.account); } catch { return this.step({ type: 'failed' }); }
-          if (!this.current()) return;
-        }
-        const page = await this.io.list(s.book.account, s.cursor).catch(() => null);
+      else if (s.phase === 'looking' || s.phase === 'listing') {
+        const account = 'book' in s ? s.book.account : s.account;
+        const page = await this.io.list(account, s.cursor).catch(() => null);
+        if (this.snapshot !== s) return;
         if (!page) return this.step({ type: 'failed' });
-        await this.step({ type: 'page', files: page.files, more: !!page.cursor, cursor: page.cursor });
+        if (page.missing) {
+          try { await this.io.create(account); } catch { return this.step({ type: 'failed' }); }
+        }
+        const files = s.phase === 'looking' ? page.files.filter(f => this.keep(f)) : page.files;
+        await this.step({ type: 'page', files, more: !!page.cursor, cursor: page.cursor });
       } else return;
     }
   }
@@ -190,7 +213,7 @@ export class InboxSession {
     } catch { return 'failed-download' as const; }
   }
 
-  private async prepare({ book }: { book: Extract<Book, { kind: 'listed' }> }) {
+  private async prepare({ book }: { book: Stored }) {
     const originals: Originals = {}, changed: string[] = [];
     for (const { file, sha256 } of waiting(book)) {
       const got = await this.download(book.account, file.id);
@@ -204,8 +227,20 @@ export class InboxSession {
     await this.step({ type: 'prepared', originals, changed });
   }
 
+  private keep(file: File) {
+    return fileVerdict({ name: file.name, bytes: file.size, platform: this.io.platform }) === 'keep';
+  }
+
+  private async fresh() {
+    const fresh = ledger.safeParse(await this.io.load()).data;
+    if (!this.current()) return;
+    if (fresh && consentMatches(fresh, this.io.live()!)) return fresh;
+    this.state = { phase: 'stopped' };
+    return undefined;
+  }
+
   private async send(account: string, file: File) {
-    if (fileVerdict({ name: file.name, bytes: file.size, platform: this.io.platform }) !== 'keep')
+    if (!this.keep(file))
       return this.step({ type: 'unreadable' });
     const got = await this.download(account, file.id, file.rev);
     if (!this.current()) return;
@@ -215,7 +250,10 @@ export class InboxSession {
     if (this.snapshot.phase !== 'sending') return;
     let answer: Read;
     this.io.changed?.();
-    try { answer = await this.io.read(account, file, original, { inbox: true, current: this.current, timeoutMs: READ_TIMEOUT_MS }); }
+    try {
+      if (!await this.fresh()) return;
+      answer = await this.io.read(account, file, original, { inbox: true, current: this.current, permitted: async () => !!await this.fresh(), timeoutMs: READ_TIMEOUT_MS });
+    }
     catch { return this.step({ type: 'refused' }); }
     if (!this.current()) return;
     if ('failure' in answer) {

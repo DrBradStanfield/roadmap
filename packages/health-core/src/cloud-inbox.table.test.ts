@@ -4,10 +4,10 @@ import { now, record, live, type Phase, type Kind, off, result, actions, step, b
 
 describe('US-82 AC1 to AC8', () => {
   const moves: Record<Phase, Partial<Record<Kind, Phase>>> = {
-    off: { enable: 'initial' }, loading: { restore: 'idle' }, loadFailed: {}, clearFailed: {}, paused: { open: 'initial' },
-    initial: { page: 'idle', failed: 'paused' },
-    idle: { open: 'listing', press: 'checking' },
-    listing: { page: 'idle', failed: 'idle' },
+    off: { switch: 'asking' }, loading: { restore: 'idle' }, loadFailed: {}, clearFailed: {}, quiet: { open: 'looking' },
+    asking: {}, looking: { page: 'asking', failed: 'quiet' },
+    idle: { open: 'listing' },
+    listing: { page: 'checking', failed: 'idle' },
     checking: { refused: 'idle', downloaded: 'sending', uploading: 'idle', failed: 'idle', unreadable: 'notice' },
     sending: { refused: 'idle', results: 'waiting', failed: 'idle', unreadable: 'notice' },
     notice: { acknowledge: 'idle' },
@@ -32,7 +32,7 @@ describe('US-82 AC1 to AC8', () => {
 });
 
 it('US-82 AC1 checks live consent at every step and discards all work', () => {
-  expect(step(off, 'enable', { ...live, account: '' })).toEqual(stopped);
+  expect(step(off, 'switch', { ...live, account: '' })).toEqual(stopped);
   for (const current of [
     { ...live, account: 'two' },
     ...[{ eraseEpoch: 1 }, { erasedAt: now }].map(meta => ({
@@ -53,7 +53,7 @@ it('US-82 AC1 checks live consent at every step and discards all work', () => {
   }
 });
 
-it.each(['open', 'press', 'show'] as const)('US-82 AC6 holds %s through the local limit day', type => {
+it.each(['open', 'show'] as const)('US-82 AC6 holds %s through the local limit day', type => {
   const day = '2026-12-23';
   const end = transition(sending, { ...live, from: sending, type: 'refused', limitedDay: day });
   expect(book(end)).toEqual({ ...book(checking), limitedDay: day });
@@ -61,5 +61,5 @@ it.each(['open', 'press', 'show'] as const)('US-82 AC6 holds %s through the loca
     : restore({ ...book(idle), limitedDay: day });
   expect(transition(from, { ...live, from, type, day }).phase).toBe(type === 'show' ? 'preparing' : 'idle');
   expect(transition(from, { ...live, from, type, day: '2026-12-24' }).phase)
-    .toBe(type === 'show' ? 'preparing' : type === 'press' ? 'checking' : 'listing');
+    .toBe(type === 'show' ? 'preparing' : 'listing');
 });

@@ -15,7 +15,7 @@ import { Inbox } from '../components/Inbox';
 import { UploadModal } from '../components/UploadModal';
 import { bootSignIn, resetSignIn, signInEnded } from './sign-in-state';
 import { logOffId } from '../lib/storage';
-import { database, reads } from './__fixtures__/inbox-database';
+import { database } from './__fixtures__/inbox-database';
 import { beginRoadmapLogOff, webRecordHost } from './web-record-host';
 import { DropboxAdapter } from './dropbox';
 import { trackProductEvent } from '../lib/server-api';
@@ -58,25 +58,27 @@ const requests = vi.fn(async (url: string, init: RequestInit) => {
 });
 beforeEach(() => {
   vi.clearAllMocks();
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   count = 0; localStorage.setItem('health_roadmap_backend','dropbox');
   vi.stubGlobal('indexedDB', database());
   vi.stubGlobal('fetch', requests);
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 });
 afterEach(() => { cleanup(); resetSignIn(); vi.unstubAllGlobals(); });
-const source = () => ({
-  account: () => 'one' as string | null, token: async () => 'test', record: () => record,
-  refresh: vi.fn(async () => true), identify: async () => 'one', connected: () => true,
-});
+const source = () => {
+  let current: typeof record = { ...record, profile: { updatedAt: record.profile.updatedAt } };
+  return {
+    account: () => 'one' as string | null, token: async () => 'test', record: () => current,
+    write: (inbox: boolean) => { current = { ...current, profile: { ...current.profile, inbox } }; return true; },
+    setting: () => current.profile.inbox, refresh: vi.fn(async () => true), identify: async () => 'one', connected: () => true,
+  };
+};
 it.each(cases.checks)('US-82 AC11 web $name', async c => {
   const cloud = source();
   const io = webPorts(cloud, () => 'si');
   io.hash = async data => bytes(data[0]).sha256.slice(7);
   const session = new InboxSession(io);
-  await session.run('open');
-  expect(requests).not.toHaveBeenCalled();
-  count = c.initial;
-  await session.run('enable');
+  cloud.write(true);
   if (c.known) cloud.record = () => known;
   if (c.failWrite) io.store = (b, rev) => {
     if (b.kind === 'listed' && b.entries.some(e => e.status === 'waiting')) throw Error();
@@ -84,16 +86,15 @@ it.each(cases.checks)('US-82 AC11 web $name', async c => {
   };
   count = c.files;
   const next = c.parallel ? new InboxSession(io) : session;
-  const run = next.run(c.press ? 'press' : 'open');
+  const run = next.run('open');
   if (c.parallel) await next.run('open');
   await run;
   const v = inboxView(next.snapshot);
   expect(v.results?.count ?? 0).toBe(c.waiting);
-  expect(v.backlog?.count ?? 0).toBe(c.backlog);
   expect(requests.mock.calls.filter(([,init]) => String(init.body).includes('"inbox":true'))).toHaveLength(c.reads);
 });
 it('US-82 AC8 compares revisions and clears only matching consent', async () => {
-  const b = { account:'one', erase:'a', revision:'r', kind:'unlisted' as const };
+  const b = { account:'one', erase:'a', revision:'r', kind:'listed' as const, entries:[] };
   expect(await inboxDevice.store(b,null)).toBe(true);
   expect(await inboxDevice.store(b,null)).toBe(false);
   await inboxDevice.clear({ account:'two',erase:'a' });
@@ -104,7 +105,7 @@ it('US-82 AC8 compares revisions and clears only matching consent', async () => 
 it('US-82 AC6 keeps reading in a hidden tab, and a timeout there is not the file’s fault', async () => {
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
   const original = { id:'1',rev:'a',bytes:Uint8Array.of(1),mimeType:'application/pdf' };
-  const options = { inbox:true as const, timeoutMs:2000, current:() => true };
+  const options = { permitted: async () => true, inbox:true as const, timeoutMs:2000, current:() => true };
   expect(await readInbox('si', file(1), original, options)).toHaveProperty('extraction');
   requests.mockImplementationOnce(() => new Promise(() => {}));
   expect(await readInbox('si', file(1), original, { ...options, timeoutMs:50 })).toEqual({ failure:'dropped' });
@@ -117,7 +118,7 @@ it.each(['pagehide','account','timeout'])('US-82 interrupts a read on %s', async
   requests.mockImplementationOnce((_, init) => new Promise((_, reject) =>
     init.signal!.addEventListener('abort', () => { abort(); reject(Error()); })));
   const read = readInbox('si', file(1), { id:'1',rev:'a',bytes:Uint8Array.of(1),mimeType:'application/pdf' },
-    { inbox:true, timeoutMs:why === 'timeout' ? 100 : 2000, current:() => current });
+    { permitted: async () => true, inbox:true, timeoutMs:why === 'timeout' ? 100 : 2000, current:() => current });
   await waitFor(() => expect(requests).toHaveBeenCalled());
   if (why === 'pagehide') window.dispatchEvent(new Event(why));
   if (why === 'account') current = false;
@@ -134,14 +135,12 @@ function Page({ controller }: { controller: InboxController }) {
     <UploadModal open={open} onOpen={() => set(true)} onClose={() => set(false)} unitSystem="si" onComplete={() => {}}/>
   </>;
 }
-it('US-82 AC11 checks only presence when consent is absent', async () => {
-  const cloud = source();
-  const controller = new InboxController(cloud, () => 'si');
-  render(<Inbox controller={controller} place="plan"/>);
-  await waitFor(() => expect(controller.view.settings.checked).toBe(false));
-  expect(reads).not.toHaveBeenCalled();
-  expect(cloud.refresh).not.toHaveBeenCalled();
-  expect(requests).not.toHaveBeenCalled();
+it('US-82 AC11 lists an empty folder quietly', async () => {
+  const controller = new InboxController(source(), () => 'si');
+  const page = render(<Inbox controller={controller} place="plan"/>);
+  await waitFor(() => expect(controller.phase).toBe('quiet'));
+  expect(requests).toHaveBeenCalledTimes(2);
+  expect(page.container.childNodes).toHaveLength(0);
 });
 
 it('US-82 AC1 pins the web host to the grant that answered get_current_account', async () => {
@@ -162,8 +161,8 @@ it('US-82 AC11 leaves no Inbox database behind for someone who only opened Setti
   const databases = vi.fn(async () => [] as { name: string }[]), open = vi.fn();
   vi.stubGlobal('indexedDB', { databases, open });
   render(<Inbox controller={new InboxController(source(), () => 'si')} place="settings"/>);
-  expect(await screen.findByRole('switch')).toHaveProperty('checked', false);
-  expect(databases).toHaveBeenCalled();
+  expect(await screen.findByRole('switch')).toHaveProperty('checked', true);
+  expect(databases).not.toHaveBeenCalled();
   expect(open).not.toHaveBeenCalled();
 });
 
@@ -183,17 +182,16 @@ it('US-82 AC11 opens once after sync and makes no check before the plan', async 
   expect(cloud.refresh).toHaveBeenCalledOnce();
 });
 
-it('US-82 AC10 offers the picker card until enabled and clears on switch off', async () => {
+it('US-82 AC10 shows the picker line only while on and asks again from Settings', async () => {
   const controller = new InboxController(source(), () => 'si');
   render(<><Inbox controller={controller} place="picker"/><Inbox controller={controller} place="settings"/></>);
-  const label = 'Read new files from your Inbox';
-  fireEvent.click(await screen.findByRole('button', { name: label }));
-  expect(requests).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('Turn on'));
-  await waitFor(() => expect(requests).toHaveBeenCalledTimes(3));
-  expect(screen.queryByRole('button',{name:label})).toBeNull();
+  expect(screen.getByText(/You can also put/)).toBeTruthy();
   fireEvent.click(screen.getByRole('switch'));
-  await waitFor(async () => expect(await inboxDevice.load()).toBeUndefined());
+  await waitFor(() => expect(screen.queryByText(/You can also put/)).toBeNull());
+  fireEvent.click(screen.getByRole('switch'));
+  fireEvent.click(await screen.findByText('Agree'));
+  await waitFor(() => expect(controller.phase).toBe('idle'));
+  expect(screen.getByText(/You can also put/)).toBeTruthy();
 });
 
 it('US-82 AC5 skips a held lock and treats only a missing folder as empty', async () => {
@@ -207,7 +205,7 @@ it('US-82 AC5 skips a held lock and treats only a missing folder as empty', asyn
     expect(work).not.toHaveBeenCalled();
   } finally { Reflect.deleteProperty(navigator,'locks'); }
   requests.mockResolvedValueOnce(Response.json({error_summary:'path/not_found/...'},{status:409}));
-  expect(await io.list('one')).toEqual({files:[]});
+  expect(await io.list('one')).toEqual({files:[], missing:true});
   requests.mockResolvedValueOnce(Response.json({error_summary:'path/other/...'},{status:409}));
   await expect(io.list('one')).rejects.toThrow();
 });
@@ -218,13 +216,8 @@ it.each(['save','missing','erase','disconnect','account','expired','logout','clo
   ctl.io.hash = async data => bytes(data[0]).sha256.slice(7);
   count = 1;
   render(<Page controller={ctl}/>);
-  fireEvent.click(await screen.findByRole('switch'));
-  expect(requests).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText('Not now'));
-  fireEvent.click(screen.getByRole('switch'));
-  fireEvent.click(screen.getByText('Turn on'));
-  fireEvent.click(await screen.findByText('Read it'));
-  const results = await screen.findByText('1 new result from your Inbox');
+  fireEvent.click(await screen.findByText('Agree'));
+  const results = await screen.findByText('1 new file from your Inbox');
   expect(results.closest('[aria-live=polite][data-clarity-mask]')).toBeTruthy();
   if (why === 'missing') requests.mockResolvedValueOnce(Response.json({error_summary:'path/not_found/...'},{status:409}));
   fireEvent.click(screen.getByRole('button',{name:'Review'}));
@@ -260,25 +253,52 @@ it.each(['save','missing','erase','disconnect','account','expired','logout','clo
   }
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   if (why === 'expired' || why === 'account') expect(await inboxDevice.load()).toMatchObject({entries:[{status:'waiting'}]});
-  else if (why === 'close') expect(await screen.findByText('1 new result from your Inbox')).toBeTruthy();
+  else if (why === 'close') expect(await screen.findByText('1 new file from your Inbox')).toBeTruthy();
   else if (why === 'save' || why === 'missing' || why === 'decline') await waitFor(async () =>
     expect(await inboxDevice.load()).toMatchObject({ entries:[{status:'done'}] }));
   else await waitFor(async () => expect(await inboxDevice.load()).toBeUndefined());
 });
 
-it('US-82 AC12 waits for typing to finish before showing the backlog', async () => {
+it.each(['typing', 'dialog'])('US-82 AC12 waits for %s and asks once', async why => {
   count = 1;
   const controller = new InboxController(source(), () => 'si');
-  render(<><input/><Inbox place="plan" controller={controller}/></>);
+  const page = render(<><input/>{why === 'dialog' && <dialog open/>}<Inbox place="plan" controller={controller}/></>);
   const input = screen.getByRole('textbox');
-  input.focus();
-  await waitFor(() => expect(controller.view.settings.checked).toBe(false));
-  await controller.run('enable');
-  expect(screen.queryByText('Read it')).toBeNull();
+  if (why === 'typing') input.focus();
+  await waitFor(() => expect(controller.view.ask).toBe(true));
+  expect(screen.queryByText('Agree')).toBeNull();
   input.blur();
-  expect(await screen.findByText('Read it')).toBeTruthy();
-  input.focus();
-  expect(screen.getByText('Read it')).toBeTruthy();
+  page.rerender(<><input/>{false}<Inbox place="plan" controller={controller}/></>);
+  fireEvent.click(await screen.findByText('Not now'));
+  await waitFor(() => expect(controller.phase).toBe('off'));
+  page.rerender(<Inbox place="plan" controller={controller}/>);
+  expect(screen.queryByText('Agree')).toBeNull();
+  expect(requests).toHaveBeenCalledTimes(2);
+});
+
+it('US-82 AC12 ignores a closed dialog a shop theme keeps in the page', async () => {
+  count = 1;
+  const shown = Element.prototype.checkVisibility;
+  Element.prototype.checkVisibility = function () { return !this.closest('.theme'); };
+  try {
+    const controller = new InboxController(source(), () => 'si');
+    render(<><div className="theme" role="dialog" aria-modal="true">Search</div><Inbox place="plan" controller={controller}/></>);
+    expect(await screen.findByText('Agree')).toBeTruthy();
+  } finally { Element.prototype.checkVisibility = shown; }
+});
+
+it('US-82 AC14 the switch shows the answer in the record while offline', async () => {
+  const cloud = source();
+  cloud.write(false);
+  cloud.refresh.mockResolvedValue(false);
+  const controller = new InboxController(cloud, () => 'si');
+  render(<Inbox controller={controller} place="settings"/>);
+  await controller.auto();
+  window.dispatchEvent(new Event('storage'));
+  expect(screen.getByRole('switch')).toHaveProperty('checked', false);
+  fireEvent.click(screen.getByRole('switch'));
+  expect(await screen.findByRole('alert')).toHaveProperty('textContent', "We couldn't load your Inbox. Try again.");
+  expect(screen.getByRole('switch')).toHaveProperty('checked', false);
 });
 
 it('US-82 AC10 retries a local failure without contacting Dropbox before consent', async () => {
@@ -286,11 +306,11 @@ it('US-82 AC10 retries a local failure without contacting Dropbox before consent
   const controller = new InboxController(cloud, () => 'si');
   vi.stubGlobal('indexedDB', { open() { throw Error(); } });
   render(<><Inbox controller={controller} place="plan"/><Inbox controller={controller} place="settings"/></>);
-  const retry = await screen.findByText("We couldn't load your Inbox. Try again.");
+  const retry = await screen.findByRole('button', { name: "We couldn't load your Inbox. Try again." });
   vi.stubGlobal('indexedDB',database());
   fireEvent.click(retry);
-  await waitFor(() => expect(controller.view.settings.checked).toBe(false));
-  expect(cloud.refresh).not.toHaveBeenCalled();
+  await waitFor(() => expect(controller.phase).toBe('quiet'));
+  expect(cloud.refresh).toHaveBeenCalledTimes(2);
 });
 
 it('US-82 AC2 skips Dropbox entries it cannot read and keeps the rest', async () => {
@@ -318,7 +338,7 @@ it('US-82 AC8 retries a failed clear without contacting Dropbox', async () => {
   const cloud = source();
   const controller = new InboxController(cloud, () => 'si');
   render(<Inbox controller={controller} place="plan"/>);
-  await waitFor(() => expect(controller.view.settings.checked).toBe(false));
+  await waitFor(() => expect(controller.phase).toBe('quiet'));
   await controller.run('enable');
   const { clear } = controller.io;
   controller.io.clear = async () => { throw Error(); };
@@ -329,4 +349,24 @@ it('US-82 AC8 retries a failed clear without contacting Dropbox', async () => {
   await waitFor(async () => expect(await inboxDevice.load()).toBeUndefined());
   expect(requests).not.toHaveBeenCalled();
   expect(cloud.refresh).not.toHaveBeenCalled();
+});
+
+it('US-82 AC14 a known off record hides the picker even before the plan mounts', async () => {
+  const cloud = source();
+  cloud.write(false);
+  const controller = new InboxController(cloud, () => 'si');
+  render(<><Inbox place="settings" controller={controller}/><Inbox place="picker" controller={controller}/></>);
+  expect(screen.queryByText(/You can also put/)).toBeNull();
+  fireEvent.click(screen.getByRole('switch'));
+  expect(await screen.findByText('Agree')).toBeTruthy();
+  expect(requests).not.toHaveBeenCalled();
+});
+
+it('US-82 AC5 rechecks the device list after conversion before sending', async () => {
+  const permitted = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  const original = { id:'1', rev:'a', bytes:Uint8Array.of(1), mimeType:'application/pdf' };
+  expect(await readInbox('si', file(1), original, { inbox:true, timeoutMs:2000, current:() => true, permitted }))
+    .toEqual({ failure:'dropped' });
+  expect(permitted).toHaveBeenCalledTimes(2);
+  expect(requests).not.toHaveBeenCalled();
 });

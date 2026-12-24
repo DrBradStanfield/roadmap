@@ -3,27 +3,25 @@ import { cases } from '../../packages/health-core/src/inbox.test-helpers';
 import { NOW, phone, recordWith } from './cloud.test-helpers';
 import { InboxDropbox, inboxPhone, sha, stateOf, swiftPort, type InboxEngine } from './inbox.test-helpers';
 
-const word = (n: number) => (n === 1 ? '1 new result from your Inbox' : `${n} new results from your Inbox`);
+const word = (n: number) => (n === 1 ? '1 new file from your Inbox' : `${n} new files from your Inbox`);
 
 describe('US-82 AC13: the Inbox on the iPhone runs the shared rules', () => {
   it.each(cases.checks.filter(c => !c.known && !c.failWrite && !c.parallel))('AC2 to AC5, AC11 $name', async c => {
     const p = await inboxPhone();
-    p.dropbox.add(...Array.from({ length: c.initial }, (_, i) => i + 1));
-    expect(await p.ask('open')).toMatchObject({ busy: false, view: { settings: { checked: false }, consent: { accept: 'Turn on' } } });
-    await p.ask('enable');
-    expect(p.dropbox.calls).toEqual(['create', 'list']);
+    p.dropbox.add(...Array.from({ length: c.files }, (_, i) => i + 1));
+    expect((await p.ask('auto')).view).toMatchObject({ settings: { checked: true }, ask: !!c.files });
+    expect(p.dropbox.calls).toEqual(['list']);
     expect(p.port.reads).toEqual([]);
-    p.dropbox.add(...Array.from({ length: c.files - c.initial }, (_, i) => c.initial + i + 1));
-    const { view } = await p.ask(c.press ? 'press' : 'open');
+    const { view } = await p.ask('enable');
     expect(p.port.reads).toHaveLength(c.reads);
-    expect(view!.line?.text ?? null).toBe(c.waiting ? word(c.waiting) : c.backlog ? '2 files were already in your Inbox.' : null);
+    expect(view!.line?.text ?? null).toBe(c.waiting ? word(c.waiting) : null);
   });
 
   it('AC11 the check it makes by itself sends nothing until the person turned the Inbox on', async () => {
     const p = await inboxPhone();
     p.dropbox.add(1);
-    expect((await p.ask('auto')).view!.settings.checked).toBe(false);
-    expect(p.dropbox.calls).toEqual([]);
+    expect((await p.ask('auto')).view!.consent?.accept).toBe('Agree');
+    expect(p.dropbox.calls).toEqual(['list']);
     expect(p.port.list).toBeNull();
   });
 
@@ -31,6 +29,7 @@ describe('US-82 AC13: the Inbox on the iPhone runs the shared rules', () => {
     const p = await inboxPhone();
     await p.ask('enable');
     p.dropbox.add(1);
+    await p.engine.cloudFlush();
     const next = await inboxPhone(p.dropbox, p.swift);
     p.port.views.length = 0;
     expect((await next.ask('auto')).view!.line).toEqual({ text: word(1), label: 'Review', command: 'show' });
@@ -50,21 +49,22 @@ describe('US-82 AC13: the Inbox on the iPhone runs the shared rules', () => {
     expect(JSON.parse(p.port.list!)).toMatchObject({ limitedDay: '2026-01-01' });
   });
 
-  it.each(['not json', '{"kind":"listed"}'])('AC1 a damaged list is cleared and the Inbox is off: %s', async damaged => {
+  it.each(['not json', '{"kind":"listed"}'])('AC1 a damaged list is cleared and the Inbox stays on: %s', async damaged => {
     const swift = swiftPort();
     swift.state.list = damaged;
     const p = await inboxPhone(new InboxDropbox(), swift);
-    expect((await p.ask('auto')).view!.settings.checked).toBe(false);
+    expect((await p.ask('auto')).view!.settings.checked).toBe(true);
     expect(swift.state.list).toBeNull();
   });
 
   it('AC11 a list the phone cannot read or save says so and sends nothing', async () => {
     const p = await inboxPhone();
     p.port.failing = 'load';
-    expect((await p.ask('open')).view).toMatchObject({ settings: { checked: null }, message: "We couldn't load your Inbox. Try again." });
+    expect((await p.ask('open')).view).toMatchObject({ settings: { checked: true }, message: "We couldn't load your Inbox. Try again." });
     p.port.failing = 'save';
+    await p.ask('open');
     expect((await p.ask('enable')).view!.line!.text).toBe("We couldn't save your Inbox changes on this device. Reopen your health plan.");
-    expect(p.dropbox.calls).toEqual([]);
+    expect(p.dropbox.calls).toEqual(['list']);
   });
 });
 
@@ -136,6 +136,7 @@ describe('US-82 AC12 on the iPhone: the review', () => {
     const done = step(saving, { type: 'saved', run, attempt, outcome: saved.outcome });
     expect((await p.ask('reviewed', { state: done, answer: 'closed' })).view!.line).toBeNull();
     expect(p.entries()).toMatchObject([{ status: 'done' }]);
+    expect(p.port.usage.at(-1)).toBe('{"kind":"usage","name":"inbox_saved"}');
   });
 
   it.each([['closed', word(1), 'waiting'], ['declined', null, 'done']] as const)('%s', async (answer, line, status) => {
@@ -164,6 +165,24 @@ describe('US-82 AC12 on the iPhone: the review', () => {
     expect(await p.ask('auto')).toEqual({ view: null, busy: false });
     await p.engine.cloudOpen('dropbox', 'phone', false, false);
     expect((await p.ask('auto')).view!.line!.text).toBe(word(1));
+  });
+});
+
+describe('US-82 AC13: the usage labels', () => {
+  it('name what happened, a read once a check however many files, and carry nothing else', async () => {
+    const p = await inboxPhone();
+    await p.waiting(2);
+    expect(p.port.usage).toEqual(['{"kind":"usage","name":"inbox_enabled"}', '{"kind":"usage","name":"inbox_read"}']);
+    p.dropbox.add(3);
+    await p.ask('open');
+    expect(p.port.reads).toHaveLength(3);
+    expect(p.port.usage.slice(2)).toEqual(['{"kind":"usage","name":"inbox_read"}']);
+  });
+
+  it('that fail change nothing', async () => {
+    const p = await inboxPhone();
+    p.port.failing = 'usage';
+    expect((await p.waiting()).view!.line!.text).toBe(word(1));
   });
 });
 
@@ -205,7 +224,7 @@ describe('US-82 AC10 on the iPhone: an erase', () => {
     expect(JSON.parse(await p.engine.cloudErase(null, NOW, () => ''))).toMatchObject({ view: expect.anything() });
     expect(p.port.list).toBeNull();
     expect(p.port.originals.size).toBe(0);
-    expect((await p.ask('auto')).view!.settings.checked).toBe(false);
+    expect((await p.ask('auto')).view!.settings.checked).toBe(true);
   });
 
   it('made on another device ends the review and deletes the list, trying again after a failure', async () => {
@@ -279,4 +298,21 @@ it('US-82 AC13 another provider shows no Inbox, and an unknown step fails withou
   const failed = await (p.engine as InboxEngine).inboxRunJson('{"kind":"open","note":"private words"}');
   expect(JSON.parse(failed)).toMatchObject({ ok: false, kind: 'failed' });
   expect(failed).not.toContain('private words');
+});
+
+it('US-82 AC14 accepts earlier Upload labs permission once and ignores it on a second phone after erase', async () => {
+  const p = await inboxPhone();
+  p.port.agreed = true;
+  p.dropbox.add(1);
+  await p.ask('auto');
+  expect(p.port.reads).toHaveLength(1);
+  await p.engine.cloudErase(null, NOW, () => '');
+  const other = await inboxPhone(p.dropbox);
+  other.port.agreed = true;
+  expect((await other.ask('auto')).view?.ask).toBe(true);
+  expect(other.port.reads).toEqual([]);
+  await other.engine.cloudClose(false);
+  other.port.list = 'damaged';
+  expect((await other.ask('off')).view).toBeNull();
+  expect(other.port.list).toBeNull();
 });

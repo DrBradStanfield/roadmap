@@ -42,13 +42,21 @@ final class Inbox {
     /// The review to show, until it ends.
     private(set) var review: Review?
 
+    @ObservationIgnored var analytics: Analytics?
     @ObservationIgnored private var shownAt = 0
     @ObservationIgnored private var forgottenAt = 0
     /// How the last review ended, until the engine has taken it.
     @ObservationIgnored private var ending: String?
+    /// My health's question opens by itself once per app open.
+    @ObservationIgnored private var asked = false
     private let engine: HealthEngine
     private let store: RecordStore
-    private var file: InboxFile { InboxFile(folder: store.file.deletingLastPathComponent()) }
+    private static let owedKey = "inbox.owesOff"
+    /// "Stop sharing" is not in the record yet. Nothing is checked or read until it is. The key holds no health data.
+    static var owesOff: Bool {
+        get { UserDefaults.app.bool(forKey: owedKey) }
+        set { if newValue { UserDefaults.app.set(true, forKey: owedKey) } else { UserDefaults.app.removeObject(forKey: owedKey) } }
+    }
 
     init(engine: HealthEngine, store: RecordStore, sender: LabReadSender = LabReadSender()) {
         self.engine = engine
@@ -57,18 +65,34 @@ final class Inbox {
         engine.startInbox(.init(file: InboxFile(folder: folder), files: SyncFiles(folder: folder), sender: sender,
                                 unitSystem: { [weak store] in store?.myData?.unitSystem ?? "si" },
                                 show: { [weak self] in self?.show($0, at: $1) },
-                                forget: { [weak self] in self?.forget(at: $0) }))
+                                forget: { [weak self] in self?.forget(at: $0) },
+                                used: { [weak self] in self?.analytics?.event($0) }))
     }
 
     func run(_ command: Command) async {
         await settle()
+        // An Agree the engine could not save asks again.
+        if command == .enable { (Self.owesOff, asked) = (false, false) }
+        // Upload labs agreed to again since: the newer yes covers the Inbox.
+        if AIConsent.labUpload.given { Self.owesOff = false }
+        if Self.owesOff {
+            await ask(["kind": Command.off.kind])
+            if view?.settings.checked == false { Self.owesOff = false }
+            if Self.owesOff || command == .off { return }
+        }
         await ask(["kind": command.kind])
     }
 
-    /// "Stop sharing" covers the Inbox too. The engine turns it off only while the cloud is open, so the list goes either way.
-    func stopSharing() async {
-        await run(.off)
-        try? file.remove()
+    /// "Stop sharing" covers the Inbox too. The debt is kept first, so no check gets in before the off.
+    @discardableResult
+    func stopSharing() -> Task<Void, Never> {
+        Self.owesOff = true
+        return Task { await run(.off) }
+    }
+
+    func claimQuestion() -> Bool {
+        defer { asked = true }
+        return !asked
     }
 
     /// Takes how the review ended before its sheet tears it down. A second call for the same review does nothing.

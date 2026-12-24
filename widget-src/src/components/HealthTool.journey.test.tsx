@@ -1842,7 +1842,7 @@ describe('US-11: an erase made on another device', () => {
     // Another device erases everything. jsdom has one localStorage for both
     // devices: this device's draft is put back where it was.
     const kept = localStorage.getItem(BT_TIMELINE_DRAFT_KEY)!;
-    expect(kept).toContain('3.2');
+    expect(JSON.parse(kept).value.draft.values).toEqual({ ldl: '3.2' });
     await (await RoadmapStore.create(new MemoryAdapter(cloud))).deleteAllData();
     localStorage.setItem(BT_TIMELINE_DRAFT_KEY, kept);
     await wait(6000);

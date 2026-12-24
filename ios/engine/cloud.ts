@@ -16,7 +16,7 @@ import { eraseResult, type CloudChatStep } from './erase-result';
 import { eraseFor, readErase } from './owed-erase';
 import type { CloudWord } from './cloud-words';
 import { checkArgs } from './contract';
-import { closeInbox, dropInboxBefore, inboxAccount } from './inbox-device';
+import { inboxChanged, closeInbox, dropInboxBefore, inboxAccount } from './inbox-device';
 
 declare const __native: CloudNatives;
 
@@ -102,8 +102,14 @@ function view(at: { id: number; session: RecordSession }): string {
   return JSON.stringify({ record: JSON.stringify(file), erase: at.session.eraseIdentity, session: at.id, eraseEpoch: file.meta.eraseEpoch ?? 0 });
 }
 
-function announce(at: Open): void {
+/** An edit the engine made by itself: Swift has no answer to read it from. */
+export function showRecord(at: Open): void {
   __native.notify('changed', view(at), at.id);
+}
+
+function announce(at: Open): void {
+  inboxChanged();
+  showRecord(at);
   keepPhoneCopy(at);
 }
 

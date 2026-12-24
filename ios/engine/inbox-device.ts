@@ -4,15 +4,17 @@ import * as z from '../../packages/health-core/src/zod';
 
 /** Swift's side: one JSON request in, one JSON answer out. A read answers later, through `done`. */
 export type InboxPort = (request: string, bytes?: ArrayBuffer, done?: (answer: string) => void) => unknown;
-type Request = { kind: 'account' | 'load' | 'remove' | 'hash' | 'forget' } | { kind: 'save'; text: string }
+type Request = { kind: 'account' | 'agreed' | 'load' | 'remove' | 'hash' | 'forget' } | { kind: 'save'; text: string }
   | { kind: 'original'; id: string; name: string; mimeType: string } | { kind: 'view'; answer: object }
+  | { kind: 'usage'; name: 'inbox_enabled' | 'inbox_read' | 'inbox_saved' }
   | { kind: 'read'; id: string; name: string; timeoutMs: number; flags: RequestFlags } | { kind: 'cancelRead'; id: string };
 
 let port: InboxPort | null = null;
 export function installInboxPort(installed: InboxPort): void { port = installed; }
 
 // The Inbox's own code, which imports the cloud's: the cloud reaches it through here.
-let ending: { reviewBefore(erase: string): void; erased(): void; closed(): void } | null = null;
+export function inboxChanged() { ending?.changed(); }
+let ending: { changed(): void; reviewBefore(erase: string): void; erased(): void; closed(): void } | null = null;
 export function onInboxEnd(handlers: NonNullable<typeof ending>): void { ending = handlers; }
 
 export const parsed = <S extends z.ZodMiniType>(answer: unknown, schema: S): z.infer<S> => {

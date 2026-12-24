@@ -926,9 +926,21 @@ password, not the app. The connect screens now show how sync works (`Sync/SyncDi
 US-25 AC11i): the person's cloud above this iPhone and the website, silver data flowing both ways,
 no line to Dr Brad's server; still under Reduce Motion, capped at 30 frames a second.
 
-**US-82, built 2026-12-23: the Dropbox Inbox.** Two optional doors, so the bridge id stays. `inboxStart` hands the
+**US-82, always on since 2026-12-24: the Dropbox Inbox.** Two optional doors, so the bridge id stays. `inboxStart` hands the
 engine one port (the list file, hashing, sending a file, the account, the review's files); `inboxRunJson` runs a step and
 answers what to draw, every word included (`ios/engine/inbox.ts`, `inbox-device.ts`).
+- *One permission, `profile.inbox`.* The engine writes it as a normal edit: the pending phone copy, then the cloud. The app
+  keeps no copy; the engine sends `changed` after its own edit so the store holds it too. It answers `agreed` from the Upload labs consent, which the engine asks for only on a record never erased.
+- *When it runs.* `auto` runs when a cloud record opens and on each return to the foreground. The Settings switch sends `open`
+  and `off`, and shows `view.message` under it.
+- *The question.* When `view.ask` comes with the switch on, My health opens `consent` as a sheet, once per app open. It waits
+  while another tab or page shows, or a sheet, an alert, a cover, the tour, typing or a check is under way. After the switch in Settings it opens there, and
+  the switch stays off until the answer. Agree sends `enable`. Not now and a swipe send `off`. It is one case of
+  `MyDataView.Presented`, so nothing opens over it.
+- *Stop sharing* withdraws the Upload labs consent and turns the Inbox off. The app keeps `inbox.owesOff` in its settings (a
+  flag, no health data) until the view shows the switch off. While it is owed, `off` goes before any other command, and
+  nothing is listed or read. Agreeing to the question or to Upload labs again, and Delete all my data, clear it. Disconnect keeps it, so a no still
+  owed goes first when a cloud connects again.
 - The rules, the order of steps and the end of a read are health-core's, shared with the website. Swift decides nothing.
 - `clearOffFileData` deletes a list kept under an earlier erase, local or remote, and throws until it is gone, so the
   session tries again. An app without the port keeps no list and runs as before.
@@ -1901,6 +1913,8 @@ health tool (`data-clarity-mask` on `HealthTool.tsx`'s root). The app matches th
   "Cloud prompt shown", "Cloud prompt back up", "Cloud prompt not now", "Guide seen", "Guide opened", "Alcohol answered", "Chat edit proposed", "Chat edit saved", "Health Records asked", "Health Records imported", "Jump pill tapped" (any of My health's jump pills, never which), "Blood test added" (a save from the Add blood test sheet, never which test or value), "Lab save all" (the upload page's one Save, for two or more files, once a pick), "Lab save one" (the same for one file; neither carries a count or a name), "Upload labs weight", "Upload labs cholesterol", "Upload labs blood tests" (a heading's "Upload labs", naming the heading, never a value).
   US-78 adds "Medicine list imported" once per saved batch with a new version, including a withdrawal,
   and "Medicines reviewed and saved" once per save with a taking, keep or stop answer. Neither carries metadata.
+  US-82 adds "Inbox turned on", "Inbox file read" (once a check, however many files) and "Inbox results saved" (once a review; Brad 2026-12-24).
+  The engine names the step and the app maps it to a word; no count, file name or value goes with it.
   Never a value, a tile's name, a test's name, a count or any other text; nothing before Clarity starts.
   An event fired before Clarity starts (a launch finish's "Tour started", S44) is held, the newest 20, and sent
   just after the start's screen name; never under the tests, without an id or after a refused start.

@@ -1,14 +1,17 @@
+import type { InboxState } from './cloud-inbox';
 import { InboxSession, type InboxPorts } from './inbox-session';
-import { inboxView, localInboxView } from './inbox-view';
+import { inboxView } from './inbox-view';
 
 export interface InboxSource {
   connected(): boolean;
+  /** The record's own answer, known offline too. */
+  setting(): boolean | null | undefined;
   /** True once the record holds everything saved here and in the cloud. */
   refresh(): Promise<boolean>;
   identify(): Promise<string | null>;
 }
 export type InboxCommand = Parameters<InboxSession['run']>[0];
-const ends = (command: InboxCommand) => typeof command !== 'string' || command === 'closed' || command === 'declined';
+const waits = (command: InboxCommand) => typeof command !== 'string' || ['closed', 'declined', 'enable'].includes(command);
 
 export class InboxController {
   private session: InboxSession;
@@ -16,14 +19,15 @@ export class InboxController {
   private running?: Promise<void>;
   private generation = 0;
   private version = 0;
-  view = inboxView({ phase: 'loading' });
+  view: ReturnType<typeof inboxView>;
 
-  constructor(readonly io: InboxPorts, protected source: InboxSource,
-    /** Whether this device holds a list. Never asks the cloud. */
-    private kept: () => Promise<boolean>) {
-    io.changed = () => this.draw();
+  constructor(readonly io: InboxPorts, protected source: InboxSource) {
+    io.changed = this.refreshed;
     this.session = this.fresh();
+    this.view = this.viewOf({ phase: 'loading' });
   }
+
+  private viewOf = (state: InboxState = this.session.snapshot) => inboxView(state, this.source.connected() ? this.source.setting() : undefined);
 
   /** A replaced session sees no account, so whatever it was doing stops. */
   private fresh() {
@@ -39,30 +43,14 @@ export class InboxController {
   snapshot = () => this.version;
   get pending() { return !!this.running; }
   get phase() { return this.session.snapshot.phase; }
-  protected draw(view = inboxView(this.session.snapshot)) {
+  protected draw(view = this.viewOf()) {
     this.view = view;
     this.version++;
     this.listeners.forEach(fn => fn());
   }
 
-  protected async inspect() {
-    try {
-      const enabled = await this.kept();
-      this.draw(localInboxView(enabled));
-      return enabled;
-    } catch {
-      // Nobody is known to have turned it on, so only Settings says so.
-      this.draw({ ...inboxView({ phase: 'loadFailed' }), line: null });
-      return false;
-    }
-  }
-
-  /** The check the app makes by itself. Being offline then is not news about the Inbox. */
-  auto = async () => {
-    if (!this.source.connected()) return;
-    if (this.view.settings.checked === null) await this.inspect();
-    if (this.view.settings.checked) await this.run('open', true);
-  };
+  refreshed = () => this.draw();
+  auto = () => this.run('open', true);
 
   /** The connection went. The list stays for the next one. */
   forget = () => {
@@ -74,23 +62,25 @@ export class InboxController {
   };
 
   end = async (reason: 'off' | 'logout' | 'erase') => {
-    this.generation++;
+    const generation = ++this.generation;
+    if (reason === 'off' && !this.io.live()) await this.source.identify().catch(() => null);
+    if (generation !== this.generation) return;
     const task = this.session.end(reason);
     this.draw();
     await task;
     this.draw();
   };
 
-  /** One command at a time. How a review ended waits its turn. Anything else pressed meanwhile is dropped. */
+  /** One command at a time. How a review ended and Agree wait their turn. Anything else pressed meanwhile is dropped. */
   run = async (command: InboxCommand, quiet = false): Promise<void> => {
-    if (!ends(command) && (this.running || command === 'open' && this.phase === 'reviewing')) return;
+    if (!waits(command) && (this.running || command === 'open' && this.phase === 'reviewing')) return;
     const before = this.running, work = before ? before.then(() => this.perform(command, quiet)) : this.perform(command, quiet);
     const mine = this.running = work.finally(() => {
       if (this.running !== mine) return;
       this.running = undefined;
       this.draw(this.view);
     });
-    this.draw(this.view);
+    this.draw();
     return mine;
   };
 
@@ -98,20 +88,17 @@ export class InboxController {
     const generation = this.generation;
     const active = () => generation === this.generation && this.source.connected();
     try {
-      if (command === 'open' && this.view.settings.checked === null && !await this.inspect()) return;
       if ((command === 'open' && this.phase !== 'clearFailed') || command === 'enable') {
         if (!active() || !await this.source.refresh() || !active() || !await this.source.identify()) throw Error();
         if (!active()) return;
-        if (command === 'enable') {
-          this.session = this.fresh();
-          await this.session.run('open');
-        }
+        if (command === 'open' && this.phase === 'stopped') this.session = this.fresh();
+        if (this.phase === 'loading' && (command === 'enable' || !quiet && !this.view.settings.checked)) await this.session.run('open');
+        if (command === 'open' && !quiet && this.phase === 'off') command = 'switch';
       }
       await this.session.run(command);
-      if (active()) this.view = inboxView(this.session.snapshot);
+      if (active()) this.view = this.viewOf();
     } catch {
-      const s = this.session.snapshot;
-      if (active()) this.view = !quiet ? inboxView({ phase: 'loadFailed' }) : 'book' in s ? inboxView(s) : localInboxView(true);
+      if (active()) this.view = quiet ? this.viewOf() : this.viewOf({ phase: 'loadFailed' });
     }
   }
 }

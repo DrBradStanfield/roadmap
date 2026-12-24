@@ -77,6 +77,17 @@ final class Analytics {
         // Once per pick. Measure the first read from the pick.
         case labUploadKnownSkipped = "Lab upload known skipped", labUploadFirstReadUnder30s = "Lab upload first read under 30 s"
         case uploadLabsWeight = "Upload labs weight", uploadLabsCholesterol = "Upload labs cholesterol", uploadLabsBloodTests = "Upload labs blood tests"
+        case inboxTurnedOn = "Inbox turned on", inboxFileRead = "Inbox file read", inboxResultsSaved = "Inbox results saved"
+
+        /// The shared engine's name for an Inbox step.
+        nonisolated static func inbox(_ name: String) -> Event? {
+            switch name {
+            case "inbox_enabled": .inboxTurnedOn
+            case "inbox_read": .inboxFileRead
+            case "inbox_saved": .inboxResultsSaved
+            default: nil
+            }
+        }
 
         static func tip(_ step: TourStep, skipped: Bool) -> Event? {
             switch (step, skipped) {

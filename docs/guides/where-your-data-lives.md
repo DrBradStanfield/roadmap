@@ -2,8 +2,8 @@
 title: "Where your health data lives"
 description: "What the Health by Dr Brad tool keeps, where it keeps it and for how long, including everything that passes through our server or another company."
 slug: "where-your-data-lives"
-updated: "2026-11-09"
-stories: ["US-09", "US-11", "US-12", "US-15", "US-17", "US-23", "US-32"]
+updated: "2026-12-24"
+stories: ["US-09", "US-11", "US-12", "US-15", "US-17", "US-23", "US-32", "US-82"]
 ---
 
 Your health record in [the tool](https://drstanfield.com/pages/roadmap) is one file, `health-roadmap.json`. It holds your profile, your measurements, your blood test results, your medications and your screening answers. It lives in your own Dropbox, Google Drive or GitHub, or on a WebDAV server you run. If you connect none of them, it lives in this browser's storage. We keep no copy of it on our server.
@@ -33,6 +33,8 @@ When a daily job blanks text, the text can survive in Supabase's backups for a w
 Your browser reads the file first. It takes the text from a PDF, or a picture of a scanned page or photo. That goes through our server to Anthropic's API, from the company that makes Claude, which picks out the test names, numbers, units and dates. The results come back to your browser for you to check.
 
 Our server does not store the file, its text or the values. The original file is kept only in your cloud folder, if you connected one. Anthropic's own policy governs what they keep. The details, with the times and a link to that policy, are in [upload a lab report](/blogs/guides/upload-lab-report#where-your-file-goes).
+
+When Dropbox is connected, the website makes an Inbox folder in it and checks that folder each time you open your health plan. When it first finds a file, it asks before it reads anything. After you agree, it reads each new file the same way as an upload, even if the file belongs to someone else. Your answer is saved in your record, so it holds on your other devices. The results wait in this browser until you review them. You can turn Inbox off at any time in Settings. Turning it off, logging off or deleting all your data clears the waiting results from this browser.
 
 ## The chat on the tool page
 

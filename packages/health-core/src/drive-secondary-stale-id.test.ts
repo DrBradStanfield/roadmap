@@ -45,7 +45,7 @@ class Drive {
       const inTrash = this.folders.find((f) => f.id === parent)?.trashed ?? false;
       this.files.push({ id, name: CHAT, content: '{}', version: 1, trashed: inTrash });
       this.created.push(id);
-      return Response.json({ id, version: '1' });
+      return Response.json({ id, version: '1', ...(url.searchParams.get('fields')?.includes('trashed') ? { trashed: inTrash } : null) });
     }
     const id = /\/files\/([^/]+)$/.exec(url.pathname)?.[1];
     const folder = this.folders.find((f) => f.id === id);
@@ -124,6 +124,17 @@ describe('US-10 AC4b: the shared DriveAdapter and a cached id that is no longer 
     await adapter.write(CHAT, { conversations: [{ id: 'c1' }] }, read.version);
     expect(drive.files[0].content).not.toContain('c1');
     expect(drive.created).toHaveLength(1);
+  });
+
+  it('US-10 AC4d: an original that lands in a folder trashed after this instance cached it fails; a new instance uploads it live', async () => {
+    const drive = new Drive();
+    const upload = (adapter: DriveAdapter) => adapter.writeDocument('a.pdf', new Blob(['x']));
+    const held = new DriveAdapter('synthetic', { documents: 'write' });
+    await upload(held); // caches the folder
+    drive.folders[0].trashed = true;
+    await expect(upload(held)).rejects.toMatchObject({ outcome: 'may-have-landed' });
+    await upload(new DriveAdapter('synthetic', { documents: 'write' }));
+    expect(drive.files.map((f) => f.trashed)).toEqual([false, true, false]);
   });
 
   it('control: a live cached file is read and written in place', async () => {

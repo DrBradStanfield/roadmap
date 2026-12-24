@@ -46,9 +46,9 @@ so this is the whole footprint.
 | Browser only | `localStorage` key `health_roadmap_file_v2` | no file on disk; the user connects a cloud provider in the tool, which merges the browser copy into the cloud file |
 
 Uploaded reports sit beside the JSON in human folders: `Lab results/`, `Scans/`,
-`Clinic letters/`, `Other documents/`, named `YYYY-MM-DD Title.ext`. Each
-`documents[].fileRef` is that path, but treat it as an opaque relative path, not
-a pattern: older rows use other shapes (`documents/doc_1.pdf`), and a text-only
+`Clinic letters/`, `Other documents/`, named `YYYY-MM-DD Title 3f9a1c2b.ext` (8 characters
+of the file's hash). Each `documents[].fileRef` is that path, but treat it as an opaque relative path, not
+a pattern: older rows use other shapes (`documents/doc_1.pdf`, or no hash characters), and a text-only
 document has `fileRef: ""`.
 
 ## How to read
@@ -95,7 +95,7 @@ document has `fileRef: ""`.
    clock for each field; it is not part of what the record says, so skip it when reading.
    `read_record` leaves it out, with the rest of the sync bookkeeping (US-32 AC41): `meta`,
    every row's `createdAt` and `lamport`, `updatedAt` except on `medicationHistory` and `supplementHistory` (there
-   it is the date of the change), `externalId`, `profile.reportEmailCaptured`, the reminder
+   it is the date of the change), `externalId`, `profile.reportEmailCaptured`, `profile.inbox` (the person alone controls automatic Dropbox Inbox reads; never write it), the reminder
    opt-in and settings, recommendation snapshots, deleted documents and each document's
    storage fields. Row ids stay.
 5. Skip any document with `deleted: true`. The row stays in the file forever; the user

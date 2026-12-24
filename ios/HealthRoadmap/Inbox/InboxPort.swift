@@ -12,6 +12,7 @@ final class InboxPort {
         /// Each with the engine's stamp, since an answer to a command can arrive out of order with these.
         let show: @MainActor @Sendable (InboxAnswer, Int) -> Void
         let forget: @MainActor @Sendable (Int) -> Void
+        let used: @MainActor @Sendable (Analytics.Event) -> Void
     }
 
     private struct Request: Decodable {
@@ -56,6 +57,8 @@ final class InboxPort {
         case ("account", _, _, _):
             let account = setup.files.linkedProvider == .dropbox ? setup.files.read(setup.files.account) : nil
             return ["account": account ?? NSNull()]
+        case ("agreed", _, _, _):
+            return ["agreed": AIConsent.labUpload.given]
         case ("load", _, _, _):
             return ["text": try setup.file.load() ?? NSNull()]
         case ("save", _, _, _):
@@ -75,6 +78,9 @@ final class InboxPort {
         case ("forget", _, _, _):
             held = LabFileReader.Held()
             tell { setup, order in setup.forget(order) }
+        case ("usage", _, let name?, _):
+            guard let event = Analytics.Event.inbox(name) else { throw NotAnswered() }
+            tell { setup, _ in setup.used(event) }
         case ("view", _, _, _):
             guard let answer = request.answer else { throw NotAnswered() }
             tell { setup, order in setup.show(answer, order) }

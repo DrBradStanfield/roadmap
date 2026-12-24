@@ -1,5 +1,15 @@
+import SwiftUI
 import XCTest
 @testable import HealthRoadmap
+
+@MainActor
+private final class SpySDK: AnalyticsSDK {
+    var events: [String] = []
+    func mask(_ view: UIView) {}
+    func start(projectId: String) -> Bool { true }
+    func screen(_ name: String) {}
+    func event(_ name: String) { events.append(name) }
+}
 
 /// US-82 AC13: the app's side of the Inbox, over the real engine with a simulated Dropbox and server.
 @MainActor
@@ -12,29 +22,120 @@ final class InboxTests: XCTestCase, CloudFixtures {
     private func until(_ what: String, line: UInt = #line, _ check: () async -> Bool) async throws { try await UploadTestKit.until(what, line: line, check) }
     private var ldl: [Double] { ((kit.cloud.dropbox.record["labValues"] as? [[String: Any]]) ?? []).filter { $0["metricName"] as? String == "ldl" }.compactMap { $0["value"] as? Double } }
 
-    func testOffItOffersTheCardAndAsksDropboxNothing() async throws {
+    func testItStartsOnAndAsksBeforeItReadsAnything_US82_AC10() async throws {
         kit.add(1)
         let (_, sync, inbox) = try kit.launch()
         XCTAssertNil(inbox.view)
         await sync.start()
         await inbox.run(.auto)
-        XCTAssertEqual(inbox.view?.settings.checked, false)
-        XCTAssertEqual(inbox.view?.consent?.paragraphs.count, 3)
-        XCTAssertNil(inbox.view?.line)
+        let view = try XCTUnwrap(inbox.view)
+        XCTAssertTrue(view.settings.checked)
+        XCTAssertTrue(view.ask)
+        XCTAssertEqual(view.consent?.accept, "Agree")
+        XCTAssertNil(view.line)
+        XCTAssertNotNil(view.picker)
+        XCTAssertTrue(kit.cloud.bodies.isEmpty)
         XCTAssertFalse(kit.hasList)
+        XCTAssertNil(kit.setting)
     }
 
-    func testABacklogIsReadReviewedAndSavedOnceAndARelaunchOffersNothing() async throws {
-        kit.add(1, 2)
+    func testAnEmptyInboxAsksNothing_US82_AC10() async throws {
         let (_, sync, inbox) = try kit.launch()
         await sync.start()
         await inbox.run(.auto)
+        XCTAssertEqual(inbox.view?.settings.checked, true)
+        XCTAssertEqual(inbox.view?.ask, false)
+    }
+
+    func testAnEarlierUploadLabsAgreementReadsAtOnce_US82_AC14() async throws {
+        kit.add(1)
+        AIConsent.labUpload.give()
+        let (_, sync, inbox) = try kit.launch()
+        await sync.start()
+        await inbox.run(.auto)
+        XCTAssertEqual(inbox.view?.ask, false)
+        XCTAssertEqual(kit.cloud.bodies.count, 1)
+        XCTAssertEqual(inbox.view?.line?.label, "Review")
+    }
+
+    func testNotNowStaysOffAfterARelaunch_US82_AC14() async throws {
+        kit.add(1)
+        let first = try kit.launch()
+        await first.sync.start()
+        await first.inbox.run(.auto)
+        await first.inbox.run(.off)
+        XCTAssertEqual(first.inbox.view?.settings.checked, false)
+        XCTAssertNil(first.inbox.view?.picker)
+        await first.sync.background()
+        XCTAssertEqual(kit.setting, false)
+
+        let next = try kit.launch()
+        await next.sync.start()
+        await next.inbox.run(.auto)
+        XCTAssertEqual(next.inbox.view?.settings.checked, false)
+        XCTAssertEqual(next.inbox.view?.ask, false)
+        XCTAssertEqual(kit.cloud.listings, 1)
+        XCTAssertTrue(kit.cloud.bodies.isEmpty)
+
+        await next.inbox.run(.open)
+        XCTAssertEqual(next.inbox.view?.ask, true, "the switch asks again")
+        XCTAssertEqual(next.inbox.view?.settings.checked, false, "and stays off until the answer")
+        XCTAssertTrue(kit.cloud.bodies.isEmpty)
+        await next.inbox.run(.enable)
+        XCTAssertEqual(next.inbox.view?.settings.checked, true)
+        XCTAssertEqual(kit.cloud.bodies.count, 1)
+    }
+
+    func testTheAnswerIsSavedAsAnyEditIsAndTheNextEditKeepsIt_US82_AC14() async throws {
+        kit.add(1)
+        let (store, sync, inbox) = try kit.launch()
+        await sync.start()
+        await inbox.run(.auto)
+        await inbox.run(.enable)
+        let kept = { (json: String) in ((try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])?["profile"] as? [String: Any])?["inbox"] as? Bool }
+        XCTAssertEqual(kept(try String(contentsOf: store.file, encoding: .utf8)), true, "the phone's copy")
+        await sync.background()
+        XCTAssertEqual(kit.setting, true, "the cloud")
+        for _ in 0..<100 where kept(store.recordJSON) != true { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(kept(store.recordJSON), true, "the store, before any edit")
+        let edited = await store.apply(.add(metric: "weight", value: 79, day: "2026-10-02"))
+        XCTAssertEqual(edited, .saved())
+        XCTAssertEqual(kept(store.recordJSON), true, "an edit from the store never drops it")
+        await sync.background()
+        XCTAssertEqual(kit.setting, true)
+    }
+
+    func testARecordWithOnlyThePermissionStillNeedsItsQuestions_US82_AC14() async throws {
+        let kit = try InboxKit(record: record(days: [], device: "web"))
+        defer { kit.cleanUp() }
+        let first = try kit.launch()
+        await first.sync.start()
+        await first.inbox.run(.auto)
+        await first.inbox.run(.off)
+        await first.sync.background()
+        XCTAssertEqual(kit.setting, false)
+
+        let (store, sync, _) = try kit.launch()
+        await sync.start()
+        let data = try XCTUnwrap(store.myData)
+        XCTAssertTrue(OnboardingSteps.needsFlow(data.profile))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "inbox-only"))
+        defer { defaults.removePersistentDomain(forName: "inbox-only") }
+        XCTAssertEqual(FirstRunKeys(defaults: defaults).launch(needsFlow: OnboardingSteps.needsFlow(data.profile), erasedElsewhere: false).needsQuestions, true)
+    }
+
+    func testAgreeReadsReviewsAndSavesOnceAndARelaunchOffersNothing() async throws {
+        kit.add(1, 2)
+        let (_, sync, inbox) = try kit.launch()
+        let sdk = SpySDK()
+        inbox.analytics = Analytics(sdk: sdk, projectId: "abc", testing: false)
+        inbox.analytics?.start(in: UIWindow())
+        await sync.start()
+        await inbox.run(.auto)
+        XCTAssertTrue(kit.cloud.bodies.isEmpty, "nothing is read before the yes")
         await inbox.run(.enable)
         XCTAssertEqual(inbox.view?.settings.checked, true)
-        XCTAssertEqual(inbox.view?.line, InboxLine(text: "2 files were already in your Inbox.", detail: "report 1.png, report 2.png", label: "Read them", command: "press"))
-        XCTAssertTrue(kit.cloud.bodies.isEmpty, "nothing is read before the press")
-
-        await inbox.run(.line("press"))
+        XCTAssertEqual(inbox.view?.ask, false)
         XCTAssertEqual(kit.cloud.bodies.count, 2)
         XCTAssertTrue(kit.cloud.bodies.allSatisfy { $0.contains(#""inbox":true"#) && $0.contains(#""ownDates":true"#) && !$0.contains("undatedPrev") })
         XCTAssertEqual(inbox.view?.line?.label, "Review")
@@ -47,8 +148,11 @@ final class InboxTests: XCTestCase, CloudFixtures {
         inbox.finish(review, .closed)
         XCTAssertNil(inbox.review)
         try await until("nothing is offered") { inbox.view?.line == nil && !inbox.busy }
+        try await until("the save is named") { sdk.events.count >= 3 }
+        XCTAssertEqual(sdk.events, ["Inbox turned on", "Inbox file read", "Inbox results saved"])
         await sync.background()
         XCTAssertEqual(ldl.sorted(), [3.1, 3.2])
+        XCTAssertEqual(kit.setting, true, "saving the review keeps the permission")
         XCTAssertEqual(kit.cloud.dropbox.documents.count, 2, "each original is filed")
 
         let again = try kit.launch()
@@ -88,23 +192,83 @@ final class InboxTests: XCTestCase, CloudFixtures {
         XCTAssertNil(store.pinned)
     }
 
-    func testStopSharingTurnsTheInboxOffEvenBeforeTheCloudOpens() async throws {
-        for opened in [true, false] {
-            let kit = try InboxKit(record: record(days: ["2026-10-01"], device: "web"))
-            defer { kit.cleanUp() }
-            let first = try await kit.waiting(1)
-            XCTAssertTrue(kit.hasList)
-            let app = opened ? first : try kit.launch()
-            await app.inbox.stopSharing()
-            XCTAssertFalse(kit.hasList)
+    func testStopSharingTurnsTheInboxOffAtOnceWhileTheRecordIsOpen_US82_AC13() async throws {
+        let (_, sync, inbox) = try await kit.waiting(1)
+        await inbox.stopSharing().value
+        XCTAssertFalse(kit.hasList)
+        XCTAssertFalse(Inbox.owesOff)
+        XCTAssertEqual(inbox.view?.settings.checked, false)
+        await sync.background()
+        XCTAssertEqual(kit.setting, false)
+    }
 
-            kit.add(2)
-            let next = try kit.launch()
-            await next.sync.start()
-            await next.inbox.run(.auto)
-            XCTAssertEqual(next.inbox.view?.settings.checked, false)
-            XCTAssertEqual(kit.cloud.bodies.count, 1, "no new file is sent")
-        }
+    func testStopSharingWithTheCloudClosedIsSentBeforeTheNextCheck_US82_AC13() async throws {
+        let first = try await kit.waiting(1)
+        await first.sync.background()
+        kit.add(2)
+        let (_, sync, inbox) = try kit.launch()
+        inbox.stopSharing()
+        XCTAssertTrue(Inbox.owesOff, "kept before anything waits")
+        await inbox.stopSharing().value
+        XCTAssertFalse(kit.hasList)
+        XCTAssertTrue(Inbox.owesOff, "no record is open to take it")
+
+        kit.cloud.dropbox.online = false
+        let offline = try kit.launch()
+        await offline.sync.start()
+        for command in [Inbox.Command.auto, .open, .line("open")] { await offline.inbox.run(command) }
+        XCTAssertTrue(Inbox.owesOff)
+
+        kit.cloud.dropbox.online = true
+        let listings = kit.cloud.listings
+        await sync.start()
+        await inbox.run(.auto)
+        XCTAssertFalse(Inbox.owesOff)
+        XCTAssertEqual(inbox.view?.settings.checked, false)
+        XCTAssertEqual(kit.cloud.listings, listings, "the folder is not even listed")
+        XCTAssertEqual(kit.cloud.bodies.count, 1, "no new file is sent")
+        await sync.background()
+        XCTAssertEqual(kit.setting, false)
+    }
+
+    func testAFailureHasWordsForSettingsAndTheSwitchKeepsTheRecordsAnswer_US82_AC12() async throws {
+        let first = try kit.launch()
+        await first.sync.start()
+        await first.inbox.run(.off)
+        await first.sync.background()
+        let (_, sync, inbox) = try kit.launch()
+        await sync.start()
+        kit.cloud.dropbox.online = false
+        await inbox.run(.auto)
+        XCTAssertEqual(inbox.view?.settings.checked, false, "offline too")
+        await inbox.run(.open)
+        XCTAssertEqual(inbox.view?.settings.checked, false)
+        XCTAssertNotNil(inbox.view?.message)
+    }
+
+    func testAgreeingToTheQuestionEndsAnOwedOff_US82_AC13() async throws {
+        kit.add(1)
+        let (_, sync, inbox) = try kit.launch()
+        await sync.start()
+        await inbox.run(.auto)
+        Inbox.owesOff = true
+        await inbox.run(.enable)
+        XCTAssertFalse(Inbox.owesOff)
+        XCTAssertEqual(inbox.view?.settings.checked, true)
+    }
+
+    func testUploadLabsAgreedToAgainEndsAnOwedOff_US82_AC13() async throws {
+        kit.add(1)
+        let (_, sync, inbox) = try kit.launch()
+        await inbox.stopSharing().value
+        XCTAssertTrue(Inbox.owesOff)
+        AIConsent.labUpload.give()
+        await sync.start()
+        await inbox.run(.auto)
+        XCTAssertFalse(Inbox.owesOff)
+        XCTAssertEqual(inbox.view?.settings.checked, true)
+        await sync.background()
+        XCTAssertEqual(kit.setting, true)
     }
 
     func testADisconnectHidesTheInboxClosesItsReviewAndDeletesTheList() async throws {
@@ -122,8 +286,7 @@ final class InboxTests: XCTestCase, CloudFixtures {
         kit.cloud.answers = { _ in .init(hang: true) }
         await sync.start()
         await inbox.run(.auto)
-        await inbox.run(.enable)
-        let reading = Task { await inbox.run(.line("press")) }
+        let reading = Task { await inbox.run(.enable) }
         try await until("reading") { kit.cloud.bodies.count == 1 && inbox.busy }
         XCTAssertEqual(inbox.view?.line?.text, "Reading your new files…", "progress shows while it reads")
         let stopped = StubHTTP.stopped
@@ -139,8 +302,7 @@ final class InboxTests: XCTestCase, CloudFixtures {
         await sync.start()
         await inbox.run(.auto)
         await inbox.run(.enable)
-        await inbox.run(.line("press"))
-        XCTAssertEqual(inbox.view?.line, InboxLine(text: "We couldn't read broken.pdf.", detail: nil, label: "OK", command: "acknowledge"))
+        XCTAssertEqual(inbox.view?.line, InboxLine(text: "We couldn't read broken.pdf.", label: "OK", command: "acknowledge"))
         XCTAssertTrue(kit.cloud.bodies.isEmpty)
         await inbox.run(.line("acknowledge"))
         XCTAssertNil(inbox.view?.line)
@@ -179,5 +341,33 @@ final class InboxTests: XCTestCase, CloudFixtures {
         replaced.cancel()
         let value = await replaced.value
         XCTAssertFalse(value, "a newer line takes the turn")
+    }
+
+    func testTheQuestionWaitsForASheetAndOpensOnceAnAppOpen_US82_AC10() async throws {
+        kit.add(1)
+        let (_, sync, inbox) = try kit.launch()
+        await sync.start()
+        await inbox.run(.auto)
+        final class Screen { var sheet = true, asked: [String] = [] }
+        let screen = Screen()
+        func show() throws -> UIWindow {
+            let page = Color.clear.modifier(InboxLineHold(inbox: inbox, shown: .constant(nil), question: inbox.view?.consent, presenting: { screen.sheet }) { screen.asked.append($0.title) })
+            let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+            window.rootViewController = UIHostingController(rootView: page)
+            window.isHidden = false
+            return window
+        }
+        let window = try show()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(screen.asked, [], "a sheet is up")
+        screen.sheet = false
+        try await until("it opens when the sheet closes") { screen.asked.count == 1 }
+        XCTAssertEqual(screen.asked, ["Read files from your Inbox?"])
+
+        let again = try show()
+        defer { again.isHidden = true }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(screen.asked.count, 1, "once per app open")
     }
 }

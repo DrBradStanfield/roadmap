@@ -22,16 +22,15 @@ final class InboxShots: XCTestCase, CloudFixtures {
             let line = try XCTUnwrap(inbox.view?.line)
             return AnyView(NavigationStack { List { InboxNotice(line: line, busy: false) { _ in } }.navigationTitle("My health") })
         }
-        try await shoot("1-switch-off-dark", settings(), to: output)
-        try await shoot("2-card-dark", AnyView(InboxCard(consent: XCTUnwrap(inbox.view?.consent)) {}), to: output)
+        try await shoot("1-question-dark", AnyView(Color.clear.sheet(isPresented: .constant(true)) {
+            if let consent = inbox.view?.consent { InboxCard(inbox: inbox, consent: consent) {} }
+        }), to: output)
+        try await shoot("2-switch-on-dark", settings(), to: output)
         try await shoot("3-chooser-dark", AnyView(LabUploadSheet(engine: store.engine, store: store).environment(inbox)), to: output)
         await inbox.run(.enable)
-        try await shoot("5-switch-on-dark", settings(), to: output)
-        try await shoot("4-line-backlog-dark", line(), to: output)
-        await inbox.run(.line("press"))
-        try await shoot("7-line-review-dark", line(), to: output)
+        try await shoot("5-line-review-dark", line(), to: output)
         let review = try await kit.review(inbox)
-        try await shoot("8-review-dark", AnyView(LabUploadSheet(engine: store.engine, store: store, review: review).environment(inbox)), to: output)
+        try await shoot("6-review-dark", AnyView(LabUploadSheet(engine: store.engine, store: store, review: review).environment(inbox)), to: output)
     }
 
     private func shoot(_ name: String, _ page: AnyView, to folder: String) async throws {

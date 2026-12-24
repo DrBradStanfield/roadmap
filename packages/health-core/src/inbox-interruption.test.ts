@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { cases, device } from './inbox.test-helpers';
-import { book } from './cloud-inbox.test-helpers';
+
 
 it.each(cases.interruptions.flatMap(action => cases.steps.map(row => ({ action, ...row }))))(
   'US-82 AC1, AC5–8 $action at $step', async ({ action, step, phase, reads }) => {
@@ -39,7 +39,7 @@ it.each(cases.interruptions.flatMap(action => cases.steps.map(row => ({ action, 
     await next.run('open');
     expect(next.snapshot.phase).toBe(phase);
     expect(d.sent).toHaveLength(reads);
-    if (['firstPage','nextPage','listed'].includes(step)) expect(book(next.snapshot).entries[0].status).toBe('backlog');
+    expect(d.ledger).toMatchObject({ entries: [{ status: 'waiting' }] });
   });
 
 it.each(['cut', 'dropped', 'timeout', 'throw'] as const)('US-82 AC6 three reads end with %s', async failure => {

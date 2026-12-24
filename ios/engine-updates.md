@@ -164,10 +164,12 @@ commits only the new files.
   after any merged-PR Deploy.
 - **Main moved.** A dispatched Deploy ships `main`'s tip, which may be newer than the
   commit the event names. If the engine's inputs (health-core, `ios/engine`,
-  `ios/scripts`, the Xcode project file, `package.json`, `package-lock.json`, any
+  `ios/engine-floor.json`, `ios/scripts`, the Xcode project file, `package.json`, `package-lock.json`, any
   `.npmrc` or `tsconfig*`) differ between the two, `verify` fails: "main moved since
   this Deploy; dispatch Engine release again". Do that. The sign job repeats the check
-  against `main` after your approval, before it signs.
+  against `main` after your approval, before it signs. After a raise of the floor a new
+  dispatch is not enough: its build fails until you release once from your Mac with the
+  new number (`--min-app-build <n>`, above).
 - **Read the summary before approving.** It shows `git diff --stat` and `git log
   --stat` with no path filter, from the commit the last CI release was built from (the
   `built-from` file the sign job writes beside the manifest; it is not signed and

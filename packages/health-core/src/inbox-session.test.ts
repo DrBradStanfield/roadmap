@@ -5,31 +5,24 @@ import { inboxView } from './inbox-view';
 
 it.each(cases.checks)('US-82 AC2–5, AC11–12 $name', async c => {
   const d = device();
-  d.count = c.initial;
+  d.record = { ...d.record, profile: { ...d.record.profile, inbox: true } };
   const s = d.session();
-  await s.run('open');
-  expect(inboxView(s.snapshot).consent?.title).toBe('Read new files from your Inbox');
-  await s.run('enable');
-  expect(inboxView(s.snapshot).backlog?.count ?? 0).toBe(c.initial);
-  expect(d.sent).toEqual([]);
   if (c.known) d.record = known;
   d.failWrite = !!c.failWrite;
   d.count = c.files;
   const session = c.parallel ? d.session() : s;
-  const run = session.run(c.press ? 'press' : 'open');
+  const run = session.run('open');
   if (c.parallel) await session.run('open');
   await run;
-  if (c.parallel) expect(d.trace.filter(x => x === 'restore')).toHaveLength(3);
   const view = inboxView(session.snapshot);
-  expect(view.backlog?.count ?? 0).toBe(c.backlog);
   expect(view.results?.count ?? 0).toBe(c.waiting);
   expect(d.sent).toHaveLength(c.reads);
-  expect(d.trace.filter(x => x === 'list')).toHaveLength(c.press ? 1 : 2);
+  expect(d.trace.filter(x => x === 'list')).toHaveLength(1);
   if (c.failWrite) expect(s.snapshot.phase).toBe('storageError');
-  if (c.press) {
+  if (c.files > 10) {
     const next = d.session();
     await next.run('open');
-    expect(inboxView(next.snapshot).results?.label).toBe('12 new results from your Inbox');
+    expect(inboxView(next.snapshot).results?.label).toBe('12 new files from your Inbox');
   }
 });
 
@@ -104,9 +97,9 @@ it('US-82 AC1, AC3, AC5 preserves waiting hashes across generated command sequen
     let ended = false;
     for (let i = 0; i < 30; i++) {
       n = (n * 16807) % 2147483647;
-      const command = (['open','show','closed','reopen','open','press','acknowledge','off'] as const)[n % 8];
+      const command = (['open','show','closed','reopen','open','show','acknowledge','off'] as const)[n % 8];
       const prior = d.sent.length;
-      if (command === 'off') { s.end(); ended = true; }
+      if (command === 'off') { await s.end('off'); ended = true; }
       else if (command === 'reopen') { s = d.session(); await s.run('open'); }
       else await s.run(command);
       if (ended) expect(d.sent).toHaveLength(prior);
@@ -139,17 +132,18 @@ it('US-82 AC10–12 shows the approved card, progress and settings action', asyn
   const d = device();
   const s = d.session();
   await s.run('open');
+  d.count = 1;
+  await s.run('open');
   const card = inboxView(s.snapshot).consent!;
-  expect(card.paragraphs).toHaveLength(3);
-  expect([card.accept, card.cancel]).toEqual(['Turn on', 'Not now']);
+  expect(card.paragraphs).toHaveLength(2);
+  expect([card.accept, card.cancel]).toEqual(['Agree', 'Not now']);
   const progress: (string | null)[] = [];
   d.hook = () => progress.push(inboxView(s.snapshot).progress);
   await s.run('enable');
   d.count = 1;
   await s.run('open');
-  expect(progress).toContain('Checking your Inbox…');
   expect(progress).toContain('Reading your new files…');
-  expect(inboxView(s.snapshot)).toMatchObject({ consent: null, settings: { label: card.title, checked: true }, results: { label: '1 new result from your Inbox' } });
+  expect(inboxView(s.snapshot)).toMatchObject({ consent: null, settings: { label: 'Read new files from your Inbox', checked: true }, results: { label: '1 new file from your Inbox' } });
   await s.run('show');
   expect(progress).toContain('Checking your files…');
 });
@@ -180,7 +174,7 @@ it('US-82 AC5 skips a report already saved while Dropbox verified it', async () 
   expect(s.snapshot.phase).toBe('idle');
 });
 
-it('US-82 AC12 counts results across a report with more than one test', async () => {
+it('US-82 AC12 counts a report once, however many values it holds', async () => {
   const d = device();
   const read = d.io.read;
   d.io.read = async (...args) => {
@@ -193,7 +187,7 @@ it('US-82 AC12 counts results across a report with more than one test', async ()
   await s.run('enable');
   d.count = 1;
   await s.run('open');
-  expect(inboxView(s.snapshot).results?.label).toBe('2 new results from your Inbox');
+  expect(inboxView(s.snapshot).results?.label).toBe('1 new file from your Inbox');
 });
 
 it('US-82 AC12 gives results priority over the limit and an error priority over results', async () => {
