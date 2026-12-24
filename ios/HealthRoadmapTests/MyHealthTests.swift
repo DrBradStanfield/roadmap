@@ -380,11 +380,11 @@ final class MyHealthTests: XCTestCase {
 
 @MainActor
 enum MyHealthHost {
-    static func view(store: RecordStore, engine: HealthEngine) -> some View {
+    static func view(store: RecordStore, engine: HealthEngine, layout: MyDataView.Layout = .health) -> some View {
         let tokens = TokenStore(service: "test.\(UUID().uuidString)")
         let sync = CloudSync(engine: engine, store: store, oauth: OAuthClient(tokens: tokens, session: StubHTTP.session()))
         let chat = ChatHistoryStore(engine: engine, folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), deviceId: "ios-test")
         let eraser = DataEraser(store: store, sync: sync, chat: chat, reminders: nil, health: nil, live: nil)
-        return NavigationStack { MyDataView(engine: engine, store: store, sync: sync) }.environment(store).environment(eraser)
+        return NavigationStack { MyDataView(engine: engine, store: store, sync: sync, layout: layout) }.environment(store).environment(eraser)
     }
 }

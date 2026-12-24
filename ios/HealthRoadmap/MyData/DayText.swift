@@ -67,9 +67,9 @@ enum DayText {
         return date.formatted(month.count == 10 ? style.day().month(.wide).year() : style.month(.wide).year())
     }
 
-    /// `month` is 1-based (1 = January).
+    /// `month` is 1-based (1 = January). A synced record can hold any number, which shows as itself.
     static func monthName(_ month: Int) -> String {
-        gregorian.monthSymbols[month - 1]
+        (1...12).contains(month) ? gregorian.monthSymbols[month - 1] : String(month)
     }
 
     /// Uses UTC+14 to match merge.ts latestDayOnEarth, so the UI never clamps a month the engine accepts.
@@ -85,10 +85,10 @@ enum DayText {
         return calendar
     }()
 
-    /// Keep a stored future month visible in the picker.
+    /// Keep a stored future month, or one that is no month, visible in the picker.
     static func birthMonths(year: Int, now: Date, keeping stored: Int? = nil) -> [Int] {
         let latest = latestBirthMonth(year: year, now: now)
-        return Array(1...latest) + (stored.map { $0 > latest ? [$0] : [] } ?? [])
+        return Array(1...latest) + (stored.map { (1...latest).contains($0) ? [] : [$0] } ?? [])
     }
 
     static func birthYears(now: Date) -> [Int] {
