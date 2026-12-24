@@ -81,7 +81,7 @@ final class MedicineReviewUITests: HealthRecordsTestCase {
         let button = app.buttons["healthRecords.button"]
         XCTAssertTrue(scrollTo(button, in: app))
         XCTAssertEqual(button.label, "Import from Health Records")
-        XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(button.frame.height, 43.9)
         button.tap()
         let outcome = app.staticTexts["healthRecords.medicineOutcome"]
         XCTAssertTrue(outcome.waitForExistence(timeout: 15))

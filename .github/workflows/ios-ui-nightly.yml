@@ -1,7 +1,7 @@
 # iOS UI tests, every night (US-64 AC50, Brad 2026-12-13). ios-compile builds the app and its test targets
 # on pull requests but runs no test, so a broken screen reached main unseen until a session ran
 # ios/scripts/ui-test.sh by hand. This runs every UI test but those UI_TEST_SKIP names, one at a time on a fresh
-# install, on a hosted Mac.
+# install, on three hosted Macs.
 #
 # It runs the repo's script unmodified. ui-test.sh builds the engine, then runs itself under
 # ios/scripts/sim-run.sh, which creates "HR Shared iPhone" on the newest installed runtime and holds its lock.
@@ -80,6 +80,7 @@ jobs:
               || { echo "::error::UI_TEST_SKIP names ${name}, which is no UI test now: update the list."; exit 1; }
           done
           run=$(printf '%s\n' "${all}" | grep -vxF -f <(printf '%s\n' ${UI_TEST_SKIP}) | awk -v part="${PART}" 'NR % 3 == part')
+          printf '%s\n' "${run}" > "${RUNNER_TEMP}/ui-tests"
           ios/scripts/ui-test.sh ${run} 2>&1 | tee "${RUNNER_TEMP}/ui-test.log"
       - name: Name the failed tests
         id: summary
@@ -89,8 +90,12 @@ jobs:
         run: |
           failed=$(grep -E '^FAILED: ' "${RUNNER_TEMP}/ui-test.log" 2>/dev/null | sed 's/^FAILED: //' | head -40 | tr '\n' ' ' || true)
           passed=$(grep -cE '^passed: ' "${RUNNER_TEMP}/ui-test.log" 2>/dev/null || true)
+          lost=$(grep -E '^retrying once' "${RUNNER_TEMP}/ui-test.log" 2>/dev/null || true)
+          given=$(grep -c . "${RUNNER_TEMP}/ui-tests" 2>/dev/null || true)
+          ran=$(grep -cE '^(passed|FAILED): ' "${RUNNER_TEMP}/ui-test.log" 2>/dev/null || true)
+          if [ "${given:-0}" -eq 0 ] || [ "${ran:-0}" -lt "${given}" ]; then failed="${failed}(part ${PART} stopped early: ${ran:-0} of ${given:-0} tests ran) "; fi
           echo "failed${PART}=${failed}" >> "$GITHUB_OUTPUT"
-          echo "UI tests passed: ${passed:-0}. Failed: ${failed:-none}" >> "$GITHUB_STEP_SUMMARY"
+          printf 'UI tests passed: %s. Failed: %s\n%s\n' "${passed:-0}" "${failed:-none}" "${lost}" >> "$GITHUB_STEP_SUMMARY"
 
   report:
     needs: ui-tests

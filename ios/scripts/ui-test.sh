@@ -48,7 +48,7 @@ run_test() {
       -maximum-concurrent-test-simulator-destinations 1 \
       -only-testing:"HealthRoadmapUITests/$CLASS/$TEST" > "$OUTPUT" 2>&1 || true
 }
-# On a slow machine XCTest can launch the app and find no process ID for it: the machine, not the app.
+# XCTest sometimes finds no process ID at launch, cause not established. A repeat on one test needs a look.
 launch_lost() {
   FAILURES=$(grep -F "error: -[" "$OUTPUT") || return 1
   [ "$(printf '%s\n' "$FAILURES" | wc -l)" -eq 1 ] || return 1

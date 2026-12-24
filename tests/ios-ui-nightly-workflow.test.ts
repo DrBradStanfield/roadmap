@@ -63,6 +63,28 @@ describe("nightly iOS UI tests (US-64 AC50)", () => {
     expect(run.run).toContain("set -o pipefail");
     expect(Number(run.env!.HR_SIM_RUN_LIMIT_SECONDS) / 60).toBeLessThan(ui["timeout-minutes"]);
   });
+  it("sets the region before the tests, so Apple shows the sheet they answer", () => {
+    const at = (words: string) => ui.steps.findIndex((s) => s.run?.includes(words));
+    expect(at("defaults write -g AppleLocale en_NZ")).toBeGreaterThan(-1);
+    expect(at("defaults write -g AppleLocale en_NZ")).toBeLessThan(at("ios/scripts/ui-test.sh"));
+  });
+  it.each([
+    ["every test ran", "A/testA\nB/testB\n", "passed: A.testA\nFAILED: B.testB\n", "failed1=B.testB "],
+    ["the part stopped early", "A/testA\nB/testB\n", "FAILED: A.testA\n", "failed1=A.testA (part 1 stopped early: 1 of 2 tests ran) "],
+    ["the part never started", null, null, "failed1=(part 1 stopped early: 0 of 0 tests ran) "],
+    ["a test was tried twice", "A/testA\n", "retrying once, the app had no process ID at launch: A.testA\npassed: A.testA\n", "failed1="],
+  ])("names what failed when %s", (_name, given, log, expected) => {
+    const dir = mkdtempSync(join(tmpdir(), "ios-ui-summary-"));
+    if (given) writeFileSync(join(dir, "ui-tests"), given);
+    if (log) writeFileSync(join(dir, "ui-test.log"), log);
+    const [output, summary] = [join(dir, "output"), join(dir, "summary")];
+    const r = spawnSync("bash", ["-e", "-c", ui.steps.find((s) => s.name === "Name the failed tests")!.run!], {
+      env: { PATH: process.env.PATH, RUNNER_TEMP: dir, PART: "1", GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary }, encoding: "utf8",
+    });
+    expect(r.status).toBe(0);
+    expect(readFileSync(output, "utf8")).toBe(`${expected}\n`);
+    expect(readFileSync(summary, "utf8").includes("retrying once")).toBe(!!log?.includes("retrying"));
+  });
   it("no job is named test or ios-compile, so no merge gate waits on it", () => {
     expect(Object.keys(wf.jobs).sort()).toEqual(["report", "ui-tests"]);
   });
