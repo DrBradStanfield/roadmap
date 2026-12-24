@@ -50,10 +50,12 @@ struct PartLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 12) {
-                Text(text).font(.footnote.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                if !text.isEmpty { Text(text).font(.footnote.weight(.semibold)) }
                 Spacer(minLength: 0)
                 if let priority, let label = PlanCardWords.priority[priority] { StatusCapsule(label: label, tone: priority) }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             if let note { Text(note).font(.footnote) }
         }
         .foregroundStyle(Color.status(nil))
@@ -83,7 +85,7 @@ struct CardRows<Item: Identifiable, Row: View>: View {
 
     var body: some View {
         ForEach(items) { item in
-            if item.id != items.first?.id { Divider().padding(.leading, 16) }
+            if item.id != items.first?.id { Divider().padding(.horizontal, 16) }
             row(item)
         }
     }
@@ -136,11 +138,11 @@ struct SuggestionRow: View {
     @State private var dismissFlow = AlcoholDismissFlow.idle
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// A plain tip shows its whole text and opens nothing.
-    private var plain = false
+    /// A plain tip shows its whole text and opens nothing. One with evidence opens, whatever the engine says.
+    private(set) var plain = false
 
     init(suggestion: Suggestion, dismiss: AlcoholDismiss?) {
-        (title, details, self.dismiss, plain) = (suggestion.title, suggestion, dismiss, suggestion.plain == true)
+        (title, details, self.dismiss, plain) = (suggestion.title, suggestion, dismiss, suggestion.plain == true && !suggestion.hasEvidence)
         if plain { line = suggestion.description }
     }
 

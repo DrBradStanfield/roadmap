@@ -20,8 +20,10 @@ struct ScreeningsSection: View {
                                      plan: grouped[record.id]?.first)
                     }
                     .tint(.primary)
+                    .listRowSeparator(record.id == records.last?.id ? .hidden : .automatic, edges: .bottom)
                 }
                 Text(section.intro).font(.footnote).foregroundStyle(.secondary)
+                    .listRowSeparator(.hidden, edges: .top)
             }
         }
     }
@@ -31,20 +33,24 @@ private struct ScreeningRow: View {
     let record: ScreeningRecord
     let summary: String?
     let plan: Suggestion?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(record.title).font(.body)
-                if let summary {
-                    Text(summary).font(.subheadline).foregroundStyle(.secondary)
+            LabelValue.layout(typeSize).callAsFunction {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(record.title).font(.body)
+                    if let summary {
+                        Text(summary).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if let plan { ScreeningPlanLine(suggestion: plan) }
                 }
-                if let plan { ScreeningPlanLine(suggestion: plan) }
+                Spacer(minLength: typeSize.isAccessibilitySize ? 0 : 12)
+                if summary == nil, !record.fields.isEmpty {
+                    Text("Add").foregroundStyle(Color.accentColor)
+                }
             }
-            Spacer(minLength: 8)
-            if summary == nil, !record.fields.isEmpty {
-                Text("Add").foregroundStyle(Color.accentColor)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.tertiary)

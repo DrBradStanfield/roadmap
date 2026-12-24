@@ -21,6 +21,7 @@ struct SupplementsSection: View {
                     .tint(.primary)
             }
             Button { show(.sheet(.addSupplement)) } label: { Label(parts.add, systemImage: "plus.circle.fill") }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             // Stopping keeps the history row so the supplement can be taken again.
             StoppedSupplements(rows: supplements.stopped, busy: state.busy, take: take)
             if parts.takingFirst { cards }

@@ -64,11 +64,10 @@ struct LiveCardsSection<Content: View>: View {
         let shown = LiveShown.shown(metrics, keepsReconnect: keepsReconnect, live: live, health: health)
         let connect = HealthConnectCard.mode(shown: shown, live: live, health: health)
         let held: [LiveMetric] = if case .cards(let held) = shown { held } else { [] }
-        if let live, connect != nil || !held.isEmpty {
-            content(LiveRows(live: live, connect: connect, sleep: metrics.contains(.sleep), metrics: held, bands: bands, open: open))
-        } else if hasCards {
-            content(nil)
-        }
+        let rows: LiveRows? = if let live, connect != nil || !held.isEmpty {
+            LiveRows(live: live, connect: connect, sleep: metrics.contains(.sleep), metrics: held, bands: bands, open: open)
+        } else { nil }
+        if rows != nil || hasCards { content(rows) }
     }
 }
 
@@ -162,6 +161,7 @@ struct LiveCardView: View {
                     CardValue(value: position.band.label, unit: "")
                     Text("\(metric.text(card.value)) \(metric.unit)")
                         .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .multilineTextAlignment(.leading)
             } else {

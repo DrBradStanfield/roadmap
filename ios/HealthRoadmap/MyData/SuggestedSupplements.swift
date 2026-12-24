@@ -26,6 +26,7 @@ struct SuggestedSupplementsSection: View {
                 .paddedRow()
             }
             Button { show(.sheet(.addSupplement)) } label: { Label(add, systemImage: "plus.circle.fill") }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             StoppedSupplements(rows: supplements.stopped, busy: state.busy) { save(.supplement(key: $0.key, name: $0.name, dose: $0.dose, unit: $0.unit, stopped: false)) }
         } footer: {
             lines
@@ -195,7 +196,8 @@ struct SupplementTick: View {
             Image(systemName: ticked ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
                 .foregroundStyle(ticked ? Color.accentColor : Color.secondary)
-                .frame(width: side, height: height)
+                .padding(.leading, 16)
+                .frame(width: side, height: height, alignment: .leading)
                 .contentShape(Path(CGRect(x: 0, y: -slack, width: side, height: height + 2 * slack)))
         }
         .buttonStyle(.plain)
@@ -252,7 +254,7 @@ struct StoppedSupplements: View {
     var body: some View {
         ForEach(rows) { row in
             VStack(alignment: .leading, spacing: 0) {
-                if row.id == rows.first?.id { PartLabel("Stopped", note: "Kept in your record with the day you stopped.") }
+                if row.id == rows.first?.id { PartLabel("Stopped", note: "Kept in your record with the day you stopped.").padding(.bottom, 4) }
                 HStack {
                     SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
                     Button("Taking again") { take(row) }

@@ -95,6 +95,56 @@ final class TopicCardTests: XCTestCase {
         XCTAssertGreaterThan(height(try read(#","plain":true,"ingredients":["One","Two"]"#)), height(plain) + 25, "its ingredients")
     }
 
+    func testATipWithAReasonOpensWhateverPlainSays_US73_AC26() throws {
+        let row = { (extra: String) in
+            SuggestionRow(suggestion: try JSONDecoder().decode(Suggestion.self, from: Data(#"{"id":"a","category":"c","priority":"info","title":"T","description":"D","plain":true\#(extra)}"#.utf8)), dismiss: nil)
+        }
+        XCTAssertTrue(try row("").plain)
+        for evidence in [#","reason":"Why""#, #","guidelines":["A guideline"]"#, #","references":[{"label":"A study","url":"https://example.org/a"}]"#] {
+            let tip = try row(evidence)
+            XCTAssertFalse(tip.plain, "\(evidence): it opens")
+            XCTAssertNil(tip.line, "\(evidence): its text waits inside")
+        }
+    }
+
+    private struct Held: View {
+        let live: Bool
+        let seen: (UUID, Bool) -> Void
+        @State private var id = UUID()
+
+        var body: some View {
+            Color.clear.onAppear { seen(id, live) }.onChange(of: live) { seen(id, live) }
+        }
+    }
+
+    /// An open suggestion is @State in the topic, so the topic must stay one view.
+    func testATopicStaysOneViewWhenAppleHealthRowsArriveAndLeave_US73_AC27() async throws {
+        let now = Date(timeIntervalSince1970: 1_792_900_000)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let store = FakeLiveStore(due: false)
+        store.fill(now: now)
+        let live = LiveHealth(store: store, now: { now }, calendar: utc)
+        var seen: [(id: UUID, live: Bool)] = []
+        let topic = LiveCardsSection(metrics: HealthTopic.sleep.liveMetrics, keepsReconnect: false, hasCards: true, open: { _ in }) { rows in
+            Held(live: rows != nil) { seen.append(($0, $1)) }
+        }
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        window.rootViewController = UIHostingController(rootView: topic.environment(live))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let settle = { (count: Int) in
+            for _ in 0..<200 where seen.count < count { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        try await settle(1)
+        await live.refresh()
+        try await settle(2)
+        await live.forget()
+        try await settle(3)
+        XCTAssertEqual(seen.map(\.live), [false, true, false])
+        XCTAssertEqual(Set(seen.map(\.id)).count, 1, "an open suggestion stays open")
+    }
+
     func testTheEnginesShortTipsArePlainAndItsLinksComeLast_US73_AC27() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Topic cards \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -110,6 +160,15 @@ final class TopicCardTests: XCTestCase {
             XCTAssertTrue((placed.underRows + placed.amongCards).isEmpty, "\(topic)")
         }
         XCTAssertEqual(Set(page.questions.keys), [.weight, .bloodPressure, .cholesterol])
+    }
+
+    func testAtTheLargestTextANumberDropsItsUnitBelowAndIsNotCut_US73_AC27() {
+        let height = { (value: String, unit: String) in
+            UIHostingController(rootView: CardValue(value: value, unit: unit).environment(\.dynamicTypeSize, .accessibility5))
+                .sizeThatFits(in: CGSize(width: 390 - 2 * 16 - 2 * 20 - 12, height: 2000)).height
+        }
+        XCTAssertGreaterThan(height("13,345", "steps"), height("13,345", "") + 30)
+        XCTAssertEqual(height("58", "bpm"), height("58", ""), accuracy: 5, "one line while it fits")
     }
 
     private func heading(_ width: CGFloat, _ size: DynamicTypeSize) -> CGFloat {
