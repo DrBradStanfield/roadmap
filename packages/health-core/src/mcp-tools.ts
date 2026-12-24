@@ -55,7 +55,7 @@ function refusalAnswer(outcome: Exclude<ToolOutcome, { status: 'ok' }>): ToolAns
   return { text: outcome.text, isError: true, reason };
 }
 
-const SEND_BOTH = ' Send both in one call: metricType systolic_bp, the top number as value and the bottom number as diastolic.';
+const SEND_BOTH = ' Send both in one add_measurement call: metricType systolic_bp, the top number as value and the bottom number as diastolic.';
 const withPairHint = <T extends { text: string }>(message: string, refused: T): T =>
   (message.startsWith(PRESSURE_NEEDS_BOTH) ? { ...refused, text: refused.text + SEND_BOTH } : refused);
 

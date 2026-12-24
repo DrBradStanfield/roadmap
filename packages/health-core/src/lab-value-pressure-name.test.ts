@@ -39,7 +39,7 @@ describe('US-32 AC4b: a blood pressure sent as a lab test', () => {
       { metricName: 'blood pressure', value: 120, unit: 'mmHg', recordedAt: DAY },
     ] }, { file: record(), now: NOW });
     expect(outcome).toEqual({ status: 'rejected', reason: 'core-metric',
-      text: `values[1] (blood pressure): ${told('blood pressure')}. Nothing was written. No row from this call was written. Send both in one call: metricType systolic_bp, the top number as value and the bottom number as diastolic.` });
+      text: `values[1] (blood pressure): ${told('blood pressure')}. Nothing was written. No row from this call was written. Send both in one add_measurement call: metricType systolic_bp, the top number as value and the bottom number as diastolic.` });
   });
 
   const prepare = (bundle: Parameters<typeof prepareImport>[1]) => prepareImport(record(), bundle, { now: NOW, latestDay: DAY, maxCorrectionAgeDays: 90, payloadId: 'p' });
