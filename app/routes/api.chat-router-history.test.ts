@@ -40,9 +40,10 @@ beforeEach(() => {
   mocks.from.mockReset().mockImplementation((table: string) => {
     const query: Record<string, unknown> = {};
     for (const m of ['select', 'eq', 'order', 'limit', 'update', 'delete', 'insert']) query[m] = () => query;
+    let newestFirst = false; query.order = (key: string, o: { ascending: boolean }) => { newestFirst ||= key === 'created_at' && !o.ascending; return query; };
     query.single = async () => ({ data: { id }, error: null });
     query.maybeSingle = async () => ({ data: { id }, error: null });
-    query.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: table === 'chat_messages' ? mocks.stored : [], error: null }).then(resolve);
+    query.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: table === 'chat_messages' ? (newestFirst ? [...mocks.stored].reverse() : mocks.stored) : [], error: null }).then(resolve);
     return query;
   });
   vi.spyOn(console, 'error').mockImplementation(() => {});
