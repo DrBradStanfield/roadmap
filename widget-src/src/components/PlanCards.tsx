@@ -1,3 +1,4 @@
+import { plainSuggestion } from '@roadmap/health-core/plan-sections';
 import { aboutPage } from '@roadmap/health-core/library/links';
 import { ReadingLink } from './library/ReadingLink';
 import React, { createContext, useContext, useState, useId } from 'react';
@@ -148,7 +149,7 @@ export function PlanCardList({ cards, ids, plan, shown }: {
   });
   return <>{runs.map(run => <div key={run[0].id} className="suggestion-card suggestion-card--calm">
     {run.map(({ card, id }) => <div key={id} id={id} className="mh-card">
-      {card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} alcoholQuestion={plan.alcoholQuestion} shown={shown}/>)}
+      {card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} alcoholQuestion={plan.alcoholQuestion} shown={shown || plainSuggestion(s)}/>)}
       {card.suggestions.some(s => s.id === 'measure-waist') && <ReadingLink link={aboutPage('waist')}/>}
     </div>)}
   </div>)}</>;

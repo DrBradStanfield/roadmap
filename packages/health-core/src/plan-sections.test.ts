@@ -1,7 +1,7 @@
 // US-25 AC2: the plan's layout is one function, shared by the web's results
 // panel and the iOS app, so both show the same cards in the same order.
 import { describe, expect, it } from 'vitest';
-import { LEADING_IDS, planSections } from './plan-sections';
+import { LEADING_IDS, planSections, plainSuggestion } from './plan-sections';
 import { generateSuggestions } from './suggestions';
 import type { Suggestion } from './types';
 
@@ -111,4 +111,13 @@ describe('US-07 AC11: one source for the leading prompts', () => {
     expect(emitted.find((x) => x.id === 'measure-bp')).toMatchObject({ title: 'Measure your blood pressure', category: 'blood_pressure' });
     expect(emitted.find((x) => x.id === 'measure-bp')?.reason).toContain('blood pressure');
   });
+});
+
+it('US-73 AC26 shows just one short line without evidence in full', () => {
+  const tip = { ...s('tip', 'info', 'sleep'), description: 'x'.repeat(80) };
+  expect(plainSuggestion(tip)).toBe(true);
+  for (const extra of [{ description: '' }, { description: 'x'.repeat(81) }, { description: 'a\nb' },
+    { reason: 'why' }, { guidelines: ['guide'] }, { references: [{ label: 'source', url: 'https://example.org' }] }]) {
+    expect(plainSuggestion({ ...tip, ...extra })).toBe(false);
+  }
 });
