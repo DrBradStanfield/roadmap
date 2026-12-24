@@ -6,7 +6,7 @@ import { WebDavAdapter } from './webdav';
 const githubConfig = { token: 'synthetic-placeholder', owner: 'synthetic', repo: 'private-record' };
 const repoUrl = 'https://api.github.com/repos/synthetic/private-record';
 const refs = [
-  buildDocumentRef({ type: 'clinic_letter', title: 'Letter #1', date: '2026-01-01', sourceFileName: 'synthetic.pdf', existingRefs: [] }),
+  buildDocumentRef({ type: 'clinic_letter', title: 'Letter #1', date: '2026-01-01', sourceFileName: 'synthetic.pdf', contentHash: 'sha256-0123456789abcdef', existingRefs: [] }),
   'documents/nested folder/100% literal %23 #1 résumé 日本語.pdf',
   'documents/literal %23.pdf',
   'documents/100%.pdf',
@@ -170,7 +170,7 @@ describe('GitHub document request paths', () => {
     }
     const payload = await requests[2].json();
     expect(payload).toEqual({ message: `Update ${ref}`, content: btoa('synthetic bytes') });
-    expect(refs[0]).toContain('Letter #1.pdf');
+    expect(refs[0]).toContain('Letter #1 01234567.pdf');
   });
 });
 

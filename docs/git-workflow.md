@@ -161,7 +161,7 @@ signing cover both. Never merge an engine-path PR while a release waits at signi
 **When an engine release is skipped**. Engine release starts only after a Deploy run that ended
 success, so a red Deploy, even one whose deploy went live, releases nothing (its run shows as skipped). Its
 verify step also refuses when main's engine inputs moved after the Deploy's commit: `packages/health-core`,
-`ios/engine`, `ios/scripts`, the Xcode project file, `package.json`, `package-lock.json`, `.npmrc` and
+`ios/engine`, `ios/engine-floor.json`, `ios/scripts`, the Xcode project file, `package.json`, `package-lock.json`, `.npmrc` and
 `tsconfig*` files (`.github/workflows/engine-release.yml`, "main moved since this Deploy"). In both cases run a
 fresh Deploy, so the server and the engine ship from the same main. Read each job's conclusion
 (`gh run view <id> --json jobs`) before reporting a release.

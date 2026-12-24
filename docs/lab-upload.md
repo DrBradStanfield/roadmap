@@ -396,7 +396,7 @@ v1 discarded the raw file after extraction. v2 writes the original into the user
 | `clinic_letter`, `discharge_summary` | `Clinic letters/` |
 | `vaccination_record`, `other` | `Other documents/` |
 
-File names are `YYYY-MM-DD Title.ext` (the DOCUMENT's own date, AI-extracted and user-correctable in review) — ISO-8601 date-first so alphabetical sorting IS chronological in every cloud UI. Collisions get a " (2)" suffix. Titles keep non-ASCII (macrons, em dashes); `dropboxApiArg()` in `dropbox-rest.ts` escapes them as `\uXXXX` in the `Dropbox-API-Arg` header, the one builder for every Dropbox content call (raw `JSON.stringify` there threw client-side before any request left; Sentry 7715862604).
+File names are `YYYY-MM-DD Title 3f9a1c2b.ext` (the DOCUMENT's own date, AI-extracted and user-correctable in review) — ISO-8601 date-first so alphabetical sorting IS chronological in every cloud UI. The 8 characters after the title are the start of the file's content hash, so two different reports of one day and title keep two names even from copies that have not synced (US-14 AC6c); originals stored by a build from before this rule have none. A name the record already holds gets a " (2)" suffix. Titles keep non-ASCII (macrons, em dashes); `dropboxApiArg()` in `dropbox-rest.ts` escapes them as `\uXXXX` in the `Dropbox-API-Arg` header, the one builder for every Dropbox content call (raw `JSON.stringify` there threw client-side before any request left; Sentry 7715862604).
 
 Key mechanics:
 - `packages/health-core/src/document-path.ts` — `buildDocumentRef`/`splitDocumentRef`/`DOCUMENT_FOLDERS` (the path contract has one home)

@@ -101,11 +101,11 @@ describe('US-09 AC40: the Drive folder rename is marked done only when Drive acc
       return new Response('{}', { status: 200 });
     }));
     const adapter = new GoogleDriveAdapter(CONFIG);
-    const internals = adapter as unknown as { stored: Record<string, unknown>; ensureFolderName(id: string): Promise<void> };
+    const internals = adapter as unknown as { stored: Record<string, unknown>; entry: { keep(change: object): void }; ensureFolderName(id: string): Promise<void> };
     const renaming = internals.ensureFolderName(FOLDER);
     await vi.waitFor(() => expect(renames).toHaveLength(1));
     // liveFolderId found the cached folder dead, forgot it, and found another under the old name.
-    internals.stored = { folderId: 'folder-2', folderName: DRIVE_LEGACY_FOLDER_NAME };
+    internals.entry.keep({ folderId: 'folder-2', folderName: DRIVE_LEGACY_FOLDER_NAME });
     answer(new Response(status === 200 ? JSON.stringify({ id: FOLDER }) : 'gone', { status }));
     await renaming;
     expect(internals.stored.folderName).toBe(DRIVE_LEGACY_FOLDER_NAME);

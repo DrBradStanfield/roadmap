@@ -1,11 +1,10 @@
 import { fetchOrFail } from '@roadmap/health-core/adapter';
 import { driveCreateFolder, driveEnsureSubfolder, driveFileIsLive, driveFindFolder, DRIVE_API, DRIVE_FOLDER_NAME } from '@roadmap/health-core/drive-rest';
-import { setSignIn, type LogOffId } from '../lib/storage';
-import { CONFIG_KEY, type Stored } from './drive-config';
+import type { Stored } from './drive-config';
 
 export interface DriveFolderHost {
-  stored: Stored | null;
-  readonly gen: LogOffId;
+  readonly stored: Readonly<Stored> | null;
+  keep(change: Stored): void;
   folderCheckDone: boolean;
   getToken(): Promise<string>;
   authHeaders(): Promise<Record<string, string>>;
@@ -30,11 +29,7 @@ export const liveFolderId = (s: DriveFolderHost): Promise<string> => inTurn(s, (
 async function checkedFolderId(s: DriveFolderHost): Promise<string> {
   const id = await s.ensureFolderId();
   if (await driveFileIsLive(await s.getToken(), id)) return id;
-  if (s.stored) { // null after a disconnect, and writing it would mark Drive connected again
-    const { folderId: _gone, subfolders: _under, folderName: _named, ...rest } = s.stored;
-    s.stored = rest;
-    setSignIn(CONFIG_KEY, s.stored, s.gen);
-  }
+  s.keep({ folderId: undefined, subfolders: undefined, folderName: undefined });
   return s.ensureFolderId();
 }
 
@@ -49,10 +44,9 @@ export async function ensureFolderId(s: DriveFolderHost): Promise<string> {
   if (id) void s.ensureFolderName(id, hit!.name);
   if (!id) {
     id = await driveCreateFolder(await s.getToken(), FOLDER_NAME);
-    s.stored = { ...(s.stored ?? {}), folderName: FOLDER_NAME };
+    s.keep({ folderName: FOLDER_NAME });
   }
-  s.stored = { ...(s.stored ?? {}), folderId: id };
-  setSignIn(CONFIG_KEY, s.stored, s.gen);
+  s.keep({ folderId: id });
   return id;
 }
 
@@ -68,8 +62,7 @@ export async function ensureFolderName(s: DriveFolderHost, folderId: string, kno
       });
       if (s.stored?.folderId !== folderId || (!res.ok && res.status !== 404)) return; // A gone folder needs no rename.
     }
-    s.stored = { ...(s.stored ?? {}), folderName: FOLDER_NAME };
-    setSignIn(CONFIG_KEY, s.stored, s.gen);
+    s.keep({ folderName: FOLDER_NAME });
   } catch {
     // A cosmetic rename must never block sync.
   }
@@ -79,10 +72,8 @@ export async function ensureFolderName(s: DriveFolderHost, folderId: string, kno
 export const liveSubfolderId = (s: DriveFolderHost, folderName: string): Promise<string> => inTurn(s, async () => {
   const cached = s.stored?.subfolders?.[folderName];
   if (cached && await driveFileIsLive(await s.getToken(), cached)) return cached;
-  if (s.stored) {
-    const { [folderName]: _gone, ...subfolders } = s.stored.subfolders ?? {};
-    s.stored = { ...s.stored, subfolders };
-  }
+  const { [folderName]: _gone, ...subfolders } = s.stored?.subfolders ?? {};
+  s.keep({ subfolders });
   return ensureSubfolderId(s, folderName, () => checkedFolderId(s));
 });
 
@@ -92,11 +83,7 @@ export async function ensureSubfolderId(s: DriveFolderHost, folderName: string, 
   if (cached) return cached;
   const parentId = await parent();
   const id = await driveEnsureSubfolder(await s.getToken(), folderName, parentId);
-  s.stored = {
-    ...(s.stored ?? {}),
-    subfolders: { ...(s.stored?.subfolders ?? {}), [folderName]: id },
-  };
-  setSignIn(CONFIG_KEY, s.stored, s.gen);
+  s.keep({ subfolders: { ...s.stored?.subfolders, [folderName]: id } });
   return id;
 }
 
