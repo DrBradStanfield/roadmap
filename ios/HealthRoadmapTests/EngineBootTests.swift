@@ -171,6 +171,64 @@ final class EngineBootTests: XCTestCase {
         XCTAssertEqual(launch7.version, good.version)
     }
 
+    /// Each row stages versions by day, sets the state, confirms the newest on its trial, and lists the days left on disk.
+    func testAConfirmedTrialKeepsItselfAndOneProvenFallback_US25_AC18d() async throws {
+        let day = { self.fixture.version(daysAfterBundled: $0).version }
+        let rows: [(String, staged: [Int], proven: [Int], bad: [Int], left: [Int])] = [
+            ("three proven versions leave two", [1, 2, 3], [1, 2], [], [3, 2]),
+            ("only the newest proven one is the fallback, whatever the list's order", [1, 2, 3, 4], [3, 1, 2], [], [4, 3]),
+            ("no proven fallback yet: an untried version stays", [1, 3], [], [], [3, 1]),
+            ("an untried one above the fallback stays, as it is next in line", [1, 2, 3, 4], [1, 2], [], [4, 3, 2]),
+            ("a proven version whose file is gone is no fallback", [1, 3], [1, 2], [], [3, 1]),
+            ("a version since marked bad is no fallback", [1, 2, 3], [1, 2], [2], [3, 2, 1]),
+            ("a version staged during the trial stays", [1, 2, 3, 5], [1, 2], [], [5, 3, 2]),
+        ]
+        for row in rows {
+            folder = try EngineReleaseFixture.folder()
+            for staged in row.staged { try folder.stage(fixture.staged(daysAfterBundled: staged)) }
+            var state = EngineFolder.State()
+            state.proven = row.proven.map(day)
+            state.bad = row.bad.map(day)
+            state.trying = row.left.contains(5) ? day(3) : row.staged.last.map(day)
+            try folder.write(state)
+            let trial = EngineTrial(version: try XCTUnwrap(state.trying), folder: folder, bundled: fixture.bundled.facts.version)
+            trial.confirm()
+            XCTAssertTrue(trial.confirmed, row.0)
+            XCTAssertEqual(folder.stagedVersions(), row.left.map(day), row.0)
+        }
+    }
+
+    /// Launches three releases in turn as a phone would, then breaks them from the top.
+    func testTheKeptFallbackThenTheBundledEngineStillRun_US25_AC18d() async throws {
+        let releases = [1, 2, 3].map { fixture.staged(daysAfterBundled: $0) }
+        for release in releases {
+            try folder.stage(release)
+            let choice = try await boot()
+            XCTAssertEqual(choice.version, release.version)
+            let before = folder.stagedVersions()
+            // A locked state can be read but not written, so the trial stays open and nothing is removed.
+            let state = folder.url.appending(path: "state.json").path(percentEncoded: false)
+            try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: state)
+            choice.engine.trial?.confirm()
+            XCTAssertEqual(choice.engine.trial?.confirmed, false)
+            XCTAssertEqual(try folder.readState(bundled: 0).trying, release.version)
+            XCTAssertEqual(folder.stagedVersions(), before)
+            try FileManager.default.setAttributes([.immutable: false], ofItemAtPath: state)
+            choice.engine.trial?.confirm()
+        }
+        XCTAssertEqual(folder.stagedVersions(), [releases[2].version, releases[1].version])
+        // A removal cut short after the bundle, its first file, leaves no version behind.
+        try folder.stage(releases[0])
+        try FileManager.default.removeItem(at: folder.url.appending(path: "\(releases[0].version).js"))
+        let again = try await boot(foreground: false)
+        XCTAssertEqual(again.version, releases[2].version)
+        for (broken, next) in [(releases[2], Optional(releases[1].version)), (releases[1], nil)] {
+            try Data("broken".utf8).write(to: folder.url.appending(path: "\(broken.version).js"))
+            let choice = try await boot()
+            XCTAssertEqual(choice.version, next, "the fallback, then the engine in the app")
+        }
+    }
+
     func testATrialThatNeverFinishedIsACrashAndFallsBack() async throws {
         let release = fixture.staged(daysAfterBundled: 2)
         try folder.stage(release)
