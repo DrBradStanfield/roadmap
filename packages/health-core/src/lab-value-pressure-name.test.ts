@@ -13,7 +13,7 @@ import { createEmptyFile, createLabValue } from './roadmap-file';
 const NOW = '2026-11-01T09:00:00.000Z';
 const DAY = '2026-10-20';
 const CTX = { deviceId: 'd', now: NOW };
-const told = (name: string) => `"${name}" is not a lab test: write both numbers as a measurement, systolic_bp and diastolic_bp`;
+const told = (name: string) => `A blood pressure needs both numbers. "${name}" is not a lab test`;
 const record = () => createEmptyFile(CTX);
 const NAMES = [...BLOOD_PRESSURE_NAMES, 'Blood pressure', 'BP', 'blood_pressure', 'blood pressure (systolic)', 'Blood Pressure - Diastolic', ' BP '];
 
@@ -39,7 +39,7 @@ describe('US-32 AC4b: a blood pressure sent as a lab test', () => {
       { metricName: 'blood pressure', value: 120, unit: 'mmHg', recordedAt: DAY },
     ] }, { file: record(), now: NOW });
     expect(outcome).toEqual({ status: 'rejected', reason: 'core-metric',
-      text: `values[1] (blood pressure): ${told('blood pressure')}. Nothing was written. No row from this call was written.` });
+      text: `values[1] (blood pressure): ${told('blood pressure')}. Nothing was written. No row from this call was written. Send both in one call: metricType systolic_bp, the top number as value and the bottom number as diastolic.` });
   });
 
   const prepare = (bundle: Parameters<typeof prepareImport>[1]) => prepareImport(record(), bundle, { now: NOW, latestDay: DAY, maxCorrectionAgeDays: 90, payloadId: 'p' });

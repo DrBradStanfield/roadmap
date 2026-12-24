@@ -56,6 +56,8 @@ function refusalAnswer(outcome: Exclude<ToolOutcome, { status: 'ok' }>): ToolAns
 }
 
 const SEND_BOTH = ' Send both in one call: metricType systolic_bp, the top number as value and the bottom number as diastolic.';
+const withPairHint = <T extends { text: string }>(message: string, refused: T): T =>
+  (message.startsWith(PRESSURE_NEEDS_BOTH) ? { ...refused, text: refused.text + SEND_BOTH } : refused);
 
 export function addMeasurement(
   file: RoadmapFile,
@@ -71,7 +73,7 @@ export function addMeasurement(
     : appendPressurePair(file, { systolic: one.value, diastolic, unit: one.unit, recordedAt: one.recordedAt, ...ctx });
   if (!result.ok) {
     const refused = rejection(result);
-    return result.message === PRESSURE_NEEDS_BOTH ? { ...refused, text: refused.text + SEND_BOTH } : refused;
+    return withPairHint(result.message, refused);
   }
   const [row, paired] = 'rows' in result ? result.rows : [result.row];
   return {
@@ -92,7 +94,7 @@ export function addLabValues(
   const rows: FileLabValue[] = [];
   for (const [index, value] of request.values.entries()) {
     const result = appendLabValue(next, { ...value, ...ctx });
-    if (!result.ok) return batchRejection(result, index, value.metricName, rows);
+    if (!result.ok) return withPairHint(result.message, batchRejection(result, index, value.metricName, rows));
     next = result.file;
     rows.push(result.row);
   }
