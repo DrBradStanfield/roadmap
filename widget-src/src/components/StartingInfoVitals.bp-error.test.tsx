@@ -29,8 +29,8 @@ const errors = (root: HTMLElement) => [...root.querySelectorAll('.bt-vitals-bp-i
 
 describe('US-13 AC10: a blood pressure error describes its input; it is not a title', () => {
   it.each([
-    ['systolic', 'Systolic blood pressure', 'Diastolic blood pressure'],
-    ['diastolic', 'Diastolic blood pressure', 'Systolic blood pressure'],
+    ['systolic', /^Systolic blood pressure, /, /^Diastolic blood pressure, /],
+    ['diastolic', /^Diastolic blood pressure, /, /^Systolic blood pressure, /],
   ])('an out-of-range %s value', (_, name, other) => {
     const view = renderVitals();
     fireEvent.change(view.getByRole('textbox', { name }), { target: { value: '999' } });
@@ -45,11 +45,11 @@ describe('US-13 AC10: a blood pressure error describes its input; it is not a ti
 
   it('both halves out of range: both errors shown, each describing its own input', () => {
     const view = renderVitals();
-    fireEvent.change(view.getByRole('textbox', { name: 'Systolic blood pressure' }), { target: { value: '999' } });
-    fireEvent.change(view.getByRole('textbox', { name: 'Diastolic blood pressure' }), { target: { value: '999' } });
+    fireEvent.change(view.getByRole('textbox', { name: /^Systolic blood pressure, / }), { target: { value: '999' } });
+    fireEvent.change(view.getByRole('textbox', { name: /^Diastolic blood pressure, / }), { target: { value: '999' } });
     expect(errors(view.container)).toEqual(['Max 250 mmHg', 'Max 150 mmHg']);
-    expect(view.getByRole('textbox', { name: 'Systolic blood pressure', description: 'Max 250 mmHg' })).toBeTruthy();
-    expect(view.getByRole('textbox', { name: 'Diastolic blood pressure', description: 'Max 150 mmHg' })).toBeTruthy();
+    expect(view.getByRole('textbox', { name: /^Systolic blood pressure, /, description: 'Max 250 mmHg' })).toBeTruthy();
+    expect(view.getByRole('textbox', { name: /^Diastolic blood pressure, /, description: 'Max 150 mmHg' })).toBeTruthy();
     expect(a11yTextWithDigits(view.container)).toEqual([]);
   });
 
@@ -78,20 +78,20 @@ describe('US-13 AC10: a blood pressure error describes its input; it is not a ti
     const [range, clash] = [...draft.parentElement!.querySelectorAll('.bt-input-error-text')].map(e => e.textContent!);
     expect(range).toBe('Max 250 mmHg');
     expect(clash).toBe(SAME_SLOT);
-    expect(view.getByRole('textbox', { name: 'Systolic blood pressure', description: `${range} ${clash}` })).toBeTruthy();
-    expect(view.getByRole('textbox', { name: 'Diastolic blood pressure', description: clash })).toBeTruthy();
+    expect(view.getByRole('textbox', { name: /^Systolic blood pressure, /, description: `${range} ${clash}` })).toBeTruthy();
+    expect(view.getByRole('textbox', { name: /^Diastolic blood pressure, /, description: clash })).toBeTruthy();
   });
 });
 
 describe('US-02 AC8: a blood pressure the wrong way up is the pair\'s error', () => {
   it('80/120 shows the rule once, describing both inputs', () => {
     const view = renderVitals();
-    fireEvent.change(view.getByRole('textbox', { name: 'Systolic blood pressure' }), { target: { value: '80' } });
-    fireEvent.change(view.getByRole('textbox', { name: 'Diastolic blood pressure' }), { target: { value: '120' } });
+    fireEvent.change(view.getByRole('textbox', { name: /^Systolic blood pressure, / }), { target: { value: '80' } });
+    fireEvent.change(view.getByRole('textbox', { name: /^Diastolic blood pressure, / }), { target: { value: '120' } });
     const rule = 'The top number (systolic) must be higher than the bottom number (diastolic).';
     expect(errors(view.container)).toEqual([rule]);
-    expect(view.getByRole('textbox', { name: 'Systolic blood pressure', description: rule })).toBeTruthy();
-    expect(view.getByRole('textbox', { name: 'Diastolic blood pressure', description: rule })).toBeTruthy();
+    expect(view.getByRole('textbox', { name: /^Systolic blood pressure, /, description: rule })).toBeTruthy();
+    expect(view.getByRole('textbox', { name: /^Diastolic blood pressure, /, description: rule })).toBeTruthy();
   });
 
   it('80/120 does not save (review R1)', () => {
@@ -101,8 +101,8 @@ describe('US-02 AC8: a blood pressure the wrong way up is the pair\'s error', ()
         onSave={onSave} onCorrectValue={vi.fn()} formStage={4}
         unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
     );
-    fireEvent.change(view.getByRole('textbox', { name: 'Systolic blood pressure' }), { target: { value: '80' } });
-    const dia = view.getByRole('textbox', { name: 'Diastolic blood pressure' });
+    fireEvent.change(view.getByRole('textbox', { name: /^Systolic blood pressure, / }), { target: { value: '80' } });
+    const dia = view.getByRole('textbox', { name: /^Diastolic blood pressure, / });
     fireEvent.change(dia, { target: { value: '120' } });
     fireEvent.keyDown(dia, { key: 'Enter' }); // the commit
     expect(onSave).not.toHaveBeenCalled();
@@ -137,7 +137,7 @@ describe('US-02 AC9: a vitals range error waits while more digits could fix it',
 
   it('a systolic "6" (60 to 69 still fit) says nothing until left; Enter shows it', () => {
     const view = renderVitals();
-    const sys = view.getByRole('textbox', { name: 'Systolic blood pressure' });
+    const sys = view.getByRole('textbox', { name: /^Systolic blood pressure, / });
     act(() => sys.focus());
     fireEvent.change(sys, { target: { value: '6' } });
     expect(errors(view.container)).toEqual([]);

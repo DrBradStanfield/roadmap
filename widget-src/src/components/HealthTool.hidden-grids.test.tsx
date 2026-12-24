@@ -177,8 +177,8 @@ describe('US-62 AC57: the hidden grids draw their saved days once the table firs
     ]));
     await waitFor(() => expect(table(view).hidden).toBe(false));
     const bp = vitals(view).querySelector<HTMLElement>('.bt-row:not([data-metric]):not(.bt-header-row)')!;
-    const sys = bp.querySelector<HTMLInputElement>('.bt-cell-backfill input[aria-label="Systolic blood pressure"]')!;
-    const dia = bp.querySelector<HTMLInputElement>('.bt-cell-backfill input[aria-label="Diastolic blood pressure"]')!;
+    const sys = bp.querySelector<HTMLInputElement>('.bt-cell-backfill input[aria-label^="Systolic blood pressure"]')!;
+    const dia = bp.querySelector<HTMLInputElement>('.bt-cell-backfill input[aria-label^="Diastolic blood pressure"]')!;
     expect([sys.value, dia.value]).toEqual(['124', '78']);
     expect(await rowsOf('systolic_bp')).toEqual([]);
     fireEvent.keyDown(dia, { key: 'Enter' });

@@ -172,7 +172,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
         <ul className="md-history">
           {readings.map((r, i) => (
             // Key non-lab rows by day so corrections keep focus.
-            // Name the Correct button from visible date text. Never copy the date into an attribute.
+            // Name each correction from visible date text. Never copy the date into an attribute.
             <li key={subject.kind === 'lab' ? labKey(r.id) : r.day} className="md-history-row">
               <span id={`${titleId}day${i}`} className="md-history-day">{formatShortDate(r.day)}</span>
               {subject.kind === 'bp' ? (
@@ -183,10 +183,11 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
                           aria-labelledby={`${titleId}correct ${titleId}day${i}`}>Correct</button>
                 </span>
               ) : metric ? (
-                <ValueCell historyRow metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
+                <ValueCell historyRow metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}
+                           labelledBy={`${titleId} ${titleId}day${i}`}/>
               ) : (
                 <ValueCell historyRow value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)}
-                           rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
+                           labelledBy={`${titleId} ${titleId}day${i}`} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
               )}
             </li>
           ))}
