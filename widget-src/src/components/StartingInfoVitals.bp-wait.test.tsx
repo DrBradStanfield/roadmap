@@ -18,8 +18,8 @@ function boxes() {
     <StartingInfoVitals vitalsHistory={[]} unitSystem="si" onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={4}
       unitOverrides={{}} onToggleFieldUnit={() => {}}/>,
   );
-  const sys = view.getByRole('textbox', { name: 'Systolic blood pressure' }) as HTMLInputElement;
-  const dia = view.getByRole('textbox', { name: 'Diastolic blood pressure' }) as HTMLInputElement;
+  const sys = view.getByRole('textbox', { name: /^Systolic blood pressure, / }) as HTMLInputElement;
+  const dia = view.getByRole('textbox', { name: /^Diastolic blood pressure, / }) as HTMLInputElement;
   const words = () => [...view.container.querySelectorAll('.bt-vitals-bp-inputs + .bt-cell-foot .bt-input-error-text')].map((e) => e.textContent);
   /** Types `text` into `box` with the focus in it, as a person does. */
   const type = (box: HTMLInputElement, text: string) => { act(() => box.focus()); fireEvent.change(box, { target: { value: text } }); };

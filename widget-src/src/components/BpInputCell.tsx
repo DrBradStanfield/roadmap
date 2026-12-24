@@ -6,8 +6,10 @@ import { ACTIVE_CELL } from './NumericInputCell';
 // The caller must commit only a complete in-range pair. Moving from systolic to diastolic never saves.
 
 export function BpInputCell({
-  sys, dia, clash, onSysChange, onDiaChange, onEnter, pinned, backfill, active,
+  nameOf, sys, dia, clash, onSysChange, onDiaChange, onEnter, pinned, backfill, active,
 }: {
+  /** A box's spoken name, with its day (`cellName`). */
+  nameOf: (half: string) => string;
   sys: string;
   dia: string;
   /** Why the pair cannot be saved as it stands (`SAME_SLOT`). */
@@ -40,12 +42,12 @@ export function BpInputCell({
     <div ref={cellRef} className={wrapperClass} onClick={focusSysFromShell}>
       <div className="bt-vitals-bp-inputs">
         <input className={`bt-input${active ? ` ${ACTIVE_CELL}` : ''}${sysError ? ' bt-input-error' : ''}`}
-               inputMode="numeric" pattern="[0-9]*" placeholder="sys" size={1} aria-label="Systolic blood pressure"
+               inputMode="numeric" pattern="[0-9]*" placeholder="sys" size={1} aria-label={nameOf('Systolic blood pressure')}
                aria-invalid={!!sysError} aria-describedby={describedBy(sysError && sysErrorId, diaOwnError && diaError === pairError && diaErrorId)}
                value={sys} onChange={e => handleSysChange(e.target.value)} onBeforeInput={onBeforeInput} onKeyDown={onKey} onBlur={settle}/>
         <span className="bt-vitals-bp-sep">/</span>
         <input ref={diaRef} className={`bt-input${active ? ` ${ACTIVE_CELL}` : ''}${diaError ? ' bt-input-error' : ''}`}
-               inputMode="numeric" pattern="[0-9]*" placeholder="dia" size={1} aria-label="Diastolic blood pressure"
+               inputMode="numeric" pattern="[0-9]*" placeholder="dia" size={1} aria-label={nameOf('Diastolic blood pressure')}
                aria-invalid={!!diaError} aria-describedby={describedBy(diaError && (diaOwnError ? diaErrorId : sysErrorId))}
                value={dia} onChange={e => handleDiaChange(e.target.value)} onBeforeInput={onBeforeInput} onKeyDown={onKey} onBlur={settle}/>
       </div>

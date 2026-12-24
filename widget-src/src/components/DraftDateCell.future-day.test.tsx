@@ -120,10 +120,10 @@ describe('US-03 AC1a: nothing in the New column is saved under a day that has no
     expect(date.value).toBe(TODAY);
     typeKeys(date, CHROME_03152099);
     expect(shown(view.container)).toBe(1); // the weight, not the empty cells
-    fireEvent.change(view.getByRole('textbox', { name: 'Systolic blood pressure' }), { target: { value: '120' } });
+    fireEvent.change(view.getByRole('textbox', { name: /^Systolic blood pressure, / }), { target: { value: '120' } });
     expect(shown(view.container)).toBe(2); // one half of the pair typed
     act(() => { prefillRef.current!('waist', 90, 'si', YEAR_TYPO); });
-    fireEvent.change(view.getByRole('textbox', { name: 'Diastolic blood pressure' }), { target: { value: '80' } });
+    fireEvent.change(view.getByRole('textbox', { name: /^Diastolic blood pressure, / }), { target: { value: '80' } });
     expect(shown(view.container)).toBe(3);
     fireEvent.keyDown(weight, { key: 'Enter' });
     await wait(0);

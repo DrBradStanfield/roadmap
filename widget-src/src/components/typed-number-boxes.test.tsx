@@ -151,7 +151,7 @@ describe('US-25 AC39: the vitals grid\'s blood pressure cell (BpInputCell)', () 
   function Bp() {
     const [sys, setSys] = useState('');
     const [dia, setDia] = useState('');
-    return <BpInputCell sys={sys} dia={dia} onSysChange={setSys} onDiaChange={setDia} onEnter={() => {}}/>;
+    return <BpInputCell nameOf={half => half} sys={sys} dia={dia} onSysChange={setSys} onDiaChange={setDia} onEnter={() => {}}/>;
   }
 
   it('each half takes three digits', () => {
