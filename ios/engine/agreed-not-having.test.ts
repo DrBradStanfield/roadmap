@@ -5,10 +5,12 @@ import { webcrypto } from 'node:crypto';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { buildChatContextJson } from '../../packages/health-core/src/chat-context';
 import { fileScreeningRows, screeningFieldName } from '../../packages/health-core/src/file-inputs';
 import { migrateFile } from '../../packages/health-core/src/migrate';
 import type { RoadmapFile, ScreeningTestId } from '../../packages/health-core/src/roadmap-file';
 import { recordScreeningForms } from '../../packages/health-core/src/record-screening-form';
+import { chatContextJson } from './app-doors';
 import { applyEdit, newRecord } from './my-data';
 import { phoneReminders } from './reminders';
 
@@ -37,6 +39,9 @@ const tested = () => apply(newRecord(tick(), 'phone', 'en-NZ', 'Pacific/Auckland
 const agree = (file: RoadmapFile, ids: readonly string[] = IDS) => apply(file, ...ids.map((id) => answer(`${id}_followup_status`, AGREED)));
 const shown = (file: RoadmapFile, id: string) => recordScreeningForms(file, new Date(NOW)).screenings.flatMap((s) => s.groups).flatMap((g) => g.fields)
   .flatMap((f) => ('key' in f && f.key === `${id}_followup_status` && 'value' in f ? [f.value] : []))[0];
+/** The follow-up card the chat server's plan holds, from what a phone's chat door sends. */
+const chatSays = (sent: object, id: string) => (JSON.parse(buildChatContextJson(sent, undefined, { now: new Date(NOW) })!).currentSuggestions as Array<{ id: string; title: string }>)
+  .filter((c) => c.id === `screening-${id}-followup`).map((c) => c.title.replace(/^Organize .*/, 'Organize').replace(/^.*: decided with your doctor$/, 'decided'));
 
 describe('US-07 AC1l: the iPhone takes the answer, shows it, and asks again after a new write', () => {
   const test = (id: ScreeningTestId, date: string, result = abnormal(id)) => ({ screening: id, method: METHOD[id as keyof typeof METHOD][1], date, result });
@@ -54,13 +59,15 @@ describe('US-07 AC1l: the iPhone takes the answer, shows it, and asks again afte
       expect([status(after, id), shown(after, id) || undefined], what).toEqual([undefined, undefined]);
       if (what !== 'the test removed') expect(status(agree(after, [id]), id), `${what}, answered again`).toBe(AGREED);
     }
+    const door = (f: RoadmapFile) => chatSays(JSON.parse(chatContextJson(JSON.stringify(f), NOW, 'phone')), id);
+    expect([door(file), door(apply(file, answer(`${id}_result`, abnormal(id))))], 'its chat door').toEqual([['decided'], ['Organize']]);
     // October 2026 is the date to organize, January 2027 the check-in. Only a routine date is left.
     const due = phoneReminders(file, new Date(NOW)).upcoming.filter((r) => r.category === `screening_${id}`).map((r) => r.dueAt);
     expect(due).toEqual(id === 'dexa' ? [] : [id === 'cervical' ? '2031-10-01' : '2027-10-01']);
   });
 });
 
-type Doors = Record<'applyEditJson' | 'mergeJson' | 'screenJson', (...args: string[]) => unknown>;
+type Doors = Record<'applyEditJson' | 'chatContextJson' | 'mergeJson' | 'screenJson', (...args: string[]) => unknown>;
 const RELEASES = join(__dirname, '../engine-release');
 const engines = readdirSync(RELEASES).filter((name) => name.startsWith('bridge-')).map((bridge) => {
   const manifest = readFileSync(join(RELEASES, bridge, 'manifest.json'), 'utf8');
@@ -91,11 +98,14 @@ describe('US-07 AC1l: a signed engine that does not know the word never makes a 
     const before = tested();
     const file = agree(before);
     expect(JSON.stringify(open(doors.screenJson(JSON.stringify(file), NOW, 'old')).plan)).not.toMatch(/screening up to date/i);
+    const chat = (f: RoadmapFile, id: string) => chatSays(open(doors.chatContextJson(JSON.stringify(f), NOW, 'old')), id);
     for (const id of IDS) {
       const raw = (f: RoadmapFile) => f.screenings[screeningFieldName(`${id}_followup_status`)];
       const again = old(old(file, `${id}_result`, 'normal'), `${id}_result`, abnormal(id));
       expect(status(again, id), `${id}: normal, then abnormal`).toBeUndefined();
       if (!code.includes(AGREED)) expect(raw(again), `${id}: the old engine leaves the word in the file`).toBe(AGREED);
+      // An engine that does not know the word sends it unchecked, so chat never takes it from there.
+      expect([chat(again, id), chat(file, id)], `${id}: its chat door`).toEqual([['Organize'], [code.includes(AGREED) ? 'decided' : 'Organize']]);
       const away = old(file, `${id}_last_date`, '2026-11');
       expect(status(away, id), `${id}: the date moved`).toBeUndefined();
       expect(status(old(away, `${id}_last_date`, '2026-10'), id), `${id}: and moved back`).toBeUndefined();
@@ -103,6 +113,11 @@ describe('US-07 AC1l: a signed engine that does not know the word never makes a 
       expect(status(agree(again, [id]), id), `${id}: answered again`).toBe(AGREED);
       const second = old(old(before, `${id}_result`, 'normal'), `${id}_result`, abnormal(id));
       expect([merged(second, file), merged(file, second)].map((f) => status(f, id)), `${id}: a new abnormal on the old phone`).toEqual([undefined, undefined]);
+      for (const f of [merged(second, file), merged(file, second)]) expect(status(agree(f, [id]), id), `${id}: answered after that sync`).toBe(AGREED);
+      // The old phone enters a test, then this one answers before the two sync.
+      const unseen = old(before, `${id}_result`, abnormal(id));
+      const early = agree(before, [id]);
+      expect([merged(unseen, early), merged(early, unseen)].map((f) => status(f, id)), `${id}: an answer that never saw the old phone's test`).toEqual([undefined, undefined]);
       expect([merged(before, file), merged(file, before)].map((f) => status(f, id)), `${id}: an older copy`).toEqual([AGREED, AGREED]);
     }
   });

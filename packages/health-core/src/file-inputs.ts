@@ -27,10 +27,13 @@ export function fileProfileToApi(p: RoadmapProfile): ApiProfile {
 
 // The answer is about one test, so it must be written strictly after that test's result, last date and method.
 // An older app keeps the word beside a newer test. Its write outranks the answer.
+// A write's counter passes every one its copy holds, so an equal or higher one is a test the answer never saw.
 export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean {
+  if (!r.result || !r.dateKey) return false;
   const status = screeningFieldName(followupStatusKey(r));
-  return !!r.result && !!r.dateKey && s[status] === AGREED_NOT_HAVING
-    && fieldWrittenAfter(s, status, [r.result.key, r.dateKey, r.choice.key].map(screeningFieldName));
+  const test = [r.result.key, r.dateKey, r.choice.key].map(screeningFieldName);
+  const counter = (field: string) => s.fieldStamps?.[field]?.lamport ?? 0;
+  return s[status] === AGREED_NOT_HAVING && fieldWrittenAfter(s, status, test) && test.every((f) => counter(f) < counter(status));
 }
 
 // Every reader of raw answers goes through here. An answer that no longer counts reads as blank; the file keeps it.

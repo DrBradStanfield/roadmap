@@ -236,9 +236,16 @@ describe('US-07 AC1l: the full write stamp decides, and a tie or a missing stamp
       fieldStamps: Object.fromEntries(named.flatMap(([k, v]) => (v ? [[k, stamp(v)]] : []))) };
   };
   const OLD: [number, string] = [1, at(1)];
+  const NONE = undefined as unknown as number;
   it.each([
     ['later in time', [2, at(9)], [OLD, OLD, OLD], true],
-    ['later in time, lower counter', [0, at(9)], [OLD, OLD, OLD], true],
+    ['later in time, lower counter', [0, at(9)], [OLD, OLD, OLD], false],
+    ['later in time, counter equal to the result', [2, at(9)], [[2, at(1)], OLD, OLD], false],
+    ['later in time, counter equal to the last date', [2, at(9)], [OLD, [2, at(1)], OLD], false],
+    ['later in time, counter equal to the method', [2, at(9)], [OLD, OLD, [2, at(1)]], false],
+    ['the test has no counter', [1, at(9)], [[NONE, at(1)], [NONE, at(1)], [NONE, at(1)]], true],
+    ['the answer has no counter', [NONE, at(9)], [[0, at(1)], [NONE, at(1)], [NONE, at(1)]], false],
+    ['higher counter, earlier in time', [9, at(5)], [[1, at(9)], OLD, OLD], false],
     ['same time, higher counter', [2, at(9)], [[1, at(9)], OLD, OLD], true],
     ['the same instant in another spelling, higher counter', [2, at(9)], [[1, '2026-12-10T01:00:09+01:00'], OLD, OLD], true],
     ['tied with the result', [9, at(9)], [[9, at(9)], OLD, OLD], false],
@@ -263,6 +270,22 @@ describe('US-07 AC1l: the full write stamp decides, and a tie or a missing stamp
     const undated = { ...s([9, at(9)], [OLD, null, OLD]) } as Partial<FileScreenings>;
     delete undated.colorectalLastDate;
     expect(agreedAnswerCounts(undated as FileScreenings, ruleOf('colorectal'))).toBe(false);
+  });
+
+  // A missing counter reads as 0, as it does in a merge. A new answer is always at 1 or more, so it counts; an answer
+  // with no counter never does.
+  it('a record whose older rows have no counter takes a new answer, and an answer with no counter is blank', () => {
+    const bare = (file: RoadmapFile): RoadmapFile => JSON.parse(JSON.stringify(file, (key, value) => (key === 'lamport' ? undefined : value)));
+    const load = (file: RoadmapFile) => migrateFile(JSON.parse(JSON.stringify(file)), OPTS);
+    for (const old of [bare(tested()), load(bare(tested()))]) {
+      for (const id of IDS) {
+        const file = agree(old, 100, [id]);
+        const merged = [mergeFiles(file, old, OPTS), mergeFiles(old, file, OPTS)];
+        expect([file, load(file), ...merged].map((f) => status(f, id)), id).toEqual(Array(4).fill(AGREED));
+        expect(status(setScreening(file, `${id}_result`, abnormal(id), at(200)), id), `${id} new result`).toBeUndefined();
+        expect([bare(file), load(bare(file))].map((f) => status(f, id)), `${id} no counter`).toEqual([undefined, undefined]);
+      }
+    }
   });
 
   it('another word is never touched', () => {
@@ -294,12 +317,54 @@ describe('US-07 AC1l: two devices, both merge orders', () => {
     }
   });
 
+  it('an answer given before the other device\'s test arrived is blank when its counter is equal or lower, and counts once given again', () => {
+    const last = (f: RoadmapFile) => f.screenings.lamport!;
+    for (const id of IDS) {
+      const answered = agree(tested(), 100, [id]);
+      for (const [key, value] of [[`${id}_result`, abnormal(id)], [`${id}_last_date`, '2026-12'], [METHOD[id][0], METHOD[id][2] ?? METHOD[id][1]]]) {
+        const equal = setScreening(tested(), key, value, at(90));
+        const higher = setScreening(setScreening(tested(), 'endometrial_discussion', 'discussed', at(80)), key, value, at(90));
+        expect([last(equal) - last(answered), last(higher) - last(answered)]).toEqual([0, 1]);
+        for (const crossed of [equal, higher]) {
+          expect(both(answered, crossed, id), `${id} ${key}`).toEqual([undefined, undefined]);
+          // Given after the sync, on a phone whose clock runs a minute behind the test it has just received.
+          for (const f of [mergeFiles(answered, crossed, OPTS), mergeFiles(crossed, answered, OPTS)]) expect(status(agree(f, 30, [id]), id), `${id} ${key} given again`).toBe(AGREED);
+        }
+      }
+      // Stated limit (ii): the other device's copy was further behind, so its test has the lower counter.
+      const ahead = agree(setScreening(tested(), 'endometrial_discussion', 'discussed', at(95)), 100, [id]);
+      expect(both(ahead, setScreening(tested(), `${id}_result`, abnormal(id), at(90)), id), `${id} lower counter`).toEqual([AGREED, AGREED]);
+    }
+  });
+
+  it('an answer given right after a result, date or method on one device counts, also when the clock steps back', () => {
+    for (const id of IDS) for (const [key, value] of [[`${id}_result`, abnormal(id)], [`${id}_last_date`, '2026-12'], [METHOD[id][0], METHOD[id][2] ?? METHOD[id][1]]]) {
+      const written = setScreening(tested(), key, value, at(90));
+      for (const when of [90, 91, 10]) expect(status(agree(written, when, [id]), id), `${id} ${key} ${when}`).toBe(AGREED);
+    }
+  });
+
   it('an erase wins over a stale device that still holds the answer, also once the same test is entered again', () => {
     const stale = agree(tested());
     const erased = buildErasedFile({ stored: stale, own: stale, device: null, ctx: { deviceId: 'a', now: at(300) } });
     let again = erased;
     for (const [key, value] of [['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2026-10'], ['colorectal_result', 'abnormal']]) again = setScreening(again, key, value, at(301));
     expect([...both(erased, stale, 'colorectal'), ...both(again, stale, 'colorectal')]).toEqual(Array(4).fill(undefined));
+  });
+});
+
+describe('US-07 AC1l: an answer that never saw the test', () => {
+  it('chat takes the answer only from a sender that checked its stamps', () => {
+    for (const id of IDS) {
+      const file = agree(tested(), 100, [id]);
+      const { inputs, unitSystem } = derivePlanInputs(file, rawDose);
+      const titles = (payload: object) => (JSON.parse(buildChatContextJson(payload, undefined, { now: NOW })!).currentSuggestions as Array<{ id: string; title: string }>).filter(mine(id)).map((c) => c.title);
+      const sent = chatContextOf(inputs, unitSystem, [], fileScreeningRows(file.screenings), []);
+      expect(titles(sent)).toEqual([expect.stringMatching(/decided with your doctor$/)]);
+      // An older app copies the stored word as it is, also beside a newer abnormal result.
+      const older = { ...sent, screenings: sent.screenings.map((r) => (r.screeningKey === `${id}_followup_status` ? { ...r, value: AGREED } : r)) };
+      expect(titles(older)).toEqual([expect.stringMatching(/^Organize /)]);
+    }
   });
 });
 
