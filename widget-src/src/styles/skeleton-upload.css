@@ -404,6 +404,8 @@
   color: var(--color-text);
   margin: 0 0 20px;
 }
+/* A focus target, not a control (US-12 AC4d). The store theme draws a box-shadow ring. */
+.upload-done-text:focus { outline: none; box-shadow: none; }
 
 .upload-done-skipped {
   font-size: 13.5px;

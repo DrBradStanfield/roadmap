@@ -152,7 +152,7 @@ export function UploadModal({ unitSystem, metricUnitOverrides, onSetFieldUnit, o
                   ))}
                 </div>
               )}
-              {readError && <p className="upload-error">{readError}</p>}
+              {readError && <p className="upload-error" role="alert">{readError}</p>}
               <FileNotices notices={notices} />
             </div>
           )}
