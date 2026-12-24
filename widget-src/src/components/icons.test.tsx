@@ -22,7 +22,7 @@ const colourOf = (section: SectionKey) => {
 // The iPhone's hue per topic (TopicPlan.swift); orange, green, cyan and gray as Apple's increased-contrast variants.
 const IPHONE: Array<[SectionKey, number[]]> = [
   ['weight', [175, 82, 222]], ['sleep', [0, 113, 164]], ['fitness', [201, 52, 0]], ['bloodPressure', [255, 59, 48]],
-  ['cholesterol', [255, 59, 48]], ['screening', [88, 86, 214]], ['skin', [201, 52, 0]], ['bloodTests', [0, 122, 255]],
+  ['cholesterol', [178, 106, 0]], ['screening', [88, 86, 214]], ['skin', [201, 52, 0]], ['bloodTests', [255, 59, 48]],
   ['supplements', [36, 138, 61]], ['other', [108, 108, 112]], ['aboutYou', [201, 52, 0]],
 ];
 
