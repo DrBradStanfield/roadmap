@@ -41,7 +41,7 @@ export const lab = (reportDate: string) => ({ classification: 'lab_report', repo
 
 export function swiftPort() {
   const state = {
-    account: 'one' as string | null, list: null as string | null, reads: [] as string[], flags: [] as object[], cancelled: [] as string[], views: [] as InboxAnswer[],
+    agreed: false, account: 'one' as string | null, list: null as string | null, reads: [] as string[], flags: [] as object[], cancelled: [] as string[], views: [] as InboxAnswer[],
     originals: new Map<string, string>(), forgotten: 0, usage: [] as string[], failing: '' as string,
     /** How a read ends; undefined: only when the test calls `ends`. */
     end: (n: number): object | undefined => ({ line: JSON.stringify({ status: 200, body: { success: true, data: lab(`2026-10-${10 + n}`) } }), pages: { count: 1, truncated: false } }),
@@ -55,6 +55,7 @@ export function swiftPort() {
     };
     if (state.failing === asked.kind) return '{"error":"test"}';
     switch (asked.kind) {
+      case 'agreed': return JSON.stringify({ agreed: state.agreed });
       case 'account': return JSON.stringify({ account: state.account });
       case 'load': return JSON.stringify({ text: state.list });
       case 'save': state.list = asked.text; break;

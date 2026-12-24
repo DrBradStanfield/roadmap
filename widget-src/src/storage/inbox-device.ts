@@ -4,9 +4,8 @@ import { eraseLater } from '@roadmap/health-core/erase-identity';
 const inboxDatabase = 'health-plan-inbox';
 type Stored = Parameters<InboxPorts['store']>[0];
 
-function transaction<T, R = Stored | undefined>(
-  work: (stored: R, store: IDBObjectStore) => T,
-  readKey: (store: IDBObjectStore) => IDBRequest<R> = store => store.get(1),
+function transaction<T>(
+  work: (stored: Stored | undefined, store: IDBObjectStore) => T,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(inboxDatabase, 1);
@@ -17,7 +16,7 @@ function transaction<T, R = Stored | undefined>(
       try {
         const tx = db.transaction('ledger', 'readwrite');
         const store = tx.objectStore('ledger');
-        const read = readKey(store);
+        const read = store.get(1);
         let result: T;
         read.onsuccess = () => {
           try { result = work(read.result, store); }
@@ -53,9 +52,4 @@ export async function mayHaveInbox() {
   try {
     return !indexedDB.databases || (await indexedDB.databases()).some(db => db.name === inboxDatabase);
   } catch { return true; }
-}
-
-/** Opening a missing database creates it, and mayHaveInbox would then find it on every load. */
-export async function hasInbox() {
-  return await mayHaveInbox() && transaction<boolean, number>(count => count > 0, store => store.count(1));
 }

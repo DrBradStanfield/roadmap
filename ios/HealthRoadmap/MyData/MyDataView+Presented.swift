@@ -5,7 +5,7 @@ extension MyDataView {
 
     /// A binding set to nil closes only what it drew.
     enum Shown: Hashable {
-        case sheet(Plain), entry, screening, supplement, medicine, questionCard, addingTest, inboxReview, refusal
+        case sheet(Plain), entry, screening, supplement, medicine, questionCard, addingTest, inboxReview, inboxQuestion, refusal
     }
 
     enum Up {
@@ -19,6 +19,7 @@ extension MyDataView {
         case questionCard(QuestionCard)
         case addingTest(PickedTest?)
         case inboxReview(Inbox.Review)
+        case inboxQuestion(InboxConsent)
         /// Add blood test closed with a pick. Its entry opens next if the test still exists.
         case handingOff(PickedTest)
         /// The engine's words for the alert.
@@ -34,6 +35,7 @@ extension MyDataView {
             case .questionCard: .questionCard
             case .addingTest: .addingTest
             case .inboxReview: .inboxReview
+            case .inboxQuestion: .inboxQuestion
             case .refusal: .refusal
             case .none, .handingOff: nil
             }
@@ -48,6 +50,9 @@ extension MyDataView {
 
         /// The tour counts alerts and held refusals, but not a pick in transit alone.
         var sheetUp: Bool { up.shown != nil || held != nil }
+
+        /// Nothing is up, waiting or changing hands.
+        var idle: Bool { if case .none = up { held == nil } else { false } }
     }
 
     enum Event {
@@ -99,6 +104,21 @@ extension MyDataView {
     func inboxReviewChanged() {
         guard let review = inbox?.review else { return send(.closed(.inboxReview)) }
         if case .none = presented.up, tour?.presenting() != true { send(.show(.inboxReview(review))) } else { inbox?.finish(review, .closed) }
+    }
+
+    /// My health asks by itself. Settings asks after its own switch, which stays off until the answer.
+    var inboxQuestion: InboxConsent? {
+        guard let view = inbox?.view, view.ask, view.settings.checked == (layout == .health) else { return nil }
+        return view.consent
+    }
+
+    /// Not now and a swipe both answer no. Agree has already closed the question.
+    var inboxQuestionShown: Binding<InboxConsent?> {
+        Binding(get: { if case .inboxQuestion(let consent) = presented.up { consent } else { nil } }, set: {
+            guard $0 == nil, case .inboxQuestion = presented.up else { return }
+            send(.closed(.inboxQuestion))
+            Task { await inbox?.run(.off) }
+        })
     }
 
     var entryShown: Binding<Entry?> {

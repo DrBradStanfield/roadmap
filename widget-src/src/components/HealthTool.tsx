@@ -251,6 +251,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     saveAlert,
     syncAlert, inboxUnits: loaded ? unitSystem : undefined,
     settingsOpen: settingsShown,
+    chatOpen: isMobile && activeTab === 'chat',
     onSettingsClose: closeSettings,
     settingsHost: isMobile ? accountHost : undefined,
     // Known minors are never enrolled in reminders and must not see the mailing-list box.

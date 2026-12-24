@@ -208,7 +208,10 @@ final class CloudSync: CloudPort {
             throw error
         }
         // "Delete all my data" takes the account's email too; the connection stays.
-        if result.erased { forgetEmail() }
+        if result.erased {
+            forgetEmail()
+            Inbox.owesOff = false
+        }
         // Always reaches the store (AC16g). A Disconnect or reopen during the await owns the
         // screen now (review F7): the store then lands it only on this session's record, and
         // `eraseEnded` changes nothing for a session no longer shown.

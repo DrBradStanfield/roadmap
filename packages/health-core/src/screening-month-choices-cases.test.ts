@@ -24,7 +24,7 @@ interface Row { name: string; when: 'past' | 'future'; stored: string; min: stri
 const ROWS: Row[] = [
   { name: 'a full day stored for a booked follow-up', when: 'future', stored: '2027-03-15', min: '', label: '15 March 2027' },
   { name: 'a full day stored for a past screening', when: 'past', stored: '2024-03-05', min: '', label: '5 March 2024' },
-  { name: 'a month older than the past window', when: 'past', stored: '2010-03', min: '', label: 'March 2010' },
+  { name: 'a month older than the past window', when: 'past', stored: '2003-03', min: '', label: 'March 2003' },
   { name: 'a month before the follow-up window', when: 'future', stored: '2025-01', min: '', label: 'January 2025' },
   { name: 'a month inside the window', when: 'past', stored: '2026-05', min: '', label: null },
   { name: 'a month inside the window but before min', when: 'past', stored: '2025-06', min: '2025-11', label: 'June 2025' },
@@ -43,10 +43,13 @@ function generate() {
   };
 }
 
+/** One line per month list, so a longer window is a short diff. */
+const text = () => `${JSON.stringify(generate(), null, 2)}\n`.replace(/\[\s+("\d{4}-\d{2}"[^\]]*)\]/g, (_, months: string) => `[${months.trim().replace(/\s+/g, ' ')}]`);
+
 describe('the screening month choices table (US-06 AC34)', () => {
   it('equals the committed table', async () => {
     expect(new Set(ROWS.map((r) => r.name)).size, 'each row named once').toBe(ROWS.length);
-    await expect(`${JSON.stringify(generate(), null, 2)}\n`).toMatchFileSnapshot(TABLE);
+    await expect(text()).toMatchFileSnapshot(TABLE);
   });
 
   it('keeps a stored value it does not offer, exactly as stored, and labels exactly those', () => {

@@ -18,45 +18,43 @@ const result = z.strictObject({
 });
 const entry = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('done'), file: z.strictObject(identity) }),
-  z.strictObject({ status: z.literal('backlog'), file }),
   z.strictObject({ status: z.literal('unreadablePending'), file }),
   z.strictObject({ status: z.literal('changedPending'), file }),
   z.strictObject({ status: z.literal('retry'), file, failures: attempts }),
   z.strictObject({ status: z.literal('waiting'), file, sha256: key, result }),
 ]);
-const consent = { revision: text, account: text, erase: text };
-const unlisted = z.strictObject({ kind: z.literal('unlisted'), ...consent });
-const listed = z.strictObject({
-  kind: z.literal('listed'), ...consent, limitedDay: z.optional(text.check(z.regex(/^\d{4}-\d\d-\d\d$/))), entries: z.array(entry),
+export const ledger = z.strictObject({
+  kind: z.literal('listed'), revision: text, account: text, erase: text,
+  limitedDay: z.optional(text.check(z.regex(/^\d{4}-\d\d-\d\d$/))), entries: z.array(entry),
 }).check(z.refine(({ entries }) => {
   const hashes = entries.flatMap(e => 'sha256' in e ? [e.sha256] : []);
   return new Set(entries.map(e => e.file.contentHash)).size === entries.length && new Set(hashes).size === hashes.length;
 }));
-export const ledger = z.discriminatedUnion('kind', [unlisted, listed]);
 
+export type Stored = z.infer<typeof ledger>;
 export type Original = { id: string; rev: string; bytes: Uint8Array; mimeType: string };
 type File = z.infer<typeof file>;
 type Entry = z.infer<typeof entry>;
-type Ledger = z.infer<typeof listed>;
 type Review = Extract<Entry, { status: 'waiting' }>;
 export type Originals = Record<string, Original | false>;
-type Batch = { book: Ledger; queue: readonly File[]; sent: number; originals?: Originals };
+type Batch = { book: Stored; queue: readonly File[]; sent: number; originals?: Originals };
 export type Consent = { account: string; erase: string };
 export type Live = { day?: string; account: string; record: RoadmapFile };
 
 export type InboxState =
-  | { phase: 'loading' | 'loadFailed' | 'off' | 'stopped' }
+  | { phase: 'loading' | 'loadFailed' | 'stopped' | 'storageError' }
   | ({ phase: 'loading' | 'storageError' } & Consent)
   | { phase: 'clearFailed'; consent: Consent | null }
-  | { phase: 'paused'; book: z.infer<typeof unlisted>; files: readonly File[] }
-  | { phase: 'initial'; book: z.infer<typeof unlisted>; cursor?: string; files: readonly File[] }
-  | { phase: 'listing'; book: Ledger; cursor?: string; files: readonly File[] }
-  | { phase: 'idle' | 'preparing'; book: Ledger }
+  | ({ phase: 'off' | 'quiet' } & Consent)
+  | ({ phase: 'asking'; files: readonly File[]; manual?: true } & Consent)
+  | ({ phase: 'looking'; cursor?: string; files: readonly File[] } & Consent)
+  | { phase: 'listing'; book: Stored; cursor?: string; files: readonly File[] }
+  | { phase: 'idle' | 'preparing'; book: Stored }
   | ({ phase: 'checking'; file: File; failures: number } & Batch)
   | ({ phase: 'sending'; file: File; failures: number; sha256: string } & Batch)
   | ({ phase: 'notice'; reason: 'unreadable' | 'changed'; name: string; file: File } & Batch)
-  | { phase: 'waiting'; book: Ledger; unavailable?: true }
-  | { phase: 'reviewing'; book: Ledger; originals: Originals };
+  | { phase: 'waiting'; book: Stored; unavailable?: true }
+  | { phase: 'reviewing'; book: Stored; originals: Originals };
 
 export type Action =
   | { type: 'storeFailed' | 'closed' | 'declined' }
@@ -66,14 +64,13 @@ export type Action =
   | { type: 'results'; result: z.infer<typeof result> }
   | { type: 'restore'; stored: unknown }
   | { type: 'page'; cursor?: string; files: readonly File[]; more: boolean }
-  | { type: 'press'; hashes?: Set<string> }
   | { type: 'downloaded'; id: string; rev: string; sha256: string }
   | { type: 'uploading' | 'failed' | 'unreadable' | 'acknowledge' }
-  | { type: 'enable' | 'open' | 'show' };
+  | { type: 'switch' | 'open' | 'show' };
 
 export type InboxEvent = { type: 'off' } | { type: 'logout' } | { type: 'erase' } | (Action & Live & { from: InboxState });
 
-function put(book: Ledger, next: Entry): Ledger {
+function put(book: Stored, next: Entry): Stored {
   const entries = book.entries.filter(e => e.file.contentHash !== next.file.contentHash);
   return { ...book, entries: [...entries, next] };
 }
@@ -82,14 +79,14 @@ function done({ id, rev, contentHash }: File): Entry {
   return { status: 'done', file: { id, rev, contentHash } };
 }
 
-function reconcile(book: Ledger, record: RoadmapFile): Ledger {
+function reconcile(book: Stored, record: RoadmapFile): Stored {
   const index = knownIndex(record);
   const entries = book.entries.map((e): Entry =>
     e.status === 'waiting' && knownAs(index, e.sha256) ? done(e.file) : e);
   return entries.every((e, i) => e === book.entries[i]) ? book : { ...book, entries };
 }
 
-function ready(book: Ledger): InboxState {
+function ready(book: Stored): InboxState {
   return waiting(book).length ? { phase: 'waiting', book } : { phase: 'idle', book };
 }
 
@@ -107,20 +104,20 @@ function advance({ book, queue, sent, originals }: Batch): InboxState {
   return { phase: 'checking', book, queue: rest, sent, file, failures: prior?.status === 'retry' ? prior.failures : 0 };
 }
 
-function candidates(files: readonly File[], book: Ledger): File[] {
+function candidates(files: readonly File[], book: Stored): File[] {
   const seen = book.entries.filter(e => e.status !== 'retry');
   const version = (f: { id: string; rev: string }) => JSON.stringify([f.id, f.rev]);
   const versions = new Set(seen.map(e => version(e.file)));
   const hashes = new Set(seen.map(e => e.file.contentHash));
   return files.filter(f => {
-    if (!file.safeParse(f).success || versions.has(version(f)) || hashes.has(f.contentHash)) return false;
+    if (versions.has(version(f)) || hashes.has(f.contentHash)) return false;
     versions.add(version(f));
     hashes.add(f.contentHash);
     return true;
   });
 }
 
-export function waiting(book: Ledger) {
+export function waiting(book: Stored) {
   return book.entries.filter((e): e is Review => e.status === 'waiting');
 }
 
@@ -134,59 +131,36 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
   const { account, record, type } = event;
   const erase = eraseIdentityOf(record);
   if (!account) return stopped;
-  if (('book' in state || state.phase === 'storageError') && !consentMatches('book' in state ? state.book : state, event)) return stopped;
+  if (('book' in state || 'account' in state) && !consentMatches('book' in state ? state.book : state, event)) return stopped;
+  if ('book' in state && record.profile.inbox !== true) return stopped;
   if (event.from !== state || state.phase === 'storageError') return state;
   if (type === 'storeFailed' && 'book' in state) return { phase: 'storageError', account, erase };
 
-  if (state.phase === 'off' && type === 'enable')
-    return { phase: 'initial', book: { kind: 'unlisted', account, erase, revision: 'initial' }, files: [] };
-  if (!('book' in state)) {
-    if (state.phase !== 'loading' || type !== 'restore') return state;
-    if (event.stored == null) return { phase: 'off' };
-    const parsed = ledger.safeParse(event.stored);
-    if (!parsed.success || !consentMatches(parsed.data, event)) return stopped;
-    const book = parsed.data;
-    if (book.kind === 'unlisted') return { phase: 'initial', book, files: [] };
-    return advance({ book: reconcile(book, record), queue: [], sent: 0 });
+  if (state.phase === 'loading' && type === 'restore') {
+    if (record.profile.inbox !== true) return { phase: record.profile.inbox === false ? 'off' : 'quiet', account, erase };
+    const book = event.stored == null ? { kind: 'listed' as const, account, erase, revision: '', entries: [] } : ledger.safeParse(event.stored).data;
+    return book && consentMatches(book, event) ? advance({ book: reconcile(book, record), queue: [], sent: 0 }) : stopped;
   }
-
-  if (state.phase === 'paused') return type === 'open' ? { ...state, phase: 'initial' } : state;
-  if (state.phase === 'initial' || state.phase === 'listing') {
-    if (type === 'failed') return state.phase === 'initial' ? { phase: 'paused', book: state.book, files: [] } : ready(state.book);
+  if (state.phase === 'off' && type === 'switch') return { ...state, phase: 'asking', manual: true, files: [] };
+  if (state.phase === 'quiet' && type === 'open') return { phase: 'looking', account, erase, files: [] };
+  if (state.phase === 'looking' || state.phase === 'listing') {
+    if (type === 'failed') return 'book' in state ? ready(state.book) : { phase: 'quiet', account, erase };
     if (type !== 'page') return state;
-    const files = [...state.files, ...event.files];
+    const files = [...state.files, ...event.files.filter(f => file.safeParse(f).success)];
     if (event.more) return { ...state, files, cursor: event.cursor };
-    if (state.phase === 'initial') {
-      const book: Ledger = { kind: 'listed', account, erase, revision: state.book.revision, entries: [] };
-      const entries = candidates(files, book).map((file): Entry => ({ status: 'backlog', file }));
-      return ready({ ...book, entries });
-    }
+    if (state.phase === 'looking') return files.length ? { phase: 'asking', account, erase, files } : { phase: 'quiet', account, erase };
     const failures = new Map(state.book.entries.map(e => [e.file.contentHash, 'failures' in e ? e.failures : 0]));
     const queue = candidates(files, state.book).sort((a, b) => (failures.get(a.contentHash) ?? 0) - (failures.get(b.contentHash) ?? 0));
     return advance({ book: state.book, queue, sent: 0 });
   }
 
+  if (!('book' in state)) return state;
   let { book } = state;
-  if (book.limitedDay && ((type === 'open' && (state.phase === 'idle' || state.phase === 'waiting'))
-    || (type === 'press' && state.phase === 'idle'))) {
-    if (!event.day || event.day <= book.limitedDay) return ready(reconcile(book, record));
+  if (type === 'open' && (state.phase === 'idle' || state.phase === 'waiting')) {
     const { limitedDay, ...rest } = book;
-    book = rest;
+    if (limitedDay && (!event.day || event.day <= limitedDay)) return ready(reconcile(book, record));
+    return { phase: 'listing', book: reconcile(limitedDay ? rest : book, record), files: [] };
   }
-  if ((state.phase === 'idle' || state.phase === 'waiting') && type === 'open') {
-    return { phase: 'listing', book: reconcile(book, record), files: [] };
-  }
-  if (state.phase === 'idle') {
-    if (type !== 'press') return state;
-    const queue: File[] = [];
-    const entries = book.entries.map((e): Entry => {
-      if (e.status !== 'backlog' || (event.hashes && !event.hashes.has(e.file.contentHash))) return e;
-      queue.push(e.file);
-      return { status: 'retry', file: e.file, failures: 0 };
-    });
-    return advance({ book: { ...book, entries }, queue, sent: 0 });
-  }
-
   if (state.phase === 'checking' || state.phase === 'sending') {
     const { file, failures } = state;
     if (type === 'refused' && !event.attempted) return ready(event.limitedDay ? { ...book, limitedDay: event.limitedDay } : book);
