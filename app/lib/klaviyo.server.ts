@@ -30,8 +30,8 @@ const klaviyoProfilesSchema = z.object({
         email: z.object({
           marketing: z.object({
             consent: z.string(),
-            suppression: z.array(z.unknown()).default([]),
-            list_suppressions: z.array(z.unknown()).default([]),
+            suppression: z.array(z.unknown()),
+            list_suppressions: z.array(z.unknown()),
           }),
         }),
       }),

@@ -246,7 +246,7 @@ network tab recording and use the widget.
   carries the one-click off switch, as does every reminder after it. On the
   GitHub Pages build nothing enrols you: `autoEnrolReminders` returns
   immediately off the Shopify surface, and only the toggle, which asks you for
-  an address, can enrol you. Either way what we hold is that address, the
+  an address, can enrol you. Either way what the reminders row holds is that address, the
   schedule and the token that turns reminders off: no health values, no
   account, nothing else. The optional plan email sends the address you type and
   that same schedule.

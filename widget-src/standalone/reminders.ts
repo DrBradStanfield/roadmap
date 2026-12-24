@@ -62,7 +62,7 @@ export { cancelReminders };
  *  permission, a pre-openid Drive grant). That answer won't change on its own,
  *  so auto-enrolment stops asking; the manual toggle still works and asks the
  *  user to type the address once. Never set on a transient failure. */
-import { AUTO_ENROL_BLOCKED_KEY, ENROL_NOTICE_KEY } from '../src/lib/browser-keys';
+import { AUTO_ENROL_BLOCKED_KEY, ENROL_NOTICE_KEY, NEWSLETTER_SHOWN_KEY } from '../src/lib/browser-keys';
 
 /** A fresh connect may bring a token that CAN give an email (a new GitHub PAT
  *  with the permission, a new openid Drive grant) — let auto-enrolment ask again. */
@@ -150,6 +150,10 @@ export interface OptInResult {
   refreshed: boolean;
 }
 
+const newsletterShownFor = (backend: Backend): boolean => {
+  try { return sessionStorage.getItem(NEWSLETTER_SHOWN_KEY) === backend; } catch { return false; }
+};
+
 /**
  * Turn reminders on. Returns the email they'll go to.
  *
@@ -186,12 +190,13 @@ export async function optInToReminders(
     ...identity,
     schedule,
     marketingEmail, // optional — JSON.stringify drops it when undefined
-    ...(silent && { newsletterShown: true }),
+    ...(silent && newsletterShownFor(backend) && { newsletterShown: true }),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || `Could not set up reminders (${res.status}).`);
   }
+  try { sessionStorage.removeItem(NEWSLETTER_SHOWN_KEY); } catch { /* storage is blocked, so no marker was set */ }
   const reply = (await res.json()) as { token?: string; email: string };
   forgetOwedCancels(); // the row this Turn on refreshed may be one owed a cancel (US-11 AC20, I3)
   if (!reply.token) return { email: reply.email, refreshed: true };

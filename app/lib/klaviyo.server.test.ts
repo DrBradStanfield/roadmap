@@ -80,9 +80,9 @@ describe('US-18 AC10: signing in never undoes an unsubscribe', () => {
   });
 
   it.each([
-    ['unsubscribed', 200, profile({ consent: 'UNSUBSCRIBED' })],
-    ['suppressed', 200, profile({ consent: 'NEVER_SUBSCRIBED', suppression: [{ reason: 'USER_SUPPRESSED' }] })],
-    ['off this list', 200, profile({ consent: 'SUBSCRIBED', list_suppressions: [{ list_id: 'TESTLIST' }] })],
+    ['unsubscribed', 200, profile({ consent: 'UNSUBSCRIBED', suppression: [], list_suppressions: [] })],
+    ['suppressed', 200, profile({ consent: 'NEVER_SUBSCRIBED', suppression: [{ reason: 'USER_SUPPRESSED' }], list_suppressions: [] })],
+    ['off this list', 200, profile({ consent: 'SUBSCRIBED', suppression: [], list_suppressions: [{ list_id: 'TESTLIST' }] })],
     ['unread, on a refusal', 403, {}],
     ['unread, on an answer in another shape', 200, { data: [{}] }],
   ])('leaves out an address that is %s', async (_name, status, body) => {

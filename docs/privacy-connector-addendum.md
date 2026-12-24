@@ -378,7 +378,7 @@ runs, is kept and arrives later. With no cloud connected, the values in this bro
 erased. If you later connect a cloud, the same values are erased there too and its
 profile and screening answers are reset; values this browser never held stay.
 
-The confirm dialog names seven copies the button cannot reach before you click:
+The confirm dialog names eight copies the button cannot reach before you click:
 
 1. Documents you uploaded that are already in your folder stay.
 2. Candidate files from a connector import (`imports/pending-*.json`) stay until your next import.
@@ -387,6 +387,7 @@ The confirm dialog names seven copies the button cannot reach before you click:
 5. The copy of your record that the widget keeps in the browser on each of your other devices.
 6. Your chat questions on our server (the tool page, the blog chat bubble and the chatbot embed) and the bubble's and embed's replies, the copy we keep of each health question, and, if you were signed in, the account row with your name and email address.
 7. What you sent through the feedback box.
+8. Your email address on the MicroVitamin newsletter list, if you joined it. Unsubscribe from any newsletter.
 
 On the fifth: the button empties that copy on the device you press it on. It cannot
 reach another device's browser storage, so there the copy stays until the widget on that
