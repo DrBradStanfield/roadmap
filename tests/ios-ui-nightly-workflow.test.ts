@@ -2,14 +2,14 @@
 // the real report step under a fake `gh`: a failed night comments on the open issue, or opens one for Brad.
 import { readCode } from "./source-code.mjs";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import yaml from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 type Step = { name?: string; uses?: string; run?: string; env?: Record<string, string>; if?: string };
-type Job = { "runs-on": string; needs?: string; if?: string; permissions?: Record<string, string>; "timeout-minutes": number; steps: Step[] };
+type Job = { "runs-on": string; needs?: string; if?: string; permissions?: Record<string, string>; "timeout-minutes": number; strategy?: { matrix: { part: number[] } }; steps: Step[] };
 const text = readFileSync(join(__dirname, "..", ".github", "workflows", "ios-ui-nightly.yml"), "utf8");
 const wf = yaml.load(text) as { on: Record<string, unknown>; permissions: Record<string, string>; jobs: Record<string, Job> };
 const ui = wf.jobs["ui-tests"];
@@ -59,9 +59,31 @@ describe("nightly iOS UI tests (US-64 AC50)", () => {
     expect(ui["runs-on"]).toBe("xcode-27");
     const run = ui.steps.find((s) => s.run?.includes("ios/scripts/ui-test.sh"))!;
     expect(run.env).toEqual({ HR_SIM_IGNORE_LOAD: "1", HR_SIM_ALLOW_SECOND: "1", HR_SIM_IDLE_MIN: "0", HR_SIM_RUN_LIMIT_SECONDS: "4800",
-      UI_TEST_SKIP: SEND });
+      UI_TEST_SKIP: SEND, PART: "${{ matrix.part }}" });
     expect(run.run).toContain("set -o pipefail");
     expect(Number(run.env!.HR_SIM_RUN_LIMIT_SECONDS) / 60).toBeLessThan(ui["timeout-minutes"]);
+  });
+  it("sets the region before the tests, so Apple shows the sheet they answer", () => {
+    const at = (words: string) => ui.steps.findIndex((s) => s.run?.includes(words));
+    expect(at("defaults write -g AppleLocale en_NZ")).toBeGreaterThan(-1);
+    expect(at("defaults write -g AppleLocale en_NZ")).toBeLessThan(at("ios/scripts/ui-test.sh"));
+  });
+  it.each([
+    ["every test ran", "A/testA\nB/testB\n", "passed: A.testA\nFAILED: B.testB\n", "failed1=B.testB "],
+    ["the part stopped early", "A/testA\nB/testB\n", "FAILED: A.testA\n", "failed1=A.testA (part 1 stopped early: 1 of 2 tests ran) "],
+    ["the part never started", null, null, "failed1=(part 1 stopped early: 0 of 0 tests ran) "],
+    ["a test was tried twice", "A/testA\n", "retrying once, the app had no process ID at launch: A.testA\npassed: A.testA\n", "failed1="],
+  ])("names what failed when %s", (_name, given, log, expected) => {
+    const dir = mkdtempSync(join(tmpdir(), "ios-ui-summary-"));
+    if (given) writeFileSync(join(dir, "ui-tests"), given);
+    if (log) writeFileSync(join(dir, "ui-test.log"), log);
+    const [output, summary] = [join(dir, "output"), join(dir, "summary")];
+    const r = spawnSync("bash", ["-e", "-c", ui.steps.find((s) => s.name === "Name the failed tests")!.run!], {
+      env: { PATH: process.env.PATH, RUNNER_TEMP: dir, PART: "1", GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary }, encoding: "utf8",
+    });
+    expect(r.status).toBe(0);
+    expect(readFileSync(output, "utf8")).toBe(`${expected}\n`);
+    expect(readFileSync(summary, "utf8").includes("retrying once")).toBe(!!log?.includes("retrying"));
   });
   it("no job is named test or ios-compile, so no merge gate waits on it", () => {
     expect(Object.keys(wf.jobs).sort()).toEqual(["report", "ui-tests"]);
@@ -77,7 +99,7 @@ describe("nightly iOS UI tests (US-64 AC50)", () => {
 
   // The chat send test sends a chat turn: a night never runs it (no server on the runner, and never an unattended model call).
   describe("the tests it leaves out", () => {
-    function runTests(skip: string) {
+    function runTests(skip: string, part = 0) {
       const dir = mkdtempSync(join(tmpdir(), "ios-ui-run-"));
       mkdirSync(join(dir, "ios", "scripts"), { recursive: true });
       symlinkSync(join(__dirname, "..", "ios", "HealthRoadmapUITests"), join(dir, "ios", "HealthRoadmapUITests"));
@@ -86,17 +108,18 @@ describe("nightly iOS UI tests (US-64 AC50)", () => {
       const args = join(dir, "args");
       writeFileSync(args, "");
       const r = spawnSync("bash", ["-e", "-c", ui.steps.find((s) => s.env?.UI_TEST_SKIP)!.run!], {
-        cwd: dir, env: { PATH: process.env.PATH, ARGS: args, RUNNER_TEMP: dir, UI_TEST_SKIP: skip }, encoding: "utf8",
+        cwd: dir, env: { PATH: process.env.PATH, ARGS: args, RUNNER_TEMP: dir, UI_TEST_SKIP: skip, PART: String(part) }, encoding: "utf8",
       });
       return { code: r.status, names: readFileSync(args, "utf8").trim().split("\n").filter(Boolean), out: r.stdout + r.stderr };
     }
-    it("passes every UI test but the chat send test to ui-test.sh, by name", () => {
-      const r = runTests(SEND);
-      expect(r.code).toBe(0);
-      expect(r.names).not.toContain(SEND);
-      expect(r.names).toContain("ChatKeyboardUITests/testDraggingTheConversationLowersTheKeyboard_US52_AC6c");
-      expect(r.names.length).toBeGreaterThan(30);
-      expect(r.names.every((n) => /^[A-Za-z]+\/test[A-Za-z0-9_]+$/.test(n))).toBe(true);
+    it("the parts together pass every UI test but the chat send test to ui-test.sh, each once, by name", () => {
+      const runs = ui.strategy!.matrix.part.map((part) => runTests(SEND, part));
+      expect(runs.every((r) => r.code === 0 && r.names.length > 10)).toBe(true);
+      const folder = join(__dirname, "..", "ios", "HealthRoadmapUITests");
+      const every = readdirSync(folder).filter((f) => f.endsWith(".swift")).flatMap((f) =>
+        [...readFileSync(join(folder, f), "utf8").matchAll(/func (test[A-Za-z0-9_]+)\(/g)].map((m) => `${f.slice(0, -6)}/${m[1]}`));
+      expect(every).toContain(SEND);
+      expect(runs.flatMap((r) => r.names).sort()).toEqual(every.filter((n) => n !== SEND).sort());
     });
     it("the skipped test is the one that taps Send", () => {
       const swift = readCode(join(__dirname, "..", "ios", "HealthRoadmapUITests", "ChatKeyboardUITests.swift"));

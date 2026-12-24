@@ -87,22 +87,24 @@ describe('buildDocumentRef', () => {
         title: 'Lipid panel',
         date: '2024-05-10',
         sourceFileName: 'results.pdf',
+        contentHash: 'sha256-0123456789abcdef',
         existingRefs: [],
       }),
-    ).toBe('Lab results/2024-05-10 Lipid panel.pdf');
+    ).toBe('Lab results/2024-05-10 Lipid panel 01234567.pdf');
   });
 
   it('suffixes collisions instead of overwriting (case-insensitive)', () => {
-    const existing = ['Scans/2025-01-22 Chest X-ray.jpg', 'scans/2025-01-22 chest x-ray (2).jpg'];
+    const existing = ['Scans/2025-01-22 Chest X-ray 01234567.jpg', 'scans/2025-01-22 chest x-ray 01234567 (2).jpg'];
     expect(
       buildDocumentRef({
         type: 'scan_result',
         title: 'Chest X-ray',
         date: '2025-01-22',
         sourceFileName: 'IMG_001.JPG',
+        contentHash: 'sha256-0123456789abcdef',
         existingRefs: existing,
       }),
-    ).toBe('Scans/2025-01-22 Chest X-ray (3).jpg');
+    ).toBe('Scans/2025-01-22 Chest X-ray 01234567 (3).jpg');
   });
 
   it('caps absurdly long titles without losing the extension', () => {
@@ -111,10 +113,19 @@ describe('buildDocumentRef', () => {
       title: 'A'.repeat(300),
       date: '2026-06-10',
       sourceFileName: 'letter.pdf',
+      contentHash: 'sha256-0123456789abcdef',
       existingRefs: [],
     });
     expect(ref.endsWith('.pdf')).toBe(true);
     expect(ref.split('/')[1].length).toBeLessThanOrEqual(80);
+  });
+
+  // US-65 AC2a adds " (<row id>)", 39 bytes, to such a name: clouds that cap a name at 255 bytes still take it.
+  it('US-14 AC6c: 80 three-byte characters keep the mark, within 80 units and 255 bytes with a row id added', () => {
+    const name = buildDocumentRef({ type: 'other', title: '\u8840'.repeat(80), date: '2026-06-10', contentHash: 'sha256-0123456789abcdef', existingRefs: [] }).split('/')[1];
+    expect(name).toBe(`2026-06-10 ${'\u8840'.repeat(60)} 01234567`);
+    expect(name).toHaveLength(80);
+    expect(new TextEncoder().encode(name).length + 39).toBeLessThanOrEqual(255);
   });
 
   // US-14 AC2: the date comes from the model reading an uploaded file, so a
@@ -127,9 +138,10 @@ describe('buildDocumentRef', () => {
         title: 'Letter',
         date: date as string,
         sourceFileName: 'letter.pdf',
+        contentHash: 'sha256-0123456789abcdef',
         existingRefs: [],
       });
-      expect(ref).toBe(`Clinic letters/${localDay(new Date())} Letter.pdf`);
+      expect(ref).toBe(`Clinic letters/${localDay(new Date())} Letter 01234567.pdf`);
       expect(ref.split('/')).toHaveLength(2);
     },
   );
@@ -139,10 +151,10 @@ describe('buildDocumentRef', () => {
 // (Windows)"), after the title's trim and after the 80-character cut. A dot, a space, a dot stripped only once
 // left "Results ." and, cut just after a dot, a name ending in ".". Synthetic titles.
 describe('US-14 AC6a: a generated document name does not end in a dot or a space', () => {
-  // '2024-05-10 ' is 11 units: with no extension the name is cut after 80, so the title's 69th unit is the last kept.
+  // '2024-05-10 ' is 11 units and ' 01234567' 9: with no extension the day and title are cut after 71, so the title's 60th unit is the last kept.
   const ref = (title: string, sourceFileName: string | null) =>
-    buildDocumentRef({ type: 'other', title, date: '2024-05-10', sourceFileName, existingRefs: [] });
-  const A68 = 'A'.repeat(68);
+    buildDocumentRef({ type: 'other', title, date: '2024-05-10', sourceFileName, contentHash: 'sha256-0123456789abcdef', existingRefs: [] });
+  const A59 = 'A'.repeat(59);
 
   it.each([
     ['Results . .', 'Results'],
@@ -155,13 +167,13 @@ describe('US-14 AC6a: a generated document name does not end in a dot or a space
   });
 
   it.each([
-    ['"./.", no extension', './.', null, 'Other documents/2024-05-10 Document'],
-    ['"Results . .", no extension', 'Results . .', null, 'Other documents/2024-05-10 Results'],
-    ['"Results . .", a .pdf source', 'Results . .', 'scan.pdf', 'Other documents/2024-05-10 Results.pdf'],
-    ['68 letters, a dot, 21 more: cut just after the dot', `${A68}.${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${A68}`],
-    ['67 letters, " .", 21 more: cut just after the dot', `${'A'.repeat(67)} .${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${'A'.repeat(67)}`],
-    ['67 letters, ". ", 21 more: cut just after the space', `${'A'.repeat(67)}. ${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${'A'.repeat(67)}`],
-    ['67 letters, a dot, an emoji the cut splits', `${'A'.repeat(67)}.\u{1F600}tail${'B'.repeat(20)}`, null, `Other documents/2024-05-10 ${'A'.repeat(67)}`],
+    ['"./.", no extension', './.', null, 'Other documents/2024-05-10 Document 01234567'],
+    ['"Results . .", no extension', 'Results . .', null, 'Other documents/2024-05-10 Results 01234567'],
+    ['"Results . .", a .pdf source', 'Results . .', 'scan.pdf', 'Other documents/2024-05-10 Results 01234567.pdf'],
+    ['59 letters, a dot, 21 more: cut just after the dot', `${A59}.${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${A59} 01234567`],
+    ['58 letters, " .", 21 more: cut just after the dot', `${'A'.repeat(58)} .${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${'A'.repeat(58)} 01234567`],
+    ['58 letters, ". ", 21 more: cut just after the space', `${'A'.repeat(58)}. ${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${'A'.repeat(58)} 01234567`],
+    ['58 letters, a dot, an emoji the cut splits', `${'A'.repeat(58)}.\u{1F600}tail${'B'.repeat(20)}`, null, `Other documents/2024-05-10 ${'A'.repeat(58)} 01234567`],
   ])('the title %s gives the name ending as given', (_label, title, source, expected) => {
     expect(ref(title, source)).toBe(expected);
   });
@@ -175,9 +187,9 @@ describe('US-14 AC6a: a generated document name does not end in a dot or a space
   });
 
   it.each([
-    ['69 letters, a dot, 20 more: cut at a letter', `${'A'.repeat(69)}.${'B'.repeat(20)}`, null, `Other documents/2024-05-10 ${'A'.repeat(69)}`],
-    ['68 letters, a space, 21 more: cut just after the space', `${A68} ${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${A68}`],
-    ['"Results ...", no extension', 'Results ...', null, 'Other documents/2024-05-10 Results'],
+    ['60 letters, a dot, 20 more: cut at a letter', `${'A'.repeat(60)}.${'B'.repeat(20)}`, null, `Other documents/2024-05-10 ${'A'.repeat(60)} 01234567`],
+    ['59 letters, a space, 21 more: cut just after the space', `${A59} ${'B'.repeat(21)}`, null, `Other documents/2024-05-10 ${A59} 01234567`],
+    ['"Results ...", no extension', 'Results ...', null, 'Other documents/2024-05-10 Results 01234567'],
   ])('control: the title %s gives the name ending as given, as on main', (_label, title, source, expected) => {
     expect(ref(title, source)).toBe(expected);
   });
