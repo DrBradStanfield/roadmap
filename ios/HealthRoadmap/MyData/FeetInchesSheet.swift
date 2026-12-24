@@ -47,6 +47,7 @@ struct FeetInchesSheet: View {
             .onChange(of: feet) { SheetSave.send(&state, .wordsStale) }
             .onChange(of: inches) { SheetSave.send(&state, .wordsStale) }
         }
+        .announces(state.message)
         .interactiveDismissDisabled(state.busy)
         .pinsRecord()
     }
