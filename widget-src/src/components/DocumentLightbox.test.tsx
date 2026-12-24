@@ -43,6 +43,7 @@ async function viewOriginal(fileRef: string, blob: Blob, mimeType: string | null
   render(<DocumentLightbox doc={doc(fileRef, mimeType)} onClose={() => {}} />);
   fireEvent.click(screen.getByText('View original file'));
   await waitFor(() => expect(opened).toHaveLength(1));
+  expect(readDocumentFile).toHaveBeenCalledWith(fileRef, 'sha256-x'); // Drive finds the file by it (US-10 AC4e)
 }
 
 describe('US-14 AC3: View original never opens an active type', () => {

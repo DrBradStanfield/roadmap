@@ -39,7 +39,7 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
   const handleViewOriginal = async () => {
     if (!doc.fileRef || original === 'opening') return;
     sendOriginal('open');
-    const blob = await readDocumentFile(doc.fileRef).catch(() => null);
+    const blob = await readDocumentFile(doc.fileRef, doc.contentHash).catch(() => null);
     if (!blob) {
       sendOriginal('missing');
       return;
