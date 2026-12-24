@@ -55,7 +55,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
       if (followup) suggestions.push(followup);
       else if (lastDate) pushDue(r, lastDate, method);
       // On the colonoscopy schedule the next test is not the chosen one.
-      else if (r !== COLORECTAL || !onColonoscopySchedule(screenings!)) suggestions.push(...addDateCards(r, method));
+      else if (r !== COLORECTAL || !onColonoscopySchedule(screenings!)) suggestions.push(...addDateCards(r, method, result));
     }
 
     if (ruleTakes(COLORECTAL, COLORECTAL.cardAges, age, sex)) {
@@ -117,7 +117,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
         } else if (screenings.dexaLastDate) {
           pushDue(DEXA, screenings.dexaLastDate, 'dexa_scan');
         } else {
-          suggestions.push(...addDateCards(DEXA, screenings.dexaScreening));
+          suggestions.push(...addDateCards(DEXA, screenings.dexaScreening, screenings.dexaResult));
         }
       } else if (screenings.dexaResult === 'awaiting') {
         // Awaiting results: do not show a due card.

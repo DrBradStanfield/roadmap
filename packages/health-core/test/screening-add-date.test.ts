@@ -35,6 +35,7 @@ const of = (id: string, list: Array<{ id: string; priority: string; title: strin
   list.filter((c) => c.id.startsWith(`screening-${id}`)).map((c) => `${c.id} [${c.priority}] ${c.title} :: ${c.description}`);
 const full = (id: string, f: RoadmapFile) => of(id, computePlan(f, NOW).results.suggestions);
 const record = (id: string, f: RoadmapFile) => of(id, computeRecordPlan(f, NOW)!.suggestions);
+const dateOnly = (id: string, name: string) => words(id, name).replace(/ If you haven't had one yet.*/, '');
 const words = (id: string, name: string) => `screening-${id}-date [attention] Add the date of your last ${name} :: You've chosen how you screen, but not when you last did it. `
   + `Add the month of your last ${name} to see when the next one is due. If you haven't had one yet, choose "Not yet started".`;
 
@@ -87,7 +88,7 @@ it('US-07 AC1m: stored results with no last date', () => {
   const fit = { colorectalMethod: 'fit_annual', colorectalResult: 'abnormal' }, dexa = { dexaScreening: 'dexa_scan' };
   const done = { colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed' };
   // The date brings the urgent card back. My health shows no follow-up card.
-  expect([full('colorectal', person(fit)), record('colorectal', person(fit))]).toEqual([[words('colorectal', 'FIT test')], []]);
+  expect([full('colorectal', person(fit)), record('colorectal', person(fit))]).toEqual([[dateOnly('colorectal', 'FIT test')], []]);
   expect(full('colorectal', person({ ...fit, colorectalLastDate: '2026-04' })).join()).toContain('[urgent] Organize colonoscopy');
   // On the colonoscopy schedule the next test is not the chosen one.
   for (const colorectalMethod of ['fit_annual', 'colonoscopy_10yr', 'other']) for (const colorectalFollowupDate of [undefined, '2025-06']) {
@@ -95,8 +96,16 @@ it('US-07 AC1m: stored results with no last date', () => {
     expect([...full('colorectal', file), ...record('colorectal', file)].join()).not.toContain('Add the date');
   }
   expect(full('dexa', person({ ...dexa, dexaResult: 'osteoporosis' })).join()).toContain('[urgent] Organize treatment review');
-  expect(full('dexa', person({ ...dexa, dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed' }))).toEqual([words('dexa', 'DEXA scan')]);
+  expect(full('dexa', person({ ...dexa, dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed' }))).toEqual([dateOnly('dexa', 'DEXA scan')]);
   expect(full('dexa', person({ ...dexa, dexaResult: 'awaiting' }))).toEqual([]);
+});
+
+it.each(ROWS)('US-07 AC1m %s, %s %s: with a result that opens a follow-up the card leaves out "Not yet started", which would erase it', (id, key, method, name) => {
+  const result = ruleOf(id).result!.options.find((o) => 'followup' in o && o.followup)?.value ?? 'abnormal';
+  const cards = [undefined, 'not_organized', 'scheduled', 'completed'].flatMap((status) => full(id, person({ [key]: method, [`${id}Result`]: result, [`${id}FollowupStatus`]: status })))
+    .filter((c) => c.includes('Add the date of your last'));
+  expect(cards.length).toBeGreaterThan(0);
+  expect(new Set(cards)).toEqual(new Set([dateOnly(id, name)]));
 });
 
 // [screening, sex, answers, ages with the card on the plan, on My health], over every age from 18 to 100.

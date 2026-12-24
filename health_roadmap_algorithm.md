@@ -1250,6 +1250,7 @@ For abnormal results, the follow-up status progresses through:
 
 - {test}: FIT test, colonoscopy, colorectal screening (other method), mammogram, HPV test, Pap test, cervical screening (other method), low-dose CT or DEXA scan.
 - It shows inside the ages, sex and smoking history above when a test is chosen, the plan reads no last date and no other card shows for that screening. A date or `not_yet_started` ends it.
+- With a result that opens a follow-up the last sentence is left out, because `not_yet_started` erases that result (this change's choice).
 - Not shown on the colonoscopy schedule, while a DEXA result is awaited, or for prostate, which has no `not_yet_started` answer.
 
 ### Overdue Calculation

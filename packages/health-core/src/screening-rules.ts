@@ -420,10 +420,11 @@ export function screeningScheduleLabels(rules: readonly ScreeningRule[] = SCREEN
 }
 
 // Dr Brad approved these words (2026-12-24).
-export function addDateCards(r: ScreeningRule, method: string | undefined): Suggestion[] {
+// "Not yet started" erases a stored result, so never offer it beside one that opens a follow-up.
+export function addDateCards(r: ScreeningRule, method: string | undefined, result?: string): Suggestion[] {
   const name = (r.choice.options as readonly Method[]).find((o) => o.value === method)?.testName;
   return name === undefined ? [] : [{
     id: `screening-${r.id}-date`, category: 'screening', priority: 'attention', title: `Add the date of your last ${name}`,
-    description: `You've chosen how you screen, but not when you last did it. Add the month of your last ${name} to see when the next one is due. If you haven't had one yet, choose "Not yet started".`,
+    description: `You've chosen how you screen, but not when you last did it. Add the month of your last ${name} to see when the next one is due.${opensFollowup(r, result) ? '' : ' If you haven\'t had one yet, choose "Not yet started".'}`,
   }];
 }
