@@ -98,8 +98,12 @@ inrel && (cd ~/Documents/claude_business.nosync && node tools/sync-shared-docs.m
 #    --strategy canary: as deploy.yml. Fly boots one new machine, checks it, removes it, then replaces the others.
 #      It cannot be used with attached volumes; neither config mounts one.
 #      Run `fly version` first: 0.5.39 to 0.5.41 stop waiting for that removal after 10 s and end the deploy with
-#      the old machines still serving; ours takes 11 to 14 s. Install the version that waits:
+#      the old machines still serving; ours takes 11 to 14 s. Install the version that waits,
+#      and keep it for 6a and 6b by running all four lines in the terminal you deploy from:
 #      curl -L https://fly.io/install.sh | sh -s 0.5.38
+#      export PATH="$HOME/.fly/bin:$PATH"   # or a Homebrew fly earlier on the PATH still runs
+#      export FLY_NO_UPDATE_CHECK=1         # or fly replaces itself with the latest in the background
+#      fly version                          # must say v0.5.38
 #      If canary still cannot finish and the fix cannot wait, --strategy rolling skips that machine and its check.
 #      https://fly.io/docs/reference/configuration/#picking-a-deployment-strategy
 #    --build-arg SENTRY_RELEASE: per-commit release for the SERVER source-map upload (the
