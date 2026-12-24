@@ -103,18 +103,12 @@ describe('US-13 AC6a: an uploaded letter asks for its result first', () => {
     const plan = (f: RoadmapFile) => computePlan(f, new Date(NOW)).results.suggestions.filter((s) => s.id.startsWith(`screening-${type}`)).map((s) => [s.title, s.description]);
     const chain = (result: string, status: string, done = '') => answers(type, method, '2026-03', { [`${type}_result`]: result, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done, ...(type === 'colorectal' && done ? { colorectal_followup_interval_years: '3' } : {}) });
     const { options } = ruleOf(type).result!, bad = options.find((o) => o.followup)!.value;
-    // An agreed answer that no longer counts reads as the blank status (US-07 AC1l).
-    for (const [status, done] of [['', ''], ['not_organized', ''], ['scheduled', '2026-09'], ['completed', ''], ['completed', '2026-10'], ['completed', '2026-09']]) for (const { value: result } of options) {
+    // "a_later_status" is a word this build cannot read, so its plan still says Organize.
+    for (const [status, done] of [['', ''], ['not_organized', ''], ['scheduled', '2026-09'], ['completed', ''], ['completed', '2026-10'], ['completed', '2026-09'], ['a_later_status', '']]) for (const { value: result } of options) {
       const record = chain(bad, status, done), f = await web([{ type, scan, fix: { result } }], record);
       expect.soft([plan(f), box({ type, scan }, record), f.screenings], `${status} ${done}, ${result}`).toEqual([plan(record), undefined, record.screenings]);
     }
     if (type === 'colorectal') expect(JSON.stringify(plan(chain(bad, 'completed', '2026-09')))).toContain('Sep 2029');
-    // A status word this build cannot read lets the letter in. The date is written after it, so a build that knows it asks again.
-    for (const result of ['normal', bad]) {
-      const f = await web([{ type, scan, fix: { result } }], chain(bad, 'agreed_not_having')), stamps = f.screenings.fieldStamps!;
-      expect([held(f, type), cards(f, type)]).toEqual([[method, DAY, result], [`screening-${type}-${result === 'normal' ? 'upcoming' : 'followup'}`]]);
-      expect(stamps[`${type}LastDate`].lamport).toBeGreaterThan(stamps[`${type}FollowupStatus`].lamport!);
-    }
     // A completed follow-up a merge left beside a normal result never answers a new finding.
     const f = await web([{ type, scan, fix: { result: bad } }], chain('normal', 'completed', '2026-10'));
     expect([field(f, `${type}_followup_status`) || '', field(f, `${type}_followup_date`) || '']).toEqual(['', '']);

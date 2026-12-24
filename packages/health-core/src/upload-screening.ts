@@ -72,10 +72,9 @@ const movesForward = (file: RoadmapFile, key: string, date: string, now: string)
 const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(file.screenings).find((r) => r.screeningKey === key)?.value ?? '';
 
 function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
-  const [stored, result, status] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
+  const [stored, result] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
   // A letter that comes while an abnormal result is stored is probably about its follow-up. The form asks about it.
-  const followup = opensFollowup(r, result) && ['', 'not_organized', 'scheduled', 'completed'].includes(status);
-  return !followup && (!stored || stored === r.notStarted || sameTest(r, scan, stored))
+  return !opensFollowup(r, result) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))
     && (date === null || movesForward(file, r.dateKey!, date, now));
 }
 
