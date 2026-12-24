@@ -11,6 +11,7 @@ import { migrateFile } from '../../packages/health-core/src/migrate';
 import type { RoadmapFile, ScreeningTestId } from '../../packages/health-core/src/roadmap-file';
 import { recordScreeningForms } from '../../packages/health-core/src/record-screening-form';
 import { chatContextJson } from './app-doors';
+import { FakeDropbox, phone } from './cloud.test-helpers';
 import { applyEdit, newRecord } from './my-data';
 import { phoneReminders } from './reminders';
 
@@ -67,6 +68,53 @@ describe('US-07 AC1l: the iPhone takes the answer, shows it, and asks again afte
   });
 });
 
+/** The test the app draws beside the question, as ScreeningRecord.seen reads it from the form. */
+const seenIn = (file: RoadmapFile, id: (typeof IDS)[number]) => {
+  const values = new Map(recordScreeningForms(file, new Date(NOW)).screenings.flatMap((s) => s.groups).flatMap((g) => g.fields)
+    .flatMap((f) => ('key' in f && 'value' in f ? [[f.key, f.value] as const] : [])));
+  return { method: values.get(METHOD[id][0]) ?? '', date: values.get(`${id}_last_date`) ?? '', result: values.get(`${id}_result`) ?? '' };
+};
+const CHANGED = 'Your record changed while this was open, so this was not saved. Close this and enter the value again.';
+
+describe('US-07 AC1l: the iPhone takes the answer only for the test on screen', () => {
+  it.each(IDS)('%s', (id) => {
+    const file = tested();
+    const seen = seenIn(file, id);
+    expect(seen).toEqual({ method: METHOD[id][1], date: '2026-10', result: abnormal(id) });
+    const send = (value: string, shownTest?: typeof seen) => applyEdit(file, { kind: 'screening', key: `${id}_followup_status`, value, seen: shownTest }, tick());
+    const stored = (out: ReturnType<typeof send>) => (out.ok ? status(out.file, id) : out);
+    expect(stored(send(AGREED, seen)), 'the test on screen').toBe(AGREED);
+    expect(stored(send(AGREED)), 'an app that sends no test').toBe(AGREED);
+    for (const other of [{ method: 'other' }, { date: '2026-09' }, { result: 'awaiting' }]) {
+      expect(send(AGREED, { ...seen, ...other }), JSON.stringify(other)).toEqual({ ok: false, reason: 'record-changed', message: CHANGED });
+      expect(stored(send('scheduled', { ...seen, ...other })), 'another answer is taken as before').toBe('scheduled');
+    }
+    // The newer test is normal, so its form no longer asks: the words are still about the change.
+    expect(applyEdit(apply(file, answer(`${id}_result`, 'normal')), { kind: 'screening', key: `${id}_followup_status`, value: AGREED, seen }, tick())).toMatchObject({ reason: 'record-changed' });
+  });
+
+  it('the sheet sends the test it draws with each answer', () => {
+    const sheet = readFileSync(join(__dirname, '../HealthRoadmap/MyData/ScreeningSheet.swift'), 'utf8');
+    expect([sheet.includes('store.apply(screening.answer(field, value))'), sheet.includes('.form(.screening(')]).toEqual([true, false]);
+  });
+
+  it('a test another device syncs in: refused before the screen redraws, sent for the redraw, then taken for the new test', async () => {
+    const dropbox = new FakeDropbox();
+    const shownFile = tested();
+    dropbox.put(shownFile);
+    const { engine, state } = await phone(dropbox);
+    const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'phone', false, false)) as { erase: string };
+    dropbox.put(apply(shownFile, { kind: 'screeningTest', screening: 'colorectal', method: 'fit_annual', date: '2026-12', result: 'abnormal' }));
+    expect(await engine.cloudRefresh()).toBe('changed');
+    const drawn = () => JSON.parse((JSON.parse(state.events.filter(([event]) => event === 'changed').at(-1)![1]) as { record: string }).record) as RoadmapFile;
+    const tap = (seen: object) => JSON.parse(engine.cloudEdit(JSON.stringify({ kind: 'screening', key: 'colorectal_followup_status', value: AGREED, seen }), erase, 'si', NOW)) as { ok: boolean; record: string };
+    expect(tap(seenIn(shownFile, 'colorectal'))).toMatchObject({ ok: false, reason: 'record-changed', message: CHANGED });
+    expect([seenIn(drawn(), 'colorectal').date, shown(drawn(), 'colorectal')]).toEqual(['2026-12', '']);
+    const again = tap(seenIn(drawn(), 'colorectal'));
+    expect(status(JSON.parse(again.record) as RoadmapFile, 'colorectal')).toBe(AGREED);
+  });
+});
+
 type Doors = Record<'applyEditJson' | 'chatContextJson' | 'mergeJson' | 'screenJson', (...args: string[]) => unknown>;
 const RELEASES = join(__dirname, '../engine-release');
 const engines = readdirSync(RELEASES).filter((name) => name.startsWith('bridge-')).map((bridge) => {
@@ -94,6 +142,8 @@ describe('US-07 AC1l: a signed engine that does not know the word never makes a 
       if (!out.record) throw new Error(JSON.stringify(out));
       return load(out.record);
     };
+    const beside = open(doors.applyEditJson(JSON.stringify(tested()), JSON.stringify({ ...answer('lung_followup_status', 'scheduled'), seen: { method: '', date: '', result: '' } }), tick(), 'old'));
+    expect(status(load(beside.record), 'lung'), 'an answer sent with the test on screen still saves').toBe('scheduled');
     const merged = (a: RoadmapFile, b: RoadmapFile) => load(open(doors.mergeJson(JSON.stringify(a), JSON.stringify(b), NOW, 'old')));
     const before = tested();
     const file = agree(before);

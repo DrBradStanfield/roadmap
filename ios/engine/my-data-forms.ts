@@ -5,6 +5,7 @@ import { recordMedicationWrite } from '../../packages/health-core/src/record-med
 import { recordMedicineWrite, type MedicineStatus } from '../../packages/health-core/src/record-medicine-rows';
 import { saveRecordMedication, saveRecordScreening } from '../../packages/health-core/src/record-writes';
 import { screeningMonths, type FormField, type FormSection } from '../../packages/health-core/src/input-form';
+import { AGREED_NOT_HAVING, SCREENING_RULES, followupStatusKey } from '../../packages/health-core/src/screening-rules';
 import { recordScreeningForms } from '../../packages/health-core/src/record-screening-form';
 import * as z from '../../packages/health-core/src/zod';
 import { SCREENING_KEYS, medicationSchema, screeningSchema, supplementSchema } from '../../packages/health-core/src/upsert-schemas';
@@ -15,6 +16,7 @@ import { isVersionMarker } from '../../packages/health-core/src/health-records-i
 import type { MetricType } from '../../packages/health-core/src/units';
 import { BLOOD_PRESSURE, pressureHistory } from '../../packages/health-core/src/record-pressure-history';
 import { cellUnitFor, type UnitChoices } from '../../packages/health-core/src/record-display-units';
+import { CHANGED } from './blood-pressure';
 import type { EditOutcome } from './my-data';
 import type { FormEdit } from './contract';
 import { cellFromSI, cellLabel } from '../../packages/health-core/src/cell-unit';
@@ -86,7 +88,14 @@ export function applyFormEdit(file: RoadmapFile, edit: Extract<FormEdit, { kind:
   if (edit.value !== '' && !screeningSchema.safeParse({ screeningKey: edit.key, value: edit.value }).success) {
     return { ok: false, reason: 'invalid-value', message: 'That is not a screening answer.' };
   }
-  const field = fieldsByKey(recordScreeningForms(file, new Date(now)).screenings).get(edit.key);
+  const fields = fieldsByKey(recordScreeningForms(file, new Date(now)).screenings);
+  // The answer is about the test on screen. A sync can bring another before the screen redraws (US-07 AC1l).
+  const about = edit.value === AGREED_NOT_HAVING ? SCREENING_RULES.find((r) => followupStatusKey(r) === edit.key) : undefined;
+  const held = (key = '') => { const field = fields.get(key); return field && 'value' in field ? field.value : ''; };
+  if (about && edit.seen && (held(about.choice.key) !== edit.seen.method || held(about.dateKey) !== edit.seen.date || held(about.result?.key) !== edit.seen.result)) {
+    return { ok: false, reason: 'record-changed', message: CHANGED };
+  }
+  const field = fields.get(edit.key);
   const today = localDay(new Date(now));
   if (!field || !offered(field, edit.value, { past: screeningMonths('past', today), future: screeningMonths('future', today) })) {
     return { ok: false, reason: 'invalid-value', message: 'That is not an answer this question offers.' };

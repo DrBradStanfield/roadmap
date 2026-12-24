@@ -64,6 +64,30 @@ final class ScreeningLineTests: XCTestCase {
         XCTAssertEqual(cervical.line(entry, dateFirst: true), "\(ScreeningRecord.shortMonth(month)) · \(hpv.label) · Awaiting results")
     }
 
+    func testTheAgreedAnswerIsTakenOnlyForTheTestOnScreen_US07_AC1l() async throws {
+        let store = try RecordStore(folder: folder, engine: try HealthEngine(), deviceId: "test")
+        await XCTAssertSaved(await store.apply(.profile(sex: "female", birthYear: 1970, birthMonth: 4, height: 165)))
+        let months = try XCTUnwrap(store.myData?.months.past)
+        func add(_ month: String) async { await XCTAssertSaved(await store.apply(.screeningTest(screening: "colorectal", method: "fit_annual", date: month, result: "abnormal"))) }
+        func onScreen() throws -> ScreeningRecord { try XCTUnwrap(ScreeningRecord.find("colorectal", in: store.myData)) }
+        func question(_ screening: ScreeningRecord) throws -> FormField { try XCTUnwrap(screening.fields.first { $0.key == "colorectal_followup_status" }) }
+        await add(try XCTUnwrap(months.dropLast(3).last))
+        let old = try onScreen()
+        await add(try XCTUnwrap(months.last))
+
+        let refused = await store.apply(old.answer(try question(old), "agreed_not_having"))
+        XCTAssertEqual(refused, .refused(message: RecordStore.recordChanged, existingId: nil), "the words the app already has")
+        let redrawn = try onScreen()
+        let open = try question(redrawn)
+        XCTAssertEqual([redrawn.value(redrawn.dateField), redrawn.value(open)], [months.last, ""], "the newer test, its question open")
+
+        await XCTAssertSaved(await store.apply(redrawn.answer(open, "agreed_not_having")))
+        let after = try onScreen()
+        XCTAssertEqual(after.value(try question(after)), "agreed_not_having")
+        let bleeding = ScreeningRecord(group: FormGroup(id: "endometrial", title: "", notes: [], fields: []))
+        XCTAssertEqual(bleeding.answer(open, "no"), .form(.screening(key: "colorectal_followup_status", value: "no")), "no test, nothing seen")
+    }
+
     func testTheLatestTestKeepsALineWhenTheFormNoLongerAsks_US77_AC10() async throws {
         let year = Calendar(identifier: .gregorian).component(.year, from: .now)
         for (id, method, age) in [("cervical", "hpv_every_5yr", 66), ("colorectal", "fit_annual", 80),
