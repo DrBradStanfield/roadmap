@@ -189,7 +189,9 @@ describe('US-07 AC1l: any write to the result, last date or method asks again', 
       }
       expect(status(after, id), id).not.toBe(AGREED);
       for (const other of IDS) if (other !== id) expect(status(after, other), `${id} leaves ${other}`).toBe(AGREED);
-      expect(status(agree(after, 300, [id]), id), `${id} answered again`).toBe(AGREED);
+      // Given again it counts, while the test has a last date.
+      const dated = !!after.screenings[screeningFieldName(`${id}_last_date`)];
+      expect(status(agree(after, 300, [id]), id), `${id} answered again`).toBe(dated ? AGREED : undefined);
     }
   });
 
@@ -270,6 +272,18 @@ describe('US-07 AC1l: the full write stamp decides, and a tie or a missing stamp
     const undated = { ...s([9, at(9)], [OLD, null, OLD]) } as Partial<FileScreenings>;
     delete undated.colorectalLastDate;
     expect(agreedAnswerCounts(undated as FileScreenings, ruleOf('colorectal'))).toBe(false);
+  });
+
+  it.each(IDS)('%s: a last date cleared on another device before the answer: blank, and no card says "decided"', (id) => {
+    // The answering device made more changes, so its answer has the later time and the higher counter.
+    const busy = ['31', '30', '31'].reduce((f, years, i) => setScreening(f, 'lung_pack_years', years, at(60 + i)), tested());
+    const answered = agree(busy, 100, [id]);
+    const cleared = setScreening(tested(), `${id}_last_date`, '', at(50));
+    for (const file of [mergeFiles(answered, cleared, OPTS), mergeFiles(cleared, answered, OPTS)]) {
+      expect(raw(file, id)).toBe(AGREED);
+      expect(status(file, id)).toBeUndefined();
+      expect(computePlan(file, NOW).results.suggestions.filter(mine(id)).map((c) => c.title).join()).not.toMatch(/decided with your doctor/);
+    }
   });
 
   // A missing counter reads as 0, as it does in a merge. A new answer is always at 1 or more, so it counts; an answer
