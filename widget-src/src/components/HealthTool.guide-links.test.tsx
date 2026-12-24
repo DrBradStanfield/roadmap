@@ -146,7 +146,7 @@ it('US-62 AC63 labels mixed topics and puts reading after medicines', async () =
   expect(topic('sleep').querySelector('.mh-suggestions-label')).toBeNull();
   expect(topic('weight').lastElementChild?.querySelectorAll('.mh-question-row')).toHaveLength(2);
   expect(topic('sleep').querySelectorAll('.suggestion-desc')).toHaveLength(2);
-  for (const id of ['bloodPressure', 'cholesterol']) {
+  for (const id of ['bloodPressure', 'bloodTests']) {
     const head = topic(id).querySelector<HTMLElement>('.mh-topic-head')!;
     expect(head.style.getPropertyValue('--topic-tint')).toBe('108, 108, 112');
     expect(head.querySelector<HTMLElement>('.section-icon')?.style.color).toBe('rgb(255, 59, 48)');
