@@ -275,6 +275,8 @@
   border-bottom: 1px solid transparent;
 }
 .bt-input::placeholder { color: var(--bt-ink-400); }
+/* Forced colours draw every box's underline, so the outline shows there only. */
+.bt-input:focus-visible { border-bottom: 1.5px solid var(--color-brand); outline: 2px solid transparent; }
 .bt-input.bt-input-active,
 .bt-input:focus.bt-input-active {
   border-bottom: 1.5px solid var(--color-brand);
