@@ -24,7 +24,7 @@ It is an ordinary folder you can open at drive.google.com. Our server never stor
 
 The website asks Google for one Drive permission, `drive.file`. It lets the website see and change only the files it created itself. It cannot see the rest of your Drive: not your documents, not your photos, not a file you upload into the folder by hand.
 
-Google also shares your email address with the website. The website says so on the Google Drive option: "Google also shares your email address. We use it only to remind you when a check-up or blood test is due."
+Google also shares your email address with the website. The website says so on the Google Drive option: "Google also shares your email address. We use it for check-up reminders and the MicroVitamin newsletter (Dr Brad's supplement company). Unsubscribe anytime."
 
 ## Connect, step by step
 

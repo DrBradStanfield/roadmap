@@ -84,6 +84,7 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
       "": [
         "inbox_enabled",
         "blood_test_moved",
+        "value_removed",
         "chat_panel_shown",
         "pdf_email_submitted",
         "pdf_window_opened",

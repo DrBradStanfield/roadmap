@@ -41,7 +41,7 @@ const DESKTOP = 1280;
 describe('US-20 AC8: on a phone the vitals inputs are 16px, so iOS does not zoom on a tap', () => {
   it('both blood pressure inputs are 16px on a phone', () => {
     const view = renderVitals();
-    for (const name of ['Systolic blood pressure', 'Diastolic blood pressure']) {
+    for (const name of [/^Systolic blood pressure, /, /^Diastolic blood pressure, /]) {
       const input = view.getByRole('textbox', { name });
       expect(input.closest('.bt-vitals-bp-inputs')).not.toBeNull();
       expect(fontSizeAt(input, PHONE)).toBe(16);

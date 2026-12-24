@@ -3,7 +3,7 @@ import { LPA_UNITS, type LpaUnit } from '@roadmap/health-core/units';
 
 const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
-export function LpaUnitControl({ unit, onChange, disabled }: { unit: LpaUnit; onChange: (unit: LpaUnit) => void; disabled?: boolean }) {
+export function LpaUnitControl({ id, unit, onChange, disabled }: { /** Set on the unit in use. */ id?: string; unit: LpaUnit; onChange: (unit: LpaUnit) => void; disabled?: boolean }) {
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const onKeyDown = (e: KeyboardEvent) => {
     const step = STEP[e.key];
@@ -18,6 +18,7 @@ export function LpaUnitControl({ unit, onChange, disabled }: { unit: LpaUnit; on
       {LPA_UNITS.map((u, i) => (
         <button
           key={u}
+          id={u === unit ? id : undefined}
           ref={(el) => { buttons.current[i] = el; }}
           type="button"
           role="radio"

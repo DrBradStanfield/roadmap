@@ -21,7 +21,7 @@ it('US-79 AC32 offers no Guides button on My health', async () => {
   expect(view.queryByText(libraryLabels.guides)).toBeNull();
 });
 
-it('US-79 AC32 opens the shared answer at every card, screening and export', async () => {
+it('US-79 AC32 opens the shared answer at every card and screening, with none at export', async () => {
   vi.stubGlobal('scrollTo', vi.fn());
   const reached = new Set<string>();
   for (const name of ['a known minor', 'a woman of 52 with her screenings answered', 'a man of 66 who will screen, PSA 6.5, a former smoker', 'a low lab eGFR']) {
@@ -39,7 +39,7 @@ it('US-79 AC32 opens the shared answer at every card, screening and export', asy
         await waitFor(() => expect(document.activeElement).toBe(buttons[i]));
       }
     }
-    if (name === 'a known minor') await check(view.container.querySelector('.mh-pdf')!, guideLink('record', 'export'));
+    if (name === 'a known minor') await check(view.container.querySelector('.mh-pdf')!);
     if (name.startsWith('a woman')) await check(view.getByText('Measure your waist circumference').closest('.mh-card')!, aboutPage('waist'));
     for (const card of screen.plan.questions?.cards ?? []) {
       fireEvent.click(view.getByText(card.label));
@@ -78,7 +78,6 @@ it('US-79 AC32 opens the shared answer at every card, screening and export', asy
 it.each([
   ['Escape', 'screening sheet', aboutPage('breast')!],
   ['browser Back', 'screening sheet', aboutPage('breast')!],
-  ['browser Back', 'PDF box', guideLink('record', 'export')!],
   ['browser Back', 'measure-waist card', aboutPage('waist')!],
 ] as const)('US-79 AC32 %s returns from the reader to the link in the %s', async (action, place, guide) => {
   vi.stubGlobal('scrollTo', vi.fn());
@@ -90,13 +89,9 @@ it.each([
   }
   const sheet = view.container.querySelector<HTMLDialogElement>('dialog.mh-sheet');
   const scope = place === 'screening sheet' ? sheet!
-    : place === 'PDF box' ? view.container.querySelector('.mh-pdf')!
     : view.getByText('Measure your waist circumference').closest('.mh-card')!;
   const link = scope.querySelector<HTMLButtonElement>('.hr-guide')!;
-  if (place === 'PDF box') {
-    const group = link.closest('.mh-export');
-    expect(group?.querySelector('.action-btn, .email-capture')).toBeTruthy();
-  }
+
   expect(link.textContent).toBe(guide.label);
   fireEvent.click(link);
   await waitFor(() => expect(document.activeElement?.textContent).toBe(guide.title));
@@ -142,4 +137,18 @@ it('US-79 AC33 shows closed questions on an empty record and returns to ApoB on 
   fireEvent.click(link);
   fireEvent.click(await within(view.getByRole('dialog')).findByText(/Back/));
   await waitFor(() => expect(document.activeElement).toBe(link));
+});
+
+it('US-62 AC63 labels mixed topics and puts reading after medicines', async () => {
+  const view = await show(RECORDS['a low lab eGFR']);
+  const topic = (id: string) => view.container.querySelector(`.mh-topic[data-topic="${id}"]`)!;
+  expect(topic('weight').querySelector('.mh-suggestions-label')?.textContent).toBe('Suggestions');
+  expect(topic('sleep').querySelector('.mh-suggestions-label')).toBeNull();
+  expect(topic('weight').lastElementChild?.querySelectorAll('.mh-question-row')).toHaveLength(2);
+  expect(topic('sleep').querySelectorAll('.suggestion-desc')).toHaveLength(2);
+  for (const id of ['bloodPressure', 'bloodTests']) {
+    const head = topic(id).querySelector<HTMLElement>('.mh-topic-head')!;
+    expect(head.style.getPropertyValue('--topic-tint')).toBe('108, 108, 112');
+    expect(head.querySelector<HTMLElement>('.section-icon')?.style.color).toBe('rgb(255, 59, 48)');
+  }
 });

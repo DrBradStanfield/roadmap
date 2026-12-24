@@ -49,11 +49,11 @@ describe('US-62 AC28 (H108): a value with its previous one fits the value track'
     }
   });
 
-  it('makes room for paired pressures on a 390px phone (AC62)', () => {
+  it('makes room for paired pressures from 390px up (AC62)', () => {
     const { container } = render(<MetricRows rows={[bp]} onOpen={() => {}}/>);
     const row = container.querySelector('.md-row')!;
     expect(cascaded(row, 'grid-template-columns', 389)).toBe('minmax(0, 1fr) 44px 104px');
     expect(cascaded(row, 'grid-template-columns', 390)).toBe('minmax(0, 1fr) 56px 120px');
-    expect(cascaded(row, 'grid-template-columns', 1440)).toBe('minmax(0, 1fr) 56px 104px');
+    expect(cascaded(row, 'grid-template-columns', 1440)).toBe('minmax(0, 1fr) 56px 120px');
   });
 });

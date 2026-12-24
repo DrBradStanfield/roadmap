@@ -5,7 +5,7 @@ import { BREAST_PAGE, CERVICAL_PAGE, COLORECTAL_PAGE } from './screening-cancer'
 import { BONE_DENSITY_PAGE, LUNG_PAGE, PROSTATE_PAGE } from './screening-more';
 import { CHOLESTEROL_PAGE, LPA_PAGE } from './heart';
 import { PROTEIN_PAGE, WEIGHT_PAGE } from './everyday';
-import { QUESTIONS_PAGE, URGENT_CARE_PAGE } from './care';
+import { URGENT_CARE_PAGE } from './care';
 import type { LibraryGroup, LibraryPage } from './types';
 
 export type { LibraryBlock, LibraryGroup, LibraryPage, LibraryPageId, LibrarySection, LibrarySource } from './types';
@@ -17,7 +17,7 @@ export const LIBRARY_PAGES: readonly LibraryPage[] = [
   CHOLESTEROL_PAGE, LPA_PAGE, BLOOD_PRESSURE_PAGE, BLOOD_SUGAR_PAGE, KIDNEY_PAGE,
   WEIGHT_PAGE, PROTEIN_PAGE,
   COLORECTAL_PAGE, BREAST_PAGE, CERVICAL_PAGE, LUNG_PAGE, PROSTATE_PAGE, BONE_DENSITY_PAGE,
-  URGENT_CARE_PAGE, QUESTIONS_PAGE,
+  URGENT_CARE_PAGE,
 ];
 
 export function libraryPage(id: string): LibraryPage | undefined {

@@ -239,7 +239,11 @@ chats and feedback box, and that text can hold health details.
 On the website you do not enrol yourself. Connecting a cloud provider enrols you,
 because that connection is treated as the consent (`autoEnrolReminders` in
 `widget-src/standalone/reminders.ts`, a decision taken on 11 August 2026). The email
-address comes from the cloud account you just connected. The plan-ready email that
+address comes from the cloud account you just connected. The first time you connect Google
+Drive or Dropbox, that address, and nothing else, also joins the MicroVitamin newsletter (Dr
+Brad's supplement company), which is held in Klaviyo. The sign-in choice says so, and every
+newsletter has an unsubscribe link. An address that unsubscribed before is left out. The
+plan-ready email that
 follows tells you reminders are coming and carries the one-click off switch, and so does
 every reminder after it. The version you run yourself enrols nobody: that code path
 stops at once off the website, and only the toggle, which asks you for an address, can
@@ -374,7 +378,7 @@ runs, is kept and arrives later. With no cloud connected, the values in this bro
 erased. If you later connect a cloud, the same values are erased there too and its
 profile and screening answers are reset; values this browser never held stay.
 
-The confirm dialog names seven copies the button cannot reach before you click:
+The confirm dialog names eight copies the button cannot reach before you click:
 
 1. Documents you uploaded that are already in your folder stay.
 2. Candidate files from a connector import (`imports/pending-*.json`) stay until your next import.
@@ -383,6 +387,7 @@ The confirm dialog names seven copies the button cannot reach before you click:
 5. The copy of your record that the widget keeps in the browser on each of your other devices.
 6. Your chat questions on our server (the tool page, the blog chat bubble and the chatbot embed) and the bubble's and embed's replies, the copy we keep of each health question, and, if you were signed in, the account row with your name and email address.
 7. What you sent through the feedback box.
+8. Your email address on the MicroVitamin newsletter list, if you joined it. Unsubscribe from any newsletter.
 
 On the fifth: the button empties that copy on the device you press it on. It cannot
 reach another device's browser storage, so there the copy stays until the widget on that
