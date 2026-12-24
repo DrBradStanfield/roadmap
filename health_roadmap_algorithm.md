@@ -1244,6 +1244,14 @@ For abnormal results, the follow-up status progresses through:
 4. Colorectal, completed with no follow-up date: the 'Add your colonoscopy date' card (attention); no reminder until the date is added (Brad 2026-11-12).
 5. Colorectal, a last screening later (by month) than the follow-up date: the form asks the result again; once abnormal is written for it, back to step 1. "The old follow-up answers are cleared" by that result write alone (Brad 2026-11-12).
 
+### A Test Chosen With No Last Date
+
+`screening-<id>-date` (attention, no reminder): "Add the date of your last {test}" / "You've chosen how you screen, but not when you last did it. Add the month of your last {test} to see when the next one is due. If you haven't had one yet, choose "Not yet started"." (words: Brad 2026-12-24; when it shows is the rule this change chose, US-07 AC1m).
+
+- {test}: FIT test, colonoscopy, colorectal screening (other method), mammogram, HPV test, Pap test, cervical screening (other method), low-dose CT or DEXA scan.
+- It shows inside the ages, sex and smoking history above when a test is chosen, the plan reads no last date and no other card shows for that screening. A date or `not_yet_started` ends it.
+- Not shown on the colonoscopy schedule, while a DEXA result is awaited, or for prostate, which has no `not_yet_started` answer.
+
 ### Overdue Calculation
 
 ```
@@ -1548,7 +1556,9 @@ as equal options). Breast: ACS, from 40. Cervical: ACS, 25 to 65. Lung: ACS 2023
 Prostate: ACS 2026, 45 to 69. Endometrial: ACS, information at menopause. Bone density: USPSTF 2025 for women from 65;
 Bone Health and Osteoporosis Foundation 2022 for men from 70. A result that opens a follow-up withholds the routine
 due card while the follow-up is open; once it is completed the due card shows again, dated as the schedule dates its
-reminder (section 11: the colonoscopy schedule, else the earlier of the routine and post-follow-up dates). Dr Brad's view, where his rule differs (colorectal,
+reminder (section 11: the colonoscopy schedule, else the earlier of the routine and post-follow-up dates). A chosen test with
+no last date shows section 8's card asking for it where a date gives a due card, so not for another method, bone density
+or a result that opens a follow-up (US-07 AC1m). Dr Brad's view, where his rule differs (colorectal,
 bone density), is shown to everyone as a fixed note, never chosen by age, sex or a value
 (`RECORD_SCREENING_VIEWS`). Recorded tests are kept in `screeningHistory` (schema version 4).
 

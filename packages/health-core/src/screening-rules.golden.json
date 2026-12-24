@@ -1869,85 +1869,94 @@
   "C031": "screening-colorectal-overdue [attention] Colorectal screening overdue :: Your next colorectal screening was due Sep 2026. Please schedule your screening. From 55, Dr Brad suggests moving to a colonoscopy every 10 years. A yearly FIT test is also a good option (American Cancer Society). Discuss with your doctor.",
   "C032": "screening-dexa [attention] Consider a DEXA bone density scan :: A DEXA scan measures bone density and can find osteoporosis before a fracture occurs. Guidelines recommend it at your age. Discuss with your doctor.",
   "C033": "screening-dexa [attention] Consider a DEXA bone density scan :: A DEXA scan measures bone density and can find osteoporosis before a fracture occurs. The Bone Health and Osteoporosis Foundation recommends it at your age. Discuss with your doctor.",
-  "C034": "screening-colorectal-followup [info] Colorectal follow-up scheduled :: Your colonoscopy is scheduled. Keep your appointment.",
-  "C035": "screening-colorectal-followup [attention] Add your colonoscopy date :: You've marked your colonoscopy as done. Add the month it was done to see when your next colonoscopy is due.",
-  "C036": "screening-colorectal-followup [info] Colorectal screening up to date :: Following your colonoscopy, your next colonoscopy is due Jul 2029. Dr Brad suggests repeating it every 3 years if your report didn't give a follow-up time.",
-  "C037": "screening-colorectal-upcoming [info] Colorectal screening up to date :: Next screening due Apr 2036.",
-  "C038": "screening-colorectal-followup [urgent] Organize repeat colonoscopy :: Your screening showed a polyps found on colonoscopy. Please organize a repeat colonoscopy with your doctor.",
-  "C039": "screening-colorectal-followup [info] Colorectal follow-up scheduled :: Your repeat colonoscopy is scheduled. Keep your appointment.",
-  "C040": "screening-colorectal-followup [urgent] Organize follow-up investigation :: Your screening showed a abnormal result. Please organize a follow-up investigation with your doctor.",
-  "C041": "screening-colorectal-followup [info] Colorectal follow-up scheduled :: Your follow-up investigation is scheduled. Keep your appointment.",
-  "C042": "screening-breast-followup [urgent] Organize diagnostic imaging/biopsy :: Your screening showed a abnormal mammogram. Please organize a diagnostic imaging/biopsy with your doctor.",
-  "C043": "screening-breast-followup [info] Breast screening up to date :: Following your abnormal mammogram, next screening due Jul 2027.",
-  "C044": "screening-breast-upcoming [info] Mammogram up to date :: Next mammogram due Apr 2028.",
-  "C045": "screening-breast-followup [info] Breast screening up to date :: Following your abnormal mammogram, next screening due Jul 2028.",
-  "C046": "screening-cervical-followup [urgent] Organize colposcopy :: Your screening showed a HPV positive result. Please organize a colposcopy with your doctor.",
-  "C047": "screening-cervical-followup [info] Cervical follow-up scheduled :: Your colposcopy is scheduled. Keep your appointment.",
-  "C048": "screening-cervical-upcoming [info] Cervical screening up to date :: Next screening due Apr 2029.",
-  "C049": "screening-cervical-followup [urgent] Organize colposcopy :: Your screening showed a abnormal Pap test. Please organize a colposcopy with your doctor.",
-  "C050": "screening-cervical-followup [info] Cervical screening up to date :: Following your abnormal Pap test, next screening due Jul 2027.",
-  "C051": "screening-cervical-upcoming [info] Cervical screening up to date :: Next screening due Apr 2027.",
-  "C052": "screening-cervical-followup [urgent] Organize colposcopy :: Your screening showed a abnormal result. Please organize a colposcopy with your doctor.",
-  "C053": "screening-cervical-followup [info] Cervical screening up to date :: Following your abnormal result, next screening due Jul 2027.",
-  "C054": "screening-lung-followup [info] Lung follow-up scheduled :: Your follow-up imaging is scheduled. Keep your appointment.",
-  "C055": "screening-lung [attention] Start lung cancer screening :: With 21 pack-years of smoking history, annual low-dose CT screening is recommended. Discuss with your doctor.",
-  "C056": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 4.0 ng/mL is 4.0 or higher, the level many doctors use to decide on further tests. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 4.0 or higher. Discuss with your doctor.",
-  "C057": "screening-prostate-repeat [attention] Repeat PSA test :: Your last PSA was 4.0 or higher, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 4.0 or higher. Discuss with your doctor.",
-  "C058": "screening-prostate-repeat [attention] Repeat PSA test :: You chose not to have routine prostate screening, and that choice stands. Your last PSA was 4.0 or higher, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 4.0 or higher. Discuss with your doctor.",
-  "C059": "screening-prostate-upcoming [info] PSA test up to date :: Next PSA test due Apr 2027.",
-  "C060": "screening-prostate-upcoming [info] PSA test up to date :: Next PSA test due Apr 2028.",
-  "C061": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Apr 2028.",
-  "C062": "screening-dexa-followup [info] DEXA follow-up scheduled :: Your treatment review is scheduled. Keep your appointment.",
-  "C063": "screening-dexa-followup [info] DEXA screening up to date :: Following your recorded result of osteoporosis, next screening due Jul 2027.",
-  "C064": "screening-colorectal-followup [info] Colorectal screening up to date :: Following your colonoscopy, your next colonoscopy is due Jul 2031, as your report advised.",
-  "C065": "screening-colorectal-followup [attention] Colonoscopy overdue :: Following your colonoscopy, your next colonoscopy was due Jun 2026. Please book it with your doctor.",
-  "C066": "screening-colorectal-followup [attention] Colonoscopy overdue :: Following your colonoscopy, your next colonoscopy was due Jun 2025. Please book it with your doctor.",
-  "C067": "screening-colorectal-followup [info] Colorectal screening up to date :: Following your colonoscopy, your next colonoscopy is due Jun 2028, as your report advised.",
-  "C068": "screening-colorectal-upcoming [info] Colorectal screening up to date :: Next screening due Nov 2026.",
-  "C069": "screening-colorectal-overdue [attention] Colorectal screening overdue :: Your next colorectal screening was due Oct 2026. Please schedule your screening.",
-  "C070": "screening-breast-upcoming [info] Mammogram up to date :: Next mammogram due Nov 2026.",
-  "C071": "screening-breast-overdue [attention] Mammogram overdue :: Your next mammogram was due Oct 2026. Please schedule your screening.",
-  "C072": "screening-breast-overdue [attention] Mammogram overdue :: Your next mammogram was due Sep 2026. Please schedule your screening.",
-  "C073": "screening-cervical-upcoming [info] Cervical screening up to date :: Next screening due Nov 2026.",
-  "C074": "screening-cervical-overdue [attention] Cervical screening overdue :: Your next cervical screening was due Oct 2026. Please schedule your screening.",
-  "C075": "screening-cervical-overdue [attention] Cervical screening overdue :: Your next cervical screening was due Sep 2026. Please schedule your screening.",
-  "C076": "screening-lung-upcoming [info] Lung screening up to date :: Next low-dose CT due Nov 2026.",
-  "C077": "screening-lung-overdue [attention] Lung screening overdue :: Your next low-dose CT was due Oct 2026. Please schedule your screening.",
-  "C078": "screening-lung-overdue [attention] Lung screening overdue :: Your next low-dose CT was due Sep 2026. Please schedule your screening.",
-  "C079": "screening-prostate-upcoming [info] PSA test up to date :: Next PSA test due Nov 2026.",
-  "C080": "screening-prostate-overdue [attention] PSA test overdue :: Your next PSA test was due Oct 2026. Please schedule your test.",
-  "C081": "screening-prostate-overdue [attention] PSA test overdue :: Your next PSA test was due Sep 2026. Please schedule your test.",
-  "C082": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Nov 2026.",
-  "C083": "screening-dexa-overdue [attention] Bone density scan overdue :: Your next DEXA scan was due Oct 2026. Please schedule your scan.",
-  "C084": "screening-dexa-overdue [attention] Bone density scan overdue :: Your next DEXA scan was due Sep 2026. Please schedule your scan.",
-  "C085": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Nov 2029.",
-  "C086": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Oct 2029.",
-  "C087": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Sep 2029.",
-  "C088": "screening-colorectal-followup [info] Colorectal screening up to date :: Following your colonoscopy, your next colonoscopy is due Nov 2026. Dr Brad suggests repeating it every 3 years if your report didn't give a follow-up time.",
-  "C089": "screening-colorectal-followup [attention] Colonoscopy overdue :: Following your colonoscopy, your next colonoscopy was due Oct 2026. Please book it with your doctor.",
-  "C090": "screening-colorectal-followup [attention] Colonoscopy overdue :: Following your colonoscopy, your next colonoscopy was due Sep 2026. Please book it with your doctor.",
-  "C091": "screening-breast-followup [info] Breast screening up to date :: Following your abnormal mammogram, next screening due Nov 2026.",
-  "C092": "screening-breast-followup [attention] Breast screening overdue :: Following your abnormal mammogram, your next screening was due Oct 2026. Please schedule your screening.",
-  "C093": "screening-breast-followup [attention] Breast screening overdue :: Following your abnormal mammogram, your next screening was due Sep 2026. Please schedule your screening.",
-  "C094": "screening-cervical-followup [info] Cervical screening up to date :: Following your HPV positive result, next screening due Nov 2026.",
-  "C095": "screening-cervical-followup [attention] Cervical screening overdue :: Following your HPV positive result, your next screening was due Oct 2026. Please schedule your screening.",
-  "C096": "screening-cervical-followup [attention] Cervical screening overdue :: Following your HPV positive result, your next screening was due Sep 2026. Please schedule your screening.",
-  "C097": "screening-cervical-followup [info] Cervical screening up to date :: Following your abnormal Pap test, next screening due Nov 2026.",
-  "C098": "screening-cervical-followup [attention] Cervical screening overdue :: Following your abnormal Pap test, your next screening was due Oct 2026. Please schedule your screening.",
-  "C099": "screening-cervical-followup [attention] Cervical screening overdue :: Following your abnormal Pap test, your next screening was due Sep 2026. Please schedule your screening.",
-  "C100": "screening-cervical-followup [info] Cervical screening up to date :: Following your abnormal result, next screening due Nov 2026.",
-  "C101": "screening-cervical-followup [attention] Cervical screening overdue :: Following your abnormal result, your next screening was due Oct 2026. Please schedule your screening.",
-  "C102": "screening-cervical-followup [attention] Cervical screening overdue :: Following your abnormal result, your next screening was due Sep 2026. Please schedule your screening.",
-  "C103": "screening-lung-followup [info] Lung screening up to date :: Following your abnormal LDCT result, next screening due Nov 2026.",
-  "C104": "screening-lung-followup [attention] Lung screening overdue :: Following your abnormal LDCT result, your next screening was due Oct 2026. Please schedule your screening.",
-  "C105": "screening-lung-followup [attention] Lung screening overdue :: Following your abnormal LDCT result, your next screening was due Sep 2026. Please schedule your screening.",
-  "C106": "screening-dexa-followup [info] DEXA screening up to date :: Following your recorded result of osteoporosis, next screening due Nov 2026.",
-  "C107": "screening-dexa-followup [attention] DEXA screening overdue :: Following your recorded result of osteoporosis, your next screening was due Oct 2026. Please schedule your screening.",
-  "C108": "screening-dexa-followup [attention] DEXA screening overdue :: Following your recorded result of osteoporosis, your next screening was due Sep 2026. Please schedule your screening.",
-  "C109": "screening-colorectal-upcoming [info] Colorectal screening up to date :: Next screening due Oct 2027.",
-  "C110": "screening-prostate-repeat [attention] Repeat PSA test :: You chose not to have routine prostate screening, and that choice stands. An earlier PSA was 4.0 or higher, and your latest result does not show it is below 4.0, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 4.0 or higher. Discuss with your doctor.",
-  "C111": "screening-prostate-repeat [attention] Repeat PSA test :: An earlier PSA was 4.0 or higher, and your latest result does not show it is below 4.0, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 4.0 or higher. Discuss with your doctor.",
-  "C112": "screening-prostate-upcoming [info] PSA test up to date :: Next PSA test due Jun 2027."
+  "C034": "screening-colorectal-date [attention] Add the date of your last FIT test :: You've chosen how you screen, but not when you last did it. Add the month of your last FIT test to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
+  "C035": "screening-colorectal-followup [info] Colorectal follow-up scheduled :: Your colonoscopy is scheduled. Keep your appointment.",
+  "C036": "screening-colorectal-followup [attention] Add your colonoscopy date :: You've marked your colonoscopy as done. Add the month it was done to see when your next colonoscopy is due.",
+  "C037": "screening-colorectal-followup [info] Colorectal screening up to date :: Following your colonoscopy, your next colonoscopy is due Jul 2029. Dr Brad suggests repeating it every 3 years if your report didn't give a follow-up time.",
+  "C038": "screening-colorectal-date [attention] Add the date of your last colonoscopy :: You've chosen how you screen, but not when you last did it. Add the month of your last colonoscopy to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
+  "C039": "screening-colorectal-upcoming [info] Colorectal screening up to date :: Next screening due Apr 2036.",
+  "C040": "screening-colorectal-followup [urgent] Organize repeat colonoscopy :: Your screening showed a polyps found on colonoscopy. Please organize a repeat colonoscopy with your doctor.",
+  "C041": "screening-colorectal-followup [info] Colorectal follow-up scheduled :: Your repeat colonoscopy is scheduled. Keep your appointment.",
+  "C042": "screening-colorectal-date [attention] Add the date of your last colorectal screening :: You've chosen how you screen, but not when you last did it. Add the month of your last colorectal screening to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
+  "C043": "screening-colorectal-followup [urgent] Organize follow-up investigation :: Your screening showed a abnormal result. Please organize a follow-up investigation with your doctor.",
+  "C044": "screening-colorectal-followup [info] Colorectal follow-up scheduled :: Your follow-up investigation is scheduled. Keep your appointment.",
+  "C045": "screening-breast-date [attention] Add the date of your last mammogram :: You've chosen how you screen, but not when you last did it. Add the month of your last mammogram to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
+  "C046": "screening-breast-followup [urgent] Organize diagnostic imaging/biopsy :: Your screening showed a abnormal mammogram. Please organize a diagnostic imaging/biopsy with your doctor.",
+  "C047": "screening-breast-followup [info] Breast screening up to date :: Following your abnormal mammogram, next screening due Jul 2027.",
+  "C048": "screening-breast-upcoming [info] Mammogram up to date :: Next mammogram due Apr 2028.",
+  "C049": "screening-breast-followup [info] Breast screening up to date :: Following your abnormal mammogram, next screening due Jul 2028.",
+  "C050": "screening-cervical-date [attention] Add the date of your last HPV test :: You've chosen how you screen, but not when you last did it. Add the month of your last HPV test to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
+  "C051": "screening-cervical-followup [urgent] Organize colposcopy :: Your screening showed a HPV positive result. Please organize a colposcopy with your doctor.",
+  "C052": "screening-cervical-followup [info] Cervical follow-up scheduled :: Your colposcopy is scheduled. Keep your appointment.",
+  "C053": "screening-cervical-date [attention] Add the date of your last Pap test :: You've chosen how you screen, but not when you last did it. Add the month of your last Pap test to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
+  "C054": "screening-cervical-upcoming [info] Cervical screening up to date :: Next screening due Apr 2029.",
+  "C055": "screening-cervical-followup [urgent] Organize colposcopy :: Your screening showed a abnormal Pap test. Please organize a colposcopy with your doctor.",
+  "C056": "screening-cervical-followup [info] Cervical screening up to date :: Following your abnormal Pap test, next screening due Jul 2027.",
+  "C057": "screening-cervical-date [attention] Add the date of your last cervical screening :: You've chosen how you screen, but not when you last did it. Add the month of your last cervical screening to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
+  "C058": "screening-cervical-upcoming [info] Cervical screening up to date :: Next screening due Apr 2027.",
+  "C059": "screening-cervical-followup [urgent] Organize colposcopy :: Your screening showed a abnormal result. Please organize a colposcopy with your doctor.",
+  "C060": "screening-cervical-followup [info] Cervical screening up to date :: Following your abnormal result, next screening due Jul 2027.",
+  "C061": "screening-lung-followup [info] Lung follow-up scheduled :: Your follow-up imaging is scheduled. Keep your appointment.",
+  "C062": "screening-lung-date [attention] Add the date of your last low-dose CT :: You've chosen how you screen, but not when you last did it. Add the month of your last low-dose CT to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
+  "C063": "screening-lung [attention] Start lung cancer screening :: With 21 pack-years of smoking history, annual low-dose CT screening is recommended. Discuss with your doctor.",
+  "C064": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 4.0 ng/mL is 4.0 or higher, the level many doctors use to decide on further tests. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 4.0 or higher. Discuss with your doctor.",
+  "C065": "screening-prostate-repeat [attention] Repeat PSA test :: Your last PSA was 4.0 or higher, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 4.0 or higher. Discuss with your doctor.",
+  "C066": "screening-prostate-repeat [attention] Repeat PSA test :: You chose not to have routine prostate screening, and that choice stands. Your last PSA was 4.0 or higher, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 4.0 or higher. Discuss with your doctor.",
+  "C067": "screening-prostate-upcoming [info] PSA test up to date :: Next PSA test due Apr 2027.",
+  "C068": "screening-prostate-upcoming [info] PSA test up to date :: Next PSA test due Apr 2028.",
+  "C069": "screening-dexa-date [attention] Add the date of your last DEXA scan :: You've chosen how you screen, but not when you last did it. Add the month of your last DEXA scan to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
+  "C070": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Apr 2028.",
+  "C071": "screening-dexa-followup [info] DEXA follow-up scheduled :: Your treatment review is scheduled. Keep your appointment.",
+  "C072": "screening-dexa-followup [info] DEXA screening up to date :: Following your recorded result of osteoporosis, next screening due Jul 2027.",
+  "C073": "screening-colorectal-followup [info] Colorectal screening up to date :: Following your colonoscopy, your next colonoscopy is due Jul 2031, as your report advised.",
+  "C074": "screening-colorectal-followup [attention] Colonoscopy overdue :: Following your colonoscopy, your next colonoscopy was due Jun 2026. Please book it with your doctor.",
+  "C075": "screening-colorectal-followup [attention] Colonoscopy overdue :: Following your colonoscopy, your next colonoscopy was due Jun 2025. Please book it with your doctor.",
+  "C076": "screening-colorectal-followup [info] Colorectal screening up to date :: Following your colonoscopy, your next colonoscopy is due Jun 2028, as your report advised.",
+  "C077": "screening-colorectal-upcoming [info] Colorectal screening up to date :: Next screening due Nov 2026.",
+  "C078": "screening-colorectal-overdue [attention] Colorectal screening overdue :: Your next colorectal screening was due Oct 2026. Please schedule your screening.",
+  "C079": "screening-breast-upcoming [info] Mammogram up to date :: Next mammogram due Nov 2026.",
+  "C080": "screening-breast-overdue [attention] Mammogram overdue :: Your next mammogram was due Oct 2026. Please schedule your screening.",
+  "C081": "screening-breast-overdue [attention] Mammogram overdue :: Your next mammogram was due Sep 2026. Please schedule your screening.",
+  "C082": "screening-cervical-upcoming [info] Cervical screening up to date :: Next screening due Nov 2026.",
+  "C083": "screening-cervical-overdue [attention] Cervical screening overdue :: Your next cervical screening was due Oct 2026. Please schedule your screening.",
+  "C084": "screening-cervical-overdue [attention] Cervical screening overdue :: Your next cervical screening was due Sep 2026. Please schedule your screening.",
+  "C085": "screening-lung-upcoming [info] Lung screening up to date :: Next low-dose CT due Nov 2026.",
+  "C086": "screening-lung-overdue [attention] Lung screening overdue :: Your next low-dose CT was due Oct 2026. Please schedule your screening.",
+  "C087": "screening-lung-overdue [attention] Lung screening overdue :: Your next low-dose CT was due Sep 2026. Please schedule your screening.",
+  "C088": "screening-prostate-upcoming [info] PSA test up to date :: Next PSA test due Nov 2026.",
+  "C089": "screening-prostate-overdue [attention] PSA test overdue :: Your next PSA test was due Oct 2026. Please schedule your test.",
+  "C090": "screening-prostate-overdue [attention] PSA test overdue :: Your next PSA test was due Sep 2026. Please schedule your test.",
+  "C091": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Nov 2026.",
+  "C092": "screening-dexa-overdue [attention] Bone density scan overdue :: Your next DEXA scan was due Oct 2026. Please schedule your scan.",
+  "C093": "screening-dexa-overdue [attention] Bone density scan overdue :: Your next DEXA scan was due Sep 2026. Please schedule your scan.",
+  "C094": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Nov 2029.",
+  "C095": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Oct 2029.",
+  "C096": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Sep 2029.",
+  "C097": "screening-colorectal-followup [info] Colorectal screening up to date :: Following your colonoscopy, your next colonoscopy is due Nov 2026. Dr Brad suggests repeating it every 3 years if your report didn't give a follow-up time.",
+  "C098": "screening-colorectal-followup [attention] Colonoscopy overdue :: Following your colonoscopy, your next colonoscopy was due Oct 2026. Please book it with your doctor.",
+  "C099": "screening-colorectal-followup [attention] Colonoscopy overdue :: Following your colonoscopy, your next colonoscopy was due Sep 2026. Please book it with your doctor.",
+  "C100": "screening-breast-followup [info] Breast screening up to date :: Following your abnormal mammogram, next screening due Nov 2026.",
+  "C101": "screening-breast-followup [attention] Breast screening overdue :: Following your abnormal mammogram, your next screening was due Oct 2026. Please schedule your screening.",
+  "C102": "screening-breast-followup [attention] Breast screening overdue :: Following your abnormal mammogram, your next screening was due Sep 2026. Please schedule your screening.",
+  "C103": "screening-cervical-followup [info] Cervical screening up to date :: Following your HPV positive result, next screening due Nov 2026.",
+  "C104": "screening-cervical-followup [attention] Cervical screening overdue :: Following your HPV positive result, your next screening was due Oct 2026. Please schedule your screening.",
+  "C105": "screening-cervical-followup [attention] Cervical screening overdue :: Following your HPV positive result, your next screening was due Sep 2026. Please schedule your screening.",
+  "C106": "screening-cervical-followup [info] Cervical screening up to date :: Following your abnormal Pap test, next screening due Nov 2026.",
+  "C107": "screening-cervical-followup [attention] Cervical screening overdue :: Following your abnormal Pap test, your next screening was due Oct 2026. Please schedule your screening.",
+  "C108": "screening-cervical-followup [attention] Cervical screening overdue :: Following your abnormal Pap test, your next screening was due Sep 2026. Please schedule your screening.",
+  "C109": "screening-cervical-followup [info] Cervical screening up to date :: Following your abnormal result, next screening due Nov 2026.",
+  "C110": "screening-cervical-followup [attention] Cervical screening overdue :: Following your abnormal result, your next screening was due Oct 2026. Please schedule your screening.",
+  "C111": "screening-cervical-followup [attention] Cervical screening overdue :: Following your abnormal result, your next screening was due Sep 2026. Please schedule your screening.",
+  "C112": "screening-lung-followup [info] Lung screening up to date :: Following your abnormal LDCT result, next screening due Nov 2026.",
+  "C113": "screening-lung-followup [attention] Lung screening overdue :: Following your abnormal LDCT result, your next screening was due Oct 2026. Please schedule your screening.",
+  "C114": "screening-lung-followup [attention] Lung screening overdue :: Following your abnormal LDCT result, your next screening was due Sep 2026. Please schedule your screening.",
+  "C115": "screening-dexa-followup [info] DEXA screening up to date :: Following your recorded result of osteoporosis, next screening due Nov 2026.",
+  "C116": "screening-dexa-followup [attention] DEXA screening overdue :: Following your recorded result of osteoporosis, your next screening was due Oct 2026. Please schedule your screening.",
+  "C117": "screening-dexa-followup [attention] DEXA screening overdue :: Following your recorded result of osteoporosis, your next screening was due Sep 2026. Please schedule your screening.",
+  "C118": "screening-colorectal-upcoming [info] Colorectal screening up to date :: Next screening due Oct 2027.",
+  "C119": "screening-prostate-repeat [attention] Repeat PSA test :: You chose not to have routine prostate screening, and that choice stands. An earlier PSA was 4.0 or higher, and your latest result does not show it is below 4.0, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 4.0 or higher. Discuss with your doctor.",
+  "C120": "screening-prostate-repeat [attention] Repeat PSA test :: An earlier PSA was 4.0 or higher, and your latest result does not show it is below 4.0, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 4.0 or higher. Discuss with your doctor.",
+  "C121": "screening-prostate-upcoming [info] PSA test up to date :: Next PSA test due Jun 2027."
  },
  "groups": {
   "G001": [
@@ -29182,6 +29191,7 @@
   "B m50 colorectal:fit_annual,no-date": {
    "age": 50,
    "cards": [
+    "C034",
     "C020"
    ],
    "due": [
@@ -29253,7 +29263,7 @@
   "B m50 colorectal:fit_annual,last=2026-04,abnormal,fu=scheduled": {
    "age": 50,
    "cards": [
-    "C034",
+    "C035",
     "C020"
    ],
    "due": [
@@ -29267,7 +29277,7 @@
   "B m50 colorectal:fit_annual,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 50,
    "cards": [
-    "C034",
+    "C035",
     "C020"
    ],
    "due": [
@@ -29281,7 +29291,7 @@
   "B m50 colorectal:fit_annual,last=2026-04,abnormal,fu=completed": {
    "age": 50,
    "cards": [
-    "C035",
+    "C036",
     "C020"
    ],
    "due": [
@@ -29292,7 +29302,7 @@
   "B m50 colorectal:fit_annual,last=2026-04,abnormal,fu=completed@2026-07": {
    "age": 50,
    "cards": [
-    "C036",
+    "C037",
     "C020"
    ],
    "due": [
@@ -29304,6 +29314,7 @@
   "B m50 colorectal:colonoscopy_10yr,no-date": {
    "age": 50,
    "cards": [
+    "C038",
     "C020"
    ],
    "due": [
@@ -29314,7 +29325,7 @@
   "B m50 colorectal:colonoscopy_10yr,last=2026-04": {
    "age": 50,
    "cards": [
-    "C037",
+    "C039",
     "C020"
    ],
    "due": [
@@ -29326,7 +29337,7 @@
   "B m50 colorectal:colonoscopy_10yr,last=2026-04,normal": {
    "age": 50,
    "cards": [
-    "C037",
+    "C039",
     "C020"
    ],
    "due": [
@@ -29338,7 +29349,7 @@
   "B m50 colorectal:colonoscopy_10yr,last=2026-04,awaiting": {
    "age": 50,
    "cards": [
-    "C037",
+    "C039",
     "C020"
    ],
    "due": [
@@ -29350,7 +29361,7 @@
   "B m50 colorectal:colonoscopy_10yr,last=2026-04,abnormal": {
    "age": 50,
    "cards": [
-    "C038",
+    "C040",
     "C020"
    ],
    "due": [
@@ -29364,7 +29375,7 @@
   "B m50 colorectal:colonoscopy_10yr,last=2026-04,abnormal,fu=not_organized": {
    "age": 50,
    "cards": [
-    "C038",
+    "C040",
     "C020"
    ],
    "due": [
@@ -29378,7 +29389,7 @@
   "B m50 colorectal:colonoscopy_10yr,last=2026-04,abnormal,fu=scheduled": {
    "age": 50,
    "cards": [
-    "C039",
+    "C041",
     "C020"
    ],
    "due": [
@@ -29392,7 +29403,7 @@
   "B m50 colorectal:colonoscopy_10yr,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 50,
    "cards": [
-    "C039",
+    "C041",
     "C020"
    ],
    "due": [
@@ -29406,7 +29417,7 @@
   "B m50 colorectal:colonoscopy_10yr,last=2026-04,abnormal,fu=completed": {
    "age": 50,
    "cards": [
-    "C035",
+    "C036",
     "C020"
    ],
    "due": [
@@ -29417,7 +29428,7 @@
   "B m50 colorectal:colonoscopy_10yr,last=2026-04,abnormal,fu=completed@2026-07": {
    "age": 50,
    "cards": [
-    "C036",
+    "C037",
     "C020"
    ],
    "due": [
@@ -29429,6 +29440,7 @@
   "B m50 colorectal:other,no-date": {
    "age": 50,
    "cards": [
+    "C042",
     "C020"
    ],
    "due": [
@@ -29472,7 +29484,7 @@
   "B m50 colorectal:other,last=2026-04,abnormal": {
    "age": 50,
    "cards": [
-    "C040",
+    "C043",
     "C020"
    ],
    "due": [
@@ -29486,7 +29498,7 @@
   "B m50 colorectal:other,last=2026-04,abnormal,fu=not_organized": {
    "age": 50,
    "cards": [
-    "C040",
+    "C043",
     "C020"
    ],
    "due": [
@@ -29500,7 +29512,7 @@
   "B m50 colorectal:other,last=2026-04,abnormal,fu=scheduled": {
    "age": 50,
    "cards": [
-    "C041",
+    "C044",
     "C020"
    ],
    "due": [
@@ -29514,7 +29526,7 @@
   "B m50 colorectal:other,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 50,
    "cards": [
-    "C041",
+    "C044",
     "C020"
    ],
    "due": [
@@ -29528,7 +29540,7 @@
   "B m50 colorectal:other,last=2026-04,abnormal,fu=completed": {
    "age": 50,
    "cards": [
-    "C035",
+    "C036",
     "C020"
    ],
    "due": [
@@ -29539,7 +29551,7 @@
   "B m50 colorectal:other,last=2026-04,abnormal,fu=completed@2026-07": {
    "age": 50,
    "cards": [
-    "C036",
+    "C037",
     "C020"
    ],
    "due": [
@@ -29597,6 +29609,7 @@
    "age": 50,
    "cards": [
     "C012",
+    "C045",
     "C001",
     "C018",
     "C025"
@@ -29652,7 +29665,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C042",
+    "C046",
     "C001",
     "C018",
     "C025"
@@ -29669,7 +29682,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C042",
+    "C046",
     "C001",
     "C018",
     "C025"
@@ -29734,7 +29747,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C043",
+    "C047",
     "C001",
     "C018",
     "C025"
@@ -29748,6 +29761,7 @@
    "age": 50,
    "cards": [
     "C012",
+    "C045",
     "C001",
     "C018",
     "C025"
@@ -29761,7 +29775,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C044",
+    "C048",
     "C001",
     "C018",
     "C025"
@@ -29776,7 +29790,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C044",
+    "C048",
     "C001",
     "C018",
     "C025"
@@ -29791,7 +29805,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C044",
+    "C048",
     "C001",
     "C018",
     "C025"
@@ -29806,7 +29820,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C042",
+    "C046",
     "C001",
     "C018",
     "C025"
@@ -29823,7 +29837,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C042",
+    "C046",
     "C001",
     "C018",
     "C025"
@@ -29874,7 +29888,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C044",
+    "C048",
     "C001",
     "C018",
     "C025"
@@ -29889,7 +29903,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C045",
+    "C049",
     "C001",
     "C018",
     "C025"
@@ -29935,7 +29949,9 @@
   },
   "B f30 cervical:hpv_every_5yr,no-date": {
    "age": 30,
-   "cards": [],
+   "cards": [
+    "C050"
+   ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
    ],
@@ -29977,7 +29993,7 @@
   "B f30 cervical:hpv_every_5yr,last=2026-04,abnormal": {
    "age": 30,
    "cards": [
-    "C046"
+    "C051"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-04-01"
@@ -29990,7 +30006,7 @@
   "B f30 cervical:hpv_every_5yr,last=2026-04,abnormal,fu=not_organized": {
    "age": 30,
    "cards": [
-    "C046"
+    "C051"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-04-01"
@@ -30003,7 +30019,7 @@
   "B f30 cervical:hpv_every_5yr,last=2026-04,abnormal,fu=scheduled": {
    "age": 30,
    "cards": [
-    "C047"
+    "C052"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-07-01"
@@ -30016,7 +30032,7 @@
   "B f30 cervical:hpv_every_5yr,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 30,
    "cards": [
-    "C047"
+    "C052"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-07-01"
@@ -30049,7 +30065,9 @@
   },
   "B f30 cervical:pap_every_3yr,no-date": {
    "age": 30,
-   "cards": [],
+   "cards": [
+    "C053"
+   ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
    ],
@@ -30058,7 +30076,7 @@
   "B f30 cervical:pap_every_3yr,last=2026-04": {
    "age": 30,
    "cards": [
-    "C048"
+    "C054"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2029-04-01",
@@ -30069,7 +30087,7 @@
   "B f30 cervical:pap_every_3yr,last=2026-04,normal": {
    "age": 30,
    "cards": [
-    "C048"
+    "C054"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2029-04-01",
@@ -30080,7 +30098,7 @@
   "B f30 cervical:pap_every_3yr,last=2026-04,awaiting": {
    "age": 30,
    "cards": [
-    "C048"
+    "C054"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2029-04-01",
@@ -30091,7 +30109,7 @@
   "B f30 cervical:pap_every_3yr,last=2026-04,abnormal": {
    "age": 30,
    "cards": [
-    "C049"
+    "C055"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-04-01"
@@ -30104,7 +30122,7 @@
   "B f30 cervical:pap_every_3yr,last=2026-04,abnormal,fu=not_organized": {
    "age": 30,
    "cards": [
-    "C049"
+    "C055"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-04-01"
@@ -30117,7 +30135,7 @@
   "B f30 cervical:pap_every_3yr,last=2026-04,abnormal,fu=scheduled": {
    "age": 30,
    "cards": [
-    "C047"
+    "C052"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-07-01"
@@ -30130,7 +30148,7 @@
   "B f30 cervical:pap_every_3yr,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 30,
    "cards": [
-    "C047"
+    "C052"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-07-01"
@@ -30143,7 +30161,7 @@
   "B f30 cervical:pap_every_3yr,last=2026-04,abnormal,fu=completed": {
    "age": 30,
    "cards": [
-    "C048"
+    "C054"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2029-04-01",
@@ -30154,7 +30172,7 @@
   "B f30 cervical:pap_every_3yr,last=2026-04,abnormal,fu=completed@2026-07": {
    "age": 30,
    "cards": [
-    "C050"
+    "C056"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2027-07-01"
@@ -30163,7 +30181,9 @@
   },
   "B f30 cervical:other,no-date": {
    "age": 30,
-   "cards": [],
+   "cards": [
+    "C057"
+   ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
    ],
@@ -30172,7 +30192,7 @@
   "B f30 cervical:other,last=2026-04": {
    "age": 30,
    "cards": [
-    "C051"
+    "C058"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2027-04-01"
@@ -30182,7 +30202,7 @@
   "B f30 cervical:other,last=2026-04,normal": {
    "age": 30,
    "cards": [
-    "C051"
+    "C058"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2027-04-01"
@@ -30192,7 +30212,7 @@
   "B f30 cervical:other,last=2026-04,awaiting": {
    "age": 30,
    "cards": [
-    "C051"
+    "C058"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2027-04-01"
@@ -30202,7 +30222,7 @@
   "B f30 cervical:other,last=2026-04,abnormal": {
    "age": 30,
    "cards": [
-    "C052"
+    "C059"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-04-01"
@@ -30215,7 +30235,7 @@
   "B f30 cervical:other,last=2026-04,abnormal,fu=not_organized": {
    "age": 30,
    "cards": [
-    "C052"
+    "C059"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-04-01"
@@ -30228,7 +30248,7 @@
   "B f30 cervical:other,last=2026-04,abnormal,fu=scheduled": {
    "age": 30,
    "cards": [
-    "C047"
+    "C052"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-07-01"
@@ -30241,7 +30261,7 @@
   "B f30 cervical:other,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 30,
    "cards": [
-    "C047"
+    "C052"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-07-01"
@@ -30254,7 +30274,7 @@
   "B f30 cervical:other,last=2026-04,abnormal,fu=completed": {
    "age": 30,
    "cards": [
-    "C051"
+    "C058"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2027-04-01"
@@ -30264,7 +30284,7 @@
   "B f30 cervical:other,last=2026-04,abnormal,fu=completed@2026-07": {
    "age": 30,
    "cards": [
-    "C053"
+    "C060"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2027-04-01"
@@ -30487,7 +30507,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -30503,7 +30523,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -30647,7 +30667,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -30663,7 +30683,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -30729,6 +30749,7 @@
    "age": 60,
    "cards": [
     "C029",
+    "C062",
     "C020",
     "C025"
    ],
@@ -30812,7 +30833,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -30828,7 +30849,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -30870,7 +30891,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C055",
+    "C063",
     "C020",
     "C025"
    ],
@@ -30883,7 +30904,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C055",
+    "C063",
     "C020",
     "C025"
    ],
@@ -30896,6 +30917,7 @@
    "age": 60,
    "cards": [
     "C029",
+    "C062",
     "C020",
     "C025"
    ],
@@ -30979,7 +31001,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -30995,7 +31017,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -31141,7 +31163,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -31157,7 +31179,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -31301,7 +31323,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -31317,7 +31339,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -31383,6 +31405,7 @@
    "age": 60,
    "cards": [
     "C029",
+    "C062",
     "C020",
     "C025"
    ],
@@ -31466,7 +31489,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -31482,7 +31505,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -31524,7 +31547,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C055",
+    "C063",
     "C020",
     "C025"
    ],
@@ -31537,7 +31560,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C055",
+    "C063",
     "C020",
     "C025"
    ],
@@ -31550,6 +31573,7 @@
    "age": 60,
    "cards": [
     "C029",
+    "C062",
     "C020",
     "C025"
    ],
@@ -31633,7 +31657,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -31649,7 +31673,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C054",
+    "C061",
     "C020",
     "C025"
    ],
@@ -31886,7 +31910,7 @@
   "B m81 lung:former_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -31901,7 +31925,7 @@
   "B m81 lung:former_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32034,7 +32058,7 @@
   "B m81 lung:former_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32049,7 +32073,7 @@
   "B m81 lung:former_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32182,7 +32206,7 @@
   "B m81 lung:former_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32197,7 +32221,7 @@
   "B m81 lung:former_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32330,7 +32354,7 @@
   "B m81 lung:former_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32345,7 +32369,7 @@
   "B m81 lung:former_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32478,7 +32502,7 @@
   "B m81 lung:current_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32493,7 +32517,7 @@
   "B m81 lung:current_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32626,7 +32650,7 @@
   "B m81 lung:current_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32641,7 +32665,7 @@
   "B m81 lung:current_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32774,7 +32798,7 @@
   "B m81 lung:current_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32789,7 +32813,7 @@
   "B m81 lung:current_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32922,7 +32946,7 @@
   "B m81 lung:current_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -32937,7 +32961,7 @@
   "B m81 lung:current_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "age": 81,
    "cards": [
-    "C054",
+    "C061",
     "C020",
     "C033"
    ],
@@ -33019,7 +33043,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C056"
+    "C064"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33085,8 +33109,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C057",
-    "C056"
+    "C065",
+    "C064"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33100,7 +33124,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C057",
+    "C065",
     "C015"
    ],
    "due": [
@@ -33159,7 +33183,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C056"
+    "C064"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33225,8 +33249,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C057",
-    "C056"
+    "C065",
+    "C064"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33240,7 +33264,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C057",
+    "C065",
     "C015"
    ],
    "due": [
@@ -33295,7 +33319,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C056"
+    "C064"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33357,8 +33381,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C058",
-    "C056"
+    "C066",
+    "C064"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33372,7 +33396,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C058",
+    "C066",
     "C015"
    ],
    "due": [
@@ -33427,7 +33451,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C056"
+    "C064"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33449,7 +33473,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C059"
+    "C067"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2027-04-01"
@@ -33460,7 +33484,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C060"
+    "C068"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2028-04-01",
@@ -33472,7 +33496,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C059"
+    "C067"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2027-04-01"
@@ -33483,7 +33507,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C059"
+    "C067"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2027-04-01"
@@ -33495,7 +33519,7 @@
    "cards": [
     "C029",
     "C014",
-    "C056"
+    "C064"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33524,7 +33548,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C060"
+    "C068"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2028-04-01",
@@ -33547,7 +33571,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C059"
+    "C067"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2027-04-01"
@@ -33569,7 +33593,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C059"
+    "C067"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2027-04-01"
@@ -33592,7 +33616,7 @@
    "cards": [
     "C029",
     "C014",
-    "C056"
+    "C064"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33606,8 +33630,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C057",
-    "C056"
+    "C065",
+    "C064"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33636,7 +33660,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C057",
+    "C065",
     "C015"
    ],
    "due": [
@@ -33865,7 +33889,8 @@
     "C029",
     "C017",
     "C001",
-    "C018"
+    "C018",
+    "C069"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33909,7 +33934,7 @@
     "C017",
     "C001",
     "C018",
-    "C061"
+    "C070"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2028-04-01",
@@ -33971,7 +33996,7 @@
     "C017",
     "C001",
     "C018",
-    "C062"
+    "C071"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-07-01"
@@ -33988,7 +34013,7 @@
     "C017",
     "C001",
     "C018",
-    "C062"
+    "C071"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-07-01"
@@ -34005,7 +34030,7 @@
     "C017",
     "C001",
     "C018",
-    "C061"
+    "C070"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2028-04-01",
@@ -34020,7 +34045,7 @@
     "C017",
     "C001",
     "C018",
-    "C063"
+    "C072"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2027-07-01"
@@ -34070,7 +34095,8 @@
    "age": 70,
    "cards": [
     "C029",
-    "C020"
+    "C020",
+    "C069"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -34108,7 +34134,7 @@
    "cards": [
     "C029",
     "C020",
-    "C061"
+    "C070"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2028-04-01",
@@ -34162,7 +34188,7 @@
    "cards": [
     "C029",
     "C020",
-    "C062"
+    "C071"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-07-01"
@@ -34177,7 +34203,7 @@
    "cards": [
     "C029",
     "C020",
-    "C062"
+    "C071"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-07-01"
@@ -34192,7 +34218,7 @@
    "cards": [
     "C029",
     "C020",
-    "C061"
+    "C070"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2028-04-01",
@@ -34205,7 +34231,7 @@
    "cards": [
     "C029",
     "C020",
-    "C063"
+    "C072"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2027-07-01"
@@ -34215,7 +34241,7 @@
   "B m60 colonoscopy:fit_annual,last=2026-04,abnormal,fu=completed,undated": {
    "age": 60,
    "cards": [
-    "C035",
+    "C036",
     "C020",
     "C025"
    ],
@@ -34227,7 +34253,7 @@
   "B m60 colonoscopy:fit_annual,last=2026-04,abnormal,fu=completed@2026-07": {
    "age": 60,
    "cards": [
-    "C036",
+    "C037",
     "C020",
     "C025"
    ],
@@ -34240,7 +34266,7 @@
   "B m60 colonoscopy:fit_annual,last=2026-04,abnormal,fu=completed@2026-07,years=5": {
    "age": 60,
    "cards": [
-    "C064",
+    "C073",
     "C020",
     "C025"
    ],
@@ -34253,7 +34279,7 @@
   "B m60 colonoscopy:fit_annual,last=2023-05,abnormal,fu=completed@2023-06": {
    "age": 60,
    "cards": [
-    "C065",
+    "C074",
     "C020",
     "C025"
    ],
@@ -34265,7 +34291,7 @@
   "B m60 colonoscopy:fit_annual,last=2023-05,abnormal,fu=completed@2023-06,years=2": {
    "age": 60,
    "cards": [
-    "C066",
+    "C075",
     "C020",
     "C025"
    ],
@@ -34277,7 +34303,7 @@
   "B m60 colonoscopy:colonoscopy_10yr,last=2026-04,abnormal,fu=completed,undated": {
    "age": 60,
    "cards": [
-    "C035",
+    "C036",
     "C020",
     "C025"
    ],
@@ -34289,7 +34315,7 @@
   "B m60 colonoscopy:colonoscopy_10yr,last=2026-04,abnormal,fu=completed@2026-07": {
    "age": 60,
    "cards": [
-    "C036",
+    "C037",
     "C020",
     "C025"
    ],
@@ -34302,7 +34328,7 @@
   "B m60 colonoscopy:colonoscopy_10yr,last=2026-04,abnormal,fu=completed@2026-07,years=5": {
    "age": 60,
    "cards": [
-    "C064",
+    "C073",
     "C020",
     "C025"
    ],
@@ -34315,7 +34341,7 @@
   "B m60 colonoscopy:colonoscopy_10yr,last=2023-05,abnormal,fu=completed@2023-06": {
    "age": 60,
    "cards": [
-    "C065",
+    "C074",
     "C020",
     "C025"
    ],
@@ -34327,7 +34353,7 @@
   "B m60 colonoscopy:colonoscopy_10yr,last=2023-05,abnormal,fu=completed@2023-06,years=2": {
    "age": 60,
    "cards": [
-    "C066",
+    "C075",
     "C020",
     "C025"
    ],
@@ -34339,7 +34365,7 @@
   "B m60 colonoscopy:other,last=2026-04,abnormal,fu=completed,undated": {
    "age": 60,
    "cards": [
-    "C035",
+    "C036",
     "C020",
     "C025"
    ],
@@ -34351,7 +34377,7 @@
   "B m60 colonoscopy:other,last=2026-04,abnormal,fu=completed@2026-07": {
    "age": 60,
    "cards": [
-    "C036",
+    "C037",
     "C020",
     "C025"
    ],
@@ -34364,7 +34390,7 @@
   "B m60 colonoscopy:other,last=2026-04,abnormal,fu=completed@2026-07,years=5": {
    "age": 60,
    "cards": [
-    "C064",
+    "C073",
     "C020",
     "C025"
    ],
@@ -34377,7 +34403,7 @@
   "B m60 colonoscopy:other,last=2023-05,abnormal,fu=completed@2023-06": {
    "age": 60,
    "cards": [
-    "C065",
+    "C074",
     "C020",
     "C025"
    ],
@@ -34389,7 +34415,7 @@
   "B m60 colonoscopy:other,last=2023-05,abnormal,fu=completed@2023-06,years=2": {
    "age": 60,
    "cards": [
-    "C066",
+    "C075",
     "C020",
     "C025"
    ],
@@ -34401,7 +34427,7 @@
   "B m60 colonoscopy:colonoscopy_10yr,last=2026-04,abnormal,fu=completed@2023-06,years=5,newer-last": {
    "age": 60,
    "cards": [
-    "C067",
+    "C076",
     "C020",
     "C025"
    ],
@@ -34414,7 +34440,7 @@
   "B m60 colonoscopy:fit_annual,last=2026-04,abnormal,fu=scheduled@2023-06,newer-last": {
    "age": 60,
    "cards": [
-    "C034",
+    "C035",
     "C020",
     "C025"
    ],
@@ -34429,7 +34455,7 @@
   "B m60 colonoscopy:other,last=2026-07,abnormal,fu=completed@2026-07,same-month": {
    "age": 60,
    "cards": [
-    "C036",
+    "C037",
     "C020",
     "C025"
    ],
@@ -34442,7 +34468,7 @@
   "C interval fit_annual=12mo m50 last=2025-11 (11mo ago)": {
    "age": 50,
    "cards": [
-    "C068",
+    "C077",
     "C020"
    ],
    "due": [
@@ -34453,7 +34479,7 @@
   "C interval fit_annual=12mo m50 last=2025-10 (12mo ago)": {
    "age": 50,
    "cards": [
-    "C069",
+    "C078",
     "C020"
    ],
    "due": [
@@ -34475,7 +34501,7 @@
   "C interval colonoscopy_10yr=120mo m50 last=2016-11 (119mo ago)": {
    "age": 50,
    "cards": [
-    "C068",
+    "C077",
     "C020"
    ],
    "due": [
@@ -34486,7 +34512,7 @@
   "C interval colonoscopy_10yr=120mo m50 last=2016-10 (120mo ago)": {
    "age": 50,
    "cards": [
-    "C069",
+    "C078",
     "C020"
    ],
    "due": [
@@ -34508,7 +34534,7 @@
   "C interval other=12mo m50 last=2025-11 (11mo ago)": {
    "age": 50,
    "cards": [
-    "C068",
+    "C077",
     "C020"
    ],
    "due": [
@@ -34519,7 +34545,7 @@
   "C interval other=12mo m50 last=2025-10 (12mo ago)": {
    "age": 50,
    "cards": [
-    "C069",
+    "C078",
     "C020"
    ],
    "due": [
@@ -34542,7 +34568,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C070",
+    "C079",
     "C001",
     "C018",
     "C025"
@@ -34556,7 +34582,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C071",
+    "C080",
     "C001",
     "C018",
     "C025"
@@ -34570,7 +34596,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C072",
+    "C081",
     "C001",
     "C018",
     "C025"
@@ -34584,7 +34610,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C070",
+    "C079",
     "C001",
     "C018",
     "C025"
@@ -34598,7 +34624,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C071",
+    "C080",
     "C001",
     "C018",
     "C025"
@@ -34612,7 +34638,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C072",
+    "C081",
     "C001",
     "C018",
     "C025"
@@ -34625,7 +34651,7 @@
   "C interval hpv_every_5yr=60mo f30 last=2021-11 (59mo ago)": {
    "age": 30,
    "cards": [
-    "C073"
+    "C082"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-11-01"
@@ -34635,7 +34661,7 @@
   "C interval hpv_every_5yr=60mo f30 last=2021-10 (60mo ago)": {
    "age": 30,
    "cards": [
-    "C074"
+    "C083"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-10-01"
@@ -34645,7 +34671,7 @@
   "C interval hpv_every_5yr=60mo f30 last=2021-09 (61mo ago)": {
    "age": 30,
    "cards": [
-    "C075"
+    "C084"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-09-01"
@@ -34655,7 +34681,7 @@
   "C interval pap_every_3yr=36mo f30 last=2023-11 (35mo ago)": {
    "age": 30,
    "cards": [
-    "C073"
+    "C082"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-11-01"
@@ -34665,7 +34691,7 @@
   "C interval pap_every_3yr=36mo f30 last=2023-10 (36mo ago)": {
    "age": 30,
    "cards": [
-    "C074"
+    "C083"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-10-01"
@@ -34675,7 +34701,7 @@
   "C interval pap_every_3yr=36mo f30 last=2023-09 (37mo ago)": {
    "age": 30,
    "cards": [
-    "C075"
+    "C084"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-09-01"
@@ -34685,7 +34711,7 @@
   "C interval other=12mo f30 last=2025-11 (11mo ago)": {
    "age": 30,
    "cards": [
-    "C073"
+    "C082"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-11-01"
@@ -34695,7 +34721,7 @@
   "C interval other=12mo f30 last=2025-10 (12mo ago)": {
    "age": 30,
    "cards": [
-    "C074"
+    "C083"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-10-01"
@@ -34705,7 +34731,7 @@
   "C interval other=12mo f30 last=2025-09 (13mo ago)": {
    "age": 30,
    "cards": [
-    "C075"
+    "C084"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-09-01"
@@ -34716,7 +34742,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C076",
+    "C085",
     "C020",
     "C025"
    ],
@@ -34729,7 +34755,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C077",
+    "C086",
     "C020",
     "C025"
    ],
@@ -34742,7 +34768,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C078",
+    "C087",
     "C020",
     "C025"
    ],
@@ -34755,7 +34781,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C079"
+    "C088"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-11-01"
@@ -34766,7 +34792,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C080"
+    "C089"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-10-01"
@@ -34777,7 +34803,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C081"
+    "C090"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-09-01"
@@ -34791,7 +34817,7 @@
     "C017",
     "C001",
     "C018",
-    "C082"
+    "C091"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-11-01"
@@ -34805,7 +34831,7 @@
     "C017",
     "C001",
     "C018",
-    "C083"
+    "C092"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-10-01"
@@ -34819,7 +34845,7 @@
     "C017",
     "C001",
     "C018",
-    "C084"
+    "C093"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-09-01"
@@ -34833,7 +34859,7 @@
     "C017",
     "C001",
     "C018",
-    "C082"
+    "C091"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-11-01"
@@ -34847,7 +34873,7 @@
     "C017",
     "C001",
     "C018",
-    "C083"
+    "C092"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-10-01"
@@ -34861,7 +34887,7 @@
     "C017",
     "C001",
     "C018",
-    "C084"
+    "C093"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-09-01"
@@ -34926,7 +34952,7 @@
     "C017",
     "C001",
     "C018",
-    "C085"
+    "C094"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2029-11-01",
@@ -34941,7 +34967,7 @@
     "C017",
     "C001",
     "C018",
-    "C086"
+    "C095"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2029-10-01",
@@ -34956,7 +34982,7 @@
     "C017",
     "C001",
     "C018",
-    "C087"
+    "C096"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2029-09-01",
@@ -34967,7 +34993,7 @@
   "C post-followup colorectal_fit_annual=36mo m50 fu=2023-11 (35mo ago)": {
    "age": 50,
    "cards": [
-    "C088",
+    "C097",
     "C020"
    ],
    "due": [
@@ -34978,7 +35004,7 @@
   "C post-followup colorectal_fit_annual=36mo m50 fu=2023-10 (36mo ago)": {
    "age": 50,
    "cards": [
-    "C089",
+    "C098",
     "C020"
    ],
    "due": [
@@ -34989,7 +35015,7 @@
   "C post-followup colorectal_fit_annual=36mo m50 fu=2023-09 (37mo ago)": {
    "age": 50,
    "cards": [
-    "C090",
+    "C099",
     "C020"
    ],
    "due": [
@@ -35000,7 +35026,7 @@
   "C post-followup colorectal_colonoscopy_10yr=36mo m50 fu=2023-11 (35mo ago)": {
    "age": 50,
    "cards": [
-    "C088",
+    "C097",
     "C020"
    ],
    "due": [
@@ -35011,7 +35037,7 @@
   "C post-followup colorectal_colonoscopy_10yr=36mo m50 fu=2023-10 (36mo ago)": {
    "age": 50,
    "cards": [
-    "C089",
+    "C098",
     "C020"
    ],
    "due": [
@@ -35022,7 +35048,7 @@
   "C post-followup colorectal_colonoscopy_10yr=36mo m50 fu=2023-09 (37mo ago)": {
    "age": 50,
    "cards": [
-    "C090",
+    "C099",
     "C020"
    ],
    "due": [
@@ -35033,7 +35059,7 @@
   "C post-followup colorectal_other=36mo m50 fu=2023-11 (35mo ago)": {
    "age": 50,
    "cards": [
-    "C088",
+    "C097",
     "C020"
    ],
    "due": [
@@ -35044,7 +35070,7 @@
   "C post-followup colorectal_other=36mo m50 fu=2023-10 (36mo ago)": {
    "age": 50,
    "cards": [
-    "C089",
+    "C098",
     "C020"
    ],
    "due": [
@@ -35055,7 +35081,7 @@
   "C post-followup colorectal_other=36mo m50 fu=2023-09 (37mo ago)": {
    "age": 50,
    "cards": [
-    "C090",
+    "C099",
     "C020"
    ],
    "due": [
@@ -35067,7 +35093,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C091",
+    "C100",
     "C001",
     "C018",
     "C025"
@@ -35081,7 +35107,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C092",
+    "C101",
     "C001",
     "C018",
     "C025"
@@ -35095,7 +35121,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C093",
+    "C102",
     "C001",
     "C018",
     "C025"
@@ -35109,7 +35135,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C091",
+    "C100",
     "C001",
     "C018",
     "C025"
@@ -35123,7 +35149,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C092",
+    "C101",
     "C001",
     "C018",
     "C025"
@@ -35137,7 +35163,7 @@
    "age": 50,
    "cards": [
     "C012",
-    "C093",
+    "C102",
     "C001",
     "C018",
     "C025"
@@ -35150,7 +35176,7 @@
   "C post-followup cervical_hpv_every_5yr=12mo f30 fu=2025-11 (11mo ago)": {
    "age": 30,
    "cards": [
-    "C094"
+    "C103"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-11-01"
@@ -35160,7 +35186,7 @@
   "C post-followup cervical_hpv_every_5yr=12mo f30 fu=2025-10 (12mo ago)": {
    "age": 30,
    "cards": [
-    "C095"
+    "C104"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-10-01"
@@ -35170,7 +35196,7 @@
   "C post-followup cervical_hpv_every_5yr=12mo f30 fu=2025-09 (13mo ago)": {
    "age": 30,
    "cards": [
-    "C096"
+    "C105"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-09-01"
@@ -35180,7 +35206,7 @@
   "C post-followup cervical_pap_every_3yr=12mo f30 fu=2025-11 (11mo ago)": {
    "age": 30,
    "cards": [
-    "C097"
+    "C106"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-11-01"
@@ -35190,7 +35216,7 @@
   "C post-followup cervical_pap_every_3yr=12mo f30 fu=2025-10 (12mo ago)": {
    "age": 30,
    "cards": [
-    "C098"
+    "C107"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-10-01"
@@ -35200,7 +35226,7 @@
   "C post-followup cervical_pap_every_3yr=12mo f30 fu=2025-09 (13mo ago)": {
    "age": 30,
    "cards": [
-    "C099"
+    "C108"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-09-01"
@@ -35210,7 +35236,7 @@
   "C post-followup cervical_other=12mo f30 fu=2025-11 (11mo ago)": {
    "age": 30,
    "cards": [
-    "C100"
+    "C109"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-11-01"
@@ -35220,7 +35246,7 @@
   "C post-followup cervical_other=12mo f30 fu=2025-10 (12mo ago)": {
    "age": 30,
    "cards": [
-    "C101"
+    "C110"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-10-01"
@@ -35230,7 +35256,7 @@
   "C post-followup cervical_other=12mo f30 fu=2025-09 (13mo ago)": {
    "age": 30,
    "cards": [
-    "C102"
+    "C111"
    ],
    "due": [
     "screening_cervical (screening) Cervical screening 2026-09-01"
@@ -35241,7 +35267,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C103",
+    "C112",
     "C020",
     "C025"
    ],
@@ -35254,7 +35280,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C104",
+    "C113",
     "C020",
     "C025"
    ],
@@ -35267,7 +35293,7 @@
    "age": 60,
    "cards": [
     "C029",
-    "C105",
+    "C114",
     "C020",
     "C025"
    ],
@@ -35283,7 +35309,7 @@
     "C017",
     "C001",
     "C018",
-    "C106"
+    "C115"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-11-01"
@@ -35297,7 +35323,7 @@
     "C017",
     "C001",
     "C018",
-    "C107"
+    "C116"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-10-01"
@@ -35311,7 +35337,7 @@
     "C017",
     "C001",
     "C018",
-    "C108"
+    "C117"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-09-01"
@@ -35322,7 +35348,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C079"
+    "C088"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-11-01"
@@ -35333,7 +35359,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C080"
+    "C089"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-10-01"
@@ -35344,7 +35370,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C081"
+    "C090"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-09-01"
@@ -35355,7 +35381,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C079"
+    "C088"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-11-01"
@@ -35366,7 +35392,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C080"
+    "C089"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-10-01"
@@ -35377,7 +35403,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C081"
+    "C090"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-09-01"
@@ -35388,7 +35414,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C079"
+    "C088"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-11-01"
@@ -35399,7 +35425,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C080"
+    "C089"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-10-01"
@@ -35410,7 +35436,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C081"
+    "C090"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-09-01"
@@ -35435,7 +35461,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C057",
+    "C065",
     "C015"
    ],
    "due": [
@@ -35450,7 +35476,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C057",
+    "C065",
     "C015"
    ],
    "due": [
@@ -35479,7 +35505,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C058",
+    "C066",
     "C015"
    ],
    "due": [
@@ -35494,7 +35520,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C058",
+    "C066",
     "C015"
    ],
    "due": [
@@ -35523,7 +35549,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C080",
+    "C089",
     "C015"
    ],
    "due": [
@@ -35538,7 +35564,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C081",
+    "C090",
     "C015"
    ],
    "due": [
@@ -35552,6 +35578,7 @@
   "C followup organize m50 last=2026-11 (-1mo ago)": {
    "age": 50,
    "cards": [
+    "C034",
     "C020"
    ],
    "due": [
@@ -35562,6 +35589,7 @@
   "C followup check-in m50 last=2026-11 (-1mo ago)": {
    "age": 50,
    "cards": [
+    "C034",
     "C020"
    ],
    "due": [
@@ -35576,7 +35604,7 @@
     "C017",
     "C001",
     "C018",
-    "C062"
+    "C071"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -35600,7 +35628,7 @@
   "C followup check-in m50 last=2026-10 (0mo ago)": {
    "age": 50,
    "cards": [
-    "C034",
+    "C035",
     "C020"
    ],
    "due": [
@@ -35618,7 +35646,7 @@
     "C017",
     "C001",
     "C018",
-    "C062"
+    "C071"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2027-01-01"
@@ -35645,7 +35673,7 @@
   "C followup check-in m50 last=2026-09 (1mo ago)": {
    "age": 50,
    "cards": [
-    "C034",
+    "C035",
     "C020"
    ],
    "due": [
@@ -35663,7 +35691,7 @@
     "C017",
     "C001",
     "C018",
-    "C062"
+    "C071"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-12-01"
@@ -35690,7 +35718,7 @@
   "C followup check-in m50 last=2026-08 (2mo ago)": {
    "age": 50,
    "cards": [
-    "C034",
+    "C035",
     "C020"
    ],
    "due": [
@@ -35708,7 +35736,7 @@
     "C017",
     "C001",
     "C018",
-    "C062"
+    "C071"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-11-01"
@@ -35735,7 +35763,7 @@
   "C followup check-in m50 last=2026-07 (3mo ago)": {
    "age": 50,
    "cards": [
-    "C034",
+    "C035",
     "C020"
    ],
    "due": [
@@ -35753,7 +35781,7 @@
     "C017",
     "C001",
     "C018",
-    "C062"
+    "C071"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-10-01"
@@ -35780,7 +35808,7 @@
   "C followup check-in m50 last=2026-06 (4mo ago)": {
    "age": 50,
    "cards": [
-    "C034",
+    "C035",
     "C020"
    ],
    "due": [
@@ -35798,7 +35826,7 @@
     "C017",
     "C001",
     "C018",
-    "C062"
+    "C071"
    ],
    "due": [
     "screening_dexa (screening) DEXA bone density scan 2026-09-01"
@@ -37683,7 +37711,7 @@
   "D edge-clock m50 fit_annual last=2025-11 (11mo ago)": {
    "age": 50,
    "cards": [
-    "C068",
+    "C077",
     "C020"
    ],
    "due": [
@@ -37694,7 +37722,7 @@
   "D edge-clock m50 fit_annual last=2025-10 (12mo ago)": {
    "age": 50,
    "cards": [
-    "C069",
+    "C078",
     "C020"
    ],
    "due": [
@@ -37716,7 +37744,7 @@
   "D m50 fit_annual last=2026-10 (0mo ago)": {
    "age": 50,
    "cards": [
-    "C109",
+    "C118",
     "C020"
    ],
    "due": [
@@ -37727,6 +37755,7 @@
   "D m50 fit_annual last=2026-11 (-1mo ago)": {
    "age": 50,
    "cards": [
+    "C034",
     "C020"
    ],
    "due": [
@@ -37738,7 +37767,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C081"
+    "C090"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-09-01"
@@ -37752,7 +37781,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C110"
+    "C119"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-09-01"
@@ -37767,7 +37796,7 @@
    "cards": [
     "C029",
     "C020",
-    "C111"
+    "C120"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-09-01"
@@ -37781,7 +37810,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C112"
+    "C121"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2027-06-01"
@@ -37792,7 +37821,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C081"
+    "C090"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-09-01"

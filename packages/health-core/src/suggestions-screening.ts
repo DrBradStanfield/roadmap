@@ -1,8 +1,8 @@
 import type { Suggestion } from './types';
 import { getScreeningNextDueDate } from './types';
 import { endometrialBleedingCard } from './screening-bleeding';
-import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge, type CardText, type ScreeningRule } from './screening-rules';
-import { monthLabel } from './colonoscopy-schedule';
+import { SCREENING_REFS, addDateCards, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge, type CardText, type ScreeningRule } from './screening-rules';
+import { monthLabel, onColonoscopySchedule } from './colonoscopy-schedule';
 import { screeningFollowupCard } from './screening-followups';
 import { psaNextDue, psaRaised, psaRuleHolds, raisedPsaCards } from './psa-schedule';
 import type { SuggestionContext } from './suggestions-context';
@@ -49,28 +49,30 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
     const screeningFollowup = (r: ScreeningRule, method: string, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined) =>
       screeningFollowupCard(r, method, result, followupStatus, followupDate, screenings, now);
 
-    function pushStarted(r: ScreeningRule, method: string, lastDate: string, result: string | undefined,
+    function pushStarted(r: ScreeningRule, method: string, lastDate: string | undefined, result: string | undefined,
       followupStatus: string | undefined, followupDate: string | undefined): void {
-      const followup = screeningFollowup(r, method, result, followupStatus, followupDate);
+      const followup = lastDate && screeningFollowup(r, method, result, followupStatus, followupDate);
       if (followup) suggestions.push(followup);
-      else pushDue(r, lastDate, method);
+      else if (lastDate) pushDue(r, lastDate, method);
+      // On the colonoscopy schedule the next test is not the chosen one.
+      else if (r !== COLORECTAL || !onColonoscopySchedule(screenings!)) suggestions.push(...addDateCards(r, method));
     }
 
     if (ruleTakes(COLORECTAL, COLORECTAL.cardAges, age, sex)) {
       if (notStarted(COLORECTAL, screenings.colorectalMethod)) pushStart(COLORECTAL, 'attention');
-      else if (screenings.colorectalLastDate) pushStarted(COLORECTAL, screenings.colorectalMethod!, screenings.colorectalLastDate,
+      else pushStarted(COLORECTAL, screenings.colorectalMethod!, screenings.colorectalLastDate,
         screenings.colorectalResult, screenings.colorectalFollowupStatus, screenings.colorectalFollowupDate);
     }
 
     if (ruleTakes(BREAST, BREAST.cardAges, age, sex)) {
       if (notStarted(BREAST, screenings.breastFrequency)) pushStart(BREAST, SCREENING_REFS.breastStart(age).priority);
-      else if (screenings.breastLastDate) pushStarted(BREAST, screenings.breastFrequency!, screenings.breastLastDate,
+      else pushStarted(BREAST, screenings.breastFrequency!, screenings.breastLastDate,
         screenings.breastResult, screenings.breastFollowupStatus, screenings.breastFollowupDate);
     }
 
     if (ruleTakes(CERVICAL, CERVICAL.cardAges, age, sex)) {
       if (notStarted(CERVICAL, screenings.cervicalMethod)) pushStart(CERVICAL, 'attention');
-      else if (screenings.cervicalLastDate) pushStarted(CERVICAL, screenings.cervicalMethod!, screenings.cervicalLastDate,
+      else pushStarted(CERVICAL, screenings.cervicalMethod!, screenings.cervicalLastDate,
         screenings.cervicalResult, screenings.cervicalFollowupStatus, screenings.cervicalFollowupDate);
     }
 
@@ -84,7 +86,7 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
       if (followup) suggestions.push(followup);
     } else if (lungSmoker) {
       if (notStarted(LUNG, screenings.lungScreening)) pushStart(LUNG, 'attention');
-      else if (screenings.lungLastDate) pushStarted(LUNG, screenings.lungScreening!, screenings.lungLastDate,
+      else pushStarted(LUNG, screenings.lungScreening!, screenings.lungLastDate,
         screenings.lungResult, screenings.lungFollowupStatus, screenings.lungFollowupDate);
     }
 
@@ -114,11 +116,15 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
           suggestions.push(followup);
         } else if (screenings.dexaLastDate) {
           pushDue(DEXA, screenings.dexaLastDate, 'dexa_scan');
+        } else {
+          suggestions.push(...addDateCards(DEXA, screenings.dexaScreening));
         }
       } else if (screenings.dexaResult === 'awaiting') {
         // Awaiting results: do not show a due card.
       } else if (screenings.dexaLastDate) {
         pushDue(DEXA, screenings.dexaLastDate, screenings.dexaResult === 'osteopenia' ? 'dexa_osteopenia' : 'dexa_normal');
+      } else {
+        suggestions.push(...addDateCards(DEXA, screenings.dexaScreening));
       }
     }
   }

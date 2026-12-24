@@ -1,7 +1,7 @@
 // Use type-only imports. types.ts and reminder-schedule.ts read from here.
 // Server code must deep-import screening-rules, never @roadmap/health-core.
 import type { ReminderCategory } from './reminders';
-import type { ScreeningInputs } from './types';
+import type { ScreeningInputs, Suggestion } from './types';
 
 // The ACS 2023 smoking history threshold is 20 pack-years or more.
 export const LUNG_PACK_YEARS = 20;
@@ -18,6 +18,8 @@ interface Option { readonly value: string; readonly label: string }
 // `months` is the screening interval.
 interface Method extends Option {
   readonly months?: number;
+  // Follows "your last" on the card that asks for a missing date. Without it there is no such card.
+  readonly testName?: string;
   readonly reminderLabel?: string;
   readonly postMonths?: never;
   readonly followup?: never;
@@ -96,11 +98,11 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     id: 'colorectal', section: 'cancer-screening', followupBy: 'choice', title: 'Colorectal',
     cardAges: [35, 75], askAges: [35, 75], groupAges: [35, 85], uploadMinAge: 35,
     choice: { key: 'colorectal_method', options: [
-      { value: 'fit_annual', label: 'FIT test (annual)', months: 12, postMonths: 36,
+      { value: 'fit_annual', label: 'FIT test (annual)', testName: 'FIT test', months: 12, postMonths: 36,
         followup: { name: 'colonoscopy', abnormalMeans: 'positive FIT test' } },
-      { value: 'colonoscopy_10yr', label: 'Colonoscopy (every 10 years)', months: 120, postMonths: 36,
+      { value: 'colonoscopy_10yr', label: 'Colonoscopy (every 10 years)', testName: 'colonoscopy', months: 120, postMonths: 36,
         followup: { name: 'repeat colonoscopy', abnormalMeans: 'polyps found on colonoscopy' }, reminderLabel: 'Colonoscopy' },
-      { value: 'other', label: 'Other method', months: 12, postMonths: 36,
+      { value: 'other', label: 'Other method', testName: 'colorectal screening', months: 12, postMonths: 36,
         followup: { name: 'follow-up investigation', abnormalMeans: 'abnormal result' } },
       NOT_YET_STARTED,
     ] },
@@ -123,9 +125,9 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     id: 'breast', section: 'cancer-screening', followupBy: 'choice', title: 'Breast', sex: 'female',
     cardAges: [40], askAges: [40], groupAges: [40], uploadMinAge: 40, uploadSex: 'female',
     choice: { key: 'breast_frequency', options: [
-      { value: 'annual', label: 'Annual', months: 12, postMonths: 12,
+      { value: 'annual', label: 'Annual', testName: 'mammogram', months: 12, postMonths: 12,
         followup: { name: 'diagnostic imaging/biopsy', abnormalMeans: 'abnormal mammogram' } },
-      { value: 'biennial', label: 'Every 2 years', months: 24, postMonths: 24,
+      { value: 'biennial', label: 'Every 2 years', testName: 'mammogram', months: 24, postMonths: 24,
         followup: { name: 'diagnostic imaging/biopsy', abnormalMeans: 'abnormal mammogram' } },
       NOT_YET_STARTED,
     ] },
@@ -144,11 +146,11 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     id: 'cervical', section: 'cancer-screening', followupBy: 'choice', title: 'Cervical', sex: 'female',
     cardAges: [25, 65], askAges: [25, 65], groupAges: [25], uploadMinAge: 25, uploadSex: 'female',
     choice: { key: 'cervical_method', options: [
-      { value: 'hpv_every_5yr', label: 'HPV test every 5 years (preferred)', months: 60, postMonths: 12,
+      { value: 'hpv_every_5yr', label: 'HPV test every 5 years (preferred)', testName: 'HPV test', months: 60, postMonths: 12,
         followup: { name: 'colposcopy', abnormalMeans: 'HPV positive result' } },
-      { value: 'pap_every_3yr', label: 'Pap test every 3 years', months: 36, postMonths: 12,
+      { value: 'pap_every_3yr', label: 'Pap test every 3 years', testName: 'Pap test', months: 36, postMonths: 12,
         followup: { name: 'colposcopy', abnormalMeans: 'abnormal Pap test' } },
-      { value: 'other', label: 'Other method', months: 12, postMonths: 12,
+      { value: 'other', label: 'Other method', testName: 'cervical screening', months: 12, postMonths: 12,
         followup: { name: 'colposcopy', abnormalMeans: 'abnormal result' } },
       NOT_YET_STARTED,
     ] },
@@ -168,7 +170,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     cardAges: [50, 80], askAges: [50, 80], groupAges: [50, 80], uploadMinAge: 50,
     extraGates: ['lungSmoker', 'lungPackYears'],
     choice: { key: 'lung_screening', options: [
-      { value: 'annual_ldct', label: 'Annual low-dose CT', months: 12, postMonths: 12,
+      { value: 'annual_ldct', label: 'Annual low-dose CT', testName: 'low-dose CT', months: 12, postMonths: 12,
         followup: { name: 'follow-up imaging', abnormalMeans: 'abnormal LDCT result' } },
       NOT_YET_STARTED,
     ] },
@@ -223,7 +225,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     cardAges: { female: [50], male: [60] }, askAges: { female: [50], male: [60] }, groupAges: { female: [50], male: [60] },
     uploadMinAge: 50,
     choice: { key: 'dexa_screening', options: [
-      { value: 'dexa_scan', label: 'Had a DEXA scan', months: 24 },
+      { value: 'dexa_scan', label: 'Had a DEXA scan', testName: 'DEXA scan', months: 24 },
       NOT_YET_STARTED,
     ] },
     notStarted: 'not_yet_started', dateKey: 'dexa_last_date',
@@ -415,4 +417,13 @@ export function screeningScheduleLabels(rules: readonly ScreeningRule[] = SCREEN
     out[r.reminder.category] = [...new Set([...own, r.reminder.label])];
   }
   return out;
+}
+
+// Dr Brad approved these words (2026-12-24).
+export function addDateCards(r: ScreeningRule, method: string | undefined): Suggestion[] {
+  const name = (r.choice.options as readonly Method[]).find((o) => o.value === method)?.testName;
+  return name === undefined ? [] : [{
+    id: `screening-${r.id}-date`, category: 'screening', priority: 'attention', title: `Add the date of your last ${name}`,
+    description: `You've chosen how you screen, but not when you last did it. Add the month of your last ${name} to see when the next one is due. If you haven't had one yet, choose "Not yet started".`,
+  }];
 }
