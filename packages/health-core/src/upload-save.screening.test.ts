@@ -167,8 +167,7 @@ describe('US-13 AC6: a letter\'s screening box, written by the shared Save (web 
         // record's date as; a date the plan does not read counts as none.
         const [stored, heldDay] = type && inTable(type) ? heldDates.get(`${type}_last_date`)! : [null, null];
         const forward = date !== null && (heldDay === null || dayOf(date) > heldDay);
-        if (platform === 'web' && rest && shown && eligible(type!, person!) && !forward) seen.heldBeaten++;
-        else if (platform === 'web' && rest && shown && eligible(type!, person!) && !answered) seen.unanswered++;
+        if (platform === 'web' && rest && shown && eligible(type!, person!) && !(forward && answered)) seen[forward ? 'unanswered' : 'heldBeaten']++;
         else if (platform === 'web' && rest && shown && eligible(type!, person!)) {
           if (heldDay !== null) seen.heldBehind++;
           else if (stored !== null) seen.heldUnread++;

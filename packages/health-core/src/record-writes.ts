@@ -1,7 +1,6 @@
 import { fileScreeningRows } from './file-inputs';
 import { screeningWrites } from './input-form';
 import { chatMedicationChange } from './medication-change';
-import type { stampFields } from './merge-fields';
 import type { RoadmapFile } from './roadmap-file';
 import { screeningsToInputs } from './screening-inputs';
 import { setScreening, upsertMedication, type MedicationSave, type StateEditResult } from './state-edits';
@@ -24,7 +23,7 @@ export function saveRecordMedication(file: RoadmapFile, save: MedicationSave & {
 }
 
 // A save can clear other screening answers. Save follow-up status first, then its date.
-export function saveRecordScreening(file: RoadmapFile, key: string, value: string, now: string, stamp?: typeof stampFields): RoadmapFile {
+export function saveRecordScreening(file: RoadmapFile, key: string, value: string, now: string, stamp?: Parameters<typeof setScreening>[4]): RoadmapFile {
   const answers = screeningsToInputs(fileScreeningRows(file.screenings), new Date(now));
   return screeningWrites(answers, key, value).reduce((next, [k, v]) => setScreening(next, k, v, now, stamp), file);
 }

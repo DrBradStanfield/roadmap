@@ -1,8 +1,8 @@
 import { fileScreeningRows } from './file-inputs';
-import { SCREENING_LABELS, selectOf, type FormOption } from './input-form';
+import { SCREENING_LABELS, screeningForm, screeningMonths, selectOf, type FormOption } from './input-form';
 import { fillFields } from './merge-fields';
 import { validDay } from './record-edits';
-import { screeningDate } from './screening-inputs';
+import { screeningDate, screeningsToInputs } from './screening-inputs';
 import { localDay } from './merge';
 import type { RoadmapFile } from './roadmap-file';
 import { saveRecordScreening } from './record-writes';
@@ -19,12 +19,13 @@ export const isScreeningDateKey = (key: string): boolean => LAST_DATE_KEYS.has(k
 export interface ScreeningPerson { age?: number; sex?: 'male' | 'female' }
 
 /** `date` null disables the box until the user picks a document date. `result` is '' until answered. */
-export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string }
+export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string; hint: string }
 
 export const SCREENING_BOX_TEXT = {
   lead: 'Update ',
   tail: (date: string | null): string => ` screening date${date ? ` to ${longDate(date) ?? date}` : ' (pick the document date first)'}`,
-  noResult: 'Without a result, this date is not updated. You can add both later in the screening questions.',
+  noResult: (inForm: boolean): string => `Without a result, this date is not updated.${inForm ? ' You can add both later in the screening questions.' : ''}`,
+  notTaken: (inForm: boolean, normalStep: boolean): string => `This letter has not changed your screening answers.${inForm ? ' If it is the report from your follow-up, update the follow-up questions.' : ''}${normalStep ? ' If it is a newer screening test and the result was normal, enter its date and result in the screening questions.' : ''} If it is a newer test and the result was abnormal, talk to your doctor.`,
 } as const;
 
 // A month alone may date a screening. The letter's day is still the person's to pick.
@@ -73,8 +74,7 @@ const movesForward = (file: RoadmapFile, key: string, date: string, now: string)
 
 const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(file.screenings).find((r) => r.screeningKey === key)?.value ?? '';
 
-// After a completed follow-up: is the letter from the month the card gives for the next test, or later?
-// The reminder can be off. Except for colorectal, it can also name an earlier month than the card, so the follow-up's own date goes first.
+// After a completed follow-up: is the letter from the month the card gives for the next test, or later? The reminder can be off or name an earlier month.
 function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, now: string): boolean {
   const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
   if (status !== 'completed' || !date) return false;
@@ -86,7 +86,7 @@ function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, 
 function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
   const [stored, result] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
   // While an abnormal result is stored, any other letter is probably about its follow-up. The form asks about it.
-  return (!opensFollowup(r, result) || nextTestDone(file, r, date, now)) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))
+  return (!opensFollowup(r, result) || (!!r.newAbnormalRestarts && nextTestDone(file, r, date, now))) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))
     && (date === null || movesForward(file, r.dateKey!, date, now));
 }
 
@@ -94,7 +94,7 @@ const resultGiven = (result: string): boolean => result !== '' && result !== 'aw
 
 // Web only. Write a letter's date, result and method in the same record edit as the letter, or none of the three.
 // A finding goes first so no other letter hides it, then a letter that names its test, then the latest, then on one day any result but normal.
-export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type'>>, now: string): { file: RoadmapFile; written: number } {
+export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type' | 'hint'>>, now: string): { file: RoadmapFile; written: number } {
   const due = [...boxes].flatMap((box) => {
     const rule = SCREENING_RULES.find((r) => r.dateKey === box.key);
     if (!rule?.result || !box.ticked || box.date === null || !resultGiven(box.result)) return [];
@@ -117,6 +117,10 @@ export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<Scre
   return { file: out, written: written.size };
 }
 
+// The screening form's own questions for this person. One that asks the method then asks the date and the result.
+const formAsks = (file: RoadmapFile, key: string, { age, sex }: ScreeningPerson, now: string): boolean =>
+  screeningForm(age, sex, screeningsToInputs(fileScreeningRows(file.screenings), new Date(now))).some((s) => s.groups.some((g) => g.fields.some((f) => 'key' in f && f.key === key)));
+
 export const screeningTickedByDefault = (person: ScreeningPerson): boolean => person.age !== undefined;
 
 // `fixed` is undefined if unedited. Null clears even a month-only date.
@@ -124,20 +128,27 @@ export const screeningTickedByDefault = (person: ScreeningPerson): boolean => pe
 export function screeningBox(
   metadata: Record<string, unknown> | null | undefined, start: LetterStart, fixed: string | null | undefined,
   ticked: boolean | undefined, person: ScreeningPerson, record: RoadmapFile, now: string, answered?: string,
-): ScreeningBox | null {
+): ScreeningBox | { line: string } | null {
   const type = screeningTypeShown(metadata, person);
   const rule = SCREENING_RULES.find((r) => r.id === type);
   if (!type || !rule?.result) return null;
   const date = fixed !== undefined ? fixed : start.day ?? start.month;
-  if (!takesLetter(record, rule, metadata?.scanType, date, now)) return null;
+  const inForm = date !== null && formAsks(record, rule.choice.key, person, now) && screeningMonths('past', localDay(new Date(now))).includes(date.slice(0, 7));
+  if (!takesLetter(record, rule, metadata?.scanType, date, now)) {
+    if (date === null || !opensFollowup(rule, answerIn(record, rule.result.key)) || !movesForward(record, rule.dateKey!, date, now)) return null;
+    const [, status, done] = chainKeys(rule), month = (key: string) => (screeningDate(answerIn(record, key)) ?? '').slice(0, 7);
+    // "Normal" typed in the form ends the follow-up, so name that step only for the next due test, after a follow-up of the stored finding.
+    const normalStep = inForm && month(rule.dateKey!) <= month(done) && takesLetter(record, { ...rule, newAbnormalRestarts: true }, metadata?.scanType, date, now);
+    return { line: SCREENING_BOX_TEXT.notTaken(formAsks(record, status, person, now), normalStep) };
+  }
   const result = rule.result.options.find((o) => o.value === answered)?.value ?? '';
-  return { type, key: rule.dateKey!, date, ticked: ticked ?? screeningTickedByDefault(person), scan: metadata?.scanType, result };
+  return { type, key: rule.dateKey!, date, ticked: ticked ?? screeningTickedByDefault(person), scan: metadata?.scanType, result, hint: resultGiven(result) ? '' : SCREENING_BOX_TEXT.noResult(inForm) };
 }
 
 /** The form's own result question, only beside a ticked and dated box. */
 export interface ResultQuestion { label: string; options: FormOption[]; value: string; hint?: string }
-export function resultQuestion({ key, date, ticked, result }: ScreeningBox): ResultQuestion | null {
+export function resultQuestion({ key, date, ticked, result, hint }: ScreeningBox): ResultQuestion | null {
   if (!ticked || date === null) return null;
   const { options } = SCREENING_RULES.find((r) => r.dateKey === key)!.result!;
-  return { label: SCREENING_LABELS.result, options: selectOf(options), value: result, ...(resultGiven(result) ? {} : { hint: SCREENING_BOX_TEXT.noResult }) };
+  return { label: SCREENING_LABELS.result, options: selectOf(options), value: result, ...(hint ? { hint } : {}) };
 }

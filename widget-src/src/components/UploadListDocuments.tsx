@@ -32,7 +32,7 @@ function Letter({ d, documents, fileName, title, page, editable, on, fix }: {
       <span className="upload-list-document-date">
         <span>Date:</span>
         <ListDatePicker
-          value={d.day ?? ''} empty={!d.dateKnown} name="Document date" describedBy={fileId} disabled={!editable}
+          value={d.day ?? ''} empty={!d.dateKnown} name="Document date" describedBy={page?.line ? `${fileId} ${hintId}` : fileId} disabled={!editable}
           shown={{ id: dateId, text: page?.pickerLine ?? '' }}
           onDay={(day) => fix({ date: day })}
           // Clearing the date marks it unknown.
@@ -50,6 +50,7 @@ function Letter({ d, documents, fileName, title, page, editable, on, fix }: {
           <span>{page.screening.lead}<strong>{page.screening.type}</strong>{page.screening.tail}</span>
         </label>
       )}
+      {page?.line && <div className="upload-list-result"><p id={hintId}>{page.line}</p></div>}
       {question && (
         <div className="upload-list-result">
           <label id={resultId} htmlFor={`${id}answer`} className="upload-list-document-label">{question.label}</label>

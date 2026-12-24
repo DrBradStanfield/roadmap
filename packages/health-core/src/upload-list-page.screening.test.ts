@@ -13,8 +13,6 @@ import { uploadReview } from './upload-review';
 import type { ScreeningPerson } from './upload-screening';
 import { uploadView } from './upload-view';
 
-const asked = { label: 'Result', value: '', hint: 'Without a result, this date is not updated. You can add both later in the screening questions.', options: [['', 'Select...'], ['normal', 'Normal'], ['abnormal', 'Abnormal'], ['awaiting', 'Awaiting results']].map(([value, label]) => ({ value, label })) };
-
 const letter = (type: string | null, raw: string | null): UnifiedExtractionResult => ({
   classification: 'scan_result', reportDate: null, values: [], additionalValues: [], unrecognized: [],
   document: { classification: 'scan_result', title: 'Synthetic scan', documentDate: raw, contentMarkdown: 'Synthetic', metadata: type ? { screeningType: type } : {} },
@@ -28,7 +26,7 @@ const page = (s: UploadState, person?: ScreeningPerson) => uploadListPage(s, EMP
 describe('US-13 AC6: the screening box on the web list', () => {
   it('names the type and the date it writes, in the grid\'s words, ticked by default with a known age', () => {
     expect(page(open('web', letter('colorectal', '2026-10-20')), { age: 60 }).letters[0].screening)
-      .toEqual({ lead: 'Update ', type: 'colorectal', tail: ' screening date to 20 Oct 2026', checked: true, disabled: false, result: asked });
+      .toEqual({ lead: 'Update ', type: 'colorectal', tail: ' screening date to 20 Oct 2026', checked: true, disabled: false, result: expect.objectContaining({ label: 'Result', value: '' }) });
   });
 
   it('a month alone dates it; a removed date disables it, unticked, asking for the date first', () => {

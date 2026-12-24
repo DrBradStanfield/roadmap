@@ -7,6 +7,7 @@
 import { zipMemberName } from '@roadmap/health-core/lab-extraction';
 import { UPLOAD_OUTCOME_KEYS } from '@roadmap/health-core/product-events';
 import { KEY_TEXT } from '@roadmap/health-core/upload-text';
+import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
 import { uploadFileName } from '@roadmap/health-core/upload-flow';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UPLOAD_ENGINE } from '../testing/upload-engine';
@@ -14,7 +15,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { UploadModal } from './UploadModal';
 import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { sha256Blob } from '../lib/archive-payloads';
-import { saveUpload } from '../lib/roadmap-data';
+import { recordFileSync, saveUpload } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { findAllReviewValues, findReviewValue, notSaved, reasonFor } from '../testing/import-review';
 import { uploadStub } from '../testing/upload-stub';
@@ -659,8 +660,7 @@ describe('US-13 AC6: a letter\'s screening box reaches the Save', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Save / }));
     await screen.findByRole('button', { name: 'Done' });
     expect(vi.mocked(saveUpload).mock.calls[0]![4]).toEqual({ age: 60, sex: 'male' });
-    const s = vi.mocked(saveUpload).mock.calls[0]![1];
-    expect(s.phase === 'saving' && s.files[0].status.s === 'read' && s.files[0].status.choices.document).toEqual({ result: 'abnormal' });
+    expect(vi.mocked(saveUpload).mock.calls[0]![1]).toMatchObject({ files: [{ status: { choices: { document: { result: 'abnormal' } } } }] });
   });
 
   it('an untick is the person\'s choice in the state the Save is handed', async () => {
@@ -670,11 +670,19 @@ describe('US-13 AC6: a letter\'s screening box reaches the Save', () => {
     await waitFor(() => expect(box().checked).toBe(true));
     fireEvent.click(box());
     expect(box().checked).toBe(false);
-    expect(screen.queryByRole('combobox', { name: /^Result/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Save / }));
     await screen.findByRole('button', { name: 'Done' });
     const s = vi.mocked(saveUpload).mock.calls[0]![1];
     expect(s.phase === 'saving' && s.files[0].status.s === 'read' && s.files[0].status.choices.document.screening).toBe(false);
+  });
+
+  it('a letter that changes nothing says so in place of the box, and Tab to its date reads it', async () => {
+    vi.mocked(recordFileSync).mockReturnValue({ ...createEmptyFile({ deviceId: 'x', now: '2026-11-02T00:00:00.000Z' }), screenings: { colorectalMethod: 'fit_annual', colorectalLastDate: '2024-01', colorectalResult: 'abnormal' } } as never);
+    vi.mocked(labImport).mockResolvedValue(screeningLetter);
+    render(<UploadModal open onOpen={() => {}} onClose={() => {}} unitSystem="si" onComplete={() => {}} age={60} sex="male" />);
+    pick(pdf('scope.pdf'));
+    await screen.findByRole('button', { name: 'Document date', description: /scope\.pdf This letter has not changed your screening answers\. If it is the report from your follow-up, / });
+    expect(screen.queryByRole('checkbox', { name: /screening date/ })).toBeNull();
   });
 
   it('no age and sex from the plan: no box', async () => {

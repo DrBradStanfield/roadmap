@@ -31,12 +31,10 @@ describe('US-13 AC6: the phone never holds a screening tick', () => {
     }
   });
 
-  it('a phone letter with a screening type saves with no screening date, method or result (US-13 AC6a)', async () => {
+  it('a phone letter with a screening type saves with no screening date', async () => {
     const out = JSON.parse(await uploadSaveJson(JSON.stringify({ ...JSON.parse(state('phone')), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null));
     expect(out.ok).toBe(true);
-    expect(JSON.parse(out.record).screenings.colorectalLastDate).toBeUndefined();
-    expect(JSON.parse(out.record).screenings.colorectalMethod).toBeUndefined();
-    expect(JSON.parse(out.record).screenings.colorectalResult).toBeUndefined();
+    for (const key of ['colorectalLastDate', 'colorectalMethod', 'colorectalResult']) expect(JSON.parse(out.record).screenings[key]).toBeUndefined();
     expect(out.outcome.screenings).toBeUndefined();
   });
 });
