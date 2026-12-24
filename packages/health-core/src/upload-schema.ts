@@ -54,7 +54,7 @@ const cellUnitWord = z.enum([...UNIT_SYSTEMS, ...LPA_UNITS]);
 // Unit as typed for a core value. Null for a lab.
 const cellUnit = z.nullable(cellUnitWord);
 const documentFix = strict({ title: z.optional(text), kind: z.optional(text), date: z.optional(maybeText) });
-const webDocumentFix = z.extend(documentFix, { screening: z.optional(z.boolean()) });
+const webDocumentFix = z.extend(documentFix, { screening: z.optional(z.boolean()), result: z.optional(text) });
 const choices = strict({
   ticks: z.record(z.string(), z.boolean()), testDay: maybeText, previousDay: maybeText,
   replace: z.record(z.string(), z.string()), edits: z.record(z.string(), z.number()), document: webDocumentFix,

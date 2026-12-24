@@ -35,7 +35,7 @@ const letterX: UnifiedExtractionResult = {
   document: { classification: 'clinic_letter', title: 'Synthetic colonoscopy', documentDate: '2025-06-12', contentMarkdown: 'Synthetic', metadata: { screeningType: 'colorectal' } },
 };
 const read = (id: string, x: UnifiedExtractionResult, more: Partial<UploadFile> = {}): UploadFile =>
-  ({ id, name: `${id}.pdf`, bytes: 9, hash: `hash-${id}`, pages: { count: 1, truncated: false }, status: { s: 'read', extraction: x, choices: NO_CHOICES }, ...more });
+  ({ id, name: `${id}.pdf`, bytes: 9, hash: `hash-${id}`, pages: { count: 1, truncated: false }, status: { s: 'read', extraction: x, choices: { ...NO_CHOICES, document: { result: 'normal' } } }, ...more });
 const PERSON = { age: 55, sex: 'female' as const };
 const ENGINE = { uploadSave, uploadReview };
 
@@ -101,11 +101,11 @@ describe('US-52 AC8c, US-16 AC2a: one Save, one edit', () => {
     expect(adapter.writes).toEqual(['application/pdf', 'application/pdf']);
   });
 
-  it('US-13 AC6a: the web store keeps the method a colonoscopy letter names, beside its date', async () => {
+  it('US-13 AC6a: the web store keeps the method a colonoscopy letter names, beside its date and result', async () => {
     const { store } = await opened();
     const scope = read('letter', { ...letterX, document: { ...letterX.document!, metadata: { screeningType: 'colorectal', scanType: 'colonoscopy' } } });
     expect(await store.saveUpload(ENGINE, stamped(saving(store, [scope]), store.shownErase), NOW, false, webUploadIO(held({})), PERSON)).toMatchObject({ ok: true, outcome: { screenings: 1 } });
-    expect(store.file.screenings).toMatchObject({ colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: '2025-06-12' });
+    expect(store.file.screenings).toMatchObject({ colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: '2025-06-12', colorectalResult: 'normal' });
   });
 
   it.each([
@@ -124,7 +124,8 @@ describe('US-52 AC8c, US-16 AC2a: one Save, one edit', () => {
     await here.saveUpload(ENGINE, stamped(saving(here, [scope]), here.shownErase), new Date().toISOString(), false, webUploadIO(held({})), PERSON);
     expect(here.file.screenings.colorectalMethod).toBe(reread ? 'fit_annual' : 'colonoscopy_10yr');
     for (const s of [here, there, here]) { await s.flush(); await pull(s); }
-    for (const s of [here, there]) expect(s.file.screenings).toMatchObject({ colorectalMethod: 'fit_annual', colorectalLastDate: '2025-06-12' });
+    for (const s of [here, there]) expect(s.file.screenings).toMatchObject({ colorectalMethod: 'fit_annual', ...(reread ? {} : { colorectalLastDate: '2025-06-12', colorectalResult: 'normal' }) });
+    if (reread) expect(here.file.screenings.colorectalLastDate).toBeUndefined();
   });
 
   it('a Save the page began before an erase it no longer shows is refused before any original is written', async () => {

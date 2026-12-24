@@ -56,7 +56,7 @@ export function uploadSavePlan(s: UploadState, record: RoadmapFile, now: string,
       // Start from the reader's answer so Save matches the card even if another writer
       // adds a row for these bytes meanwhile.
       const start = letterStart(doc, now);
-      const screening = s.platform === 'web' && person ? screeningBox(doc.metadata, start, fixedDate, fix.screening, person, record, now) : null;
+      const screening = s.platform === 'web' && person ? screeningBox(doc.metadata, start, fixedDate, fix.screening, person, record, now, fix.result) : null;
       documents.push({ fileId: f.id, fields: {
         ...readDocumentFields(doc, uploadFileName(f)),
         documentType: fix.kind ?? doc.classification,

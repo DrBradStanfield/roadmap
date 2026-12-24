@@ -12,7 +12,8 @@ function Letter({ d, documents, fileName, title, page, editable, on, fix }: {
   d: Letters['rows'][number]; documents: Letters; fileName: string; title: string; page: ListPage['letters'][number] | undefined; editable: boolean; on: RowEvents; fix: (change: DocumentFix) => void;
 }) {
   const id = useId();
-  const [fileId, titleId, dateId] = ['file', 'title', 'date'].map((p) => `${id}${p}`);
+  const [fileId, titleId, dateId, resultId, hintId] = ['file', 'title', 'date', 'result', 'hint'].map((p) => `${id}${p}`);
+  const question = page?.screening?.result;
   return (
     <li className="upload-list-document" data-doc={d.fileId} onFocus={() => on.focus(titleKey(d.fileId))}>
       <span id={fileId} className="upload-list-file-name">{fileName}</span>
@@ -48,6 +49,15 @@ function Letter({ d, documents, fileName, title, page, editable, on, fix }: {
           <input type="checkbox" checked={page.screening.checked} disabled={!editable || page.screening.disabled} aria-describedby={fileId} onChange={(e) => fix({ screening: e.target.checked })} />
           <span>{page.screening.lead}<strong>{page.screening.type}</strong>{page.screening.tail}</span>
         </label>
+      )}
+      {question && (
+        <div className="upload-list-result">
+          <label id={resultId} htmlFor={`${id}answer`} className="upload-list-document-label">{question.label}</label>
+          <select id={`${id}answer`} className="review-title-input upload-list-kind" aria-labelledby={`${resultId} ${fileId}`} aria-describedby={question.hint && hintId} value={question.value} disabled={!editable} onChange={(e) => fix({ result: e.target.value })}>
+            {question.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          {question.hint && <p id={hintId}>{question.hint}</p>}
+        </div>
       )}
     </li>
   );

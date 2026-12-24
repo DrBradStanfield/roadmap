@@ -3,11 +3,11 @@ import type { RoadmapFile } from './roadmap-file';
 import { inFlight, type UploadState } from './upload-flow';
 import { planIsEmpty, uploadSavePlan } from './upload-plan';
 import type { UploadReview } from './upload-review';
-import { SCREENING_BOX_TEXT, type ScreeningPerson } from './upload-screening';
+import { resultQuestion, SCREENING_BOX_TEXT, type ResultQuestion, type ScreeningPerson } from './upload-screening';
 import { declineLabel, UPLOAD_TEXT } from './upload-text';
 import { documentDateLine, saveLabel } from './upload-view';
 
-export interface ScreeningLine { lead: string; type: string; tail: string; checked: boolean; disabled: boolean }
+export interface ScreeningLine { lead: string; type: string; tail: string; checked: boolean; disabled: boolean; result: ResultQuestion | null }
 // Uploaded Markdown in letter text and previews must be shown as text only, never as HTML.
 export interface ListPage { save: string; close: string; letters: Array<{ fileId: string; text: string; preview: string; pickerLine: string; screening?: ScreeningLine }> }
 
@@ -23,7 +23,7 @@ export function uploadListPage(s: UploadState, record: RoadmapFile, now: string,
     letters: plan.documents.map(({ fileId, fields, screening: box }) => ({
       fileId, text: fields.contentMd, preview: letterPreview(fields.contentMd),
       pickerLine: fields.documentDate === null ? UPLOAD_TEXT.setDate : documentDateLine(fields.documentDate),
-      ...(box ? { screening: { lead: SCREENING_BOX_TEXT.lead, type: box.type, tail: SCREENING_BOX_TEXT.tail(box.date), checked: !!box.date && box.ticked, disabled: !box.date } } : {}),
+      ...(box ? { screening: { lead: SCREENING_BOX_TEXT.lead, type: box.type, tail: SCREENING_BOX_TEXT.tail(box.date), checked: !!box.date && box.ticked, disabled: !box.date, result: resultQuestion(box) } } : {}),
     })),
   };
 }

@@ -1,4 +1,4 @@
-/** US-13 AC6a: a ticked letter that names its test also sets the method. Synthetic values only. */
+/** US-13 AC6a: a ticked letter's date, result and method are written together, or not at all. Synthetic values only. */
 import { describe, expect, it } from 'vitest';
 import { inboxReview } from './inbox-review';
 import { EMPTY, NOW } from './import-review.test-helpers';
@@ -13,12 +13,15 @@ import { screeningFieldName } from './file-inputs';
 import { setScreening } from './state-edits';
 import { NO_CHOICES, type DocumentFix } from './upload-choices';
 import { initialUpload, transition, type UploadFile, type UploadState } from './upload-flow';
+import { screeningForm } from './input-form';
+import { uploadListPage } from './upload-list-page';
+import { uploadReview } from './upload-review';
 import { uploadSave } from './upload-save';
 
 type Letter = { type: ScreeningId; scan?: unknown; day?: string; fix?: DocumentFix };
-const PERSON = { age: 66, sex: 'female' as const };
+const PERSON = { age: 62, sex: 'female' as const };
 const RECORD = [['lung_smoking_history', 'former_smoker'], ['lung_pack_years', '30']].reduce((f, [k, v]) => saveRecordScreening(f, k, v, NOW),
-  { ...EMPTY, profile: { ...EMPTY.profile, sex: 'female', birthYear: 1960, birthMonth: 4, heightCm: 165 } } as RoadmapFile);
+  { ...EMPTY, profile: { ...EMPTY.profile, sex: 'female', birthYear: 1964, birthMonth: 4, heightCm: 165 } } as RoadmapFile);
 
 const extraction = ({ type, scan, day = '2026-10-20' }: Letter): UnifiedExtractionResult => ({
   classification: 'scan_result', reportDate: null, values: [], additionalValues: [], unrecognized: [],
@@ -26,7 +29,7 @@ const extraction = ({ type, scan, day = '2026-10-20' }: Letter): UnifiedExtracti
 });
 const files = (letters: Letter[]): UploadFile[] => letters.map((l, i) => ({
   id: `f${i}`, name: `f${i}.pdf`, bytes: 1, hash: `h${i}`, pages: { count: 1, truncated: false },
-  status: { s: 'read', extraction: extraction(l), choices: { ...NO_CHOICES, document: l.fix ?? {} } },
+  status: { s: 'read', extraction: extraction(l), choices: { ...NO_CHOICES, document: { result: 'normal', ...l.fix } } },
 }));
 const saving = (platform: 'web' | 'phone', picked: UploadFile[]): UploadState =>
   ({ phase: 'saving', platform, run: 1, files: picked, started: NOW, firstRead: NOW, attempt: 1 });
@@ -36,56 +39,103 @@ async function save(s: UploadState, record = RECORD, at = record): Promise<Roadm
   if (!out.ok) throw new Error(out.reason);
   return out.commit(at).file;
 }
-const web = (...letters: Letter[]) => save(saving('web', files(letters)));
+const web = (letters: Letter[], record = RECORD) => save(saving('web', files(letters)), record);
 const field = (f: RoadmapFile, key: string) => (f.screenings as unknown as Record<string, unknown>)[screeningFieldName(key)];
-const held = (f: RoadmapFile, type: ScreeningId) => [field(f, ruleOf(type).choice.key) ?? null, field(f, ruleOf(type).dateKey!) ?? null];
+const held = (f: RoadmapFile, type: ScreeningId) => [ruleOf(type).choice.key, ruleOf(type).dateKey!, ruleOf(type).result!.key].map((k) => field(f, k) || null);
 const cards = (f: RoadmapFile, type: ScreeningId) => computePlan(f, new Date(NOW)).results.suggestions.map((s) => s.id).filter((id) => id.startsWith(`screening-${type}`));
+const box = (l: Letter, record = RECORD) => {
+  const s = { ...saving('web', files([l])), phase: 'open' } as UploadState;
+  return uploadListPage(s, record, NOW, uploadReview(s, record, NOW), false, PERSON).letters[0].screening;
+};
+const answers = (type: ScreeningId, method: string, date: string, more: Record<string, string> = {}) => Object.entries({ [ruleOf(type).choice.key]: method, [`${type}_last_date`]: date, ...more })
+  .reduce((f, [k, v]) => setScreening(f, k, v, NOW), RECORD);
+const DAY = '2026-10-20';
 
-const NAMED = [
-  ['colorectal', 'colonoscopy', 'colonoscopy_10yr', 'Colonoscopy (every 10 years)'],
-  ['breast', 'mammogram', 'annual', 'Annual'],
-  ['lung', 'ct', 'annual_ldct', 'Annual low-dose CT'],
-  ['dexa', 'dexa', 'dexa_scan', 'Had a DEXA scan'],
-] as const;
+// What the reader says, the method it sets, and the stored methods it may be the same test as.
+const LETTERS: Array<[ScreeningId, string | undefined, string | null, string[]]> = [
+  ['colorectal', 'colonoscopy', 'colonoscopy_10yr', ['colonoscopy_10yr']], ['breast', 'mammogram', 'annual', ['annual', 'biennial']],
+  ['lung', 'ct', null, ['annual_ldct']], ['dexa', 'dexa', 'dexa_scan', ['dexa_scan']],
+  ...(['other', undefined] as const).flatMap((none): Array<[ScreeningId, string | undefined, null, string[]]> => [
+    ['colorectal', none, null, ['fit_annual', 'other']], ['cervical', none, null, ['hpv_every_5yr', 'pap_every_3yr', 'other']],
+    ['breast', none, null, []], ['lung', none, null, []], ['dexa', none, null, []]]),
+];
+const NAMED = LETTERS.filter((l) => l[2] !== null) as Array<[ScreeningId, string, string, string[]]>;
+for (const scan of ['colonoscopy', 'mri', 'ct', 'dexa', 'mammogram', 'ultrasound', 'xray', 'echocardiogram', 'Colonoscopy'])
+  for (const type of ['colorectal', 'breast', 'cervical', 'lung', 'dexa'] as const) if (!LETTERS.some((l) => l[0] === type && l[1] === scan)) LETTERS.push([type, scan, null, []]);
 
-describe('US-13 AC6a: the upload sets the method the report names', () => {
-  it.each(NAMED)('%s, scan type %s: the web Save and an Inbox review both store %s, and the plan, reminders and form option follow', async (type, scan, method, label) => {
-    const result = { extraction: extraction({ type, scan }), pages: null, bytes: 1, at: NOW };
-    const sha256 = 'a'.repeat(64);
-    const event = inboxReview({ phase: 'reviewing', book: { account: 'one', erase: '[0,null]', entries: [{ sha256, status: 'waiting', file: { name: 'a.pdf' }, result }] }, originals: { [sha256]: false } } as unknown as Parameters<typeof inboxReview>[0]);
-    const inbox = transition(transition(initialUpload('web'), event).state, { type: 'saveStarted' }).state;
-    expect(cards(RECORD, type)).toEqual([`screening-${type}`]);
-    for (const [door, f] of [['web', await web({ type, scan })], ['inbox', await save(inbox)]] as const) {
-      expect(held(f, type), door).toEqual([method, '2026-10-20']);
-      expect(cards(f, type), door).toEqual([`screening-${type}-upcoming`]);
-      expect(computeReminderSchedule(f, new Date(NOW)).some((i) => i.category === `screening_${type}`), door).toBe(true);
-    }
-    expect(ruleOf(type).choice.options.find((o) => o.value === method)?.label).toBe(label);
-  });
-
-  it('a report that does not name the test, and any FIT, cervical or prostate report, saves its date and no method', async () => {
-    const scans = [undefined, null, 7, 'other', 'ultrasound', 'mri', 'xray', 'Colonoscopy', ['colonoscopy'], ['mammogram'], ['ct'], ['dexa']];
-    for (const [type, named] of [...NAMED, ['cervical', null] as const]) {
-      for (const scan of [...scans, 'colonoscopy', 'mammogram', 'ct', 'dexa'].filter((s) => s !== named))
-        expect(held(await web({ type, scan }), type), `${type} ${String(scan)}`).toEqual([null, '2026-10-20']);
-    }
-    const man = { ...RECORD, profile: { ...RECORD.profile, sex: 'male' as const } };
-    const out = await uploadSave(saving('web', files([{ type: 'prostate', scan: 'other' }])), man, NOW, false, { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => {} }, { age: 66, sex: 'male' });
-    expect(out.ok && held(out.commit(man).file, 'prostate')).toEqual([null, '2026-10-20']);
-  });
-
-  it('a stored answer stays byte for byte, one saved while the upload was open and one this build cannot read included', async () => {
-    for (const [type, scan] of NAMED) {
-      const { key, options } = ruleOf(type).choice;
-      for (const answer of [...options.map((o) => o.value), 'a_later_method']) {
-        const record = setScreening(RECORD, key, answer, NOW);
-        for (const seen of [record, RECORD]) {
-          const f = await save(saving('web', files([{ type, scan }])), seen, record);
-          expect(held(f, type), `${type} ${answer}`).toEqual([answer, '2026-10-20']);
-          expect(f.screenings.fieldStamps?.[screeningFieldName(key)]).toEqual(record.screenings.fieldStamps?.[screeningFieldName(key)]);
+describe('US-13 AC6a: an uploaded letter asks for its result first', () => {
+  it('each screening, scan type, stored method and answer: the date, result and method are written together or not at all', async () => {
+    for (const [type, scan, sets, same] of LETTERS) {
+      const { choice, notStarted, result } = ruleOf(type);
+      for (const stored of ['', ...choice.options.map((o) => o.value), 'a_later_method']) {
+        const record = stored ? setScreening(RECORD, choice.key, stored, NOW) : RECORD;
+        const takes = ['', notStarted, ...same].includes(stored);
+        for (const answer of ['', 'awaiting', 'junk', ...result!.options.map((o) => o.value)]) {
+          const name = `${type} ${scan} over ${stored}, ${answer}`, letter = { type, scan, fix: { result: answer } };
+          const f = await web([letter], record), known = !['', 'awaiting', 'junk'].includes(answer);
+          expect(box(letter, record)?.checked, name).toBe(takes ? true : undefined);
+          if (takes) expect(!box(letter, record)!.result!.hint, name).toBe(known);
+          if (!takes || !known) { expect(f.screenings, name).toBe(record.screenings); continue; }
+          expect(held(f, type), name).toEqual([stored || sets, DAY, answer]);
+          expect(Math.max(...Object.values(f.screenings.fieldStamps!).map((c) => c.lamport!)), name).toBeLessThanOrEqual(f.screenings.lamport!);
+          if (stored) expect(f.screenings.fieldStamps![screeningFieldName(choice.key)]).toEqual(record.screenings.fieldStamps![screeningFieldName(choice.key)]);
+          const started = !['', notStarted].includes(stored || sets || ''), finding = ruleOf(type).result!.options.find((o) => o.value === answer)!.followup;
+          expect(cards(f, type), name).toEqual([`screening-${type}${!started ? '' : finding ? '-followup' : '-upcoming'}`]);
         }
       }
     }
+  });
+
+  it('the question is the form\'s own, label and options, and an Inbox review saves the same', async () => {
+    for (const [type, scan, method] of NAMED) {
+      const asked = screeningForm(62, 'female', { ...answers(type, method, DAY).screenings } as Parameters<typeof screeningForm>[2]).flatMap((s) => s.groups).flatMap((g) => g.fields).find((f) => 'key' in f && f.key === `${type}_result`);
+      expect(asked).toMatchObject({ label: box({ type, scan })!.result!.label, options: box({ type, scan })!.result!.options });
+      const result = { extraction: extraction({ type, scan }), pages: null, bytes: 1, at: NOW }, sha256 = 'a'.repeat(64);
+      const event = inboxReview({ phase: 'reviewing', book: { account: 'one', erase: '[0,null]', entries: [{ sha256, status: 'waiting', file: { name: 'a.pdf' }, result }] }, originals: { [sha256]: false } } as unknown as Parameters<typeof inboxReview>[0]);
+      const open = transition(initialUpload('web'), event).state, id = 'files' in open ? open.files[0].id : '';
+      const chosen = transition(open, { type: 'chose', id, change: { document: { result: 'normal' } }, now: NOW }).state;
+      for (const [state, want] of [[open, [null, null, null]], [chosen, [method, DAY, 'normal']]] as const) expect(held(await save(transition(state, { type: 'saveStarted' }).state), type)).toEqual(want);
+      expect(computeReminderSchedule(await web([{ type, scan }]), new Date(NOW)).some((i) => i.category === `screening_${type}`)).toBe(true);
+    }
+  });
+
+  it('an abnormal result whose follow-up is open, or a letter no later than the completed one, is left alone; a later test starts afresh', async () => {
+    for (const [type, scan, method] of [...NAMED, ['cervical', 'other', 'hpv_every_5yr'] as const, ['lung', 'ct', 'annual_ldct'] as const]) {
+      const { value: bad } = ruleOf(type).result!.options.find((o) => o.followup)!;
+      for (const [status, done, takes] of [['', '', false], ['not_organized', '', false], ['scheduled', '2026-09', false], ['completed', '', false], ['completed', '2026-10', false], ['completed', '2026-09', true], ['agreed_not_having', '', true]] as const) {
+        const record = answers(type, method, '2026-03', { [`${type}_result`]: bad, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done });
+        for (const result of ['normal', bad]) {
+          const f = await web([{ type, scan, fix: { result } }], record), name = `${type} ${status} ${done} ${result}`;
+          expect(box({ type, scan }, record) !== undefined, name).toBe(takes);
+          expect(held(f, type), name).toEqual([method, takes ? DAY : '2026-03', takes ? result : bad]);
+          // A word this build cannot read stays, but the date is written after it, so a build that knows it asks again.
+          const stamps = f.screenings.fieldStamps!;
+          if (status === 'agreed_not_having') expect(stamps[`${type}LastDate`].lamport).toBeGreaterThan(stamps[`${type}FollowupStatus`].lamport!);
+          else expect([field(f, `${type}_followup_status`) || '', field(f, `${type}_followup_date`) || ''], name).toEqual(takes ? ['', ''] : [status, done]);
+          expect(cards(f, type), name).toEqual(takes ? [`screening-${type}-${result === 'normal' ? 'upcoming' : 'followup'}`] : cards(record, type));
+        }
+      }
+    }
+  });
+
+  it('an unticked box, a removed date, a phone Save and a date no later than the record\'s write nothing; an undated letter asks for its date first', async () => {
+    const scope = { type: 'colorectal', scan: 'colonoscopy' } as const;
+    for (const fix of [{ screening: false }, { date: null }]) expect([held(await web([{ ...scope, fix }]), 'colorectal'), box({ ...scope, fix })?.result]).toEqual([[null, null, null], null]);
+    expect(box({ ...scope, day: 'junk' })).toMatchObject({ disabled: true, result: null });
+    expect(held(await save(saving('phone', files([scope]))), 'colorectal')).toEqual([null, null, null]);
+    const dated = setScreening(RECORD, 'colorectal_last_date', '2026-10-25', NOW), fit = answers('colorectal', 'fit_annual', '');
+    for (const [seen, at] of [[dated, dated], [RECORD, dated], [RECORD, fit]]) expect((await save(saving('web', files([scope])), seen, at)).screenings).toBe(at.screenings);
+  });
+
+  it('two letters in one Save, whatever the pick order: a finding first, then a letter that names its test, then the latest', async () => {
+    const scope = (day: string, result = 'normal'): Letter => ({ type: 'colorectal', scan: 'colonoscopy', day, fix: { result } }), fit = (day: string, result = 'normal'): Letter => ({ type: 'colorectal', scan: 'other', day, fix: { result } });
+    for (const [a, b, want] of [
+      [scope('2020-03-02'), fit(DAY), ['colonoscopy_10yr', '2020-03-02', 'normal']], [fit('2025-03-02'), scope(DAY), ['colonoscopy_10yr', DAY, 'normal']],
+      [scope(DAY), fit(DAY), ['colonoscopy_10yr', DAY, 'normal']], [scope(DAY), scope(DAY, 'abnormal'), ['colonoscopy_10yr', DAY, 'abnormal']],
+      [scope('2025-03-02'), scope(DAY, 'abnormal'), ['colonoscopy_10yr', DAY, 'abnormal']], [scope('2025-03-02', 'abnormal'), scope(DAY), ['colonoscopy_10yr', '2025-03-02', 'abnormal']],
+      [scope('2020-03-02'), fit(DAY, 'abnormal'), [null, DAY, 'abnormal']], [scope('2020-03-02', 'abnormal'), fit(DAY, 'abnormal'), ['colonoscopy_10yr', '2020-03-02', 'abnormal']],
+      [scope('2025-03-02', 'abnormal'), scope(DAY, 'abnormal'), ['colonoscopy_10yr', DAY, 'abnormal']], [scope('2025-03-02'), scope(DAY, ''), ['colonoscopy_10yr', '2025-03-02', 'normal']],
+    ] as const) for (const pair of [[a, b], [b, a]]) expect(held(await web(pair), 'colorectal')).toEqual(want);
   });
 
   it('an answer or a clear saved elsewhere that this page has not read wins the merge, and a clear it had read does not', async () => {
@@ -99,10 +149,14 @@ describe('US-13 AC6a: the upload sets the method the report names', () => {
       for (const read of [blank, newer, cleared, { ...cleared, screenings: { ...plain, [screeningFieldName(key)]: null } } as RoadmapFile, setScreening(blank, key, '', AHEAD)]) {
         const other = read === newer ? blank : read;
         const ours = await save(saving('web', files([{ type, scan }])), read);
-        for (const f of [ours, ...merged(ours, read)]) expect(held(f, type)).toEqual([method, '2026-10-20']);
+        for (const f of [ours, ...merged(ours, read)]) expect(held(f, type)).toEqual([method, DAY, 'normal']);
         for (const answer of [...options.map((o) => o.value).filter((v) => v !== method), ''])
-          for (const f of merged(ours, setScreening(answer ? other : setScreening(other, key, method, LATER), key, answer, LATER))) expect(held(f, type), `${type} ${answer}`).toEqual([answer, '2026-10-20']);
+          for (const f of merged(ours, setScreening(answer ? other : setScreening(other, key, method, LATER), key, answer, LATER))) expect(held(f, type), `${type} ${answer}`).toEqual([answer || null, DAY, 'normal']);
       }
+      // A finding wins either way: one not read here stays under a normal result, and one given here replaces a normal one not read.
+      const bad = ruleOf(type).result!.options.find((o) => o.followup)!.value;
+      for (const [here, there] of [['normal', bad], [bad, 'normal']])
+        for (const f of merged(await web([{ type, scan, fix: { result: here } }], blank), setScreening(blank, `${type}_result`, there, '2026-10-30T00:00:00.000Z'))) expect(held(f, type)).toEqual([method, DAY, bad]);
     }
   });
 
@@ -110,26 +164,9 @@ describe('US-13 AC6a: the upload sets the method the report names', () => {
     const left = setScreening(RECORD, 'colorectal_followup_interval_years', '3', NOW);
     const f = await save(saving('web', files([{ type: 'colorectal', scan: 'colonoscopy' }])), left);
     expect([field(f, 'colorectal_followup_interval_years'), saveRecordScreening(left, 'colorectal_method', 'colonoscopy_10yr', NOW).screenings.colorectalFollowupIntervalYears]).toEqual([null, null]);
-    expect(held(await save(saving('web', files([{ type: 'breast', scan: 'mammogram' }])), setScreening(RECORD, 'breast_frequency', '', NOW)), 'breast')).toEqual(['annual', '2026-10-20']);
+    expect(held(await save(saving('web', files([{ type: 'breast', scan: 'mammogram' }])), setScreening(RECORD, 'breast_frequency', '', NOW)), 'breast')).toEqual(['annual', DAY, 'normal']);
     const [older, newer] = ['3', '5'].map((v, i) => setScreening(RECORD, 'colorectal_followup_interval_years', v, `2026-11-02T00:00:0${i}.000Z`));
     const ours = await save(saving('web', files([{ type: 'colorectal', scan: 'colonoscopy' }])), older);
     expect([older, newer].map((f) => field(mergeFiles(ours, f, { deviceId: 'x', now: NOW }), 'colorectal_followup_interval_years'))).toEqual([null, 5]);
-  });
-
-  it('an unticked box, a removed date, a phone Save and a date no later than the record\'s set no method', async () => {
-    const scope = { type: 'colorectal', scan: 'colonoscopy' } as const;
-    for (const fix of [{ screening: false }, { date: null }]) expect(held(await web({ ...scope, fix }), 'colorectal')).toEqual([null, null]);
-    expect(held(await save(saving('phone', files([scope]))), 'colorectal')).toEqual([null, null]);
-    const dated = setScreening(RECORD, 'colorectal_last_date', '2026-10-25', NOW);
-    for (const seen of [dated, RECORD]) expect(held(await save(saving('web', files([scope])), seen, dated), 'colorectal')).toEqual([null, '2026-10-25']);
-  });
-
-  it('two letters of one type: the method comes from a letter on the date saved, in either order', async () => {
-    const scope = (day: string): Letter => ({ type: 'colorectal', scan: 'colonoscopy', day }), fit = (day: string): Letter => ({ type: 'colorectal', scan: 'other', day });
-    for (const [a, b, want] of [
-      [scope('2020-03-02'), fit('2026-10-20'), [null, '2026-10-20']],
-      [fit('2025-03-02'), scope('2026-10-20'), ['colonoscopy_10yr', '2026-10-20']],
-      [scope('2026-10-20'), fit('2026-10-20'), ['colonoscopy_10yr', '2026-10-20']],
-    ] as const) for (const pair of [[a, b], [b, a]]) expect(held(await web(...pair), 'colorectal')).toEqual(want);
   });
 });

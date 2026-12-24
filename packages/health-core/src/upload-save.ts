@@ -12,7 +12,7 @@ import type { MetricTypeValue } from './validation';
 import type { RefusedCode, SaveOutcome, UploadState } from './upload-flow';
 import { storedHashes, uploadSavePlan } from './upload-plan';
 import { reviewedWrites, uploadReview } from './upload-review';
-import { isScreeningDateKey, writeScreeningDates, type ScreeningPerson } from './upload-screening';
+import { writeScreeningDates, type ScreeningPerson } from './upload-screening';
 import { candidates } from './upload-candidates';
 import { measurementRefusalText } from './upload-text';
 import { saveBlocked } from './upload-view';
@@ -138,9 +138,8 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
       const codes = refusalCodes(written);
       const filed = values || docs.saved.length ? committedFile(written.file, docs) : file;
       // Never replace a screening date with an earlier one.
-      const dates = plan.documents.flatMap(({ screening: box }) =>
-        (box?.ticked && box.date !== null && isScreeningDateKey(box.key) ? [[box.key, box.date, box.method] as const] : []));
-      const { file: out, written: screenings } = writeScreeningDates(filed, dates, now);
+      const boxes = plan.documents.flatMap(({ screening }) => screening ?? []);
+      const { file: out, written: screenings } = writeScreeningDates(filed, boxes, now);
       // Check at commit so another writer's copy counts as kept.
       const stored = storedHashes(out);
       const unstored = [...nominated].filter((h) => !stored.has(h)).length;

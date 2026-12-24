@@ -1,10 +1,11 @@
 import { screeningFieldName } from './file-inputs';
+import { SCREENING_LABELS, selectOf, type FormOption } from './input-form';
 import { fillFields } from './merge-fields';
 import { validDay } from './record-edits';
 import { screeningDate } from './screening-inputs';
 import type { RoadmapFile } from './roadmap-file';
 import { saveRecordScreening } from './record-writes';
-import { SCREENING_RULES } from './screening-rules';
+import { chainKeys, opensFollowup, SCREENING_RULES, type ScreeningRule } from './screening-rules';
 import { setScreening } from './state-edits';
 import { longDate } from './upload-text';
 import { isScreeningEligible } from './types';
@@ -15,12 +16,13 @@ export const isScreeningDateKey = (key: string): boolean => LAST_DATE_KEYS.has(k
 
 export interface ScreeningPerson { age?: number; sex?: 'male' | 'female' }
 
-/** `date` null disables the box until the user picks a document date. */
-export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; method?: string }
+/** `date` null disables the box until the user picks a document date. `result` is '' until answered. */
+export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string }
 
 export const SCREENING_BOX_TEXT = {
   lead: 'Update ',
   tail: (date: string | null): string => ` screening date${date ? ` to ${longDate(date) ?? date}` : ' (pick the document date first)'}`,
+  noResult: 'Without a result, this date is not updated.',
 } as const;
 
 // A month alone may date a screening. The letter's day is still the person's to pick.
@@ -39,11 +41,20 @@ export function screeningTypeShown(metadata: Record<string, unknown> | null | un
   return typeof type === 'string' && isScreeningDateKey(`${type}_last_date`) && isScreeningEligible(type, person.age, person.sex) ? type : null;
 }
 
-// Dr Brad's rule: only these scan types name the test and so its method. A FIT or cervical report rarely gives a schedule.
-const NAMED_METHODS: Partial<Record<string, { scan: string; method: string }>> = {
-  colorectal: { scan: 'colonoscopy', method: 'colonoscopy_10yr' }, breast: { scan: 'mammogram', method: 'annual' },
-  lung: { scan: 'ct', method: 'annual_ldct' }, dexa: { scan: 'dexa', method: 'dexa_scan' },
+// Dr Brad's rules. The tests the reader can name, the stored answers that mean the same test, and the method a letter sets.
+// A CT sets none: the reader cannot tell a low-dose CT from an ordinary one.
+const NAMED_TESTS: Partial<Record<string, { scan: string; stored: readonly string[]; sets?: string }>> = {
+  colorectal: { scan: 'colonoscopy', stored: ['colonoscopy_10yr'], sets: 'colonoscopy_10yr' },
+  breast: { scan: 'mammogram', stored: ['annual', 'biennial'], sets: 'annual' },
+  lung: { scan: 'ct', stored: ['annual_ldct'] }, dexa: { scan: 'dexa', stored: ['dexa_scan'], sets: 'dexa_scan' },
 };
+
+// A letter that names no test may be one the reader has no word for (FIT, HPV, Pap), never one it can name.
+function sameTest(r: ScreeningRule, scan: unknown, stored: string): boolean {
+  const named = NAMED_TESTS[r.id];
+  if (named && scan === named.scan) return named.stored.includes(stored);
+  return (typeof scan !== 'string' || scan === 'other') && !named?.stored.includes(stored) && r.choice.options.some((o) => o.value === stored);
+}
 
 // Compare as text across time zones. A month alone counts as its first day.
 const asDay = (date: unknown): string | null => {
@@ -59,26 +70,46 @@ const movesForward = (file: RoadmapFile, key: string, date: string, now: string)
   return day !== null && (held === null || day > held);
 };
 
-// Web only. Save ticked dates in the same record edit as the letters. iPhone uploads write none.
-// Keep the latest date per key, regardless of order. Repeating a valid date writes nothing.
-export function writeScreeningDates(file: RoadmapFile, dates: Iterable<readonly [key: string, date: string, method?: string]>, now: string): { file: RoadmapFile; written: number } {
-  const latest = new Map<string, { date: string; method?: string }>();
-  for (const [key, date, method] of dates) {
-    if (!isScreeningDateKey(key)) continue;
-    const was = latest.get(key), [day, wasDay] = [asDay(date) ?? '', asDay(was?.date) ?? ''];
-    if (!was || day > wasDay) latest.set(key, { date, method });
-    else if (day === wasDay) was.method ??= method;
-  }
+const answerIn = (file: RoadmapFile, key: string): string => String((file.screenings as unknown as Record<string, unknown>)[screeningFieldName(key)] ?? '');
+
+// While an abnormal result's follow-up is open, a new letter is probably that follow-up. The form asks about it.
+function followupHolds(file: RoadmapFile, r: ScreeningRule, date: string | null): boolean {
+  const [result, status, done] = chainKeys(r).map((key) => answerIn(file, key));
+  if (!opensFollowup(r, result)) return false;
+  if (status === 'completed') return !done || (date !== null && date.slice(0, 7) <= done.slice(0, 7));
+  return ['', 'not_organized', 'scheduled'].includes(status);
+}
+
+function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
+  const stored = answerIn(file, r.choice.key);
+  return (!stored || stored === r.notStarted || sameTest(r, scan, stored)) && !followupHolds(file, r, date)
+    && (date === null || movesForward(file, r.dateKey!, date, now));
+}
+
+const resultGiven = (result: string): boolean => result !== '' && result !== 'awaiting';
+
+// Web only. Write a letter's date, result and method in the same record edit as the letter, or none of the three.
+// A finding goes first so no other letter hides it, then a letter that names its test, then the latest.
+export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type'>>, now: string): { file: RoadmapFile; written: number } {
+  const due = [...boxes].flatMap((box) => {
+    const rule = SCREENING_RULES.find((r) => r.dateKey === box.key);
+    if (!rule?.result || !box.ticked || box.date === null || !resultGiven(box.result)) return [];
+    const [finding, named] = [opensFollowup(rule, box.result), NAMED_TESTS[rule.id]];
+    return [{ ...box, date: box.date, rule, finding, sets: named?.scan === box.scan ? named?.sets : undefined }];
+  }).sort((a, b) => Number(b.finding) - Number(a.finding) || Number(!!b.sets) - Number(!!a.sets) || (asDay(b.date) ?? '').localeCompare(asDay(a.date) ?? ''));
   let out = file;
-  let written = 0;
-  for (const [key, { date, method }] of latest) {
-    if (!movesForward(out, key, date, now)) continue;
-    const choice = SCREENING_RULES.find((r) => r.dateKey === key)!.choice.key;
+  const written = new Set<string>();
+  for (const { key, date, scan, result, rule, finding, sets } of due) {
+    if (!takesLetter(out, rule, scan, date, now)) continue;
+    const save = (k: string, value: string, stamp?: typeof fillFields) => { out = saveRecordScreening(out, k, value, now, stamp); };
     out = setScreening(out, key, date, now);
-    if (method && !(out.screenings as unknown as Record<string, unknown>)[screeningFieldName(choice)]) out = saveRecordScreening(out, choice, method, now, fillFields);
-    written++;
+    if (sets && !answerIn(out, rule.choice.key)) save(rule.choice.key, sets, fillFields);
+    // A finding starts its own follow-up. Any other result must never replace an answer this page has not read.
+    if (finding) save(rule.result!.key, '');
+    save(rule.result!.key, result, finding ? undefined : fillFields);
+    written.add(key);
   }
-  return { file: out, written };
+  return { file: out, written: written.size };
 }
 
 export const screeningTickedByDefault = (person: ScreeningPerson): boolean => person.age !== undefined;
@@ -87,13 +118,21 @@ export const screeningTickedByDefault = (person: ScreeningPerson): boolean => pe
 // Pass undefined for `ticked` to use the default. Without age, eligibility is unknown.
 export function screeningBox(
   metadata: Record<string, unknown> | null | undefined, start: LetterStart, fixed: string | null | undefined,
-  ticked: boolean | undefined, person: ScreeningPerson, record: RoadmapFile, now: string,
+  ticked: boolean | undefined, person: ScreeningPerson, record: RoadmapFile, now: string, answered?: string,
 ): ScreeningBox | null {
   const type = screeningTypeShown(metadata, person);
-  if (!type) return null;
-  const key = `${type}_last_date`;
+  const rule = SCREENING_RULES.find((r) => r.id === type);
+  if (!type || !rule?.result) return null;
   const date = fixed !== undefined ? fixed : start.day ?? start.month;
-  if (date !== null && !movesForward(record, key, date, now)) return null;
-  const named = NAMED_METHODS[type];
-  return { type, key, date, ticked: ticked ?? screeningTickedByDefault(person), ...(named && named.scan === metadata?.scanType ? { method: named.method } : {}) };
+  if (!takesLetter(record, rule, metadata?.scanType, date, now)) return null;
+  const result = rule.result.options.find((o) => o.value === answered)?.value ?? '';
+  return { type, key: rule.dateKey!, date, ticked: ticked ?? screeningTickedByDefault(person), scan: metadata?.scanType, result };
+}
+
+/** The form's own result question, only beside a ticked and dated box. */
+export interface ResultQuestion { label: string; options: FormOption[]; value: string; hint?: string }
+export function resultQuestion({ key, date, ticked, result }: ScreeningBox): ResultQuestion | null {
+  if (!ticked || date === null) return null;
+  const { options } = SCREENING_RULES.find((r) => r.dateKey === key)!.result!;
+  return { label: SCREENING_LABELS.result, options: selectOf(options), value: result, ...(resultGiven(result) ? {} : { hint: SCREENING_BOX_TEXT.noResult }) };
 }

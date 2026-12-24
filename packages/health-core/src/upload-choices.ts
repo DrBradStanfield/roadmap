@@ -6,8 +6,9 @@ import { isCellMetric, type CellUnit } from './cell-unit';
 import { validDay } from './record-edits';
 
 /** A null date removes it. Omitted fields keep prior choices.
- *  screening is the letter’s screening tick on the web. Absent means default on a new letter. */
-export interface DocumentFix { title?: string; kind?: string; date?: string | null; screening?: boolean }
+ *  screening is the letter’s screening tick on the web. Absent means default on a new letter.
+ *  result is the answer to the result question beside that tick. */
+export interface DocumentFix { title?: string; kind?: string; date?: string | null; screening?: boolean; result?: string }
 
 /** Missing tick entries count as ticked. Replace holds the row id to correct by ref.
  *  Edits save as lab_import_edited. Core values are in SI, labs in their own unit. */

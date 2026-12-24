@@ -18,6 +18,7 @@ describe('US-13 AC6: the phone never holds a screening tick', () => {
   it('a screening change answers invalid-event at the step door', () => {
     const answer = uploadStepJson(state('phone'), JSON.stringify({ type: 'chose', id: 'f', now: NOW, change: { document: { screening: true } } }), '', 'phone');
     expect(reason(answer)).toBe('invalid-event');
+    expect(reason(uploadStepJson(state('phone'), JSON.stringify({ type: 'chose', id: 'f', now: NOW, change: { document: { result: 'normal' } } }), '', 'phone'))).toBe('invalid-event');
   });
 
   it('a state holding a screening tick is refused by the step, view, plan and save doors, on either platform', async () => {
@@ -30,11 +31,12 @@ describe('US-13 AC6: the phone never holds a screening tick', () => {
     }
   });
 
-  it('a phone letter with a screening type saves with no screening date and no method (US-13 AC6a)', async () => {
+  it('a phone letter with a screening type saves with no screening date, method or result (US-13 AC6a)', async () => {
     const out = JSON.parse(await uploadSaveJson(JSON.stringify({ ...JSON.parse(state('phone')), phase: 'saving', attempt: 1 }), '', '', NOW, 'phone', '{}', () => null));
     expect(out.ok).toBe(true);
     expect(JSON.parse(out.record).screenings.colorectalLastDate).toBeUndefined();
     expect(JSON.parse(out.record).screenings.colorectalMethod).toBeUndefined();
+    expect(JSON.parse(out.record).screenings.colorectalResult).toBeUndefined();
     expect(out.outcome.screenings).toBeUndefined();
   });
 });

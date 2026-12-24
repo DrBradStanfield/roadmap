@@ -648,9 +648,19 @@ describe('US-13 AC6: a letter\'s screening box reaches the Save', () => {
     pick(pdf('scope.pdf'));
     await waitFor(() => expect(box().checked).toBe(true));
     expect(box().closest('label')!.textContent).toBe('Update colorectal screening date to 1 Jun 2024');
+    const result = screen.getByRole('combobox', { name: 'Result scope.pdf', description: 'Without a result, this date is not updated.' });
+    expect(box().compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([result.tabIndex, [...result.querySelectorAll('option')].map((o) => o.textContent)]).toEqual([0, ['Select...', 'Normal', 'Abnormal', 'Awaiting results']]);
+    result.focus();
+    for (const [value, hint] of [['awaiting', 'Without a result, this date is not updated.'], ['abnormal', '']]) {
+      fireEvent.change(result, { target: { value } });
+      expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Result scope.pdf', description: hint }));
+    }
     fireEvent.click(screen.getByRole('button', { name: /^Save / }));
     await screen.findByRole('button', { name: 'Done' });
     expect(vi.mocked(saveUpload).mock.calls[0]![4]).toEqual({ age: 60, sex: 'male' });
+    const s = vi.mocked(saveUpload).mock.calls[0]![1];
+    expect(s.phase === 'saving' && s.files[0].status.s === 'read' && s.files[0].status.choices.document).toEqual({ result: 'abnormal' });
   });
 
   it('an untick is the person\'s choice in the state the Save is handed', async () => {
@@ -660,6 +670,7 @@ describe('US-13 AC6: a letter\'s screening box reaches the Save', () => {
     await waitFor(() => expect(box().checked).toBe(true));
     fireEvent.click(box());
     expect(box().checked).toBe(false);
+    expect(screen.queryByRole('combobox', { name: /^Result/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Save / }));
     await screen.findByRole('button', { name: 'Done' });
     const s = vi.mocked(saveUpload).mock.calls[0]![1];
