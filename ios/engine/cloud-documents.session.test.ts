@@ -20,7 +20,7 @@ function session(name: string) {
   return { puts, at: { session: { file, refuses: () => false, eraseIdentity: '[0,null]' }, host: { store: { writeDocument: async (ref: string) => void puts.push(ref) } } } };
 }
 const letter = JSON.stringify({ classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], document: { classification: 'clinic_letter', title: 'Synthetic letter', documentDate: '2026-09-14', contentMarkdown: '# Letter', metadata: {} } });
-const choice = JSON.stringify({ kind: 'document', sourceFileName: 'Letter.pdf', title: 'Synthetic letter', documentDate: null, mimeType: 'application/pdf', contentHash: 'sha256-letter' });
+const choice = JSON.stringify({ kind: 'document', sourceFileName: 'Letter.pdf', title: 'Synthetic letter', documentDate: null, mimeType: 'application/pdf', contentHash: 'sha256-0123456789abcdef' });
 
 describe('documentSave keeps to the session it was asked of (US-52 AC13d)', () => {
   it('the session closes and another opens at the same erase while it waits: not-open, nothing put, nothing committed', async () => {
@@ -77,13 +77,13 @@ describe('documentSave on a record holding a document row this build cannot read
     const [kept, added] = (cloud.commits[0] as [unknown, { documents: FileDocument[] }])[1].documents;
     expect(kept).toEqual(hidden);
     // The new row's id keeps the save from overwriting a stored file.
-    expect(a.puts).toEqual([`Clinic letters/2026-09-14 Synthetic letter (${added.id}).pdf`]);
+    expect(a.puts).toEqual([`Clinic letters/2026-09-14 Synthetic letter 01234567 (${added.id}).pdf`]);
     expect(added.fileRef).toBe(a.puts[0]);
   });
 
   it('a row whose fileRef is an object holding the new name: the original is put under a name holding its row id, never that name', async () => {
     const a = session('a');
-    const hidden = { id: 'hidden', title: 'Older letter', type: 'clinic_letter', date: '2026-09-14', fileRef: { path: 'Clinic letters/2026-09-14 Synthetic letter.pdf' },
+    const hidden = { id: 'hidden', title: 'Older letter', type: 'clinic_letter', date: '2026-09-14', fileRef: { path: 'Clinic letters/2026-09-14 Synthetic letter 01234567.pdf' },
       contentHash: 'sha256-older', mimeType: 'application/pdf', extractedText: '', addedAt: NOW, metadata: {}, sourceFileName: 'older.pdf' } as unknown as FileDocument;
     a.at.session.file.documents = [hidden];
     cloud.open = a.at;
@@ -92,6 +92,6 @@ describe('documentSave on a record holding a document row this build cannot read
     const answer = JSON.parse(await documentSave('', letter, dated, new Uint8Array([1]).buffer, '[0,null]', NOW, 'phone'));
     expect(answer).toMatchObject({ ok: true, saved: 1, unstored: 0, stored: true });
     const added = (cloud.commits[0] as [unknown, { documents: FileDocument[] }])[1].documents[1];
-    expect(a.puts).toEqual([`Clinic letters/2026-09-14 Synthetic letter (${added.id}).pdf`]);
+    expect(a.puts).toEqual([`Clinic letters/2026-09-14 Synthetic letter 01234567 (${added.id}).pdf`]);
   });
 });

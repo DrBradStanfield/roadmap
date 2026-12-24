@@ -1,6 +1,7 @@
 /**
  * All writers must migrate and merge the record identically.
  */
+import { isActive } from './blood-tests';
 import { mergeFiles, rootIdOf, rowRootIds } from './merge';
 import { fieldsBehind } from './merge-fields';
 import { isObject, migrateFile, RecordShapeError } from './migrate';
@@ -34,8 +35,6 @@ export const ROADMAP_DOC: DocumentSpec<RoadmapFile> = {
   merge: (local, base, ctx) => mergeFiles(local, base, ctx),
   // Check only ids of append-only rows. recommendationSnapshots are regenerated.
   rowIds: (file) => APPEND_ONLY_ARRAYS.flatMap((key) => file[key].map((row) => row.id)),
-  // Detects lost erases and field edits that `rowIds` cannot see.
-  // Migrates `expected` with the same context so clock clamps match `parsed`.
   lostWrite: (expected, parsed, ctx) => {
     const ours = migrateRecord(expected, ctx);
     const [epoch, stored] = [ours.meta.eraseEpoch ?? 0, parsed.meta.eraseEpoch ?? 0];
@@ -47,7 +46,10 @@ export const ROADMAP_DOC: DocumentSpec<RoadmapFile> = {
     // Erased lists only grow. If an id goes missing, a stale copy could bring that row back.
     const kept = new Set(parsed.erasedRows?.ids);
     if ([...listed].some((id) => !kept.has(id))) return 'the erased list this save wrote';
-    // Even after a newer erase, report lost opt-ins and fields so the retry merges the erase.
+    for (const key of ['measurements', 'labValues', 'screeningHistory'] as const) {
+      const inactive = new Set(ours[key].filter(row => row.status === 'entered-in-error').map(row => row.id));
+      if (parsed[key].some(row => inactive.has(row.id) && isActive(row))) return 'a status change this save wrote';
+    }
     if (optInBehind(ours.reminderOptIn, parsed.reminderOptIn)) return 'the reminders opt-in this save wrote';
     const behind = fieldsBehind(ours.profile, parsed.profile).length + fieldsBehind(ours.screenings, parsed.screenings).length;
     return behind > 0 ? `${behind} profile or screening field(s) this save wrote` : null;

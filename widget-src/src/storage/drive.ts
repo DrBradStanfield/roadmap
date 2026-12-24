@@ -32,7 +32,7 @@ import { codeGrantReply, postRefreshGrant } from './drive-token-reply';
 import { heldGrant, refreshOnce } from './token-flight';
 import { isSignedOut, signInEnded } from './sign-in-state';
 import { driveWatchLoop } from './drive-watch';
-import { spentGrant } from './drive-popup-grant';
+import { driveEntry, spentGrant } from './drive-popup-grant';
 import { gis, gisReady, loadGis } from './drive-gis';
 export { gisReady, preloadGis } from './drive-gis';
 import { getSignIn, logOffId, setSignIn, setSignIns, safeRemoveItem, type LogOffId } from '../lib/storage';
@@ -43,7 +43,8 @@ import { ensureFolderId, ensureFolderName, ensureInFolderOnce, ensureSubfolderId
 export class GoogleDriveAdapter implements SignInAdapter {
   readonly id = 'google-drive' as const;
   readonly label = 'Google Drive';
-  private stored: Stored | null;
+  private readonly entry: ReturnType<typeof driveEntry>;
+  private get stored() { return this.entry.get(); }
   private tokens: DriveTokens | null;
   /** Signed ID token from the most recent server refresh (openid grants only) —
    *  consumed by getReminderIdToken; never persisted. */
@@ -54,17 +55,11 @@ export class GoogleDriveAdapter implements SignInAdapter {
   private readonly recordIds = new Set<string>();
 
   constructor(private readonly config: GoogleDriveConfig, readonly gen: LogOffId = logOffId(), private readonly expectedId?: string) {
-    this.stored = getSignIn<Stored>(CONFIG_KEY);
+    this.entry = driveEntry(this.gen, () => this.sameAccount());
     this.tokens = getSignIn<DriveTokens>(TOKENS_KEY);
     // One-time normalization: fold the legacy single-file `fileId` slot into
     // the per-name map so every cache access is a uniform map read.
-    if (this.stored?.fileId && !this.stored.fileIds?.[ROADMAP_FILE_NAME]) {
-      this.stored = {
-        ...this.stored,
-        fileIds: { ...(this.stored.fileIds ?? {}), [ROADMAP_FILE_NAME]: this.stored.fileId },
-      };
-      setSignIn(CONFIG_KEY, this.stored, this.gen);
-    }
+    if (this.stored?.fileId && !this.cachedFileId(ROADMAP_FILE_NAME)) this.rememberFileId(ROADMAP_FILE_NAME, this.stored.fileId);
     // The record id this browser saved last: a reload inside Drive's search
     // lag still finds the record, and never creates a second one (US-10 AC4a).
     const cached = this.cachedFileId(ROADMAP_FILE_NAME);
@@ -198,10 +193,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
     if (this.grantMoved(startedFrom)) return 'none';
     this.lastIdToken = json.idToken ?? null;
     const accountEmail = this.lastIdToken ? decodeIdTokenEmail(this.lastIdToken) : null;
-    if (accountEmail && this.stored && this.stored.accountEmail !== accountEmail) {
-      this.stored = { ...this.stored, accountEmail };
-      setSignIn(CONFIG_KEY, this.stored, this.gen);
-    }
+    if (accountEmail && this.accountEmail() !== accountEmail) this.entry.keep({ accountEmail });
     this.saveTokens({
       accessToken: json.accessToken,
       refreshToken: startedFrom, // refresh grants don't re-issue it
@@ -227,8 +219,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
   }
 
   async disconnect(): Promise<void> {
-    this.stored = null;
-    safeRemoveItem(CONFIG_KEY);
+    this.entry.drop();
     this.clearTokens();
   }
 
@@ -405,8 +396,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
 
   private forgetFileId(fileName: string): void {
     const { [fileName]: _gone, ...rest } = this.stored?.fileIds ?? {};
-    this.stored = { ...(this.stored ?? {}), fileIds: rest };
-    setSignIn(CONFIG_KEY, this.stored, this.gen);
+    this.entry.keep({ fileIds: rest });
   }
 
   /** Cache the record's winner for the next page load. */
@@ -417,11 +407,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
 
   private rememberFileId(fileName: string, fileId: string): void {
     if (this.cachedFileId(fileName) === fileId) return;
-    this.stored = {
-      ...(this.stored ?? {}),
-      fileIds: { ...(this.stored?.fileIds ?? {}), [fileName]: fileId },
-    };
-    setSignIn(CONFIG_KEY, this.stored, this.gen);
+    this.entry.keep({ fileIds: { ...this.stored?.fileIds, [fileName]: fileId } });
   }
 
   // --- app folder (drive-folder.ts) ----------------------------------------
@@ -430,8 +416,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
    *  state, its token calls and the two ensures they call back into. */
   private readonly folder = ((a: GoogleDriveAdapter): DriveFolderHost => ({
     get stored() { return a.stored; },
-    set stored(stored) { a.stored = stored; },
-    get gen() { return a.gen; },
+    keep: (change) => a.entry.keep(change),
     get folderCheckDone() { return a.folderCheckDone; },
     set folderCheckDone(done) { a.folderCheckDone = done; },
     getToken: () => a.getToken(),

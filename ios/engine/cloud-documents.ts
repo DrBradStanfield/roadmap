@@ -13,7 +13,7 @@ type DocumentChoice = { sourceFileName: string; mimeType: string; contentHash?: 
   | { kind: 'labArchive'; reportDay: string | null });
 
 // Document saves and shared uploads must share this queue. Two at once
-// would get the same ref and one original would overwrite the other.
+// would each miss the other's row and could file one report twice.
 let documentQueue: Promise<unknown> = Promise.resolve();
 export function oneDocumentSaveAtATime(work: () => Promise<string>): Promise<string> {
   const run = documentQueue.then(work);
