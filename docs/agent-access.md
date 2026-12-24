@@ -76,8 +76,9 @@ document has `fileRef: ""`.
    - Through `read_record` rows carry no `createdAt` (US-32 AC41). Each `measurements` and
      `labValues` row carries `current` instead: `true` on the one row the plan counts for
      that metric, `false` on every other. Use it; do not work the tie-break out yourself.
-   - Everything with `status: "entered-in-error"` is superseded history. Keep it, show it
+   - Everything with `status: "entered-in-error"` is history. Keep it, show it
      if asked, never treat it as current.
+     An entered-in-error row that no row corrects may have been removed by the person. Do not add it back unless they ask.
    - A row with `comparator` (`"<"`, `"<="`, `">"` or `">="`) is a lab result printed as a
      limit (US-12 AC20): `value` is the printed bound, so `{"value": 60, "comparator": ">"}`
      is "> 60", never 60. Say it with its symbol. No `comparator` means an exact value.
