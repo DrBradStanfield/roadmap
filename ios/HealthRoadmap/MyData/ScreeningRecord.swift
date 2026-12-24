@@ -34,9 +34,10 @@ struct ScreeningRecord: Identifiable, Equatable {
     }
 
     /// Send the test on screen, so the engine can refuse an answer meant for another one.
-    func answer(_ field: FormField, _ value: String) -> RecordEdit {
-        let seen = methodKey == nil ? nil : ScreeningSeen(method: self.value(methodField), date: self.value(dateField), result: self.value(resultField))
-        return .form(.screening(key: field.key, value: value, seen: seen))
+    func answer(_ field: FormField, _ value: String) -> RecordEdit { .form(.screening(key: field.key, value: value, seen: seen)) }
+
+    var seen: ScreeningSeen? {
+        methodKey == nil ? nil : ScreeningSeen(method: value(methodField), date: value(dateField), result: value(resultField))
     }
 
     var recordsTests: Bool { methodField != nil }

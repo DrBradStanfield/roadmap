@@ -5,6 +5,8 @@ struct FormFieldRow: View {
     let months: ScreeningMonths
     /// An empty string clears the answer.
     let answer: (String) async -> RecordStore.ApplyResult
+    /// The test the question is about. Another one closes an open menu, so the person sees it first.
+    var about: ScreeningSeen?
     var measurement: MyData.Row?
     var openMeasurement: () -> Void = {}
 
@@ -97,6 +99,7 @@ struct FormFieldRow: View {
                     Image(systemName: "chevron.up.chevron.down").font(.caption)
                 }
             }
+            .id(about)
             .disabled(mode == .answering)
             .accessibilityLabel(label)
             .accessibilityValue(shown)

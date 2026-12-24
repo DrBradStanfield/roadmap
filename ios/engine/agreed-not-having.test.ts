@@ -85,7 +85,7 @@ describe('US-07 AC1l: the iPhone takes the answer only for the test on screen', 
     const stored = (out: ReturnType<typeof send>) => (out.ok ? status(out.file, id) : out);
     expect(stored(send(AGREED, seen)), 'the test on screen').toBe(AGREED);
     expect(stored(send(AGREED)), 'an app that sends no test').toBe(AGREED);
-    for (const other of [{ method: 'other' }, { date: '2026-09' }, { result: 'awaiting' }]) {
+    for (const other of [{ method: 'other' }, { date: '2026-09' }, { date: '2026-11' }, { result: 'awaiting' }]) {
       expect(send(AGREED, { ...seen, ...other }), JSON.stringify(other)).toEqual({ ok: false, reason: 'record-changed', message: CHANGED });
       expect(stored(send('scheduled', { ...seen, ...other })), 'another answer is taken as before').toBe('scheduled');
     }
