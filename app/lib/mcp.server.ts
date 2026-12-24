@@ -38,7 +38,7 @@ const SUPPORTED_PROTOCOLS = new Set([PROTOCOL_VERSION, '2025-06-18', '2025-03-26
 export const INSTRUCTIONS =
   'These tools read and write ONE health record — the user’s own file in their own cloud folder. Read before ' +
   'you write: values are slotted one per metric per day, and a day that already holds a value is corrected, ' +
-  'never added to twice. No value is ever deleted; a superseded row stays as "entered-in-error". Correcting a ' +
+  'never added to twice. No value is ever deleted; a superseded or removed row stays as "entered-in-error"; do not add a removed one back unless asked. Correcting a ' +
   'value is permanent and needs the value you expect to find, so read the record first and correct only what ' +
   'the user asked you to. The plan from get_plan is educational, not medical advice, and its hedged wording ' +
   'and citations are calibrated — pass them on as written. import_documents reads lab files from the Dropbox folder and ' +
