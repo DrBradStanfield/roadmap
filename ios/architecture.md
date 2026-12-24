@@ -968,7 +968,7 @@ exact list matched to `types.ts` in the spike).
   came from Apple Health. It never supersedes a value a person typed or corrected.
   Otherwise a scale re-sync would undo a user's correction every time.
 - **A sample deleted in the Health app is ignored.** The row stays. The record is
-  append-only (FHIR; Brad 2026-09-24): we never remove or retract a value.
+  append-only. The app never removes a value by itself. A person can mark one as entered in error (US-04 AC12).
 - *Superseded 2026-11-11 (Brad's yes):* after taking in an erase, the importer skips
   samples older than the erase. The import anchor is kept outside the record.
 - **An erase disconnects Apple Health (Brad 2026-11-11; US-72 AC10).** A local
@@ -2251,7 +2251,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     `FormFieldRow` (one question: menu, month wheel, number or dated value),
     `MedicationsSection`, `ScreeningsSection`, `SupplementsSection`
     with `SupplementSheet`. Value pages (AC9, AC17): `MetricDetailView` (pushed:
-    range picker, headline, values, tap to correct, no delete), `MetricChart` (Swift
+    range picker, headline, values, tap to correct, removal only by the person, never automatic), `MetricChart` (Swift
     Charts, scrubbing, the VoiceOver chart descriptor, the medication markers and their
     list, `MedicationMarkerList`), `ChartRange` (which ranges to
     offer), `MetricEntrySheet` (picks `BloodPressureSheet` or `ValueEntrySheet`) and

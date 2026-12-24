@@ -8,14 +8,11 @@ import type { Edit } from './contract';
 import type { EditOutcome } from './my-data';
 import { cellUnitFor, type UnitChoices } from '../../packages/health-core/src/record-display-units';
 
-// Pass the unit the sheet showed so a row synced in while it was open
-// never changes what the number means.
 export function addSeriesValue(file: RoadmapFile, edit: Extract<Edit, { kind: 'labAdd' }>, now: string): EditOutcome {
   const rows = file.labValues.filter((row) => !isCoreRow(row) && labSlotKey(row.metricName) === edit.series);
-  const named = rows.filter(isActive).sort(compareReadings).at(-1);
+  rows.sort((a, b) => compareReadings(b, a));
+  const named = rows.find(isActive) ?? rows[0];
   if (!named) return { ok: false, reason: 'not-found', message: 'There is no such lab test in your record.' };
-  // An old "creatinine" may be urine. Adding here would write the core value,
-  // which this page never shows.
   if (bloodTestKeyOf(named.metricName)) return { ok: false, reason: 'core-name', message: 'Add this test from its row in Blood tests.' };
   const unit = edit.unit ?? displayLabUnit(named.unit ?? '', resolveLabCatalogEntry(named.metricName));
   const added = addLabValue(file, { metricName: named.metricName, unit, value: edit.value, day: edit.day, existingSeries: true }, now);

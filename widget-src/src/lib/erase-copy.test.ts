@@ -64,7 +64,8 @@ describe('erase confirm copy (US-11)', () => {
   // Only the Shopify build has a bubble and an embed.
   it('US-11: on the Shopify build, names the chat bubble and embed on another device, which keep the old record until the widget loads there', async () => {
     const copy = await eraseConfirmOn(true);
-    expect(copy).toMatch(/Seven things this cannot reach/);
+    expect(copy).toMatch(/Eight things this cannot reach/);
+    expect(copy).toMatch(/8\. Your email address on the MicroVitamin newsletter list, if you joined it\. Unsubscribe from any newsletter\./);
     expect(copy).toMatch(/5\. On another device, the blog chat bubble and the chatbot embed/);
     expect(copy).toMatch(/until the widget next loads there/i);
   });
@@ -110,12 +111,12 @@ describe('erase confirm copy (US-11)', () => {
 
   // The feedback box sends to our server (feedback_submissions, no purge) and
   // emails Brad a copy (app/routes/api.feedback.ts). No erase reaches either.
-  it('US-11: on the Shopify build, names the feedback box as the seventh item, and no eighth', async () => {
+  it('US-11: on the Shopify build, names the feedback box as the seventh item, the newsletter eighth, and no ninth', async () => {
     const copy = await eraseConfirmOn(true);
     expect(copy).toContain(
       '7. What you sent through the feedback box. Our server keeps it with your email address, and a copy went to Brad by email.',
     );
-    expect(copy).not.toMatch(/8\./);
+    expect(copy).not.toMatch(/9\./);
   });
 
   it('US-11: on the Pages build, which has no bubble or embed, keeps four items', async () => {

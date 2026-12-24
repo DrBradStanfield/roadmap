@@ -9,6 +9,7 @@ import * as Sentry from '@sentry/react-router';
 import {
   computeCaptureTrend,
   getKlaviyoCaptureStats,
+  subscribeSignedIn,
   subscribeToKlaviyo,
   suppressInKlaviyo,
 } from './klaviyo.server';
@@ -54,6 +55,38 @@ describe('computeCaptureTrend', () => {
     expect(computeCaptureTrend(133, 100).trendPct).toBe(33);
     // (1 - 3) / 3 = -66.67 -> -67
     expect(computeCaptureTrend(1, 3).trendPct).toBe(-67);
+  });
+});
+
+describe('US-18 AC10: signing in never undoes an unsubscribe', () => {
+  const email = 'person@example.com';
+  const profile = (marketing: object) => ({ data: [{ attributes: { subscriptions: { email: { marketing } } } }] });
+  const run = async (status: number, body: unknown) => {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => (url.includes('/profiles/?') ? Response.json(body, { status }) : new Response(null, { status: 202 })));
+    vi.stubGlobal('fetch', fetchMock);
+    await subscribeSignedIn(email);
+    vi.unstubAllGlobals();
+    return fetchMock.mock.calls;
+  };
+
+  it.each([
+    ['a new address', { data: [] }],
+    ['one that never decided', profile({ consent: 'NEVER_SUBSCRIBED', suppression: [], list_suppressions: [] })],
+  ])('joins %s, sending the address alone', async (_name, body) => {
+    const calls = await run(200, body);
+    expect(decodeURIComponent(calls[0][0])).toContain(`filter=equals(email,"${email}")`);
+    expect(calls).toHaveLength(2);
+    expect(JSON.parse(String(calls[1][1]?.body)).data.attributes.profiles.data[0].attributes).toEqual({ email, subscriptions: { email: { marketing: { consent: 'SUBSCRIBED' } } } });
+  });
+
+  it.each([
+    ['unsubscribed', 200, profile({ consent: 'UNSUBSCRIBED', suppression: [], list_suppressions: [] })],
+    ['suppressed', 200, profile({ consent: 'NEVER_SUBSCRIBED', suppression: [{ reason: 'USER_SUPPRESSED' }], list_suppressions: [] })],
+    ['off this list', 200, profile({ consent: 'SUBSCRIBED', suppression: [], list_suppressions: [{ list_id: 'TESTLIST' }] })],
+    ['unread, on a refusal', 403, {}],
+    ['unread, on an answer in another shape', 200, { data: [{}] }],
+  ])('leaves out an address that is %s', async (_name, status, body) => {
+    expect(await run(status, body)).toHaveLength(1);
   });
 });
 

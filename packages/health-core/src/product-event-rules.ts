@@ -43,6 +43,7 @@ const rules: Partial<Record<ProductEventName, Rule>> = {
   cloud_connect_cancelled: { optional: ['provider'] },
   reminder_cancel_many: { required: ['provider', 'count'] },
   blood_test_moved: nameOnly,
+  value_removed: nameOnly,
   chat_panel_shown: nameOnly,
   pdf_email_submitted: nameOnly,
   pdf_window_opened: nameOnly,

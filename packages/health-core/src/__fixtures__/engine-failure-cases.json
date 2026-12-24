@@ -100,7 +100,7 @@
       "kind": "refused",
       "ok": false,
       "reason": "not-active",
-      "message": "Value row-1 is already entered-in-error; correct the row that replaced it"
+      "message": "Value row-1 is already entered-in-error; correct the active row for that day, if there is one"
     },
     {
       "producer": "my-data.ts applyEdit supplement",

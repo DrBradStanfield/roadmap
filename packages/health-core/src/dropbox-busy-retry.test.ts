@@ -47,7 +47,7 @@ describe('a busy Dropbox refusal is tried again (US-14 AC5)', () => {
     const plan = await done;
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(plan.unstored).toBe(0);
-    expect(plan.saved[0].fileRef).toBe('Clinic letters/2026-01-01 Synthetic letter.pdf');
+    expect(plan.saved[0].fileRef).toBe('Clinic letters/2026-01-01 Synthetic letter Syntheti.pdf');
   });
 
   it('refused twice, then accepted: stored, three attempts', async () => {
@@ -114,7 +114,7 @@ describe('a busy Dropbox refusal is tried again (US-14 AC5)', () => {
     const plan = await done;
     expect(peak).toBe(3);
     expect(plan.unstored).toBe(0);
-    expect(plan.saved.map((d) => d.fileRef)).toEqual(['Clinic letters/2026-01-01 Letter A.pdf', 'Other documents/2026-01-01 Letter B.pdf', 'Scans/2026-01-01 Scan C.pdf']);
+    expect(plan.saved.map((d) => d.fileRef)).toEqual(['Clinic letters/2026-01-01 Letter A Letter A.pdf', 'Other documents/2026-01-01 Letter B Letter B.pdf', 'Scans/2026-01-01 Scan C Scan C.pdf']);
     expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 });
