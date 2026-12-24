@@ -80,24 +80,72 @@ final class TopicCardTests: XCTestCase {
         XCTAssertEqual(rows.first?.id, urgent.anchor, "tour tip 2's scroll id")
     }
 
-    func testAPlainTipShowsItsWholeText_US73_AC27() throws {
-        let tip = try suggestion("cool")
-        XCTAssertNil(SuggestionRow(suggestion: tip, dismiss: nil).line)
-        XCTAssertEqual(SuggestionRow(suggestion: tip, dismiss: nil, plain: true).line, tip.description)
-        let height = { (plain: Bool) in
-            UIHostingController(rootView: SuggestionRow(suggestion: tip, dismiss: nil, plain: plain)).sizeThatFits(in: CGSize(width: 343, height: 1000)).height
+    func testAPlainTipShowsItsWholeTextAndItsProduct_US73_AC26() throws {
+        let read = { (extra: String) in
+            try JSONDecoder().decode(Suggestion.self, from: Data(#"{"id":"cool","category":"c","priority":"info","title":"Keep your bedroom cool","description":"Around 18 to 20 °C."\#(extra)}"#.utf8))
         }
-        XCTAssertGreaterThan(height(true), height(false) + 10)
+        let height = { (tip: Suggestion) in
+            UIHostingController(rootView: SuggestionRow(suggestion: tip, dismiss: nil)).sizeThatFits(in: CGSize(width: 343, height: 1000)).height
+        }
+        let (closed, plain) = (try read(""), try read(#","plain":true"#))
+        XCTAssertNil(SuggestionRow(suggestion: closed, dismiss: nil).line)
+        XCTAssertEqual(SuggestionRow(suggestion: plain, dismiss: nil).line, plain.description)
+        XCTAssertGreaterThan(height(plain), height(closed) + 10)
+        XCTAssertGreaterThan(height(try read(#","plain":true,"link":"https://example.com/p""#)), height(plain) + 10, "its link")
+        XCTAssertGreaterThan(height(try read(#","plain":true,"ingredients":["One","Two"]"#)), height(plain) + 25, "its ingredients")
+    }
+
+    func testTheEnginesShortTipsArePlainAndItsLinksComeLast_US73_AC27() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Topic cards \(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        try Data(DemoSample.json.utf8).write(to: folder.appending(path: "health-roadmap.json"))
+        let store = try RecordStore(folder: folder, engine: HealthEngine(), deviceId: "test")
+        let page = HealthPage(store)
+        let tips = page[.sleep].cards.flatMap(\.suggestions)
+        XCTAssertTrue(tips.contains { $0.plain == true })
+        for tip in tips where tip.plain == true { XCTAssertNil(tip.reason, tip.id) }
+        for (topic, placed) in page.questions {
+            XCTAssertFalse(placed.last.isEmpty, "\(topic)")
+            XCTAssertTrue((placed.underRows + placed.amongCards).isEmpty, "\(topic)")
+        }
+        XCTAssertEqual(Set(page.questions.keys), [.weight, .bloodPressure, .cholesterol])
+    }
+
+    private func heading(_ width: CGFloat, _ size: DynamicTypeSize) -> CGFloat {
+        UIHostingController(rootView: TopicHeading(SectionTitle(title: "Weight & blood sugar", symbol: "scalemass.fill", tint: .purple), anchor: "a") {
+            Button("Upload labs") {}.frame(minHeight: 44)
+        }.environment(\.dynamicTypeSize, size)).sizeThatFits(in: CGSize(width: width - 2 * 16 - 2 * 20, height: 2000)).height
     }
 
     /// Upload labs is a 44-point target beside its title, and drops below it when room runs out.
     func testTheHeadingIsOneStripUntilRoomRunsOut_US73_AC27() {
-        let height = { (size: DynamicTypeSize) in
-            UIHostingController(rootView: TopicHeading(SectionTitle(title: "Weight & blood sugar", symbol: "scalemass.fill", tint: .purple), anchor: "a") {
-                Button("Upload labs") {}.frame(minHeight: 44)
-            }.environment(\.dynamicTypeSize, size)).sizeThatFits(in: CGSize(width: 390 - 2 * 16 - 2 * 20, height: 2000)).height
+        XCTAssertEqual(heading(390, .large), 44, accuracy: 1)
+        XCTAssertGreaterThan(heading(390, .accessibility5), 88)
+    }
+
+    func testOnA375PointPhoneUploadLabsSitsUnderAWholeTitle_US73_AC27() {
+        let title = UIHostingController(rootView: SectionTitle(title: "Weight & blood sugar", symbol: "scalemass.fill", tint: .purple)
+            .labelStyle(TopicTitleStyle()).font(.title3.weight(.semibold)).fixedSize()).sizeThatFits(in: CGSize(width: 1000, height: 1000))
+        XCTAssertLessThan(title.width, 375 - 2 * 16 - 2 * 20, "the title keeps one line")
+        XCTAssertEqual(heading(375, .large), title.height + 44 + 8, accuracy: 1)
+    }
+
+    private func width(_ view: some View, _ size: DynamicTypeSize) -> CGFloat {
+        UIHostingController(rootView: view.environment(\.dynamicTypeSize, size)).sizeThatFits(in: CGSize(width: 1000, height: 1000)).width
+    }
+
+    func testEverySymbolFitsOneFrame_US73_AC27() {
+        for scale in [1.0, 3.2] {
+            for topic in HealthTopic.allCases {
+                XCTAssertLessThanOrEqual(width(topic.style.symbol.font(TopicTitleStyle.font(scale)), .large), TopicTitleStyle.frame(scale) + 0.5, "\(topic) \(scale)")
+            }
         }
-        XCTAssertEqual(height(.large), 44, accuracy: 1)
-        XCTAssertGreaterThan(height(.accessibility5), 88)
+        for size in [DynamicTypeSize.large, .accessibility5] {
+            let widths = HealthTopic.allCases.map { topic in
+                width(SectionTitle(title: "Skin", symbol: topic.style.symbol, tint: topic.style.tint).labelStyle(TopicTitleStyle()).font(.title3.weight(.semibold)), size)
+            }
+            XCTAssertEqual(Set(widths).count, 1, "\(size): every title starts at one place")
+        }
     }
 }

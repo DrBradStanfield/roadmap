@@ -137,10 +137,10 @@ struct SuggestionRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A plain tip shows its whole text and opens nothing.
-    var plain = false
+    private var plain = false
 
-    init(suggestion: Suggestion, dismiss: AlcoholDismiss?, plain: Bool = false) {
-        (title, details, self.dismiss, self.plain) = (suggestion.title, suggestion, dismiss, plain)
+    init(suggestion: Suggestion, dismiss: AlcoholDismiss?) {
+        (title, details, self.dismiss, plain) = (suggestion.title, suggestion, dismiss, suggestion.plain == true)
         if plain { line = suggestion.description }
     }
 
@@ -166,9 +166,11 @@ struct SuggestionRow: View {
 
     var body: some View {
         if plain {
-            VStack(alignment: .leading, spacing: 6) { titleText; lineText }
-                .padding(16)
-                .accessibilityElement(children: .combine)
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) { titleText; lineText }.accessibilityElement(children: .combine)
+                if let details { ProductDetails(suggestion: details) }
+            }
+            .padding(16)
         } else {
             disclosure
         }
@@ -264,25 +266,33 @@ struct SuggestionDetails: View {
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let link = suggestion.link {
-                Link(destination: link) {
-                    Label("View product", systemImage: "arrow.up.right.square")
-                        .font(.subheadline.weight(.medium))
-                }
-            }
-            if let ingredients = suggestion.ingredients, !ingredients.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(ingredients, id: \.self) { ingredient in
-                        Label(ingredient, systemImage: "circle.fill")
-                            .labelStyle(BulletLabelStyle())
-                    }
-                }
-                .font(.subheadline)
-            }
+            ProductDetails(suggestion: suggestion)
             EvidenceDetails(reason: suggestion.reason, guidelines: suggestion.guidelines ?? [], references: suggestion.references ?? [],
                             heading: PlanCardWords.why)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct ProductDetails: View {
+    let suggestion: Suggestion
+
+    var body: some View {
+        if let link = suggestion.link {
+            Link(destination: link) {
+                Label("View product", systemImage: "arrow.up.right.square")
+                    .font(.subheadline.weight(.medium))
+            }
+        }
+        if let ingredients = suggestion.ingredients, !ingredients.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(ingredients, id: \.self) { ingredient in
+                    Label(ingredient, systemImage: "circle.fill")
+                        .labelStyle(BulletLabelStyle())
+                }
+            }
+            .font(.subheadline)
+        }
     }
 }
 

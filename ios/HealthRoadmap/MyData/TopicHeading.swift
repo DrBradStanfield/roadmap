@@ -46,11 +46,15 @@ struct TopicHeading<Controls: View>: View {
 
 /// List's own Label style sets the title too far from its symbol and clips a three-line title.
 struct TopicTitleStyle: LabelStyle {
-    @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
+    @ScaledMetric(relativeTo: .body) private var scale = 1.0
+
+    /// The symbol and its frame grow by one number, so the widest symbol fits at every text size.
+    static func font(_ scale: CGFloat) -> Font { .system(size: 17 * scale, weight: .semibold) }
+    static func frame(_ scale: CGFloat) -> CGFloat { 26.5 * scale }
 
     func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            configuration.icon.font(.body.weight(.semibold)).frame(minWidth: iconWidth, alignment: .leading).accessibilityHidden(true)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            configuration.icon.font(Self.font(scale)).frame(width: Self.frame(scale)).accessibilityHidden(true)
             configuration.title
         }
     }
