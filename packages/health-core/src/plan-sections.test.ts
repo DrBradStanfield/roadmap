@@ -117,7 +117,7 @@ it('US-73 AC26 shows just one short line without evidence in full', () => {
   const tip = { ...s('tip', 'info', 'sleep'), description: 'x'.repeat(80) };
   expect(plainSuggestion(tip)).toBe(true);
   for (const extra of [{ description: '' }, { description: 'x'.repeat(81) }, { description: 'a\nb' },
-    { reason: 'why' }, { guidelines: ['guide'] }, { references: [{ label: 'source', url: 'https://example.org' }] }]) {
+    { reason: 'why' }, { link: 'https://example.org' }, { ingredients: ['one'] }, { guidelines: ['guide'] }, { references: [{ label: 'source', url: 'https://example.org' }] }]) {
     expect(plainSuggestion({ ...tip, ...extra })).toBe(false);
   }
 });

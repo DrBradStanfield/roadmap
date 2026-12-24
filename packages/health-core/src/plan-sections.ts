@@ -29,7 +29,7 @@ function highestPriority(suggestions: Suggestion[]): Suggestion['priority'] {
 }
 
 export function plainSuggestion(s: Suggestion): boolean {
-  return !s.reason && !s.guidelines?.length && !s.references?.length
+  return !s.reason && !s.guidelines?.length && !s.references?.length && !s.ingredients?.length && !s.link
     && s.description.trim().length > 0 && s.description.length <= 80 && !/[\r\n]/.test(s.description);
 }
 
