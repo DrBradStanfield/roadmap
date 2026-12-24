@@ -34,7 +34,7 @@ Your browser reads the file first. It takes the text from a PDF, or a picture of
 
 Our server does not store the file, its text or the values. The original file is kept only in your cloud folder, if you connected one. Anthropic's own policy governs what they keep. The details, with the times and a link to that policy, are in [upload a lab report](/blogs/guides/upload-lab-report#where-your-file-goes).
 
-If you turn on your Inbox, the website checks the Inbox folder in your Dropbox each time you open your health plan. It reads each new file the same way as an upload, without asking again, even if the file belongs to someone else. The results wait in this browser until you review them. Turning Inbox off, logging off or deleting all your data clears them from this browser.
+When Dropbox is connected, the website makes an Inbox folder in it and checks that folder each time you open your health plan. When it first finds a file, it asks before it reads anything. After you agree, it reads each new file the same way as an upload, even if the file belongs to someone else. Your answer is saved in your record, so it holds on your other devices. The results wait in this browser until you review them. You can turn Inbox off at any time in Settings. Turning it off, logging off or deleting all your data clears the waiting results from this browser.
 
 ## The chat on the tool page
 

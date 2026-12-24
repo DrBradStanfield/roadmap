@@ -22,7 +22,7 @@ it.each(cases.checks)('US-82 AC2–5, AC11–12 $name', async c => {
   if (c.files > 10) {
     const next = d.session();
     await next.run('open');
-    expect(inboxView(next.snapshot).results?.label).toBe('12 new results from your Inbox');
+    expect(inboxView(next.snapshot).results?.label).toBe('12 new files from your Inbox');
   }
 });
 
@@ -143,7 +143,7 @@ it('US-82 AC10–12 shows the approved card, progress and settings action', asyn
   d.count = 1;
   await s.run('open');
   expect(progress).toContain('Reading your new files…');
-  expect(inboxView(s.snapshot)).toMatchObject({ consent: null, settings: { label: 'Read new files from your Inbox', checked: true }, results: { label: '1 new result from your Inbox' } });
+  expect(inboxView(s.snapshot)).toMatchObject({ consent: null, settings: { label: 'Read new files from your Inbox', checked: true }, results: { label: '1 new file from your Inbox' } });
   await s.run('show');
   expect(progress).toContain('Checking your files…');
 });
@@ -174,7 +174,7 @@ it('US-82 AC5 skips a report already saved while Dropbox verified it', async () 
   expect(s.snapshot.phase).toBe('idle');
 });
 
-it('US-82 AC12 counts results across a report with more than one test', async () => {
+it('US-82 AC12 counts a report once, however many values it holds', async () => {
   const d = device();
   const read = d.io.read;
   d.io.read = async (...args) => {
@@ -187,7 +187,7 @@ it('US-82 AC12 counts results across a report with more than one test', async ()
   await s.run('enable');
   d.count = 1;
   await s.run('open');
-  expect(inboxView(s.snapshot).results?.label).toBe('2 new results from your Inbox');
+  expect(inboxView(s.snapshot).results?.label).toBe('1 new file from your Inbox');
 });
 
 it('US-82 AC12 gives results priority over the limit and an error priority over results', async () => {
