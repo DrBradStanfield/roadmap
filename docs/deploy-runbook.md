@@ -95,6 +95,9 @@ inrel && (cd ~/Documents/claude_business.nosync && node tools/sync-shared-docs.m
 #    docs/chatbot/answer-bank.md, packages/health-core/src/evidence*.ts — MUST be deployed to BOTH apps
 #    to go live on both surfaces. A change touching only one app's env/proxy → deploy just that one.
 #    Flags (identical for both, only the config + SENTRY_RELEASE app-name differ):
+#    --strategy canary: as deploy.yml. Fly boots one new machine and checks it before it touches the others.
+#      It cannot be used with attached volumes; neither config mounts one.
+#      https://fly.io/docs/reference/configuration/#picking-a-deployment-strategy
 #    --build-arg SENTRY_RELEASE: per-commit release for the SERVER source-map upload (the
 #      node:22-alpine container has no git CLI, so the SHA can't be auto-detected there;
 #      org/project slugs come from the [build.args] of each fly config).
@@ -103,12 +106,12 @@ inrel && (cd ~/Documents/claude_business.nosync && node tools/sync-shared-docs.m
 #      skips/garbles the server map upload.
 
 # 6a. Commerce / brand app (default config — fly.toml):
-inrel && fly deploy -c fly.toml \
+inrel && fly deploy -c fly.toml --strategy canary \
   --build-arg SENTRY_RELEASE="health-tool-app@$(git rev-parse --short HEAD)" \
   --build-secret sentry_auth_token="$(grep -E '^SENTRY_AUTH_TOKEN=' .env | cut -d= -f2-)"
 
 # 6b. Education / doctor app (fly.edu.toml):
-inrel && fly deploy -c fly.edu.toml \
+inrel && fly deploy -c fly.edu.toml --strategy canary \
   --build-arg SENTRY_RELEASE="health-tool-edu@$(git rev-parse --short HEAD)" \
   --build-secret sentry_auth_token="$(grep -E '^SENTRY_AUTH_TOKEN=' .env | cut -d= -f2-)"
 
