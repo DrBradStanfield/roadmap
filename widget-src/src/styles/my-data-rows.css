@@ -17,14 +17,6 @@
 .mh-page-host {
   display: contents;
 }
-/* The rows' inset is every card's: on a phone the card's own 12px padding
-   (forced on every card there), on desktop, where this card has none, 24px. */
-@media (min-width: 769px) {
-  .section-card--bt .md-section,
-  .section-card--bt .md-table-back {
-    margin: 24px 24px 4px;
-  }
-}
 .md-section-title {
   margin-bottom: 4px;
 }
@@ -116,7 +108,7 @@ div.md-row { cursor: default; }
   }
 }
 /* Borrow space from the gaps for paired pressures. Longer pairs still break between readings. */
-@media (min-width: 390px) and (max-width: 768px) {
+@media (min-width: 390px) {
   .md-row-pressure {
     grid-template-columns: minmax(0, 1fr) 56px 120px;
     column-gap: 6px;

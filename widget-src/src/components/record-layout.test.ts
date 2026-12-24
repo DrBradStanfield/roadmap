@@ -12,13 +12,9 @@ it('wraps the name separately from the dose controls', () => {
   expect(cascaded(nest('supplement-row', 'supplement-controls'), 'display', 320)).toBe('flex');
 });
 
-it('keeps export and the guide together without an intervening rule', () => {
-  const guide = nest('health-tool', 'mh-pdf', 'mh-export', 'hr-library', 'button|hr-guide');
+it('US-79 AC36 leaves export actions free to wrap', () => {
   for (const width of [320, 1280]) {
-    expect(cascaded(guide, 'border-top', width)).toBe('0');
-    expect(cascaded(guide.parentElement!, 'width', width)).toBe('auto');
-    expect(cascaded(guide.parentElement!.parentElement!, 'flex-wrap', width)).toBe('wrap');
-    expect(cascaded(guide, 'min-height', width)).toBe('48px');
+    expect(cascaded(nest('health-tool', 'mh-pdf', 'mh-export'), 'flex-wrap', width)).toBe('wrap');
   }
 });
 

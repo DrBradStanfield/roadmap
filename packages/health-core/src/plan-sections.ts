@@ -28,8 +28,14 @@ function highestPriority(suggestions: Suggestion[]): Suggestion['priority'] {
   return suggestions.some((s) => s.priority === 'attention') ? 'attention' : 'info';
 }
 
+export function plainSuggestion(s: Suggestion): boolean {
+  return !s.reason && !s.guidelines?.length && !s.references?.length && !s.ingredients?.length && !s.link
+    && s.description.trim().length > 0 && s.description.length <= 80 && !/[\r\n]/.test(s.description);
+}
+
 function card<S extends Suggestion>(suggestions: S[]): TopicCard<S> {
-  return { category: suggestions[0].category, priority: highestPriority(suggestions), suggestions };
+  return { category: suggestions[0].category, priority: highestPriority(suggestions),
+    suggestions: suggestions.map(s => plainSuggestion(s) ? { ...s, plain: true } : s) };
 }
 
 const isSectionedApart = (s: Pick<Suggestion, 'category'>) => s.category === 'supplements' || s.category === 'skin';

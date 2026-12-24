@@ -89,3 +89,10 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     }
   });
 });
+
+it('US-73 AC26 marks the two bedroom tips plain on the phone', () => {
+  const { plan } = JSON.parse(screenJson(sample, NOW, 'phone', UNITS));
+  const sleep = plan.topics.sections.find((s: { topic: string }) => s.topic === 'sleep');
+  expect(sleep.cards.flatMap((c: { suggestions: { plain?: boolean; id: string }[] }) =>
+    c.suggestions.filter(s => s.plain).map(s => s.id))).toEqual(['sleep-cool-room', 'sleep-dark-room']);
+});

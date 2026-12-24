@@ -43,7 +43,7 @@ final class QuestionPlacementTests: XCTestCase {
         let answer = try XCTUnwrap(drawn.questions)
         XCTAssertEqual(answer.cards.map(\.id), ["protein"])
         let placed = HealthPage.Questions.placed(answer)
-        XCTAssertEqual(placed[.weight]?.amongCards.map(\.id), ["protein"])
+        XCTAssertEqual(placed[.weight]?.last.map(\.id), ["protein"])
         XCTAssertEqual(placed[.cholesterol]?.last.map(\.id), [])
         XCTAssertEqual(placed[.bloodPressure]?.last.map(\.id), [])
     }

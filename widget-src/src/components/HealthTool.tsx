@@ -1,6 +1,8 @@
+import { GuestContext } from '../lib/storage-notice';
+import { shownOptIn } from '@roadmap/health-core/reminder-rows';
 import { useLpaUnit } from '../lib/lpa-unit';
 import { projectFormInputs } from '@roadmap/health-core/record-draft';
-import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
+import { useContext, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { knownMinorOf } from '@roadmap/health-core/calc-basic';
 import { birthKept, validateHealthInputs, getValidationErrors, convertValidationErrorsToUnits, inputRangeFault } from '@roadmap/health-core/validation';
 import { labEgfrOf } from '@roadmap/health-core/plan';
@@ -230,7 +232,11 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     });
   }, [selectTab]);
 
+  const record = readableRecordSync();
+  const guest = useContext(GuestContext);
   const plan = usePlanView({
+    connected: guest === false || getBackendKind() === 'cloud',
+    knownEmail: !!record && (record.profile.reportEmailCaptured || shownOptIn(record)?.status === 'active'),
     readReport: at => ({ screen: readScreen(at), file: readableRecordSync() }),
     layout: ready?.topics, planned: !!ready, knownMinor, shownErase,
     hasUnsavedLongitudinal: loaded && LONGITUDINAL_FIELDS.some(f => inputs[f] !== undefined),
@@ -269,7 +275,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   );
 
   const inputPanelProps = {
-    shownErase, medicationHistory: readableRecordSync()?.medicationHistory,
+    shownErase, medicationHistory: record?.medicationHistory,
     inputs,
     onChange: handleInputChange,
     errors: birthRefused ? { ...errors, birthMonth: birthRefused } : errors,

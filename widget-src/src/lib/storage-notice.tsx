@@ -6,7 +6,7 @@ import { trackProductEvent } from './server-api';
 export const OPEN_PICKER_EVENT = 'hr:open-backend-picker';
 
 // A guest has a record on this device and no provider to reconnect.
-export const GuestContext = createContext(false);
+export const GuestContext = createContext<boolean | undefined>(undefined);
 
 const LINK_TEXT = 'Dropbox or Google Drive';
 
