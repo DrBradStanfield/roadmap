@@ -120,7 +120,7 @@ export function currentValues(plan: Plan) {
         value: row.comparator
           ? formatValue(metric, row.value, plan.unitSystem, row.comparator)
           : line === undefined
-          ? formatGradedReading(metric, row.value, plan.unitSystem)
+          ? formatGradedReading(metric, row.value, plan.unitSystem, plan.inputs.sex)
           : formatGradedValue(metric, row.value, plan.unitSystem, line),
         ...comparatorOf(row),
         ...(limit && !limit.graded ? { notGraded: LIMIT_NOT_GRADED } : {}),
