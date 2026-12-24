@@ -95,8 +95,12 @@ inrel && (cd ~/Documents/claude_business.nosync && node tools/sync-shared-docs.m
 #    docs/chatbot/answer-bank.md, packages/health-core/src/evidence*.ts — MUST be deployed to BOTH apps
 #    to go live on both surfaces. A change touching only one app's env/proxy → deploy just that one.
 #    Flags (identical for both, only the config + SENTRY_RELEASE app-name differ):
-#    --strategy canary: as deploy.yml. Fly boots one new machine and checks it before it touches the others.
+#    --strategy canary: as deploy.yml. Fly boots one new machine, checks it, removes it, then replaces the others.
 #      It cannot be used with attached volumes; neither config mounts one.
+#      Run `fly version` first: 0.5.39 to 0.5.41 stop waiting for that removal after 10 s and end the deploy with
+#      the old machines still serving; ours takes 11 to 14 s. Install the version that waits:
+#      curl -L https://fly.io/install.sh | sh -s 0.5.38
+#      If canary still cannot finish and the fix cannot wait, --strategy rolling skips that machine and its check.
 #      https://fly.io/docs/reference/configuration/#picking-a-deployment-strategy
 #    --build-arg SENTRY_RELEASE: per-commit release for the SERVER source-map upload (the
 #      node:22-alpine container has no git CLI, so the SHA can't be auto-detected there;
