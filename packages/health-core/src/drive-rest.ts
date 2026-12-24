@@ -185,14 +185,14 @@ export class DriveAdapter implements StorageAdapter {
     return { version: await driveUpdateIfVersion(this.accessToken, id, JSON.stringify(body), expectedVersion) };
   }
 
-  async readDocument(ref: string, signal?: AbortSignal): Promise<Blob> {
-    const { name, parentId } = await this.docTarget(ref, 'read', signal);
-    return driveDownloadDocument(this.accessToken, name, parentId, signal);
+  async readDocument(ref: string, signal?: AbortSignal, contentHash?: string | null): Promise<Blob> {
+    const { name, parentId } = this.docTarget(ref, 'read', signal);
+    return driveDownloadDocument(this.accessToken, name, parentId, signal, contentHash);
   }
 
   async writeDocument(ref: string, bytes: Blob): Promise<void> {
-    const { name, parentId } = await this.docTarget(ref, 'write');
-    return driveUploadDocument(this.accessToken, name, bytes, parentId);
+    const { name, parentId } = this.docTarget(ref, 'write');
+    return driveUploadDocument(this.accessToken, name, bytes, await parentId());
   }
 
   async list(folder: string, signal?: AbortSignal): Promise<StoredFile[]> {
@@ -225,10 +225,10 @@ export class DriveAdapter implements StorageAdapter {
 
   /** Where a document ref lives, once the opt-in allows it. Without the
    *  opt-in this is the hosted server's refusal, word for word. */
-  private async docTarget(ref: string, verb: 'read' | 'write', signal?: AbortSignal): Promise<{ name: string; parentId: string }> {
+  private docTarget(ref: string, verb: 'read' | 'write', signal?: AbortSignal): { name: string; parentId: () => Promise<string> } {
     if (this.options.documents !== 'write') throw new StorageError(`The hosted server does not ${verb} uploaded documents.`, undefined, undefined, undefined, undefined, 'refused');
     const { folder, name } = splitDocumentRef(ref);
-    return { name, parentId: await untilAborted(PROVIDER, this.documentFolder(folder), signal) }; // ends the wait, not the shared lookup: lead A1-6b
+    return { name, parentId: () => untilAborted(PROVIDER, this.documentFolder(folder), signal) }; // ends the wait, not the shared lookup: lead A1-6b
   }
 
   /** Find-or-create a document's folder ('Lab results') inside the app

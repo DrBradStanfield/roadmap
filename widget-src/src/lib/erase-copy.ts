@@ -10,7 +10,7 @@ export const ERASE_CONFIRM =
   'A value another device has not saved yet, or saves while the erase runs, is kept and arrives later. ' +
   // A guest erase's higher epoch resets the profile and screenings on later cloud connection.
   'With no cloud connected, the values in this browser are erased. If you later connect a cloud, the same values are erased there too and its profile and screening answers are reset; values this browser never held stay.\n\n' +
-  `${SHOPIFY_SURFACE ? 'Seven' : 'Four'} things this cannot reach:\n` +
+  `${SHOPIFY_SURFACE ? 'Eight' : 'Four'} things this cannot reach:\n` +
   '1. Documents you uploaded that are already in your cloud folder. They stay.\n' +
   '2. Candidate files from a connector import (imports/pending-*.json). They stay until your next import.\n' +
   '3. Your cloud storage keeps version history, and GitHub keeps every past commit.\n' +
@@ -23,7 +23,8 @@ export const ERASE_CONFIRM =
       "Our server keeps the text of each, and a chat's title, for up to 30 days after your last message in that chat. " +
       'It also keeps a copy of each health question, with no end date, to improve the chatbot. An automatic step tries to remove names and contact details first. Email us the wording to have a copy deleted. ' +
       'If you were signed in, it also keeps an account row with your name and email address.\n' +
-      '7. What you sent through the feedback box. Our server keeps it with your email address, and a copy went to Brad by email.\n'
+      '7. What you sent through the feedback box. Our server keeps it with your email address, and a copy went to Brad by email.\n' +
+      '8. Your email address on the MicroVitamin newsletter list, if you joined it. Unsubscribe from any newsletter.\n'
     : '') +
   '\n' +
   'Reminders are turned off. The row on our server keeps your address for 90 days, so a later ' +

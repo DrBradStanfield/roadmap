@@ -1,6 +1,5 @@
 import type { TopicCard, TopicId } from '../plan-sections';
 import { STAT_TILE_ABOUT } from '../stat-tile-about';
-import { REDUCE_ALCOHOL_ID } from '../suggestions-lifestyle-always';
 import type { LibrarySection, LibrarySource } from './types';
 
 export type QuestionCardId = 'weight-sugar' | 'protein' | 'apob' | 'blood-pressure';
@@ -24,20 +23,9 @@ export function questionCardsFor(topic: QuestionCard['topic'], { minor }: { mino
 const offered = (cards: readonly QuestionCard[], topic: QuestionCard['topic'], minor: boolean | undefined) =>
   cards.filter(card => card.topic === topic && (!minor || card.id === 'protein'));
 
-const QUESTION_SLOT: Record<QuestionCardId, 'underRows' | 'amongCards' | 'last'> = {
-  'weight-sugar': 'underRows', protein: 'amongCards', apob: 'last', 'blood-pressure': 'last',
-};
-
 // underRows follows the value rows. amongCards follows the first cardsAbove plan cards, before medicines.
 // last follows everything in the topic, including medicines.
 export interface QuestionPlacement { underRows: string[]; amongCards: string[]; cardsAbove: number; last: string[] }
-
-export function cardsAboveQuestions(cards: readonly Pick<TopicCard, 'category' | 'suggestions'>[]): number {
-  const last = (test: (card: Pick<TopicCard, 'category' | 'suggestions'>) => boolean) => cards.reduce((at, card, i) => (test(card) ? i : at), -1);
-  const alcohol = last(card => card.suggestions.some(s => s.id === REDUCE_ALCOHOL_ID));
-  const anchor = alcohol >= 0 ? alcohol : last(card => card.category === 'nutrition');
-  return anchor >= 0 ? anchor + 1 : cards.length;
-}
 
 // Return plan cards in engine order, or none without a plan.
 // Pass knownMinorOf the record's birth data as minor. Known minors get protein alone.
@@ -47,17 +35,16 @@ export function placeQuestionCards(
   catalogue: readonly QuestionCard[] = QUESTION_CARDS,
 ) {
   const topics: Partial<Record<QuestionCard['topic'], QuestionPlacement>> = {};
+  const known = new Set(QUESTION_CARDS.map(card => card.id));
   const shown = new Set<string>();
   for (const topic of new Set(catalogue.map(card => card.topic))) {
     const cards = topicCards(topic);
     const placement: QuestionPlacement = { underRows: [], amongCards: [], cardsAbove: cards.length, last: [] };
     for (const card of offered(catalogue, topic, minor)) {
-      const slot = (QUESTION_SLOT as Partial<Record<string, keyof typeof placement>>)[card.id];
-      if (slot !== 'underRows' && slot !== 'amongCards' && slot !== 'last') throw new Error(`question card ${card.id} has no place on My health`);
-      placement[slot].push(card.id);
+      if (!known.has(card.id)) throw new Error(`question card ${card.id} has no place on My health`);
+      placement.last.push(card.id);
       shown.add(card.id);
     }
-    if (placement.amongCards.length > 0) placement.cardsAbove = cardsAboveQuestions(cards);
     topics[topic] = placement;
   }
   return { cards: catalogue.filter(card => shown.has(card.id)).map(({ topic: _topic, ...card }) => ({ ...card, foldSources: false })), topics };

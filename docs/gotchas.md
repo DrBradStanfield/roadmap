@@ -4,6 +4,7 @@ Search this index and the topic files by symptom. From the repo root, run `grep 
 
 In the same commit as the fix, add the symptom, root cause, fix and evidence under a new `##` heading in the file for the affected area in `docs/gotchas/`. Add one dated link to that heading at the top of the list below.
 
+- 2026-12-24 [XCTest pressed Apple's OK twice](gotchas/ios.md#xctest-pressed-apples-ok-twice)
 - 2026-12-17 [WebKit processes outlived scratch scripts](gotchas/tests.md#webkit-processes-outlived-scratch-scripts)
 - 2026-12-17 [Simulator test loop ran for four days](gotchas/simulator.md#simulator-test-loop-ran-for-four-days)
 - 2026-12-17 [Spotlight indexed worktrees](gotchas/git-and-ci.md#spotlight-indexed-worktrees)

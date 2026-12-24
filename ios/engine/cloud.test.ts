@@ -1066,6 +1066,7 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
   const labs = JSON.stringify({ classification: 'lab_report', reportDate: '2026-10-01', values: [], additionalValues: [] });
   const bytes = (text: string) => new Uint8Array(Buffer.from(text, 'utf8')).buffer;
   const hashOf = (text: string) => `sha256-${createHash('sha256').update(text).digest('hex')}`;
+  const mark = (text: string) => hashOf(text).slice(7, 15);
   // `of` is the original text used to compute the reviewed hash.
   const choice = (over: object = {}, of = '%PDF letter') => JSON.stringify({ kind: 'document', sourceFileName: 'Letter.pdf', title: 'Heart clinic', documentDate: null, mimeType: 'application/pdf', contentHash: hashOf(of), ...over });
   // stored is null when no original was offered to the cloud.
@@ -1082,7 +1083,7 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
     const answer = JSON.parse(await engine.documentSave('', letter, choice(), bytes('%PDF letter'), erase, NOW, 'ios-1')) as Answer;
     expect(answer).toMatchObject({ ok: true, saved: 1, unstored: 0, stored: true, stale: false });
     const ref = [...dropbox.documents.keys()][0];
-    expect(ref).toMatch(/^\/Clinic letters\/\d{4}-\d{2}-\d{2} Heart clinic\.pdf$/);
+    expect(ref).toMatch(/^\/Clinic letters\/\d{4}-\d{2}-\d{2} Heart clinic [0-9a-f]{8}\.pdf$/);
     expect(dropbox.documents.get(ref)).toBe('%PDF letter');
     expect(state.pending).toBe(true);
     expect((JSON.parse(state.phoneText!) as RoadmapFile).documents).toHaveLength(1);
@@ -1106,11 +1107,18 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
     ]);
     expect([JSON.parse(a), JSON.parse(b)]).toEqual([expect.objectContaining({ saved: 1, stored: true }), expect.objectContaining({ saved: 1, stored: true })]);
     expect(Object.fromEntries(dropbox.documents)).toEqual({
-      '/Clinic letters/2026-09-14 Heart clinic.pdf': 'first',
-      '/Clinic letters/2026-09-14 Heart clinic (2).pdf': 'second',
+      [`/Clinic letters/2026-09-14 Heart clinic ${mark('first')}.pdf`]: 'first',
+      [`/Clinic letters/2026-09-14 Heart clinic ${mark('second')}.pdf`]: 'second',
     });
     await engine.cloudFlush();
-    expect(dropbox.record.documents.map((d) => d.fileRef).sort()).toEqual(['Clinic letters/2026-09-14 Heart clinic (2).pdf', 'Clinic letters/2026-09-14 Heart clinic.pdf']);
+    expect(dropbox.record.documents.map((d) => d.fileRef).sort()).toEqual(['first', 'second'].map((text) => `Clinic letters/2026-09-14 Heart clinic ${mark(text)}.pdf`).sort());
+  });
+
+  it('R1: the same file saved twice at once is one row', async () => {
+    const { dropbox, engine, erase } = await opened();
+    await Promise.all([1, 2].map(() => engine.documentSave('', letter, choice({ documentDate: '2026-09-14' }), bytes('%PDF letter'), erase, NOW, 'ios-1')));
+    await engine.cloudFlush();
+    expect(dropbox.record.documents).toHaveLength(1);
   });
 
   it('in the cloud: a lab report\'s original is kept as the web\'s hidden lab-archive row', async () => {
@@ -1120,7 +1128,7 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
     await engine.cloudFlush();
     expect(dropbox.record.documents[0]).toMatchObject({
       type: 'pathology_report', title: 'Blood test results', date: '2026-10-01', extractedText: '', metadata: { labArchive: true },
-      fileRef: 'Lab results/2026-10-01 Blood test results.pdf', contentHash: hashOf('%PDF labs'),
+      fileRef: `Lab results/2026-10-01 Blood test results ${mark('%PDF labs')}.pdf`, contentHash: hashOf('%PDF labs'),
     });
   });
 
@@ -1237,6 +1245,14 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
     await onDrive.engine.cloudOpen('google-drive', 'ios-1', false, false);
     const original = await onDrive.engine.documentOriginal(row.id);
     expect(Buffer.from(new Uint8Array(original)).toString('utf8')).toBe('%PDF letter');
+    // US-10 AC4e: the folder found is empty. A file elsewhere opens by its checksum; another report of that name does not.
+    const answerOf = drive.answer.bind(drive);
+    let stored = '%PDF letter';
+    drive.answer = (url, ...rest) => (new URL(url).searchParams.get('q')?.includes(row.fileRef.split('/').pop()!)
+      ? { status: 200, headers: {}, body: JSON.stringify({ files: url.includes('parents') ? [] : [{ id: 'doc-0', sha256Checksum: hashOf(stored).slice(7) }] }) } : answerOf(url, ...rest));
+    expect(Buffer.from(new Uint8Array(await onDrive.engine.documentOriginal(row.id))).toString('utf8')).toBe('%PDF letter');
+    stored = 'another report';
+    expect(await failureIn(onDrive.engine.documentOriginal(row.id))).toBe('no-original');
   });
 
   it('US-73 AC12 (PR 972 review R6): a refused original says why, as the cloud failure Swift reads (US-25 AC52)', async () => {

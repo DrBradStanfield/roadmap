@@ -30,7 +30,7 @@ passes and required reviews are complete, then report the SHA, result and live c
 
 **A red Deploy run: read which step failed first** (2026-11-27; entries in docs/gotchas.md). Three failures seen
 that day, each fixed by running the Deploy again:
-- **The last step (closing the heads-up issue) fails on a GitHub 502.** Production is live and verified, but the
+- **The step that closes the heads-up issue fails on a GitHub 502.** Production is live and verified, but the
   run is red. Close the heads-up issue by hand. No engine release follows a red run: run a fresh Deploy when the
   phones need the engine (docs/git-workflow.md, "When an engine release is skipped").
 - **The Pages smoke's Playwright install fails on a 403 from the package server.** Nothing was deployed. Run the
@@ -364,7 +364,7 @@ Moved out of CLAUDE.md 2026-09-24 (entropy pass). `.env` has all of them.
 
 1. Run `supabase/rls-policies.sql` in the SQL Editor (the whole file, as always; it holds the `mcp_rotate_refresh` function and its index).
 2. Deploy to all MCP machines.
-3. In a scratch database only, run `supabase/rls-policies.sql` twice, then `supabase/migrations-manual/2026-12-17-refresh-rotation-checks.sql`, including the two-session checks.
+3. In a scratch database only, run `supabase/rls-policies.sql` twice, then `supabase/migrations-manual/2026-12-17-refresh-rotation-checks.sql`, including the two-session checks. With Docker, `node tools/database-rules-check.mjs` does this step in a throwaway Postgres, and CI runs it when those files change (US-32 AC72a).
 4. After the checks pass, run `fly secrets set MCP_REFRESH_ROTATION=on -a health-tool-edu`.
 
 Once chains exist, never deploy an image from before this change and keep `MCP_CLIENT_HMAC_KEY` stable.

@@ -110,7 +110,7 @@ it('stated limit: a file write already in progress when the erase lands may leav
   held.release();
   expect(await pending).toMatchObject({ ok: false, reason: 'erased' });
   expect(page.file.documents).toEqual([]);
-  expect(blobKeys()).toEqual([`${DOC_PREFIX}Lab results/2026-11-01 Lipids.pdf`]);
+  expect(blobKeys()).toEqual([expect.stringMatching(/Lab results\/2026-11-01 Lipids [0-9a-f]{8}\.pdf$/)]);
   expect(Sentry.captureException).not.toHaveBeenCalled();
   // A later erase, once the record holds data again, removes that copy.
   vi.setSystemTime(new Date('2026-11-10T10:02:00.000Z'));

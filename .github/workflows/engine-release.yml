@@ -113,7 +113,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SHA"
           # Main moved: Deploy ships main's tip, which may not be this commit.
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-          if ! git diff --quiet "$SHA" origin/main -- packages/health-core ios/engine ios/scripts ios/HealthRoadmap.xcodeproj/project.pbxproj package.json package-lock.json ':(glob)**/.npmrc' ':(glob)**/tsconfig*'; then
+          if ! git diff --quiet "$SHA" origin/main -- packages/health-core ios/engine ios/engine-floor.json ios/scripts ios/HealthRoadmap.xcodeproj/project.pbxproj package.json package-lock.json ':(glob)**/.npmrc' ':(glob)**/tsconfig*'; then
             echo "::error::main moved since this Deploy; dispatch Engine release again"; exit 1
           fi
           bridge=$(sha256sum ios/engine/bridge-contract.json | cut -c1-16)
@@ -189,7 +189,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$BUILT_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
-          if ! git diff --quiet "$BUILT_SHA" HEAD -- packages/health-core ios/engine ios/scripts ios/HealthRoadmap.xcodeproj/project.pbxproj package.json package-lock.json ':(glob)**/.npmrc' ':(glob)**/tsconfig*'; then
+          if ! git diff --quiet "$BUILT_SHA" HEAD -- packages/health-core ios/engine ios/engine-floor.json ios/scripts ios/HealthRoadmap.xcodeproj/project.pbxproj package.json package-lock.json ':(glob)**/.npmrc' ':(glob)**/tsconfig*'; then
             echo "::error::main moved since this Deploy; dispatch Engine release again"; exit 1
           fi
   sign:
@@ -221,7 +221,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$BUILT_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
-          if ! git diff --quiet "$BUILT_SHA" HEAD -- packages/health-core ios/engine ios/scripts ios/HealthRoadmap.xcodeproj/project.pbxproj package.json package-lock.json ':(glob)**/.npmrc' ':(glob)**/tsconfig*'; then
+          if ! git diff --quiet "$BUILT_SHA" HEAD -- packages/health-core ios/engine ios/engine-floor.json ios/scripts ios/HealthRoadmap.xcodeproj/project.pbxproj package.json package-lock.json ':(glob)**/.npmrc' ':(glob)**/tsconfig*'; then
             echo "::error::main moved since this Deploy; dispatch Engine release again"; exit 1
           fi
       - name: Check the artifact again, and the floor on main (as sign-engine.mjs does)

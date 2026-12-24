@@ -1,7 +1,7 @@
 // Saved values use canonical SI. Drafts keep the text and unit typed.
 
 import { UPLOAD_LABS_LABEL } from '@roadmap/health-core/upload-text';
-import { memo, useEffect, useMemo, useRef, useState, type MouseEvent, type MutableRefObject } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_TEST_METRICS, METRIC_TO_FIELD, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import { type UnitSystem, type LpaUnit, type MetricType, toCanonicalValue } from '@roadmap/health-core/units';
@@ -233,6 +233,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
 
   usePrefillRef(handleSave, flushRef);
 
+  const gridId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   // Hiding the page must never commit a matrix draft.
   useSaveOnLeave(rootRef, handleSave);
@@ -282,6 +283,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
 
           {ROWS.map((row, rowIdx) => {
             const display = fieldUnit(row.field);
+            const unitId = `${gridId}unit${rowIdx}`;
 
             const sparkPoints = (series[row.metric] ?? [])
               .map(siVal => cellFromSI(row.metric, siVal, display));
@@ -291,8 +293,8 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                 <div className="bt-cell-name">
                   <div className="bt-name-label">{row.label}</div>
                   {row.metric === 'lpa'
-                    ? <LpaUnitControl unit={lpaUnit} onChange={pickLpaUnit}/>
-                    : <UnitChip label={cellLabel(row.metric, display)} onToggle={() => toggleUnit(row.metric, row.field)}/>}
+                    ? <LpaUnitControl id={unitId} unit={lpaUnit} onChange={pickLpaUnit}/>
+                    : <UnitChip id={unitId} label={cellLabel(row.metric, display)} onToggle={() => toggleUnit(row.metric, row.field)}/>}
                 </div>
                 {drawn.map((c, colIdx) => {
                   if (c.kind === 'draft') {
@@ -344,6 +346,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                       key={cellId}
                       metric={row.metric}
                       name={cellName(row.label, c.date)}
+                      unitId={unitId}
                       display={display}
                       value={v}
                       comparator={comparator}

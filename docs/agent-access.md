@@ -46,9 +46,9 @@ so this is the whole footprint.
 | Browser only | `localStorage` key `health_roadmap_file_v2` | no file on disk; the user connects a cloud provider in the tool, which merges the browser copy into the cloud file |
 
 Uploaded reports sit beside the JSON in human folders: `Lab results/`, `Scans/`,
-`Clinic letters/`, `Other documents/`, named `YYYY-MM-DD Title.ext`. Each
-`documents[].fileRef` is that path, but treat it as an opaque relative path, not
-a pattern: older rows use other shapes (`documents/doc_1.pdf`), and a text-only
+`Clinic letters/`, `Other documents/`, named `YYYY-MM-DD Title 3f9a1c2b.ext` (8 characters
+of the file's hash). Each `documents[].fileRef` is that path, but treat it as an opaque relative path, not
+a pattern: older rows use other shapes (`documents/doc_1.pdf`, or no hash characters), and a text-only
 document has `fileRef: ""`.
 
 ## How to read
@@ -76,8 +76,9 @@ document has `fileRef: ""`.
    - Through `read_record` rows carry no `createdAt` (US-32 AC41). Each `measurements` and
      `labValues` row carries `current` instead: `true` on the one row the plan counts for
      that metric, `false` on every other. Use it; do not work the tie-break out yourself.
-   - Everything with `status: "entered-in-error"` is superseded history. Keep it, show it
+   - Everything with `status: "entered-in-error"` is history. Keep it, show it
      if asked, never treat it as current.
+     An entered-in-error row that no row corrects may have been removed by the person. Do not add it back unless they ask.
    - A row with `comparator` (`"<"`, `"<="`, `">"` or `">="`) is a lab result printed as a
      limit (US-12 AC20): `value` is the printed bound, so `{"value": 60, "comparator": ">"}`
      is "> 60", never 60. Say it with its symbol. No `comparator` means an exact value.

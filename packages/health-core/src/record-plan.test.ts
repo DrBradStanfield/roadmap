@@ -200,9 +200,9 @@ describe('US-77 AC3: every kept card and number equals the full plan\'s', () => 
     }
     expect(adults).toBeGreaterThan(10);
     const us = computeRecordPlan(baseRecord({ unitSystem: 'conventional' }), GOLDEN_NOW)!;
-    expect(us.suggestions.find((s) => s.id === 'sleep-cool-room')?.description).toBe('Keep your bedroom cool, around 64 to 68 °F.');
+    expect(us.suggestions.find((s) => s.id === 'sleep-cool-room')?.description).toBe('Around 64 to 68 °F.');
     const si = computeRecordPlan(baseRecord(), GOLDEN_NOW)!;
-    expect(si.suggestions.find((s) => s.id === 'sleep-cool-room')?.description).toBe('Keep your bedroom cool, around 18 to 20 °C.');
+    expect(si.suggestions.find((s) => s.id === 'sleep-cool-room')?.description).toBe('Around 18 to 20 °C.');
   });
 
   // A safety withhold kept in the record (Brad 2026-12-10, pending his confirmation): potassium advice only with a

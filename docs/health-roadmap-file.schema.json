@@ -575,7 +575,7 @@
         "date": { "type": ["string", "null"], "description": "The document's own date, 'YYYY-MM-DD', or null." },
         "fileRef": {
           "type": "string",
-          "description": "Path of the stored original relative to the record folder, e.g. 'Lab results/2024-05-10 Lipid panel.pdf'. Empty string when the document is text-only."
+          "description": "Path of the stored original relative to the record folder, e.g. 'Lab results/2024-05-10 Lipid panel 3f9a1c2b.pdf'. Empty string when the document is text-only."
         },
         "contentHash": { "type": "string", "description": "'sha256-…' over the stored bytes. Empty string when text-only." },
         "mimeType": { "type": "string", "description": "Empty string when text-only." },

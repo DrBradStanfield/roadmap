@@ -15,8 +15,8 @@ import type { LibraryBlock } from './types';
 const blocksOf = (list: readonly ReadingPiece[]): LibraryBlock[] => list.flatMap(pieceBlocks);
 
 describe('US-77 AC34: every page reads whole and in order', () => {
-  it('each section groups back into exactly its blocks, character for character, on all 15 pages', () => {
-    expect(LIBRARY_PAGES).toHaveLength(15);
+  it('each section groups back into exactly its blocks, character for character, on all 14 pages', () => {
+    expect(LIBRARY_PAGES).toHaveLength(14);
     for (const page of LIBRARY_PAGES) {
       const read = readingOf(page);
       expect(read.map((s) => s.heading).sort()).toEqual(page.sections.map((s) => s.heading).sort());

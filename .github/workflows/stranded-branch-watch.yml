@@ -4,11 +4,13 @@
 # claude/<session> branch without landing the work on main or opening a PR —
 # chat-health's W34 report stranded this way TWICE (2026-08-15 and
 # 2026-08-23) and was only found by a manual sweep on 2026-08-29. Nothing
-# else watches for unlanded branches, so this daily audit does: any branch
-# with commits not on main, no open PR, and a tip older than ~20h gets one
-# issue, assigned to Brad so it emails him (a bot issue alone emails nobody;
-# GHSA-rmrp-qfvm-jf2p). Only the bot's own issues count as already raised, so
-# an outsider's look-alike issue cannot silence a branch.
+# else watches for unlanded branches, so this daily audit does: every branch
+# with commits not on main, no open PR, and a tip older than 20h is listed in
+# ONE issue (US-46 AC24), assigned to Brad so it emails him (a bot issue alone
+# emails nobody; GHSA-rmrp-qfvm-jf2p). The list is rewritten each run; a branch
+# that was not on it yesterday also gets a comment, which is the email. Closing
+# the issue silences the branches it lists; a new one reopens it. Only the
+# bot's own issue counts, so an outsider's look-alike cannot silence a branch.
 #
 # The 20h grace period keeps in-flight Tier 3 work (branch pushed, PR opened
 # the same run) from being flagged between push and PR creation.
@@ -25,58 +27,89 @@ permissions:
   issues: write
   pull-requests: read
 
+# A manual run and the daily run take turns, so they cannot open two issues.
+concurrency:
+  group: stranded-branch-watch
+  cancel-in-progress: false
+
 jobs:
   watch:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner, repo = context.repo.repo;
-            const GRACE_MS = 20 * 60 * 60 * 1000;
-            const branches = await github.paginate(github.rest.repos.listBranches, { owner, repo, per_page: 100 });
-            for (const b of branches) {
-              if (b.name === 'main') continue;
-              const cmp = await github.rest.repos.compareCommitsWithBasehead({
-                owner, repo, basehead: `main...${b.name}`, per_page: 1,
-              });
-              if (cmp.data.ahead_by === 0) continue; // fully merged — stale but not stranded
-              const tip = await github.rest.repos.getCommit({ owner, repo, ref: b.commit.sha });
-              const tipDate = new Date(tip.data.commit.committer.date);
-              if (Date.now() - tipDate.getTime() < GRACE_MS) continue; // still in flight
-              const prs = await github.rest.pulls.list({ owner, repo, head: `${owner}:${b.name}`, state: 'open' });
-              if (prs.data.length > 0) continue; // PR open — the normal review path has it
-              // one issue per branch, ever (Brad closes it when resolved; a
-              // closed issue means "seen", so never re-open or duplicate)
-              const marker = `Stranded branch: ${b.name}`;
-              const found = await github.rest.search.issuesAndPullRequests({
-                q: `repo:${owner}/${repo} is:issue in:title "${marker}"`,
-              });
-              const own = found.data.items.find(i => i.title.endsWith(marker) && i.user?.login === 'github-actions[bot]');
-              if (own) {
-                // An open one opened before assignment existed gets Brad now; a closed one stays silent.
-                if (own.state === 'open' && !own.assignees?.some(a => a.login === 'DrBradStanfield')) {
-                  await github.rest.issues.addAssignees({ owner, repo, issue_number: own.number, assignees: ['DrBradStanfield'] });
-                }
-                continue;
-              }
-              const subject = tip.data.commit.message.split('\n')[0];
-              await github.rest.issues.create({
-                owner, repo,
-                title: `⚠️ ${marker}`,
-                assignees: ['DrBradStanfield'],
-                body: [
-                  `Branch \`${b.name}\` has **${cmp.data.ahead_by} commit(s) not on main**, no open PR, and its tip is >20h old — loop or session work is stranded there.`,
-                  '',
-                  `- Tip: \`${b.commit.sha.slice(0, 7)}\` — ${subject} (${tipDate.toISOString()})`,
-                  `- Compare: https://github.com/${owner}/${repo}/compare/main...${encodeURIComponent(b.name)}`,
-                  '',
-                  'What to do (pick one, then close this issue):',
-                  '1. **Land it** — merge to main (data/doc commits) or open the PR (Tier 3 code).',
-                  '2. **Superseded** — note where the replacement landed, then delete the branch.',
-                  '',
-                  '_Opened by stranded-branch-watch (daily). One issue per branch — closing it silences that branch permanently._',
-                ].join('\n'),
-              });
-            }
+      # tests/stranded-branch-watch.test.ts runs this script under a fake `gh`.
+      - name: List every stranded branch in one issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TITLE='⚠️ Stranded branches'
+          dir=$(mktemp -d)
+          # ask CMD...: one read, up to 3 tries of 60 s. A read that still fails ends the run red, before
+          # anything is written, so a partial branch list is never reported as the whole one.
+          ask() {
+            local out
+            for try in 1 2 3; do
+              if out=$(timeout 60 "$@"); then printf '%s\n' "${out}"; return 0; fi
+              echo "::warning::GitHub read failed (try ${try} of 3)" >&2
+              sleep 5
+            done
+            return 1
+          }
+
+          # 50 branches a call, each with its tip, its open PRs and how far main is behind it. The base of
+          # `compare` is the branch and its head is main, so behindBy counts the commits main lacks.
+          query='query($owner: String!, $repo: String!, $cursor: String) { repository(owner: $owner, name: $repo) {
+            refs(refPrefix: "refs/heads/", first: 50, after: $cursor) { pageInfo { hasNextPage endCursor } nodes {
+              name target { ... on Commit { oid committedDate messageHeadline } }
+              associatedPullRequests(states: OPEN, first: 1) { totalCount } compare(headRef: "main") { behindBy } } } } }'
+          cursor=""
+          while :; do
+            page=$(ask gh api graphql -f query="${query}" -f owner="${GITHUB_REPOSITORY%/*}" -f repo="${GITHUB_REPOSITORY#*/}" \
+              ${cursor:+-f} ${cursor:+"cursor=${cursor}"})
+            jq -c '.data.repository.refs.nodes[]' <<<"${page}" >> "${dir}/branches"
+            cursor=$(jq -r '.data.repository.refs.pageInfo | if .hasNextPage then .endCursor else "" end' <<<"${page}")
+            [ -n "${cursor}" ] || break
+          done
+
+          # One line per stranded branch, newest tip first. Names and subjects sit in code spans with their
+          # backticks replaced, so an @mention or a link in one stays plain text.
+          lines=$(jq -rs 'def code: "`" + gsub("`"; "\u0027") + "`";
+            map(select(.associatedPullRequests.totalCount == 0 and .compare.behindBy != 0
+              and now - (.target.committedDate | fromdate) > 20 * 3600))
+            | sort_by(.target.committedDate) | reverse | .[]
+            | "- \(.name | code): \(.compare.behindBy // "an unknown number of") commit(s) not on main, tip `\(.target.oid[0:7])` of \(.target.committedDate[0:10]), \(.target.messageHeadline[0:80] | code)"' "${dir}/branches")
+          count=$(grep -c . <<<"${lines}" || true)
+
+          ask gh api --paginate "repos/${GITHUB_REPOSITORY}/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100" \
+            | jq -s --arg title "${TITLE}" '[.[][] | select(.title == $title and .user.login == "github-actions[bot]")] | max_by(.number) // {}' > "${dir}/report"
+          number=$(jq -r '.number // ""' "${dir}/report")
+          state=$(jq -r '.state // ""' "${dir}/report")
+          # Branches the issue did not already list.
+          fresh=$(jq -r --arg lines "${lines}" '(.body // "") as $old | $lines | split("\n")[] | select(. != "")
+            | . as $line | ($line | capture("^(?<key>- `[^`]*`: )").key) as $key | select($old | contains($key) | not)' "${dir}/report")
+
+          {
+            if [ "${count}" -gt 0 ]; then
+              printf '%s\n' "**${count} branch(es)** have commits that are not on main, no open PR, and a tip over 20 hours old: loop or session work is stranded there." "" "${lines}" "" \
+                "What to do with each: merge it to main (data or doc commits), open its PR (Tier 3 code), or, if it was superseded, delete the branch. To compare one: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...BRANCH"
+            else
+              echo "No branch is stranded now."
+            fi
+            printf '%s\n' "" "_Rewritten daily by stranded-branch-watch, which comments when a branch joins the list. Closing this issue silences the branches it lists; a new one reopens it. It closes itself when the list is empty._"
+          } > "${dir}/body"
+
+          echo "${count} stranded, $(grep -c . <<<"${fresh}" || true) new, of $(grep -c . "${dir}/branches") branches."
+          if [ -z "${number}" ]; then
+            [ "${count}" -eq 0 ] || gh issue create -R "${GITHUB_REPOSITORY}" --title "${TITLE}" --assignee DrBradStanfield --body-file "${dir}/body"
+            exit 0
+          fi
+          # The comment goes first: if the body write then fails, tomorrow's run still sees the branch as new.
+          want="${state}"
+          if [ -n "${fresh}" ]; then
+            gh issue comment "${number}" -R "${GITHUB_REPOSITORY}" --body "$(printf '%s\n' "Newly stranded:" "" "${fresh}")"
+            want=open
+          elif [ "${count}" -eq 0 ]; then
+            want=closed
+          fi
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/${number}" -F body=@"${dir}/body" -f state="${want}" --silent

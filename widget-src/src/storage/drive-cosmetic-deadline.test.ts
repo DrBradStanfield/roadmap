@@ -82,11 +82,11 @@ describe('US-09 AC53: the cosmetic Drive calls have the 30-second call bound', (
 
   it('the parents lookup and the move of a pre-folder file are each aborted at 30 s', async () => {
     const adapter = new GoogleDriveAdapter(CONFIG);
-    const move = adapter as unknown as { ensureInFolderOnce(id: string): Promise<void>; ensureFolderId(): Promise<string>; stored: { folderId?: string } | null; folderCheckDone: boolean };
+    const move = adapter as unknown as { ensureInFolderOnce(id: string): Promise<void>; ensureFolderId(): Promise<string>; entry: { keep(change: object): void }; folderCheckDone: boolean };
     move.ensureFolderId = async () => FOLDER;
 
     drive((url) => url.includes('fields=parents'));
-    move.stored = {};
+    move.entry.keep({ folderId: undefined });
     const lookup = move.ensureInFolderOnce('file-1');
     await vi.advanceTimersByTimeAsync(0);
     await abortedAtCallBound(1);
@@ -94,7 +94,7 @@ describe('US-09 AC53: the cosmetic Drive calls have the 30-second call bound', (
 
     stalled = [];
     drive((url) => url.includes('addParents='));
-    move.stored = {};
+    move.entry.keep({ folderId: undefined });
     move.folderCheckDone = false;
     const moved = move.ensureInFolderOnce('file-1');
     await vi.advanceTimersByTimeAsync(0);

@@ -116,8 +116,8 @@ describe('engine-release workflow (US-25 AC18)', () => {
     expect(v).toContain('git diff --quiet "$SHA" origin/main --');
   });
 
-  it('both main-moved checks cover every engine input', () => {
-    const inputs = 'packages/health-core ios/engine ios/scripts ios/HealthRoadmap.xcodeproj/project.pbxproj package.json package-lock.json \':(glob)**/.npmrc\' \':(glob)**/tsconfig*\'';
+  it('every main-moved check covers every engine input', () => {
+    const inputs = 'packages/health-core ios/engine ios/engine-floor.json ios/scripts ios/HealthRoadmap.xcodeproj/project.pbxproj package.json package-lock.json \':(glob)**/.npmrc\' \':(glob)**/tsconfig*\'';
     expect(runs('verify')).toContain(`git diff --quiet "$SHA" origin/main -- ${inputs}`);
     expect(step('sign', 'Main has not moved')).toContain(`git diff --quiet "$BUILT_SHA" HEAD -- ${inputs}`);
     expect(step('fresh', "This run's engine")).toContain(`git diff --quiet "$BUILT_SHA" HEAD -- ${inputs}`);
@@ -125,6 +125,15 @@ describe('engine-release workflow (US-25 AC18)', () => {
     // US-25 AC18a: a stale `fresh` fails closed; it outputs nothing a later job could misread.
     expect(step('fresh', "This run's engine")).toMatch(/main moved since this Deploy; dispatch Engine release again"; exit 1/);
     expect(runs('fresh')).not.toContain('GITHUB_OUTPUT');
+  });
+
+  it('the three main-moved lists are the same list, and it holds the app-build floor', () => {
+    const lists = ['verify', 'fresh', 'sign'].map((job) => [...runs(job).matchAll(/git diff --quiet "\$\w+" \S+ -- (.*); then/g)].map((m) => m[1]));
+    expect(lists.map((l) => l.length)).toEqual([1, 1, 1]);
+    const [verify, fresh, sign] = lists.flat();
+    expect(fresh).toBe(verify);
+    expect(sign).toBe(verify);
+    expect(verify.split(' ')).toContain('ios/engine-floor.json');
   });
 
   it('the summary diffs from the commit the last release was built from, unfiltered and size-capped', () => {

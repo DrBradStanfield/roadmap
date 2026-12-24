@@ -7,6 +7,7 @@
 //  - DSTU2: the same files under hl7.org/fhir/DSTU2/ (DSTU2's own `_id` and
 //    `fhir_comments` keys kept, which the reader must ignore).
 // HL7's examples carry no effectiveDateTime or meta; each test adds those it needs.
+import { removeValues } from './record-remove';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1465,4 +1466,20 @@ describe('US-72 AC15: report-level dates, report statuses and withdrawals (PR 12
     expect(again.file.labValues.filter(isVersionMarker)).toHaveLength(30);
     expect(again.file.labValues).toHaveLength(40);
   });
+});
+
+it('US-04 AC12, US-72 AC8: the same re-issue stays out of an empty slot but can replace a subsequent typed value', () => {
+  const first = run(empty(), [rec(obs(R4_LDL))]).file;
+  const removed = removeValues(first, [first.labValues[0].id], NOW);
+  if (!removed.ok) throw Error(removed.reason);
+  const restamp = rec(obs(R4_LDL, { meta: { versionId: '2' } }));
+  const again = run(removed.file, [restamp], LATER).file;
+  expect(again.labValues.filter(r => r.status === 'active')).toEqual([]);
+  const typed = appendMeasurement(removed.file, { metricType: 'ldl', value: 3.1, recordedAt: '2026-10-21', now: NOW });
+  if (!typed.ok) throw Error(typed.reason);
+  const amended = rec(obs(R4_LDL, { meta: { versionId: '3' }, valueQuantity: { value: 3.9, unit: 'mmol/L' } }));
+  for (const [version, value] of [[restamp, R4_LDL.valueQuantity.value], [amended, 3.9]] as const) {
+    const result = run(typed.file, [version], LATER).file;
+    expect(result.labValues.filter(r => r.status === 'active')).toEqual([expect.objectContaining({ value, correctsId: typed.row.id })]);
+  }
 });
