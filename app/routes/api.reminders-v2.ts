@@ -12,7 +12,7 @@ import {
   type Enrolment,
 } from '../lib/reminder-v2.server';
 import { emailLimiterKey, scheduleSchema, verifyGoogleIdToken } from '../lib/reminder-v2-request.server';
-import { subscribeToKlaviyo } from '../lib/klaviyo.server';
+import { subscribeSignedIn, subscribeToKlaviyo } from '../lib/klaviyo.server';
 import { sendPlanReadyEmail } from '../lib/email.server';
 import { hashClientIp } from '../lib/supabase-guest.server';
 import { recordServerEvent } from '../lib/product-events.server';
@@ -23,14 +23,13 @@ const allowOptinEmail = createRateLimiter<PlainKey>(5, DAY_MS, 30 * 60_000, { na
 const allowOptinIp = createRateLimiter<IpKey>(20, 60 * 60_000, 30 * 60_000, { name: 'reminders opt-in per IP' });
 
 const bodySchema = z.union([
-  // Only send a deliberately typed marketing address to Klaviyo.
-  // Never take it from the provider or store it in the reminder row.
   z.object({
     op: z.literal('optin'),
     provider: z.literal('google-drive'),
     idToken: z.string().min(1).max(4096),
     schedule: scheduleSchema,
     marketingEmail: z.email().max(320).optional(),
+    newsletterShown: z.literal(true).optional(),
   }),
   z.object({
     op: z.literal('optin'),
@@ -40,6 +39,7 @@ const bodySchema = z.union([
     email: z.email().max(254),
     schedule: scheduleSchema,
     marketingEmail: z.email().max(320).optional(),
+    newsletterShown: z.literal(true).optional(),
   }),
   z.object({
     op: z.literal('update'),
@@ -91,6 +91,7 @@ export async function action({ request }: ActionFunctionArgs) {
     // Send once per enrolment, including abuse enrolments. A bounce or complaint
     // unenrols the address before the three-day quiet period ends.
     if (enrolment.isNew) {
+      if (input.newsletterShown && (input.provider === 'google-drive' || input.provider === 'dropbox')) void subscribeSignedIn(email);
       sendPlanReadyEmail(email, 'cloud', {
         schedule: input.schedule,
         unsubscribeUrl: buildUnsubscribeUrl(enrolment.token),

@@ -382,3 +382,10 @@ export function loadGuestInputs(): ChatContextPayload | null {
 function chatUnitSystem(recorded: UnitSystem | undefined): UnitSystem {
   return loadUnitPreference() ?? recorded ?? detectUnitSystem();
 }
+
+/** This tab only, unlike the safe* helpers. */
+export const tabStorage = {
+  get(key: string): string | null { try { return sessionStorage.getItem(key); } catch { return null; } },
+  set(key: string, value: string): void { try { sessionStorage.setItem(key, value); } catch { /* storage is blocked */ } },
+  remove(key: string): void { try { sessionStorage.removeItem(key); } catch { /* storage is blocked */ } },
+};
