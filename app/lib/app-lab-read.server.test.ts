@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // read's answer as NDJSON. Model calls are mocked: no spend.
 
 const mocks = vi.hoisted(() => ({ verified: 0, gateOpts: [] as Array<{ admit?: unknown }>, extract: vi.fn(), rootPem: '', extractOne: null as null | ((...a: unknown[]) => Promise<never>) }));
-vi.mock('@sentry/react-router', async (original) => ({ ...await original<typeof import('@sentry/react-router')>(), captureException: vi.fn() }));
+vi.mock('@sentry/react-router', async (original) => ({ ...await original<typeof import('@sentry/react-router')>(), captureException: vi.fn(), captureMessage: vi.fn() }));
 vi.mock('./app-gate.server', async (original) => {
   const real = await original<typeof import('./app-gate.server')>();
   // A pass-through that records each call's options: which routes ask for capacity admission.
@@ -453,6 +453,19 @@ describe('US-52 AC7e: an unexpected throw reaches Sentry', () => {
     expect(got.at(-1)).toEqual({ status: 500, body: { success: false, error: 'Failed to process request' } });
     expect(Sentry.captureException).toHaveBeenCalledWith(boom);
     expect(vi.mocked(Sentry.captureException).mock.calls.find((c) => c[0] === boom)).toHaveLength(1);
+  });
+});
+
+describe('US-12 AC17c: the machine\'s last lab file of the day', () => {
+  it('the iPhone read that spends it is reported once, with no key or address', async () => {
+    await registered();
+    machineFiles.take('machine', machineFiles.remaining('machine') - 1);
+    vi.mocked(Sentry.captureMessage).mockClear();
+    expect((await appLabImport(signed(OLD, body), store)).status).toBe(200);
+    expect((await appLabRead(signed(NEW, body), store, slots)).status).toBe(429);
+    expect(vi.mocked(Sentry.captureMessage).mock.calls).toEqual([
+      ['Lab file machine cap reached', { level: 'warning', tags: { feature: 'rate_limit', map: 'machine files per day' } }],
+    ]);
   });
 });
 
