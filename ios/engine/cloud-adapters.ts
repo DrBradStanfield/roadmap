@@ -200,8 +200,8 @@ export class PhoneCloudAdapter implements StorageAdapter {
     }));
   }
 
-  readDocument(ref: string, signal?: AbortSignal): Promise<Blob> {
-    return this.run((cloud) => cloud.readDocument(ref, signal));
+  readDocument(ref: string, signal?: AbortSignal, contentHash?: string | null): Promise<Blob> {
+    return this.run((cloud) => cloud.readDocument(ref, signal, contentHash));
   }
 
   writeDocument(ref: string, bytes: Blob): Promise<void> {
