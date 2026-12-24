@@ -99,7 +99,7 @@ describe('US-13 AC6a: an uploaded letter asks for its result first', () => {
     }
   });
 
-  it.each([...NAMED, ['cervical', 'other', 'hpv_every_5yr'], ['lung', 'ct', 'annual_ldct'], ['colorectal', 'other', 'fit_annual'], ['breast', 'mammogram', 'biennial']] as Array<[ScreeningId, string, string]>)('%s, %s over %s: while an abnormal result is stored, its follow-up completed or not, a letter leaves the answers and the plan alone', async (type, scan, method) => {
+  it.each([...NAMED, ['cervical', 'other', 'hpv_every_5yr'], ['lung', 'ct', 'annual_ldct'], ['colorectal', 'other', 'fit_annual'], ['breast', 'mammogram', 'biennial']] as Array<[ScreeningId, string, string]>)('%s, %s over %s: while an abnormal result is stored, only a letter from the month the next test is due is taken', async (type, scan, method) => {
     const plan = (f: RoadmapFile) => computePlan(f, new Date(NOW)).results.suggestions.filter((s) => s.id.startsWith(`screening-${type}`)).map((s) => [s.title, s.description]);
     const chain = (result: string, status: string, done = '') => answers(type, method, '2026-03', { [`${type}_result`]: result, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done, ...(type === 'colorectal' && done ? { colorectal_followup_interval_years: '3' } : {}) });
     const { options } = ruleOf(type).result!, bad = options.find((o) => o.followup)!.value;
@@ -109,6 +109,19 @@ describe('US-13 AC6a: an uploaded letter asks for its result first', () => {
       expect.soft([plan(f), box({ type, scan }, record), f.screenings], `${status} ${done}, ${result}`).toEqual([plan(record), undefined, record.screenings]);
     }
     if (type === 'colorectal') expect(JSON.stringify(plan(chain(bad, 'completed', '2026-09')))).toContain('Sep 2029');
+    // Next due Oct 2026 on the card, whether or not the reminder is on, and though the last test alone would make it September.
+    const start = method === 'biennial' ? '2024' : '2025', chainOf = (done: string) => answers(type, method, `${start}-09`, { [`${type}_result`]: bad, [`${type}_followup_status`]: 'completed', [`${type}_followup_date`]: done, ...(type === 'colorectal' ? { colorectal_followup_interval_years: '1' } : {}) });
+    const due = { ...chainOf(`${start}-10`), reminderPreferences: [{ category: `screening_${type}`, enabled: false, updatedAt: NOW }] } as RoadmapFile, unborn = { ...due, profile: { ...due.profile, birthYear: undefined } } as unknown as RoadmapFile, late = { type, scan, day: '2026-10-28' };
+    for (const [name, record, letters, want] of [
+      ['due month', due, [{ type, scan }], 'normal'], ['a finding, and a later normal letter', due, [late, { type, scan, fix: { result: bad } }], bad],
+      ['a month early', due, [{ type, scan, day: '2026-09-30' }], null], ['no month in the plan', unborn, [{ type, scan }], null],
+      ...['', `${start}-13`].map((done) => [`follow-up date "${done}"`, chainOf(done), [{ type, scan }], ['breast', 'lung'].includes(type) ? 'normal' : null]),
+      ['a month with no day', due, [{ type, scan, day: '2026-10' }], 'normal'], ['no letter date', due, [{ type, scan, day: 'junk' }], null],
+    ] as Array<[string, RoadmapFile, Letter[], string | null]>) {
+      const f = await web(letters, record);
+      if (want === null) expect.soft([f.screenings, box(letters[0], record)], name).toEqual([record.screenings, undefined]);
+      else expect.soft([held(f, type), field(f, `${type}_followup_status`) || '', String(field(f, `${type}_followup_date`) || '').replace(/.*-13$/, ''), cards(f, type)], name).toEqual([[method, letters.at(-1)!.day ?? DAY, want], '', '', [`screening-${type}-${want === bad ? 'followup' : 'upcoming'}`]]);
+    }
     // A completed follow-up a merge left beside a normal result never answers a new finding.
     const f = await web([{ type, scan, fix: { result: bad } }], chain('normal', 'completed', '2026-10'));
     expect([field(f, `${type}_followup_status`) || '', field(f, `${type}_followup_date`) || '']).toEqual(['', '']);

@@ -13,7 +13,7 @@ import { uploadReview } from './upload-review';
 import type { ScreeningPerson } from './upload-screening';
 import { uploadView } from './upload-view';
 
-const asked = { label: 'Result', value: '', hint: 'Without a result, this date is not updated.', options: [['', 'Select...'], ['normal', 'Normal'], ['abnormal', 'Abnormal'], ['awaiting', 'Awaiting results']].map(([value, label]) => ({ value, label })) };
+const asked = { label: 'Result', value: '', hint: 'Without a result, this date is not updated. You can add both later in the screening questions.', options: [['', 'Select...'], ['normal', 'Normal'], ['abnormal', 'Abnormal'], ['awaiting', 'Awaiting results']].map(([value, label]) => ({ value, label })) };
 
 const letter = (type: string | null, raw: string | null): UnifiedExtractionResult => ({
   classification: 'scan_result', reportDate: null, values: [], additionalValues: [], unrecognized: [],

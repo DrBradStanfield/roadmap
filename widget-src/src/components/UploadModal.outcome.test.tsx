@@ -648,11 +648,11 @@ describe('US-13 AC6: a letter\'s screening box reaches the Save', () => {
     pick(pdf('scope.pdf'));
     await waitFor(() => expect(box().checked).toBe(true));
     expect(box().closest('label')!.textContent).toBe('Update colorectal screening date to 1 Jun 2024');
-    const result = screen.getByRole('combobox', { name: 'Result scope.pdf', description: 'Without a result, this date is not updated.' });
+    const result = screen.getByRole('combobox', { name: 'Result scope.pdf', description: 'Without a result, this date is not updated. You can add both later in the screening questions.' });
     expect(box().compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([result.tabIndex, [...result.querySelectorAll('option')].map((o) => o.textContent)]).toEqual([0, ['Select...', 'Normal', 'Abnormal', 'Awaiting results']]);
     result.focus();
-    for (const [value, hint] of [['awaiting', 'Without a result, this date is not updated.'], ['abnormal', '']]) {
+    for (const [value, hint] of [['awaiting', 'Without a result, this date is not updated. You can add both later in the screening questions.'], ['abnormal', '']]) {
       fireEvent.change(result, { target: { value } });
       expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Result scope.pdf', description: hint }));
     }

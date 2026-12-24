@@ -3,12 +3,14 @@ import { SCREENING_LABELS, selectOf, type FormOption } from './input-form';
 import { fillFields } from './merge-fields';
 import { validDay } from './record-edits';
 import { screeningDate } from './screening-inputs';
+import { localDay } from './merge';
 import type { RoadmapFile } from './roadmap-file';
 import { saveRecordScreening } from './record-writes';
+import { computeReminderSchedule } from './reminder-schedule';
 import { chainKeys, opensFollowup, SCREENING_RULES, type ScreeningRule } from './screening-rules';
 import { setScreening } from './state-edits';
 import { longDate } from './upload-text';
-import { isScreeningEligible } from './types';
+import { getPostFollowupDueDate, isScreeningEligible } from './types';
 import { SCREENING_KEYS } from './upsert-schemas';
 
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
@@ -22,7 +24,7 @@ export interface ScreeningBox { type: string; key: string; date: string | null; 
 export const SCREENING_BOX_TEXT = {
   lead: 'Update ',
   tail: (date: string | null): string => ` screening date${date ? ` to ${longDate(date) ?? date}` : ' (pick the document date first)'}`,
-  noResult: 'Without a result, this date is not updated.',
+  noResult: 'Without a result, this date is not updated. You can add both later in the screening questions.',
 } as const;
 
 // A month alone may date a screening. The letter's day is still the person's to pick.
@@ -71,10 +73,20 @@ const movesForward = (file: RoadmapFile, key: string, date: string, now: string)
 
 const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(file.screenings).find((r) => r.screeningKey === key)?.value ?? '';
 
+// After a completed follow-up: is the letter from the month the card gives for the next test, or later?
+// The reminder can be off. Except for colorectal, it can also name an earlier month than the card, so the follow-up's own date goes first.
+function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, now: string): boolean {
+  const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
+  if (status !== 'completed' || !date) return false;
+  const reminder = computeReminderSchedule({ ...file, reminderPreferences: [] }, new Date(now)).find((i) => i.category === r.reminder?.category);
+  const after = r.followupInterval ? null : getPostFollowupDueDate(r.id, method, result, status, screeningDate(done));
+  return !!reminder && date.slice(0, 7) >= (after ? localDay(after) : reminder.dueAt).slice(0, 7);
+}
+
 function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
   const [stored, result] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
-  // A letter that comes while an abnormal result is stored is probably about its follow-up. The form asks about it.
-  return !opensFollowup(r, result) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))
+  // While an abnormal result is stored, any other letter is probably about its follow-up. The form asks about it.
+  return (!opensFollowup(r, result) || nextTestDone(file, r, date, now)) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))
     && (date === null || movesForward(file, r.dateKey!, date, now));
 }
 
