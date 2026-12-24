@@ -47,8 +47,8 @@ describe('database rules job (US-32 AC72a)', () => {
       'exec NAME pg_isready -q -h 127.0.0.1', `${PSQL} -f -`, 'rm -f -v NAME']);
   });
   it('applies the rules file twice, runs the checks file, then opens the two sessions and their lock watcher', () => {
-    const { calls, sql } = runWith(`*psql*' -f -'*) cat >> sql;; *psql*) for i in $(seq 100); do [ $(grep -c 'postgres$' log) -lt 3 ] || exit 3; sleep 0.1; done;;`); // files pass; a session waits (10 s at most) for all three to open, then fails
-    expect(calls.slice(2)).toEqual([`${PSQL} -f -`, ...Array(2).fill(`${PSQL} -f - --single-transaction`), `${PSQL} -f -`, ...Array(3).fill(PSQL), 'rm -f -v NAME']);
+    const { status, calls, sql } = runWith(`*psql*' -f -'*) cat >> sql;; *psql*) for i in $(seq 100); do [ $(grep -c 'postgres$' log) -lt 3 ] || exit 3; sleep 0.1; done;;`); // files pass; a session waits (10 s at most) for all three to open, then fails
+    expect([status, ...calls.slice(2)]).toEqual([1, `${PSQL} -f -`, ...Array(2).fill(`${PSQL} -f - --single-transaction`), `${PSQL} -f -`, ...Array(3).fill(PSQL), 'rm -f -v NAME']);
     expect(sql).toBe([FILES.standIn, FILES.rules, FILES.rules, FILES.checks].map((f) => readFileSync(join(ROOT, 'supabase', f), 'utf8')).join(''));
   });
   it('reads the two-session checks from the checks file and refuses one it does not know or cannot find', () => {
