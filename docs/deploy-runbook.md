@@ -30,7 +30,7 @@ passes and required reviews are complete, then report the SHA, result and live c
 
 **A red Deploy run: read which step failed first** (2026-11-27; entries in docs/gotchas.md). Three failures seen
 that day, each fixed by running the Deploy again:
-- **The last step (closing the heads-up issue) fails on a GitHub 502.** Production is live and verified, but the
+- **The step that closes the heads-up issue fails on a GitHub 502.** Production is live and verified, but the
   run is red. Close the heads-up issue by hand. No engine release follows a red run: run a fresh Deploy when the
   phones need the engine (docs/git-workflow.md, "When an engine release is skipped").
 - **The Pages smoke's Playwright install fails on a 403 from the package server.** Nothing was deployed. Run the
