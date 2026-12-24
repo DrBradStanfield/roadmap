@@ -92,7 +92,7 @@ describe('US-15 AC85: the web chat hands the router the first and last three use
     expectSeen('Why?', 'Is fish oil worth it?', ['Is fish oil worth it?']);
   });
 
-  it('widget, app and stream read the last 20 messages; the saved chat reads every stored row', async () => {
+  it('widget, app and stream read the last 20 messages; the saved chat reads its newest 200 rows and its first question', async () => {
     const long = alternating(24);
     for (const path of ['widget', 'app', 'stream'] as const) {
       await web(path, 'Next?', long);
