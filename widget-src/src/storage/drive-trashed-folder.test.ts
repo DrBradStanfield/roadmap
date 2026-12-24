@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Blob as NodeBlob } from 'node:buffer';
-import { DRIVE_FOLDER_MIME, DRIVE_FOLDER_NAME } from '@roadmap/health-core/drive-rest';
+import { DRIVE_FOLDER_MIME, DRIVE_FOLDER_NAME, DRIVE_LEGACY_FOLDER_NAME } from '@roadmap/health-core/drive-rest';
 import { recordSync } from '@roadmap/health-core/roadmap-doc';
 import { createEmptyFile, createMeasurement } from '@roadmap/health-core/roadmap-file';
 import { GoogleDriveAdapter } from './drive';
@@ -184,5 +184,125 @@ describe('US-10 AC4d: the record and originals are created in a live Drive folde
     calls = [];
     await save();
     expect(calls.filter((c) => c.endsWith('folder'))).toEqual([]);
+  });
+});
+
+const FOLDER = { folderId: 'app', folderName: DRIVE_FOLDER_NAME };
+const LABS = { subfolders: { 'Lab results': 'labs' } };
+const EMAIL = 'a@example.test';
+type Page = ReturnType<typeof open>;
+type Writer = [name: string, start: object, arrange: () => void, run: (page: Page) => Promise<unknown>, last: string, stores: object];
+const labs = (page: Page) => page.upload('Lab results/a.pdf');
+const root = (page: Page) => page.upload('a.pdf');
+/** Each write of the stored sign-in: what is stored at the start, what the page does, the last request before the write, and what an undisturbed run stores. */
+const WRITERS: Writer[] = [
+  ['an app folder found by name', {}, () => {}, root, 'GET search', FOLDER],
+  ['a new app folder', {}, () => { items = []; }, root, 'POST search', { ...FOLDER, folderId: 'made-0' }],
+  ['a renamed app folder', FOLDER, () => { trash('app'); add({ id: 'older', name: DRIVE_LEGACY_FOLDER_NAME, folder: true }); }, root, 'PATCH folder', { ...FOLDER, folderId: 'older' }],
+  ['a document subfolder', FOLDER, () => {}, labs, 'GET search', { ...FOLDER, ...LABS }],
+  ['a trashed app folder', { ...FOLDER, ...LABS }, () => trash('app'), root, 'GET folder', { ...FOLDER, folderId: 'made-2' }],
+  ['a trashed document subfolder', { ...FOLDER, ...LABS }, () => trash('labs'), labs, 'GET folder', { ...FOLDER, subfolders: { 'Lab results': 'made-2' } }],
+  ['a new record', FOLDER, () => {}, (page) => page.save(), 'POST upload', { ...FOLDER, fileIds: { [RECORD]: 'made-2' } }],
+  ['a chat file that is gone', { ...FOLDER, fileIds: { 'chat-history.json': 'old', other: 'kept' } }, () => {}, (page) => page.adapter.read('chat-history.json'), 'GET file', { ...FOLDER, fileIds: { other: 'kept' } }],
+  ['a refreshed account email', { ...FOLDER, accountEmail: 'old@example.test' }, () => signIn({ ...FOLDER, accountEmail: 'old@example.test' }, 'A', 0), root, 'POST exchange', { ...FOLDER, accountEmail: EMAIL }],
+];
+
+const KEY = 'health_roadmap_gdrive';
+const signIn = (entry: object, grant: string, expiresAt = Date.now() + 3_600_000) => {
+  localStorage.setItem(KEY, JSON.stringify(entry));
+  localStorage.setItem(`${KEY}_tokens`, JSON.stringify({ accessToken: `test-token-${grant}`, refreshToken: `test-refresh-${grant}`, expiresAt }));
+};
+const entries = () => [localStorage.getItem(KEY), localStorage.getItem(`${KEY}_tokens`)];
+/** Runs `act` once, when Drive has done `last` and its answer is on the way. */
+function during(last: string, act: () => unknown) {
+  let done = false;
+  vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit) => {
+    const at = calls.length;
+    const exchange = String(input).endsWith('/exchange');
+    if (exchange) calls.push('POST exchange');
+    const answer = exchange
+      ? Response.json({ accessToken: 'test-token-A', expiresIn: 3600, idToken: `x.${btoa(JSON.stringify({ email: EMAIL, email_verified: true }))}.x` })
+      : await drive(input, init);
+    if (!done && calls[at] === last) { done = true; await act(); }
+    return answer;
+  });
+  return () => expect(done).toBe(true);
+}
+const settle = async (work: Promise<unknown>) => { await work.catch(() => undefined); await new Promise((r) => setTimeout(r, 5)); };
+
+describe('US-10 AC4d: an adapter writes the stored Drive sign-in only while it is its own', () => {
+  describe.each(WRITERS)('%s', (_name, start, arrange, run, last, stores) => {
+    const page = () => { signIn(start, 'A'); arrange(); return open(); };
+
+    it('is stored when nothing else happens', async () => {
+      const reached = during(last, () => {});
+      await settle(run(page()));
+      reached();
+      expect(JSON.parse(entries()[0]!)).toEqual({ ...stores, gen: null });
+    });
+
+    it.each([
+      ['this adapter disconnects', (own: GoogleDriveAdapter) => own.disconnect(), false],
+      ['a new adapter disconnects', () => open().adapter.disconnect(), false],
+      ['this adapter disconnects and another account signs in', (own: GoogleDriveAdapter) => own.disconnect(), true],
+      ['a new adapter disconnects and another account signs in', () => open().adapter.disconnect(), true],
+    ])('changes nothing stored after %s', async (when, disconnect, another) => {
+      const own = page();
+      let after: (string | null)[] = [];
+      const reached = during(last, async () => {
+        await disconnect(own.adapter);
+        if (another) signIn({ accountEmail: 'b@example.test', folderId: 'theirs' }, 'B');
+        after = entries();
+      });
+      await settle(run(own));
+      reached();
+      expect(entries()).toEqual(after);
+      if (when.startsWith('this')) expect(own.adapter.isConnected()).toBe(false);
+    });
+  });
+
+  it.each([
+    ['another tab refreshes the token', {}, () => signIn({}, 'A', Date.now() + 9_000_000), true],
+    ['the same account signs in again', { accountEmail: EMAIL }, () => signIn({ accountEmail: EMAIL }, 'A2'), true],
+    ['another tab forgets a refused grant', { accountEmail: EMAIL }, () => localStorage.removeItem(`${KEY}_tokens`), true],
+    ['a sign-in with no known email replaces this one', {}, () => signIn({}, 'B'), false],
+    ['another tab has removed the entry and not yet the token', {}, () => localStorage.removeItem(KEY), false],
+  ])('%s while a folder id is found', async (_when, start, act, kept) => {
+    signIn(start, 'A');
+    const page = open();
+    during('GET search', act);
+    await page.upload('a.pdf');
+    expect((stored() as { folderId?: string } | null)?.folderId).toBe(kept ? 'app' : undefined);
+  });
+
+  it('two tabs of one account each store the ids they make', async () => {
+    signIn(FOLDER, 'A');
+    const [one, two] = [open(), open()];
+    await one.save();
+    await two.upload('Lab results/a.pdf');
+    expect(stored().subfolders).toEqual(LABS.subfolders);
+    await one.upload('Lab results/b.pdf');
+    expect(stored()).toEqual({ ...FOLDER, ...LABS, fileIds: { [RECORD]: 'made-2' }, gen: null });
+  });
+
+  it('a single stored file id from an older version moves into the list on load', () => {
+    signIn({ ...FOLDER, fileId: 'rec', fileIds: { other: 'kept' } }, 'A');
+    open();
+    expect(stored()).toEqual({ ...FOLDER, fileId: 'rec', fileIds: { other: 'kept', [RECORD]: 'rec' }, gen: null });
+  });
+
+  it.each([
+    ['another account signs in', () => signIn({ accountEmail: 'b@example.test' }, 'B')],
+    ['storage is switched', () => open().adapter.disconnect()],
+    ['the browser blocks storage', () => { vi.stubGlobal('localStorage', new Proxy({}, { get: () => { throw new DOMException('blocked', 'SecurityError'); } })); }],
+  ])('uploads under way go on into one new folder after %s', async (_when, act) => {
+    signIn({ ...FOLDER, ...LABS }, 'A');
+    trash('app');
+    const { adapter, upload } = open();
+    during('GET folder', act);
+    const refs = ['Lab results/a.pdf', 'b.pdf', 'Lab results/c.pdf'];
+    await Promise.all(refs.map(upload));
+    expect([live(DRIVE_FOLDER_NAME).length, live('Lab results').length]).toEqual([1, 1]);
+    for (const ref of refs) expect(await (await adapter.readDocument(ref)).text()).toBe(ref);
   });
 });
