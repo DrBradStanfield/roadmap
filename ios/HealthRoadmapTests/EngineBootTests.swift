@@ -217,6 +217,18 @@ final class EngineBootTests: XCTestCase {
             choice.engine.trial?.confirm()
         }
         XCTAssertEqual(folder.stagedVersions(), [releases[2].version, releases[1].version])
+        let names = { try FileManager.default.contentsOfDirectory(atPath: self.folder.url.path(percentEncoded: false)).filter { $0.hasPrefix("\(releases[0].version).") } }
+        XCTAssertEqual(try names(), [], "all three files of the removed version go")
+        // Losing a name stamps the file, so a hard link to each shows the order they go in.
+        try folder.stage(releases[0])
+        let links = try ["js", "manifest.json", "manifest.sig"].map { kind in
+            let link = folder.url.appending(path: "link.\(kind)")
+            try FileManager.default.linkItem(at: folder.url.appending(path: "\(releases[0].version).\(kind)"), to: link)
+            return link
+        }
+        folder.remove(releases[0].version)
+        let gone = try links.map { try XCTUnwrap($0.resourceValues(forKeys: [.attributeModificationDateKey]).attributeModificationDate) }
+        XCTAssertTrue(gone[0] < gone[1] && gone[0] < gone[2], "the bundle goes first")
         // A removal cut short after the bundle, its first file, leaves no version behind.
         try folder.stage(releases[0])
         try FileManager.default.removeItem(at: folder.url.appending(path: "\(releases[0].version).js"))
