@@ -270,8 +270,8 @@ export class RoadmapStore {
     return saveUploadThrough(this.session, { write: (ref, blob) => this.host.store.writeDocument(ref, blob), backend: this.host.store.id }, engine, s, now, cloudConnected, io, person);
   }
 
-  async readDocumentFile(fileRef: string): Promise<Blob> {
-    return this.host.store.readDocument(fileRef);
+  async readDocumentFile(fileRef: string, contentHash?: string | null): Promise<Blob> {
+    return this.host.store.readDocument(fileRef, undefined, contentHash);
   }
 
   deleteDocument(documentId: string, erase: string): boolean {

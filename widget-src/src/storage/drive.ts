@@ -327,9 +327,9 @@ export class GoogleDriveAdapter implements SignInAdapter {
     return { version: JSON.stringify([created.id, String(created.version ?? '')]) };
   }
 
-  readDocument(ref: string): Promise<Blob> {
+  readDocument(ref: string, signal?: AbortSignal, contentHash?: string | null): Promise<Blob> {
     const { folder, name } = splitDocumentRef(ref);
-    return this.documentFolder(folder).then(async (parentId) => driveDownloadDocument(await this.getToken(), name, parentId)).catch(this.refused);
+    return this.getToken().then((token) => driveDownloadDocument(token, name, () => this.documentFolder(folder), signal, contentHash)).catch(this.refused);
   }
 
   writeDocument(ref: string, bytes: Blob): Promise<void> {
