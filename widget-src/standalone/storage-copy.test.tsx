@@ -45,6 +45,7 @@ vi.mock('./connect', () => ({
 // all last for the module's life, so a shared copy would make the order matter.
 let SyncControl: typeof import('./sync-control').SyncControl;
 let BackendPickerModal: typeof import('./backend-picker').BackendPickerModal;
+let emailNote: typeof import('./backend-picker').emailNote;
 let noteDevicePage: typeof import('../src/lib/storage').noteDevicePage;
 let stopLocalHealthWrites: typeof import('../src/lib/storage').stopLocalHealthWrites;
 let bootSignIn: typeof import('../src/storage/sign-in-state').bootSignIn;
@@ -59,7 +60,7 @@ beforeEach(async () => {
   localStorage.clear();
   vi.resetModules();
   ({ SyncControl } = await import('./sync-control'));
-  ({ BackendPickerModal } = await import('./backend-picker'));
+  ({ BackendPickerModal, emailNote } = await import('./backend-picker'));
   ({ noteDevicePage, stopLocalHealthWrites } = await import('../src/lib/storage'));
   ({ bootSignIn, resetSignIn } = await import('../src/storage/sign-in-state'));
   ({ openBackendPicker } = await import('../src/lib/storage-notice'));
@@ -166,11 +167,16 @@ describe('US-09 AC5 — the picker', () => {
 
   // Both send the account email to reminders (reminders.ts identityFor); the
   // advanced options, which give no email unless the token allows it, say nothing.
+  it('US-18 AC10: the store names the newsletter; the self-hosted build, which joins nobody, does not', () => {
+    expect(emailNote('Google', true)).toBe('Google also shares your email address. We use it for check-up reminders and the MicroVitamin newsletter (Dr Brad’s supplement company). Unsubscribe anytime.');
+    expect(emailNote('Dropbox', false)).toBe('Dropbox also shares your email address. We use it only to remind you when a check-up or blood test is due.');
+  });
+
   it('US-09 AC17: Google Drive and Dropbox each say they share the email, and what it is for', () => {
     const notes = [...open().querySelectorAll('.hr-opt-note')];
     expect(notes.map((n) => n.textContent)).toEqual([
-      'Google also shares your email address. We use it only to remind you when a check-up or blood test is due.',
-      'Dropbox also shares your email address. We use it only to remind you when a check-up or blood test is due.',
+      emailNote('Google'),
+      emailNote('Dropbox'),
     ]);
     // Each under its option's blurb, inside that option.
     expect(notes.map((n) => n.previousElementSibling?.className)).toEqual(['hr-opt-blurb', 'hr-opt-blurb']);

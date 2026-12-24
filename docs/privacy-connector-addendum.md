@@ -239,7 +239,11 @@ chats and feedback box, and that text can hold health details.
 On the website you do not enrol yourself. Connecting a cloud provider enrols you,
 because that connection is treated as the consent (`autoEnrolReminders` in
 `widget-src/standalone/reminders.ts`, a decision taken on 11 August 2026). The email
-address comes from the cloud account you just connected. The plan-ready email that
+address comes from the cloud account you just connected. The first time you connect Google
+Drive or Dropbox, that address, and nothing else, also joins the MicroVitamin newsletter (Dr
+Brad's supplement company), which is held in Klaviyo. The sign-in choice says so, and every
+newsletter has an unsubscribe link. An address that unsubscribed before is left out. The
+plan-ready email that
 follows tells you reminders are coming and carries the one-click off switch, and so does
 every reminder after it. The version you run yourself enrols nobody: that code path
 stops at once off the website, and only the toggle, which asks you for an address, can

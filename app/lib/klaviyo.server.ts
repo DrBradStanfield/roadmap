@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/react-router';
+import * as z from '../../packages/health-core/src/zod-classic';
 import { safeErrorFields } from './safe-error-fields.server';
 import { scrubText } from '../../packages/health-core/src/sentry-scrub';
 
@@ -21,6 +22,22 @@ function klaviyoHeaders(): Record<string, string> {
 interface KlaviyoProfileData {
   email: string;
 }
+
+const klaviyoProfilesSchema = z.object({
+  data: z.array(z.object({
+    attributes: z.object({
+      subscriptions: z.object({
+        email: z.object({
+          marketing: z.object({
+            consent: z.string(),
+            suppression: z.array(z.unknown()).default([]),
+            list_suppressions: z.array(z.unknown()).default([]),
+          }),
+        }),
+      }),
+    }),
+  })),
+});
 
 export async function subscribeToKlaviyo(data: KlaviyoProfileData): Promise<void> {
   const listId = klaviyoListId();
@@ -77,6 +94,29 @@ export async function subscribeToKlaviyo(data: KlaviyoProfileData): Promise<void
   }
 }
 
+
+// Subscribing lifts an earlier unsubscribe, so only a known, still willing or new address may pass.
+async function mayReceiveMarketing(email: string): Promise<boolean> {
+  const filter = encodeURIComponent(`equals(email,${JSON.stringify(email)})`);
+  const res = await klaviyoGet(`${KLAVIYO_BASE}/profiles/?filter=${filter}&additional-fields[profile]=subscriptions`);
+  if (!res.ok) throw new Error(`Klaviyo Get Profiles failed (${res.status})`);
+  const [profile] = klaviyoProfilesSchema.parse(await res.json()).data;
+  if (!profile) return true;
+  const { consent, suppression, list_suppressions: listSuppressions } = profile.attributes.subscriptions.email.marketing;
+  return consent !== 'UNSUBSCRIBED' && !suppression.length && !listSuppressions.length;
+}
+
+export async function subscribeSignedIn(email: string): Promise<void> {
+  if (!klaviyoApiKey() || !klaviyoListId()) return;
+  try {
+    if (!(await mayReceiveMarketing(email))) return;
+  } catch (error) {
+    console.warn('Klaviyo consent check error:', safeErrorFields(error));
+    Sentry.captureException(new Error('Klaviyo consent check failed'), { tags: { feature: 'klaviyo' } });
+    return;
+  }
+  await subscribeToKlaviyo({ email });
+}
 
 const KLAVIYO_STATS_TIMEOUT_MS = 8000;
 const KLAVIYO_MAX_PAGES = 20;

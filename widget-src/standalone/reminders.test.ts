@@ -559,7 +559,7 @@ describe('US-17 — switching clouds moves the reminders, it does not duplicate 
 
     await autoEnrolReminders('dropbox');
     expect(postedBody(f, 0).op).toBe('cancel');
-    expect(postedBody(f, 1)).toMatchObject({ op: 'optin', provider: 'dropbox', email: 'dbx@example.com' });
+    expect(postedBody(f, 1)).toMatchObject({ op: 'optin', provider: 'dropbox', email: 'dbx@example.com', newsletterShown: true });
     expect(setReminderOptIn).not.toHaveBeenCalled();
     expect(sessionStorage.getItem('hr_reminders_notice')).toBeNull();
 

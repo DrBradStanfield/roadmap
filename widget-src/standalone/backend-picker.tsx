@@ -13,6 +13,7 @@
  *  - Native <dialog>/showModal(): real focus trap + Escape + top-layer for
  *    free (converted pre-Phase-5, before the modal auto-opens on the website).
  */
+import { SHOPIFY_SURFACE } from '../src/lib/build-flags';
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitHubAdapter, WebDavAdapter } from '../src/storage';
@@ -77,22 +78,24 @@ interface Option {
   local?: boolean;
 }
 
+// The self-hosted build enrols nobody at sign-in, so it never joins anyone to the newsletter.
+export const emailNote = (provider: 'Google' | 'Dropbox', shopify = SHOPIFY_SURFACE) => `${provider} also shares your email address. ${shopify
+  ? 'We use it for check-up reminders and the MicroVitamin newsletter (Dr Brad’s supplement company). Unsubscribe anytime.'
+  : 'We use it only to remind you when a check-up or blood test is due.'}`;
+
 const OPTIONS: Option[] = [
   {
     id: 'google-drive',
     name: 'Google Drive',
     blurb: 'One file in your own Google Drive, in a private "Health Plan by Dr Brad" folder.',
-    // US-09 AC17: Google's consent screen lists the email permission (openid
-    // email, google-config.ts); only the reminders opt-in uses the address.
-    note: 'Google also shares your email address. We use it only to remind you when a check-up or blood test is due.',
+    note: emailNote('Google'),
     hint: "On Google's screen, tick the Google Drive box. Without it we cannot save your file.",
   },
   {
     id: 'dropbox',
     name: 'Dropbox',
     blurb: 'One file in your own Dropbox, in a private "Health Plan by Dr Brad" folder.',
-    // The account email reaches reminders the same way (identityFor in reminders.ts).
-    note: 'Dropbox also shares your email address. We use it only to remind you when a check-up or blood test is due.',
+    note: emailNote('Dropbox'),
   },
   {
     id: 'github',
