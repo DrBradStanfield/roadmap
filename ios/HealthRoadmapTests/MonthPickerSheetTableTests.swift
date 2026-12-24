@@ -5,7 +5,7 @@ import XCTest
 final class MonthPickerSheetTableTests: XCTestCase {
     private typealias Row = [String: Any]
     private let checkedCount = 8
-    static let tableSHA256 = "b3957cc2b7b67cdd59edd2875236e94ffff2a83975cb49c7b0d5b0eee81b06d9"
+    static let tableSHA256 = "88292e578f22c50c3291ec4afa63af900f6a96950015307ad4d225f2aa292724"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "screening-month-choices-cases", withExtension: "json"),

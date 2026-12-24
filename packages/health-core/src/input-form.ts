@@ -1,3 +1,4 @@
+import { SCREENING_INTERVALS } from './followup-due';
 import { followupDateMin, reopenClears, shownColorectalResult } from './colonoscopy-schedule';
 import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
@@ -196,11 +197,14 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   return [...writes, ...reopenClears(scr, key, value).map((k): [string, string] => [k, ''])];
 }
 
+// Twice the longest interval, so an overdue test can be entered. The youngest age asked is above this.
+const PAST_YEARS = (2 * Math.max(...Object.values(SCREENING_INTERVALS))) / 12;
+
 export function screeningMonths(when: 'past' | 'future', today: string): string[] {
   const year = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7));
   const months: string[] = [];
-  const [from, to] = when === 'past' ? [year - 10, year] : [year, year + 5];
+  const [from, to] = when === 'past' ? [year - PAST_YEARS, year] : [year, year + 5];
   for (let y = from; y <= to; y++) {
     for (let m = 1; m <= 12; m++) {
       if (y === year && (when === 'past' ? m > month : m < month)) continue;
