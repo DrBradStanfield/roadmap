@@ -28,7 +28,7 @@ export type ChatContextPayload = Partial<HealthInputs> & {
   measurementHistory?: MeasurementHistoryMap;
 };
 
-export { chatContextOf } from './chat-payload';
+export { chatContextOf, markChecked } from './chat-payload';
 
 export const MINOR_CHAT_RULE =
   "When the user's health data has `profile.knownMinor: true`, the user is under 18. Don't grade their values " +

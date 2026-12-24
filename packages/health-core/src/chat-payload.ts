@@ -11,6 +11,8 @@ import type { Comparator } from './lab-limits';
 
 // An older app sends the stored word without checking its stamps, so the server takes only this spelling.
 const AGREED_CHECKED = `${AGREED_NOT_HAVING}:checked`;
+// For rows whose stamps were just checked. The browser's stored chat copy holds this spelling too.
+export const markChecked = <T extends { value: string }>(rows: readonly T[]): T[] => rows.map((r) => (r?.value === AGREED_NOT_HAVING ? { ...r, value: AGREED_CHECKED } : r));
 
 export function chatContextOf(
   inputs: Partial<HealthInputs> & CreatinineDay,
@@ -19,7 +21,7 @@ export function chatContextOf(
   screenings: ApiScreening[],
   dated: Array<{ metricType: string; value: number; recordedAt?: string | null; comparator?: Comparator; id?: string; createdAt?: string; raisedBefore?: boolean }>,
 ): ChatContextPayload {
-  const screeningRowsSent = screenings.flatMap(r => (r && typeof r === 'object' ? [{ screeningKey: r.screeningKey, value: r.value === AGREED_NOT_HAVING ? AGREED_CHECKED : r.value }] : []));
+  const screeningRowsSent = markChecked(screenings.flatMap(r => (r && typeof r === 'object' ? [{ screeningKey: r.screeningKey, value: r.value }] : [])));
   const measurementHistory = withCreatinineDraft(buildMeasurementHistory(dated, HISTORY_CAP_PER_METRIC, new Date(), screeningsToInputs(screeningRows(screeningRowsSent))), inputs);
   // Send limits alone. A client that strips `limits` could pass off the
   // representative value as exact.
