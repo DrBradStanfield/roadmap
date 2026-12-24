@@ -70,8 +70,8 @@ const archives = (side: Side) => documents(side).filter((d) => !d.deleted && (d.
 
 type Case = Seed & { holds: (side: Side) => void };
 const pdf = (read: string, name = `${read}.pdf`) => ({ name, read });
-const letterRow = (title: string, date: string) => JSON.stringify({ id: 'another id', title, type: 'clinic_letter', date, fileRef: `Clinic letters/${date} ${title}.pdf`, contentHash: 'hash-read:letterA', mimeType: 'application/pdf', extractedText: 'Synthetic letter text', metadata: {}, sourceFileName: 'letterA.pdf' });
-const labAArchive = (listed: string[]) => JSON.stringify({ id: 'another id', title: 'Blood test results', type: 'pathology_report', date: '2025-09-02', fileRef: 'Lab results/2025-09-02 Blood test results.pdf', contentHash: 'hash-read:labA', mimeType: 'application/pdf', extractedText: '', metadata: { labArchive: true, rows: listed }, sourceFileName: 'labA.pdf' });
+const letterRow = (title: string, date: string) => JSON.stringify({ id: 'another id', title, type: 'clinic_letter', date, fileRef: `Clinic letters/${date} ${title} hash-rea.pdf`, contentHash: 'hash-read:letterA', mimeType: 'application/pdf', extractedText: 'Synthetic letter text', metadata: {}, sourceFileName: 'letterA.pdf' });
+const labAArchive = (listed: string[]) => JSON.stringify({ id: 'another id', title: 'Blood test results', type: 'pathology_report', date: '2025-09-02', fileRef: 'Lab results/2025-09-02 Blood test results hash-rea.pdf', contentHash: 'hash-read:labA', mimeType: 'application/pdf', extractedText: '', metadata: { labArchive: true, rows: listed }, sourceFileName: 'labA.pdf' });
 const heldLdl = (review: UploadReview) => review.held.get('0:v0')!;
 const nothingTicked = (cloud: boolean): Pick<Case, 'cloud' | 'files' | 'choices'> => ({
   cloud, files: [pdf('labB')], choices: () => [{ file: 0, change: { tick: 'v0', on: false } }, { file: 0, change: { tick: 'a0', on: false } }],
@@ -160,8 +160,8 @@ const CASES: Case[] = [
     holds: (s) => {
       expect(labImport).not.toHaveBeenCalled();
       expect(documents(s).filter((d) => d.deleted).map((d) => d.fileRef)).toEqual(['']);
-      expect(documents(s).filter((d) => !d.deleted).map((d) => [d.title, d.date, d.fileRef])).toEqual([['Synthetic connector title', '2025-01-01', 'Clinic letters/2025-01-01 Synthetic connector title.pdf']]);
-      expect(s.record.originals).toEqual(['Clinic letters/2025-01-01 Synthetic connector title.pdf: application/pdf read:letterA']);
+      expect(documents(s).filter((d) => !d.deleted).map((d) => [d.title, d.date, d.fileRef])).toEqual([['Synthetic connector title', '2025-01-01', 'Clinic letters/2025-01-01 Synthetic connector title hash-rea.pdf']]);
+      expect(s.record.originals).toEqual(['Clinic letters/2025-01-01 Synthetic connector title hash-rea.pdf: application/pdf read:letterA']);
     },
   },
   {

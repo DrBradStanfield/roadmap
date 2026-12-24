@@ -10,13 +10,16 @@ import { migrateFile } from './migrate';
 
 const NOW = '2026-02-01T00:00:00.000Z';
 const FOLDER = 'Clinic letters';
-const BASE = '2026-01-01 Synthetic letter.pdf';
-const NAME = `${FOLDER}/${BASE}`;
-/** The new original's name on a record holding a fileRef that is not text: its own row's id added. */
-const TAGGED = 'Clinic letters/2026-01-01 Synthetic letter (doc-1).pdf';
-const NFC = 'Lettre synth\u00e9tique';
 const bytes = (text: string) => new TextEncoder().encode(text);
 const hashOf = (b: Uint8Array) => `sha256-${createHash('sha256').update(b).digest('hex')}`;
+/** The part of a new original's name that comes from its bytes (US-14 AC6c). */
+const mark = (text: string) => hashOf(bytes(text)).slice(7, 15);
+const LETTER = `2026-01-01 Synthetic letter ${mark('new letter bytes Synthetic letter')}`;
+const BASE = `${LETTER}.pdf`;
+const NAME = `${FOLDER}/${BASE}`;
+/** The new original's name on a record holding a fileRef that is not text: its own row's id added. */
+const TAGGED = `Clinic letters/${LETTER} (doc-1).pdf`;
+const NFC = 'Lettre synth\u00e9tique';
 const letter = (title = 'Synthetic letter', sourceFileName = 'synthetic.pdf'): DocumentPayload<Uint8Array> => ({
   documentType: 'clinic_letter', title, documentDate: '2026-01-01',
   contentMd: 'Synthetic note', metadata: {}, sourceFileName, file: bytes(`new letter bytes ${title}`),
@@ -63,17 +66,18 @@ describe('US-65 AC2a: a Save that keeps an original, on a record holding a docum
     ['Dropbox metadata in lower case', { path_lower: `/${NAME.toLowerCase()}` }],
     ['a Dropbox id only', { id: 'id:AAAAsyntheticid01' }],
     ['a Google Drive id only', { driveId: '1SyntheticDriveFileId' }],
-    ['a URL-encoded path', { url: 'https://example.invalid/Clinic%20letters/2026-01-01%20Synthetic%20letter.pdf' }],
+    ['a URL-encoded path', { url: `https://example.invalid/${encodeURI(NAME)}` }],
     ['a list of 10,000 values, the name last', [...filler(9_998), NAME]],
     ['a list of 10,001 values, the name last', [...filler(9_999), NAME]],
     ['the name 200 lists deep', Array.from({ length: 200 }).reduce<unknown>((acc) => [acc], NAME)],
-    ['an object holding the name in NFD, the upload titled in NFC', { path: `${FOLDER}/2026-01-01 ${NFC.normalize('NFD')}.pdf` }, NFC],
+    ['an object holding the name in NFD, the upload titled in NFC', { path: `${FOLDER}/2026-01-01 ${NFC.normalize('NFD')} ${mark(`new letter bytes ${NFC}`)}.pdf` }, NFC],
   ])('a fileRef that is %s: the new original is written under a name holding its own row id; the hidden row stays as it was', async (_, fileRef, title) => {
     const file = recordWith([older('old', { fileRef })]);
     expect(isReadableRow('documents', file.documents[0])).toBe(false);
     const before = JSON.stringify(file.documents[0]);
     const { written, saved, unstored, after } = await save(file, [letter(title)]);
-    const name = `${FOLDER}/2026-01-01 ${title ?? 'Synthetic letter'} (doc-1).pdf`;
+    const shown = title ?? 'Synthetic letter';
+    const name = `${FOLDER}/2026-01-01 ${shown} ${mark(`new letter bytes ${shown}`)} (doc-1).pdf`;
     expect(written).toEqual([name]);
     expect(saved.map((d) => [d.id, d.fileRef])).toEqual([['doc-1', name]]);
     expect(unstored).toBe(0);
@@ -90,7 +94,7 @@ describe('US-65 AC2a: a Save that keeps an original, on a record holding a docum
       bad: older('bad', { fileRef: { id: 'id:x' } }), held: older('held', { fileRef: NAME.toUpperCase() }), other: older('other', {}),
     };
     const { written } = await save(recordWith(order.map((k) => rows[k])));
-    expect(written).toEqual(['Clinic letters/2026-01-01 Synthetic letter (2) (doc-1).pdf']);
+    expect(written).toEqual([`Clinic letters/${LETTER} (2) (doc-1).pdf`]);
   });
 
   it('a deleted row whose fileRef is not text counts too', async () => {
@@ -100,18 +104,18 @@ describe('US-65 AC2a: a Save that keeps an original, on a record holding a docum
 
   it('two originals in one Save: each name holds its own row id', async () => {
     const { written, saved } = await save(recordWith([older('old', { fileRef: 42 })]), [letter(), letter('Second letter')]);
-    expect(written.sort()).toEqual(['Clinic letters/2026-01-01 Second letter (doc-2).pdf', TAGGED]);
+    expect(written.sort()).toEqual([`Clinic letters/2026-01-01 Second letter ${mark('new letter bytes Second letter')} (doc-2).pdf`, TAGGED]);
     expect(saved.map((d) => d.id)).toEqual(['doc-1', 'doc-2']);
   });
 
   it('two originals with one title in one Save: each takes its own row id, and neither takes " (2)"', async () => {
     const { written } = await save(recordWith([older('old', { fileRef: 42 })]), [letter(), { ...letter(), file: bytes('other bytes, same title') }]);
-    expect(written.sort()).toEqual(['Clinic letters/2026-01-01 Synthetic letter (doc-1).pdf', 'Clinic letters/2026-01-01 Synthetic letter (doc-2).pdf']);
+    expect(written).toEqual([TAGGED, `Clinic letters/2026-01-01 Synthetic letter ${mark('other bytes, same title')} (doc-2).pdf`]);
   });
 
   it('a source file with no extension: the row id ends the name', async () => {
     const { written } = await save(recordWith([older('old', { fileRef: 42 })]), [letter('Synthetic letter', 'synthetic')]);
-    expect(written).toEqual(['Clinic letters/2026-01-01 Synthetic letter (doc-1)']);
+    expect(written).toEqual([`Clinic letters/${LETTER} (doc-1)`]);
   });
 });
 
@@ -121,7 +125,7 @@ describe('US-65 AC2a controls: every fileRef text or empty', () => {
     const file = recordWith([older('old', { fileRef: NAME, sourceFileName: 42 })]);
     expect(isReadableRow('documents', file.documents[0])).toBe(false);
     const { written } = await save(file);
-    expect(written).toEqual(['Clinic letters/2026-01-01 Synthetic letter (2).pdf']);
+    expect(written).toEqual([`Clinic letters/${LETTER} (2).pdf`]);
   });
 
   it.each([

@@ -12,6 +12,8 @@ import { bulkAppendValues } from './record-edits-bulk';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const hashOf = (b: Uint8Array) => `sha256-${createHash('sha256').update(b).digest('hex')}`;
+/** The part of a stored name that comes from the bytes (US-14 AC6c). */
+const mark = (text: string) => hashOf(bytes(text)).slice(7, 15);
 const letter = (over: Partial<DocumentPayload<Uint8Array>> = {}): DocumentPayload<Uint8Array> => ({
   documentType: 'clinic_letter', title: 'Synthetic letter', documentDate: '2026-01-01',
   contentMd: 'Synthetic note', metadata: {}, sourceFileName: 'synthetic.pdf', file: bytes('letter bytes'), ...over,
@@ -55,10 +57,10 @@ describe('saveDocuments: blob first, then the row (US-13 AC1)', () => {
   it('writes the blob at its organised path and appends a row that points at it', async () => {
     const file = fresh();
     const { plan, written } = await save(file, [letter()]);
-    expect([...written.keys()]).toEqual(['Clinic letters/2026-01-01 Synthetic letter.pdf']);
+    expect([...written.keys()]).toEqual([`Clinic letters/2026-01-01 Synthetic letter ${mark('letter bytes')}.pdf`]);
     expect(plan.saved).toEqual([{
       id: 'doc-1', title: 'Synthetic letter', type: 'clinic_letter', date: '2026-01-01',
-      fileRef: 'Clinic letters/2026-01-01 Synthetic letter.pdf', contentHash: hashOf(bytes('letter bytes')), mimeType: 'application/pdf',
+      fileRef: `Clinic letters/2026-01-01 Synthetic letter ${mark('letter bytes')}.pdf`, contentHash: hashOf(bytes('letter bytes')), mimeType: 'application/pdf',
       extractedText: 'Synthetic note', addedAt: '2026-02-01T00:00:00.000Z', metadata: {}, sourceFileName: 'synthetic.pdf',
     }]);
     expect(plan.unstored).toBe(0);
@@ -80,7 +82,7 @@ describe('saveDocuments: blob first, then the row (US-13 AC1)', () => {
 
   it('two documents with the same name get collision-safe refs', async () => {
     const { written } = await save(fresh(), [letter(), letter({ file: bytes('other bytes') })]);
-    expect([...written.keys()]).toEqual(['Clinic letters/2026-01-01 Synthetic letter.pdf', 'Clinic letters/2026-01-01 Synthetic letter (2).pdf']);
+    expect([...written.keys()]).toEqual(['letter bytes', 'other bytes'].map((b) => `Clinic letters/2026-01-01 Synthetic letter ${mark(b)}.pdf`));
   });
 });
 
@@ -172,7 +174,7 @@ describe('saveDocuments: the upload pool', () => {
     };
     const payloads = Array.from({ length: 6 }, (_, i) => letter({ title: `L${i}`, file: bytes(`b${i}`) }));
     await saveDocuments(fresh(), [labArchive(), ...payloads], t.io);
-    expect(order.slice(0, 2)).toEqual(['Lab results/2026-01-01 Blood test results.pdf', 'Clinic letters/2026-01-01 L0.pdf']);
+    expect(order.slice(0, 2)).toEqual([`Lab results/2026-01-01 Blood test results ${mark('letter bytes')}.pdf`, `Clinic letters/2026-01-01 L0 ${mark('b0')}.pdf`]);
     expect(peak).toBe(3);
   });
 });

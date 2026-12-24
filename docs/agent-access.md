@@ -46,9 +46,9 @@ so this is the whole footprint.
 | Browser only | `localStorage` key `health_roadmap_file_v2` | no file on disk; the user connects a cloud provider in the tool, which merges the browser copy into the cloud file |
 
 Uploaded reports sit beside the JSON in human folders: `Lab results/`, `Scans/`,
-`Clinic letters/`, `Other documents/`, named `YYYY-MM-DD Title.ext`. Each
-`documents[].fileRef` is that path, but treat it as an opaque relative path, not
-a pattern: older rows use other shapes (`documents/doc_1.pdf`), and a text-only
+`Clinic letters/`, `Other documents/`, named `YYYY-MM-DD Title 3f9a1c2b.ext` (8 characters
+of the file's hash). Each `documents[].fileRef` is that path, but treat it as an opaque relative path, not
+a pattern: older rows use other shapes (`documents/doc_1.pdf`, or no hash characters), and a text-only
 document has `fileRef: ""`.
 
 ## How to read
