@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { type Comparator } from '@roadmap/health-core/lab-limits';
 import type { MetricType } from '@roadmap/health-core/units';
 import { formatLabValue, savedLabText } from '@roadmap/health-core/lab-series';
@@ -7,6 +7,7 @@ import { headerDay, MOVE_TITLE } from '@roadmap/health-core/move-test-view';
 import type { CorrectFn } from '../lib/matrix-save';
 import { getShownErase } from '../lib/roadmap-data';
 import { onPageHide } from '../lib/page-hide';
+import { describedBy } from '../lib/aria';
 import { focusDropped } from '../lib/dropped-focus';
 import { CLOSED, WAIT_MS, type ValueCellEvent, type ValueCellState, type Verdict, isOpen, messageOf, transition } from '../lib/value-cell-state';
 import {
@@ -61,8 +62,11 @@ interface ValueCellProps {
   onDeactivate?: () => void;
   onCorrect?: CorrectFn;
   say?: (message: string) => void;
-  // The correction editor's spoken name.
+  // Spoken before the value, and as the editor's name. `name` is an attribute, so never a value or a lab
+  // test's name: `labelledBy` points at that text on the page, and `unitId` at the row's unit.
   name?: string;
+  labelledBy?: string;
+  unitId?: string;
 }
 
 // Mount before the first message. Clear and set a task later so repeats are announced.
@@ -86,8 +90,10 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 
 // A FHIR correction must never edit the saved row.
 export function ValueCell({
-  historyRow, metric, display, value, comparator, unit, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name,
+  historyRow, metric, display, value, comparator, unit, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
 }: ValueCellProps) {
+  const id = useId();
+  const context = describedBy(labelledBy, name && id);
   const [state, setState] = useState<ValueCellState>(CLOSED);
   const machine = useRef(state);
   // A late save must compare the current unit with the unit the editor opened in.
@@ -212,7 +218,9 @@ export function ValueCell({
         autoFocus
         disabled={state.kind === 'saving'}
         inputRef={inputRef}
+        id={labelledBy && id}
         ariaLabel={name}
+        ariaLabelledBy={labelledBy && context}
         onKeyDown={e => {
           blockBadNumericKeys(e);
           if (e.key === 'Enter') { e.preventDefault(); send({ type: 'submitted', how: 'enter', verdict: verdict('enter') }); }
@@ -227,11 +235,11 @@ export function ValueCell({
 
   const shown = (
     <>
-      <span className="bt-value-num num">
+      <span id={context && `${id}value`} className="bt-value-num num">
         {shownValue}
         {unit && <span className="alr-cell-unit">{unit}</span>}
       </span>
-      {message && <span className="bt-input-error-text">{message}</span>}
+      {message && <span id={context && `${id}message`} className="bt-input-error-text">{message}</span>}
     </>
   );
 
@@ -242,6 +250,9 @@ export function ValueCell({
   return (
     <button
       type="button"
+      id={context && id}
+      aria-label={name}
+      aria-labelledby={context && describedBy(context, `${id}value`, unitId, message && `${id}message`, historyRow && `${id}correct`)}
       ref={el => {
         if (el && state.kind === 'closed' && state.refocus) { el.focus(); send({ type: 'refocused' }); }
       }}
@@ -250,7 +261,7 @@ export function ValueCell({
       onClick={() => send({ type: 'opened', row: rowId!, unit: display, openAt: getShownErase(), text: initialDisplay })}
     >
       {shown}
-      {historyRow && <span className="md-history-correct">Correct</span>}
+      {historyRow && <span id={context && `${id}correct`} className="md-history-correct">Correct</span>}
     </button>
   );
 }

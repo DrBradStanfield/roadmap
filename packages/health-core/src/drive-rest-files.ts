@@ -7,6 +7,7 @@ import {
   type StorageFailureReason,
   type StoredFile,
 } from './adapter';
+import { documentKey } from './document-rows';
 import { documentUploadMs, TRANSFER_DEADLINE_MS } from './transfer-deadline';
 
 export const DRIVE_API = 'https://www.googleapis.com/drive/v3';
@@ -163,9 +164,33 @@ export async function driveUploadDocument(accessToken: string, name: string, byt
   if ((await jsonBody<{ trashed?: boolean }>(res)).trashed) throw new StorageError(`${PROVIDER} put the document in the trash.`, undefined, undefined, undefined, undefined, 'may-have-landed');
 }
 
-// The engine shim lacks res.blob().
-export async function driveDownloadDocument(accessToken: string, name: string, parentId: string, signal?: AbortSignal): Promise<Blob> {
-  const id = await driveFindFileId(accessToken, name, parentId, signal);
+// Names repeat across folders. Drive lists each file's checksum, so the right one is known without a download.
+// Google does not document the checksum's form. Anything but 64 hex digits counts as none.
+async function findOriginal(accessToken: string, name: string, parent: string | (() => Promise<string>), signal?: AbortSignal, contentHash?: string | null): Promise<string | undefined> {
+  const others = new Set<string>();
+  let named = 0;
+  let page: string | undefined;
+  if (contentHash) do {
+    const query = `q=${encodeURIComponent(`name='${quoted(name)}' and trashed=false`)}&spaces=drive&fields=files(id,sha256Checksum),nextPageToken,incompleteSearch&pageSize=1000`;
+    const res = await request(`${DRIVE_API}/files?${query}${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, { headers: auth(accessToken), signal });
+    if (!res.ok) await fail('lookup', res);
+    const found = await jsonBody<{ files?: Array<{ id: string; sha256Checksum?: string }>; nextPageToken?: string; incompleteSearch?: boolean }>(res);
+    for (const { id, sha256Checksum = '' } of found.files ?? []) {
+      if (documentKey(sha256Checksum.toLowerCase()) === contentHash) return id;
+      if (/^[0-9a-f]{64}$/i.test(sha256Checksum)) others.add(id);
+    }
+    // An unfinished search is not a missing file.
+    if (!found.files || found.incompleteSearch || (page && page === found.nextPageToken)) throw new StorageError(`${PROVIDER} document lookup is incomplete.`, undefined, undefined, undefined, undefined, 'no-answer');
+    named += found.files.length;
+    page = found.nextPageToken;
+  } while (page);
+  const id = await driveFindFileId(accessToken, name, typeof parent === 'string' ? parent : await parent(), signal);
+  return id && (named < 2 || !others.has(id)) ? id : undefined; // several files share the name: only a match may open
+}
+
+// The engine shim lacks res.blob(). A `parent` function runs only when the checksum finds nothing.
+export async function driveDownloadDocument(accessToken: string, name: string, parent: string | (() => Promise<string>), signal?: AbortSignal, contentHash?: string | null): Promise<Blob> {
+  const id = await findOriginal(accessToken, name, parent, signal, contentHash);
   if (!id) throw new StorageError(`${PROVIDER} document not found.`, undefined, undefined, undefined, 'not-found', 'refused');
   const res = await request(`${DRIVE_API}/files/${id}?alt=media`, { headers: auth(accessToken), signal, timeoutMs: TRANSFER_DEADLINE_MS.document });
   if (!res.ok) throw new StorageError(`${PROVIDER} document read failed (${res.status}).`, undefined, undefined, res.status, undefined, answerOutcome(res.status));

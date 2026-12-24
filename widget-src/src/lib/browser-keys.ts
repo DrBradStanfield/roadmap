@@ -5,6 +5,7 @@ export const UNIT_OVERRIDES_KEY = 'health_roadmap_unit_overrides';
 export const STORAGE_CTA_SEEN_KEY = 'hr_storage_cta_seen';
 export const AUTO_ENROL_BLOCKED_KEY = 'hr_reminders_autoenrol_blocked';
 export const ENROL_NOTICE_KEY = 'hr_reminders_notice';
+export const NEWSLETTER_SHOWN_KEY = 'hr_newsletter_shown';
 export const BYOK_KEY = 'hr_anthropic_key';
 export const DROPBOX_PKCE_KEY = 'health_roadmap_dropbox_pkce';
 export const GUEST_SESSION_KEY = 'health_roadmap_guest_session';
@@ -67,7 +68,7 @@ export const browserKeys = {
     },
   },
   session: {
-    clear: [DRIVE_PKCE_KEY, DROPBOX_PKCE_KEY, ENROL_NOTICE_KEY],
+    clear: [DRIVE_PKCE_KEY, DROPBOX_PKCE_KEY, ENROL_NOTICE_KEY, NEWSLETTER_SHOWN_KEY],
     clearPrefixes: [EVENT_PREFIX],
   },
 } as const;

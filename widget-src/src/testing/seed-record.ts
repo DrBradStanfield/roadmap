@@ -56,7 +56,7 @@ export async function seedDocuments(store: RoadmapStore, documents: SeedDocument
       id: crypto.randomUUID(), contentHash: contentHash ?? (file ? await sha256Blob(file) : ''), mimeType: file?.type ?? '', addedAt: new Date().toISOString(),
     });
     if (file) {
-      const ref = buildDocumentRef({ type: row.type, title: row.title, date: row.date, sourceFileName: d.sourceFileName, existingRefs: refs });
+      const ref = buildDocumentRef({ type: row.type, title: row.title, date: row.date, sourceFileName: d.sourceFileName, contentHash: row.contentHash, existingRefs: refs });
       refs.add(ref);
       await host.store.writeDocument(ref, file);
       row.fileRef = ref;

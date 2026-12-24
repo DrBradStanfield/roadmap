@@ -194,3 +194,18 @@ describe('US-62 AC55: the PDF email box\'s button is a 44px target on any theme'
     }
   });
 });
+
+it('US-62 AC63 one white card and a tinted strip per topic', () => {
+  for (const width of [PHONE, DESKTOP]) {
+    const heading = nest('health-tool', 'mh-topics', 'section|mh-topic', 'mh-topic-head');
+    const topic = heading.parentElement!;
+    const inner = topic.appendChild(document.createElement('div'));
+    inner.className = 'section-card mh-rows-card';
+    expect(cascaded(inner, 'box-shadow', width)).toBe('none');
+    expect(cascaded(inner, 'border-radius', width)).toBe('0');
+    expect(cascaded(topic, 'background', width)).toBe('#fff');
+    expect(cascaded(topic, 'border-radius', width)).toBe('16px');
+    expect(cascaded(topic.parentElement!, 'gap', width)).toBe('20px');
+    expect(cascaded(heading, 'background', width)).toContain('0.07');
+  }
+});

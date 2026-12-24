@@ -34,6 +34,10 @@ function titles(documents: DocumentView[]) {
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 56, screeningAge: 56 },
   };
   const { container } = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
+  for (const row of container.querySelectorAll('.health-record-item')) {
+    expect(row.closest('.mh-topic')?.querySelector('.mh-topic-head .section-icon'), 'US-62 AC63').toBeTruthy();
+    expect(row.firstElementChild?.className, 'US-62 AC63').toBe('health-record-title');
+  }
   return [...container.querySelectorAll('.health-records-section')].map(section =>
     [...section.querySelectorAll('.health-record-title')].map(t => t.textContent));
 }

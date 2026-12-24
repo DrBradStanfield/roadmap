@@ -15,7 +15,6 @@ export const libraryLinks: Record<LibraryPageId, { title: string; group: Library
   'screening-prostate': { title: 'Prostate cancer screening (PSA)', group: 'Screening' },
   'screening-bone-density': { title: 'Bone density (DEXA) scans', group: 'Screening' },
   'urgent-care': { title: 'When to seek urgent care', group: 'Getting care' },
-  'questions-for-doctor': { title: 'Questions to ask your doctor', group: 'Getting care' },
 };
 
 // Keys include metric types, blood_pressure, stat tile keys, lipid marker kinds and screening ids.
@@ -40,11 +39,9 @@ export function aboutPage(metricKey: string): { id: LibraryPageId; title: string
   return { id, title, label: `About ${title}` };
 }
 
-// Use the metric key for value, the card id for question and export for record.
-const GUIDE_BESIDE: Readonly<Record<'value' | 'question' | 'record', Readonly<Record<string, { id: LibraryPageId; label?: string }>>>> = {
+const GUIDE_BESIDE: Readonly<Record<'value' | 'question', Readonly<Record<string, { id: LibraryPageId; label?: string }>>>> = {
   value: { blood_pressure: { id: 'urgent-care' } },
   question: { protein: { id: 'protein', label: 'Read the full guide' } },
-  record: { export: { id: 'questions-for-doctor' } },
 };
 
 export function guideLink(place: string, key: string): { id: LibraryPageId; title: string; label: string } | null {

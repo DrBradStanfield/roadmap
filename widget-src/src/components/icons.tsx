@@ -1,22 +1,24 @@
 // Our own simple drawings, never traced from SF Symbols (Apple's licence).
 import type { ReactNode } from 'react';
 
-type IconName = 'person' | 'heart' | 'drop' | 'pills' | 'stethoscope' | 'leaf'
-  | 'fork' | 'run' | 'moon' | 'sun' | 'sparkles' | 'scale' | 'bed' | 'ellipsis';
+type IconName = 'person' | 'heart' | 'drop' | 'artery' | 'pills' | 'stethoscope' | 'leaf'
+  | 'fork' | 'run' | 'moon' | 'sun' | 'sparkles' | 'scale' | 'bed' | 'document' | 'ellipsis';
 
 const TINTS = {
   red: [255, 59, 48], orange: [255, 149, 0], yellow: [255, 204, 0], green: [52, 199, 89],
   mint: [0, 199, 190], teal: [48, 176, 199], blue: [0, 122, 255], indigo: [88, 86, 214],
-  purple: [175, 82, 222], pink: [255, 45, 85], gray: [142, 142, 147], cyan: [50, 173, 230],
+  purple: [175, 82, 222], pink: [255, 45, 85], gray: [142, 142, 147], cyan: [50, 173, 230], amber: [178, 106, 0],
 } as const;
 type Tint = keyof typeof TINTS;
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 const SHAPES: Record<IconName, ReactNode> = {
+  document: <path {...line} d="M5 3h9l5 5v13H5ZM14 3v5h5M9 12h6M9 16h6"/>,
   person: <path fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm-6 11.3c1.3-2 3.5-3.3 6-3.3s4.7 1.3 6 3.3a8 8 0 0 1-12 0Z"/>,
   heart: <path d="M12 21s-7.4-4.6-9.3-9.3C1.3 8.2 3.4 4.5 7 4.5c2.1 0 3.6 1.1 5 2.9 1.4-1.8 2.9-2.9 5-2.9 3.6 0 5.7 3.7 4.3 7.2C19.4 16.4 12 21 12 21Z"/>,
   drop: <path d="M12 2.5c3.2 4.3 7 8.8 7 12.5a7 7 0 0 1-14 0c0-3.7 3.8-8.2 7-12.5Z"/>,
+  artery: <g><path fillRule="evenodd" d="M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0ZM4.4 12a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0-15.2 0Z"/><path opacity="0.5" d="M4.4 12C6 9.8 8.2 10.1 9 12C9.8 13.5 11.6 12.4 13 13.2C14.6 14.2 15.6 13.4 17 14.2C18 14.8 18.2 15.6 18.2 16.4A7.6 7.6 0 0 1 4.4 12Z"/></g>,
   pills: <g transform="rotate(-45 12 12)"><path d="M12 8.5H7a3.5 3.5 0 0 0 0 7h5Z"/><path d="M12 8.5h5a3.5 3.5 0 0 1 0 7h-5Z" opacity="0.55"/></g>,
   stethoscope: <g {...line}><path d="M5 3v5a4 4 0 0 0 8 0V3"/><path d="M9 12v2.5a5 5 0 0 0 10 0V12"/><circle cx="19" cy="10" r="2"/></g>,
   leaf: <g><path d="M20 3.5C11 3.5 5 7.5 5 14c0 2.2.8 4 1.8 5.2C14.5 20 20.5 14 20 3.5Z"/><path {...line} d="M4 21c3-5 6-8 10-11"/></g>,
@@ -61,15 +63,21 @@ const SECTIONS = {
   sleep: ['bed', 'cyan'],
   fitness: ['run', 'orange'],
   bloodPressure: ['heart', 'red'],
-  cholesterol: ['drop', 'red'],
+  cholesterol: ['artery', 'amber'],
   skin: ['sun', 'orange'],
+  documents: ['document', 'gray'],
   other: ['ellipsis', 'gray'],
   vitals: ['heart', 'red'],
-  bloodTests: ['drop', 'blue'],
+  bloodTests: ['drop', 'red'],
   screening: ['stethoscope', 'indigo'],
   supplements: ['leaf', 'green'],
 } as const satisfies Record<string, readonly [IconName, Tint]>;
 export type SectionKey = keyof typeof SECTIONS;
+
+export function stripTint(section: SectionKey) {
+  const tint = SECTIONS[section][1];
+  return section === 'skin' ? '201, 120, 0' : (ACCESSIBLE[tint === 'red' ? 'gray' : tint] ?? TINTS[tint]).join(', ');
+}
 
 export function SectionIcon({ section }: { section: SectionKey }) {
   const [name, tint] = SECTIONS[section];

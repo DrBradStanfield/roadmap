@@ -99,6 +99,7 @@ Some things it cannot reach, and the confirm box lists them:
 - your chat questions on our server: on the tool page each is blanked 30 days after you sent it; on the chat bubble and the chat embed, questions, replies and the title are gone 30 days after your last message in that chat
 - the copy we keep of each health question you asked in the chat, with no end date, to improve the chatbot (see [the questions we keep](/blogs/guides/where-your-data-lives#the-questions-we-keep)); email brad@drstanfield.com the wording to have one deleted
 - what you sent through the feedback box, which our server keeps with your email address, and the copy that went to Brad by email
+- your email address on the MicroVitamin newsletter list, if you joined it; unsubscribe from any newsletter
 
 Delete those in your cloud storage if you want them gone.
 

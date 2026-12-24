@@ -223,7 +223,8 @@ export interface StorageAdapter {
    */
   write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult>;
 
-  readDocument(ref: string, signal?: AbortSignal): Promise<Blob>;
+  /** contentHash is the document row's. Drive needs it to find the file by name (US-10 AC4e); path stores ignore it. */
+  readDocument(ref: string, signal?: AbortSignal, contentHash?: string | null): Promise<Blob>;
 
   /** Write the blob before its documents[] reference. The JSON write commits
    * the change atomically, so orphaned blobs are harmless. */

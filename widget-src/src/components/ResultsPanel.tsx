@@ -46,18 +46,20 @@ interface PlanViewOptions {
   hasUnsavedLongitudinal?: boolean;
   onSaveLongitudinal?: () => Promise<unknown>;
   showEmailCapture?: boolean;
+  connected?: boolean;
+  knownEmail?: boolean;
   formStage?: number;
   alcoholQuestion?: AlcoholQuestion;
 }
 
-export function usePlanView({ layout, planned, knownMinor, shownErase, readReport, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, formStage, alcoholQuestion }: PlanViewOptions): PlanView {
+export function usePlanView({ layout, planned, knownMinor, shownErase, readReport, hasUnsavedLongitudinal, onSaveLongitudinal, showEmailCapture, connected, knownEmail, formStage, alcoholQuestion }: PlanViewOptions): PlanView {
   const { print, handlePrint, forget } = usePlanPrint(planned, hasUnsavedLongitudinal, onSaveLongitudinal);
 
   const capture = useEmailCaptureState();
 
   // Never ask a known minor for an email. Either box joins the mailing list.
   const adult = planned && !knownMinor;
-  const pdfMode = pdfBox({ planned, adult, emailCapture: !!showEmailCapture && adult, state: capture.state, gateSkipped: capture.gateSkipped, shopify: SHOPIFY_SURFACE });
+  const pdfMode = pdfBox({ connected, knownEmail, planned, adult, emailCapture: !!showEmailCapture && adult, state: capture.state, gateSkipped: capture.gateSkipped, shopify: SHOPIFY_SURFACE });
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set<string>());
   const toggleEvidence = useCallback((key: string) => setOpened(was => {
     const next = new Set(was);
@@ -75,7 +77,7 @@ export function usePlanView({ layout, planned, knownMinor, shownErase, readRepor
     capture.reset();
   }
 
-  const attention = storagePulse({ shopify: SHOPIFY_SURFACE, state: capture.state, gateSkipped: capture.gateSkipped, knownMinor, pdfOpened: print.opened });
+  const attention = storagePulse({ connected, knownEmail, shopify: SHOPIFY_SURFACE, state: capture.state, gateSkipped: capture.gateSkipped, knownMinor, pdfOpened: print.opened });
 
   const report = planned && print.phase === 'drawing' && (
     <DoctorVisitReport read={readReport} disclaimer={<><strong>Disclaimer:</strong> {DISCLAIMER}</>}>

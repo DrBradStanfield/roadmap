@@ -1078,7 +1078,7 @@ async function completeWithGrids(view: RenderResult) {
 /** A row's New cell in the vitals grid. */
 const gridDraft = (view: RenderResult, name: string) => Array.from(view.container.querySelectorAll('.bt-vitals-card .bt-row'))
   .find((r) => r.querySelector('.bt-name-label')?.textContent === name)!.querySelector('.bt-cell-draft input') as HTMLInputElement;
-const gridSystolic = (view: RenderResult) => q(view, '.bt-vitals-card .bt-cell-draft input[aria-label="Systolic blood pressure"]') as HTMLInputElement;
+const gridSystolic = (view: RenderResult) => q(view, '.bt-vitals-card .bt-cell-draft input[aria-label^="Systolic blood pressure"]') as HTMLInputElement;
 const gridErrors = (view: RenderResult) => Array.from(view.container.querySelectorAll('.bt-vitals-card .bt-input-error-text')).map((e) => e.textContent);
 
 describe('PR 518 review: refused and erased records', () => {

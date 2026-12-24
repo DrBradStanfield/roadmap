@@ -3,7 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, waitFor, type RenderResult } from '@testing-library/react';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
-import { addMeasurement, initRoadmapStore, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
+import { GuestContext } from '../lib/storage-notice';
+import { setReminderRows, addMeasurement, initRoadmapStore, saveChangedMeasurements, getShownErase } from '../lib/roadmap-data';
 
 const flags = vi.hoisted(() => ({ shopify: true }));
 vi.mock('../lib/build-flags', () => ({ LOCAL_FIRST: true, get SHOPIFY_SURFACE() { return flags.shopify; } }));
@@ -52,8 +53,8 @@ function type(input: Element | null, value: string) {
 }
 
 /** A new visitor, past the 3 s settle, answers height, weight, sex and birth date. */
-async function newVisitorWalk(): Promise<RenderResult> {
-  const view = render(<HealthTool />);
+async function newVisitorWalk(guest = true): Promise<RenderResult> {
+  const view = render(<GuestContext.Provider value={guest}><HealthTool /></GuestContext.Provider>);
   await waitFor(() => expect(q(view, '#heightCm')).toBeTruthy());
   await wait(3100); // the settle: a loaded plan (none here) is the baseline
   type(q(view, '#heightCm'), '178');
@@ -108,3 +109,12 @@ describe('US-07 AC3 (P7): record cards stay plain', () => {
     expect(lit(view)).toBe(0);
   }, 20_000);
 });
+
+it.each(['cloud or reconnect', 'active', 'cancelled'] as const)('US-44 AC7 PDF and field pulse for %s', async kind => {
+  if (kind !== 'cloud or reconnect') {
+    expect(setReminderRows([{ status: kind, token: 'test-token-good', email: 'reader@example.com', provider: 'github' }], getShownErase())).toBe(true);
+  }
+  const view = await newVisitorWalk(kind !== 'cloud or reconnect');
+  expect(!!q(view, '.email-capture.field-attention')).toBe(kind === 'cancelled');
+  expect(!!q(view, '.mh-pdf .action-btn')).toBe(kind !== 'cancelled');
+}, 20000);

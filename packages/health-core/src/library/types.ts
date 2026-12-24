@@ -9,7 +9,7 @@ export type LibraryPageId =
   | 'weight-waist' | 'protein'
   | 'screening-colorectal' | 'screening-breast' | 'screening-cervical' | 'screening-lung'
   | 'screening-prostate' | 'screening-bone-density'
-  | 'urgent-care' | 'questions-for-doctor';
+  | 'urgent-care';
 
 export type LibraryBlock =
   | { readonly kind: 'paragraph'; readonly text: string }

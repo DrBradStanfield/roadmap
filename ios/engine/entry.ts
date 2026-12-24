@@ -422,7 +422,7 @@ export async function documentOriginal(id: string): Promise<ArrayBuffer> {
   const doc = at.session.file.documents.find((d) => d.id === id && !d.deleted);
   if (!doc?.fileRef) throw new CloudFailure('no-original', 'This document has no original in your cloud.');
   try {
-    return await (await at.host.store.readDocument(doc.fileRef)).arrayBuffer();
+    return await (await at.host.store.readDocument(doc.fileRef, undefined, doc.contentHash)).arrayBuffer();
   } catch (error) {
     if (originalGone(error)) throw new CloudFailure('no-original', 'This document\'s original is not in your cloud.');
     throw cloudFailure(at.provider, error);

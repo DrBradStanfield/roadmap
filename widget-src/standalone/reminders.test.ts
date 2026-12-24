@@ -244,6 +244,20 @@ describe('US-17 AC1/AC7 — a cloud connect enrols you, with no user action and 
     expect(trackProductEvent).not.toHaveBeenCalled();
   });
 
+  it('US-18 AC10: only a sign-in started in the picker joins the newsletter, once, and only for the provider picked', async () => {
+    const f = mockFetchOk({ refreshed: true, email: 'dbx@example.com' });
+    const { autoEnrolReminders } = await loadReminders();
+    const shownAt = async (marker: string | null) => {
+      if (marker) sessionStorage.setItem('hr_newsletter_shown', marker);
+      await autoEnrolReminders('dropbox');
+      return postedBody(f, f.mock.calls.length - 1).newsletterShown;
+    };
+    expect(await shownAt(null)).toBeUndefined();
+    expect(await shownAt('google-drive')).toBeUndefined();
+    expect(await shownAt('dropbox')).toBe(true);
+    expect(await shownAt(null)).toBeUndefined();
+  });
+
   it('Dropbox and GitHub post the ADDRESS the browser read — never a token, never a PAT', async () => {
     const f = mockFetchOk({ token: 'new-cap-token', email: 'dbx@example.com' });
     const { autoEnrolReminders } = await loadReminders();

@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: e58271cce8c09fab
+// contractHash: 2eb645fc7cb48f64
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -420,7 +420,8 @@ data class Suggestion(
     val ingredients: List<String>? = null,
     val usProduct: USProduct? = null,
     val alcoholQuestion: AlcoholWords? = null,
-    val authority: String? = null
+    val authority: String? = null,
+    val plain: Boolean? = null
 )
 
 @Serializable

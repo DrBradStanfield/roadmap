@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { type MetricType, type UnitSystem, toCanonicalValue, fromCanonicalValue } from '@roadmap/health-core/units';
 import { formatDisplayValue, getDisplayLabel } from '@roadmap/health-core/units-display';
 import { typedText } from '@roadmap/health-core/typed-number';
@@ -195,6 +195,7 @@ export function StartingInfoVitals({
   });
 
   // Never commit on page hide. A lab upload flushes the draft.
+  const gridId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   useSaveOnLeave(rootRef, commit);
   usePrefillRef(commit, flushRef);
@@ -224,7 +225,7 @@ export function StartingInfoVitals({
                 <div className="bt-cell-name">
                   <div className="bt-name-label">{row.label}</div>
                   {row.kind === 'simple' ? (
-                    <UnitChip
+                    <UnitChip id={`${gridId}unit${rowIdx}`}
                       label={getDisplayLabel(row.metric, fieldUnit(row.field as 'weightKg' | 'waistCm'))}
                       onToggle={() => onToggleFieldUnit(row.field)}
                     />
@@ -287,7 +288,7 @@ export function StartingInfoVitals({
                       const comparator = c.col.limits?.[row.metric];
                       return (
                         <ValueCell
-                          key={cellId} name={cellName(row.label, c.col.date)}
+                          key={cellId} name={cellName(row.label, c.col.date)} unitId={`${gridId}unit${rowIdx}`}
                           metric={row.metric}
                           display={display}
                           value={v}
@@ -318,7 +319,7 @@ export function StartingInfoVitals({
                       const { sys = '', dia = '' } = draft.values;
                       return (
                         <BpInputCell
-                          key="draft.bp"
+                          key="draft.bp" nameOf={half => cellName(half, draft.date, true)}
                           sys={sys}
                           dia={dia}
                           clash={bpClashes || bpTaken ? SAME_SLOT : refusal([null, 'sys']) ?? undefined}
@@ -334,7 +335,7 @@ export function StartingInfoVitals({
                       const { sys = '', dia = '' } = backfills[c.col.date] ?? {};
                       return (
                         <BpInputCell
-                          key={`${c.col.date}.bp`}
+                          key={`${c.col.date}.bp`} nameOf={half => cellName(half, c.col.date)}
                           sys={sys}
                           dia={dia}
                           clash={c.col.date === draft.date && bpClashes ? SAME_SLOT : refusal([c.col.date, 'sys']) ?? undefined}

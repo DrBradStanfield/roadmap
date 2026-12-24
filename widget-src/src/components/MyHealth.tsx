@@ -155,7 +155,7 @@ function ProviderMedicineCard() {
     </>
   );
   return (
-    <div className="section-card">
+    <div className="section-card mh-provider">
       <section className="health-section">
         <h4 className="mh-group-label">From Health Records</h4>
         <p className="health-section-desc">Imported by the Health Roadmap iPhone app. Review them there.</p>
@@ -200,7 +200,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
     const placementOf = id === 'weight' || id === 'cholesterol' || id === 'bloodPressure' ? questions?.topics[id] : undefined;
     const appleCards = apple.filter(c => c.topic === id);
     if (!form.fullForm) {
-      const ids = placementOf ? [...placementOf.underRows, ...placementOf.amongCards, ...placementOf.last] : [];
+      const ids = placementOf?.last ?? [];
       if (!ids.length && !appleCards.length) return null;
       return (
         <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
@@ -210,21 +210,16 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         </section>
       );
     }
-    const split = placementOf?.cardsAbove ?? cards.length;
-    const draw = (start: number, end: number) => {
-      const part = cards.slice(start, end);
-      return <PlanCardList cards={part} ids={part.map((_, i) => `mh-card-${TOPICS.findIndex(t => t.topic === id)}-${start + i}`)} plan={plan}/>;
-    };
-    // "Upload labs" on the right of three headings (US-73 AC14, Brad's words 2026-11-23), naming its heading.
+    const medicines = data?.medicines.filter(r => r.topic === id) ?? [];
+    const mixed = rows.length || appleCards.length || medicines.length || placementOf?.last.length
+      || id === 'bloodTests' || id === 'screening';
     const placement = UPLOAD_LABS_PLACEMENTS.find(word => word === id);
     const upload = placement && setShowUploadModal && (
       <button type="button" className="mh-head-text-btn" {...UPLOAD_INTENT} onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>{UPLOAD_LABS_LABEL}</button>
     );
     const planCards = <>
-      <Questions ids={placementOf?.underRows} cards={questions?.cards} send={send}/>
-      {draw(0, split)}
-      <Questions ids={placementOf?.amongCards} cards={questions?.cards} send={send}/>
-      {draw(split, cards.length)}
+      {!!mixed && cards.length > 0 && <h4 className="mh-group-label mh-suggestions-label">Suggestions</h4>}
+      <PlanCardList cards={cards} ids={cards.map((_, i) => `mh-card-${TOPICS.findIndex(t => t.topic === id)}-${i}`)} plan={plan}/>
     </>;
     return (
       <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
@@ -257,7 +252,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
             {key === 'taking' ? form.supplements(data?.supplements) : planCards}
           </Fragment>
         )) : planCards}
-        {data && (id === 'weight' || id === 'cholesterol') && <Medicines rows={data.medicines.filter(r => r.topic === id)} send={send}/>}
+        <Medicines rows={medicines} send={send}/>
         {id === 'cholesterol' && <ProviderMedicineCard/>}
         <Questions ids={placementOf?.last} cards={questions?.cards} send={send}/>
       </section>
@@ -388,63 +383,32 @@ function PlanReadyCard({ onDismiss, settled, titleRef }: { onDismiss: () => void
   );
 }
 
-// ---------------------------------------------------------------------------
-// Health Records (scan results, clinic letters, etc.) — raw data display
-// ---------------------------------------------------------------------------
-
 function HealthRecordsSection({ documents, onDeleted }: { documents: DocumentView[]; onDeleted?: (docId: string) => void }) {
-  // The row clicked rides along: the viewer gives it the focus back on close (US-14 AC15).
   const [selected, setSelected] = useState<{ doc: DocumentView; opener: HTMLElement } | null>(null);
-
-  // Handed only what it lists: blood-test reports are left out by My health (their values are the rows).
-  const scanResults = documents.filter(d => d.documentType === 'scan_result');
-  const otherDocs = documents.filter(d => d.documentType !== 'scan_result');
-  // The first heading is the area's anchor, which the desktop section list jumps to (US-62 AC33).
-  const anchor = { id: 'mh-topic-documents', tabIndex: -1 };
+  const groups = [
+    { title: 'Scan Results', rows: documents.filter(d => d.documentType === 'scan_result') },
+    { title: 'Documents', rows: documents.filter(d => d.documentType !== 'scan_result') },
+  ].filter(group => group.rows.length);
 
   return (
     <>
-      {scanResults.length > 0 && (
-        <section className="health-records-section">
-          <h3 className="results-section-title" {...anchor}>Scan Results</h3>
+      {groups.map(({ title, rows }, index) => (
+        <section key={title} className="mh-topic health-records-section">
+          <TopicHeading title={title} icon="documents" id={index ? 'mh-other-documents' : 'mh-topic-documents'}/>
           <div className="health-records-list">
-            {[...scanResults].sort(byNewestDocument).map(doc => (
-              <button
-                key={doc.id}
-                className="health-record-item"
-                onClick={(e) => setSelected({ doc, opener: e.currentTarget })}
-              >
-                <span className="health-record-date">{formatDocumentDate(doc.documentDate)}</span>
+            {rows.sort(byNewestDocument).map(doc => (
+              <button key={doc.id} type="button" className="health-record-item"
+                onClick={e => setSelected({ doc, opener: e.currentTarget })}>
                 <span className="health-record-title">{doc.title}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {otherDocs.length > 0 && (
-        <section className="health-records-section">
-          <h3 className="results-section-title" {...(scanResults.length > 0 ? {} : anchor)}>Documents</h3>
-          <div className="health-records-list">
-            {[...otherDocs].sort(byNewestDocument).map(doc => (
-              <button
-                key={doc.id}
-                className="health-record-item"
-                onClick={(e) => setSelected({ doc, opener: e.currentTarget })}
-              >
-                <span className="health-record-date">{formatDocumentDate(doc.documentDate)}</span>
-                <span className="health-record-info">
-                  <span className={`health-record-type-badge health-record-type--${doc.documentType}`}>
-                    {DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType}
-                  </span>
-                  <span className="health-record-title">{doc.title}</span>
+                <span className="md-row-meta">
+                  {doc.documentType !== 'scan_result' && `${DOCUMENT_TYPE_LABELS[doc.documentType] || doc.documentType} · `}
+                  {formatDocumentDate(doc.documentDate)}
                 </span>
               </button>
             ))}
           </div>
         </section>
-      )}
-
+      ))}
       {selected && (
         <DocumentLightbox
           doc={selected.doc}

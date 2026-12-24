@@ -1,4 +1,5 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { longDate } from '@roadmap/health-core/upload-text';
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { groupLabValues, type LabRowsIcon, type LabValueGroup } from '@roadmap/health-core/lab-series';
 import { countLabValuePoints, labGroupMatrix } from '../lib/lab-rows';
 import { UnitChip } from './UnitChip';
@@ -81,6 +82,7 @@ function ChevronIcon({ expanded }: { expanded: boolean }) {
 
 const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: { group: LabValueGroup; onCorrect?: CorrectFn; move?: MoveHeaders }) {
   const { dates, points } = useMemo(() => labGroupMatrix(group), [group]);
+  const gridId = useId();
   const scrollRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { if (scrollRef.current) scrollRef.current.scrollLeft = scrollRef.current.scrollWidth; }, []);
   const [say, cellMessages] = useLiveRegion('bt-cell-messages');
@@ -98,8 +100,8 @@ const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: 
             {group.series.map((s, idx) => (
               <div key={s.seriesKey} className={`bt-row${idx === group.series.length - 1 ? ' bt-row-last' : ''}`}>
                 <div className="bt-cell-name">
-                  <div className="bt-name-label">{s.label}</div>
-                  <UnitChip label={s.unit} title="The unit this value is stored in"/>
+                  <div id={`${gridId}test${idx}`} className="bt-name-label">{s.label}</div>
+                  <UnitChip id={`${gridId}unit${idx}`} label={s.unit} title="The unit this value is stored in"/>
                   {s.mixedUnits && <div className="bt-ref-label">Units vary between reports</div>}
                 </div>
                 {dates.map((d, i) => {
@@ -111,6 +113,7 @@ const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: 
                   }
                   return (
                     <ValueCell key={d} value={p.value} comparator={p.comparator} unit={s.mixedUnits ? p.unit : undefined}
+                               labelledBy={`${gridId}test${idx}`} name={longDate(d) ?? undefined} unitId={s.mixedUnits || !s.unit ? undefined : `${gridId}unit${idx}`}
                                rowId={p.id} pinned={pinned} onCorrect={onCorrect} say={say}
                                onActivate={() => move?.onHeld(d, true)} onDeactivate={() => move?.onHeld(d, false)}/>
                   );
