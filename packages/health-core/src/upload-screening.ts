@@ -14,7 +14,7 @@ import { getPostFollowupDueDate, isScreeningEligible } from './types';
 import { SCREENING_KEYS } from './upsert-schemas';
 
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
-export const isScreeningDateKey = (key: string): boolean => LAST_DATE_KEYS.has(key);
+const isScreeningDateKey = (key: string): boolean => LAST_DATE_KEYS.has(key);
 
 export interface ScreeningPerson { age?: number; sex?: 'male' | 'female' }
 
@@ -93,7 +93,7 @@ function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: s
 const resultGiven = (result: string): boolean => result !== '' && result !== 'awaiting';
 
 // Web only. Write a letter's date, result and method in the same record edit as the letter, or none of the three.
-// A finding goes first so no other letter hides it, then a letter that names its test, then the latest, then on one day any result but normal.
+// A finding goes first so no other letter hides it, then a letter that sets a method, then the latest, then on one day any result but normal.
 export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type' | 'hint'>>, now: string): { file: RoadmapFile; written: number } {
   const due = [...boxes].flatMap((box) => {
     const rule = SCREENING_RULES.find((r) => r.dateKey === box.key);

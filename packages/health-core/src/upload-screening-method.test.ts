@@ -49,9 +49,8 @@ const page = (l: Letter, record = RECORD, person = PERSON) => {
 };
 const box = (l: Letter, record = RECORD) => page(l, record).screening;
 const [KEPT, FOLLOWUP, NORMAL, NEWER] = ['This letter has not changed your screening answers.', ' If it is the report from your follow-up, update the follow-up questions.', ' If it is a newer screening test and the result was normal, enter its date and result in the screening questions.', ' If it is a newer test and the result was abnormal, talk to your doctor.'];
-const answers = (type: ScreeningId, method: string, date: string, more: Record<string, string> = {}) => Object.entries({ [ruleOf(type).choice.key]: method, [`${type}_last_date`]: date, ...more })
+const DAY = '2026-10-20', answers = (type: ScreeningId, method: string, date: string, more: Record<string, string> = {}) => Object.entries({ [ruleOf(type).choice.key]: method, [`${type}_last_date`]: date, ...more })
   .reduce((f, [k, v]) => setScreening(f, k, v, NOW), RECORD);
-const DAY = '2026-10-20';
 
 // What the reader says, the method it sets, and the stored methods it may be the same test as.
 const LETTERS: Array<[ScreeningId, string | undefined, string | null, string[]]> = [
@@ -135,7 +134,7 @@ it('US-13 AC6a: each sentence names the screening form only where it asks this p
     expect.soft(page({ type, day, fix: { result: '', screening: true } }, record, { age, sex }).screening?.result?.hint, `${type} ${age} ${sex} ${day}`).toBe(`Without a result, this date is not updated.${inForm ? ' You can add both later in the screening questions.' : ''}`);
   for (const [age, last, method, says] of [[75, '2026-03', 'fit_annual', FOLLOWUP], [undefined, '2026-03', 'fit_annual', ''], [62, '', 'fit_annual', ''], [62, '2026-03', '', '']] as const)
     expect(page({ type: 'colorectal', scan: 'colonoscopy' }, answers('colorectal', method, last, { colorectal_result: 'abnormal' }), { age }).line).toBe(KEPT + says + NEWER);
-  for (const [age, says] of [[60, FOLLOWUP + NORMAL], [59, '']] as const) expect(page({ type: 'dexa', scan: 'dexa' }, answers('dexa', 'dexa_scan', '2025-09', { dexa_result: 'osteoporosis', dexa_followup_status: 'completed', dexa_followup_date: '2025-10' }), { age, sex: 'male' }).line).toBe(KEPT + says + NEWER);
+  for (const [age, says] of [[60, FOLLOWUP + NORMAL], [59, '']] as const) expect(page({ type: 'dexa', scan: 'dexa' }, answers('dexa', 'dexa_scan', '2025-09', { dexa_result: 'osteoporosis', dexa_followup_status: 'completed', dexa_followup_date: '2025-09' }), { age, sex: 'male' }).line).toBe(KEPT + says + NEWER);
 });
 
 it('US-13 AC6a: an unticked box, a removed date and a date no later than the record\'s write nothing', async () => {
@@ -145,7 +144,7 @@ it('US-13 AC6a: an unticked box, a removed date and a date no later than the rec
   for (const [seen, at] of [[dated, dated], [RECORD, dated], [RECORD, fit]]) expect((await save(saving(files([scope])), seen, at)).screenings).toBe(at.screenings);
 });
 
-it('US-13 AC6a: two letters in one Save, whatever the pick order: a finding first, then a letter that names its test, then the latest, and on one day a normal result last', async () => {
+it('US-13 AC6a: two letters in one Save, whatever the pick order: a finding first, then a letter that sets a method, then the latest, and on one day a normal result last', async () => {
   const [scope, fit, dexa] = ([['colorectal', 'colonoscopy'], ['colorectal', 'other'], ['dexa', 'dexa']] as const).map(([type, scan]) => (day: string, result = 'normal'): Letter => ({ type, scan, day, fix: { result } }));
   for (const [a, b, want] of [
     [scope('2020-03-02'), fit(DAY), ['colonoscopy_10yr', '2020-03-02', 'normal']], [fit('2025-03-02'), scope(DAY), ['colonoscopy_10yr', DAY, 'normal']],
