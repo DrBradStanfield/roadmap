@@ -28,7 +28,7 @@ const question = z.object({
 }).check(z.meta({ id: 'AlcoholWords' }));
 const suggestion = z.object({
   id: text, category: text, priority: text, title: text, description: text, link: word, reason: word, guidelines: maybe(strings),
-  references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word,
+  references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word, plain: maybe(flag),
 }).check(z.meta({ id: 'Suggestion' }));
 const suggestions = z.array(suggestion);
 const point = z.object({ text, sources: z.array(reference) }).check(z.meta({ id: 'SupplementPoint' }));

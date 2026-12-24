@@ -96,7 +96,7 @@ it.each([320, 390, 1200, 1440])('AC62 My health gate controls at %ipx', width =>
     const el = nest('health-tool', 'mh-sections', 'mh-topics', ...path);
     expect(parseFloat(cascaded(el, 'min-height', screen) ?? ''), path.join(' ')).toBeGreaterThanOrEqual(44);
   }
-  expect(cascaded(nest('health-tool', 'mh-topics'), 'gap', screen)).toBe('16px');
+  expect(cascaded(nest('health-tool', 'mh-topics'), 'gap', screen)).toBe('20px');
   const select = nest('health-tool', 'select|');
   expect(cascaded(select, 'appearance', screen)).toBe('none');
   expect(cascaded(select, 'background-image', screen)).toMatch(/^url/);

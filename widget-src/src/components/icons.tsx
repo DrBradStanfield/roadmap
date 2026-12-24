@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 
 type IconName = 'person' | 'heart' | 'drop' | 'pills' | 'stethoscope' | 'leaf'
-  | 'fork' | 'run' | 'moon' | 'sun' | 'sparkles' | 'scale' | 'bed' | 'ellipsis';
+  | 'fork' | 'run' | 'moon' | 'sun' | 'sparkles' | 'scale' | 'bed' | 'document' | 'ellipsis';
 
 const TINTS = {
   red: [255, 59, 48], orange: [255, 149, 0], yellow: [255, 204, 0], green: [52, 199, 89],
@@ -14,6 +14,7 @@ type Tint = keyof typeof TINTS;
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 const SHAPES: Record<IconName, ReactNode> = {
+  document: <path {...line} d="M5 3h9l5 5v13H5ZM14 3v5h5M9 12h6M9 16h6"/>,
   person: <path fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm-6 11.3c1.3-2 3.5-3.3 6-3.3s4.7 1.3 6 3.3a8 8 0 0 1-12 0Z"/>,
   heart: <path d="M12 21s-7.4-4.6-9.3-9.3C1.3 8.2 3.4 4.5 7 4.5c2.1 0 3.6 1.1 5 2.9 1.4-1.8 2.9-2.9 5-2.9 3.6 0 5.7 3.7 4.3 7.2C19.4 16.4 12 21 12 21Z"/>,
   drop: <path d="M12 2.5c3.2 4.3 7 8.8 7 12.5a7 7 0 0 1-14 0c0-3.7 3.8-8.2 7-12.5Z"/>,
@@ -63,6 +64,7 @@ const SECTIONS = {
   bloodPressure: ['heart', 'red'],
   cholesterol: ['drop', 'red'],
   skin: ['sun', 'orange'],
+  documents: ['document', 'gray'],
   other: ['ellipsis', 'gray'],
   vitals: ['heart', 'red'],
   bloodTests: ['drop', 'blue'],
@@ -70,6 +72,11 @@ const SECTIONS = {
   supplements: ['leaf', 'green'],
 } as const satisfies Record<string, readonly [IconName, Tint]>;
 export type SectionKey = keyof typeof SECTIONS;
+
+export function stripTint(section: SectionKey) {
+  const tint = SECTIONS[section][1];
+  return section === 'skin' ? '201, 120, 0' : (ACCESSIBLE[tint === 'red' ? 'gray' : tint] ?? TINTS[tint]).join(', ');
+}
 
 export function SectionIcon({ section }: { section: SectionKey }) {
   const [name, tint] = SECTIONS[section];

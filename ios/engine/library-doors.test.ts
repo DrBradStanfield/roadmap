@@ -48,7 +48,7 @@ describe('US-77: library doors', () => {
   it('US-77 AC44: a guide in context is health-core guideLink through an optional door that takes a place and a key', () => {
     expect(JSON.parse(guideLinkFor('question', 'protein'))).toEqual({ id: 'protein', title: 'Protein', label: 'Read the full guide' });
     expect(JSON.parse(guideLinkFor('value', 'blood_pressure')).id).toBe('urgent-care');
-    expect(JSON.parse(guideLinkFor('record', 'export')).id).toBe('questions-for-doctor');
+    expect(JSON.parse(guideLinkFor('record', 'export'))).toBeNull();
     expect(JSON.parse(guideLinkFor('value', 'apob'))).toBeNull();
     expect(OPTIONAL_DOORS.guideLinkFor.args.map(([name]) => name)).toEqual(['place', 'key']);
     expect(OPTIONAL_DOORS.guideLinkFor.optionalDoor).toBe(true);

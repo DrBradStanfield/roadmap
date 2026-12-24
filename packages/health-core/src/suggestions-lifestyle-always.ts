@@ -139,7 +139,7 @@ export const recordSleepCards = (unitSystem: UnitSystem): Suggestion[] => [
   { id: 'sleep-schedule', category: 'sleep', priority: 'info', title: 'Keep a steady sleep schedule',
     description: 'Aim for 7-9 hours of sleep per night. Go to bed and get up at the same times every day, weekends included.' },
   { id: 'sleep-cool-room', category: 'sleep', priority: 'info', title: 'Keep your bedroom cool',
-    description: `Keep your bedroom cool, around ${unitSystem === 'conventional' ? '64 to 68 °F' : '18 to 20 °C'}.` },
+    description: `Around ${unitSystem === 'conventional' ? '64 to 68 °F' : '18 to 20 °C'}.` },
   { id: 'sleep-dark-room', category: 'sleep', priority: 'info', title: 'Keep your bedroom dark',
     description: 'Consider blackout curtains or an eye mask to block out light.' },
   { id: 'sleep-light-evening', category: 'sleep', priority: 'info', title: 'Morning light, calm evenings',

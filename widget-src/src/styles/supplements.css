@@ -107,8 +107,7 @@
 
 /* ── US-80: the suggested list ── */
 /* The list's rows sit on the section card's own edge: no second card inside it. */
-.section-card .supplement-list.suggestion-card--calm,
-.section-card .supplement-list.suggestion-card--calm:hover { padding: 0; border-radius: 0; box-shadow: none; background: none; }
+.section-card .supplement-list.suggestion-card--calm { padding: 0; }
 /* Each row's first child is its hidden title, so the first row's divider goes here, not by the card's own rule. */
 .supplement-list > .mh-card:first-child > .suggestion-subsection { border-top: 0; }
 /* A row: its tick, then the card's title button. The tick's 44px target is centred on the title's first line. */

@@ -27,10 +27,10 @@ describe('guides in context (US-77 AC44)', () => {
     expect(LIBRARY_PAGES.map((page) => page.id).filter((id) => !linked.has(id))).toEqual([]);
   });
 
-  it('the three guides no measure owns: protein from its question card, urgent care from blood pressure, questions beside the export', () => {
+  it('US-79 AC36 keeps protein and urgent care but removes the export guide', () => {
     expect(guideLink('question', 'protein')).toEqual({ id: 'protein', title: 'Protein', label: 'Read the full guide' });
     expect(guideLink('value', 'blood_pressure')).toEqual({ id: 'urgent-care', title: 'When to seek urgent care', label: 'When to seek urgent care' });
-    expect(guideLink('record', 'export')).toEqual({ id: 'questions-for-doctor', title: 'Questions to ask your doctor', label: 'Questions to ask your doctor' });
+    expect(guideLink('record', 'export')).toBeNull();
   });
 
   it('no other place carries a guide, and an unknown place or key is null, never a prototype key', () => {

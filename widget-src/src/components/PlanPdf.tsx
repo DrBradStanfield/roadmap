@@ -1,5 +1,3 @@
-import { guideLink } from '@roadmap/health-core/library/links';
-import { ReadingLink } from './library/ReadingLink';
 import React, { useId, useState, useRef, useReducer } from 'react';
 import { flushSync } from 'react-dom';
 import { getReportHtml, sendGuestReport, getReportEmailCaptured, markReportEmailCaptured, getShownErase } from '../lib/roadmap-data';
@@ -88,17 +86,18 @@ export function usePlanPrint(hasPlan: boolean, hasUnsavedLongitudinal?: boolean,
 type EmailBox = 'gate' | 'reminders' | null;
 
 export function emailBox(state: GuestEmailState, gateSkipped: boolean): EmailBox {
-  if (state === 'captured') return null;
+  if (state === 'captured' || state === 'reminded') return null;
   return gateSkipped ? 'reminders' : 'gate';
 }
 
 // `emailCapture` must exclude minors and implies a plan.
-export function pdfBox({ planned, adult, emailCapture, state, gateSkipped, shopify }: {
-  planned: boolean; adult: boolean; emailCapture: boolean; state: GuestEmailState; gateSkipped: boolean; shopify: boolean;
+export function pdfBox({ connected, knownEmail, planned, adult, emailCapture, state, gateSkipped, shopify }: {
+  connected?: boolean; knownEmail?: boolean; planned: boolean; adult: boolean; emailCapture: boolean; state: GuestEmailState; gateSkipped: boolean; shopify: boolean;
 }): { email: EmailBox; save: boolean } {
+  if (shopify && (connected || knownEmail)) return { email: null, save: planned };
   return {
     email: emailCapture ? emailBox(state, gateSkipped) : null,
-    save: planned && (!shopify || state === 'captured' || gateSkipped || !adult),
+    save: planned && (!shopify || state === 'captured' || state === 'reminded' || gateSkipped || !adult),
   };
 }
 
@@ -108,10 +107,10 @@ export function emailPulses(email: EmailBox, formStage: number | undefined): boo
 }
 
 // The storage pulse must never compete with the email gate.
-export function storagePulse({ shopify, state, gateSkipped, knownMinor, pdfOpened }: {
-  shopify: boolean; state: GuestEmailState; gateSkipped: boolean; knownMinor: boolean; pdfOpened: boolean;
+export function storagePulse({ connected, knownEmail, shopify, state, gateSkipped, knownMinor, pdfOpened }: {
+  connected?: boolean; knownEmail?: boolean; shopify: boolean; state: GuestEmailState; gateSkipped: boolean; knownMinor: boolean; pdfOpened: boolean;
 }): boolean {
-  return shopify && (state === 'captured' || state === 'reminded' || ((gateSkipped || knownMinor) && pdfOpened));
+  return shopify && !connected && (knownEmail || state === 'captured' || state === 'reminded' || ((gateSkipped || knownMinor) && pdfOpened));
 }
 
 interface GuestEmailHook {
@@ -224,13 +223,6 @@ export function GuestEmailCapture({ hook, formStage }: {
   if (!box) return null;
 
   const reminders = box === 'reminders';
-  if (reminders && state === 'reminded') {
-    return (
-      <div className="email-capture no-print">
-        <p className="email-guest-helper" role="status">{REMINDER_SIGNUP_DONE}</p>
-      </div>
-    );
-  }
 
   return (
     <div className={`email-capture no-print${emailPulses(box, formStage) ? ' field-attention' : ''}`}>
@@ -278,6 +270,7 @@ export function PlanPdf({ mode, formStage, capture, print, onPrint, onCapturePri
     <div className="mh-pdf">
       <div className="mh-export">
         {box}
+        {capture.state === 'reminded' && <p className="email-guest-helper no-print" role="status">{REMINDER_SIGNUP_DONE}</p>}
         {mode.save && (
           <div className="report-actions no-print">
             <button type="button" className="action-btn" onClick={() => onPrint('bottom')} disabled={saving} title="Save your plan as a PDF">
@@ -285,7 +278,6 @@ export function PlanPdf({ mode, formStage, capture, print, onPrint, onCapturePri
             </button>
           </div>
         )}
-        <ReadingLink link={guideLink('record', 'export')}/>
       </div>
       <PdfNote show={mode.save && (pdfBlocked === 'bottom' || pdfBlocked === 'capture')} />
     </div>

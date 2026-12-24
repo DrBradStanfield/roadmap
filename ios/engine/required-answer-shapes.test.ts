@@ -84,6 +84,12 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
   const { breaks, text } = freeze(frozen, now);
   if (process.env.WRITE_REQUIRED_SHAPES && text) writeFileSync(path, text);
 
+  it('US-73 AC26 adds plain only as an optional boolean on Suggestion', () => {
+    expect(now.types.Suggestion).toMatchObject({
+      fields: expect.arrayContaining([{ name: 'plain', type: 'bool', optional: true, nullable: true }]),
+    });
+  });
+
   it('every declared shape and door answer keeps what it froze, and every addition is recorded', () => {
     expect(breaks).toEqual([]);
     expect(now, 'set WRITE_REQUIRED_SHAPES=1 to append the new optional field or type').toEqual(JSON.parse(readFileSync(path, 'utf8')));

@@ -22,8 +22,8 @@
   color: var(--color-text-secondary);
 }
 /* US-62 AC41: Cancer screening's note where no question applies, in the questions' place; the iPhone's quiet line. */
-.mh-screening-note {
-  margin: 8px 0;
+.mh-topic .mh-screening-note {
+  margin: 12px 16px 16px;
   font-size: 14px;
   line-height: 1.4;
   color: var(--color-text-secondary);
@@ -126,8 +126,6 @@
 .mh-export .email-capture { flex: 1 1 360px; min-width: 0; }
 .mh-export .email-capture-row { flex-wrap: wrap; }
 .mh-export .email-capture-row input[type="email"] { flex-basis: 160px; min-height: 44px; box-sizing: border-box; }
-.health-tool .mh-export .hr-library { width: auto; margin: 0; }
-.health-tool .mh-export .hr-library .hr-guide { border-top: 0; }
 
 /* "Your plan is ready." (US-62 AC31): one calm card, its Got it the accent's text button. */
 .mh-ready-title {
@@ -180,23 +178,6 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.mh-topic {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  scroll-margin-top: 12px;
-}
-.mh-topic .section-card {
-  margin-bottom: 0;
-}
-.mh-topic-head {
-  margin: 8px 4px 0;
-  flex-wrap: wrap; /* an action that does not fit beside the title goes under it; the title never breaks for it (US-73 AC14) */
-}
-.mh-topic-head .health-section-title {
-  font-size: 20px;
-  scroll-margin-top: 12px;
-}
 .mh-topic-head .health-section-title:focus,
 .mh-settings-title:focus {
   outline: none;
@@ -224,18 +205,7 @@
   cursor: pointer;
 }
 
-/* A suggestion card on My health (AC28): one neutral white card. */
-.suggestion-card.suggestion-card--calm,
-.suggestion-card.suggestion-card--calm:hover {
-  margin: 0;
-  background: #fff;
-  border: 0;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-  padding: 2px 16px;
-  transform: none;
-  animation: none;
-}
+.suggestion-card--calm { padding: 2px 16px; }
 /* A card's title is a disclosure (US-73 AC18): the heading holds the button, which holds the title, "Sources" and the
    chevron, at least 44px to press. */
 .suggestion-card--calm .suggestion-head {
@@ -454,7 +424,7 @@
 .mh-rows-card > .mh-group-label { margin: 0; padding-top: 10px; }
 .mh-rows-card > .md-row-meta { display: block; margin: 4px 0 10px; }
 /* A section's footnote under its card, as the iPhone's section footer. */
-.mh-card-foot { margin: -4px 4px 0; font-size: 13px; line-height: 1.4; color: var(--color-text-secondary); }
+.mh-topic .mh-card-foot { margin: 0 16px 16px; font-size: 13px; line-height: 1.4; color: var(--color-text-secondary); }
 /* An empty foot (no storage card) holds no gap; the storefront theme's div:empty rule does the same. */
 .mh-foot-storage:empty { display: none; }
 /* The sheet: its title takes the focus quietly; Done or Cancel never breaks and sits on the title's line. */
@@ -462,13 +432,13 @@
 .mh-sheet .md-back { flex-shrink: 0; white-space: nowrap; overflow-wrap: normal; }
 .mh-sheet section h4 { margin: 20px 0 6px; font-size: 15px; }
 .mh-sheet section p { margin: 0 0 8px; font-size: 15px; line-height: 1.45; color: var(--color-text-secondary); }
-.mh-sheet .suggestion-card--calm { box-shadow: none; padding: 0; }
+.mh-sheet .suggestion-card--calm { padding: 0; }
 .mh-sheet > div > .md-row-meta { display: block; margin: 6px 0 0; }
 /* The medicine sheet's Save: one full-width teal button under the fields. */
 .mh-sheet > .mh-ready-btn,
 .mh-sheet > .mh-ready-btn:hover { display: block; width: 100%; margin-top: 8px; border-radius: 10px; background: var(--color-brand-text); color: #fff; }
 .mh-sheet > .mh-ready-btn:disabled { opacity: 0.45; cursor: default; }
-.health-tool .mh-question-row { min-height: 48px; padding: 0; white-space: normal; }
+.health-tool .mh-question-row { min-height: 48px; padding: 0; white-space: normal; color: var(--color-brand-text); font-weight: 500; }
 /* A supplement's start day under its row, clear of the Add row's line. */
 .supplement-row + .md-row-meta { display: block; margin: -2px 0 10px; }
 /* The supplements list on the cards' one edge, with no extra band under its Add row. */
@@ -482,4 +452,4 @@
   line-height: 1;
   color: var(--color-text-secondary);
 }
-.mh-topic .mh-taken-title { font-size: 15px; margin: 0; }
+.mh-topic .mh-taken-title { padding: 12px 16px 0; font-size: 15px; margin: 0; }

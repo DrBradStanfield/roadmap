@@ -309,6 +309,8 @@ it('screenJson keeps My health when the plan needs details', () => {
   expect(screens.map((s) => s.myData.unitSystem)).toEqual(['si', 'si', 'si', 'conventional', 'si', 'si', 'si', 'si', 'si']);
   expect(screens.map((s) => s.plan.planError === true)).toEqual([true, false, false, false, true, false, false, false, false]);
   expect(screens[1].plan.sections?.length).toBeGreaterThan(0);
+  expect(screens[1].plan.sections?.flatMap(section => section.cards.flatMap(card => card.suggestions))
+    .find(s => s.id === 'sleep-cool-room')?.plain).toBe(true);
   expect(screens[3].plan.usProducts).toBeUndefined();
   expect(screens[3].myData.supplements.list?.rows.some((row) => row.product)).toBe(true);
   expect(screens[4].myData.eraseEpoch).toBe(1);
