@@ -40,8 +40,8 @@ function Panel({ start, stage, us = false, rested }: { start: Partial<HealthInpu
 const vitals = (rested?: () => void) => render(<StartingInfoVitals vitalsHistory={[]} unitSystem="si" onSave={vi.fn()} onCorrectValue={vi.fn()}
   formStage={4} unitOverrides={{}} onToggleFieldUnit={() => {}} rested={rested}/>);
 const $ = (s: string) => document.querySelector<HTMLInputElement>(s)!;
-const sys = () => $('input[aria-label="Systolic blood pressure"]');
-const dia = () => $('input[aria-label="Diastolic blood pressure"]');
+const sys = () => $('input[aria-label^="Systolic blood pressure"]');
+const dia = () => $('input[aria-label^="Diastolic blood pressure"]');
 const weightCell = () => [...document.querySelectorAll('.bt-row')]
   .find(r => r.querySelector('.bt-name-label')?.textContent === 'Weight')!.querySelector<HTMLInputElement>('.bt-cell-draft input')!;
 const focus = (el: HTMLElement) => act(() => { el.focus(); });

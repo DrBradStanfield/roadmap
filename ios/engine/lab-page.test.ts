@@ -1,6 +1,9 @@
 // FHIR corrections are append-only. Mark the replaced row entered-in-error.
 // Keep one active row per test and day.
 import { describe, expect, it } from 'vitest';
+import { chatContextJson } from './app-doors';
+import { createMeasurement } from '../../packages/health-core/src/roadmap-file';
+import { removeValues } from '../../packages/health-core/src/record-remove';
 import { applyEdit, newRecord } from './my-data';
 import { myData } from '../../packages/health-core/src/record-rows';
 import { applyEditJson, historyJson } from './entry';
@@ -229,4 +232,27 @@ describe('core rows and the lab test pages (US-66 AC8)', () => {
   it('a lab page of core rows alone is no lab test', () => {
     expect(applyEdit(both(), { kind: 'labAdd', series: 'ldl', value: 3.1, day: '2026-10-01' }, NOW)).toMatchObject({ ok: false, reason: 'not-found' });
   });
+});
+
+it('US-04 AC12: labAdd uses the newest active row, then the newest removed row', () => {
+  const older = lab('a', 'Zinc custom', 70, 'mg/L', '2026-08-01');
+  const newer = lab('b', 'zinc custom', 80, 'µg/L', '2026-09-01', { status: 'entered-in-error' });
+  for (const active of [true, false]) {
+    const file = record([{ ...older, status: active ? 'active' : 'entered-in-error' }, newer]);
+    const out = applyEdit(file, { kind: 'labAdd', series: 'zinc custom', value: 80, day: '2026-10-01' }, NOW);
+    if (!out.ok) throw Error(out.reason);
+    const expected = active ? older : newer;
+    expect(out.file.labValues.at(-1)).toMatchObject({ metricName: expected.metricName, unit: expected.unit, status: 'active' });
+  }
+});
+
+it('US-04 AC12: chat drops both the current value and its history point', () => {
+  const file = record([]);
+  file.measurements.push(createMeasurement({ id: 'w', metricType: 'weight', value: 80, recordedAt: '2026-09-01', createdAt: NOW }));
+  const context = (f: RoadmapFile) => JSON.parse(chatContextJson(JSON.stringify(f), NOW, 'phone'));
+  expect(context(file)).toMatchObject({ weightKg: 80, measurementHistory: { weight: [{ value: 80 }] } });
+  const removed = removeValues(file, ['w'], NOW);
+  if (!removed.ok) throw Error(removed.reason);
+  expect(context(removed.file).weightKg).toBeUndefined();
+  expect(context(removed.file).measurementHistory?.weight).toBeUndefined();
 });

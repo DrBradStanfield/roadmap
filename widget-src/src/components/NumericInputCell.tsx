@@ -45,7 +45,10 @@ export interface NumericInputCellProps {
   autoFocus?: boolean;
   disabled?: boolean;
   placeholder?: string;
+  id?: string;
   ariaLabel?: string;
+  /** Names the input from text on the page. Wins over ariaLabel. */
+  ariaLabelledBy?: string;
   /** Keep ariaLabel value-free. Reference visible text containing values by id. */
   ariaDescribedBy?: string;
   /** Takes precedence over validation so save failures stay visible. */
@@ -64,7 +67,7 @@ export interface NumericInputCellProps {
 export function NumericInputCell({
   metric, display, value, onChange,
   wrapperClass, inputClass = 'bt-input',
-  active, autoFocus, disabled, placeholder, ariaLabel, ariaDescribedBy, externalError, validationResult,
+  active, autoFocus, disabled, placeholder, id, ariaLabel, ariaLabelledBy, ariaDescribedBy, externalError, validationResult,
   onFocus, onBlur, onKeyDown = blockBadNumericKeys, inputRef, note, comparator,
 }: NumericInputCellProps) {
   const errorId = useId();
@@ -100,7 +103,9 @@ export function NumericInputCell({
       onFocus={onFocus}
       onBlur={e => { rangeWait.settle(); onBlur?.(e); }}
       placeholder={placeholder}
+      id={id}
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
       aria-invalid={!!error}
       // Use aria-describedby instead of title: title attributes are captured with the page.
       aria-describedby={describedBy(comparator && limitId, ariaDescribedBy, error && errorId)}

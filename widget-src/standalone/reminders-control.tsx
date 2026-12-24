@@ -12,8 +12,7 @@
  *
  * Turning on opens a small inline step that also offers the MicroVitamin
  * mailing list (Dr Brad's supplement company; US-23 AC11) as an OPT-IN with a
- * TYPED email (§10: no harvesting at cloud-connect — the deliberate act of
- * typing + ticking is the consent). The typed address goes to Klaviyo only;
+ * TYPED email. The typed address goes to Klaviyo only;
  * the reminder row never stores it.
  */
 import { useEffect, useReducer, useState } from 'react';

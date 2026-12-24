@@ -22,6 +22,7 @@ export const PRODUCT_EVENT_NAMES = [
   'correction_made',
   // Moving a saved test to its draw day sends no date, value or row count. Name only (US-04 AC5).
   'blood_test_moved',
+  'value_removed',
   // Only the server knows a new row landed. Count every enrolment, including abuse.
   // Count opt-outs on client disable. Sustained opt-outs above about 30% of opt-ins
   // indicate a problem with default-on reminders (US-17).

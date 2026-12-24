@@ -1,25 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import { emailBox, pdfBox, storagePulse } from './PlanPdf';
 
-// Pins pdfBox and storagePulse to what the code drew before the rules were
-// named (US-62 AC26, US-44, US-07 AC6, US-09 AC19). `today*` copy the old
-// inline expressions verbatim, from PlanPdf, GuestEmailCapture and usePlanView;
-// the hand-written rows say what each case means.
-
 type State = 'idle' | 'sending' | 'captured' | 'skipped' | 'reminded';
 const STATES: State[] = ['idle', 'sending', 'captured', 'skipped', 'reminded'];
 const BOOLS = [false, true];
 
-interface Facts { planned: boolean; adult: boolean; emailCapture: boolean; state: State; gateSkipped: boolean; shopify: boolean }
+interface Facts { connected?: boolean; knownEmail?: boolean; planned: boolean; adult: boolean; emailCapture: boolean; state: State; gateSkipped: boolean; shopify: boolean }
 
-/** PlanPdf's `ungatedPdf`, `box` and its null return, and GuestEmailCapture's branches, before the change. */
 function todayBox({ planned, adult, emailCapture, state, gateSkipped, shopify }: Facts) {
-  const ungatedPdf = planned && (!shopify || state === 'captured' || gateSkipped || !adult);
-  const email = !emailCapture ? null : state === 'captured' ? null : gateSkipped ? 'reminders' : 'gate';
+  const ungatedPdf = planned && (!shopify || state === 'reminded' || state === 'captured' || gateSkipped || !adult);
+  const email = !emailCapture || state === 'reminded' || state === 'captured' ? null : gateSkipped ? 'reminders' : 'gate';
   return { email, save: ungatedPdf, shown: emailCapture || ungatedPdf };
 }
 
-interface PulseFacts { shopify: boolean; state: State; gateSkipped: boolean; knownMinor: boolean; pdfOpened: boolean }
+interface PulseFacts { connected?: boolean; knownEmail?: boolean; shopify: boolean; state: State; gateSkipped: boolean; knownMinor: boolean; pdfOpened: boolean }
 
 /** usePlanView's `attention`, before the change. */
 function todayPulse({ shopify, state, gateSkipped, knownMinor, pdfOpened }: PulseFacts) {
@@ -37,8 +31,12 @@ const reachable = (f: Facts) => (!f.emailCapture || f.adult) && (!f.adult || f.p
 
 const adultPlan = { planned: true, adult: true, emailCapture: true, gateSkipped: false, shopify: true };
 
-describe('pdfBox: the PDF box mode, as before (US-62 AC26)', () => {
+describe('pdfBox: the PDF box mode, US-44 AC7', () => {
   const rows: Array<[string, Facts, { email: 'gate' | 'reminders' | null; save: boolean }]> = [
+    ['connected, gated', { ...adultPlan, connected: true, state: 'idle' }, { email: null, save: true }],
+    ['connected, skip gate', { ...adultPlan, connected: true, gateSkipped: true, state: 'skipped' }, { email: null, save: true }],
+    ['active reminders, gated', { ...adultPlan, knownEmail: true, state: 'idle' }, { email: null, save: true }],
+    ['active reminders, skip gate', { ...adultPlan, knownEmail: true, gateSkipped: true, state: 'skipped' }, { email: null, save: true }],
     ['no plan: nothing', { ...adultPlan, planned: false, adult: false, emailCapture: false, state: 'idle' }, { email: null, save: false }],
     ['no plan, record captured: nothing', { ...adultPlan, planned: false, adult: false, emailCapture: false, state: 'captured' }, { email: null, save: false }],
     ['Pages: Save as PDF always, no gate', { ...adultPlan, emailCapture: false, shopify: false, state: 'idle' }, { email: null, save: true }],
@@ -48,7 +46,7 @@ describe('pdfBox: the PDF box mode, as before (US-62 AC26)', () => {
     ['US-18: captured: Save as PDF only', { ...adultPlan, state: 'captured' }, { email: null, save: true }],
     ['US-44: gate skipped: reminders and Save as PDF', { ...adultPlan, gateSkipped: true, state: 'skipped' }, { email: 'reminders', save: true }],
     ['US-44: gate skipped, sending', { ...adultPlan, gateSkipped: true, state: 'sending' }, { email: 'reminders', save: true }],
-    ['US-44: signed up: the done line and Save as PDF', { ...adultPlan, gateSkipped: true, state: 'reminded' }, { email: 'reminders', save: true }],
+    ['US-44: signed up: Save as PDF only with accessible confirmation', { ...adultPlan, gateSkipped: true, state: 'reminded' }, { email: null, save: true }],
     ['US-44: gate skipped, captured before: Save as PDF only', { ...adultPlan, gateSkipped: true, state: 'captured' }, { email: null, save: true }],
     ['US-07 AC6: a known minor: no email box, Save as PDF', { ...adultPlan, adult: false, emailCapture: false, state: 'idle' }, { email: null, save: true }],
     ['adult with the box not asked for: nothing', { ...adultPlan, emailCapture: false, state: 'idle' }, { email: null, save: false }],
@@ -57,7 +55,7 @@ describe('pdfBox: the PDF box mode, as before (US-62 AC26)', () => {
     expect(pdfBox(facts)).toEqual(expected);
   });
 
-  it('matches the old expressions on every combination of the six facts', () => {
+  it('preserves the other modes on every combination of the six facts', () => {
     for (const f of allFacts()) {
       const { email, save } = todayBox(f);
       expect(pdfBox(f), JSON.stringify(f)).toEqual({ email, save });
@@ -72,19 +70,21 @@ describe('pdfBox: the PDF box mode, as before (US-62 AC26)', () => {
     }
   });
 
-  it('GuestEmailCapture: captured shows nothing, a skipped gate shows reminders, else the gate', () => {
+  it('GuestEmailCapture: captured or reminded shows nothing, a skipped gate shows reminders, else the gate', () => {
     for (const state of STATES) for (const gateSkipped of BOOLS) {
-      const old = state === 'captured' ? null : gateSkipped ? 'reminders' : 'gate';
-      expect(emailBox(state, gateSkipped), `${state} ${gateSkipped}`).toBe(old);
+      const expected = state === 'captured' || state === 'reminded' ? null : gateSkipped ? 'reminders' : 'gate';
+      expect(emailBox(state, gateSkipped), `${state} ${gateSkipped}`).toBe(expected);
     }
   });
 });
 
-describe('storagePulse, as before (US-09 AC19)', () => {
+describe('storagePulse (US-09 AC19)', () => {
   const base: PulseFacts = { shopify: true, state: 'idle', gateSkipped: false, knownMinor: false, pdfOpened: false };
   const rows: Array<[string, PulseFacts, boolean]> = [
     ['Pages never pulses, even captured', { ...base, shopify: false, state: 'captured' }, false],
     ['Pages never pulses, gate skipped with a PDF', { ...base, shopify: false, gateSkipped: true, pdfOpened: true }, false],
+    ['US-44 AC7 connected never asks for storage', { ...base, connected: true, state: 'captured' }, false],
+    ['US-44 AC7 active sign-up on device', { ...base, knownEmail: true }, true],
     ['before capture: off', base, false],
     ['while sending: off', { ...base, state: 'sending' }, false],
     ['an adult on the gated page: a PDF window alone does not count', { ...base, pdfOpened: true }, false],

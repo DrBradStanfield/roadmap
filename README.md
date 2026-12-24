@@ -240,11 +240,13 @@ network tab recording and use the widget.
   enrols you, because that connection IS the consent (`autoEnrolReminders` in
   `widget-src/standalone/reminders.ts`, the default-on decision of 2026-08-11).
   Your cloud account's email address, the labels and the dates reach us on that
-  connect. The plan-ready email that follows says reminders are coming and
+  connect. The first time you connect Google Drive or Dropbox, the address alone
+  also joins the MicroVitamin newsletter in Klaviyo, unless it unsubscribed
+  before; the sign-in choice says so. The plan-ready email that follows says reminders are coming and
   carries the one-click off switch, as does every reminder after it. On the
   GitHub Pages build nothing enrols you: `autoEnrolReminders` returns
   immediately off the Shopify surface, and only the toggle, which asks you for
-  an address, can enrol you. Either way what we hold is that address, the
+  an address, can enrol you. Either way what the reminders row holds is that address, the
   schedule and the token that turns reminders off: no health values, no
   account, nothing else. The optional plan email sends the address you type and
   that same schedule.

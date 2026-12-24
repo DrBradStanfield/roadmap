@@ -57,19 +57,18 @@
 }
 
 .plan-empty-example-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px;
+  border-left: 4px solid;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  animation: card-enter 0.3s ease backwards;
   opacity: 0.6;
 }
 
 .plan-empty-example-card .suggestion-title,
 .plan-empty-example-card .suggestion-desc {
   color: var(--color-gray-medium);
-}
-
-.results-section-title {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0 0 16px;
-  color: var(--color-gray-dark);
 }
 
 .stats-grid {
@@ -186,27 +185,6 @@
   margin-top: 4px;
   /* No tone (IBW's height, the protein rate): neutral gray, as on the iPhone. */
   color: var(--color-gray-medium);
-}
-
-/* Suggestion Cards */
-.suggestion-card {
-  background-color: #fff;
-  border-radius: 8px;
-  padding: 16px;
-  margin-bottom: 12px;
-  border-left: 4px solid;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-  animation: card-enter 0.3s ease backwards;
-}
-
-.suggestion-card:where(:not(.plan-empty-example-card)):hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
-}
-
-.suggestion-card:last-child {
-  margin-bottom: 0;
 }
 
 .suggestion-ingredients {

@@ -101,8 +101,10 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
     const shownRow = (index: number): HistoryRow => {
       const now = held.length > 0 && index === stateAt;
       const snapshot = snapshots[index];
+      const sys = now ? held.find(row => row.metricType === 'systolic_bp') : snapshot.sys;
+      const dia = now ? held.find(row => row.metricType === 'diastolic_bp') : snapshot.dia;
       return {
-        ...pair(snapshot.sys, snapshot.dia, now ? 'active' : 'entered-in-error', now && [snapshot.sys, snapshot.dia].some((row) => !!row && current.has(row.id))),
+        ...pair(sys, dia, now ? 'active' : 'entered-in-error', now && held.some(row => current.has(row.id))),
         id: `${day}:${snapshot.id}`, day, correction: snapshot.rows.some((row) => !!row.correctsId),
         ...(now ? { pairIds: held.map((row) => row.id) } : null),
       };

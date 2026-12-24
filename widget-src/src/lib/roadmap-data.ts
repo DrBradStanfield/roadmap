@@ -350,10 +350,10 @@ export async function deleteDocument(documentId: string, erase: string): Promise
   return store ? store.deleteDocument(documentId, erase) : false;
 }
 /** Read an archived original from the user's own cloud (null off-cloud/missing). */
-export async function readDocumentFile(fileRef: string): Promise<Blob | null> {
+export async function readDocumentFile(fileRef: string, contentHash?: string | null): Promise<Blob | null> {
   if (!store) return null;
   try {
-    return await store.readDocumentFile(fileRef);
+    return await store.readDocumentFile(fileRef, contentHash);
   } catch {
     console.warn('readDocumentFile failed');
     return null;

@@ -1245,6 +1245,14 @@ describe('documents from "Upload labs" (US-52 AC13d)', () => {
     await onDrive.engine.cloudOpen('google-drive', 'ios-1', false, false);
     const original = await onDrive.engine.documentOriginal(row.id);
     expect(Buffer.from(new Uint8Array(original)).toString('utf8')).toBe('%PDF letter');
+    // US-10 AC4e: the folder found is empty. A file elsewhere opens by its checksum; another report of that name does not.
+    const answerOf = drive.answer.bind(drive);
+    let stored = '%PDF letter';
+    drive.answer = (url, ...rest) => (new URL(url).searchParams.get('q')?.includes(row.fileRef.split('/').pop()!)
+      ? { status: 200, headers: {}, body: JSON.stringify({ files: url.includes('parents') ? [] : [{ id: 'doc-0', sha256Checksum: hashOf(stored).slice(7) }] }) } : answerOf(url, ...rest));
+    expect(Buffer.from(new Uint8Array(await onDrive.engine.documentOriginal(row.id))).toString('utf8')).toBe('%PDF letter');
+    stored = 'another report';
+    expect(await failureIn(onDrive.engine.documentOriginal(row.id))).toBe('no-original');
   });
 
   it('US-73 AC12 (PR 972 review R6): a refused original says why, as the cloud failure Swift reads (US-25 AC52)', async () => {

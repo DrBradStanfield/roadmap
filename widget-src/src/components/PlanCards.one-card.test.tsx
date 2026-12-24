@@ -90,11 +90,10 @@ describe('US-73 AC24: one suggestion card on the web', () => {
     expect(row.querySelector('.suggestion-desc, .evidence-content')).toBeNull();
   });
 
-  it('a card with nothing beyond its description is closed too, and opens to it', () => {
+  it('US-73 AC26 a short tip shows in full without a disclosure', () => {
     const container = drawn([s('plain', 'sleep', { reason: undefined, references: undefined })]);
-    expect(container.querySelector('.suggestion-desc')).toBeNull();
-    expect(container.querySelector('.suggestion-sources')).toBeNull();
-    fireEvent.click(within(container).getByRole('button', { name: 'plain title' }));
+    expect(container.querySelector('button, .suggestion-chevron, .suggestion-sources')).toBeNull();
+    expect(container.querySelector('.suggestion-title-text')?.textContent).toBe('plain title');
     expect(container.querySelector('.suggestion-desc')?.textContent).toBe('plain text');
     expect(container.querySelector('.evidence-content')).toBeNull();
   });

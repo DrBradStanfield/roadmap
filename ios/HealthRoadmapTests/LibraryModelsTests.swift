@@ -94,7 +94,7 @@ final class LibraryModelsTests: XCTestCase {
         XCTAssertEqual(links, [
             LibraryLink(id: "protein", title: "Protein", label: "Read the full guide"),
             LibraryLink(id: "urgent-care", title: "When to seek urgent care", label: "When to seek urgent care"),
-            LibraryLink(id: "questions-for-doctor", title: "Questions to ask your doctor", label: "Questions to ask your doctor"),
+            nil,
         ])
         for link in links.compactMap({ $0 }) {
             XCTAssertEqual(engine.blocking { $0.libraryRead(id: link.id) }?.page.id, link.id, "\(link.id) opens")

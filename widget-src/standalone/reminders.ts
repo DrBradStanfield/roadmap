@@ -48,7 +48,7 @@ import { cancelReminders, unchangedSince } from './reminders-turn-off';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { addressKey, rowsOf, shownOptIn, toCancel } from '@roadmap/health-core/reminder-rows';
 import { SHOPIFY_SURFACE } from '../src/lib/build-flags';
-import { safeGetItem, safeRemoveItem, safeSetItem } from '../src/lib/storage';
+import { safeGetItem, safeRemoveItem, safeSetItem, tabStorage } from '../src/lib/storage';
 import { Sentry } from '../src/lib/sentry';
 import { dropboxConfig } from './dropbox-config';
 import { googleDriveConfig } from './google-config';
@@ -62,7 +62,7 @@ export { cancelReminders };
  *  permission, a pre-openid Drive grant). That answer won't change on its own,
  *  so auto-enrolment stops asking; the manual toggle still works and asks the
  *  user to type the address once. Never set on a transient failure. */
-import { AUTO_ENROL_BLOCKED_KEY, ENROL_NOTICE_KEY } from '../src/lib/browser-keys';
+import { AUTO_ENROL_BLOCKED_KEY, ENROL_NOTICE_KEY, NEWSLETTER_SHOWN_KEY } from '../src/lib/browser-keys';
 
 /** A fresh connect may bring a token that CAN give an email (a new GitHub PAT
  *  with the permission, a new openid Drive grant) — let auto-enrolment ask again. */
@@ -153,10 +153,9 @@ export interface OptInResult {
 /**
  * Turn reminders on. Returns the email they'll go to.
  *
- * marketingEmail: the OPTIONAL typed marketing opt-in (§10 — email capture is
- * a typed step at the reminders flow, never harvested at cloud-connect). It
- * transits Brad's server straight to Klaviyo and is never stored in the
- * reminder row.
+ * marketingEmail: the OPTIONAL typed marketing opt-in. It transits Brad's server
+ * straight to Klaviyo and is never stored in the reminder row. Signing in joins
+ * the account address to the same list, as the picker says (US-18 AC10).
  *
  * email: the typed reminders address, for the one case the provider has none
  * to give (ReminderEmailNeeded on the previous attempt). Manual path only.
@@ -187,11 +186,13 @@ export async function optInToReminders(
     ...identity,
     schedule,
     marketingEmail, // optional — JSON.stringify drops it when undefined
+    ...(silent && tabStorage.get(NEWSLETTER_SHOWN_KEY) === backend && { newsletterShown: true }),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || `Could not set up reminders (${res.status}).`);
   }
+  tabStorage.remove(NEWSLETTER_SHOWN_KEY);
   const reply = (await res.json()) as { token?: string; email: string };
   forgetOwedCancels(); // the row this Turn on refreshed may be one owed a cancel (US-11 AC20, I3)
   if (!reply.token) return { email: reply.email, refreshed: true };

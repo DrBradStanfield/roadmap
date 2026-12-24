@@ -192,7 +192,7 @@ export function addLabValue(file: RoadmapFile, request: AddLabValueRequest, now:
   const name = labNameForUnit(request.metricName.trim(), given);
   if (!name) return { ok: false, reason: 'invalid-value', message: 'A lab value needs a test name.' };
   const series = labSlotKey(request.metricName.trim());
-  if (request.existingSeries && !file.labValues.some((row) => isActive(row) && !isCoreRow(row) && labSlotKey(row.metricName) === series)) {
+  if (request.existingSeries && !file.labValues.some((row) => !isCoreRow(row) && labSlotKey(row.metricName) === series)) {
     return { ok: false, reason: 'not-found', message: 'There is no such lab test in your record.' };
   }
   const vital = !request.existingSeries && !bloodTestKeyOf(name) && (resolveCoreMetricName(name) || BLOOD_PRESSURE_NAMES.has(looseFold(name)));
@@ -246,7 +246,7 @@ export function correctValue(file: RoadmapFile, request: CorrectValueRequest): E
   const measurement = found ?? (lab && isCoreRow(lab) ? { ...lab, metricType: lab.metricName } : undefined);
   const old = measurement ?? lab;
   if (!old) return reject('not-found', `No value in this record has id ${id}`);
-  if (!isActive(old)) return reject('not-active', `Value ${id} is already entered-in-error; correct the row that replaced it`);
+  if (!isActive(old)) return reject('not-active', `Value ${id} is already entered-in-error; correct the active row for that day, if there is one`);
   // Do not echo either value; a guessing caller must not learn the stored value.
   if (request.expectedValue !== undefined && !sameValue(old.value, request.expectedValue)) {
     return reject('value-changed', `Row ${id} does not hold the value you expected; read the record again before correcting`);

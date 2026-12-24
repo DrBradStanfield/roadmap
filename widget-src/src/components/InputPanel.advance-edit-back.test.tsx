@@ -111,7 +111,7 @@ describe('US-02 AC6, AC6c: what still moves, and the callers this does not chang
   });
   it('the grid\'s pressure cell already cancels: "65" to "6" means no hop', () => {
     vitals();
-    const sys = $('input[aria-label="Systolic blood pressure"]');
+    const sys = $('input[aria-label^="Systolic blood pressure"]');
     typeAll(sys, ['65', '6']);
     wait(900);
     expect(document.activeElement).toBe(sys);
