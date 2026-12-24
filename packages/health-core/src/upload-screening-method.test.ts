@@ -99,23 +99,25 @@ describe('US-13 AC6a: an uploaded letter asks for its result first', () => {
     }
   });
 
-  it('an abnormal result whose follow-up is open, or a letter no later than the completed one, is left alone; a later test starts afresh', async () => {
-    for (const [type, scan, method] of [...NAMED, ['cervical', 'other', 'hpv_every_5yr'] as const, ['lung', 'ct', 'annual_ldct'] as const]) {
-      const { value: bad } = ruleOf(type).result!.options.find((o) => o.followup)!;
-      for (const [status, done, takes] of [['', '', false], ['not_organized', '', false], ['scheduled', '2026-09', false], ['completed', '', false], ['completed', '2026-10', false], ['completed', '2026-09', true], ['agreed_not_having', '', true]] as const) {
-        const record = answers(type, method, '2026-03', { [`${type}_result`]: bad, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done });
-        for (const result of ['normal', bad]) {
-          const f = await web([{ type, scan, fix: { result } }], record), name = `${type} ${status} ${done} ${result}`;
-          expect(box({ type, scan }, record) !== undefined, name).toBe(takes);
-          expect(held(f, type), name).toEqual([method, takes ? DAY : '2026-03', takes ? result : bad]);
-          // A word this build cannot read stays, but the date is written after it, so a build that knows it asks again.
-          const stamps = f.screenings.fieldStamps!;
-          if (status === 'agreed_not_having') expect(stamps[`${type}LastDate`].lamport).toBeGreaterThan(stamps[`${type}FollowupStatus`].lamport!);
-          else expect([field(f, `${type}_followup_status`) || '', field(f, `${type}_followup_date`) || ''], name).toEqual(takes ? ['', ''] : [status, done]);
-          expect(cards(f, type), name).toEqual(takes ? [`screening-${type}-${result === 'normal' ? 'upcoming' : 'followup'}`] : cards(record, type));
-        }
-      }
+  it.each([...NAMED, ['cervical', 'other', 'hpv_every_5yr'], ['lung', 'ct', 'annual_ldct'], ['colorectal', 'other', 'fit_annual'], ['breast', 'mammogram', 'biennial']] as Array<[ScreeningId, string, string]>)('%s, %s over %s: while an abnormal result is stored, its follow-up completed or not, a letter leaves the answers and the plan alone', async (type, scan, method) => {
+    const plan = (f: RoadmapFile) => computePlan(f, new Date(NOW)).results.suggestions.filter((s) => s.id.startsWith(`screening-${type}`)).map((s) => [s.title, s.description]);
+    const chain = (result: string, status: string, done = '') => answers(type, method, '2026-03', { [`${type}_result`]: result, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done, ...(type === 'colorectal' && done ? { colorectal_followup_interval_years: '3' } : {}) });
+    const { options } = ruleOf(type).result!, bad = options.find((o) => o.followup)!.value;
+    // An agreed answer that no longer counts reads as the blank status (US-07 AC1l).
+    for (const [status, done] of [['', ''], ['not_organized', ''], ['scheduled', '2026-09'], ['completed', ''], ['completed', '2026-10'], ['completed', '2026-09']]) for (const { value: result } of options) {
+      const record = chain(bad, status, done), f = await web([{ type, scan, fix: { result } }], record);
+      expect.soft([plan(f), box({ type, scan }, record), f.screenings], `${status} ${done}, ${result}`).toEqual([plan(record), undefined, record.screenings]);
     }
+    if (type === 'colorectal') expect(JSON.stringify(plan(chain(bad, 'completed', '2026-09')))).toContain('Sep 2029');
+    // A status word this build cannot read lets the letter in. The date is written after it, so a build that knows it asks again.
+    for (const result of ['normal', bad]) {
+      const f = await web([{ type, scan, fix: { result } }], chain(bad, 'agreed_not_having')), stamps = f.screenings.fieldStamps!;
+      expect([held(f, type), cards(f, type)]).toEqual([[method, DAY, result], [`screening-${type}-${result === 'normal' ? 'upcoming' : 'followup'}`]]);
+      expect(stamps[`${type}LastDate`].lamport).toBeGreaterThan(stamps[`${type}FollowupStatus`].lamport!);
+    }
+    // A completed follow-up a merge left beside a normal result never answers a new finding.
+    const f = await web([{ type, scan, fix: { result: bad } }], chain('normal', 'completed', '2026-10'));
+    expect([field(f, `${type}_followup_status`) || '', field(f, `${type}_followup_date`) || '']).toEqual(['', '']);
   });
 
   it('an unticked box, a removed date, a phone Save and a date no later than the record\'s write nothing; an undated letter asks for its date first', async () => {
@@ -127,7 +129,7 @@ describe('US-13 AC6a: an uploaded letter asks for its result first', () => {
     for (const [seen, at] of [[dated, dated], [RECORD, dated], [RECORD, fit]]) expect((await save(saving('web', files([scope])), seen, at)).screenings).toBe(at.screenings);
   });
 
-  it('two letters in one Save, whatever the pick order: a finding first, then a letter that names its test, then the latest', async () => {
+  it('two letters in one Save, whatever the pick order: a finding first, then a letter that names its test, then the latest, and on one day a normal result last', async () => {
     const scope = (day: string, result = 'normal'): Letter => ({ type: 'colorectal', scan: 'colonoscopy', day, fix: { result } }), fit = (day: string, result = 'normal'): Letter => ({ type: 'colorectal', scan: 'other', day, fix: { result } });
     for (const [a, b, want] of [
       [scope('2020-03-02'), fit(DAY), ['colonoscopy_10yr', '2020-03-02', 'normal']], [fit('2025-03-02'), scope(DAY), ['colonoscopy_10yr', DAY, 'normal']],
@@ -136,6 +138,8 @@ describe('US-13 AC6a: an uploaded letter asks for its result first', () => {
       [scope('2020-03-02'), fit(DAY, 'abnormal'), [null, DAY, 'abnormal']], [scope('2020-03-02', 'abnormal'), fit(DAY, 'abnormal'), ['colonoscopy_10yr', '2020-03-02', 'abnormal']],
       [scope('2025-03-02', 'abnormal'), scope(DAY, 'abnormal'), ['colonoscopy_10yr', DAY, 'abnormal']], [scope('2025-03-02'), scope(DAY, ''), ['colonoscopy_10yr', '2025-03-02', 'normal']],
     ] as const) for (const pair of [[a, b], [b, a]]) expect(held(await web(pair), 'colorectal')).toEqual(want);
+    const dexa = ['normal', 'osteopenia'].map((result): Letter => ({ type: 'dexa', scan: 'dexa', fix: { result } }));
+    for (const pair of [dexa, [...dexa].reverse()]) expect(held(await web(pair), 'dexa')).toEqual(['dexa_scan', DAY, 'osteopenia']);
   });
 
   it('an answer or a clear saved elsewhere that this page has not read wins the merge, and a clear it had read does not', async () => {

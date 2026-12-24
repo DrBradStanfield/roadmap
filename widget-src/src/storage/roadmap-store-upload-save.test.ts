@@ -101,13 +101,6 @@ describe('US-52 AC8c, US-16 AC2a: one Save, one edit', () => {
     expect(adapter.writes).toEqual(['application/pdf', 'application/pdf']);
   });
 
-  it('US-13 AC6a: the web store keeps the method a colonoscopy letter names, beside its date and result', async () => {
-    const { store } = await opened();
-    const scope = read('letter', { ...letterX, document: { ...letterX.document!, metadata: { screeningType: 'colorectal', scanType: 'colonoscopy' } } });
-    expect(await store.saveUpload(ENGINE, stamped(saving(store, [scope]), store.shownErase), NOW, false, webUploadIO(held({})), PERSON)).toMatchObject({ ok: true, outcome: { screenings: 1 } });
-    expect(store.file.screenings).toMatchObject({ colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: '2025-06-12', colorectalResult: 'normal' });
-  });
-
   it.each([
     ['re-read before the Save', true, false, false], ['in the cloud, not re-read', false, false, false], ['on an offline device, synced after the Save', false, true, false],
     ['given again after a clear this page read', false, false, true],

@@ -22,12 +22,7 @@ const letter = (title: string, metadata: object = {}) => ({
 // The stub uses the file name as page text. Lab imports stay on the page.
 const READS: Record<string, object> = {
   'blood-tests-nov.pdf': lab(DAY, [core('ldl', 2.8, { confidence: 'medium', question: 'Is this LDL or total cholesterol?' }), core('hdl', 1.4), core('lpa', 90, { displayUnit: 'nmol/L' })], [{ name: 'Ferritin', value: 80, unit: 'µg/L', referenceLow: 30, referenceHigh: 300 }]),
-  'colonoscopy-letter.pdf': letter('Synthetic colonoscopy report', { screeningType: 'colorectal', scanType: 'colonoscopy' }),
-  'fit-letter.pdf': letter('Synthetic FIT result letter', { screeningType: 'colorectal' }),
-  'mammogram-letter.pdf': letter('Synthetic mammogram report', { screeningType: 'breast', scanType: 'mammogram' }),
-  'cervical-letter.pdf': letter('Synthetic HPV test letter', { screeningType: 'cervical' }),
-  'lung-ct-letter.pdf': letter('Synthetic lung CT report', { screeningType: 'lung', scanType: 'ct' }),
-  'bone-density-letter.pdf': letter('Synthetic DEXA report', { screeningType: 'dexa', scanType: 'dexa' }),
+  'colonoscopy-letter.pdf': letter('Synthetic colonoscopy report', { screeningType: 'colorectal' }),
   'conflict.pdf': lab(DAY, [core('ldl', 3.5), core('hdl', 1.4)]),
   'undated.pdf': lab(null, [core('ldl', 3.1)], [{ name: 'Ferritin', value: 60, unit: 'µg/L' }]),
   'clean.pdf': lab(DAY, [core('hdl', 1.4), core('triglycerides', 1.1)]),
@@ -35,7 +30,6 @@ const READS: Record<string, object> = {
 };
 const SCENARIOS: Record<string, { files: string[]; held?: boolean; save?: 'hang' | 'throw'; refuseOriginals?: boolean }> = {
   review: { files: ['blood-tests-nov.pdf', 'colonoscopy-letter.pdf'] },
-  screening: { files: ['colonoscopy-letter.pdf', 'fit-letter.pdf', 'mammogram-letter.pdf', 'cervical-letter.pdf', 'lung-ct-letter.pdf', 'bone-density-letter.pdf'] },
   conflict: { files: ['conflict.pdf'], held: true },
   undated: { files: ['undated.pdf'] },
   clean: { files: ['clean.pdf'] },

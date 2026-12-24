@@ -1,4 +1,4 @@
-import { screeningFieldName } from './file-inputs';
+import { fileScreeningRows } from './file-inputs';
 import { SCREENING_LABELS, selectOf, type FormOption } from './input-form';
 import { fillFields } from './merge-fields';
 import { validDay } from './record-edits';
@@ -65,38 +65,32 @@ const asDay = (date: unknown): string | null => {
 // The person can still set an earlier date by hand.
 const movesForward = (file: RoadmapFile, key: string, date: string, now: string): boolean => {
   const day = asDay(date);
-  const stored = (file.screenings as unknown as Record<string, unknown>)[screeningFieldName(key)];
-  const held = asDay(typeof stored === 'string' ? screeningDate(stored, new Date(now)) : undefined);
+  const held = asDay(screeningDate(answerIn(file, key), new Date(now)));
   return day !== null && (held === null || day > held);
 };
 
-const answerIn = (file: RoadmapFile, key: string): string => String((file.screenings as unknown as Record<string, unknown>)[screeningFieldName(key)] ?? '');
-
-// While an abnormal result's follow-up is open, a new letter is probably that follow-up. The form asks about it.
-function followupHolds(file: RoadmapFile, r: ScreeningRule, date: string | null): boolean {
-  const [result, status, done] = chainKeys(r).map((key) => answerIn(file, key));
-  if (!opensFollowup(r, result)) return false;
-  if (status === 'completed') return !done || (date !== null && date.slice(0, 7) <= done.slice(0, 7));
-  return ['', 'not_organized', 'scheduled'].includes(status);
-}
+const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(file.screenings).find((r) => r.screeningKey === key)?.value ?? '';
 
 function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
-  const stored = answerIn(file, r.choice.key);
-  return (!stored || stored === r.notStarted || sameTest(r, scan, stored)) && !followupHolds(file, r, date)
+  const [stored, result, status] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
+  // A letter that comes while an abnormal result is stored is probably about its follow-up. The form asks about it.
+  const followup = opensFollowup(r, result) && ['', 'not_organized', 'scheduled', 'completed'].includes(status);
+  return !followup && (!stored || stored === r.notStarted || sameTest(r, scan, stored))
     && (date === null || movesForward(file, r.dateKey!, date, now));
 }
 
 const resultGiven = (result: string): boolean => result !== '' && result !== 'awaiting';
 
 // Web only. Write a letter's date, result and method in the same record edit as the letter, or none of the three.
-// A finding goes first so no other letter hides it, then a letter that names its test, then the latest.
+// A finding goes first so no other letter hides it, then a letter that names its test, then the latest, then on one day any result but normal.
 export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type'>>, now: string): { file: RoadmapFile; written: number } {
   const due = [...boxes].flatMap((box) => {
     const rule = SCREENING_RULES.find((r) => r.dateKey === box.key);
     if (!rule?.result || !box.ticked || box.date === null || !resultGiven(box.result)) return [];
     const [finding, named] = [opensFollowup(rule, box.result), NAMED_TESTS[rule.id]];
     return [{ ...box, date: box.date, rule, finding, sets: named?.scan === box.scan ? named?.sets : undefined }];
-  }).sort((a, b) => Number(b.finding) - Number(a.finding) || Number(!!b.sets) - Number(!!a.sets) || (asDay(b.date) ?? '').localeCompare(asDay(a.date) ?? ''));
+  }).sort((a, b) => Number(b.finding) - Number(a.finding) || Number(!!b.sets) - Number(!!a.sets) || (asDay(b.date) ?? '').localeCompare(asDay(a.date) ?? '')
+    || Number(a.result === 'normal') - Number(b.result === 'normal'));
   let out = file;
   const written = new Set<string>();
   for (const { key, date, scan, result, rule, finding, sets } of due) {
