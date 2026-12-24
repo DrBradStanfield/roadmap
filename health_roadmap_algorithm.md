@@ -1243,6 +1243,7 @@ For abnormal results, the follow-up status progresses through:
 3. `completed` + follow-up date -> check post-follow-up interval for overdue/upcoming
 4. Colorectal, completed with no follow-up date: the 'Add your colonoscopy date' card (attention); no reminder until the date is added (Brad 2026-11-12).
 5. Colorectal, a last screening later (by month) than the follow-up date: the form asks the result again; once abnormal is written for it, back to step 1. "The old follow-up answers are cleared" by that result write alone (Brad 2026-11-12).
+6. `agreed_not_having`, the answer "Not having it (agreed with my doctor)" -> **info**, no organize or check-in reminder (section 11), at any age, for every screening with a follow-up (Brad 2026-12-23). Card: "{Colonoscopy}: decided with your doctor". Text: "You recorded that you and your doctor decided not to go ahead with a {colonoscopy} after your {positive FIT test}. If your health or your wishes change, talk to your doctor again." The answer is about one test: it counts only while it was written after that screening's result, last date and method. Any later write to one of them asks again, back to step 1. The abnormal result stays recorded, and no card says "up to date".
 
 ### Overdue Calculation
 
@@ -1425,6 +1426,7 @@ Same eligibility criteria as the suggestion algorithm (section 8). Checks both i
 **Follow-up reminders (US-17 AC15, Brad 2026-11-05).** After an abnormal result (osteoporosis for bone density) with a last screening date, the reminder follows the follow-up card. Inside the routine ages and, for lung, the routine pack-years, it is never later than the routine date, with two exceptions: the colonoscopy schedule (US-07 AC1j) and a completed, dated bone density follow-up:
 - Follow-up to organize (no status, or `not_organized`): due at the last screening's month, which has passed, so the next daily email carries it.
 - Follow-up scheduled: a check-in due 3 months after the last screening date, to record the follow-up result. The date stays put once it has passed.
+- Follow-up not being had, agreed with the doctor (`agreed_not_having`): no organize or check-in reminder. Inside the routine ages and pack-years the routine date, unchanged; outside them no reminder.
 - Follow-up completed with a date: the post-follow-up interval, unchanged. Outside the routine ages or pack-years (section 8, "Follow-up at any age") that date alone, as on the card, even when later than the routine date. Completed with no date: the routine date, unchanged. Colorectal is the exception: no reminder; the card asks for the date (Brad 2026-11-12).
 
 Neither date depends on today's date, so it never moves. Organize and check-in reminders repeat every 90 days (the screening cooldown) until the status changes. The cooldown is per category and spans follow-up states, so the first organize email can wait up to 90 days after a routine send for the same screening, and a check-in can arrive up to 90 days after the organize email. This covers colorectal, breast, cervical, lung (with the AC1f and AC1g follow-up exception) and bone density. Prostate and endometrial have no follow-up states.

@@ -3,6 +3,8 @@ import type { FileScreenings, RoadmapProfile } from './roadmap-file';
 import type { ScreeningInputs } from './types';
 import { encodeSex, encodeUnitSystem, isSex } from './profile-codes';
 import { SCREENING_KEYS } from './upsert-schemas';
+import { fieldWrittenAfter } from './merge-fields';
+import { AGREED_NOT_HAVING, SCREENING_RULES, followupStatusKey, type ScreeningRule } from './screening-rules';
 
 export function screeningFieldName(key: string): keyof ScreeningInputs {
   return key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs;
@@ -23,7 +25,22 @@ export function fileProfileToApi(p: RoadmapProfile): ApiProfile {
   };
 }
 
-export function fileScreeningRows(s: FileScreenings): ApiScreening[] {
+// The answer is about one test, so it must be written strictly after that test's result, last date and method.
+// An older app keeps the word beside a newer test. Its write outranks the answer.
+export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean {
+  const status = screeningFieldName(followupStatusKey(r));
+  return !!r.result && !!r.dateKey && s[status] === AGREED_NOT_HAVING
+    && fieldWrittenAfter(s, status, [r.result.key, r.dateKey, r.choice.key].map(screeningFieldName));
+}
+
+// Every reader of raw answers goes through here. An answer that no longer counts reads as blank; the file keeps it.
+export function countedScreenings(s: FileScreenings): FileScreenings {
+  const blank = SCREENING_RULES.filter((r) => s[screeningFieldName(followupStatusKey(r))] === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r));
+  return blank.length === 0 ? s : { ...s, ...Object.fromEntries(blank.map((r) => [screeningFieldName(followupStatusKey(r)), null])) };
+}
+
+export function fileScreeningRows(stored: FileScreenings): ApiScreening[] {
+  const s = countedScreenings(stored);
   const rows: ApiScreening[] = [];
   for (const key of SCREENING_KEYS) {
     const v = (s as unknown as Record<string, unknown>)[screeningFieldName(key)];

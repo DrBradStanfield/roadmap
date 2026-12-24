@@ -326,6 +326,10 @@ export const ruleNotes = (r: ScreeningRule, age: number): string[] => r.notes.fl
   return (n.below !== undefined && age < n.below) || (n.above !== undefined && age > n.above) ? [n.text] : [];
 });
 
+// "Not having it (agreed with my doctor)" (Dr Brad's rule). Read it through `countedScreenings`, never raw.
+export const AGREED_NOT_HAVING = 'agreed_not_having';
+export const followupStatusKey = (r: ScreeningRule): string => `${r.id}_followup_status`;
+
 export const followupTrigger = (r: ScreeningRule): string | undefined => r.result?.options.find((o) => o.followup)?.value;
 
 export const opensFollowup = (r: ScreeningRule, result: string | undefined): boolean => {
@@ -346,7 +350,7 @@ export const followupRuns = (r: ScreeningRule, age: number, sex: string | undefi
   !!method && method !== r.notStarted && !!lastDate && opensFollowup(r, result) && keptPastUpperAge(r, age, sex);
 
 export const chainKeys = (r: ScreeningRule): string[] => (r.result
-  ? [r.result.key, `${r.id}_followup_status`, `${r.id}_followup_date`, ...(r.followupInterval ? [r.followupInterval.key] : [])] : []);
+  ? [r.result.key, followupStatusKey(r), `${r.id}_followup_date`, ...(r.followupInterval ? [r.followupInterval.key] : [])] : []);
 
 export function intervalQuestion(r: ScreeningRule, status: string): Array<{ key: string; label: string; options: Array<{ value: string; label: string }> }> {
   const q = r.followupInterval;

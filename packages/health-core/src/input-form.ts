@@ -3,7 +3,7 @@ import { followupDateMin, reopenClears, shownColorectalResult } from './colonosc
 import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
-  SCREENING_REFS, SCREENING_RULES, chainKeys, keepsQuestions, opensFollowup, ruleNotes, ruleOf, ruleTakes,
+  AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, chainKeys, keepsQuestions, opensFollowup, ruleNotes, ruleOf, ruleTakes,
   intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, type ScreeningInputs } from './types';
@@ -44,7 +44,7 @@ export const SCREENING_TEXT = {
 export const SCREENING_OPTIONS = {
   lung_smoking_history: [SELECT, { value: 'never_smoked', label: 'Never smoked' }, { value: 'former_smoker', label: 'Former smoker' }, { value: 'current_smoker', label: 'Current smoker' }],
   endometrial_abnormal_bleeding: [SELECT, { value: 'no', label: 'No' }, { value: 'yes_reported', label: 'Yes, reported to doctor' }, { value: 'yes_need_to_report', label: 'Yes, need to report to doctor' }],
-  followup_status: [SELECT, { value: 'not_organized', label: 'Not yet organized' }, { value: 'scheduled', label: 'Scheduled' }, { value: 'completed', label: 'Completed' }],
+  followup_status: [SELECT, { value: 'not_organized', label: 'Not yet organized' }, { value: 'scheduled', label: 'Scheduled' }, { value: 'completed', label: 'Completed' }, { value: AGREED_NOT_HAVING, label: 'Not having it (agreed with my doctor)' }],
 } satisfies Record<string, FormOption[]>;
 
 export const SCREENING_LABELS = {
@@ -109,7 +109,8 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
     if (!opensFollowup(r, shown(r))) return [];
     const name = followupName(r.id, method);
     const status = str(statusKey);
-    const fields = [choice(statusKey, `${name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Follow-up'} status`, O.followup_status)];
+    // Without a last date the answer has nothing to follow and would not count. Only bone density asks here undated.
+    const fields = [choice(statusKey, `${name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Follow-up'} status`, str(r.dateKey!) ? O.followup_status : O.followup_status.filter((o) => o.value !== AGREED_NOT_HAVING))];
     if (status === 'scheduled' || status === 'completed') fields.push(month(dateKey, followupDateLabel(name, status), status === 'scheduled' ? 'future' : 'past', followupDateMin(r.id, scr)));
     return [...fields, ...intervalQuestion(r, status).map((q) => choice(q.key, q.label, q.options))];
   };
@@ -192,7 +193,7 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   } else if (byResult) {
     if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
-    clear(...(value === 'not_organized' || value === '' ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    clear(...(value === 'not_organized' || value === AGREED_NOT_HAVING || value === '' ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
   }
   return [...writes, ...reopenClears(scr, key, value).map((k): [string, string] => [k, ''])];
 }

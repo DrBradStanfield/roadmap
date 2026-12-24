@@ -1,7 +1,7 @@
 // The record plan never shows follow-up cards.
 import { colonoscopyCard, monthLabel } from './colonoscopy-schedule';
 import { getPostFollowupDueDate } from './followup-due';
-import { opensFollowup, screeningFollowupInfo, type FollowupInfo, type ScreeningRule } from './screening-rules';
+import { AGREED_NOT_HAVING, opensFollowup, screeningFollowupInfo, type FollowupInfo, type ScreeningRule } from './screening-rules';
 import type { ScreeningInputs, Suggestion } from './types';
 
 const FOLLOWUP_INFO = screeningFollowupInfo();
@@ -38,6 +38,16 @@ export function screeningFollowupCard(
       priority: 'info',
       title: `${name} follow-up scheduled`,
       description: `Your ${info.followupName} is scheduled. Keep your appointment.`,
+    };
+  }
+
+  if (followupStatus === AGREED_NOT_HAVING) {
+    return {
+      id: `screening-${type}-followup`,
+      category: 'screening',
+      priority: 'info',
+      title: `${info.followupName.charAt(0).toUpperCase()}${info.followupName.slice(1)}: decided with your doctor`,
+      description: `You recorded that you and your doctor decided not to go ahead with a ${info.followupName} after your ${info.abnormalMeans}. If your health or your wishes change, talk to your doctor again.`,
     };
   }
 

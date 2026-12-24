@@ -104,7 +104,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
   const {
     handleMedicineSave, handleMedicationChange, handleScreeningChange, handleSupplementChange, handleSupplementDelete,
     flushListSaves, dropListSaves, medicationWaiting,
-  } = useListSaves({ patchMedication, patchScreening, patchSupplement, stopSupplement }, writeRefused);
+  } = useListSaves({ screenings, patchMedication, patchScreening, patchSupplement, stopSupplement }, writeRefused);
 
   useFirstRead({ mountRead, eraseStore, showRecord, setPreviousMeasurements, setHistory, labValueHistory, firstReadShown, firstReadFailed });
 

@@ -158,6 +158,10 @@
     {
      "value": "completed",
      "label": "Completed"
+    },
+    {
+     "value": "agreed_not_having",
+     "label": "Not having it (agreed with my doctor)"
     }
    ]
   },
@@ -424,7 +428,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colorectal | colorectal:fit_annual,last=2026-04,abnormal,fu=completed": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status",
@@ -440,7 +445,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colorectal | colorectal:colonoscopy_10yr,last=2026-04": {
    "colorectal_method=": "clear colorectal_last_date",
@@ -479,7 +485,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colorectal | colorectal:colonoscopy_10yr,last=2026-04,abnormal,fu=completed": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status",
@@ -495,7 +502,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colorectal | colorectal:other,last=2026-04": {
    "colorectal_method=": "clear colorectal_last_date",
@@ -534,7 +542,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colorectal | colorectal:other,last=2026-04,abnormal,fu=completed": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status",
@@ -550,7 +559,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colorectal | all-answered": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result",
@@ -601,7 +611,8 @@
    "breast_result=normal": "clear breast_followup_status breast_followup_date",
    "breast_result=awaiting": "clear breast_followup_status breast_followup_date",
    "breast_followup_status=": "clear breast_followup_date",
-   "breast_followup_status=not_organized": "clear breast_followup_date"
+   "breast_followup_status=not_organized": "clear breast_followup_date",
+   "breast_followup_status=agreed_not_having": "clear breast_followup_date"
   },
   "breast | breast:annual,last=2026-04,abnormal,fu=completed": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status",
@@ -617,7 +628,8 @@
    "breast_result=normal": "clear breast_followup_status breast_followup_date",
    "breast_result=awaiting": "clear breast_followup_status breast_followup_date",
    "breast_followup_status=": "clear breast_followup_date",
-   "breast_followup_status=not_organized": "clear breast_followup_date"
+   "breast_followup_status=not_organized": "clear breast_followup_date",
+   "breast_followup_status=agreed_not_having": "clear breast_followup_date"
   },
   "breast | breast:biennial,last=2026-04": {
    "breast_frequency=": "clear breast_last_date",
@@ -656,7 +668,8 @@
    "breast_result=normal": "clear breast_followup_status breast_followup_date",
    "breast_result=awaiting": "clear breast_followup_status breast_followup_date",
    "breast_followup_status=": "clear breast_followup_date",
-   "breast_followup_status=not_organized": "clear breast_followup_date"
+   "breast_followup_status=not_organized": "clear breast_followup_date",
+   "breast_followup_status=agreed_not_having": "clear breast_followup_date"
   },
   "breast | breast:biennial,last=2026-04,abnormal,fu=completed": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status",
@@ -672,7 +685,8 @@
    "breast_result=normal": "clear breast_followup_status breast_followup_date",
    "breast_result=awaiting": "clear breast_followup_status breast_followup_date",
    "breast_followup_status=": "clear breast_followup_date",
-   "breast_followup_status=not_organized": "clear breast_followup_date"
+   "breast_followup_status=not_organized": "clear breast_followup_date",
+   "breast_followup_status=agreed_not_having": "clear breast_followup_date"
   },
   "breast | all-answered": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status breast_followup_date",
@@ -681,7 +695,8 @@
    "breast_result=normal": "clear breast_followup_status breast_followup_date",
    "breast_result=awaiting": "clear breast_followup_status breast_followup_date",
    "breast_followup_status=": "clear breast_followup_date",
-   "breast_followup_status=not_organized": "clear breast_followup_date"
+   "breast_followup_status=not_organized": "clear breast_followup_date",
+   "breast_followup_status=agreed_not_having": "clear breast_followup_date"
   },
   "cervical | cervical:not_yet_started,stale last+abnormal": {
    "cervical_method=": "clear cervical_last_date cervical_result",
@@ -728,7 +743,8 @@
    "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
    "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date",
    "cervical_followup_status=": "clear cervical_followup_date",
-   "cervical_followup_status=not_organized": "clear cervical_followup_date"
+   "cervical_followup_status=not_organized": "clear cervical_followup_date",
+   "cervical_followup_status=agreed_not_having": "clear cervical_followup_date"
   },
   "cervical | cervical:hpv_every_5yr,last=2026-04,abnormal,fu=completed": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
@@ -744,7 +760,8 @@
    "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
    "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date",
    "cervical_followup_status=": "clear cervical_followup_date",
-   "cervical_followup_status=not_organized": "clear cervical_followup_date"
+   "cervical_followup_status=not_organized": "clear cervical_followup_date",
+   "cervical_followup_status=agreed_not_having": "clear cervical_followup_date"
   },
   "cervical | cervical:pap_every_3yr,last=2026-04": {
    "cervical_method=": "clear cervical_last_date",
@@ -783,7 +800,8 @@
    "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
    "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date",
    "cervical_followup_status=": "clear cervical_followup_date",
-   "cervical_followup_status=not_organized": "clear cervical_followup_date"
+   "cervical_followup_status=not_organized": "clear cervical_followup_date",
+   "cervical_followup_status=agreed_not_having": "clear cervical_followup_date"
   },
   "cervical | cervical:pap_every_3yr,last=2026-04,abnormal,fu=completed": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
@@ -799,7 +817,8 @@
    "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
    "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date",
    "cervical_followup_status=": "clear cervical_followup_date",
-   "cervical_followup_status=not_organized": "clear cervical_followup_date"
+   "cervical_followup_status=not_organized": "clear cervical_followup_date",
+   "cervical_followup_status=agreed_not_having": "clear cervical_followup_date"
   },
   "cervical | cervical:other,last=2026-04": {
    "cervical_method=": "clear cervical_last_date",
@@ -838,7 +857,8 @@
    "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
    "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date",
    "cervical_followup_status=": "clear cervical_followup_date",
-   "cervical_followup_status=not_organized": "clear cervical_followup_date"
+   "cervical_followup_status=not_organized": "clear cervical_followup_date",
+   "cervical_followup_status=agreed_not_having": "clear cervical_followup_date"
   },
   "cervical | cervical:other,last=2026-04,abnormal,fu=completed": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
@@ -854,7 +874,8 @@
    "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
    "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date",
    "cervical_followup_status=": "clear cervical_followup_date",
-   "cervical_followup_status=not_organized": "clear cervical_followup_date"
+   "cervical_followup_status=not_organized": "clear cervical_followup_date",
+   "cervical_followup_status=agreed_not_having": "clear cervical_followup_date"
   },
   "cervical | all-answered": {
    "cervical_method=": "clear cervical_last_date cervical_result",
@@ -951,7 +972,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:former_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=completed": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result lung_followup_status",
@@ -971,7 +993,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:former_smoker,py=19": {
    "lung_smoking_history=": "clear lung_pack_years",
@@ -1036,7 +1059,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:former_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=completed": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
@@ -1056,7 +1080,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:former_smoker,py=20": {
    "lung_smoking_history=": "clear lung_pack_years",
@@ -1121,7 +1146,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:former_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=completed": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
@@ -1141,7 +1167,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:former_smoker,py=21": {
    "lung_smoking_history=": "clear lung_pack_years",
@@ -1206,7 +1233,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:former_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=completed": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
@@ -1226,7 +1254,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:current_smoker,py=-,not_yet_started": {
    "lung_smoking_history=": "clear lung_screening",
@@ -1287,7 +1316,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:current_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=completed": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result lung_followup_status",
@@ -1307,7 +1337,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:current_smoker,py=19": {
    "lung_smoking_history=": "clear lung_pack_years",
@@ -1372,7 +1403,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:current_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=completed": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
@@ -1392,7 +1424,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:current_smoker,py=20": {
    "lung_smoking_history=": "clear lung_pack_years",
@@ -1457,7 +1490,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:current_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=completed": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
@@ -1477,7 +1511,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:current_smoker,py=21": {
    "lung_smoking_history=": "clear lung_pack_years",
@@ -1542,7 +1577,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | lung:current_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=completed": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
@@ -1562,7 +1598,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "lung | all-answered": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1573,7 +1610,8 @@
    "lung_result=normal": "clear lung_followup_status lung_followup_date",
    "lung_result=awaiting": "clear lung_followup_status lung_followup_date",
    "lung_followup_status=": "clear lung_followup_date",
-   "lung_followup_status=not_organized": "clear lung_followup_date"
+   "lung_followup_status=not_organized": "clear lung_followup_date",
+   "lung_followup_status=agreed_not_having": "clear lung_followup_date"
   },
   "dexa | dexa:not_yet_started,stale last+osteoporosis": {
    "dexa_screening=": "clear dexa_last_date dexa_result",
@@ -1627,7 +1665,8 @@
    "dexa_result=osteopenia": "clear dexa_followup_status dexa_followup_date",
    "dexa_result=awaiting": "clear dexa_followup_status dexa_followup_date",
    "dexa_followup_status=": "clear dexa_followup_date",
-   "dexa_followup_status=not_organized": "clear dexa_followup_date"
+   "dexa_followup_status=not_organized": "clear dexa_followup_date",
+   "dexa_followup_status=agreed_not_having": "clear dexa_followup_date"
   },
   "dexa | dexa:dexa_scan,last=2026-04,osteoporosis,fu=completed": {
    "dexa_screening=": "clear dexa_last_date dexa_result dexa_followup_status",
@@ -1645,7 +1684,8 @@
    "dexa_result=osteopenia": "clear dexa_followup_status dexa_followup_date",
    "dexa_result=awaiting": "clear dexa_followup_status dexa_followup_date",
    "dexa_followup_status=": "clear dexa_followup_date",
-   "dexa_followup_status=not_organized": "clear dexa_followup_date"
+   "dexa_followup_status=not_organized": "clear dexa_followup_date",
+   "dexa_followup_status=agreed_not_having": "clear dexa_followup_date"
   },
   "dexa | all-answered": {
    "dexa_screening=": "clear dexa_last_date dexa_result",
@@ -1665,7 +1705,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colonoscopy | colonoscopy:fit_annual,last=2026-04,abnormal,fu=completed@2026-07,years=5": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
@@ -1677,7 +1718,8 @@
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:fit_annual,last=2023-05,abnormal,fu=completed@2023-06": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date",
@@ -1686,7 +1728,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colonoscopy | colonoscopy:fit_annual,last=2023-05,abnormal,fu=completed@2023-06,years=2": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
@@ -1698,7 +1741,8 @@
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:colonoscopy_10yr,last=2026-04,abnormal,fu=completed,undated": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status",
@@ -1714,7 +1758,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colonoscopy | colonoscopy:colonoscopy_10yr,last=2026-04,abnormal,fu=completed@2026-07,years=5": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
@@ -1726,7 +1771,8 @@
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:colonoscopy_10yr,last=2023-05,abnormal,fu=completed@2023-06": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date",
@@ -1735,7 +1781,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colonoscopy | colonoscopy:colonoscopy_10yr,last=2023-05,abnormal,fu=completed@2023-06,years=2": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
@@ -1747,7 +1794,8 @@
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:other,last=2026-04,abnormal,fu=completed,undated": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status",
@@ -1763,7 +1811,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colonoscopy | colonoscopy:other,last=2026-04,abnormal,fu=completed@2026-07,years=5": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
@@ -1775,7 +1824,8 @@
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:other,last=2023-05,abnormal,fu=completed@2023-06": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date",
@@ -1784,7 +1834,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colonoscopy | colonoscopy:other,last=2023-05,abnormal,fu=completed@2023-06,years=2": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
@@ -1796,7 +1847,8 @@
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:colonoscopy_10yr,last=2026-04,abnormal,fu=completed@2023-06,years=5,newer-last": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
@@ -1809,7 +1861,8 @@
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=": "clear colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_followup_status=not_organized": "clear colorectal_followup_date colorectal_followup_interval_years",
-   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years"
+   "colorectal_followup_status=scheduled": "clear colorectal_followup_interval_years",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date colorectal_followup_interval_years"
   },
   "colonoscopy | colonoscopy:fit_annual,last=2026-04,abnormal,fu=scheduled@2023-06,newer-last": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date",
@@ -1819,7 +1872,8 @@
    "colorectal_result=abnormal": "clear colorectal_followup_status colorectal_followup_date colorectal_followup_interval_years",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colonoscopy | colonoscopy:other,last=2026-07,abnormal,fu=completed@2026-07,same-month": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result colorectal_followup_status colorectal_followup_date",
@@ -1828,7 +1882,8 @@
    "colorectal_result=normal": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_result=awaiting": "clear colorectal_followup_status colorectal_followup_date",
    "colorectal_followup_status=": "clear colorectal_followup_date",
-   "colorectal_followup_status=not_organized": "clear colorectal_followup_date"
+   "colorectal_followup_status=not_organized": "clear colorectal_followup_date",
+   "colorectal_followup_status=agreed_not_having": "clear colorectal_followup_date"
   },
   "colonoscopy | all-answered": {
    "colorectal_method=": "clear colorectal_last_date colorectal_result",
