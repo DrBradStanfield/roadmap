@@ -264,8 +264,7 @@
   appearance: none;
 }
 /* Explicitly clear focus styling (a global rule elsewhere in styles.css
-   adds a green halo box-shadow to inputs on focus). The active-cell brand
-   underline below is the only treatment we want. */
+   adds a green halo box-shadow to inputs on focus). */
 .bt-input:focus,
 .bt-input:focus-visible,
 .bt-input:focus-within {
