@@ -81,7 +81,7 @@ Follow the linked procedures whenever they apply. [History and reasons](git-work
    If you see [`fatal: stash failed`](gotchas/git-and-ci.md#fatal-stash-failed-in-new-worktree), follow the recovery there.
    After merging main, re-review that part, push and let CI run again. Otherwise merge as is. What that skips (main changed a file the
    PR reaches only further down its imports) is first tested by CI on main, and nothing ships before
-   it passes: Pages waits for that run on the exact commit, and Deploy runs the full suite itself unless that run passed its exact commit (US-64 AC45). A red main
+   it passes: Pages waits for that run on the exact commit, and Deploy refuses a commit whose run is not green unless an override is stated (US-64 AC51). A red main
    is then the next session's first fix. Once a re-run or a fix turns it green, a Pages run that already
    refused it does not come back on its own: `gh workflow run pages.yml`, or the next Deploy's Pages smoke
    fails on the refused run. Or let auto-ship merge it. Use merge commits, not squash: the cleanup
@@ -90,7 +90,7 @@ Follow the linked procedures whenever they apply. [History and reasons](git-work
    workflow-file PRs.
 5. **Deploy** only merged code (and, after a merge that touches `roadmap_text.html`, publish the changed section to
    drstanfield.com/pages/roadmap through the Admin API, backup first, then run `node tools/roadmap-page-drift.mjs`
-   until it prints IN SYNC; report it with the deploy): the CI Deploy always builds main's tip. Run it at the checkpoint (§ Checkpoints below), not
+   until it prints IN SYNC; report it with the deploy): the CI Deploy builds the commit it was dispatched on, main's tip at that moment, so a commit pushed later needs its own Deploy. Run it at the checkpoint (§ Checkpoints below), not
    once per PR (auto-ship still deploys each merge it makes). Wait for main's push CI with `sh tools/wait-run.sh run <id>` (the only UTC run of a merged tree).
    See [CLAUDE.md](../CLAUDE.md#deploy--environment-variables) for standing deploy permission.
    Check that the head sha matches the merge and the outcome is `success`. Then start Deploy with `gh workflow run deploy.yml`, find
