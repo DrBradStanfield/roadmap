@@ -92,7 +92,7 @@ export const READ_TOOLS: readonly McpToolDefinition[] = [
       'Return the user’s health-roadmap.json: profile, measurements, lab values, medications, supplements, ' +
       'screenings, past screening tests (screeningHistory) and documents. Use it for raw values, history and row ids, and before add_measurement, ' +
       'add_lab_values or correct_value; get_plan computes the plan. Rows are never deleted: read `status: "active"` rows ' +
-      'as current; a superseded or removed one stays "entered-in-error". Each row\'s `current` flag marks the value the plan counts. ' +
+      'as current; a superseded one stays "entered-in-error". Each row\'s `current` flag marks the value the plan counts. ' +
       'Sync bookkeeping is left out. Blood tests are in labValues, the plan\'s flagged `core`. Values ' +
       'are SI (`units`). A catalogued lab is converted to SI; an unknown test keeps the unit it was reported in. ' +
       'A `comparator` marks a limit, not the number.',
