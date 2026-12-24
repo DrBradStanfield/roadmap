@@ -146,6 +146,9 @@ export function appendLabValue(file: RoadmapFile, request: AppendLabValueRequest
       ? `"${request.metricName}" belongs in profile.heightCm — use update_profile to update heightCm in cm`
       : `"${request.metricName}" is the core metric ${coreMetric} — write it as a measurement, in SI units`);
   }
+  if (BLOOD_PRESSURE_NAMES.has(looseFold(request.metricName))) {
+    return reject('core-metric', `"${request.metricName}" is not a lab test: write both numbers as a measurement, systolic_bp and diastolic_bp`);
+  }
   if (!Number.isFinite(value)) return reject('invalid-value', 'A value must be a finite number');
   if (!request.unit.trim()) return reject('invalid-value', NEEDS_UNIT);
   const recordedAt = resolveRecordedAt(request.recordedAt, request);

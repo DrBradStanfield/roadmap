@@ -591,6 +591,8 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
     const result = await captureRun(['--from-values', spec([{ test: 'Glucose', value: 5.5, unit: 'mg/dL', date: '2026-08-20' }])]);
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('values[0]: 5.5 mg/dL is 0.31 mmol/L. Glucose below 0.5 mmol/L is almost certainly a typing or unit mistake');
+    const pressure = await captureRun(['--from-values', spec([{ test: 'BP', value: 120, unit: 'mmHg', date: '2026-08-20' }])]);
+    expect(pressure.stderr).toContain('values[0]: "BP" is not a lab test: write both numbers as a measurement');
     expect(result.stdout).toBe('');
   });
 
