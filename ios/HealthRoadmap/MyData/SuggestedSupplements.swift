@@ -10,28 +10,27 @@ struct SuggestedSupplementsSection: View {
     let show: (MyDataView.Up) -> Void
     /// Scrolls a row back into view by key after the floating Close.
     var reveal: (String) -> Void = { _ in }
+    let heading: AnyView
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
-        if !list.rows.isEmpty || list.group?.rows.isEmpty == false { rowsCard }
         Section {
+            heading
+            listRows
             ForEach(supplements.active.filter { list.others.contains($0.key) }) { row in
                 HStack(spacing: 0) {
                     SupplementTick(title: row.name, ticked: true, busy: state.busy) { save(Self.stop(row)) }
-                    Button { show(.supplement(row)) } label: { SupplementRow(row: row) }
+                    Button { show(.supplement(row)) } label: { SupplementRow(row: row).padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 12) }
                         .tint(.primary)
                 }
+                .paddedRow()
             }
             Button { show(.sheet(.addSupplement)) } label: { Label(add, systemImage: "plus.circle.fill") }
-        } footer: {
-            if supplements.stopped.isEmpty { lines }
-        }
-        .listSectionSpacing(.compact)
-        .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
-        if !supplements.stopped.isEmpty {
             StoppedSupplements(rows: supplements.stopped, busy: state.busy) { save(.supplement(key: $0.key, name: $0.name, dose: $0.dose, unit: $0.unit, stopped: false)) }
-            if !list.lines.isEmpty { Section {} footer: { lines } }
+        } footer: {
+            lines
         }
+        .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
     }
 
     /// The ownership line goes here. The FDA line belongs in the page's disclaimer.
@@ -43,33 +42,19 @@ struct SuggestedSupplementsSection: View {
         }
     }
 
-    private var rowsCard: some View {
+    private var listRows: some View {
         let group = list.group?.rows ?? []
-        let rows = list.rows + group
-        return Section {
-            ForEach(rows) { row in
-                let first = row.id == rows.first?.id, last = row.id == rows.last?.id
-                VStack(alignment: .leading, spacing: 0) {
-                    if !first { Divider().padding(.leading, 16) }
-                    if let title = list.group?.title, row.id == group.first?.id {
-                        PartHeading(text: title).font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 2)
-                    }
-                    SuggestedSupplementRow(row: row, words: list.words, active: supplements.active.first { $0.key == (row.savedKey ?? row.key) }, busy: state.busy,
-                                           tick: { save(Self.edit(row, ticked: $0, supplements: supplements)) },
-                                           rename: { name in rename(row, name) }, openDose: { show(.supplement($0)) },
-                                           closed: { reveal(row.key) })
-                }
-                .background(Color(.secondarySystemGroupedBackground), in: UnevenRoundedRectangle(
-                    topLeadingRadius: first ? 20 : 0, bottomLeadingRadius: last ? 20 : 0,
-                    bottomTrailingRadius: last ? 20 : 0, topTrailingRadius: first ? 20 : 0, style: .continuous))
-                .listRowInsets(EdgeInsets(top: first ? 6 : 0, leading: 0, bottom: last ? 6 : 0, trailing: 0))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .id(row.key)
+        return ForEach(list.rows + group) { row in
+            VStack(alignment: .leading, spacing: 0) {
+                if let title = list.group?.title, row.id == group.first?.id { PartLabel(title) }
+                SuggestedSupplementRow(row: row, words: list.words, active: supplements.active.first { $0.key == (row.savedKey ?? row.key) }, busy: state.busy,
+                                       tick: { save(Self.edit(row, ticked: $0, supplements: supplements)) },
+                                       rename: { name in rename(row, name) }, openDose: { show(.supplement($0)) },
+                                       closed: { reveal(row.key) })
             }
+            .paddedRow()
+            .id(row.key)
         }
-        .listSectionSpacing(.compact)
     }
 
     static let closes = false
@@ -265,8 +250,9 @@ struct StoppedSupplements: View {
     let take: (SupplementsView.Row) -> Void
 
     var body: some View {
-        Section {
-            ForEach(rows) { row in
+        ForEach(rows) { row in
+            VStack(alignment: .leading, spacing: 0) {
+                if row.id == rows.first?.id { PartLabel("Stopped", note: "Kept in your record with the day you stopped.") }
                 HStack {
                     SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
                     Button("Taking again") { take(row) }
@@ -274,11 +260,9 @@ struct StoppedSupplements: View {
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }
+                .padding(.horizontal, 16).padding(.vertical, 12)
             }
-        } header: {
-            Text("Stopped")
-        } footer: {
-            Text("Kept in your record with the day you stopped.")
+            .paddedRow()
         }
     }
 }

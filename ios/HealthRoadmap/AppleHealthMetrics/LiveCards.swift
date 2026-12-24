@@ -45,51 +45,51 @@ enum LiveFooter {
     static var healthSettings: String { "The Apple Health settings for this app are in \(healthPath)." }
 }
 
-/// One topic's Apple Health cards (AC5, AC6), each its own section, under the topic's heading
-/// (`header`) and over its plan cards (`footer`). On My health (US-73):
-/// sleep under Sleep; under Fitness VO2 max, resting heart rate and steps, or the Turn On or
-/// Open Settings row. It reads `LiveHealth` here, not in My health's list, so a live refresh
-/// redraws this section alone; the heading shows when the topic has plan cards or this has rows.
-struct LiveCardsSection<Header: View, Footer: View>: View {
+/// It reads `LiveHealth` here, not in My health's list, so a live refresh redraws this topic alone.
+struct LiveCardsSection<Content: View>: View {
     @Environment(LiveHealth.self) private var live: LiveHealth?
     @Environment(AppleHealthSync.self) private var health: AppleHealthSync?
     let metrics: [LiveMetric]
     /// The bands by metric, for a card's band (US-56 AC8): My health hands VO2 max's only.
     var bands: [LiveMetric: Vo2MaxBands] = [:]
     /// This place keeps the Turn On / Open Settings row: My health's Fitness, not its Sleep (US-73).
-    /// Their "From Apple Health…" line is in the settings sheet's Apple Health section.
     let keepsReconnect: Bool
-    /// The topic has plan cards, so its heading shows whatever Health holds.
+    /// The topic has plan cards, so it shows whatever Health holds.
     let hasCards: Bool
     let open: (LiveMetric) -> Void
-    @ViewBuilder let header: Header
-    @ViewBuilder let footer: Footer
+    /// The topic around these rows; nil with none.
+    @ViewBuilder let content: (LiveRows?) -> Content
 
     var body: some View {
         let shown = LiveShown.shown(metrics, keepsReconnect: keepsReconnect, live: live, health: health)
         let connect = HealthConnectCard.mode(shown: shown, live: live, health: health)
-        if hasCards || shown != .nothing || connect != nil {
-            header
-            if let live {
-                switch shown {
-                case .nothing, .turnOn, .reconnect:
-                    if let connect {
-                        Section { HealthConnectCard(live: live, mode: connect, sleep: metrics.contains(.sleep)) }
-                            .listSectionSpacing(.compact)
-                    }
-                case .cards(let shown):
-                    ForEach(shown) { metric in
-                        if let card = live.cards[metric] {
-                            Section {
-                                Button { open(metric) } label: { LiveCardView(metric: metric, card: card, now: live.now(), calendar: live.calendar, position: bands[metric]?.position(card.value)) }
-                                    .tint(.primary)
-                            }
-                            .listSectionSpacing(.compact)
-                        }
-                    }
-                }
+        let held: [LiveMetric] = if case .cards(let held) = shown { held } else { [] }
+        if let live, connect != nil || !held.isEmpty {
+            content(LiveRows(live: live, connect: connect, sleep: metrics.contains(.sleep), metrics: held, bands: bands, open: open))
+        } else if hasCards {
+            content(nil)
+        }
+    }
+}
+
+struct LiveRows: View {
+    let live: LiveHealth
+    let connect: HealthConnectCard.Mode?
+    let sleep: Bool
+    let metrics: [LiveMetric]
+    let bands: [LiveMetric: Vo2MaxBands]
+    let open: (LiveMetric) -> Void
+
+    var body: some View {
+        if let connect {
+            HealthConnectCard(live: live, mode: connect, sleep: sleep)
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        }
+        ForEach(metrics) { metric in
+            if let card = live.cards[metric] {
+                Button { open(metric) } label: { LiveCardView(metric: metric, card: card, now: live.now(), calendar: live.calendar, position: bands[metric]?.position(card.value)) }
+                    .tint(.primary)
             }
-            footer
         }
     }
 }

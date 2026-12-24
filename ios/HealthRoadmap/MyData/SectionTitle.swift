@@ -2,14 +2,17 @@ import SwiftUI
 
 struct SectionTitle: View {
     let title: String
-    let symbol: String
+    let symbol: HealthSymbol
     let tint: Color
+
+    /// Red means status only, so a red symbol's strip is grey.
+    var strip: Color { tint == .red ? .gray : tint }
 
     var body: some View {
         Label {
             Text(title)
         } icon: {
-            Image(systemName: symbol).foregroundStyle(tint.softInDark)
+            symbol.foregroundStyle(tint.softInDark)
         }
     }
 

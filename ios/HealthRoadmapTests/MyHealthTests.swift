@@ -345,9 +345,8 @@ final class MyHealthTests: XCTestCase {
     func testOnlyTheReduceAlcoholCardAsks_US60() throws {
         let page = try page(try text(sample()))
         let question = AlcoholQuestion(answered: nil) { { _ in } }
-        for card in HealthTopic.allCases.flatMap({ page[$0].cards }) {
-            XCTAssertEqual(card.asking(question) != nil, card.suggestions.contains { $0.id == Suggestion.reduceAlcohol }, card.id)
-        }
+        let rows = HealthTopic.allCases.flatMap { PlanCard.rows(page[$0].cards) }
+        XCTAssertEqual(rows.filter { PlanRowView(row: $0, askAboutAlcohol: question).dismiss != nil }.map(\.suggestion.id), [Suggestion.reduceAlcohol])
     }
 
     func testARecordedPsaIsAPlainBloodTestRow_US77() throws {

@@ -5,36 +5,31 @@ struct MedicationsSection: View {
     let show: (MyData.MedicineRow) -> Void
 
     var body: some View {
-        if !rows.isEmpty {
-            Section {
-                VStack(alignment: .leading, spacing: 0) {
-                    CardHeading(title: "Medications") { EmptyView() }
-                    CardRows(rows) { row in
-                        Button { show(row) } label: { MedicineRowView(row: row).padding(.horizontal, 16).padding(.vertical, 14) }
-                            .buttonStyle(.plain)
-                    }
-                }
-                .padding(.bottom, 4)
-                .cardGround()
-                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+        ForEach(rows) { row in
+            VStack(alignment: .leading, spacing: 0) {
+                if row.id == rows.first?.id { PartLabel("Medications") }
+                Button { show(row) } label: { MedicineRowView(row: row).padding(.horizontal, 16).padding(.vertical, 14) }
+                    .buttonStyle(.plain)
             }
-            .listSectionSpacing(.compact)
+            .paddedRow()
         }
     }
 }
 
 struct MedicineRowView: View {
     let row: MyData.MedicineRow
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(row.label)
-            Spacer(minLength: 8)
-            Text(row.summary ?? "Add")
-                .foregroundStyle(row.summary == nil ? Color.accentColor : .secondary)
-                .multilineTextAlignment(.trailing)
+            LabelValue.layout(typeSize).callAsFunction {
+                Text(row.label)
+                Spacer(minLength: 0)
+                Text(row.summary ?? "Add")
+                    .foregroundStyle(row.summary == nil ? Color.accentColor : .secondary)
+                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
         }
         .contentShape(Rectangle())

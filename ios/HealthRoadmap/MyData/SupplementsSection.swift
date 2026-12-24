@@ -3,29 +3,29 @@ import SwiftUI
 struct SupplementsSection: View {
     let store: RecordStore
     let supplements: SupplementsView
-    var heading: String?
-    var add = SupplementParts.earlierAdd
+    let parts: SupplementParts
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     let show: (MyDataView.Up) -> Void
+    let heading: AnyView
+    let cards: AnyView
     /// Only one “Taking again” save at a time. The alert shows any refusal.
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
         Section {
+            heading
+            if !parts.takingFirst { cards }
+            if let words = parts.takingHeading { PartLabel(words).padding(.bottom, 14).paddedRow().listRowSeparator(.hidden) }
             ForEach(supplements.active) { row in
                 Button { show(.supplement(row)) } label: { SupplementRow(row: row) }
                     .tint(.primary)
             }
-            Button { show(.sheet(.addSupplement)) } label: { Label(add, systemImage: "plus.circle.fill") }
-        } header: {
-            if let heading { PartHeading(text: heading) }
+            Button { show(.sheet(.addSupplement)) } label: { Label(parts.add, systemImage: "plus.circle.fill") }
+            // Stopping keeps the history row so the supplement can be taken again.
+            StoppedSupplements(rows: supplements.stopped, busy: state.busy, take: take)
+            if parts.takingFirst { cards }
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
-
-        // Stopping keeps the history row so the supplement can be taken again.
-        if !supplements.stopped.isEmpty {
-            StoppedSupplements(rows: supplements.stopped, busy: state.busy, take: take)
-        }
     }
 
     // The section stays open, so a save goes back to editing.
@@ -60,15 +60,6 @@ struct SupplementRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// Uses `Color.primary`: a section header turns the hierarchical `.primary` grey.
-struct PartHeading: View {
-    let text: String
-
-    var body: some View {
-        Text(text).font(.headline).foregroundStyle(Color.primary).textCase(nil).accessibilityAddTraits(.isHeader)
     }
 }
 

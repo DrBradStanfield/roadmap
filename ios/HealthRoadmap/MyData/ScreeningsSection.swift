@@ -9,25 +9,19 @@ struct ScreeningsSection: View {
 
     var body: some View {
         if let note = data.screeningNote {
-            Section {
-                Label(note, systemImage: "stethoscope")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+            Label(note, systemImage: "stethoscope")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
         } else {
             ForEach(ScreeningRecord.sections(data.screenings), id: \.section.id) { section, records in
-                Section {
-                    ForEach(records) { record in
-                        Button { show(record.id) } label: {
-                            ScreeningRow(record: record, summary: record.summary(data.screeningHistory?.value?[record.id] ?? []),
-                                         plan: grouped[record.id]?.first)
-                        }
-                        .tint(.primary)
+                ForEach(records) { record in
+                    Button { show(record.id) } label: {
+                        ScreeningRow(record: record, summary: record.summary(data.screeningHistory?.value?[record.id] ?? []),
+                                     plan: grouped[record.id]?.first)
                     }
-                } footer: {
-                    Text(section.intro)
+                    .tint(.primary)
                 }
-                .listSectionSpacing(.compact)
+                Text(section.intro).font(.footnote).foregroundStyle(.secondary)
             }
         }
     }

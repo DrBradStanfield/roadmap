@@ -1,43 +1,51 @@
 import SwiftUI
 
 extension MyDataView {
-    private func heading(_ topic: HealthTopic, _ page: HealthPage) -> some View {
+    func heading(_ topic: HealthTopic, _ page: HealthPage) -> some View {
         TopicHeading(page.title(topic), anchor: topic.anchor, tourTip: topic == .bloodTests) {
             if let event = topic.uploadLabsEvent {
-                Button(uploadLabsLabel) {
+                Button {
                     analytics?.event(event)
                     send(.show(.sheet(.labs)))
+                } label: {
+                    Text(uploadLabsLabel).frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .accessibilityHint("Upload a lab report or clinic letter")
             }
         }
     }
 
-    @ViewBuilder
-    func topicSection(_ topic: HealthTopic, _ page: HealthPage, cardsHeading: String? = nil,
-                              @ViewBuilder rows: () -> some View = { EmptyView() },
-                              @ViewBuilder after: () -> some View = { EmptyView() }) -> some View {
+    func topicSection(_ topic: HealthTopic, _ page: HealthPage, live: Bool = false,
+                      @ViewBuilder rows: () -> some View = { EmptyView() },
+                      @ViewBuilder after: () -> some View = { EmptyView() }) -> some View {
         let questions = page.questions[topic] ?? HealthPage.Questions()
         let cards = page[topic].cards
-        let above = Array(cards.prefix(questions.cardsAbove))
-        let below = Array(cards.dropFirst(questions.cardsAbove))
-        heading(topic, page)
-        rows()
-        questionCards(questions.underRows, topic)
-        cardSection(above, page: page, heading: cardsHeading)
-        questionCards(questions.amongCards, topic)
-        cardSection(below, page: page, heading: above.isEmpty ? cardsHeading : nil)
-        after()
-        questionCards(questions.last, topic)
+        let above = PlanCard.rows(Array(cards.prefix(questions.cardsAbove)))
+        let below = PlanCard.rows(Array(cards.dropFirst(questions.cardsAbove)))
+        let label = page.labelsSuggestions(topic, live: live) ? PlanCardWords.suggestions : nil
+        return Section {
+            heading(topic, page)
+            rows()
+            readingRows(questions.underRows)
+            planRows(above, page: page, label: label)
+            readingRows(questions.amongCards)
+            planRows(below, page: page, label: above.isEmpty ? label : nil)
+            after()
+            readingRows(questions.last)
+        }
     }
 
     func liveTopic(_ topic: HealthTopic, _ page: HealthPage, bands: [LiveMetric: Vo2MaxBands] = [:]) -> some View {
-        LiveCardsSection(metrics: topic.liveMetrics, bands: bands, keepsReconnect: topic == .fitness, hasCards: !page[topic].isEmpty) {
-            liveDetail = $0
-        } header: {
-            heading(topic, page)
-        } footer: {
-            cardSection(page[topic].cards, page: page)
+        LiveCardsSection(metrics: topic.liveMetrics, bands: bands, keepsReconnect: topic == .fitness, hasCards: !page[topic].isEmpty,
+                         open: { liveDetail = $0 }) { live in
+            topicSection(topic, page, live: live != nil, rows: { live })
+        }
+    }
+
+    private func readingRows(_ cards: [QuestionCard]) -> some View {
+        ForEach(cards) { card in
+            Button { send(.show(.questionCard(card))) } label: { ReadingRowLabel(text: card.label) }
+                .accessibilityHint("Opens a short guide")
         }
     }
 
@@ -60,93 +68,63 @@ extension MyDataView {
         }
     }
 
-    @ViewBuilder
-    private func cardSection(_ cards: [PlanCard], page: HealthPage, heading: String? = nil) -> some View {
-        if !cards.isEmpty {
-            Section {
-                ForEach(PlanCard.grouped(cards), id: \.anchor) { card in
-                    let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion), footer: cardFoot(for: card))
-                        .onAppear { planCard(.cardAppeared(card.anchor)) }
-                        .onDisappear { planCard(.cardDisappeared(card.anchor)) }
-                    // Keep listRow* modifiers outside tourTip so the popover cannot hide them.
-                    Group { if card.anchor == page.firstWeightCard { view.tourTip(FoundationTip()) } else { view } }
-                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-            } header: {
-                if let heading { PartHeading(text: heading) }
-            }
-            .listSectionSpacing(.compact)
+    func planRows(_ rows: [PlanRow], page: HealthPage, label: String?) -> some View {
+        ForEach(rows) { row in
+            let view = PlanRowView(row: row, label: row.id == rows.first?.id ? label : nil, askAboutAlcohol: alcoholQuestion, footer: foot(for: row))
+                .onAppear { planCard(.cardAppeared(row.id)) }
+                .onDisappear { planCard(.cardDisappeared(row.id)) }
+            // Keep listRow* modifiers outside tourTip so the popover cannot hide them.
+            Group { if row.id == page.firstWeightCard { view.tourTip(FoundationTip()) } else { view } }
+                .paddedRow()
         }
     }
 
-    private func cardFoot(for card: PlanCard) -> AnyView? {
-        guard card.suggestions.contains(where: { $0.id == Suggestion.measureWaist }) else { return nil }
+    private func foot(for row: PlanRow) -> AnyView? {
+        guard row.suggestion.id == Suggestion.measureWaist else { return nil }
         return AnyView(MeasureWaistLink(engine: engine) { libraryPage = $0 })
     }
 
-    // When listed is true, the list already holds the supplement cards.
     @ViewBuilder
-    func supplementsTopic(_ page: HealthPage, parts: SupplementParts, listed: Bool, @ViewBuilder taking: () -> some View) -> some View {
-        let list = taking()
-        if listed {
-            heading(.supplements, page)
-            list
-        } else {
-            topicSection(.supplements, page, cardsHeading: parts.cardsHeading,
-                         rows: { if parts.takingFirst { list } }, after: { if !parts.takingFirst { list } })
-        }
-    }
-
     func weightRows(_ page: HealthPage) -> some View {
-        Section {
-            Group {
-                if let ratio = page.whtr, let waist = page.waist {
-                    metric(waist, label: ValueRow(label: ratio.history.label, value: ratio.latest.value, unit: "", day: ratio.latest.day,
-                                                  previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
-                } else if let waist = page.waist {
-                    metric(waist, column: page.weightColumn)
-                }
+        Group {
+            if let ratio = page.whtr, let waist = page.waist {
+                metric(waist, label: ValueRow(label: ratio.history.label, value: ratio.latest.value, unit: "", day: ratio.latest.day,
+                                              previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
+            } else if let waist = page.waist {
+                metric(waist, column: page.weightColumn)
             }
-            .tourTip(SnapshotTip())
-            .id(Self.firstRow)
-            if let weight = page.weight {
-                metric(weight, label: ValueRow(label: weight.label, value: weight.latest?.value, unit: weight.unit, day: weight.latest?.day,
-                                               target: page.weightTarget, previous: weight.previous, trend: weight.trend ?? [], tint: MetricChart.colors(for: weight.metric)[0], column: page.weightColumn))
-            }
-            if let hba1c = page.hba1c { metric(hba1c, column: page.weightColumn) }
         }
-        .listSectionSpacing(.compact)
+        .tourTip(SnapshotTip())
+        .id(Self.firstRow)
+        if let weight = page.weight {
+            metric(weight, label: ValueRow(label: weight.label, value: weight.latest?.value, unit: weight.unit, day: weight.latest?.day,
+                                           target: page.weightTarget, previous: weight.previous, trend: weight.trend ?? [], tint: MetricChart.colors(for: weight.metric)[0], column: page.weightColumn))
+        }
+        if let hba1c = page.hba1c { metric(hba1c, column: page.weightColumn) }
     }
 
     func cholesterolRows(_ page: HealthPage) -> some View {
-        Section {
-            ForEach(page.lipids) { lipid in
-                switch lipid {
-                case .row(let row):
-                    metric(row, column: page.lipidColumn)
-                case .nonHdl(let tile, let total):
-                    metric(total, label: ValueRow(label: tile.label, value: tile.value, unit: tile.unit, day: total.latest?.day,
-                                                  tint: MetricChart.colors(for: "total_cholesterol")[0], column: page.lipidColumn))
-                }
+        ForEach(page.lipids) { lipid in
+            switch lipid {
+            case .row(let row):
+                metric(row, column: page.lipidColumn)
+            case .nonHdl(let tile, let total):
+                metric(total, label: ValueRow(label: tile.label, value: tile.value, unit: tile.unit, day: total.latest?.day,
+                                              tint: MetricChart.colors(for: "total_cholesterol")[0], column: page.lipidColumn))
             }
         }
-        .listSectionSpacing(.compact)
     }
 
+    @ViewBuilder
     func bloodTestRows(_ page: HealthPage) -> some View {
-        Section {
-            ForEach(page.bloodTests) { row in
-                metric(row, column: page.bloodColumn)
-                if row.metric == "creatinine", let egfr = page.egfr { egfrRow(egfr, column: page.bloodColumn) }
-            }
-            ForEach(page.labs) { lab in
-                metric(lab, label: Self.valueRow(lab, tint: MetricChart.labTint, column: page.bloodColumn))
-            }
-            Button { send(.show(.addingTest(nil))) } label: { Label("Add blood test", systemImage: "plus.circle.fill") }
+        ForEach(page.bloodTests) { row in
+            metric(row, column: page.bloodColumn)
+            if row.metric == "creatinine", let egfr = page.egfr { egfrRow(egfr, column: page.bloodColumn) }
         }
-        .listSectionSpacing(.compact)
+        ForEach(page.labs) { lab in
+            metric(lab, label: Self.valueRow(lab, tint: MetricChart.labTint, column: page.bloodColumn))
+        }
+        Button { send(.show(.addingTest(nil))) } label: { Label("Add blood test", systemImage: "plus.circle.fill") }
     }
 
     func egfrRow(_ egfr: (data: EgfrRow, page: MyData.Row), column: ValueRow.Column) -> some View {

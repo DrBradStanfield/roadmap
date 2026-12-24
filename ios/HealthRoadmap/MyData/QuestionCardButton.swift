@@ -1,25 +1,22 @@
 import SwiftUI
 
-struct QuestionCardButton: View {
-    let cards: [QuestionCard]
-    var tint: Color = .accentColor
-    let show: (QuestionCard) -> Void
+struct ReadingRowLabel: View {
+    let text: String
 
     var body: some View {
-        Section {
-            VStack(spacing: 0) {
-                CardRows(cards) { card in
-                    Button { show(card) } label: { QuestionRowLabel(text: card.label, tint: tint).padding(.horizontal, 16).padding(.vertical, 6) }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens a short guide")
-                }
-            }
-            .cardGround()
-            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
+        HStack(spacing: 12) {
+            Text(text)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.accentColor)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .accessibilityHidden(true)
         }
-        .listSectionSpacing(.compact)
+        .contentShape(Rectangle())
     }
 }
 
