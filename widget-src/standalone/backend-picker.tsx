@@ -15,6 +15,7 @@
  */
 import { SHOPIFY_SURFACE } from '../src/lib/build-flags';
 import { NEWSLETTER_SHOWN_KEY } from '../src/lib/browser-keys';
+import { tabStorage } from '../src/lib/storage';
 import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitHubAdapter, WebDavAdapter } from '../src/storage';
@@ -200,7 +201,7 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
       }
       trackProductEvent('cloud_connect_started', { provider: id });
       // Full-page OAuth redirect — never resolves; completes in resolve-backend.ts on return.
-      if (SHOPIFY_SURFACE) sessionStorage.setItem(NEWSLETTER_SHOWN_KEY, id);
+      if (SHOPIFY_SURFACE) tabStorage.set(NEWSLETTER_SHOWN_KEY, id);
       navigating();
       await adapterFor(id, gen)!.connect(); // its return is kept only under the move's log-off id
     });

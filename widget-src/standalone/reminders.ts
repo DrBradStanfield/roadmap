@@ -48,7 +48,7 @@ import { cancelReminders, unchangedSince } from './reminders-turn-off';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { addressKey, rowsOf, shownOptIn, toCancel } from '@roadmap/health-core/reminder-rows';
 import { SHOPIFY_SURFACE } from '../src/lib/build-flags';
-import { safeGetItem, safeRemoveItem, safeSetItem } from '../src/lib/storage';
+import { safeGetItem, safeRemoveItem, safeSetItem, tabStorage } from '../src/lib/storage';
 import { Sentry } from '../src/lib/sentry';
 import { dropboxConfig } from './dropbox-config';
 import { googleDriveConfig } from './google-config';
@@ -150,10 +150,6 @@ export interface OptInResult {
   refreshed: boolean;
 }
 
-const newsletterShownFor = (backend: Backend): boolean => {
-  try { return sessionStorage.getItem(NEWSLETTER_SHOWN_KEY) === backend; } catch { return false; }
-};
-
 /**
  * Turn reminders on. Returns the email they'll go to.
  *
@@ -190,13 +186,13 @@ export async function optInToReminders(
     ...identity,
     schedule,
     marketingEmail, // optional — JSON.stringify drops it when undefined
-    ...(silent && newsletterShownFor(backend) && { newsletterShown: true }),
+    ...(silent && tabStorage.get(NEWSLETTER_SHOWN_KEY) === backend && { newsletterShown: true }),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || `Could not set up reminders (${res.status}).`);
   }
-  try { sessionStorage.removeItem(NEWSLETTER_SHOWN_KEY); } catch { /* storage is blocked, so no marker was set */ }
+  tabStorage.remove(NEWSLETTER_SHOWN_KEY);
   const reply = (await res.json()) as { token?: string; email: string };
   forgetOwedCancels(); // the row this Turn on refreshed may be one owed a cancel (US-11 AC20, I3)
   if (!reply.token) return { email: reply.email, refreshed: true };
