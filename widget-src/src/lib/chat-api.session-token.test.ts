@@ -74,6 +74,14 @@ describe('US-15 AC6b: a guest session token that is not a string is not kept', (
     expect(sentToken(1)).toBe('old-tok');
   });
 
+  it('US-15 AC6c: a 500 from the list, a thread or a send leaves the stored session as it was', async () => {
+    fetchMock.mockImplementation(async () => json(500, { success: false, error: 'Internal error' }));
+    await listConversations();
+    await loadConversation('c1');
+    await sendMessage('hello', 'c1', null);
+    expect(stored.get(KEY)).toBe('old-tok');
+  });
+
   it('a string token is still kept and sent back (control)', async () => {
     fetchMock
       .mockResolvedValueOnce(json(200, { success: true, conversations: [], sessionToken: 'new-tok', isGuest: true }))
