@@ -21,6 +21,7 @@ const until = async (seen: () => boolean) => { while (!seen()) await new Promise
 const realTimeout = setTimeout;
 /** Real time, also under fake timers: long enough for a closed socket, a rejection or an early try to show. */
 const settle = () => new Promise((r) => realTimeout(r, 100));
+const inTime = (answer: Promise<unknown>) => Promise.race([answer, new Promise((r) => realTimeout(r, 2_000, 'no answer'))]);
 const create = async () => (await import('./session-store.server')).createSessionStore(url);
 
 // Vitest's own listeners step aside, so a test can see what would end the process or go unhandled.
@@ -108,14 +109,13 @@ it.each([
   vi.advanceTimersByTime(9_999);
   await settle();
   expect(result).toBe('waiting');
-  vi.advanceTimersByTime(1);
-  await first;
+  vi.advanceTimersByTime(1); await inTime(first);
   expect(result).toBe(message);
   db.mode = 'ok'; const next = store.loadSession(ID);
   vi.advanceTimersByTime(1_000); expect((await next)?.shop).toBe(SHOP);
   db.mode = 'mute'; const late = store.loadSession(ID).catch((e: Error) => e.message);
   await settle(); vi.advanceTimersByTime(10_000);
-  expect(await late).toBe('Query read timeout');
+  expect(await inTime(late)).toBe('Query read timeout');
 });
 
 it('passes each store method through', async () => {
