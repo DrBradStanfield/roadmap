@@ -746,7 +746,8 @@ medicine edits through `saveRecordMedication`.
   "Synced" has one rule (`CloudConnection.status`; `CloudSync.settled` before S3): the pending marker is clear. The marker is
   set before every edit is taken and cleared by the session only when a save has landed
   and verified, and the engine says 'synced' at that moment; until then the app says
-  "Saving…", on open, after a write and after Sync now.
+  "Saving…", on open, after a write and after Sync now. A re-read says 'synced' only when
+  the cloud answered a read of the record; a skipped one says nothing (US-34 AC12a).
 - **The connection is one state (survey S3 PR 1, 2026-11-12, US-25 AC11m).** CloudSync kept its
   mode in side-by-side pieces: a stored status, the shown session, a generation, `openingFor`,
   `editsWhileOpening` and held news. They are now one union, `CloudConnection`
