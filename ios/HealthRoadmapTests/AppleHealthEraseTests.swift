@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 import XCTest
 @testable import HealthRoadmap
@@ -326,6 +327,57 @@ final class AppleHealthEraseTests: XCTestCase {
         for row in landed {
             let created = try XCTUnwrap(row["createdAt"] as? String)
             XCTAssertGreaterThan(try instant(created), try instant(erasedAt), "createdAt after erasedAt")
+        }
+    }
+
+    func testAfterAnEraseTheQuestionsReadNothingUntilConnect_US72_AC10a() async throws {
+        for remote in [false, true] {
+            health = FakeHealthStore()
+            health.characteristicsGiven = HealthCharacteristics(sex: "female", birth: DateComponents(year: 1980, month: 5))
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: folder)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            dropbox.put(try webRecord())
+            let app = try app(cloud: remote)
+            if remote { await app.sync.start() }
+            health.pending[.weight] = [Self.morning]
+            await app.health.connect()
+            let keys = FirstRunKeys(defaults: defaults)
+            keys.persist(.none, .finish)
+            if remote {
+                await app.sync.background()
+                dropbox.put(erased(dropbox.record, to: 1))
+                await app.sync.syncNow()
+                await until("the remote erase disconnects Apple Health") { !app.health.connected }
+            } else {
+                guard case .erased = await app.eraser.eraseAll() else { return XCTFail("the erase was refused") }
+            }
+            let (cover, effect) = remote
+                ? Cover.transition(.deciding, .launched(keys.launch(needsFlow: true, erasedElsewhere: true)))
+                : Cover.transition(.none, .erased)
+            XCTAssertEqual(cover, .questions(.afterErase))
+            keys.persist(cover, effect)
+            XCTAssertEqual(Cover.transition(.deciding, .launched(keys.launch(needsFlow: true, erasedElsewhere: false))).0, .questions(.afterErase), "a relaunch keeps the run")
+
+            let (reads, requests) = (health.reads, health.requests)
+            health.pending[.weight] = [Self.morning]
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            window.rootViewController = UIHostingController(rootView: OnboardingView(store: app.store, health: app.health, onlyMissing: false, afterErase: true) {})
+            UserDefaults.app.set(false, forKey: "onboardingHealthAsked")
+            window.makeKeyAndVisible()
+            await until("the questions count the page as answered, so a relaunch resumes at weight") { UserDefaults.app.bool(forKey: "onboardingHealthAsked") }
+            await app.health.foreground()
+            await settle()
+            window.isHidden = true
+            window.rootViewController = nil
+            UserDefaults.app.removeObject(forKey: "onboardingHealthAsked")
+            XCTAssertEqual(health.reads, reads, "remote \(remote): nothing read")
+            XCTAssertEqual(health.requests, requests, "remote \(remote): no Apple sheet")
+            XCTAssertNil(app.store.myData?.profile.sex, "Health's sex is not saved")
+
+            await app.health.connect()
+            XCTAssertGreaterThan(health.reads, reads, "Connect reads")
+            XCTAssertEqual(rows(object(app.store.recordJSON), source: "apple_health").count, 1, "and brings the reading back")
         }
     }
 
