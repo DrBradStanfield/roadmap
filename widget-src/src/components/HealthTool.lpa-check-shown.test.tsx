@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { toOldShape } from '@roadmap/health-core/blood-tests';
-import rowsCss from '../styles/my-data-rows.css?raw';
+import { STYLES_TEXT } from '../testing/styles-text';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { BACKEND_KEY } from '../storage/web-record-host';
 import { addMeasurement, flushRoadmapStore, getShownErase, initRoadmapStore, saveChangedMeasurements } from '../lib/roadmap-data';
@@ -22,11 +22,11 @@ import { HealthTool } from './HealthTool';
 
 useHealthToolLifecycle({ fakeTimers: true });
 const css = document.createElement('style');
-css.textContent = rowsCss;
+css.textContent = STYLES_TEXT;
 beforeEach(() => { document.head.append(css); trackLiveRefresh(); });
 afterEach(() => { stopLiveRefresh(); css.remove(); });
 
-const inView = (el: Element | null): boolean => !el || (getComputedStyle(el).display !== 'none' && inView(el.parentElement));
+const inView = (el: Element | null): boolean => !el || (getComputedStyle(el).display !== 'none' && !el.matches('details:not([open])') && inView(el.parentElement));
 const asked = () => [...document.querySelectorAll<HTMLElement>('.lpa-check')].filter(inView);
 const place = () => asked().map(n => (n.closest('.md-page') ? 'page' : n.closest('.bt-timeline') ? 'table' : n.closest<HTMLElement>('.mh-topic')?.dataset.topic));
 const press = async (name: string | RegExp, within_: HTMLElement = document.body) => { fireEvent.click(within(within_).getAllByRole('button', { name })[0]); await wait(700); };
@@ -109,6 +109,17 @@ describe('US-05 AC3b: the Lp(a) question can be seen with the results table clos
     await press(KEEP);
     expect(document.activeElement?.getAttribute('role')).toBe('status');
     expect(document.activeElement?.textContent).toMatch(/^Kept the result from .* as saved\.$/);
+  });
+
+  it('the second press of a double click on the last answer presses nothing that moved into its place', async () => {
+    await open();
+    fireEvent.click(within(asked()[0]).getByRole('button', { name: KEEP }), { detail: 1 });
+    const below = document.querySelector('[data-topic="cholesterol"] .md-row')!;
+    expect([fireEvent.click(below, { detail: 2 }), fireEvent.click(document.body, { detail: 1 })]).toEqual([false, true]);
+    expect(document.querySelector('.md-page')).toBeNull();
+    await wait(700);
+    fireEvent.click(below, { detail: 2 });
+    expect(document.querySelector('.md-page')).toBeTruthy();
   });
 
   it('on the page it waits while an Lp(a) value is being corrected', async () => {

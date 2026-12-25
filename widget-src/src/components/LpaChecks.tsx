@@ -23,7 +23,13 @@ function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
   useEffect(() => {
     if (answering.phase !== 'cooling') return;
     const timer = window.setTimeout(() => setAnswering(transition(answering, { type: 'cooled' })), LPA_CHECK_COOL_MS);
-    return () => window.clearTimeout(timer);
+    // The page moves up as the notice goes: a double click must not press what took its place.
+    const second = (e: MouseEvent) => { if (e.detail > 1) { e.preventDefault(); e.stopPropagation(); } };
+    for (const type of ['mousedown', 'click'] as const) window.addEventListener(type, second, true);
+    return () => {
+      window.clearTimeout(timer);
+      for (const type of ['mousedown', 'click'] as const) window.removeEventListener(type, second, true);
+    };
   }, [answering]);
   // Keep the live region mounted after the last notice so the answer is heard.
   const [say, status] = useLiveRegion('lpa-check-status');
