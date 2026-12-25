@@ -950,7 +950,7 @@ answers what to draw, every word included (`ios/engine/inbox.ts`, `inbox-device.
 - *Folder listing, Inbox only* (`Engine/InboxFence.swift`; this reverses the 2026-10-25 decision below for one folder). The fence
   allows `list_folder`, `list_folder/continue` and `create_folder_v2`, and Swift sends a body it built itself: `/Inbox`, or a
   cursor from a listing it allowed, for the same account and cloud session, held in memory.
-  Since 2026-12-26 the app returns `folders: true` with the account and allows a recursive listing rooted at `/Inbox`, or a shallow one.
+  Since 2026-12-26 the app answers `folders` and allows a recursive listing rooted at `/Inbox`, or a shallow one.
   Without that flag the engine requests a shallow listing so installed apps keep working after an engine update.
 - *The list* is `Record/inbox.json`, protected and kept out of backups as the record is. Disconnect and a switch delete it, checked,
   before the provider file, and stop if they cannot. Connect, a launch with no cloud and Delete all my data delete it too.

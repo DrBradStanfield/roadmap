@@ -3,6 +3,7 @@ import type { SaveOutcome } from './upload-flow';
 import { eraseIdentityOf } from './erase-identity';
 import type { RoadmapFile } from './roadmap-file';
 import { knownAs, knownIndex, readIsLegacy } from './upload-known';
+import { fileVerdict, type UploadPlatform } from './upload-rules';
 import * as z from './zod';
 
 const text = z.string().check(z.minLength(1));
@@ -38,7 +39,7 @@ type File = z.infer<typeof file>;
 type Entry = z.infer<typeof entry>;
 type Review = Extract<Entry, { status: 'waiting' }>;
 export type Originals = Record<string, Original | false>;
-type Batch = { book: Stored; queue: readonly File[]; sent: number; originals?: Originals };
+type Batch = { book: Stored; queue: readonly File[]; refused?: readonly File[]; sent: number; originals?: Originals };
 export type Consent = { account: string; erase: string };
 export type Live = { day?: string; account: string; record: RoadmapFile };
 
@@ -53,7 +54,7 @@ export type InboxState =
   | { phase: 'idle' | 'preparing'; book: Stored }
   | ({ phase: 'checking'; file: File; failures: number } & Batch)
   | ({ phase: 'sending'; file: File; failures: number; sha256: string } & Batch)
-  | ({ phase: 'notice'; reason: 'unreadable' | 'changed'; name: string; file: File } & Batch)
+  | ({ phase: 'notice'; reason: 'unreadable' | 'changed'; name: string; hashes: ReadonlySet<string> } & Batch)
   | { phase: 'waiting'; book: Stored; unavailable?: true }
   | { phase: 'reviewing'; book: Stored; originals: Originals };
 
@@ -64,7 +65,7 @@ export type Action =
   | { type: 'refused'; limitedDay?: string; attempted?: true }
   | { type: 'results'; result: z.infer<typeof result> }
   | { type: 'restore'; stored: unknown }
-  | { type: 'page'; cursor?: string; files: readonly File[]; more: boolean }
+  | { type: 'page'; platform?: UploadPlatform; cursor?: string; files: readonly File[]; more: boolean }
   | { type: 'downloaded'; id: string; rev: string; sha256: string }
   | { type: 'uploading' | 'failed' | 'unreadable' | 'acknowledge' }
   | { type: 'switch' | 'open' | 'show' };
@@ -92,18 +93,29 @@ function ready(book: Stored): InboxState {
   return waiting(book).length ? { phase: 'waiting', book } : { phase: 'idle', book };
 }
 
-function advance({ book, queue, sent, originals }: Batch): InboxState {
+function advance({ book, queue, sent, originals, refused }: Batch): InboxState {
   const pending = book.entries.find(e => e.status === 'unreadablePending' || e.status === 'changedPending');
   if (pending) {
     const reason = pending.status === 'changedPending' ? 'changed' : 'unreadable';
-    return { phase: 'notice', reason, name: pending.file.name, file: pending.file, book, queue, sent, originals };
+    const hashes = new Set([pending.file.contentHash]);
+    if (reason === 'unreadable') {
+      for (const e of book.entries) if (e.status === 'unreadablePending') hashes.add(e.file.contentHash);
+    }
+    return { phase: 'notice', reason, name: pending.file.name, hashes, book, queue, refused, sent, originals };
   }
   if (originals && waiting(book).length) return waiting(book).some(e => e.sha256 in originals)
     ? { phase: 'reviewing', book, originals } : { phase: 'waiting', book, unavailable: true };
   const [file, ...rest] = queue;
-  if (!file || sent >= 10) return ready(book);
+  if (!file || sent >= 10) {
+    if (!refused?.length) return ready(book);
+    const files = candidates(refused, book);
+    const hashes = new Set(files.map(f => f.contentHash));
+    const entries = book.entries.filter(e => !hashes.has(e.file.contentHash));
+    for (const file of files) entries.push({ status: 'unreadablePending', file });
+    return advance({ book: { ...book, entries }, queue: [], sent });
+  }
   const prior = book.entries.find(e => e.file.contentHash === file.contentHash);
-  return { phase: 'checking', book, queue: rest, sent, file, failures: prior?.status === 'retry' ? prior.failures : 0 };
+  return { phase: 'checking', book, queue: rest, refused, sent, file, failures: prior?.status === 'retry' ? prior.failures : 0 };
 }
 
 function candidates(files: readonly File[], book: Stored): File[] {
@@ -148,12 +160,16 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
   if (state.phase === 'looking' || state.phase === 'listing') {
     if (type === 'failed') return 'book' in state ? ready(state.book) : { phase: 'quiet', account, erase };
     if (type !== 'page') return state;
-    const files = [...state.files, ...event.files.filter(f => file.safeParse(f).success && !desktopFile.test(f.name))];
+    const keep = (f: File) => fileVerdict({ name: f.name, bytes: f.size, platform: event.platform ?? 'web' }) === 'keep';
+    const files = [...state.files, ...event.files.filter(f => file.safeParse(f).success && !desktopFile.test(f.name)
+      && (state.phase === 'listing' || keep(f)))];
     if (event.more) return { ...state, files, cursor: event.cursor };
     if (state.phase === 'looking') return files.length ? { phase: 'asking', account, erase, files } : { phase: 'quiet', account, erase };
     const failures = new Map(state.book.entries.map(e => [e.file.contentHash, 'failures' in e ? e.failures : 0]));
-    const queue = candidates(files, state.book).sort((a, b) => (failures.get(a.contentHash) ?? 0) - (failures.get(b.contentHash) ?? 0));
-    return advance({ book: state.book, queue, sent: 0 });
+    const queue: File[] = [], refused: File[] = [];
+    for (const f of candidates(files, state.book)) (keep(f) ? queue : refused).push(f);
+    queue.sort((a, b) => (failures.get(a.contentHash) ?? 0) - (failures.get(b.contentHash) ?? 0));
+    return advance({ book: state.book, queue, refused, sent: 0 });
   }
 
   if (!('book' in state)) return state;
@@ -165,7 +181,9 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
   }
   if (state.phase === 'checking' || state.phase === 'sending') {
     const { file, failures } = state;
-    if (type === 'refused' && !event.attempted) return ready(event.limitedDay ? { ...book, limitedDay: event.limitedDay } : book);
+    if (type === 'refused' && !event.attempted) return advance({
+      ...state, queue: [], book: event.limitedDay ? { ...book, limitedDay: event.limitedDay } : book,
+    });
     if (!candidates([file], book).length) return advance(state);
     if (state.phase === 'checking' && type === 'failed') return advance(state);
     if (type === 'failed' || type === 'unreadable' || type === 'refused') {
@@ -190,7 +208,9 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
   }
 
   if (state.phase === 'notice' && type === 'acknowledge') {
-    return advance({ ...state, book: put(book, done(state.file)) });
+    const status = state.reason === 'changed' ? 'changedPending' : 'unreadablePending';
+    const entries = book.entries.map(e => e.status === status && state.hashes.has(e.file.contentHash) ? done(e.file) : e);
+    return advance({ ...state, book: { ...book, entries } });
   }
   if (state.phase === 'waiting' && type === 'show') {
     book = reconcile(book, record);

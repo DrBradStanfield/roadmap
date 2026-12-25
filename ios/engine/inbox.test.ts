@@ -6,15 +6,19 @@ import { InboxDropbox, inboxPhone, sha, stateOf, swiftPort, type InboxEngine } f
 const word = (n: number) => (n === 1 ? '1 new file from your Inbox' : `${n} new files from your Inbox`);
 
 describe('US-82 AC13: the Inbox on the iPhone runs the shared rules', () => {
-  it.each([undefined, false, true])('AC2 lists folders only when Swift advertises them (%s)', async folders => {
+  it.each([
+    { app: 'before folders', reply: { error: 'The Inbox step failed.' }, folders: false },
+    { app: 'that says no', reply: { folders: false }, folders: false },
+    { app: 'that allows them', reply: { folders: true }, folders: true },
+  ])('AC2 lists folders only for an app $app', async ({ reply, folders }) => {
     const swift = swiftPort(), dropbox = new InboxDropbox();
     const answer = vi.spyOn(dropbox, 'answer');
     const p = await inboxPhone(dropbox, { ...swift, port: (request, bytes, done) =>
-      JSON.parse(request).kind === 'account' ? JSON.stringify({ account: 'one', folders }) : swift.port(request, bytes, done) });
+      JSON.parse(request).kind === 'folders' ? JSON.stringify(reply) : swift.port(request, bytes, done) });
     dropbox.add(1);
     await p.ask('enable');
     const listed = answer.mock.calls.find(([url]) => url.endsWith('/files/list_folder'));
-    expect(JSON.parse(listed![2]!)).toEqual({ path: '/Inbox', recursive: folders === true });
+    expect(JSON.parse(listed![2]!)).toEqual({ path: '/Inbox', recursive: folders });
     expect(p.port.reads).toEqual(['file 1']);
   });
 
