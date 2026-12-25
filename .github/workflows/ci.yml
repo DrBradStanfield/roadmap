@@ -156,8 +156,9 @@ jobs:
         # the 12:00 nightly run and manual runs add Auckland to both (a manual run is
         # how an Auckland-only failure is re-checked without waiting a day). They keep
         # the other two zones so their green `test` never says less than a push run's
-        # on the same commit: Pages and Deploy accept any green `test` on main's sha
-        # (US-64 AC22).
+        # on the same commit: Pages accepts any green `test` on main's sha, and Deploy goes by a manual
+        # run when the commit has no push run, and refuses when the newest nightly or manual one is red
+        # (US-64 AC22, AC51).
         tz: ${{ fromJSON(github.event_name == 'pull_request' && '["UTC"]' || (github.event_name == 'workflow_dispatch' || github.event.schedule == '0 12 * * *') && '["UTC", "America/Los_Angeles", "Pacific/Auckland"]' || '["UTC", "America/Los_Angeles"]') }}
     env:
       TZ: ${{ matrix.tz }}
