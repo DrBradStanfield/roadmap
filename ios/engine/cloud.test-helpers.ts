@@ -72,7 +72,7 @@ export class FakeDropbox {
     if (headers.authorization !== 'Bearer token-1') return { status: 401, headers: {}, body: 'expired' };
     const arg = JSON.parse(headers['dropbox-api-arg']) as { path: string; mode?: { '.tag': string; update?: string } };
     this.paths.push(arg.path);
-    if (url.endsWith('/files/upload') && !Object.hasOwn(SLOTS, arg.path)) {
+    if (url.endsWith('/files/upload') && !(arg.path in SLOTS)) {
       if (!this.documentsWork) return { status: 500, headers: {}, body: 'internal_error' };
       expect(arg.mode).toEqual({ '.tag': 'overwrite' });
       this.documents.set(arg.path, body!);
@@ -97,7 +97,7 @@ export class FakeDropbox {
     }
     const expected = arg.mode?.['.tag'] === 'update' ? arg.mode.update : null;
     const current = this[slot] ? `r${this[slot]!.rev}` : null;
-    if (expected !== current) return { status: 409, headers: {}, body: '{"error_summary":"path/conflict/file/"}' };
+    if (arg.mode?.['.tag'] !== 'overwrite' && expected !== current) return { status: 409, headers: {}, body: '{"error_summary":"path/conflict/file/"}' };
     if (slot === 'file') this.uploads += 1;
     this[slot] = { text: body!, rev: (this[slot]?.rev ?? 0) + 1 };
     return { status: 200, headers: {}, body: JSON.stringify({ rev: `r${this[slot]!.rev}` }) };
