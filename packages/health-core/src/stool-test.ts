@@ -7,26 +7,32 @@ export type StoolReading =
   | { kind: 'unclear' }
   | { kind: 'clear'; result: Result; day: string | null; printed: string; symptoms: string };
 
-const fit = /\b(?:q?fit|i[- ]?fobt|fa?ecal (?:immunochemical|ha?emoglobin|globin|hb)|hemoglobina fecal|hemoglobine fecale|hamoglobin im stuhl|test immunologique fecal|immunologischer stuhltest|immunochemischer stuhltest|fecal immunoassay)\b/;
-const occult = /\b(?:fobt|occult blood|blut im stuhl|sang occulte|sangre oculta)\b|मल में गुप्त रक्त/;
-const method = /\bia\b|immunoassay|immunochem|immunolog|inmunoquim|inmunolog|immunchem|इम्यूनोकेमिकल/;
-const excluded = /guaiac|guajak|gfobt|ha?emoccult|cologuard|mt[ -]?sdna|stool dna|pending|insufficient|cancelled|canceled/;
+const fit = /\b(?:q?fit|i[- ]?fobt?|immunologischer stuhltest|immunochemischer stuhltest|hemoccult ict|f[- ]?hb|test immunologique fecal|test inmunoquimico fecal|rsosi)\b/;
+const stool = /\b(?:fa?ecale?|fa?eces|stool|stuhl|selles|heces|feci)\b|मल/;
+const blood = /ha?emoglobin|hamoglobin|hemoglobina|hemoglobine|\bglobin\b|\bhb\b|हीमोग्लोबिन/;
+const occult = /\b(?:g?fobt?|occult blood|okkultes blut|blut im stuhl|sang occulte|sangre oculta|sangue occulto)\b|मल में गुप्त रक्त/;
+const method = /\bia\b|immunoassay|immunochem|immunolog|inmunoquim|inmunolog|immunchem|immunochim|इम्यूनोकेमिकल/;
+const otherMethod = /guaiac|guajak|gfobt|ha?emoccult(?! ict)|cologuard|dna|\brna\b|multi-?target|\bnon\b/;
+/** Rows about something else entirely never count as a sample. */
+const unrelated = /\b(?:urine|urinary|gastric|calprotectin|elastase|pylori|lactoferrin|culture|parasites?|transferrin)\b/;
+const noResult = /pending|insufficient|cancell?ed|not (?:done|tested|performed)|rejected/;
 
 function fold(text: string) {
-  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/_/g, ' ');
 }
 
-function identify(row: StoolTest) {
+/** `unsure` counts as a sample, so it can stop another row's answer but never gives one. */
+function identify(row: StoolTest): 'fit' | 'unsure' | 'other' {
   const name = fold(row.name);
-  if (/\b(?:urine|urinary|gastric)\b/.test(name) || row.previous || excluded.test(fold([name, row.result, row.flag].join(' ')))) return;
-  if (fit.test(name) || /मल में हीमोग्लोबिन/.test(name)) return 'fit';
-  if (!occult.test(name)) return;
-  return method.test(name) || /hb\s*\/|ha?emoglobin/i.test(row.unit) ? 'fit' : 'unclear';
+  if (otherMethod.test(name)) return 'other';
+  if (fit.test(name) || stool.test(name) && (blood.test(name) || method.test(name))) return 'fit';
+  if (occult.test(name) && (method.test(name) || /hb\s*\/|ha?emoglobin/i.test(row.unit))) return 'fit';
+  return 'unsure';
 }
 
 function word(cell: string): Result | undefined {
   const text = fold(cell);
-  if (/^(?:negativ[ae]?|negatif|negativo|neg|normal|not detected|none detected|non detecte|no detectado|nicht nachweisbar|नकारात्मक)$/.test(text)) return 'normal';
+  if (/^(?:negativ[ae]?|negatif|negativo|neg|normal|not detected|none detected|non detectee?|no detectad[oa]|nicht nachweisbar|नकारात्मक)$/.test(text)) return 'normal';
   if (/^(?:positiv[ae]?|positif|positivo|pos|detected|abnormal|anormal|सकारात्मक)$/.test(text)) return 'abnormal';
   return undefined;
 }
@@ -39,10 +45,10 @@ function decimal(text: string) {
 
 function unitKey(unit: string) {
   return unit.toLowerCase().replace(/[µμ]/g, 'u').replace(/\s/g, '').replace(/^mcg/, 'ug').replace(/^([mnu]g)hb/, '$1')
-    .replace(/(?:stool|fa?eces)$/, '');
+    .replace(/(?:of)?(?:stool|fa?eces|stuhl|selles|heces|feci|buffer)$/, '').replace(/\/gm$/, '/g');
 }
 
-const label = /^(normal|negative|borderline|high|positive|abnormal)\b\s*[:=]?\s*/i;
+const label = /^(normal|negative|borderline|indeterminate|equivocal|high|elevated|raised|positive|abnormal)\b\s*[:=]?\s*/i;
 /** One plain range, or the band the lab itself labels normal or negative. */
 function normalRange(range: string) {
   const bands = range.split(/[;\n|]/).map(band => band.trim()).filter(Boolean);
@@ -55,17 +61,18 @@ function normalRange(range: string) {
 function numeric(row: StoolTest, flag: Result | undefined): Result | undefined {
   const unit = unitKey(row.unit);
   if (!/^[mnu]g\/(?:g|ml|l)$/.test(unit)) return;
-  const bounds = normalRange(row.range)?.match(/^(?:(?:<=?|≤)\s*|([\d.,]+)\s*[–-]\s*)?([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
-  const reading = row.result.match(/^([<>]?)\s*([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
+  const bounds = normalRange(row.range)?.replace(/^[([](.*)[)\]]$/, '$1').match(/^(?:(?:<=?|≤)\s*|([\d.,]+)\s*(?:[–-]|to)\s*)?([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
+  const reading = row.result.replace(/^<=/, '≤').match(/^([<>≤]?)\s*([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
   if (!bounds || !reading) return;
   if ([bounds[3], reading[3]].some(printed => printed && unitKey(printed) !== unit)) return;
   const low = bounds[1] ? decimal(bounds[1]) : -Infinity;
   const high = decimal(bounds[2]);
   const value = decimal(reading[2]);
   if (!(low < high && (value > low || low === 0 && value === 0) && high > 0)) return;
+  if (reading[1] === '<' && value === high && low <= 0 && flag !== 'abnormal') return 'normal';
   if (value >= high) return reading[1] !== '<' && flag === 'abnormal' ? flag : undefined;
   if (reading[1] === '>' || flag === 'abnormal') return;
-  if (reading[1] === '<' && low > 0) return;
+  if (reading[1] && low > 0) return;
   return 'normal';
 }
 
@@ -74,16 +81,18 @@ function verdict(row: StoolTest) {
   const high = /^(?:h|high|a)$/i.test(row.flag);
   const flag = high ? 'abnormal' : /^n$/i.test(row.flag) ? 'normal' : word(row.flag);
   if (row.flag && !flag) return;
-  if (!row.result) return high ? undefined : flag;
+  if (!row.result) return high || /^n(?:ormal)?$/i.test(row.flag) ? undefined : flag;
   if (result) return flag && result !== flag ? undefined : result;
   return numeric(row, flag);
 }
 
 export function readStoolTest(rows: readonly StoolTest[] = []): StoolReading {
-  const current = rows.filter(identify);
-  if (!current.length) return { kind: 'none' };
+  const current = rows.filter(row => !row.previous && !unrelated.test(fold(row.name)));
+  const kinds = current.map(identify);
+  const done = current.filter((row, i) => kinds[i] !== 'other' && !noResult.test(fold(row.result + ' ' + row.flag)));
+  if (!done.length) return { kind: 'none' };
   const [row] = current;
-  if (current.length !== 1 || row.previous === null || identify(row) !== 'fit') return { kind: 'unclear' };
+  if (current.length !== 1 || row.previous === null || kinds[0] !== 'fit') return { kind: 'unclear' };
   const result = verdict(row);
   if (!result) return { kind: 'unclear' };
   return {

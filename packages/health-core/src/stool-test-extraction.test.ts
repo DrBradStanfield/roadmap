@@ -55,6 +55,8 @@ describe('US-13 AC29 stool test extraction', () => {
     expect(old.additionalValues).toHaveLength(41);
     expect(old.additionalValues[0]).toMatchObject(additionalValues[0]);
     expect(full({ ...raw, stoolTests: [numeric] })).toStrictEqual({ ...old, stoolTests: [numeric] });
+    const blanks = { ...fit, unit: null, flag: null, range: null, day: null, symptoms: undefined };
+    expect(full({ ...raw, stoolTests: [blanks] }).stoolTests).toEqual([fit]);
     for (const bad of [null, {}, { ...fit, result: 1 }, { ...fit, previous: 'false' }, { ...fit, flag: [] }]) {
       expect(full({ ...raw, stoolTests: [numeric, bad] })).toStrictEqual(old);
       expect(UPLOAD_EXTRACTION.parse({ ...old, stoolTests: [numeric, bad] })).toEqual(old);

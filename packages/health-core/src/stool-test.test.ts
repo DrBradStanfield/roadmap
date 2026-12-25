@@ -36,6 +36,25 @@ const cases: [string, Partial<StoolTest>, string][] = [
   ['high in labelled bands', { ...measured, result: '120', flag: 'High', range: 'Normal: <50\nHigh: >100' }, 'abnormal'],
   ['US immunoassay name', { name: 'OCCULT BLOOD, FECAL, IA' }, 'normal'],
   ['US globin name', { name: 'Fecal Globin by Immunochemistry', result: 'Detected' }, 'abnormal'],
+  ['UK less than its limit', { ...measured, result: '<10', range: '<10' }, 'normal'],
+  ['UK less than a range top', { ...measured, result: '<10', range: '(0 to 10)' }, 'normal'],
+  ['square brackets', { ...measured, range: '[0-10]' }, 'normal'],
+  ['iFOB', { name: 'iFOB' }, 'normal'],
+  ['FOB with method', { name: 'FOB (immunochemical)' }, 'normal'],
+  ['name order', { ...measured, name: 'Haemoglobin, faeces' }, 'normal'],
+  ['stool haemoglobin', { ...measured, name: 'Stool haemoglobin' }, 'normal'],
+  ['Quebec', { name: 'RSOSi', result: 'Négatif' }, 'normal'],
+  ['German occult', { name: 'Okkultes Blut (immunologisch)', result: 'negativ' }, 'normal'],
+  ['Spanish FIT', { name: 'Test inmunoquímico fecal', result: 'Negativo' }, 'normal'],
+  ['US buffer', { ...measured, result: '12', unit: 'ng/mL buffer', range: '<100 ng/mL buffer' }, 'normal'],
+  ['German unit', { ...measured, name: 'Hämoglobin im Stuhl', unit: 'µg/g Stuhl', range: '<10 µg/g Stuhl' }, 'normal'],
+  ['of faeces', { ...measured, unit: 'µg Hb/g of faeces' }, 'normal'],
+  ['at most', { ...measured, result: '≤ 5', range: '< 10' }, 'normal'],
+  ['raised band', { ...measured, range: 'Normal: <10; Raised: >=10' }, 'normal'],
+  ['Hemoccult ICT', { name: 'Hemoccult ICT' }, 'normal'],
+  ['f-Hb', { ...measured, name: 'f-Hb' }, 'normal'],
+  ['Italian', { name: 'Sangue occulto nelle feci (immunochimico)', result: 'Negativo' }, 'normal'],
+  ['feminine words', { name: 'Hémoglobine fécale', result: 'Non détectée' }, 'normal'],
   ['qFIT', { name: 'qFIT', result: 'Neg' }, 'normal'],
   ['decimal', { ...measured, result: '2.5', range: '50' }, 'normal'],
 ];
@@ -49,7 +68,8 @@ describe('US-13 AC29 invented FIT cells', () => {
     expect(readStoolTest([{ ...sample, name }])).toEqual({ kind: 'unclear' });
   });
 
-  it.each(['guaiac FOBT', 'Cologuard FIT', 'FIT mt-sDNA', 'urine occult blood', 'fitness', 'gFOBT'])('ignores %s', name => {
+  it.each(['guaiac FOBT', 'Cologuard FIT', 'FIT mt-sDNA', 'urine occult blood', 'gFOBT',
+    'FIT-DNA', 'sDNA-FIT', 'Stool-based DNA with FIT', 'Multitarget stool RNA + FIT', 'FOBT (non-immunochemical)'])('ignores %s', name => {
     expect(readStoolTest([{ ...sample, name }])).toEqual({ kind: 'none' });
   });
 
@@ -69,6 +89,7 @@ describe('US-13 AC29 invented FIT cells', () => {
     { range: '7-10' }, { range: '10-50' }, { result: '<40', range: '10-50' },
     { result: '1,050' }, { result: '1.050', range: '<20,5' }, { range: '<1,050' },
     { range: '1 050 µg Hb/g' }, { range: '1 050' }, { result: '1 050' }, { result: '1O' }, { result: 'N3gative' },
+    { result: '', flag: 'N' }, { result: '', flag: 'Normal' }, { result: '≤ 50' }, { result: '≤ 40', range: '10-50' }, { result: '<10', range: '<10', flag: 'High' }, { result: '<10', range: '5-10' }, { name: 'fitness' },
     { result: 'Negative (comment)' }, { result: '7\nPositive' }, { result: '7e1' },
     { previous: null }, { result: 'Positive', previous: null },
   ];
@@ -85,6 +106,23 @@ describe('US-13 AC29 invented FIT cells', () => {
     expect(readStoolTest([{ ...sample, previous: true }, positive])).toEqual({
       kind: 'clear', result: 'abnormal', printed: 'Positive', day: sample.day, symptoms: '',
     });
+  });
+
+  it.each<[string, Partial<StoolTest>]>([
+    ['a second specimen', { name: 'FIT specimen 2', result: 'Positive' }],
+    ['another name', { name: 'FOB (immunochemical)', result: 'Positive' }],
+    ['a name it does not know', { name: 'Stool test 2', result: 'Positive' }],
+    ['a guaiac test', { name: 'gFOBT', result: 'Positive' }],
+    ['a pending sample', { result: 'Pending' }],
+    ['a sample with too little', { result: 'Insufficient' }],
+    ['a positive with a remark', { result: 'Positive (insufficient for repeat)' }],
+  ])('a negative beside %s is unclear', (_, other) => {
+    expect(readStoolTest([sample, { ...sample, ...other }])).toEqual({ kind: 'unclear' });
+    expect(readStoolTest([{ ...sample, ...other }, sample])).toEqual({ kind: 'unclear' });
+  });
+
+  it('a stool test of something else does not count as a second sample', () => {
+    expect(readStoolTest([sample, { ...sample, name: 'Faecal calprotectin', result: '12' }])).toMatchObject({ kind: 'clear', result: 'normal' });
   });
 
   it('never repeats a unit printed in the result cell', () => {

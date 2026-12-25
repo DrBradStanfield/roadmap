@@ -90,9 +90,10 @@ const additionalValueRow = z.object({
 });
 
 const cell = z.string().check(z.trim());
+const maybeCell = z.pipe(z.nullish(cell), z.transform(text => text ?? ''));
 const stoolRow = z.object({
-  name: cell.check(z.minLength(1)), result: cell, unit: cell, flag: cell, range: cell,
-  day: cell, symptoms: cell, previous: z.nullable(z.boolean()),
+  name: cell.check(z.minLength(1)), result: maybeCell, unit: maybeCell, flag: maybeCell, range: maybeCell,
+  day: maybeCell, symptoms: maybeCell, previous: z.nullable(z.boolean()),
 });
 export type StoolTest = z.output<typeof stoolRow>;
 /** All or nothing: a dropped positive beside a kept negative would read as normal. */
