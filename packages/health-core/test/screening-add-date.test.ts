@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { screenCallers } from './record-screen.test-helpers';
 import { buildChatContextJson, chatContextOf } from '../src/chat-context';
-import { fileScreeningRows } from '../src/file-inputs';
+import { fileScreeningRows, screeningFieldName } from '../src/file-inputs';
 import { screeningForm } from '../src/input-form';
 import { computePlan, planPayload } from '../src/plan';
 import { baseRecord } from '../src/record-plan.fixtures';
@@ -11,6 +11,7 @@ import { recordReminderSchedule } from '../src/record-reminders';
 import { computeReminderSchedule } from '../src/reminder-schedule';
 import type { RoadmapFile } from '../src/roadmap-file';
 import { ruleOf, type ScreeningId } from '../src/screening-rules';
+import { setScreening } from '../src/state-edits';
 
 const NOW = new Date('2026-10-15T12:00:00Z');
 type Answers = Record<string, unknown>;
@@ -106,6 +107,18 @@ it.each(ROWS)('US-07 AC1m %s, %s %s: with a result that opens a follow-up the ca
     .filter((c) => c.includes('Add the date of your last'));
   expect(cards.length).toBeGreaterThan(0);
   expect(new Set(cards)).toEqual(new Set([dateOnly(id, name)]));
+});
+
+it.each(ROWS)('US-07 AC1m, AC1l %s, %s %s: "Not having it" with no last date shows the date card (bone density its urgent card), and adding the date asks about the follow-up again', (id, _key, method, name) => {
+  const { choice, result } = ruleOf(id), bad = result!.options.find((o) => o.followup)!.value, at = (minute: number) => `2026-10-14T10:0${minute}:00.000Z`;
+  const agreed = [[choice.key, method], [`${id}_last_date`, '2026-04'], [`${id}_result`, bad], [`${id}_followup_status`, 'agreed_not_having']].reduce((f, [k, v], i) => setScreening(f, k, v, at(i)), person({}));
+  const undated = setScreening(agreed, `${id}_last_date`, '', at(5)), dated = setScreening(undated, `${id}_last_date`, '2026-05', at(6));
+  const asked = (f: RoadmapFile) => fileScreeningRows(f.screenings).find((r) => r.screeningKey === `${id}_followup_status`)?.value;
+  expect([full(id, agreed), asked(agreed)]).toEqual([[expect.stringMatching(/\[info\] .*: decided with your doctor ::/)], 'agreed_not_having']);
+  const urgent = [expect.stringContaining(`screening-${id}-followup [urgent] Organize `)];
+  expect([full(id, undated), asked(undated)]).toEqual([id === 'dexa' ? urgent : [dateOnly(id, name)], undefined]);
+  // The file keeps the word, but it no longer counts.
+  expect([full(id, dated), asked(dated), (dated.screenings as unknown as Answers)[screeningFieldName(`${id}_followup_status`)]]).toEqual([urgent, undefined, 'agreed_not_having']);
 });
 
 // [screening, sex, answers, ages with the card on the plan, on My health], over every age from 18 to 100.
