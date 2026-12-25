@@ -12,8 +12,18 @@ const stool = /\b(?:fa?ecale?|fa?eces|stool|stuhl|selles|heces|feci)\b|मल/;
 const blood = /ha?emoglobin|hamoglobin|hemoglobina|hemoglobine|\bglobin\b|\bf?hb\b|हीमोग्लोबिन/;
 const occult = /\b(?:g?fobt?|occult blood|okkultes blut|blut im stuhl|sang occulte|sangre oculta|sangue occulto)\b|मल में गुप्त रक्त/;
 const chemistry = /immunochem|inmunoquim|immunchem|immunochim/;
-const method = /\bia\b|immunoassay|immunochem|immunolog|inmunoquim|inmunolog|immunchem|immunochim|इम्यूनोकेमिकल/;
+const method = /\bia\b|\bhuman\b|immunoassay|immunochem|immunolog|inmunoquim|inmunolog|immunchem|immunochim|इम्यूनोकेमिकल/;
 const otherMethod = /guaiac|guajak|gfobt|ha?emoccult(?! ict)|cologuard|colosense|dna|rna\b|multi[- ]?target|\bnon|\bnot\b|toxin|antigen|virus|giardia|difficile|pylori|calprotectin|\burin|gastric|plasma|serum/;
+/** A name holding any word not here is never a clear FIT, so an unknown test, a negated method or a numbered sample is unclear. */
+const known = new Set((
+  'fit qfit ifobt ifob fobt fob fhb fhh hb f i ia rsosi hemoccult ict insure oc sensor auto poc '
+  + 'test tests testing quantitative qualitative bowel screening programme program recherche human by for in of the im auf de dans les en nelle '
+  + 'fecal faecal fecale faecale feces faeces stool stuhl selles heces feci stuhltest '
+  + 'occult blood okkultes blut sang occulte sangre oculta sangue occulto '
+  + 'hemoglobin haemoglobin hamoglobin hemoglobina hemoglobine globin '
+  + 'immunoassay immunochemical immunochemistry immunologic immunological immunologique immunologisch immunologischer immunochemisch immunochemischer '
+  + 'immunochimique immunochimico inmunoquimico inmunoquimica inmunologico inmunologica '
+  + 'मल में गुप्त रक्त हीमोग्लोबिन इम्यूनोकेमिकल').split(' ').map(fold));
 const noResult = /pending|insufficient|cancell?ed|not (?:done|tested|performed)|rejected/;
 
 function fold(text: string) {
@@ -24,8 +34,10 @@ function fold(text: string) {
 function identify(row: StoolTest): 'fit' | 'unsure' | 'other' {
   const name = fold(row.name);
   if (otherMethod.test(name)) return 'other';
-  const inStool = stool.test(name) || /\/g(?:m|$|\b)/i.test(row.unit);
-  if (fit.test(name) || inStool && blood.test(name) || stool.test(name) && chemistry.test(name)) return 'fit';
+  if (!name.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).every(part => known.has(part))) return 'unsure';
+  const mass = /^[mnu]g\/(?:g|ml|l)$/.test(unitKey(row.unit));
+  if (fit.test(name) || stool.test(name) && chemistry.test(name)) return 'fit';
+  if ((stool.test(name) || /\/gm?\b/i.test(row.unit)) && blood.test(name) && (method.test(name) || mass)) return 'fit';
   if (occult.test(name) && (method.test(name) || /hb\s*\/|ha?emoglobin/i.test(row.unit))) return 'fit';
   return 'unsure';
 }

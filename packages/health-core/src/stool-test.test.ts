@@ -54,7 +54,20 @@ const cases: [string, Partial<StoolTest>, string][] = [
   ['Hemoccult ICT', { name: 'Hemoccult ICT' }, 'normal'],
   ['f-Hb', { ...measured, name: 'f-Hb' }, 'normal'],
   ['Italian', { name: 'Sangue occulto nelle feci (immunochimico)', result: 'Negativo' }, 'normal'],
-  ['feminine words', { name: 'Hémoglobine fécale', result: 'Non détectée' }, 'normal'],
+  ['feminine words', { name: 'Hémoglobine fécale (immunologique)', result: 'Non détectée' }, 'normal'],
+  ['Fecal Immunochemical Test (FIT)', { name: 'Fecal Immunochemical Test (FIT)' }, 'normal'],
+  ['FIT, STOOL', { name: 'FIT, STOOL' }, 'normal'],
+  ['POC FIT', { name: 'POC FIT' }, 'normal'],
+  ['InSure FIT', { name: 'InSure FIT' }, 'normal'],
+  ['OC-Sensor FIT', { name: 'OC-Sensor FIT' }, 'normal'],
+  ['Occult Blood, Fecal, Immunoassay', { name: 'Occult Blood, Fecal, Immunoassay' }, 'normal'],
+  ['Quantitative faecal immunochemical test (qFIT)', { name: 'Quantitative faecal immunochemical test (qFIT)' }, 'normal'],
+  ['Faecal Human Haemoglobin (FHH)', { name: 'Faecal Human Haemoglobin (FHH)' }, 'normal'],
+  ['Bowel screening FIT', { name: 'Bowel screening FIT' }, 'normal'],
+  ['Okkultes Blut im Stuhl (iFOBT)', { name: 'Okkultes Blut im Stuhl (iFOBT)' }, 'normal'],
+  ['Recherche de sang occulte dans les selles (RSOSi)', { name: 'Recherche de sang occulte dans les selles (RSOSi)' }, 'normal'],
+  ['Faecal Hb by mass', { ...measured, name: 'Faecal Hb' }, 'normal'],
+  ['Spanish by mass', { ...measured, name: 'Hemoglobina en heces', unit: 'ng/mL' }, 'normal'],
   ['qFIT', { name: 'qFIT', result: 'Neg' }, 'normal'],
   ['decimal', { ...measured, result: '2.5', range: '50' }, 'normal'],
 ];
@@ -77,6 +90,10 @@ describe('US-13 AC29 invented FIT cells', () => {
 
   it.each(['Pending', 'Insufficient sample', 'Cancelled'])('ignores %s', result => {
     expect(readStoolTest([{ ...sample, result }])).toEqual({ kind: 'none' });
+  });
+
+  it.each(['Hemoglobin, stool', 'Hemoglobin.gastrointestinal [Presence] in Stool', 'Stool hemoglobin (guiac)', 'Hemoglobin, stool, peroxidase method', 'Apt test, stool (fetal hemoglobin)', 'Stool lactoferrin, immunochemical', 'Faecal elastase (immunochemical)', 'Cryptosporidium, stool, immunochemical', 'Faecal haemoglobin-haptoglobin complex', 'FIT + M2-PK', 'FIT with lactoferrin', 'Okkultes Blut (nicht immunologisch)', 'Sangre oculta en heces (no inmunoquimico)', 'FOBT (other than immunochemical)', 'Occult blood, vomitus, IA', 'FIT (symptomatic)', 'FIT specimen 2', 'Occult blood x3 immunoassay', 'FIT internal control', 'Fit for work', 'Hémoglobine fécale'])('never clears a name it does not fully know: %s', name => {
+    expect(readStoolTest([{ ...sample, name }])).toEqual({ kind: 'unclear' });
   });
 
   const traps: Partial<StoolTest>[] = [
