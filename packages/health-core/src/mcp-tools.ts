@@ -255,12 +255,14 @@ const LIMIT_WAY_ON =
   'If the user has the report, send it with file_results: for > 60, 60 as value and > as comparator. If not, tell them it was not saved.';
 
 function sentLimit(args: unknown, issues: z.core.$ZodIssue[]): boolean {
+  const at = (path: PropertyKey[]) => path.reduce<unknown>((from, key) => (from as Record<PropertyKey, unknown> | undefined)?.[key], args);
   return issues.some((issue) => {
-    if (issue.code === 'unrecognized_keys') return issue.keys.includes('comparator');
+    const field = issue.code === 'unrecognized_keys';
+    const sent = at(field ? [...issue.path, 'comparator'] : issue.path);
+    if (typeof sent !== 'string') return false;
+    if (field) return /^\s*([<>]=?|[≤≥])\s*$/.test(sent);
     // A reference bound typed as "< 300" is not the result.
-    if (!/^(value|newValue|diastolic)$/.test(String(issue.path.at(-1)))) return false;
-    const sent = issue.path.reduce<unknown>((at, key) => (at as Record<PropertyKey, unknown> | undefined)?.[key], args);
-    return typeof sent === 'string' && /^\s*[<>≤≥]/.test(sent);
+    return /^(value|newValue|diastolic)$/.test(String(issue.path.at(-1))) && /^\s*[<>≤≥]/.test(sent);
   });
 }
 

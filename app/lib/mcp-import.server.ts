@@ -148,8 +148,9 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
     async claim(payload, replacements) {
       if (replacements > MAX_REPLACEMENTS) {
         return `This commit replaces ${replacements} values, and one commit can replace at most ${MAX_REPLACEMENTS}, so waiting will not help. Nothing was written. ` +
-          `Ask the user which to replace first, then commit again with the same receipt and at most ${MAX_REPLACEMENTS} ids in replace, fewer if this connection has made other changes this hour. ` +
-          'The rest can be corrected with correct_value when the allowance comes back, or in the app now.';
+          `Ask the user which to replace first, then commit again with the same receipt and at most ${MAX_REPLACEMENTS} ids in replace; fewer may fit if this connection has read files or made other changes this hour. ` +
+          'The rest can wait until the allowance comes back. Correct an exact number with correct_value then, or in the app now. ' +
+          'correct_value cannot save a limit such as < 3: send that line again with file_results then, without sha256, under a different file name (adding only (2) is not enough), and put its id in replace.';
       }
       const claim = await claimImport(payload.id, conn, RECEIPT_LIFETIME_SECONDS * 1000);
       if (typeof claim === 'function') {

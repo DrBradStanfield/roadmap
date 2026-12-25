@@ -469,7 +469,8 @@ Six things differ from the local path, and they are differences you will hit:
 - **Writes are budgeted, and a correction or a profile change costs five adds.** Reads are never budgeted.
   When the budget runs out the refusal says so and reading still works. `add_lab_values`
   also carries its own per-call cap of 50 rows, regardless of budget. One import commit can
-  replace at most 11 values: with more it is refused, and the same receipt takes a smaller commit.
+  replace at most 11 values: with more it is refused, and the same receipt takes a smaller commit. Files read and other changes
+  use the same budget. A limit left over goes to `file_results`, not `correct_value`.
 - **A record whose `schemaVersion` is newer than the server understands is out of reach
   entirely: reads refuse too**, because the record is migrated before any tool sees it. On
   Google Drive, a newer copy beside readable ones does not block reads: they load merged, and

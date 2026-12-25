@@ -19,7 +19,7 @@ it.each([
   ['add_measurement', { metricType: 'psa', value: 0.1, comparator: '<', recordedAt: DAY }, "add_measurement: Unrecognized key(s) in object: 'comparator'"],
   ['add_measurement', { metricType: 'psa', value: '≤0.1', recordedAt: DAY }, 'add_measurement: value — Expected number, received string'],
   ['add_measurement', { value: '<0.1', recordedAt: DAY }, 'add_measurement: metricType — Required'],
-  ['correct_value', { id: 'r', newValue: 60, comparator: '>' }, "correct_value: Unrecognized key(s) in object: 'comparator'"],
+  ...['<', '<=', '>', '>=', '≤', '≥'].map((comparator) => ['correct_value', { id: 'r', newValue: 60, comparator }, "correct_value: Unrecognized key(s) in object: 'comparator'"] as const),
 ] as const)('US-12 AC20c: %s with a limit says how it can be sent: %j', (tool, args, refusal) => {
   expect(callTool(tool, args, { file: record(), now: NOW })).toEqual({ status: 'invalid-args', text: refusal + WAY_ON });
 });
@@ -31,6 +31,7 @@ it.each([
   ['add_lab_values', { values: [{ ...EGFR, referenceHigh: '< 300' }] }],
   ['correct_value', { id: 'r', newValue: 60, expectedValue: '> 60' }],
   ['get_plan', { comparator: '>' }],
+  ...[null, '', '=', '<>', { toString: 1 }].map((comparator) => ['add_lab_values', { values: [EGFR, { ...EGFR, comparator }] }] as const),
 ] as const)('US-12 AC20c: %s refused for something else keeps its own words: %j', (tool, args) => {
   expect(callTool(tool, args, { file: record(), now: NOW }).text).not.toContain('exact numbers');
 });
