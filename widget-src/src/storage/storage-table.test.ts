@@ -48,7 +48,7 @@ const TABLE = {
     { 'google-drive': 'same', dropbox: 'same', github: ['save: refused, holds no file', 'US-09 AC2b'], 'self-host': 'same', 'self-host with no version tag': 'same', local: 'same' }],
   'a refused sign-in': ['open: auth, save: auth, file untouched',
     { 'google-drive': 'same', dropbox: 'same', github: 'same', 'self-host': 'same', 'self-host with no version tag': 'same', local: ['no sign-in', 'US-09 AC74'] }],
-  'an erase, then a save from a copy made before it': ['erased, other saved, holds nothing',
+  'an erase, then a save from a copy made before it': ['erased, other saved, holds nothing, height gone',
     { 'google-drive': 'same', dropbox: 'same', github: 'same', 'self-host': 'same', 'self-host with no version tag': 'same', local: 'same' }],
 } satisfies Record<string, Row>;
 type Case = keyof typeof TABLE;
@@ -217,7 +217,7 @@ const RUN: Record<Case, (storage: Storage) => Promise<string>> = {
     const at = setUp(storage, A1);
     const session = await RecordSession.open(webRecordHost(at.open()));
     const { success, error } = await session.erase();
-    return `${success ? 'erased' : `not erased: ${error}`}, ${await at.other(record('a1'))}, ${at.holds()}`;
+    return `${success ? 'erased' : `not erased: ${error}`}, ${await at.other({ ...record('a1'), profile: { heightCm: 170, updatedAt: NOW, lamport: 1 } })}, ${at.holds()}, height ${JSON.parse(at.text()!).profile.heightCm ?? 'gone'}`;
   },
 };
 
