@@ -7,14 +7,13 @@ export type StoolReading =
   | { kind: 'unclear' }
   | { kind: 'clear'; result: Result; day: string | null; printed: string; symptoms: string };
 
-const fit = /\b(?:q?fit|i[- ]?fobt?|immunologischer stuhltest|immunochemischer stuhltest|hemoccult ict|f[- ]?hb|test immunologique fecal|test inmunoquimico fecal|rsosi)\b/;
+const fit = /\b(?:q?fit|i[- ]?fobt?|immunologischer stuhltest|immunochemischer stuhltest|hemoccult ict|test immunologique fecal|test inmunoquimico fecal|rsosi)\b/;
 const stool = /\b(?:fa?ecale?|fa?eces|stool|stuhl|selles|heces|feci)\b|मल/;
-const blood = /ha?emoglobin|hamoglobin|hemoglobina|hemoglobine|\bglobin\b|\bhb\b|हीमोग्लोबिन/;
+const blood = /ha?emoglobin|hamoglobin|hemoglobina|hemoglobine|\bglobin\b|\bf?hb\b|हीमोग्लोबिन/;
 const occult = /\b(?:g?fobt?|occult blood|okkultes blut|blut im stuhl|sang occulte|sangre oculta|sangue occulto)\b|मल में गुप्त रक्त/;
+const chemistry = /immunochem|inmunoquim|immunchem|immunochim/;
 const method = /\bia\b|immunoassay|immunochem|immunolog|inmunoquim|inmunolog|immunchem|immunochim|इम्यूनोकेमिकल/;
-const otherMethod = /guaiac|guajak|gfobt|ha?emoccult(?! ict)|cologuard|dna|\brna\b|multi-?target|\bnon\b/;
-/** Rows about something else entirely never count as a sample. */
-const unrelated = /\b(?:urine|urinary|gastric|calprotectin|elastase|pylori|lactoferrin|culture|parasites?|transferrin)\b/;
+const otherMethod = /guaiac|guajak|gfobt|ha?emoccult(?! ict)|cologuard|colosense|dna|rna\b|multi[- ]?target|\bnon|\bnot\b|toxin|antigen|virus|giardia|difficile|pylori|calprotectin|\burin|gastric|plasma|serum/;
 const noResult = /pending|insufficient|cancell?ed|not (?:done|tested|performed)|rejected/;
 
 function fold(text: string) {
@@ -25,7 +24,8 @@ function fold(text: string) {
 function identify(row: StoolTest): 'fit' | 'unsure' | 'other' {
   const name = fold(row.name);
   if (otherMethod.test(name)) return 'other';
-  if (fit.test(name) || stool.test(name) && (blood.test(name) || method.test(name))) return 'fit';
+  const inStool = stool.test(name) || /\/g(?:m|$|\b)/i.test(row.unit);
+  if (fit.test(name) || inStool && blood.test(name) || stool.test(name) && chemistry.test(name)) return 'fit';
   if (occult.test(name) && (method.test(name) || /hb\s*\/|ha?emoglobin/i.test(row.unit))) return 'fit';
   return 'unsure';
 }
@@ -70,7 +70,7 @@ function numeric(row: StoolTest, flag: Result | undefined): Result | undefined {
   const value = decimal(reading[2]);
   if (!(low < high && (value > low || low === 0 && value === 0) && high > 0)) return;
   if (reading[1] === '<' && value === high && low <= 0 && flag !== 'abnormal') return 'normal';
-  if (value >= high) return reading[1] !== '<' && flag === 'abnormal' ? flag : undefined;
+  if (value >= high) return !/[<≤]/.test(reading[1]) && flag === 'abnormal' ? flag : undefined;
   if (reading[1] === '>' || flag === 'abnormal') return;
   if (reading[1] && low > 0) return;
   return 'normal';
@@ -87,7 +87,7 @@ function verdict(row: StoolTest) {
 }
 
 export function readStoolTest(rows: readonly StoolTest[] = []): StoolReading {
-  const current = rows.filter(row => !row.previous && !unrelated.test(fold(row.name)));
+  const current = rows.filter(row => !row.previous);
   const kinds = current.map(identify);
   const done = current.filter((row, i) => kinds[i] !== 'other' && !noResult.test(fold(row.result + ' ' + row.flag)));
   if (!done.length) return { kind: 'none' };

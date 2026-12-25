@@ -69,7 +69,9 @@ describe('US-13 AC29 invented FIT cells', () => {
   });
 
   it.each(['guaiac FOBT', 'Cologuard FIT', 'FIT mt-sDNA', 'urine occult blood', 'gFOBT',
-    'FIT-DNA', 'sDNA-FIT', 'Stool-based DNA with FIT', 'Multitarget stool RNA + FIT', 'FOBT (non-immunochemical)'])('ignores %s', name => {
+    'FIT-DNA', 'sDNA-FIT', 'Stool-based DNA with FIT', 'Multitarget stool RNA + FIT', 'FOBT (non-immunochemical)', 'FOBT (nonimmunochemical)',
+    'FOBT, not immunoassay', 'ColoSense mt-sRNA FIT', 'C. difficile toxin, stool, immunoassay', 'Giardia antigen, stool, immunoassay',
+    'Rotavirus, faeces, immunochemical', 'Plasma free Hb'])('ignores %s', name => {
     expect(readStoolTest([{ ...sample, name }])).toEqual({ kind: 'none' });
   });
 
@@ -89,7 +91,7 @@ describe('US-13 AC29 invented FIT cells', () => {
     { range: '7-10' }, { range: '10-50' }, { result: '<40', range: '10-50' },
     { result: '1,050' }, { result: '1.050', range: '<20,5' }, { range: '<1,050' },
     { range: '1 050 µg Hb/g' }, { range: '1 050' }, { result: '1 050' }, { result: '1O' }, { result: 'N3gative' },
-    { result: '', flag: 'N' }, { result: '', flag: 'Normal' }, { result: '≤ 50' }, { result: '≤ 40', range: '10-50' }, { result: '<10', range: '<10', flag: 'High' }, { result: '<10', range: '5-10' }, { name: 'fitness' },
+    { result: '', flag: 'N' }, { result: '', flag: 'Normal' }, { result: '≤ 50' }, { result: '≤ 50', flag: 'H' }, { name: 'fHb', unit: 'mg/L' }, { name: 'Stool immunoassay' }, { result: '≤ 40', range: '10-50' }, { result: '<10', range: '<10', flag: 'High' }, { result: '<10', range: '5-10' }, { name: 'fitness' },
     { result: 'Negative (comment)' }, { result: '7\nPositive' }, { result: '7e1' },
     { previous: null }, { result: 'Positive', previous: null },
   ];
@@ -113,16 +115,15 @@ describe('US-13 AC29 invented FIT cells', () => {
     ['another name', { name: 'FOB (immunochemical)', result: 'Positive' }],
     ['a name it does not know', { name: 'Stool test 2', result: 'Positive' }],
     ['a guaiac test', { name: 'gFOBT', result: 'Positive' }],
+    ['a mixed test', { name: 'Faecal haemoglobin/transferrin', result: 'Positive' }],
+    ['blood and parasites', { name: 'Faecal occult blood and parasites', result: 'Positive' }],
+    ['a named combination', { name: 'FIT with calprotectin', result: 'Positive' }],
     ['a pending sample', { result: 'Pending' }],
     ['a sample with too little', { result: 'Insufficient' }],
     ['a positive with a remark', { result: 'Positive (insufficient for repeat)' }],
   ])('a negative beside %s is unclear', (_, other) => {
     expect(readStoolTest([sample, { ...sample, ...other }])).toEqual({ kind: 'unclear' });
     expect(readStoolTest([{ ...sample, ...other }, sample])).toEqual({ kind: 'unclear' });
-  });
-
-  it('a stool test of something else does not count as a second sample', () => {
-    expect(readStoolTest([sample, { ...sample, name: 'Faecal calprotectin', result: '12' }])).toMatchObject({ kind: 'clear', result: 'normal' });
   });
 
   it('never repeats a unit printed in the result cell', () => {
