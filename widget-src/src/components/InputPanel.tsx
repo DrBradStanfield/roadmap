@@ -12,6 +12,7 @@ import type { FormSection } from '@roadmap/health-core/input-form';
 import { type HealthInputs, type ScreeningInputs } from '@roadmap/health-core/types';
 import type { CorrectFn, Refused, SaveTask } from '../lib/matrix-save';
 import { mayStillFit } from '../lib/blood-test-cell';
+import { lpaRowsToCheck } from '../lib/lpa-unit';
 import { useRangeWait } from '../lib/useRangeWait';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import type { ApiLabValue, ApiSupplement } from '../lib/api-types';
@@ -388,7 +389,10 @@ export function InputPanel({
   const addTest = onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues}
     coreValues={bloodTestHistory} onCorrect={onCorrectValue} savePsa={offersPsa ? onSaveBloodTestBatch : undefined}/>;
   // Asked in one place at a time: the open Lp(a) page, the open table, or under the Cholesterol rows.
-  const lpaCheck = (waiting: boolean) => onCorrectValue && <LpaChecks rows={bloodTestHistory} unitSystem={unitSystem} onCorrect={onCorrectValue} waiting={waiting}/>;
+  // No element until there is a result to ask about, so the Cholesterol card keeps its memo. Then it stays, to say the last answer.
+  const [lpaAsked, setLpaAsked] = useState(false);
+  if (!lpaAsked && lpaRowsToCheck(bloodTestHistory, unitSystem).length > 0) setLpaAsked(true);
+  const lpaCheck = (waiting: boolean, onPage = false) => lpaAsked && onCorrectValue && <LpaChecks rows={bloodTestHistory} unitSystem={unitSystem} onCorrect={onCorrectValue} waiting={waiting} onPage={onPage}/>;
   const panel = children({
     panelRef, messages: panelMessages, aboutCard, aboutYouLow, unitPill, fullForm, planReady: !!planBasis,
     sheet, send, pageOpen: !!pageShown,
@@ -399,7 +403,7 @@ export function InputPanel({
         if (sheet.kind === 'released' && e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) closePage();
       }}>
         <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
-                 ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))} lpaCheck={lpaCheck}/>
+                 ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))} lpaCheck={waiting => lpaCheck(waiting, true)}/>
       </div>}
     </>,
     rows: { open: openPage, withoutWeight: weightInProfile },

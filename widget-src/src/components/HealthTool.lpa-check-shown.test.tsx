@@ -11,12 +11,21 @@ import { BACKEND_KEY } from '../storage/web-record-host';
 import { addMeasurement, flushRoadmapStore, getShownErase, initRoadmapStore, saveChangedMeasurements } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { chosenRecord, LPA_CHECK_KEPT_KEY } from '../lib/storage';
+import { openSettings, settingsShown } from '../testing/settings';
 import { recordOnDisk, showTables, stopLiveRefresh, trackLiveRefresh, useHealthToolLifecycle, wait } from '../testing/health-tool-harness';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', async original => ({ ...(await original<typeof import('../lib/server-api')>()), trackProductEvent: vi.fn() }));
 vi.mock('../lib/chat-api', () => ({ listConversations: () => Promise.resolve(null), getChatGate: () => null }));
 vi.mock('./ChatEmbed', () => ({ ChatEmbed: () => null }));
+const drawn = vi.hoisted(() => ({ cholesterol: 0 }));
+vi.mock('./MyDataRows', async original => {
+  const real = await original<typeof import('./MyDataRows')>();
+  return { ...real, MetricRows: (props: Parameters<typeof real.MetricRows>[0]) => {
+    if (props.rows[0].label === 'ApoB') drawn.cholesterol++; // the Cholesterol card's first row
+    return <real.MetricRows {...props}/>;
+  } };
+});
 
 import { HealthTool } from './HealthTool';
 
@@ -32,6 +41,8 @@ const place = () => asked().map(n => (n.closest('.md-page') ? 'page' : n.closest
 const press = async (name: string | RegExp, within_: HTMLElement = document.body) => { fireEvent.click(within(within_).getAllByRole('button', { name })[0]); await wait(700); };
 const answers = () => vi.mocked(trackProductEvent).mock.calls.filter(([name]) => name === 'lpa_check_answered').map(([, meta]) => meta);
 const MG_DL = 'My report says 156 mg/dL (saves 390 nmol/L)', KEEP = 'Neither of these (keep as saved)';
+const IN_TABLE = 'You can also correct any value by clicking it in All results as a table.', ON_PAGE = 'You can also press Correct beside any value below.';
+const lastLines = () => asked().map(n => [...n.querySelectorAll('.lpa-check-note:not([aria-live])')].at(-1)!.textContent);
 const openPage = (label: RegExp) => press(label, document.querySelector<HTMLElement>('[data-topic="cholesterol"] .md-rows')!);
 
 async function open({ days = ['2026-09-18'], units = 'conventional', cloud = false, phone = false } = {}) {
@@ -56,11 +67,16 @@ describe('US-05 AC3b: the Lp(a) question can be seen with the results table clos
     await open({ ...how, days: ['2026-09-18', '2026-09-25'] });
     expect(document.querySelector<HTMLElement>('.md-table')!.hidden).toBe(true);
     expect(place()).toEqual(['cholesterol', 'cholesterol']);
+    expect(lastLines()).toEqual([IN_TABLE, IN_TABLE]);
     expect(document.querySelectorAll('.lpa-check')).toHaveLength(2);
     showTables();
     expect(place()).toEqual(['table', 'table']);
+    expect(lastLines()).toEqual([IN_TABLE, IN_TABLE]);
     await openPage(/^Lp\(a\)/);
     expect(place()).toEqual(['page', 'page']);
+    expect(lastLines()).toEqual([ON_PAGE, ON_PAGE]);
+    const correct = within(document.querySelector<HTMLElement>('.md-page')!).getAllByRole('button', { name: /Correct$/ });
+    expect(correct.map(b => inView(b) && !!(asked()[1].compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING))).toEqual([true, true]);
     expect(document.querySelectorAll('.lpa-check')).toHaveLength(2);
     await press('‹ Back');
     expect(place()).toEqual(['table', 'table']);
@@ -75,6 +91,8 @@ describe('US-05 AC3b: the Lp(a) question can be seen with the results table clos
     if (where === 'page') await openPage(/^Lp\(a\)/);
     expect(place()).toEqual([where]);
     await press(MG_DL);
+    expect(document.activeElement?.className).toContain('lpa-check-status');
+    expect(document.activeElement?.textContent).toMatch(/^Saved the result from /); // it stays with nothing left to ask
     const rows = toOldShape(await recordOnDisk()).measurements.filter(m => m.metricType === 'lpa');
     const old = rows.find(m => m.value === 37.44)!;
     expect(rows).toHaveLength(2);
@@ -111,17 +129,6 @@ describe('US-05 AC3b: the Lp(a) question can be seen with the results table clos
     expect(document.activeElement?.textContent).toMatch(/^Kept the result from .* as saved\.$/);
   });
 
-  it('the second press of a double click on the last answer presses nothing that moved into its place', async () => {
-    await open();
-    fireEvent.click(within(asked()[0]).getByRole('button', { name: KEEP }), { detail: 1 });
-    const below = document.querySelector('[data-topic="cholesterol"] .md-row')!;
-    expect([fireEvent.click(below, { detail: 2 }), fireEvent.click(document.body, { detail: 1 })]).toEqual([false, true]);
-    expect(document.querySelector('.md-page')).toBeNull();
-    await wait(700);
-    fireEvent.click(below, { detail: 2 });
-    expect(document.querySelector('.md-page')).toBeTruthy();
-  });
-
   it('on the page it waits while an Lp(a) value is being corrected', async () => {
     await open();
     await openPage(/^Lp\(a\)/);
@@ -130,6 +137,17 @@ describe('US-05 AC3b: the Lp(a) question can be seen with the results table clos
     expect(answer().disabled).toBe(true);
     fireEvent.keyDown(document.querySelector('.bt-cell-correcting input')!, { key: 'Escape' });
     expect(answer().disabled).toBe(false);
+  });
+
+  it('with nothing to ask, a render that changes nothing does not draw the Cholesterol card again', async () => {
+    await open({ days: [] });
+    expect(asked()).toEqual([]);
+    const before = drawn.cholesterol;
+    expect(before).toBeGreaterThan(0);
+    openSettings();
+    await wait(100);
+    expect(settingsShown()).toBe(true);
+    expect(drawn.cholesterol).toBe(before);
   });
 
   it('is not asked in SI units, and is not in the printed report', async () => {

@@ -15,21 +15,15 @@ import { useLiveRegion } from './MatrixSavedCells';
 type ReportUnit = 'mg/dL' | 'nmol/L' | 'mg/L';
 const LPA_MAX = UNIT_DEFS.lpa.validationRange.si.max;
 
-function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
-  rows: ApiMeasurement[]; unitSystem: UnitSystem; onCorrect: CorrectFn; waiting: boolean;
+function LpaChecks({ rows, unitSystem, onCorrect, waiting, onPage }: {
+  rows: ApiMeasurement[]; unitSystem: UnitSystem; onCorrect: CorrectFn; waiting: boolean; onPage?: boolean;
 }) {
   const [answering, setAnswering] = useState<LpaCheckState>(LPA_CHECK_START);
   const { results } = answering;
   useEffect(() => {
     if (answering.phase !== 'cooling') return;
     const timer = window.setTimeout(() => setAnswering(transition(answering, { type: 'cooled' })), LPA_CHECK_COOL_MS);
-    // The page moves up as the notice goes: a double click must not press what took its place.
-    const second = (e: MouseEvent) => { if (e.detail > 1) { e.preventDefault(); e.stopPropagation(); } };
-    for (const type of ['mousedown', 'click'] as const) window.addEventListener(type, second, true);
-    return () => {
-      window.clearTimeout(timer);
-      for (const type of ['mousedown', 'click'] as const) window.removeEventListener(type, second, true);
-    };
+    return () => window.clearTimeout(timer);
   }, [answering]);
   // Keep the live region mounted after the last notice so the answer is heard.
   const [say, status] = useLiveRegion('lpa-check-status');
@@ -107,7 +101,7 @@ function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
       </div>
       {over && <p className="lpa-check-note">This tool records Lp(a) up to 300 mg/dL (750 nmol/L).
         If your report shows a higher number, that result is very high: please discuss it with your doctor.</p>}
-      <p className="lpa-check-note">You can also correct any value by clicking it in the table.</p>
+      <p className="lpa-check-note">{onPage ? 'You can also press Correct beside any value below.' : 'You can also correct any value by clicking it in All results as a table.'}</p>
       {/* Use a p, never a div. The storefront theme hides an empty div (div:empty). */}
       <p className="alr-add-notice lpa-check-note" aria-live="polite">{(result && result !== 'answered' && result.refusal) || '\u00a0'}</p>
     </div>
