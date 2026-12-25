@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ROADMAP_FILE_NAME, StorageError } from '../../packages/health-core/src/adapter';
 import { buildErasedFile, RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
 import { MemoryAdapter } from '../../packages/health-core/src/memory-adapter';
+import { createCoreRow } from '../../packages/health-core/src/blood-tests';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { audienceFor, hash, sha256Hex } from '../lib/mcp-seal.server';
 import { signStep } from '../lib/mcp-step.server';
@@ -11,7 +12,7 @@ import { resetClaimsState, type ClaimsState } from '../lib/single-use-claims.tes
 
 const warning = vi.hoisted(() => vi.fn());
 const event = vi.hoisted(() => vi.fn());
-vi.mock('@sentry/react-router', () => ({ captureMessage: warning }));
+vi.mock('@sentry/react-router', () => ({ captureMessage: warning, captureException: warning }));
 vi.mock('../lib/product-events.server', () => ({ recordServerEvent: event }));
 
 const claims = vi.hoisted(() => ({} as { state: ClaimsState }));
@@ -256,4 +257,32 @@ it('US-16 AC8 refuses valid signatures without an erase field', async () => {
   pending.json = JSON.stringify(body);
   expect((await commit(receipt)).text).toBe('That receipt has expired: a pending import waits 60 minutes. Nothing was written. Extract again and show the user the fresh candidates.');
   expect(record().version).toBe(1);
+});
+
+it('US-32 AC5b, US-35 AC8a: the answers carry the values; no log, error report or event does', async () => {
+  const lines = vi.fn();
+  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) => vi.spyOn(console, level).mockImplementation(lines));
+  const file = createEmptyFile(ctx);
+  file.labValues.push(createCoreRow({ id: 'held', metric: 'ldl', value: 4.3719, comparator: '<', recordedAt: '2026-08-28', createdAt: now }));
+  await store(file);
+  const report = (value: number, sourceFileName: string) => call('file_results', { ...rows, sourceFileName, values: [{ metric: 'ldl', printedName: 'LDL', value, unit: 'mmol/L' }] });
+  const pick = async (receipt: string, ids: object) => (await call('file_results', { commit: { receipt, accept: [], replace: [], approval, ...ids } }, later)).text;
+
+  expect((await call('add_measurement', { metricType: 'ldl', value: 5.9128, recordedAt: '2026-08-28' })).text).toContain('already holds < 4.3719 (about 4.372) mmol/L');
+  const fix = { id: 'held', newValue: 5.9128, expectedValue: 4.3719 };
+  const proposed = await call('correct_value', fix);
+  expect(proposed.text).toContain('Corrected ldl < 4.3719 (about 4.372) → 5.9128 (about 5.913) mmol/L');
+  const { receipt } = await report(5.9128, 'labs.pdf');
+  vi.spyOn(adapter, 'write').mockRejectedValueOnce(saveFailure('refused'));
+  expect(await pick(receipt, { replace: ['c1'] })).toContain('save failed');
+  expect(await pick(receipt, { replace: ['c1'] })).toContain('Replaced ldl < 4.3719 (about 4.372) → 5.9128 (about 5.913) mmol/L');
+  expect(await pick((await report(4.3719, 'other.pdf')).receipt, { accept: ['c1'] })).toContain('Not filed: the record already holds a different ldl');
+  claims.state.down = 'error';
+  await call('correct_value', { ...fix, confirm: proposed.receipt, approval }, later);
+
+  for (const spy of spies) spy.mockRestore();
+  expect(event).toHaveBeenCalled();
+  expect(warning).toHaveBeenCalled();
+  const sent = [lines, warning, event].flatMap((sink) => sink.mock.calls.flat()).map((arg) => `${String(arg)} ${JSON.stringify(arg)} ${(arg as Error)?.stack}`).join('\n');
+  expect(sent).not.toMatch(/4\.37|5\.91/);
 });

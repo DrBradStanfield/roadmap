@@ -90,7 +90,7 @@ Claude comes back with what is in the file, and from there you can ask it anythi
 
 Your record holds one value per test per day. Ask Claude to add a second weight for a day that already has one and the call is refused, by name:
 
-"weight already has a value on 2026-09-01. That day already holds 80.6 in row 5193822b. Nothing was written. To change it, call correct_value with that row id."
+"weight already has a value on 2026-09-01. That day already holds 80.6 kg in row 5193822b. Nothing was written. To change it, call correct_value with that row id."
 
 That is the design, not a fault. Two weights for one day and nothing downstream knows which one is you.
 

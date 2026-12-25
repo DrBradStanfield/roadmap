@@ -434,6 +434,10 @@ its unit; never re-send it in another unit.
 Every tool declares an `outputSchema` and answers with `structuredContent` beside the
 text: the same answer typed, so a row id is read, not parsed out of a sentence. A refusal
 carries none, it is an error result.
+A value the text quotes comes with its unit, when it has one, and its sign when it is a limit. A correction gives old then
+new ("Corrected ldl 3.1 → 3.4 mmol/L"), and so does a value an import replaces. An import also names
+each accepted value it did not file because the record holds a different one that day, and says how to
+go on. Read these lines to the user: they are the check on what was saved.
 
 A command-line assistant can connect to the same server: `claude mcp add --transport http
 drstanfield https://mcp.drstanfield.com/mcp`, or `gemini mcp add -s user --transport http

@@ -15,7 +15,6 @@ import {
   addLabValuesInput,
   addMeasurementInput,
   correctValueInput,
-  describe,
   fileResultsInput,
   getPlanInput,
   type ImportCommit,
@@ -41,6 +40,7 @@ import { type FeedbackFiler, fileFeedback, reportFeedback } from './mcp-feedback
 import { importDocumentsCommit, type ImportSurface, type ImportTool } from './mcp-import';
 import { extractNext, fitReceipt, prepareImport } from './mcp-import-extract';
 import { MCP_TOOLS } from './mcp-tool-catalogue';
+import { describe } from './mcp-read-back';
 import { batchRejection, rejection } from './mcp-refusals';
 import { updateProfile } from './profile-edits';
 import { getPlan, readRecord } from './mcp-read-tools';
@@ -72,14 +72,14 @@ export function addMeasurement(
     ? appendMeasurement(file, { ...one, ...ctx })
     : appendPressurePair(file, { systolic: one.value, diastolic, unit: one.unit, recordedAt: one.recordedAt, ...ctx });
   if (!result.ok) {
-    const refused = rejection(result);
+    const refused = rejection(result, file);
     return withPairHint(result.message, refused);
   }
   const [row, paired] = 'rows' in result ? result.rows : [result.row];
   return {
     status: 'ok',
     file: result.file,
-    text: describe('Added', paired ? [row, paired] : [row]),
+    text: describe('Added', paired ? [row, paired] : [row], result.file),
     data: { id: row.id, metricType: 'metricType' in row ? row.metricType : row.metricName, ...rowValue(row), ...(paired ? { diastolicId: paired.id } : null) },
   };
 }
@@ -94,14 +94,14 @@ export function addLabValues(
   const rows: FileLabValue[] = [];
   for (const [index, value] of request.values.entries()) {
     const result = appendLabValue(next, { ...value, ...ctx });
-    if (!result.ok) return withPairHint(result.message, batchRejection(result, index, value.metricName, rows));
+    if (!result.ok) return withPairHint(result.message, batchRejection(result, index, value.metricName, rows, next));
     next = result.file;
     rows.push(result.row);
   }
   return {
     status: 'ok',
     file: next,
-    text: describe('Added', rows),
+    text: describe('Added', rows, next),
     data: {
       rows: rows.map((row) => ({ id: row.id, metricName: row.metricName, ...rowValue(row) })),
     },
@@ -116,7 +116,7 @@ export function correctValueTool(
 ): ToolOutcome {
   const result = correctValue(file, { ...request, now });
   if (!result.ok) {
-    const refused = rejection(result);
+    const refused = rejection(result, file);
     // ChatGPT may offer add_measurement unasked when the correction target is missing.
     return result.reason === 'not-found' ? { ...refused, text: `${refused.text} Do not add it instead unless the user asks.` } : refused;
   }
@@ -124,7 +124,7 @@ export function correctValueTool(
   return {
     status: 'ok',
     file: result.file,
-    text: describe('Corrected', [row]),
+    text: describe('Corrected', [row], result.file),
     data: {
       id: row.id,
       correctsId: request.id,
