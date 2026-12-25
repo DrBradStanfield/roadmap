@@ -1,5 +1,5 @@
 import { stableStringify, type FieldStamped } from './roadmap-file';
-import { clockOf, cmpClock, cmpStored, laterStamp, type Clock } from './record-time';
+import { clockOf, cmpClock, cmpStored, laterStamp, timeOf, type Clock } from './record-time';
 
 export const CLOCK_KEYS: ReadonlySet<string> = new Set(['updatedAt', 'lamport', 'fieldStamps']);
 
@@ -22,6 +22,14 @@ function fieldClock(obj: FieldStamped): (field: string) => Clock | null {
 
 // An absent, unstamped field was never written. No writer deletes a key.
 export const fieldWrittenAt = (obj: FieldStamped, field: string): string | undefined => fieldClock(obj)(field)?.updatedAt;
+
+// True only if `field` was written strictly later than every one of `others`.
+// A tie, a missing stamp or an unreadable time gives false.
+export function fieldWrittenAfter(obj: FieldStamped, field: string, others: readonly string[]): boolean {
+  const at = fieldClock(obj);
+  const stamped = (f: string) => Object.prototype.hasOwnProperty.call(obj.fieldStamps ?? {}, f) && timeOf(at(f)?.updatedAt) > -Infinity;
+  return [field, ...others].every(stamped) && others.every((f) => cmpClock(at(field)!, at(f)!) > 0);
+}
 
 function fieldNames(...objs: FieldStamped[]): string[] {
   const names = new Set(objs.flatMap((obj) => [...Object.keys(obj), ...Object.keys(obj.fieldStamps ?? {})]));

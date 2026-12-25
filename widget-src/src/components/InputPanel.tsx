@@ -83,7 +83,8 @@ export interface InputPanelProps {
   moveTest?: MoveTestApi;
   onMedicationChange: FormSlots['saveMedicine'];
   screenings: ApiScreening[];
-  onScreeningChange: (screeningKey: string, value: string) => void;
+  /** False when the answer was not taken. */
+  onScreeningChange: (screeningKey: string, value: string) => boolean | void;
   /** The PSA's day, YYYY-MM-DD (US-06 AC15): null until picked, today shows meanwhile. */
   psaDate: string | null;
   onPsaDateChange: (day: string) => void;
@@ -367,7 +368,7 @@ export function InputPanel({
 
   /** Send one screening answer and the clears it implies, in order (health-core's rules). */
   const writeScreening = (scr: ScreeningInputs, key: string, value: string) => {
-    for (const [k, v] of screeningWrites(scr, key, value)) onScreeningChange(k, v);
+    for (const [k, v] of screeningWrites(scr, key, value)) if (onScreeningChange(k, v) === false) return;
   };
 
   const renderScreening = (section: FormSection) => {

@@ -97,6 +97,8 @@ describe('US-25 AC8, US-06 — the web screening cards are screeningForm', () =>
     ['US-07 AC1g: man of 81, normal LDCT recorded', 81, 'male', {
       lung_smoking_history: 'former_smoker', lung_pack_years: '25', lung_screening: 'annual_ldct', lung_last_date: '2025-01', lung_result: 'normal',
     }],
+    ['US-07 AC1g: man of 86, colorectal result awaited', 86, 'male', { colorectal_method: 'fit_annual', colorectal_last_date: '2025-03', colorectal_result: 'awaiting' }],
+    ['US-07 AC1g: woman of 66, cervical "Not yet started"', 66, 'female', { cervical_method: 'not_yet_started' }],
     ['man of 55 who will screen', 55, 'male', { prostate_discussion: 'will_screen' }],
     ['man of 72, DEXA osteoporosis', 72, 'male', {
       dexa_screening: 'dexa_scan', dexa_last_date: '2024-06', dexa_result: 'osteoporosis', dexa_followup_status: 'completed',
@@ -117,6 +119,16 @@ describe('US-25 AC8, US-06 — the web screening cards are screeningForm', () =>
     expect(renderPanel({ sex: 'male', basis: { age: 81 }, screenings: { ...lung, lung_result: 'normal' } }).querySelector('#lung-result')).not.toBeNull();
     cleanup();
     expect(renderPanel({ sex: 'male', basis: { age: 81 }, screenings: { lung_smoking_history: 'former_smoker', lung_pack_years: '25' } }).querySelector('#lung-smoking-history')).toBeNull();
+  });
+
+  it.each([['colorectal', 76, 'fit_annual'], ['cervical', 66, 'hpv_every_5yr']] as const)('US-07 AC1g: %s at %i: the web asks the result for a stored answer, and nothing without one', (id, age, method) => {
+    const draw = (screenings: Record<string, string>) => renderPanel({ sex: 'female', basis: { age }, screenings });
+    for (const result of ['awaiting', 'normal']) {
+      const select = draw({ [`${id}_method`]: method, [`${id}_last_date`]: '2025-03', [`${id}_result`]: result }).querySelector<HTMLSelectElement>(`#${id}-result`);
+      expect(select?.value).toBe(result);
+      cleanup();
+    }
+    expect(draw({}).querySelector(`#${id}-method`)).toBeNull();
   });
 
   it('US-07 AC1f: below 20 pack-years the web still shows a recorded abnormal LDCT\'s follow-up', () => {

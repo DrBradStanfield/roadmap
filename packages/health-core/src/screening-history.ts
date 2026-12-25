@@ -1,10 +1,12 @@
 // `screenings` scalars are the only authority the plan reads; rows are a log and never overrule them.
 // After a history write, the current test for that screening must have an active row.
 import { monthLabel, shownColorectalResult } from './colonoscopy-schedule';
-import { fileScreeningRows } from './file-inputs';
+import { fileScreeningRows, screeningFieldName } from './file-inputs';
 import { readScreening } from './input-form';
+import { fieldWrittenAfter, fieldWrittenAt } from './merge-fields';
 import { rowIsNewer } from './merge-rows';
 import { newId, stampUpdatedAt } from './record-edits';
+import { timeOf } from './record-time';
 import { saveRecordScreening } from './record-writes';
 import type { FileScreeningTest, RoadmapFile, ScreeningTestId } from './roadmap-file';
 import { screeningsToInputs } from './screening-inputs';
@@ -42,7 +44,7 @@ export function recordScreeningTest(file: RoadmapFile, test: ScreeningTest, now:
   if (!isScreeningTest(test, now)) return file;
   const adopted = adopt(file, test.screening, now);
   const held = activeIn(adopted, test);
-  if (held && held.result === (test.result || null)) return follow(adopted, adopted, test.screening, held, now);
+  if (held && held.result === (test.result || null) && !asksAgain(adopted, held)) return follow(adopted, adopted, test.screening, held, now);
   if (held && held.id === currentRow(adopted, test.screening)?.id) return editCurrent(adopted, test, [held], now);
   const written = appendRow(adopted, test, held ? [held] : [], now);
   return follow(adopted, written, test.screening, lastRow(written), now);
@@ -54,7 +56,7 @@ export function correctScreeningTest(file: RoadmapFile, id: string | null, test:
   const adopted = adopt(file, test.screening, now);
   const old = rowFor(adopted, file, test.screening, id);
   if (!old) return file;
-  if (old.method === test.method && old.date === test.date && old.result === (test.result || null)) return follow(adopted, adopted, test.screening, null, now);
+  if (old.method === test.method && old.date === test.date && old.result === (test.result || null) && !asksAgain(adopted, old)) return follow(adopted, adopted, test.screening, null, now);
   // Moving onto an occupied slot retracts both rows. The new row corrects the edited one.
   const taken = activeIn(adopted, test);
   const replaced = taken && taken.id !== old.id ? [old, taken] : [old];
@@ -93,14 +95,27 @@ function adopt(file: RoadmapFile, screening: ScreeningTestId, now: string): Road
   const test = scalarTest(file, screening);
   if (!test || !isScreeningTest(test, now)) return file;
   const held = activeIn(file, test);
-  if (held && held.result === test.result) return file;
+  if (held && (held.result === test.result || savedResult(file, held))) return file;
   return appendRow(file, test, held ? [held] : [], now);
+}
+
+// The form asks this test's result again. The row keeps its result only if that result was
+// written after the date and the method, and no later than the row.
+function savedResult(file: RoadmapFile, row: FileScreeningTest): boolean {
+  const { result, dateKey, choice } = ruleOf(row.screening);
+  const [resultField, ...others] = [result!.key, dateKey!, choice.key].map(screeningFieldName);
+  return row.result === readScreening(answersOf(file), result!.key) && fieldWrittenAfter(file.screenings, resultField, others)
+    && timeOf(row.createdAt) >= timeOf(fieldWrittenAt(file.screenings, resultField));
 }
 
 function currentRow(file: RoadmapFile, screening: ScreeningTestId): FileScreeningTest | undefined {
   const current = scalarTest(file, screening);
   return current ? activeIn(file, current) : undefined;
 }
+
+// The row kept its result while the form shows none, so saving that same result is a new answer.
+const asksAgain = (file: RoadmapFile, row: FileScreeningTest) =>
+  currentRow(file, row.screening)?.id === row.id && shownResult(file, row.screening) !== row.result;
 
 // A corrected current test stays current even when moved to an earlier month.
 // Judge changes against the row shown before the edit, before any form clears run.

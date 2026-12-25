@@ -53,21 +53,21 @@ final class ScreeningLineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(checked, 90, "the table ran (99 rows at the time of writing)")
     }
 
-    func testACervicalResultReadsInWordsWhenTheFormNoLongerAsksIt_US77_AC23() async throws {
+    func testACervicalResultPastTheUpperAgeReadsWithItsMethod_US77_AC23() async throws {
         let store = try RecordStore(folder: folder, engine: try HealthEngine(), deviceId: "test")
         await XCTAssertSaved(await store.apply(.profile(sex: "female", birthYear: 1960, birthMonth: 4, height: 165)))
         let month = try XCTUnwrap(store.myData?.months.past.dropLast(24).last)
         await XCTAssertSaved(await store.apply(.screeningTest(screening: "cervical", method: "hpv_every_5yr", date: month, result: "awaiting")))
         let cervical = try XCTUnwrap(ScreeningRecord.find("cervical", in: store.myData))
-        XCTAssertTrue(cervical.methods.isEmpty, "the form asks no cervical method at 66")
+        let hpv = try XCTUnwrap(cervical.methods.first { $0.value == "hpv_every_5yr" }, "a stored test keeps the question at 66 (US-07 AC1g)")
         let entry = try XCTUnwrap(store.myData?.screeningHistory?.value?["cervical"]?.first)
-        XCTAssertEqual(cervical.line(entry, dateFirst: true), "\(ScreeningRecord.shortMonth(month)) · Awaiting results")
+        XCTAssertEqual(cervical.line(entry, dateFirst: true), "\(ScreeningRecord.shortMonth(month)) · \(hpv.label) · Awaiting results")
     }
 
     func testTheLatestTestKeepsALineWhenTheFormNoLongerAsks_US77_AC10() async throws {
         let year = Calendar(identifier: .gregorian).component(.year, from: .now)
-        for (id, method, age, asks) in [("cervical", "hpv_every_5yr", 66, false), ("colorectal", "fit_annual", 80, false),
-                                        ("cervical", "hpv_every_5yr", 50, true), ("colorectal", "fit_annual", 50, true)] {
+        for (id, method, age) in [("cervical", "hpv_every_5yr", 66), ("colorectal", "fit_annual", 80),
+                                  ("cervical", "hpv_every_5yr", 50), ("colorectal", "fit_annual", 50)] {
             let why = "\(id) at \(age)"
             let place = folder.appending(path: why)
             try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
@@ -80,8 +80,10 @@ final class ScreeningLineTests: XCTestCase {
             let screening = try XCTUnwrap(ScreeningRecord.find(id, in: store.myData), why)
             let history = store.myData?.screeningHistory?.value?[id]
             XCTAssertEqual(screening.sheet(history).latest?.date, newer, "\(why): the sheet has a latest test")
-            XCTAssertEqual(screening.dateField != nil, asks, "\(why): whether the form asks the date")
-            XCTAssertEqual(screening.latestLine(history), asks ? nil : "\(ScreeningRecord.shortMonth(newer)) · Awaiting results", why)
+            XCTAssertNotNil(screening.dateField, "\(why): a stored test keeps the date question (US-07 AC1g)")
+            XCTAssertNil(screening.latestLine(history), why)
+            let unasked = ScreeningRecord(group: FormGroup(id: id, title: "", notes: [], fields: []))
+            XCTAssertEqual(unasked.latestLine(history), "\(ScreeningRecord.shortMonth(newer)) · Awaiting results", why)
         }
     }
 }
