@@ -22,4 +22,5 @@ export const QUEUE_MAX_DEPTH = 10;
 export const HISTORY_MSG_LIMIT = 20;                // cap per-conversation history sent to LLM
 // A new non-reply message within this window continues the user's last conversation.
 export const RECENT_CONVERSATION_WINDOW_MS = 30 * 60_000;
+export const SIGN_IN_RETRY_WAITS_MS: readonly number[] = [10_000, 60_000, 5 * 60_000, 15 * 60_000];
 export const PLATFORM_DISCORD = 'discord';
