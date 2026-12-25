@@ -56,6 +56,7 @@ struct MoveTestSheet: View {
                 }
             }
         }
+        .announces(model.failure)
         .interactiveDismissDisabled(model.saving)
         .pinsRecord()
         .task(id: model.key) { await model.refresh() }
