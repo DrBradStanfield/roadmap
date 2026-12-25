@@ -72,7 +72,7 @@ export class FakeDropbox {
     if (headers.authorization !== 'Bearer token-1') return { status: 401, headers: {}, body: 'expired' };
     const arg = JSON.parse(headers['dropbox-api-arg']) as { path: string; mode?: { '.tag': string; update?: string } };
     this.paths.push(arg.path);
-    if (url.endsWith('/files/upload') && !Object.hasOwn(SLOTS, arg.path)) {
+    if (url.endsWith('/files/upload') && !(arg.path in SLOTS)) {
       if (!this.documentsWork) return { status: 500, headers: {}, body: 'internal_error' };
       expect(arg.mode).toEqual({ '.tag': 'overwrite' });
       this.documents.set(arg.path, body!);
