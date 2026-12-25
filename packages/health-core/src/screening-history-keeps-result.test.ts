@@ -42,10 +42,10 @@ describe.each(ASKS)('US-77 AC10b: %s', (s) => {
   const restamp = (change: (stamps: Record<string, { updatedAt: string; lamport?: number }>) => void, top = {}) => { const f = structuredClone(story(s)[0]); change(f.screenings.fieldStamps!); return { ...f, screenings: { ...f.screenings, ...top } }; };
   const stories: Array<[string, () => RoadmapFile]> = [
     ['the form moves the date away, then dates a new test there', () => form(wrongMonth(), s, 3, ...FOLLOWED, ['date', '2026-11'])],
-    ['the same, dated by an upload', () => upload(form(wrongMonth(), s, 3, ...FOLLOWED), s, 4, '2026-11-10')],
+    ['the same, dated with a day', () => upload(form(wrongMonth(), s, 3, ...FOLLOWED), s, 4, '2026-11-10')],
     ['the first result was corrected to normal', () => upload(form(add(empty(), s, 1, '2026-11'), s, 2, ['result', 'normal'], ['date', '2026-01'], ['result', bad(s)], ...FOLLOWED), s, 4, '2026-11-10')],
-    ['an upload over a month with no row', () => upload(form(add(empty(), s, 1, '2026-01'), s, 2, ...FOLLOWED), s, 4, '2026-11-10')],
-    ['an upload adds the day (a real result left blank)', () => upload(story(s)[0], s, 20, '2026-11-20')],
+    ['a day over a month with no row', () => upload(form(add(empty(), s, 1, '2026-01'), s, 2, ...FOLLOWED), s, 4, '2026-11-10')],
+    ['a day added in the same month (a real result left blank)', () => upload(story(s)[0], s, 20, '2026-11-20')],
     ['the date moves away and back', () => form(story(s)[0], s, 20, ['date', '2026-10'], ['date', '2026-11'])],
     ...(methods(s).length > 1 ? [['the method moves away and back', () => form(story(s)[0], s, 20, ['method', methods(s)[1]], ['method', methods(s)[0]])] as [string, () => RoadmapFile]] : []),
     ['one device dates a new test, another answers the old one later', () => { const f = form(wrongMonth(), s, 3, ['result', 'awaiting']); return orders(upload(f, s, 10, '2026-11-10'), form(f, s, 11, ['result', bad(s)], ...FOLLOWED), 12)[0]; }],

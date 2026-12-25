@@ -7,7 +7,7 @@ import { localDay } from './merge';
 import type { RoadmapFile } from './roadmap-file';
 import { saveRecordScreening } from './record-writes';
 import { computeReminderSchedule } from './reminder-schedule';
-import { chainKeys, opensFollowup, SCREENING_RULES, type ScreeningRule } from './screening-rules';
+import { AGREED_NOT_HAVING, chainKeys, opensFollowup, SCREENING_RULES, type ScreeningRule } from './screening-rules';
 import { setScreening } from './state-edits';
 import { longDate } from './upload-text';
 import { getPostFollowupDueDate, isScreeningEligible } from './types';
@@ -25,6 +25,7 @@ export const SCREENING_BOX_TEXT = {
   tail: (date: string | null): string => ` screening date${date ? ` to ${longDate(date) ?? date}` : ' (pick the document date first)'}`,
   noResult: (inForm: boolean): string => `Without a result, this date is not updated.${inForm ? ' You can add both later in the screening questions.' : ''}`,
   dateOnly: 'Only this date is updated. Your stored result and follow-up answers stay as they are. If this is a newer test and the result was abnormal, talk to your doctor.',
+  askedAgain: 'Only this date is updated. Your stored result stays as it is. Your answer "Not having it" was for the date stored before, so it no longer counts. If this is a newer test and the result was abnormal, talk to your doctor.',
   notTaken: (inForm: boolean, normalStep: boolean): string => `This letter does not change your screening answers.${inForm ? ' If it is the report from your follow-up, update the follow-up questions.' : ''}${normalStep ? ' If it is a newer screening test and the result was normal, enter its date and result in the screening questions.' : ''} If it is a newer test and the result was abnormal, talk to your doctor.`,
 } as const;
 
@@ -56,7 +57,7 @@ const NAMED_TESTS: Partial<Record<string, { scan: string; stored: readonly strin
 function sameTest(r: ScreeningRule, scan: unknown, stored: string): boolean {
   const named = NAMED_TESTS[r.id];
   if (named && scan === named.scan) return named.stored.includes(stored);
-  return (typeof scan !== 'string' || scan === 'other') && !named?.stored.includes(stored) && r.choice.options.some((o) => o.value === stored);
+  return (typeof scan !== 'string' || scan === 'other') && !named?.stored.includes(stored) && stored !== r.notStarted && r.choice.options.some((o) => o.value === stored);
 }
 
 // Compare as text across time zones. A month alone counts as its first day.
@@ -85,11 +86,16 @@ function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, 
 }
 
 // With an abnormal result and no last date, as the plan reads it, a letter gives its date and nothing else, so the follow-up card can show.
-const dateOnly = (file: RoadmapFile, r: ScreeningRule, now: string): boolean => opensFollowup(r, answerIn(file, chainKeys(r)[0])) && !screeningDate(answerIn(file, r.dateKey!), new Date(now));
+// So does a letter of the same test from a later month than an answer "Not having it": the plan then asks again. A letter has a day and the form a month, so one of the same month may be that test's own.
+const agreed = (file: RoadmapFile, r: ScreeningRule): boolean => answerIn(file, chainKeys(r)[1]) === AGREED_NOT_HAVING;
+function dateOnly(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
+  const held = screeningDate(answerIn(file, r.dateKey!), new Date(now));
+  return opensFollowup(r, answerIn(file, chainKeys(r)[0])) && (!held || (agreed(file, r) && (date ?? '').slice(0, 7) > held.slice(0, 7) && sameTest(r, scan, answerIn(file, r.choice.key))));
+}
 function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
   const [stored, result] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
   // While an abnormal result is stored, any other letter is probably about its follow-up. The form asks about it.
-  return (dateOnly(file, r, now) || ((!opensFollowup(r, result) || (!!r.newAbnormalRestarts && nextTestDone(file, r, date, now))) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))))
+  return (dateOnly(file, r, scan, date, now) || ((!opensFollowup(r, result) || (!!r.newAbnormalRestarts && nextTestDone(file, r, date, now))) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))))
     && (date === null || movesForward(file, r.dateKey!, date, now));
 }
 
@@ -100,7 +106,7 @@ const resultGiven = (result: string): boolean => result !== '' && result !== 'aw
 export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type' | 'hint'>>, now: string): { file: RoadmapFile; written: number } {
   const due = [...boxes].flatMap((box) => {
     const rule = SCREENING_RULES.find((r) => r.dateKey === box.key);
-    const alone = !!rule?.result && dateOnly(file, rule, now), result = alone ? '' : box.result ?? '', named = NAMED_TESTS[rule?.id ?? ''];
+    const alone = !!rule?.result && dateOnly(file, rule, box.scan, box.date, now), result = alone ? '' : box.result ?? '', named = NAMED_TESTS[rule?.id ?? ''];
     if (!rule?.result || !box.ticked || box.date === null || (!alone && !(resultGiven(result) && rule.result.options.some((o) => o.value === result)))) return [];
     return [{ ...box, date: box.date, result, rule, finding: opensFollowup(rule, result), sets: !alone && named?.scan === box.scan ? named?.sets : undefined }];
   }).sort((a, b) => Number(b.finding) - Number(a.finding) || Number(!!b.sets) - Number(!!a.sets) || (asDay(b.date) ?? '').localeCompare(asDay(a.date) ?? '')
@@ -145,7 +151,7 @@ export function screeningBox(
     return { line: SCREENING_BOX_TEXT.notTaken(formAsks(record, status, person, now), normalStep) };
   }
   const result = rule.result.options.find((o) => o.value === answered)?.value ?? '', box = { type, key: rule.dateKey!, date, ticked: ticked ?? screeningTickedByDefault(person), scan: metadata?.scanType };
-  return dateOnly(record, rule, now) ? { ...box, result: null, hint: box.ticked && date ? SCREENING_BOX_TEXT.dateOnly : '' } : { ...box, result, hint: resultGiven(result) ? '' : SCREENING_BOX_TEXT.noResult(inForm) };
+  return dateOnly(record, rule, metadata?.scanType, date, now) ? { ...box, result: null, hint: box.ticked && date ? SCREENING_BOX_TEXT[agreed(record, rule) ? 'askedAgain' : 'dateOnly'] : '' } : { ...box, result, hint: resultGiven(result) ? '' : SCREENING_BOX_TEXT.noResult(inForm) };
 }
 
 /** The form's own result question, only beside a ticked and dated box. */

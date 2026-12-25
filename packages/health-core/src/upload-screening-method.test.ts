@@ -122,6 +122,33 @@ it('US-13 AC6a: over an abnormal result with no last date a letter writes its da
   for (const fix of [{ screening: false }, { date: null }]) expect([(await web([{ ...late, fix }], none)).screenings, page({ ...late, fix }, none).screening?.checked, page({ ...late, fix }, none).line]).toEqual([none.screenings, false, undefined]);
 });
 
+// The form keeps a month and a letter has a day, so a letter of the stored month may be that test's own.
+it.each([
+  ['colorectal', 'fit_annual', 'other', 'colonoscopy'], ['breast', 'annual', 'mammogram', 'diagnostic imaging/biopsy'], ['cervical', 'hpv_every_5yr', 'other', 'colposcopy'], ['lung', 'annual_ldct', 'ct', 'follow-up imaging'], ['dexa', 'dexa_scan', 'dexa', 'treatment review'],
+] as Array<[ScreeningId, string, string, string]>)('US-13 AC6a, US-07 AC1l: %s: after "Not having it", only a letter of the same test from a later month is taken, for its date alone, and the urgent card is back', async (type, method, scan, name) => {
+  const bad = ruleOf(type).result!.options.find((o) => o.followup)!.value, record = answers(type, method, '2023-09', { [`${type}_result`]: bad, [`${type}_followup_status`]: 'agreed_not_having' }), dated = (day: string) => setScreening(record, `${type}_last_date`, day, NOW).screenings;
+  const plan = (f: RoadmapFile) => computePlan(f, new Date(NOW)).results.suggestions.filter((s) => s.id.startsWith(`screening-${type}`)).map((s) => `${s.priority} ${s.title}`), calm = `info ${type === 'breast' ? 'Diagnostic imaging or biopsy' : name[0].toUpperCase() + name.slice(1)}: decided with your doctor`;
+  const again = 'Only this date is updated. Your stored result stays as it is. Your answer "Not having it" was for the date stored before, so it no longer counts. If this is a newer test and the result was abnormal, talk to your doctor.';
+  for (const result of ['', 'normal', bad]) {
+    for (const day of ['2023-10-01', DAY]) {
+      const letter = { type, scan, day, fix: { result } }, f = await web([letter], record), { screening, line } = page(letter, record);
+      expect([f.screenings, screening?.checked, screening?.result, line, plan(f), held(f, type)], `${day} ${result}`).toEqual([dated(day), true, null, again, [`urgent Organize ${name}`], [method, day, bad]]);
+      // The page had not read the answer, so it asked for a result. Save drops it.
+      expect((await save(saving(files([letter])), RECORD, record)).screenings).toEqual(dated(day));
+    }
+    for (const [day, kind, says] of [['2023-09-20', scan, KEPT + FOLLOWUP + NEWER], ['2023-08-31', scan, undefined], [DAY, type === 'colorectal' ? 'colonoscopy' : 'xray', KEPT + FOLLOWUP + NEWER]] as const) for (const seen of [record, RECORD]) {
+      const letter = { type, scan: kind, day, fix: { result } }, f = await save(saving(files([letter])), seen, record), { screening, line } = page(letter, record);
+      expect([f.screenings, screening, line, plan(f)], `${day} ${kind} ${result}`).toEqual([record.screenings, undefined, says, [calm]]);
+    }
+  }
+  const none = setScreening(answers(type, ruleOf(type).notStarted!, '2023-09', { [`${type}_result`]: bad }), `${type}_followup_status`, 'agreed_not_having', NOW);
+  expect([(await web([{ type, scan }], none)).screenings, page({ type, scan }, none).screening], 'Not yet started is no test').toEqual([none.screenings, undefined]);
+  // Changed elsewhere before the Save: the follow-up is scheduled, the date moved so the answer no longer counts, or the last date is already this month's. Then two letters in one Save.
+  const late = { type, scan }, early = { type, scan, day: '2025-03-02' };
+  for (const at of [setScreening(record, `${type}_followup_status`, 'scheduled', NOW), setScreening(record, `${type}_last_date`, '2023-10', NOW), answers(type, method, '2026-10', { [`${type}_result`]: bad, [`${type}_followup_status`]: 'agreed_not_having' })]) expect((await save(saving(files([late])), record, at)).screenings).toBe(at.screenings);
+  for (const pair of [[early, late], [late, early]]) expect((await web(pair, record)).screenings).toEqual(dated(DAY));
+});
+
 // First a man of 62 on yearly FIT, abnormal in Sep 2023, colonoscopy in Oct 2023, 3 years, with a FIT letter.
 it('US-13 AC6a: after an abnormal colorectal result the next test is a colonoscopy, so no letter is taken and no sentence says to enter a normal one', async () => {
   for (const method of ['fit_annual', 'colonoscopy_10yr', 'other']) for (const years of ['3', '1', '5', '10', '']) for (const scan of ['other', 'colonoscopy']) for (const result of ['normal', 'abnormal']) {
