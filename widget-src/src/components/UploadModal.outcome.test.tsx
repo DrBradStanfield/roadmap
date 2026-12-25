@@ -681,7 +681,7 @@ describe('US-13 AC6: a letter\'s screening box reaches the Save', () => {
     vi.mocked(labImport).mockResolvedValue(screeningLetter);
     render(<UploadModal open onOpen={() => {}} onClose={() => {}} unitSystem="si" onComplete={() => {}} age={60} sex="male" />);
     pick(pdf('scope.pdf'));
-    await screen.findByRole('button', { name: 'Document date', description: /scope\.pdf This letter has not changed your screening answers\. If it is the report from your follow-up, / });
+    await screen.findByRole('button', { name: 'Document date', description: /scope\.pdf This letter does not change your screening answers\. If it is the report from your follow-up, / });
     expect(screen.queryByRole('checkbox', { name: /screening date/ })).toBeNull();
   });
 

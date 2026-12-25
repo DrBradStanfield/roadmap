@@ -314,8 +314,8 @@ describe('US-13 AC6: a letter\'s screening box, written by the shared Save (web 
     }
   });
 
-  it('the write itself takes only a key in the screening table, whatever a state carries', () => {
-    const { file } = writeScreeningDates(EMPTY, ['knee_last_date', 'colorectal_method', 'prostate_last_date', 'colorectal_last_date'].map((key) => ({ key, date: '2026-10-20', ticked: true, scan: undefined, result: 'normal' })), NOW);
+  it('the write itself takes only a key in the screening table and a result its form offers, whatever a state carries', () => {
+    const { file } = writeScreeningDates(EMPTY, [['knee_last_date', 'normal'], ['colorectal_method', 'normal'], ['prostate_last_date', 'normal'], ['breast_last_date', 'osteoporosis'], ['cervical_last_date', 'junk'], ['dexa_last_date', 'abnormal'], ['colorectal_last_date', 'normal']].map(([key, result]) => ({ key, date: '2026-10-20', ticked: true, scan: undefined, result })), NOW);
     expect(writtenKeys(file)).toEqual(['colorectalLastDate', 'colorectalResult']);
   });
 

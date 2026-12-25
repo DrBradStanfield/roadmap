@@ -14,7 +14,6 @@ import { getPostFollowupDueDate, isScreeningEligible } from './types';
 import { SCREENING_KEYS } from './upsert-schemas';
 
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
-const isScreeningDateKey = (key: string): boolean => LAST_DATE_KEYS.has(key);
 
 export interface ScreeningPerson { age?: number; sex?: 'male' | 'female' }
 
@@ -25,7 +24,7 @@ export const SCREENING_BOX_TEXT = {
   lead: 'Update ',
   tail: (date: string | null): string => ` screening date${date ? ` to ${longDate(date) ?? date}` : ' (pick the document date first)'}`,
   noResult: (inForm: boolean): string => `Without a result, this date is not updated.${inForm ? ' You can add both later in the screening questions.' : ''}`,
-  notTaken: (inForm: boolean, normalStep: boolean): string => `This letter has not changed your screening answers.${inForm ? ' If it is the report from your follow-up, update the follow-up questions.' : ''}${normalStep ? ' If it is a newer screening test and the result was normal, enter its date and result in the screening questions.' : ''} If it is a newer test and the result was abnormal, talk to your doctor.`,
+  notTaken: (inForm: boolean, normalStep: boolean): string => `This letter does not change your screening answers.${inForm ? ' If it is the report from your follow-up, update the follow-up questions.' : ''}${normalStep ? ' If it is a newer screening test and the result was normal, enter its date and result in the screening questions.' : ''} If it is a newer test and the result was abnormal, talk to your doctor.`,
 } as const;
 
 // A month alone may date a screening. The letter's day is still the person's to pick.
@@ -41,7 +40,7 @@ export const letterStart = (doc: { title: string; documentDate?: string | null }
 
 export function screeningTypeShown(metadata: Record<string, unknown> | null | undefined, person: ScreeningPerson): string | null {
   const type = metadata?.screeningType;
-  return typeof type === 'string' && isScreeningDateKey(`${type}_last_date`) && isScreeningEligible(type, person.age, person.sex) ? type : null;
+  return typeof type === 'string' && LAST_DATE_KEYS.has(`${type}_last_date`) && isScreeningEligible(type, person.age, person.sex) ? type : null;
 }
 
 // Dr Brad's rules. The tests the reader can name, the stored answers that mean the same test, and the method a letter sets.
@@ -74,12 +73,13 @@ const movesForward = (file: RoadmapFile, key: string, date: string, now: string)
 
 const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(file.screenings).find((r) => r.screeningKey === key)?.value ?? '';
 
-// After a completed follow-up: is the letter from the month the card gives for the next test, or later? The reminder can be off or name an earlier month.
+// After a completed follow-up: is the letter from the month the card gives for the next test, or later? Never for colorectal, whose next test is a colonoscopy at the report's interval.
+// The reminder can be off or name an earlier month.
 function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, now: string): boolean {
   const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
-  if (status !== 'completed' || !date) return false;
+  if (r.followupInterval || status !== 'completed' || !date) return false;
   const reminder = computeReminderSchedule({ ...file, reminderPreferences: [] }, new Date(now)).find((i) => i.category === r.reminder?.category);
-  const after = r.followupInterval ? null : getPostFollowupDueDate(r.id, method, result, status, screeningDate(done));
+  const after = getPostFollowupDueDate(r.id, method, result, status, screeningDate(done));
   return !!reminder && date.slice(0, 7) >= (after ? localDay(after) : reminder.dueAt).slice(0, 7);
 }
 
@@ -97,7 +97,7 @@ const resultGiven = (result: string): boolean => result !== '' && result !== 'aw
 export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type' | 'hint'>>, now: string): { file: RoadmapFile; written: number } {
   const due = [...boxes].flatMap((box) => {
     const rule = SCREENING_RULES.find((r) => r.dateKey === box.key);
-    if (!rule?.result || !box.ticked || box.date === null || !resultGiven(box.result)) return [];
+    if (!rule?.result?.options.some((o) => o.value === box.result) || !box.ticked || box.date === null || !resultGiven(box.result)) return [];
     const [finding, named] = [opensFollowup(rule, box.result), NAMED_TESTS[rule.id]];
     return [{ ...box, date: box.date, rule, finding, sets: named?.scan === box.scan ? named?.sets : undefined }];
   }).sort((a, b) => Number(b.finding) - Number(a.finding) || Number(!!b.sets) - Number(!!a.sets) || (asDay(b.date) ?? '').localeCompare(asDay(a.date) ?? '')

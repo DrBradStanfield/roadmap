@@ -25,14 +25,12 @@ const RECORD = [['lung_smoking_history', 'former_smoker'], ['lung_pack_years', '
 
 const extraction = ({ type, scan, day = '2026-10-20' }: Letter): UnifiedExtractionResult => ({
   classification: 'scan_result', reportDate: null, values: [], additionalValues: [], unrecognized: [],
-  document: { classification: 'scan_result', title: 'Synthetic scan', documentDate: day, contentMarkdown: 'Synthetic', metadata: { screeningType: type, ...(scan === undefined ? {} : { scanType: scan }) } },
-});
+  document: { classification: 'scan_result', title: 'Synthetic scan', documentDate: day, contentMarkdown: 'Synthetic', metadata: { screeningType: type, ...(scan === undefined ? {} : { scanType: scan }) } } });
 const files = (letters: Letter[]): UploadFile[] => letters.map((l, i) => ({
   id: `f${i}`, name: `f${i}.pdf`, bytes: 1, hash: `h${i}`, pages: { count: 1, truncated: false },
   status: { s: 'read', extraction: extraction(l), choices: { ...NO_CHOICES, document: { result: 'normal', ...l.fix } } },
 }));
-const saving = (picked: UploadFile[]): UploadState =>
-  ({ phase: 'saving', platform: 'web', run: 1, files: picked, started: NOW, firstRead: NOW, attempt: 1 });
+const saving = (picked: UploadFile[]): UploadState => ({ phase: 'saving', platform: 'web', run: 1, files: picked, started: NOW, firstRead: NOW, attempt: 1 });
 async function save(s: UploadState, record = RECORD, at = record): Promise<RoadmapFile> {
   let n = 0;
   const out = await uploadSave(s, record, NOW, false, { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => {}, now: () => NOW, newId: () => `id-${n++}` }, PERSON);
@@ -48,7 +46,7 @@ const page = (l: Letter, record = RECORD, person = PERSON) => {
   return uploadListPage(s, record, NOW, uploadReview(s, record, NOW), false, person).letters[0];
 };
 const box = (l: Letter, record = RECORD) => page(l, record).screening;
-const [KEPT, FOLLOWUP, NORMAL, NEWER] = ['This letter has not changed your screening answers.', ' If it is the report from your follow-up, update the follow-up questions.', ' If it is a newer screening test and the result was normal, enter its date and result in the screening questions.', ' If it is a newer test and the result was abnormal, talk to your doctor.'];
+const [KEPT, FOLLOWUP, NORMAL, NEWER] = ['This letter does not change your screening answers.', ' If it is the report from your follow-up, update the follow-up questions.', ' If it is a newer screening test and the result was normal, enter its date and result in the screening questions.', ' If it is a newer test and the result was abnormal, talk to your doctor.'];
 const DAY = '2026-10-20', answers = (type: ScreeningId, method: string, date: string, more: Record<string, string> = {}) => Object.entries({ [ruleOf(type).choice.key]: method, [`${type}_last_date`]: date, ...more })
   .reduce((f, [k, v]) => setScreening(f, k, v, NOW), RECORD);
 
@@ -66,19 +64,15 @@ for (const scan of ['colonoscopy', 'mri', 'ct', 'dexa', 'mammogram', 'ultrasound
 
 it('US-13 AC6a: each screening, scan type, stored method and answer: the date, result and method are written together or not at all', async () => {
   for (const [type, scan, sets, same] of LETTERS) for (const stored of ['', ...ruleOf(type).choice.options.map((o) => o.value), 'a_later_method']) {
-    const { choice, notStarted, result } = ruleOf(type);
-    const record = stored ? setScreening(RECORD, choice.key, stored, NOW) : RECORD;
-    const takes = ['', notStarted, ...same].includes(stored);
+    const { choice, notStarted, result } = ruleOf(type), record = stored ? setScreening(RECORD, choice.key, stored, NOW) : RECORD, takes = ['', notStarted, ...same].includes(stored);
     for (const answer of ['', 'awaiting', 'junk', ...result!.options.map((o) => o.value)]) {
-      const name = `${type} ${scan} over ${stored}, ${answer}`, letter = { type, scan, fix: { result: answer } };
-      const f = await web([letter], record), known = !['', 'awaiting', 'junk'].includes(answer);
+      const name = `${type} ${scan} over ${stored}, ${answer}`, letter = { type, scan, fix: { result: answer } }, f = await web([letter], record), known = !['', 'awaiting', 'junk'].includes(answer), started = !['', notStarted].includes(stored || sets || ''), finding = result!.options.find((o) => o.value === answer)?.followup;
       expect(box(letter, record)?.checked, name).toBe(takes ? true : undefined);
       if (takes) expect(!box(letter, record)!.result!.hint, name).toBe(known);
       if (!takes || !known) { expect(f.screenings, name).toBe(record.screenings); continue; }
       expect(held(f, type), name).toEqual([stored || sets, DAY, answer]);
       expect(Math.max(...Object.values(f.screenings.fieldStamps!).map((c) => c.lamport!)), name).toBeLessThanOrEqual(f.screenings.lamport!);
       if (stored) expect(f.screenings.fieldStamps![screeningFieldName(choice.key)]).toEqual(record.screenings.fieldStamps![screeningFieldName(choice.key)]);
-      const started = !['', notStarted].includes(stored || sets || ''), finding = ruleOf(type).result!.options.find((o) => o.value === answer)!.followup;
       expect(cards(f, type), name).toEqual([`screening-${type}${!started ? '' : finding ? '-followup' : '-upcoming'}`]);
     }
   }
@@ -90,39 +84,43 @@ it('US-13 AC6a: the question is the form\'s own, label and options, and an Inbox
     expect(asked).toMatchObject({ label: box({ type, scan })!.result!.label, options: box({ type, scan })!.result!.options });
     const result = { extraction: extraction({ type, scan }), pages: null, bytes: 1, at: NOW }, sha256 = 'a'.repeat(64);
     const event = inboxReview({ phase: 'reviewing', book: { account: 'one', erase: '[0,null]', entries: [{ sha256, status: 'waiting', file: { name: 'a.pdf' }, result }] }, originals: { [sha256]: false } } as unknown as Parameters<typeof inboxReview>[0]);
-    const open = transition(initialUpload('web'), event).state, id = 'files' in open ? open.files[0].id : '';
-    const chosen = transition(open, { type: 'chose', id, change: { document: { result: 'normal' } }, now: NOW }).state;
+    const open = transition(initialUpload('web'), event).state, id = 'files' in open ? open.files[0].id : '', chosen = transition(open, { type: 'chose', id, change: { document: { result: 'normal' } }, now: NOW }).state;
     for (const [state, want] of [[open, [null, null, null]], [chosen, [method, DAY, 'normal']]] as const) expect(held(await save(transition(state, { type: 'saveStarted' }).state), type)).toEqual(want);
     expect(computeReminderSchedule(await web([{ type, scan }]), new Date(NOW)).some((i) => i.category === `screening_${type}`)).toBe(true);
   }
 });
 
-it.each([...NAMED, ['cervical', 'other', 'hpv_every_5yr'], ['lung', 'ct', 'annual_ldct'], ['colorectal', 'other', 'fit_annual'], ['breast', 'mammogram', 'biennial']] as Array<[ScreeningId, string, string]>)('US-13 AC6a: %s, %s over %s: while an abnormal result is stored, a letter is taken only from the month the next test is due, for colorectal, breast and lung, and the review says when it is not', async (type, scan, method) => {
+it.each([...NAMED, ['cervical', 'other', 'hpv_every_5yr'], ['lung', 'ct', 'annual_ldct'], ['colorectal', 'other', 'fit_annual'], ['breast', 'mammogram', 'biennial']] as Array<[ScreeningId, string, string]>)('US-13 AC6a: %s, %s over %s: while an abnormal result is stored, a letter is taken only from the month the next test is due, for breast and lung, and the review says when it is not', async (type, scan, method) => {
   const plan = (f: RoadmapFile) => computePlan(f, new Date(NOW)).results.suggestions.filter((s) => s.id.startsWith(`screening-${type}`)).map((s) => [s.title, s.description]);
-  const chain = (result: string, status: string, done = '') => answers(type, method, '2026-03', { [`${type}_result`]: result, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done, ...(type === 'colorectal' && done ? { colorectal_followup_interval_years: '3' } : {}) });
-  const { options } = ruleOf(type).result!, bad = options.find((o) => o.followup)!.value;
+  const chain = (result: string, status: string, done = '') => answers(type, method, '2026-03', { [`${type}_result`]: result, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done, ...(type === 'colorectal' && done ? { colorectal_followup_interval_years: '3' } : {}) }), { options } = ruleOf(type).result!, bad = options.find((o) => o.followup)!.value;
   // "a_later_status" is a word this build cannot read, so its plan still says Organize.
   for (const [status, done] of [['', ''], ['not_organized', ''], ['scheduled', '2026-09'], ['completed', ''], ['completed', '2026-10'], ['completed', '2026-09'], ['a_later_status', '']]) for (const { value: result } of options) {
     const record = chain(bad, status, done), f = await web([{ type, scan, fix: { result } }], record);
     expect.soft([plan(f), box({ type, scan }, record), page({ type, scan }, record).line, f.screenings], `${status} ${done}, ${result}`).toEqual([plan(record), undefined, KEPT + FOLLOWUP + NEWER, record.screenings]);
   }
   // Next due Oct 2026 on the card, whether or not the reminder is on, and though the last test alone would make it September.
-  const start = method === 'biennial' ? '2024' : '2025', chainOf = (done: string, status = 'completed') => answers(type, method, `${start}-09`, { [`${type}_result`]: bad, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done, ...(type === 'colorectal' ? { colorectal_followup_interval_years: '1' } : {}) });
-  const due = { ...chainOf(`${start}-10`), reminderPreferences: [{ category: `screening_${type}`, enabled: false, updatedAt: NOW }] } as RoadmapFile, unborn = { ...due, profile: { ...due.profile, birthYear: undefined } } as unknown as RoadmapFile, late = { type, scan, day: '2026-10-28' }, restarts = !['cervical', 'dexa'].includes(type);
+  const start = method === 'biennial' ? '2024' : '2025', chainOf = (done: string, status = 'completed') => answers(type, method, `${start}-09`, { [`${type}_result`]: bad, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done, ...(type === 'colorectal' ? { colorectal_followup_interval_years: '1' } : {}) }), due = { ...chainOf(`${start}-10`), reminderPreferences: [{ category: `screening_${type}`, enabled: false, updatedAt: NOW }] } as RoadmapFile, unborn = { ...due, profile: { ...due.profile, birthYear: undefined } } as unknown as RoadmapFile, late = { type, scan, day: '2026-10-28' }, restarts = ['breast', 'lung'].includes(type);
   for (const [name, record, letters, want] of [
     ['due month', due, [{ type, scan }], 'normal'], ['a finding, and a later normal letter', due, [late, { type, scan, fix: { result: bad } }], bad],
     ['a month early', due, [{ type, scan, day: '2026-09-30' }], null], ['no month in the plan', unborn, [{ type, scan }], null], ['a scan of another kind', due, [{ type, scan: 'xray' }], null],
     ['no line: a letter no later than the stored test', due, [{ type, scan, day: `${start}-09-01` }], null], ['no line: another kind of scan, nothing abnormal stored', chain('normal', ''), [{ type, scan: 'xray' }], null], ...['', 'not_organized', 'scheduled', 'a_later_status'].map((status) => [`follow-up "${status}"`, chainOf(`${start}-10`, status), [{ type, scan }], null]),
-    ...['', `${start}-13`].map((done) => [`follow-up date "${done}"`, chainOf(done), [{ type, scan }], ['breast', 'lung'].includes(type) ? 'normal' : null]),
-    ['no step: an abnormal test after the follow-up', chainOf(`${start}-08`), [{ type, scan }], 'normal'], ['a month with no day', due, [{ type, scan, day: '2026-10' }], 'normal'], ['no line: no letter date', due, [{ type, scan, day: 'junk' }], null],
-  ] as Array<[string, RoadmapFile, Letter[], string | null]>) {
-    const f = await web(letters, record), line = name.startsWith('no line') ? undefined : KEPT + FOLLOWUP + (want && !name.startsWith('no step') ? NORMAL : '') + NEWER;
+    ...['', `${start}-13`].map((done) => [`follow-up date "${done}"`, chainOf(done), [{ type, scan }], restarts ? 'normal' : null]),
+    ['no step: an abnormal test after the follow-up', chainOf(`${start}-08`), [{ type, scan }], 'normal'], ['a month with no day', due, [{ type, scan, day: '2026-10' }], 'normal'], ['no line: no letter date', due, [{ type, scan, day: 'junk' }], null]] as Array<[string, RoadmapFile, Letter[], string | null]>) {
+    const f = await web(letters, record), line = name.startsWith('no line') ? undefined : KEPT + (type === 'colorectal' && name.startsWith('no step') ? '' : FOLLOWUP) + (want && type !== 'colorectal' && !name.startsWith('no step') ? NORMAL : '') + NEWER;
     if (want === null || !restarts) expect.soft([f.screenings, box(letters[0], record), page(letters[0], record).line], name).toEqual([record.screenings, undefined, line]);
     else expect.soft([held(f, type), field(f, `${type}_followup_status`) || '', String(field(f, `${type}_followup_date`) || '').replace(/.*-13$/, ''), cards(f, type)], name).toEqual([[method, letters.at(-1)!.day ?? DAY, want], '', '', [`screening-${type}-${want === bad ? 'followup' : 'upcoming'}`]]);
   }
   // A completed follow-up a merge left beside a normal result never answers a new finding, and a later Save keeps the finding.
   const f = await web([{ type, scan, fix: { result: bad } }], chain('normal', 'completed', '2026-10'));
   expect([field(f, `${type}_followup_status`) || '', field(f, `${type}_followup_date`) || '', cards(f, type), (await web([late], f)).screenings]).toEqual(['', '', [`screening-${type}-followup`], f.screenings]);
+});
+
+// First a man of 62 on yearly FIT, abnormal in Sep 2023, colonoscopy in Oct 2023, 3 years, with a FIT letter.
+it('US-13 AC6a: after an abnormal colorectal result the next test is a colonoscopy, so no letter is taken and no sentence says to enter a normal one', async () => {
+  for (const method of ['fit_annual', 'colonoscopy_10yr', 'other']) for (const years of ['3', '1', '5', '10', '']) for (const scan of ['other', 'colonoscopy']) for (const result of ['normal', 'abnormal']) {
+    const start = 2026 - Number(years || 3), letter: Letter = { type: 'colorectal', scan, fix: { result } }, record = { ...answers('colorectal', method, `${start}-09`, { colorectal_result: 'abnormal', colorectal_followup_status: 'completed', colorectal_followup_date: `${start}-10`, colorectal_followup_interval_years: years }), profile: { ...RECORD.profile, sex: 'male' } } as RoadmapFile, { screening, line } = page(letter, record, { age: 62, sex: 'male' }), title = computePlan(record, new Date(NOW)).results.suggestions.find((s) => s.id === 'screening-colorectal-followup')?.title;
+    expect.soft([title, (await web([letter], record)).screenings, screening, line], `${method}, ${years} years, ${scan} ${result}`).toEqual(['Colonoscopy overdue', record.screenings, undefined, KEPT + FOLLOWUP + NEWER]);
+  }
 });
 
 it('US-13 AC6a: each sentence names the screening form only where it asks this person', () => {
@@ -138,9 +136,8 @@ it('US-13 AC6a: each sentence names the screening form only where it asks this p
 });
 
 it('US-13 AC6a: an unticked box, a removed date and a date no later than the record\'s write nothing', async () => {
-  const scope = { type: 'colorectal', scan: 'colonoscopy' } as const;
+  const scope = { type: 'colorectal', scan: 'colonoscopy' } as const, dated = setScreening(RECORD, 'colorectal_last_date', '2026-10-25', NOW), fit = answers('colorectal', 'fit_annual', '');
   for (const fix of [{ screening: false }, { date: null }]) expect([held(await web([{ ...scope, fix }]), 'colorectal'), box({ ...scope, fix })?.result]).toEqual([[null, null, null], null]);
-  const dated = setScreening(RECORD, 'colorectal_last_date', '2026-10-25', NOW), fit = answers('colorectal', 'fit_annual', '');
   for (const [seen, at] of [[dated, dated], [RECORD, dated], [RECORD, fit]]) expect((await save(saving(files([scope])), seen, at)).screenings).toBe(at.screenings);
 });
 
@@ -156,13 +153,10 @@ it('US-13 AC6a: two letters in one Save, whatever the pick order: a finding firs
 });
 
 it('US-13 AC6a: an answer or a clear saved elsewhere that this page has not read wins the merge, and a clear it had read does not', async () => {
-  const [AHEAD, LATER] = ['2027-05-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z'];
-  const merged = (a: RoadmapFile, b: RoadmapFile) => [mergeFiles(a, b, { deviceId: 'x', now: NOW }), mergeFiles(b, a, { deviceId: 'x', now: NOW })];
+  const [AHEAD, LATER] = ['2027-05-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z'], merged = (a: RoadmapFile, b: RoadmapFile) => [mergeFiles(a, b, { deviceId: 'x', now: NOW }), mergeFiles(b, a, { deviceId: 'x', now: NOW })];
   for (const [type, scan, method] of NAMED) {
-    const { key, options } = ruleOf(type).choice;
-    const blank = { ...RECORD, screenings: { updatedAt: '2026-10-01T00:00:00.000Z', lamport: 9 } } as RoadmapFile;
-    const cleared = setScreening(blank, key, '', '2026-10-02T00:00:00.000Z'), { fieldStamps: _none, ...plain } = cleared.screenings;
-    const newer = { ...blank, screenings: { ...blank.screenings, updatedAt: NOW } };
+    const { key, options } = ruleOf(type).choice, bad = ruleOf(type).result!.options.find((o) => o.followup)!.value, blank = { ...RECORD, screenings: { updatedAt: '2026-10-01T00:00:00.000Z', lamport: 9 } } as RoadmapFile;
+    const cleared = setScreening(blank, key, '', '2026-10-02T00:00:00.000Z'), { fieldStamps: _none, ...plain } = cleared.screenings, newer = { ...blank, screenings: { ...blank.screenings, updatedAt: NOW } };
     for (const read of [blank, newer, cleared, { ...cleared, screenings: { ...plain, [screeningFieldName(key)]: null } } as RoadmapFile, setScreening(blank, key, '', AHEAD)]) {
       const other = read === newer ? blank : read, ours = await save(saving(files([{ type, scan }])), read);
       for (const f of [ours, ...merged(ours, read)]) expect(held(f, type)).toEqual([method, DAY, 'normal']);
@@ -170,12 +164,10 @@ it('US-13 AC6a: an answer or a clear saved elsewhere that this page has not read
         for (const f of merged(ours, setScreening(answer ? other : setScreening(other, key, method, LATER), key, answer, LATER))) expect(held(f, type), `${type} ${answer}`).toEqual([answer || null, DAY, 'normal']);
     }
     // A finding wins either way: one not read here stays under a normal result, and one given here replaces a normal one not read.
-    const bad = ruleOf(type).result!.options.find((o) => o.followup)!.value;
     for (const [here, there] of [['normal', bad], [bad, 'normal']])
       for (const f of merged(await web([{ type, scan, fix: { result: here } }], blank), setScreening(blank, `${type}_result`, there, '2026-10-30T00:00:00.000Z'))) expect(held(f, type)).toEqual([method, DAY, bad]);
   }
   // The method is written as the form writes it: a follow-up time left without a method goes, unless it is newer than this page read.
-  const [older, newer] = ['3', '5'].map((v, i) => setScreening(RECORD, 'colorectal_followup_interval_years', v, `2026-11-02T00:00:0${i}.000Z`));
-  const ours = await web([{ type: 'colorectal', scan: 'colonoscopy' }], older);
+  const [older, newer] = ['3', '5'].map((v, i) => setScreening(RECORD, 'colorectal_followup_interval_years', v, `2026-11-02T00:00:0${i}.000Z`)), ours = await web([{ type: 'colorectal', scan: 'colonoscopy' }], older);
   expect([older, newer].map((f) => field(merged(ours, f)[0], 'colorectal_followup_interval_years'))).toEqual([null, 5]);
 });
