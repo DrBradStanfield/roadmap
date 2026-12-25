@@ -10,6 +10,7 @@ interface Insert { table: string; row: Record<string, unknown> }
 const db = {
   inserts: [] as Insert[],
   session: null as { id: string; session_token: string; ip_address: string } | null,
+  readError: null as { code: string; message: string } | null,
 };
 
 vi.mock('@supabase/supabase-js', () => ({
@@ -31,12 +32,11 @@ vi.mock('@supabase/supabase-js', () => ({
         db.inserts.push({ table, row });
         return query;
       };
-      query.single = async () => ({
-        data: table === 'guest_chat_sessions' && db.inserts.some((i) => i.table === table)
-          ? { session_token: 'new-token' }
-          : db.session,
-        error: null,
-      });
+      const readSession = async () => (db.readError ? { data: null, error: db.readError } : { data: db.session, error: null });
+      query.maybeSingle = readSession;
+      query.single = async () => (table === 'guest_chat_sessions' && db.inserts.some((i) => i.table === table)
+        ? { data: { session_token: 'new-token' }, error: null }
+        : db.session ? readSession() : { data: null, error: { code: 'PGRST116' } });
       query.then = (resolve: (v: { error: null }) => unknown) => Promise.resolve({ error: null }).then(resolve);
       return query;
     }),
@@ -64,6 +64,7 @@ describe('guest session IP hashing (US-15 AC7)', () => {
   beforeEach(() => {
     db.inserts = [];
     db.session = null;
+    db.readError = null;
   });
 
   it('gives equal IPs the same hash, and never returns the address itself', () => {
@@ -132,6 +133,27 @@ describe('guest session IP hashing (US-15 AC7)', () => {
     const result = await getOrCreateGuestSession(IP, 'tok');
     expect(result).toEqual({ sessionId: 'guest-uuid', sessionToken: 'tok' });
     expect(db.inserts).toHaveLength(0);
+  });
+
+  // A cut connection or a 502 has no code.
+  it.each([['57014', '57014'], ['', 'unknown']])('US-15 AC6c: a session read that fails (code "%s") is an error and creates no guest; the next good read finds the same guest', async (code, logged) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.session = { id: 'guest-uuid', session_token: 'tok', ip_address: hashClientIp(IP) };
+    db.readError = { code, message: 'synthetic text naming tok' };
+    await expect(getOrCreateGuestSession(IP, 'tok')).rejects.toThrow(/^Failed to read guest session$/);
+    expect(db.inserts).toHaveLength(0);
+    expect(log.mock.calls).toEqual([['Failed to read guest session:', { code: logged }]]);
+    log.mockRestore();
+    db.readError = null;
+    expect(await getOrCreateGuestSession(IP, 'tok')).toEqual({ sessionId: 'guest-uuid', sessionToken: 'tok' });
+  });
+
+  it.each([
+    ['no row for the token', null],
+    ['a token that is not a UUID', { code: '22P02', message: 'invalid input syntax for type uuid' }],
+  ])('US-15 AC6c: %s still gets a new guest', async (_case, readError) => {
+    db.readError = readError;
+    expect(await getOrCreateGuestSession('192.0.2.77', '[object Object]')).toEqual({ sessionId: 'guest-uuid', sessionToken: 'new-token' });
   });
 
   // US-52 AC4k (owner ruling 2a): the limit moves onto the bucket; the session stays bound to the address.

@@ -48,4 +48,10 @@ describe('deploy docs name what exists', () => {
     expect(commands.length).toBeGreaterThan(0);
     expect(commands.filter((c) => /--force\b/.test(c))).toEqual([]);
   });
+
+  it('US-46 AC19a: the manual Fly deploys name the configs and strategy deploy.yml uses', () => {
+    const deploys = (file: string) => [...read(file).join('\n').matchAll(/\bfly(?:ctl)? deploy -c (fly\S*\.toml[^\\\n]*)/g)].map(([, args]) => args.trim());
+    expect(deploys('.github/workflows/deploy.yml')).toEqual(['fly.toml --strategy canary', 'fly.edu.toml --strategy canary']);
+    expect(deploys('docs/deploy-runbook.md')).toEqual(deploys('.github/workflows/deploy.yml'));
+  });
 });

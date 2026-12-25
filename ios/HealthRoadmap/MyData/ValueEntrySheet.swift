@@ -55,7 +55,7 @@ struct ValueEntrySheet: View {
                             .onChange(of: typedUnit.wrappedValue) { SheetSave.send(&state, .wordsStale) }
                     }
                 } footer: {
-                    if let message = Self.footer(state.message, text: text, range: range, editing: focused) {
+                    if let message {
                         Text(message).foregroundStyle(.red)
                     } else if let current {
                         Text("Now \(current) \(unit)")
@@ -84,11 +84,16 @@ struct ValueEntrySheet: View {
             }
             .onAppear { focused = true }
         }
+        // Closing the sheet takes the focus, which would let out a range line held back while typing.
+        // A save clears the words, so a refusal in the range line's own words is said too.
+        .announces(focused && !state.busy ? message : state.message)
         .interactiveDismissDisabled(state.busy)
     }
 
     /// Read either decimal mark in full. On a German phone, "3.4" is 3.4, never 3.
     private var number: Double? { TypedNumber.read(text, range: range?.bounds) }
+
+    private var message: String? { Self.footer(state.message, text: text, range: range, editing: focused) }
 
     static func footer(_ refusal: String?, text: String, range: MyData.InputRange?, editing: Bool) -> String? {
         if let words = refusal ?? TypedNumber.question(text, range: range?.bounds) { return words }

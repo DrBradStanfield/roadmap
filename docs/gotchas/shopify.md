@@ -67,3 +67,7 @@
 ## Session store ignored sslmode
 
 - **2026-11-02 `sslmode` in `SESSION_DATABASE_URL` is ignored by the Shopify session store (US-09 AC31).** Symptom: none; it is silent. Root cause: `@shopify/shopify-app-session-storage-postgresql` 8.0.1 builds `new pg.Pool({ host, user, password, database, port })` from the URL and drops its query string, so only `PGSSLMODE` turns TLS on. Fix: `assertSessionDbTls` (`app/lib/session-db-tls.server.ts`) stops production from starting without a TLS `PGSSLMODE`. Evidence: de1e48ba.
+
+## Session store did not outlive a database restart
+
+- **2026-12-25 The Shopify session store library sets up once and has no pool error listener (US-09 AC31a).** Symptom: after a database restart a server exits, or every request that needs the store fails until the next deploy, while `/healthz` stays ok. Root cause: `@shopify/shopify-app-session-storage-postgresql` 8.0.1 keeps one `ready` promise for the life of the process, sets no time limit, and never listens for its `pg` pool's `error` event. Fix: `createSessionStore` (`app/lib/session-store.server.ts`). It reaches the pool through the library's private `client` field, so a library upgrade must pass `session-store.server.test.ts`.

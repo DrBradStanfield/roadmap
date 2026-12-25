@@ -70,8 +70,8 @@ export function createRateLimiter<K extends string = never>(max: number | ((key:
   );
 }
 
-export function createQuotaCounter<K extends string = never>(limit: number, windowMs: number, cleanupMs: number, options: LimitMapOptions) {
-  const map = new Map<string, { count: number; resetAt: number }>();
+export function createQuotaCounter<K extends string = never>(limit: number, windowMs: number, cleanupMs: number, options: LimitMapOptions & { onSpent?: () => void }) {
+  const map = new Map<string, { count: number; resetAt: number; spent?: true }>();
   sweepExpired(map, resetAtOf, cleanupMs);
   const room = boundedMap(map, resetAtOf, options);
   const live = (key: K) => {
@@ -88,6 +88,11 @@ export function createQuotaCounter<K extends string = never>(limit: number, wind
     }
     if (entry.count + n > limit) return null;
     entry.count += n;
+    // A refund can bring the count back here in the same window.
+    if (limit - entry.count < 1 && !entry.spent) {
+      entry.spent = true;
+      options.onSpent?.();
+    }
     return entry;
   };
   return {
@@ -114,7 +119,10 @@ export const INBOX_DAILY_LIMIT = 20;
 const DEFAULT_DAILY_FILE_CAP = 2000;
 
 // The cap is per machine and per app. It resets on deploy.
-export const machineFiles = createQuotaCounter<PlainKey>(dailyFileCap(process.env.AI_DAILY_FILE_CAP), DAY_MS, 30 * 60_000, { name: 'machine files per day' });
+export const machineFiles = createQuotaCounter<PlainKey>(dailyFileCap(process.env.AI_DAILY_FILE_CAP), DAY_MS, 30 * 60_000, {
+  name: 'machine files per day',
+  onSpent: () => reportCapReached('Lab file machine cap reached', 'this machine refuses lab files until its day resets', 'machine files per day'),
+});
 
 export function dailyFileCap(raw: string | undefined, warn: (message: string) => void = console.warn): number {
   return envCap('AI_DAILY_FILE_CAP', raw, DEFAULT_DAILY_FILE_CAP, warn);
@@ -141,12 +149,12 @@ export const webChatTurns = {
 export function takeWebChatTurn(ipBucket: IpKey): boolean {
   if (webChatTurns.ip.remaining(ipBucket) < 1) return false;
   if (!webChatTurns.machine.take('machine', 1)) return false;
-  if (webChatTurns.machine.remaining('machine') === 0) reportWebChatCapReached();
+  if (webChatTurns.machine.remaining('machine') === 0) reportCapReached('Web chat machine cap reached', 'this machine answers web chat with 429 until its day resets', 'web chat turns per machine');
   return webChatTurns.ip.take(ipBucket, 1);
 }
 
-// Fixed words only. Never log an IP, a bucket or a message.
-function reportWebChatCapReached(): void {
-  console.error('Web chat machine cap reached: this machine answers web chat with 429 until its day resets');
-  Sentry.captureMessage('Web chat machine cap reached', { level: 'warning', tags: { feature: 'rate_limit', map: 'web chat turns per machine' } });
+// Fixed words only. Never log an IP, a bucket, a file name or a message.
+function reportCapReached(title: string, effect: string, map: string): void {
+  console.error(`${title}: ${effect}`);
+  Sentry.captureMessage(title, { level: 'warning', tags: { feature: 'rate_limit', map } });
 }

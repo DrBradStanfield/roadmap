@@ -43,6 +43,33 @@ final class OnboardingPlanTests: XCTestCase {
         XCTAssertNotEqual(try OnboardingPlanEngine.plan(ask), .plain, "the bundled engine answers")
     }
 
+    func testAfterAnEraseOnlyTheAppleHealthPageIsLeftOut_US72_AC10a() throws {
+        let questions = OnboardingStep.questions
+        let empty = OnboardingPlan.Ask.Held(sex: false, birth: false, height: false)
+        let asks: [(OnboardingPlan.Ask.Held, OnboardingStep)] = [
+            (empty, .sex), (.init(sex: true, birth: false, height: false), .birth), (.init(sex: true, birth: true, height: false), .height), (held, .weight),
+        ]
+        for (profile, first) in asks {
+            let full = try OnboardingPlanEngine.plan(.init(profile: profile, hasWeight: false, weightDay: nil, today: "2026-10-26",
+                                                           healthAsked: true, onlyMissing: false, fromHealth: []))
+            XCTAssertEqual(full.previous[.sex], .health, "a first install goes Back to the page")
+            let plan = full.withoutHealthPage()
+            XCTAssertEqual(plan.first, first)
+            XCTAssertNil(plan.previous[.sex])
+            for (a, b) in zip(questions, questions.dropFirst()) {
+                XCTAssertEqual(plan.next[a], b, "asked even when held")
+                XCTAssertEqual(plan.previous[b], a)
+            }
+        }
+        let neutral = OnboardingPlan.plain.withoutHealthPage()
+        XCTAssertEqual(neutral.first, .sex, "an engine without the door")
+        XCTAssertFalse(neutral.previous.values.contains(.health))
+        let summary = try OnboardingPlanEngine.plan(.init(profile: held, hasWeight: true, weightDay: "2026-10-26", today: "2026-10-26",
+                                                          healthAsked: true, onlyMissing: false, fromHealth: Set(questions)))
+        XCTAssertEqual(summary.previous[.review], .health)
+        XCTAssertNil(summary.withoutHealthPage().previous[.review], "a summary left by an older build")
+    }
+
     /// The page shown and the plan Back reads must come from the same ask.
     @MainActor
     func testAnAskThatMovedWhileTheEngineAnsweredIsAskedAgain_US54_AC14() async {

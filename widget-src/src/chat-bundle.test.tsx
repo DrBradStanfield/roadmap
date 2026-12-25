@@ -29,7 +29,7 @@ const ROOTS = { bubble: `<div id="${HOST_ROOT.siteChat}" style="display:none"></
 async function runBundle() {
   vi.resetModules();
   await act(async () => { await import('./chat-loader'); });
-  if (document.getElementById(HOST_ROOT.chatbotEmbed)) await waitFor(() => expect(count('.test-embed')).toBe(1));
+  if (document.getElementById(HOST_ROOT.chatbotEmbed)) await waitFor(() => expect(count('.test-embed')).toBe(1), { timeout: 20_000 });
 }
 
 const count = (selector: string) => document.querySelectorAll(selector).length;

@@ -1,6 +1,6 @@
 // Synthetic values only.
 import { describe, expect, it } from 'vitest';
-import { applyEditJson, chatContextJson, healthWritesJson, historyJson, newRecordJson, planJson, remindersJson, screenJson } from './entry';
+import { applyEditJson, chatContextJson, healthWritesJson, historyJson, mergeJson, newRecordJson, planJson, remindersJson, screenJson } from './entry';
 import { unitsOf } from '../../packages/health-core/src/record-display-units';
 
 const NOW = '2026-11-01T00:00:00.000Z';
@@ -72,5 +72,16 @@ describe('US-65: the engine opens a record with unreadable entries', () => {
   it('a readable record carries no line', () => {
     const screen = JSON.parse(screenJson(JSON.stringify({ ...base, profile, measurements: [weight] }), NOW, 'phone'));
     expect(screen.myData.unreadableNote).toBeNull();
+  });
+
+  it('AC1b: a snapshot with no suggestions merges on the phone, and stays', () => {
+    const bad = { date: '2026-05-01' };
+    const local = JSON.stringify({ ...base, profile, measurements: [weight], recommendationSnapshots: [bad] });
+    const remote = JSON.stringify({ ...base, profile, recommendationSnapshots: [bad] });
+    for (const [a, b] of [[local, remote], [remote, local]]) {
+      const merged = JSON.parse(mergeJson(a, b, NOW, 'phone'));
+      expect(merged.measurements).toHaveLength(1);
+      expect(merged.recommendationSnapshots).toEqual([bad]);
+    }
   });
 });

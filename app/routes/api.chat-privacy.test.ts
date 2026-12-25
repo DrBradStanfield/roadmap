@@ -53,7 +53,8 @@ beforeEach(() => {
   mocks.from.mockReset().mockImplementation((table: string) => {
     let operation = `${table}:select`;
     const query: any = {};
-    for (const method of ['select', 'eq', 'order', 'limit', 'single']) query[method] = () => query;
+    for (const method of ['select', 'eq', 'order', 'limit', 'range', 'single']) query[method] = () => query;
+    let newestFirst = false; query.order = (key: string, o: { ascending: boolean }) => { newestFirst ||= key === 'created_at' && !o.ascending; return query; };
     // US-15 AC6a: stored-history cases have an owned parent; keep the real
     // maybeSingle boundary in the mock rather than bypassing the route guard.
     query.maybeSingle = () => Promise.resolve({ data: { id }, error: null });
@@ -66,7 +67,7 @@ beforeEach(() => {
       const result = failed && rejectFailure
         ? Promise.reject(Object.assign(new Error(marker), echoedError))
         : Promise.resolve({
-            data: operation === 'chat_conversations:insert:' ? { id } : (mocks.selectRows[operation] ?? []),
+            data: operation === 'chat_conversations:insert:' ? { id } : (newestFirst ? [...(mocks.selectRows[operation] ?? [])].reverse() : mocks.selectRows[operation] ?? []),
             error: failed ? echoedError : null,
           });
       return result.then(resolve, reject);

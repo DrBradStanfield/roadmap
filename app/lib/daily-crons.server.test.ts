@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { articleRow } from './trending-article.test-helpers';
 
 // Pins for the three daily crons' tick (untangle S-4, US-28): which lock each
 // takes, at what hour and on which clock, with which machine id, at most once a
@@ -28,6 +29,7 @@ vi.mock('./supabase-cron-lock.server', () => ({ tryAcquireCronLock: vi.fn(), end
 vi.mock('./supabase-client.server', () => ({
   supabaseAdmin: { from: (table: string) => db.from?.(table) ?? chain(table === 'chat_match_events' ? work : noRows) },
 }));
+vi.mock('./blog-index.server', () => import('./trending-article.test-helpers'));
 vi.mock('../shopify.server', () => ({ unauthenticated: { admin: vi.fn(() => work()) } }));
 vi.mock('./reminder-v2.server', () => ({
   buildUnsubscribeUrl: vi.fn(),
@@ -50,7 +52,7 @@ const okAdmin = {
     let body: unknown;
     if (query.includes('shopifyqlQuery')) {
       body = { data: { shopifyqlQuery: { parseErrors: [], tableData: {
-        columns: [{ name: 'landing_page_path' }, { name: 'sessions' }], rows: [],
+        columns: [{ name: 'landing_page_path' }, { name: 'sessions' }], rows: [articleRow],
       } } } };
     } else if (query.includes('shop { id }')) {
       body = { data: { shop: { id: 'gid://shopify/Shop/1' } } };
