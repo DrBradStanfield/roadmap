@@ -605,7 +605,7 @@ describe('US-36 AC9 — the stdio server ignores `confirm`: a person is watching
     const { dir, path } = writeFixture(fixture());
     const response = await call(path, 'correct_value', { id: 'm1', newValue: 2.8, expectedValue: 3.4, confirm: 'not-a-receipt' });
     expect(response.result!.isError).toBeUndefined();
-    expect(text(response)).toContain('Corrected ldl 2.8');
+    expect(text(response)).toContain('Corrected ldl 3.4 → 2.8 mmol/L');
     const saved = JSON.parse(readFileSync(path, 'utf8')) as RoadmapFile;
     expect(saved.labValues.find((l) => l.id === 'm1')!.status).toBe('entered-in-error');
     rmSync(dir, { recursive: true, force: true });
@@ -614,7 +614,7 @@ describe('US-36 AC9 — the stdio server ignores `confirm`: a person is watching
     const { dir, path } = writeFixture(fixture());
     const response = await call(path, 'correct_value', { id: 'm1', newValue: 2.8, expectedValue: 3.4, approval: 'Yes, correct it' });
     expect(response.result!.isError).toBeUndefined();
-    expect(text(response)).toContain('Corrected ldl 2.8');
+    expect(text(response)).toContain('Corrected ldl 3.4 → 2.8 mmol/L');
     expect(text(response)).not.toContain('Yes, correct it');
     rmSync(dir, { recursive: true, force: true });
   });

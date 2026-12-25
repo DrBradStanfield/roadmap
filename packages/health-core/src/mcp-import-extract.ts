@@ -116,6 +116,9 @@ export function extractNext(prepared: PreparedImport, remaining: string[], route
         `${docs ? `, ${docs} document(s) to file (titles in documents)` : ''}. ` +
         'Show the user each candidate (value, unit, date, file)' + (docs ? ' and document' : '') + ', then WAIT for their own answer, naming what to file; nothing is written to the record until they confirm.' + dropped,
     );
+    if (payload.candidates.some((c) => c.slot.state === 'held_different' && c.slot.existingValue !== undefined)) {
+      lines.push('For each one that differs, show the user what the record holds, with its own unit and sign, from read_record: existingValue is only the stored number.');
+    }
     if (questions.length) lines.push(`${questions.length} candidate(s) carry a question from the extractor (${questions.slice(0, 5).join(', ')}): show it beside the value.`);
     if (shared) lines.push(`${shared} candidate(s) share a day with another (sameDayAs): the record keeps one value per metric per day, so the user picks one.`);
     const split = splitReportNote(route, payload.candidates.length + prepared.refused);
