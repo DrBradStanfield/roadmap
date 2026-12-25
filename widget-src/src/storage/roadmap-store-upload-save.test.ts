@@ -104,8 +104,7 @@ describe('US-52 AC8c, US-16 AC2a: one Save, one edit', () => {
   it('US-13 AC6a: two devices, an answer saved elsewhere and not read here stays on both', async () => {
     const { cloud, store: here } = await opened();
     const there = await RoadmapStore.create(new GatedCloud(cloud));
-    there.saveScreening('colorectal_method', 'fit_annual', there.eraseIdentity);
-    await there.flush();
+    there.saveScreening('colorectal_method', 'fit_annual', there.eraseIdentity); await there.flush();
     const scope = read('letter', { ...letterX, document: { ...letterX.document!, metadata: { screeningType: 'colorectal', scanType: 'colonoscopy' } } });
     await here.saveUpload(ENGINE, stamped(saving(here, [scope]), here.shownErase), new Date().toISOString(), false, webUploadIO(held({})), PERSON);
     expect(here.file.screenings.colorectalMethod).toBe('colonoscopy_10yr');

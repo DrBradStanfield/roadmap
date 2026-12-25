@@ -17,13 +17,14 @@ const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) =>
 
 export interface ScreeningPerson { age?: number; sex?: 'male' | 'female' }
 
-/** `date` null disables the box until the user picks a document date. `result` is '' until answered. */
-export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string; hint: string }
+/** `date` null disables the box until the user picks a document date. `result` is '' until answered, and null where the box asks none and gives its date alone. */
+export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string | null; hint: string }
 
 export const SCREENING_BOX_TEXT = {
   lead: 'Update ',
   tail: (date: string | null): string => ` screening date${date ? ` to ${longDate(date) ?? date}` : ' (pick the document date first)'}`,
   noResult: (inForm: boolean): string => `Without a result, this date is not updated.${inForm ? ' You can add both later in the screening questions.' : ''}`,
+  dateOnly: 'Only this date is updated. Your stored result and follow-up answers stay as they are. If this is a newer test and the result was abnormal, talk to your doctor.',
   notTaken: (inForm: boolean, normalStep: boolean): string => `This letter does not change your screening answers.${inForm ? ' If it is the report from your follow-up, update the follow-up questions.' : ''}${normalStep ? ' If it is a newer screening test and the result was normal, enter its date and result in the screening questions.' : ''} If it is a newer test and the result was abnormal, talk to your doctor.`,
 } as const;
 
@@ -83,23 +84,25 @@ function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, 
   return !!reminder && date.slice(0, 7) >= (after ? localDay(after) : reminder.dueAt).slice(0, 7);
 }
 
+// With an abnormal result and no last date, as the plan reads it, a letter gives its date and nothing else, so the follow-up card can show.
+const dateOnly = (file: RoadmapFile, r: ScreeningRule, now: string): boolean => opensFollowup(r, answerIn(file, chainKeys(r)[0])) && !screeningDate(answerIn(file, r.dateKey!), new Date(now));
 function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
   const [stored, result] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
   // While an abnormal result is stored, any other letter is probably about its follow-up. The form asks about it.
-  return (!opensFollowup(r, result) || (!!r.newAbnormalRestarts && nextTestDone(file, r, date, now))) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))
+  return (dateOnly(file, r, now) || ((!opensFollowup(r, result) || (!!r.newAbnormalRestarts && nextTestDone(file, r, date, now))) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))))
     && (date === null || movesForward(file, r.dateKey!, date, now));
 }
 
 const resultGiven = (result: string): boolean => result !== '' && result !== 'awaiting';
 
-// Web only. Write a letter's date, result and method in the same record edit as the letter, or none of the three.
+// Web only. Write a letter's date, result and method in the same record edit as the letter, or none of the three. `dateOnly` drops the other two, whatever the box carries.
 // A finding goes first so no other letter hides it, then a letter that sets a method, then the latest, then on one day any result but normal.
 export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type' | 'hint'>>, now: string): { file: RoadmapFile; written: number } {
   const due = [...boxes].flatMap((box) => {
     const rule = SCREENING_RULES.find((r) => r.dateKey === box.key);
-    if (!rule?.result?.options.some((o) => o.value === box.result) || !box.ticked || box.date === null || !resultGiven(box.result)) return [];
-    const [finding, named] = [opensFollowup(rule, box.result), NAMED_TESTS[rule.id]];
-    return [{ ...box, date: box.date, rule, finding, sets: named?.scan === box.scan ? named?.sets : undefined }];
+    const alone = !!rule?.result && dateOnly(file, rule, now), result = alone ? '' : box.result ?? '', named = NAMED_TESTS[rule?.id ?? ''];
+    if (!rule?.result || !box.ticked || box.date === null || (!alone && !(resultGiven(result) && rule.result.options.some((o) => o.value === result)))) return [];
+    return [{ ...box, date: box.date, result, rule, finding: opensFollowup(rule, result), sets: !alone && named?.scan === box.scan ? named?.sets : undefined }];
   }).sort((a, b) => Number(b.finding) - Number(a.finding) || Number(!!b.sets) - Number(!!a.sets) || (asDay(b.date) ?? '').localeCompare(asDay(a.date) ?? '')
     || Number(a.result === 'normal') - Number(b.result === 'normal'));
   let out = file;
@@ -111,7 +114,7 @@ export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<Scre
     if (sets && !answerIn(out, rule.choice.key)) save(rule.choice.key, sets, fillFields);
     // A finding starts its own follow-up. Any other result must never replace an answer this page has not read.
     if (finding) save(rule.result!.key, '');
-    save(rule.result!.key, result, finding ? undefined : fillFields);
+    if (result) save(rule.result!.key, result, finding ? undefined : fillFields);
     written.add(key);
   }
   return { file: out, written: written.size };
@@ -141,14 +144,14 @@ export function screeningBox(
     const normalStep = inForm && month(rule.dateKey!) <= month(done) && takesLetter(record, { ...rule, newAbnormalRestarts: true }, metadata?.scanType, date, now);
     return { line: SCREENING_BOX_TEXT.notTaken(formAsks(record, status, person, now), normalStep) };
   }
-  const result = rule.result.options.find((o) => o.value === answered)?.value ?? '';
-  return { type, key: rule.dateKey!, date, ticked: ticked ?? screeningTickedByDefault(person), scan: metadata?.scanType, result, hint: resultGiven(result) ? '' : SCREENING_BOX_TEXT.noResult(inForm) };
+  const result = rule.result.options.find((o) => o.value === answered)?.value ?? '', box = { type, key: rule.dateKey!, date, ticked: ticked ?? screeningTickedByDefault(person), scan: metadata?.scanType };
+  return dateOnly(record, rule, now) ? { ...box, result: null, hint: box.ticked && date ? SCREENING_BOX_TEXT.dateOnly : '' } : { ...box, result, hint: resultGiven(result) ? '' : SCREENING_BOX_TEXT.noResult(inForm) };
 }
 
 /** The form's own result question, only beside a ticked and dated box. */
 export interface ResultQuestion { label: string; options: FormOption[]; value: string; hint?: string }
 export function resultQuestion({ key, date, ticked, result, hint }: ScreeningBox): ResultQuestion | null {
-  if (!ticked || date === null) return null;
+  if (!ticked || date === null || result === null) return null;
   const { options } = SCREENING_RULES.find((r) => r.dateKey === key)!.result!;
   return { label: SCREENING_LABELS.result, options: selectOf(options), value: result, ...(hint ? { hint } : {}) };
 }

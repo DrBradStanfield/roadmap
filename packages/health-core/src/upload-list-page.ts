@@ -23,7 +23,7 @@ export function uploadListPage(s: UploadState, record: RoadmapFile, now: string,
     letters: plan.documents.map(({ fileId, fields, screening: box, line }) => ({
       fileId, text: fields.contentMd, preview: letterPreview(fields.contentMd),
       pickerLine: fields.documentDate === null ? UPLOAD_TEXT.setDate : documentDateLine(fields.documentDate),
-      ...(box ? { screening: { lead: SCREENING_BOX_TEXT.lead, type: box.type, tail: SCREENING_BOX_TEXT.tail(box.date), checked: !!box.date && box.ticked, disabled: !box.date, result: resultQuestion(box) } } : line ? { line } : {}),
+      ...(box ? { screening: { lead: SCREENING_BOX_TEXT.lead, type: box.type, tail: SCREENING_BOX_TEXT.tail(box.date), checked: !!box.date && box.ticked, disabled: !box.date, result: resultQuestion(box) } } : {}), ...(line || (box?.result === null && box.hint) ? { line: line ?? box!.hint } : {}),
     })),
   };
 }

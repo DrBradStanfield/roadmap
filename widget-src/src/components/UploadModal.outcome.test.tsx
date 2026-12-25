@@ -652,10 +652,8 @@ describe('US-13 AC6: a letter\'s screening box reaches the Save', () => {
     const result = screen.getByRole('combobox', { name: 'Result scope.pdf', description: 'Without a result, this date is not updated. You can add both later in the screening questions.' });
     expect(box().compareDocumentPosition(result) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([result.tabIndex, [...result.querySelectorAll('option')].map((o) => o.textContent)]).toEqual([0, ['Select...', 'Normal', 'Abnormal', 'Awaiting results']]);
-    result.focus();
-    for (const [value, hint] of [['awaiting', 'Without a result, this date is not updated. You can add both later in the screening questions.'], ['abnormal', '']]) {
-      fireEvent.change(result, { target: { value } });
-      expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Result scope.pdf', description: hint }));
+    result.focus(); for (const [value, hint] of [['awaiting', 'Without a result, this date is not updated. You can add both later in the screening questions.'], ['abnormal', '']]) {
+      fireEvent.change(result, { target: { value } }); expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Result scope.pdf', description: hint }));
     }
     fireEvent.click(screen.getByRole('button', { name: /^Save / }));
     await screen.findByRole('button', { name: 'Done' });
@@ -676,13 +674,14 @@ describe('US-13 AC6: a letter\'s screening box reaches the Save', () => {
     expect(s.phase === 'saving' && s.files[0].status.s === 'read' && s.files[0].status.choices.document.screening).toBe(false);
   });
 
-  it('a letter that changes nothing says so in place of the box, and Tab to its date reads it', async () => {
-    vi.mocked(recordFileSync).mockReturnValue({ ...createEmptyFile({ deviceId: 'x', now: '2026-11-02T00:00:00.000Z' }), screenings: { colorectalMethod: 'fit_annual', colorectalLastDate: '2024-01', colorectalResult: 'abnormal' } } as never);
-    vi.mocked(labImport).mockResolvedValue(screeningLetter);
-    render(<UploadModal open onOpen={() => {}} onClose={() => {}} unitSystem="si" onComplete={() => {}} age={60} sex="male" />);
-    pick(pdf('scope.pdf'));
-    await screen.findByRole('button', { name: 'Document date', description: /scope\.pdf This letter does not change your screening answers\. If it is the report from your follow-up, / });
-    expect(screen.queryByRole('checkbox', { name: /screening date/ })).toBeNull();
+  it.each([
+    ['2024-01', 'This letter does not change your screening answers. If it is the report from your follow-up, ', [['button', 'Document date']]],
+    [undefined, 'Only this date is updated. Your stored result and follow-up answers stay as they are. ', [['button', 'Document date'], ['checkbox', 'Update colorectal screening date to 1 Jun 2024']]],
+  ])('over an abnormal result last dated %s, a letter that changes nothing says so in place of the box, and one that gives its date alone says so under it: Tab to its date, and to the box, reads it', async (colorectalLastDate, words, reads) => {
+    vi.mocked(recordFileSync).mockReturnValue({ ...createEmptyFile({ deviceId: 'x', now: '2026-11-02T00:00:00.000Z' }), screenings: { colorectalMethod: 'fit_annual', colorectalLastDate, colorectalResult: 'abnormal' } } as never); vi.mocked(labImport).mockResolvedValue(screeningLetter);
+    render(<UploadModal open onOpen={() => {}} onClose={() => {}} unitSystem="si" onComplete={() => {}} age={60} sex="male" />); pick(pdf('scope.pdf'));
+    for (const [role, name] of reads) await screen.findByRole(role, { name, description: (d) => d.includes(`scope.pdf ${words}`) });
+    expect([screen.queryAllByRole('checkbox', { name: /screening date/ }).length, screen.queryByRole('combobox', { name: 'Result scope.pdf' })]).toEqual([reads.length - 1, null]);
   });
 
   it('no age and sex from the plan: no box', async () => {

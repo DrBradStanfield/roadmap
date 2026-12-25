@@ -13,7 +13,7 @@ function Letter({ d, documents, fileName, title, page, editable, on, fix }: {
 }) {
   const id = useId();
   const [fileId, titleId, dateId, resultId, hintId] = ['file', 'title', 'date', 'result', 'hint'].map((p) => `${id}${p}`);
-  const question = page?.screening?.result;
+  const question = page?.screening?.result, described = page?.line ? `${fileId} ${hintId}` : fileId;
   return (
     <li className="upload-list-document" data-doc={d.fileId} onFocus={() => on.focus(titleKey(d.fileId))}>
       <span id={fileId} className="upload-list-file-name">{fileName}</span>
@@ -32,7 +32,7 @@ function Letter({ d, documents, fileName, title, page, editable, on, fix }: {
       <span className="upload-list-document-date">
         <span>Date:</span>
         <ListDatePicker
-          value={d.day ?? ''} empty={!d.dateKnown} name="Document date" describedBy={page?.line ? `${fileId} ${hintId}` : fileId} disabled={!editable}
+          value={d.day ?? ''} empty={!d.dateKnown} name="Document date" describedBy={described} disabled={!editable}
           shown={{ id: dateId, text: page?.pickerLine ?? '' }}
           onDay={(day) => fix({ date: day })}
           // Clearing the date marks it unknown.
@@ -46,7 +46,7 @@ function Letter({ d, documents, fileName, title, page, editable, on, fix }: {
       {page && <div className="review-document-preview upload-list-letter-text">{page.preview}</div>}
       {page?.screening && (
         <label className="review-screening-update">
-          <input type="checkbox" checked={page.screening.checked} disabled={!editable || page.screening.disabled} aria-describedby={fileId} onChange={(e) => fix({ screening: e.target.checked })} />
+          <input type="checkbox" checked={page.screening.checked} disabled={!editable || page.screening.disabled} aria-describedby={described} onChange={(e) => fix({ screening: e.target.checked })} />
           <span>{page.screening.lead}<strong>{page.screening.type}</strong>{page.screening.tail}</span>
         </label>
       )}
