@@ -16,7 +16,7 @@ const READY = message('Z', Buffer.from('I'));
 export function fakePostgres(shop: string) {
   const sockets = new Set<net.Socket>();
   const answer = (sql: string) => {
-    if (db.mode === 'refuse' && sql.includes('TABLE IF NOT EXISTS "shopify_sessions"')) return message('E', text('C42501'), text('Mpermission denied'), text(''));
+    if (db.mode === 'deny' && sql.includes('TABLE IF NOT EXISTS "shopify_sessions"')) return message('E', text('C42501'), text('Mpermission denied'), text(''));
     const rows = sql.includes('SELECT EXISTS') ? [row({ exists: 't' })]
       : sql.includes('SELECT * FROM shopify_sessions_migrations') ? [row({ migration_name: 'done' })]
       : sql.includes('SELECT * FROM "shopify_sessions"') ? [row({ id: `offline_${shop}`, shop, state: 's', isOnline: 'f', accessToken: 'test-token-good' })] : [];
@@ -42,8 +42,8 @@ export function fakePostgres(shop: string) {
     });
   });
   const db = {
-    /** `silent` takes a connection and says nothing, `mute` answers only the log-in, `refuse` fails the session table's set-up. */
-    mode: 'ok' as 'ok' | 'silent' | 'mute' | 'refuse',
+    /** `silent` takes a connection and says nothing, `mute` answers only the log-in, `deny` fails the session table's set-up. */
+    mode: 'ok' as 'ok' | 'silent' | 'mute' | 'deny',
     port: 0, queries: [] as string[], open: () => sockets.size,
     up: () => new Promise<void>((done) => server.listen(db.port, '127.0.0.1', () => { db.port = (server.address() as net.AddressInfo).port; done(); })),
     closeIdle: () => sockets.forEach((s) => s.end()),

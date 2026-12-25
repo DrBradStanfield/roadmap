@@ -76,13 +76,13 @@ it('serves the next request after a restart: idle connection closed, set-up fail
 });
 
 it('shares one new try between twenty requests and starts it one second after the failure', async () => {
-  db.mode = 'refuse';
+  db.mode = 'deny';
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const setUps = () => db.queries.filter((q) => q.includes('TABLE IF NOT EXISTS "shopify_sessions"')).length;
   const store = await create();
   await expect(store.loadSession(ID)).rejects.toThrow('permission denied');
   await until(() => db.open() === 0);
-  for (const [tries, mode, answer] of [[2, 'refuse', 'permission denied'], [3, 'ok', SHOP]] as const) {
+  for (const [tries, mode, answer] of [[2, 'deny', 'permission denied'], [3, 'ok', SHOP]] as const) {
     db.mode = mode;
     const requests = Array.from({ length: 20 }, () => store.loadSession(ID).then((s) => s?.shop, (e: Error) => e.message));
     vi.advanceTimersByTime(999);
