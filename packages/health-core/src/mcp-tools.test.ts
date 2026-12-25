@@ -3931,7 +3931,7 @@ describe('US-36 AC5 — slots, dedup and the commit are import_documents’ own'
     expect(byHash.files[0]).toMatchObject({ name: 'renamed.pdf', status: 'already_imported' });
     const byNameDate = bundleOk(labCall([row('ldl', 'LDL', 2.8, 'mmol/L')], { sourceFileName: 'Results.pdf' }), file);
     expect(byNameDate.files[0].status).toBe('already_imported');
-    expect(prepareImport(file, byNameDate, { now: NOW, payloadId: 'p' }).files[0].hint).toBe(`Already in the record: a file with this name and date was filed on ${LAB_DAY} as Results.pdf. Nothing to do.`);
+    expect(prepareImport(file, byNameDate, { now: NOW, payloadId: 'p' }).files[0].hint).toBe(`A file with this name and date was filed on ${NOW.slice(0, 10)}. Nothing from this one was saved. If it is the same file, there is nothing to do. If it is another page or report, send it again under a different name; adding only a number such as (2) is not enough.`);
     const otherDate = bundleOk(labCall([row('ldl', 'LDL', 2.8, 'mmol/L')], { sourceFileName: 'Results.pdf', collectedOn: '2026-08-27' }), file);
     expect(otherDate.files[0].status).toBe('extracted');
   });

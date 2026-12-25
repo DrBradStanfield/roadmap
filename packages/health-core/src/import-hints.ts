@@ -58,6 +58,11 @@ const FILE_HINTS: Record<ImportFileReason, string> = {
     'This file could not be read, and trying again will not help. Ask the user for the values, or to enter them on drstanfield.com/pages/roadmap.',
 };
 
+export const SHARED_QUOTA_HINT =
+  'The server has read as many files as it can for one day, counting everyone who uses it. This is not the user’s own limit. ' +
+  'Try again tomorrow, or ask the user to drop the file into this chat: read it yourself and call file_results. ' +
+  'The website’s upload has the same kind of limit and may refuse the file too.';
+
 // `detail` is the record's own refusal for the date the user gave.
 export function importHint(reason: string | undefined, detail?: string): string {
   const hint = FILE_HINTS[reason as ImportFileReason] ?? FILE_HINTS.unreadable;

@@ -251,11 +251,28 @@ export const RECORD_FREE_TOOLS: ReadonlySet<ToolName> = new Set(
 const RUN_MODE = new Map(MCP_TOOLS.map((tool) => [tool.name, tool.run]));
 const IMPORTS = new Map(MCP_TOOLS.flatMap((tool) => (tool.imports ? [[tool.name, tool.imports] as const] : [])));
 
+const EXACT_ONLY: ReadonlySet<ToolName> = new Set(['add_measurement', 'add_lab_values', 'correct_value']);
+const LIMIT_WAY_ON =
+  ' This tool saves exact numbers only, so a result such as > 60 cannot be sent here, and 60 is not the result. ' +
+  'If the user has the report, send it with file_results: for > 60, 60 as value and > as comparator. If not, tell them it was not saved.';
+
+function sentLimit(args: unknown, issues: z.core.$ZodIssue[]): boolean {
+  const at = (path: PropertyKey[]) => path.reduce<unknown>((from, key) => (from as Record<PropertyKey, unknown> | undefined)?.[key], args);
+  return issues.some((issue) => {
+    const field = issue.code === 'unrecognized_keys';
+    const sent = at(field ? [...issue.path, 'comparator'] : issue.path);
+    if (typeof sent !== 'string') return false;
+    if (field) return /^\s*([<>]=?|[≤≥])\s*$/.test(sent);
+    // A reference bound typed as "< 300" is not the result.
+    return /^(value|newValue|diastolic)$/.test(String(issue.path.at(-1))) && /^\s*[<>≤≥]/.test(sent);
+  });
+}
+
 function parseArgs<N extends ToolName>(name: N, args: unknown): { ok: true; data: z.infer<(typeof INPUTS)[N]> } | { ok: false; path: string; text: string } {
   const parsed = INPUTS[name].safeParse(args ?? {}, { error: zod3Message });
   if (parsed.success) return { ok: true, data: parsed.data as z.infer<(typeof INPUTS)[N]> };
   const issue = parsed.error.issues[0];
-  return { ok: false, path: String(issue.path[0] ?? ''), text: `${name}: ${[issue.path.join('.'), issue.message].filter(Boolean).join(' — ')}` };
+  return { ok: false, path: String(issue.path[0] ?? ''), text: `${name}: ${[issue.path.join('.'), issue.message].filter(Boolean).join(' — ')}${EXACT_ONLY.has(name) && sentLimit(args, parsed.error.issues) ? `.${LIMIT_WAY_ON}` : ''}` };
 }
 
 export function callTool(
