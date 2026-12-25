@@ -487,6 +487,9 @@ A signature means "the key holder approved this bundle", nothing more.
   engine, runs. **Background launches (R8)** (a Health delivery) never try a new engine:
   they run only a version that passed a foreground launch, and an unreadable file there
   (before first unlock) means "not now", never "bad".
+  **What is kept (2026-12-24, US-25 AC18d).** Once a trial is confirmed, `EngineTrial.confirm` keeps that version and one
+  proven fallback, the newest proven version below it still on disk and not bad, and removes the downloads older than the
+  fallback. Untried versions above it stay. The bundled engine is never removed.
 - **Swift holds the tokens; the network is fenced (R3, R4).** The engine's `accessToken`
   native answers the sentinel `native-token:<provider>`, never the token. Native `http`
   (`EngineHTTP`) sends only the allow-listed calls, method, host and path, of the provider
