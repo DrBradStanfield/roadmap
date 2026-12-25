@@ -33,8 +33,10 @@ describe('US-07 AC15a: a low HDL prints below its line', () => {
     ['woman, 1.2 mmol/L', 1.2, 'female', 'si', '1.2 mmol/L is below optimal (1.29 mmol/L for women)'],
     ['man, 1.03 mmol/L', 1.03, 'male', 'si', '1.0 mmol/L is below optimal (1.03 mmol/L for men)'],
     ['man, 39 mg/dL', mg(39), 'male', 'conventional', '39 mg/dL is below optimal (40 mg/dL for men)'],
-    // The stated limit: the line itself, 1.2930, prints as 1.29.
-    ['woman, 1.29 mmol/L', 1.29, 'female', 'si', '1.29 mmol/L is below optimal (1.29 mmol/L for women)'],
+    // Her line is 1.2930: beside a value that prints as 1.29 it shows one more digit (Brad, 2026-12-25).
+    ['woman, 1.29 mmol/L', 1.29, 'female', 'si', '1.29 mmol/L is below optimal (1.293 mmol/L for women)'],
+    ['woman, 1.2929 mmol/L', 1.2929, 'female', 'si', '1.29 mmol/L is below optimal (1.293 mmol/L for women)'],
+    ['woman, 1.285 mmol/L', 1.285, 'female', 'si', '1.28 mmol/L is below optimal (1.29 mmol/L for women)'],
   ])('%s', (_name, hdl, sex, unit, words) => {
     const { text, listed } = plan(hdl, sex, unit);
     expect(text).toBe(`Your HDL of ${words}. Exercise and healthy fats can help raise HDL.`);
@@ -46,7 +48,7 @@ describe('US-07 AC15a: a low HDL prints below its line', () => {
 
   it('values around both lines: the card shows for the same values, and prints a number below the line', () => {
     for (const sex of ['male', 'female'] as const) for (const unit of ['si', 'conventional'] as const) {
-      const values = [...Array.from({ length: 61 }, (_, i) => (90 + i) / 100), ...Array.from({ length: 41 }, (_, i) => mg(30 + i)), LINE[sex], LINE[sex] - 1e-9];
+      const values = [...Array.from({ length: 61 }, (_, i) => (90 + i) / 100), ...Array.from({ length: 41 }, (_, i) => mg(30 + i)), LINE[sex], LINE[sex] - 1e-9, 1.285, 1.2929, 1.293];
       for (const hdl of values) {
         const { text, listed } = plan(hdl, sex, unit);
         const name = `${sex} ${unit} ${hdl}`;
@@ -54,8 +56,8 @@ describe('US-07 AC15a: a low HDL prints below its line', () => {
         if (!text) { expect(listed, name).toBe(formatDisplayValue('hdl', hdl, unit)); continue; }
         const [, value, line] = /Your HDL of ([\d.]+) \S+ is below optimal \(([\d.]+) /.exec(text)!;
         expect(listed, name).toBe(value);
-        if (unit === 'si' && hdl >= 1.29) expect([value, line], name).toEqual(['1.29', '1.29']);
-        else expect(Number(value), name).toBeLessThan(Number(line));
+        expect(Number(value), name).toBeLessThan(Number(line));
+        expect(line, name).toBe(unit === 'conventional' ? (sex === 'male' ? '40' : '50') : sex === 'male' ? '1.03' : value === '1.29' ? '1.293' : '1.29');
       }
     }
   });
