@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
@@ -56,6 +57,43 @@ final class DayTextTests: XCTestCase {
         XCTAssertEqual(RecordEdit.birthYear(2026, storedMonth: 4, now: now), .profile(birthYear: 2026))
         XCTAssertEqual(RecordEdit.birthYear(2025, storedMonth: 12, now: now), .profile(birthYear: 2025))
         XCTAssertEqual(RecordEdit.birthYear(2026, storedMonth: nil, now: now), .profile(birthYear: 2026))
+    }
+
+    /// Out of range on both sides of 1 to 12, with 1 and 12 themselves as controls.
+    func testAStoredMonthOutside1To12ShowsAsItsNumber_US54_AC5e() throws {
+        let now = try Date("2026-10-21T00:00:00Z", strategy: .iso8601)
+        for month in [Int.min, -1, 0, 13, 99, Int.max] {
+            XCTAssertEqual(DayText.monthName(month), String(month))
+            XCTAssertEqual(DayText.birthMonths(year: 1980, now: now, keeping: month), Array(1...12) + [month], "never a blank menu")
+            XCTAssertEqual(RecordEdit.birthYear(2026, storedMonth: month, now: now), .profile(birthYear: 2026), "a new year writes no month in its place")
+        }
+        XCTAssertEqual([1, 12].map(DayText.monthName), [DayText.gregorian.monthSymbols.first, DayText.gregorian.monthSymbols.last])
+        for month in [1, 12] { XCTAssertEqual(DayText.birthMonths(year: 1980, now: now, keeping: month), Array(1...12)) }
+    }
+
+    @MainActor
+    func testSettingsOpensForABirthMonthOutside1To12_US54_AC5e() async throws {
+        let engine = try HealthEngine()
+        for month in [13, 0, -1] {
+            let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
+            await XCTAssertSaved(await store.apply(.profile(sex: "male", birthYear: 1980, birthMonth: 5, height: 178)))
+            let record = store.recordJSON.replacing("\"birthMonth\":5", with: "\"birthMonth\":\(month)")
+            XCTAssertNotEqual(record, store.recordJSON)
+            await store.showCloud(HealthEngine.CloudView(record: record, erase: "e-1", session: 7)).value
+            XCTAssertEqual(store.myData?.profile.birthMonth, month)
+
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+            let window = UIWindow(windowScene: scene)
+            let reminders = ReminderScheduler(center: FakeNotificationCenter(), folder: folder, erasures: { 0 }) { _ in throw CancellationError() }
+            window.rootViewController = UIHostingController(rootView: MyHealthHost.view(store: store, engine: engine, layout: .settings).environment(reminders))
+            window.makeKeyAndVisible()
+            try await Task.sleep(for: .milliseconds(500))
+            window.isHidden = true
+            XCTAssertEqual(store.recordJSON, record, "opening Settings changes nothing")
+        }
     }
 
     /// The engine judges “this month” at UTC+14 in any phone zone.

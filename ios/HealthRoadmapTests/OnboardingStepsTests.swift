@@ -465,6 +465,7 @@ final class OnboardingStepsTests: XCTestCase {
         let metric = profile(sex: "female", year: 1985, month: 3, height: "170")
         XCTAssertEqual(OnboardingSteps.summary(.sex, profile: metric, weight: nil), "Female")
         XCTAssertEqual(OnboardingSteps.summary(.birth, profile: metric, weight: nil), "Born March 1985")
+        XCTAssertEqual(OnboardingSteps.summary(.birth, profile: profile(year: 1985, month: 0), weight: nil), "Born 0 1985", "a month that is no month (US-54 AC5e)")
         XCTAssertEqual(OnboardingSteps.summary(.height, profile: metric, weight: nil), "170 cm")
         XCTAssertEqual(OnboardingSteps.summary(.weight, profile: metric, weight: (value: "68", unit: "kg")), "68 kg")
         let us = MyData.Profile(sex: "male", birthYear: 1970, birthMonth: 12, height: "70", heightUnit: "in", feetInches: MyData.FeetInches(feet: 5, inches: 10))
