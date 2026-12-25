@@ -7,7 +7,7 @@ import { healthInputSchema } from '@roadmap/health-core/validation';
 import { formatShortDate } from '../lib/constants';
 import type { CorrectFn } from '../lib/matrix-save';
 import { LPA_CHECK_COOL_MS, LPA_CHECK_START, transition, type LpaCheckState } from '../lib/lpa-check-machine';
-import { keepLpaAsIs, lpaRowsToCheck, type LpaCheck } from '../lib/lpa-unit';
+import { keepLpaAsIs, lpaRowsToCheck, useLpaKept, type LpaCheck } from '../lib/lpa-unit';
 import { getShownErase } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
 import { useLiveRegion } from './MatrixSavedCells';
@@ -27,21 +27,22 @@ function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
   }, [answering]);
   // Keep the live region mounted after the last notice so the answer is heard.
   const [say, status] = useLiveRegion('lpa-check-status');
-  const timeline = useRef<Element | null>(null);
+  const place = useRef<Element | null>(null);
+  const keptAnswers = useLpaKept();
   const checks = useMemo(
     () => lpaRowsToCheck(rows, unitSystem).filter(check => results.get(check.row.id) !== 'answered'),
-    [rows, unitSystem, results]);
+    [rows, unitSystem, results, keptAnswers]);
 
   useLayoutEffect(() => {
     if (answering.phase !== 'cooling') return;
     const { outcome } = answering;
-    const root = timeline.current!;
+    const root = place.current!;
     const notice = Array.from(root.querySelectorAll<HTMLElement>('.lpa-check'))
       .find(n => outcome.focus !== undefined && n.dataset.rowId === outcome.focus);
     const cells = root.querySelectorAll<HTMLElement>('[data-metric="lpa"] .bt-cell-clickable');
-    const fallback = outcome.kind === 'changed'
-      ? root.querySelector<HTMLElement>('.lpa-check-status')
-      : cells[cells.length - 1] ?? root.querySelector<HTMLElement>('.bt-timeline-title');
+    const said = root.querySelector<HTMLElement>('.lpa-check-status');
+    const fallback = outcome.kind === 'changed' ? said
+      : cells[cells.length - 1] ?? root.querySelector<HTMLElement>('.bt-timeline-title') ?? said;
     (notice ?? fallback)?.focus();
   }, [answering]);
 
@@ -52,7 +53,7 @@ function LpaChecks({ rows, unitSystem, onCorrect, waiting }: {
   const answer = async (event: React.MouseEvent, { row, typed }: LpaCheck, index: number, unit: ReportUnit | 'keep') => {
     if (event.detail > 1) return;
     if (answering.phase !== 'idle' || waiting) return;
-    timeline.current = event.currentTarget.closest('.bt-timeline');
+    place.current = event.currentTarget.closest('.bt-timeline, .md-page, .mh-topic');
     // Take the next row at the click. A re-read can reorder the notices.
     const answerData = { rowId: row.id, nextId: checks[index + 1]?.row.id, day: formatShortDate(row.recordedAt) };
     const kept = unit === 'keep' || saves(typed, unit) === Number(row.value.toPrecision(12));
