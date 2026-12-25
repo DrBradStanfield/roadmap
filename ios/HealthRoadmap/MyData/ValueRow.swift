@@ -229,7 +229,7 @@ struct CardShell<Value: View, Picture: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             LabelValue.layout(textSize).callAsFunction {
                 Text(label).font(.subheadline.weight(.semibold))
-                Spacer()
+                if !textSize.isAccessibilitySize { Spacer() }
                 HStack {
                     if let when { Text(when).font(.footnote).foregroundStyle(.secondary) }
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -261,22 +261,26 @@ struct CardValue: View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 4) { reading; earlier }
             VStack(alignment: .leading, spacing: 2) { reading; earlier }
+            VStack(alignment: .leading, spacing: 2) { number; unitText; earlier }
         }
     }
 
     private var reading: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(value)
-                .font(.system(.title, design: .rounded).weight(.semibold))
-                .foregroundStyle(.primary)
-                .accessibilityLabel(spoken ?? value)
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .modifier(Bounce(trigger: bounces, anchor: .leading))
-            if !unit.isEmpty {
-                Text(unit).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-            }
-        }
+        HStack(alignment: .firstTextBaseline, spacing: 4) { number; unitText }
+    }
+
+    private var number: some View {
+        Text(value)
+            .font(.system(.title, design: .rounded).weight(.semibold))
+            .foregroundStyle(.primary)
+            .accessibilityLabel(spoken ?? value)
+            .monospacedDigit()
+            .contentTransition(.numericText())
+            .modifier(Bounce(trigger: bounces, anchor: .leading))
+    }
+
+    @ViewBuilder private var unitText: some View {
+        if !unit.isEmpty { Text(unit).font(.subheadline.weight(.medium)).foregroundStyle(.secondary) }
     }
 
     @ViewBuilder private var earlier: some View {

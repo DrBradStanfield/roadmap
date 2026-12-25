@@ -13,13 +13,12 @@ struct DocumentSections: View {
     @ViewBuilder
     private func section(_ title: SectionTitle, anchor: String, _ documents: [MyData.Document], showsType: Bool) -> some View {
         if !documents.isEmpty {
-            TopicHeading(title, anchor: anchor)
             Section {
+                TopicHeading(title, anchor: anchor)
                 ForEach(documents) { document in
                     NavigationLink { DocumentPage(store: store, document: document) } label: { DocumentRow(document: document, showsType: showsType) }
                 }
             }
-            .listSectionSpacing(.compact)
         }
     }
 }
