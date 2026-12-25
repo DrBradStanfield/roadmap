@@ -95,6 +95,7 @@ beforeEach(() => {
     const query: Query = {};
     let op = 'select';
     for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle']) query[method] = () => query;
+    let newestFirst = false; query.order = (key: string, o: { ascending: boolean }) => { newestFirst ||= key === 'created_at' && !o.ascending; return query; };
     query.update = () => { op = 'update'; return query; };
     query.delete = () => { op = 'delete'; return query; };
     query.insert = (row: Record<string, unknown>) => {
@@ -108,7 +109,7 @@ beforeEach(() => {
       inFlight++;
       const data = table === 'chat_conversations'
         ? (op === 'select' ? (parentFound ? { id: conv } : null) : { id: conv })
-        : table === 'chat_messages' ? messages.slice() : [];
+        : table === 'chat_messages' ? (newestFirst ? [...messages].reverse() : messages.slice()) : [];
       return new Promise((done) => setTimeout(() => {
         inFlight--;
         done({ data, error: null });

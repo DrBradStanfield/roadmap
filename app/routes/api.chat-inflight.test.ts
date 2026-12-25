@@ -80,6 +80,7 @@ beforeEach(() => {
     const query: any = {};
     let inserted: Record<string, unknown> | null = null;
     for (const method of ['select', 'eq', 'order', 'limit', 'single', 'maybeSingle', 'update', 'delete']) query[method] = () => query;
+    let newestFirst = false; query.order = (key: string, o: { ascending: boolean }) => { newestFirst ||= key === 'created_at' && !o.ascending; return query; };
     query.insert = (row: Record<string, unknown>) => {
       inserted = row;
       inserts.push({ table, row });
@@ -88,7 +89,7 @@ beforeEach(() => {
     };
     query.then = (resolve: any, reject: any) => {
       const error = failUserInsert && inserted?.role === 'user' ? { code: 'XX000', message: 'synthetic' } : null;
-      const data = table === 'chat_conversations' ? { id: conv } : table === 'chat_messages' ? messages : [];
+      const data = table === 'chat_conversations' ? { id: conv } : table === 'chat_messages' ? (newestFirst ? [...messages].reverse() : messages) : [];
       return Promise.resolve({ data, error }).then(resolve, reject);
     };
     return query;
