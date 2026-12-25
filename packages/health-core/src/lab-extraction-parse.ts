@@ -89,8 +89,18 @@ const additionalValueRow = z.object({
   printedName: printedNameField,
 });
 
+const cell = z.string().check(z.trim());
+const stoolRow = z.object({
+  name: cell.check(z.minLength(1)), result: cell, unit: cell, flag: cell, range: cell,
+  day: cell, symptoms: cell, previous: z.nullable(z.boolean()),
+});
+export type StoolTest = z.output<typeof stoolRow>;
+/** All or nothing: a dropped positive beside a kept negative would read as normal. */
+export const stoolTests = z.optional(z.pipe(z.unknown(), z.transform(raw => z.array(stoolRow).safeParse(raw).data)));
+
 const unifiedResultSchema = z.object({
   classification: z.enum(DOCUMENT_CLASSIFICATIONS),
+  stoolTests,
   reportDate: z.nullable(z.string()),
   values: z._default(z.array(z.unknown()), []),
   additionalValues: z._default(z.array(z.unknown()), []),
@@ -252,6 +262,7 @@ export function toUnifiedResult(parsed: ReturnType<typeof parseUnifiedResult>, m
   }
   return {
     classification: parsed.classification,
+    ...(isLab && mode === 'full' && parsed.stoolTests?.length ? { stoolTests: parsed.stoolTests } : null),
     reportDate: parsed.reportDate,
     values: isLab ? resolveLabValues(coreRows) : [],
     additionalValues,

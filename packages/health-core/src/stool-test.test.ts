@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import type { StoolTest } from './lab-extraction-parse';
+import { readStoolTest } from './stool-test';
+
+const sample: StoolTest = {
+  name: 'FIT', result: 'Negative', flag: '', unit: '', range: '',
+  previous: false, day: '2026-10-05', symptoms: '',
+};
+const measured = { ...sample, result: '7', unit: 'µg Hb/g', range: '<50' };
+const cases: [string, Partial<StoolTest>, string][] = [
+  ['US', { name: 'Fecal immunochemical test', result: 'Not detected' }, 'normal'],
+  ['UK', { ...measured, name: 'Faecal haemoglobin', result: '<10', range: '< 50 µg Hb/g' }, 'normal'],
+  ['Australia', { name: 'iFOBT', result: 'Positive' }, 'abnormal'],
+  ['New Zealand', { name: 'Faecal immunochemical test' }, 'normal'],
+  ['Canada', { name: 'Recherche de sang occulte immunologique', result: 'Négatif' }, 'normal'],
+  ['Ireland', { ...measured, name: 'FIT', flag: 'H', result: '55' }, 'abnormal'],
+  ['Germany', { ...measured, name: 'Hämoglobin im Stuhl', result: '4,5', range: '0 – 10,5' }, 'normal'],
+  ['Spain', { name: 'Sangre oculta en heces (inmunoquímico)', result: 'Positivo' }, 'abnormal'],
+  ['France', { name: 'Test immunologique fécal', result: 'Non détecté' }, 'normal'],
+  ['India', { name: 'मल में गुप्त रक्त (FIT)', result: 'नकारात्मक' }, 'normal'],
+  ['immunochemical FOBT', { name: 'FOBT (immunochemical)' }, 'normal'],
+  ['Hb unit', { ...measured, name: 'Occult blood' }, 'normal'],
+  ['words', { result: 'Abnormal' }, 'abnormal'],
+  ['flag alone', { result: '', flag: 'positive' }, 'abnormal'],
+  ['negative flag', { result: '', flag: 'Negative' }, 'normal'],
+  ['equal and flagged', { ...measured, result: '50', flag: 'Abnormal' }, 'abnormal'],
+  ['above and flagged', { ...measured, result: '>51', flag: 'High' }, 'abnormal'],
+  ['unit repeated in both cells', { ...measured, result: '7 µg Hb/g', range: '<50 µg Hb/g' }, 'normal'],
+  ['zero with an upper limit', { ...measured, result: '0', unit: 'ng Hb/mL', range: '< 50' }, 'normal'],
+  ['zero in a range from zero', { ...measured, result: '0', range: '0-50' }, 'normal'],
+  ['lab flag Normal', { ...measured, flag: 'Normal' }, 'normal'],
+  ['lab flag N', { ...measured, flag: 'N' }, 'normal'],
+  ['capital units', { ...measured, unit: 'NG/ML', range: '<= 50 ng/mL' }, 'normal'],
+  ['mcg and stool', { ...measured, unit: 'mcg Hb/g stool', range: '<50 µg/g' }, 'normal'],
+  ['labelled bands', { ...measured, range: 'Normal: <50; Borderline: 50-100; High: >100' }, 'normal'],
+  ['high in labelled bands', { ...measured, result: '120', flag: 'High', range: 'Normal: <50\nHigh: >100' }, 'abnormal'],
+  ['US immunoassay name', { name: 'OCCULT BLOOD, FECAL, IA' }, 'normal'],
+  ['US globin name', { name: 'Fecal Globin by Immunochemistry', result: 'Detected' }, 'abnormal'],
+  ['qFIT', { name: 'qFIT', result: 'Neg' }, 'normal'],
+  ['decimal', { ...measured, result: '2.5', range: '50' }, 'normal'],
+];
+
+describe('US-13 AC29 invented FIT cells', () => {
+  it.each(cases)('%s', (_, row, result) => {
+    expect(readStoolTest([{ ...sample, ...row }])).toMatchObject({ kind: 'clear', result });
+  });
+
+  it.each(['FOBT', 'Occult blood', 'Sang occulte'])('unconfirmed method %s', name => {
+    expect(readStoolTest([{ ...sample, name }])).toEqual({ kind: 'unclear' });
+  });
+
+  it.each(['guaiac FOBT', 'Cologuard FIT', 'FIT mt-sDNA', 'urine occult blood', 'fitness', 'gFOBT'])('ignores %s', name => {
+    expect(readStoolTest([{ ...sample, name }])).toEqual({ kind: 'none' });
+  });
+
+  it.each(['Pending', 'Insufficient sample', 'Cancelled'])('ignores %s', result => {
+    expect(readStoolTest([{ ...sample, result }])).toEqual({ kind: 'none' });
+  });
+
+  const traps: Partial<StoolTest>[] = [
+    { result: '50' }, { result: '51' }, { result: '>5' }, { result: '>55' },
+    { result: 'Borderline' }, { flag: 'borderline' }, { range: '' }, { unit: '' },
+    { result: 'Negative', flag: 'Positive' }, { result: 'Positive', flag: 'Negative' },
+    { flag: 'Positive' }, { flag: 'H' }, { result: '60', flag: 'Negative' },
+    { result: '60', range: 'Normal: <50; Borderline: 50-100; High: >100' }, { range: '<50; High: >100' },
+    { range: 'Normal: <50; Negative: <20' }, { range: 'Borderline: 5-10' }, { result: '60', flag: 'Normal' }, { flag: '*' },
+    { result: '60', flag: 'High', range: '' }, { range: '<50 ng/mL' },
+    { result: '7 ng/mL' }, { unit: 'µg/g ng/mL' }, { range: '0-10, 11-50 borderline' },
+    { range: '7-10' }, { range: '10-50' }, { result: '<40', range: '10-50' },
+    { result: '1,050' }, { result: '1.050', range: '<20,5' }, { range: '<1,050' },
+    { range: '1 050 µg Hb/g' }, { range: '1 050' }, { result: '1 050' }, { result: '1O' }, { result: 'N3gative' },
+    { result: 'Negative (comment)' }, { result: '7\nPositive' }, { result: '7e1' },
+    { previous: null }, { result: 'Positive', previous: null },
+  ];
+  it.each(traps)('refuses ambiguous cell %#', row => {
+    expect(readStoolTest([{ ...measured, ...row }])).toEqual({ kind: 'unclear' });
+  });
+
+  it('requires exactly one current sample even when both agree', () => {
+    const positive = { ...sample, result: 'Positive' };
+    expect(readStoolTest([sample, sample])).toEqual({ kind: 'unclear' });
+    expect(readStoolTest([sample, positive])).toEqual({ kind: 'unclear' });
+    expect(readStoolTest([{ ...sample, previous: null }, positive])).toEqual({ kind: 'unclear' });
+    expect(readStoolTest([{ ...sample, previous: true }])).toEqual({ kind: 'none' });
+    expect(readStoolTest([{ ...sample, previous: true }, positive])).toEqual({
+      kind: 'clear', result: 'abnormal', printed: 'Positive', day: sample.day, symptoms: '',
+    });
+  });
+
+  it('never repeats a unit printed in the result cell', () => {
+    expect(readStoolTest([{ ...measured, result: '7 µg Hb/g' }])).toMatchObject({ printed: '7 µg Hb/g' });
+  });
+
+  it('keeps symptom wording and the printed cells, without guessing a day', () => {
+    const symptoms = 'Change in bowel habit';
+    expect(readStoolTest([{ ...measured, symptoms, day: '2026-02-30' }])).toEqual({
+      kind: 'clear', result: 'normal', printed: '7 µg Hb/g', day: null, symptoms,
+    });
+  });
+});
