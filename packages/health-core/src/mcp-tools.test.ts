@@ -2489,7 +2489,7 @@ describe('US-02 AC16 — add_measurement and a blood pressure', () => {
 
   it('refuses one half on a day holding neither, says how to send both, and writes nothing', () => {
     const outcome = addMeasurement(base(), { metricType: 'systolic_bp', value: 120, recordedAt: dayOf(NOW) }, CTX);
-    expect(outcome).toEqual({ status: 'rejected', reason: 'invalid-value', text: `${PRESSURE_NEEDS_BOTH} Nothing was written. Send both in one call: metricType systolic_bp, the top number as value and the bottom number as diastolic.` });
+    expect(outcome).toEqual({ status: 'rejected', reason: 'invalid-value', text: `${PRESSURE_NEEDS_BOTH} Nothing was written. Send both in one add_measurement call: metricType systolic_bp, the top number as value and the bottom number as diastolic.` });
     expect(callTool('add_measurement', { metricType: 'diastolic_bp', value: 80, recordedAt: dayOf(NOW) }, { file: base(), now: NOW })).toMatchObject({ status: 'rejected', reason: 'invalid-value' });
   });
 
