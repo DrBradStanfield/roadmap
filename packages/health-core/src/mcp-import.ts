@@ -12,7 +12,7 @@ import {
   type EditContext,
   stampUpdatedAt,
 } from './record-edits';
-import { normalizeLabUnit } from './lab-catalog';
+import { normalizeLabUnit, resolveLabCatalogEntry } from './lab-catalog';
 import { slotKey } from './record-edit-rules';
 import { slotIndex, type BulkRow, bulkAppendValues } from './record-edits-bulk';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
@@ -149,7 +149,7 @@ function keptLine(c: ImportCandidate, held: FileMeasurement | FileLabValue): str
   const otherUnit = c.kind === 'lab' && normalizeLabUnit(c.unit) !== normalizeLabUnit(rowValue(held).unit ?? '');
   const wayOn = !replaceable ? 'The user can correct older values in the app.'
     : c.comparator || otherUnit ? `If the new one is right, send that line again with file_results, without sha256, under a different file name (adding only (2) is not enough) and put its id in replace: correct_value ${c.comparator ? 'cannot save a limit' : 'may not take its unit'}.`
-      : "If the new one is right, correct the held value, giving the report's unit.";
+      : `If the new one is right, correct the ${c.kind === 'lab' && !resolveLabCatalogEntry(c.metric) ? 'number only, without a unit' : "held value, giving the report's unit"}.`;
   return `Not filed: the record already holds a different ${metric} on ${c.recordedAt}. ${wayOn}`;
 }
 

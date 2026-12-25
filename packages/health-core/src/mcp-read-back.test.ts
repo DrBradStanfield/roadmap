@@ -22,8 +22,7 @@ function record(first: object = {}): RoadmapFile {
     createLabValue({ id: 'ug', metricName: 'ferritin', value: 80, unit: 'ug/L', ...at }),
     createLabValue({ id: 'mg', metricName: 'ferritin', value: 0.2, unit: 'mg/L', ...at }),
     createLabValue({ id: 'none', metricName: 'ferritin', value: 70, unit: '', ...at }),
-    // An old build copied the sign onto an exact correction.
-    createCoreRow({ id: 'copied', metric: 'psa', value: 0.3, comparator: '<', correctsId: 'psa', source: 'manual_correction', ...at }),
+    createCoreRow({ id: 'copied', metric: 'psa', value: 0.3, comparator: '<', correctsId: 'psa', source: 'manual_correction', ...at }), // An old build copied the sign.
   );
   file.measurements.push(createMeasurement({ id: 'kg', metricType: 'weight', value: 80, ...at }));
   return file;
@@ -47,17 +46,13 @@ it.each([
   [fix('none', 90, 'ug/L'), `Corrected ferritin 70 (no unit) → 90 µg/L on ${DAY}`],
   [add('weight', 82), 'That day already holds 80 kg in row kg.'],
   [lab('CRP', 5, 'mg/L'), 'That day already holds < 5 mg/l in row crp.'],
-])('US-32 AC5b: %j', ([tool, args], text) => {
-  expect(callTool(tool, args, { file: record(), now: NOW }).text.replace(/ — row \S+/g, '')).toContain(text);
-});
-
-it('US-32 AC5b: never repeats a held value the app cannot read', () => {
-  expect(callTool(...fix('ldl', 3.4), { file: record(HIDDEN), now: NOW }).text).toContain('Corrected ldl a value this app cannot read → 3.4 mmol/L on');
+  [fix('ldl', 3.4), 'Corrected ldl a value this app cannot read → 3.4 mmol/L on', HIDDEN],
+] as Array<[ReturnType<typeof add | typeof fix | typeof lab>, string, object?]>)('US-32 AC5b: %j', ([tool, args], text, first) => {
+  expect(callTool(tool, args, { file: record(first), now: NOW }).text.replace(/ — row \S+/g, '')).toContain(text);
 });
 
 const line = (metric: string, value: number, unit: string, more = {}) => ({ metric, printedName: metric === 'psa' ? 'PSA' : metric.toUpperCase(), value, unit, ...more });
-const LDL = line('ldl', 3.4, 'mmol/L');
-const NEW = line('triglycerides', 0.3, 'mmol/L', { comparator: '<' });
+const [LDL, NEW] = [line('ldl', 3.4, 'mmol/L'), line('triglycerides', 0.3, 'mmol/L', { comparator: '<' })];
 const REPORT = [LDL, line('psa', 0.2, 'ng/mL'), line('hdl', 1.4, 'mmol/L', { recordedAt: OLD }), NEW, line('Vitamin D', 50, 'ng/mL'), line('crp', 5, 'mg/L')];
 function extract(values: object[], file = record(), sourceFileName = 'labs.pdf') {
   const ctx = { now: NOW, latestDay: NOW.slice(0, 10) };
@@ -71,13 +66,15 @@ function extract(values: object[], file = record(), sourceFileName = 'labs.pdf')
   return { next: extractNext(prepared, [], 'assistant'), commit };
 }
 const RESEND = (why: string) => `If the new one is right, send that line again with file_results, without sha256, under a different file name (adding only (2) is not enough) and put its id in replace: correct_value ${why}.`;
-const kept = (metric: string, wayOn = "If the new one is right, correct the held value, giving the report's unit.", day = DAY) => `Not filed: the record already holds a different ${metric} on ${day}. ${wayOn}`;
+const [WITH_UNIT, NUMBER_ONLY] = ["If the new one is right, correct the held value, giving the report's unit.", 'If the new one is right, correct the number only, without a unit.'];
+const kept = (metric: string, wayOn = WITH_UNIT, day = DAY) => `Not filed: the record already holds a different ${metric} on ${day}. ${wayOn}`;
 
 it('US-35 AC8a: the held value is asked for, with its unit and sign, only when a readable one differs', () => {
   const ask = 'For each one that differs, show the user what the record holds, with its own unit and sign, from read_record: existingValue is only the stored number.';
   expect(extract(REPORT).next).toContain(ask);
   expect(extract([NEW, line('ldl', 3.1, 'mmol/L')]).next).not.toContain(ask);
   expect(extract([LDL], record(HIDDEN)).next).not.toContain(ask);
+  expect(extract([line('zzmarker', 9, '')], record({ metricName: 'zzmarker', core: undefined, unit: '' })).next).toContain('0 new value(s), 0 already recorded, 0 differ');
 });
 
 it('US-35 AC8a: a yes to everything names each value left out, and how to go on', () => {
@@ -93,13 +90,16 @@ it('US-35 AC8a: a replaced value is shown old then new, apart from the filed one
   expect(next).toBe('Tell the user what was filed.');
 });
 
-it('US-35 AC8a: a limit left out is sent again, because a correction is exact, and that way works', () => {
-  const bun = [line('urea', 20, 'mg/dL', { printedName: 'BUN' })];
-  const urea = record({ metricName: 'urea', core: undefined, value: 6 });
-  expect(extract(bun, urea).commit(['c1']).lines[0]).toBe(kept('urea', RESEND('may not take its unit')));
-  expect(extract(bun, urea).commit([], ['c1']).lines[0]).toBe(`Replaced BUN 6 → 7.14 mmol/L on ${DAY}`);
-  const limit = [line('ldl', 3, 'mmol/L', { comparator: '<' })];
-  const { lines, file } = extract(limit).commit(['c1']);
-  expect(lines[0]).toBe(kept('ldl', RESEND('cannot save a limit')));
-  expect(extract(limit, file, 'labs 2.pdf').commit([], ['c1']).lines[0]).toBe(`Replaced ldl 3.1 → < 3 mmol/L on ${DAY}`);
+it.each([
+  ['a test with no catalogue entry', line('zzmarker', 9, 'mg/L'), { metricName: 'zzmarker', value: 5, unit: 'mg/l' }, NUMBER_ONLY, 'Corrected zzmarker 5 → 9 mg/l'],
+  ['the same test held with no unit', line('zzmarker', 9, 'mg/L'), { metricName: 'zzmarker', value: 5, unit: '' }, RESEND('may not take its unit'), 'Replaced ZZMARKER 5 (no unit) → 9 mg/L'],
+  ['a listed test', line('urea', 7, 'mmol/L'), { metricName: 'urea', value: 6 }, WITH_UNIT, 'Corrected urea 6 → 7 mmol/L'],
+  ['a listed test in a unit correct_value refuses', line('urea', 20, 'mg/dL', { printedName: 'BUN' }), { metricName: 'urea', value: 6 }, RESEND('may not take its unit'), 'Replaced BUN 6 → 7.14 mmol/L'],
+  ['a core test in another unit', line('hba1c', 11, '%', { printedName: 'HbA1c' }), { metricName: 'hba1c', core: true, value: 40, unit: 'mmol/mol' }, WITH_UNIT, 'Corrected hba1c 40 → 96.72'],
+  ['a limit', line('ldl', 3, 'mmol/L', { comparator: '<' }), { metricName: 'ldl', core: true }, RESEND('cannot save a limit'), 'Replaced ldl 3.1 → < 3 mmol/L'],
+])('US-35 AC8a: %s left out says how to go on, and that way works', (_case, sent, held, wayOn, saved) => {
+  const { lines, file } = extract([sent], record({ core: undefined, ...held })).commit(['c1']);
+  expect(lines[0]).toBe(kept(held.metricName, wayOn));
+  const again = () => extract([sent], file, 'labs 2.pdf').commit([], ['c1']).lines[0];
+  expect(wayOn.includes('replace') ? again() : callTool(...fix('ldl', sent.value, wayOn === NUMBER_ONLY ? undefined : sent.unit), { file: file!, now: NOW }).text).toContain(saved);
 });
