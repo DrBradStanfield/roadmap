@@ -6,6 +6,7 @@ import { createEmptyFile, createMeasurement, type RoadmapFile } from '../../pack
 import { audienceFor, hash, sha256Hex } from '../lib/mcp-seal.server';
 import { signStep } from '../lib/mcp-step.server';
 import { chargeWrites, WRITES_PER_HOUR, claimCode, connectionKey, importFiles, issueTokens, resetMcpMemory } from '../lib/mcp-grants.server';
+import { createLabValue } from '../../packages/health-core/src/roadmap-file';
 import { mcpEndpoint } from '../lib/mcp.server';
 import { resetClaimsState, type ClaimsState } from '../lib/single-use-claims.test-helpers';
 import { machineFiles } from '../lib/rate-limiter';
@@ -194,25 +195,27 @@ it('releases the claim without counting a commit when the allowance is spent', a
   expect((await commit(receipt)).refused).toBe(false);
 });
 
-async function twelve() {
+async function twelve(last: 'limit' | 'unit' = 'limit') {
   const days = Array.from({ length: 12 }, (_, i) => `2026-08-${10 + i}`);
   const file = createEmptyFile(ctx);
   file.measurements.push(...days.map((recordedAt, i) => createMeasurement({ id: `w${i}`, metricType: 'ldl', value: 3.2, recordedAt, createdAt: now })));
+  file.labValues.push(createLabValue({ id: 'z', metricName: 'zonulin', value: 50, unit: 'nmol/L', recordedAt: days[11], createdAt: now }));
   await store(file);
-  const values = days.map((recordedAt, i) => ({ metric: 'ldl', printedName: 'LDL', value: 2.93, unit: 'mmol/L', recordedAt, ...(i === 11 ? { comparator: '<' } : null) }));
+  const odd = last === 'unit' ? { metric: 'zonulin', printedName: 'Zonulin', value: 20, unit: 'ng/mL' } : { comparator: '<' };
+  const values = days.map((recordedAt, i) => ({ metric: 'ldl', printedName: 'LDL', value: 2.93, unit: 'mmol/L', recordedAt, ...(i === 11 ? odd : null) }));
   const report = { ...rows, values, document: { title: 'Labs', type: 'pathology_report', date: rows.collectedOn, sha256: 'a'.repeat(64) } };
   const { receipt } = await call('file_results', report);
   const pick = (from: string, ids: string[]) => call('file_results', { commit: { receipt: from, accept: [], replace: ids, approval } }, later);
   return { report, replace: (n: number) => pick(receipt, days.slice(0, n).map((_, i) => `c${i + 1}`)), pick };
 }
 
-it('US-35 AC10c: 12 replacements are told the most one commit takes, the same receipt then takes 11, and the limit left over is saved as told', async () => {
-  const { report, replace, pick } = await twelve();
+it.each([['limit', 'w11', { value: 2.93, comparator: '<' }], ['unit', 'z', { value: 20, unit: 'ng/mL' }]] as const)('US-35 AC10c: 12 replacements are told the most one commit takes, the same receipt then takes 11, and the one left over (another %s) is saved as told', async (last, held, saved) => {
+  const { report, replace, pick } = await twelve(last);
   const { version } = record();
   expect(await replace(12)).toMatchObject({ refused: true, text: 'This commit replaces 12 values, and one commit can replace at most 11, so waiting will not help. Nothing was written. ' +
     "Ask the user which to replace first, then commit again with the same receipt and at most 11 ids in replace; fewer may fit if this connection has read files or made other changes this hour. " +
-    'The rest can wait until the allowance comes back. Correct an exact number with correct_value then, or in the app now. ' +
-    'correct_value cannot save a limit such as < 3: send that line again with file_results then, without sha256, under a different file name (adding only (2) is not enough), and put its id in replace.' });
+    'The rest can wait until the allowance comes back: send those lines again with file_results then, without sha256, under a different file name (adding only (2) is not enough), and put the new ids it returns in replace. ' +
+    'Do not use correct_value for them: it cannot save a limit such as < 3, and a number without its unit can be saved wrong. The user can also correct an exact number in the app now.' });
   expect(record().version).toBe(version);
   expect((await replace(11)).refused).toBe(false);
   expect(read().labValues.filter((row) => row.value === 2.93)).toHaveLength(11);
@@ -225,7 +228,7 @@ it('US-35 AC10c: 12 replacements are told the most one commit takes, the same re
   access = issueTokens('test-client', 'dropbox', { rt: 'test-refresh' }, Date.now()).access_token;
   expect((await pick((await call('file_results', left)).receipt, ['c1'])).refused).toBe(false);
   clock.mockRestore();
-  expect(read().labValues.find((row) => row.correctsId === 'w11')).toMatchObject({ value: 2.93, comparator: '<' });
+  expect(read().labValues.find((row) => row.correctsId === held)).toMatchObject(saved);
 });
 
 it.each([['2 files read', 2, 11], ['3 files read', 3, 10], ['a correction proposed and never confirmed', 0, 10]])('US-35 AC10c: after %s, one commit takes no more than what is left', async (_used, files, most) => {
