@@ -61,30 +61,17 @@ final class AlcoholQuestionTests: XCTestCase {
         let alcohol = try suggestion("reduce-alcohol")
         let other = try suggestion("trig-nutrition")
         var asked = 0
-        let card = PlanCard(category: "nutrition", priority: "attention", suggestions: [other, alcohol])
-        let view = PlanCardView(card: card, askAboutAlcohol: AlcoholQuestion(answered: nil) { asked += 1; return { _ in } })
-        XCTAssertNil(view.dismiss(for: other))
-        _ = try XCTUnwrap(view.dismiss(for: alcohol)).question.ask()
+        let question = AlcoholQuestion(answered: nil) { asked += 1; return { _ in } }
+        let row = { (suggestion: Suggestion) in PlanRowView(row: PlanRow(suggestion: suggestion, badge: nil), askAboutAlcohol: question) }
+        XCTAssertNil(row(other).dismiss)
+        _ = try XCTUnwrap(row(alcohol).dismiss).question.ask()
         XCTAssertEqual(asked, 1)
         for id in ["statin-consider", "trig-very-high", "weight-loss", "reduce-alcohol-x"] {
-            XCTAssertNil(view.dismiss(for: try suggestion(id)), id)
+            XCTAssertNil(row(try suggestion(id)).dismiss, id)
         }
-        XCTAssertNil(PlanCardView(card: card).dismiss(for: alcohol), "no action given, no button")
-    }
-
-    @MainActor
-    func testOnlyTheReduceAlcoholCardIsHandedTheQuestion_US60() throws {
-        func card(_ ids: String...) throws -> PlanCard {
-            let suggestions = try ids.map { try JSONDecoder().decode(Suggestion.self, from: Data(#"{"id":"\#($0)","category":"nutrition","priority":"attention","title":"T","description":"D"}"#.utf8)) }
-            return PlanCard(category: "nutrition", priority: "attention", suggestions: suggestions)
-        }
-        var asked = 0
-        let question = AlcoholQuestion(answered: nil) { asked += 1; return { _ in } }
-        _ = try XCTUnwrap(try card("trig-nutrition", "reduce-alcohol").asking(question)).ask()
-        XCTAssertEqual(asked, 1)
-        XCTAssertNil(try card("trig-nutrition", "weight-loss").asking(question))
-        let drinker = AlcoholQuestion(answered: .drinks) { asked += 1; return { _ in } }
-        _ = try XCTUnwrap(try card("reduce-alcohol").asking(drinker), "a drinker's card gets the question").ask()
+        XCTAssertNil(PlanRowView(row: PlanRow(suggestion: alcohol, badge: nil)).dismiss, "no action given, no button")
+        let drinker = PlanRowView(row: PlanRow(suggestion: alcohol, badge: nil), askAboutAlcohol: AlcoholQuestion(answered: .drinks) { asked += 1; return { _ in } })
+        _ = try XCTUnwrap(drinker.dismiss, "a drinker's row gets the question").question.ask()
         XCTAssertEqual(asked, 2)
     }
 
@@ -141,8 +128,10 @@ final class AlcoholQuestionTests: XCTestCase {
             return try JSONDecoder().decode(Suggestion.self, from: Data(#"{"id":"reduce-alcohol","category":"nutrition","priority":"attention","title":"T","description":"D"\#(field)}"#.utf8))
         }
         let sent = try suggestion(#"{"title":"Engine title","message":"Engine message","stillDrinks":"Engine line","dismiss":"Engine word","choices":[{"label":"Engine button","answer":null}]}"#)
-        let view = PlanCardView(card: PlanCard(category: "nutrition", priority: "attention", suggestions: [sent]), askAboutAlcohol: AlcoholQuestion(answered: .drinks) { { _ in } })
-        let drawn = try XCTUnwrap(view.dismiss(for: sent))
+        let row = { (suggestion: Suggestion) in
+            PlanRowView(row: PlanRow(suggestion: suggestion, badge: nil), askAboutAlcohol: AlcoholQuestion(answered: .drinks) { { _ in } })
+        }
+        let drawn = try XCTUnwrap(row(sent).dismiss)
         XCTAssertEqual(drawn.words, AlcoholWords(title: "Engine title", message: "Engine message", stillDrinks: "Engine line",
                                                  choices: [AlcoholChoice(label: "Engine button", answer: nil)], dismiss: "Engine word"))
         XCTAssertEqual(drawn.label, "Engine word")
@@ -150,7 +139,7 @@ final class AlcoholQuestionTests: XCTestCase {
         for old in [nil, "null", #"{"title":"Q"}"#, "3", #"{"title":"Q","message":"M","stillDrinks":"S"}"#] {
             let card = try suggestion(old)
             XCTAssertEqual(card.title, "T", old ?? "no field")
-            XCTAssertNil(view.dismiss(for: card), old ?? "an older engine: no Dismiss")
+            XCTAssertNil(row(card).dismiss, old ?? "an older engine: no Dismiss")
         }
     }
 

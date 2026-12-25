@@ -19,7 +19,7 @@ struct HealthFillScene: View {
             ("figure.arms.open", .purple, "Waist"),
             ("heart.fill", .red, "Blood pressure"),
         ]
-        return labResults ? vitals + [("drop.fill", Color.blue, "Lab results"), ("pills.fill", .teal, "Medicines")] : vitals
+        return labResults ? vitals + [("drop.fill", .red, "Lab results"), ("pills.fill", .teal, "Medicines")] : vitals
     }
 
     /// The VoiceOver count must match the tiles.

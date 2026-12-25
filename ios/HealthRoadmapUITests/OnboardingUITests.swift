@@ -109,16 +109,14 @@ final class OnboardingUITests: XCTestCase {
         button.tap()
     }
 
-    // iOS skips the sheet for permissions already answered. Pass answered: true in that case.
     @MainActor
-    private func continueDecliningHealth(_ app: XCUIApplication, reachable: Bool = false, answered: Bool = false) {
+    private func continueDecliningHealth(_ app: XCUIApplication, reachable: Bool = false) {
         let next = app.buttons["onboarding.allow"]
         XCTAssertTrue(next.waitForExistence(timeout: 5), "the Apple Health page")
         XCTAssertEqual(next.label, "Continue", "the button before Apple's sheet says Continue (5.1.1(iv))")
         XCTAssertFalse(app.buttons["Not now"].exists, "no way past the page without Apple's sheet")
         press(next, "Continue", reachable)
         let sheet = XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService")
-        if answered { return }
         // Under load Apple's sheet can take over 10 seconds to appear.
         guard sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 40) else {
             let alerts = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.allElementsBoundByIndex.map(\.label)
@@ -737,18 +735,39 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.alerts.buttons["OK"].waitForExistence(timeout: 10))
         app.alerts.buttons["OK"].tap()
 
-        XCTAssertTrue(app.buttons["onboarding.allow"].waitForExistence(timeout: 10), "the questions again")
+        XCTAssertTrue(app.buttons["onboarding.female"].waitForExistence(timeout: 10), "the questions again, from sex")
         XCTAssertFalse(app.buttons["welcome.start"].exists, "not the welcome screen")
+        let back = app.buttons["onboarding.back"]
+        XCTAssertFalse(back.exists, "no Back to the Apple Health page (US-72 AC10a)")
         snap(app, "after delete")
 
-        continueDecliningHealth(app, answered: true)
-        XCTAssertTrue(app.buttons["onboarding.female"].waitForExistence(timeout: 10))
         app.buttons["onboarding.female"].tap()
         XCTAssertTrue(app.pickerWheels.element(boundBy: 1).waitForExistence(timeout: 5))
         app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "1980")
         app.buttons["onboarding.continue"].tap()
         XCTAssertTrue(app.staticTexts["How tall are you?"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["onboarding.feet"].exists, us, us ? "US units kept" : "metric kept")
+        enter(us ? "5" : "170", in: app.textFields[us ? "onboarding.feet" : "onboarding.height"])
+        app.buttons["onboarding.continue"].tap()
+        XCTAssertTrue(app.textFields["onboarding.weight"].waitForExistence(timeout: 5))
+
+        app.terminate()
+        let again = launch()
+        XCTAssertTrue(again.textFields["onboarding.weight"].waitForExistence(timeout: 10), "a relaunch resumes at weight")
+        for page in ["How tall are you?", "When were you born?", "What is your sex?"] {
+            again.buttons["onboarding.back"].tap()
+            XCTAssertTrue(again.staticTexts[page].waitForExistence(timeout: 5), "Back shows \(page)")
+        }
+        XCTAssertTrue(again.buttons["onboarding.back"].waitForNonExistence(timeout: 5), "no Back to the Apple Health page")
+        again.buttons["onboarding.female"].tap()
+        for page in ["When were you born?", "How tall are you?"] {
+            XCTAssertTrue(again.staticTexts[page].waitForExistence(timeout: 5), "an answered question still shows: \(page)")
+            again.buttons["onboarding.continue"].tap()
+        }
+        XCTAssertTrue(again.textFields["onboarding.weight"].waitForExistence(timeout: 5))
+        answerWeight(again)
+        openSettings(again)
+        XCTAssertTrue(scrollTo(again.buttons["Connect Apple Health"], in: again), "Apple Health waits for Connect in Settings")
     }
 
     @MainActor

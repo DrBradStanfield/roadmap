@@ -110,6 +110,7 @@ export function ChatSection({
           <ChatThreadList
             conversations={state.conversations}
             list={state.list}
+            undeleted={state.undeleted}
             activeConversationId={state.activeConversationId}
             className="chat-thread-list"
             onSelect={handleSelectConversation}

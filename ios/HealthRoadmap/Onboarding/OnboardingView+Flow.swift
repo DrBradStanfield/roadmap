@@ -5,9 +5,9 @@ extension OnboardingView {
         guard mode == .starting else { return }
         guard let data = store.myData else { return send(.began(nil)) }
         fromHealth = OnboardingSteps.decode(fromHealthNames)
-        if onlyMissing { healthAsked = true }
+        if onlyMissing || afterErase { healthAsked = true }
         // Cloud records and erased records keep their own units, even on resume.
-        let ownUnits = onlyMissing || keepUnits || store.cloudErase != nil
+        let ownUnits = onlyMissing || afterErase || store.cloudErase != nil
         let hasValues = data.profile.sex != nil || data.profile.birthYear != nil || data.profile.height != nil
             || (data.vitals + data.bloodTests + [data.psa]).contains { $0.latest != nil }
         let engineUnits = hasValues || ownUnits ? nil : await store.regionUnits()
@@ -39,8 +39,10 @@ extension OnboardingView {
     @discardableResult
     func replan() async -> OnboardingPlan? {
         let settled = await OnboardingPlan.settled(current: { planAsk }, answer: { await store.engine.onboardingPlan($0) })
-        plan = settled ?? .plain
-        return settled
+        let answer = settled ?? .plain
+        let shown = afterErase ? answer.withoutHealthPage() : answer
+        plan = shown
+        return settled == nil ? nil : shown
     }
 
     private func restart() async {

@@ -42,7 +42,7 @@ struct BloodPressureSheet: View {
                         Text("mmHg").font(.title3).foregroundStyle(.secondary)
                     }
                 } footer: {
-                    if let message = state.message ?? boxes.line {
+                    if let message {
                         Text(message).foregroundStyle(.red)
                     } else if let correcting {
                         Text("Now \(correcting.value) mmHg")
@@ -70,6 +70,8 @@ struct BloodPressureSheet: View {
             .onChange(of: systolic) { step(.typed(systolic: systolic, diastolic: diastolic)) }
             .task(id: advance) { await run(advance) }
         }
+        // As in ValueEntrySheet: closing takes the focus. Save waits for numbers in range.
+        .announces(focus == nil ? state.message : message)
         .interactiveDismissDisabled(state.busy)
         .pinsRecord()
     }
@@ -90,6 +92,7 @@ struct BloodPressureSheet: View {
     }
 
     private var boxes: Boxes { Self.boxes(store, systolic: systolic, diastolic: diastolic, opened: correcting, editing: focus) }
+    private var message: String? { state.message ?? boxes.line }
     private var pair: (systolic: Double, diastolic: Double)? { boxes.pair }
 
     /// Each box's input range in mmHg. An older engine may return nil.

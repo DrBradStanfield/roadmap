@@ -487,6 +487,9 @@ A signature means "the key holder approved this bundle", nothing more.
   engine, runs. **Background launches (R8)** (a Health delivery) never try a new engine:
   they run only a version that passed a foreground launch, and an unreadable file there
   (before first unlock) means "not now", never "bad".
+  **What is kept (2026-12-24, US-25 AC18d).** Once a trial is confirmed, `EngineTrial.confirm` keeps that version and one
+  proven fallback, the newest proven version below it still on disk and not bad, and removes the downloads older than the
+  fallback. Untried versions above it stay. The bundled engine is never removed.
 - **Swift holds the tokens; the network is fenced (R3, R4).** The engine's `accessToken`
   native answers the sentinel `native-token:<provider>`, never the token. Native `http`
   (`EngineHTTP`) sends only the allow-listed calls, method, host and path, of the provider
@@ -746,7 +749,8 @@ medicine edits through `saveRecordMedication`.
   "Synced" has one rule (`CloudConnection.status`; `CloudSync.settled` before S3): the pending marker is clear. The marker is
   set before every edit is taken and cleared by the session only when a save has landed
   and verified, and the engine says 'synced' at that moment; until then the app says
-  "Saving…", on open, after a write and after Sync now.
+  "Saving…", on open, after a write and after Sync now. A re-read says 'synced' only when
+  the cloud answered a read of the record; a skipped one says nothing (US-34 AC12a).
 - **The connection is one state (survey S3 PR 1, 2026-11-12, US-25 AC11m).** CloudSync kept its
   mode in side-by-side pieces: a stored status, the shown session, a generation, `openingFor`,
   `editsWhileOpening` and held news. They are now one union, `CloudConnection`
@@ -2056,7 +2060,7 @@ static JSON on each draw. An older engine sends no `guides`; Swift reads it as o
 US-25 AC17b): blood pressure 3 whole digits, values 5+3, doses 5+2; a refused change goes back to
 the last accepted text, a loaded value is never cut, and an over-limit loaded value is never
 restored (no flip loop). Colours follow Apple Health (AC17c): blood pressure red, body measurements
-purple, blood tests blue; the light accent is dark enough for white text (5.35:1) and dark-mode
+purple, blood tests blue (their charts; the heading's drop is red since 2026-12-24); the light accent is dark enough for white text (5.35:1) and dark-mode
 accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls carry the brand accent (Brad 2026-10-30): pickers' and menus' values, buttons, "+" and Sync; rows that open a value keep their text in the label colour (`.tint(.primary)`, AC17's plain names).
 
 ## Build and test
@@ -2280,7 +2284,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     `recordTiles` in `record-tiles.ts` with the phone's unit choices. My health shows the plain
     numbers on rows and value pages (US-77 AC7). The web's Quick Stats keep their tile rules
     (order, words, units, statuses and evidence) in `packages/health-core/src/stat-tiles.ts`.
-    `PlanCardView.swift` draws the cards with the priority badge. `StatusCapsule` still
+    `PlanCardView.swift` draws the suggestion rows with the priority badge. `StatusCapsule` still
     follows the rules set for the earlier Plan tab's summary tiles. Swift picks only the
     status capsule's colour: names are plain text, no symbol (Brad 2026-10-23). The capsule
     carries the web's status colours, normal in the brand teal-green (Brad 2026-10-30):
@@ -2404,6 +2408,8 @@ A new user answers sex, birth month and year, height and weight, one per screen,
   `decided` and three `@AppStorage` aliases. Why: finish ran from three places, so it could
   run twice; now a second finish does nothing. The eight keys keep their names, so no
   migration: `FirstRunKeys.persist` writes them, and finishing now clears the run's flags.
+  After an erase the view takes the Apple Health page out of the plan
+  (`OnboardingPlan.withoutHealthPage`, US-72 AC10a), at the start and on Back.
   Welcome's Start on a full record finishes too (S34), so its saves count. An unread record
   (`store.myData == nil`) sends `needs: nil`: the cover closes without finishing and
   `onboarded` stays false (S42). The first launch that reads the record decides: questions if
@@ -2423,7 +2429,7 @@ A new user answers sex, birth month and year, height and weight, one per screen,
 ### D13 · "Do you drink alcohol?": one profile answer, the engine drops the card (Brad, 2026-10-31, US-60)
 
 Only the reduce-alcohol suggestion has a Dismiss button (keyed off its id in
-`PlanCardView`), shown while the card is on the plan. It opens the app's usual
+`PlanRowView`), shown while the card is on the plan. It opens the app's usual
 confirmation dialog, attached to the button so its arrow points there. Unanswered:
 "Do you drink alcohol?", "I don't drink" or "I drink". A drinker (Brad 2026-11-01): "Do
 you still drink alcohol?", "I've stopped" (saves `none`) or "I still drink", which saves
@@ -2664,8 +2670,8 @@ app" (Brad 2026-11-23). Pinned by
 - **Guides in context, no Guides list (US-77 AC44, 2026-12-20, owner ruling):** every library page opens from a link
   where it belongs, never from a list. A measure's page links its About page (`aboutPageFor`); the three pages no
   measure owns come from health-core `guideLink(place, key)` through the optional door `guideLinkFor`: protein at the
-  foot of its question card ("Read the full guide"), urgent care on blood pressure's page, questions to ask your doctor
-  beside Export my record in Settings (the iPhone has no doctor-visit summary). Swift names only the place it draws
+  foot of its question card ("Read the full guide"), urgent care on blood pressure's page. The doctor
+  questions page and its Settings link went on 2026-12-24 (US-79 AC36). Swift names only the place it draws
   (`GuidePlace`); which guide, and its words, are health-core's. An engine without the door links none (US-25 AC74).
   The library's optional door methods are generated into `EngineLibraryReading.swift`, so `EngineDoors.swift` stays
   under the size cap. Bridge id unchanged.
@@ -2699,14 +2705,19 @@ app" (Brad 2026-11-23). Pinned by
   layer's opacity is set on the context its group is drawn into, so the group composites once, as SVG's does. Why each: the ApoB particles are lit by a radial gradient and HDL fades to a
   translucent edge; the rib shading fades from clear; the ApoB marks pop out from their foot and the waist tape's ring
   widens with the breath and settles snug, which a scale says in one track where moving every point would not.
-- **Shared grouped cards:** every grouped card (Nutrition, Sleep, Fitness, Medications, the question buttons) draws
-  its heading, rows and dividers through `CardHeading`, `CardRows` and `cardGround()` (`PlanCardView.swift`): no
-  divider under the heading, one hairline between rows, none after the last. **One card (US-73 AC24, 2026-12-21):**
-  every plan card is a `PlanCardView` of `SuggestionRow`s; each topic's runs of one category and priority join into
-  one card (`PlanCard.grouped`, in `cardSection`); no card or card heading draws an icon, the topic's heading does.
+- **One card per topic (US-73 AC27, 2026-12-24, owner; replaces the grouped cards of AC24):** `topicSection` makes one
+  inset-grouped `Section` per topic: `TopicHeading`, the topic's rows, its suggestions, its medicines, its reading links.
+  Every part gives List rows, never a `Section` or a ground of its own, so the corners, the ground and the hairlines are
+  the system's. `TopicHeading` is the first row; its strip is `SectionTitle.strip` as the row's background (grey for a
+  red symbol). A symbol is a `HealthSymbol`: an SF Symbol's name, or our own artery for Cholesterol (`HealthSymbol.swift`,
+  shapes in a 24-point square, sized by a hidden `circle.fill` so it follows the font). A row that pads itself (`paddedRow`) sets its separator to the same 16 points. `PlanCard.rows` turns
+  the engine's cards into `PlanRow`s, one List row each (`PlanRowView` over `SuggestionRow`), whose ForEach id is
+  the scroll id `card.<suggestion>`. `HealthPage.labelsSuggestions` says when "Suggestions" shows; a label
+  (`PartLabel`) is drawn inside the first row of its part, because List gives a row of its own a minimum height.
+  `LiveCardsSection` reads Apple Health and hands its rows to the topic, so a live refresh still redraws that topic
+  alone. The supplements section owns its `Section`, since its refusal alert hangs on it.
   A row is closed to its title, Sources mark and chevron (US-73 AC18, 2026-12-21); its `expanded` state opens
-  `SuggestionDetails` (the description first), then the product block and Dismiss. A card's `anchor` is its first
-  suggestion's, so a joined run keeps tour tip 2's target.
+  `SuggestionDetails` (the description first), then the product block and Dismiss.
 - **One Medications card:** both topics draw `MedicationsSection` from health-core's medicine rows
   (`record-medicine-rows.ts`) and edit in one sheet. Step-up answers stay in the file untouched.
   **Amendment (2026-12-21, US-06 AC38).** A recorded Metformin formulation and dose adds an editable row below
@@ -2825,7 +2836,7 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
 - **Safety text and photos (US-80 AC19, AC22).** An opened product card draws its photo (the asset catalog image named
   by the stem of the engine's `image`, decorative) and then its `safety` sentences in `NoteCallout`, the library's note
   style, before anything else. Closed rows carry no mark (US-73 AC25 retired).
-- **Floating Close (US-80 AC20).** Each list row is its own List row (the card's corners on the first and last), so
+- **Floating Close (US-80 AC20).** Each list row is its own List row, so
   `ScrollViewReader` can scroll back to it. While an opened card runs past the bottom of the screen, the row draws a
   Close just above the tab bar: the row measures its window frame against `listVisibleBottom`,
   which MyDataView reads from the List's window frame less its bottom safe area. Chosen over a pinned

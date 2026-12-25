@@ -193,3 +193,29 @@ describe('US-14 AC9a: a failed "View original file" is announced', () => {
     await waitFor(() => expect(screen.getByRole('alert')).not.toBe(first));
   });
 });
+
+describe('US-14 AC9b: a document that could not be deleted says so', () => {
+  const pressTwice = () => ['Delete Document', 'Confirm Delete'].forEach((name) => fireEvent.click(screen.getByRole('button', { name })));
+
+  it.each([
+    ['the record refuses it', () => vi.mocked(deleteDocument).mockResolvedValueOnce(false).mockResolvedValueOnce(false)],
+    ['the delete throws', () => vi.mocked(deleteDocument).mockRejectedValueOnce(new Error('gone')).mockRejectedValueOnce(new Error('gone'))],
+  ])('%s: one alert, a redraw keeps it, a second failure is a new one, and a try that works closes', async (_case, arrange) => {
+    arrange().mockResolvedValueOnce(true);
+    const onClose = vi.fn();
+    const view = render(<DocumentLightbox doc={doc('')} onClose={onClose} />);
+    pressTwice();
+    const first = await screen.findByRole('alert');
+    expect([first.textContent, first.className]).toEqual(['Could not delete this document. Please try again.', 'doc-view-original-error']);
+    expect(screen.getByRole('button', { name: 'Delete Document' }).className).toBe('doc-delete-btn');
+    view.rerender(<DocumentLightbox doc={doc('')} onClose={onClose} />);
+    expect(screen.getByRole('alert')).toBe(first);
+    pressTwice();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await screen.findByRole('alert')).not.toBe(first);
+    expect(onClose).not.toHaveBeenCalled();
+    pressTwice();
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

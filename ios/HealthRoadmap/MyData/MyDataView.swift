@@ -182,16 +182,10 @@ struct MyDataView: View {
             liveTopic(.sleep, page)
             liveTopic(.fitness, page, bands: data.vo2Bands?.value.map { [.vo2Max: $0] } ?? [:])
             topicSection(.bloodPressure, page, rows: {
-                if let pressure = page.pressure {
-                    Section { metric(pressure, card: pressure.latest != nil) }
-                        .listSectionSpacing(.compact)
-                }
+                if let pressure = page.pressure { metric(pressure, card: pressure.latest != nil) }
                 if let creatinine = page.creatinine {
-                    Section {
-                        metric(creatinine, column: page.pressureColumn)
-                        if let egfr = page.egfr { egfrRow(egfr, column: page.pressureColumn) }
-                    }
-                    .listSectionSpacing(.compact)
+                    metric(creatinine, column: page.pressureColumn)
+                    if let egfr = page.egfr { egfrRow(egfr, column: page.pressureColumn) }
                 }
             })
             topicSection(.cholesterol, page, rows: { cholesterolRows(page) }, after: {
@@ -207,14 +201,13 @@ struct MyDataView: View {
             topicSection(.bloodTests, page, rows: { bloodTestRows(page) })
             let parts = SupplementParts(data.supplements.layout?.value)
             let list = data.supplements.list?.value
-            supplementsTopic(page, parts: parts, listed: list != nil) {
-                if let list {
-                    SuggestedSupplementsSection(store: store, supplements: data.supplements, list: list, add: parts.add, saved: saved, show: { send(.show($0)) },
-                                                reveal: { key in withAnimation { proxy.scrollTo(key, anchor: .top) } })
-                } else {
-                    SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
-                                       saved: saved, show: { send(.show($0)) })
-                }
+            if let list {
+                SuggestedSupplementsSection(store: store, supplements: data.supplements, list: list, add: parts.add, saved: saved, show: { send(.show($0)) },
+                                            reveal: { key in withAnimation { proxy.scrollTo(key, anchor: .top) } }, heading: AnyView(heading(.supplements, page)))
+            } else {
+                SupplementsSection(store: store, supplements: data.supplements, parts: parts, saved: saved, show: { send(.show($0)) },
+                                   heading: AnyView(heading(.supplements, page)),
+                                   cards: AnyView(planRows(PlanCard.rows(page[.supplements].cards), page: page, label: parts.cardsHeading)))
             }
             if !page[.other].isEmpty { topicSection(.other, page) }
             if let documents = data.documents?.value { DocumentSections(store: store, documents: documents) }
@@ -227,6 +220,7 @@ struct MyDataView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(20)
         .contentMargins(.top, 0, for: .scrollContent)
         .contentMargins(.bottom, 12, for: .scrollContent)
         // The overlay respects the safe area. The list extends under the tab bar
@@ -272,13 +266,6 @@ struct MyDataView: View {
 
     private func open(_ row: MyData.Row) {
         detail = row
-    }
-
-    @ViewBuilder
-    func questionCards(_ cards: [QuestionCard], _ topic: HealthTopic) -> some View {
-        if !cards.isEmpty {
-            QuestionCardButton(cards: cards, tint: topic.style.tint) { send(.show(.questionCard($0))) }
-        }
     }
 
     struct PickedTest {

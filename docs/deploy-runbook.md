@@ -7,21 +7,24 @@
 ### Deploy Workflow
 
 **Preferred path (since 2026-08-10): the CI pipeline.** `.github/workflows/deploy.yml`
-runs the whole sequence below deterministically — gate → GitHub Pages WebKit smoke →
+runs the whole sequence below deterministically — gate → CI check (US-64 AC51) → GitHub Pages WebKit smoke →
 full test suite (in America/Los_Angeles; PRs test in UTC only; skipped when ci.yml's push run on main already passed the exact commit being deployed, every suite job green, US-64 AC45; the `run_tests` input forces it) → typecheck:all (skipped with the suite, since that CI run's `checks` job ran it on the same commit, US-64 AC49) → builds → Sentry maps → Shopify deploy ×2 → Fly deploy ×2
 (`--strategy canary`) → health gates → live WebKit verify of both stores' tool pages (US-46 AC22) — with all deploy
 credentials in GitHub Actions secrets (proven end-to-end: run 31332275404,
 fly-only, shipped v396/v30). Trigger: Actions → Deploy → Run workflow (choose
-surfaces; main's CI must be green first: it is the only UTC run of a merged
-tree), or by auto-ship, which dispatches it on `main` after its own
+surfaces; the run refuses unless CI is green on that exact commit, waiting up to
+20 minutes for a run in progress, and nothing else starts until it allows; to ship
+anyway you need Brad's word for that commit: put it and the reason in `override_ci`,
+which the run logs and comments on the Deploying issue, US-64 AC51; a failed Pages
+build of that commit still stops it, US-46 AC15), or by auto-ship, which dispatches it on `main` after its own
 reviewer, green checks and 30-minute veto window, for a PR labelled `auto-ship` (US-46 AC21) (the Tier 3 loop pipeline,
 docs/loops/deploy-pipeline-proposal.md). There is no PR-merge trigger since
-2026-11-02 (US-46 AC13). **The gate is the only check in this workflow:** it
+2026-11-02 (US-46 AC13). **The gate and the CI check are the only checks on who and what may deploy by hand:** the gate
 runs only for a dispatch on `refs/heads/main`, and the `production`
 environment admits `main` only. Once it passes the deploy runs with no pause: the `production`
 environment lost its 30-minute wait timer on 2026-09-02 by owner decision, and
 has no required reviewer either. The notification issue is a heads-up, not a
-veto; to stop a deploy, cancel the run. CI ships the exact main-tip commit.
+veto; to stop a deploy, cancel the run. CI ships the commit it was dispatched on, main's tip at that moment; a commit pushed later needs its own Deploy, and a re-run is refused once main has moved.
 Two traps: `tsx` is pinned to `4.23.13` (do not float it), and the gate trims
 output with `sed -n`, never `head`. The manual
 sequence below remains valid for local/emergency use. The main session may run

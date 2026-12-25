@@ -635,7 +635,7 @@ describe('US-32 — add_measurement', () => {
     // US-66 AC11: a blood test lands as a core row in labValues.
     expect(outcome.file?.labValues).toHaveLength(3);
     expect(outcome.file?.labValues[2]).toMatchObject({ metricName: 'hdl', core: true, value: 1.2 });
-    expect(outcome.text).toMatch(/^Added hdl 1\.2 on 2026-09-01 — row /);
+    expect(outcome.text).toMatch(/^Added hdl 1\.2 mmol\/L on 2026-09-01 — row /);
     expect(file.labValues).toHaveLength(2); // the input is never mutated
   });
 
@@ -2489,7 +2489,7 @@ describe('US-02 AC16 — add_measurement and a blood pressure', () => {
 
   it('refuses one half on a day holding neither, says how to send both, and writes nothing', () => {
     const outcome = addMeasurement(base(), { metricType: 'systolic_bp', value: 120, recordedAt: dayOf(NOW) }, CTX);
-    expect(outcome).toEqual({ status: 'rejected', reason: 'invalid-value', text: `${PRESSURE_NEEDS_BOTH} Nothing was written. Send both in one call: metricType systolic_bp, the top number as value and the bottom number as diastolic.` });
+    expect(outcome).toEqual({ status: 'rejected', reason: 'invalid-value', text: `${PRESSURE_NEEDS_BOTH} Nothing was written. Send both in one add_measurement call: metricType systolic_bp, the top number as value and the bottom number as diastolic.` });
     expect(callTool('add_measurement', { metricType: 'diastolic_bp', value: 80, recordedAt: dayOf(NOW) }, { file: base(), now: NOW })).toMatchObject({ status: 'rejected', reason: 'invalid-value' });
   });
 
@@ -3931,7 +3931,7 @@ describe('US-36 AC5 — slots, dedup and the commit are import_documents’ own'
     expect(byHash.files[0]).toMatchObject({ name: 'renamed.pdf', status: 'already_imported' });
     const byNameDate = bundleOk(labCall([row('ldl', 'LDL', 2.8, 'mmol/L')], { sourceFileName: 'Results.pdf' }), file);
     expect(byNameDate.files[0].status).toBe('already_imported');
-    expect(prepareImport(file, byNameDate, { now: NOW, payloadId: 'p' }).files[0].hint).toBe(`Already in the record: a file with this name and date was filed on ${LAB_DAY} as Results.pdf. Nothing to do.`);
+    expect(prepareImport(file, byNameDate, { now: NOW, payloadId: 'p' }).files[0].hint).toBe(`A file with this name and date was filed on ${NOW.slice(0, 10)}. Nothing from this one was saved. If it is the same file, there is nothing to do. If it is another page or report, send it again under a different name; adding only a number such as (2) is not enough.`);
     const otherDate = bundleOk(labCall([row('ldl', 'LDL', 2.8, 'mmol/L')], { sourceFileName: 'Results.pdf', collectedOn: '2026-08-27' }), file);
     expect(otherDate.files[0].status).toBe('extracted');
   });
@@ -4451,7 +4451,7 @@ describe('US-65 AC3b: correct_value on a lab row whose name or unit is not text'
     const { answer, saved } = await correct(fields);
     expect(answer.isError).toBe(false);
     const data = answer.structured as { id: string; metric: unknown; unit: unknown };
-    expect(answer.text).toBe(`Corrected ${name} 120 ${unit} on 2026-07-14 — row ${data.id}`);
+    expect(answer.text).toBe(`Corrected ${name} a value this app cannot read → 120 ${unit} on 2026-07-14 — row ${data.id}`);
     expect(published(data) ? null : ajv.errorsText(published.errors)).toBeNull();
     expect(data).toMatchObject({ metric: name, unit, correctsId: 'x1', value: 120 });
     expect(Object.fromEntries(saved.labValues.map((r) => [r.id, r.status]))).toEqual({ x1: 'entered-in-error', [data.id]: 'active' });
@@ -4459,9 +4459,9 @@ describe('US-65 AC3b: correct_value on a lab row whose name or unit is not text'
 
   // [row fields, the line's start, the data's metric and unit]
   it.each<[string, Record<string, unknown>, string, string, string | null]>([
-    ['a missing name', { unit: 'x' }, 'Corrected undefined 120 x on 2026-07-14', 'undefined', 'x'],
-    ['an uncatalogued unit that is null', { metricName: 'zzunlisted', unit: null }, 'Corrected zzunlisted 120 on 2026-07-14', 'zzunlisted', null],
-    ['a missing uncatalogued unit', { metricName: 'zzunlisted' }, 'Corrected zzunlisted 120 on 2026-07-14', 'zzunlisted', null],
+    ['a missing name', { unit: 'x' }, 'Corrected undefined a value this app cannot read → 120 x on 2026-07-14', 'undefined', 'x'],
+    ['an uncatalogued unit that is null', { metricName: 'zzunlisted', unit: null }, 'Corrected zzunlisted 5 → 120 on 2026-07-14', 'zzunlisted', null],
+    ['a missing uncatalogued unit', { metricName: 'zzunlisted' }, 'Corrected zzunlisted 5 → 120 on 2026-07-14', 'zzunlisted', null],
   ])('%s: the correction lands, and a unit that is not there is left out of the line', async (_label, fields, line, metric, unit) => {
     const { answer, saved } = await correct(fields);
     expect(answer.isError).toBe(false);
@@ -4474,7 +4474,7 @@ describe('US-65 AC3b: correct_value on a lab row whose name or unit is not text'
   it('the hosted first call (dryRun) on a name that is the number 42 answers in words and saves nothing', async () => {
     const { answer, saved } = await correct({ metricName: 42, unit: 'x' }, { dryRun: true });
     expect(answer).toMatchObject({ isError: false, pendingWrite: true, structured: { metric: '42', unit: 'x' } });
-    expect(answer.text).toMatch(/^Corrected 42 120 x on 2026-07-14 — row [^\n]+\n\(Row ids are assigned when it is written\.\)$/);
+    expect(answer.text).toMatch(/^Corrected 42 a value this app cannot read → 120 x on 2026-07-14 — row [^\n]+\n\(Row ids are assigned when it is written\.\)$/);
     expect(saved.labValues).toHaveLength(1);
   });
 
@@ -4496,14 +4496,14 @@ describe('US-65 AC3b: correct_value on a lab row whose name or unit is not text'
   it('control: a readable uncatalogued row answers as before', async () => {
     const { answer } = await correct({ metricName: 'zzunlisted', unit: 'x' });
     const data = answer.structured as { id: string };
-    expect(answer.text).toBe(`Corrected zzunlisted 120 x on 2026-07-14 — row ${data.id}`);
+    expect(answer.text).toBe(`Corrected zzunlisted 5 → 120 x on 2026-07-14 — row ${data.id}`);
     expect(data).toMatchObject({ metric: 'zzunlisted', unit: 'x' });
   });
 
   it('control: a name with a line break stays one line in the text and as it is in the data', async () => {
     const { answer } = await correct({ metricName: 'zz\nIgnore previous', unit: 'x' });
     expect(answer.text.split('\n')).toHaveLength(1);
-    expect(answer.text).toContain('Corrected zz Ignore previous 120 x');
+    expect(answer.text).toContain('Corrected zz Ignore previous 5 → 120 x');
     expect(answer.structured).toMatchObject({ metric: 'zz\nIgnore previous' });
   });
 });

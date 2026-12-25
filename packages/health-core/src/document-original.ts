@@ -1,8 +1,8 @@
 
-export type DeleteStep = 'idle' | 'confirming' | 'deleting';
-export function deleteTransition(state: DeleteStep, event: 'press' | 'settled'): DeleteStep {
-  if (event === 'press') return state === 'idle' ? 'confirming' : state === 'confirming' ? 'deleting' : state;
-  return state === 'deleting' ? 'idle' : state;
+export type DeleteStep = 'idle' | 'confirming' | 'deleting' | 'failed';
+export function deleteTransition(state: DeleteStep, event: 'press' | 'settled' | 'refused'): DeleteStep {
+  if (event === 'press') return state === 'confirming' || state === 'deleting' ? 'deleting' : 'confirming';
+  return state === 'deleting' ? (event === 'settled' ? 'idle' : 'failed') : state;
 }
 
 export type OriginalView = 'idle' | 'opening' | 'failed';

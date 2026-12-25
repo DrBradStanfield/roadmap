@@ -11,7 +11,7 @@ import { comparatorOf } from './lab-limits';
 import { formatLabValue, LAB_DAY_REFUSAL, labUnitRefusalLine, savedLabText } from './lab-series';
 import { asText } from './readable-rows';
 import { type MeasurementSource, METRIC_TYPES } from './validation';
-import { pressureAppendFault, pressureFault } from './pressure-halves';
+import { PRESSURE_NEEDS_BOTH, pressureAppendFault, pressureFault } from './pressure-halves';
 import { coreUnitRefusal, slotKey, type SlotKind, measurementValueFault, newId, reject, resolveRecordedAt, sameLabQuantity, sameValue, slotOfRow, stampUpdatedAt,
   type EditContext, type EditRejection } from './record-edit-rules';
 
@@ -145,6 +145,9 @@ export function appendLabValue(file: RoadmapFile, request: AppendLabValueRequest
     return reject('core-metric', coreMetric === 'height'
       ? `"${request.metricName}" belongs in profile.heightCm — use update_profile to update heightCm in cm`
       : `"${request.metricName}" is the core metric ${coreMetric} — write it as a measurement, in SI units`);
+  }
+  if (BLOOD_PRESSURE_NAMES.has(looseFold(request.metricName))) {
+    return reject('core-metric', `${PRESSURE_NEEDS_BOTH} "${request.metricName}" is not a lab test`);
   }
   if (!Number.isFinite(value)) return reject('invalid-value', 'A value must be a finite number');
   if (!request.unit.trim()) return reject('invalid-value', NEEDS_UNIT);

@@ -31,17 +31,16 @@ enum HealthTopic: String, CaseIterable, Identifiable {
     }
 
     /// The heading's symbol and tint. Its words are the engine's (`HealthPage.title`, US-73 AC23).
-    @MainActor var style: (symbol: String, tint: Color) {
+    @MainActor var style: (symbol: HealthSymbol, tint: Color) {
         switch self {
         case .weight: ("scalemass.fill", .purple)
         case .sleep: ("bed.double.fill", .cyan)
         case .fitness: ("figure.run", .orange)
         case .bloodPressure: ("heart.fill", .red)
-        // The bloodwork drop, in the lipid cards' red.
-        case .cholesterol: ("drop.fill", .red)
+        case .cholesterol: (.artery, .cholesterol)
         case .screening: ("stethoscope", .indigo)
         case .skin: ("sun.max.fill", .orange)
-        case .bloodTests: ("drop.fill", .blue)
+        case .bloodTests: ("drop.fill", .red)
         case .supplements: ("leaf.fill", .green)
         case .other: ("ellipsis.circle.fill", .gray)
         }
@@ -193,6 +192,17 @@ struct HealthPage {
         SectionTitle(title: labels[topic.rawValue]?.title ?? "", symbol: topic.style.symbol, tint: topic.style.tint)
     }
 
+    /// "Suggestions" is said only where the topic's card holds something else too; `live` is its Apple Health rows.
+    func labelsSuggestions(_ topic: HealthTopic, live: Bool = false) -> Bool {
+        guard !self[topic].isEmpty else { return false }
+        switch topic {
+        case .sleep, .fitness, .skin, .other:
+            guard let questions = questions[topic] else { return live }
+            return live || !(questions.underRows + questions.amongCards + questions.last).isEmpty
+        case .weight, .bloodPressure, .cholesterol, .screening, .bloodTests, .supplements: return true
+        }
+    }
+
     /// A jump shortcut's word, the engine's; none without it.
     func shortcut(_ topic: HealthTopic) -> String { labels[topic.rawValue]?.shortcut ?? "" }
 
@@ -241,16 +251,14 @@ extension MyData {
     func tileKeys(for id: String) -> [String] { planRows?.value?.tilePages[id] ?? [] }
 }
 
-extension PlanCard {
-    /// The card's scroll id on My health, and its List identity: a `.id` on a ForEach row is not
-    /// what List scrolls by, so the banner's scroll found nothing (seen 2026-11-05). By its first suggestion, so a run of
-    /// cards drawn as one (`PlanCard.grouped`) keeps its first card's anchor, tour tip 2's.
-    var anchor: String { "card.\(suggestions.first?.id ?? "")" }
+extension Suggestion {
+    /// The row's scroll id on My health and its ForEach id: List does not scroll by a `.id` on a ForEach row.
+    var anchor: String { "card.\(id)" }
+}
 
-    /// The reduce-alcohol card's question (US-60) goes only to the card holding it; the rest get nil.
-    func asking(_ question: AlcoholQuestion) -> AlcoholQuestion? {
-        suggestions.contains { $0.id == Suggestion.reduceAlcohol } ? question : nil
-    }
+extension PlanCard {
+    /// Tour tip 2's scroll id is its first row's.
+    var anchor: String { suggestions.first?.anchor ?? "" }
 }
 
 /// The plan's plain number tiles by key (whtr, bmi, ibw, protein), for the rows and metric

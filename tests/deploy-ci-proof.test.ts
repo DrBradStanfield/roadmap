@@ -239,10 +239,10 @@ function decide(proven: string, head: string) {
 }
 
 describe("deploy job: the suite is skipped only for the proven commit (US-64 AC45)", () => {
-  it("skips when the checked-out main tip is the proven commit", () => {
+  it("skips when the checked-out commit is the proven one", () => {
     expect(decide(SHA, SHA)).toBe("skip=true\n");
   });
-  it("runs when main moved on after the dispatch (or an old Deploy is re-run)", () => {
+  it("runs when the checked-out commit is another one", () => {
     expect(decide(SHA, "c".repeat(40))).toBe("");
   });
   it("runs when nothing was proven", () => {
@@ -272,7 +272,7 @@ describe("deploy job: the suite is skipped only for the proven commit (US-64 AC4
   });
   it("deploy waits on ci-proof, which reads actions only and holds no secret", () => {
     expect(wf.jobs.deploy.needs).toEqual(expect.arrayContaining(["gate", "pages-smoke", "ci-proof"]));
-    expect(wf.jobs["ci-proof"].needs).toBe("gate");
+    expect(wf.jobs["ci-proof"].needs).toEqual(["gate", "ci-green"]);
     expect(wf.jobs["ci-proof"].permissions).toEqual({ actions: "read" });
     expect(JSON.stringify(wf.jobs["ci-proof"])).not.toContain("secrets.");
     expect(proofStep.env?.RUN_TESTS).toBe("${{ inputs.run_tests }}");
