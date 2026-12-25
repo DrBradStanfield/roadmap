@@ -50,6 +50,8 @@ export interface ExtractedFile {
   mimeType?: string;
   status: ImportFileStatus;
   reason?: string;
+  // `quota` for the server's shared daily limit, not this connection's own.
+  sharedLimit?: true;
   result?: UnifiedExtractionResult;
   // The day of an `already_imported` match by name and date.
   date?: string | null;

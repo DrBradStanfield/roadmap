@@ -5,9 +5,10 @@ import { MemoryAdapter } from '../../packages/health-core/src/memory-adapter';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { audienceFor, hash, sha256Hex } from '../lib/mcp-seal.server';
 import { signStep } from '../lib/mcp-step.server';
-import { chargeWrites, WRITES_PER_HOUR, claimCode, connectionKey, issueTokens, resetMcpMemory } from '../lib/mcp-grants.server';
+import { chargeWrites, WRITES_PER_HOUR, claimCode, connectionKey, importFiles, issueTokens, resetMcpMemory } from '../lib/mcp-grants.server';
 import { mcpEndpoint } from '../lib/mcp.server';
 import { resetClaimsState, type ClaimsState } from '../lib/single-use-claims.test-helpers';
+import { machineFiles } from '../lib/rate-limiter';
 
 const warning = vi.hoisted(() => vi.fn());
 const event = vi.hoisted(() => vi.fn());
@@ -191,6 +192,46 @@ it('releases the claim without counting a commit when the allowance is spent', a
   expect(event).not.toHaveBeenCalledWith('mcp_import', expect.objectContaining({ phase: 'commit' }));
   resetMcpMemory();
   expect((await commit(receipt)).refused).toBe(false);
+});
+
+it('US-35 AC10c: 12 replacements are told the most one commit takes, and the same receipt then takes 11', async () => {
+  const days = Array.from({ length: 12 }, (_, i) => `2026-08-${10 + i}`);
+  const file = createEmptyFile(ctx);
+  file.measurements.push(...days.map((recordedAt, i) => createMeasurement({ id: `w${i}`, metricType: 'ldl', value: 3.2, recordedAt, createdAt: now })));
+  await store(file);
+  const values = days.map((recordedAt) => ({ metric: 'ldl', printedName: 'LDL', value: 2.93, unit: 'mmol/L', recordedAt }));
+  const { receipt } = await call('file_results', { ...rows, values });
+  const replace = (n: number) => call('file_results', { commit: { receipt, accept: [], replace: days.slice(0, n).map((_, i) => `c${i + 1}`), approval } }, later);
+  const { version } = record();
+  expect(await replace(12)).toMatchObject({ refused: true, text: 'This commit replaces 12 values, and one commit can replace at most 11, so waiting will not help. Nothing was written. ' +
+    'Ask the user which to replace first, then commit again with the same receipt and at most 11 ids in replace, fewer if this connection has made other changes this hour. ' +
+    'The rest can be corrected with correct_value when the allowance comes back, or in the app now.' });
+  expect(record().version).toBe(version);
+  expect((await replace(11)).refused).toBe(false);
+  expect(read().labValues.filter((row) => row.value === 2.93)).toHaveLength(11);
+});
+
+it('US-35 AC10c: the shared daily limit is not called the person\'s own, and their own keeps its words', async () => {
+  adapter.cloud.docs.set('labs.pdf', new Blob(['%PDF-1.4\n1 0 obj\nendobj\n']));
+  const hint = async () => JSON.parse((await call('import_documents', {})).text).files[0];
+  machineFiles.take('machine', machineFiles.remaining('machine'));
+  expect(await hint()).toMatchObject({ reason: 'quota', hint: 'The server has read as many files as it can for one day, counting everyone who uses it. This is not the user’s own limit. ' +
+    'Try again tomorrow, or ask the user to drop the file into this chat: read it yourself and call file_results. The website’s upload has the same kind of limit and may refuse the file too.' });
+  importFiles.take(connectionKey({ rt: 'test-refresh' }), 30);
+  expect(await hint()).toMatchObject({ reason: 'quota', hint: expect.stringContaining('This connection has read its 30 files for today') });
+  machineFiles.reset();
+});
+
+it('US-12 AC20c, US-35 AC10c, US-36 AC5a: no log, error report or event carries a value from a refused call', async () => {
+  const lines = vi.fn();
+  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) => vi.spyOn(console, level).mockImplementation(lines));
+  const report = { ...rows, values: [{ ...rows.values[0], value: 61.37 }] };
+  expect((await call('add_lab_values', { values: [{ metricName: 'eGFR', value: '> 61.37', unit: 'mL/min', recordedAt: '2026-08-28' }] })).text).toContain('exact numbers only');
+  expect((await commit((await call('file_results', report)).receipt)).text).toContain('61.37');
+  expect((await call('file_results', report)).text).toContain('Nothing from this one was saved');
+  for (const spy of spies) spy.mockRestore();
+  expect(event).toHaveBeenCalled();
+  expect([lines, warning, event].flatMap((sink) => sink.mock.calls.flat()).map((arg) => `${String(arg)} ${JSON.stringify(arg)}`).join('\n')).not.toContain('61.37');
 });
 
 const saveFailure = (outcome: StorageError['outcome']) =>

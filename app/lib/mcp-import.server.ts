@@ -3,7 +3,7 @@
 import * as Sentry from '@sentry/react-router';
 import { extractOrClassify, ExtractionStopError, isNetworkOrTimeoutError, reportExtractionStop } from './anthropic.server';
 import { type McpClientLabel } from './mcp-clients.server';
-import { type AccessPayload, chargeWrites, claimImport, connectionKey, importFiles, WRITE_COST } from './mcp-grants.server';
+import { type AccessPayload, chargeWrites, claimImport, connectionKey, importFiles, MAX_REPLACEMENTS, WRITE_COST } from './mcp-grants.server';
 import { audienceFor, hash, sha256Hex } from './mcp-seal.server';
 import { earlyRefusal, openStep, signStep, UUID } from './mcp-step.server';
 import { recordServerEvent } from './product-events.server';
@@ -146,6 +146,11 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
     client,
     budgetMs: MCP_IMPORT_BUDGET_MS,
     async claim(payload, replacements) {
+      if (replacements > MAX_REPLACEMENTS) {
+        return `This commit replaces ${replacements} values, and one commit can replace at most ${MAX_REPLACEMENTS}, so waiting will not help. Nothing was written. ` +
+          `Ask the user which to replace first, then commit again with the same receipt and at most ${MAX_REPLACEMENTS} ids in replace, fewer if this connection has made other changes this hour. ` +
+          'The rest can be corrected with correct_value when the allowance comes back, or in the app now.';
+      }
       const claim = await claimImport(payload.id, conn, RECEIPT_LIFETIME_SECONDS * 1000);
       if (typeof claim === 'function') {
         const refusal = chargeWrites(connection, WRITE_COST.add + WRITE_COST.correct * replacements);
@@ -211,7 +216,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
         // A refusal by a later counter must refund earlier charges for a file the model never saw.
         const refundFile = () => { machineFiles.refund('machine', 1); importFiles.refund(connection, 1); };
         if (!importFiles.take(connection, 1)) return { ...base, status: 'failed', reason: 'quota' };
-        if (!machineFiles.take('machine', 1)) { importFiles.refund(connection, 1); return { ...base, status: 'failed', reason: 'quota' }; }
+        if (!machineFiles.take('machine', 1)) { importFiles.refund(connection, 1); return { ...base, status: 'failed', reason: 'quota', sharedLimit: true }; }
         if (chargeWrites(connection, WRITE_COST.add)) { refundFile(); return { ...base, status: 'failed', reason: 'allowance' }; }
         const content = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
         const pages: PageContent[] = mimeType === 'application/pdf' ? [{ type: 'pdf', content }] : [{ type: 'image', content, mimeType }];
