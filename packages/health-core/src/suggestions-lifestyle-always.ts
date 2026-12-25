@@ -1,6 +1,6 @@
 import type { Suggestion } from './types';
 import type { SuggestionEvidence } from './evidence';
-import { BP_MEASURE_EVIDENCE, GUIDELINES_BP, REFS_BP_LIFESTYLE, SCOPE_AND_LIFESTYLE_EVIDENCE } from './evidence-general';
+import { BP_MEASURE_EVIDENCE, exerciseReason, GUIDELINES_BP, REFS_BP_LIFESTYLE, REFS_STRENGTH, SCOPE_AND_LIFESTYLE_EVIDENCE } from './evidence-general';
 import { getProteinKidneyStatus } from './kidney';
 import { proteinText, recordProteinText } from './card-wording-general';
 import { limitOf } from './lab-limits';
@@ -165,8 +165,12 @@ export const RECORD_SLEEP_FITNESS_EVIDENCE: Record<string, SuggestionEvidence> =
     guidelines: [],
     references: [...SLEEP.references, WATSON_2015],
   },
-  'exercise-cardio': EXERCISE,
-  'exercise-strength': EXERCISE,
+  'exercise-cardio': { ...EXERCISE, reason: exerciseReason(false) },
+  'exercise-strength': {
+    reason: "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
+    guidelines: EXERCISE.guidelines,
+    references: REFS_STRENGTH,
+  },
   'exercise-movement': {
     reason: 'In a meta-analysis of 15 studies of about 47,000 adults, people who took more steps a day had a lower risk of dying early. The lower risk of death levelled off at about 6,000 to 8,000 steps a day in people aged 60 and over, and 8,000 to 10,000 in younger adults.',
     guidelines: ['WHO 2020'],

@@ -254,7 +254,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -284,7 +284,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -299,12 +299,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -890,7 +894,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -920,7 +924,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -935,12 +939,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -1526,7 +1534,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -1556,7 +1564,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -1571,12 +1579,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -2315,7 +2327,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -2345,7 +2357,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -2360,12 +2372,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -3067,7 +3083,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -3097,7 +3113,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -3112,12 +3128,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -3680,7 +3700,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -3710,7 +3730,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -3725,12 +3745,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -4276,7 +4300,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -4306,7 +4330,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -4321,12 +4345,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -4890,7 +4918,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -4920,7 +4948,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -4935,12 +4963,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -5493,7 +5525,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -5523,7 +5555,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -5538,12 +5570,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -6080,7 +6116,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -6110,7 +6146,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -6125,12 +6161,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -6631,7 +6671,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -6661,7 +6701,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -6676,12 +6716,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -7195,7 +7239,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -7225,7 +7269,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -7240,12 +7284,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
@@ -7738,7 +7786,7 @@
         "priority": "info",
         "title": "Weekly cardio",
         "description": "Aim for at least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes). Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -7768,7 +7816,7 @@
         "priority": "info",
         "title": "Strength training",
         "description": "Do 2-3 resistance training sessions a week, working all major muscle groups.",
-        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.",
+        "reason": "The World Health Organization (2020) and the Physical Activity Guidelines for Americans (2018) recommend muscle-strengthening activity on 2 or more days a week, as well as cardio.\n\nYou don't need one perfect program. A 2023 review pooled 178 trials in healthy adults, and every type of lifting program tested built more strength than no exercise. Heavier weights built the most strength, but lighter weights built about as much muscle.\n\nIt works later in life too. In a Cochrane review of 121 trials in older people, most trained 2 to 3 times a week. They got stronger, and they were better at walking and at getting out of a chair.\n\nIn a 2022 review of 16 long-term studies, people who did strength training had a 10 to 17% lower risk of dying early, and of heart disease, cancer and diabetes, whatever cardio they did. These studies can't prove that the training was the cause, because people who lift weights may be healthier to begin with. The lowest risk of dying early was at about 30 to 60 minutes a week, and it's unclear whether doing more lowers it further.",
         "guidelines": [
           "WHO 2020",
           "Physical Activity Guidelines 2018"
@@ -7783,12 +7831,16 @@
             "url": "https://doi.org/10.1001/jama.2018.14854"
           },
           {
-            "label": "Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)",
-            "url": "https://doi.org/10.1016/S0140-6736(17)31634-3"
+            "label": "Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2023-106807"
           },
           {
-            "label": "Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)",
-            "url": "https://doi.org/10.1001/jama.2009.681"
+            "label": "Liu 2009 – Strength training for physical function in older adults (Cochrane)",
+            "url": "https://doi.org/10.1002/14651858.CD002759.pub2"
+          },
+          {
+            "label": "Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)",
+            "url": "https://doi.org/10.1136/bjsports-2021-105061"
           }
         ]
       },
