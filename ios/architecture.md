@@ -950,6 +950,8 @@ answers what to draw, every word included (`ios/engine/inbox.ts`, `inbox-device.
 - *Folder listing, Inbox only* (`Engine/InboxFence.swift`; this reverses the 2026-10-25 decision below for one folder). The fence
   allows `list_folder`, `list_folder/continue` and `create_folder_v2`, and Swift sends a body it built itself: `/Inbox`, or a
   cursor from a listing it allowed, for the same account and cloud session, held in memory.
+  Since 2026-12-26 the app returns `folders: true` with the account and allows a recursive listing rooted at `/Inbox`, or a shallow one.
+  Without that flag the engine requests a shallow listing so installed apps keep working after an engine update.
 - *The list* is `Record/inbox.json`, protected and kept out of backups as the record is. Disconnect and a switch delete it, checked,
   before the provider file, and stop if they cannot. Connect, a launch with no cloud and Delete all my data delete it too.
 - *A review ends once*: the sheet's state is read before teardown, sent, and sent again before the next command if that failed. A
@@ -1851,7 +1853,7 @@ phones only). Brad decided the order on 2026-10-25.
   token store; the hosted connector still imports from the App folder (US-35 AC2).
 - *Orphans removed (orchestrator, 2026-10-25).* health-core's `dropboxListTree` went with
   its only caller, and the fence no longer allows Dropbox `files/list_folder` or its
-  `/continue`. Since US-82 it allows both for the Inbox folder alone (`InboxFenceTests`); every other folder is still
+  `/continue`. Since US-82 it allows both only for listings rooted at Inbox (`InboxFenceTests`); every other root is still
   refused. The hosted connector's `dropboxListFolder` stays.
 - *Consent moved to the send.* The AI consent now comes after a file is picked and read on
   the phone, before anything goes to the server. Choosing a source and signing in to

@@ -63,9 +63,10 @@ export function clearList(consent: { account: string; erase: string } | null): v
   if (!consent || (now?.account === consent.account && now.erase === consent.erase)) removeList();
 }
 
-/** The connected Dropbox account's id. Null in an app without the Inbox. */
-export const inboxAccount = (): string | null =>
-  port && ask({ kind: 'account' }, z.strictObject({ account: z.nullable(z.string().check(z.minLength(1))) })).account;
+const accountReply = z.strictObject({ account: z.nullable(z.string().check(z.minLength(1))), folders: z.optional(z.boolean()) });
+const device = () => port && ask({ kind: 'account' }, accountReply);
+export const inboxAccount = (): string | null => device()?.account ?? null;
+export const inboxFolders = () => device()?.folders === true;
 
 /** Ends an open review from before `erase`, then deletes a list kept under an earlier one. Throws when it is still there. */
 export function dropInboxBefore(erase: string): void {

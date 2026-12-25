@@ -7,10 +7,11 @@ import * as z from './zod';
 
 const text = z.string().check(z.minLength(1));
 const hash = z.string().check(z.regex(/^[a-f0-9]{64}$/));
-const topLevel = text.check(z.refine(name => !name.includes('/') && !name.toLowerCase().endsWith('.zip')));
+const desktopFile = /^(?:\.|~\$|thumbs\.db$|desktop\.ini$)/i;
+const fileName = text.check(z.refine(name => !name.includes('/') && !name.toLowerCase().endsWith('.zip')));
 const key = z.string().check(z.regex(/^sha256-[a-f0-9]{64}$/));
 const identity = { id: text, rev: text, contentHash: hash };
-const file = z.strictObject({ ...identity, name: topLevel, size: z.int().check(z.nonnegative()) });
+const file = z.strictObject({ ...identity, name: fileName, size: z.int().check(z.nonnegative()) });
 const attempts = z.int().check(z.nonnegative(), z.lte(2));
 const result = z.strictObject({
   extraction: UPLOAD_EXTRACTION, bytes: z.int().check(z.nonnegative()), at: text,
@@ -81,9 +82,10 @@ function done({ id, rev, contentHash }: File): Entry {
 
 function reconcile(book: Stored, record: RoadmapFile): Stored {
   const index = knownIndex(record);
-  const entries = book.entries.map((e): Entry =>
-    e.status === 'waiting' && knownAs(index, e.sha256) ? done(e.file) : e);
-  return entries.every((e, i) => e === book.entries[i]) ? book : { ...book, entries };
+  const entries = book.entries
+    .filter(e => e.status !== 'unreadablePending' || !desktopFile.test(e.file.name))
+    .map((e): Entry => e.status === 'waiting' && knownAs(index, e.sha256) ? done(e.file) : e);
+  return entries.length === book.entries.length && entries.every((e, i) => e === book.entries[i]) ? book : { ...book, entries };
 }
 
 function ready(book: Stored): InboxState {
@@ -146,7 +148,7 @@ export function transition(state: InboxState, event: InboxEvent): InboxState {
   if (state.phase === 'looking' || state.phase === 'listing') {
     if (type === 'failed') return 'book' in state ? ready(state.book) : { phase: 'quiet', account, erase };
     if (type !== 'page') return state;
-    const files = [...state.files, ...event.files.filter(f => file.safeParse(f).success)];
+    const files = [...state.files, ...event.files.filter(f => file.safeParse(f).success && !desktopFile.test(f.name))];
     if (event.more) return { ...state, files, cursor: event.cursor };
     if (state.phase === 'looking') return files.length ? { phase: 'asking', account, erase, files } : { phase: 'quiet', account, erase };
     const failures = new Map(state.book.entries.map(e => [e.file.contentHash, 'failures' in e ? e.failures : 0]));

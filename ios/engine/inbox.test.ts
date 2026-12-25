@@ -6,6 +6,18 @@ import { InboxDropbox, inboxPhone, sha, stateOf, swiftPort, type InboxEngine } f
 const word = (n: number) => (n === 1 ? '1 new file from your Inbox' : `${n} new files from your Inbox`);
 
 describe('US-82 AC13: the Inbox on the iPhone runs the shared rules', () => {
+  it.each([undefined, false, true])('AC2 lists folders only when Swift advertises them (%s)', async folders => {
+    const swift = swiftPort(), dropbox = new InboxDropbox();
+    const answer = vi.spyOn(dropbox, 'answer');
+    const p = await inboxPhone(dropbox, { ...swift, port: (request, bytes, done) =>
+      JSON.parse(request).kind === 'account' ? JSON.stringify({ account: 'one', folders }) : swift.port(request, bytes, done) });
+    dropbox.add(1);
+    await p.ask('enable');
+    const listed = answer.mock.calls.find(([url]) => url.endsWith('/files/list_folder'));
+    expect(JSON.parse(listed![2]!)).toEqual({ path: '/Inbox', recursive: folders === true });
+    expect(p.port.reads).toEqual(['file 1']);
+  });
+
   it.each(cases.checks.filter(c => !c.known && !c.failWrite && !c.parallel))('AC2 to AC5, AC11 $name', async c => {
     const p = await inboxPhone();
     p.dropbox.add(...Array.from({ length: c.files }, (_, i) => i + 1));
