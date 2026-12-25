@@ -16,7 +16,7 @@ export function getCustomerId(request: Request): string | null {
 
 // Fixed words only. Never add the customer id or the error.
 function reportCustomerLookup(reason: 'lookup_failed' | 'no_shop_session'): void {
-  Sentry.captureMessage('Signed-in customer answered as a guest', { level: 'warning', tags: { feature: 'customer_lookup', reason } });
+  Sentry.captureMessage('Signed-in customer lookup failed', { level: 'warning', tags: { feature: 'customer_lookup', reason } });
 }
 
 export async function getCustomerInfo(

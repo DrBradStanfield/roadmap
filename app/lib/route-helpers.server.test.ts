@@ -111,13 +111,13 @@ describe('US-09 AC27b: a signed-in customer whose Shopify lookup fails is report
     ['the lookup throws', { graphql: async () => { throw new Error(`synthetic failure for ${ID} ${EMAIL}`); } }, 'lookup_failed'],
     ['the answer cannot be read', { graphql: async () => ({ json: async () => { throw new SyntaxError(EMAIL); } }) }, 'lookup_failed'],
     ['there is no shop session', undefined, 'no_shop_session'],
-  ])('%s: still a guest, one fixed warning, and no id, email or token in the event', async (_case, admin, reason) => {
+  ])('%s: no customer, one fixed warning, and no id, email or token in the event', async (_case, admin, reason) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { user, url, query } = await ask(admin);
     log.mockRestore();
     expect(user).toBeNull();
     expect(mocks.captureMessage.mock.calls).toEqual([
-      ['Signed-in customer answered as a guest', { level: 'warning', tags: { feature: 'customer_lookup', reason } }],
+      ['Signed-in customer lookup failed', { level: 'warning', tags: { feature: 'customer_lookup', reason } }],
     ]);
     // The SDK adds the request to the event; the server's own scrub runs over it before it is sent.
     const [message, hint] = mocks.captureMessage.mock.calls[0];
