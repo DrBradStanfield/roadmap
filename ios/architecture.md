@@ -2403,6 +2403,8 @@ A new user answers sex, birth month and year, height and weight, one per screen,
   `decided` and three `@AppStorage` aliases. Why: finish ran from three places, so it could
   run twice; now a second finish does nothing. The eight keys keep their names, so no
   migration: `FirstRunKeys.persist` writes them, and finishing now clears the run's flags.
+  After an erase the view takes the Apple Health page out of the plan
+  (`OnboardingPlan.withoutHealthPage`, US-72 AC10a), at the start and on Back.
   Welcome's Start on a full record finishes too (S34), so its saves count. An unread record
   (`store.myData == nil`) sends `needs: nil`: the cover closes without finishing and
   `onboarded` stays false (S42). The first launch that reads the record decides: questions if
