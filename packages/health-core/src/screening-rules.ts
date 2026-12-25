@@ -55,7 +55,8 @@ interface RuleBase {
   // In SCREENING_KEYS order, `afterChoice` comes before the date.
   readonly otherKeys?: { readonly before?: readonly string[]; readonly afterChoice?: readonly string[] };
   readonly dateKey?: string;
-  // Lung follow-up also waives the pack-years gate.
+  // Past the upper age an abnormal result keeps its follow-up, and any stored answer its questions (Dr Brad's rule).
+  // Lung also waives the pack-years gate.
   readonly followupIgnoresUpperAge: boolean;
   // The repeat interval from the follow-up report, in whole years from 1 to `maxYears`.
   // The blank answer is `notGiven`.
@@ -107,7 +108,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
       NOT_YET_STARTED,
     ] },
     notStarted: 'not_yet_started', dateKey: 'colorectal_last_date', result: resultOf('colorectal'),
-    followupIgnoresUpperAge: false,
+    followupIgnoresUpperAge: true,
     followupInterval: { key: 'colorectal_followup_interval_years', label: 'Did the colonoscopy report give a follow-up time?', notGiven: 'Not given', maxYears: 10 },
     reminder: { category: 'screening_colorectal', label: 'Colorectal screening' },
     evidenceKey: 'screening-colorectal',
@@ -157,7 +158,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
       NOT_YET_STARTED,
     ] },
     notStarted: 'not_yet_started', dateKey: 'cervical_last_date', result: resultOf('cervical'),
-    followupIgnoresUpperAge: false,
+    followupIgnoresUpperAge: true,
     reminder: { category: 'screening_cervical', label: 'Cervical screening' },
     evidenceKey: 'screening-cervical',
     notes: [{ above: 65, text: 'Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor.' }],
@@ -330,6 +331,10 @@ export const ruleNotes = (r: ScreeningRule, age: number): string[] => r.notes.fl
   return (n.below !== undefined && age < n.below) || (n.above !== undefined && age > n.above) ? [n.text] : [];
 });
 
+// "Not having it (agreed with my doctor)" (Dr Brad's rule). Read it through `countedScreenings`, never raw.
+export const AGREED_NOT_HAVING = 'agreed_not_having';
+export const followupStatusKey = (r: ScreeningRule): string => `${r.id}_followup_status`;
+
 export const followupTrigger = (r: ScreeningRule): string | undefined => r.result?.options.find((o) => o.followup)?.value;
 
 export const opensFollowup = (r: ScreeningRule, result: string | undefined): boolean => {
@@ -337,8 +342,20 @@ export const opensFollowup = (r: ScreeningRule, result: string | undefined): boo
   return !!t && result === t;
 };
 
+const keptPastUpperAge = (r: ScreeningRule, age: number, sex: string | undefined): boolean =>
+  r.followupIgnoresUpperAge && (!r.sex || r.sex === sex) && inAges(r.cardAges, age, sex, true);
+
+// The form keeps the questions for any answer to the screening's own question, "Not yet started" included,
+// so a pending result can be entered and a changed answer put back. A date alone does not count.
+export const keepsQuestions = (r: ScreeningRule, age: number, sex: string | undefined, choice: string | undefined, result: string | undefined): boolean =>
+  (!!choice || opensFollowup(r, result)) && keptPastUpperAge(r, age, sex);
+
+// The card and the reminder need an abnormal result, a started method and a last date.
+export const followupRuns = (r: ScreeningRule, age: number, sex: string | undefined, method: string | undefined, lastDate: string | undefined, result: string | undefined): boolean =>
+  !!method && method !== r.notStarted && !!lastDate && opensFollowup(r, result) && keptPastUpperAge(r, age, sex);
+
 export const chainKeys = (r: ScreeningRule): string[] => (r.result
-  ? [r.result.key, `${r.id}_followup_status`, `${r.id}_followup_date`, ...(r.followupInterval ? [r.followupInterval.key] : [])] : []);
+  ? [r.result.key, followupStatusKey(r), `${r.id}_followup_date`, ...(r.followupInterval ? [r.followupInterval.key] : [])] : []);
 
 export function intervalQuestion(r: ScreeningRule, status: string): Array<{ key: string; label: string; options: Array<{ value: string; label: string }> }> {
   const q = r.followupInterval;

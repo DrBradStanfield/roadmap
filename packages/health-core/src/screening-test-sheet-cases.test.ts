@@ -190,7 +190,8 @@ describe('the screening test sheet table (US-77 AC26)', () => {
     expect(row('kept: an empty method still moves to the month').to.step).toEqual({ kind: 'month' });
     expect(row('kept: monthDone carries a refusal\'s words onto the result step').to).toMatchObject({ step: { kind: 'result' }, message: 'Refused.' });
     const choices = (name: string) => generate().choices.find((r) => r.name === name)!.choices;
-    expect(choices('record form, woman 66 with a cervical test: cervical'), 'no method asked at 66: no test can be added').toBeNull();
+    expect(choices('woman 70: cervical'), 'nothing stored at 70, so no method asked: no test can be added').toBeNull();
+    expect(choices('record form, woman 66 with a cervical test: cervical')!.methods.map((m) => m.value), 'a stored test keeps the question (US-07 AC1g)').toEqual(['hpv_every_5yr', 'pap_every_3yr', 'other']);
     expect(choices('record form, man 65, former smoker: lung')!.methods.map((m) => m.value)).toEqual(['annual_ldct']);
     expect(generate().choices.find((r) => r.name === 'a disabled method is not offered')!.choices!.methods).toEqual([{ value: 'fit_annual', label: 'FIT test (annual)' }]);
   });
