@@ -97,7 +97,7 @@ export class FakeDropbox {
     }
     const expected = arg.mode?.['.tag'] === 'update' ? arg.mode.update : null;
     const current = this[slot] ? `r${this[slot]!.rev}` : null;
-    if (arg.mode?.['.tag'] !== 'overwrite' && expected !== current) return { status: 409, headers: {}, body: '{"error_summary":"path/conflict/file/"}' };
+    if (expected !== current) return { status: 409, headers: {}, body: '{"error_summary":"path/conflict/file/"}' };
     if (slot === 'file') this.uploads += 1;
     this[slot] = { text: body!, rev: (this[slot]?.rev ?? 0) + 1 };
     return { status: 200, headers: {}, body: JSON.stringify({ rev: `r${this[slot]!.rev}` }) };
