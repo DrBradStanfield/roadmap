@@ -4,15 +4,15 @@ struct OnboardingView: View {
     let store: RecordStore
     let health: AppleHealthSync
     let onlyMissing: Bool
-    /// After an erase, never overwrite the record’s units with the phone’s regional units.
-    let keepUnits: Bool
+    /// Keeps the record's units and leaves out the Apple Health page (US-72 AC10a).
+    let afterErase: Bool
     let finish: () -> Void
 
-    init(store: RecordStore, health: AppleHealthSync, onlyMissing: Bool, keepUnits: Bool, finish: @escaping () -> Void) {
+    init(store: RecordStore, health: AppleHealthSync, onlyMissing: Bool, afterErase: Bool, finish: @escaping () -> Void) {
         self.store = store
         self.health = health
         self.onlyMissing = onlyMissing
-        self.keepUnits = keepUnits
+        self.afterErase = afterErase
         self.finish = finish
     }
 

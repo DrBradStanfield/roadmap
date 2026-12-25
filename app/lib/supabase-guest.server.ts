@@ -59,11 +59,16 @@ export async function getOrCreateGuestSession(
 
   // Check existing session before the rate limit so returning guests are not penalized.
   if (sessionToken) {
-    const { data: session } = await supabaseAdmin
+    const { data: session, error } = await supabaseAdmin
       .from('guest_chat_sessions')
       .select('id, session_token, ip_address')
       .eq('session_token', sessionToken)
-      .single();
+      .maybeSingle();
+    // Postgres answers 22P02 for a token that is not a UUID. It names no session.
+    if (error && error.code !== '22P02') {
+      console.error('Failed to read guest session:', safeErrorFields(error));
+      throw new Error('Failed to read guest session');
+    }
 
     if (session && session.ip_address === ipHash) {
       return { sessionId: session.id, sessionToken: session.session_token };

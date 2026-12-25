@@ -10,7 +10,7 @@ import { buildErasedFile } from './erase';
 import { MemoryAdapter, MemoryCloud } from './memory-adapter';
 import { mergeFiles } from './merge';
 import { migrateFile, RecordShapeError, SchemaTooNewError } from './migrate';
-import { callTool } from './mcp-tools';
+import { callTool, runToolOverSync } from './mcp-tools';
 import { readableView } from './readable-rows';
 import { correctValue } from './record-edits';
 import { recordSync } from './roadmap-doc';
@@ -212,3 +212,53 @@ describe('US-65 AC5: the refusals are unchanged, the file untouched', () => {
   });
 });
 
+describe('US-65 AC1b: a recommendation snapshot this build cannot read', () => {
+  const GOOD = { date: '2026-05-01', suggestions: [] };
+  const read = (snapshots: unknown) => migrateFile(JSON.parse(JSON.stringify(rawRecord({ recommendationSnapshots: snapshots }))), CTX);
+  const merged = (a: unknown, b: unknown) => mergeFiles(read(a), read(b), CTX).recommendationSnapshots;
+
+  it.each<[string, unknown]>([
+    ['no suggestions', { date: '2026-05-01', note: 'kept' }],
+    ['suggestions null', { date: '2026-05-01', suggestions: null }],
+    ['suggestions a number', { date: '2026-05-01', suggestions: 7 }],
+    ['suggestions text', { date: '2026-05-01', suggestions: 'synthetic' }],
+    ['suggestions an object', { date: '2026-05-01', suggestions: { length: 9 } }],
+    ['no date', { suggestions: [] }],
+    ['date null', { date: null }],
+    ['date a number', { date: 5, suggestions: [] }],
+    ['date a list', { date: ['2026-05-01'], suggestions: [] }],
+    ['date an object', { date: { toString: 1 }, suggestions: [] }],
+    ['empty object', {}],
+  ])('%s: kept as it is, once, whichever copy holds it and in either order', (_name, bad) => {
+    const other = { date: '2026-04-01', suggestions: [] };
+    for (const [a, b] of [[[bad], [bad]], [[bad, other], [other]], [[other], [bad, other]]]) {
+      const out = merged(a, b);
+      expect(out.filter((s) => JSON.stringify(s) === JSON.stringify(bad))).toHaveLength(1);
+      expect(merged(b, a)).toEqual(out);
+      expect(merged(out, out)).toEqual(out);
+    }
+  });
+
+  it('on a day both copies hold, the readable snapshot stays, even an empty one', () => {
+    for (const suggestions of [undefined, null, 7, 'synthetic', { length: 9 }]) {
+      const bad = { date: GOOD.date, suggestions };
+      expect(merged([bad], [GOOD])).toEqual([GOOD]);
+      expect(merged([GOOD], [bad])).toEqual([GOOD]);
+    }
+    const [a, b] = ['a', 'b'].map((note) => ({ date: GOOD.date, note }));
+    expect(merged([a], [b])).toEqual(merged([b], [a]));
+  });
+
+  it('entries that are not objects are left out on read, as in every list', () => {
+    expect(read([null, 3, 'synthetic', [], GOOD]).recommendationSnapshots).toEqual([GOOD]);
+  });
+
+  it('the connector saves a weight, and the entry stays in the file', async () => {
+    const bad = { date: '2026-05-01' };
+    const { cloud, sync } = cloudWith(JSON.stringify(rawRecord({ recommendationSnapshots: [bad] })));
+    const answer = await runToolOverSync(sync, 'add_measurement', { metricType: 'weight', value: 81, recordedAt: '2026-09-05' }, LATER, { latestDay: '2026-09-05' });
+    expect(answer).toMatchObject({ isError: false });
+    expect(stored(cloud).measurements).toHaveLength(2);
+    expect(stored(cloud).recommendationSnapshots).toEqual([bad]);
+  });
+});

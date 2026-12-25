@@ -163,6 +163,7 @@ struct MedicineSheet: View {
             .onChange(of: dose) { SheetSave.send(&state, .wordsStale); typing = dose == .typed }
             .onChange(of: typed) { SheetSave.send(&state, .wordsStale) }
         }
+        .announces(state.message)
         .interactiveDismissDisabled(state.busy)
     }
 

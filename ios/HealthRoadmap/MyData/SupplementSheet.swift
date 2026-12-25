@@ -62,6 +62,7 @@ struct SupplementSheet: View {
                 unit = row.unit ?? ""
             }
         }
+        .announces(state.message)
         .interactiveDismissDisabled(state.busy)
     }
 
@@ -190,6 +191,7 @@ struct AddSupplementSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) } }
         }
+        .announces(state.message)
         .interactiveDismissDisabled(state.busy)
     }
 

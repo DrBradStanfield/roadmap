@@ -487,6 +487,9 @@ A signature means "the key holder approved this bundle", nothing more.
   engine, runs. **Background launches (R8)** (a Health delivery) never try a new engine:
   they run only a version that passed a foreground launch, and an unreadable file there
   (before first unlock) means "not now", never "bad".
+  **What is kept (2026-12-24, US-25 AC18d).** Once a trial is confirmed, `EngineTrial.confirm` keeps that version and one
+  proven fallback, the newest proven version below it still on disk and not bad, and removes the downloads older than the
+  fallback. Untried versions above it stay. The bundled engine is never removed.
 - **Swift holds the tokens; the network is fenced (R3, R4).** The engine's `accessToken`
   native answers the sentinel `native-token:<provider>`, never the token. Native `http`
   (`EngineHTTP`) sends only the allow-listed calls, method, host and path, of the provider
@@ -746,7 +749,8 @@ medicine edits through `saveRecordMedication`.
   "Synced" has one rule (`CloudConnection.status`; `CloudSync.settled` before S3): the pending marker is clear. The marker is
   set before every edit is taken and cleared by the session only when a save has landed
   and verified, and the engine says 'synced' at that moment; until then the app says
-  "Saving…", on open, after a write and after Sync now.
+  "Saving…", on open, after a write and after Sync now. A re-read says 'synced' only when
+  the cloud answered a read of the record; a skipped one says nothing (US-34 AC12a).
 - **The connection is one state (survey S3 PR 1, 2026-11-12, US-25 AC11m).** CloudSync kept its
   mode in side-by-side pieces: a stored status, the shown session, a generation, `openingFor`,
   `editsWhileOpening` and held news. They are now one union, `CloudConnection`
@@ -2402,6 +2406,8 @@ A new user answers sex, birth month and year, height and weight, one per screen,
   `decided` and three `@AppStorage` aliases. Why: finish ran from three places, so it could
   run twice; now a second finish does nothing. The eight keys keep their names, so no
   migration: `FirstRunKeys.persist` writes them, and finishing now clears the run's flags.
+  After an erase the view takes the Apple Health page out of the plan
+  (`OnboardingPlan.withoutHealthPage`, US-72 AC10a), at the start and on Back.
   Welcome's Start on a full record finishes too (S34), so its saves count. An unread record
   (`store.myData == nil`) sends `needs: nil`: the cover closes without finishing and
   `onboarded` stays false (S42). The first launch that reads the record decides: questions if

@@ -38,6 +38,12 @@ function documentedRows(): string[] {
 const coded = Object.entries(LAB_PLAUSIBLE_RANGES).map(([key, { min, max }]) =>
   `${key} | ${LAB_CATALOG.find((e) => e.key === key)?.unit} | ${min} | ${max}`);
 
+/** `key min to max unit`, for each AC26a line that gives a basis after it. */
+function basisRows(): string[] {
+  const story = readFileSync(join(dirname(DOC_PATH), 'docs/stories/US-21.md'), 'utf8').split('\n- AC26a ')[1].split('\n- ')[0];
+  return [...story.matchAll(/^ {2}- `(\w+)` ([\d.,]+) to ([\d.,]+) (\S+): \S/gm)].map(([, key, min, max, unit]) => `${key} | ${unit} | ${min.replace(/,/g, '')} | ${max.replace(/,/g, '')}`);
+}
+
 describe('US-21 AC26: the documented plausible ranges are the code\'s', () => {
   it('documents every bound the code checks, in its canonical unit', () => {
     const documented = new Set(documentedRows());
@@ -47,6 +53,11 @@ describe('US-21 AC26: the documented plausible ranges are the code\'s', () => {
   it('checks every bound it documents', () => {
     const inCode = new Set(coded);
     expect(documentedRows().filter((r) => !inCode.has(r))).toEqual([]);
+  });
+
+  it('US-21 AC26a: gives the basis of every bound that is not a share, beside today\'s number', () => {
+    const shares = new Set(LAB_CATALOG.filter((e) => e.shareOf).map((e) => e.key));
+    expect(basisRows()).toEqual(coded.filter((r) => !shares.has(r.split(' | ')[0])));
   });
 
   it('reads the whole table', () => {

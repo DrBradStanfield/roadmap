@@ -65,6 +65,7 @@ struct OnboardingPage<Content: View, Actions: View>: View {
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 12)
+        .announces(message)
     }
 }
 

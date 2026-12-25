@@ -433,6 +433,57 @@ describe('US-21 phase 2 — AddLabTest', () => {
   });
 });
 
+describe('US-21 AC2a: closing the form gives the focus to the Add button', () => {
+  it.each([
+    ['a Replace', '+ Add a blood test', undefined, async (form: ReturnType<typeof openForm>) => {
+      fireEvent.click(await form.findByRole('button', { name: /^Replace / }));
+    }],
+    ['a changed record', '+ Add a value', { metricName: 'ferritin', unit: 'µg/L' }, async () => {}],
+  ])('%s', async (_, name, preset, then) => {
+    const row = { id: 'held1', metricName: 'ferritin', value: 45, unit: 'µg/L', recordedAt: `${todayIso()}T00:00:00.000Z`, status: 'active' };
+    if (!preset) holding(row);
+    else addLabValue.mockImplementation(async () => { eraseIdentity = 'erase-2'; return null; });
+    const form = { ...render(<AddLabTest onAdded={vi.fn()} preset={preset} labValues={[row] as never} onCorrect={vi.fn().mockResolvedValue('ok')} />), onAdded: vi.fn() };
+    fireEvent.click(form.getByRole('button', { name }));
+    if (!preset) fireEvent.change(form.getByLabelText('Blood test'), { target: { value: 'ferritin' } });
+    fireEvent.change(form.getByLabelText('Result'), { target: { value: '54' } });
+    fireEvent.click(form.getByRole('button', { name: /^(save|add)$/i }));
+    await then(form);
+    const add = await form.findByRole('button', { name });
+    expect(document.activeElement).toBe(add);
+  });
+  const press = (name: RegExp) => ({ getByRole }: ReturnType<typeof openForm>) => { const button = getByRole('button', { name }); button.focus(); fireEvent.click(button); };
+  const fill = ({ getByLabelText }: ReturnType<typeof openForm>, value: string) => {
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'ggt' } });
+    fireEvent.change(getByLabelText('Result'), { target: { value } });
+  };
+
+  it.each([['Save', /^save$/i], ['Cancel', /^cancel$/i]])('%s', async (_, name) => {
+    const form = openForm();
+    fill(form, '30');
+    press(name)(form);
+    const add = await form.findByRole('button', { name: '+ Add a blood test' });
+    expect(document.activeElement).toBe(add);
+  });
+
+  it('a person who has moved to another field keeps the focus there, and a first draw takes none', async () => {
+    const other = document.body.appendChild(document.createElement('input'));
+    let land!: (r: unknown) => void;
+    addLabValue.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+    const drawn = render(<AddLabTest onAdded={vi.fn()} />);
+    expect(document.activeElement).toBe(document.body);
+    drawn.unmount();
+    const form = openForm();
+    fill(form, '30');
+    press(/^save$/i)(form);
+    other.focus();
+    land({ ok: true });
+    await form.findByRole('button', { name: '+ Add a blood test' });
+    expect(document.activeElement).toBe(other);
+    other.remove();
+  });
+});
+
 describe('US-21 phase 2 — section shows the add button', () => {
   it('renders the section with the add button even when there are no lab values yet', () => {
     const { getByRole, getByText } = render(<AdditionalLabRows labValues={[]} addTest={<AddLabTest onAdded={vi.fn()}/>} />);

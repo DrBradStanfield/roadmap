@@ -38,6 +38,7 @@ struct RecordScreeningTestView: View {
                 Button("Save") { save() }.disabled(entry?.canSave != true)
             }
         }
+        .announces(entry?.message)
         .interactiveDismissDisabled(entry?.busy == true)
         .navigationBarBackButtonHidden(entry?.busy == true)
         .onAppear {

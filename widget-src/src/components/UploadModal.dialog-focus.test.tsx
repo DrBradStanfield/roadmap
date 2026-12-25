@@ -239,3 +239,44 @@ describe('US-12 AC4a: a window reopened from the floating indicator that then en
     expect(document.activeElement).toBe(document.querySelector('.upload-modal h3')); // not moved: jsdom keeps it on the hidden title, a browser drops it to the body
   });
 });
+
+describe('US-12 AC4d: the upload window says what happened', () => {
+  const pickFile = () => act(async () => { fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['synthetic'], 'synthetic.pdf', { type: 'application/pdf' })] } }); });
+  const reads = (extractFromPdf: () => Promise<unknown>) => {
+    vi.mocked(checkLabImportQuota).mockResolvedValue({ allowed: true, remaining: 60 } as never);
+    vi.mocked(labImport).mockResolvedValue({ result: { classification: 'lab_report', document: null, reportDate: '2024-06-01', values: [{ metric: 'ldl', valueSI: 3.9, displayValue: 3.9, displayUnit: 'mmol/L', confidence: 'high' }], additionalValues: [] } } as never);
+    Object.assign(uploadStub, { api: { ...UPLOAD_ENGINE, extractFromPdf, isPdf: () => true, isZip: () => false, isImage: () => false } });
+  };
+
+  it.each([
+    ['the focus on Save goes to the saved line', () => screen.getByRole('button', { name: /^Save / }), () => screen.getByText('Saved 1 value.')],
+    ['a focus on Close stays there', () => screen.getByRole('button', { name: 'Close' }), () => screen.getByRole('button', { name: 'Close' })],
+    ['a focus outside the window stays there', () => screen.getByRole('button', { name: 'Somewhere else' }), () => screen.getByRole('button', { name: 'Somewhere else' })],
+  ])('after a save, %s', async (_, held, after) => {
+    reads(async () => ({ pages: [{ type: 'text', content: 'synthetic' }], truncated: false }));
+    vi.mocked(saveUpload).mockResolvedValue({ ok: true, outcome: { values: 1, documents: 0, archived: 0, unstored: 0 }, added: [] });
+    const { rerender } = render(<Page startOpen />);
+    await pickFile();
+    await findReviewValue('3.9');
+    held().focus();
+    fireEvent.click(screen.getByRole('button', { name: /^Save / }));
+    await screen.findByRole('button', { name: 'Done' });
+    expect(document.activeElement).toBe(after());
+    expect(screen.getByText('Saved 1 value.').tabIndex).toBe(-1);
+    after().blur();
+    rerender(<Page startOpen />);
+    expect(document.activeElement).toBe(document.body); // moved once, not on each draw
+  });
+
+  it('a failed read is an alert, and a second failure is a new one', async () => {
+    reads(async () => { throw new Error('synthetic unreadable file'); });
+    render(<Page startOpen />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await pickFile();
+    const first = await screen.findByRole('alert');
+    expect(first.textContent).toBe('No readable files found. Please check your files and try again.');
+    await pickFile();
+    await waitFor(() => expect(first.isConnected).toBe(false));
+    expect((await screen.findByRole('alert')).textContent).toBe(first.textContent);
+  });
+});

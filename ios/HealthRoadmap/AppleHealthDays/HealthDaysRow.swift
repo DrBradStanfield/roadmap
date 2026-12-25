@@ -31,6 +31,10 @@ struct HealthDaysRow: View {
     let days: AppleHealthDays
     let provider: CloudProvider
 
+    private var problem: String? {
+        if case .idle(let problem?) = days.phase { HealthDaysText.problem(problem, provider.label) } else { nil }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Toggle(isOn: Binding(get: { days.isOn }, set: { on in Task { await days.turn(on) } })) {
@@ -42,12 +46,13 @@ struct HealthDaysRow: View {
             }
             .disabled(days.phase.busy)
             .accessibilityIdentifier("settings.healthDays")
-            if case .idle(let problem?) = days.phase {
-                Text(HealthDaysText.problem(problem, provider.label))
+            if let problem {
+                Text(problem)
                     .font(.footnote)
                     .foregroundStyle(.red)
             }
         }
+        .announces(problem)
         .sheet(isPresented: Binding(get: { days.phase.offer != nil }, set: { if !$0 { days.decline() } })) {
             if let offer = days.phase.offer { HealthDaysCard(days: days, offer: offer, provider: provider) }
         }
