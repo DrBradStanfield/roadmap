@@ -18,6 +18,7 @@ const h = vi.hoisted(() => {
     queries: [] as Query[],
     createUser: vi.fn(async () => ({ data: { user: { id: '87654321-4321-4321-8321-cba987654321' } }, error: null })),
     parents: [] as Array<{ id: string; user_id: string }>,
+    sessionReadError: null as { code: string } | null,
     principal: '',
     callAnthropic: vi.fn(async () => { throw new Error('no model call in this test'); }),
     streamAnthropic: vi.fn(async () => { throw new Error('no model call in this test'); }),
@@ -41,6 +42,7 @@ function builder(client: 'admin' | 'user', table: string) {
   q.then = (resolve: any, reject: any) => Promise.resolve().then(() => {
     h.queries.push({ client, table, op, filters: [...filters] });
     if (table === 'guest_chat_sessions' && op === 'insert') return { data: { session_token: 'tok-new' }, error: null };
+    if (table === 'guest_chat_sessions' && h.sessionReadError) return { data: null, error: h.sessionReadError };
     if (client === 'user' && table === 'chat_conversations') {
       const match = (row: { id: string; user_id: string }) => row.user_id === h.principal && filters.every(([k, v]) => (row as any)[k] === v);
       if (op === 'delete') { h.parents = h.parents.filter((row) => !match(row)); return { data: null, error: null }; }
@@ -97,6 +99,7 @@ beforeEach(() => {
   h.queries.length = 0;
   h.parents = [{ id: GUEST, user_id: GUEST }, { id: FOREIGN, user_id: FOREIGN }];
   h.principal = '';
+  h.sessionReadError = null;
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -201,5 +204,19 @@ describe('US-15 AC65: GET history stays ungated on purpose', () => {
     expect(h.classify).not.toHaveBeenCalled();
     expect(h.callAnthropic).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('US-15 AC6c: a guest session read that fails', () => {
+  it.each(['GET', 'POST', 'DELETE'] as const)('%s: 500 with no session token, no new guest and no write', async (method) => {
+    h.sessionReadError = { code: '57014' };
+    const { loader } = await import('./api.chat');
+    const res = method === 'GET'
+      ? await loader({ request: new Request('https://drstanfield.com/api/chat?sessionToken=tok-old'), params: {} } as unknown as Parameters<typeof loader>[0])
+      : await send(() => 'synthetic prompt', method, { sessionToken: 'tok-old', conversationId: GUEST, message: 'how am I doing?' });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ success: false, error: method === 'GET' ? 'Internal error' : 'Failed to process message' });
+    expect(h.createUser).not.toHaveBeenCalled();
+    expect(writes()).toEqual([]);
   });
 });
