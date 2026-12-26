@@ -6342,9 +6342,99 @@
         "notes": [
           "Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor."
         ],
-        "fields": []
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "cervical_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "hpv_every_5yr",
+                "label": "HPV test every 5 years (preferred)"
+              },
+              {
+                "value": "pap_every_3yr",
+                "label": "Pap test every 3 years"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "hpv_every_5yr"
+          },
+          {
+            "kind": "month",
+            "key": "cervical_last_date",
+            "label": "Date of last screening",
+            "value": "2024-12",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "cervical_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "abnormal",
+                "label": "Abnormal"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": "awaiting"
+          }
+        ]
       },
-      "choices": null
+      "choices": {
+        "methods": [
+          {
+            "value": "hpv_every_5yr",
+            "label": "HPV test every 5 years (preferred)"
+          },
+          {
+            "value": "pap_every_3yr",
+            "label": "Pap test every 3 years"
+          },
+          {
+            "value": "other",
+            "label": "Other method"
+          }
+        ],
+        "results": [
+          {
+            "value": "normal",
+            "label": "Normal"
+          },
+          {
+            "value": "abnormal",
+            "label": "Abnormal"
+          },
+          {
+            "value": "awaiting",
+            "label": "Awaiting results"
+          }
+        ],
+        "resultQuestion": "Result"
+      }
     },
     {
       "name": "record form, woman 66 with a cervical test: lung",

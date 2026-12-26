@@ -2041,7 +2041,8 @@ describe('US-05 AC3: the Lp(a) check, over the real record', () => {
     vi.setSystemTime(new Date('2026-10-14T00:00:00.000Z')); // the fixed page
     const view = render(<HealthTool />);
     const notice = await shown(view.container, '.lpa-check');
-    showTables(view.container);
+    expect(notice.closest('[hidden]')).toBeNull(); // seen with the results table closed (AC3b)
+    expect(view.container.querySelector('.md-table')!.closest('[hidden]')).toBeTruthy();
     fireEvent.click(within(notice).getByRole('button', { name: 'My report says 156 mg/dL (saves 390 nmol/L)' }));
 
     await waitFor(() => expect(view.container.querySelector('.lpa-check')).toBeNull());

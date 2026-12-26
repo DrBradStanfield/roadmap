@@ -1,7 +1,7 @@
 // Use type-only imports. types.ts and reminder-schedule.ts read from here.
 // Server code must deep-import screening-rules, never @roadmap/health-core.
 import type { ReminderCategory } from './reminders';
-import type { ScreeningInputs } from './types';
+import type { ScreeningInputs, Suggestion } from './types';
 
 // The ACS 2023 smoking history threshold is 20 pack-years or more.
 export const LUNG_PACK_YEARS = 20;
@@ -18,6 +18,8 @@ interface Option { readonly value: string; readonly label: string }
 // `months` is the screening interval.
 interface Method extends Option {
   readonly months?: number;
+  // Follows "your last" on the card that asks for a missing date. Without it there is no such card.
+  readonly testName?: string;
   readonly reminderLabel?: string;
   readonly postMonths?: never;
   readonly followup?: never;
@@ -55,13 +57,16 @@ interface RuleBase {
   // In SCREENING_KEYS order, `afterChoice` comes before the date.
   readonly otherKeys?: { readonly before?: readonly string[]; readonly afterChoice?: readonly string[] };
   readonly dateKey?: string;
-  // Lung follow-up also waives the pack-years gate.
+  // Past the upper age an abnormal result keeps its follow-up, and any stored answer its questions (Dr Brad's rule).
+  // Lung also waives the pack-years gate.
   readonly followupIgnoresUpperAge: boolean;
   // The repeat interval from the follow-up report, in whole years from 1 to `maxYears`.
   // The blank answer is `notGiven`.
   readonly followupInterval?: { readonly key: string; readonly label: string; readonly notGiven: string; readonly maxYears: number };
   readonly reminder?: { readonly category: ReminderCategory; readonly label: string };
   readonly evidenceKey: string;
+  // An abnormal result for a later month than the follow-up's starts the follow-up again (Dr Brad's rule).
+  readonly newAbnormalRestarts?: true;
   readonly notes: readonly Note[];
   readonly cards: {
     readonly start: CardText | { readonly ref: 'breastStart' | 'colorectalStart' | 'prostateStart' | 'dexaStart' };
@@ -96,19 +101,20 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     id: 'colorectal', section: 'cancer-screening', followupBy: 'choice', title: 'Colorectal',
     cardAges: [35, 75], askAges: [35, 75], groupAges: [35, 85], uploadMinAge: 35,
     choice: { key: 'colorectal_method', options: [
-      { value: 'fit_annual', label: 'FIT test (annual)', months: 12, postMonths: 36,
+      { value: 'fit_annual', label: 'FIT test (annual)', testName: 'FIT test', months: 12, postMonths: 36,
         followup: { name: 'colonoscopy', abnormalMeans: 'positive FIT test' } },
-      { value: 'colonoscopy_10yr', label: 'Colonoscopy (every 10 years)', months: 120, postMonths: 36,
+      { value: 'colonoscopy_10yr', label: 'Colonoscopy (every 10 years)', testName: 'colonoscopy', months: 120, postMonths: 36,
         followup: { name: 'repeat colonoscopy', abnormalMeans: 'polyps found on colonoscopy' }, reminderLabel: 'Colonoscopy' },
-      { value: 'other', label: 'Other method', months: 12, postMonths: 36,
+      { value: 'other', label: 'Other method', testName: 'colorectal screening', months: 12, postMonths: 36,
         followup: { name: 'follow-up investigation', abnormalMeans: 'abnormal result' } },
       NOT_YET_STARTED,
     ] },
     notStarted: 'not_yet_started', dateKey: 'colorectal_last_date', result: resultOf('colorectal'),
-    followupIgnoresUpperAge: false,
+    followupIgnoresUpperAge: true,
     followupInterval: { key: 'colorectal_followup_interval_years', label: 'Did the colonoscopy report give a follow-up time?', notGiven: 'Not given', maxYears: 10 },
     reminder: { category: 'screening_colorectal', label: 'Colorectal screening' },
     evidenceKey: 'screening-colorectal',
+    newAbnormalRestarts: true,
     notes: [
       { below: 45, text: 'The American Cancer Society starts screening at 45 for people at average risk. Starting at 35 is Dr Brad\'s recommendation, because colorectal cancer has become more common in younger adults. Discuss timing with your doctor.' },
       { above: 75, text: 'Screening is individualized at your age. Discuss with your doctor whether continued screening is appropriate.' },
@@ -123,9 +129,9 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     id: 'breast', section: 'cancer-screening', followupBy: 'choice', title: 'Breast', sex: 'female',
     cardAges: [40], askAges: [40], groupAges: [40], uploadMinAge: 40, uploadSex: 'female',
     choice: { key: 'breast_frequency', options: [
-      { value: 'annual', label: 'Annual', months: 12, postMonths: 12,
+      { value: 'annual', label: 'Annual', testName: 'mammogram', months: 12, postMonths: 12,
         followup: { name: 'diagnostic imaging/biopsy', abnormalMeans: 'abnormal mammogram' } },
-      { value: 'biennial', label: 'Every 2 years', months: 24, postMonths: 24,
+      { value: 'biennial', label: 'Every 2 years', testName: 'mammogram', months: 24, postMonths: 24,
         followup: { name: 'diagnostic imaging/biopsy', abnormalMeans: 'abnormal mammogram' } },
       NOT_YET_STARTED,
     ] },
@@ -133,6 +139,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     followupIgnoresUpperAge: false,
     reminder: { category: 'screening_breast', label: 'Mammogram' },
     evidenceKey: 'screening-breast',
+    newAbnormalRestarts: true,
     notes: [{ ref: 'breastByAge' }],
     cards: {
       start: { ref: 'breastStart' },
@@ -144,16 +151,16 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     id: 'cervical', section: 'cancer-screening', followupBy: 'choice', title: 'Cervical', sex: 'female',
     cardAges: [25, 65], askAges: [25, 65], groupAges: [25], uploadMinAge: 25, uploadSex: 'female',
     choice: { key: 'cervical_method', options: [
-      { value: 'hpv_every_5yr', label: 'HPV test every 5 years (preferred)', months: 60, postMonths: 12,
+      { value: 'hpv_every_5yr', label: 'HPV test every 5 years (preferred)', testName: 'HPV test', months: 60, postMonths: 12,
         followup: { name: 'colposcopy', abnormalMeans: 'HPV positive result' } },
-      { value: 'pap_every_3yr', label: 'Pap test every 3 years', months: 36, postMonths: 12,
+      { value: 'pap_every_3yr', label: 'Pap test every 3 years', testName: 'Pap test', months: 36, postMonths: 12,
         followup: { name: 'colposcopy', abnormalMeans: 'abnormal Pap test' } },
-      { value: 'other', label: 'Other method', months: 12, postMonths: 12,
+      { value: 'other', label: 'Other method', testName: 'cervical screening', months: 12, postMonths: 12,
         followup: { name: 'colposcopy', abnormalMeans: 'abnormal result' } },
       NOT_YET_STARTED,
     ] },
     notStarted: 'not_yet_started', dateKey: 'cervical_last_date', result: resultOf('cervical'),
-    followupIgnoresUpperAge: false,
+    followupIgnoresUpperAge: true,
     reminder: { category: 'screening_cervical', label: 'Cervical screening' },
     evidenceKey: 'screening-cervical',
     notes: [{ above: 65, text: 'Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor.' }],
@@ -168,7 +175,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     cardAges: [50, 80], askAges: [50, 80], groupAges: [50, 80], uploadMinAge: 50,
     extraGates: ['lungSmoker', 'lungPackYears'],
     choice: { key: 'lung_screening', options: [
-      { value: 'annual_ldct', label: 'Annual low-dose CT', months: 12, postMonths: 12,
+      { value: 'annual_ldct', label: 'Annual low-dose CT', testName: 'low-dose CT', months: 12, postMonths: 12,
         followup: { name: 'follow-up imaging', abnormalMeans: 'abnormal LDCT result' } },
       NOT_YET_STARTED,
     ] },
@@ -177,6 +184,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     followupIgnoresUpperAge: true,
     reminder: { category: 'screening_lung', label: 'Lung screening (low-dose CT)' },
     evidenceKey: 'screening-lung',
+    newAbnormalRestarts: true,
     notes: [],
     cards: {
       start: { title: 'Start lung cancer screening', description: 'With {packYears} pack-years of smoking history, annual low-dose CT screening is recommended. Discuss with your doctor.' },
@@ -223,7 +231,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     cardAges: { female: [50], male: [60] }, askAges: { female: [50], male: [60] }, groupAges: { female: [50], male: [60] },
     uploadMinAge: 50,
     choice: { key: 'dexa_screening', options: [
-      { value: 'dexa_scan', label: 'Had a DEXA scan', months: 24 },
+      { value: 'dexa_scan', label: 'Had a DEXA scan', testName: 'DEXA scan', months: 24 },
       NOT_YET_STARTED,
     ] },
     notStarted: 'not_yet_started', dateKey: 'dexa_last_date',
@@ -325,6 +333,10 @@ export const ruleNotes = (r: ScreeningRule, age: number): string[] => r.notes.fl
   return (n.below !== undefined && age < n.below) || (n.above !== undefined && age > n.above) ? [n.text] : [];
 });
 
+// "Not having it (agreed with my doctor)" (Dr Brad's rule). Read it through `countedScreenings`, never raw.
+export const AGREED_NOT_HAVING = 'agreed_not_having';
+export const followupStatusKey = (r: ScreeningRule): string => `${r.id}_followup_status`;
+
 export const followupTrigger = (r: ScreeningRule): string | undefined => r.result?.options.find((o) => o.followup)?.value;
 
 export const opensFollowup = (r: ScreeningRule, result: string | undefined): boolean => {
@@ -332,8 +344,20 @@ export const opensFollowup = (r: ScreeningRule, result: string | undefined): boo
   return !!t && result === t;
 };
 
+const keptPastUpperAge = (r: ScreeningRule, age: number, sex: string | undefined): boolean =>
+  r.followupIgnoresUpperAge && (!r.sex || r.sex === sex) && inAges(r.cardAges, age, sex, true);
+
+// The form keeps the questions for any answer to the screening's own question, "Not yet started" included,
+// so a pending result can be entered and a changed answer put back. A date alone does not count.
+export const keepsQuestions = (r: ScreeningRule, age: number, sex: string | undefined, choice: string | undefined, result: string | undefined): boolean =>
+  (!!choice || opensFollowup(r, result)) && keptPastUpperAge(r, age, sex);
+
+// The card and the reminder need an abnormal result, a started method and a last date.
+export const followupRuns = (r: ScreeningRule, age: number, sex: string | undefined, method: string | undefined, lastDate: string | undefined, result: string | undefined): boolean =>
+  !!method && method !== r.notStarted && !!lastDate && opensFollowup(r, result) && keptPastUpperAge(r, age, sex);
+
 export const chainKeys = (r: ScreeningRule): string[] => (r.result
-  ? [r.result.key, `${r.id}_followup_status`, `${r.id}_followup_date`, ...(r.followupInterval ? [r.followupInterval.key] : [])] : []);
+  ? [r.result.key, followupStatusKey(r), `${r.id}_followup_date`, ...(r.followupInterval ? [r.followupInterval.key] : [])] : []);
 
 export function intervalQuestion(r: ScreeningRule, status: string): Array<{ key: string; label: string; options: Array<{ value: string; label: string }> }> {
   const q = r.followupInterval;
@@ -415,4 +439,14 @@ export function screeningScheduleLabels(rules: readonly ScreeningRule[] = SCREEN
     out[r.reminder.category] = [...new Set([...own, r.reminder.label])];
   }
   return out;
+}
+
+// Dr Brad approved these words (2026-12-24).
+// "Not yet started" erases a stored result, so never offer it beside one that opens a follow-up.
+export function addDateCards(r: ScreeningRule, method: string | undefined, result?: string): Suggestion[] {
+  const name = (r.choice.options as readonly Method[]).find((o) => o.value === method)?.testName;
+  return name === undefined ? [] : [{
+    id: `screening-${r.id}-date`, category: 'screening', priority: 'attention', title: `Add the date of your last ${name}`,
+    description: `You've chosen how you screen, but not when you last did it. Add the month of your last ${name} to see when the next one is due.${opensFollowup(r, result) ? '' : ' If you haven\'t had one yet, choose "Not yet started".'}`,
+  }];
 }

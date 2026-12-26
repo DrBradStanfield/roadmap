@@ -95,14 +95,14 @@ export function stampProfile(file: RoadmapFile, changes: Partial<RoadmapProfile>
 
 // A blank number clears the field. A refusal must never clear it.
 // Plain numbers save even out of range. Range errors are the form's to show.
-export function setScreening(file: RoadmapFile, screeningKey: string, value: string, now: string): RoadmapFile {
+export function setScreening(file: RoadmapFile, screeningKey: string, value: string, now: string, stamp = stampFields): RoadmapFile {
   const range = screeningRange(screeningKey);
   const parsed = !range ? value : value.trim() === '' ? null : parseLocalisedNumber(value, range);
   const groupedOut = typeof parsed === 'number' && commaQuestion(value) !== null && (parsed < range!.min || parsed > range!.max);
   if (parsed === undefined || groupedOut) return file;
   // Stamp only this answer or the merge could discard it or overwrite other answers.
   const answer = { [screeningFieldName(screeningKey)]: parsed } as Partial<FileScreenings>;
-  return stampUpdatedAt({ ...file, screenings: stampFields(file.screenings, answer, now) }, now);
+  return stampUpdatedAt({ ...file, screenings: stamp(file.screenings, answer, now) }, now);
 }
 
 export type ReminderRowFields = Omit<ReminderTokenRow, 'updatedAt' | 'lamport'>;

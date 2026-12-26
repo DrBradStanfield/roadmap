@@ -4,7 +4,7 @@ import { getPostFollowupDueDate, getScreeningNextDueDate } from './followup-due'
 import { ACS, WOLF_2018, COLORECTAL_NOTE, WOLF_2023, ACS_PROSTATE, USPSTF_2025, USPSTF_SCREENING, LEBOFF_2022, BONE_DENSITY_NOTE } from './library/screening-shared';
 import { VIEW_LABEL } from './library/types';
 import {
-  COLORECTAL_GUIDELINE_FROM, SCREENING_REFS, inAges, opensFollowup, ruleOf, screeningAge,
+  COLORECTAL_GUIDELINE_FROM, SCREENING_REFS, addDateCards, inAges, opensFollowup, ruleOf, screeningAge,
   type Ages, type CardText, type ScreeningId,
 } from './screening-rules';
 import type { ScreeningInputs, Suggestion, SuggestionReference } from './types';
@@ -149,7 +149,8 @@ function routineCards(row: RecordScreeningRow, authority: Authority, age: number
   const routine = getScreeningNextDueDate(last, months);
   const after = raised && routine ? getPostFollowupDueDate(row.id, method, result, status, answer(s, `${row.id}_followup_date`)) : null;
   const due = raised && row.id === 'colorectal' && onColonoscopySchedule(s) ? nextColonoscopyDue(s) : after && routine && after < routine ? after : routine;
-  if (!due) return [];
+  // Ask for a date only where one gives a due card.
+  if (!due) return raised || !months ? [] : addDateCards(rule, method).map((card) => ({ ...card, ...named }));
   const overdue = now > due;
   const text = overdue ? rule.cards.overdue! : rule.cards.upToDate!;
   return [{
