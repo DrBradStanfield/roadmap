@@ -40,3 +40,19 @@ describe('US-13 AC6: the phone never holds a screening tick', () => {
     expect(out.outcome.screenings).toBeUndefined();
   });
 });
+
+it('US-13 AC30: installed phones get byte-identical review, plan and Save answers with a printed FIT', async () => {
+  const phone = JSON.parse(state('phone'));
+  const lab = { ...extraction, classification: 'lab_report', document: null };
+  const run = async (cells: object) => {
+    phone.files[0].status.extraction = { ...lab, ...cells };
+    const open = JSON.stringify(phone), saving = JSON.stringify({ ...phone, phase: 'saving', attempt: 1 });
+    return [uploadViewJson(open, '', NOW, false, 'phone'), uploadSavePlanJson(open, '', NOW, false, 'phone'),
+      await uploadSaveJson(saving, '', '', NOW, 'phone', '{}', () => null)];
+  };
+  const baseline = await run({});
+  expect(JSON.parse(baseline[0]).save.enabled).toBe(false);
+  expect(JSON.parse(baseline[1]).counts.values).toBe(0);
+  expect(JSON.parse(baseline[2]).ok).toBe(true);
+  expect(await run({ stoolTests: [{ name: 'FIT', result: 'Positive', day: '2026-10-02', previous: false }] })).toEqual(baseline);
+});

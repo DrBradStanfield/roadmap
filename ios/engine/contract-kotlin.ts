@@ -21,6 +21,7 @@ export function kotlinFiles(): Record<string, string> {
     [`${FOLDER}/EngineOptionalAnswers.kt`]: engineContractKotlin('optional'),
     [`${FOLDER}/EngineSupplements.kt`]: engineContractKotlin('supplements'),
     [`${FOLDER}/EngineInbox.kt`]: engineContractKotlin('inbox'),
+    [`${FOLDER}/EngineUpload.kt`]: engineContractKotlin('upload'),
     [`${FOLDER}/EngineDoors.kt`]: engineDoorsKotlin(),
   };
 }

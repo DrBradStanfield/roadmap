@@ -10,6 +10,8 @@ import { cellUnitFor } from './record-display-units';
 import { isCoreRow } from './core-rows';
 import { shownValue, type ShownValue } from './cell-input';
 import { filesCounted, inFlight, RETRYABLE, saveEnabled, uploadFileName, type FileStatus, type SaveOutcome, type UploadFile, type UploadState } from './upload-flow';
+import { readStoolTest } from './stool-test';
+import type { ScreeningPerson } from './upload-screening';
 import { labReadFound, planIsEmpty, uploadSavePlan, type UploadSavePlan } from './upload-plan';
 import { readFiles, reviewedWrites, type ReviewedValue, type UploadReview } from './upload-review';
 import { failLine, FILE_NOTICE_TEXT, FIX_ERRORS_TEXT, longDate, REFUSED_TEXT, REVIEW_CELL_TEXT, UNREADABLE_VALUE_TEXT, UPLOAD_TEXT } from './upload-text';
@@ -92,16 +94,16 @@ export const FILE_REASON_DRAWN: Record<UploadPlatform, Record<'review' | 'done',
 };
 
 // Never claim a partial read for a file that was never read.
-function softReasons(f: UploadFile): string[] {
+function softReasons(f: UploadFile, screened = false): string[] {
   if (f.status.s !== 'read') return [];
-  return [f.pages?.truncated ? FILE_NOTICE_TEXT.truncated : null, emptyRead(f)].filter((l): l is string => l !== null);
+  return [f.pages?.truncated ? FILE_NOTICE_TEXT.truncated : null, screened ? null : emptyRead(f)].filter((l): l is string => l !== null);
 }
 
-export function fileReason(f: UploadFile, s: UploadState): string | null {
+export function fileReason(f: UploadFile, s: UploadState, screened = false): string | null {
   const status = f.status;
   switch (status.s) {
     case 'refused': case 'failed': case 'stopped': return statusWords(status, s);
-    case 'read': return softReasons(f).join(' ') || null;
+    case 'read': return softReasons(f, screened).join(' ') || null;
     case 'known': case 'unlisted': case 'listing': case 'waiting': case 'hashing': case 'hashed': case 'converting': case 'ready': case 'sending': return null;
     default: {
       const unknown: never = status;
@@ -296,8 +298,8 @@ export const saveBlocked = (review: UploadReview, s: UploadState): string | null
 
 // Use the same review for display and saving so the counts match.
 // Only store and count originals with a cloud connection.
-export function uploadView(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, unitOf?: (metric: MetricType) => CellUnit): UploadView {
-  const plan = uploadSavePlan(s, record, now, review, cloudConnected);
+export function uploadView(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, unitOf?: (metric: MetricType) => CellUnit, person?: ScreeningPerson): UploadView {
+  const plan = uploadSavePlan(s, record, now, review, cloudConnected, person);
   const files = 'files' in s ? s.files : [];
   const values = review.classification.values;
   const readById = new Map(readFiles(s).map((f) => [f.id, f]));
@@ -328,7 +330,10 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
       lines: [...groups.lines.map((l) => l.text), ...(groups.other ? [groups.other] : [])], footer: IMPORT_REVIEW_TEXT.notSavedFooter,
     }] : []),
   ];
+  const screened = (f: UploadFile) => !!plan.fits?.some((row) => row.fileId === f.id)
+    || (s.phase === 'done' && !!s.outcome.labScreenings && f.status.s === 'read' && readStoolTest(f.status.extraction.stoolTests).kind === 'clear');
   const waiting = inFlight(s);
+  const savedValues = s.phase === 'done' ? s.outcome.values + (s.outcome.labScreenings ?? 0) : 0;
   const beside = FILE_REASON_DRAWN[s.platform][s.phase === 'done' ? 'done' : 'review'].includes('notices');
   const alreadySaved = offered.filter((v) => v.group === 'saved' && !('duplicate' in v && v.duplicate)).length;
   return {
@@ -350,18 +355,18 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
       setDate: UPLOAD_TEXT.setDate, removeDate: UPLOAD_TEXT.removeDate,
     } : null,
     files: { row: UPLOAD_TEXT.filesRow(filesCounted(files)), rows: files.map((f) => {
-      const reason = fileReason(f, s);
+      const reason = fileReason(f, s, screened(f));
       const status = reason !== null && !(beside && f.status.s === 'read') ? reason : statusWords(f.status, s);
       return { fileId: f.id, name: uploadFileName(f), status, notFullyRead: reason !== null };
     }) },
-    notices: beside ? files.flatMap((f) => softReasons(f).map((line) => ({ fileId: f.id, name: uploadFileName(f), line }))) : [],
+    notices: beside ? files.flatMap((f) => softReasons(f, screened(f)).map((line) => ({ fileId: f.id, name: uploadFileName(f), line }))) : [],
     save: save(s, plan, review),
     stop: s.phase === 'open' && waiting ? { label: UPLOAD_TEXT.stop } : null,
     done: s.phase === 'done' ? {
-      ...(s.outcome.archived && !s.outcome.values && !s.outcome.documents
+      ...(s.outcome.archived && !savedValues && !s.outcome.documents
         ? { line: UPLOAD_TEXT.archivedLine(s.outcome.archived), archived: null }
-        : { line: UPLOAD_TEXT.savedLine(s.outcome.values, s.outcome.documents), archived: s.outcome.archived ? UPLOAD_TEXT.archivedLine(s.outcome.archived) : null }),
-      unstored: s.outcome.unstored ? (s.outcome.values || s.outcome.documents ? UPLOAD_TEXT.unstoredLine : UPLOAD_TEXT.unstoredAlone) : null,
+        : { line: UPLOAD_TEXT.savedLine(savedValues, s.outcome.documents), archived: s.outcome.archived ? UPLOAD_TEXT.archivedLine(s.outcome.archived) : null }),
+      unstored: s.outcome.unstored ? (savedValues || s.outcome.documents ? UPLOAD_TEXT.unstoredLine : UPLOAD_TEXT.unstoredAlone) : null,
       skipped: [
         ...(s.outcome.skippedValues ? [UPLOAD_TEXT.skippedLine(s.outcome.skippedValues, false)] : []),
         ...(s.outcome.skippedLabValues ? [UPLOAD_TEXT.skippedLine(s.outcome.skippedLabValues, true)] : []),
