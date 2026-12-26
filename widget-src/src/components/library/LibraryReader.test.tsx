@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { LIBRARY_PAGES, type LibraryBlock } from '@roadmap/health-core/library/index';
-import { libraryReading, pieceBlocks } from '@roadmap/health-core/library/reading';
+import { libraryReading } from '@roadmap/health-core/library/reading';
 import { libraryLabels } from '@roadmap/health-core/library/labels';
 import { ReadingBlocks } from './ReadingBlocks';
 import { LibraryReader } from './LibraryReader';
@@ -26,7 +26,7 @@ it('US-79 AC19: all fifteen pages keep the exact ordered words, layout and folde
     const view = render(<LibraryReader id={page.id}/>);
     expect(view.getByRole('heading', { level: 3 }).textContent).toBe(page.title);
     expect(view.container.querySelector('.hr-group')?.textContent).toBe(page.group);
-    const body = sections.map(s => s.heading + s.pieces.flatMap(pieceBlocks).map(words).join('')).join('');
+    const body = sections.map(s => s.heading + page.sections.find(source => source.heading === s.heading)!.blocks.map(words).join('')).join('');
     const sources = page.sources.map(s => s.label).join('');
     const content = view.container.cloneNode(true) as HTMLElement;
     content.querySelectorAll('[aria-hidden=true]').forEach(el => el.remove());

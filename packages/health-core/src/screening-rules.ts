@@ -373,27 +373,6 @@ export function intervalClosedBy(key: string, value: string, before = ''): strin
   return (key === r.choice.key ? value !== before : value !== 'completed' || before !== 'completed') ? [r.followupInterval.key] : [];
 }
 
-
-type Entry = readonly [key: string, months: number];
-const intervalsOf = (options: readonly (Option & { readonly months?: number })[], key = (v: string) => v): Entry[] =>
-  options.flatMap((o) => (o.months === undefined ? [] : [[key(o.value), o.months] as const]));
-
-// Shared method values must agree on months. The first row wins.
-// Never throw at load. It blanks the tool.
-export function screeningIntervals(rules: readonly ScreeningRule[] = SCREENING_RULES): Record<string, number> {
-  const methods = rules.flatMap((r) => (r.followupBy === 'choice' ? r.choice.options : []));
-  const shared = (v: string) => methods.filter((o) => o.value === v).length > 1;
-  const entries = [
-    ...intervalsOf(methods.filter((o) => !shared(o.value))),
-    ...intervalsOf(methods.filter((o) => shared(o.value))),
-    ...rules.flatMap((r) => (r.followupBy === 'result'
-      ? [...intervalsOf(r.result.options, (v) => `${r.id}_${v}`), ...intervalsOf(r.choice.options)] : [])),
-  ];
-  const out: Record<string, number> = {};
-  for (const [key, months] of entries) if (!(key in out)) out[key] = months;
-  return out;
-}
-
 function followups(r: ScreeningRule): Array<readonly [string, { readonly postMonths: number; readonly followup: Followup }]> {
   if (r.followupBy === 'choice') return r.choice.options.flatMap((o) => (o.followup ? [[`${r.id}_${o.value}`, o] as const] : []));
   const started = r.choice.options.filter((o) => o.value !== r.notStarted);
@@ -415,20 +394,6 @@ export function screeningMinAge(rules: readonly ScreeningRule[] = SCREENING_RULE
     if (r.uploadMinAge !== undefined) out[r.id] = r.uploadSex ? { age: r.uploadMinAge, sex: r.uploadSex } : { age: r.uploadMinAge };
   }
   return out;
-}
-
-export function screeningKeys(rules: readonly ScreeningRule[] = SCREENING_RULES): string[] {
-  return rules.flatMap((r) => [
-    ...(r.otherKeys?.before ?? []),
-    r.choice.key,
-    ...(r.otherKeys?.afterChoice ?? []),
-    ...(r.dateKey ? [r.dateKey] : []),
-    ...chainKeys(r),
-  ]);
-}
-
-export function screeningReminderCategories(rules: readonly ScreeningRule[] = SCREENING_RULES): ReminderCategory[] {
-  return rules.flatMap((r) => (r.reminder ? [r.reminder.category] : []));
 }
 
 export function screeningScheduleLabels(rules: readonly ScreeningRule[] = SCREENING_RULES): Partial<Record<ReminderCategory, string[]>> {

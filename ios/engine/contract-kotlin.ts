@@ -26,10 +26,9 @@ export function kotlinFiles(): Record<string, string> {
   };
 }
 
-const HEADER = (hash: string) => `// Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
+const HEADER = `// Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // \`npx tsx ios/scripts/gen-contract.ts\` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: ${hash}
 `;
 
 // Kotlin's hard keywords: quote a field such as a month's `when` with backticks.
@@ -73,7 +72,7 @@ function engineContractKotlin(group: Group): string {
   const file = typeGroup(schema);
   const types = Object.entries(schema.types).filter(([name]) => file(name) === group);
   const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
-  const lines = [HEADER(contractHash()), '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
+  const lines = [HEADER, '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
     ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
@@ -191,7 +190,7 @@ export function engineDoorsKotlin(): string {
   const rows = entries.map(([name, door], at) => `    ${constant(name)}(${quote(name)}, DoorKind.${door.kind.toUpperCase()}, ${!!door.optionalDoor}, `
     + `${!!door.envelope}, ${!!door.bytes}, ${names(door.args)}, ${names(door.optionalArgs)}, ${result(door) ? quote(kotlinType(result(door)!) + (result(door)!.nullable ? '?' : '')) : 'null'})${at < entries.length - 1 ? ',' : ';'}`);
   if (new Set(entries.map(([name]) => constant(name))).size !== entries.length) throw new Error('two doors share a Kotlin constant');
-  return [HEADER(contractHash()), `package ${PACKAGE}`, '',
+  return [HEADER, `package ${PACKAGE}`, '',
     '/** How a door answers: SYNC at once, PROMISE a Promise, SETTLE a value read through settledJson. */',
     'enum class DoorKind { SYNC, PROMISE, SETTLE }', '',
     '/**',
