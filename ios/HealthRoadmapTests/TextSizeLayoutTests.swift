@@ -108,6 +108,15 @@ final class TextSizeLayoutTests: XCTestCase {
         }
     }
 
+    func testAPressureIsNeverCutAtTheLargestSize_US25_AC82() throws {
+        guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
+        let page = List { PageHeadline(headline: Headline(title: "Latest", parts: [.init(number: "124/79", unit: "mmHg")], span: "20 Nov")) }
+        let texts = try drawnTexts(in: page, at: largest, screen: screens[0].size)
+        XCTAssertGreaterThanOrEqual(texts.drawn, 4, "the headline drew its words")
+        XCTAssertEqual(texts.cut, 0, "124/79 is whole")
+        XCTAssertEqual(texts.lines, 1, "124/79 never breaks across lines")
+    }
+
     func testTheHealthRecordsPageNeverCutsItsWords_US72_AC20() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let names = Array(repeating: "LDL cholesterol · 3 Dec 2026", count: 6)

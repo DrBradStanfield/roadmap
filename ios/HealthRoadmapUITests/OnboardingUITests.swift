@@ -63,6 +63,8 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.pickerWheels.element(boundBy: 1).waitForExistence(timeout: 5), "Female went straight on to birth")
         XCTAssertFalse(next.isEnabled, "the starting year is not an answer")
         app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "1980")
+        XCTAssertFalse(next.isEnabled, "the month wheel is still blank (US-54 AC15)")
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "January")
         snap(app, prefix + "4 birth")
         XCTAssertTrue(next.isEnabled)
         press(next, "Continue", reachable)
