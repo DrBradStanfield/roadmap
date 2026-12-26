@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@sentry/node', () => ({ captureException: vi.fn() }));
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn() }));
 vi.mock('../lib/reminder-v2.server', () => ({ deleteByEmail: vi.fn() }));
+const insertCount = vi.hoisted(() => vi.fn());
+vi.mock('../lib/supabase-client.server', () => ({ supabaseAdmin: { from: () => ({ insert: insertCount }) } }));
 vi.mock('../lib/product-events.server', () => ({ recordServerEvent: vi.fn() }));
 
 import * as Sentry from '@sentry/node';
@@ -188,6 +190,23 @@ describe('signed Resend cleanup acknowledgment', () => {
     expect((await action({ request: signedRequest(body) } as never)).status).toBe(503);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(deletion.mock.calls).toEqual([[ADDRESS], [second]]);
+  });
+
+  it.each(['never answers', 'fails', 'throws'])('answers 200 after the reminder delete when the count %s, and logs its error type only', async (how) => {
+    const failure = Object.assign(new Error(`${ADDRESS} synthetic`), { code: '23505' });
+    insertCount.mockImplementation(() => (how === 'never answers' ? new Promise(() => {}) : how === 'throws' ? Promise.reject(failure) : Promise.resolve({ error: failure })));
+    vi.mocked(recordServerEvent).mockImplementation((await vi.importActual<typeof import('../lib/product-events.server')>('../lib/product-events.server')).recordServerEvent);
+    let deleted = (_: boolean) => {};
+    deletion.mockReturnValue(new Promise((resolve) => { deleted = resolve; }));
+    const answer = (action({ request: signedRequest() } as never) as Promise<Response>).then((response) => response.status);
+    const within = (ms: number) => Promise.race([answer, new Promise((resolve) => setTimeout(resolve, ms, 'waiting'))]);
+    expect(await within(50)).toBe('waiting');
+    expect(insertCount).not.toHaveBeenCalled();
+    deleted(true);
+    expect(await within(1_000)).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(insertCount).toHaveBeenCalledOnce();
+    expect(vi.mocked(console.error).mock.calls).toEqual(how === 'never answers' ? [] : [['Failed to record product event:', { name: 'Error', code: '23505' }]]);
   });
 
   it('cleans up permanent bounces through the same handler', async () => {
