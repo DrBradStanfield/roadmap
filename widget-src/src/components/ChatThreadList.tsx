@@ -1,6 +1,7 @@
 import React, { Fragment, useId } from 'react';
 import type { ChatConversation } from '../lib/chat-api';
 import type { List } from '@roadmap/health-core/chat-turn';
+import { SHOPIFY_SURFACE } from '../lib/build-flags';
 import { opensRow } from '../lib/opens-row';
 
 export const HISTORY_UNAVAILABLE = 'Chat history unavailable';
@@ -54,7 +55,7 @@ export function ChatThreadList({ conversations, list, undeleted, activeConversat
       {list !== 'failed' && conversations.length === 0 && (
         <div className="chat-thread-empty">No conversations yet</div>
       )}
-      {list !== 'failed' && conversations.length > 0 && <div className="chat-thread-empty">{COPY_KEPT}</div>}
+      {SHOPIFY_SURFACE && list !== 'failed' && conversations.length > 0 && <div className="chat-thread-empty">{COPY_KEPT}</div>}
     </div>
   );
 }
