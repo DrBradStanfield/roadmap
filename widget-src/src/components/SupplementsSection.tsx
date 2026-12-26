@@ -7,7 +7,8 @@ import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { supplementLayout, SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
 import { supplementDoseSave, supplementSearchOptions, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
 import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
-import { blockBadNumericKeys } from '../lib/blood-test-cell';
+import { numberText } from '@roadmap/health-core/typed-number';
+import { sameDoseUnit } from '@roadmap/health-core/units-reported';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
 import type { ApiSupplement } from '../lib/api-types';
@@ -129,7 +130,6 @@ useEffect(() => {
             className="supplement-dose"
             aria-labelledby={`${nameId(row)} ${wordId('dose')}`}
             placeholder="Dose"
-            onKeyDown={blockBadNumericKeys}
             value={typedDose(s) ?? s.doseValue ?? ''}
             aria-invalid={refusedDose(s) || undefined}
             aria-describedby={refusedDose(s) ? doseErrorId(row) : undefined}
@@ -138,7 +138,7 @@ useEffect(() => {
               const draft = supplementDoseDrafts[s.supplementKey];
               const stored = s.doseValue ?? null;
               const start = draft ? draft.start : stored;
-              const save = supplementDoseSave(raw, null);
+              const save = supplementDoseSave(numberText(raw, written => !!s.doseUnit && sameDoseUnit(s.doseUnit, written)), null);
               setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
               if (save.kind === 'refused') {
                 // Roll back our own partial dose for unparseable text or possible thousands grouping.

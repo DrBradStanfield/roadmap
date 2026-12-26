@@ -24,7 +24,9 @@ import { type LpaUnit, type UnitSystem, fromCanonicalValue, toCanonicalValue, UN
 import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
 import { identityFieldRange } from '@roadmap/health-core/validation';
 import { formatValue } from '@roadmap/health-core/lab-limits';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { commaQuestion } from '@roadmap/health-core/parseNumber';
+import { ENTER_A_NUMBER, hasNumericSyntax, readNumericCell } from '@roadmap/health-core/cell-input';
+import { metricNumberText } from '../lib/blood-test-cell';
 import { localDay } from '@roadmap/health-core/merge';
 import { screeningWrites, readScreening } from '@roadmap/health-core/input-form';
 import { FORM_PLACES_START, transition as placeFields, weightBesideHeight } from '@roadmap/health-core/form-places';
@@ -140,13 +142,13 @@ export function InputPanel({
 }: InputPanelProps) {
   const { stage: formStage, reached, fullForm, aboutYouLow, profileLeft: onProfileLeft, answered, rested, left } = onboarding;
   const [rawInputs, setRawInputs] = useState<Record<string, string>>({});
-  // Number boxes holding text the browser could not read ("175,500" gives "" with
-  // validity.badInput): not a clear, so nothing is written or saved (US-02 AC7).
-  const [unreadable, setUnreadable] = useState<Record<string, boolean>>({});
-  /** Records whether the box can be read; false means leave the saved value alone. */
-  const readable = (field: string, e: React.ChangeEvent<HTMLInputElement>, bad = e.target.validity.badInput) => {
-    setUnreadable(prev => ({ ...prev, [field]: bad }));
-    return !bad;
+  const [unreadable, setUnreadable] = useState<Record<string, string>>({});
+  const read = (field: string, text: string) => {
+    const metric = FIELD_METRIC_MAP[field]!;
+    const typed = metricNumberText(metric, text, fieldUnit(field)), number = readNumericCell(typed);
+    const refused = typed !== '' && number === undefined;
+    setUnreadable(prev => ({ ...prev, [field]: refused ? (hasNumericSyntax(typed) && commaQuestion(typed)) || ENTER_A_NUMBER : '' }));
+    return { number, refused };
   };
   // An earlier PSA must not save while the box holds text it cannot read. Its number is gone by this render,
   // so this commits an empty row, which withdraws the waiting one.
@@ -154,8 +156,8 @@ export function InputPanel({
   const [psaErase, setPsaErase] = useState(shownErase);
   if (psaErase !== shownErase) {
     setPsaErase(shownErase);
-    setRawInputs(({ psa: _erased, ...rest }) => rest);
-    setUnreadable(prev => ({ ...prev, psa: false }));
+    setRawInputs(prev => Object.fromEntries(Object.entries(prev).filter(([field]) => field !== 'psa' && !unreadable[field])));
+    setUnreadable({});
   }
   // One auto-advance instance per TARGET, so a new keystroke on any source
   // field cancels a pending advance to that target.
@@ -216,13 +218,8 @@ export function InputPanel({
 
   const heightPair = useHeightPair(inputs.heightCm, unitSystem);
 
-  const parseAndConvert = (field: string, value: string): number | undefined => {
-    const num = parseLocalisedNumber(value);
-    if (num === undefined) return undefined;
-    const metric = FIELD_METRIC_MAP[field];
-    if (!metric) return num;
-    return toCanonicalValue(metric, num, fieldUnit(field));
-  };
+  const toStored = (field: string, number: number | undefined) =>
+    (number === undefined ? undefined : toCanonicalValue(FIELD_METRIC_MAP[field]!, number, fieldUnit(field)));
 
   const toDisplay = (field: string, siValue: number | undefined): string => {
     if (siValue === undefined) return '';
@@ -253,7 +250,7 @@ export function InputPanel({
     : rawInputs[field] ?? String(inputs[field as keyof HealthInputs] ?? '');
   const errors = Object.fromEntries(Object.entries(allErrors).filter(([field]) => !rangeWait.waits(field, shownText(field))));
   const typeIn = (field: string, raw: string) => rangeWait.typed(field, raw, mayStillFit(raw, range(field).min, range(field).max));
-  const form: FormKit = { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, range, typeIn, blurOnWheel, settleOnEnter, autoSaveGate: hasApiResponse, rangeWait };
+  const form: FormKit = { inputs, rawInputs, setRawInputs, errors, updateField, read, unreadable, range, typeIn, blurOnWheel, settleOnEnter, autoSaveGate: hasApiResponse, rangeWait };
 
   /** A saved value as shown, a printed limit with its symbol (US-12 AC20). */
   const savedText = (field: string, m: ApiMeasurement): string => {
@@ -295,7 +292,7 @@ export function InputPanel({
   // About you's fields: the onboarding's boxes and, low, the rows' editors (AboutYou.tsx).
   const heightField = (
     <HeightField form={form} pair={heightPair} unitSystem={unitSystem}
-      toDisplay={toDisplay} parseAndConvert={parseAndConvert}
+      toDisplay={toDisplay} toStored={toStored}
       // Only to a weight box on screen: a record with data but no weight shows a Weight row instead.
       mayAdvanceToWeight={weightInProfile && inputs.weightKg === undefined && !hasPreviousValue('weightKg')} advanceToWeight={advanceToWeight}/>
   );
@@ -349,7 +346,7 @@ export function InputPanel({
               <div className="sex-height-row">
                 {heightField}
                 {weightInProfile && <LongitudinalField config={WEIGHT_FIELD} form={form} savedOf={savedOf} formStage={formStage} onToggleFieldUnit={onToggleFieldUnit}
-                  fieldUnit={fieldUnit} weightRef={weightRef} toDisplay={toDisplay} parseAndConvert={parseAndConvert} rested={rested} answered={answered}
+                  fieldUnit={fieldUnit} weightRef={weightRef} toDisplay={toDisplay} toStored={toStored} rested={rested} answered={answered}
                   advanceToMyHealth={advanceToMyHealth} hasApiResponse={hasApiResponse} scheduleLongitudinalSave={scheduleLongitudinalSave} flushLongitudinalSave={flushLongitudinalSave}/>}
                 {sexInRow && sexField}
               </div>

@@ -118,7 +118,7 @@ it('US-02 AC11a: in cm the box is empty after an erase, as before', () => {
 });
 
 // US-02 AC23: the feet and inches boxes read Arabic-Indic and Extended Arabic-Indic digits as their ASCII twins, as
-// the iPhone's do (US-25 AC39); any other character is still dropped.
+// the iPhone's do (US-25 AC39); text with any other character stays and is refused (AC4c).
 it.each([
   ['Arabic-Indic', '٥', '١٠'],
   ['Extended Arabic-Indic', '۵', '۱۰'],
@@ -131,9 +131,11 @@ it.each([
   expect(sent.at(-1)).toBeCloseTo(177.8, 1);
 });
 
-it('US-02 AC23: a character that is no digit is still dropped from the inches', () => {
+it('US-02 AC23, AC4c: inches with a character that is no digit stay as typed and send no height', () => {
   const { container: c } = render(<Panel start={{}} unitSystem="conventional"/>);
   typeInto(box(c, 'heightFeet'), '٥');
   fireEvent.change(box(c, 'heightInches'), { target: { value: '١x' } });
-  expect(boxes(c)).toEqual(['5', '1']);
+  expect(boxes(c)).toEqual(['5', '١x']);
+  expect(c.textContent).toContain('Enter a number');
+  expect(sent.at(-1)).toBeCloseTo(152.4, 1); // 5 ft alone
 });

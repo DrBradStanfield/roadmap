@@ -3,7 +3,7 @@ import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
 import { pressureBoxText } from '@roadmap/health-core/typed-number';
 import { pressureStillSaves } from '@roadmap/health-core/pressure-box-wait';
-import { blockNonIntegerKeys, bpDiaAdvance, bpSysAdvance, refuseTypedPast, validateTypedValue } from './blood-test-cell';
+import { bpDiaAdvance, bpSysAdvance, refuseTypedPast, validateTypedValue } from './blood-test-cell';
 import { useAutoAdvance } from './useAutoAdvance';
 import { useRangeWait } from './useRangeWait';
 
@@ -23,7 +23,6 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   const advanceToDia = useAutoAdvance();
   const advanceToNext = useAutoAdvance();
   const onKey: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
-    blockNonIntegerKeys(e);
     if (e.key === 'Enter' && onEnter !== 'submit') { e.preventDefault(); rangeWait.settle(); onEnter(); }
   };
   const rangeWait = useRangeWait();

@@ -58,9 +58,10 @@ export interface FormKit {
   errors: Record<string, string>;
   /** `unit` is the unit a weight or waist was typed in. */
   updateField: <K extends keyof HealthInputs>(field: K, value: HealthInputs[K] | undefined, unit?: UnitSystem) => void;
-  /** Records whether the box can be read; false means leave the saved value alone. */
-  readable: (field: string, e: React.ChangeEvent<HTMLInputElement>, bad?: boolean) => boolean;
-  unreadable: Record<string, boolean>;
+  /** Reads a box's text by the shared rule (`numberText`), in the unit it shows. `refused` text is not a clear. */
+  read: (field: string, text: string) => { number: number | undefined; refused: boolean };
+  /** Why each box's text cannot be read; absent or empty when it can. */
+  unreadable: Record<string, string>;
   /** A field's allowed range, in the unit it shows. */
   range: (field: string) => { min: number; max: number };
   /** Tells the range wait what was typed. */

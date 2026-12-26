@@ -1,13 +1,14 @@
 import { screeningNumberError } from '@roadmap/health-core/screening-inputs';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { CommitTickButton } from './CommitTickButton';
+import { insertedText } from './NumericInputCell';
 import { errorAria, screeningField, selectId, type FormKit, type ScreeningDraw } from './form-kit';
-import { hasNumericSyntax, refuseTypedNumber } from '../lib/blood-test-cell';
+import { refuseTypedPast } from '../lib/blood-test-cell';
 import { getShownErase, stillShown } from '../lib/roadmap-data';
 import { formatShortDate } from '../lib/constants';
 import { screeningsToInputs, type ApiMeasurement, type ApiScreening } from '@roadmap/health-core/mappings';
 import { formatGradedOrLimit } from '@roadmap/health-core/lab-limits';
-import { commaQuestion, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { newestUsablePsa } from '@roadmap/health-core/measurement-history';
 import { SCREENING_TEXT, type FormField, type FormGroup, type FormSection } from '@roadmap/health-core/input-form';
@@ -70,7 +71,13 @@ function ScreeningNumber({ field, onScreeningChange }: Pick<ScreeningQuestionsPr
 
 export function ScreeningQuestions(props: ScreeningQuestionsProps) {
   const { form, screenings, onScreeningChange, psaDate, onPsaDateChange, onPsaCommit, bloodTestHistory, section } = props;
-  const { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, typeIn, settleOnEnter, autoSaveGate, rangeWait } = form;
+  const { inputs, rawInputs, setRawInputs, errors, updateField, read, unreadable, typeIn, settleOnEnter, autoSaveGate, rangeWait } = form;
+
+  const typePsa = (text: string) => {
+    typeIn('psa', text);
+    setRawInputs(prev => ({ ...prev, psa: text }));
+    updateField('psa', read('psa', text).number);
+  };
 
   const scr = screeningsToInputs(screenings);
 
@@ -107,16 +114,9 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
             id="psa-input"
             {...errorAria('psa-error', [unreadable.psa, errors.psa])}
             value={value}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (hasNumericSyntax(val) && refuseTypedNumber(e, value)) return;
-              // "less than 0.1" and "0.1 or less" are no exact 0.1: read the text only when all of it is a number.
-              const num = hasNumericSyntax(val.trim()) ? parseLocalisedNumber(val) : undefined;
-              typeIn('psa', val);
-              setRawInputs(prev => ({ ...prev, psa: val }));
-              updateField('psa', num);
-              readable('psa', e, val.trim() !== '' && num === undefined);
-            }}
+            onBeforeInput={refuseTypedPast('value')}
+            onChange={(e) => typePsa(e.target.value)}
+            {...insertedText(value, typePsa)}
             onBlur={() => {
               if (unreadable.psa) return;
               rangeWait.settle();
@@ -137,7 +137,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
             <CommitTickButton ariaLabel="Save PSA" onClick={() => onPsaCommit(true)}/>
           )}
         </div>
-        {(unreadable.psa || errors.psa || psaDayError) && <span className="field-error" id="psa-error">{unreadable.psa ? (hasNumericSyntax(value.trim()) && commaQuestion(value)) || 'Enter a number' : errors.psa ?? psaDayError}</span>}
+        {(unreadable.psa || errors.psa || psaDayError) && <span className="field-error" id="psa-error">{unreadable.psa || (errors.psa ?? psaDayError)}</span>}
         <div className="field-meta">
           <span className="field-hint">{SCREENING_TEXT.psaHint}</span>
         </div>

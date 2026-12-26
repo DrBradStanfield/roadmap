@@ -51,15 +51,8 @@ const description = (el: Element) => (el.getAttribute('aria-describedby') ?? '')
   .map(id => document.getElementById(id)?.textContent ?? `(missing #${id})`).join(' | ');
 const invalid = (el: Element) => el.getAttribute('aria-invalid');
 
-/** What a browser hands the handler for "175,500" in a type="number" box (US-02 AC7). */
-const typeUnreadable = (input: HTMLInputElement) => {
-  Object.defineProperty(input, 'validity', { configurable: true, value: { ...input.validity, badInput: true } });
-  fireEvent.change(input, { target: { value: '' } });
-};
-const typeEmpty = (input: HTMLInputElement) => {
-  Object.defineProperty(input, 'validity', { configurable: true, value: { ...input.validity, badInput: false } });
-  fireEvent.change(input, { target: { value: '' } });
-};
+const typeUnreadable = (input: HTMLInputElement) => fireEvent.change(input, { target: { value: 'about 80' } });
+const typeEmpty = (input: HTMLInputElement) => fireEvent.change(input, { target: { value: '' } });
 
 it('US-02 AC5a: with no error shown, no box is invalid or described', () => {
   const box = renderPanel();
@@ -139,8 +132,8 @@ it.each([
   ['conventional', 'Weight lbs', 'lbs', 'Save weight'],
 ] as const)('US-06 AC15b: in %s units the onboarding weight box, its unit pill and its save tick are named %j, %j, %j', (unitSystem, box, pill, tick) => {
   const field = renderPanel({ onboarding: WEIGHT_BOX, unitSystem })('weightKg').closest<HTMLElement>('.health-field')!;
-  expect(within(field).getAllByRole('spinbutton').map(el => el.id)).toEqual(['weightKg']);
-  expect(within(field).getByRole('spinbutton', { name: box }).id).toBe('weightKg');
+  expect(within(field).getAllByRole('textbox').map(el => el.id)).toEqual(['weightKg']);
+  expect(within(field).getByRole('textbox', { name: box }).id).toBe('weightKg');
   expect(within(field).getAllByRole('button')).toEqual([
     within(field).getByRole('button', { name: pill }), within(field).getByRole('button', { name: tick })]);
   const tickButton = within(field).getByRole('button', { name: tick });

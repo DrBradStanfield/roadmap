@@ -60,6 +60,7 @@ describe('US-03 AC2b (H301): the Add form\'s fields while its save runs', () => 
     }
     expect(document.activeElement).toBe(p.values[0]);
     typeLikeABrowser(p.values[0], '905');
+    fireEvent.paste(p.values[0], { clipboardData: { getData: () => '5' } });
     typeLikeABrowser(p.date, '2026-01-02');
     expect(p.values[0].value).toBe('90');
     expect(p.date.value).toBe(today());

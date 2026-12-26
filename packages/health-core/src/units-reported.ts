@@ -48,6 +48,17 @@ export function lookupUnit(metric: MetricType, statedUnit: string): UnitAlias | 
   return aliases && Object.prototype.hasOwnProperty.call(aliases, wanted) ? aliases[wanted] : null;
 }
 
+/** Whether both spell one unit of `metric`, on one scale. */
+export function sameMetricUnit(metric: MetricType, a: string, b: string): boolean {
+  const [own, other] = [lookupUnit(metric, a), lookupUnit(metric, b)];
+  return !!own && own.system === other?.system && (own.scale ?? 1) === (other.scale ?? 1);
+}
+
+export function sameDoseUnit(a: string, b: string): boolean {
+  const own = doseUnitOf(a);
+  return normaliseUnit(a) === normaliseUnit(b) || (own !== null && own !== 'mg/period' && own === doseUnitOf(b));
+}
+
 export function reportedToCanonical(metric: MetricType, value: number, statedUnit: string): { valueSI: number; system: UnitSystem } | null {
   const alias = lookupUnit(metric, statedUnit);
   if (!alias) return null;

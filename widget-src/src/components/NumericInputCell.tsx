@@ -3,15 +3,14 @@ import { useId } from 'react';
 import type React from 'react';
 import { commaQuestion } from '@roadmap/health-core/parseNumber';
 import { type Comparator } from '@roadmap/health-core/lab-limits';
+import { numberText } from '@roadmap/health-core/typed-number';
 import type { MetricType } from '@roadmap/health-core/units';
 import { describedBy } from '../lib/aria';
 import { useRangeWait } from '../lib/useRangeWait';
 import {
   type CellUnit,
-  blockBadNumericKeys,
-  isBloodTest,
   refuseTypedPast,
-  numericCellText,
+  metricNumberText,
   lineBreaksAsSpaces,
   hasNumericSyntax,
   mayStillFit,
@@ -39,6 +38,8 @@ export interface NumericInputCellProps {
   /** Omit for free-form lab rows. Local range checks need both metric and display. */
   metric?: MetricType;
   display?: CellUnit;
+  /** For a free-form lab row: whether the text spells the row's own unit. */
+  isOwnUnit?: (written: string) => boolean;
   value: string;
   onChange: (v: string) => void;
   wrapperClass: string;
@@ -67,17 +68,18 @@ export interface NumericInputCellProps {
 }
 
 export function NumericInputCell({
-  metric, display, value, onChange,
+  metric, display, isOwnUnit = () => false, value, onChange,
   wrapperClass, inputClass = 'bt-input',
   active, autoFocus, disabled, placeholder, id, ariaLabel, ariaLabelledBy, ariaDescribedBy, externalError, validationResult,
-  onFocus, onBlur, onKeyDown = blockBadNumericKeys, inputRef, note, comparator,
+  onFocus, onBlur, onKeyDown, inputRef, note, comparator,
 }: NumericInputCellProps) {
   const errorId = useId();
   const limitId = useId();
+  const number = metric && display ? metricNumberText(metric, value, display) : numberText(value, isOwnUnit);
   const validationError = validationResult !== undefined ? validationResult
-    : value !== '' && !hasNumericSyntax(value) ? NUMERIC_SYNTAX_GUIDANCE
+    : value !== '' && !hasNumericSyntax(number) ? NUMERIC_SYNTAX_GUIDANCE
     : metric && display ? validateTypedValue(metric, value, display).error
-    : commaQuestion(value) ?? (value !== '' && readNumericCell(value) === undefined ? 'Enter a number' : null);
+    : commaQuestion(number) ?? (value !== '' && readNumericCell(number) === undefined ? 'Enter a number' : null);
   const rangeWait = useRangeWait();
   const waits = !!validationError && rangeWait.waits('cell', value);
   const error = externalError ?? (waits ? null : validationError);
@@ -93,15 +95,15 @@ export function NumericInputCell({
       size={1}
       value={value}
       onChange={e => {
-        const text = numericCellText(e.target.value);
+        const text = e.target.value;
         const range = metric && display && cellRange(metric, display);
         rangeWait.typed('cell', text, !!range && mayStillFit(text, range.min, range.max));
         onChange(text);
       }}
-      {...insertedText(value, text => onChange(numericCellText(text)))}
+      {...insertedText(value, onChange)}
       // Free-form lab rows may need more digits (e.g. counts per µL).
-      onBeforeInput={metric ? refuseTypedPast('value', isBloodTest(metric)) : undefined}
-      onKeyDown={e => { if (e.key === 'Enter') rangeWait.settle(); onKeyDown(e); }}
+      onBeforeInput={metric ? refuseTypedPast('value') : undefined}
+      onKeyDown={e => { if (e.key === 'Enter') rangeWait.settle(); onKeyDown?.(e); }}
       onFocus={onFocus}
       onBlur={e => { rangeWait.settle(); onBlur?.(e); }}
       placeholder={placeholder}

@@ -224,11 +224,10 @@ describe('a PSA typed into the prostate section is saved (US-06 AC15)', () => {
     expect(writes.filter(metric => metric === 'psa')).toEqual(['psa']); // one write reaches the store
   });
 
-  it('a box the browser cannot read saves nothing when left, as for every number box (US-02 AC7)', async () => {
+  it('text that cannot be read saves nothing when left (US-02 AC7)', async () => {
     const { view, psa } = await page();
     type(psa(), '6.5');
-    Object.defineProperty(psa(), 'validity', { configurable: true, value: { ...psa().validity, badInput: true } });
-    fireEvent.change(psa(), { target: { value: '' } }); // what a browser hands over for "6,,5"
+    fireEvent.change(psa(), { target: { value: '6,,5' } });
     act(() => psa().blur());
     await wait(700);
     expect(await active('psa')).toEqual([]);
@@ -502,10 +501,9 @@ describe('the tab closes with focus still in the weight box (US-06 AC15a)', () =
     view.unmount();
   });
 
-  it('a box the browser cannot read saves nothing (US-02 AC7)', async () => {
+  it('text that cannot be read saves nothing (US-02 AC7)', async () => {
     const { view, weight } = await focusedWeight('82');
-    Object.defineProperty(weight, 'validity', { configurable: true, value: { ...weight.validity, badInput: true } });
-    fireEvent.change(weight, { target: { value: '' } }); // what a browser hands over for "8,,2"
+    fireEvent.change(weight, { target: { value: '8,,2' } });
     depart('pagehide');
     await wait(700);
     expect(await active('weight')).toEqual([]);

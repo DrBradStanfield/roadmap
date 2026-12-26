@@ -1,6 +1,7 @@
 
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { type Comparator } from '@roadmap/health-core/lab-limits';
+import { numberText } from '@roadmap/health-core/typed-number';
 import type { MetricType } from '@roadmap/health-core/units';
 import { formatLabValue, savedLabText } from '@roadmap/health-core/lab-series';
 import { headerDay, MOVE_TITLE } from '@roadmap/health-core/move-test-view';
@@ -12,8 +13,6 @@ import { focusDropped } from '../lib/dropped-focus';
 import { CLOSED, WAIT_MS, type ValueCellEvent, type ValueCellState, type Verdict, isOpen, messageOf, transition } from '../lib/value-cell-state';
 import {
   type CellUnit,
-  blockBadNumericKeys,
-  isBloodTest,
   cellText,
   cellToSI,
   readTypedValue,
@@ -57,6 +56,7 @@ interface ValueCellProps {
   comparator?: Comparator;
   // Shown when reports in a series used more than one unit.
   unit?: string;
+  isOwnUnit?: (written: string) => boolean;
   rowId?: string;
   pinned: boolean;
   onActivate?: () => void;
@@ -91,7 +91,7 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 
 // A FHIR correction must never edit the saved row.
 export function ValueCell({
-  historyRow, metric, display, value, comparator, unit, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
+  historyRow, metric, display, value, comparator, unit, isOwnUnit = () => false, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
 }: ValueCellProps) {
   const id = useId();
   const context = describedBy(labelledBy, name && id);
@@ -186,9 +186,10 @@ export function ValueCell({
   const message = messageOf(state);
   useEffect(() => { if (message) say?.(message); }, [message]);
 
+  const readLab = (text: string) => readNumericCell(numberText(text, isOwnUnit));
   const unusable = (text: string) => text === initialDisplay ? false : core
     ? !!validateTypedValue(core.metric, text, core.display).error
-    : readNumericCell(text) === undefined;
+    : readLab(text) === undefined;
 
   const verdict = (how: 'enter' | 'leave'): Verdict => {
     const now = machine.current;
@@ -199,7 +200,7 @@ export function ValueCell({
     // An emptied editor writes nothing.
     if (typed.trim() === '' || typed === initialDisplay) return 'unchanged';
     if (unusable(typed)) return 'unusable';
-    const parsed = (core ? readTypedValue(core.metric, typed, core.display) : readNumericCell(typed))!;
+    const parsed = (core ? readTypedValue(core.metric, typed, core.display) : readLab(typed))!;
     const newValue = core ? cellToSI(core.metric, parsed, core.display) : parsed;
     return sameAsSaved(parsed, initialDisplay, newValue, value) ? 'unchanged' : { save: newValue };
   };
@@ -211,6 +212,7 @@ export function ValueCell({
       <NumericInputCell
         metric={core?.metric}
         display={core?.display}
+        isOwnUnit={isOwnUnit}
         value={state.typed}
         validationResult={state.typed === initialDisplay ? null : undefined}
         onChange={text => send({ type: 'typed', text })}
@@ -224,7 +226,6 @@ export function ValueCell({
         ariaLabel={name}
         ariaLabelledBy={labelledBy && context}
         onKeyDown={e => {
-          blockBadNumericKeys(e, isBloodTest(core?.metric));
           if (e.key === 'Enter') { e.preventDefault(); submit(); }
           if (e.key === 'Escape') { e.preventDefault(); send({ type: 'escape' }); }
         }}

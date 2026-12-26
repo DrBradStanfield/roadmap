@@ -1,11 +1,14 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import { focusById, type FormKit } from './form-kit';
-import { refuseTypedNumber, blockBadNumericKeys } from '../lib/blood-test-cell';
+import { lineBreaksAsSpaces, refuseTypedPast } from '../lib/blood-test-cell';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units-display';
-import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { ENTER_A_NUMBER } from '@roadmap/health-core/cell-input';
+import { asciiDigits } from '@roadmap/health-core/parseNumber';
+import { numberText } from '@roadmap/health-core/typed-number';
+import { sameMetricUnit } from '@roadmap/health-core/units-reported';
 import { typedFeetInches } from '@roadmap/health-core/typed-profile';
 
 export type HeightPairState =
@@ -55,8 +58,8 @@ const heightMayFit = (feet: string, inches: string, inFeet: boolean) => {
 export interface HeightIds { cm: string; feet: string; inches: string }
 const APP_IDS: HeightIds = { cm: 'heightCm', feet: 'heightFeet', inches: 'heightInches' };
 
-// Arabic-Indic digits count as their ASCII twins, as on the iPhone.
-const digits = (text: string) => asciiDigits(text).replace(/[^0-9]/g, '');
+const FITS = { feet: /^\d?$/, inches: /^\d{0,2}$/ };
+const OWN = { feet: (written: string) => /^ft$/i.test(written), inches: (written: string) => sameMetricUnit('height', 'in', written) };
 
 export interface HeightBoxesProps {
   unitSystem: UnitSystem;
@@ -67,8 +70,7 @@ export interface HeightBoxesProps {
   /** Adds the error class. Widgets pass false and style [aria-invalid] so no class varies with an entry. */
   invalid: boolean;
   cm: string;
-  range: { min: number; max: number };
-  onCm: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onCm: (text: string) => void;
   onCmBlur: () => void;
   feet: string;
   inches: string;
@@ -78,24 +80,32 @@ export interface HeightBoxesProps {
   onPairLeave: () => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   pill?: boolean;
-  // With this handler, refuse invalid pastes and drops whole. Pass the untrimmed text they would leave.
-  // Without it, the boxes keep digits only.
-  onRefused?: (part: 'feet' | 'inches', text: string) => void;
+  // Text that is not whole digits that fit, untrimmed. It stays in the box and is never read as a number.
+  onRefused: (part: 'feet' | 'inches', text: string) => void;
 }
 
 export function HeightBoxes(props: HeightBoxesProps) {
-  const { unitSystem, ids = APP_IDS, attention, error, invalid, cm, range, onCm, onCmBlur, feet, inches, onFeet, onInches, onPairLeave, onKeyDown, pill = true, onRefused } = props;
+  const { unitSystem, ids = APP_IDS, attention, error, invalid, cm, onCm, onCmBlur, feet, inches, onFeet, onInches, onPairLeave, onKeyDown, pill = true, onRefused } = props;
   const errorId = `${ids.cm}-error`;
   const labelId = `${ids.cm}-label`;
   const className = invalid ? 'error' : '';
   const described = error ? errorId : undefined;
-  const whole = (part: 'feet' | 'inches') => onRefused && ((e: React.ClipboardEvent<HTMLInputElement> | React.DragEvent<HTMLInputElement>) => {
+  const enter = (part: 'feet' | 'inches', text: string) => {
+    // Arabic-Indic digits count as their ASCII twins, as on the iPhone.
+    const val = asciiDigits(text);
+    if (!FITS[part].test(val)) { onRefused(part, text); return; }
+    if (part === 'inches') { onInches(val); return; }
+    onFeet(val);
+    if (val.length === 1) focusById(ids.inches);
+  };
+  const whole = (part: 'feet' | 'inches') => (e: React.ClipboardEvent<HTMLInputElement> | React.DragEvent<HTMLInputElement>) => {
     const input = e.currentTarget, given = ('clipboardData' in e ? e.clipboardData : e.dataTransfer).getData('text');
-    const next = input.value.slice(0, input.selectionStart ?? input.value.length) + given + input.value.slice(input.selectionEnd ?? input.value.length);
-    if ((part === 'feet' ? /^\d$/ : /^\d{1,2}$/).test(asciiDigits(next))) return;
+    const next = lineBreaksAsSpaces(input.value.slice(0, input.selectionStart ?? input.value.length) + given + input.value.slice(input.selectionEnd ?? input.value.length));
+    if (next !== '' && FITS[part].test(asciiDigits(next))) return;
     e.preventDefault();
-    onRefused(part, next);
-  });
+    const own = numberText(next, OWN[part]);
+    enter(part, own === next.trim() ? next : own);
+  };
   const leavePair = (e: React.FocusEvent<HTMLInputElement>) => {
     if (![ids.feet, ids.inches].includes((e.relatedTarget as HTMLElement | null)?.id ?? '')) onPairLeave();
   };
@@ -115,16 +125,16 @@ export function HeightBoxes(props: HeightBoxesProps) {
       </label>
       {unitSystem === 'si' ? (
         <input
-          type="number"
+          // A number input cuts pasted words down to their number.
+          type="text"
+          inputMode="decimal"
           id={ids.cm}
-          onKeyDown={e => { blockBadNumericKeys(e); onKeyDown(e); }}
-          onWheel={e => e.currentTarget.blur()}
+          onKeyDown={onKeyDown}
+          onBeforeInput={refuseTypedPast('value')}
           value={cm}
-          onChange={e => { if (!refuseTypedNumber(e, cm)) onCm(e); }}
+          onChange={e => onCm(e.target.value)}
           onBlur={onCmBlur}
           placeholder=""
-          min={range.min}
-          max={range.max}
           aria-invalid={!!error || undefined}
           aria-describedby={described}
           className={className}
@@ -138,11 +148,7 @@ export function HeightBoxes(props: HeightBoxesProps) {
             inputMode="numeric"
             pattern="[0-9]*"
             value={feet}
-            onChange={(e) => {
-              const val = digits(e.target.value);
-              onFeet(val);
-              if (val.length === 1) focusById(ids.inches);
-            }}
+            onChange={(e) => enter('feet', e.target.value)}
             placeholder=""
             maxLength={1}
             onPaste={whole('feet')}
@@ -161,7 +167,7 @@ export function HeightBoxes(props: HeightBoxesProps) {
             inputMode="numeric"
             pattern="[0-9]*"
             value={inches}
-            onChange={(e) => onInches(digits(e.target.value))}
+            onChange={(e) => enter('inches', e.target.value)}
             placeholder=""
             maxLength={2}
             onPaste={whole('inches')}
@@ -185,31 +191,40 @@ interface HeightFieldProps {
   pair: HeightPair;
   unitSystem: UnitSystem;
   toDisplay: (field: string, siValue: number | undefined) => string;
-  parseAndConvert: (field: string, value: string) => number | undefined;
+  toStored: (field: string, number: number | undefined) => number | undefined;
   // No weight typed or saved yet.
   mayAdvanceToWeight: boolean;
   advanceToWeight: ReturnType<typeof useAutoAdvance>;
 }
 
 export function HeightField(props: HeightFieldProps) {
-  const { form, pair, unitSystem, toDisplay, parseAndConvert, mayAdvanceToWeight, advanceToWeight } = props;
-  const { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, range, typeIn, settleOnEnter, rangeWait } = form;
+  const { form, pair, unitSystem, toDisplay, toStored, mayAdvanceToWeight, advanceToWeight } = props;
+  const { inputs, rawInputs, setRawInputs, errors, updateField, read, unreadable, range, typeIn, settleOnEnter, rangeWait } = form;
   const { heightFeet, heightInches, typed } = pair;
+  const pairRefused = (feet: string, inches: string) => !FITS.feet.test(feet) || !FITS.inches.test(inches);
+  // The height as it was before this typing, and the last one this typing sent.
+  const before = useRef<{ saved?: number; sent?: number }>({});
   return (
     <HeightBoxes
       unitSystem={unitSystem}
       attention={!inputs.heightCm}
-      error={unreadable.heightCm && unitSystem === 'si' ? 'Enter a number' : errors.heightCm}
+      error={unitSystem === 'si' ? unreadable.heightCm || errors.heightCm : pairRefused(heightFeet, heightInches) ? ENTER_A_NUMBER : errors.heightCm}
       invalid={!!errors.heightCm}
       cm={rawInputs['heightCm'] !== undefined ? rawInputs['heightCm'] : toDisplay('heightCm', inputs.heightCm)}
-      range={range('heightCm')}
-      onCm={(e) => {
-        const raw = e.target.value;
+      onCm={(raw) => {
+        if (rawInputs.heightCm === undefined) before.current = { saved: inputs.heightCm };
         setRawInputs(prev => ({ ...prev, heightCm: raw }));
-        if (!readable('heightCm', e)) return;
+        const { number: heightNum, refused } = read('heightCm', raw);
+        if (refused) {
+          // Each number saves as it is typed: "170 or less" takes its 170 back.
+          const { saved, sent } = before.current;
+          if (sent !== undefined && inputs.heightCm === sent) updateField('heightCm', saved);
+          before.current.sent = undefined;
+          return;
+        }
         typeIn('heightCm', raw);
-        updateField('heightCm', parseAndConvert('heightCm', raw));
-        const heightNum = parseLocalisedNumber(raw);
+        before.current.sent = toStored('heightCm', heightNum);
+        updateField('heightCm', before.current.sent);
         const heightRange = range('heightCm');
         if (heightNum !== undefined && /^\d{2,3}$/.test(raw) && heightNum >= heightRange.min && heightNum <= heightRange.max && mayAdvanceToWeight) {
           advanceToWeight({
@@ -221,14 +236,20 @@ export function HeightField(props: HeightFieldProps) {
       onCmBlur={() => { rangeWait.settle(); if (!unreadable.heightCm) setRawInputs(prev => { const next = { ...prev }; delete next['heightCm']; return next; }); }}
       feet={heightFeet}
       inches={heightInches}
+      onRefused={(part, text) => {
+        typed(part === 'feet' ? text : heightFeet, part === 'inches' ? text : heightInches);
+        advanceToWeight(null);
+      }}
       onFeet={(val) => {
         typed(val, heightInches);
+        if (pairRefused(val, heightInches)) return;
         rangeWait.typed('heightCm', `${val}/${heightInches}`, heightMayFit(val, heightInches, true));
         updateField('heightCm', typedHeightCm(val, heightInches));
         advanceToWeight(null);
       }}
       onInches={(val) => {
         typed(heightFeet, val);
+        if (pairRefused(heightFeet, val)) return;
         rangeWait.typed('heightCm', `${heightFeet}/${val}`, heightMayFit(heightFeet, val, false));
         updateField('heightCm', typedHeightCm(heightFeet, val));
         const inches = parseInt(val, 10) || 0;

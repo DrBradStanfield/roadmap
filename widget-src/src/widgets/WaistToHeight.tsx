@@ -2,7 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { localDay } from '@roadmap/health-core/merge';
 import { type UnitSystem } from '@roadmap/health-core/units';
-import { getDisplayLabel, getDisplayRange } from '@roadmap/health-core/units-display';
+import { getDisplayLabel } from '@roadmap/health-core/units-display';
 import { formatShortDate } from '../lib/constants';
 import { trackProductEvent } from '../lib/server-api';
 import { useDebouncedSave } from '../lib/useDebouncedSave';
@@ -27,7 +27,6 @@ export const NEXT_STEP_DEFAULT = 'Next step';
 const LABEL: Record<Field, string> = { height: 'Height', weight: 'Weight', waist: 'Waist' };
 
 const UNIT_CHOICES: ReadonlyArray<[UnitSystem, string]> = [['si', 'Metric'], ['conventional', 'US']];
-const heightRange = getDisplayRange('height', 'si');
 
 function fromDay(day: string | undefined): string | null {
   if (!day || day === localDay(new Date())) return null;
@@ -51,8 +50,6 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
   const [days, setDays] = useState(recordDays);
   // Boxes whose errors show after leaving or pressing Enter.
   const [left, setLeft] = useState<ReadonlySet<Field>>(new Set());
-  // The browser can report "175,5" as "" with validity.badInput.
-  const [heightUnreadable, setHeightUnreadable] = useState(false);
   // Current boxes and units for a save that ends after more typing.
   const now = useRef({ boxes, system });
   now.current = { boxes, system };
@@ -115,6 +112,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
   };
   const leave = (field: Field) => () => setLeft((prev) => (prev.has(field) ? prev : new Set([...prev, field])));
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    blockBadNumericKeys(e);
     if (e.key !== 'Enter') return;
     e.preventDefault();
     heightTimer.cancel();
@@ -129,7 +127,6 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
     if (to === system) return;
     setBoxes(switchBoxes(boxes, system, to));
     setSystem(to);
-    setHeightUnreadable(false);
   };
   const unitKeys = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -141,8 +138,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
 
   const href = safeHref(nextUrl);
   const errorId = (field: Field) => `${id}-${field}-error`;
-  const errorOf = (field: Field) => (!left.has(field) ? undefined
-    : field === 'height' && heightUnreadable ? 'Enter a number' : read.errors[INPUT_OF[field]]);
+  const errorOf = (field: Field) => (left.has(field) ? read.errors[INPUT_OF[field]] : undefined);
   const described = (field: Field, extra?: string) => [errorOf(field) ? errorId(field) : '', extra ?? ''].filter(Boolean).join(' ') || undefined;
   const dayNote = (field: Field) => {
     if (field === 'height') return null;
@@ -158,7 +154,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
         <label htmlFor={ids[field]}>{LABEL[field]} <span>({getDisplayLabel(field, system)})</span>{optional && <> <small>(optional)</small></>}</label>
         <input id={ids[field]} type="text" inputMode="decimal" pattern="[0-9.,]*" autoComplete="off"
           value={boxes[field].text} onChange={(e) => edit(field)(e.target.value)} onBeforeInput={refuseTypedPast('value')} onBlur={leave(field)}
-          onKeyDown={(e) => { blockBadNumericKeys(e); enter(e); }}
+          onKeyDown={enter}
           aria-invalid={!!error} aria-describedby={described(field, note ? noteId : undefined)} />
         {note && <span id={noteId} className="hr-widget-day">{note}</span>}
         {error && <span id={errorId(field)} className="error-message">{error}</span>}
@@ -177,8 +173,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
           error={errorOf('height')}
           invalid={false}
           cm={boxes.height.text}
-          range={heightRange}
-          onCm={(e) => { setHeightUnreadable(e.target.validity.badInput); edit('height')(e.target.value); heightTyped('text', e.target.value); }}
+          onCm={(v) => { edit('height')(v); heightTyped('text', v); }}
           onCmBlur={leave('height')}
           feet={boxes.height.text}
           inches={boxes.height.inches}
