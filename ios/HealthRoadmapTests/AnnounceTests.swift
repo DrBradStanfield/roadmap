@@ -22,9 +22,9 @@ final class Heard {
 
     var sheet: UIViewController? { window.rootViewController?.presentedViewController }
 
-    func open(_ sheet: some View) async throws {
+    func open(_ sheet: some View, focused: Bool = true) async throws {
         window.rootViewController?.present(UIHostingController(rootView: sheet), animated: false)
-        try await until { self.all(UITextField.self).first?.isFirstResponder == true }
+        try await until { self.all(UITextField.self).first.map { $0.isFirstResponder || !focused } == true }
     }
 
     /// Types in the box at `index`, which takes the focus.

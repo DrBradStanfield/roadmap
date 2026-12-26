@@ -37,9 +37,9 @@ const rows: [string, LongitudinalSave, LongitudinalEvent, LongitudinalSave][] = 
   ['a day after today withdraws a waiting commit; the day stays', at(IDLE, committed(TODAY, 1.2, '2026-03-01')), commit(1.2), at(IDLE, open('2026-03-01'))],
   ['a form save or an erase spends the commit, keeping the day picked', at(saving(1), committed('2026-01-05', 1.2, '2026-01-05')), { type: 'taken' }, at(saving(1), open('2026-01-05'))],
   ['a form save with no commit changes nothing', at(IDLE, open('2026-01-05')), { type: 'taken' }, at(IDLE, open('2026-01-05'))],
-  ['a kept PSA puts the day back to today', at(saving(1), open('2026-01-05')), { type: 'psaSaved' }, at(saving(1), open())],
-  ['a kept PSA leaves a new commit standing', at(saving(1), committed('2026-01-05', 2.5, '2026-01-05')), { type: 'psaSaved' }, at(saving(1), committed('2026-01-05', 2.5))],
-  ['a kept PSA with today shown changes nothing', START, { type: 'psaSaved' }, START],
+  ['a kept PSA puts the day back to today', at(saving(1), open('2026-01-05')), { type: 'psaSaved', date: '2026-01-05' }, at(saving(1), open())],
+  ['a kept PSA leaves a new commit standing', at(saving(1), committed('2026-01-05', 2.5, '2026-01-05')), { type: 'psaSaved', date: '2026-01-05' }, at(saving(1), committed('2026-01-05', 2.5))],
+  ['a kept PSA with today shown changes nothing', START, { type: 'psaSaved', date: '2026-01-05' }, START],
 ];
 
 describe('US-03 AC9, US-06 AC15: longitudinal save transitions', () => {
