@@ -122,7 +122,7 @@ function fillFit(before: RoadmapFile['screenings'], changes: Partial<RoadmapFile
 
 const resultGiven = (result: string): boolean => result !== '' && result !== 'awaiting';
 
-// Web only. Write a letter's date, result and method in the same record edit as the letter, or none of the three. `dateOnly` drops the other two, whatever the box carries.
+// Write a letter's date, result and method in the same record edit as the letter, or none of the three. `dateOnly` drops the other two, whatever the box carries.
 // A finding goes first so no other letter hides it, then a letter that sets a method, then the latest, then on one day any result but normal.
 export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type' | 'hint'>>, now: string): { file: RoadmapFile; written: number; labScreenings?: number } {
   const due = [...boxes].flatMap((box) => {
