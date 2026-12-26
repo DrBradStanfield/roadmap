@@ -231,27 +231,52 @@ interface FetchInit {
   signal?: ShimAbortSignal;
 }
 
+const owners = new Map<string, AbortSignal>();
+let ownerCount = 0;
+
+/** Ties a token to the session that asks for it: `shimFetch` takes the tag off, sends nothing once `ended`
+ *  aborts and stops what is under way. Any other fetch gets the token plain. */
+export function sessionToken(token: string, ended: AbortSignal): string {
+  if ((globalThis.fetch as unknown) !== shimFetch) return token;
+  const tag = String(++ownerCount);
+  owners.set(tag, ended);
+  ended.addEventListener('abort', () => owners.delete(tag));
+  return `${token}#${tag}`;
+}
+
 function shimFetch(url: string | { toString(): string }, init: FetchInit = {}): Promise<ShimResponse> {
   const { signal } = init;
+  const sent = new ShimHeaders(init.headers);
+  const [credential, tag] = (sent.get('authorization') ?? '').split('#');
+  const ended = tag === undefined ? undefined : owners.get(tag) as unknown as ShimAbortSignal | undefined;
+  if (tag !== undefined) {
+    if (!ended || ended.aborted) return Promise.reject(new ShimDOMException('The session has ended.', 'AbortError'));
+    sent.set('authorization', credential);
+  }
   if (signal?.aborted) return Promise.reject(signal.reason);
   return new Promise((resolve, reject) => {
     let settled = false;
     const body = init.body == null ? null : bufferOf(new ShimBlob([init.body]).bytes);
-    const headers = JSON.stringify(new ShimHeaders(init.headers).toJSON());
+    const headers = JSON.stringify(sent.toJSON());
+    const settle = () => {
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      ended?.removeEventListener('abort', onAbort);
+    };
     const onAbort = () => {
       if (settled) return;
-      settled = true;
+      settle();
       native.cancelHttp(id);
-      reject(signal!.reason);
+      reject((signal?.aborted ? signal : ended)!.reason);
     };
     const id = native.http((init.method ?? 'GET').toUpperCase(), String(url), headers, body, (status, statusText, answerHeaders, answer, error, why) => {
       if (settled) return;
-      settled = true;
-      signal?.removeEventListener('abort', onAbort);
+      settle();
       if (error !== null) reject(new NativeError(error, readNativeFailure(why)));
       else resolve(new ShimResponse(answer, { status, statusText, headers: JSON.parse(answerHeaders) as Record<string, string> }));
     });
     signal?.addEventListener('abort', onAbort);
+    ended?.addEventListener('abort', onAbort);
   });
 }
 
