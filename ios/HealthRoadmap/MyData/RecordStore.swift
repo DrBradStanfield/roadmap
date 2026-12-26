@@ -280,6 +280,18 @@ final class RecordStore {
         return result
     }
 
+    /// `edit` is worked out at this save's turn, after every earlier save has landed. Nil saves nothing.
+    func apply(inTurn edit: @escaping @MainActor () async -> FormEdit?) async -> ApplyResult? {
+        let seen = pinned ?? screen
+        let (result, changed) = await chain { () -> (ApplyResult?, Bool) in
+            guard let edit = await edit() else { return (nil, false) }
+            let before = self.recordJSON
+            return (await self.applyInTurn(.form(edit), as: seen), self.recordJSON != before)
+        }.value
+        if changed { ownSaves += 1 }
+        return result
+    }
+
     // Use the current screen when the import's turn comes. Ignore any open sheet's pin.
     func applyNow(_ edit: RecordEdit) async -> ApplyResult {
         await chain { await self.applyInTurn(edit, as: self.screen) }.value

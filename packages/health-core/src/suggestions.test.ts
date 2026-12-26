@@ -1571,8 +1571,8 @@ describe('generateSuggestions', () => {
       expect(lung({ ...abnormal, lungResult: 'normal' })).toEqual([]);
       expect(lung({ ...abnormal, lungScreening: 'not_yet_started' })).toEqual([]);
       // Change 7 (Brad 2026-11-12): a completed follow-up keeps its repeat card below 20, as at 25 pack-years;
-      // with no date it falls back to the due card, as at 25.
-      expect(lung({ ...abnormal, lungFollowupStatus: 'completed' }).map(s => s.id)).toEqual(['screening-lung-overdue']);
+      // with no date it asks for the date (AC1n).
+      expect(lung({ ...abnormal, lungFollowupStatus: 'completed' }).map(s => s.title)).toEqual(['Add your follow-up scan date']);
       const done: ScreeningInputs = { ...abnormal, lungFollowupStatus: 'completed', lungFollowupDate: '2025-04' };
       expect(lung(done)).toEqual(lung({ ...done, lungPackYears: 25 }));
       expect(lung(done).map(s => s.id)).toEqual(['screening-lung-followup']);
