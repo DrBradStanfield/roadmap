@@ -113,11 +113,42 @@ export async function getOrCreateSupabaseUser(
       return retryProfile.id;
     }
 
-    // Another account may hold this email. Never adopt it. Treat the caller as a guest.
-    return refuseUnprovenLink(null);
+    // An earlier visit may have made the account and lost the link.
+    const provenId = await findProvenAccount(shopifyCustomerId, email);
+    if (!provenId) return refuseUnprovenLink(null);
+    try {
+      return await linkAccount(provenId, 'IDENTITY_LINK_REPAIRED', shopifyCustomerId, email, firstName, lastName);
+    } catch {
+      return refuseUnprovenLink(provenId);
+    }
   }
   if (!authUser?.user) throw new Error('Failed to create Supabase user');
-  const userId = authUser.user.id;
+  return linkAccount(authUser.user.id, 'USER_CREATED', shopifyCustomerId, email, firstName, lastName);
+}
+
+// The email only finds a candidate. Another account may hold it, so only the proof for this customer counts.
+// Any doubt or failed read is null.
+async function findProvenAccount(shopifyCustomerId: string, email: string): Promise<string | null> {
+  try {
+    // Supabase Auth stores emails in lower case, and the trigger copies that.
+    const { data, error } = await supabaseAdmin!
+      .from('profiles').select('id').eq('email', email.toLowerCase()).limit(2);
+    if (error || data?.length !== 1) return null;
+    return (await hasLinkProof(data[0].id, shopifyCustomerId)) ? data[0].id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function linkAccount(
+  userId: string,
+  auditAction: 'USER_CREATED' | 'IDENTITY_LINK_REPAIRED',
+  shopifyCustomerId: string,
+  email: string,
+  firstName?: string | null,
+  lastName?: string | null,
+): Promise<string | null> {
+  if (!supabaseAdmin) throw new Error('Supabase admin client not configured');
 
   // Never overwrite a competing link, including one created concurrently.
   const { data: candidateProfile, error: candidateError } = await supabaseAdmin
@@ -135,16 +166,19 @@ export async function getOrCreateSupabaseUser(
     if (claimError) return refuseUnprovenLink(userId);
   }
 
-  const { error: upsertError } = await supabaseAdmin
-    .from('profiles')
-    .upsert(
-      { id: userId, shopify_customer_id: shopifyCustomerId, email, first_name: firstName ?? null, last_name: lastName ?? null },
-      { onConflict: 'id', ignoreDuplicates: true },
-    );
+  // A repair only claims a row that exists. The read-back below refuses one that is gone.
+  if (auditAction === 'USER_CREATED') {
+    const { error: upsertError } = await supabaseAdmin
+      .from('profiles')
+      .upsert(
+        { id: userId, shopify_customer_id: shopifyCustomerId, email, first_name: firstName ?? null, last_name: lastName ?? null },
+        { onConflict: 'id', ignoreDuplicates: true },
+      );
 
-  if (upsertError) {
-    console.error('Failed to create profile:', safeErrorFields(upsertError));
-    throw new Error('Failed to create profile');
+    if (upsertError) {
+      console.error('Failed to create profile:', safeErrorFields(upsertError));
+      throw new Error('Failed to create profile');
+    }
   }
 
   // A competing insert or silent failure can leave the row without this link.
@@ -165,10 +199,11 @@ export async function getOrCreateSupabaseUser(
   if (Object.keys(names).length) {
     const { error: nameError } = await supabaseAdmin.from('profiles').update(names)
       .eq('id', userId).eq('shopify_customer_id', shopifyCustomerId);
-    if (nameError) throw new Error('Profile name update failed');
+    // The link is read back by now. A later visit writes the names.
+    if (nameError) console.error('Profile name update failed:', safeErrorFields(nameError));
   }
 
-  logAudit(userId, 'USER_CREATED', 'user', userId);
+  logAudit(userId, auditAction, 'user', userId);
   cacheUserId(shopifyCustomerId, userId);
   return userId;
 }

@@ -27,12 +27,15 @@ let competingInsert: boolean;
 let auditInsertFails: boolean;
 let upsertFails: Record<string, unknown> | null;
 let auditError: Record<string, unknown>;
+// Runs before each profiles query. It may change the rows, throw, or return a database error.
+type Query = { filters: Record<string, unknown>; write: boolean };
+let onQuery: (q: Query) => Record<string, unknown> | void;
 let counter = 0;
 let mapUser: typeof import('./supabase-identity.server').getOrCreateSupabaseUser;
 const addAuth = (id: string, customer: string | null, extra: Partial<AuthUser> = {}) =>
   authUsers.set(id, { id, email, app_metadata: customer ? { provider: 'email', shopify_customer_id: customer } : { provider: 'email' }, ...extra });
 beforeEach(async () => {
-  vi.resetModules(); profiles = []; writes = []; audits = []; authUsers = new Map(); lookupError = false; competingInsert = false; auditInsertFails = false; upsertFails = null; auditError = { message: 'down' };
+  vi.resetModules(); profiles = []; writes = []; audits = []; authUsers = new Map(); lookupError = false; competingInsert = false; auditInsertFails = false; upsertFails = null; auditError = { message: 'down' }; onQuery = () => {};
   ({ getOrCreateSupabaseUser: mapUser } = await import('./supabase-identity.server'));
   state.warn.mockReset();
   state.create.mockReset().mockResolvedValue({ data: null, error: { message: 'already registered' } });
@@ -41,9 +44,10 @@ beforeEach(async () => {
     return user ? { data: { user }, error: null } : { data: { user: null }, error: { message: 'User not found' } };
   });
   state.from.mockImplementation((table: string) => {
-    const filters: Array<[string, unknown]> = []; let payload: Record<string, any> | undefined; let ignore = false; let update = false;
+    const filters: Array<[string, unknown]> = []; let payload: Record<string, any> | undefined; let ignore = false; let update = false; let limit = 0;
     const q: any = {};
-    q.select = q.single = q.maybeSingle = q.limit = () => q;
+    q.select = q.single = q.maybeSingle = () => q;
+    q.limit = (n: number) => { limit = n; return q; };
     q.eq = (k: string, v: unknown) => { filters.push([k,v]); return q; };
     q.is = (k: string, v: unknown) => { filters.push([k,v]); return q; };
     q.upsert = (row: Record<string, any>, opts: any) => {
@@ -58,6 +62,9 @@ beforeEach(async () => {
     q.then = (resolve: any, reject: any) => Promise.resolve().then(() => {
       if (table === 'audit_logs') return { data: audits.filter(a => filters.every(([k,v]) => a[k] === v)), error: null };
       if (table !== 'profiles') return { data: null, error: null };
+      const failure = onQuery({ filters: Object.fromEntries(filters), write: !!payload });
+      // A failed list read still carries rows here, so the error itself must be read.
+      if (failure) return { data: limit ? profiles : null, error: failure };
       if (payload && upsertFails && !update) return { data: null, error: upsertFails };
       if (payload) {
         writes.push(payload);
@@ -67,7 +74,8 @@ beforeEach(async () => {
         return { data: null, error: null };
       }
       if (lookupError) return { data: null, error: { code: '08006' } };
-      return { data: profiles.find(p => filters.every(([k,v]) => p[k] === v)) ?? null, error: null };
+      const rows = profiles.filter(p => filters.every(([k,v]) => p[k] === v));
+      return { data: limit ? rows.slice(0, limit) : rows[0] ?? null, error: null };
     }).then(resolve, reject);
     return q;
   });
@@ -127,12 +135,6 @@ describe('Shopify principal reuse', () => {
     profiles.push({ id: 'unlinked', email, shopify_customer_id: null });
     addAuth('unlinked', null, { user_metadata: { shopify_customer_id: customer } });
     expect(await mapUser(customer, email)).toBeNull(); expect(writes).toEqual([]);
-  });
-  it('never adopts an account by email, even one whose auth user carries proof, and never lists users', async () => {
-    const customer = identity();
-    profiles.push({ id: 'auth-only', email, shopify_customer_id: null }); addAuth('auth-only', customer);
-    expect(await mapUser(customer, email)).toBeNull();
-    expect(writes).toEqual([]);
   });
   it('does not overwrite a competing profile when an auth candidate has server-owned proof', async () => {
     const customer = identity(); profiles.push({ id: 'candidate', email, shopify_customer_id: 'different' });
@@ -241,6 +243,114 @@ describe('Shopify principal reuse', () => {
     await expect(mapUser(customer, email)).rejects.toThrow(/auth user/i);
     addAuth('unreadable', customer);
     expect(await mapUser(customer, email)).toBe('unreadable');
+  });
+});
+
+// US-09 AC27c: the account exists and its profile names no customer, because an
+// earlier answer or link write was lost. The email only finds it.
+describe('an account left without its link', () => {
+  const leave = (proof: string | null, row: Record<string, unknown> = {}) => {
+    profiles.push({ id: 'left', email, shopify_customer_id: null, ...row });
+    addAuth('left', proof, { user_metadata: { shopify_customer_id: 'forged' } });
+  };
+  const fillAfterRead = (read: number, link: string) => {
+    const read0 = state.getById.getMockImplementation()!; let reads = 0;
+    state.getById.mockImplementation(async (id: string) => {
+      const answer = await read0(id);
+      if (++reads === read) profiles[0].shopify_customer_id = link;
+      return answer;
+    });
+  };
+
+  it.each([
+    ['the same email', email], ['the email in other letter case', 'Synthetic@EXAMPLE.invalid'],
+  ])('is linked on a later visit with %s, then found by customer id', async (_name, visitEmail) => {
+    const customer = identity(); leave(customer);
+    expect(await mapUser(customer, visitEmail, 'Synthetic')).toBe('left');
+    expect(profiles).toEqual([{ id: 'left', email, shopify_customer_id: customer, first_name: 'Synthetic' }]);
+    expect(audits).toEqual([expect.objectContaining({ action: 'IDENTITY_LINK_REPAIRED', user_id: 'left', metadata: null })]);
+    expect(state.warn).not.toHaveBeenCalled();
+    expect(await mapUser(customer, visitEmail)).toBe('left');
+    expect(state.create).toHaveBeenCalledTimes(1);
+  });
+  it('is linked on the same visit when only the answer was lost', async () => {
+    const customer = identity();
+    state.create.mockImplementationOnce(async () => { leave(customer); return { data: { user: null }, error: { name: 'AuthRetryableFetchError' } }; });
+    expect(await mapUser(customer, email)).toBe('left');
+  });
+  it('gives two visits at once the same account', async () => {
+    const customer = identity(); leave(customer);
+    expect(await Promise.all([mapUser(customer, email), mapUser(customer, email)])).toEqual(['left', 'left']);
+    expect(profiles).toHaveLength(1);
+  });
+  // Read 1 is the proof for the candidate, read 2 the proof for the claim.
+  it.each([1, 2])('is found when the repair tool or another visit links it after proof read %i', async read => {
+    const customer = identity(); leave(customer); fillAfterRead(read, customer);
+    expect(await mapUser(customer, email)).toBe('left');
+  });
+  it.each([1, 2])('stays with another customer who was linked after proof read %i', async read => {
+    const customer = identity(); leave(customer); fillAfterRead(read, 'other');
+    expect(await mapUser(customer, email)).toBeNull();
+    expect(profiles[0].shopify_customer_id).toBe('other');
+    if (read === 1) expect(writes).toEqual([]);
+  });
+
+  const down = { code: '08006', message: `synthetic detail ${email}` };
+  const timeOut = () => { throw new DOMException(`synthetic detail ${email}`, 'TimeoutError'); };
+  const refused: Array<[string, (customer: string) => void]> = [
+    ["another person's account with this email", () => leave(null)],
+    ['proof for another customer id', () => leave('other')],
+    ['a slot that names another customer', c => leave(c, { shopify_customer_id: 'other' })],
+    ['two profiles with this email', c => { leave(c); profiles.push({ id: 'second', email, shopify_customer_id: null }); }],
+    ['a changed email that another person holds', c => { leave(c, { email: 'old@example.invalid' }); profiles.push({ id: 'second', email, shopify_customer_id: null }); addAuth('second', null); }],
+    ['an email lookup that fails', c => { leave(c); onQuery = q => 'email' in q.filters ? down : undefined; }],
+    ['an email lookup that throws', c => { leave(c); onQuery = q => { if ('email' in q.filters) timeOut(); }; }],
+    ['a proof read that times out', c => { leave(c); state.getById.mockImplementation(async () => timeOut()); }],
+    ['a proof read that fails', c => { leave(c); state.getById.mockResolvedValue({ data: { user: null }, error: down }); }],
+    ['a deleted account', c => { leave(c); authUsers.clear(); }],
+    ['an account deleted before the claim', c => { leave(c); upsertFails = { ...down, code: '23503' }; onQuery = q => { if ('id' in q.filters) profiles = []; }; }],
+    ['a profile deleted before the claim, its auth user still there', c => { leave(c); let gone = false; onQuery = q => { if (!gone && 'id' in q.filters) { gone = true; profiles = []; } }; }],
+    ['a profile deleted during the claim, its auth user still there', c => { leave(c); onQuery = q => { if (q.write) profiles = []; }; }],
+    ['an unproven profile deleted before the claim', () => { leave(null); onQuery = q => { if ('id' in q.filters) profiles = []; }; }],
+    ['a claim that fails', c => { leave(c); onQuery = q => q.write ? down : undefined; }],
+    ['a claim whose answer is lost', c => { leave(c); onQuery = q => { if (q.write && 'id' in q.filters) { profiles[0].shopify_customer_id = c; return down; } }; }],
+    ['a claim that is not there when read back', c => { leave(c); onQuery = q => { if ('id' in q.filters && 'shopify_customer_id' in q.filters && !q.write) profiles[0].shopify_customer_id = null; }; }],
+    ['a read-back that fails', c => { leave(c); onQuery = q => 'id' in q.filters && 'shopify_customer_id' in q.filters && !q.write ? down : undefined; }],
+  ];
+  it.each(refused)('answers as a guest, uncached and without personal text, for %s', async (name, arrange) => {
+    const logs = [vi.spyOn(console, 'warn').mockImplementation(() => {}), vi.spyOn(console, 'error').mockImplementation(() => {})];
+    const customer = identity(); arrange(customer);
+    const before = profiles.map(p => p.shopify_customer_id);
+    expect(await mapUser(customer, email)).toBeNull();
+    expect(state.warn).toHaveBeenCalledTimes(1);
+    expect(audits).toEqual([expect.objectContaining({ action: 'IDENTITY_LINK_UNPROVEN' })]);
+    const said = JSON.stringify([...logs.map(l => l.mock.calls), state.warn.mock.calls, audits]);
+    expect(said).not.toContain(customer); expect(said).not.toContain(email);
+    if (!/read-back|answer is lost/.test(name)) expect(profiles.map(p => p.shopify_customer_id)).toEqual(profiles.length ? before : []);
+    // Nothing was cached: the next visit asks the database again.
+    const asked = vi.fn(); onQuery = asked;
+    await mapUser(customer, email).catch(() => null);
+    expect(asked).toHaveBeenCalled();
+    logs.forEach(l => l.mockRestore());
+  });
+  it.each(['left', 'new'])('keeps the link of the %s account when only the name update fails', async id => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const customer = identity();
+    if (id === 'left') leave(customer);
+    else state.create.mockImplementationOnce(async () => { addAuth(id, customer); return { data: { user: { id } }, error: null }; });
+    onQuery = q => q.write && q.filters.shopify_customer_id === customer ? down : undefined;
+    expect(await mapUser(customer, email, 'Synthetic')).toBe(id);
+    expect(profiles[0].shopify_customer_id).toBe(customer);
+    expect(state.warn).not.toHaveBeenCalled();
+    expect(log.mock.calls).toEqual([['Profile name update failed:', expect.objectContaining({ code: '08006' })]]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(email);
+    log.mockRestore();
+  });
+  it('makes a new account for a changed email that nobody holds, and leaves the old one', async () => {
+    const customer = identity(); leave(customer, { email: 'old@example.invalid' });
+    state.create.mockResolvedValueOnce({ data: { user: { id: 'new' } }, error: null });
+    expect(await mapUser(customer, email)).toBe('new');
+    expect(profiles[0].shopify_customer_id).toBeNull();
   });
 });
 
