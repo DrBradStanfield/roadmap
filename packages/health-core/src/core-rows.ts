@@ -1,15 +1,10 @@
 import { labSlotKey } from './lab-catalog';
+import { baseIdOf } from './merge-fields';
 import { CORE_BLOOD_UNITS, type FileLabValue } from './roadmap-file';
 import type { MetricType } from './units';
 
 // A fold row's id must be the printed row's id plus this suffix on every device.
 export const CORE_SUFFIX = '#core';
-
-// Strip all trailing quarantine suffixes so repeated merges regroup under the original id.
-// #si conversion ids must survive here, or a converted row merges into its parent's group.
-export function baseIdOf(id: string): string {
-  return id.replace(/(?:#dup-[0-9a-f]{8})+$/, '');
-}
 
 // Own keys only. `__proto__` is not a test.
 export function isBloodTestKey(key: unknown): key is MetricType {

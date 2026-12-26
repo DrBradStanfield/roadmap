@@ -1,7 +1,7 @@
 // US-64 AC52: no production file loads itself through its imports. In a loop, which file is entered first decides
 // whether a top-level value exists yet (docs/gotchas/build.md, "Validation import failed at load").
 // An edge is anything that loads another file: a static import or re-export, or an import() outside every function.
-// `import type` is erased before the code runs, and an import() inside a function runs after both files have loaded.
+// `import type` is erased before the code runs, and an import() inside a function is taken to run later.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import ts from 'typescript';

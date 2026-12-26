@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mergeFiles, rootIdOf, rowRootIds } from './merge';
-import { baseIdOf } from './merge-rows';
+import { baseIdOf } from './merge-fields';
 import { stampFields } from './merge-fields';
 import { migrateFile } from './migrate';
 import {

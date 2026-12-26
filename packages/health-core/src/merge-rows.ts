@@ -1,7 +1,7 @@
 import { stableStringify, type FileMedicationRecord, type FileDocument, type RecommendationSnapshot } from './roadmap-file';
 import type { MeasurementStatus } from './validation';
-import { baseIdOf, v2FormOf } from './core-rows';
-export { baseIdOf } from './core-rows';
+import { v2FormOf } from './core-rows';
+import { baseIdOf } from './merge-fields';
 import { cmpStr, dayOf, latestStamp } from './record-time';
 
 interface SlottableRow {
