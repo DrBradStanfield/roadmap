@@ -120,7 +120,8 @@ export function useLongitudinalSave({
             }
             return next;
           });
-          if (toSave.some(t => t.values.psa !== undefined && !refused.has(slotOf(t.date, 'psa')))) step({ type: 'psaSaved' });
+          const psa = toSave.find(t => t.values.psa !== undefined && !refused.has(slotOf(t.date, 'psa')));
+          if (psa) step({ type: 'psaSaved', date: psa.date });
         }
         return refused;
       } finally {

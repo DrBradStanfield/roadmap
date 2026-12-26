@@ -10,6 +10,7 @@
   letter-spacing: normal;
   line-height: 1.3;
 }
+.health-tool :is(h1,h2,h3,h4,h5,h6)[data-initial-focus]:is(:focus, :focus-visible),
 .health-tool .mh-ready-title:focus,
 .health-tool .mh-ready-title:focus-visible {
   outline: none;

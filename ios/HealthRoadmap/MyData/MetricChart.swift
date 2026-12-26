@@ -175,7 +175,7 @@ struct MetricChart: View {
         // Days are midnight UTC. Keep axis labels in UTC so no zone shifts a day.
         .environment(\.timeZone, .gmt)
         .environment(\.calendar, DayText.utc)
-        .frame(minHeight: 220)
+        .frame(minHeight: textSize.isAccessibilitySize ? 440 : 220)
         .accessibilityChartDescriptor(MetricChartDescriptor(title: chart.history.label, unit: chart.history.unit, points: chart.points))
     }
 

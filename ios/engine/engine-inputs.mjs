@@ -17,6 +17,7 @@ export const IPHONE_INPUTS = {
     'library/screening-cancer.ts', 'library/screening-more.ts',
     'library/figures/apob.ts', 'library/figures/author.ts', 'library/figures/blood-pressure.ts', 'library/figures/cards.ts', 'library/figures/palette.ts',
     'library/figures/playback.ts',
+    'library/figures/protein.ts', 'library/figures/fiber.ts', 'library/figures/cardio.ts', 'library/figures/strength.ts', 'library/figures/routes.ts',
     'library/figures/registry.ts', 'library/figures/sample.ts', 'library/figures/scene.ts', 'library/figures/soluble-fibre.ts',
     'library/figures/waist-height.ts',
     'library/figures/waist-measure.ts',
@@ -60,7 +61,7 @@ export const IPHONE_INPUTS = {
   /** My health's rows, edits and forms: the record writes, the plain medicine form, profile and value edits, Apple Health and Health Records, units and typed numbers, the plain tiles, the plan layout and the rows built from the plan, the US product overlay, reminder words. */
   myHealth: [
     'bulk-row-target.ts', 'lab-series.ts', 'pressure-halves.ts', 'printed-range.ts',
-    'readable-rows.ts', 'record-edits-bulk.ts', 'record-edits-move.ts', 'record-edits.ts',
+    'readable-rows.ts', 'record-edits-bulk.ts', 'record-edits-move.ts', 'record-edits.ts', 'record-remove.ts',
     'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
     'chart-state.ts', 'device-import.ts', 'health-records-fhir.ts', 'health-records-import.ts', 'history-change.ts',
     'chart-days.ts', 'health-records-medication-fhir.ts', 'health-records-medications.ts', 'health-records-summary.ts', 'medication-digest.ts',

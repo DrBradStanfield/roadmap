@@ -34,11 +34,11 @@ final class OnboardingStepsTests: XCTestCase {
         let novemberAtUTC14 = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-31T10:00:00Z"))
         XCTAssertNil(OnboardingSteps.birthFault(future, now: novemberAtUTC14), "November has begun at UTC+14")
         var answers = OnboardingView.Answers()
-        (answers.birthYear, answers.birthMonth, answers.birthAnswered) = (1980, 5, true)
+        (answers.birthYear, answers.birthMonth) = (1980, 5)
         answers.forget(whatIsNotIn: early)
         XCTAssertFalse(answers.birthAnswered, "Continue waits for a birth chosen again")
         XCTAssertEqual(answers.birthFault(stored: early, now: now), "Birth year must be after 1900.")
-        (answers.birthYear, answers.birthMonth, answers.birthAnswered) = (1975, 4, true)
+        (answers.birthYear, answers.birthMonth) = (1975, 4)
         XCTAssertNil(answers.birthFault(stored: early, now: now))
         XCTAssertNil(OnboardingView.Answers().birthFault(stored: kept, now: now), "a kept birth has no words")
     }
