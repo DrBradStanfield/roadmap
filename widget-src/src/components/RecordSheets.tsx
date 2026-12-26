@@ -28,7 +28,7 @@ export function sheetTransition(state: Sheet, event: Action): Sheet {
   switch (event.kind) {
     case 'open': return state.kind === 'screening' ? { ...state, kind: 'released' } : state;
     case 'close': return state.kind === 'released' ? { ...state, kind: 'screening' } : state;
-    case 'drop': return state.kind === 'released' ? { kind: 'closed' } : state;
+    case 'drop': return { kind: 'closed' };
     case 'question': case 'screening': case 'closed': return event;
     case 'medicine': return { ...event, ...sheetStart(event.row) };
     case 'status': return state.kind === 'medicine' ? { ...state, status: event.status } : state;
@@ -43,10 +43,12 @@ function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
   const id = useId();
   const ref = useModalDialog(opener, { suspended: pageOpen });
   const close = () => send({ kind: 'closed' });
-  return <dialog className="mh-sheet" ref={ref} aria-labelledby={id} onCancel={event => {
-    if (!reading) return close();
+  return <dialog className="mh-sheet" ref={ref} aria-labelledby={id} onClose={event => {
+    if (!pageOpen && !event.currentTarget.open) close();
+  }} onCancel={event => {
     event.preventDefault();
-    reading.back();
+    if (reading) reading.back();
+    else close();
   }}>
     {reading?.reader}
     <div hidden={!!reading}>
@@ -181,12 +183,12 @@ export function RecordSheet({ reading, state, send, screen, plan, save, fields }
   const view = 'sections' in screen.plan && screen.plan.screeningViews.find(v => v.screening === id);
   const past = Object.entries(screen.myData.screeningHistory).find(([key]) => key === id)?.[1].filter(entry => !entry.current);
   return <Dialog pageOpen={state.kind === 'released'} reading={reading} title={group.title || section.title} opener={opener} send={send}>
+    {fields({ ...section, groups: [group] })}
     <PlanCardList cards={suggestions.map(s => ({ ...s, suggestions: [s] }))} ids={suggestions.map((_, i) => 'mh-test-' + i)} plan={plan} shown/>
     {suggestions.map(s => {
       const { authority } = screeningRowLine(s);
       return authority && <p key={s.id} className="md-row-meta">{authority}</p>;
     })}
-    {fields({ ...section, groups: [group] })}
     {!!past?.length && <section><h4>Past tests</h4>
       {past.map(entry => <p key={entry.id}>{summaryText(screeningTestSummary(group, entry, true))}</p>)}
     </section>}

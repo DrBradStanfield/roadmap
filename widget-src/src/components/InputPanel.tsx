@@ -171,14 +171,9 @@ export function InputPanel({
   }), [lpaUnit, unitOverrides, unitSystem]);
   // My data's view state: the open value page, its history entry and the table (lib/useValuePage).
   const panelRef = useRef<HTMLDivElement>(null);
-  const [sheet, send] = useReducer(sheetTransition, { kind: 'closed' });
-  const [sheetErase, setSheetErase] = useState(shownErase);
-  if (sheetErase !== shownErase) {
-    setSheetErase(shownErase);
-    send({ kind: 'closed' });
-  }
-  const { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, drop, showTable, pageDirty, panelMessages } =
-    useValuePage(revealCell, panelRef, send);
+  const [sheet, sendSheet] = useReducer(sheetTransition, { kind: 'closed' });
+  const { dispatchSheet: send, reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, drop, showTable, pageDirty, panelMessages } =
+    useValuePage(revealCell, panelRef, sendSheet, shownErase);
   // The value page's history, one array until the vitals or blood test lists change, so its chart is not drawn again (US-62 AC10c).
   const pageHistory = useMemo(() => [...vitalsHistory, ...bloodTestHistory], [vitalsHistory, bloodTestHistory]);
   // A grid's typed text not yet saved, valid or not (the plan and the chat
