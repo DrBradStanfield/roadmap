@@ -348,6 +348,17 @@ it('US-13 AC30: a changed record explains a refused FIT', async () => {
   });
 });
 
+it('US-13 AC30: a refused FIT is explained even when a letter in the same save is kept', async () => {
+  const { outcome } = await commit(saving([fit(), ...files([{ type: 'breast', scan: 'mammogram' }])]), RECORD, answers('colorectal', 'other', DAY));
+  expect(outcome).toMatchObject({ screenings: 1, refused: [{ line: 'Your screening answers changed during review, so the FIT was not saved.' }] });
+});
+it('US-13 AC30: a FIT that gave way to a colonoscopy letter in the same save is not blamed on a change', async () => {
+  const { outcome } = await commit(saving([fit('Negative'), ...files([{ type: 'colorectal', scan: 'colonoscopy' }])]));
+  expect(outcome.labScreenings).toBeUndefined();
+  expect(outcome).toMatchObject({ screenings: 1 });
+  expect(outcome.refused).toBeUndefined();
+});
+
 it('US-13 AC30: an unstamped blank newer than the unread test does not promote Normal', async () => {
   const blank = { ...RECORD, screenings: { updatedAt: NOW } };
   const ours = await save(saving([fit()]), blank);
