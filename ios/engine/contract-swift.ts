@@ -149,7 +149,7 @@ export function typeGroup(schema: Schema) {
   const core = reached(['EngineEdit', 'EngineFailure', 'EditOutcome', 'UnitConversion'], schema.types);
   const screen = reached(['ScreenAnswer'], schema.types);
   const optional = optionalOnly(schema);
-  const move = reached(['MoveTestAnswer'], schema.types);
+  const move = reached(['MoveTestAnswer', 'RemoveValueAnswer', 'OtherUnitOffer'], schema.types);
   const days = reached(['AppleHealthDaysAnswer'], schema.types);
   // US-77 AC34: how a library page reads, in a file of its own so the optional answers stay under the size cap.
   const library = reached(['LibraryReading'], schema.types);
