@@ -1,4 +1,4 @@
-export const CHAT_MODEL = 'claude-sonnet-5-5';
+export const CHAT_MODEL = 'claude-sonnet-5-6';
 // YouTube uses this for its answer and router. Haiku's cache is separate from Sonnet's.
 export const YOUTUBE_MODEL = 'claude-haiku-5-5';
 export const ROUTER_MODEL = 'claude-sonnet-5-5';
@@ -21,10 +21,11 @@ const isSonnet5Family = (model: string) => /^claude-sonnet-5(-|$)/.test(model);
 
 /**
  * Sonnet 5 models and Haiku 5.5 reject non-default sampling parameters.
- * Sonnet 5.5 rejects `disabled`. Haiku 5.5 thinks unless told `disabled`.
+ * Sonnet 5.5 rejects `disabled`; 5.6 cannot turn thinking off. Haiku 5.5 thinks unless told `disabled`.
  */
 export function modelParams(model: string, maxTokens: number, thinking: 'off' | Effort = 'off'): Record<string, unknown> {
   if (!isSonnet5Family(model) && !isHaiku55(model)) throw new Error(`modelParams: no request shape for ${model}`);
+  if (thinking === 'off' && model.startsWith('claude-sonnet-5-6')) throw new Error(`modelParams: ${model} cannot turn thinking off`);
   if (thinking === 'off') return { model, max_tokens: maxTokens, thinking: { type: isSonnet55(model) ? 'between_tools' : 'disabled' } };
   return {
     model,

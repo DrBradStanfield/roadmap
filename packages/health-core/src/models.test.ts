@@ -29,6 +29,9 @@ describe('modelParams', () => {
     expect(p).toEqual({ model: 'claude-sonnet-5-5', max_tokens: 200, thinking: { type: 'between_tools' } });
     expect(p).not.toHaveProperty('temperature');
   });
+  it('US-15 AC13: Sonnet 5.6 cannot turn thinking off, so asking throws here, not at the API', () => {
+    expect(() => modelParams('claude-sonnet-5-6', 200)).toThrow(/claude-sonnet-5-6/);
+  });
   it('Sonnet 5 gets no temperature and disabled thinking, not between_tools', () => {
     expect(modelParams('claude-sonnet-5', 200, 'off'))
       .toEqual({ model: 'claude-sonnet-5', max_tokens: 200, thinking: { type: 'disabled' } });
@@ -50,10 +53,10 @@ describe('modelParams', () => {
     expect(() => modelParams('claude-haiku-4-5-20251001', 8)).toThrow();
     expect(() => modelParams('claude-haiku-5-5', 8)).not.toThrow();
   });
-  it('the production answer body: Sonnet 5.5, adaptive at medium, 4096 tokens, no sampling param', () => {
-    expect(CHAT_MODEL).toBe('claude-sonnet-5-5');
+  it('US-15 AC18: the production answer body: Sonnet 5.6, adaptive at medium, 4096 tokens, no sampling param', () => {
+    expect(CHAT_MODEL).toBe('claude-sonnet-5-6');
     expect(modelParams(CHAT_MODEL, CHAT_MAX_TOKENS, CHAT_EFFORT)).toEqual({
-      model: 'claude-sonnet-5-5',
+      model: 'claude-sonnet-5-6',
       max_tokens: 4096,
       thinking: { type: 'adaptive', display: 'summarized' },
       output_config: { effort: 'medium' },
