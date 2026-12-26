@@ -117,8 +117,20 @@ struct AddRow: View {
     let add: () -> Void
 
     var body: some View {
-        Button(action: add) { Label(title, systemImage: "plus.circle.fill").foregroundStyle(Color.accentColor) }
+        Button(action: add) { Label(title, systemImage: "plus.circle.fill").labelStyle(BesideIcon()).foregroundStyle(Color.accentColor) }
             .buttonStyle(CardRowStyle())
+    }
+}
+
+/// In a list, iOS wraps a label's words under its icon at the largest text sizes.
+struct BesideIcon: LabelStyle {
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            configuration.icon.frame(width: iconWidth)
+            configuration.title
+        }
     }
 }
 
