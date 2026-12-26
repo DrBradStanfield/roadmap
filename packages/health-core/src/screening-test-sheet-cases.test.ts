@@ -52,6 +52,7 @@ const EVENTS: Array<[string, TestEvent]> = [
   ['method', { kind: 'method', value: 'colonoscopy_10yr' }],
   ['month', { kind: 'month', value: '2025-10' }],
   ['monthDone', { kind: 'monthDone' }],
+  ['monthAgain', { kind: 'monthAgain' }],
   ['result', { kind: 'result', value: 'abnormal' }],
   ['save', { kind: 'save' }],
   ['remove', { kind: 'remove' }],
@@ -178,6 +179,8 @@ describe('the screening test sheet table (US-77 AC26)', () => {
   it('holds the sheet\'s rules (US-77 AC10, AC10a)', () => {
     const row = (name: string) => generate().transitions.find((r) => r.name === name)!;
     expect(row('month, method picked + monthDone').to.step).toEqual({ kind: 'result' });
+    expect(row('result, a refusal shown + monthAgain').to, 'the month opens again, the result kept (US-77 AC55)').toEqual({ step: { kind: 'month' }, draft: FULL, message: null });
+    expect(row('saving + monthAgain').to.step).toEqual({ kind: 'saving' });
     expect(row('month, no method + monthDone').to.step).toEqual({ kind: 'month' });
     expect(row('result, no result + save').to.step).toEqual({ kind: 'result' });
     expect(row('result, a refusal shown + save').to).toEqual({ step: { kind: 'saving' }, draft: FULL, message: null });
