@@ -1449,9 +1449,9 @@ describe('US-34 AC4, US-16 AC2a (H52): a re-read inside a list save\'s 300 ms sh
     // A read letter whose reader named a colonoscopy, dated by month: its box is ticked for a known age, and the shared
     // commit writes the date through `setScreening`, skipping the form's in-memory patch (useListSaves.ts:77).
     const now = new Date().toISOString();
-    const letter: UploadFile = { id: 'f0', name: 'letter.pdf', bytes: 1, hash: 'hash-synthetic-letter', pages: { count: 1, truncated: false }, status: { s: 'read', choices: NO_CHOICES, extraction: {
+    const letter: UploadFile = { id: 'f0', name: 'letter.pdf', bytes: 1, hash: 'hash-synthetic-letter', pages: { count: 1, truncated: false }, status: { s: 'read', choices: { ...NO_CHOICES, document: { result: 'normal' } }, extraction: {
       classification: 'clinic_letter', reportDate: null, values: [], additionalValues: [], unrecognized: [],
-      document: { classification: 'clinic_letter', title: 'Synthetic colonoscopy', documentDate: '2025-06', contentMarkdown: 'Synthetic', metadata: { screeningType: 'colorectal' } },
+      document: { classification: 'clinic_letter', title: 'Synthetic colonoscopy', documentDate: '2025-06', contentMarkdown: 'Synthetic', metadata: { screeningType: 'colorectal', scanType: 'colonoscopy' } },
     } } };
     const saving: Extract<UploadState, { phase: 'saving' }> & { erase: string } = { phase: 'saving', platform: 'web', run: 1, files: [letter], started: now, firstRead: now, attempt: 1, erase: getShownErase() };
     let answer: Awaited<ReturnType<typeof sharedSave>> | undefined;

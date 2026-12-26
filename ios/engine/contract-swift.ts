@@ -155,14 +155,15 @@ export function typeGroup(schema: Schema) {
   // US-77 AC34: how a library page reads, in a file of its own so the optional answers stay under the size cap.
   const library = reached(['LibraryReading'], schema.types);
   // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
-  const documents = reached(['ShelfDocuments'], schema.types);
+  const documents = reached(['ShelfDocuments', 'TopicLabel'], schema.types);
+  const figures = reached(['CardFigure'], schema.types);
   // US-06 AC36: the supplement sheets' answers in a file of their own, so the optional answers stay under the size cap.
   const supplements = reached(['SupplementDoseSave', 'SupplementSearch'], schema.types);
   const inbox = reached(['InboxAnswer'], schema.types);
   return (name: string): Group => {
     if (core.has(name)) return 'contract';
     if (optional.has(name)) return move.has(name) ? 'moveTest' : days.has(name) ? 'appleHealthDays' : library.has(name) ? 'libraryReading' : supplements.has(name) ? 'supplements' : inbox.has(name) ? 'inbox' : 'optional';
-    if (screen.has(name)) return documents.has(name) ? 'documents' : 'screen';
+    if (screen.has(name)) return documents.has(name) ? 'documents' : figures.has(name) ? 'libraryReading' : 'screen';
     return 'answers';
   };
 }
@@ -233,7 +234,7 @@ function answerStruct(name: string, fields: WireField[]): string[] {
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
   const properties = fields.map((field) => {
     // US-73 AC19, AC23, US-77 AC46, AC48, US-80: a later field inside a required shape reads as nil when it does not read, never failing its shape.
-    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && field.name === 'alcoholQuestion'
+    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && ['alcoholQuestion', 'figure'].includes(field.name)
       || name === 'SupplementsView' && ['layout', 'list'].includes(field.name) || name === 'PhonePlanRows' && ['egfrOnPage', 'listsPsa', 'offersPsa'].includes(field.name);
     const type = native[`${name}.${field.name}`] ?? (lenient ? `Lenient<${swiftType(field)}>` : swiftType(field));
     const fallback = name === 'CloudEraseAnswer' && field.type === 'bool';

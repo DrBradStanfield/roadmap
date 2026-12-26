@@ -14,7 +14,7 @@ export interface UploadSavePlan {
   /** Lab rows in Save's order. */
   labRows: Array<{ fileId: string; rows: BulkRow[] }>;
   /** Save writes the screening key and date only when the box is ticked and dated. */
-  documents: Array<{ fileId: string; fields: DocumentFields; screening?: ScreeningBox }>;
+  documents: Array<{ fileId: string; fields: DocumentFields; screening?: ScreeningBox; line?: string }>;
   // Without a cloud, only ticked reports get a hash-only row.
   // With a cloud, a report can keep its original alone.
   labArchives: Array<{ fileId: string; sourceFileName: string; reportDate: string | null }>;
@@ -56,13 +56,13 @@ export function uploadSavePlan(s: UploadState, record: RoadmapFile, now: string,
       // Start from the reader's answer so Save matches the card even if another writer
       // adds a row for these bytes meanwhile.
       const start = letterStart(doc, now);
-      const screening = s.platform === 'web' && person ? screeningBox(doc.metadata, start, fixedDate, fix.screening, person, record, now) : null;
+      const screening = s.platform === 'web' && person ? screeningBox(doc.metadata, start, fixedDate, fix.screening, person, record, now, fix.result) : null;
       documents.push({ fileId: f.id, fields: {
         ...readDocumentFields(doc, uploadFileName(f)),
         documentType: fix.kind ?? doc.classification,
         title: fix.title ?? start.title,
         documentDate: fixedDate !== undefined ? fixedDate : start.day,
-      }, ...(screening ? { screening } : {}) });
+      }, ...(screening && 'line' in screening ? screening : screening ? { screening } : {}) });
     } else if (f.status.s === 'read') {
       // Photos and scans have no original, so they get no hidden archive row.
       const lab = labs.get(f.id);

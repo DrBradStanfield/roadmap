@@ -2429,7 +2429,7 @@ A new user answers sex, birth month and year, height and weight, one per screen,
 ### D13 · "Do you drink alcohol?": one profile answer, the engine drops the card (Brad, 2026-10-31, US-60)
 
 Only the reduce-alcohol suggestion has a Dismiss button (keyed off its id in
-`PlanRowView`), shown while the card is on the plan. It opens the app's usual
+`PlanCardView`), shown while the card is on the plan. It opens the app's usual
 confirmation dialog, attached to the button so its arrow points there. Unanswered:
 "Do you drink alcohol?", "I don't drink" or "I drink". A drinker (Brad 2026-11-01): "Do
 you still drink alcohol?", "I've stopped" (saves `none`) or "I still drink", which saves
@@ -2692,6 +2692,11 @@ app" (Brad 2026-11-23). Pinned by
   35 lines per client, is not run by a test. A trim is allowed only on a layer of one path or line: a rect or an
   ellipse has no start the clients agree on. Once a build ships, a new need
   takes the next version.
+- **A drawing on a suggestion card (US-77 AC53, 2026-12-26):** a card's drawing, legend and steps come as the optional
+  `Suggestion.figure` (health-core `library/figures/cards.ts`). `CardFigureView` draws them with the library's `FigureStage`,
+  `NumberedSteps` and playback, and `SuggestionRow` fetches the scene by key through `libraryFigureJson`, so opening the
+  card waits for nothing. Why data on the card and not a card id in Swift: the next cards arrive by engine update. A new
+  drawing must use only what scene format version 1 has, or installed apps show its steps without it.
 - **All four drawings as data (US-77 AC39, 2026-12-19):** waist measuring (`library/figures/waist-measure.ts`) and ApoB
   (`apob.ts`) moved to health-core's scenes too, so every library drawing is one scene that the iPhone draws through
   `SceneDrawing` and the web through `FigureStage`. `ApoBFigure.swift`, `WaistMeasureFigure.swift` and `FigureInk.swift`
@@ -2705,17 +2710,24 @@ app" (Brad 2026-11-23). Pinned by
   layer's opacity is set on the context its group is drawn into, so the group composites once, as SVG's does. Why each: the ApoB particles are lit by a radial gradient and HDL fades to a
   translucent edge; the rib shading fades from clear; the ApoB marks pop out from their foot and the waist tape's ring
   widens with the breath and settles snug, which a scale says in one track where moving every point would not.
-- **One card per topic (US-73 AC27, 2026-12-24, owner; replaces the grouped cards of AC24):** `topicSection` makes one
-  inset-grouped `Section` per topic: `TopicHeading`, the topic's rows, its suggestions, its medicines, its reading links.
-  Every part gives List rows, never a `Section` or a ground of its own, so the corners, the ground and the hairlines are
-  the system's. `TopicHeading` is the first row; its strip is `SectionTitle.strip` as the row's background (grey for a
-  red symbol). A symbol is a `HealthSymbol`: an SF Symbol's name, or our own artery for Cholesterol (`HealthSymbol.swift`,
-  shapes in a 24-point square, sized by a hidden `circle.fill` so it follows the font). A row that pads itself (`paddedRow`) sets its separator to the same 16 points. `PlanCard.rows` turns
-  the engine's cards into `PlanRow`s, one List row each (`PlanRowView` over `SuggestionRow`), whose ForEach id is
-  the scroll id `card.<suggestion>`. `HealthPage.labelsSuggestions` says when "Suggestions" shows; a label
-  (`PartLabel`) is drawn inside the first row of its part, because List gives a row of its own a minimum height.
+- **Separate cards on each topic's colour (US-73 AC28, 2026-12-26, owner; replaces AC27's one card per topic):** My health
+  is a `.plain` List with no gaps, because an inset-grouped one cannot colour the space between its sections. Every row,
+  the page's own top and notes too, takes `bandRow(_:)` (`BandRow.swift`), whose background draws the topic's colour edge
+  to edge and, over it, that row's part of a white card. `BandRow` is the one value that says which part: `bare` (a
+  heading or a note, straight on the colour), `whole`, `top`, `middle` or `bottom`; the card's corners, the half gap each
+  card brings and the hairline all follow from it. Nothing is measured, so a row List makes late looks right at once.
+  `BandCard` gives each item its part. `banded` puts a topic's colour in the environment (`topicBand`), adds the heading
+  and leaves room under the last card. The colour is `myData.topicLabels[].band` (health-core `TOPICS`); an engine
+  without one, or a value that is not "#RRGGBB", gives the page's grey, which rows outside a topic also have. The symbol's
+  colour is `tint` beside it, the web's own; without one, `HealthTopic.style`. A category title shows only beside a
+  priority badge (`PlanCard.badge`); every other label inside a card is a `CardLabel`, the web's quiet one.
+  A plan card, a run of `PlanCard.grouped`, is one row (`PlanCardView`), and its ForEach id `card.<first suggestion>` is
+  the scroll id; numbers, medicines, screenings and supplements are one row each, `BandCard`'s parts of one card.
+  `CardRowStyle` makes a whole card row one button of at least 44 points, since a plain List's own row button would also
+  take taps in the coloured margin. A symbol is a `HealthSymbol`: an SF Symbol's name, or our own artery for Cholesterol
+  (`HealthSymbol.swift`, shapes in a 24-point square, sized by a hidden `circle.fill` so it follows the font).
   `LiveCardsSection` reads Apple Health and hands its rows to the topic, so a live refresh still redraws that topic
-  alone. The supplements section owns its `Section`, since its refusal alert hangs on it.
+  alone. The supplements keep a `Section`, since their refusal alert hangs on it.
   A row is closed to its title, Sources mark and chevron (US-73 AC18, 2026-12-21); its `expanded` state opens
   `SuggestionDetails` (the description first), then the product block and Dismiss.
 - **One Medications card:** both topics draw `MedicationsSection` from health-core's medicine rows

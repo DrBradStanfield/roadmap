@@ -1,4 +1,5 @@
 import { isActive, isCoreRow, labRowSlot } from './blood-tests';
+import { countedScreenings } from './file-inputs';
 import { dayOf } from './merge';
 import { labSlotKey, looseFold } from './lab-catalog';
 import { latestActivePerMetric } from './measurement-history';
@@ -40,7 +41,7 @@ export function redactRecord(file: RoadmapFile) {
   return {
     ...rest,
     profile: shownProfile,
-    screenings: plain(screenings),
+    screenings: plain(countedScreenings(screenings)),
     screeningHistory: (screeningHistory ?? []).map(plain),
     // Keep row ids for correct_value even though sync fields are private.
     measurements: measurements.map((row, at) => ({ ...plain(row), current: currentMeasurements.has(at) })),

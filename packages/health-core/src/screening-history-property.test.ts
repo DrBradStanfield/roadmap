@@ -23,7 +23,7 @@ import { createEmptyFile, type FileScreeningTest, type RoadmapFile, type Screeni
 import { screeningsToInputs } from './screening-inputs';
 import { chainKeys, ruleOf } from './screening-rules';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest, type ScreeningTest } from './screening-history';
-import { writeScreeningDates } from './upload-screening';
+import { setScreening } from './state-edits';
 
 const ctx = { deviceId: 'd', now: '2026-01-01T00:00:00.000Z' };
 const NOW = new Date('2026-07-01T00:00:00.000Z');
@@ -135,7 +135,7 @@ describe('property: every history write lands where the form model says (US-77 A
       const dayed = rand(3) === 0 ? SCREENINGS[rand(SCREENINGS.length)] : null;
       const start = SCREENINGS.reduce((g, sc) => {
         const rule = ruleOf(sc);
-        const upload = (h: RoadmapFile) => writeScreeningDates(h, [[rule.dateKey!, '2025-09-20']], ctx.now).file;
+        const upload = (h: RoadmapFile) => setScreening(h, rule.dateKey!, '2025-09-20', ctx.now);
         if (sc === bare) return upload(rand(2) ? saveRecordScreening(g, rule.choice.key, 'not_yet_started', ctx.now) : g);
         const h = [[rule.choice.key, methodsOf(sc)[0]], [rule.dateKey!, '2023-09'], [rule.result!.key, 'normal']].reduce((h, [k, v]) => saveRecordScreening(h, k, v, ctx.now), g);
         return sc === dayed ? upload(recordScreeningTest(h, { screening: sc, method: methodsOf(sc)[0], date: '2023-09', result: 'normal' }, ctx.now)) : h;
@@ -176,7 +176,7 @@ describe('property: every history write lands where the form model says (US-77 A
           } else if (op === 7) {
             const keys = chainKeys(r).slice(1), key = keys[rand(keys.length)];
             f = saveRecordScreening(before, key, key.endsWith('status') ? ['completed', 'scheduled', 'not_organized'][rand(3)] : key.endsWith('date') ? ['2020-01', '2024-06', '2025-10'][rand(3)] : ['3', '5', ''][rand(3)], at);
-          } else if (op === 8) f = writeScreeningDates(before, [[r.dateKey!, ['2024-05-15', '2025-10-03', '2025-09-20', '2026-02-14'][rand(4)]]], at).file;
+          } else if (op === 8) f = setScreening(before, r.dateKey!, ['2024-05-15', '2025-10-03', '2025-09-20', '2026-02-14'][rand(4)], at);
           else f = mergeFiles(before, devs[(d + 1 + rand(2)) % 3], { deviceId: `m${d}`, now: at });
           devs[d] = f;
           log.push(`d${d} ${kind ?? `op${op}`} ${s} ${JSON.stringify(t)} id=${pick ? `${pick.method} ${pick.date} ${pick.result} ${pick.status}` : id}`);

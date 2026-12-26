@@ -1,4 +1,6 @@
 import { ESCALATION_KEY_OF } from '@roadmap/health-core/upsert-schemas';
+import { AGREED_NOT_HAVING, SCREENING_RULES, followupStatusKey } from '@roadmap/health-core/screening-rules';
+import type { ApiScreening } from '@roadmap/health-core/mappings';
 import { useCallback, useEffect, useRef } from 'react';
 import { saveMedicine, saveMedication, saveScreening, saveSupplement, deleteSupplementApi, getShownErase, loadLatestMeasurementsSync } from '../lib/roadmap-data';
 import { writeMirror } from '../lib/chat-mirror';
@@ -6,7 +8,18 @@ import * as listSaves from '../lib/list-saves';
 import type { ListSaves } from '../lib/list-saves';
 import type { useRecordState } from './useRecordState';
 
-type RecordPatches = Pick<ReturnType<typeof useRecordState>, 'patchMedication' | 'patchScreening' | 'patchSupplement' | 'stopSupplement'>;
+type RecordPatches = Pick<ReturnType<typeof useRecordState>, 'screenings' | 'patchMedication' | 'patchScreening' | 'patchSupplement' | 'stopSupplement'>;
+
+const valueOf = (rows: readonly ApiScreening[] | undefined, key: string) => rows?.find(s => s.screeningKey === key)?.value ?? '';
+// The test an agreed answer is about, and the key that holds the answer.
+function agreedAbout(key: string): { test: string[]; status: string } | undefined {
+  for (const r of SCREENING_RULES) {
+    if (!r.result || !r.dateKey) continue;
+    const about = { test: [r.choice.key, r.dateKey, r.result.key], status: followupStatusKey(r) };
+    if (key === about.status || about.test.includes(key)) return about;
+  }
+  return undefined;
+}
 
 /** Mirror the store's lists, never the form's: a failed save or a re-read during
  *  debounce would leave the chat copy out of sync with the record. */
@@ -17,6 +30,8 @@ function mirrorSavedLists() {
 }
 export function useListSaves(record: RecordPatches, writeRefused: (erase?: string) => void) {
   const { patchMedication, patchScreening, patchSupplement, stopSupplement } = record;
+  const shown = useRef(record.screenings);
+  shown.current = record.screenings;
   const medSaves = useRef<ListSaves>(new Map());
   const screeningSaves = useRef<ListSaves>(new Map());
   const supplementSaves = useRef<ListSaves>(new Map());
@@ -72,15 +87,35 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
   }, [handleMedicationChange]);
 
   // Optional erase stamp from a caller that started before now, such as an upload.
-  const handleScreeningChange = useCallback((screeningKey: string, value: string, erase?: string) => {
-    patchScreening(screeningKey, old => ({
+  // Returns false when the answer was not taken, so the caller drops the clears that go with it.
+  const handleScreeningChange = useCallback((screeningKey: string, value: string, erase?: string): boolean => {
+    const show = (key: string, next: string) => patchScreening(key, old => ({
       id: old?.id ?? '',
-      screeningKey,
-      value,
+      screeningKey: key,
+      value: next,
       updatedAt: new Date().toISOString(),
     }));
-    listSaves.debounceSave(screeningSaves.current, screeningKey,
-      (stamp) => void saveScreening(screeningKey, value, stamp).then(saved => afterListSave(saved, stamp)), erase);
+    const about = agreedAbout(screeningKey);
+    const agreeing = about?.status === screeningKey && value === AGREED_NOT_HAVING;
+    // The answer counts only when written after its test, so save what waits first. If the record then holds
+    // another test than the page shows, a sync brought it: show that test and leave the question open.
+    if (about && agreeing) {
+      listSaves.flushShown([screeningSaves.current]);
+      const held = loadLatestMeasurementsSync()?.screenings;
+      if (about.test.some(key => valueOf(held, key) !== valueOf(shown.current, key))) {
+        for (const key of [...about.test, about.status]) show(key, valueOf(held, key));
+        return false;
+      }
+    }
+    // Save at once around an agreed answer. The record decides whether it still counts, and the page shows that.
+    const settles = about && (agreeing || valueOf(shown.current, about.status) === AGREED_NOT_HAVING) ? about.status : null;
+    show(screeningKey, value);
+    listSaves.debounceSave(screeningSaves.current, screeningKey, (stamp) => void saveScreening(screeningKey, value, stamp).then(saved => {
+      afterListSave(saved, stamp);
+      if (settles) show(settles, valueOf(loadLatestMeasurementsSync()?.screenings, settles));
+    }), erase);
+    if (settles) listSaves.flushShown([screeningSaves.current]);
+    return true;
   }, [afterListSave, patchScreening]);
 
   const handleSupplementChange = useCallback((
