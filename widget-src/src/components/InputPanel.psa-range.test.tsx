@@ -63,6 +63,7 @@ describe('US-35 AC17 — the PSA input', () => {
 // US-62 AC12: on a phone the PSA field sits where it did. US-02 AC4b: a text box with the number keypad, named by its label.
 it('on a phone the PSA input is a text box that asks for the decimal keypad', () => {
   phone = true;
+  const onPsaCommit = vi.fn();
   const inputs = { sex: 'male' as const, heightCm: 180, birthYear: 1960, birthMonth: 1 };
   const props = {
 
@@ -70,7 +71,7 @@ it('on a phone the PSA input is a text box that asks for the decimal keypad', ()
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
     onMedicationChange: vi.fn(), screenings: [{ id: 's1', screeningKey: 'prostate_discussion', value: 'will_screen', updatedAt: '' }],
-    onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
+    onScreeningChange: vi.fn(), onPsaCommit, supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 66, screeningAge: 66 },
   };
@@ -78,4 +79,6 @@ it('on a phone the PSA input is a text box that asks for the decimal keypad', ()
   expect(container.querySelector('.psa-inline-row')).not.toBeNull(); // the phone layout is the one rendered
   const input = getByLabelText('PSA (ng/mL)');
   expect([input.id, input.getAttribute('type'), input.getAttribute('inputmode')]).toEqual(['psa-input', 'text', 'decimal']);
+  fireEvent.change(input, { target: { value: '<5' } });
+  expect([input.getAttribute('aria-invalid'), onPsaCommit.mock.calls], 'the record has not loaded').toEqual(['true', []]);
 });

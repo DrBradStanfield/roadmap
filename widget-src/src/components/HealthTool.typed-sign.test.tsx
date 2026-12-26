@@ -43,10 +43,10 @@ async function shown() {
 }
 const saved = async () => { const f = await recordOnDisk(); return [...f.measurements, ...(f.labValues ?? [])].map(r => `${r.value} ${r.status}`).sort(); };
 
-// One key as a browser sends it: keydown, keypress (React's beforeinput here), then the insert.
+// One key as a browser sends it: keydown, keypress (React's beforeinput here, read from `which`), then the insert.
 function key(input: HTMLInputElement, k: string) {
   if (!fireEvent.keyDown(input, { key: k })) return;
-  if (!fireEvent.keyPress(input, { key: k, charCode: k.charCodeAt(0) })) return;
+  if (!fireEvent.keyPress(input, { key: k, charCode: k.charCodeAt(0), which: k.charCodeAt(0) })) return;
   if (k !== 'Enter') fireEvent.input(input, { inputType: 'insertText', data: k, target: { value: input.value + k } });
 }
 function paste(input: HTMLInputElement, text: string) {
@@ -65,6 +65,7 @@ it.each(Object.entries(BOXES))('US-02 AC4b: %s keeps every sign typed or pasted 
     open(view);
     const input = at(box);
     focus(input);
+    expect(message(input) || null, 'an empty box says nothing').toBeNull();
     if (route === 'paste') paste(input, text); else for (const k of text) key(input, k);
     expect([input.value.replace(' ', ''), message(input)], `${route} ${text}`).toEqual([text.replace(' ', ''), says]);
     key(input, 'Enter');
