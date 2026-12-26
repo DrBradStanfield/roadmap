@@ -2,7 +2,7 @@ import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import * as z from '../../packages/health-core/src/zod-classic';
 import { createRateLimiter, DAY_MS } from '../lib/rate-limiter';
 import { crossOriginJsonRoute, crossOriginPostOnly } from '../lib/local-first-route.server';
-import { clientKey, hashedKey, type IpKey, type PlainKey } from '../lib/ip-key.server';
+import { clientKey, hashedKey, scopedKey, type IpKey, type PlainKey } from '../lib/ip-key.server';
 import {
   buildUnsubscribeUrl,
   cancelByToken,
@@ -86,7 +86,10 @@ export async function action({ request }: ActionFunctionArgs) {
     }
 
     // Klaviyo must never block or fail reminder opt-in.
-    if (input.marketingEmail) void subscribeUnlessRefused(input.marketingEmail);
+    // Its own count in both limits: over it, skip the newsletter, never the reminder.
+    if (input.marketingEmail && allowOptinIp(scopedKey('newsletter', ipHash)) && allowOptinEmail(`newsletter|${emailLimiterKey(input.marketingEmail)}`)) {
+      void subscribeUnlessRefused(input.marketingEmail);
+    }
 
     // Send once per enrolment, including abuse enrolments. A bounce or complaint
     // unenrols the address before the three-day quiet period ends.

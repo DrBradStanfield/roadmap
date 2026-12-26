@@ -137,3 +137,35 @@ describe('US-23 AC11a: a request that sets no reminder asks the list nothing', (
     expect(calls).toEqual([]);
   });
 });
+
+describe('US-23 AC11a: the newsletter has its own count in the opt-in limits', () => {
+  it.each(branches)('beside a %s, the sixth request a day for one list address sets the reminder and asks the list nothing', async (branch, identity) => {
+    const who = () => ({ ...identity(), ...('email' in identity() && { email: `r${++n}@example.com` }) });
+    const list = `day${branch.length}`;
+    for (const tag of ['', '+a', '+b', '+c', '+d']) expect((await optin({ ...who(), marketingEmail: `${list}${tag}@example.com` })).status).toBe(200);
+    expect(calls).toHaveLength(10);
+    expect(await optin({ ...who(), marketingEmail: `${list.toUpperCase()}@example.com` })).toMatchObject({ status: 200, body: { token: 'tok' }, row: [expect.anything()] });
+    expect(calls).toHaveLength(10);
+  });
+
+  it('one address in both boxes gets five reminder requests a day', async () => {
+    const both = { provider: 'typed', email: 'both@example.com', marketingEmail: 'both@example.com' };
+    for (let i = 0; i < 5; i++) expect((await optin(both)).status).toBe(200);
+    expect(calls).toHaveLength(10);
+    expect((await optin(both)).status).toBe(429);
+    expect(calls).toHaveLength(10);
+  });
+
+  it('past 20 an hour from one IP the reminder is set, the list is not asked, and neither count moves the other', async () => {
+    const google = (marketingEmail: string) => optin({ provider: 'google-drive', idToken: 'good', marketingEmail }, '10.8.0.1');
+    for (let i = 0; i < 20; i++) expect((await google(`hour${i}@example.com`)).status).toBe(200);
+    expect(calls).toHaveLength(40);
+    vi.setSystemTime(Date.now() + 61_000); // past the 20 requests a minute, inside the hour
+    for (let i = 0; i < 6; i++) expect(await google('later@example.com')).toMatchObject({ status: 200, body: { token: 'tok' }, row: [expect.anything()] });
+    expect(calls).toHaveLength(40);
+    expect((await optin({ provider: 'typed', email: 'same-ip@example.com' }, '10.8.0.1')).status).toBe(200);
+    // The IP is checked first, so those six left the address its day.
+    await optin({ provider: 'google-drive', idToken: 'good', marketingEmail: 'later@example.com' });
+    expect(calls.slice(40)).toEqual(['read later@example.com', 'add later@example.com']);
+  });
+});
