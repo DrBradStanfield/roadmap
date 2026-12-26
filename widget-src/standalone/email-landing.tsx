@@ -22,7 +22,7 @@ const EMAIL_FLAG = 'from=email';
  *  literal, never location.href, which carries whatever the click arrived with. */
 const ROADMAP_ADDRESS = 'https://drstanfield.com/pages/roadmap';
 
-const COPY_LABEL = { idle: 'Copy link', copying: 'Copy link', copied: 'Copied', manual: 'Select and copy the address' };
+const COPY_LABEL = { idle: 'Copy link', copied: 'Copied', manual: 'Select and copy the address' };
 
 /**
  * Read the email flag, and strip it from the address bar so a reload or a
@@ -73,8 +73,6 @@ export function EmailLandingNotice() {
   useEffect(() => () => clearTimeout(reset.current), []);
   if (!shown) return null;
   const copyLink = () => {
-    if (copy === 'copying') return;
-    setCopy('copying');
     clearTimeout(reset.current);
     // The executor runs inside the click (WebKit wants the write in the
     // gesture), and a missing clipboard API throws into the same rejection as

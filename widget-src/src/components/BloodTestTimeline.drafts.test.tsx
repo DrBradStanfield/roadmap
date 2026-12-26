@@ -54,22 +54,6 @@ const SAME_SLOT = 'This test already has a value on that day in another column.'
 describe('US-03 — the draft', () => {
   beforeEach(() => { localStorage.clear(); });
 
-  it('US-03 AC3 AC5 keeps a later backfill hidden while its slot is filled', async () => {
-    const day = '2025-01-01';
-    let finish!: (answer: Refused) => void;
-    const save = vi.fn().mockReturnValueOnce(new Promise<Refused>(r => { finish = r; })).mockResolvedValue(new Map());
-    const m = matrix(history([['hdl', 1.4, day]]), save);
-    const input = m.backfill('LDL cholesterol');
-    typeInto(input, '3.1');
-    fireEvent.keyDown(input, { key: 'Enter' });
-    fireEvent.change(input, { target: { value: '3.2' } });
-    m.showHistory(history([['hdl', 1.4, day], ['ldl', 3.1, day]]));
-    await act(async () => finish(new Map()));
-    expect(m.backfill('LDL cholesterol')).toBeNull();
-    m.showHistory(history([['hdl', 1.4, day]]));
-    expect(m.backfill('LDL cholesterol').value === '3.2').toBe(true);
-  });
-
   it('US-03 AC4 refuses only unchanged cells', async () => {
     let finish!: (answer: Refused) => void;
     const m = matrix([], vi.fn(() => new Promise<Refused>(r => { finish = r; })));
@@ -81,16 +65,18 @@ describe('US-03 — the draft', () => {
     expect(input.getAttribute('aria-invalid')).not.toBe('true');
   });
 
-  it.each(['date', 'unit'])('US-03 AC5 keeps the same text after a %s change during save', async what => {
-    let finish!: (answer: Refused) => void;
-    const m = matrix([], vi.fn(() => new Promise<Refused>(r => { finish = r; })));
-    const input = m.cell('LDL cholesterol');
-    typeInto(input, '3.1');
-    fireEvent.keyDown(input, { key: 'Enter' });
-    if (what === 'date') pickDraftDate(m.root, '2025-01-01');
-    else fireEvent.click(m.row('LDL cholesterol').querySelector('.bt-unit-chip')!);
-    await act(async () => finish(new Map()));
-    expect(input.value).not.toBe('');
+  it('US-03 AC5 clears a value saved after midnight, so it is not saved again under the new day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 1, 22) });
+    try {
+      const save = vi.fn().mockResolvedValue(new Map());
+      const m = matrix([], save);
+      const input = m.cell('LDL cholesterol');
+      typeInto(input, '3.1');
+      vi.setSystemTime(new Date(2026, 5, 2, 8));
+      await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(m.cell('LDL cholesterol').value).toBe('');
+    } finally { vi.useRealTimers(); }
   });
 
   // US-02 AC4: unsupported syntax must not turn into another measurement.

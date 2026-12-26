@@ -165,18 +165,6 @@ describe('EmailLandingNotice: the in-app line and Copy link (US-22 AC14)', () =>
     expect(text.indexOf('Looking for your plan?')).toBeLessThan(text.indexOf('Copy link'));
   });
 
-  it('US-22 AC14 ignores a second press while the clipboard is deciding', async () => {
-    let finish!: () => void;
-    const writeText = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
-    setClipboard({ writeText });
-    const button = render(<EmailLandingNotice />).getByText('Copy link');
-    fireEvent.click(button);
-    fireEvent.click(button);
-    expect(writeText).toHaveBeenCalledOnce();
-    await act(async () => finish());
-    expect(button.textContent).toBe('Copied');
-  });
-
   it('the copy runs inside the press, before any await (WebKit refuses a write outside the gesture)', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     setClipboard({ writeText });

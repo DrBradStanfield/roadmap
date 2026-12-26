@@ -177,16 +177,13 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
     expected: (cell: CellRef<K>): Expected => metaOf(cell)?.expected ?? {},
     clashes: (key: K) => !!values[key] && !!state.backfills[date]?.[key] && onScreen(date, key),
     taken,
-    // This render holds the submitted text. Compare both pressure halves before clearing either.
+    // This render holds the submitted text. Text typed in New since then stays, a pressure as one pair.
     settle: (answers: Array<[string | null, K[], string | undefined]>) => setState((s) => {
       if (submittedRecord !== chosenRecord() || erase !== getShownErase()) return s;
       let next = s;
       for (const [column, keys, refused] of answers) {
         const id = idOf([column, keys[0]]);
-        const cells = (d: MatrixDraft<K>) => column === null ? d.draft.values : d.backfills[column];
-        if (column === null && dayOf(s) !== date) continue;
-        if (s.meta[id]?.expected !== state.meta[id]?.expected || s.meta[id]?.unit !== state.meta[id]?.unit) continue;
-        if (keys.some(k => cells(s)?.[k] !== cells(state)?.[k])) continue;
+        if (column === null && keys.some(k => s.draft.values[k] !== values[k])) continue;
         if (refused) next = { ...next, meta: { ...next.meta, [id]: { ...next.meta[id], refused } } };
         else for (const key of keys) next = set(next, [column, key], '', was => was ?? {});
       }
