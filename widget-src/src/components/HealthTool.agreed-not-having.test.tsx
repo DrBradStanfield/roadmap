@@ -191,7 +191,7 @@ describe.each(Object.keys(SCREENINGS) as Id[])('US-07 AC1l: the follow-up moves 
   });
 });
 
-it('US-07 AC1l: an erase behind the page: the answer is not taken', async () => {
+it('US-07 AC1l: an erase behind the page: nothing of the answer is left in the record', async () => {
   const { field, pick, said } = await open('colorectal');
   const tab = await RoadmapStore.create(new LocalStorageAdapter());
   await tab.deleteAllData({});
