@@ -1,43 +1,37 @@
-.mh-topics { gap: 20px; }
+/* Each topic is a band of its own colour (`TOPICS`, plan-sections.ts), edge to edge on a phone, with its white cards on it. */
+.mh-topics { gap: 0; }
+.mh-topics > :not(.mh-topic) { margin-bottom: 16px; }
 .mh-topic {
   display: flex;
   flex-direction: column;
+  gap: 12px;
   min-width: 0;
-  padding-bottom: 6px;
-  scroll-margin-top: 12px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  padding: 18px 12px 26px;
+}
+@media (max-width: 768px) {
+  .mh-topic { margin-inline: -16px; }
+}
+@media (min-width: 769px) {
+  .mh-topic { padding-inline: 16px; border-radius: 16px; }
+  .mh-topic + .mh-topic { margin-top: 16px; }
 }
 .mh-topic-head {
-  margin: 0;
-  padding: 12px 16px;
-  flex-wrap: wrap;
-  border-radius: 16px 16px 0 0;
-  background: rgba(var(--topic-tint), 0.07);
-  border-bottom: 1px solid var(--bt-ink-100);
+  margin: 0 4px;
+  flex-wrap: wrap; /* an action that does not fit beside the title goes under it; the title never breaks for it (US-73 AC14) */
 }
 .mh-topic-head .health-section-title {
   font-size: 20px;
-  scroll-margin-top: 12px;
+  scroll-margin-top: 18px;
 }
-.mh-topic .section-card {
-  margin: 0;
-  background: transparent;
-  border-radius: 0;
-  box-shadow: none;
+/* Its 44px target adds no height to the heading. The accent is darkened, so its words keep 4.5:1 on every band. */
+.mh-topic-head .mh-head-text-btn { margin: -11px 0; color: #00695a; }
+.mh-topic .section-card { margin-bottom: 0; }
+.mh-topic :is(.suggestion-card--calm, .health-records-list) {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
-.mh-topic > :not(.mh-topic-head, .mh-suggestions-label, .mh-taken-title) + :is(.section-card, .suggestion-card, .mh-suggestions-label) {
-  border-top: 1px solid var(--bt-ink-100);
-}
-.mh-suggestions-label { margin: 0; padding: 16px 16px 2px; }
-.mh-topic .mh-provider { padding: 12px 16px !important; }
-.mh-topic .bt-timeline-header { padding-inline: 0; }
-.mh-topic .bt-timeline-body { padding-inline: 0; }
-.mh-question-row .mh-chevron { color: inherit; }
+.mh-topic .section-card .supplement-list { border-radius: 0; box-shadow: none; }
 .mh-card .suggestion-title > .suggestion-title-text { display: block; padding: 10px 0 6px; }
 .mh-card .suggestion-desc { font-weight: 400; }
 .mh-card .suggestion-title:has(> .suggestion-title-text) + .suggestion-open { padding-bottom: 12px; }
-
-/* The button keeps its 44px target without making its strip taller than the others. */
-.mh-topic-head .mh-head-text-btn { margin: -11px 0; }

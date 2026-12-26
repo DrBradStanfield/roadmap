@@ -171,7 +171,7 @@ final class RecordDesignPassTests: XCTestCase {
     func testACardIsClosedToItsTitleAndOpensToItsWholeDescription_US73_AC18() throws {
         guard #available(iOS 18, *) else { throw XCTSkip("Text.Layout.isTruncated needs iOS 18") }
         let closed = CutProbe()
-        let card = PlanRowView(row: try XCTUnwrap(PlanCard.rows([try longCard()]).first)).frame(width: 343).textRenderer(closed)
+        let card = PlanCardView(card: try longCard()).frame(width: 343).textRenderer(closed)
         let shownClosed = try window(card.fixedSize(horizontal: false, vertical: true), size: CGSize(width: 375, height: 800))
         defer { shownClosed.isHidden = true }
         XCTAssertGreaterThan(closed.log.drawn, 0)
