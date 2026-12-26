@@ -21,6 +21,7 @@ const uploadReviewField = (k: UploadReviewKey) => ((UPLOAD_REVIEW_FLAGS as reado
 const metadataSchema = z
   .object({
     provider: z.enum(['google-drive', 'dropbox', 'github', 'webdav', 'local', 'typed']).optional(),
+    screeningsSaved: uploadOutcomeCount,
     count: z.number().int().min(0).max(1000).optional(),
     tool: z.enum([...MCP_TOOL_NAMES, ...MCP_KNOWLEDGE_TOOL_NAMES]).optional(),
     client: z.enum(MCP_CLIENT_LABELS).optional(),

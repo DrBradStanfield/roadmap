@@ -18,7 +18,7 @@ final class EngineBridgeContractTests: XCTestCase {
         let doors: [String: Door]
         let optionalDoors: [String: OptionalDoor]
         struct Door: Decodable { let optionalArgs: [String]? }
-        struct OptionalDoor: Decodable { let args: [String] }
+        struct OptionalDoor: Decodable { let args: [String]; let optionalArgs: [String]? }
     }
 
     private func contractBytes() throws -> Data {
@@ -68,7 +68,7 @@ final class EngineBridgeContractTests: XCTestCase {
         for (name, door) in optional {
             XCTAssertNil(contract.doors[name], name)
             XCTAssertFalse(EngineRelease.doors.contains(name), name)
-            XCTAssertEqual(try engine.blocking { try $0.evaluate("HealthEngine.\(name).length").toInt32() }, Int32(door.args.count), name)
+            XCTAssertEqual(try engine.blocking { try $0.evaluate("HealthEngine.\(name).length").toInt32() }, Int32(door.args.count + (door.optionalArgs?.count ?? 0)), name)
             let calls = sources.flatMap { $0.components(separatedBy: "\n") }.filter { $0.contains("\"\(name)\"") }
             XCTAssertFalse(calls.isEmpty, name)
             for line in calls { XCTAssertTrue(line.contains("optionalCall(\"\(name)\""), "\(name) called outside optionalCall: \(line)") }

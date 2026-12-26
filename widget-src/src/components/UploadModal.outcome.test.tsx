@@ -261,7 +261,7 @@ describe('US-12 AC10: one count-only upload_outcome per run', () => {
     await waitFor(() => expect(outcomes()).toHaveLength(1));
     expect(outcomes()[0]).toEqual({
       picked: 6, withValues: 1, documentOnly: 1, noValues: 1, openFailed: 1,
-      tooLarge: 1, truncated: 1, serverError: 1, limitError: 0, refused: 0, tooLong: 0, valuesDropped: 0, docx: 0, picturesOnly: 0, undatedPrevious: 0, unitsGuessed: 0, unitsRefused: 0, valuesLimit: 0, valuesLimitUngraded: 0, cancelled: 0, known: 0, failedFinal: 2, firstReadSeconds: 0,
+      tooLarge: 1, truncated: 1, serverError: 1, limitError: 0, refused: 0, tooLong: 0, valuesDropped: 0, docx: 0, picturesOnly: 0, undatedPrevious: 0, unitsGuessed: 0, unitsRefused: 0, valuesLimit: 0, valuesLimitUngraded: 0, cancelled: 0, known: 0, failedFinal: 2, firstReadSeconds: 0, screeningsOffered: 0,
     });
     expect(Object.values(outcomes()[0]!).every(Number.isInteger)).toBe(true);
     // A zero is never sent, so a server a deploy behind never meets a new key it would refuse; a first read
@@ -836,4 +836,85 @@ describe('US-12 AC9, AC10: a quota refusal and a cancel count, and a pick past 2
     expect(checkLabImportQuota).not.toHaveBeenCalled();
     expect(sent()).toEqual([{ picked: 201, tooLarge: 200, limitError: 1 }]);
   });
+});
+
+it('US-13 AC30: FIT alone, clear and change the result, then Save once with counts only', async () => {
+  vi.mocked(labImport).mockResolvedValue({ result: { ...nothing.result!, stoolTests: [
+    { name: 'FIT', result: 'Negative', day: '2024-06-01', previous: false, unit: '', flag: '', range: '', symptoms: '' },
+  ] } } as unknown as Import);
+  vi.mocked(saveUpload).mockResolvedValue({ ok: true, outcome: { values: 0, documents: 0, archived: 0, unstored: 0, screenings: 1, labScreenings: 1 }, added: [] });
+  render(<UploadModal open onOpen={() => {}} onClose={() => {}} unitSystem="si" onComplete={() => {}} age={60} />);
+  pick(pdf('sample.pdf'));
+  const tick = await screen.findByRole('checkbox', { name: 'Colorectal screening: FIT test Negative' });
+  expect(sent()).toEqual([expect.objectContaining({ picked: 1, screeningsOffered: 1 })]);
+  expect((tick as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByText('1 Jun 2024')).toBeTruthy();
+  fireEvent.click(tick);
+  expect(screen.getByRole('button', { name: /^Save / }).getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(tick);
+  const result = screen.getByRole('combobox', { name: 'Result sample.pdf' }) as HTMLSelectElement;
+  expect(result.value).toBe('normal');
+  fireEvent.change(result, { target: { value: '' } });
+  expect(screen.getByRole('button', { name: /^Save / }).getAttribute('aria-disabled')).toBe('true');
+  fireEvent.change(result, { target: { value: 'abnormal' } });
+  expect(saveUpload).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save 1 value' }));
+  await screen.findByRole('button', { name: 'Done' });
+  expect(screen.getByText('Saved 1 value.')).toBeTruthy();
+  expect(vi.mocked(saveUpload).mock.calls[0][1]).toMatchObject({ reviewedFits: ['f0'], files: [{ status: { choices: { document: { result: 'abnormal' } } } }] });
+  expect(sent()).toHaveLength(1);
+  expect(trackProductEvent).toHaveBeenCalledWith('upload_saved', { count: 1, screeningsSaved: 1 });
+  expect(JSON.stringify(vi.mocked(trackProductEvent).mock.calls)).not.toMatch(/fit|negative|abnormal/i);
+});
+
+it('US-13 AC30: symptoms and no day need explicit choices. Cancel counts the offer alone', async () => {
+  vi.mocked(labImport).mockResolvedValue({ result: { ...nothing.result!, reportDate: '2024-06-01', stoolTests: [
+    { name: 'FIT', result: 'Positive', day: '', previous: false, unit: '', flag: '', range: '', symptoms: 'symptoms' },
+  ] } } as unknown as Import);
+  render(<UploadModal open onOpen={() => {}} onClose={() => {}} unitSystem="si" onComplete={() => {}} age={60} />);
+  pick(pdf('sample.pdf'));
+  const tick = await screen.findByRole('checkbox', { name: 'Colorectal screening: FIT test Positive' }) as HTMLInputElement;
+  expect([tick.checked, tick.disabled]).toEqual([false, true]);
+  expect(screen.getByText('This test was ordered for symptoms, so it may not count as screening.')).toBeTruthy();
+  const day = screen.getByRole('button', { name: 'Day of the test' }).parentElement!.querySelector('input')!;
+  fireEvent.change(day, { target: { value: '2024-05-31' } });
+  expect([tick.checked, tick.disabled]).toEqual([false, false]);
+  fireEvent.click(tick);
+  expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('');
+  fireEvent.change(day, { target: { value: '' } });
+  expect(tick.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(saveUpload).not.toHaveBeenCalled();
+  expect(sent()).toEqual([expect.objectContaining({ screeningsOffered: 1 })]);
+  expect(sent()[0].screeningsSaved).toBeUndefined();
+});
+
+it.each([['Positive', 60], ['Positive', undefined], ['borderline', 60]] as const)('US-13 AC30: names a %s without a box', async (result, age) => {
+  vi.mocked(recordFileSync).mockReturnValue({ ...createEmptyFile({ deviceId: 'x', now: '2026-11-02T00:00:00.000Z' }), screenings: { colorectalMethod: 'other', colorectalLastDate: '2024-06-01' } } as never);
+  vi.mocked(labImport).mockResolvedValue({ result: { ...nothing.result!, stoolTests: [
+    { name: 'FIT', result, day: '2024-06-01', previous: false, unit: '', flag: '', range: '', symptoms: '' },
+  ] } } as unknown as Import);
+  render(<UploadModal open onOpen={() => {}} onClose={() => {}} unitSystem="si" onComplete={() => {}} age={age} />);
+  pick(pdf('sample.pdf'));
+  await screen.findByText(/talk to your doctor/);
+  expect(screen.getByText('Colorectal screening: FIT test')).toBeTruthy();
+  if (result === 'Positive') expect(screen.getByText('Positive')).toBeTruthy();
+  expect(screen.queryByRole('checkbox', { name: /FIT test/ })).toBeNull();
+});
+
+it('US-13 AC30: a mistaken day can be corrected in place', async () => {
+  vi.mocked(recordFileSync).mockReturnValue({ ...createEmptyFile({ deviceId: 'x', now: '2026-11-02T00:00:00.000Z' }), screenings: { colorectalMethod: 'fit_annual', colorectalLastDate: '2024-05' } } as never);
+  vi.mocked(labImport).mockResolvedValue({ result: { ...nothing.result!, stoolTests: [
+    { name: 'FIT', result: 'Negative', day: '2024-06-01', previous: false, unit: '', flag: '', range: '', symptoms: '' },
+  ] } } as unknown as Import);
+  render(<UploadModal open onOpen={() => {}} onClose={() => {}} unitSystem="si" onComplete={() => {}} age={60} />);
+  pick(pdf('sample.pdf'));
+  const tick = await screen.findByRole('checkbox', { name: /FIT test/ }) as HTMLInputElement;
+  const day = screen.getByRole('button', { name: 'Day of the test' }).parentElement!.querySelector('input')!;
+  fireEvent.change(day, { target: { value: '2024-05-01' } });
+  expect(screen.getByText('The test day must be later than your saved screening date.')).toBeTruthy();
+  expect([day.isConnected, tick.checked, tick.disabled]).toEqual([true, false, true]);
+  expect(screen.getByRole('button', { name: /^Save / }).getAttribute('aria-disabled')).toBe('true');
+  fireEvent.change(day, { target: { value: '2024-05-02' } });
+  expect([tick.checked, tick.disabled]).toEqual([true, false]);
 });
