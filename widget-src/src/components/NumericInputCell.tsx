@@ -9,6 +9,7 @@ import { useRangeWait } from '../lib/useRangeWait';
 import {
   type CellUnit,
   blockBadNumericKeys,
+  isBloodTest,
   refuseTypedPast,
   numericCellText,
   lineBreaksAsSpaces,
@@ -99,7 +100,7 @@ export function NumericInputCell({
       }}
       {...insertedText(value, text => onChange(numericCellText(text)))}
       // Free-form lab rows may need more digits (e.g. counts per µL).
-      onBeforeInput={metric ? refuseTypedPast('value') : undefined}
+      onBeforeInput={metric ? refuseTypedPast('value', isBloodTest(metric)) : undefined}
       onKeyDown={e => { if (e.key === 'Enter') rangeWait.settle(); onKeyDown(e); }}
       onFocus={onFocus}
       onBlur={e => { rangeWait.settle(); onBlur?.(e); }}

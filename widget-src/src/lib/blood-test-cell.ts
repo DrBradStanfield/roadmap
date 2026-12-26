@@ -1,4 +1,5 @@
 import { commaQuestion } from '@roadmap/health-core/parseNumber';
+import { BLOOD_TEST_METRICS } from '@roadmap/health-core/mappings';
 import type { MetricType, ValidationRange } from '@roadmap/health-core/units';
 import { typedRangeError, cellRange, limitCellText, type CellUnit } from '@roadmap/health-core/cell-unit';
 import { ENTER_A_NUMBER, hasNumericSyntax, NUMERIC_SYNTAX_GUIDANCE, readTypedValue } from '@roadmap/health-core/cell-input';
@@ -11,14 +12,20 @@ export { type CellUnit, cellToSI, cellFromSI, cellDecimalPlaces, cellText, cellL
 export { comparatorSymbol } from '@roadmap/health-core/lab-limits';
 export { mayStillFit } from '@roadmap/health-core/typed-number';
 
+const SIGN = /\p{Pd}|(?![↑↓])\p{Sm}/u;
+
+// Dropping the sign of a blood test's "<5" would leave an exact 5, so those boxes keep it and refuse the text.
+// No metric means a lab value.
+export const isBloodTest = (metric?: string) => !metric || BLOOD_TEST_METRICS.includes(metric);
+
 // Even type="number" accepts letters in Safari.
 function blockKeysOutside(allowed: RegExp, e: React.KeyboardEvent<HTMLInputElement>) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key.length === 1 && !allowed.test(e.key)) e.preventDefault();
 }
 
-export function blockBadNumericKeys(e: React.KeyboardEvent<HTMLInputElement>) {
-  blockKeysOutside(/[0-9.,]/, e);
+export function blockBadNumericKeys(e: React.KeyboardEvent<HTMLInputElement>, bloodTest = false) {
+  if (!bloodTest || !SIGN.test(e.key)) blockKeysOutside(/[0-9.,]/, e);
 }
 
 export function blockNonIntegerKeys(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -33,9 +40,9 @@ export function refuseTypedNumber(e: React.ChangeEvent<HTMLInputElement>, old: s
 
 // React can report Enter as "\r". Refusing it would stop form submission.
 // Leave longer pastes and drops to the change handler.
-export function refuseTypedPast(field: TypedNumberField) {
+export function refuseTypedPast(field: TypedNumberField, bloodTest = false) {
   return (e: React.FormEvent<HTMLInputElement> & { data?: string | null }) => {
-    if (e.data?.length !== 1 || !e.data.trim()) return;
+    if (e.data?.length !== 1 || !e.data.trim() || (bloodTest && SIGN.test(e.data))) return;
     const { value, selectionStart, selectionEnd } = e.currentTarget;
     const next = value.slice(0, selectionStart ?? value.length) + e.data + value.slice(selectionEnd ?? value.length);
     if (refusesTypedChange(field, value, next)) e.preventDefault();
@@ -67,8 +74,8 @@ export { sameAsSaved, restatesHeld, hasNumericSyntax, readNumericCell, readTyped
 // Stripping this text could change the number. Lab flag arrows and a unit's
 // own superscript can still be stripped.
 const CHANGES_THE_NUMBER = [
-  /[\t\p{Pd}\p{Sk}\p{Lm}\p{Pi}\p{Pf}➖]/u,
-  /(?![↑↓])\p{Sm}/u,
+  SIGN,
+  /[\t\p{Sk}\p{Lm}\p{Pi}\p{Pf}➖]/u,
   /(?![0-9])[\p{Nd}\p{Nl}]/u,
   /(?:^|[^\p{L}])\p{No}|\p{No}[0-9.,]/u,
   /[0-9.,][eE]/,

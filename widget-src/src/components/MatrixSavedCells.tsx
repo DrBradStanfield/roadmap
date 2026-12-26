@@ -13,6 +13,7 @@ import { CLOSED, WAIT_MS, type ValueCellEvent, type ValueCellState, type Verdict
 import {
   type CellUnit,
   blockBadNumericKeys,
+  isBloodTest,
   cellText,
   cellToSI,
   readTypedValue,
@@ -223,7 +224,7 @@ export function ValueCell({
         ariaLabel={name}
         ariaLabelledBy={labelledBy && context}
         onKeyDown={e => {
-          blockBadNumericKeys(e);
+          blockBadNumericKeys(e, isBloodTest(core?.metric));
           if (e.key === 'Enter') { e.preventDefault(); submit(); }
           if (e.key === 'Escape') { e.preventDefault(); send({ type: 'escape' }); }
         }}

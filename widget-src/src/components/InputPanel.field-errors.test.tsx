@@ -38,7 +38,7 @@ function renderPanel({ errors = {}, unitSystem = 'si', onboarding = DONE, previo
       { id: 's2', screeningKey: 'lung_smoking_history', value: 'former_smoker', updatedAt: '' },
       { id: 's3', screeningKey: 'lung_pack_years', value: '25', updatedAt: '' },
     ],
-    onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
+    onSupplementDelete: vi.fn(), onPsaCommit: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: true, onboarding, planBasis: { age: 66, screeningAge: 66 },
   };
   const view = render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />);
@@ -154,6 +154,6 @@ it('US-02 AC5a: the PSA box and the pack-years box carry their errors', () => {
   expect([invalid(box('lung-pack-years')), description(box('lung-pack-years'))]).toEqual(['true', 'That is not an answer this question offers.']);
   cleanup();
   const unread = renderPanel();
-  typeUnreadable(unread('psa-input'));
+  fireEvent.change(unread('psa-input'), { target: { value: '<5' } });
   expect([invalid(unread('psa-input')), description(unread('psa-input'))]).toEqual(['true', 'Enter a number']);
 });

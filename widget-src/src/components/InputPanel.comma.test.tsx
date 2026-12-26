@@ -29,6 +29,7 @@ const renderPanel = (onboarding: typeof DONE | typeof WEIGHT_BOX = DONE) => {
   const onChange = vi.fn();
   const onScreeningChange = vi.fn();
   const scheduleLongitudinalSave = vi.fn();
+  const onPsaCommit = vi.fn();
   const props = {
     ...myHealth({ settingsOpen: true }), // About you, low, sits in Settings (US-62 AC24)
     inputs, onChange, errors: {}, unitSystem: 'si' as const,
@@ -40,13 +41,14 @@ const renderPanel = (onboarding: typeof DONE | typeof WEIGHT_BOX = DONE) => {
       { id: 's2', screeningKey: 'lung_smoking_history', value: 'former_smoker', updatedAt: '' },
       { id: 's3', screeningKey: 'lung_pack_years', value: '25', updatedAt: '' },
     ],
-    onSupplementDelete: vi.fn(), scheduleLongitudinalSave, flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
+    onSupplementDelete: vi.fn(), onPsaCommit, scheduleLongitudinalSave, flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: true, onboarding, planBasis: { age: 66, screeningAge: 66 },
   };
   const view = render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />);
   openAboutYou(view.container); // About you is low, as rows; open each, so the height box shows (US-62 AC12)
   const box = (id: string) => view.container.querySelector<HTMLInputElement>(`#${id}`)!;
-  return { ...view, box, onChange, onScreeningChange, scheduleLongitudinalSave };
+  const erase = () => view.rerender(<InputPanel {...(fieldProps({ ...props, shownErase: 'later' }) as unknown as Parameters<typeof InputPanel>[0])} />);
+  return { ...view, box, erase, onChange, onScreeningChange, onPsaCommit, scheduleLongitudinalSave };
 };
 
 /** What a browser hands the handler for "175,500" in a type="number" box. */
@@ -68,9 +70,9 @@ describe('US-02 AC7: an unreadable number box is not a clear', () => {
     expect(input.value).toBe('');
   });
 
-  it.each(['heightCm', 'weightKg', 'psa'])('%s: unreadable text keeps the saved value, says so, and blur saves nothing', field => {
+  it.each(['heightCm', 'weightKg'])('%s: unreadable text keeps the saved value, says so, and blur saves nothing', field => {
     const p = renderPanel(field === 'weightKg' ? WEIGHT_BOX : DONE);
-    const input = p.box(field === 'psa' ? 'psa-input' : field);
+    const input = p.box(field);
     expect(input).not.toBeNull();
     typeUnreadable(input);
     expect(callsFor(p.onChange, field)).toEqual([]);
@@ -78,6 +80,19 @@ describe('US-02 AC7: an unreadable number box is not a clear', () => {
     fireEvent.blur(input);
     expect(p.scheduleLongitudinalSave).not.toHaveBeenCalled();
     expect(callsFor(p.onChange, field)).toEqual([]);
+  });
+
+  // US-02 AC4b: the PSA box is a text box; its draft is dropped too, so no route can save the number typed before.
+  it('psa: "175,500" stays, says so, and drops the number typed before', () => {
+    const p = renderPanel();
+    const input = p.box('psa-input');
+    fireEvent.change(input, { target: { value: '175,500' } });
+    fireEvent.blur(input);
+    expect([input.value, p.getByText('Did you mean 175500 or 175.5?').id]).toEqual(['175,500', input.getAttribute('aria-describedby')]);
+    expect(p.onChange.mock.calls).toEqual([['psa', undefined]]);
+    expect(p.onPsaCommit.mock.calls).toEqual([[false]]);
+    p.erase();
+    expect([p.box('psa-input').value, p.queryByText(/^Did you mean/)]).toEqual(['2', null]); // the props' own value
   });
 
   it.each(['heightCm', 'weightKg', 'psa'])('%s: an emptied box clears', field => {
