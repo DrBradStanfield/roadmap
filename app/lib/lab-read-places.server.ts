@@ -7,10 +7,11 @@ export const LAB_BODY_CAP = 25 * MB;
 // With the wait, a body's time stays inside the 300 s Node gives a whole request.
 export const LAB_BODY_TIME = { idleMs: 30_000, totalMs: 240_000 };
 
-type Release = () => void;
+// Gives the place back, or lowers its count to `keep` bytes.
+type Release = (keep?: number) => void;
 interface Waiting { address: IpKey; bytes: number; start: (release: Release | null) => void }
 
-export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, waitMs = 25_000 } = {}) {
+export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, waitMs = 25_000, waitingMax = 200 } = {}) {
   let held = 0;
   const byAddress = new Map<IpKey, number>();
   const line: Waiting[] = [];
@@ -36,18 +37,18 @@ export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, wa
       const { address, bytes, start } = next;
       line.splice(line.indexOf(next), 1);
       add(address, bytes);
-      let done = false;
-      start(() => {
-        if (done) return;
-        done = true;
-        add(address, -bytes);
+      let counted = bytes;
+      start((keep = 0) => {
+        if (keep >= counted) return;
+        add(address, keep - counted);
+        counted = keep;
         startNext();
       });
     }
   }
 
   return {
-    // Null when the wait runs out or the caller goes away.
+    // Null when the wait runs out, the line is full or the caller goes away.
     take(address: IpKey, bytes: number, signal: AbortSignal): Promise<Release | null> {
       return new Promise((resolve) => {
         const leave = () => {
@@ -65,6 +66,7 @@ export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, wa
         if (signal.aborted) return leave();
         signal.addEventListener('abort', leave);
         startNext();
+        if (line.length > waitingMax) leave();
       });
     },
     held: () => held,
@@ -84,7 +86,10 @@ export async function readLabBody(request: Request, address: IpKey, places: Read
   if (!release) return 'busy';
   // A body longer than it stated is too large.
   const body = await readBody(request, bytes, LAB_BODY_TIME);
-  if (body !== null && body !== 'too_large') return { body, release };
-  release();
-  return body;
+  if (body === null || body === 'too_large') {
+    release();
+    return body;
+  }
+  release(body.byteLength);
+  return { body, release };
 }

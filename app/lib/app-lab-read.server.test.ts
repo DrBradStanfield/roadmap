@@ -286,9 +286,12 @@ describe.each([OLD, NEW])('US-52 AC7e: %s takes its place inside the gate, by ne
     keyFailures: appLimits.keyFailures.remaining(device.keyId),
   });
 
-  it('with no place left it answers 503, unread and unverified, and spends nothing', async () => {
+  it.each([
+    ['after the wait', { waitMs: 5 }],
+    ['at once when the line is full', { waitingMax: 0 }],
+  ])('with no place left it answers 503 %s, unread and unverified, and spends nothing', async (_name, rule) => {
     await registered();
-    places = createReadPlaces({ machine: SIZE - 1, waitMs: 5 });
+    places = createReadPlaces({ machine: SIZE - 1, ...rule });
     const before = allowances();
     mocks.verified = 0;
     const request = stated(body);

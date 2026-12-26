@@ -25,6 +25,7 @@ const UPLOAD = JSON.stringify({ pages: [{ type: 'image', content: 'AAAA', mimeTy
 const LETTER = { classification: 'other' };
 const at = (address: string) => address as IpKey;
 const never = new AbortController().signal;
+const encode = (text: string) => new TextEncoder().encode(text);
 
 const ROUTES = {
   'the website': { path: '/api/lab-import-v2', run: (request: Request) => action({ request } as never), busy: 429, notWhole: 400, tooLarge: 422 },
@@ -52,10 +53,17 @@ const starts = (next: (c: ReadableStreamDefaultController<Uint8Array>) => unknow
   return new ReadableStream<Uint8Array>({ pull(c) {
     if (!first) return next(c) as Promise<void>;
     first = false;
-    c.enqueue(new TextEncoder().encode(UPLOAD[0]));
+    c.enqueue(encode(UPLOAD[0]));
   }, cancel() { cancelled++; } });
 };
 const after = (ms: number, act: () => void) => new Promise<void>((resolve) => { setTimeout(() => { try { act(); } catch { /* the server stopped reading */ } resolve(); }, ms); });
+
+/** Bodies that send a first byte and the rest at `finish`. */
+function arriving() {
+  let finish = () => {};
+  const rest = new Promise<void>((resolve) => { finish = resolve; });
+  return { finish, body: () => starts((c) => rest.then(() => { c.enqueue(encode(UPLOAD.slice(1))); c.close(); })) };
+}
 
 let cancelled = 0;
 let open: Array<(answer: unknown) => void>;
@@ -85,20 +93,18 @@ afterEach(async () => {
 describe.each(Object.keys(ROUTES) as Route[])('US-12 AC17d: %s', (route) => {
   const { busy, notWhole, tooLarge } = ROUTES[route];
 
-  it('holds the stated bytes until the model has answered', async () => {
-    const read = send(route, { bytes: 7 * MB });
+  it.each([
+    ['its stated length', 7 * MB, 7 * MB],
+    ['25 MB with no stated length', null, 25 * MB],
+  ])('counts %s while the body arrives, then the body\'s own size until the model has answered', async (_name, bytes, counted) => {
+    const { body, finish } = arriving();
+    const read = send(route, { bytes, body: body() });
+    await vi.waitFor(() => expect(labReadPlaces.held()).toBe(counted));
+    finish();
     await vi.waitFor(() => expect(open).toHaveLength(1));
-    expect(labReadPlaces.held()).toBe(7 * MB);
+    expect(labReadPlaces.held()).toBe(UPLOAD.length);
     answerAll();
     expect(await ends(await read)).toBe(200);
-  });
-
-  it('counts a body with no stated length as 25 MB', async () => {
-    const read = send(route, { bytes: null });
-    await vi.waitFor(() => expect(open).toHaveLength(1));
-    expect(labReadPlaces.held()).toBe(25 * MB);
-    answerAll();
-    await ends(await read);
   });
 
   it('waits its turn with the body unread, then reads it', async () => {
@@ -130,6 +136,23 @@ describe.each(Object.keys(ROUTES) as Route[])('US-12 AC17d: %s', (route) => {
     releases.forEach((release) => release!());
   });
 
+  it('is told the server is busy at once when 200 uploads wait, with nothing charged', async () => {
+    const releases = await fill();
+    const line = Array.from({ length: 200 }, (_, i) => labReadPlaces.take(at(`line-${i % 20}`), 1, never));
+    const left = () => [machineFiles.remaining('machine'), appLimits.machine.lab.remaining('machine'), appLimits.dev.lab.remaining('one')];
+    const before = left();
+    let pulled = 0;
+    const res = await send(route, { body: new ReadableStream<Uint8Array>({ pull(c) { pulled++; c.enqueue(new Uint8Array(1)); } }) });
+    expect(res.status).toBe(busy);
+    if (route === 'the website') expect(uploadFailure(res.status, await res.json())).toBe('busy');
+    else expect(await res.json()).toMatchObject({ reason: 'unavailable' });
+    expect(pulled).toBeLessThanOrEqual(1);
+    expect(left()).toEqual(before);
+    expect(labReadPlaces.waiting()).toBe(200);
+    releases.forEach((release) => release!());
+    (await Promise.all(line)).forEach((release) => release!());
+  });
+
   it.each([
     ['success', () => extract.mockResolvedValue(LETTER), 200],
     ['error', () => extract.mockRejectedValue(new Error('synthetic')), 500],
@@ -150,6 +173,9 @@ describe.each(Object.keys(ROUTES) as Route[])('US-12 AC17d: %s', (route) => {
 
   it('gives the place back on a refused body: not a lab upload', async () => {
     expect((await send(route, { body: '{}', bytes: 2 })).status).toBe(400);
+    const notUtf8 = Buffer.from(UPLOAD.replace('AAAA', '\xff\xff\xff\xff'), 'latin1');
+    expect((await send(route, { body: notUtf8 })).status).toBe(400);
+    expect(extract).not.toHaveBeenCalled();
   });
 
   it('gives the place back when the caller hangs up while the body arrives', async () => {
@@ -194,8 +220,8 @@ describe.each(Object.keys(ROUTES) as Route[])('US-12 AC17d: %s', (route) => {
       const start = Date.now();
       let rest = UPLOAD.slice(1);
       return starts((c) => after(Math.min(20_000, start + endsAt - Date.now()), () => {
-        if (Date.now() < start + endsAt) { c.enqueue(new TextEncoder().encode(rest[0])); rest = rest.slice(1); return; }
-        c.enqueue(new TextEncoder().encode(rest));
+        if (Date.now() < start + endsAt) { c.enqueue(encode(rest[0])); rest = rest.slice(1); return; }
+        c.enqueue(encode(rest));
         c.close();
       }));
     };
@@ -213,23 +239,64 @@ describe.each(Object.keys(ROUTES) as Route[])('US-12 AC17d: %s', (route) => {
 
 describe('US-12 AC17d: one count, shared fairly', () => {
   it('the website and the iPhone share the 250 MB', async () => {
-    const web = [1, 2].flatMap((a) => Array.from({ length: 5 }, () => send('the website', { address: `10.21.0.${a}`, bytes: 25 * MB })));
-    await vi.waitFor(() => expect(open).toHaveLength(10));
+    const { body, finish } = arriving();
+    const web = [1, 2].flatMap((a) => Array.from({ length: 5 }, () => send('the website', { address: `10.21.0.${a}`, bytes: 25 * MB, body: body() })));
+    await vi.waitFor(() => expect(labReadPlaces.held()).toBe(250 * MB));
     const phones = [send('/lab-read', { address: '10.21.0.3' }), send('/lab-import', { address: '10.21.0.3' })];
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(open).toHaveLength(10);
-    answerAll();
-    await vi.waitFor(() => expect(open).toHaveLength(2));
+    expect([open.length, labReadPlaces.waiting()]).toEqual([0, 2]);
+    finish();
+    await vi.waitFor(() => expect(open).toHaveLength(12));
     answerAll();
     expect(await Promise.all([...web, ...phones].map(async (read) => ends(await read)))).toEqual(Array(12).fill(200));
   });
 
   it('ten phones at one address, five files of 3 MB each: all are read with no wait', async () => {
-    const reads = Array.from({ length: 50 }, (_, i) => send('/lab-read', { address: '10.22.0.1', bytes: 3 * MB, phone: `phone-${i % 10}` }));
+    const { body, finish } = arriving();
+    const reads = Array.from({ length: 50 }, (_, i) => send('/lab-read', { address: '10.22.0.1', bytes: 3 * MB, phone: `phone-${i % 10}`, body: body() }));
+    await vi.waitFor(() => expect([labReadPlaces.held(), labReadPlaces.waiting()]).toEqual([150 * MB, 0]));
+    finish();
     await vi.waitFor(() => expect(open).toHaveLength(50));
-    expect([labReadPlaces.held(), labReadPlaces.waiting()]).toEqual([150 * MB, 0]);
     answerAll();
     expect(await Promise.all(reads.map(async (read) => ends(await read)))).toEqual(Array(50).fill(200));
+  });
+
+  it('ten phones at one address with no stated length: each file that has arrived makes room for the next', async () => {
+    const reads = Array.from({ length: 50 }, (_, i) => send('/lab-read', { address: '10.22.0.2', bytes: null, phone: `phone-${i % 10}` }));
+    await vi.waitFor(() => expect(open).toHaveLength(50));
+    expect(labReadPlaces.held()).toBe(50 * UPLOAD.length);
+    answerAll();
+    expect(await Promise.all(reads.map(async (read) => ends(await read)))).toEqual(Array(50).fill(200));
+  });
+
+  it('a lowered count lets the next ones go at once and in order, and the rest comes back once', async () => {
+    const places = createReadPlaces({ machine: 5, perAddress: 5 });
+    const started: string[] = [];
+    const take = (name: string, address: string, bytes: number) => places.take(at(address), bytes, never).then((release) => { started.push(name); return release!; });
+    const first = await take('a1', 'a', 5);
+    const [b1, c1, b2] = [take('b1', 'b', 2), take('c1', 'c', 1), take('b2', 'b', 1)];
+    first(2);
+    const next = [await b1, await c1];
+    expect([started, places.held(), places.waiting()]).toEqual([['a1', 'b1', 'c1'], 5, 1]);
+    first(2);
+    first(4);
+    expect([places.held(), places.waiting()]).toEqual([5, 1]);
+    first();
+    next.push(await b2);
+    expect(places.held()).toBe(4);
+    first();
+    next.forEach((release) => release());
+    expect(places.held()).toBe(0);
+  });
+
+  it('an upload that has room is taken however many wait', async () => {
+    const places = createReadPlaces({ perAddress: 1, waitingMax: 1 });
+    const first = await places.take(at('a'), 1, never);
+    const second = places.take(at('a'), 1, never);
+    expect(await places.take(at('a'), 1, never)).toBeNull();
+    (await places.take(at('b'), 1, never))!();
+    first!();
+    (await second)!();
   });
 
   it('one address holds at most 150 MB, and another address is taken meanwhile', async () => {
@@ -274,12 +341,13 @@ describe('US-12 AC17d: one count, shared fairly', () => {
   });
 
   it('the iPhone\'s place is counted by network address, not by phone', async () => {
-    const reads = Array.from({ length: 7 }, (_, i) => send('/lab-read', { address: '10.23.0.1', bytes: 25 * MB, phone: `phone-${i}` }));
-    await vi.waitFor(() => expect([open.length, labReadPlaces.waiting()]).toEqual([6, 1]));
+    const { body, finish } = arriving();
+    const reads = Array.from({ length: 7 }, (_, i) => send('/lab-read', { address: '10.23.0.1', bytes: 25 * MB, phone: `phone-${i}`, body: body() }));
+    await vi.waitFor(() => expect([labReadPlaces.held(), labReadPlaces.waiting()]).toEqual([150 * MB, 1]));
     const other = send('/lab-read', { address: '10.23.0.2' });
-    await vi.waitFor(() => expect(open).toHaveLength(7));
-    answerAll();
     await vi.waitFor(() => expect(open).toHaveLength(1));
+    finish();
+    await vi.waitFor(() => expect(open).toHaveLength(8));
     answerAll();
     expect(await Promise.all([...reads, other].map(async (read) => ends(await read)))).toEqual(Array(8).fill(200));
   });
