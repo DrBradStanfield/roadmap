@@ -85,7 +85,10 @@ const statuses = { taking: 'Taking', notTaking: 'Not taking', notTolerated: 'Not
 export function medicineDecision(state: Medicine) {
   const sheet = medicineSheet(state.row, state);
   const { answer } = sheet;
-  return { ...sheet, write: answer && answer !== 'unchanged' ? recordMedicineWrite(answer) : answer };
+  // Compared with the opening answer, not the record: another device may have changed it since. A first answer always writes.
+  const opened = state.row.status && medicineSheet(state.row, sheetStart(state.row)).answer;
+  const same = !!answer && JSON.stringify(answer) === JSON.stringify(opened);
+  return { ...sheet, write: same ? 'unchanged' as const : answer && answer !== 'unchanged' ? recordMedicineWrite(answer) : answer };
 }
 
 function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; save: (answer: RecordMedicationSave) => void }) {
