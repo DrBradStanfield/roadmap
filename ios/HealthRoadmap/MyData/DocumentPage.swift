@@ -13,11 +13,10 @@ struct DocumentSections: View {
     @ViewBuilder
     private func section(_ title: SectionTitle, anchor: String, _ documents: [MyData.Document], showsType: Bool) -> some View {
         if !documents.isEmpty {
-            Section {
-                TopicHeading(title, anchor: anchor)
-                ForEach(documents) { document in
-                    NavigationLink { DocumentPage(store: store, document: document) } label: { DocumentRow(document: document, showsType: showsType) }
-                }
+            TopicHeading(title, anchor: anchor)
+            BandCard(documents, padding: 16) { document in
+                NavigationLink { DocumentPage(store: store, document: document) } label: { DocumentRow(document: document, showsType: showsType) }
+                    .padding(.vertical, 10)
             }
         }
     }

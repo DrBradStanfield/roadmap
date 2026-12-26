@@ -1,22 +1,16 @@
 import SwiftUI
 
-struct ReadingRowLabel: View {
-    let text: String
+struct QuestionCardButton: View {
+    let cards: [QuestionCard]
+    var tint: Color = .accentColor
+    let show: (QuestionCard) -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(text)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.accentColor)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
-                .accessibilityHidden(true)
+        BandCard(cards) { card in
+            Button { show(card) } label: { QuestionRowLabel(text: card.label, tint: tint).padding(.horizontal, 16).padding(.vertical, 6) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens a short guide")
         }
-        .contentShape(Rectangle())
     }
 }
 

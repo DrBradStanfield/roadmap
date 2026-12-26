@@ -3,28 +3,23 @@ import SwiftUI
 struct SupplementsSection: View {
     let store: RecordStore
     let supplements: SupplementsView
-    let parts: SupplementParts
+    var heading: String?
+    var add = SupplementParts.earlierAdd
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     let show: (MyDataView.Up) -> Void
-    let heading: AnyView
-    let cards: AnyView
     /// Only one “Taking again” save at a time. The alert shows any refusal.
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
         Section {
-            heading
-            if !parts.takingFirst { cards }
-            if let words = parts.takingHeading { PartLabel(words).padding(.bottom, 14).paddedRow().listRowSeparator(.hidden) }
-            ForEach(supplements.active) { row in
+            if let heading { PartHeading(text: heading).bandRow(.bare, padding: 16) }
+            BandCard(supplements.active, below: 1) { row in
                 Button { show(.supplement(row)) } label: { SupplementRow(row: row) }
-                    .tint(.primary)
+                    .buttonStyle(CardRowStyle())
             }
-            Button { show(.sheet(.addSupplement)) } label: { Label(parts.add, systemImage: "plus.circle.fill") }
-                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(supplements.active.count, of: supplements.active.count + 1))
             // Stopping keeps the history row so the supplement can be taken again.
             StoppedSupplements(rows: supplements.stopped, busy: state.busy, take: take)
-            if parts.takingFirst { cards }
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
     }
@@ -61,6 +56,14 @@ struct SupplementRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct PartHeading: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.headline).foregroundStyle(Color.primary).accessibilityAddTraits(.isHeader)
     }
 }
 

@@ -38,7 +38,7 @@ struct ProviderMedicineSection: View {
     var body: some View {
         if case .listed(let current, let past) = page.list {
             VStack(alignment: .leading, spacing: 0) {
-                PartLabel("From Health Records")
+                CardHeading(title: "From Health Records") { EmptyView() }
                 if let title = page.review.rowTitle {
                     Button { page.send(.open) } label: {
                         HStack(spacing: 12) {
@@ -66,13 +66,13 @@ struct ProviderMedicineSection: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("providerMedicines.card")
             .analyticsMasked()
-            .paddedRow()
+            .bandRow(.whole)
         }
     }
 
     @ViewBuilder private func section(_ title: String, _ groups: [ProviderMedicines.Group]) -> some View {
         if !groups.isEmpty {
-            Text(title).font(.subheadline.weight(.semibold))
+            Text(title).font(.headline)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 16)
                 .padding(.top, 12)

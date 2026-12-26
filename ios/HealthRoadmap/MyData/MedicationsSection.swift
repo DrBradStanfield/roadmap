@@ -5,13 +5,12 @@ struct MedicationsSection: View {
     let show: (MyData.MedicineRow) -> Void
 
     var body: some View {
-        ForEach(rows) { row in
+        BandCard(rows) { row in
             VStack(alignment: .leading, spacing: 0) {
-                if row.id == rows.first?.id { PartLabel("Medications") }
+                if row.id == rows.first?.id { CardHeading(title: "Medications") { EmptyView() } }
                 Button { show(row) } label: { MedicineRowView(row: row).padding(.horizontal, 16).padding(.vertical, 14) }
                     .buttonStyle(.plain)
             }
-            .paddedRow()
         }
     }
 }

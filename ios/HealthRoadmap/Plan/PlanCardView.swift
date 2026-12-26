@@ -1,80 +1,48 @@
 import SwiftUI
 
-struct PlanRow: Identifiable {
-    let suggestion: Suggestion
-    /// Its card's priority, on the first row of a headed card only.
-    let badge: String?
-
-    /// Also the row's scroll id.
-    var id: String { suggestion.anchor }
-}
-
-extension PlanCard {
-    static func rows(_ cards: [PlanCard]) -> [PlanRow] {
-        grouped(cards).flatMap { card in
-            card.suggestions.enumerated().map { index, suggestion in
-                PlanRow(suggestion: suggestion, badge: index == 0 && card.suggestions.count > 1 && !card.hidesHeading && PlanCardWords.priority[card.priority] != nil ? card.priority : nil)
-            }
-        }
-    }
-}
-
-struct PlanRowView: View {
-    let row: PlanRow
-    var label: String? = nil
+struct PlanCardView: View {
+    let card: PlanCard
     var askAboutAlcohol: AlcoholQuestion? = nil
     var footer: AnyView? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if label != nil || row.badge != nil { PartLabel(label ?? "", priority: row.badge) }
-            SuggestionRow(suggestion: row.suggestion, dismiss: dismiss)
+            if card.suggestions.count > 1, !card.hidesHeading {
+                CardHeading(title: card.category.replacingOccurrences(of: "_", with: " ").capitalized) {
+                    PriorityBadge(priority: card.priority)
+                }
+            }
+            CardRows(card.suggestions) { suggestion in
+                SuggestionRow(suggestion: suggestion, dismiss: dismiss(for: suggestion))
+            }
             footer
         }
     }
 
-    var dismiss: AlcoholDismiss? {
-        guard row.suggestion.id == Suggestion.reduceAlcohol, let askAboutAlcohol, let words = row.suggestion.alcoholQuestion?.value else { return nil }
+    func dismiss(for suggestion: Suggestion) -> AlcoholDismiss? {
+        guard suggestion.id == Suggestion.reduceAlcohol, let askAboutAlcohol, let words = suggestion.alcoholQuestion?.value else { return nil }
         return AlcoholDismiss(question: askAboutAlcohol, words: words)
     }
 }
 
-/// The quiet words over a part of a topic's card.
-struct PartLabel: View {
-    let text: String
-    var note: String?
-    var priority: String?
-
-    init(_ text: String, note: String? = nil, priority: String? = nil) { (self.text, self.note, self.priority) = (text, note, priority) }
+struct CardHeading<Trailing: View>: View {
+    let title: String
+    @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 12) {
-                if !text.isEmpty { Text(text).font(.footnote.weight(.semibold)) }
-                Spacer(minLength: 0)
-                if let priority, let label = PlanCardWords.priority[priority] { StatusCapsule(label: label, tone: priority) }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            if let note { Text(note).font(.footnote) }
+        HStack(spacing: 12) {
+            Text(title).font(.headline)
+            Spacer()
+            trailing
         }
-        .foregroundStyle(Color.status(nil))
+        .accessibilityAddTraits(.isHeader)
         .padding([.horizontal, .top], 16)
-        .padding(.bottom, -6)
+        .padding(.bottom, 4)
     }
 }
 
 extension RoundedRectangle {
     static let cardShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-}
-
-extension View {
-    /// For a List row that pads itself by 16: its words then line up with List's own rows, 20 from the card's edge.
-    func paddedRow() -> some View {
-        listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 16 }
-            .alignmentGuide(.listRowSeparatorTrailing) { $0.width - 16 }
-    }
 }
 
 struct CardRows<Item: Identifiable, Row: View>: View {
@@ -362,9 +330,18 @@ private struct BulletLabelStyle: LabelStyle {
 }
 
 enum PlanCardWords {
-    static let suggestions = "Suggestions"
     static let why = "Why this suggestion?"
     static let priority = ["urgent": "Urgent", "attention": "Next step"]
+}
+
+private struct PriorityBadge: View {
+    let priority: String
+
+    var body: some View {
+        if let label = PlanCardWords.priority[priority] {
+            StatusCapsule(label: label, tone: priority)
+        }
+    }
 }
 
 struct PressableStyle: ButtonStyle {

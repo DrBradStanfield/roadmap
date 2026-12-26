@@ -5,9 +5,6 @@ struct SectionTitle: View {
     let symbol: HealthSymbol
     let tint: Color
 
-    /// Red means status only, so a red symbol's strip is grey.
-    var strip: Color { tint == .red ? .gray : tint }
-
     var body: some View {
         Label {
             Text(title)
