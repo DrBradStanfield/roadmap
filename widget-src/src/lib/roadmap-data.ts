@@ -23,7 +23,7 @@ import { openChatHistory, setChatHistoryFactory } from './chat-history-access';
 import { eraseBegan, setChatEraseReader } from './chat-erase';
 import { PROXY_PATH, parseJsonResponse, trackProductEvent } from './server-api';
 import { countRefusedSpellings } from './refused-spellings';
-import { clearLocalStorage } from './storage';
+import { clearLocalStorage, ownLogOffHasBegun } from './storage';
 import { readShownEraseFrom } from './stamped-storage';
 import { setInboxSource } from '../storage/inbox-lifetime';
 import { SHOPIFY_SURFACE } from './build-flags';
@@ -81,6 +81,8 @@ export function currentCloudProof(): CloudProof | null {
 
 /** Synchronous last-ditch flush for tab-close / visibilitychange (mobile-safe). */
 export function flushRoadmapStoreSync(): void {
+  // Log off during an erase closes the page: a save now could upload what the erase is deleting (US-09 AC89).
+  if (store && ownLogOffHasBegun() && store.refuses(store.eraseIdentity)) return; // only a running erase refuses its own stamp
   store?.flushSync();
 }
 
