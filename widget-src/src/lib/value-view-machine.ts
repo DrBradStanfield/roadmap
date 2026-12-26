@@ -61,8 +61,7 @@ export function transition(view: ValueView, event: ValueViewEvent): ValueView {
       return { kind: 'page', parent: view.kind === 'sheet' ? view : view.kind === 'page' ? view.parent : undefined,
         subject: event.subject, from: event.from, table: view.table, seen: event.reveal };
     case 'close':
-      if (view.kind === 'reading' || (view.kind === 'page' && view.parent)) return { ...view.parent, table: view.table, seen: view.seen };
-      return rowsOf(view);
+      return 'parent' in view && view.parent ? { ...view.parent, table: view.table, seen: view.seen } : rowsOf(view);
     case 'drop':
       return rowsOf(view);
     case 'table':
