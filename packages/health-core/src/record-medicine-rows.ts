@@ -72,9 +72,10 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   // An implausible microgram dose reads as null in mg but still shows as saved.
   const dose = held ? savedDoseMg(held) : null;
   const name = spec.choices.length > 1 || value === 'other' ? choice.label.replace(/\s*\(.*\)$/, '') : null;
-  const read = doseUnitOf(held?.doseUnit || 'mg');
+  const savedUnit = held?.doseUnit?.trim() || 'mg';
+  const read = doseUnitOf(savedUnit);
   const inMg = saved === null || (read === 'mcg' ? dose !== null : read !== null);
-  const unit = spec.typedDose && inMg ? 'mg' : held?.doseUnit || 'mg';
+  const unit = spec.typedDose && inMg ? 'mg' : savedUnit;
   const shown = dose != null ? `${dose} ${unit}` : saved != null ? `${saved} ${held?.doseUnit?.trim() ?? ''}`.trim() : null;
   const summary = [name, shown].filter(Boolean).join(' ') || 'Taking';
   return { ...base, status: 'taking', summary, drug: stored, dose, ...(unit !== 'mg' && { doseUnit: unit }) };
