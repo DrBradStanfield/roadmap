@@ -134,7 +134,6 @@ function newestFirst(a: { recordedAt: string; createdAt?: string | null; status?
 // A legacy row with no status is active.
 const shownStatus = (row: { status?: string }): HistoryRow['status'] => (isActive(row) ? 'active' : 'entered-in-error');
 
-// The record is append-only. Offer corrections, never removal.
 export function metricHistory(file: RoadmapFile, metric: string, now = new Date().toISOString(), choices: UnitChoices = {}): MetricHistory {
   const excludedFields = planOf(file, now, {})?.excluded ?? [];
   const markers = (medicationAnnotations(medicationChanges(file.medicationHistory))[metric] ?? [])

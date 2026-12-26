@@ -26,6 +26,18 @@ extension RecordStore {
         }
     }
 
+    func otherUnit(for row: MyData.Row, typed: String) async -> OtherUnitOffer? {
+        guard row.series == nil, row.switchable == true else { return nil }
+        return (try? await engine.otherUnit(metric: row.metric, typed: typed, unit: units(for: row.metric))) ?? nil
+    }
+
+    /// Changes the test's unit as its page does. Keep `seen`, so a save still refuses after an erase.
+    func changeUnit(of row: MyData.Row, to system: String, on seen: Screen) async -> (row: MyData.Row, seen: Screen)? {
+        await switchUnits(for: row, to: system).value
+        guard units(for: row.metric) == system, let live = MetricDetailView.live(row, in: self) else { return nil }
+        return (live, seen.showing(units: screen.units, choices: unitChoices.json))
+    }
+
     static let lpaUnits = ["nmol/L", "mg/dL", "mg/L"]
 
     /// The Lp(a) unit is a record edit, so it syncs.

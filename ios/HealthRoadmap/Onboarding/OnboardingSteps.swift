@@ -73,6 +73,7 @@ enum OnboardingSteps {
             guard let sex = answer.sex else { return .stay }
             return profile?.sex == sex ? .unchanged : .edit(.profile(sex: sex))
         case .birth:
+            guard answer.birthAnswered else { return .stay }
             return profile?.birthYear == answer.birthYear && profile?.birthMonth == answer.birthMonth
                 ? .unchanged : .edit(.profile(birthYear: answer.birthYear, birthMonth: answer.birthMonth))
         case .height:

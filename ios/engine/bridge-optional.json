@@ -37,6 +37,20 @@
       ],
       "returns": "US-04 AC10: eligible blood test rows, a preview, or the result of moving the whole test. Without this door the app offers no move."
     },
+    "removeValueJson": {
+      "args": [
+        "request"
+      ],
+      "returns": "US-04 AC12: a request of kind offer answers each active history row that can be removed, its record row ids and the confirmation's words, with each day written as the request's dates give it; kind remove marks those rows entered-in-error on the phone's record or the open cloud (saved), or writes nothing when they changed or an erase landed since (changed). Without this door the app offers no Remove."
+    },
+    "otherUnitJson": {
+      "args": [
+        "metric",
+        "typed",
+        "unit"
+      ],
+      "returns": "US-03 AC8: health-core otherUnitOffer as JSON {unit, question, action}, or null, for a number typed in unit (\"si\" or \"conventional\"): outside that unit's limits but inside the other's. Without this door the app asks nothing."
+    },
     "appleHealthDaysJson": {
       "args": [
         "request"

@@ -85,10 +85,13 @@ it.each(['chat reveal', 'tab switch', 'erase or log-off'])('US-77 AC48 PSA draft
     fireEvent.click(view.getByRole('tab', { name: 'Chat' }));
     fireEvent.click(view.getByRole('tab', { name: 'My health' }));
     expect(input.isConnected && input.value).toBe('3.7');
-    expect(history.state?.hrValuePage).toBe(true);
+    expect(history.state?.hrValuePage).toBe('s2');
     fireEvent.change(input, { target: { value: '' } });
     act(() => history.back());
     await waitFor(() => expect(sheet.getByText(/6\.5 ng\/mL/)).toBe(document.activeElement));
+    act(() => history.back());
+    await waitFor(() => expect(view.container.querySelector('dialog.mh-sheet') === null).toBe(true));
+    expect(history.state?.hrValuePage).toBeFalsy();
     return;
   }
   if (reason === 'chat reveal') chatLdl();

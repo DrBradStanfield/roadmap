@@ -134,7 +134,7 @@ it('US-77 AC38 draws each layer as the shared command table resolves it', () => 
     expect(a).toHaveLength(b.length);
     a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 9));
   };
-  expect(table.cases).toHaveLength(50);
+  expect(table.cases).toHaveLength(scenes.size * 10);
   for (const { figure, t, weight, commands } of table.cases) {
     const view = render(<FigureFrame scene={scenes.get(figure)!} t={t} strong={weight > 1}/>);
     for (const command of commands) {

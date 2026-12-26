@@ -48,6 +48,8 @@ const CALLS: Record<string, unknown[]> = {
   guideLinkFor: ['question', 'protein'],
   onboardingPlanJson: [JSON.stringify({ profile: { sex: true, birth: true, height: true }, hasWeight: true, weightDay: '2026-10-01', today: '2026-10-21', healthAsked: true, onlyMissing: false, fromHealth: ['sex'] })],
   moveTestJson: [JSON.stringify({ kind: 'eligible', record: SAMPLE, deviceId: 'phone', now: NOW, choicesJson: '{}', units: 'si', lpaUnit: 'nmol/L' })],
+  removeValueJson: [JSON.stringify({ kind: 'offer', record: SAMPLE, deviceId: 'phone', now: NOW, choicesJson: '{}', metric: 'ldl', dates: {} })],
+  otherUnitJson: ['ldl', '130', 'si'],
   bpSysAdvance: ['120', ''],
   supplementDoseSaveJson: [JSON.stringify({ text: '5', stored: null, shown: '' })],
   supplementSearchJson: [JSON.stringify({ search: 'm', choices: [{ key: 'magnesium', name: 'Magnesium' }], taken: [] })],

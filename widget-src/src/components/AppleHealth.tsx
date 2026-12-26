@@ -127,7 +127,7 @@ export function AppleHistory({ card, close }: { card: AppleHealthCard; close: ()
       if (e.key === 'Escape' && !e.defaultPrevented) close();
     }}>
       <button type="button" className="md-back" onClick={close}>‹ Back</button>
-      <h3 ref={title} tabIndex={-1} className="health-section-title md-page-title">{card.title}</h3>
+      <h3 data-initial-focus ref={title} tabIndex={-1} className="health-section-title md-page-title">{card.title}</h3>
       <p className="md-page-latest">
         <Latest card={card} className="md-page-latest-value" unitClass="md-page-latest-unit"/>
         {card.position && <span className="md-page-latest-day">{card.position.label}</span>}

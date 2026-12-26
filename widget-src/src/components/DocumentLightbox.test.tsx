@@ -6,7 +6,7 @@
  * Anything else is re-typed as application/octet-stream and downloaded.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DocumentLightbox } from './DocumentLightbox';
 import { deleteDocument, readDocumentFile } from '../lib/roadmap-data';
 import type { DocumentView } from '@roadmap/health-core/document-save';
@@ -71,6 +71,20 @@ describe('US-14 AC3: View original never opens an active type', () => {
     await viewOriginal('Lab reports/2024-06-01 Panel.pdf', new Blob(['%PDF-1.4']));
     expect(open).toHaveBeenCalledWith('blob:x', '_blank', 'noopener');
     expect(opened[0].type).toBe('application/pdf');
+    expect(click).not.toHaveBeenCalled();
+  });
+});
+
+describe('US-14 AC18: a file that arrives after the viewer closed is dropped', () => {
+  it('opens and downloads nothing', async () => {
+    let arrive!: (b: Blob) => void;
+    vi.mocked(readDocumentFile).mockReturnValue(new Promise((r) => { arrive = r; }));
+    const view = render(<DocumentLightbox doc={doc('Lab reports/2024-06-01 Panel.pdf')} onClose={() => {}} />);
+    fireEvent.click(screen.getByText('View original file'));
+    view.unmount();
+    await act(async () => { arrive(new Blob(['%PDF-1.4'])); });
+    expect(opened).toHaveLength(0);
+    expect(open).not.toHaveBeenCalled();
     expect(click).not.toHaveBeenCalled();
   });
 });

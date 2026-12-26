@@ -172,6 +172,7 @@ launch time: there, pre-main alone is 1.4 to 3 s (docs/reference.md gotcha).
   - **Launch.** `Launch` (HealthRoadmapApp.swift) starts `AppParts.build` from the app's init, not a view, so a background launch builds too, and shows `LaunchView` until it is done: My health's plain background, no mark, read as "Loading". The system launch screen has the same colour (`UILaunchScreen` > `UIColorName` = `LaunchBackground`, an asset equal to `systemGroupedBackground` in light and dark, normal and high contrast, set in `HealthRoadmap-Info.plist`, which the generated plist merges), and so does the welcome screen and the questions (`OnboardingView`); the first-run cover is presented without animation (`RootView.decideFirstRun`). So the opening never flashes: one background from the tap to My health, or to the welcome screen (Brad 2026-10-26; the logo showed for about 100 ms). The file reads run `@concurrent`; `EngineBoot` is no longer main-actor: its checks, both engine loads and the quarantined self-test run off main, and only the trial mark (`EngineTrial`) is set on main, before the parts are handed out; `RecordStore.open` awaits the first `loadPhone`, once, before the first screen. The notification delegate is set synchronously in `Launch.init`. `CloudSync.init` queues the attach with `engine.enqueue`: the engine's queue runs in order, so the attach lands before any engine call asked for after it, and the store's link (`RecordStore.link`: the account and the pending marker) is set before any edit can be asked for. Health's observer may be set after the app became active, so the build ends with one refresh when it is. Measured (simulator, iPhone 18 Pro Max, two-year record): first frame 150 ms after init, all blocked, before; launch screen at 50 ms and the app at 165 ms after, main free between. A build that throws shows "The app could not start" with the error and `EraseText.deleteTheApp`, and no button: erase and Disconnect need the parts that failed. The launch is one state (`LaunchState`, US-25 AC69): a failure builds again at the next return to the foreground, once per return; built parts are never rebuilt.
   - **Typed numbers** are read in Swift, `TypedNumber.read`, the engine's `readNumber` rule (Arabic-Indic digits, JavaScript's trim, either mark, plain decimals only, -0 as 0; "1,234" read as thousands only inside the input range My health's `inputRanges` gives with the decimal reading below it, never as the decimal, else nil, with the screen's message line asking `TypedNumber.question`; grouped thousands only against a range, US-02 AC7, 2026-10-27); NumberReadingTests holds it to the engine's `numberJson` on 59 texts, and on them and four more under six ranges against the rule written once in the test over the engine's readings. The engine's door stays (tests only; no bridge change). It is in the binary: a change to health-core's number rule needs an app release (D3).
   - **Range words while typing (2026-12-04, US-02 AC19).** The value sheet shows the engine's range words as a number is typed: each `inputRanges` entry carries `above` and `below`, the words `add` and `correct` refuse with (none for height or PSA), and `InputRange.refusal` picks one. A number more digits could still fix waits while the box is focused (`TypedNumber.mayStillFit`, health-core's rule, pinned by `typed-number-cases.json`). Why words in the view, not a door: typing never waits on the engine (US-25 AC21), and a field an older app ignores moves no bridge id, as `guides` and `markers` did. Why the wait rule is copied: it runs per keystroke; the shared table keeps the copy honest.
+    Save is off exactly while that line shows (2026-12-26, US-02 AC26).
   - **A blood pressure correction opens on the saved pair (2026-12-04, US-03 AC14).** `BloodPressureSheet.start` fills both boxes from the row's printed halves; Save sends the one pair edit. A box still showing its printed text sends the half as stored (the row's `systolicValue`/`diastolicValue`, new optional fields on the history view, no bridge change), so the engine's equal-value skip leaves that row alone even when 128.4 prints as "128": the web's `sameAsSaved`. The day is fixed while correcting, so a typed half never pairs with another day's.
   - **A value's history** is `RecordStore.chart(for:) async`, read once per metric and record `revision` (a counter that moves with the record and the per-test units; the eGFR and waist-to-height series once per draw too, review round 3); a second ask for the same revision joins the read under way, so a page and the page above it make one engine call. The store keeps each answer with its chart inputs (`ChartData`: points, days, the first and last day and the range a page opens on, built once per history) and drops older revisions' as a newer one lands. A page draws `shownChart(for:)`, which may trail the record by one read, and asks again on `.task(id: store.revision)`; only `shownHistory(for:)`, the history read for the record and units as they are now, opens a correction, so Show All Data holds its taps while it trails (adversary R2); "Change this test's date" waits for it too (US-04 AC11). An erase drops every kept history in the step that lands it, made here or taken in (`erasures`, lead S70), so no page draws a pre-erase chart while it reads again. A correction's "Now" hint comes from that current history, and for Lp(a) only one read in the sheet's unit (`correctionHint`): never "100 mg/dL" from a 100 nmol/L row.
   - **Onboarding's conversions** (`TypedAnswer`) await the engine; a unit switch's conversion lands only if the box did not move meanwhile, so a box never shows text in units it no longer holds. A trial's confirm needs no engine call: the store confirms as it draws.
@@ -285,7 +286,8 @@ three forms; a later Android app follows the same three:
   **Three more moves to the engine (2026-12-20).** The add-a-supplement search's rows come from the optional
   door `supplementSearchJson` (health-core `supplementSearchOptions`, US-06 AC36), asked in `.task(id:)` as the
   blood test search asks `labSearchJson`: matches first, the typed name last, on both clients; Swift's name
-  filter and compare rules are deleted, and without the door the list is empty. My health's heading and shortcut
+  filter and compare rules are deleted, and without the door the list is empty. Both add sheets keep one `SearchAnswer`: it stays drawn while the next
+  is found, and an "Add" offer counts only while it is for the words typed (US-06 AC40, US-73 AC29). My health's heading and shortcut
   words come from the screen answer's optional `myData.topicLabels` (health-core `TOPICS`, US-73 AC23; the screening
   heading is "Screening" on both); Swift keeps
   each topic's symbol and tint (`HealthTopic.style`). Blood tests lists a saved PSA where the optional
@@ -362,6 +364,7 @@ A signature means "the key holder approved this bundle", nothing more.
   contract field moves; an older engine knows no such kind, and the edit fails as an error.
   **Move a blood test (2026-12-18, US-04 AC10).** The optional `moveTestJson` lists eligible rows, previews the whole test and moves it with the web's rules and words. The iPhone screen calls it since US-04 AC11 (below). A source day needing the older Lp(a) check is unavailable on iPhone. The shared edit guard uses value-entry wording when it refuses a move ("Close this and enter the value again."), so the iPhone move screen must show the web’s existing message for a changed test instead ("This test changed on another device, so nothing moved.").
   **The iPhone's move screen (2026-12-18, US-04 AC11).** Show All Data (`MetricDetailView.swift` `AllDataView`) asks `eligible` once per record revision (`RecordStore.moveEligible`) and makes the date of each active history row whose id it names a control (`HistoryRow.Move`, named by the door's title, "Change this test's date"), the value staying the correction; no answer, nil or an unknown kind leaves every date plain. The sheet's day is a compact `DatePicker`, so the preview and a clash fit a small phone without scrolling. `MoveTestSheet` holds `MoveTestModel`, whose one mode is `MoveTestFlow` (a hand port of move-test-flow.ts held to `move-test-flow-cases.json` by `MoveTestFlowTableTests`). The preview is read data, not a mode: kept with the ask it answers (panel count, days, record revision, the screen's units), so a late answer is never shown and Move waits for the current one. When a refreshed preview's moving rows or clashes differ from the one the clash answers were given against, the model clears them through the shared transition's own events (close, then the same day picked again: a fresh panel), so no answer outlives the values it was given for. `RecordStore.moveTest` runs in `chain`, asks the write rule (`admission`) with `shows(seen)` against the screen the sheet opened on as its pin, hands the door the record held at that turn, and lands a phone move through `commitPhoneDocument` and a cloud move through `showSavedRecord` with the stamp taken as the door answered. Only the door's own refusal keeps its words; an envelope failure or a thrown save is the web's "Could not save. Check your connection and try again.". A lab move gives Apple Health nothing new to write (device-export.ts).
+  **Remove a value and the wrong-unit question (2026-12-26, US-04 AC12, US-03 AC8).** Two optional doors in `value-doors.ts`. `removeValueJson` answers which history rows can go, with the confirmation's words, then marks them through health-core `removeValues` on the same phone or cloud target as the move. Show All Data asks once per revision and holds the question in `SheetSave.State`, which gained the event `asked`. `otherUnitJson` is health-core `otherUnitOffer`; the sheet's button changes the unit on the phone and carries the sheet's own erase mark forward (`RecordStore.changeUnit`), so it never refreshes a stale sheet. Bridge id unchanged. Their types are generated into `EngineMoveTest.swift`, under the size cap.
   **Optional doors (rule extension, 2026-11-05, orchestrator decision):** a third kind in
   `bridge-optional.json`, `optionalDoors`: a whole door `entry.ts` exports that the hashed contract
   leaves out, so adding it keeps the bridge id. An old app never calls a door it does not know.
@@ -1335,7 +1338,8 @@ race a foreground save: both are handled, not assumed.
 
 **Checked 2026-10-22.** On the iPhone, iOS 27's Health sheet adds a second page ("how much data
 would you like to share": past 30 days, or all recorded data); the app needs all. Onboarding then
-preselected sex, birth month and year, height and weight, each labelled "From Apple Health".
+preselected sex, birth month and year, height and weight, each labelled "From Apple Health". Since 2026-12-26 a birth nobody
+supplied starts on blank "Month" and "Year" rows (`Answers.birthMonth` and `birthYear` are nil), never on a date (US-54 AC15).
 Write-back checked on the simulator's own Health store: a typed 123/79 and 70 kg appeared in Health,
 dated noon of the day (the record holds days, not times); height is never written back. **Next
 (US-56, Brad 2026-10-23; replaces US-55):** heart rate, resting heart rate, sleep with Apple's
@@ -1920,6 +1924,7 @@ health tool (`data-clarity-mask` on `HealthTool.tsx`'s root). The app matches th
   US-78 adds "Medicine list imported" once per saved batch with a new version, including a withdrawal,
   and "Medicines reviewed and saved" once per save with a taking, keep or stop answer. Neither carries metadata.
   US-82 adds "Inbox turned on", "Inbox file read" (once a check, however many files) and "Inbox results saved" (once a review; Brad 2026-12-24).
+  US-04 adds "Value removed" once per confirmed removal (2026-12-26), never which test or value.
   The engine names the step and the app maps it to a word; no count, file name or value goes with it.
   Never a value, a tile's name, a test's name, a count or any other text; nothing before Clarity starts.
   An event fired before Clarity starts (a launch finish's "Tour started", S44) is held, the newest 20, and sent
@@ -2044,15 +2049,9 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
   row's own unit and free of the record's units. No row is "used" or carries a limit note: lab tests
   are never graded. A mixed-unit series draws no chart (US-21 AC3a).
 
-**Added 2026-10-26: "About this measure" guides (US-58).** Below Show All Data and Unit, a metric page shows
-"About {title}" (What it is, Why it matters, How to measure or prepare) and its Sources as links, as Apple Health
-does; each drug question on My health has an info button that opens the same sections in a sheet (`GuideSections`,
-`GuideSheet`; both removed 2026-12-11, unused since a rebuild). The text is health-core's `METRIC_GUIDES`, display-only clinical text bound by the three clinical
-files (health_roadmap_algorithm.md says so; `metric-guides.test.ts` checks every source and number). The engine
-serves it as `guides` on `screenJson`'s My health, so a correction ships over the air (D3). Route chosen over a new
-door or the history door: the drug questions live on My health, not on a metric page, and one field on the existing
-answer reaches both without touching the bridge contract (id unchanged, `4bb43ea735cb5a3d`). Cost: about 19 KB of
-static JSON on each draw. An older engine sends no `guides`; Swift reads it as optional and shows none. Swift read the map leniently (`MetricGuides`, removed with `MetricGuide` 2026-12-11, unused): a malformed guide is left out and a malformed map reads as empty, so a bad over-the-air guide never blanks My health. Only https sources are links; any other scheme shows as text. A guide shows only on a page that has data: a metric with no value opens its entry sheet, not the page (Brad's call whether to change that).
+**About this measure (US-58, superseded 2026-12-26).** Metric pages link to the library (US-77 AC34 and AC44).
+Health-core's `library/links.ts` selects the page and `library/reading.ts` supplies its sections. The old
+`screenJson` guide map and per-question guide sheets are retired.
 
 **Added 2026-10-30: medication changes on a metric page's chart (US-25 AC9b, Brad: the web's markers on the phone).** A metric page draws each recorded medication change as a dashed indigo rule (the web's `#6366f1`, `#818CF8` in dark mode), with a dated list below the chart that VoiceOver reads; the rules are hidden from it, so nothing is read twice. The drug-to-metric map, the log projection and the words were the web's (`widget-src/src/lib/medication-annotations.ts`); they moved to health-core's `medication-annotations.ts`, which the web's HistoryPanel and RoadmapStore now import, so there is one source. The engine serves each page's as `markers` (`{id, day, label}`, oldest first) on `historyJson`'s `MetricHistory`. Why there: a marker belongs to one metric page, which already reads `historyJson`; `screenJson` would carry every metric's markers on every draw. Why no bridge change: the contract names `historyJson`'s return only as "MetricHistory JSON", and an older app ignores a field it does not know, as with `guides` (id unchanged, `2d467ff50c66c42d`). An older engine sends none; Swift reads the list leniently (the shared `Lenient` wrapper, `MetricHistory.medicationMarkers`): a malformed marker is left out, a malformed list reads as none. The day is the phone's local day of health-core's `recordedTime`, the time the web's chart plots too: a day slot at local midnight, any other stamp read by `stampInstant`, so V8 and JavaScriptCore agree (adversary R3). The chart's range reaches the markers, as the web's does; the scrub still picks only values (`ChartData.days`).
 
@@ -2256,7 +2255,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     The form sections (US-25 AC8): `FormModels` (the engine's question JSON and `FormEdit`),
     `FormFieldRow` (one question: menu, month wheel, number or dated value),
     `MedicationsSection`, `ScreeningsSection`, `SupplementsSection`
-    with `SupplementSheet`. Value pages (AC9, AC17): `MetricDetailView` (pushed:
+    with `SupplementSheet`. `RecordScreeningTestView` adds or edits a screening test; the month wheel shows only at `TestEntry`'s
+    month step, then as a row whose tap (`monthAgain`) goes back to that step (US-77 AC55). Value pages (AC9, AC17): `MetricDetailView` (pushed:
     range picker, headline, values, tap to correct, removal only by the person, never automatic), `MetricChart` (Swift
     Charts, scrubbing, the VoiceOver chart descriptor, the medication markers and their
     list, `MedicationMarkerList`), `ChartRange` (which ranges to
@@ -2737,7 +2737,8 @@ app" (Brad 2026-11-23). Pinned by
   A row is closed to its title, Sources mark and chevron (US-73 AC18, 2026-12-21); its `expanded` state opens
   `SuggestionDetails` (the description first), then the product block and Dismiss.
 - **One Medications card:** both topics draw `MedicationsSection` from health-core's medicine rows
-  (`record-medicine-rows.ts`) and edit in one sheet. Step-up answers stay in the file untouched.
+  (`record-medicine-rows.ts`) and edit in one sheet, opened at full height so the dose shows once a medicine is picked
+  (US-25 AC82). Step-up answers stay in the file untouched.
   **Amendment (2026-12-21, US-06 AC38).** A recorded Metformin formulation and dose adds an editable row below
   the SGLT2 inhibitor. The sheet offers one choice for formulation and daily dose together.
 - **Health Records medicines and schema version 5 (US-78).** The phone and cloud session carry provider versions
@@ -2817,8 +2818,11 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
 - **A tick is the supplement save every sheet uses.** `SuggestedSupplementsSection.edit` makes the `.form(.supplement)`
   edit: a product with its name and no dose; a general row with the add list's dose for its key; a row stopped before as
   it was; an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
-  One save at a time through `SheetSave.State`, the one mode the section has; which sheet is open stays MyDataView's
-  `Presented`; an opened row is plain view state.
+  One tick at a time through `SheetSave.State`, the one mode the section has; a rename holds no tick back. Both go through
+  `RecordStore.apply(inTurn:)`, which works the edit out at its turn in the store's queue, a rename's search included, so
+  the last change wins (US-80 AC28). Source links in an opened row leave room for the floating Close through the
+  `linkRoom` environment value (US-80 AC30). The dose sheet is handed the live row, so it keeps a new name (US-80 AC29). Which
+  sheet is open stays MyDataView's `Presented`; an opened row is plain view state.
 - **Reuse.** A row is `SuggestionRow` (the plan card's row, now given its title and line apart from the card it
   opens, its tick as a `lead` before the title so the opened card takes the full width, and its open state held by
   the row when it has a floating Close), a product's card `SupplementProductBody` inside it, its explainers nested `SuggestionRow`s, the person's rows

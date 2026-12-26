@@ -54,6 +54,31 @@ const SAME_SLOT = 'This test already has a value on that day in another column.'
 describe('US-03 — the draft', () => {
   beforeEach(() => { localStorage.clear(); });
 
+  it('US-03 AC4 refuses only unchanged cells', async () => {
+    let finish!: (answer: Refused) => void;
+    const m = matrix([], vi.fn(() => new Promise<Refused>(r => { finish = r; })));
+    const input = m.cell('LDL cholesterol');
+    typeInto(input, '3.1');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.change(input, { target: { value: '3.2' } });
+    await act(async () => finish(new Map([[slotOf(localToday(), 'ldl'), 'error']])));
+    expect(input.getAttribute('aria-invalid')).not.toBe('true');
+  });
+
+  it('US-03 AC5 clears a value saved after midnight, so it is not saved again under the new day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 1, 22) });
+    try {
+      const save = vi.fn().mockResolvedValue(new Map());
+      const m = matrix([], save);
+      const input = m.cell('LDL cholesterol');
+      typeInto(input, '3.1');
+      vi.setSystemTime(new Date(2026, 5, 2, 8));
+      await act(async () => { fireEvent.keyDown(input, { key: 'Enter' }); });
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(m.cell('LDL cholesterol').value).toBe('');
+    } finally { vi.useRealTimers(); }
+  });
+
   // US-02 AC4: unsupported syntax must not turn into another measurement.
   it.each([
     ['HbA1c', '-5'],

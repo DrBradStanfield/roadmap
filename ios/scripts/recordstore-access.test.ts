@@ -75,6 +75,7 @@ const RECORD_READERS = [
   'MyData/RecordStore+Mark.swift',
   'MyData/RecordStore+MoveTest.swift', // US-04 AC11: reads and moves only after `hold == .readable`
   'MyData/RecordStore+Readable.swift',
+  'MyData/RecordStore+RemoveValue.swift', // US-04 AC12: reads and removes only after `hold == .readable`
   'MyData/RecordStore+Source.swift',
   'MyData/RecordStore+Units.swift',
   'MyData/RecordStore+Uploads.swift',

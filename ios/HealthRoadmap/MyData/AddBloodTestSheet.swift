@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// The last finished search, drawn until the next one lands.
+struct SearchAnswer<Query: Equatable, Rows> {
+    let query: Query
+    /// Nil when the engine has no search.
+    let rows: Rows?
+
+    /// An "Add" offer counts only for the words typed now. A listed row is always the row shown.
+    func fits(_ typed: Query) -> Bool { query == typed }
+}
+
 struct AddBloodTestSheet: View {
     enum Pick {
         case row(MyData.Row)
@@ -13,18 +23,14 @@ struct AddBloodTestSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
-    @State private var found: [LabSearchMatch] = []
-    @State private var searches = true
+    @State private var answer = SearchAnswer<String, [LabSearchMatch]>(query: "", rows: [])
 
     var body: some View {
-        let items = self.items
+        let items = Self.items(typed: answer.query, held: Self.held(data), found: answer.rows)
         NavigationStack {
             List {
                 ForEach(items, id: \.id) { item in
-                    Button {
-                        pick(item.pick)
-                        dismiss()
-                    } label: {
+                    Button { choose(item.pick) } label: {
                         HStack {
                             Text(item.name)
                             Spacer()
@@ -33,16 +39,13 @@ struct AddBloodTestSheet: View {
                     }
                     .tint(.primary)
                 }
-                if items.isEmpty, !typed.isEmpty {
-                    if searches {
-                        Button {
-                            pick(.named(typed, units: []))
-                            dismiss()
-                        } label: {
-                            Label("Add \u{201C}\(typed)\u{201D} as a new test", systemImage: "plus.circle.fill")
+                if items.isEmpty, !answer.query.isEmpty {
+                    if answer.rows != nil {
+                        Button { if answer.fits(typed) { choose(.named(typed, units: [])) } } label: {
+                            Label("Add \u{201C}\(answer.query)\u{201D} as a new test", systemImage: "plus.circle.fill")
                         }
                     } else {
-                        Text("\u{201C}\(typed)\u{201D} is not on the list. A test the app does not know cannot be added on iPhone yet.")
+                        Text("\u{201C}\(answer.query)\u{201D} is not on the list. A test the app does not know cannot be added on iPhone yet.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -57,14 +60,18 @@ struct AddBloodTestSheet: View {
 
     private var typed: String { search.trimmingCharacters(in: .whitespaces) }
 
+    private func choose(_ picked: Pick) {
+        pick(picked)
+        dismiss()
+    }
+
     private func find() async {
         let text = typed
-        guard searches, !text.isEmpty else { return found = [] }
         // Only nil means the engine has no search. A failed search finds nothing.
-        let matches: [LabSearchMatch]?
-        do { matches = try await engine.labSearch(text) } catch { matches = [] }
+        var rows: [LabSearchMatch]? = []
+        if !text.isEmpty { do { rows = try await engine.labSearch(text) } catch {} }
         guard !Task.isCancelled, text == typed else { return }
-        if let matches { found = matches } else { searches = false }
+        answer = SearchAnswer(query: text, rows: rows)
     }
 
     struct Item {
@@ -75,19 +82,16 @@ struct AddBloodTestSheet: View {
         let pick: Pick
     }
 
-    private var held: [MyData.Row] { Self.held(data) }
-
     static func held(_ data: MyData) -> [MyData.Row] {
         data.bloodTests + (data.planRows?.value?.offersPsa?.value == true ? [data.psa] : []) + (data.labTests ?? [])
     }
 
-    private var items: [Item] { Self.items(typed: typed, held: held, found: found, searches: searches) }
-
-    static func items(typed: String, held: [MyData.Row], found: [LabSearchMatch], searches: Bool) -> [Item] {
+    /// Nil `found` means the engine has no search: only the record's own tests are listed.
+    static func items(typed: String, held: [MyData.Row], found: [LabSearchMatch]?) -> [Item] {
         let row = { (row: MyData.Row) in Item(id: "row:\(row.id)", name: row.label, unit: row.unit, pick: .row(row)) }
         guard !typed.isEmpty else { return held.map(row) }
         let named = held.filter { $0.label.localizedCaseInsensitiveContains(typed) }
-        guard searches else { return named.map(row) }
+        guard let found else { return named.map(row) }
         // A core test matches by its key, a catalogue test by its series key.
         let matched = found.map { match in
             held.first { $0.metric == match.key && ($0.series == nil) == (match.kind == "core") }.map(row)

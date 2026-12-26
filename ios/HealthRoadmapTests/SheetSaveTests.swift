@@ -53,6 +53,7 @@ final class SheetSaveTests: XCTestCase {
         ("confirmed row-a", .confirmed(["row-a"])),
         ("confirmed row-b", .confirmed(["row-b"])),
         ("declined", .declined),
+        ("asked row-c", .asked(["row-c"])),
         ("wordsStale", .wordsStale),
         ("unitChosen", .unitChosen),
         ("unitLanded refused", .unitLanded("Unit refused")),
@@ -62,8 +63,8 @@ final class SheetSaveTests: XCTestCase {
     func testEveryStateAndEvent_US25_AC21e() {
         let editing: State = .editing(message: "Old words")
         let table: [(State, [String: State])] = [
-            (.editing(message: nil), ["tapped": .saving, "wordsStale": .editing(message: nil), "unitChosen": .saving]),
-            (editing, ["tapped": .saving, "wordsStale": .editing(message: nil), "unitChosen": .saving]),
+            (.editing(message: nil), ["tapped": .saving, "wordsStale": .editing(message: nil), "unitChosen": .saving, "asked row-c": .asking(["row-c"])]),
+            (editing, ["tapped": .saving, "wordsStale": .editing(message: nil), "unitChosen": .saving, "asked row-c": .asking(["row-c"])]),
             (.saving, [
                 "landed saved": .done,
                 "landed saved, stays open": .editing(message: nil),
@@ -89,6 +90,7 @@ final class SheetSaveTests: XCTestCase {
                 "wordsStale": .editing(message: nil),
                 "unitChosen": .saving,
                 "confirmed row-a": .saving,
+                "asked row-c": .asking(["row-c"]),
             ]),
             (.done, [:]),
         ]

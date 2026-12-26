@@ -161,13 +161,13 @@ describe('US-07 AC1j: the trigger table, row by row, on every colorectal method 
 });
 
 describe('US-07 AC1j: colorectal only; the other screenings\' follow-ups do not move', () => {
-  it('breast and cervical, completed with no date, still fall back to their routine card', () => {
+  it('completed with no date: breast falls back to its routine card, cervical asks for the date (US-07 AC1n)', () => {
     const results: HealthResults = { heightCm: 165, idealBodyWeight: 60, proteinTarget: 80, age: 50, suggestions: [] };
     const cards = generateSuggestions({ heightCm: 165, sex: 'female' }, results, 'si', {}, {
       breastFrequency: 'annual', breastLastDate: '2026-03', breastResult: 'abnormal', breastFollowupStatus: 'completed',
       cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2024-03', cervicalResult: 'abnormal', cervicalFollowupStatus: 'completed',
     }, undefined, NOW).filter((s) => /^screening-(breast|cervical)/.test(s.id)).map((s) => `${s.id} ${s.title}`);
-    expect(cards).toEqual(['screening-breast-upcoming Mammogram up to date', 'screening-cervical-upcoming Cervical screening up to date']);
+    expect(cards).toEqual(['screening-breast-upcoming Mammogram up to date', 'screening-cervical-followup Add your colposcopy date']);
   });
 
   it('a completed, dated breast follow-up keeps its own words and interval', () => {

@@ -67,6 +67,16 @@
     overflow-x: clip;
   }
 
+  .hr-tabpanel:has(.mh-page) {
+    box-sizing: border-box;
+    min-height: calc(100vh - 50px - env(safe-area-inset-bottom, 0px));
+    min-height: calc(100dvh - 50px - env(safe-area-inset-bottom, 0px));
+  }
+
+  .health-tool .mh-sheet:has(.screening-group) {
+    height: 88dvh;
+  }
+
   .hr-tabpanel .section-card {
     margin-bottom: 0;
   }

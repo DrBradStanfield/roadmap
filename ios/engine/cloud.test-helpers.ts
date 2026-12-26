@@ -107,6 +107,7 @@ export class FakeDropbox {
 export interface Engine {
   appleHealthDaysJson(request: string): Promise<string>;
   moveTestJson(request: string): string;
+  removeValueJson(request: string): string;
   newRecordJson(now: string, device: string, locale: string, zone: string): string;
   applyEditJson(record: string, edit: string, now: string, device: string): string;
   historyJson(record: string, metric: string, now: string, device: string, unitsJson?: string): string;

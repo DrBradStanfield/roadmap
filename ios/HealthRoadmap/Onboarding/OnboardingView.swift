@@ -85,7 +85,8 @@ struct OnboardingView: View {
         case .sex:
             OnboardingPage(symbol: "person.fill", tint: .accentColor, title: "What is your sex?",
                  detail: "Screening and your protein amount depend on it.", progress: step, fromHealth: fromHealth.contains(.sex), message: message) {
-                HStack(spacing: 12) {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
                     choice(MyData.sexLabel("female"), value: "female")
                     choice(MyData.sexLabel("male"), value: "male")
                 }
@@ -96,16 +97,21 @@ struct OnboardingView: View {
                  progress: step, fromHealth: fromHealth.contains(.birth), message: message ?? answers.birthFault(stored: profile)) {
                 HStack(spacing: 0) {
                     Picker("Month", selection: $answers.birthMonth) {
-                        ForEach(DayText.birthMonths(year: answers.birthYear, now: .now), id: \.self) { Text(DayText.monthName($0)).tag($0) }
+                        if answers.birthMonth == nil { Text("Month").foregroundStyle(.secondary).tag(Int?.none) }
+                        ForEach(DayText.birthMonths(year: answers.birthYear ?? 0, now: .now), id: \.self) { Text(DayText.monthName($0)).tag(Optional($0)) }
                     }
                     Picker("Year", selection: $answers.birthYear) {
-                        ForEach(Self.birthYears, id: \.self) { Text(String($0)).tag($0) }
+                        ForEach(Self.birthYears, id: \.self) { year in
+                            if answers.birthYear == nil, year == Self.middleYear { Text("Year").foregroundStyle(.secondary).tag(Int?.none) }
+                            Text(String(year)).tag(Optional(year))
+                        }
                     }
                 }
                 .pickerStyle(.wheel)
                 .onChange(of: [answers.birthMonth, answers.birthYear]) {
-                    answers.birthAnswered = true
-                    answers.birthMonth = min(answers.birthMonth, DayText.latestBirthMonth(year: answers.birthYear, now: .now))
+                    if let month = answers.birthMonth, let year = answers.birthYear {
+                        answers.birthMonth = min(month, DayText.latestBirthMonth(year: year, now: .now))
+                    }
                 }
             } actions: {
                 Self.primary("Continue", id: "onboarding.continue") { send(.tapped) }.disabled(!answers.birthAnswered)
@@ -238,6 +244,8 @@ struct OnboardingView: View {
     }
 
     private static let birthYears = DayText.birthYears(now: .now)
+    /// The year wheel's blank row sits here, so most people turn it only a little.
+    private static let middleYear = DayText.gregorian.component(.year, from: .now) - 40
 
     private static let wholeFeet = TypedNumber(whole: 1, decimals: 0)
     private static let wholeInches = TypedNumber(whole: 2, decimals: 0)
@@ -246,12 +254,11 @@ struct OnboardingView: View {
 
     struct Answers: Equatable {
         var sex: String?
-        var birthYear = DayText.gregorian.component(.year, from: .now) - 40
-        var birthMonth = 1
+        var birthYear: Int?
+        var birthMonth: Int?
         var height = TypedAnswer(metric: "height")
         var weight = TypedAnswer(metric: "weight")
-        /// The wheel’s starting value is never an answer.
-        var birthAnswered = false
+        var birthAnswered: Bool { birthYear != nil && birthMonth != nil }
 
         func birthFault(stored profile: MyData.Profile?, now: Date = .now) -> String? {
             birthAnswered ? nil : profile.flatMap { OnboardingSteps.birthFault($0, now: now) }
@@ -259,9 +266,8 @@ struct OnboardingView: View {
 
         /// Never offer an erased sex or birth for one-tap saving after the record changes.
         mutating func forget(whatIsNotIn profile: MyData.Profile?) {
-            let fresh = Answers()
-            if profile?.sex == nil { sex = fresh.sex }
-            if !(profile.map { OnboardingSteps.birthKept($0) } ?? false) { (birthYear, birthMonth, birthAnswered) = (fresh.birthYear, fresh.birthMonth, false) }
+            if profile?.sex == nil { sex = nil }
+            if !(profile.map { OnboardingSteps.birthKept($0) } ?? false) { (birthYear, birthMonth) = (nil, nil) }
         }
     }
 

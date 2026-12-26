@@ -506,6 +506,9 @@ describe('US-75 blood pressure widget', () => {
     render(<BloodPressureWidget />);
     const event = fireEvent.keyDown(box(1, 'top'), { key: 'a' });
     expect(event).toBe(false); // prevented
+    type(1, 'top', '1a35'); // US-02 AC20a: never joined
+    expect(box(1, 'top').value).toBe('');
+    type(1, 'top', '135');
     type(1, 'top', '1a35');
     expect(box(1, 'top').value).toBe('135');
     // US-02 AC20: a decimal mark is not stripped into another number: the change is refused and the box keeps "135".

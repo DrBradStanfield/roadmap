@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  SCREENING_REFS, SCREENING_RULES, inAges, postFollowupIntervals, screeningFollowupInfo, screeningIntervals,
-  screeningKeys, screeningReminderCategories, BREAST_ANNUAL_OR_BIENNIAL_FROM, BREAST_RECOMMENDED_FROM,
+  SCREENING_REFS, SCREENING_RULES, inAges, postFollowupIntervals, chainKeys, screeningFollowupInfo,
+  BREAST_ANNUAL_OR_BIENNIAL_FROM, BREAST_RECOMMENDED_FROM,
   type Ages, type CardText, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, POST_FOLLOWUP_INTERVALS, SCREENING_FOLLOWUP_INFO, SCREENING_INTERVALS, SCREENING_MIN_AGE, type ScreeningInputs } from './types';
@@ -23,11 +23,23 @@ describe('US-06, US-07: A2-1 step 2, the screening-rules views equal today\'s co
     expect(view).toEqual(today);
     expect(Object.keys(view)).toEqual(Object.keys(today));
   };
-  it('SCREENING_INTERVALS, in key order', () => same(screeningIntervals(), SCREENING_INTERVALS));
+  it('SCREENING_INTERVALS, in key order', () => {
+    const methods = SCREENING_RULES.flatMap(r => r.followupBy === 'choice' ? r.choice.options : []);
+    const shared = methods.filter(o => methods.filter(m => m.value === o.value).length > 1);
+    same(Object.fromEntries([
+      ...[...methods.filter(o => !shared.includes(o)), ...shared].filter(o => o.months !== undefined).map(o => [o.value, o.months]),
+      ...SCREENING_RULES.flatMap(r => r.followupBy === 'result' ? [
+        ...r.result.options.filter(o => o.months !== undefined).map(o => [r.id + '_' + o.value, o.months]),
+        ...r.choice.options.filter(o => o.months !== undefined).map(o => [o.value, o.months]),
+      ] : []),
+    ]), SCREENING_INTERVALS);
+  });
   it('SCREENING_FOLLOWUP_INFO, in key order', () => same(screeningFollowupInfo(), SCREENING_FOLLOWUP_INFO));
-  it('SCREENING_KEYS, in order', () => expect(screeningKeys()).toEqual([...SCREENING_KEYS]));
+  it('SCREENING_KEYS, in order', () => expect(SCREENING_RULES.flatMap(r => [
+    ...(r.otherKeys?.before ?? []), r.choice.key, ...(r.otherKeys?.afterChoice ?? []), ...(r.dateKey ? [r.dateKey] : []), ...chainKeys(r),
+  ])).toEqual([...SCREENING_KEYS]));
   it('REMINDER_CATEGORIES, the screening part, in order', () => {
-    expect(screeningReminderCategories()).toEqual(REMINDER_CATEGORIES.filter((c) => c.startsWith('screening_')));
+    expect(SCREENING_RULES.flatMap(r => r.reminder ? [r.reminder.category] : [])).toEqual(REMINDER_CATEGORIES.filter((c) => c.startsWith('screening_')));
   });
 });
 
@@ -261,7 +273,7 @@ describe('US-06: A2-1 step 2, the screening-rules table', () => {
     }
   });
 
-  it('no two rows give one flat interval key different months (the view itself never throws)', () => {
+  it('no two rows give one flat interval key different months', () => {
     const seen = new Map<string, number>();
     for (const r of SCREENING_RULES) {
       for (const o of r.choice.options) {
@@ -270,10 +282,6 @@ describe('US-06: A2-1 step 2, the screening-rules table', () => {
         seen.set(o.value, o.months);
       }
     }
-    const [colorectal, , cervical] = SCREENING_RULES;
-    if (cervical.followupBy !== 'choice') throw new Error('cervical keys its follow-up by method');
-    const clash: ScreeningRule = { ...cervical, choice: { ...cervical.choice, options: [{ value: 'other', label: 'Other', months: 24 }] } };
-    expect(screeningIntervals([colorectal, clash]).other).toBe(12);
   });
 
   it('a row states its follow-up one way only (the type refuses both)', () => {

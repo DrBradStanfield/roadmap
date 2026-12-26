@@ -90,11 +90,11 @@ export function validateTypedValue(
   metric: MetricType,
   typed: string,
   display: CellUnit,
-): { error: string | null; range: ValidationRange } {
+): { error: string | null; range: ValidationRange; number?: number } {
   const range = cellRange(metric, display);
   if (typed === '') return { error: null, range };
   if (!hasNumericSyntax(typed)) return { error: NUMERIC_SYNTAX_GUIDANCE, range };
   const n = readTypedValue(metric, typed, display);
   if (n === undefined) return { error: commaQuestion(typed) ?? ENTER_A_NUMBER, range };
-  return { error: typedRangeError(metric, n, display), range };
+  return { number: n, error: typedRangeError(metric, n, display), range };
 }

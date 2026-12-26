@@ -7,8 +7,8 @@ import { waistHeight } from './waist-height';
 import { bloodPressure, cuffFrom, cuffTo, elbow, shoulder } from './blood-pressure';
 import { contrastWeight, minimumStroke, palette } from './palette';
 
-it('US-77 AC36, AC38, AC39 registers a serializable scene for each of the five drawings', () => {
-  expect([...scenes.keys()]).toEqual(['waistMeasuring', 'waistHeight', 'bloodPressureCuff', 'apobParticles', 'solubleFibre']);
+it('US-77 AC36, AC38, AC39 registers a serializable scene for each drawing', () => {
+  expect([...scenes.keys()]).toEqual(['waistMeasuring', 'waistHeight', 'bloodPressureCuff', 'apobParticles', 'solubleFibre', 'muscleProtein', 'colonFiber', 'weeklyCardio', 'chairStand']);
   for (const scene of scenes.values()) expect(validateScene(JSON.parse(JSON.stringify(scene)))).toBe(true);
   expect(waistHeight).toMatchObject({ duration: 3.5, segmentEnds: [1], aspect: 1.6 });
   expect(bloodPressure).toMatchObject({ duration: 4.5, segmentEnds: [1], aspect: 1.6 });

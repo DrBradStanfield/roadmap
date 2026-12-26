@@ -16,6 +16,8 @@ const DECLINED_WORDS: Record<string, { title?: string; declined: string }> = {
   lung_annual_ldct: { declined: 'follow-up imaging after your abnormal LDCT result' },
 };
 
+const ADD_DATE: Partial<Record<ScreeningRule['id'], string>> = { cervical: 'colposcopy', lung: 'follow-up scan' };
+
 // Null means fall through to the routine overdue or up-to-date card.
 export function screeningFollowupCard(
   r: ScreeningRule,
@@ -85,5 +87,12 @@ export function screeningFollowupCard(
     };
   }
 
-  return null;
+  const test = ADD_DATE[type];
+  return test === undefined ? null : {
+    id: `screening-${type}-followup`,
+    category: 'screening',
+    priority: 'attention',
+    title: `Add your ${test} date`,
+    description: `You've marked your ${test} as done. Add the month it was done to see when your next screening is due.`,
+  };
 }

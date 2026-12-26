@@ -83,6 +83,7 @@ const leavingOpen: Partial<Record<E, Step>> = {
   leftForUnitUntouched: to(CLOSED),
 };
 const pendingSubmits: Partial<Record<E, Step>> = {
+  escape: closedRefocused(),
   enterSave: savesOnEnter, leaveUnusable: to(CLOSED), submitUnchanged: closedRefocused(), submitUnitChanged: closedRefocused(UNIT_CHANGED),
   pageHidden: saves, // R2: a save already asked for by leaving runs as the page goes away
   focused: to(editingAgain), // PR 1691: coming back cancels the pending save

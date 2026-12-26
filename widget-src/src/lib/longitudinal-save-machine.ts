@@ -16,7 +16,7 @@ export type LongitudinalEvent =
   /** A form save takes exactly the committed value and day, or an erase drops the commit. */
   | { type: 'taken' }
   /** Reset the picked day so the row never reads "Replaces" for the value just saved. */
-  | { type: 'psaSaved' };
+  | { type: 'psaSaved'; date: string };
 
 export const START: LongitudinalSave = { saves: { phase: 'idle' }, psa: { phase: 'open', date: null } };
 
@@ -44,6 +44,6 @@ export function transition(state: LongitudinalSave, event: LongitudinalEvent): L
     case 'taken':
       return state.psa.phase === 'open' ? state : { ...state, psa: { phase: 'open', date: state.psa.date } };
     case 'psaSaved':
-      return state.psa.date === null ? state : { ...state, psa: { ...state.psa, date: null } };
+      return state.psa.date !== event.date ? state : { ...state, psa: { ...state.psa, date: null } };
   }
 }

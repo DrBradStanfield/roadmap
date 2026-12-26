@@ -18,6 +18,7 @@ describe('transition: each state x event names the state that follows', () => {
     ['rows with the table, open: the table stays', rows(true), { type: 'open', subject: ldl, from, reveal: null }, page(true)],
     ['rows, open after a reveal: the reveal is seen', rows(false, null), { type: 'open', subject: ldl, from, reveal: cell }, page(false, cell)],
     ['rows, close: no change', rows(true, plain), { type: 'close' }, rows(true, plain)],
+    ['rows with a chat edit in the grid, a sheet opens: the table stays', rows(), { type: 'sheet', from, reveal: cell }, { kind: 'sheet', from, table: true, seen: cell }],
     ['rows, table open', rows(), { type: 'table', open: true, reveal: null }, rows(true)],
     ['rows, table shut after a reveal: the reveal is seen', rows(false), { type: 'table', open: false, reveal: cell }, rows(false, cell)],
     ['page, switch to another page: its own subject and focus', page(true), { type: 'open', subject: bp, from: from2, reveal: null },

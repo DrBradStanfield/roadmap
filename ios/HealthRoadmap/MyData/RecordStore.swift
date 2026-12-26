@@ -51,8 +51,8 @@ final class RecordStore {
         // Lp(a) units sync with the record and can change on another device.
         let lpaUnit: String
 
-        func showing(lpaUnit: String) -> Screen {
-            Screen(erase: erase, epoch: epoch, erasures: erasures, units: units, choices: choices, lpaUnit: lpaUnit)
+        func showing(lpaUnit: String? = nil, units: String? = nil, choices: String? = nil) -> Screen {
+            Screen(erase: erase, epoch: epoch, erasures: erasures, units: units ?? self.units, choices: choices ?? self.choices, lpaUnit: lpaUnit ?? self.lpaUnit)
         }
     }
     private(set) var pinned: Screen?
@@ -277,6 +277,18 @@ final class RecordStore {
         }.value
         if changed, !switching { ownSaves += 1 }
         if changed, switching { forgetCharts() }
+        return result
+    }
+
+    /// `edit` is worked out at this save's turn, after every earlier save has landed. Nil saves nothing.
+    func apply(inTurn edit: @escaping @MainActor () async -> FormEdit?) async -> ApplyResult? {
+        let seen = pinned ?? screen
+        let (result, changed) = await chain { () -> (ApplyResult?, Bool) in
+            guard let edit = await edit() else { return (nil, false) }
+            let before = self.recordJSON
+            return (await self.applyInTurn(.form(edit), as: seen), self.recordJSON != before)
+        }.value
+        if changed { ownSaves += 1 }
         return result
     }
 

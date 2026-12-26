@@ -18,13 +18,14 @@ function swiftFiles(dir: string): string[] {
 describe('US-25 AC18c: the generated files match the contract (I-2 step 3)', () => {
   it('every generated file is checked in byte for byte', () => {
     for (const [path, text] of Object.entries(generatedFiles())) expect(read(path), path).toBe(text);
+    expect(swiftFiles('HealthRoadmap/Engine/Generated').sort(), 'no file the generator stopped writing')
+      .toEqual(Object.keys(generatedFiles()).filter(path => path.endsWith('.swift')).sort());
   });
 
-  it('each generated Swift file carries the contract\'s hash, and the app serves it', () => {
+  it('only EngineContract.swift carries the contract\'s hash, so one contract change leaves the other files alone', () => {
     const hash = contractHash();
-    for (const path of swiftFiles('HealthRoadmap/Engine/Generated')) {
-      expect(read(path).match(/^\/\/ contractHash: (\w+)$/m)?.[1], path).toBe(hash);
-    }
+    const holders = Object.entries(generatedFiles()).filter(([path, text]) => path.endsWith('.swift') && text.includes(hash));
+    expect(holders.map(([path]) => path.split('/').pop())).toEqual(['EngineContract.swift']);
     expect(readCode(join(ios, 'HealthRoadmap/Engine/Generated/EngineContract.swift'))).toContain(`static let contractHash = "${hash}"`);
   });
 

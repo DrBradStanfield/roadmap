@@ -70,7 +70,7 @@ const TABLE: Array<[Id, number, number[], Answers, Array<[status: string | undef
     ['scheduled', '2026-04', '2027-02', 'Cervical follow-up scheduled', ['2026-07-01']],
     ['completed', '2026-04', '2026-07', 'Cervical screening up to date', ['2027-07-01']],
     ['completed', '2022-01', '2022-02', 'Cervical screening overdue', ['2023-02-01']],
-    ['completed', '2026-04', undefined, 'Cervical screening up to date', ['2031-04-01']],
+    ['completed', '2026-04', undefined, 'Add your colposcopy date', ['2031-04-01']],
   ]],
   ...([[80, [81, 95], {}], [60, [60], { lungPackYears: 15 }], [60, [60], { lungPackYears: undefined }]] as Array<[number, number[], Answers]>).map(
     ([within, ages, outside]): (typeof TABLE)[number] => ['lung', within, ages, outside, [
@@ -78,7 +78,7 @@ const TABLE: Array<[Id, number, number[], Answers, Array<[status: string | undef
       ['scheduled', '2026-04', '2027-02', 'Lung follow-up scheduled', ['2026-07-01']],
       ['completed', '2026-04', '2026-07', 'Lung screening up to date', ['2027-07-01']],
       ['completed', '2022-01', '2022-02', 'Lung screening overdue', ['2023-02-01']],
-      ['completed', '2026-04', undefined, 'Lung screening up to date', ['2027-04-01']],
+      ['completed', '2026-04', undefined, 'Add your follow-up scan date', ['2027-04-01']],
     ]]),
 ];
 const ROWS = TABLE.flatMap(([id, within, ages, outside, states]) => ages.flatMap((age) =>

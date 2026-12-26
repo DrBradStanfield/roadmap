@@ -23,6 +23,7 @@ export type DraftEvent =
   | { type: 'opened'; reading: DayReading; rows: Array<ApiMeasurement | null>; erase: string } // Correct from history
   | { type: 'dayPicked'; day: string; rows: Array<ApiMeasurement | null>; erase: string }
   | { type: 'typed'; box: 'text' | 'dia'; value: string; rows: Array<ApiMeasurement | null>; erase: string; unit: CellUnit }
+  | { type: 'unitConfirmed'; unit: CellUnit }
   | { type: 'unitChanged'; unit: CellUnit }
   | { type: 'refused'; form: number; rows: Array<ApiMeasurement | null>; erase: string } // Save returned `changed`.
   | { type: 'saved'; form: number; today: string };
@@ -59,6 +60,8 @@ export function transition(state: ValueEntryDraft, event: DraftEvent): ValueEntr
       const seen = entry.phase === 'seen' ? entry.seen : { day: entry.day, rows: event.rows, erase: event.erase };
       return withEntry(state, { phase: 'typed', seen, text: box === 'text' ? value : null, dia: box === 'dia' ? value : null, typedIn: event.unit });
     }
+    case 'unitConfirmed':
+      return entry.phase === 'typed' ? withEntry(state, { ...entry, typedIn: event.unit }) : state;
     case 'unitChanged':
       return entry.phase === 'typed' && typedInOther(entry, event.unit) ? withEntry(state, { phase: 'seen', seen: entry.seen }) : state;
     case 'refused': {

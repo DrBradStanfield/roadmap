@@ -109,7 +109,12 @@ it.each([
   await waitFor(() => expect(document.activeElement).toBe(link));
   expect(view.container.querySelector('.hr-library article')).toBeNull();
   expect(link.closest('[hidden]')).toBeNull();
-  if (place === 'screening sheet') expect(sheet?.open).toBe(true);
+  if (place === 'screening sheet') {
+    expect(sheet?.open).toBe(true);
+    act(() => history.back());
+    await waitFor(() => expect(sheet!.isConnected).toBe(false));
+    expect(history.state?.hrValuePage).toBeFalsy();
+  }
 });
 
 it('US-79 AC33 shows closed questions on an empty record and returns to ApoB on dialog cancel', async () => {
@@ -138,6 +143,8 @@ it('US-79 AC33 shows closed questions on an empty record and returns to ApoB on 
   fireEvent.click(link);
   fireEvent.click(await within(view.getByRole('dialog')).findByText(/Back/));
   await waitFor(() => expect(document.activeElement).toBe(link));
+  fireEvent(view.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+  await waitFor(() => expect(history.state?.hrValuePage).toBeFalsy());
 });
 
 it('US-62 AC66 puts each guide beside what it explains, on its topic\'s own colour', async () => {
@@ -154,4 +161,68 @@ it('US-62 AC66 puts each guide beside what it explains, on its topic\'s own colo
     expect(topic(id).style.backgroundColor).toBe('rgb(236, 238, 242)');
     expect(topic(id).querySelector<HTMLElement>('.section-icon')?.style.color).toBe('rgb(255, 59, 48)');
   }
+});
+
+it('US-62 AC67 Back closes a question and returns focus to its row', async () => {
+  history.replaceState({ host: 1 }, '');
+  await seedGuest({});
+  const view = render(<HealthTool/>);
+  const row = await view.findByRole('button', { name: 'How do I lower my ApoB?' });
+  fireEvent.click(row);
+  expect(history.state.hrValuePage).toBeTruthy();
+  act(() => history.back());
+  await waitFor(() => expect(document.activeElement === row).toBe(true));
+  expect(view.queryByRole('dialog')).toBeNull();
+  expect(history.state).toEqual({ host: 1 });
+});
+
+it('US-62 AC69 the screening choice and newly shown date come before advice', async () => {
+  const view = await show(() => seedGuest({ sex: 'male', heightCm: 180, birthYear: 1974, birthMonth: 1 }, [['weight', 80]]));
+  fireEvent.click(view.getByText('Colorectal'));
+  const sheet = view.getByRole('dialog');
+  const method = sheet.querySelector('select')!;
+  method.focus();
+  fireEvent.change(method, { target: { value: 'fit_annual' } });
+  expect(document.activeElement === method).toBe(true);
+  const date = sheet.querySelector('select#colorectal_last_date');
+  expect(date).toBeTruthy();
+  expect(date!.compareDocumentPosition(sheet.querySelector('.suggestion-desc')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  sheet.removeAttribute('open');
+  fireEvent(sheet, new Event('close'));
+  await waitFor(() => expect(history.state?.hrValuePage).toBeFalsy());
+  expect(sheet.isConnected).toBe(false);
+});
+
+it('US-62 AC68 Done then another sheet, Cancel and Back leave no extra step or medicine change', async () => {
+  history.replaceState({ host: 2 }, '');
+  const view = await show(RECORDS['urgent results, both cascades, a supplement']);
+  fireEvent.click(view.container.querySelector('.mh-question-row')!);
+  fireEvent.click(within(view.getByRole('dialog')).getByText('Done'));
+  const row = [...view.container.querySelectorAll('.mh-record-row')].find(el => el.textContent?.startsWith('Statin'))!;
+  for (const action of ['Cancel', 'Back']) {
+    fireEvent.click(row);
+    const sheet = within(view.getByRole('dialog'));
+    const status = sheet.getByLabelText('Status') as HTMLSelectElement;
+    expect(status.value).toBe('taking');
+    fireEvent.change(status, { target: { value: 'notTaking' } });
+    await waitFor(() => expect(history.state?.hrValuePage).toBeTruthy());
+    if (action === 'Cancel') fireEvent.click(sheet.getByText(action));
+    else act(() => history.back());
+    await waitFor(() => expect(view.queryByRole('dialog') === null).toBe(true));
+    await waitFor(() => expect(history.state).toEqual({ host: 2 }));
+  }
+});
+
+it('US-62 AC68 reloading a reader inside a sheet returns to the original rows entry', async () => {
+  history.replaceState({ host: 3 }, '');
+  await seedGuest({});
+  const first = render(<HealthTool/>);
+  fireEvent.click(await first.findByText('How much protein do I need?'));
+  fireEvent.click(first.getByText('Read the full guide'));
+  await within(first.getByRole('dialog')).findByText(/Back/);
+  first.unmount();
+  const again = render(<HealthTool/>);
+  await again.findByText('How much protein do I need?');
+  await waitFor(() => expect(history.state).toEqual({ host: 3 }));
+  expect(again.queryByRole('dialog')).toBeNull();
 });

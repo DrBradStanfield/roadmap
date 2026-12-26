@@ -70,7 +70,7 @@
     "HistoryMarker": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"day","type":"string"},{"name":"label","type":"string"}]},
     "LatestValue": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"value","type":"string"},{"name":"day","type":"string"}]},
     "LibraryBlock": {"type":"union","discriminator":"kind","cases":[{"tag":"paragraph","fields":[{"name":"text","type":"string"}]},{"tag":"bullets","fields":[{"name":"items","type":"array","items":{"type":"string"}}]},{"tag":"steps","fields":[{"name":"items","type":"array","items":{"type":"string"}}]},{"tag":"view","fields":[{"name":"label","type":"string"},{"name":"paragraphs","type":"array","items":{"type":"string"}}]},{"tag":"note","fields":[{"name":"text","type":"string"}]}],"open":true},
-    "LibraryFigureKey": {"type":"enum","values":["waistMeasuring","waistHeight","bloodPressureCuff","apobParticles","solubleFibre"],"open":true},
+    "LibraryFigureKey": {"type":"enum","values":["waistMeasuring","waistHeight","bloodPressureCuff","apobParticles","solubleFibre","muscleProtein","colonFiber","weeklyCardio","chairStand"],"open":true},
     "LibraryGroup": {"type":"object","fields":[{"name":"title","type":"string"},{"name":"pages","type":"array","items":{"type":"ref","ref":"LibrarySummary"}}]},
     "LibraryIndex": {"type":"object","fields":[{"name":"groups","type":"array","items":{"type":"ref","ref":"LibraryGroup"}}]},
     "LibraryLink": {"type":"object","fields":[{"name":"id","type":"string"},{"name":"title","type":"string"},{"name":"label","type":"string","optional":true,"nullable":true}]},

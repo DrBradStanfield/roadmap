@@ -15,7 +15,7 @@ struct RemindersSection: View {
                 }
             ))
             switch Self.permissionRow(optedIn: scheduler.optedIn, permission: scheduler.permission) {
-            case .openSettings: Button("Notifications are off in Settings. Turn them on") { openSettings() }
+            case .openSettings: Button("Notifications are off in iPhone Settings. Turn them on") { openSettings() }
             case .allow: Button("Allow notifications") { Task { await ask() } }
             case nil: EmptyView()
             }

@@ -148,7 +148,7 @@ struct AddSupplementSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
-    @State private var rows: [Row] = []
+    @State private var answer: SearchAnswer<Ask, [Row]>?
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
@@ -161,7 +161,7 @@ struct AddSupplementSheet: View {
                 if let message = state.message {
                     Text(message).foregroundStyle(.red)
                 }
-                ForEach(rows) { row in
+                ForEach(answer?.rows ?? []) { row in
                     switch row {
                     case .choice(let choice):
                         Button {
@@ -178,7 +178,7 @@ struct AddSupplementSheet: View {
                         .tint(.primary)
                         .disabled(state.busy)
                     case .custom(let name):
-                        Button { submit(.customSupplement(name: name)) } label: {
+                        Button { if answer?.fits(ask) == true { submit(.customSupplement(name: name)) } } label: {
                             Label("Add \u{201C}\(name)\u{201D}", systemImage: "plus.circle.fill")
                         }
                         .disabled(state.busy)
@@ -203,9 +203,9 @@ struct AddSupplementSheet: View {
     private var ask: Ask { Ask(search: search, choices: choices, taken: taken) }
 
     private func find(_ asked: Ask) async {
-        let answer = try? await engine.supplementSearch(search: asked.search, choices: asked.choices, taken: asked.taken)
+        let found = try? await engine.supplementSearch(search: asked.search, choices: asked.choices, taken: asked.taken)
         guard !Task.isCancelled, asked == ask else { return }
-        rows = Self.rows(answer, choices: asked.choices)
+        answer = SearchAnswer(query: asked, rows: Self.rows(found, choices: asked.choices))
     }
 
     nonisolated static func rows(_ answer: SupplementSearch?, choices: [SupplementsView.Choice]) -> [Row] {

@@ -5,7 +5,8 @@ import { maybe } from './contract-upload-view';
 import { flag, text } from './contract-wire';
 import type { FigurePlace, LibraryFigure } from '../../packages/health-core/src/library/reading';
 
-const FIGURES = { waistMeasuring: true, waistHeight: true, bloodPressureCuff: true, apobParticles: true, solubleFibre: true } satisfies Record<LibraryFigure, true>;
+const FIGURES = { waistMeasuring: true, waistHeight: true, bloodPressureCuff: true, apobParticles: true, solubleFibre: true,
+  muscleProtein: true, colonFiber: true, weeklyCardio: true, chairStand: true } satisfies Record<LibraryFigure, true>;
 const PLACES = { leads: true, after: true } satisfies Record<FigurePlace, true>;
 
 const layout = z.enum(['steps', 'rows', 'bullets']).check(z.meta({ id: 'LibraryListLayout', open: true }));

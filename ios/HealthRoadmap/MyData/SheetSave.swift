@@ -43,6 +43,8 @@ enum SheetSave {
         /// Only “Replace it” sends this, with the rows its dialog showed.
         case confirmed(Held)
         case declined
+        /// A page asks before a save the user began there.
+        case asked(Held)
         /// The user typed or dismissed the alert showing the engine's words.
         case wordsStale
         case unitChosen
@@ -55,6 +57,7 @@ enum SheetSave {
         switch (state, event) {
         case (.editing, .tapped), (.editing, .unitChosen), (.declined, .tapped), (.declined, .unitChosen): return .saving
         case (.asking(let held), .confirmed(let shown)) where held == shown, (.declined(let held), .confirmed(let shown)) where held == shown: return .saving
+        case (.editing, .asked(let held)), (.declined, .asked(let held)): return .asking(held)
         case (.editing, .wordsStale), (.declined, .wordsStale): return .editing(message: nil)
         case (.asking(let held), .declined): return .declined(held)
         case (.saving, .landed(.saved, let closes, _)): return closes ? .done : .editing(message: nil)
