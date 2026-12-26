@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: a40f599206d59c11
+// contractHash: 1c021eb00e36dfb0
 
 import Foundation
 
@@ -59,10 +59,14 @@ enum LibraryFigureKey: Codable, Hashable, Sendable {
     case bloodPressureCuff
     case apobParticles
     case solubleFibre
+    case muscleProtein
+    case colonFiber
+    case weeklyCardio
+    case chairStand
     /// A value this build does not list (a later engine added it), as it was sent.
     case unknown(String)
 
-    static let allCases: [LibraryFigureKey] = [.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles, .solubleFibre]
+    static let allCases: [LibraryFigureKey] = [.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles, .solubleFibre, .muscleProtein, .colonFiber, .weeklyCardio, .chairStand]
 
     init(rawValue: String) {
         self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
@@ -75,6 +79,10 @@ enum LibraryFigureKey: Codable, Hashable, Sendable {
         case .bloodPressureCuff: return "bloodPressureCuff"
         case .apobParticles: return "apobParticles"
         case .solubleFibre: return "solubleFibre"
+        case .muscleProtein: return "muscleProtein"
+        case .colonFiber: return "colonFiber"
+        case .weeklyCardio: return "weeklyCardio"
+        case .chairStand: return "chairStand"
         case .unknown(let text): return text
         }
     }
