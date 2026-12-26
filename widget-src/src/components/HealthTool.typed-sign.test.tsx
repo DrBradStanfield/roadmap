@@ -3,10 +3,11 @@
  * US-02 AC4b, AC4c: text with a sign ("<5") or words ("less than 0.1"), typed or pasted, stays in the box with its
  * message, and no route saves it. A number followed only by the box's own unit ("5.2 mmol/L") saves that number.
  */
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { act, createEvent, fireEvent, render, waitFor } from '@testing-library/react';
 import { NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
 import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
+import { PRESSURE_ORDER } from '@roadmap/health-core/validation';
 import { addLabValue, getShownErase, saveScreening, saveSupplement } from '../lib/roadmap-data';
 import { openRecordSheet } from '../testing/record-sheet';
 import { recordOnDisk, seedGuest, showTables, useHealthToolLifecycle, wait } from '../testing/health-tool-harness';
@@ -37,6 +38,7 @@ const BOXES: Record<string, { open: (view: View) => void; box: string; says?: st
   'Add a blood test': { open: () => { if (at('.alr-add-form')) return; press('.alr-add-btn', /Add a blood test/); fireEvent.change(at('.alr-add-select'), { target: { value: 'ferritin' } }); }, box: '.alr-add-value' },
   PSA: { open: view => { if (!at('#psa-input')) openRecordSheet(view, /prostate/i); }, box: '#psa-input', says: 'Enter a number', words: ['PSA less than 0.1 ng/mL', '-1,234', '1,234'] },
   'value page, weight': { open: () => page(/^Weight/), box: 'form.md-add input[type=text]' },
+  'vitals table, new cell': { open: table(() => {}), box: '[data-metric=weight] .bt-cell-draft input' },
   'vitals table, empty cell': { open: table(() => {}), box: '[data-metric=waist] .bt-cell-backfill input' },
   'vitals table, saved cell': { open: table(() => press('[data-metric=weight] .bt-cell-clickable')), box: '.bt-cell-correcting input' },
   'value page, blood pressure': { open: () => page(/^Blood pressure/), box: 'form.md-add input[type=text]' },
@@ -62,7 +64,8 @@ const saved = async () => {
 function key(input: HTMLInputElement, k: string) {
   if (!fireEvent.keyDown(input, { key: k })) return;
   if (!fireEvent.keyPress(input, { key: k, charCode: k.charCodeAt(0), which: k.charCodeAt(0) })) return;
-  if (k !== 'Enter') fireEvent.input(input, { inputType: 'insertText', data: k, target: { value: input.value + k } });
+  const [from, to] = [input.selectionStart!, input.selectionEnd!];
+  if (k !== 'Enter') fireEvent.input(input, { inputType: 'insertText', data: k, target: { value: input.value.slice(0, from) + k + input.value.slice(to) } });
 }
 function drop(input: HTMLInputElement, text: string) {
   const event = createEvent.drop(input, { dataTransfer: { getData: () => text } });
@@ -74,7 +77,7 @@ function paste(input: HTMLInputElement, text: string) {
 }
 const focus = (input: HTMLInputElement) => { act(() => input.focus()); fireEvent.change(input, { target: { value: '' } }); };
 const message = (input: HTMLInputElement) => input.className === 'alr-add-input alr-add-value' ? at('.alr-add-notice')?.textContent
-  : input.getAttribute('aria-invalid') === 'true' && document.getElementById(input.getAttribute('aria-describedby')!)?.textContent;
+  : input.getAttribute('aria-invalid') === 'true' && document.getElementById(input.getAttribute('aria-describedby')!.split(' ')[0])?.textContent;
 
 const SIGNED = ['<5', '< 5', '≤5', '<=5', '>90', '> 90', '5<', '<', '-5', '5-10', '<5,2', '<0.1', '+5'];
 const WORDS = ['1:40', '5/10', '5 10', '5e3', '-0', '1.2.3', '5.4\n2024', 'less than 0.1', '0.1 or less', 'about 5', '5.4 H', '5.4 mg/dL', '5.4 mol/mol'];
@@ -249,3 +252,100 @@ it('US-02 AC4c: the feet and inches boxes take "5 ft" and "9 in", and refuse wor
   await wait(1500);
   expect(await saved()).toEqual(['175.26 cm']);
 });
+
+// Text typed key by key in either half of a blood pressure, the other half filled in. [start, selection, keys, what stays]
+it.each<[string, [number, number], string, string]>([
+  ...['12/8', '1:40', '14 0', '12-8', '12//8', '12 /8', '12 / 8', '12: 8', '9e5', '12/80'].map((text): [string, [number, number], string, string] => ['', [0, 0], text, text]),
+  ['128', [2, 2], '/', '12/8'],
+  ['128', [2, 3], '/8', '12/8'],
+  ['12', [1, 2], ':40', '1:40'],
+  ['12', [0, 2], '/8', '/8'],
+  ['120', [1, 1], ' ', '1 20'],
+])('US-02 AC4c: a blood pressure half never joins what is typed into it: %j at %j, then %j', async (start, [from, to], keys, stays) => {
+  for (const name of ['value page, blood pressure', 'vitals table, blood pressure']) for (const half of [0, 1]) {
+    const view = await shown();
+    const before = await saved();
+    BOXES[name].open(view);
+    const boxes = [...at(BOXES[name].box).closest('form, .bt-cell-draft')!.querySelectorAll<HTMLInputElement>('input[aria-label*=iastolic], input[aria-label*=ystolic]')];
+    expect(boxes).toHaveLength(2);
+    fireEvent.change(boxes[1 - half], { target: { value: half ? '150' : '70' } });
+    act(() => boxes[half].focus());
+    fireEvent.change(boxes[half], { target: { value: start } });
+    boxes[half].setSelectionRange(from, to);
+    for (const k of keys) key(boxes[half], k);
+    key(boxes[half], 'Enter');
+    if (at('form.md-add')) fireEvent.submit(at('form.md-add'));
+    act(() => boxes[half].blur());
+    fireEvent.focusIn(document.body);
+    await wait(700);
+    expect([boxes[half].value, !!message(boxes[half]), await saved()], `${name} ${half}`).toEqual([stays, true, before]);
+    view.unmount();
+    localStorage.clear();
+  }
+}, 30_000);
+
+it('US-02 AC4c: "120/80" typed straight through saves the pair, and "70 " over 78 says why it does not', async () => {
+  for (const name of ['value page, blood pressure', 'vitals table, blood pressure']) {
+    const view = await shown();
+    const before = await saved();
+    BOXES[name].open(view);
+    const input = at(BOXES[name].box), leave = () => { if (at('form.md-add')) fireEvent.submit(at('form.md-add')); else key(document.activeElement as HTMLInputElement, 'Enter'); };
+    focus(input);
+    for (const k of '70 ') key(input, k);
+    await wait(900);
+    const dia = document.activeElement as HTMLInputElement;
+    expect(dia).not.toBe(input);
+    for (const k of '78') key(dia, k);
+    expect([input.value, message(input)]).toEqual(['70 ', PRESSURE_ORDER]);
+    leave();
+    await wait(700);
+    expect(await saved()).toEqual(before);
+    fireEvent.change(dia, { target: { value: '' } });
+    focus(input);
+    for (const k of '120/80') key(document.activeElement as HTMLInputElement, k);
+    expect([input.value, dia.value]).toEqual(['120', '80']);
+    leave();
+    await wait(700);
+    expect(await saved()).toEqual([...before, '120 active', '80 active'].sort());
+    view.unmount();
+    localStorage.clear();
+  }
+});
+
+describe('US-02 AC4c: feet and inches, typed one key at a time with the save in between', () => {
+  const open = async () => {
+    await seedGuest({ sex: 'male', heightCm: 178, unitSystem: 'conventional' }, [['weight', 80]]); // no jump on to an empty weight box
+    render(<HealthTool />);
+    await waitFor(() => expect(at('#heightInches')).toBeTruthy());
+    return [at('#heightFeet'), at('#heightInches')];
+  };
+  const typeOver = async (input: HTMLInputElement, text: string) => {
+    act(() => input.focus());
+    input.select();
+    for (const k of text) { key(input, k); await wait(1500); }
+  };
+  it.each(['1x', '9.', '1 '])('inches typed as "%s" put the saved height back', async (text) => {
+    const [feet, inches] = await open();
+    await typeOver(inches, text);
+    expect([feet.value, inches.value, message(inches), await saved()]).toEqual(['5', text, 'Enter a number', ['178 cm', '80 active']]);
+  });
+  it.each([['10', '177.8 cm'], ['11', '180.34 cm']])('inches typed slowly as "%s" save', async (text, cm) => {
+    const [, inches] = await open();
+    await typeOver(inches, text);
+    expect([inches.value, message(inches), await saved()]).toEqual([text, false, [cm, '80 active']]);
+  });
+  it('a height saved and left is the one a later refusal keeps; feet typed first go back with the inches', async () => {
+    const [feet, inches] = await open();
+    await typeOver(inches, '8');
+    act(() => inches.blur());
+    await typeOver(inches, '1x');
+    expect(await saved()).toEqual(['172.72 cm', '80 active']);
+    act(() => inches.blur());
+    await typeOver(inches, '8');
+    await typeOver(feet, '6');
+    expect(await saved()).toEqual(['203.2 cm', '80 active']);
+    await typeOver(inches, '1x');
+    expect([feet.value, inches.value, await saved()]).toEqual(['6', '1x', ['172.72 cm', '80 active']]);
+  });
+});
+

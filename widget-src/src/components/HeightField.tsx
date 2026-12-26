@@ -17,7 +17,7 @@ export type HeightPairState =
 
 export type HeightPairEvent =
   | { type: 'typed'; feet: string; inches: string }
-  | { type: 'height'; heightCm: number | undefined; unitSystem: UnitSystem };
+  | { type: 'height'; heightCm: number | undefined; unitSystem: UnitSystem; erased?: boolean };
 
 export const typedHeightCm = (feet: string, inches: string): number | undefined => {
   const typed = typedFeetInches(feet, inches);
@@ -31,7 +31,9 @@ const showing = (state: HeightPairState, feet: string, inches: string): HeightPa
 
 export function transition(state: HeightPairState, event: HeightPairEvent): HeightPairState {
   if (event.type === 'typed') return { shows: 'typed', feet: event.feet, inches: event.inches, cm: typedHeightCm(event.feet, event.inches) };
-  const { heightCm, unitSystem } = event;
+  const { heightCm, unitSystem, erased } = event;
+  // Refused text stays with its message, whatever height comes in.
+  if (state.shows === 'typed' && pairRefused(state.feet, state.inches) && unitSystem !== 'si' && !erased) return state;
   // Clear the pair on erase so typing the same height again saves.
   if (unitSystem === 'si' || heightCm === undefined) return showing(state, '', '');
   if (state.shows === 'typed' && state.cm === heightCm) return state;
@@ -40,9 +42,13 @@ export function transition(state: HeightPairState, event: HeightPairEvent): Heig
 }
 
 // Keep this above the row so typing survives closing it and leaving onboarding.
-export function useHeightPair(heightCm: number | undefined, unitSystem: UnitSystem) {
+export function useHeightPair(heightCm: number | undefined, unitSystem: UnitSystem, erase?: string) {
   const [pair, send] = useReducer(transition, EMPTY);
-  useEffect(() => { send({ type: 'height', heightCm, unitSystem }); }, [heightCm, unitSystem]);
+  const under = useRef(erase);
+  useEffect(() => {
+    send({ type: 'height', heightCm, unitSystem, erased: under.current !== erase });
+    under.current = erase;
+  }, [heightCm, unitSystem, erase]);
   return { heightFeet: pair.feet, heightInches: pair.inches, typed: (feet: string, inches: string) => send({ type: 'typed', feet, inches }) };
 }
 
@@ -59,6 +65,7 @@ export interface HeightIds { cm: string; feet: string; inches: string }
 const APP_IDS: HeightIds = { cm: 'heightCm', feet: 'heightFeet', inches: 'heightInches' };
 
 const FITS = { feet: /^\d?$/, inches: /^\d{0,2}$/ };
+const pairRefused = (feet: string, inches: string) => !FITS.feet.test(feet) || !FITS.inches.test(inches);
 const OWN = { feet: (written: string) => /^ft$/i.test(written), inches: (written: string) => sameMetricUnit('height', 'in', written) };
 
 export interface HeightBoxesProps {
@@ -190,6 +197,8 @@ interface HeightFieldProps {
   form: FormKit;
   pair: HeightPair;
   unitSystem: UnitSystem;
+  /** The erase the page shows. */
+  erase?: string;
   toDisplay: (field: string, siValue: number | undefined) => string;
   toStored: (field: string, number: number | undefined) => number | undefined;
   // No weight typed or saved yet.
@@ -198,12 +207,25 @@ interface HeightFieldProps {
 }
 
 export function HeightField(props: HeightFieldProps) {
-  const { form, pair, unitSystem, toDisplay, toStored, mayAdvanceToWeight, advanceToWeight } = props;
+  const { form, pair, unitSystem, erase, toDisplay, toStored, mayAdvanceToWeight, advanceToWeight } = props;
   const { inputs, rawInputs, setRawInputs, errors, updateField, read, unreadable, range, typeIn, settleOnEnter, rangeWait } = form;
   const { heightFeet, heightInches, typed } = pair;
-  const pairRefused = (feet: string, inches: string) => !FITS.feet.test(feet) || !FITS.inches.test(inches);
-  // The height as it was before this typing, and the last one this typing sent.
-  const before = useRef<{ saved?: number; sent?: number }>({});
+  // The height before this typing, and the last one it sent. Leaving the boxes ends it. An erased height never comes back.
+  const typing = useRef<{ before?: number; sent?: number; erase?: string } | null>(null);
+  const beforeTyping = () => {
+    const t = typing.current;
+    return t && t.erase === erase && t.sent === inputs.heightCm ? t.before : inputs.heightCm;
+  };
+  const sendHeight = (cm: number | undefined) => {
+    typing.current = { before: beforeTyping(), sent: cm, erase };
+    updateField('heightCm', cm);
+  };
+  // Each number saves as it is typed: "170 or less" takes its 170 back.
+  const takeBack = () => {
+    const height = beforeTyping();
+    typing.current = null;
+    if (height !== inputs.heightCm) updateField('heightCm', height);
+  };
   return (
     <HeightBoxes
       unitSystem={unitSystem}
@@ -212,19 +234,11 @@ export function HeightField(props: HeightFieldProps) {
       invalid={!!errors.heightCm}
       cm={rawInputs['heightCm'] !== undefined ? rawInputs['heightCm'] : toDisplay('heightCm', inputs.heightCm)}
       onCm={(raw) => {
-        if (rawInputs.heightCm === undefined) before.current = { saved: inputs.heightCm };
         setRawInputs(prev => ({ ...prev, heightCm: raw }));
         const { number: heightNum, refused } = read('heightCm', raw);
-        if (refused) {
-          // Each number saves as it is typed: "170 or less" takes its 170 back.
-          const { saved, sent } = before.current;
-          if (sent !== undefined && inputs.heightCm === sent) updateField('heightCm', saved);
-          before.current.sent = undefined;
-          return;
-        }
+        if (refused) { takeBack(); return; }
         typeIn('heightCm', raw);
-        before.current.sent = toStored('heightCm', heightNum);
-        updateField('heightCm', before.current.sent);
+        sendHeight(toStored('heightCm', heightNum));
         const heightRange = range('heightCm');
         if (heightNum !== undefined && /^\d{2,3}$/.test(raw) && heightNum >= heightRange.min && heightNum <= heightRange.max && mayAdvanceToWeight) {
           advanceToWeight({
@@ -233,32 +247,33 @@ export function HeightField(props: HeightFieldProps) {
           });
         }
       }}
-      onCmBlur={() => { rangeWait.settle(); if (!unreadable.heightCm) setRawInputs(prev => { const next = { ...prev }; delete next['heightCm']; return next; }); }}
+      onCmBlur={() => { rangeWait.settle(); typing.current = null; if (!unreadable.heightCm) setRawInputs(prev => { const next = { ...prev }; delete next['heightCm']; return next; }); }}
       feet={heightFeet}
       inches={heightInches}
       onRefused={(part, text) => {
         typed(part === 'feet' ? text : heightFeet, part === 'inches' ? text : heightInches);
         advanceToWeight(null);
+        takeBack();
       }}
       onFeet={(val) => {
         typed(val, heightInches);
         if (pairRefused(val, heightInches)) return;
         rangeWait.typed('heightCm', `${val}/${heightInches}`, heightMayFit(val, heightInches, true));
-        updateField('heightCm', typedHeightCm(val, heightInches));
+        sendHeight(typedHeightCm(val, heightInches));
         advanceToWeight(null);
       }}
       onInches={(val) => {
         typed(heightFeet, val);
         if (pairRefused(heightFeet, val)) return;
         rangeWait.typed('heightCm', `${heightFeet}/${val}`, heightMayFit(heightFeet, val, false));
-        updateField('heightCm', typedHeightCm(heightFeet, val));
+        sendHeight(typedHeightCm(heightFeet, val));
         const inches = parseInt(val, 10) || 0;
         advanceToWeight(heightFeet !== '' && val !== '' && inches <= 11 && mayAdvanceToWeight ? {
           ambiguous: val === '1',
           advance: () => focusById('weightKg'),
         } : null);
       }}
-      onPairLeave={rangeWait.settle}
+      onPairLeave={() => { rangeWait.settle(); typing.current = null; }}
       onKeyDown={settleOnEnter}
     />
   );

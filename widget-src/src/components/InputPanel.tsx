@@ -216,7 +216,7 @@ export function InputPanel({
   const weightInProfile = weightBesideHeight(places.current);
   const sexInRow = fullForm && !weightInProfile;
 
-  const heightPair = useHeightPair(inputs.heightCm, unitSystem);
+  const heightPair = useHeightPair(inputs.heightCm, unitSystem, shownErase);
 
   const toStored = (field: string, number: number | undefined) =>
     (number === undefined ? undefined : toCanonicalValue(FIELD_METRIC_MAP[field]!, number, fieldUnit(field)));
@@ -291,7 +291,7 @@ export function InputPanel({
 
   // About you's fields: the onboarding's boxes and, low, the rows' editors (AboutYou.tsx).
   const heightField = (
-    <HeightField form={form} pair={heightPair} unitSystem={unitSystem}
+    <HeightField form={form} pair={heightPair} unitSystem={unitSystem} erase={shownErase}
       toDisplay={toDisplay} toStored={toStored}
       // Only to a weight box on screen: a record with data but no weight shows a Weight row instead.
       mayAdvanceToWeight={weightInProfile && inputs.weightKg === undefined && !hasPreviousValue('weightKg')} advanceToWeight={advanceToWeight}/>

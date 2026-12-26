@@ -22,8 +22,8 @@ afterEach(cleanup);
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: !q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} }));
 
 /** The onboarding's first question, height and weight, as a new record shows it. */
-const props = (inputs: Partial<HealthInputs>, onChange: (field: keyof HealthInputs, value: unknown) => void, unitSystem: 'si' | 'conventional') => withForms({
-  ...myHealth(),
+const props = (inputs: Partial<HealthInputs>, onChange: (field: keyof HealthInputs, value: unknown) => void, unitSystem: 'si' | 'conventional', shownErase = 'e1') => withForms({
+  ...myHealth(), shownErase,
   inputs, onChange, errors: {}, unitSystem,
   unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
   labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
@@ -34,15 +34,16 @@ const props = (inputs: Partial<HealthInputs>, onChange: (field: keyof HealthInpu
 
 /** The form's heights as sent, and a way to replace the whole form from outside it (an erase, a re-read). */
 let sent: Array<number | undefined> = [];
-let replaceForm: (next: Partial<HealthInputs>) => void = () => {};
+let replaceForm: (next: Partial<HealthInputs>, erase?: string) => void = () => {};
 function Panel({ start, unitSystem }: { start: Partial<HealthInputs>; unitSystem: 'si' | 'conventional' }) {
   const [inputs, setInputs] = useState(start);
-  replaceForm = setInputs;
+  const [shownErase, setErase] = useState('e1');
+  replaceForm = (next, erase) => { setInputs(next); if (erase) setErase(erase); };
   const onChange = (field: keyof HealthInputs, value: unknown) => {
     if (field === 'heightCm') sent.push(value as number | undefined);
     setInputs(prev => ({ ...prev, [field]: value }));
   };
-  return <InputPanel {...props(inputs, onChange, unitSystem)}/>;
+  return <InputPanel {...props(inputs, onChange, unitSystem, shownErase)}/>;
 }
 
 const box = (c: HTMLElement, id: string) => c.querySelector<HTMLInputElement>(`#${id}`)!;
@@ -137,5 +138,41 @@ it('US-02 AC23, AC4c: inches with a character that is no digit stay as typed and
   fireEvent.change(box(c, 'heightInches'), { target: { value: '١x' } });
   expect(boxes(c)).toEqual(['5', '١x']);
   expect(c.textContent).toContain('Enter a number');
-  expect(sent.at(-1)).toBeCloseTo(152.4, 1); // 5 ft alone
+  expect(sent.at(-1)).toBeUndefined(); // the 5 ft and the 1 in were this typing's own
+});
+
+const set = (input: HTMLInputElement, ...texts: string[]) => texts.forEach(value => fireEvent.change(input, { target: { value } }));
+it('US-02 AC4c: words after a number never bring back a height erased while it was typed', () => {
+  const { container: c } = render(<Panel start={{ heightCm: 178 }} unitSystem="si"/>);
+  set(box(c, 'heightCm'), '1', '17');
+  act(() => replaceForm({}, 'e2'));
+  set(box(c, 'heightCm'), '170', '170 ', '170 o');
+  expect(sent.at(-1)).toBeUndefined();
+  cleanup();
+  const { container: d } = render(<Panel start={{ heightCm: 177.8 }} unitSystem="conventional"/>);
+  set(box(d, 'heightInches'), '');
+  set(box(d, 'heightFeet'), '');
+  act(() => replaceForm({}, 'e2'));
+  set(box(d, 'heightFeet'), '5');
+  set(box(d, 'heightInches'), '1', '1x');
+  expect(sent.at(-1)).toBeUndefined();
+  act(() => replaceForm({}, 'e3'));
+  expect(boxes(d)).toEqual(['', '']);
+});
+
+it('US-02 AC4c: words after a number leave a height another page saved meanwhile', () => {
+  const { container: c } = render(<Panel start={{ heightCm: 177.8 }} unitSystem="conventional"/>);
+  set(box(c, 'heightInches'), '1');
+  act(() => replaceForm({ heightCm: 170.18 }));
+  expect(boxes(c)).toEqual(['5', '7']);
+  const before = sent.length;
+  set(box(c, 'heightInches'), '7x');
+  act(() => replaceForm({ heightCm: 165.1 }));
+  expect([boxes(c), sent.length]).toEqual([['5', '7x'], before]);
+});
+
+it('US-02 AC4c: a height emptied, then typed with words, goes back to the one before', () => {
+  const { container: c } = render(<Panel start={{ heightCm: 178 }} unitSystem="si"/>);
+  set(box(c, 'heightCm'), '', '1', '17', '170', '170 o');
+  expect(sent.at(-1)).toBe(178);
 });

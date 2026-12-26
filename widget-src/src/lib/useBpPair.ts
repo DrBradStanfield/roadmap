@@ -1,9 +1,8 @@
 import { useRef } from 'react';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
 import { pressureBoxText } from '@roadmap/health-core/typed-number';
 import { pressureStillSaves } from '@roadmap/health-core/pressure-box-wait';
-import { bpDiaAdvance, bpSysAdvance, refuseTypedPast, validateTypedValue } from './blood-test-cell';
+import { bpDiaAdvance, bpSysAdvance, readTypedValue, refuseTypedPast, validateTypedValue } from './blood-test-cell';
 import { useAutoAdvance } from './useAutoAdvance';
 import { useRangeWait } from './useRangeWait';
 
@@ -26,9 +25,11 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
     if (e.key === 'Enter' && onEnter !== 'submit') { e.preventDefault(); rangeWait.settle(); onEnter(); }
   };
   const rangeWait = useRangeWait();
-  const check = (half: 'sys' | 'dia', text: string) => validateTypedValue(half === 'sys' ? 'systolic_bp' : 'diastolic_bp', text, 'si');
+  const metricOf = (half: 'sys' | 'dia') => (half === 'sys' ? 'systolic_bp' : 'diastolic_bp');
+  const check = (half: 'sys' | 'dia', text: string) => validateTypedValue(metricOf(half), text, 'si');
+  const read = (half: 'sys' | 'dia') => readTypedValue(metricOf(half), half === 'sys' ? sys : dia, 'si');
   const stillSaves = (half: 'sys' | 'dia', text: string) =>
-    pressureStillSaves(text, check(half, text).range, parseLocalisedNumber(half === 'sys' ? dia : sys), half === 'sys');
+    pressureStillSaves(text, check(half, text).range, read(half === 'sys' ? 'dia' : 'sys'), half === 'sys');
   const typedHalf = (half: 'sys' | 'dia', text: string) => rangeWait.typed(half, text, stillSaves(half, text));
   const waits = (half: 'sys' | 'dia', text: string) => rangeWait.waits(half, text) && stillSaves(half, text);
   const [sysWaits, diaWaits] = [waits('sys', sys), waits('dia', dia)];
@@ -51,7 +52,7 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
     const box = next?.();
     if (next) advanceToNext(box && box.value === '' && bpDiaAdvance(v) === 'advance' ? { ambiguous: false, advance: () => box.focus() } : null);
   };
-  const inverted = !sysWaits && !diaWaits && pressureInverted(parseLocalisedNumber(sys), parseLocalisedNumber(dia));
+  const inverted = !sysWaits && !diaWaits && pressureInverted(read('sys'), read('dia'));
   const pairError = clash ?? (inverted ? PRESSURE_ORDER : undefined);
   const sysError = rangeError('sys', sys, sysWaits) ?? pairError;
   const diaError = rangeError('dia', dia, diaWaits) ?? pairError;

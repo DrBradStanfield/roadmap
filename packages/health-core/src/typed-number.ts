@@ -64,10 +64,15 @@ export function numberText(text: string, isOwn: (written: string) => boolean): s
 
 export function pressureBoxText(old: string, next: string): string {
   const digits = asciiDigits(next);
+  const two = /\d[^0-9.,]+\d/.test(digits);
+  // One key can only add a mark beside a number. Dropping it would join the next digit: "12/8" is not 128.
+  const oneKey = old !== '' && next.length <= old.length + 1
+    && [...next].some((_, i) => old.startsWith(next.slice(0, i)) && old.endsWith(next.slice(i + 1)));
+  if (oneKey && (two || (/[^0-9.,]/.test(digits) && !WORDS.test(digits)))) return next;
   // Spaces, or the slash typed after the focus has moved on from 120, change nothing.
   if (/^[\s/.,]+$/.test(digits)) return old;
-  // Joining two numbers ("12/8") would make a third.
-  if (/\d[^0-9.,]+\d/.test(digits)) return old;
+  // Joining two pasted numbers ("12/8") would make a third.
+  if (two) return old;
   const text = numberText(digits, (written) => sameMetricUnit('systolic_bp', 'mmHg', written));
   if (/[^0-9.,]/.test(text)) return next;
   // Either mark before exactly three zeros may group thousands ("1,000", "1.000").
