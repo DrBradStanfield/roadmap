@@ -105,9 +105,9 @@ function dateOnly(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: stri
 function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
   const [stored, result] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
   if (scan === FIT) {
-    const held = asDay(screeningDate(answerIn(file, r.dateKey!)));
+    const day = validDay(asDay(date), { now }), held = asDay(screeningDate(answerIn(file, r.dateKey!)));
     return !opensFollowup(r, result) && !agreed(file, r) && (!stored || stored === r.notStarted || stored === 'fit_annual')
-      && (!date || !held || date > held);
+      && (date === null || (day !== null && (!held || day > held)));
   }
   // While an abnormal result is stored, any other letter is probably about its follow-up. The form asks about it.
   return (dateOnly(file, r, scan, date, now) || ((!opensFollowup(r, result) || (!!r.newAbnormalRestarts && nextTestDone(file, r, date, now))) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))))

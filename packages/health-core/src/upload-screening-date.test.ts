@@ -5,7 +5,7 @@ import { screeningFieldName } from './file-inputs';
 import { screeningDate } from './screening-inputs';
 import { AGREED_NOT_HAVING, chainKeys, ruleOf, type ScreeningId } from './screening-rules';
 import { setScreening } from './state-edits';
-import { screeningBox, writeScreeningDates } from './upload-screening';
+import { fitReview, screeningBox, writeScreeningDates } from './upload-screening';
 
 const zone = process.env.TZ;
 afterEach(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; });
@@ -28,6 +28,18 @@ function expectTaken(date: string, now: string, taken: boolean) {
       const box = screeningBox({ screeningType: type, scanType: scan }, { title: 'Synthetic scan', day: date, month: null }, undefined, true, { age: 62, sex: 'female' }, record, now, 'normal');
       expect(box && 'date' in box ? box.date : box, name).toBe(taken ? date : null);
     }
+  }
+  // A FIT in a lab report (US-13 AC30): the page offers a real past day only, and the write checks the day again. A finding writes its answers under one stamp, or none.
+  const fit = (day: string) => fitReview([{ name: 'FIT', result: 'Positive', day, symptoms: '', previous: false, range: '', flag: '', unit: '' }], {}, { age: 62 }, EMPTY, now)!.screening!;
+  expect(fit(date).date, `FIT ${date} at ${now} on the page`).toBe(taken && date.length === 10 ? date : null);
+  for (const result of ['abnormal', 'normal']) for (const stored of ['', '2025-01']) {
+    const record = stored ? setScreening(EMPTY, 'colorectal_last_date', stored, '2026-10-01T00:00:00.000Z') : EMPTY, name = `FIT ${result} ${date} at ${now} over ${stored}`;
+    const out = writeScreeningDates(record, [{ ...fit('2025-06-01'), date, result }], now), saved = out.file.screenings;
+    expect(out.written, name).toBe(taken ? 1 : 0);
+    if (!taken) { expect(out.file, name).toBe(record); continue; }
+    expect([saved.colorectalMethod, saved.colorectalLastDate, saved.colorectalResult], name).toEqual(['fit_annual', date, result]);
+    const stamps = (['colorectalMethod', 'colorectalLastDate', 'colorectalResult'] as const).map((k) => saved.fieldStamps![k]);
+    if (result === 'abnormal') expect(stamps, name).toEqual([stamps[0], stamps[0], { ...stamps[0], updatedAt: now }]);
   }
   if (taken) expect(screeningDate(date, new Date(now))).toBe(date);
 }
