@@ -90,6 +90,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a connected key (Pages) 
               ✕
             </button>
           </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
+          </div>
         </div>
       </div>
       <div
@@ -300,6 +305,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a conversation that fail
               ✕
             </button>
           </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
+          </div>
         </div>
       </div>
       <div
@@ -505,6 +515,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a subscription change ca
             >
               ✕
             </button>
+          </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
           </div>
         </div>
       </div>
@@ -747,6 +762,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > a thread with an answer 
               ✕
             </button>
           </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
+          </div>
         </div>
       </div>
       <div
@@ -969,6 +989,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > an error 1`] = `
               ✕
             </button>
           </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
+          </div>
         </div>
       </div>
       <div
@@ -1158,6 +1183,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > another tab is replying 
             >
               ✕
             </button>
+          </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
           </div>
         </div>
       </div>
@@ -1355,6 +1385,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > empty 1`] = `
               ✕
             </button>
           </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
+          </div>
         </div>
       </div>
       <div
@@ -1539,6 +1574,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > history open 1`] = `
             >
               ✕
             </button>
+          </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
           </div>
         </div>
       </div>
@@ -1744,6 +1784,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > loading a conversation 1
               ✕
             </button>
           </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
+          </div>
         </div>
       </div>
       <div
@@ -1926,6 +1971,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > muted (before the onboar
               ✕
             </button>
           </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
+          </div>
         </div>
       </div>
       <div
@@ -2107,6 +2157,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > offline 1`] = `
             >
               ✕
             </button>
+          </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
           </div>
         </div>
       </div>
@@ -2294,6 +2349,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > streaming the answer 1`]
             >
               ✕
             </button>
+          </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
           </div>
         </div>
       </div>
@@ -2502,6 +2562,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > the key gate (Pages) 1`]
               ✕
             </button>
           </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
+          </div>
         </div>
       </div>
       <div
@@ -2699,6 +2764,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > the rate limit 1`] = `
               ✕
             </button>
           </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
+          </div>
         </div>
       </div>
       <div
@@ -2888,6 +2958,11 @@ exports[`US-64 W1-7 pins: ChatEmbed DOM in each state > thinking (this tab asked
             >
               ✕
             </button>
+          </div>
+          <div
+            class="chat-thread-empty"
+          >
+            We may keep a copy of a health question, with personal details removed.
           </div>
         </div>
       </div>
@@ -3907,6 +3982,11 @@ exports[`US-64 W1-7 pins: ChatSection DOM in each state > history open 1`] = `
           >
             ✕
           </button>
+        </div>
+        <div
+          class="chat-thread-empty"
+        >
+          We may keep a copy of a health question, with personal details removed.
         </div>
       </div>
     </div>
