@@ -6,6 +6,7 @@ import { AddLabTest } from '../src/components/AddLabTest';
 import { ValueCell } from '../src/components/MatrixSavedCells';
 import { useChatState } from '../src/hooks/useChatState';
 import { useListSaves } from '../src/hooks/useListSaves';
+import { useProfileSave } from '../src/hooks/useProfileSave';
 import { useUploadFlow } from '../src/hooks/useUploadFlow';
 import { BACKEND_KEY, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY } from '../src/lib/browser-keys';
 import { noteCloudPage } from '../src/lib/storage';
@@ -14,6 +15,7 @@ import { useMatrixDraft } from '../src/lib/useMatrixDraft';
 import { useValuePage } from '../src/lib/useValuePage';
 import type { Backend } from './connect';
 import { openAboutYou } from '../src/testing/health-tool-harness';
+import { openSettings } from '../src/testing/settings';
 import { button, click, CLOUDS, freshBrowser, inCloud, NAME, backendOf, openPage, putAway, record, reload, says, server, settle } from './log-off.test-helpers';
 
 vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: vi.fn(), captureMessage: vi.fn() }, initSentry: vi.fn() }));
@@ -35,6 +37,11 @@ const CHANGES = (name: string) => `We couldn't confirm that ${name} has all your
 const ERASE = (name: string) => `We couldn't confirm that your erase reached ${name}. If you log off now, your old record may still be there.`;
 const heights = () => (JSON.parse(server.files.get('health-roadmap.json')!.text) as { profile: { heightCm?: number } }).profile.heightCm;
 
+const wholePage = async () => {
+  const { HealthTool } = await import('../src/components/HealthTool');
+  return (_backend: Backend, control: React.ReactElement) => <HealthTool syncControl={() => control} />;
+};
+
 describe('US-09 AC89a: each place that holds input before the record does', () => {
   const noop = () => {};
   const type = (box: Element, value: string) => { fireEvent.change(box, { target: { value } }); };
@@ -46,6 +53,10 @@ describe('US-09 AC89a: each place that holds input before the record does', () =
     ['a value page', () => { const { result } = renderHook(() => useValuePage(null as never, { current: null }, noop)); result.current.pageDirty.current = true; }],
     ['a list change on its timer', () => { const { result } = renderHook(() => useListSaves({ screenings: [], patchMedication: noop, patchScreening: noop, patchSupplement: noop, stopSupplement: noop }, noop)); act(() => result.current.handleSupplementChange('zinc', 'Zinc', 5, 'mg')); }],
     ['an upload', () => { server.mode = 'silent'; const { result } = renderHook(() => useUploadFlow({ unitSystem: 'si', onComplete: noop, onClose: noop })); act(() => result.current.pick([new File(['x'], 'a.png')] as never)); }],
+    ...['reviewing', 'saving', 'saveFailed'].map((phase): [string, () => void] => [`an upload ${phase}`, () => { const { result } = renderHook(() => useUploadFlow({ unitSystem: 'si', onComplete: noop, onClose: noop }));
+      result.current.live.current = { ...result.current.upload, phase: phase === 'reviewing' ? 'open' : phase, files: [{ status: { s: 'known' } }] } as never; }]),
+    ...(['weightKg', 'psa'] as const).map((field): [string, () => void] => [`${field} on the form`, () => { const inputs = { [field]: 3 }; renderHook(() => useProfileSave({ inputs, inputsRef: { current: inputs }, setInputs: noop, loaded: false, onSettled: noop, writeRefused: noop, units: { pending: () => undefined, saved: noop } })); }]),
+    ['a chat question being answered', () => { server.mode = 'silent'; const { result } = renderHook(() => useChatState({ isLoggedIn: true })); act(() => result.current.actions.handleInputChange('why?')); act(() => void result.current.actions.handleSend()); expect(result.current.state).toMatchObject({ inputText: '', isLocalSender: true }); }],
     ['a question in the chat box', () => { const { result } = renderHook(() => useChatState({ isLoggedIn: true })); act(() => result.current.actions.handleInputChange('why?')); }],
     ['text a box refused', () => { render(<input aria-invalid />); }],
   ])('%s', (_name, hold) => {
@@ -59,10 +70,7 @@ describe('US-09 AC89a: each place that holds input before the record does', () =
 
   it('a height still on its timer: the question names it, and the page that closes after "Log off anyway" does not save it', async () => {
     server.put('health-roadmap.json', JSON.stringify({ ...record(80), profile: { heightCm: 170, sex: 'male', birthYear: 1980, birthMonth: 1, unitSystem: 'si', updatedAt: '2026-12-01T10:00:00.000Z', lamport: 1 } }));
-    const page = await openPage('dropbox', async () => {
-      const { HealthTool } = await import('../src/components/HealthTool');
-      return (_backend, control) => <HealthTool syncControl={() => control} />;
-    });
+    const page = await openPage('dropbox', wholePage);
     await settle();
     const { hasUnfinished: waits } = await import('../src/lib/unfinished'); // this page's
     expect(waits()).toBe(false); // a loaded record holds nothing unfinished
@@ -108,6 +116,81 @@ describe.each(CLOUDS)('US-09 AC89a: a page that could not read %s', (cloud) => {
   });
 });
 
+describe('US-09 AC89a: the panel of a cloud this page cannot use has its own log off', () => {
+  const inPanel = () => [...document.querySelectorAll<HTMLButtonElement>('.hr-sync-more button')].find((b) => b.textContent === 'Log off this device')!;
+  const stepShown = () => document.querySelector('dialog h2')?.textContent;
+
+  it.each([['ended while the page was open', 'ok'], ['was refused at load', 'refused'], ['had no answer at load', 'offline']] as const)('the sign-in %s: asked, "Stay", and log off again from the page', async (_name, mode) => {
+    server.mode = mode;
+    await openPage('dropbox', wholePage);
+    if (mode === 'ok') { server.mode = 'refused'; const { signInEnded } = await import('../src/storage/sign-in-state'); act(() => signInEnded('dropbox', null)); }
+    openSettings();
+    const { runMove } = await import('./switch-flow');
+    await act(() => runMove({ type: 'start', to: 'local', step: 'list' }, async () => { throw new Error('an older failure'); }));
+    fireEvent.click(inPanel());
+    expect([stepShown(), document.activeElement?.textContent]).toEqual(['Log off this device?', 'Log off this device?']);
+    expect(document.querySelector('dialog .hr-sync-error')).toBeNull();
+    await click('← Back');
+    expect([stepShown(), document.activeElement]).toEqual([undefined, inPanel()]);
+    await click('Log off this device');
+    await click('Log off');
+    expect(says()).toEqual([CHANGES('your Dropbox')]);
+    await click('Stay');
+    expect([stepShown(), document.activeElement]).toEqual([undefined, inPanel()]);
+    await click('Log off this device');
+    await click('Log off');
+    expect(reload).not.toHaveBeenCalled();
+    await click('Log off anyway');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(BACKEND_KEY)).toBeNull();
+  });
+
+  it('a sign-in found ended by the log-off itself: "Stay" puts the focus on the panel\'s log off, and it works', async () => {
+    await openPage('dropbox', wholePage);
+    openSettings();
+    server.mode = 'refused';
+    const real = Date.now;
+    vi.spyOn(Date, 'now').mockImplementation(() => real() + 9.1e6); // the access token is over, so the check asks for a new one and is refused
+    button('Dropbox')!.focus();
+    await click('Dropbox');
+    await click('Log off this device');
+    await click('Log off');
+    expect(says()).toEqual([CHANGES('your Dropbox')]);
+    await click('Stay');
+    expect([stepShown(), document.activeElement]).toEqual([undefined, inPanel()]);
+    await click('Log off this device');
+    await click('Log off');
+    await click('Log off anyway');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('US-09 AC89a: the panel\'s log off, pressed while an erase is reading the cloud, asks at once and sends no save', async () => {
+  const page = await openPage('dropbox');
+  await page.type(91);
+  const [real, sent] = [fetch, [] as string[]];
+  let held = false; // the erase's first request is never answered; every later one is
+  vi.stubGlobal('fetch', (...args: Parameters<typeof fetch>) => {
+    if (held) { sent.push(String(args[0])); return real(...args); }
+    held = true;
+    return new Promise(() => {});
+  });
+  void page.data.deleteUserData();
+  await settle();
+  expect(held).toBe(true);
+  const { signInEnded } = await import('../src/storage/sign-in-state');
+  act(() => signInEnded('dropbox', null));
+  sent.length = 0;
+  expect(document.querySelector('.hr-sync-more')!.contains(button('Log off this device')!)).toBe(true);
+  await page.logOff();
+  expect(says()).toEqual([ERASE('your Dropbox'), CHANGES('your Dropbox')]); // no time has passed
+  reload.mockImplementation(() => page.data.flushRoadmapStoreSync()); // closing the page saves
+  await click('Log off anyway');
+  await settle(60_000);
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect([sent, inCloud(), localStorage.getItem('health_roadmap_file_v2')]).toEqual([[], '80', null]);
+});
+
 describe('US-09 AC89a: the other screens that offer log off', () => {
   const Crash = (): never => { throw new Error('render crash (test)'); };
   const crashed = async () => { const { CrashBoundary } = await import('./crash-screen'); return (backend: Backend) => <CrashBoundary backend={backend}><Crash /></CrashBoundary>; };
@@ -141,6 +224,14 @@ describe('US-09 AC89a: the other screens that offer log off', () => {
     localStorage.setItem('health_roadmap_backend', 'dropbox');
     const { LoadFailureLogOff } = await import('./crash-screen');
     render(<LoadFailureLogOff />);
+    expect(document.activeElement).toBe(document.body);
+    for (const leave of ['← Back', 'Stay']) {
+      await click('Log off this device');
+      expect(document.activeElement?.textContent).toBe('Log off this device?');
+      if (leave === 'Stay') await click('Log off');
+      await click(leave);
+      expect(document.activeElement).toBe(button('Log off this device'));
+    }
     await click('Log off this device');
     await click('Log off');
     expect(asked()).toEqual([CHANGES('your Dropbox')]);

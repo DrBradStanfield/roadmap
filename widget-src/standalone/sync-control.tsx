@@ -10,10 +10,12 @@ import { CLOUD_STOPPED, WRITES_STOPPED } from './stopped-words';
  * that did not answer gets Retry. Which one is the page's sign-in state
  * (US-09 AC48), so a sign-in that ends mid-session shows here with no reload.
  *
- * openBackendPicker() (src/lib/storage-notice.tsx) is the only way in; the
- * listener below is the only listener.
+ * openBackendPicker() (src/lib/storage-notice.tsx) is the way in, and the listener
+ * below is the only listener; the panel's "Log off this device" (US-09 AC89a) opens
+ * the picker at its log-off step from here.
  */
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { gisReady, GoogleDriveAdapter, isSyncPending, markSyncPending, preloadGis, SAVE_STATUS_EVENT, savePopupGrant, SYNC_PENDING_EVENT } from '../src/storage';
 import { currentEraseHeld, currentRetryCanHelp, currentSaveStatus } from '../src/lib/roadmap-data';
 import { trackProductEvent } from '../src/lib/server-api';
@@ -44,10 +46,10 @@ let storageCtaSeen = false;
 
 /** The picker's door, as one state (US-09 AC19, US-14 AC15): never opened in this browser (the guest's
  *  button may pulse), opened before and closed, or open with the control that opened it. Open is always seen. */
-export type PickerState = { kind: 'unseen' } | { kind: 'seen' } | { kind: 'open'; opener: HTMLElement | null };
-export type PickerEvent = { type: 'open'; opener: HTMLElement | null } | { type: 'close' };
+export type PickerState = { kind: 'unseen' } | { kind: 'seen' } | { kind: 'open'; opener: HTMLElement | null; logOff?: boolean };
+export type PickerEvent = { type: 'open'; opener: HTMLElement | null; logOff?: boolean } | { type: 'close' };
 export function pickerTransition(state: PickerState, event: PickerEvent): PickerState {
-  if (event.type === 'open') return { kind: 'open', opener: event.opener };
+  if (event.type === 'open') return { kind: 'open', opener: event.opener, logOff: event.logOff };
   return state.kind === 'open' ? { kind: 'seen' } : state;
 }
 
@@ -303,6 +305,19 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
 
   const facts = useSaveFacts(backend);
 
+  const logOffLink = useRef<HTMLButtonElement>(null);
+  const openLogOff = (e: React.MouseEvent<HTMLButtonElement>): void => {
+    const opener = e.currentTarget;
+    dispatch({ type: 'clearError' }); // an older move's failure is not the log-off's
+    setPicker((state) => pickerTransition(state, { type: 'open', opener, logOff: true }));
+  };
+  const closePicker = (): void => {
+    const opener = picker.kind === 'open' ? picker.opener : null;
+    flushSync(() => setPicker((state) => pickerTransition(state, { type: 'close' })));
+    // A sign-in that ended under the open picker took the connected line's button with it (US-09 AC89a).
+    if (opener && !opener.isConnected) logOffLink.current?.focus();
+  };
+
   // Forget the unreachable connection: the session is saved, then this page's record is
   // copied onto the device copy (US-09 AC48, Codex R1); the cloud file stays put. A move (AC45).
   const forgetProvider = (provider: LostSignIn['provider']): void =>
@@ -364,6 +379,8 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
           ) : (
             <button type="button" className="hr-sync-link" disabled={!idle} onClick={() => chooseThisBrowserOnly(reconnect.provider)}>Use this browser only</button>
           )}
+          {/* Free while a reconnect runs too: the picker then opens at its list, which has the Stop. */}
+          <button ref={logOffLink} type="button" className="hr-sync-link" onClick={openLogOff}>Log off this device</button>
         </div>
         {error && <span className="hr-sync-error">{error}</span>}
       </div>
@@ -374,7 +391,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
     // wired via the remindersSection prop in app.tsx). The provider NAME is the
     // affordance — clicking it opens the picker (the manage/Account surface),
     // where the user can switch the cloud or log off this device. There is no
-    // separate "Account" link; the picker is the only home for log-off +
+    // separate "Account" link; here the picker is the only home for log-off +
     // switch-storage, so the name must open it (not link out to the cloud site).
     content = (
       <div className="hr-sync hr-sync-cloud">
@@ -418,7 +435,7 @@ export function SyncControl({ backend, hasData = true, attention = false }: {
       {/* An unreachable provider is still the CURRENT one: the picker must copy
           it down (and fail loudly if it cannot) before any switch, or the
           record is orphaned there (US-09 AC13). */}
-      {picker.kind === 'open' && <BackendPickerModal opener={picker.opener} current={reconnect?.provider ?? backend} unreachable={!!reconnect} onClose={() => setPicker((state) => pickerTransition(state, { type: 'close' }))} />}
+      {picker.kind === 'open' && <BackendPickerModal opener={picker.opener} current={reconnect?.provider ?? backend} unreachable={!!reconnect} logOffFirst={picker.logOff} onClose={closePicker} />}
     </>
   );
 }

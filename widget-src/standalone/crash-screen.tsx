@@ -118,17 +118,17 @@ function CrashScreen({ backend }: { backend: Backend }) {
 
 /** Under a record that did not load: the log-off for the cloud this browser chose (US-09 AC89a). */
 export function LoadFailureLogOff() {
-  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<'unopened' | 'open' | 'left'>('unopened');
   const flow = useSwitchFlow();
   const [cloud] = useState(rememberedBackend); // a refused log-off forgets the choice, and its retry stays
   if (!cloud || cloud === 'local' || !providerOf(cloud)) return null;
   const busy = flow.kind !== 'idle';
-  return open ? (
+  return step === 'open' ? (
     <>
-      <LogOffConfirm current={cloud} busy={busy} disabled={busy} onBack={() => setOpen(false)} onLogOff={() => void runMove({ type: 'logOff' }, () => logOff(cloud))} />
+      <LogOffConfirm current={cloud} busy={busy} disabled={busy} onBack={() => setStep('left')} onLogOff={() => void runMove({ type: 'logOff' }, () => logOff(cloud))} />
       {flow.kind === 'idle' && flow.error && <span className="hr-sync-error">{flow.error}</span>}
     </>
-  ) : <div className="hr-modal-logoff"><button type="button" className="hr-sync-link" onClick={() => setOpen(true)}>Log off this device</button></div>;
+  ) : <div className="hr-modal-logoff"><button type="button" className="hr-sync-link" autoFocus={step === 'left'} onClick={() => setStep('open')}>Log off this device</button></div>;
 }
 
 /** The whole app's boundary: a crash shows CrashScreen, and a throw inside CrashScreen shows the static message. */
