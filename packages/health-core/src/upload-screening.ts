@@ -65,10 +65,10 @@ const asDay = (date: unknown): string | null => {
   const m = typeof date === 'string' ? /^(\d{4}-\d{2})(-\d{2})?$/.exec(date) : null;
   return m ? `${m[1]}${m[2] ?? '-01'}` : null;
 };
-// Dr Brad's rule for uploads allows only later dates. A date the plan ignores counts as absent.
+// Dr Brad's rule for uploads allows only later dates, up to today by the page's own check. A stored date the plan ignores counts as absent.
 // The person can still set an earlier date by hand.
 const movesForward = (file: RoadmapFile, key: string, date: string, now: string): boolean => {
-  const day = asDay(date);
+  const day = validDay(asDay(date), { now });
   const held = asDay(screeningDate(answerIn(file, key), new Date(now)));
   return day !== null && (held === null || day > held);
 };
@@ -86,11 +86,11 @@ function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, 
 }
 
 // With an abnormal result and no last date, as the plan reads it, a letter gives its date and nothing else, so the follow-up card can show.
-// So does a letter of the same test from a later month than an answer "Not having it": the plan then asks again. A letter has a day and the form a month, so one of the same month may be that test's own.
+// So does a letter of the same test from a later month than the stored test's, beside an answer "Not having it": the plan then asks again. A letter has a day and the form a month, so one of the same month may be that test's own.
 const agreed = (file: RoadmapFile, r: ScreeningRule): boolean => answerIn(file, chainKeys(r)[1]) === AGREED_NOT_HAVING;
 function dateOnly(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
   const held = screeningDate(answerIn(file, r.dateKey!), new Date(now));
-  return opensFollowup(r, answerIn(file, chainKeys(r)[0])) && (!held || (agreed(file, r) && (date ?? '').slice(0, 7) > held.slice(0, 7) && sameTest(r, scan, answerIn(file, r.choice.key))));
+  return opensFollowup(r, answerIn(file, chainKeys(r)[0])) && (!held || (agreed(file, r) && (validDay(asDay(date), { now }) ?? '').slice(0, 7) > held.slice(0, 7) && sameTest(r, scan, answerIn(file, r.choice.key))));
 }
 function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
   const [stored, result] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
