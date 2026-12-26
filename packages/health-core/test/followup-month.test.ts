@@ -147,6 +147,8 @@ describe.each([['breast', 'breast_frequency', 'annual', 'female', 1970, '[urgent
     for (const [x, y] of [[taken, b], [b, taken]]) {
       const file = web(mergeFiles(x, y, { deviceId: 'm', now: at(20) }), 21, [[`${id}_result`, 'abnormal']]);
       expect([full(id, file, '2026-12-20').map((c) => c.split(':')[0]), mine(id, file, '2026-12-20'), email(id, file)]).toEqual([[organize], [], ['2026-06-01']]);
+      // The other device's month is gone too, so "Completed" asks for a new one.
+      expect(full(id, web(file, 22, completed(id)), '2026-12-20')).toEqual([{ breast: BREAST, cervical: CERVICAL, lung: LUNG }[id]]);
     }
   });
 });
@@ -177,6 +179,12 @@ it.each<[string, Id, string, string, 'female' | 'male', number, string, string]>
 ])('US-07 AC1n, AC1f, AC1g: %s, %s keeps the card on the full plan and the same reminder; My health and the phone show nothing', (_, id, key, method, sex, born, packs, card) => {
   const file = [...FIRST(id, key, method).slice(0, 4), [`${id}_last_date`, '2026-06'] as const].reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born, packs));
   expect([full(id, file, '2026-12-20'), mine(id, file, '2026-12-20'), email(id, file), phoneDue(id, file)]).toEqual([[card], [], ['2027-06-01'], []]);
+});
+
+it('US-07 AC1n: a "Completed" left beside a normal result asks for nothing', () => {
+  const file = followed('breast', 'breast_frequency', 'annual', 'female', 1970);
+  const left = { ...file, screenings: { ...file.screenings, breastLastDate: '2026-06', breastResult: 'normal', breastFollowupDate: null } } as unknown as RoadmapFile;
+  expect([full('breast', left, '2026-12-20'), mine('breast', left, '2026-12-20')].map((l) => l.map((c) => c.split(':')[0]))).toEqual([['[info] Mammogram up to date'], ['[info] Mammogram up to date']]);
 });
 
 it('US-07 AC1j (viii), two devices: colorectal blanks only the answers it holds, so a colonoscopy booked elsewhere stays (pin)', () => {
