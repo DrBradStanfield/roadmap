@@ -55,11 +55,25 @@ it('US-81 AC8 a changed erase time at the same count rejects an outstanding answ
 });
 
 it('US-81 AC8 an old request cannot answer a new one at the same erase', () => {
-  const read = { type: 'read', erase: initial } as const;
+  const read = { type: 'read', erase: initial, now: 0 } as const;
   const first = transition({ phase: 'idle' }, read);
   expect(transition(first, read)).toBe(first);
   const second = transition(transition(first, { type: 'drop' }), read);
   expect(transition(second, { type: 'answer', request: first, days: file.days })).toBe(second);
   const done = transition(second, { type: 'answer', request: second, days: file.days });
   expect(transition(done, read)).toBe(done);
+});
+
+it('US-81 AC8a a late failure ends nothing but its own read, and a changed erase drops a failed one', async () => {
+  const read = { type: 'read', erase: initial, now: 0 } as const;
+  const first = transition({ phase: 'idle' }, read);
+  const second = transition(transition(first, { type: 'drop' }), read);
+  expect(transition(second, { type: 'fail', request: first, now: 0 })).toBe(second);
+  const { read: load, change } = connect();
+  load.mockRejectedValueOnce(new Error('private'));
+  bootSignIn({ kind: 'signedIn', provider: 'dropbox' });
+  await readAppleHealth();
+  expect(appleHealthSnapshot()).toMatchObject({ phase: 'failed' });
+  change();
+  expect(appleHealthSnapshot()).toBeNull();
 });
