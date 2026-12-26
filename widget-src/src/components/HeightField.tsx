@@ -176,8 +176,8 @@ export function HeightBoxes(props: HeightBoxesProps) {
           <span className="height-unit">in</span>
         </div>
       )}
-      {props.offer}
       {error && <span id={errorId} className="error-message">{error}</span>}
+      {props.offer}
     </div>
   );
 }
@@ -198,7 +198,8 @@ export function HeightField(props: HeightFieldProps) {
   const { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, range, typeIn, settleOnEnter, rangeWait } = form;
   const { heightFeet, heightInches, typed } = pair;
   const draft = rawInputs.heightCm;
-  const offer = unitSystem === 'si' && draft ? heightOffer(draft) : null;
+  const reading = unitSystem === 'si' && draft ? heightOffer(draft) : null;
+  const offer = reading && inputs.heightCm === parseAndConvert('heightCm', draft!) ? reading : null;
   const enterCm = (raw: string) => {
     typeIn('heightCm', raw);
     updateField('heightCm', parseAndConvert('heightCm', raw));
@@ -207,10 +208,10 @@ export function HeightField(props: HeightFieldProps) {
     <HeightBoxes
       unitSystem={unitSystem}
       attention={!inputs.heightCm}
-      error={offer ? undefined : unreadable.heightCm && unitSystem === 'si' ? 'Enter a number' : errors.heightCm}
-      invalid={!offer && !!errors.heightCm}
-      cm={draft ?? toDisplay('heightCm', inputs.heightCm)}
-      offer={offer && <button type="button" className="md-history-correct" onClick={(e) => {
+      error={unreadable.heightCm && unitSystem === 'si' ? 'Enter a number' : errors.heightCm}
+      invalid={!!errors.heightCm}
+      cm={draft !== undefined && !(reading && !offer) ? draft : toDisplay('heightCm', inputs.heightCm)}
+      offer={offer && <button type="button" className="md-history-correct" style={{ textAlign: 'left' }} onClick={(e) => {
         e.currentTarget.parentElement?.querySelector('input')?.focus();
         setRawInputs(prev => ({ ...prev, heightCm: offer.cm }));
         enterCm(offer.cm);
@@ -220,7 +221,6 @@ export function HeightField(props: HeightFieldProps) {
         const raw = e.target.value;
         setRawInputs(prev => ({ ...prev, heightCm: raw }));
         if (!readable('heightCm', e)) return;
-        if (heightOffer(raw)) return advanceToWeight(null);
         enterCm(raw);
         const heightNum = parseLocalisedNumber(raw);
         const heightRange = range('heightCm');
