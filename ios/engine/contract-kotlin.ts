@@ -41,15 +41,15 @@ const pascal = (name: string) => name[0].toUpperCase() + name.slice(1);
 /** `sign-in` and `applyEditJson` as SIGN_IN and APPLY_EDIT_JSON. */
 const constant = (name: string) => name.replace(/-/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
 
-function kotlinType(type: WireType): string {
+function kotlinType(type: WireType, hidden: ReadonlySet<string> = new Set()): string {
   switch (type.type) {
     case 'string': return 'String';
     case 'number': return 'Double';
     case 'int': return 'Long'; // a JavaScript safe integer can pass Int's 32 bits
     case 'bool': return 'Boolean';
     case 'unknown': return 'JsonElement';
-    case 'map': return `Map<String, ${kotlinType(type.items!)}>`;
-    case 'array': return `List<${kotlinType(type.items!)}>`;
+    case 'map': return `${hidden.has('Map') ? 'kotlin.collections.Map' : 'Map'}<String, ${kotlinType(type.items!, hidden)}>`;
+    case 'array': return `${hidden.has('List') ? 'kotlin.collections.List' : 'List'}<${kotlinType(type.items!, hidden)}>`;
     case 'ref': return type.ref!;
     case 'bytes': case 'callback': throw new Error(`a ${type.type} is an argument only, never in a wire type`);
   }
@@ -57,13 +57,13 @@ function kotlinType(type: WireType): string {
 
 /** A field as a constructor property. Optional: nullable with a null default, so a field an older
  *  engine leaves out still decodes. Nullable only: the key is always sent, maybe as null. */
-function property(field: WireField): string {
+function property(field: WireField, hidden?: ReadonlySet<string>): string {
   const name = KEYWORDS.has(field.name) ? '`' + field.name + '`' : field.name;
-  if (field.const !== undefined) return `@EncodeDefault val ${name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
-  return `val ${name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
+  if (field.const !== undefined) return `@EncodeDefault val ${name}: ${kotlinType(field, hidden)} = ${JSON.stringify(field.const)}`;
+  return `val ${name}: ${kotlinType(field, hidden)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
 }
 
-const params = (fields: WireField[], indent: string) => fields.map((f, at) => `${indent}${property(f)}${at < fields.length - 1 ? ',' : ''}`);
+const params = (fields: WireField[], indent: string, hidden?: ReadonlySet<string>) => fields.map((f, at) => `${indent}${property(f, hidden)}${at < fields.length - 1 ? ',' : ''}`);
 
 /** EngineContract.kt: the bridge's facts and its wire types. */
 function engineContractKotlin(group: Group): string {
@@ -161,11 +161,12 @@ function kotlinUnion(name: string, union: Extract<Named, { type: 'union' }>): st
     : ['@Serializable', `@JsonClassDiscriminator(${quote(union.discriminator)})`, `sealed interface ${name} {`];
   const caseNames = new Set(union.cases.map((c) => pascal(c.tag)));
   if (union.open && caseNames.has('Unknown')) throw new Error(`${name}: an open union has no case "unknown" of its own`);
+  const hidden = new Set([...caseNames].filter((n) => n === 'List' || n === 'Map'));
   for (const c of union.cases) {
     const refs = c.fields.flatMap((f) => [f.ref, f.items?.ref]).filter((ref) => ref && caseNames.has(ref));
     if (refs.length) throw new Error(`${name}.${c.tag}: a case would hide the type ${refs[0]}`);
     lines.push('', '    @Serializable', `    @SerialName(${quote(c.tag)})`);
-    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(c.fields, '        '), `    ) : ${name}`]
+    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(c.fields, '        ', hidden), `    ) : ${name}`]
       : [`    object ${pascal(c.tag)} : ${name}`]));
   }
   if (!union.open) return [...lines, '}'];
