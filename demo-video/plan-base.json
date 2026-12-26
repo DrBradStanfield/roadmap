@@ -295,10 +295,10 @@
       "category": "nutrition",
       "priority": "info",
       "title": "Foods that lower cholesterol",
-      "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fibre that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
+      "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fiber that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
       "ingredients": [],
       "link": null,
-      "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fibre (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
+      "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fiber (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
       "guidelines": [
         "ACC/AHA 2026 Dyslipidemia"
       ],

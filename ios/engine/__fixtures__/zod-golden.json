@@ -6256,6 +6256,120 @@
    "whole:object threw moveTestJson: request is not the contract's type"
   ]
  },
+ "checkArgs.removeValueJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw removeValueJson: request is not the contract's type",
+   "0/0:null threw removeValueJson: request is not the contract's type",
+   "0/0:undefined threw removeValueJson: request is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw removeValueJson: request is not the contract's type",
+   "0/0:minus threw removeValueJson: request is not the contract's type",
+   "0/0:half threw removeValueJson: request is not the contract's type",
+   "0/0:huge threw removeValueJson: request is not the contract's type",
+   "0/0:nan threw removeValueJson: request is not the contract's type",
+   "0/0:inf threw removeValueJson: request is not the contract's type",
+   "0/0:true threw removeValueJson: request is not the contract's type",
+   "0/0:array threw removeValueJson: request is not the contract's type",
+   "0/0:object threw removeValueJson: request is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "whole:undefined threw removeValueJson: request is not the contract's type",
+   "whole:null threw removeValueJson: request is not the contract's type",
+   "whole:string threw removeValueJson: request is not the contract's type",
+   "whole:number threw removeValueJson: request is not the contract's type",
+   "whole:array threw removeValueJson: request is not the contract's type",
+   "whole:object threw removeValueJson: request is not the contract's type"
+  ]
+ },
+ "checkArgs.otherUnitJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\",\"1\":\"2026-01-15\",\"2\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw otherUnitJson: metric is not the contract's type",
+   "0/0:null threw otherUnitJson: metric is not the contract's type",
+   "0/0:undefined threw otherUnitJson: metric is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw otherUnitJson: metric is not the contract's type",
+   "0/0:minus threw otherUnitJson: metric is not the contract's type",
+   "0/0:half threw otherUnitJson: metric is not the contract's type",
+   "0/0:huge threw otherUnitJson: metric is not the contract's type",
+   "0/0:nan threw otherUnitJson: metric is not the contract's type",
+   "0/0:inf threw otherUnitJson: metric is not the contract's type",
+   "0/0:true threw otherUnitJson: metric is not the contract's type",
+   "0/0:array threw otherUnitJson: metric is not the contract's type",
+   "0/0:object threw otherUnitJson: metric is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "0/1:delete threw otherUnitJson: typed is not the contract's type",
+   "0/1:null threw otherUnitJson: typed is not the contract's type",
+   "0/1:undefined threw otherUnitJson: typed is not the contract's type",
+   "0/1:empty returned \"accepted\"",
+   "0/1:word returned \"accepted\"",
+   "0/1:digits returned \"accepted\"",
+   "0/1:zero threw otherUnitJson: typed is not the contract's type",
+   "0/1:minus threw otherUnitJson: typed is not the contract's type",
+   "0/1:half threw otherUnitJson: typed is not the contract's type",
+   "0/1:huge threw otherUnitJson: typed is not the contract's type",
+   "0/1:nan threw otherUnitJson: typed is not the contract's type",
+   "0/1:inf threw otherUnitJson: typed is not the contract's type",
+   "0/1:true threw otherUnitJson: typed is not the contract's type",
+   "0/1:array threw otherUnitJson: typed is not the contract's type",
+   "0/1:object threw otherUnitJson: typed is not the contract's type",
+   "0/1:long returned \"accepted\"",
+   "0/1:padded returned \"accepted\"",
+   "0/2:delete threw otherUnitJson: unit is not the contract's type",
+   "0/2:null threw otherUnitJson: unit is not the contract's type",
+   "0/2:undefined threw otherUnitJson: unit is not the contract's type",
+   "0/2:empty returned \"accepted\"",
+   "0/2:word returned \"accepted\"",
+   "0/2:digits returned \"accepted\"",
+   "0/2:zero threw otherUnitJson: unit is not the contract's type",
+   "0/2:minus threw otherUnitJson: unit is not the contract's type",
+   "0/2:half threw otherUnitJson: unit is not the contract's type",
+   "0/2:huge threw otherUnitJson: unit is not the contract's type",
+   "0/2:nan threw otherUnitJson: unit is not the contract's type",
+   "0/2:inf threw otherUnitJson: unit is not the contract's type",
+   "0/2:true threw otherUnitJson: unit is not the contract's type",
+   "0/2:array threw otherUnitJson: unit is not the contract's type",
+   "0/2:object threw otherUnitJson: unit is not the contract's type",
+   "0/2:long returned \"accepted\"",
+   "0/2:padded returned \"accepted\"",
+   "whole:undefined threw otherUnitJson: metric is not the contract's type",
+   "whole:null threw otherUnitJson: metric is not the contract's type",
+   "whole:string threw otherUnitJson: metric is not the contract's type",
+   "whole:number threw otherUnitJson: metric is not the contract's type",
+   "whole:array threw otherUnitJson: metric is not the contract's type",
+   "whole:object threw otherUnitJson: metric is not the contract's type"
+  ]
+ },
  "checkArgs.appleHealthDaysJson": {
   "edges": [
    "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",

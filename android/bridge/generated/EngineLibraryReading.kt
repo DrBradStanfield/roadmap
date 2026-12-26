@@ -1,7 +1,6 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 4b2c6adc07bbadc9
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -58,7 +57,11 @@ value class LibraryFigureKey(val value: String) {
         val BLOOD_PRESSURE_CUFF = LibraryFigureKey("bloodPressureCuff")
         val APOB_PARTICLES = LibraryFigureKey("apobParticles")
         val SOLUBLE_FIBRE = LibraryFigureKey("solubleFibre")
-        val KNOWN: List<LibraryFigureKey> = listOf(WAIST_MEASURING, WAIST_HEIGHT, BLOOD_PRESSURE_CUFF, APOB_PARTICLES, SOLUBLE_FIBRE)
+        val MUSCLE_PROTEIN = LibraryFigureKey("muscleProtein")
+        val COLON_FIBER = LibraryFigureKey("colonFiber")
+        val WEEKLY_CARDIO = LibraryFigureKey("weeklyCardio")
+        val CHAIR_STAND = LibraryFigureKey("chairStand")
+        val KNOWN: List<LibraryFigureKey> = listOf(WAIST_MEASURING, WAIST_HEIGHT, BLOOD_PRESSURE_CUFF, APOB_PARTICLES, SOLUBLE_FIBRE, MUSCLE_PROTEIN, COLON_FIBER, WEEKLY_CARDIO, CHAIR_STAND)
     }
 }
 

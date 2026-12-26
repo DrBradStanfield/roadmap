@@ -1,7 +1,6 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 4b2c6adc07bbadc9
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -95,3 +94,60 @@ data class MoveTestRow(
     val id: String,
     val text: String
 )
+
+@Serializable
+data class OtherUnitOffer(
+    val unit: String,
+    val question: String,
+    val action: String
+)
+
+@Serializable
+data class RemovableValue(
+    val rowId: String,
+    val ids: List<String>,
+    val body: String
+)
+
+@Serializable(with = RemoveValueAnswerSerializer::class)
+sealed interface RemoveValueAnswer {
+
+    @Serializable
+    @SerialName("offer")
+    data class Offer(
+        val values: List<RemovableValue>,
+        val action: String,
+        val title: String,
+        val remove: String,
+        val keep: String,
+        val changed: String
+    ) : RemoveValueAnswer
+
+    @Serializable
+    @SerialName("saved")
+    data class Saved(
+        val record: String,
+        val erase: String? = null
+    ) : RemoveValueAnswer
+
+    @Serializable
+    @SerialName("changed")
+    data class Changed(
+        val message: String
+    ) : RemoveValueAnswer
+
+    /** A case this build does not list (a later engine added it), by its tag. */
+    @Serializable
+    data class Unknown(val kind: String) : RemoveValueAnswer
+}
+
+/** RemoveValueAnswer read by its "kind": a tag this build does not list reads as Unknown. */
+object RemoveValueAnswerSerializer : JsonContentPolymorphicSerializer<RemoveValueAnswer>(RemoveValueAnswer::class) {
+    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<RemoveValueAnswer> =
+        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
+            "offer" -> RemoveValueAnswer.Offer.serializer()
+            "saved" -> RemoveValueAnswer.Saved.serializer()
+            "changed" -> RemoveValueAnswer.Changed.serializer()
+            else -> RemoveValueAnswer.Unknown.serializer()
+        }
+}
