@@ -3,7 +3,9 @@ import { RemoveValue } from './RemoveValue';
 import { medicationAnnotations, medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { chartState, valueReadings } from '@roadmap/health-core/chart-state';
 import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
-import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
+import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
+import { otherUnitOffer } from '@roadmap/health-core/cell-input';
+import type { FieldUnitToggle } from '../lib/useBloodDraftUnits';
 import { cellDecimalPlaces, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
 import { type StatTile } from '@roadmap/health-core/stat-tiles';
@@ -58,11 +60,12 @@ interface ValuePageProps {
   onClose: () => void;
   onOpen: (subject: ValueSubject) => void;
   dirtyRef: MutableRefObject<boolean>;
+  onToggleFieldUnit?: FieldUnitToggle;
   onWeightAnswered?: () => void;
   lpaCheck?: (waiting: boolean) => ReactNode;
 }
 
-export function ValuePage({ subject, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onWeightAnswered, lpaCheck }: ValuePageProps) {
+export function ValuePage({ subject, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onToggleFieldUnit, onWeightAnswered, lpaCheck }: ValuePageProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -175,7 +178,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
       {subject.kind === 'lab'
         ? labForm && <AddLabTest onAdded={onLabAdded ?? (() => {})} labValues={labValues} coreValues={history} onCorrect={onCorrect}
                                    preset={labForm} dirtyRef={dirtyRef}/>
-        : <AddValue key={draft.form} metric={metric} history={history} unit={unit} draft={draft} send={sendDraft}
+        : <AddValue onToggleFieldUnit={onToggleFieldUnit} key={draft.form} metric={metric} history={history} unit={unit} draft={draft} send={sendDraft}
                     onSave={onSave} say={say} onDone={corrected} dirtyRef={dirtyRef} onWeightAnswered={onWeightAnswered}/>}
 
       <h4 className="md-page-subtitle">History</h4>
@@ -225,13 +228,14 @@ const dayRows = (history: ApiMeasurement[], metrics: readonly MetricType[], day:
   return metrics.map(m => index.get(slotOf(day, m)) ?? null);
 };
 
-function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, onDone, dirtyRef, onWeightAnswered }: {
+function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, onDone, dirtyRef, onToggleFieldUnit, onWeightAnswered }: {
   metric: MetricType | null; history: ApiMeasurement[]; unit: ReturnType<RowContext['unitOf']>;
   draft: ValueEntryDraft; send: (event: DraftEvent) => void;
   onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>; say: (message: string) => void;
   // focusInForm includes focus dropped by a form control.
   onDone: (day: string, focusInForm: boolean) => void;
   dirtyRef: MutableRefObject<boolean>;
+  onToggleFieldUnit?: FieldUnitToggle;
   onWeightAnswered?: () => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -331,6 +335,16 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   // Read-only keeps focus and the keyboard. Clearing on success must never wipe later typing.
   const saving = form.kind === 'saving';
   const valueError = metric && !rangeWait.waits('value', text) ? validateTypedValue(metric, text, unit).error : null;
+  const offer = metric && valueError && onToggleFieldUnit ? otherUnitOffer(metric, text, unit) : null;
+  const changeUnit = () => {
+    if (!metric || !offer || !onToggleFieldUnit) return;
+    const { to } = onToggleFieldUnit(METRIC_TO_FIELD[metric]);
+    if (to === offer.unit) {
+      sendDraft({ type: 'unitConfirmed', unit: to });
+      send({ type: 'edited' });
+      firstRef.current?.focus();
+    }
+  };
   const { sysError, diaError } = pair;
   const alert = form.kind === 'ready' ? form.message : null;
   const lines = [...new Set([alert, valueError, sysError, diaError].filter((m): m is string => !!m))];
@@ -349,7 +363,7 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
         <label className="md-add-field">
           <span>Value</span>
           <span className="md-add-input">
-            <input type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)} {...box(valueError)}/>
+            <input ref={firstRef} type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)} {...box(valueError)}/>
             <span className="md-add-unit">{cellLabel(metric, unit)}</span>
           </span>
         </label>
@@ -370,7 +384,10 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
       {taken && <p className="md-add-note">This day has {takenText} already. Saving corrects it.</p>}
       {/* Keyed by role so promoting an inline error to role="alert" re-announces it. */}
       {lines.map((m, i) => <p key={`${m === alert}${m}`} id={`${errorId}${i}`} className="error-message" role={m === alert ? 'alert' : undefined}>{m}</p>)}
-      {/* A disabled button loses focus. The claim blocks a second press. */}
+      {offer && <div className="md-unit-offer">
+        <span>{offer.question}</span>
+        <button type="button" className="md-history-correct" data-unit-control onClick={changeUnit}>{offer.action}</button>
+      </div>}
       <button type="submit" className="md-add-save" aria-disabled={saving}>{taken ? 'Save correction' : 'Add'}</button>
     </form>
   );

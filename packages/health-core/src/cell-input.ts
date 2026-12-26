@@ -46,6 +46,16 @@ export function readTypedValue(metric: MetricType, typed: string, display: CellU
   return n !== undefined && asTyped(metric, n) !== n ? undefined : n;
 }
 
+export function otherUnitOffer(metric: MetricType, text: string, display: CellUnit) {
+  if (metric === 'lpa' || (display !== 'si' && display !== 'conventional')) return null;
+  const n = readTypedValue(metric, text, display);
+  if (n === undefined || !rangeFault(cellRange(metric, display), n)) return null;
+  const unit = display === 'si' ? 'conventional' : 'si';
+  if (rangeFault(cellRange(metric, unit), n) || readTypedValue(metric, text, unit) !== n) return null;
+  const label = cellLabel(metric, unit);
+  return { unit, question: `Is this in ${label}?`, action: `Change to ${label}` };
+}
+
 // text includes any limit sign. current is the exact value Save would write, in SI for core values.
 // cell is null for labs and core metrics the units table lacks.
 export interface ShownValue { text: string; number: string; unit: string; current: number; cell: { metric: MetricType; unit: CellUnit } | null }
