@@ -78,17 +78,26 @@ export function planSections(suggestions: Suggestion[]): PlanSection[] {
 
 export type TopicId = 'weight' | 'sleep' | 'fitness' | 'bloodPressure' | 'cholesterol' | 'screening' | 'skin' | 'bloodTests' | 'supplements' | 'other';
 
-export const TOPICS: ReadonlyArray<{ topic: TopicId; title: string; shortcut: string }> = [
-  { topic: 'weight', title: 'Weight & blood sugar', shortcut: 'Weight & blood sugar' },
-  { topic: 'sleep', title: 'Sleep', shortcut: 'Sleep' },
-  { topic: 'fitness', title: 'Fitness', shortcut: 'Fitness' },
-  { topic: 'bloodPressure', title: 'Blood pressure', shortcut: 'Blood pressure' },
-  { topic: 'cholesterol', title: 'Cholesterol', shortcut: 'Cholesterol' },
-  { topic: 'screening', title: 'Screening', shortcut: 'Screening' },
-  { topic: 'skin', title: 'Skin', shortcut: 'Skin' },
-  { topic: 'bloodTests', title: 'Blood tests', shortcut: 'Blood tests' },
-  { topic: 'supplements', title: 'Supplements', shortcut: 'Supplements' },
-  { topic: 'other', title: 'Other', shortcut: 'Other' },
+/** The colour behind a topic's cards on My health, on both clients. Red means status only, so a red topic's band is neutral. */
+export interface TopicBand { light: string; dark: string }
+const BANDS = {
+  purple: { light: '#F3E8FB', dark: '#150C1B' }, blue: { light: '#E1F1F9', dark: '#07151C' }, peach: { light: '#FDEADE', dark: '#1C1009' },
+  amber: { light: '#FDF2DA', dark: '#191204' }, indigo: { light: '#E9EAFB', dark: '#0E0E1E' }, green: { light: '#E5F5E8', dark: '#08170C' },
+  neutral: { light: '#ECEEF2', dark: '#0E0F12' },
+} satisfies Record<string, TopicBand>;
+export const DOCUMENTS_BAND: TopicBand = BANDS.neutral;
+
+export const TOPICS: ReadonlyArray<{ topic: TopicId; title: string; shortcut: string; band: TopicBand }> = [
+  { topic: 'weight', title: 'Weight & blood sugar', shortcut: 'Weight & blood sugar', band: BANDS.purple },
+  { topic: 'sleep', title: 'Sleep', shortcut: 'Sleep', band: BANDS.blue },
+  { topic: 'fitness', title: 'Fitness', shortcut: 'Fitness', band: BANDS.peach },
+  { topic: 'bloodPressure', title: 'Blood pressure', shortcut: 'Blood pressure', band: BANDS.neutral },
+  { topic: 'cholesterol', title: 'Cholesterol', shortcut: 'Cholesterol', band: BANDS.amber },
+  { topic: 'screening', title: 'Screening', shortcut: 'Screening', band: BANDS.indigo },
+  { topic: 'skin', title: 'Skin', shortcut: 'Skin', band: BANDS.peach },
+  { topic: 'bloodTests', title: 'Blood tests', shortcut: 'Blood tests', band: BANDS.neutral },
+  { topic: 'supplements', title: 'Supplements', shortcut: 'Supplements', band: BANDS.green },
+  { topic: 'other', title: 'Other', shortcut: 'Other', band: BANDS.neutral },
 ];
 
 export interface TopicCard<S extends Suggestion = Suggestion> { category: Suggestion['category']; priority: Suggestion['priority']; suggestions: S[] }

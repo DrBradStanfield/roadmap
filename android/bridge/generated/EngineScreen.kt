@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 2eb645fc7cb48f64
+// contractHash: 5dc0aa5dc7d39f87
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -533,10 +533,17 @@ data class TileStatus(
 )
 
 @Serializable
+data class TopicBand(
+    val light: String,
+    val dark: String
+)
+
+@Serializable
 data class TopicLabel(
     val topic: String,
     val title: String,
-    val shortcut: String
+    val shortcut: String,
+    val band: TopicBand? = null
 )
 
 @Serializable

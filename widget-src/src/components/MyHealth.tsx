@@ -4,7 +4,7 @@ import { Fragment, memo, useCallback, useContext, useEffect, useMemo, useReducer
 import { createPortal } from 'react-dom';
 import { byNewestDocument, DOCUMENT_TYPE_LABELS } from '@roadmap/health-core/document-path';
 import { isLabArchiveDocument, type DocumentView } from '@roadmap/health-core/document-save';
-import { TOPICS, type TopicId } from '@roadmap/health-core/plan-sections';
+import { DOCUMENTS_BAND, TOPICS, type TopicBand, type TopicId } from '@roadmap/health-core/plan-sections';
 import { medicationList } from '@roadmap/health-core/health-records-medications';
 import { readableRecordSync } from '../lib/roadmap-data';
 import type { recordScreen } from '../lib/roadmap-data';
@@ -116,6 +116,8 @@ const PILLS: readonly TopicId[] = ['bloodTests', 'screening', 'supplements'];
 // The shortcut's word is the shared table's (US-73 AC23), as on the iPhone.
 const shortcutOf = (id: TopicId) => TOPICS.find(t => t.topic === id)!.shortcut;
 
+const onBand = ({ light }: TopicBand) => ({ backgroundColor: light });
+
 /** App Review 1.4.1 (US-73 AC13), the iPhone's `EducationNote.myHealth`. Words: Brad, 2026-11-15.
  *  Desktop: on the title's row, after it; a phone: under the (hidden) title. */
 const EDUCATION_LINE = 'For education, not medical advice. Always talk to your doctor.';
@@ -156,7 +158,7 @@ function ProviderMedicineCard() {
     </>
   );
   return (
-    <div className="section-card mh-provider">
+    <div className="section-card">
       <section className="health-section">
         <h4 className="mh-group-label">From Health Records</h4>
         <p className="health-section-desc">Imported by the Health Roadmap iPhone app. Review them there.</p>
@@ -194,36 +196,41 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
   const topics = TOPICS.filter(({ topic }) => apple.some(c => c.topic === topic) || hasContent(topic) || topic === 'supplements'
     || (topic === 'screening' && (data?.screeningNote || data?.screenings.length)));
   const jump = (id: string) => revealAndFocus(document.getElementById(`mh-topic-${id}`), 'start');
-  const topicSection = ({ topic: id, title }: typeof TOPICS[number]) => {
+  const topicSection = ({ topic: id, title, band }: typeof TOPICS[number]) => {
     const rows = rowsOf[id] ?? [];
     const section = plan.layout?.sections.find(s => s.topic === id);
     const cards = section?.cards ?? [];
     const placementOf = id === 'weight' || id === 'cholesterol' || id === 'bloodPressure' ? questions?.topics[id] : undefined;
     const appleCards = apple.filter(c => c.topic === id);
     if (!form.fullForm) {
-      const ids = placementOf?.last ?? [];
+      const ids = placementOf ? [...placementOf.underRows, ...placementOf.amongCards, ...placementOf.last] : [];
       if (!ids.length && !appleCards.length) return null;
       return (
-        <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
+        <section key={id} className="mh-topic" style={onBand(band)} data-topic={id} aria-labelledby={`mh-topic-${id}`}>
           <TopicHeading title={title} icon={id} id={`mh-topic-${id}`}/>
           <AppleCards cards={appleCards} open={form.rows.open}/>
           <Questions ids={ids} cards={questions?.cards} send={send}/>
         </section>
       );
     }
+    const split = placementOf?.cardsAbove ?? cards.length;
+    const draw = (start: number, end: number) => {
+      const part = cards.slice(start, end);
+      return <PlanCardList cards={part} ids={part.map((_, i) => `mh-card-${TOPICS.findIndex(t => t.topic === id)}-${start + i}`)} plan={plan}/>;
+    };
     const medicines = data?.medicines.filter(r => r.topic === id) ?? [];
-    const mixed = rows.length || appleCards.length || medicines.length || placementOf?.last.length
-      || id === 'bloodTests' || id === 'screening';
     const placement = UPLOAD_LABS_PLACEMENTS.find(word => word === id);
     const upload = placement && setShowUploadModal && (
       <button type="button" className="mh-head-text-btn" {...UPLOAD_INTENT} onClick={e => { trackProductEvent('upload_labs_opened', { placement }); setShowUploadModal({ opener: e.currentTarget }); }}>{UPLOAD_LABS_LABEL}</button>
     );
     const planCards = <>
-      {!!mixed && cards.length > 0 && <h4 className="mh-group-label mh-suggestions-label">Suggestions</h4>}
-      <PlanCardList cards={cards} ids={cards.map((_, i) => `mh-card-${TOPICS.findIndex(t => t.topic === id)}-${i}`)} plan={plan}/>
+      <Questions ids={placementOf?.underRows} cards={questions?.cards} send={send}/>
+      {draw(0, split)}
+      <Questions ids={placementOf?.amongCards} cards={questions?.cards} send={send}/>
+      {draw(split, cards.length)}
     </>;
     return (
-      <section key={id} className="mh-topic" data-topic={id} aria-labelledby={`mh-topic-${id}`}>
+      <section key={id} className="mh-topic" style={onBand(band)} data-topic={id} aria-labelledby={`mh-topic-${id}`}>
         <TopicHeading title={title} icon={id} id={`mh-topic-${id}`} action={upload}/>
         <AppleCards cards={appleCards} open={form.rows.open}/>
         {id === 'bloodTests' ? (
@@ -394,7 +401,7 @@ function HealthRecordsSection({ documents, onDeleted }: { documents: DocumentVie
   return (
     <>
       {groups.map(({ title, rows }, index) => (
-        <section key={title} className="mh-topic health-records-section">
+        <section key={title} className="mh-topic health-records-section" style={onBand(DOCUMENTS_BAND)}>
           <TopicHeading title={title} icon="documents" id={index ? 'mh-other-documents' : 'mh-topic-documents'}/>
           <div className="health-records-list">
             {rows.sort(byNewestDocument).map(doc => (

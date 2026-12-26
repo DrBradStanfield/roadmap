@@ -74,11 +74,6 @@ const SECTIONS = {
 } as const satisfies Record<string, readonly [IconName, Tint]>;
 export type SectionKey = keyof typeof SECTIONS;
 
-export function stripTint(section: SectionKey) {
-  const tint = SECTIONS[section][1];
-  return section === 'skin' ? '201, 120, 0' : (ACCESSIBLE[tint === 'red' ? 'gray' : tint] ?? TINTS[tint]).join(', ');
-}
-
 export function SectionIcon({ section }: { section: SectionKey }) {
   const [name, tint] = SECTIONS[section];
   const color = `rgb(${(ACCESSIBLE[tint] ?? TINTS[tint]).join(', ')})`;

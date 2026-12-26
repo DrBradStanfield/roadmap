@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { planMeasures } from '../plan-measures';
 import { STAT_TILE_ABOUT } from '../stat-tile-about';
 import approved from '../__fixtures__/question-cards-approved.json';
-import { placeQuestionCards, QUESTION_CARDS, questionCardsFor, type QuestionCard } from './question-cards';
+import { cardsAboveQuestions, placeQuestionCards, QUESTION_CARDS, questionCardsFor, type QuestionCard } from './question-cards';
 
 const card = (category: string, ...ids: string[]) => ({ category, suggestions: ids.map(id => ({ id })) }) as never;
 
@@ -41,11 +41,22 @@ describe('US-77 AC12 approved question cards', () => {
 });
 
 describe('US-77 AC32 where the question cards sit', () => {
+  // The anchor rule: after the last card holding alcohol, else after the last nutrition card, else after every card.
+  it.each([
+    ['the record plan: waist prompt, nutrition with alcohol, a general card', [card('general', 'measure-waist'), card('nutrition', 'protein-target', 'fiber', 'reduce-alcohol'), card('general', 'x')], 2],
+    ['alcohol wins over a later nutrition card', [card('nutrition', 'reduce-alcohol'), card('nutrition', 'fiber'), card('general', 'x')], 1],
+    ['no alcohol card: after the last nutrition card', [card('nutrition', 'protein-target'), card('general', 'x'), card('nutrition', 'fiber'), card('general', 'y')], 3],
+    ['no nutrition card: after every card, still above Medications', [card('general', 'x'), card('general', 'y')], 2],
+    ['no cards (no plan yet)', [], 0],
+  ])('%s', (_, cards, above) => {
+    expect(cardsAboveQuestions(cards)).toBe(above);
+  });
+
   const layout = [card('general', 'measure-waist'), card('nutrition', 'protein-target', 'reduce-alcohol'), card('general', 'x')];
-  it('US-77 AC49 puts every question last for an adult', () => {
+  it('places the ratio under the rows, protein among the cards and the rest last, for an adult', () => {
     const answer = placeQuestionCards(topic => (topic === 'weight' ? layout : []), false);
     expect(answer.topics).toEqual({
-      weight: { underRows: [], amongCards: [], cardsAbove: 3, last: ['weight-sugar', 'protein'] },
+      weight: { underRows: ['weight-sugar'], amongCards: ['protein'], cardsAbove: 2, last: [] },
       cholesterol: { underRows: [], amongCards: [], cardsAbove: 0, last: ['apob'] },
       bloodPressure: { underRows: [], amongCards: [], cardsAbove: 0, last: ['blood-pressure'] },
     });
@@ -56,7 +67,7 @@ describe('US-77 AC32 where the question cards sit', () => {
 
   it('offers a known minor protein alone, and sends only that card (US-79 AC7)', () => {
     const answer = placeQuestionCards(() => [], true);
-    expect(answer.topics.weight).toEqual({ underRows: [], amongCards: [], cardsAbove: 0, last: ['protein'] });
+    expect(answer.topics.weight).toEqual({ underRows: [], amongCards: ['protein'], cardsAbove: 0, last: [] });
     expect(answer.topics.cholesterol?.last).toEqual([]);
     expect(answer.topics.bloodPressure?.last).toEqual([]);
     expect(answer.cards.map(c => c.id)).toEqual(['protein']);
