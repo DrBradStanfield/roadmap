@@ -111,6 +111,7 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
   };
 
   const erase = getShownErase();
+  const submittedRecord = chosenRecord();
   useEffect(() => {
     // Clear the draft if this page began log-off. Otherwise, off the chosen record,
     // leave storage alone because another tab may own the draft.
@@ -176,11 +177,19 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
     expected: (cell: CellRef<K>): Expected => metaOf(cell)?.expected ?? {},
     clashes: (key: K) => !!values[key] && !!state.backfills[date]?.[key] && onScreen(date, key),
     taken,
-    // Return a refusal reason for every unsaved cell. Undefined removes it from the draft.
-    settle: (answers: Array<[CellRef<K>, string | undefined]>) => setState((s) => {
-      const next = answers.reduce((acc, [cell, refused]) => (refused
-        ? { ...acc, meta: { ...acc.meta, [idOf(cell)]: { ...acc.meta[idOf(cell)], refused } } }
-        : set(acc, cell, '', (was) => was ?? {})), s);
+    // This render holds the submitted text. Compare both pressure halves before clearing either.
+    settle: (answers: Array<[string | null, K[], string | undefined]>) => setState((s) => {
+      if (submittedRecord !== chosenRecord() || erase !== getShownErase()) return s;
+      let next = s;
+      for (const [column, keys, refused] of answers) {
+        const id = idOf([column, keys[0]]);
+        const cells = (d: MatrixDraft<K>) => column === null ? d.draft.values : d.backfills[column];
+        if (column === null && dayOf(s) !== date) continue;
+        if (s.meta[id]?.expected !== state.meta[id]?.expected || s.meta[id]?.unit !== state.meta[id]?.unit) continue;
+        if (keys.some(k => cells(s)?.[k] !== cells(state)?.[k])) continue;
+        if (refused) next = { ...next, meta: { ...next.meta, [id]: { ...next.meta[id], refused } } };
+        else for (const key of keys) next = set(next, [column, key], '', was => was ?? {});
+      }
       return holdsAny(next.draft.values) ? next : { ...next, draft: { values: next.draft.values } };
     }),
     refusal: (cell: CellRef<K>) => refusalOf(cell[0], date, values[cell[1]], metaOf(cell)),
