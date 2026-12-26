@@ -431,9 +431,18 @@ glucose 5.5 mg/dL is 0.31 mmol/L) is refused as a typing or unit slip on every w
 `add_lab_values` (the whole call, nothing written), `correct_value`, and `file_results` and
 `import_documents`, which list the row as not filed. Ask the user to check the number and
 its unit; never re-send it in another unit.
+Some refusals name the way on. `add_measurement`, `add_lab_values` and `correct_value` save exact
+numbers only: send a result printed "> 60" with `file_results`, 60 as `value` and `>` as `comparator`,
+never 60 alone. Once a file is filed, a second page with the same file name and date is not saved:
+send it under a different name (a number in brackets is not different). When the server's shared daily file limit
+runs out, the hint says it is not the user's own 30 files.
 Every tool declares an `outputSchema` and answers with `structuredContent` beside the
 text: the same answer typed, so a row id is read, not parsed out of a sentence. A refusal
 carries none, it is an error result.
+A value the text quotes comes with its unit, when it has one, and its sign when it is a limit. A correction gives old then
+new ("Corrected ldl 3.1 → 3.4 mmol/L"), and so does a value an import replaces. An import also names
+each accepted value it did not file because the record holds a different one that day, and says how to
+go on. Read these lines to the user: they are the check on what was saved.
 
 A command-line assistant can connect to the same server: `claude mcp add --transport http
 drstanfield https://mcp.drstanfield.com/mcp`, or `gemini mcp add -s user --transport http
@@ -463,7 +472,9 @@ Six things differ from the local path, and they are differences you will hit:
   mistakes; older history is out of reach and the user changes it in the app.
 - **Writes are budgeted, and a correction or a profile change costs five adds.** Reads are never budgeted.
   When the budget runs out the refusal says so and reading still works. `add_lab_values`
-  also carries its own per-call cap of 50 rows, regardless of budget.
+  also carries its own per-call cap of 50 rows, regardless of budget. One import commit can
+  replace at most 11 values: with more it is refused, and the same receipt takes a smaller commit. Files read and other changes
+  use the same budget. The values left over go to `file_results`, not `correct_value`.
 - **A record whose `schemaVersion` is newer than the server understands is out of reach
   entirely: reads refuse too**, because the record is migrated before any tool sees it. On
   Google Drive, a newer copy beside readable ones does not block reads: they load merged, and

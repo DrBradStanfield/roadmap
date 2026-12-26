@@ -12,28 +12,31 @@ import {
   type EditContext,
   stampUpdatedAt,
 } from './record-edits';
+import { normalizeLabUnit, resolveLabCatalogEntry } from './lab-catalog';
 import { slotKey } from './record-edit-rules';
 import { slotIndex, type BulkRow, bulkAppendValues } from './record-edits-bulk';
 import { PRESSURE_NEEDS_BOTH } from './pressure-halves';
 import { isReadableRow } from './readable-rows';
-import type { RoadmapFile } from './roadmap-file';
+import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
 import { comparatorOf } from './lab-limits';
 import { IMPORT_REFUSALS } from './import-hints';
 import { dedupFileName, labRowsByFile, writtenLabRows } from './document-rows';
 import { importDocumentRows, isAlreadyImported } from './import-documents';
 export { isAlreadyImported, type ImportedMatch } from './import-documents';
+import { UNREADABLE_VALUE_TEXT } from './upload-text';
 import { type DocumentType, PRESSURE_ORDER } from './validation';
 import * as z from './zod-classic';
 import {
-  describe,
   type FileResultsRequest,
   type FileResultsSource,
   type ImportCommit,
   type ImportRequest,
   readableSlotRow,
+  rowValue,
   ToolContractError,
   type ToolOutcome,
 } from './mcp-tool-contract';
+import { describe } from './mcp-read-back';
 import { folderNudgeOutput, IMPORT_FILE_STATUSES, IMPORT_ROUTES, importCandidateOutput } from './mcp-tool-outputs';
 import { ASK_NOT_RESEND, fileResultsBundle } from './mcp-import-file-results';
 
@@ -50,6 +53,8 @@ export interface ExtractedFile {
   mimeType?: string;
   status: ImportFileStatus;
   reason?: string;
+  // `quota` for the server's shared daily limit, not this connection's own.
+  sharedLimit?: true;
   result?: UnifiedExtractionResult;
   // The day of an `already_imported` match by name and date.
   date?: string | null;
@@ -138,6 +143,18 @@ export function folderNudge(file: RoadmapFile, entryNames: string[]): z.infer<ty
   return unimported.length ? { unimported, hint: FOLDER_NUDGE_HINT } : undefined;
 }
 
+// `correct_value` saves exact numbers and refuses some printed units, so those need an import's replace.
+function keptLine(c: ImportCandidate, held: FileMeasurement | FileLabValue): string {
+  const { existingValue, replaceable } = c.slot;
+  const metric = oneLine(c.metric);
+  if (existingValue === undefined) return `Not filed: the record already holds ${UNREADABLE_VALUE_TEXT} for ${metric} on ${c.recordedAt}.`;
+  const otherUnit = c.kind === 'lab' && normalizeLabUnit(c.unit) !== normalizeLabUnit(rowValue(held).unit ?? '');
+  const wayOn = !replaceable ? 'The user can correct older values in the app.'
+    : c.comparator || otherUnit ? `If the new one is right, send that line again with file_results, without sha256, under a different file name (adding only (2) is not enough) and put its id in replace: correct_value ${c.comparator ? 'cannot save a limit' : 'may not take its unit'}.`
+      : `If the new one is right, correct the ${c.kind === 'lab' && !resolveLabCatalogEntry(c.metric) ? 'number only, without a unit' : "held value, giving the report's unit"}.`;
+  return `Not filed: the record already holds a different ${metric} on ${c.recordedAt}. ${wayOn}`;
+}
+
 // Use a fresh record. A changed slot refuses the whole commit.
 // `accept` alone is never consent to overwrite.
 export function importDocumentsCommit(
@@ -159,6 +176,7 @@ export function importDocumentsCommit(
   // Keep file names aligned with rows by index for the archive.
   const rowFiles: string[] = [];
   const taken = new Map<string, string>();
+  const kept: Array<{ id: string; line: string }> = [];
 
   for (const id of chosen) {
     const c = byId.get(id)!;
@@ -181,7 +199,10 @@ export function importDocumentsCommit(
     }
     if (c.slot.state === 'held_equal') continue;
     if (c.slot.state === 'held_different') {
-      if (!replace.has(id)) continue;
+      if (!replace.has(id)) {
+        kept.push({ id: c.id, line: keptLine(c, current!) });
+        continue;
+      }
       // The receipt protects `replaceable`, computed against the age limit at extract.
       if (c.slot.replaceable === false) {
         return { status: 'rejected', reason: 'too-old', text: `${oneLine(id)} (${oneLine(c.metric)} on ${c.recordedAt}) is too old to replace here. Nothing was written. The user can correct older values in the app.` };
@@ -249,19 +270,20 @@ export function importDocumentsCommit(
     documents: docs.length,
   };
   const lines = [
-    describe('Filed', applied.saved),
+    ...applied.saved.map((row) => describe(row.correctsId ? 'Replaced' : 'Filed', [row], applied.file)),
+    ...kept.map((k) => k.line),
     ...(unknownSpellings.length ? [`Not filed — ${listed(unknownSpellings)}. Tell the user, and offer to add these with the unit the catalogue takes.`] : []),
     ...(refusedNumbers.length ? [`Not filed — ${listed(refusedNumbers)}.${refusedNumbers.some((r) => r.bound) ? ` ${ASK_NOT_RESEND}` : ''}`] : []),
     ...docs.map((d) => `Filed document “${oneLine(d.title)}” (${d.type}${d.date ? `, ${d.date}` : ''}) from ${oneLine(d.sourceFileName ?? '')}`),
     `${written.measurements + written.labValues} value(s) added, ${written.corrections} replaced, ${docs.length} document(s) filed. ` +
       'If another device wrote the same day at the same moment, the newer row wins and the other stays in history.',
-  ].filter(Boolean);
+  ];
   const changed = next !== file;
   return {
     status: 'ok',
     ...(changed ? { file: next } : null),
     text: lines.join('\n'),
-    data: { ...base, next: 'Tell the user what was filed.', written },
+    data: { ...base, next: `Tell the user what was filed.${kept.length ? ` Not filed, because the record already holds another value on that day: ${kept.map((k) => k.id).join(', ')}. Tell the user that too.` : ''}`, written },
   };
 }
 

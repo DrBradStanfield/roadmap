@@ -15,7 +15,6 @@ import {
   addLabValuesInput,
   addMeasurementInput,
   correctValueInput,
-  describe,
   fileResultsInput,
   getPlanInput,
   type ImportCommit,
@@ -41,6 +40,7 @@ import { type FeedbackFiler, fileFeedback, reportFeedback } from './mcp-feedback
 import { importDocumentsCommit, type ImportSurface, type ImportTool } from './mcp-import';
 import { extractNext, fitReceipt, prepareImport } from './mcp-import-extract';
 import { MCP_TOOLS } from './mcp-tool-catalogue';
+import { describe } from './mcp-read-back';
 import { batchRejection, rejection } from './mcp-refusals';
 import { updateProfile } from './profile-edits';
 import { getPlan, readRecord } from './mcp-read-tools';
@@ -72,14 +72,14 @@ export function addMeasurement(
     ? appendMeasurement(file, { ...one, ...ctx })
     : appendPressurePair(file, { systolic: one.value, diastolic, unit: one.unit, recordedAt: one.recordedAt, ...ctx });
   if (!result.ok) {
-    const refused = rejection(result);
+    const refused = rejection(result, file);
     return withPairHint(result.message, refused);
   }
   const [row, paired] = 'rows' in result ? result.rows : [result.row];
   return {
     status: 'ok',
     file: result.file,
-    text: describe('Added', paired ? [row, paired] : [row]),
+    text: describe('Added', paired ? [row, paired] : [row], result.file),
     data: { id: row.id, metricType: 'metricType' in row ? row.metricType : row.metricName, ...rowValue(row), ...(paired ? { diastolicId: paired.id } : null) },
   };
 }
@@ -94,14 +94,14 @@ export function addLabValues(
   const rows: FileLabValue[] = [];
   for (const [index, value] of request.values.entries()) {
     const result = appendLabValue(next, { ...value, ...ctx });
-    if (!result.ok) return withPairHint(result.message, batchRejection(result, index, value.metricName, rows));
+    if (!result.ok) return withPairHint(result.message, batchRejection(result, index, value.metricName, rows, next));
     next = result.file;
     rows.push(result.row);
   }
   return {
     status: 'ok',
     file: next,
-    text: describe('Added', rows),
+    text: describe('Added', rows, next),
     data: {
       rows: rows.map((row) => ({ id: row.id, metricName: row.metricName, ...rowValue(row) })),
     },
@@ -116,7 +116,7 @@ export function correctValueTool(
 ): ToolOutcome {
   const result = correctValue(file, { ...request, now });
   if (!result.ok) {
-    const refused = rejection(result);
+    const refused = rejection(result, file);
     // ChatGPT may offer add_measurement unasked when the correction target is missing.
     return result.reason === 'not-found' ? { ...refused, text: `${refused.text} Do not add it instead unless the user asks.` } : refused;
   }
@@ -124,7 +124,7 @@ export function correctValueTool(
   return {
     status: 'ok',
     file: result.file,
-    text: describe('Corrected', [row]),
+    text: describe('Corrected', [row], result.file),
     data: {
       id: row.id,
       correctsId: request.id,
@@ -251,11 +251,28 @@ export const RECORD_FREE_TOOLS: ReadonlySet<ToolName> = new Set(
 const RUN_MODE = new Map(MCP_TOOLS.map((tool) => [tool.name, tool.run]));
 const IMPORTS = new Map(MCP_TOOLS.flatMap((tool) => (tool.imports ? [[tool.name, tool.imports] as const] : [])));
 
+const EXACT_ONLY: ReadonlySet<ToolName> = new Set(['add_measurement', 'add_lab_values', 'correct_value']);
+const LIMIT_WAY_ON =
+  ' This tool saves exact numbers only, so a result such as > 60 cannot be sent here, and 60 is not the result. ' +
+  'If the user has the report, send it with file_results: for > 60, 60 as value and > as comparator. If not, tell them it was not saved.';
+
+function sentLimit(args: unknown, issues: z.core.$ZodIssue[]): boolean {
+  const at = (path: PropertyKey[]) => path.reduce<unknown>((from, key) => (from as Record<PropertyKey, unknown> | undefined)?.[key], args);
+  return issues.some((issue) => {
+    const field = issue.code === 'unrecognized_keys';
+    const sent = at(field ? [...issue.path, 'comparator'] : issue.path);
+    if (typeof sent !== 'string') return false;
+    if (field) return /^\s*([<>]=?|[≤≥])\s*$/.test(sent);
+    // A reference bound typed as "< 300" is not the result.
+    return /^(value|newValue|diastolic)$/.test(String(issue.path.at(-1))) && /^\s*[<>≤≥]/.test(sent);
+  });
+}
+
 function parseArgs<N extends ToolName>(name: N, args: unknown): { ok: true; data: z.infer<(typeof INPUTS)[N]> } | { ok: false; path: string; text: string } {
   const parsed = INPUTS[name].safeParse(args ?? {}, { error: zod3Message });
   if (parsed.success) return { ok: true, data: parsed.data as z.infer<(typeof INPUTS)[N]> };
   const issue = parsed.error.issues[0];
-  return { ok: false, path: String(issue.path[0] ?? ''), text: `${name}: ${[issue.path.join('.'), issue.message].filter(Boolean).join(' — ')}` };
+  return { ok: false, path: String(issue.path[0] ?? ''), text: `${name}: ${[issue.path.join('.'), issue.message].filter(Boolean).join(' — ')}${EXACT_ONLY.has(name) && sentLimit(args, parsed.error.issues) ? `.${LIMIT_WAY_ON}` : ''}` };
 }
 
 export function callTool(

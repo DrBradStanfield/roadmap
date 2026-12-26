@@ -37,48 +37,42 @@ struct ProviderMedicineSection: View {
 
     var body: some View {
         if case .listed(let current, let past) = page.list {
-            Section {
-                VStack(alignment: .leading, spacing: 0) {
-                    CardHeading(title: "From Health Records") { EmptyView() }
-                    if let title = page.review.rowTitle {
-                        Button { page.send(.open) } label: {
-                            HStack(spacing: 12) {
-                                Text(title)
-                                    .foregroundStyle(Color.accentColor)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 8)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                                    .accessibilityHidden(true)
-                            }
-                            .padding(.horizontal, 16)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(.interaction, Rectangle())
+            VStack(alignment: .leading, spacing: 0) {
+                PartLabel("From Health Records")
+                if let title = page.review.rowTitle {
+                    Button { page.send(.open) } label: {
+                        HStack(spacing: 12) {
+                            Text(title)
+                                .foregroundStyle(Color.accentColor)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 8)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color(.tertiaryLabel))
+                                .accessibilityHidden(true)
                         }
-                        .buttonStyle(.borderless)
-                        // Wrapping this button makes two accessibility elements.
-                        .accessibilityIdentifier("providerMedicines.reviewRow")
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(.interaction, Rectangle())
                     }
-                    section("Current", current)
-                    section("Past", past)
+                    .buttonStyle(.borderless)
+                    // Wrapping this button makes two accessibility elements.
+                    .accessibilityIdentifier("providerMedicines.reviewRow")
                 }
-                .padding(.bottom, 4)
-                .cardGround()
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("providerMedicines.card")
-                .analyticsMasked()
-                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
+                section("Current", current)
+                section("Past", past)
             }
-            .listSectionSpacing(.compact)
+            .padding(.bottom, 4)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("providerMedicines.card")
+            .analyticsMasked()
+            .paddedRow()
         }
     }
 
     @ViewBuilder private func section(_ title: String, _ groups: [ProviderMedicines.Group]) -> some View {
         if !groups.isEmpty {
-            Text(title).font(.headline)
+            Text(title).font(.subheadline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 16)
                 .padding(.top, 12)

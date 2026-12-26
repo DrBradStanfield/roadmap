@@ -22,20 +22,18 @@ extension HealthEngine {
 
 /// A value uses its metric key, a question card its id.
 enum GuidePlace {
-    case value(String), question(String), recordExport
+    case value(String), question(String)
 
     var name: String {
         switch self {
         case .value: "value"
         case .question: "question"
-        case .recordExport: "record"
         }
     }
 
     var key: String {
         switch self {
         case .value(let key), .question(let key): key
-        case .recordExport: "export"
         }
     }
 }

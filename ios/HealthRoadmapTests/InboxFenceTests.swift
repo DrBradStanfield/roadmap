@@ -42,10 +42,10 @@ final class InboxFenceTests: XCTestCase {
 
     func testTheInboxIsMadeAndListedWithABodySwiftBuilt_US82_AC13() async throws {
         let made = try await post("create_folder_v2", #"{ "path" : "/Inbox" }"#)
-        let listed = try await post("list_folder", #"{"recursive":false,"path":"\/Inbox"}"#, headers: "'Content-Type': 'text/plain', 'Dropbox-API-Arg': '{\"path\":\"\"}', 'Content-Length': '2'")
+        let listed = try await post("list_folder", #"{"recursive":true,"path":"\/Inbox"}"#, headers: "'Content-Type': 'text/plain', 'Dropbox-API-Arg': '{\"path\":\"\"}', 'Content-Length': '2'")
         let next = try await post("list_folder/continue", #"{ "cursor": "page-2" }"#)
         XCTAssertEqual([made, listed, next], ["200", "200", "200"])
-        XCTAssertEqual((0..<3).map(sent), [#"{"path":"/Inbox"}"#, #"{"path":"/Inbox","recursive":false}"#, #"{"cursor":"page-2"}"#])
+        XCTAssertEqual((0..<3).map(sent), [#"{"path":"/Inbox"}"#, #"{"path":"/Inbox","recursive":true}"#, #"{"cursor":"page-2"}"#])
         for request in log.requests {
             XCTAssertEqual(request.headers["content-type"], "application/json")
             XCTAssertEqual(request.headers["authorization"], "Bearer real-token")
@@ -54,13 +54,20 @@ final class InboxFenceTests: XCTestCase {
         }
     }
 
+    func testAnOlderEngineMayStillListTheInboxAlone_US82_AC2() async throws {
+        let listed = try await post("list_folder", #"{"path":"/Inbox","recursive":false}"#)
+        XCTAssertEqual(listed, "200")
+        XCTAssertEqual(sent(0), #"{"path":"/Inbox","recursive":false}"#)
+    }
+
     func testEveryOtherBodyIsRefused_US82_AC13() async throws {
         let refused: [(String, String?)] = [
             ("list_folder", nil), ("list_folder", ""), ("list_folder", "[]"), ("list_folder", "{}"),
-            ("list_folder", #"{"path":"","recursive":false}"#), ("list_folder", #"{"path":"/Inbox/..","recursive":false}"#),
-            ("list_folder", #"{"path":"/inbox","recursive":false}"#), ("list_folder", #"{"path":["/Inbox"],"recursive":false}"#),
-            ("list_folder", #"{"path":"/Inbox","recursive":true}"#), ("list_folder", #"{"path":"/Inbox"}"#),
-            ("list_folder", #"{"path":"/Inbox","recursive":false,"include_deleted":true}"#),
+            ("list_folder", #"{"path":"","recursive":true}"#), ("list_folder", #"{"path":"/Inbox/..","recursive":true}"#),
+            ("list_folder", #"{"path":"/inbox","recursive":true}"#), ("list_folder", #"{"path":["/Inbox"],"recursive":true}"#),
+            ("list_folder", #"{"path":"/Inbox","recursive":1}"#), ("list_folder", #"{"path":"/Inbox/Pine","recursive":true}"#),
+            ("list_folder", #"{"path":"/Inbox"}"#),
+            ("list_folder", #"{"path":"/Inbox","recursive":true,"include_deleted":true}"#),
             ("create_folder_v2", #"{"path":"/Other"}"#), ("create_folder_v2", #"{"path":"/Inbox","autorename":true}"#),
             ("list_folder/continue", #"{"cursor":"made-up"}"#), ("list_folder/continue", #"{"cursor":1}"#), ("list_folder/continue", "{}"),
         ]
@@ -68,7 +75,7 @@ final class InboxFenceTests: XCTestCase {
             let answer = try await post(path, body)
             XCTAssertEqual(answer, "refused", "\(path) \(body ?? "no body")")
         }
-        let otherToken = try await post("list_folder", #"{"path":"/Inbox","recursive":false}"#, token: "google-drive")
+        let otherToken = try await post("list_folder", #"{"path":"/Inbox","recursive":true}"#, token: "google-drive")
         XCTAssertEqual(otherToken, "refused")
         let otherCall = try await post("get_metadata", #"{"path":"/Inbox"}"#)
         XCTAssertEqual(otherCall, "refused")
@@ -76,7 +83,7 @@ final class InboxFenceTests: XCTestCase {
     }
 
     private func list() async throws {
-        let listed = try await post("list_folder", #"{"path":"/Inbox","recursive":false}"#)
+        let listed = try await post("list_folder", #"{"path":"/Inbox","recursive":true}"#)
         XCTAssertEqual(listed, "200")
     }
 
@@ -98,18 +105,18 @@ final class InboxFenceTests: XCTestCase {
         _ = try? await engine.cloudClose(copyDown: false)
         try await assertTheCursorIsRefused("a new cloud session")
         files.remove(files.account)
-        let nobody = try await post("list_folder", #"{"path":"/Inbox","recursive":false}"#)
+        let nobody = try await post("list_folder", #"{"path":"/Inbox","recursive":true}"#)
         XCTAssertEqual(nobody, "refused", "no account")
     }
 
     func testACursorFromAFailedOrLateListingIsNotKept_US82_AC13() async throws {
         answer(status: 500, #"{"cursor":"page-2"}"#)
-        _ = try await post("list_folder", #"{"path":"/Inbox","recursive":false}"#)
+        _ = try await post("list_folder", #"{"path":"/Inbox","recursive":true}"#)
         try await assertTheCursorIsRefused("a failed listing")
 
         let gate = StubHTTP.Gate()
         StubHTTP.handler = { _ in .init(body: Data(#"{"cursor":"page-2"}"#.utf8), gate: gate) }
-        let late = Task { try await post("list_folder", #"{"path":"/Inbox","recursive":false}"#) }
+        let late = Task { try await post("list_folder", #"{"path":"/Inbox","recursive":true}"#) }
         try await Task.sleep(for: .milliseconds(200))
         _ = try? await engine.cloudClose(copyDown: false)
         gate.open()
@@ -120,7 +127,7 @@ final class InboxFenceTests: XCTestCase {
     func testAnInboxCallWaitingForItsTokenDiesWithItsSession_US82_AC13() async throws {
         let slow = SlowTokenPort()
         engine.blocking { [files] in $0.attach(slow, phone: PhoneFiles(record: nil, pending: nil, sync: files)) }
-        let listed = Task { try await post("list_folder", #"{"path":"/Inbox","recursive":false}"#) }
+        let listed = Task { try await post("list_folder", #"{"path":"/Inbox","recursive":true}"#) }
         await slow.asked()
         _ = try? await engine.cloudClose(copyDown: false)
         slow.release()

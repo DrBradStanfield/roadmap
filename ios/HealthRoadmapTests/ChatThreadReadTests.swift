@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
@@ -115,6 +116,100 @@ final class ChatThreadReadTests: XCTestCase {
         let refused = await chat.record(question, askedAt: mark)
         XCTAssertEqual(refused, .failed)
         XCTAssertTrue(chat.conversations.isEmpty)
+    }
+
+    /// Reads still work and writes fail, so each failed row comes back.
+    @MainActor
+    func testAChatWhoseDeleteFailsSaysSoUntilATryWorks_US52_AC17b() async throws {
+        let folder = try folder()
+        let file = folder.appending(path: "chat-history.json")
+        let writes = { (on: Bool) in try FileManager.default.setAttributes([.posixPermissions: on ? 0o700 : 0o500], ofItemAtPath: folder.path(percentEncoded: false)) }
+        let chat = ChatHistoryStore(engine: try HealthEngine(), folder: folder, deviceId: "test")
+        for id in ["c1", "c2", "c3"] {
+            await chat.record(ChatExchange(conversationId: id, isNew: true, userText: "Q", assistantText: "A", isFallback: false), askedAt: ChatHistoryStore.erasures)
+        }
+        try writes(false)
+        for id in ["c1", "c2"] { await chat.delete(id).value }
+        XCTAssertEqual(Set(chat.conversations.map(\.id)), ["c1", "c2", "c3"], "the rows come back")
+        XCTAssertEqual(chat.undeleted, ["c1", "c2"], "each failed row, never the third")
+        let list = ChatHistoryList(history: chat, open: { _ in }, activeId: "", startNew: {})
+        XCTAssertEqual(Set(chat.conversations.filter { list.row($0).undeleted }.map(\.id)), ["c1", "c2"], "the line is in those two rows")
+        await chat.refresh()
+        XCTAssertEqual(chat.undeleted, ["c1", "c2"], "opening History again keeps the line")
+
+        let again = chat.delete("c1")
+        XCTAssertEqual(chat.undeleted, ["c2"], "a new try clears its own line at once")
+        await again.value
+        XCTAssertEqual(chat.undeleted, ["c1", "c2"], "and a second failure says it again")
+        try writes(true)
+        await chat.delete("c1").value
+        XCTAssertEqual(chat.undeleted, ["c2"])
+        XCTAssertEqual(Set(chat.conversations.map(\.id)), ["c2", "c3"])
+
+        // A file that cannot be read, or that the engine cannot read, is never written over.
+        for unread in [Data([0xff]), Data("not json".utf8)] {
+            try unread.write(to: file)
+            await chat.delete("c3").value
+            XCTAssertEqual(chat.undeleted, ["c2", "c3"])
+            XCTAssertEqual(chat.list.notice, "Chat history unavailable")
+            XCTAssertEqual(try Data(contentsOf: file), unread)
+        }
+    }
+
+    /// The open list, and what it gives VoiceOver.
+    @MainActor
+    func testTheLineIsAnnouncedAsItAppearsAndOnlyThen_US52_AC17b() async throws {
+        let folder = try folder()
+        let file = folder.appending(path: "chat-history.json")
+        let chat = ChatHistoryStore(engine: try HealthEngine(), folder: folder, deviceId: "test")
+        for id in ["c1", "c2"] {
+            await chat.record(ChatExchange(conversationId: id, isNew: true, userText: "Q", assistantText: "A", isFallback: false), askedAt: ChatHistoryStore.erasures)
+        }
+        let saved = try Data(contentsOf: file)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        var heard: [String] = [], windows: [UIWindow] = []
+        defer { windows.forEach { $0.isHidden = true } }
+        func openHistory() async throws {
+            windows.append(UIWindow(windowScene: scene))
+            windows.last?.rootViewController = UIHostingController(rootView: ChatHistoryList(history: chat, open: { _ in }, activeId: "", startNew: {}, announce: { heard.append($0) }))
+            windows.last?.makeKeyAndVisible()
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        func says(_ times: Int, _ why: String) async throws {
+            try await Task.sleep(for: .milliseconds(200))
+            XCTAssertEqual(heard, Array(repeating: ChatHistoryRow.maybeKept, count: times), why)
+        }
+        try await openHistory()
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path(percentEncoded: false))
+        await chat.delete("c1").value
+        try await says(1, "the line appears")
+        await chat.delete("c1").value
+        try await says(2, "a second failure of the same chat")
+        await chat.refresh()
+        try await says(2, "a list read again")
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path(percentEncoded: false))
+        try Data("not json".utf8).write(to: file)
+        await chat.delete("c2").value
+        XCTAssertEqual(chat.list.notice, "Chat history unavailable")
+        try await says(2, "no line is on screen")
+        try saved.write(to: file)
+        await chat.refresh()
+        try await says(3, "both lines appear with the list")
+        await chat.delete("c1").value
+        XCTAssertEqual(chat.undeleted, ["c2"])
+        try await says(3, "a delete that works")
+        try await openHistory()
+        try await says(3, "a line already there as History opens")
+    }
+
+    @MainActor
+    func testTheLineIsUnderItsOwnRowInTheAppsWords_US52_AC17b() {
+        let row = ChatConversation(id: "c1", title: "Thread A", createdAt: "", updatedAt: "")
+        func height(_ undeleted: Bool) -> CGFloat {
+            UIHostingController(rootView: ChatHistoryRow(conversation: row, undeleted: undeleted)).sizeThatFits(in: CGSize(width: 350, height: 800)).height
+        }
+        XCTAssertEqual(ChatHistoryRow.maybeKept, "This chat may not have been deleted. Please try again.")
+        XCTAssertGreaterThan(height(true), height(false) + 10, "a line under the title")
     }
 
     @MainActor

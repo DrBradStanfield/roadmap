@@ -21,6 +21,8 @@ export const REFRESH_LIFETIME_SECONDS = 90 * 24 * 60 * 60;
 // Weighted writes per connection per machine. Weight corrections to bound silent falsification.
 export const WRITES_PER_HOUR = 60;
 export const WRITE_COST = { add: 1, correct: 5 } as const;
+// A commit that costs more than a whole hour's allowance can never pass.
+export const MAX_REPLACEMENTS = Math.floor((WRITES_PER_HOUR - WRITE_COST.add) / WRITE_COST.correct);
 const WRITE_WINDOW_MS = 60 * 60 * 1000;
 // Files one connection may send to the extraction model per machine.
 export const IMPORT_FILES_PER_DAY = IMPORT_LIMITS.filesPerDay;

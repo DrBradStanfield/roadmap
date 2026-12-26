@@ -27,6 +27,7 @@ case "$1" in
   issue) if [ "$2" = create ]; then touch "$LOG.issued"; while [ $# -gt 0 ]; do [ "$1" = --body ] && printf '%s' "$2" > "$LOG.body"; shift; done; echo "https://x/issues/99"; fi; exit 0;;
   pr) [ "$2" = merge ] && touch "$LOG.merged"; exit 0;;
   workflow) [ "$2" = run ] && [ "$3" = deploy.yml ] && [ "$(q .failDeploy)" = true ] && exit 1
+    [ "$2" = run ] && [ "$3" = ci.yml ] && [ "$(q .failMainCi)" = true ] && exit 1
     [ "$2" = run ] && [ "$3" = pages.yml ] && [ "$(q .failPages)" = true ] && exit 1; exit 0;;
 esac
 shift; [ "$1" = --paginate ] && shift; p=\${1#repos/o/r/}; shift; jqe=""
@@ -403,6 +404,19 @@ describe("auto-ship claim 7 (US-46 AC5)", { timeout: 60_000 }, () => {
         expect(at(r.calls, PAGES)).toBeGreaterThan(at(r.calls, "pr merge"));
         expect(at(r.calls, DEPLOY)).toBeGreaterThan(at(r.calls, PAGES));
       }
+    });
+
+    // US-64 AC51: Deploy refuses a commit with no green ci.yml run, and this merge starts none.
+    it("dispatches ci.yml on main after the merge and before deploy.yml; a failed dispatch is in the closing comment", () => {
+      const CI = "workflow run ci.yml -R o/r --ref main";
+      const r = run({});
+      expect(lines(r.calls).filter((l) => l === CI)).toHaveLength(1);
+      expect(at(r.calls, CI)).toBeGreaterThan(at(r.calls, "pr merge"));
+      expect(at(r.calls, DEPLOY)).toBeGreaterThan(at(r.calls, CI));
+      expect(closed(r.calls).join("\n")).not.toContain("ci.yml failed");
+      const bad = run({ failMainCi: true });
+      expect([bad.code, at(bad.calls, DEPLOY) > -1]).toEqual([0, true]);
+      expect(closed(bad.calls).join("\n")).toContain("Dispatching ci.yml failed, so Deploy will refuse this commit");
     });
 
     it("dispatches neither pages.yml nor deploy.yml when nothing merges", () => {
