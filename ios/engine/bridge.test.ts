@@ -24,11 +24,11 @@ const contract = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json')
 // Both-way additions that keep the bridge id (D14): never hashed.
 const optional = JSON.parse(readFileSync(join(__dirname, 'bridge-optional.json'), 'utf8')) as {
   doors: Record<string, { optionalArgs?: string[]; optionalReturns?: string }>;
-  optionalDoors: Record<string, { args: string[]; returns: string }>;
+  optionalDoors: Record<string, { args: string[]; optionalArgs?: string[]; returns: string }>;
   optionalFields: Record<string, ({ name: string } & Record<string, unknown>)[]>;
 };
-const optionalArgs = (name: string) => optional.doors[name]?.optionalArgs ?? [];
-const arity = (name: string) => (optional.optionalDoors[name]?.args.length ?? contract.doors[name].args.length + optionalArgs(name).length);
+const optionalArgs = (name: string) => (optional.optionalDoors[name] ?? optional.doors[name])?.optionalArgs ?? [];
+const arity = (name: string) => (optional.optionalDoors[name] ?? contract.doors[name]).args.length + optionalArgs(name).length;
 
 /** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
  *  entry.ts re-exports). */
@@ -80,7 +80,7 @@ describe('bridge contract (US-25 AC18)', () => {
   // new app reaches it only through optionalCall, whose nil for a missing door is the safety.
   it('an optional door names its arguments in entry.ts, says what it answers, and is nowhere in the contract', () => {
     for (const [name, door] of Object.entries(optional.optionalDoors)) {
-      expect(parameters(name), name).toEqual(door.args);
+      expect(parameters(name), name).toEqual([...door.args, ...optionalArgs(name)]);
       expect(door.returns, name).toBeTruthy();
       expect(readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8'), name).not.toContain(name);
     }
@@ -205,10 +205,13 @@ describe('bridge contract (US-25 AC18)', () => {
       key in answer ? shapeFaults(inner, (answer as Record<string, unknown>)[key], `${at}.${key}`) : [`${at}.${key}: missing`]);
   }
 
+  // US-13 AC31: an app built before the FIT row sends no `fits`.
+  const FITS_DOORS = ['uploadStepJson', 'uploadViewJson', 'uploadSavePlanJson', 'uploadSaveJson'];
   it('every optional door is frozen, its arguments as they shipped and its answer holding the frozen shape', async () => {
     expect(Object.keys(optional.optionalDoors).sort()).toEqual(Object.keys(FROZEN_OPTIONAL_DOORS).sort());
     for (const [name, frozen] of Object.entries(FROZEN_OPTIONAL_DOORS)) {
       expect(optional.optionalDoors[name].args, name).toEqual(frozen.args);
+      expect(optionalArgs(name), name).toEqual(FITS_DOORS.includes(name) ? ['fits'] : []);
       expect((DOORS as Record<string, Door>)[name].envelope, name).toBe(frozen.envelope);
       const door = engine[name] as (...a: unknown[]) => unknown;
       const answer = async () => {

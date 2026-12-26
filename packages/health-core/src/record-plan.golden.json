@@ -2929,6 +2929,7 @@
     "measures": {
       "heightCm": 180,
       "idealBodyWeight": 78,
+      "nonHdlCholesterol": 4.9,
       "proteinTarget": 94,
       "bmi": 27.2,
       "waistToHeightRatio": 0.54,

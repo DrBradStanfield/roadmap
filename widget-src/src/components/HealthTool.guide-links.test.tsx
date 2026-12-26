@@ -122,6 +122,7 @@ it('US-79 AC33 shows closed questions on an empty record and returns to ApoB on 
   expect(topics.nextElementSibling?.matches('.plan-empty-preview')).toBe(true);
   expect([...topics.querySelectorAll('h3')].map(h => h.textContent)).toEqual(['Weight & blood sugar', 'Blood pressure', 'Cholesterol']);
   expect(topics.querySelectorAll('.mh-question-row')).toHaveLength(4);
+  for (const row of topics.querySelectorAll('.mh-question-row')) expect(row.parentElement!.children, 'US-62 AC66: each guide is its own card').toHaveLength(1);
   expect(topics.querySelector('input, select, .md-row, .suggestion-card, .mh-head-text-btn')).toBeNull();
   expect(view.queryByRole('dialog')).toBeNull();
   fireEvent.click(button);
@@ -139,16 +140,18 @@ it('US-79 AC33 shows closed questions on an empty record and returns to ApoB on 
   await waitFor(() => expect(document.activeElement).toBe(link));
 });
 
-it('US-62 AC63 labels mixed topics and puts reading after medicines', async () => {
+it('US-62 AC66 puts each guide beside what it explains, on its topic\'s own colour', async () => {
   const view = await show(RECORDS['a low lab eGFR']);
-  const topic = (id: string) => view.container.querySelector(`.mh-topic[data-topic="${id}"]`)!;
-  expect(topic('weight').querySelector('.mh-suggestions-label')?.textContent).toBe('Suggestions');
-  expect(topic('sleep').querySelector('.mh-suggestions-label')).toBeNull();
-  expect(topic('weight').lastElementChild?.querySelectorAll('.mh-question-row')).toHaveLength(2);
+  const topic = (id: string) => view.container.querySelector<HTMLElement>(`.mh-topic[data-topic="${id}"]`)!;
+  const parts = [...topic('weight').children];
+  const at = (text: string) => parts.findIndex(part => part.textContent?.includes(text));
+  expect(at('What is waist-to-height ratio?')).toBe(parts.findIndex(part => part.matches('.mh-rows-card')) + 1);
+  expect(at('How much protein do I need?')).toBeGreaterThan(parts.findIndex(part => part.matches('.suggestion-card')));
+  expect(view.queryByText('Suggestions')).toBeNull();
   expect(topic('sleep').querySelectorAll('.suggestion-desc')).toHaveLength(2);
+  expect(topic('weight').style.backgroundColor).toBe('rgb(243, 232, 251)');
   for (const id of ['bloodPressure', 'bloodTests']) {
-    const head = topic(id).querySelector<HTMLElement>('.mh-topic-head')!;
-    expect(head.style.getPropertyValue('--topic-tint')).toBe('108, 108, 112');
-    expect(head.querySelector<HTMLElement>('.section-icon')?.style.color).toBe('rgb(255, 59, 48)');
+    expect(topic(id).style.backgroundColor).toBe('rgb(236, 238, 242)');
+    expect(topic(id).querySelector<HTMLElement>('.section-icon')?.style.color).toBe('rgb(255, 59, 48)');
   }
 });

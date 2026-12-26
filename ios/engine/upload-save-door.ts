@@ -8,7 +8,7 @@ import { oneDocumentSaveAtATime } from './cloud-documents';
 import { refuse, type Refusal } from './guarded-edit';
 import { refused } from './my-data';
 import { isArrayBuffer } from './contract-wire';
-import { readState, readUploadRecord, Refused, REFUSAL_WORDS } from './upload-doors';
+import { personOf, readState, readUploadRecord, Refused, REFUSAL_WORDS } from './upload-doors';
 
 const SAVE_WORDS = { ...REFUSAL_WORDS, 'invalid-originals': 'The upload\'s files could not be read.', 'not-open': NOT_OPEN, erased: ERASED };
 const refusal = (reason: keyof typeof SAVE_WORDS) => refuse(reason, SAVE_WORDS[reason]);
@@ -21,20 +21,20 @@ export type OriginalReader = (fileId: string) => unknown;
 /** Runs in the same queue as documentSave so each Save plans its refs against the last committed record. */
 export function uploadSaveRun(
   stateJson: string, recordJson: string, erase: string, nowIso: string, deviceId: string,
-  originalsJson: string, readOriginal: OriginalReader,
+  originalsJson: string, readOriginal: OriginalReader, fits?: boolean,
 ): Promise<string> {
   // Capture the open session before queueing so a Save never writes to a later session, even at the same erase.
   const asked = erase ? open : null;
-  return oneDocumentSaveAtATime(() => save(asked, stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal)
+  return oneDocumentSaveAtATime(() => save(asked, stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal, fits)
     .catch((error) => refusal(error instanceof Refused ? error.reason : 'engine-error'))
     .then((answer) => (answer.ok ? JSON.stringify(answer) : refused(answer))));
 }
 
 async function save(
   at: typeof open, stateJson: string, recordJson: string, erase: string, nowIso: string, deviceId: string,
-  originalsJson: string, readOriginal: OriginalReader,
+  originalsJson: string, readOriginal: OriginalReader, fits?: boolean,
 ): Promise<{ ok: true; record: string; erase?: string; outcome: object } | Refusal> {
-  const state = readState(stateJson);
+  const state = readState(stateJson, fits);
   let mimeTypes: Record<string, string>;
   try { mimeTypes = ORIGINALS.parse(JSON.parse(originalsJson)); } catch { return refusal('invalid-originals'); }
   const inbox = 'inbox' in state ? state.inbox : undefined;
@@ -58,14 +58,14 @@ async function save(
   };
   if (!at) {
     const phone = readUploadRecord(recordJson, nowIso, deviceId);
-    const out = await uploadSave(state, phone, nowIso, false, io);
+    const out = await uploadSave(state, phone, nowIso, false, io, personOf(phone, nowIso, fits));
     if (!out.ok) return out;
     const { file, outcome } = out.commit(phone);
     return { ok: true, record: JSON.stringify(file), outcome };
   }
   const refusedBefore = gone();
   if (refusedBefore) return refusedBefore;
-  const out = await uploadSave(state, at.session.file, nowIso, true, io);
+  const out = await uploadSave(state, at.session.file, nowIso, true, io, personOf(at.session.file, nowIso, fits));
   if (!out.ok) return out;
   const refusedAfter = gone();
   if (refusedAfter) return refusedAfter;

@@ -18,7 +18,7 @@ extension HealthEngine {
         do {
             stampedAnswer = try await doorUploadSaveJson(stateJson: state, recordJson: recordJSON, erase: erase, nowIso: now.formatted(Self.iso),
                                                          deviceId: deviceId, originalsJson: originalsJSON,
-                                                         readOriginal: unsafeBitCast(reader, to: AnyObject.self), read: stamped)
+                                                         readOriginal: unsafeBitCast(reader, to: AnyObject.self), fits: true, read: stamped)
         } catch EngineError.refused(let words, _, _) {
             return (UploadSaveResult(ok: false, record: nil, erase: nil, message: words, outcome: nil), nil)
         }

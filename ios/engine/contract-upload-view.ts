@@ -27,6 +27,19 @@ const section = z.discriminatedUnion('kind', [
 const document = z.object({ fileId: words, title: words, kind: words, date: words, dateKnown: z.boolean(), kindKey: maybe(words), day: maybe(words) })
   .check(z.meta({ id: 'UploadViewDocument' }));
 
+// A stool test the report prints. `ready` rows go back on saveStarted as `reviewedFits`.
+const fit = z.object({
+  fileId: words, title: words, printed: maybe(words), line: maybe(words), ready: z.boolean(),
+  day: maybe(words), dayLabel: maybe(words), pickerLine: maybe(words),
+  screening: maybe(z.object({
+    checked: z.boolean(), disabled: z.boolean(),
+    result: maybe(z.object({
+      label: words, value: words, hint: maybe(words),
+      options: z.array(z.object({ value: words, label: words }).check(z.meta({ id: 'UploadViewFitOption' }))),
+    }).check(z.meta({ id: 'UploadViewFitResult' }))),
+  }).check(z.meta({ id: 'UploadViewFitTick' }))),
+}).check(z.meta({ id: 'UploadViewFit' }));
+
 export const UPLOAD_VIEW = z.object({
   progress: maybe(z.object({ done: z.int(), total: z.int(), line: words, zip: maybe(words) }).check(z.meta({ id: 'UploadViewProgress' }))),
   summary: words,
@@ -53,4 +66,5 @@ export const UPLOAD_VIEW = z.object({
   editable: maybe(z.boolean()),
   /** What this page would write, sent back untouched on saveStarted. */
   reviewed: maybe(z.array(z.object({ file: words, ref: words, lab: z.boolean() }).check(z.meta({ id: 'UploadViewReviewed' })))),
+  fits: maybe(z.array(fit)),
 }).check(z.meta({ id: 'UploadView' }));

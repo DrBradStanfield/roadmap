@@ -9,13 +9,14 @@ import { saveRecordScreening } from './record-writes';
 import { computeReminderSchedule } from './reminder-schedule';
 import type { RoadmapFile } from './roadmap-file';
 import { ruleOf, type ScreeningId } from './screening-rules';
-import { screeningFieldName } from './file-inputs';
+import { agreedAnswerCounts, screeningFieldName } from './file-inputs';
 import { setScreening } from './state-edits';
 import { NO_CHOICES, type DocumentFix } from './upload-choices';
 import { initialUpload, transition, type UploadFile, type UploadState } from './upload-flow';
 import { screeningForm } from './input-form';
 import { uploadListPage } from './upload-list-page';
 import { uploadReview } from './upload-review';
+import { uploadView } from './upload-view';
 import { uploadSave } from './upload-save';
 
 type Letter = { type: ScreeningId; scan?: unknown; day?: string; fix?: DocumentFix };
@@ -27,10 +28,11 @@ const extraction = ({ type, scan, day = '2026-10-20' }: Letter): UnifiedExtracti
   classification: 'scan_result', reportDate: null, values: [], additionalValues: [], unrecognized: [], document: { classification: 'scan_result', title: 'Synthetic scan', documentDate: day, contentMarkdown: 'Synthetic', metadata: { screeningType: type, ...(scan === undefined ? {} : { scanType: scan }) } } });
 const files = (letters: Letter[]): UploadFile[] => letters.map((l, i) => ({ id: `f${i}`, name: `f${i}.pdf`, bytes: 1, hash: `h${i}`, pages: { count: 1, truncated: false },
   status: { s: 'read', extraction: extraction(l), choices: { ...NO_CHOICES, document: { result: 'normal', ...l.fix } } } }));
-const saving = (picked: UploadFile[]): UploadState => ({ phase: 'saving', platform: 'web', run: 1, files: picked, started: NOW, firstRead: NOW, attempt: 1 });
-async function save(s: UploadState, record = RECORD, at = record, person = PERSON): Promise<RoadmapFile> {
-  let n = 0; const out = await uploadSave(s, record, NOW, false, { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => {}, now: () => NOW, newId: () => `id-${n++}` }, person); if (!out.ok) throw new Error(out.reason); return out.commit(at).file;
+const saving = (picked: UploadFile[]): UploadState => ({ phase: 'saving', platform: 'web', run: 1, files: picked, reviewedFits: picked.filter(f => f.status.s === 'read' && f.status.extraction.stoolTests).map(f => f.id), started: NOW, firstRead: NOW, attempt: 1 });
+async function commit(s: UploadState, record = RECORD, at = record, person = PERSON) {
+  let n = 0; const out = await uploadSave(s, record, NOW, false, { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => {}, now: () => NOW, newId: () => `id-${n++}` }, person); if (!out.ok) throw new Error(out.reason); return out.commit(at);
 }
+const save = async (...args: Parameters<typeof commit>) => (await commit(...args)).file;
 const web = (letters: Letter[], record = RECORD, person = PERSON) => save(saving(files(letters)), record, record, person);
 const field = (f: RoadmapFile, key: string) => (f.screenings as unknown as Record<string, unknown>)[screeningFieldName(key)];
 const held = (f: RoadmapFile, type: ScreeningId) => [ruleOf(type).choice.key, ruleOf(type).dateKey!, ruleOf(type).result!.key].map((k) => field(f, k) || null);
@@ -195,4 +197,161 @@ it('US-13 AC6a: an answer or a clear saved elsewhere that this page has not read
   // The method is written as the form writes it: a follow-up time left without a method goes, unless it is newer than this page read.
   const [older, newer] = ['3', '5'].map((v, i) => setScreening(RECORD, 'colorectal_followup_interval_years', v, `2026-11-02T00:00:0${i}.000Z`)), ours = await web([{ type: 'colorectal', scan: 'colonoscopy' }], older);
   expect([older, newer].map((f) => field(merged(ours, f)[0], 'colorectal_followup_interval_years'))).toEqual([null, 5]);
+});
+
+const fit = (result = 'Negative', day = DAY, document: DocumentFix = {}, symptoms = '', id = 'a'): UploadFile => ({
+  id, name: id + '.pdf', hash: id, bytes: 1, pages: null,
+  status: { s: 'read', choices: { ...NO_CHOICES, document }, extraction: {
+    classification: 'lab_report', reportDate: '2026-10-30', document: null, values: [], additionalValues: [], unrecognized: [],
+    stoolTests: [{ name: 'FIT', result, day, symptoms, previous: false, range: '', flag: '', unit: '' }],
+  } },
+});
+const rows = (files: UploadFile[], age?: number, record = RECORD) => {
+  const s: UploadState = { ...saving(files), phase: 'open' } as UploadState;
+  return uploadListPage(s, record, NOW, uploadReview(s, record, NOW), false, { age }).fits ?? [];
+};
+it('US-13 AC30: age boundaries, symptoms, collection day only and unclear cells', () => {
+  for (const age of [undefined, 34, 76]) expect(rows([fit()], age)).toEqual([]);
+  for (const age of [35, 44, 45, 75]) expect(rows([fit()], age)[0]).toMatchObject({ day: DAY, screening: { checked: age >= 45, tail: ' Negative' } });
+  expect(rows([fit('Negative', '')], 60)[0]).toMatchObject({ day: null, screening: { checked: false, disabled: true } });
+  expect(rows([fit('Negative', DAY, {}, 'symptoms')], 60)[0]).toMatchObject({ screening: { checked: false }, line: expect.stringContaining('symptoms') });
+  expect(rows([fit('Negative', DAY, { screening: true }, 'symptoms')], 60)[0].screening?.result?.value).toBe('');
+  expect(rows([fit('borderline')], 60)).toEqual([{ fileId: 'a', ready: false, title: 'Colorectal screening: FIT test', line: expect.stringContaining('screening questions') }]);
+  expect(rows([fit('pending')], 60)).toEqual([]);
+});
+it('US-13 AC30: stored and live gates protect all three answers and an agreed follow-up', async () => {
+  for (const method of ['', 'fit_annual', 'not_yet_started', 'other', 'colonoscopy_10yr', 'unknown']) {
+    for (const day of ['', '2026-10', DAY, '2026-11', '2027-01']) for (const result of ['normal', 'abnormal']) {
+      const record = answers('colorectal', method, day, { colorectal_result: result, ...(result === 'abnormal' ? { colorectal_followup_status: 'agreed_not_having' } : {}) });
+      const ok = ['', 'fit_annual', 'not_yet_started'].includes(method) && day < DAY && result === 'normal';
+      expect(!!rows([fit()], 60, record)[0]?.screening).toBe(ok);
+      const out = await save(saving([fit()]), RECORD, record);
+      if (ok) expect(held(out, 'colorectal')).toEqual(['fit_annual', DAY, 'normal']);
+      else expect(out.screenings).toBe(record.screenings);
+    }
+  }
+});
+it('US-13 AC30: tick, answer and date are independent of lab rows. One finding wins either order and replay does nothing', async () => {
+  for (const fix of [{ screening: false }, { result: '' }, { result: 'awaiting' }, { date: null }])
+    expect((await save(saving([fit('Negative', DAY, fix)]))).screenings).toBe(RECORD.screenings);
+  const changed = fit('Negative', '', { screening: true, result: 'abnormal', date: '2026-09-10' }, '', 'b');
+  for (const pair of [[fit(), changed], [changed, fit()]]) {
+    expect(rows(pair, 60)).toHaveLength(2);
+    const out = await save(saving(pair));
+    expect(held(out, 'colorectal')).toEqual(['fit_annual', '2026-09-10', 'abnormal']);
+    expect(cards(out, 'colorectal')).toEqual(['screening-colorectal-followup']);
+  }
+  expect(rows([fit(), fit()], 60)).toHaveLength(1);
+  const first = await save(saving([fit()]));
+  expect((await save(saving([fit()]), first)).screenings).toBe(first.screenings);
+  const onPhone = { ...saving([fit()]), platform: 'phone' as const };
+  const noPerson = await uploadSave(onPhone, RECORD, NOW, false, { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => {} });
+  expect(noPerson.ok && noPerson.commit(RECORD).file.screenings).toBe(RECORD.screenings);
+  expect(held(await save(onPhone), 'colorectal')).toEqual(['fit_annual', DAY, 'normal']);
+  const inbox = transition(initialUpload('web'), { type: 'alreadyRead', account: 'one', erase: 'before', now: NOW, files: [fit('Positive')] }).state;
+  expect(held(await save(transition(inbox, { type: 'saveStarted', reviewedFits: ['a'], erase: 'after' }).state), 'colorectal')).toEqual(['fit_annual', DAY, 'abnormal']);
+});
+it('US-13 AC30: Normal yields to unread answers in both merge orders, including the date and agreement', async () => {
+  for (const method of ['', 'not_yet_started', 'fit_annual']) {
+    const base = setScreening({ ...RECORD, screenings: { updatedAt: '2026-01-01T00:00:00Z' } }, 'colorectal_method', method, '2026-01-02T00:00:00Z');
+    const ours = await save(saving([fit()]), base);
+    const other = Object.entries({ colorectal_method: 'colonoscopy_10yr', colorectal_last_date: '2026-09', colorectal_result: 'abnormal', colorectal_followup_status: 'agreed_not_having' })
+      .reduce((f, [k, v]) => setScreening(f, k, v, '2026-10-31T00:00:00Z'), base);
+    for (const [a,b] of [[ours,other], [other,ours]]) {
+      const merged = mergeFiles(a, b, { deviceId: 'x', now: NOW });
+      expect(held(merged, 'colorectal')).toEqual(['colonoscopy_10yr', '2026-09', 'abnormal']);
+      expect(agreedAnswerCounts(merged.screenings, ruleOf('colorectal'))).toBe(true);
+    }
+  }
+});
+
+it('US-13 AC30: the other device keeps its agreement when its whole test wins. A new finding never inherits it', async () => {
+  const base = { ...RECORD, screenings: { updatedAt: '2026-01-01T00:00:00Z' } };
+  const normal = await save(saving([fit()]), base);
+  const finding = await save(saving([fit('Positive')]), base);
+  const other = (at: string) => Object.entries({ colorectal_method: 'colonoscopy_10yr', colorectal_last_date: '2026-09', colorectal_result: 'abnormal', colorectal_followup_status: 'agreed_not_having' })
+    .reduce((f, [k, v]) => setScreening(f, k, v, at), base);
+  const later = other('2026-11-03T00:00:00Z'), earlier = other('2026-10-31T00:00:00Z');
+  for (const [a, b] of [[normal, later], [later, normal], [finding, earlier], [earlier, finding]]) {
+    const merged = mergeFiles(a, b, { deviceId: 'x', now: NOW });
+    const kept = a === later || b === later;
+    expect(held(merged, 'colorectal')).toEqual([kept ? 'colonoscopy_10yr' : 'fit_annual', kept ? '2026-09' : DAY, 'abnormal']);
+    expect(agreedAnswerCounts(merged.screenings, ruleOf('colorectal'))).toBe(kept);
+  }
+});
+
+it('US-13 AC30: two normal reports take only the later day. A newly available row needs review first', async () => {
+  const pair = [fit(), fit('Negative', '2026-10-21', {}, '', 'b')];
+  for (const files of [pair, [...pair].reverse()]) {
+    expect(held(await save(saving(files)), 'colorectal')).toEqual(['fit_annual', '2026-10-21', 'normal']);
+    const s = saving(files);
+    if (s.phase !== 'saving') throw Error();
+    expect((await save({ ...s, reviewedFits: [] })).screenings).toBe(RECORD.screenings);
+  }
+});
+
+for (const printed of ['Negative', 'Positive']) for (const legacy of [false, true]) {
+  it.each([['colonoscopy_10yr', '2018-06'], ['other', '2020-06'], ['not_yet_started', '']])(
+    `US-13 AC30: ${printed} vs unread %s, legacy ${legacy}, both ways`, async (method, day) => {
+      const base = { ...RECORD, screenings: { updatedAt: '2026-01-01T00:00:00Z' } };
+      const make = (method: string, day: string) => {
+        const f = Object.entries({ colorectal_method: method, ...(day && { colorectal_last_date: day, colorectal_result: 'normal' }) })
+          .reduce((f, [k,v]) => setScreening(f, k, v, '2026-10-31T00:00:00Z'), base);
+        return legacy ? { ...f, screenings: { ...f.screenings, fieldStamps: undefined } } : f;
+      };
+      const other = make(method, day), own = make('fit_annual', '2025-06');
+      const finding = printed === 'Positive', expected = ['fit_annual', DAY, finding ? 'abnormal' : 'normal'];
+      for (const read of [base, own, make('not_yet_started', '')]) {
+        const ours = await save(saving([fit(printed)]), read);
+        const peer = read === base ? other : read;
+        const stamps = ours.screenings.fieldStamps!;
+        const clocks = ['colorectalMethod', 'colorectalLastDate', 'colorectalResult'].map(k => stamps[k]);
+        if (finding || read === base) expect(clocks).toEqual([clocks[0], clocks[0], clocks[0]]);
+        const want = finding || read !== base ? expected : [method, day || DAY, 'normal'];
+        for (const [a,b] of [[ours, peer], [peer, ours]])
+          expect(held(mergeFiles(a, b, { deviceId: 'x', now: NOW }), 'colorectal')).toEqual(want);
+      }
+    });
+}
+it('US-13 AC30: a picked earlier or equal day stays correctable and cannot save', async () => {
+  const record = answers('colorectal', 'fit_annual', '2026-05');
+  for (const date of ['2026-04-30', '2026-05-01']) for (const file of [fit('Positive', '', { date, screening: true }), fit('Negative', DAY, { date })]) {
+    expect(rows([file], 60, record)[0]).toMatchObject({ day: date, ready: false, screening: { checked: false, disabled: true }, line: expect.stringContaining('later') });
+    expect((await save(saving([file]), record)).screenings).toBe(record.screenings);
+  }
+  expect(rows([fit('Negative', DAY, { date: '2026-05-02' })], 60, record)[0].ready).toBe(true);
+});
+it('US-13 AC30: a blocked Positive always names the test and result', () => {
+  const says = 'This FIT was positive. If you have not followed it up yet, talk to your doctor.';
+  for (const age of [undefined, 34, 76]) {
+    expect(rows([fit('Positive')], age)).toEqual([{ fileId: 'a', ready: false, title: 'Colorectal screening: FIT test', printed: 'Positive', line: says }]);
+  }
+  for (const date of ['2026-04', DAY, '2026-11']) {
+    expect(rows([fit('Positive')], 60, answers('colorectal', 'other', date))).toEqual([
+      { fileId: 'a', ready: false, title: 'Colorectal screening: FIT test', printed: 'Positive', line: says },
+    ]);
+  }
+});
+it('US-13 AC30: no reviewed list writes nothing', async () => {
+  const s = saving([fit()]);
+  if (s.phase !== 'saving') throw Error();
+  expect((await save({ ...s, reviewedFits: undefined })).screenings).toBe(RECORD.screenings);
+});
+it('US-13 AC30: a changed record explains a refused FIT', async () => {
+  const s = saving([fit()]);
+  const changed = answers('colorectal', 'other', DAY);
+  const { outcome } = await commit(s, RECORD, changed);
+  if (s.phase !== 'saving') throw Error();
+  const done = { ...s, phase: 'done' as const, outcome };
+  expect(uploadView(done, changed, NOW, uploadReview(done, changed, NOW), false).done).toMatchObject({
+    line: 'Saved 0 values.', notSaved: ['Your screening answers changed during review, so the FIT was not saved.'],
+  });
+});
+
+it('US-13 AC30: an unstamped blank newer than the unread test does not promote Normal', async () => {
+  const blank = { ...RECORD, screenings: { updatedAt: NOW } };
+  const ours = await save(saving([fit()]), blank);
+  const other: RoadmapFile = { ...RECORD, screenings: { updatedAt: '2026-10-31T00:00:00Z', colorectalMethod: 'other', colorectalLastDate: '2020-06', colorectalResult: 'normal' } };
+  for (const [a, b] of [[ours, other], [other, ours]])
+    expect(held(mergeFiles(a, b, { deviceId: 'x', now: NOW }), 'colorectal')).toEqual(['other', '2020-06', 'normal']);
 });

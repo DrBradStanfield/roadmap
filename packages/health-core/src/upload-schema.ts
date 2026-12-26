@@ -56,7 +56,7 @@ const cellUnitWord = z.enum([...UNIT_SYSTEMS, ...LPA_UNITS]);
 // Unit as typed for a core value. Null for a lab.
 const cellUnit = z.nullable(cellUnitWord);
 const documentFix = strict({ title: z.optional(text), kind: z.optional(text), date: z.optional(maybeText) });
-const webDocumentFix = z.extend(documentFix, { screening: z.optional(z.boolean()), result: z.optional(text) });
+export const webDocumentFix = z.extend(documentFix, { screening: z.optional(z.boolean()), result: z.optional(text) });
 const choices = strict({
   ticks: z.record(z.string(), z.boolean()), testDay: maybeText, previousDay: maybeText,
   replace: z.record(z.string(), z.string()), edits: z.record(z.string(), z.number()), document: webDocumentFix,
@@ -92,9 +92,10 @@ const file = strict({
 const pick = { inbox: z.optional(strict({ account: text, erase: text })), platform, reader, run: count, files: z.array(file), started: text, firstRead: maybeText };
 const notSavedReason = z.enum(NOT_SAVED_REASONS);
 const reviewed = z.optional(z.array(strict({ file: text, ref: text, lab: z.boolean() })));
+const reviewedFits = z.optional(z.array(text));
 export const REFUSED_CODE_KEYS: ReadonlySet<string> = new Set<string>([...LAB_CATALOG.map((e) => e.key), ...METRIC_TYPES]);
 const outcome = strict({
-  values: count, documents: count, archived: count, unstored: z.optional(count), skippedValues: z.optional(count), skippedLabValues: z.optional(count), screenings: z.optional(count),
+  values: count, documents: count, archived: count, unstored: z.optional(count), skippedValues: z.optional(count), skippedLabValues: z.optional(count), screenings: z.optional(count), labScreenings: z.optional(count),
   refused: z.optional(z.array(z.union([strict({ label: text, reason: notSavedReason }), strict({ line: text })]))),
   // Closed vocabulary only: reject unknown keys or unit words so no health value can ride in them.
   refusedCodes: z.optional(z.array(z.union([
@@ -107,7 +108,7 @@ export const UPLOAD_STATE = z.discriminatedUnion('phase', [
   strict({ phase: z.literal('choosing'), platform, reader, run: count }),
   strict({ phase: z.literal('consent'), ...pick }),
   strict({ phase: z.literal('open'), ...pick }),
-  strict({ phase: z.literal('saving'), ...pick, attempt: count, reviewed, erase: z.optional(text) }),
+  strict({ phase: z.literal('saving'), ...pick, attempt: count, reviewed, reviewedFits, erase: z.optional(text) }),
   strict({ phase: z.literal('saveFailed'), ...pick, attempt: count, message: text }),
   strict({ phase: z.literal('done'), ...pick, outcome }),
   strict({ phase: z.literal('failed'), ...pick, refused: z.nullable(runRefusal) }),
@@ -141,7 +142,7 @@ export const UPLOAD_EVENTS = {
   stop: strict({ type: z.literal('stop') }),
   chose: strict({ type: z.literal('chose'), id: text, change, now: text }),
   replacesLost: strict({ type: z.literal('replacesLost'), lost: z.array(strict({ id: text, ref: text })) }),
-  saveStarted: strict({ type: z.literal('saveStarted'), reviewed, erase: z.optional(text) }),
+  saveStarted: strict({ type: z.literal('saveStarted'), reviewed, reviewedFits, erase: z.optional(text) }),
   saved: strict({ type: z.literal('saved'), run: count, attempt: count, outcome }),
   saveFailed: strict({ type: z.literal('saveFailed'), run: count, attempt: count, message: text }),
   close: strict({ type: z.literal('close') }),

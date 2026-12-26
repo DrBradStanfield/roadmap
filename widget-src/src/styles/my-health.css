@@ -22,8 +22,8 @@
   color: var(--color-text-secondary);
 }
 /* US-62 AC41: Cancer screening's note where no question applies, in the questions' place; the iPhone's quiet line. */
-.mh-topic .mh-screening-note {
-  margin: 12px 16px 16px;
+.mh-screening-note {
+  margin: 0 4px;
   font-size: 14px;
   line-height: 1.4;
   color: var(--color-text-secondary);
@@ -424,7 +424,7 @@
 .mh-rows-card > .mh-group-label { margin: 0; padding-top: 10px; }
 .mh-rows-card > .md-row-meta { display: block; margin: 4px 0 10px; }
 /* A section's footnote under its card, as the iPhone's section footer. */
-.mh-topic .mh-card-foot { margin: 0 16px 16px; font-size: 13px; line-height: 1.4; color: var(--color-text-secondary); }
+.mh-topic .mh-card-foot { margin: -4px 4px 0; font-size: 13px; line-height: 1.4; color: var(--color-text-secondary); }
 /* An empty foot (no storage card) holds no gap; the storefront theme's div:empty rule does the same. */
 .mh-foot-storage:empty { display: none; }
 /* The sheet: its title takes the focus quietly; Done or Cancel never breaks and sits on the title's line. */
@@ -438,7 +438,7 @@
 .mh-sheet > .mh-ready-btn,
 .mh-sheet > .mh-ready-btn:hover { display: block; width: 100%; margin-top: 8px; border-radius: 10px; background: var(--color-brand-text); color: #fff; }
 .mh-sheet > .mh-ready-btn:disabled { opacity: 0.45; cursor: default; }
-.health-tool .mh-question-row { min-height: 48px; padding: 0; white-space: normal; color: var(--color-brand-text); font-weight: 500; }
+.health-tool .mh-question-row { min-height: 48px; padding: 0; white-space: normal; }
 /* A supplement's start day under its row, clear of the Add row's line. */
 .supplement-row + .md-row-meta { display: block; margin: -2px 0 10px; }
 /* The supplements list on the cards' one edge, with no extra band under its Add row. */
@@ -452,4 +452,4 @@
   line-height: 1;
   color: var(--color-text-secondary);
 }
-.mh-topic .mh-taken-title { padding: 12px 16px 0; font-size: 15px; margin: 0; }
+.mh-topic .mh-taken-title { font-size: 15px; margin: 0 4px; }

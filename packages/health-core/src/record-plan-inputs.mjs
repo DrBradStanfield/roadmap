@@ -28,6 +28,7 @@ export const RECORD_PLAN_INPUTS = [
   'lab-limits.ts',
   'library/screening-shared.ts',
   'library/types.ts',
+  'lipid-readings.ts',
   'mappings.ts',
   'measurement-history.ts',
   'merge-fields.ts',
