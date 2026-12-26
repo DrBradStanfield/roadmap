@@ -13,6 +13,7 @@ import { METRIC_TYPES } from '../../packages/health-core/src/validation';
 import { LIMIT_TEST_WORDS } from '../../packages/health-core/src/lab-extraction';
 import { MCP_CLIENT_LABELS } from './mcp-clients.server';
 import { supabaseAdmin } from './supabase-client.server';
+import { safeErrorFields } from './safe-error-fields.server';
 
 const uploadOutcomeCount = z.number().int().min(0).max(UPLOAD_OUTCOME_MAX).optional();
 const uploadReviewField = (k: UploadReviewKey) => ((UPLOAD_REVIEW_FLAGS as readonly string[]).includes(k) ? z.number().int().min(0).max(1).optional() : uploadOutcomeCount);
@@ -161,8 +162,8 @@ export async function recordServerEvent(
 ): Promise<void> {
   try {
     await recordProductEvent({ eventName, visitorId: SERVER_VISITOR_ID, metadata });
-  } catch {
-    /* counters must never break the operation they measure */
+  } catch (error) { // Counters must never break the operation they measure.
+    console.error('Failed to record product event:', safeErrorFields(error));
   }
 }
 
@@ -220,7 +221,7 @@ export async function recordProductEvent(event: ServerProductEvent): Promise<boo
     metadata: clean ?? null,
   });
   if (error) {
-    console.error('Failed to record product event:', error.message);
+    console.error('Failed to record product event:', safeErrorFields(error));
     return false;
   }
   return true;
