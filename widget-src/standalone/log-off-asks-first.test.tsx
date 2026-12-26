@@ -22,6 +22,7 @@ const chatting = async (page: Page, assistantMessageId: string) => {
   const history = await page.access.getChatHistory();
   await history!.recordExchange({ conversationId: 'c1', isNew: true, userText: 'q', assistantText: 'a', assistantMessageId }).catch(() => undefined);
 };
+const stamped = (lamport: number) => ({ ...record(80), profile: { heightCm: 170, fieldStamps: { heightCm: { lamport, updatedAt: '2026-12-01T10:00:00.000Z' } }, updatedAt: '2026-12-01T10:00:00.000Z', lamport } });
 
 /** What happens first, what the question says, and a wait when the cloud never answers. */
 const ASKS: Array<[name: string, before: (page: Page) => Promise<unknown> | void, words: Array<typeof changes>, wait?: number]> = [
@@ -41,6 +42,9 @@ const ASKS: Array<[name: string, before: (page: Page) => Promise<unknown> | void
   ['a refused chat reply', async (page) => { server.mode = 'full'; await chatting(page, 'a1'); }, [changes]],
   ['a chat from before the cloud was connected', () => localStorage.setItem(`${RECORD_KEY}:chat-history.json`, JSON.stringify({ conversations: [{ id: 'c0', messages: [] }] })), [changes]],
   ['a file kept only in this browser', () => localStorage.setItem('health_roadmap_doc_v2:d1', '"x"'), [changes]],
+  ['a later stamp here on a value the cloud holds', () => { server.put('health-roadmap.json', JSON.stringify(stamped(1))); otherTab(stamped(2)); }, [changes]],
+  ['a chat that could not be opened', async (page) => { server.mode = 'offline'; await page.access.getChatHistory().catch(() => null); server.mode = 'ok'; }, [changes]],
+  ['a second reply in a saved chat is refused', async (page) => { await chatting(page, 'a1'); server.mode = 'full'; await chatting(page, 'a2'); }, [changes]],
 ];
 
 describe.each(CLOUDS)('US-09 AC89 on %s', (cloud) => {
@@ -130,6 +134,16 @@ describe('US-09 AC89: a press decides, never a late answer', () => {
     await settle();
     expect(reload).not.toHaveBeenCalled();
     expect(button('Log off')!.getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('asks when this browser refuses to say what it stores', async () => {
+    const page = await openPage('dropbox');
+    const [keys, blocked] = [Object.keys, () => { throw new DOMException('blocked', 'SecurityError'); }];
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked); // a browser that blocks storage refuses both
+    vi.spyOn(Object, 'keys').mockImplementation((of: object) => (of === localStorage ? blocked() : keys(of)));
+    await page.logOff();
+    expect(says()).toEqual([changes('dropbox')]);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('a double click on Log off never answers the question it opened', async () => {
