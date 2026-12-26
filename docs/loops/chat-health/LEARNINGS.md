@@ -28,8 +28,6 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`. Weekly lint (US-43)
   scoped narrowly to read-back and correction; interpretation ("is my Lp(a) a
   concern?") deliberately still routes, because that is exactly the question
   the reference content exists to answer.
-- **2026-08-07 [loop]** Corroboration count is not evidence: a stale estimate in four places outvoted
-  the measured figure in two (a "250–400 ms" router measured 1,615 ms). Prefer one measurement.
 - **2026-08-07 [loop]** Four separate production/harness divergences were found
   in one day: the harness didn't truncate summaries, didn't substitute
   `{{ENTRY_COUNT}}`, kept its own copy of the valid classifier labels, and kept
@@ -95,6 +93,8 @@ Tags: `[retrieval] [classifier] [latency] [content] [loop]`. Weekly lint (US-43)
   be stale — or pure sampling noise: confirmed again 2026-08-22, when the ECA
   routing miss (production empty that same morning) passed 3/3 at baseline
   with no edit. One production empty is one router sample, not a defect.
+  W52: a topic cut off by the 150-char cap (tadalafil) was fixable. `preferMasters` then swaps the post
+  for its topic references, so the model sees only what their post list says of it.
   W38: baseline the text AS TYPED — one word flips a fixture ("my" for "the" made
   a ∅ 3/3 liver "shape"; W45 "my renin" ∅ 3/3 vs "my renin result" a guide 3/3;
   "Bombyx mori" ∅ vs "silkworm extract" 3/3), so paraphrase fixtures close to as
