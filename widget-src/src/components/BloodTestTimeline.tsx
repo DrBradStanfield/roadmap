@@ -96,6 +96,8 @@ export interface BloodTestTimelineProps {
   prefillRef?: MutableRefObject<BloodTestPrefillFn | null>;
   /** False until the table first shows; only the New column is drawn. */
   drawSaved?: boolean;
+  /** False while the Lp(a) check is asked elsewhere on the page. */
+  asksLpa?: boolean;
 }
 
 /** `value` is in `fromUnit`; `date` null targets the draft column. Returns the filled cell key. */
@@ -109,7 +111,7 @@ export type BloodTestPrefillFn = (
 export const BloodTestTimeline = memo(function BloodTestTimeline({
   bloodTestHistory, unitSystem, unitOverrides, onToggleFieldUnit, startUnitOf, onUnitSwitch,
   onSaveBatch, onCorrectValue, move, isSaving, onUploadClick,
-  hasApiResponse, flushRef, prefillRef, onHoldsText, drawSaved = true,
+  hasApiResponse, flushRef, prefillRef, onHoldsText, drawSaved = true, asksLpa = true,
 }: BloodTestTimelineProps) {
   const batches = useMemo(() => groupByBatch(bloodTestHistory), [bloodTestHistory]);
   const onScreen = (date: string, metric: MetricType) => {
@@ -380,7 +382,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
         </div>
       </div>
       {cellMessages}
-      {onCorrectValue && <LpaChecks rows={bloodTestHistory} unitSystem={unitSystem} onCorrect={onCorrectValue} waiting={lpaEditors > 0}/>}
+      {asksLpa && onCorrectValue && <LpaChecks rows={bloodTestHistory} unitSystem={unitSystem} onCorrect={onCorrectValue} waiting={lpaEditors > 0}/>}
     </div>
   );
 });

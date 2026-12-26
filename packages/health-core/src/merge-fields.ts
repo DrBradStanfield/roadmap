@@ -102,3 +102,14 @@ export function stampFields<T extends FieldStamped>(obj: T, changes: Partial<T>,
     fieldStamps: Object.fromEntries([...kept, ...Object.keys(changes).map((field): [string, Clock] => [field, stamp])]),
   };
 }
+
+// Stamp each field just past the clock it replaces, not now, so an answer this copy has not read wins the merge.
+// Use only after a stampFields write, or the object's stamp could run ahead and count for every field.
+export function fillFields<T extends FieldStamped>(obj: T, changes: Partial<T>): T {
+  const at = fieldClock(obj);
+  const stamps = Object.keys(changes).map((field): [string, Clock] => {
+    const was = at(field);
+    return [field, was ? { ...was, lamport: was.lamport + 1 } : { lamport: 0, updatedAt: new Date(0).toISOString() }];
+  });
+  return { ...obj, ...changes, fieldStamps: { ...obj.fieldStamps, ...Object.fromEntries(stamps) } };
+}

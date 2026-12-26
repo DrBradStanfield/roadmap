@@ -10,25 +10,21 @@ struct SuggestedSupplementsSection: View {
     let show: (MyDataView.Up) -> Void
     /// Scrolls a row back into view by key after the floating Close.
     var reveal: (String) -> Void = { _ in }
-    let heading: AnyView
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
+        let others = supplements.active.filter { list.others.contains($0.key) }
         Section {
-            heading
             listRows
-            ForEach(supplements.active.filter { list.others.contains($0.key) }) { row in
+            BandCard(others, below: 1 + supplements.stopped.count) { row in
                 HStack(spacing: 0) {
                     SupplementTick(title: row.name, ticked: true, busy: state.busy) { save(Self.stop(row)) }
                     Button { show(.supplement(row)) } label: { SupplementRow(row: row).padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 12) }
-                        .tint(.primary)
+                        .buttonStyle(.plain)
                 }
-                .paddedRow()
             }
-            Button { show(.sheet(.addSupplement)) } label: { Label(add, systemImage: "plus.circle.fill") }
-                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-            StoppedSupplements(rows: supplements.stopped, busy: state.busy) { save(.supplement(key: $0.key, name: $0.name, dose: $0.dose, unit: $0.unit, stopped: false)) }
-        } footer: {
+            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(others.count, of: others.count + 1 + supplements.stopped.count))
+            StoppedSupplements(rows: supplements.stopped, above: others.count + 1, busy: state.busy) { save(.supplement(key: $0.key, name: $0.name, dose: $0.dose, unit: $0.unit, stopped: false)) }
             lines
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
@@ -38,22 +34,23 @@ struct SuggestedSupplementsSection: View {
     @ViewBuilder
     private var lines: some View {
         if !list.lines.isEmpty {
-            VStack(alignment: .leading, spacing: 6) { ForEach(list.lines, id: \.self) { Text($0) } }
+            BandNote { ForEach(list.lines, id: \.self) { Text($0) } }
                 .accessibilityIdentifier("supplements.lines")
         }
     }
 
     private var listRows: some View {
         let group = list.group?.rows ?? []
-        return ForEach(list.rows + group) { row in
+        return BandCard(list.rows + group) { row in
             VStack(alignment: .leading, spacing: 0) {
-                if let title = list.group?.title, row.id == group.first?.id { PartLabel(title) }
+                if let title = list.group?.title, row.id == group.first?.id {
+                    CardLabel(text: title)
+                }
                 SuggestedSupplementRow(row: row, words: list.words, active: supplements.active.first { $0.key == (row.savedKey ?? row.key) }, busy: state.busy,
                                        tick: { save(Self.edit(row, ticked: $0, supplements: supplements)) },
                                        rename: { name in rename(row, name) }, openDose: { show(.supplement($0)) },
                                        closed: { reveal(row.key) })
             }
-            .paddedRow()
             .id(row.key)
         }
     }
@@ -248,23 +245,27 @@ extension SupplementInsideRow: Identifiable {
 
 struct StoppedSupplements: View {
     let rows: [SupplementsView.Row]
+    /// The rows of the same card over these.
+    let above: Int
     let busy: Bool
     let take: (SupplementsView.Row) -> Void
 
     var body: some View {
-        ForEach(rows) { row in
-            VStack(alignment: .leading, spacing: 0) {
-                if row.id == rows.first?.id { PartLabel("Stopped", note: "Kept in your record with the day you stopped.").padding(.bottom, 4) }
-                HStack {
-                    SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
-                    Button("Taking again") { take(row) }
-                        .disabled(busy)
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+        if !rows.isEmpty {
+            BandCard(rows, above: above) { row in
+                VStack(alignment: .leading, spacing: 0) {
+                    if row.id == rows.first?.id { CardLabel(text: "Stopped") }
+                    HStack {
+                        SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
+                        Button("Taking again") { take(row) }
+                            .disabled(busy)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
             }
-            .paddedRow()
+            BandNote { Text("Kept in your record with the day you stopped.") }
         }
     }
 }

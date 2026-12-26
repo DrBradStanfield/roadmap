@@ -17,7 +17,7 @@ import { LAB_TINT, METRIC_TINT as TINT } from '@roadmap/health-core/metric-tint'
 import { type DayReading } from '@roadmap/health-core/day-readings';
 import { trendGeometry } from '../lib/blood-test-cell';
 import { monthYear, subjectKey } from '../lib/my-data-rows';
-import { SectionIcon, stripTint, type SectionKey } from './icons';
+import { SectionIcon, type SectionKey } from './icons';
 
 /** A metric's line colour on its row and its page's chart; a lab test's (null) is one shared slate. */
 export const tintOf = (metric: string | null) => (metric && TINT[metric]) || LAB_TINT;
@@ -187,7 +187,7 @@ export function MetricRows({ rows, onOpen }: { rows: RowModel[]; onOpen?: (s: Va
  *  own action on its right (Blood tests' upload), then what the section holds. */
 export function TopicHeading({ title, icon, id, action }: { title: string; icon: SectionKey; id: string; action?: React.ReactNode }) {
   return (
-    <div className="md-section-head mh-topic-head" style={{ '--topic-tint': stripTint(icon) } as React.CSSProperties}>
+    <div className="md-section-head mh-topic-head">
       <h3 className="health-section-title md-section-title" id={id} tabIndex={-1}><SectionIcon section={icon}/>{title}</h3>
       {action}
     </div>

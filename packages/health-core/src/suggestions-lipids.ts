@@ -292,12 +292,15 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
   if (inputs.hdlC !== undefined && inputs.sex) {
     const lowThreshold = inputs.sex === 'male' ? HDL_THRESHOLDS.lowMale : HDL_THRESHOLDS.lowFemale;
     if (inputs.hdlC < lowThreshold) {
+      const value = shown('hdlC', 'hdl', inputs.hdlC);
+      // The women's line is 1.2930: beside an HDL that prints as 1.29 it needs one more digit.
+      const digits = parseFloat(value) === Number(lowThreshold.toFixed(2)) ? 3 : 2;
       suggestions.push({
         id: 'hdl-low',
         category: 'bloodwork',
         priority: 'attention',
         title: 'Low HDL cholesterol',
-        description: `Your HDL of ${shown('hdlC', 'hdl', inputs.hdlC)} is below optimal (${us('hdl') === 'si' ? lowThreshold.toFixed(2) : formatDisplayValue('hdl', lowThreshold, us('hdl'))} ${getDisplayLabel('hdl', us('hdl'))} for ${inputs.sex === 'male' ? 'men' : 'women'}). Exercise and healthy fats can help raise HDL.`,
+        description: `Your HDL of ${value} is below optimal (${us('hdl') === 'si' ? lowThreshold.toFixed(digits) : formatDisplayValue('hdl', lowThreshold, us('hdl'))} ${getDisplayLabel('hdl', us('hdl'))} for ${inputs.sex === 'male' ? 'men' : 'women'}). Exercise and healthy fats can help raise HDL.`,
       });
     }
   }

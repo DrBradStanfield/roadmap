@@ -172,8 +172,9 @@ export function assertDesktopLayout(data) {
 }
 
 export function assertPhoneLayout(data) {
-  assert(data.gaps.length >= 2, 'phone sections missing');
-  for (const g of data.gaps) assert(g === data.gaps[0], `phone section gaps differ (${data.gaps})`);
+  assert(data.bandGaps.length >= 2, 'phone sections missing');
+  for (const g of data.bandGaps) assert(g === 0, `page shows between topic colours (${data.bandGaps})`);
+  for (const g of data.cardGaps) assert(g > 0 && g === data.cardGaps[0], `gaps above the topics differ (${data.cardGaps})`);
   assert.equal(data.pillRows, 1, 'the pills wrap');
   assert.deepEqual(data.smallTargets, [], `controls under 44px: ${data.smallTargets}`);
   assert.equal(data.header.height, 0, `My health draws a ${data.header.height}px header row`);
@@ -184,7 +185,9 @@ export function assertPhoneLayout(data) {
 export function collectPhoneLayout() {
   const rect = (el) => el.getBoundingClientRect();
   const cards = [...document.querySelector('.mh-topics').children].filter(c => rect(c).height > 0);
-  const gaps = cards.slice(1).map((c, i) => Math.round(rect(c).top - rect(cards[i]).bottom));
+  const isBand = (el) => el.matches('.mh-topic');
+  const gaps = cards.slice(1).map((c, i) => ({ band: isBand(c) && isBand(cards[i]), px: Math.round(rect(c).top - rect(cards[i]).bottom) }));
+  const [bandGaps, cardGaps] = [true, false].map(band => gaps.filter(g => g.band === band).map(g => g.px));
   const pills = [...document.querySelectorAll('.mh-pill')].map(p => Math.round(rect(p).top));
   const smallTargets = [...document.querySelectorAll('.mh-sections button, .mh-sections a')]
     .filter(el => { const r = rect(el); return r.width > 0 && r.height > 0 && r.height < 43.5 && !el.closest('.md-table, .evidence-refs, .guideline-tag, .suggestion-title, .us-product') && !el.matches('.unit-toggle-pill'); })
@@ -194,7 +197,7 @@ export function collectPhoneLayout() {
     height: Math.round(rect(row).height),
     controls: [...row.querySelectorAll('button')].filter(el => rect(el).height > 0).length,
   };
-  return { gaps, pillRows: new Set(pills).size, smallTargets, header };
+  return { bandGaps, cardGaps, pillRows: new Set(pills).size, smallTargets, header };
 }
 
 // Wheel position in pixels from the top of the viewport.

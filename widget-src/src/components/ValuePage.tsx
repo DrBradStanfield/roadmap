@@ -1,7 +1,7 @@
 import type { FileMedication } from '@roadmap/health-core/roadmap-file';
 import { medicationAnnotations, medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { chartState, valueReadings } from '@roadmap/health-core/chart-state';
-import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
+import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { cellDecimalPlaces, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
@@ -57,9 +57,10 @@ interface ValuePageProps {
   onOpen: (subject: ValueSubject) => void;
   dirtyRef: MutableRefObject<boolean>;
   onWeightAnswered?: () => void;
+  lpaCheck?: (waiting: boolean) => ReactNode;
 }
 
-export function ValuePage({ subject, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onWeightAnswered }: ValuePageProps) {
+export function ValuePage({ subject, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onWeightAnswered, lpaCheck }: ValuePageProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -102,6 +103,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
   const [TimeSeriesChart] = useState(timeSeriesChart);
   const [MixedUnitsNote] = useState(mixedUnitsNote);
 
+  const [editors, setEditors] = useState(0);
   const [draft, sendDraft] = useReducer(draftTransition, localDay(new Date()), draftOn);
   // Allow focus to scroll back to the corrected row. Leave focus alone if the user moved on.
   const correctButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -136,6 +138,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
           <span className="md-page-latest-day">{formatShortDate(latest.day)}</span>
         </p>
       )}
+      {metric === 'lpa' && lpaCheck?.(editors > 0)}
       {range && <p className="md-page-range">{range.full}</p>}
       {egfrPage?.page === pageKey && <MetricRows rows={[egfrPage.row]}/>}
       {pageTiles.length > 0 && <div className="stats-grid md-page-tiles">{pageTiles.map(tile => <PlanTile key={tile.key} tile={tile}/>)}</div>}
@@ -184,7 +187,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
                 </span>
               ) : metric ? (
                 <ValueCell historyRow metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}
-                           labelledBy={`${titleId} ${titleId}day${i}`}/>
+                           onActivate={() => setEditors(n => n + 1)} onDeactivate={() => setEditors(n => n - 1)} labelledBy={`${titleId} ${titleId}day${i}`}/>
               ) : (
                 <ValueCell historyRow value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)}
                            labelledBy={`${titleId} ${titleId}day${i}`} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>

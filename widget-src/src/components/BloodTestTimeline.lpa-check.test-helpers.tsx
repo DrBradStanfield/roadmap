@@ -49,7 +49,7 @@ const copy = (stored: number, recordedAt = '2026-09-18T00:00:00.000Z') =>
   `Please check this Lp(a) result from ${formatShortDate(recordedAt)}. It is saved as ${stored} nmol/L. `
   + 'Between 6 September and 13 October this box was labelled mg/L, so a number copied from a lab report '
   + 'may have been saved wrongly. What does your lab report say?';
-const NOTE = 'You can also correct any value by clicking it in the table.';
+const NOTE = 'You can also correct any value by clicking it in All results as a table.';
 const RANGE_NOTE = 'This tool records Lp(a) up to 300 mg/dL (750 nmol/L). If your report shows a higher number, '
   + 'that result is very high: please discuss it with your doctor.';
 const NEITHER = 'Neither of these (keep as saved)';

@@ -444,7 +444,7 @@
     },
 
     "ScreeningResult": { "enum": ["normal", "abnormal", "awaiting"] },
-    "ScreeningFollowupStatus": { "enum": ["not_organized", "scheduled", "completed"] },
+    "ScreeningFollowupStatus": { "enum": ["not_organized", "scheduled", "completed", "agreed_not_having"], "description": "agreed_not_having: the person and their doctor decided against the follow-up (US-07 AC1l). It counts only while that screening has a last date and its fieldStamps entry is later, by time then lamport, than those of the same screening's result, last date and method, and its lamport is higher than each of theirs (a missing lamport reads as 0). A tie, a missing stamp or a time that cannot be read means no answer: treat the follow-up as not organized." },
 
     "FileScreenings": {
       "type": "object",

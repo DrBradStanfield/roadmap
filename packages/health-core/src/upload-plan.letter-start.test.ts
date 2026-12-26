@@ -55,7 +55,7 @@ const letter = (type: string, raw: string | null): UnifiedExtractionResult => ({
   document: { classification: 'scan_result', title: 'Synthetic scan', documentDate: raw, contentMarkdown: 'Synthetic', metadata: { screeningType: type } },
 });
 const readFile = (id: string, hash: string, x: UnifiedExtractionResult, document: DocumentFix & { screening?: boolean }): UploadFile =>
-  ({ id, name: `${id}.pdf`, bytes: 1, hash, pages: { count: 1, truncated: false }, status: { s: 'read', extraction: x, choices: { ...NO_CHOICES, document } } });
+  ({ id, name: `${id}.pdf`, bytes: 1, hash, pages: { count: 1, truncated: false }, status: { s: 'read', extraction: x, choices: { ...NO_CHOICES, document: { result: 'normal', ...document } } } });
 const state = (phase: 'open' | 'saving', files: UploadFile[]): UploadState =>
   (phase === 'open' ? { phase, platform: 'web', run: 1, files, started: NOW, firstRead: NOW } : { phase, platform: 'web', run: 1, files, started: NOW, firstRead: NOW, attempt: 1 });
 const io = (on: boolean, failing: Set<string>): UploadSaveIO<string> => {
@@ -89,7 +89,7 @@ function shownTicked(s: UploadState, record: RoadmapFile, on: boolean): Map<stri
 }
 const field = (key: string) => key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 const written = (file: RoadmapFile) => new Map(Object.entries(file.screenings as unknown as Record<string, unknown>)
-  .filter(([k]) => !['updatedAt', 'lamport', 'fieldStamps'].includes(k)).map(([k, v]) => [k, v]));
+  .filter(([k]) => !['updatedAt', 'lamport', 'fieldStamps'].includes(k) && !k.endsWith('Result')).map(([k, v]) => [k, v]));
 
 interface Case { files: UploadFile[]; raw: Map<string, string | null>; fix: Map<string, DocumentFix>; hashes: string[]; on: boolean; failing: Set<string> }
 function genCase(r: () => number): Case {

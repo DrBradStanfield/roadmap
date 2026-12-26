@@ -86,11 +86,11 @@ describe('screening reminder eligibility (US-06, algorithm doc table)', () => {
     expect(scheduled('male', 49, abnormal).has('screening_lung')).toBe(false);
     // The card needs a last LDCT date, so with no last date, no reminder either.
     expect(scheduled('male', 60, { ...abnormal, lungLastDate: undefined }).has('screening_lung')).toBe(false);
-    // Review of commit 5, R1: outside routine eligibility a completed follow-up ends it, dated or not.
+    // Change 7 (Brad 2026-11-12): outside routine eligibility a completed follow-up keeps its repeat reminder, dated or not.
     const done: ScreeningInputs = { ...abnormal, lungFollowupStatus: 'completed', lungFollowupDate: '2025-04' };
-    expect(scheduled('male', 60, done).has('screening_lung')).toBe(false);
-    expect(scheduled('male', 60, { ...done, lungFollowupDate: undefined }).has('screening_lung')).toBe(false);
-    expect(scheduled('male', 82, { ...done, lungPackYears: 25 }).has('screening_lung')).toBe(false);
+    expect(scheduled('male', 60, done).has('screening_lung')).toBe(true);
+    expect(scheduled('male', 60, { ...done, lungFollowupDate: undefined }).has('screening_lung')).toBe(true);
+    expect(scheduled('male', 82, { ...done, lungPackYears: 25 }).has('screening_lung')).toBe(true);
     // At 50-80 with 20+ pack-years nothing changes: the post-follow-up reminder runs.
     expect(scheduled('male', 60, { ...done, lungPackYears: 25 }).has('screening_lung')).toBe(true);
   });
