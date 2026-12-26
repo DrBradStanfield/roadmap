@@ -6,7 +6,7 @@ import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units-display';
 import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
-import { typedFeetInches } from '@roadmap/health-core/typed-profile';
+import { heightOffer, typedFeetInches } from '@roadmap/health-core/typed-profile';
 
 export type HeightPairState =
   | { shows: 'height'; feet: string; inches: string }
@@ -67,6 +67,7 @@ export interface HeightBoxesProps {
   /** Adds the error class. Widgets pass false and style [aria-invalid] so no class varies with an entry. */
   invalid: boolean;
   cm: string;
+  offer?: React.ReactNode;
   range: { min: number; max: number };
   onCm: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onCmBlur: () => void;
@@ -175,6 +176,7 @@ export function HeightBoxes(props: HeightBoxesProps) {
           <span className="height-unit">in</span>
         </div>
       )}
+      {props.offer}
       {error && <span id={errorId} className="error-message">{error}</span>}
     </div>
   );
@@ -195,20 +197,31 @@ export function HeightField(props: HeightFieldProps) {
   const { form, pair, unitSystem, toDisplay, parseAndConvert, mayAdvanceToWeight, advanceToWeight } = props;
   const { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, range, typeIn, settleOnEnter, rangeWait } = form;
   const { heightFeet, heightInches, typed } = pair;
+  const draft = rawInputs.heightCm;
+  const offer = unitSystem === 'si' && draft ? heightOffer(draft) : null;
+  const enterCm = (raw: string) => {
+    typeIn('heightCm', raw);
+    updateField('heightCm', parseAndConvert('heightCm', raw));
+  };
   return (
     <HeightBoxes
       unitSystem={unitSystem}
       attention={!inputs.heightCm}
-      error={unreadable.heightCm && unitSystem === 'si' ? 'Enter a number' : errors.heightCm}
-      invalid={!!errors.heightCm}
-      cm={rawInputs['heightCm'] !== undefined ? rawInputs['heightCm'] : toDisplay('heightCm', inputs.heightCm)}
+      error={offer ? undefined : unreadable.heightCm && unitSystem === 'si' ? 'Enter a number' : errors.heightCm}
+      invalid={!offer && !!errors.heightCm}
+      cm={draft ?? toDisplay('heightCm', inputs.heightCm)}
+      offer={offer && <button type="button" className="md-history-correct" onClick={(e) => {
+        e.currentTarget.parentElement?.querySelector('input')?.focus();
+        setRawInputs(prev => ({ ...prev, heightCm: offer.cm }));
+        enterCm(offer.cm);
+      }}>{offer.question}</button>}
       range={range('heightCm')}
       onCm={(e) => {
         const raw = e.target.value;
         setRawInputs(prev => ({ ...prev, heightCm: raw }));
         if (!readable('heightCm', e)) return;
-        typeIn('heightCm', raw);
-        updateField('heightCm', parseAndConvert('heightCm', raw));
+        if (heightOffer(raw)) return advanceToWeight(null);
+        enterCm(raw);
         const heightNum = parseLocalisedNumber(raw);
         const heightRange = range('heightCm');
         if (heightNum !== undefined && /^\d{2,3}$/.test(raw) && heightNum >= heightRange.min && heightNum <= heightRange.max && mayAdvanceToWeight) {
@@ -218,7 +231,7 @@ export function HeightField(props: HeightFieldProps) {
           });
         }
       }}
-      onCmBlur={() => { rangeWait.settle(); if (!unreadable.heightCm) setRawInputs(prev => { const next = { ...prev }; delete next['heightCm']; return next; }); }}
+      onCmBlur={() => { rangeWait.settle(); if (!offer && !unreadable.heightCm) setRawInputs(prev => { const next = { ...prev }; delete next['heightCm']; return next; }); }}
       feet={heightFeet}
       inches={heightInches}
       onFeet={(val) => {

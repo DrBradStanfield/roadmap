@@ -64,7 +64,7 @@ describe('US-62 AC8: one row per value on a phone', () => {
     expect(row(view, 'Weight').querySelector('.md-row-meta')!.textContent).toMatch(/^BMI \d+(\.\d)? · Oct 2026$/);
     expect(row(view, 'Blood pressure').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
     // The waist leads as its ratio to the height (US-62 AC21).
-    expect(row(view, 'Waist-to-height').querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
+    expect(row(view, 'Waist-to-height').querySelector('.md-row-meta')!.textContent).toBe('70 cm · Oct 2026');
   });
 });
 

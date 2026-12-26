@@ -137,3 +137,20 @@ it('US-02 AC23: a character that is no digit is still dropped from the inches', 
   fireEvent.change(box(c, 'heightInches'), { target: { value: '١x' } });
   expect(boxes(c)).toEqual(['5', '1']);
 });
+
+it('US-02 AC27 leaves the cm draft alone through blur until the person accepts the reading', () => {
+  sent = [];
+  const view = render(<Panel start={{}} unitSystem="si"/>);
+  const cm = box(view.container, 'heightCm');
+  fireEvent.change(cm, { target: { value: '5.9' } });
+  expect(view.queryByText('Did you mean 5 feet 9 inches?')).toBeTruthy();
+  fireEvent.change(cm, { target: { value: '5.10' } });
+  fireEvent.blur(cm);
+  expect(cm.value).toBe('5.10');
+  expect(sent).toEqual([]);
+  fireEvent.click(view.getByRole('button', { name: 'Did you mean 5 feet 10 inches?' }));
+  expect(cm.value).toBe('177.8');
+  expect(document.activeElement).toBe(cm);
+  expect(sent).toEqual([177.8]);
+  expect(view.queryByText(/Did you mean/)).toBeNull();
+});
