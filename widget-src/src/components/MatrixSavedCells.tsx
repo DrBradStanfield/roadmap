@@ -236,7 +236,7 @@ export function ValueCell({
     return (
       <div className="md-correction" onFocus={() => send({ type: 'focused' })}
            onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) send({ type: 'blurred' }); }}
-           onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) cancel(); }}>
+           onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); cancel(); } }}>
         {input}
         <div className="md-correction-actions" onPointerDown={e => {
           if (e.target instanceof HTMLButtonElement) { e.preventDefault(); e.target.focus(); }

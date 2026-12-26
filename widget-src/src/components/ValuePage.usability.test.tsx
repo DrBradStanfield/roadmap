@@ -126,3 +126,12 @@ it('US-04 AC6 gives a six-digit correction its own line above the error', () => 
     for (const name of ['Save', 'Cancel']) expect(getComputedStyle(history.getByRole('button', { name })).minHeight).toBe('44px');
   } finally { style.remove(); }
 });
+
+it('US-04 AC6 Escape on Save closes the editor, not the page', () => {
+  page('ldl');
+  fireEvent.click(screen.getByText('Correct'));
+  const save = within(screen.getByRole('list')).getByRole('button', { name: 'Save' });
+  // fireEvent returns false when the key was handled here.
+  expect(fireEvent.keyDown(save, { key: 'Escape' })).toBe(false);
+  expect(within(screen.getByRole('list')).queryByRole('textbox')).toBeNull();
+});
