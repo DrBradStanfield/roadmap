@@ -2,7 +2,7 @@
 // The schedule is derived; never overwrite colorectalMethod.
 import type { ScreeningInputs, Suggestion } from './types';
 import { getPostFollowupDueDate } from './followup-due';
-import { chainKeys, followupStarted, followupStatusKey, opensFollowup, readScreening, ruleOf, type ScreeningRule } from './screening-rules';
+import { chainKeys, followupStatusKey, opensFollowup, readScreening, ruleOf, type ScreeningRule } from './screening-rules';
 import { SHORT_MONTHS } from './record-time';
 
 export const monthLabel = (d: Date): string => `${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
@@ -34,9 +34,9 @@ export const shownColorectalResult = (s: ScreeningInputs): string =>
 // Form bound only. Uploads and merges can supply earlier dates.
 export const followupDateMin = (r: ScreeningRule, s: ScreeningInputs): string => (r.newAbnormalRestarts ? monthOf(readScreening(s, r.dateKey!)) : '');
 
-// `countedScreenings` leaves a cervical follow-up month beside no follow-up only for a proven second test.
+// `countedScreenings` leaves a cervical follow-up month beside a blank status only for a proven second test.
 export const isNewAbnormal = (r: ScreeningRule, s: ScreeningInputs): boolean => r.newAbnormalRestarts === 'discuss' && opensFollowup(r, readScreening(s, r.result!.key))
-  && !followupStarted(readScreening(s, followupStatusKey(r))) && !!readScreening(s, `${r.id}_followup_date`);
+  && !readScreening(s, followupStatusKey(r)) && !!readScreening(s, `${r.id}_followup_date`);
 
 // Always write stamped nulls so the cleared answers win a merge. A date write never clears.
 export function reopenClears(s: ScreeningInputs, key: string, value: string): string[] {

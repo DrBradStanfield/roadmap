@@ -1,5 +1,5 @@
 import { SCREENING_INTERVALS } from './followup-due';
-import { followupDateMin, isNewAbnormal, reopenClears, shownColorectalResult } from './colonoscopy-schedule';
+import { followupDateMin, reopenClears, shownColorectalResult } from './colonoscopy-schedule';
 import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
@@ -192,8 +192,7 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
     if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
     const r = SCREENING_RULES.find((x) => followupStatusKey(x) === key)!, dateKey = `${r.id}_followup_date`;
-    // Beside a proven second cervical test the stored month is the earlier follow-up's, so an answer that needs no month keeps it.
-    clear(...(!followupStarted(value) && !isNewAbnormal(r, scr) ? [dateKey] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    clear(...(!followupStarted(value) ? [dateKey] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
     // A new follow-up never takes over an earlier one's month, which `screeningsToInputs` hides. The page needs this write; in the file the status has blanked it.
     if (asksEachResult(r) && followupStarted(value) && !followupStarted(readScreening(scr, key))) writes.push([dateKey, '']);
   }

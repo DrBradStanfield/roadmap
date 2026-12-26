@@ -36,12 +36,13 @@ export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean
   return s[status] === AGREED_NOT_HAVING && !!s[screeningFieldName(r.dateKey)] && fieldWrittenAfter(s, status, test) && test.every((f) => counter(f) < counter(status));
 }
 
-// Only `recordScreeningTest` saves a new result together with the earlier follow-up's month, after it has proved a separate, later test.
-// Any later write to the result, the date or the method parts them. `history` shows that the earlier abnormal test still stands.
-function repeatProven(s: FileScreenings, r: ScreeningRule, history?: RoadmapFile['screeningHistory']): boolean {
-  const [result, , date] = chainKeys(r).map(screeningFieldName), [a, b] = [result, date].map((f) => s.fieldStamps?.[f]);
-  return !!a && !!b && a.lamport === b.lamport && a.updatedAt === b.updatedAt && fieldWrittenAfter(s, result, [r.dateKey!, r.choice.key].map(screeningFieldName))
-    && (!history || history.some((t) => t.screening === r.id && t.status === 'active' && opensFollowup(r, t.result ?? '') && t.date <= String(s[date])));
+// The record proves a separate, later test only when the add-a-test sheet, the one way of saving that says "a new test", saved its row and this result
+// at the same moment, nothing was corrected or changed since, and an abnormal test from no later than the completed follow-up still stands (US-07 AC1o).
+function repeatProven(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
+  const [result, status, date, last, method] = [...chainKeys(r).slice(0, 3), r.dateKey!, r.choice.key].map(screeningFieldName), of = (key: typeof result) => String(s[key] ?? '');
+  const rows = history.filter((t) => t.screening === r.id && t.status === 'active' && opensFollowup(r, t.result ?? ''));
+  return of(status) === 'completed' && fieldWrittenAfter(s, result, [last, method]) && rows.some((t) => t.date <= of(date).slice(0, 7))
+    && rows.some((t) => !t.correctsId && t.createdAt === s.fieldStamps?.[result]?.updatedAt && t.date === of(last).slice(0, 7) && t.method === of(method));
 }
 
 // Taking an abnormal result back, a follow-up answer that needs no month, or a new follow-up blanks what it ends even when this device holds none,
@@ -51,7 +52,7 @@ export function endedFollowup(s: FileScreenings, key: string, value: string): Pa
   if (!r) return {};
   const [result, status, date] = chainKeys(r);
   const ends = key === result ? (opensFollowup(r, String(s[screeningFieldName(result)] ?? '')) && !opensFollowup(r, value) ? [status, date] : [])
-    : key === status && (followupStarted(value) ? !followupStarted(s[screeningFieldName(status)]) || followupIsEarlier(r, (k) => s[screeningFieldName(k)]) : r.newAbnormalRestarts === true) ? [date] : [];
+    : key === status && (followupStarted(value) ? !followupStarted(s[screeningFieldName(status)]) || followupIsEarlier(r, (k) => s[screeningFieldName(k)]) : true) ? [date] : [];
   return Object.fromEntries(ends.map((k) => [screeningFieldName(k), null]));
 }
 
@@ -59,9 +60,9 @@ export function endedFollowup(s: FileScreenings, key: string, value: string): Pa
 export function countedScreenings(s: FileScreenings, history?: RoadmapFile['screeningHistory']): FileScreenings {
   const blank = SCREENING_RULES.flatMap((r) => {
     const status = followupStatusKey(r), value = s[screeningFieldName(status)], earlier = followupIsEarlier(r, (key) => s[screeningFieldName(key)]);
-    const noMonth = earlier || (r.newAbnormalRestarts === 'discuss' && !followupStarted(value));
-    return [...(earlier || (value === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r)) ? [status] : []),
-      ...(noMonth && !(r.newAbnormalRestarts === 'discuss' && repeatProven(s, r, history)) ? [`${r.id}_followup_date`] : [])];
+    // The month left beside no status is what tells the cervical card a proven second test from the rest.
+    const proven = earlier && r.newAbnormalRestarts === 'discuss' && repeatProven(s, r, history), stray = asksEachResult(r) && !followupStarted(value) && !!s[screeningFieldName(`${r.id}_followup_date`)];
+    return [...(earlier || (value === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r)) ? [status] : []), ...((earlier && !proven) || stray ? [`${r.id}_followup_date`] : [])];
   });
   return blank.length === 0 ? s : { ...s, ...Object.fromEntries(blank.map((key) => [screeningFieldName(key), null])) };
 }

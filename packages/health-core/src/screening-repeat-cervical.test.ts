@@ -66,10 +66,10 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
     expect([cards, due].map((read) => read(byAdding(followed(person(41, sex)))))).toEqual([[], []]);
   });
   it.each<[string, Pairs, string[], string[]]>([
-    ['"Not yet organized"', [['followup_status', 'not_organized']], [DISCUSS], ['2026-12-01']],
-    ['"Not yet organized", then "Select..."', [['followup_status', 'not_organized'], ['followup_status', '']], [DISCUSS], ['2026-12-01']],
+    ['"Not yet organized"', [['followup_status', 'not_organized']], [ORGANIZE], ['2026-12-01']],
+    ['"Not yet organized", then "Select..."', [['followup_status', 'not_organized'], ['followup_status', '']], [ORGANIZE], ['2026-12-01']],
     ['"Not having it"', [['followup_status', 'agreed_not_having']], [DECIDED], ['2031-12-01']],
-    ['"Not having it", then "Not yet organized"', [['followup_status', 'agreed_not_having'], ['followup_status', 'not_organized']], [DISCUSS], ['2026-12-01']],
+    ['"Not having it", then "Not yet organized"', [['followup_status', 'agreed_not_having'], ['followup_status', 'not_organized']], [ORGANIZE], ['2026-12-01']],
     ['"Not having it", then a later abnormal test', [['followup_status', 'agreed_not_having'], ['last_date', '2026-12-20'], ['result', 'abnormal']], [ORGANIZE], ['2026-12-01']],
     ['a follow-up scheduled', [['followup_status', 'scheduled'], ['followup_date', '2027-02']], ['info: Cervical follow-up scheduled'], ['2027-03-01']],
     ['a follow-up completed, no month', [['followup_status', 'completed']], [ADD_DATE], ['2027-12-01']],
@@ -134,10 +134,9 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
       const file = say(join(say(one, 5, ['followup_status', 'scheduled'], ['followup_date', '2026-03']), no(before, one)), 9, ['followup_status', after], ['followup_status', 'completed']);
       expect([cards(file), asked(file).followup_date, file.screenings.cervicalFollowupDate || null]).toEqual([[ADD_DATE], '', null]);
     });
-    it('is hidden from the form, and a normal result clears it in the file', () => {
+    it('the other answer\'s own write blanks it in the file', () => {
       const blank = join(done, no('', say(first, 4, ['result', ''])));
-      expect([held, blank].map((f) => [f.screenings.cervicalFollowupDate, asked(f).followup_date])).toEqual([['2025-03', undefined], ['2025-03', undefined]]);
-      expect(say(held, 9, ['result', 'normal']).screenings.cervicalFollowupDate).toBeNull();
+      expect([held, blank].map((f) => [f.screenings.cervicalFollowupDate, asked(f).followup_date])).toEqual([[null, undefined], [null, undefined]]);
     });
     it('a first test already later than that follow-up: the same result saved again, or a later abnormal test, stays urgent', () => {
       const one = say(first, 2, ['last_date', '2025-06']), file = join(say(one, 5, ...DONE), no('not_organized', one));
@@ -165,15 +164,15 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
   // Uncertain means urgent. Each history is written out by hand; `join` syncs two devices in one order or the other.
   describe.each([0, 1])('only a proven second test is discussed, merge order %i', (swap) => {
     const join = (a: RoadmapFile, b: RoadmapFile, n = 30) => mergeFiles(swap ? b : a, swap ? a : b, { deviceId: 'm', now: at(n) });
-    const idle = (f: RoadmapFile) => say(f, 20, ['followup_status', '']); // A second device that holds the same record.
+    const idle = (f: RoadmapFile) => saveRecordScreening(f, 'prostate_discussion', 'not_yet', at(20)); // A second device, busy elsewhere.
     const one = say(person(), 1, ['method', 'hpv_every_5yr'], ['last_date', '2026-03'], ['result', 'abnormal']);
     const jan = say(person(), 1, ['method', 'hpv_every_5yr'], ['last_date', '2026-01'], ['result', 'abnormal'], ['followup_status', 'completed'], ['followup_date', '2026-03']);
     const row = (f: RoadmapFile, month: string) => screeningHistory(f, 'cervical').find((e) => e.date === month)!.id;
     const test = (date: string, result = 'abnormal') => ({ screening: 'cervical' as const, method: 'hpv_every_5yr', date, result });
 
-    it('a real second test, also once synced and once "Not yet organized" is picked', () => {
+    it('a real second test, also once synced; "Not yet organized" is then urgent', () => {
       const file = byAdding(jan, 5, '2026-08');
-      for (const f of [file, join(file, jan), join(file, idle(say(person(), 1))), say(join(file, jan), 40, ['followup_status', 'not_organized'])]) expect(cards(f)).toEqual([DISCUSS]);
+      for (const f of [file, join(file, jan), join(file, idle(say(person(), 1)))]) expect([cards(f), cards(say(f, 40, ['followup_status', 'not_organized']))]).toEqual([[DISCUSS], [ORGANIZE]]);
     });
     it.each(['completed', 'scheduled'])('the first abnormal result ever, its follow-up "%s" with a month typed before the test: urgent', (status) => {
       const typed = say(one, 2, ['followup_status', status], ['followup_date', '2025-12']);

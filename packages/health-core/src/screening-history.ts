@@ -3,14 +3,14 @@
 import { monthLabel, shownColorectalResult } from './colonoscopy-schedule';
 import { fileScreeningRows, screeningFieldName } from './file-inputs';
 import { readScreening } from './input-form';
-import { fieldWrittenAfter, fieldWrittenAt, stampFields } from './merge-fields';
+import { fieldWrittenAfter, fieldWrittenAt } from './merge-fields';
 import { rowIsNewer } from './merge-rows';
 import { newId, stampUpdatedAt } from './record-edits';
 import { timeOf } from './record-time';
 import { saveRecordScreening } from './record-writes';
 import type { FileScreeningTest, RoadmapFile, ScreeningTestId } from './roadmap-file';
 import { screeningsToInputs } from './screening-inputs';
-import { chainKeys, followupStatusKey, opensFollowup, ruleOf } from './screening-rules';
+import { ruleOf } from './screening-rules';
 
 export interface ScreeningTest {
   screening: ScreeningTestId;
@@ -140,7 +140,7 @@ function follow(before: RoadmapFile, after: RoadmapFile, screening: ScreeningTes
   if (!current || !stillCurrent) target = newest(after, screening, written);
   else if (written && (written.date > current.date || (written.date === current.date && written.method !== current.method))) target = written;
   else return after;
-  if (target) return writeTarget(after, target, now, target === written ? followedMonth(before, cur, target) : '');
+  if (target) return writeTarget(after, target, now);
   // Clearing the choice also clears the month and result chain.
   return current ? saveRecordScreening(after, ruleOf(screening).choice.key, '', now) : after;
 }
@@ -154,15 +154,8 @@ function newest(file: RoadmapFile, screening: ScreeningTestId, written: FileScre
   }, undefined);
 }
 
-// The month of the completed follow-up of `cur`, when `test` is a separate, later abnormal test. '' when the record does not prove that (US-07 AC1o).
-function followedMonth(before: RoadmapFile, cur: FileScreeningTest | undefined, test: FileScreeningTest): string {
-  const rule = ruleOf(test.screening), held = answersOf(before), month = monthOf(readScreening(held, `${rule.id}_followup_date`));
-  return rule.newAbnormalRestarts === 'discuss' && cur && !test.correctsId && opensFollowup(rule, cur.result ?? '') && opensFollowup(rule, test.result ?? '')
-    && readScreening(held, followupStatusKey(rule)) === 'completed' && MONTH.test(month) && cur.date <= month && month < test.date ? month : '';
-}
-
 /** Always write the result last, even when blank, so form clears run with the new month in place. */
-function writeTarget(file: RoadmapFile, test: FileScreeningTest, now: string, followed = ''): RoadmapFile {
+function writeTarget(file: RoadmapFile, test: FileScreeningTest, now: string): RoadmapFile {
   const rule = ruleOf(test.screening);
   let next = file;
   const stored = readScreening(answersOf(file), rule.choice.key);
@@ -172,10 +165,7 @@ function writeTarget(file: RoadmapFile, test: FileScreeningTest, now: string, fo
     const held = readScreening(answersOf(next), key) || '';
     if (held !== value && !(naming && key === rule.dateKey && monthOf(held) === value)) next = saveRecordScreening(next, key, value, now);
   }
-  if (!followed) return saveRecordScreening(next, rule.result!.key, test.result || '', now);
-  // One save for both: `countedScreenings` takes this month by the stamp it shares with the result.
-  const [result, , date] = chainKeys(rule).map(screeningFieldName);
-  return stampUpdatedAt({ ...next, screenings: stampFields(next.screenings, { [result]: test.result, [date]: followed }, now) }, now);
+  return saveRecordScreening(next, rule.result!.key, test.result || '', now);
 }
 
 function activeIn(file: RoadmapFile, test: Pick<ScreeningTest, 'screening' | 'method' | 'date'>): FileScreeningTest | undefined {
