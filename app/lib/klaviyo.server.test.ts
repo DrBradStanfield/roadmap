@@ -64,7 +64,7 @@ describe('US-18 AC10: signing in never undoes an unsubscribe', () => {
   const run = async (status: number, body: unknown) => {
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => (url.includes('/profiles/?') ? Response.json(body, { status }) : new Response(null, { status: 202 })));
     vi.stubGlobal('fetch', fetchMock);
-    await subscribeUnlessRefused(email);
+    await subscribeUnlessRefused('Person@Example.com');
     vi.unstubAllGlobals();
     return fetchMock.mock.calls;
   };

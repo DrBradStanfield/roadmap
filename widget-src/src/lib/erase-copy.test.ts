@@ -131,7 +131,8 @@ describe('erase confirm copy (US-11)', () => {
   // the next optin (app/lib/reminder-v2.server.ts). The kept row only stops a
   // second welcome email. Pin the corrected sentence, not just /address/.
   it('says which reminders stop, and says what the kept row actually does', () => {
-    expect(ERASE_CONFIRM).toContain('Reminders you turned on by connecting your cloud are turned off. If you typed your email to get reminders, they continue until you use the unsubscribe link in one of them.');
+    expect(ERASE_CONFIRM).toContain('Reminders you turned on by connecting your cloud are turned off. The row on our server');
+    expect(ERASE_CONFIRM).toContain('If you typed your email to get reminders, they continue until you use the unsubscribe link in one of them.');
     expect(ERASE_CONFIRM).toContain(
       'The row on our server keeps your address for 90 days, so a later enrolment of that address does not send a second welcome email',
     );

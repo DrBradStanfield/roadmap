@@ -60,6 +60,15 @@ describe.each([
     expect(alerts()).toEqual([['Thread A', 'This chat could not be deleted from this connection. Its text is removed automatically within 30 days.']]);
   });
 
+  it('a second try after a lost answer never says the chat was not deleted (AC6a)', async () => {
+    await openHistory();
+    await press('Thread A');
+    await answer('failed');
+    await press('Thread A');
+    await answer('elsewhere');
+    expect(alerts()).toEqual([['Thread A', WORDS]]);
+  });
+
   it('no answer in 20 seconds says so once, and a late yes takes the row and the line away', async () => {
     await openHistory();
     await press('Thread A');

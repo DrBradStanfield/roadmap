@@ -27,11 +27,12 @@ export const ERASE_CONFIRM =
       '8. Your email address on the MicroVitamin newsletter list, if you joined it. Unsubscribe from any newsletter.\n'
     : '') +
   '\n' +
-  'Reminders you turned on by connecting your cloud are turned off. If you typed your email to get reminders, they continue until you use the unsubscribe link in one of them. ' +
+  'Reminders you turned on by connecting your cloud are turned off. ' +
   'The row on our server keeps your address for 90 days, so a later ' +
   'enrolment of that address does not send a second welcome email; anyone who enrols the address ' +
   'again restarts the schedule, and each email carries the off link. ' +
-  'Cancelling from a Google sign-in deletes that row.';
+  'Cancelling from a Google sign-in deletes that row. ' +
+  'If you typed your email to get reminders, they continue until you use the unsubscribe link in one of them.';
 
 const ERASE_DONE_TAIL =
   '\n\nA value another device had not saved yet, or saved during the erase, is kept and arrives later.' +

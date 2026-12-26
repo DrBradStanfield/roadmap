@@ -252,12 +252,13 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
     e.stopPropagation();
     const mark = (why?: Undeleted[string]) => setUndeleted((all) => (all[id] === why ? all : { ...all, [id]: why }));
     mark();
+    const mayBeGone = undeleted[id] === 'failed';
     const timer = setTimeout(mark, LOAD_TIMEOUT_MS, 'failed');
     const outcome = await deleteConversation(id).catch(() => 'failed' as const);
     clearTimeout(timer);
-    if (outcome !== 'deleted') return mark(outcome);
+    if (outcome !== 'deleted') return mark(mayBeGone ? 'failed' : outcome);
     await store.dispatch({ type: 'thread-gone', id, tell: true });
-  }, [store]);
+  }, [store, undeleted]);
 
   const cardsRef = useRef(cardsById);
   useEffect(() => { cardsRef.current = cardsById; }, [cardsById]);
