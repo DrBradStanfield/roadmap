@@ -95,6 +95,9 @@ function dexaEligible(age: number, sex: string | undefined): boolean {
   return ruleTakes(DEXA, DEXA.groupAges, age, sex);
 }
 
+// Also asked when the answer is saved: the record can move on behind the form.
+export const notHavingOffered = (lastDate: string, status: string): boolean => !!lastDate && status !== 'completed';
+
 // Use the plan's age.
 export function screeningForm(age: number | undefined, sex: string | undefined, scr: ScreeningInputs): FormSection[] {
   if (age === undefined) return [];
@@ -110,7 +113,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
     const name = followupName(r.id, method);
     const status = str(statusKey);
     // Without a last date the answer would not count. Over a completed follow-up it would clear the date of a test that was done.
-    const offersNotHaving = !!str(r.dateKey!) && status !== 'completed';
+    const offersNotHaving = notHavingOffered(str(r.dateKey!), status);
     const fields = [choice(statusKey, `${name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Follow-up'} status`, offersNotHaving ? O.followup_status : O.followup_status.filter((o) => o.value !== AGREED_NOT_HAVING))];
     if (status === 'scheduled' || status === 'completed') fields.push(month(dateKey, followupDateLabel(name, status), status === 'scheduled' ? 'future' : 'past', followupDateMin(r.id, scr)));
     return [...fields, ...intervalQuestion(r, status).map((q) => choice(q.key, q.label, q.options))];

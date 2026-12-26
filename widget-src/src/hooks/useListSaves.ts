@@ -1,9 +1,11 @@
 import { ESCALATION_KEY_OF } from '@roadmap/health-core/upsert-schemas';
-import { AGREED_NOT_HAVING, SCREENING_RULES, followupStatusKey } from '@roadmap/health-core/screening-rules';
+import { AGREED_NOT_HAVING, SCREENING_RULES, chainKeys, followupStatusKey } from '@roadmap/health-core/screening-rules';
+import { notHavingOffered } from '@roadmap/health-core/input-form';
 import type { ApiScreening } from '@roadmap/health-core/mappings';
 import { useCallback, useEffect, useRef } from 'react';
 import { saveMedicine, saveMedication, saveScreening, saveSupplement, deleteSupplementApi, getShownErase, loadLatestMeasurementsSync } from '../lib/roadmap-data';
 import { writeMirror } from '../lib/chat-mirror';
+import { RECORD_CHANGED } from '../lib/erase-copy';
 import * as listSaves from '../lib/list-saves';
 import type { ListSaves } from '../lib/list-saves';
 import type { useRecordState } from './useRecordState';
@@ -11,11 +13,11 @@ import type { useRecordState } from './useRecordState';
 type RecordPatches = Pick<ReturnType<typeof useRecordState>, 'screenings' | 'patchMedication' | 'patchScreening' | 'patchSupplement' | 'stopSupplement'>;
 
 const valueOf = (rows: readonly ApiScreening[] | undefined, key: string) => rows?.find(s => s.screeningKey === key)?.value ?? '';
-// The test an agreed answer is about, and the key that holds the answer.
-function agreedAbout(key: string): { test: string[]; status: string } | undefined {
+// The test an agreed answer is about, the key that holds the answer, and the rest of the follow-up.
+function agreedAbout(key: string): { test: string[]; date: string; status: string; rest: string[] } | undefined {
   for (const r of SCREENING_RULES) {
     if (!r.result || !r.dateKey) continue;
-    const about = { test: [r.choice.key, r.dateKey, r.result.key], status: followupStatusKey(r) };
+    const about = { test: [r.choice.key, r.dateKey, r.result.key], date: r.dateKey, status: followupStatusKey(r), rest: chainKeys(r).slice(2) };
     if (key === about.status || about.test.includes(key)) return about;
   }
   return undefined;
@@ -98,14 +100,17 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
     const about = agreedAbout(screeningKey);
     const agreeing = about?.status === screeningKey && value === AGREED_NOT_HAVING;
     // The answer counts only when written after its test, so save what waits first. If the record then holds
-    // another test than the page shows, a sync brought it: show that test and leave the question open.
+    // another test than the page shows, or a completed follow-up, a sync brought it: show that, say so, and save nothing.
     if (about && agreeing) {
       listSaves.flushShown([screeningSaves.current]);
       const held = loadLatestMeasurementsSync()?.screenings;
-      if (about.test.some(key => valueOf(held, key) !== valueOf(shown.current, key))) {
-        for (const key of [...about.test, about.status]) show(key, valueOf(held, key));
+      if (!notHavingOffered(valueOf(held, about.date), valueOf(held, about.status)) || about.test.some(key => valueOf(held, key) !== valueOf(shown.current, key))) {
+        for (const key of [...about.test, about.status, ...about.rest]) show(key, valueOf(held, key));
+        window.alert(RECORD_CHANGED);
         return false;
       }
+      // The page clears the month it shows. A month it does not show yet goes too.
+      for (const key of about.rest) if (valueOf(held, key) && !valueOf(shown.current, key)) handleScreeningChange(key, '', erase);
     }
     // Save at once around an agreed answer. The record decides whether it still counts, and the page shows that.
     const settles = about && (agreeing || valueOf(shown.current, about.status) === AGREED_NOT_HAVING) ? about.status : null;

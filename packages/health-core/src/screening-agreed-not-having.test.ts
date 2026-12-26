@@ -360,6 +360,19 @@ describe('US-07 AC1l: two devices, both merge orders', () => {
     }
   });
 
+  it('the follow-up is completed on the other device: the later of the two stands, and a month this device never held stays', () => {
+    for (const id of IDS) for (const booked of [false, true]) {
+      const set = (f: RoadmapFile, part: string, value: string, when: number) => saveRecordScreening(f, `${id}_followup_${part}`, value, at(when));
+      const base = booked ? set(set(tested(), 'status', 'scheduled', 60), 'date', '2027-03', 61) : tested();
+      const ends = (answered: number, done: number) => {
+        const [a, b] = [set(base, 'status', AGREED, answered), set(set(base, 'status', 'completed', done), 'date', '2026-11', done + 1)];
+        return [mergeFiles(a, b, OPTS), mergeFiles(b, a, OPTS)].map((f) => [status(f, id), f.screenings[screeningFieldName(`${id}_followup_date`)] ?? '', read(f, id).cards.some((c) => c.includes('decided with your doctor'))]);
+      };
+      expect(ends(100, 200), `${id} answered first`).toEqual(Array(2).fill(['completed', '2026-11', false]));
+      expect(ends(200, 100), `${id} completed first, not seen`).toEqual(Array(2).fill([AGREED, booked ? '' : '2026-11', true]));
+    }
+  });
+
   it('an answer given right after a result, date or method on one device counts, also when the clock steps back', () => {
     for (const id of IDS) for (const [key, value] of [[`${id}_result`, abnormal(id)], [`${id}_last_date`, '2026-12'], [METHOD[id][0], METHOD[id][2] ?? METHOD[id][1]]]) {
       const written = setScreening(tested(), key, value, at(90));
