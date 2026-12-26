@@ -353,6 +353,34 @@ describe('US-11 AC4c: an erase cancels every active reminders token it sees (lea
     window.removeEventListener(REMOTE, announcer);
   });
 
+  it('US-11 AC15, AC7a: a token a running save reads during the proof wait, that save still out at the swap, is cancelled', async () => {
+    const t = await eraseSetUp();
+    const before = t.data.getEraseIdentity();
+    let releaseFirst!: () => void;
+    const firstHeld = new Promise<void>((r) => { releaseFirst = r; });
+    const epochs: number[] = [];
+    t.held.hold = async (body) => {
+      epochs.push(body.meta.eraseEpoch ?? 0);
+      if (epochs.length === 1) await firstHeld; // B writes meanwhile, so this write conflicts and the save reads again
+      else if (epochs.length === 2) await settle(() => t.data.getEraseIdentity() !== before); // still out at the swap
+    };
+    expect(t.data.setLpaUnit('mg/dL', t.data.getShownErase())).toBe(true);
+    const saving = t.data.flushRoadmapStore();
+    await until(() => epochs.length === 1);
+    t.proof.mockImplementation(async () => {
+      await t.otherDeviceWrites();
+      releaseFirst();
+      await until(() => epochs.length === 2);
+      return PROOF;
+    });
+
+    expect((await t.data.deleteUserData()).success).toBe(true);
+    await saving;
+
+    expect(epochs).toEqual([0, 0, 1]); // the running save and the erase's own; none began while it read
+    expect(t.posts.filter((p) => p.op === 'cancel')).toEqual([{ op: 'cancel', token: TOKEN_B }, { op: 'cancel', token: TOKEN_A, idToken: PROOF }]);
+  });
+
   // Re-check F1 / Codex R1: a token merged in after the swap, while the
   // erased copy uploads, can survive the erase (another device erased to the
   // same epoch, then turned reminders on: the newer opt-in wins the merge).
