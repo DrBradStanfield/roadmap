@@ -18,6 +18,8 @@ function swiftFiles(dir: string): string[] {
 describe('US-25 AC18c: the generated files match the contract (I-2 step 3)', () => {
   it('every generated file is checked in byte for byte', () => {
     for (const [path, text] of Object.entries(generatedFiles())) expect(read(path), path).toBe(text);
+    expect(swiftFiles('HealthRoadmap/Engine/Generated').sort(), 'no file the generator stopped writing')
+      .toEqual(Object.keys(generatedFiles()).filter(path => path.endsWith('.swift')).sort());
   });
 
   it('only EngineContract.swift carries the contract\'s hash, so one contract change leaves the other files alone', () => {

@@ -46,7 +46,7 @@ export function contractSchema() {
 }
 
 export const contractSchemaJson = () => groupedJson(contractSchema());
-/** The first 16 hex digits of contract.schema.json's SHA-256: the generated files carry it. */
+/** The first 16 hex digits of contract.schema.json's SHA-256: the EngineContract files carry it. */
 export const contractHash = () => createHash('sha256').update(contractSchemaJson()).digest('hex').slice(0, 16);
 export const bridgeId = () => createHash('sha256').update(bridgeContractJson()).digest('hex').slice(0, 16);
 
