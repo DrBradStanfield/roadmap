@@ -1,5 +1,5 @@
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
-import { comparatorOf, type Comparator } from '@roadmap/health-core/lab-limits';
+import { comparatorOf, limitText, type Comparator } from '@roadmap/health-core/lab-limits';
 
 function isoOnly(s: string): string { return s.slice(0, 10); }
 
@@ -38,4 +38,11 @@ export function buildColumns(rows: ApiMeasurement[]): DateColumn[] {
     c.limits = comparator ? { ...others, [key]: comparator } : others;
   }
   return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function pressureCell(col: DateColumn) {
+  const half = (v: number | undefined, comparator?: Comparator) => v == null ? '—' : comparator ? limitText(v, 0, comparator) : v;
+  const text = `${half(col.sys, col.limits?.sys)}/${half(col.dia, col.limits?.dia)}`;
+  const ids = [col.sysId, col.diaId].filter((id): id is string => !!id);
+  return { day: col.date, text, ids };
 }

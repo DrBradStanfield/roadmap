@@ -38,7 +38,7 @@ vi.mock('../lib/chat-api', () => ({
   getChatGate: () => null,
   listConversations: async () => ({ conversations: [{ id: 'saved-1', title: 'Saved chat', updatedAt: 'x', createdAt: 'x' }] }),
   loadConversation: async () => [{ id: 'saved-q', role: 'user', content: 'An older question', createdAt: 'x' }],
-  deleteConversation: async () => true,
+  deleteConversation: async () => 'deleted',
   sendMessage: () => {
     chatCall.sent += 1;
     return new Promise((resolve) => { chatCall.answer = resolve; });

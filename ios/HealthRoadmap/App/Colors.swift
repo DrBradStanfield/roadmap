@@ -37,6 +37,18 @@ extension Color {
     }
 }
 
+extension Color {
+    /// Both "#RRGGBB" values, or nil.
+    init?(_ sent: TopicBand) {
+        func hex(_ text: String) -> UInt32? {
+            guard text.count == 7, text.first == "#", text.dropFirst().allSatisfy(\.isHexDigit) else { return nil }
+            return UInt32(text.dropFirst(), radix: 16)
+        }
+        guard let light = hex(sent.light), let dark = hex(sent.dark) else { return nil }
+        self.init(light: light, dark: dark)
+    }
+}
+
 extension View {
     func onAccentLabel() -> some View { modifier(OnAccentLabel()) }
 }

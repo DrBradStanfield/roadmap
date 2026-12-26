@@ -334,6 +334,16 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     expect(within(section).getByRole('checkbox', { name: 'Magnesium' })).toHaveProperty('checked', true);
   });
 
+  it('US-62 AC66: "About supplements" shows only over a card, so with no height there is none', async () => {
+    const view = await show(() => seedGuest({ sex: 'male', birthYear: new Date().getFullYear() - 55, birthMonth: 1, unitSystem: 'si' }, [['weight', 80], ['ldl', 2.8]], [], DAY));
+    const section = await waitFor(() => {
+      const found = view.container.querySelector<HTMLElement>('[data-topic="supplements"]');
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    expect([...section.querySelectorAll('.mh-taken-title')].map(h => h.textContent)).toEqual(['What you take']);
+  });
+
   // US-80 AC13 (amends US-73 AC19 on the web): the suggested list first, then the person's other supplements and the
   // add row in core's words; no "What you take" or "About supplements" heading. A plan-less screen keeps the layout.
   async function checkLayout(count: number) {

@@ -149,7 +149,7 @@ describe('chat-api on the local-first widget (US-15 AC7)', () => {
   });
 
   it('deletes in the user\'s own file only — the server holds nothing to delete', async () => {
-    expect(await deleteConversation('c1')).toBe(true);
+    expect(await deleteConversation('c1')).toBe('deleted');
     expect(store.deleteConversation).toHaveBeenCalledWith('c1');
     expect(fetchMock).not.toHaveBeenCalled();
   });
