@@ -151,7 +151,8 @@ fly status -c fly.edu.toml
 
 **First choice:** revert the bad merge in a PR, wait for green CI on main, run Deploy. It covers both servers, both store
 pages and GitHub Pages. Use A or B only when that is too slow or Deploy itself fails, and ask Brad first. After A or B,
-still revert on main: the next Deploy ships main again.
+still revert on main: the next Deploy ships main again. If the bad merge raised `CURRENT_SCHEMA_VERSION`, do not revert
+it: records are already saved in the new form. Fix forward.
 
 **Never go behind commit `979aa66c7` (deployed 2026-12-17).** Older code refuses a record saved as `schemaVersion` 5. An
 older edu server drops the marks the connector's refresh rotation needs, and people can be signed out once the newer
