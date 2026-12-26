@@ -61,42 +61,43 @@ function unitKey(unit: string) {
 }
 
 const bandWord = '(normal|negative|borderline|indeterminate|equivocal|high|elevated|raised|positive|abnormal)';
-const labelBefore = new RegExp(`^${bandWord}\\b\\s*[:=]?\\s*`, 'i');
-const labelAfter = new RegExp(`\\s*(?:\\(${bandWord}\\)|\\b${bandWord})$`, 'i');
+const labelBefore = new RegExp(`^(?:\\(${bandWord}\\)|${bandWord}\\b)\\s*[:=]?\\s*`, 'i');
+const labelAfter = new RegExp(`\\s*(?:[([]${bandWord}[)\\]]|(?:[:=–-]\\s*|\\b)${bandWord})$`, 'i');
 
-function splitBand(band: string) {
-  const found = band.match(labelBefore) ?? band.match(labelAfter);
-  return found ? { label: (found[1] ?? found[2]).toLowerCase(), range: band.replace(found[0], '').trim() } : { label: '', range: band };
+/** One printed band. A value sits in it from `low` up to `high`. */
+function readBand(text: string, unit: string) {
+  const found = text.match(labelBefore) ?? text.match(labelAfter);
+  const range = (found ? text.replace(found[0], '') : text).trim().replace(/^[([](.*)[)\]]$/, '$1');
+  const above = range.match(/^(?:>=?|≥)\s*([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
+  const within = range.match(/^(?:(?:<=?|≤)\s*|([\d.,]+)\s*(?:[–-]|to)\s*)?([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
+  const printed = above ? above[2] : within?.[3];
+  if (!above && !within || printed && unitKey(printed) !== unit) return;
+  const low = above ? decimal(above[1]) : within![1] ? decimal(within![1]) : -Infinity;
+  const high = above ? Infinity : decimal(within![2]);
+  if (!(low < high && high > 0)) return;
+  return { label: found?.slice(1).find(Boolean)?.toLowerCase(), low, high };
 }
 
-/** Unlabelled bands that climb from zero with no gap back: "<50; 50-75; >75". */
-function climbs(ranges: string[]) {
-  const last = ranges.length - 1;
-  const shaped = ranges.every((range, i) => (i === 0 ? /^(?:<=?|≤|0\s*[–-])\s*[\d.,]+/ : i === last ? /^(?:>=?|≥)\s*[\d.,]+/ : /^[\d.,]+\s*[–-]\s*[\d.,]+/).test(range));
-  const limits = ranges.flatMap(range => range.match(/\d+(?:[.,]\d+)?/g) ?? []).map(decimal);
-  return shaped && limits.every((limit, i) => !i || limit >= limits[i - 1]);
-}
-
-/** One plain range, the band the lab itself labels normal or negative, or the lowest of unlabelled climbing bands. */
-function normalRange(range: string) {
-  const bands = range.split(/[;\n|]/).map(band => band.trim()).filter(Boolean).map(splitBand);
-  if (bands.every(band => !band.label)) return bands.length === 1 || climbs(bands.map(band => band.range)) ? bands[0]?.range : undefined;
-  if (!bands.every(band => band.label)) return;
-  const normal = bands.filter(band => /^(?:normal|negative)$/.test(band.label));
-  return normal.length === 1 ? normal[0].range : undefined;
+/** The band the lab calls normal. It must sit below every other band. */
+function normalBand(range: string, unit: string, flag: Result | undefined) {
+  const bands = range.split(/[;\n|]/).filter(band => band.trim()).map(band => readBand(band.trim(), unit));
+  const labelled = bands.filter(band => band?.label);
+  if (labelled.length && labelled.length < bands.length || bands.length > 1 && !labelled.length && flag !== 'normal') return;
+  const normal = labelled.length ? labelled.filter(band => /^(?:normal|negative)$/.test(band!.label!)) : bands.slice(0, 1);
+  const [band] = normal;
+  if (normal.length !== 1 || !band || !bands.every(other => other && (other === band || other.low >= band.high))) return;
+  return band;
 }
 
 function numeric(row: StoolTest, flag: Result | undefined): Result | undefined {
   const unit = unitKey(row.unit);
   if (!/^[mnu]g\/(?:g|ml|l)$/.test(unit)) return;
-  const bounds = normalRange(row.range)?.replace(/^[([](.*)[)\]]$/, '$1').match(/^(?:(?:<=?|≤)\s*|([\d.,]+)\s*(?:[–-]|to)\s*)?([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
+  const band = normalBand(row.range, unit, flag);
   const reading = row.result.replace(/^<=/, '≤').match(/^([<>≤]?)\s*([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
-  if (!bounds || !reading) return;
-  if ([bounds[3], reading[3]].some(printed => printed && unitKey(printed) !== unit)) return;
-  const low = bounds[1] ? decimal(bounds[1]) : -Infinity;
-  const high = decimal(bounds[2]);
+  if (!band || !reading || reading[3] && unitKey(reading[3]) !== unit) return;
+  const { low, high } = band;
   const value = decimal(reading[2]);
-  if (!(low < high && (value > low || low === 0 && value === 0) && high > 0)) return;
+  if (!(value > low || low === 0 && value === 0)) return;
   if (reading[1] === '<' && value === high && low <= 0 && flag !== 'abnormal') return 'normal';
   if (value >= high) return !/[<≤]/.test(reading[1]) && flag === 'abnormal' ? flag : undefined;
   if (reading[1] === '>' || flag === 'abnormal') return;
