@@ -1,26 +1,10 @@
 import type { AlcoholAnswer, HealthInputs } from './types';
 import { decodeSex, decodeUnitSystem, isAlcoholAnswer, isSex } from './profile-codes';
-import { CANONICAL_UNITS, PSA_THRESHOLDS, rangeFault, UNIT_DEFS, type MetricType, type ValidationRange } from './units';
+import { CANONICAL_UNITS, FIELD_METRIC_MAP, MEASURED_FIELD_METRIC, PSA_THRESHOLDS, rangeFault, UNIT_DEFS, type ValidationRange } from './units';
+export { FIELD_METRIC_MAP } from './units';
 import { birthKept } from './validation';
 import { comparatorOf, limitOf, limitRepresentative, withRowValue } from './lab-limits';
 import { CORE_BLOOD_UNITS } from './roadmap-file';
-
-// Height is stored on the profile. For unit conversions use FIELD_METRIC_MAP.
-const MEASURED_FIELD_METRIC: Record<string, MetricType> = {
-  weightKg: 'weight',
-  waistCm: 'waist',
-  hba1c: 'hba1c',
-  ldlC: 'ldl',
-  totalCholesterol: 'total_cholesterol',
-  hdlC: 'hdl',
-  triglycerides: 'triglycerides',
-  systolicBp: 'systolic_bp',
-  diastolicBp: 'diastolic_bp',
-  apoB: 'apob',
-  creatinine: 'creatinine',
-  psa: 'psa',
-  lpa: 'lpa',
-};
 
 export const FIELD_TO_METRIC: Record<string, string> = MEASURED_FIELD_METRIC;
 
@@ -39,8 +23,6 @@ export const METRIC_TO_FIELD: Record<string, keyof HealthInputs> = {
   psa: 'psa',
   lpa: 'lpa',
 };
-
-export const FIELD_METRIC_MAP: Record<string, MetricType> = { heightCm: 'height', ...MEASURED_FIELD_METRIC };
 
 // The SI unit each input field holds.
 export const FIELD_UNITS: Record<string, string> = Object.fromEntries(
