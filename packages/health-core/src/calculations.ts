@@ -3,7 +3,9 @@ import type { UnitSystem, MetricType } from './units';
 import { generateSuggestions } from './suggestions';
 import { limitOf } from './lab-limits';
 import { getBMICategory } from './calc-grades';
-import { nonHdlCholesterol, planMeasures } from './plan-measures';
+import { lipidReadings, panelNonHdl } from './lipid-readings';
+import type { MeasurementHistoryMap } from './measurement-history';
+import { planMeasures } from './plan-measures';
 
 export {
   ageOnDay, birthInBounds, calculateAge, calculateBMI, calculateIBW, isKnownMinor,
@@ -22,7 +24,7 @@ export function missingPlanInputs(inputs: Partial<HealthInputs>): Array<(typeof 
   return GATING_INPUTS.filter((field) => !present(field) && !(field === 'creatinine' && present('labEgfr')));
 }
 
-export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: UnitSystem, medications?: MedicationInputs, screenings?: ScreeningInputs, unitOverrides?: Partial<Record<MetricType, UnitSystem>>, now = new Date(), run?: { ageDay?: string; statedAge?: boolean }): HealthResults {
+export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: UnitSystem, medications?: MedicationInputs, screenings?: ScreeningInputs, unitOverrides?: Partial<Record<MetricType, UnitSystem>>, now = new Date(), run?: { ageDay?: string; statedAge?: boolean; lipidHistory?: MeasurementHistoryMap }): HealthResults {
   const results: HealthResults = {
     heightCm: inputs.heightCm,
     ...(inputs.limits && Object.keys(inputs.limits).length ? { limits: inputs.limits } : {}),
@@ -35,10 +37,8 @@ export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: Un
     results.bmiCategory = getBMICategory(results.bmi, results.waistToHeightRatio);
   }
 
-  const nonHdl = nonHdlCholesterol(
-    { value: inputs.totalCholesterol, comparator: limitOf(inputs, 'totalCholesterol')?.comparator },
-    { value: inputs.hdlC, comparator: limitOf(inputs, 'hdlC')?.comparator },
-  );
+  const { nonHdl, newerLdl } = run?.lipidHistory
+    ? lipidReadings(inputs, run.lipidHistory) : { nonHdl: panelNonHdl(inputs), newerLdl: false };
   if (nonHdl !== undefined) results.nonHdlCholesterol = nonHdl;
 
   if (inputs.apoB !== undefined) {
@@ -56,7 +56,7 @@ export function calculateHealthResults(inputs: SuggestionInputs, unitSystem?: Un
 
   // For a synthetic birth, screeningAge must read the computed age too. Keep due dates on the real instant.
   const forSuggestions = run?.statedAge ? { ...inputs, birthYear: undefined } : inputs;
-  results.suggestions = generateSuggestions(forSuggestions, results, unitSystem, medications, screenings, unitOverrides, now);
+  results.suggestions = generateSuggestions(forSuggestions, results, unitSystem, medications, screenings, unitOverrides, now, newerLdl);
 
   return results;
 }

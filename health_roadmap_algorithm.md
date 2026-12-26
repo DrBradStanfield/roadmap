@@ -2,7 +2,7 @@
 
 Single source of truth for all health calculations, clinical thresholds, medication cascades, screening logic, and suggestion rules. The code in `packages/health-core/src/` implements this algorithm. Clinical evidence (patient-facing reasons, guideline citations, DOI references) for each suggestion is defined in `packages/health-core/src/evidence.ts` and attached automatically by `generateSuggestions()`. The user-facing `roadmap_text.html` must stay consistent with this document and `evidence.ts`.
 
-`packages/health-core/src/metric-guides.ts` (`METRIC_GUIDES`, US-58) is display-only text, the "about this measure" guides in the iOS app: it may only restate thresholds and claims already in this document, `evidence.ts` and `roadmap_text.html`, plus standard prescribing facts Brad approved (side effects, how a drug works), the standard measuring and preparation tips he approved as a category on 2026-10-26, and the lines he restored that day (docs/drafts/metric-guides.md, "Brad's decisions (2026-10-26)"), and cites only `evidence.ts` references (its `GUIDE_REFERENCES` hold the roadmap_text.html citations no suggestion uses). A clinical change here that alters a guide's claim changes the guide too. Since 2026-10-31 it also holds guides for the four Apple Health metrics the app shows (`resting_heart_rate`, `sleep`, `vo2_max`, `steps`; US-56, US-58 AC7; `heart_rate` deleted 2026-11-06), with the claims Brad approved in docs/drafts/live-metric-guides.md. They set no target and change no plan: resting heart rate's risk link (Zhang 2016: about 9% higher risk of death per 10 bpm; Aune 2017; Reimers 2018 for exercise lowering it) and the step plateaus (Paluch 2022: about 6,000 to 8,000 a day from age 60, 8,000 to 10,000 younger) are display text, stated and cited in roadmap_text.html's Exercise section; sleep restates this document's 7-9 hours (Cappuccio 2010, with Watson 2015's AASM and SRS consensus as a second source). Apple's support pages, HealthKit documentation and white papers are cited only for how its devices measure, never for a clinical claim.
+The in-app library (US-77 AC34 and AC44, `packages/health-core/src/library/index.ts`) supersedes the US-58 metric guides. Its display text remains bound by this document, `evidence.ts`, `roadmap_text.html` and Brad's approved prescribing, measurement and preparation facts. A clinical change that alters a library claim changes the library too. The Apple Health claims approved in docs/drafts/live-metric-guides.md remain in the education page where cited below. They set no target and change no plan: resting heart rate's risk link (Zhang 2016: about 9% higher risk of death per 10 bpm; Aune 2017; Reimers 2018 for exercise lowering it) and the step plateaus (Paluch 2022: about 6,000 to 8,000 a day from age 60, 8,000 to 10,000 younger) are display text, stated and cited in roadmap_text.html's Exercise section; sleep restates this document's 7-9 hours (Cappuccio 2010, with Watson 2015's AASM and SRS consensus as a second source). Apple's support pages, HealthKit documentation and white papers are cited only for how its devices measure, never for a clinical claim.
 
 All values are stored and compared in **SI canonical units**. Conversion to display units (conventional/US) happens only at the UI layer.
 
@@ -110,6 +110,8 @@ Rounded to nearest integer (mL/min/1.73m^2).
 The newer by measurement day wins. On the same day the lab's eGFR wins: the lab worked it out from a real serum creatinine, and ours may come from a misread row. Only one exists: that one. Candidate (a) exists only when the plan can calculate it: a known birth year, a known sex (US-07 AC8), no known minor on the creatinine's day (above) and a creatinine inside its input range (10–2650 µmol/L). Otherwise the lab eGFR stands, whatever the creatinine's day. Neither: no eGFR. A creatinine with no date (typed and not yet saved, or stated in the chat without a date) counts as today's, the day it would be saved with; an unsaved blood-test draft counts on the day it is dated. A creatinine is never worked back from an eGFR. The lab eGFR needs no age, and is rounded to the nearest integer. It drives the same rules as the calculated one: the CKD protein target, the potassium gate and the eGFR tile. One exception (US-07 AC8, orchestrator's call 2026-11-01, the cautious side): when a creatinine newer than the lab eGFR exists but the plan cannot calculate from it (no sex, no birth year, or taken by a known minor), the lab eGFR still shows and still sets the protein target, but it does not open the potassium advice (`labEgfrOutdated`). Potassium advice needs an eGFR that no newer creatinine has outdated. A known minor's eGFR is withheld either way (section on adult readings). With a lab eGFR, creatinine is not a missing plan input.
 
 ### Non-HDL Cholesterol
+
+Start with the newest total cholesterol. Subtract HDL from that same calendar day only. If that day has no HDL or either result is a printed limit, non-HDL is absent and LDL is next. Never use an older pair. A later HDL alone leaves the day and value unchanged.
 
 `totalCholesterol - HDL` (mmol/L), kept to 4 decimal places only to strip float noise (3.80 − 2.20 is 1.5999… in floating point). Every threshold compares it unrounded; it is rounded only for display (1 decimal place in mmol/L, whole mg/dL). So 1.56 is below the 1.6 target, and 190 mg/dL reaches the 190 mg/dL line. Beside its target (section 5), 1.56 shows as 1.56, not 1.6: see `formatGradedValue` there. BMI and waist-to-height, which are unitless, keep their rounded rule.
 
@@ -811,7 +813,7 @@ Evidence: `measure-waist` keeps AACE 2025, NICE and Ashwell 2012 (WHtR a better 
 | `exercise` | exercise | At least 150 min moderate cardio, or 75 min vigorous, or a mix (1 vigorous min = 2 moderate) + 2-3 resistance sessions/week | WHO 2020; Physical Activity Guidelines 2018 |
 | `sleep` | sleep | 7-9 hours nightly | Cappuccio 2010 |
 
-**Exercise safety (display text, Brad 2026-11-01):** roadmap_text.html's Exercise safety paragraph says only: stop if you get chest pain, dizziness, fainting, palpitations or unusual breathlessness, and see your doctor before you exercise again (Franklin 2020, AHA scientific statement, DOI: 10.1161/CIR.0000000000000749). The Apple Watch heart rate paragraph above it says (Brad 2026-11-02 moved it there, so the safety paragraph gives one instruction): get emergency care for chest pain, whatever your pulse (Gulati 2021, AHA/ACC chest pain guideline, DOI: 10.1161/CIR.0000000000001029), or for a racing pulse with fainting, dizziness or breathlessness (NHS Arrhythmia, 2024, www.nhs.uk/conditions/arrhythmia). A very slow pulse with fainting, dizziness or breathlessness needs prompt medical care (Kusumoto 2019, ACC/AHA/HRS bradycardia guideline, DOI: 10.1161/CIR.0000000000000628). The iPhone's heart rate guide (`heart_rate` in `metric-guides.ts`) repeated the last two lines; it was deleted with the app's heart rate reads (Brad 2026-11-06), and the web page keeps them. The resting heart rate guide stays. No card or threshold changes.
+**Exercise safety (display text, Brad 2026-11-01):** roadmap_text.html's Exercise safety paragraph says only: stop if you get chest pain, dizziness, fainting, palpitations or unusual breathlessness, and see your doctor before you exercise again (Franklin 2020, AHA scientific statement, DOI: 10.1161/CIR.0000000000000749). The Apple Watch heart rate paragraph above it says (Brad 2026-11-02 moved it there, so the safety paragraph gives one instruction): get emergency care for chest pain, whatever your pulse (Gulati 2021, AHA/ACC chest pain guideline, DOI: 10.1161/CIR.0000000000001029), or for a racing pulse with fainting, dizziness or breathlessness (NHS Arrhythmia, 2024, www.nhs.uk/conditions/arrhythmia). A very slow pulse with fainting, dizziness or breathlessness needs prompt medical care (Kusumoto 2019, ACC/AHA/HRS bradycardia guideline, DOI: 10.1161/CIR.0000000000000628). The iPhone's heart rate guide (`heart_rate` in `metric-guides.ts`) repeated the last two lines; it was deleted with the app's heart rate reads (Brad 2026-11-06), and the web page keeps them. No card or threshold changes.
 
 ### Conditional Lifestyle Suggestions
 
@@ -847,13 +849,13 @@ Below 38.8 mmol/mol there is no card: the HbA1c result row and tile already say 
 
 **Guidelines:** 2026 ACC/AHA Dyslipidemia Guideline (JACC, DOI: 10.1016/j.jacc.2025.11.016), ESC/EAS 2019.
 
-**Only show the best available marker:** ApoB > non-HDL > LDL.
+**Use the best available marker:** ApoB > non-HDL > LDL.
 
-ApoB is always shown when available. LDL is only shown when both ApoB AND non-HDL are unavailable. Non-HDL is only shown when ApoB is unavailable.
+ApoB is always shown when available. LDL is used when both ApoB and non-HDL are unavailable. If the latest LDL is newer than the chosen marker and in the Very high range, always show the existing urgent LDL card as well, even during the medicine cascade. For someone recorded as taking a statin, the urgent LDL card ends with “Discuss treatment with your doctor.” and omits the statin recommendation. This changes no other card or step, and the website's and iPhone's record plan (section 14) still shows no such card. Non-HDL is only shown when ApoB is unavailable.
 
 Each marker has three tiers (borderline/high/very high) using the thresholds in section 3.
 
-**Total cholesterol** is suppressed when an elevated atherogenic marker already produced an attention/urgent suggestion, or when the lipid medication cascade is active.
+**Total cholesterol** is suppressed when an elevated atherogenic marker already produced an attention/urgent suggestion, or when the lipid medication cascade is active. The extra newer-LDL card in section 4 does not itself suppress total cholesterol.
 
 **The lipid medication cascade is active** when a statin status is recorded, the plan's marker is at or above its target, and the age is known. Then the marker's own card and total cholesterol give way to the cascade, whose cards carry the value. With no birth year the cascade is not shown (US-07 AC6), so nothing gives way to it.
 
@@ -869,7 +871,7 @@ Each marker has three tiers (borderline/high/very high) using the thresholds in 
 Below 75 nmol/L (in any unit it was typed in) there is no card: the Lp(a) result row and tile already say Normal (Brad 2026-11-23, US-07 AC18; the `lpa-normal` card, "Your Lp(a) is in the normal range (<75 nmol/L). This is a one-time test…", is gone). Nothing in the plan asks for Lp(a) to be tested again: no card, reminder or prompt ever did.
 
 **Elevated Lp(a) checklist** (modifiable risk factors):
-- Lipids (ApoB > non-HDL > LDL, on-treatment targets; ⚠️ at or above the target, shown as "target <X")
+- Lipids (ApoB > non-HDL > LDL, on-treatment targets; ⚠️ at or above the target, shown as "target <X"). With total cholesterol and HDL both on record but no usable marker, omit the “Lipids — not tested” line. Keep printed limits.
 - Blood pressure (the age-dependent target: < 120/80 under 65, < 130/80 at 65 or older)
 - BMI (target < 25; shows ✅ when BMI 25–29.9 with WHtR < 0.5)
 - HbA1c (target < 38.8 mmol/mol)
@@ -925,7 +927,7 @@ Source: `suggestions-lifestyle.ts` (nutrition section) + `evidence.ts`
 
 The plan's one lipid marker (ApoB, else non-HDL, else LDL-C: `lipidMarkerFor`) at or above its on-treatment target, the same test as the medicine cascade and the Lp(a) checklist's lipid line (US-07 AC28, approved by Brad 2026-12-04: "yes, it should follow the top card"; until then any one marker at or above its line, each checked on its own, so ApoB under target beside an LDL over it still showed the card):
 - ApoB ≥ 0.5 g/L (50 mg/dL), when ApoB is on record; else
-- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), when total cholesterol and HDL are on record; else
+- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), when the newest total cholesterol has a usable HDL on the same day; else
 - LDL-C ≥ 1.4 mmol/L (55 mg/dL)
 
 **NOT suppressed by medication cascade** — diet is always complementary to medications.
@@ -961,6 +963,14 @@ Beans, lentils, chickpeas, and mixed vegetables — high in soluble fibre but al
 
 ---
 
+### Suggestion card drawings
+
+- `lipid-diet` shows soluble fiber carrying bile acids out of the gut and the liver taking up LDL (Wei 2009, 10.1038/ejcn.2008.49 and the oats and psyllium evidence above).
+- `protein-target` follows amino acids from food to muscle protein (Nordic review 2023, PMC10770649, 10.29219/fnr.v67.10261 and Gorissen 2020, PMC7398787, 10.1093/jn/nxaa024).
+- `fiber` shows bacteria making butyrate that can fuel colon cells (10.3389/fmicb.2026.1927734).
+- `exercise-cardio` compares moderate and vigorous minutes toward a weekly goal (Piercy 2018, 10.1001/jama.2018.14854 and CDC, “What Counts as Physical Activity for Adults”).
+- `exercise-strength` shows hip and leg muscles at work during a chair rise and progression with weight (Liu 2009, 10.1002/14651858.CD002759.pub2 and Caruthers 2016, 10.1123/jab.2015-0291).
+
 ## 5. Cholesterol Medication Cascade
 
 Source: `suggestions-lipids.ts` (lipids section) + `medication-cascades.ts` (`lipidCascade`, the step decisions) + `types.ts` (statin helpers)
@@ -985,6 +995,8 @@ Both conditions must hold:
 **Muscle damage (Brad 2026-11-02):** "statin muscle damage is rare but it does happen. if it does happen, switch to PCSK9i". The person records the statin as not tolerated, and the plan moves to the PCSK9 inhibitor (the statin-intolerant path below). The `med-pcsk9i` reason says: "Statin muscle damage is rare. If it happens, the statin is usually stopped, and a PCSK9 inhibitor is one option to discuss with your doctor."
 
 ### Step 2: Add Ezetimibe (`med-ezetimibe`)
+
+Taking Nexlizet (`bempedoic_acid_ezetimibe`) counts as ezetimibe 'yes' throughout the steps and Lp(a) checklist. Stopped or not tolerated leaves the separate answer in force.
 
 **Condition:** On a listed statin AND ezetimibe is `undefined`, `'no'`, or `'not_yet'`. With the statin not tolerated, ezetimibe comes after the PCSK9 inhibitor instead (below).
 
@@ -1194,7 +1206,9 @@ With no sex on record only the unsexed screenings (colorectal, lung) show (US-07
 
 **Reading a FIT from a lab report (Brad, 2026-12-26).** Guaiac, stool DNA, pending, insufficient and cancelled tests give no result, and any of them beside a FIT makes the reading unclear. An occult blood or stool haemoglobin test needs an immunochemical name or haemoglobin mass units to count as FIT. A name holding any word the reader does not know is unclear. Ignore known previous columns. Multiple samples or current tests and uncertain columns are unclear. Keep only the collection day and any printed symptom wording. Never substitute the report date.
 
-Read only the test's result and flag cells for a verdict. Negative or not detected means normal. Positive or abnormal means abnormal. Ignore comments. For a number, require one normal range or upper limit in the same row and unit, or the one band the lab labels normal or negative. Zero is inside a range that starts at zero. A value strictly inside is normal, including a less-than bound inside the range or equal to its top ("<10" with a limit of 10). At or above the upper limit require the lab's high or abnormal flag. Conflicts, borderline results, missing ranges, ambiguous separators, mixed units and uncertain bounds are unclear. Never infer a threshold.
+Read only the test's result and flag cells for a verdict. Negative or not detected means normal. Positive or abnormal means abnormal. Ignore comments. For a number, require one normal range or upper limit in the same row and unit, or the one band the lab labels normal or negative, below every other band. The first of several bands with no labels counts only if the lab also flags the result normal. The normal band is the bottom band: it must have a top and start at zero or have no lower limit. A range that starts above zero ("10-149") or prints only a lower limit (">=10") is never read as normal, whatever its label or the lab's flag. Every band must be readable and in the row's unit. Zero is inside a range that starts at zero. A value strictly inside is normal, including a less-than bound inside the range or equal to its top ("<10" with a limit of 10). At or above the upper limit require the lab's high or abnormal flag. Conflicts, borderline results, missing ranges, ambiguous separators, mixed units and uncertain bounds are unclear. Never infer a threshold.
+
+**Saving a FIT from a lab report (Brad, 2026-12-26).** Website uploads and Inbox offer the clear reading at ages 35 through 75. Tick it from 45 with a known collection day and no printed symptoms. With symptoms ask for the result. On Save, require a tick, day and Normal or Abnormal. Check again at commit. Never move a stored date back or repeat it (a month counts from day one), replace an abnormal result even without a date, or change another method. For no method, not yet started or yearly FIT, save yearly FIT, day and result together. For Normal, write all three with `fillFields` so each yields to an unread newer answer. For a finding, give all three the same ordinary write stamp. A merge compares fields separately, so an unread method alone can win while the FIT supplies a missing date and result. Keep a hand-picked day on or before the stored date visible for correction and disable its box. Show the printed Positive and guidance even when no update is offered. As for letters, prioritize a finding, then the latest day. A finding starts a fresh follow-up. Keep the lab value independent. No earlier screening is copied to history.
 
 Colorectal method by age (Brad 2026-11-12): Dr Brad's sequence is a FIT test every year until 55, then a colonoscopy every 10 years; the ACS treats them as equal options. The start card names the sequence by age (35-44, 45-54, 55-75). From 55 to 75, a person on `fit_annual` sees one more line on the FIT up-to-date and overdue cards, suggesting a colonoscopy. The FIT schedule and reminder are unchanged until the method changes.
 The line is not shown when the recorded result is abnormal (Brad 2026-11-12).
@@ -1247,6 +1261,7 @@ For abnormal results, the follow-up status progresses through:
 3. `completed` + follow-up date -> check post-follow-up interval for overdue/upcoming
 4. Colorectal, completed with no follow-up date: the 'Add your colonoscopy date' card (attention); no reminder until the date is added (Brad 2026-11-12).
 5. Colorectal, a last screening later (by month) than the follow-up date: the form asks the result again; once abnormal is written for it, back to step 1. "The old follow-up answers are cleared" by that result write alone (Brad 2026-11-12).
+   Cervical and lung, completed with no follow-up date: "Add your colposcopy date" or "Add your follow-up scan date" (attention; Brad 2026-12-26) on the full plan, in place of the routine card. The reminder is unchanged (section 11).
 6. `agreed_not_having`, the answer "Not having it (agreed with my doctor)" -> **info**, no organize or check-in reminder (section 11), at any age, for every screening with a follow-up (Brad 2026-12-23). Card: "{Colonoscopy}: decided with your doctor". Text: "You recorded that you and your doctor decided not to go ahead with a {colonoscopy} after your {positive FIT test}. If your health or your wishes change, talk to your doctor again." Four tests have their own words here (Brad 2026-12-25): "a repeat colonoscopy after polyps were found on your colonoscopy", "diagnostic imaging or a biopsy after your abnormal mammogram" (title "Diagnostic imaging or biopsy: decided with your doctor"), "a colposcopy after your positive HPV result" and "follow-up imaging after your abnormal LDCT result". The organize, scheduled and completed cards keep the shared names. The answer is about one test: it counts only while it was written after that screening's result, last date and method. Any later write to one of them asks again, back to step 1. The abnormal result stays recorded, and no card says "up to date".
 
 ### A Test Chosen With No Last Date

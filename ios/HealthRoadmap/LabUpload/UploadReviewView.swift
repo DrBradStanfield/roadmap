@@ -22,7 +22,7 @@ struct UploadReviewView: View {
     @State private var documentsOpen = false
     @State private var openLetters: Set<String> = []
     @State private var notSavedOpen = false
-    /// Open date pickers keyed by "day:<fileId>" or "date:<fileId>".
+    /// Open date pickers keyed by "day:<fileId>", "date:<fileId>" or "fit:<fileId>".
     @State private var picking: [String: Picking] = [:]
     /// Day in YYYY-MM-DD. Never assume a day before the first tap.
     private struct Picking { var day: String? }
@@ -76,6 +76,7 @@ struct UploadReviewView: View {
                 if let progress = page.progress { progressSection(progress) }
                 Group {
                     ForEach(page.identifiedSections, id: \.id) { section($0.section) }
+                    ForEach(page.fits ?? []) { fitSection($0) }
                     if !page.notices.isEmpty {
                         Section { ForEach(page.notices) { fileLine($0.name, $0.line) } }
                     }
@@ -118,9 +119,8 @@ struct UploadReviewView: View {
         case .undated(let fileId, let title, let label, let name, let choose, let chosen):
             Section {
                 Text(verbatim: name)
-                if let chosen, let date = DayText.noon(chosen) {
-                    DatePicker(selection: Binding(get: { date }, set: { send(.testDay(fileId: fileId, day: DayText.iso($0))) }),
-                               in: ...Date.now, displayedComponents: .date) { Text(verbatim: label) }
+                if let chosen {
+                    chosenDay(chosen, label: label) { send(.testDay(fileId: fileId, day: $0)) }
                 } else {
                     datePicker(key: "day:\(fileId)", label: label, opens: choose ?? label) {
                         send(.testDay(fileId: fileId, day: $0))
@@ -184,6 +184,43 @@ struct UploadReviewView: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func fitSection(_ fit: UploadViewFit) -> some View {
+        Section {
+            Text(verbatim: page.files.rows.first { $0.fileId == fit.fileId }?.name ?? "").foregroundStyle(.secondary)
+            if let tick = fit.screening {
+                Toggle(isOn: Binding(get: { tick.checked }, set: { send(.fitTick(fileId: fit.fileId, on: $0)) })) { fitText(fit) }
+                    .disabled(tick.disabled)
+                dayPicker(fit)
+                if let result = tick.result {
+                    Picker(selection: Binding(get: { result.value }, set: { send(.fitResult(fileId: fit.fileId, value: $0)) })) {
+                        ForEach(result.options) { Text(verbatim: $0.label).tag($0.value) }
+                    } label: { Text(verbatim: result.label) }
+                    if let hint = result.hint { Text(verbatim: hint).font(.footnote).foregroundStyle(.secondary) }
+                }
+            } else {
+                fitText(fit)
+            }
+            if let line = fit.line { Text(verbatim: line).font(.subheadline) }
+        }
+    }
+
+    private func fitText(_ fit: UploadViewFit) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: fit.title)
+            if let printed = fit.printed { Text(verbatim: printed).foregroundStyle(.secondary) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func dayPicker(_ fit: UploadViewFit) -> some View {
+        if let day = fit.day, let label = fit.dayLabel {
+            chosenDay(day, label: label) { send(.documentDate(fileId: fit.fileId, day: $0)) }
+        } else if let opens = fit.pickerLine {
+            datePicker(key: "fit:\(fit.fileId)", label: fit.dayLabel ?? opens, opens: opens) { send(.documentDate(fileId: fit.fileId, day: $0)) }
+        }
+    }
+
     private func fileLine(_ name: String, _ line: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: name)
@@ -237,9 +274,8 @@ struct UploadReviewView: View {
             } label: { Text(verbatim: document.kind) }
             .labelsHidden()
         }
-        if document.dateKnown, let day = document.day, let date = DayText.noon(day) {
-            DatePicker(selection: Binding(get: { date }, set: { send(.documentDate(fileId: document.fileId, day: DayText.iso($0))) }),
-                       in: ...Date.now, displayedComponents: .date) { Text(verbatim: document.date) }
+        if document.dateKnown, let day = document.day {
+            chosenDay(day, label: document.date) { send(.documentDate(fileId: document.fileId, day: $0)) }
                 .labelsHidden()
             if let remove = documents.removeDate {
                 Button { send(.documentDate(fileId: document.fileId, day: nil)) } label: { Text(verbatim: remove) }
@@ -253,6 +289,13 @@ struct UploadReviewView: View {
             ProgressView()
                 .frame(maxWidth: .infinity)
                 .task { if let text = await letter(document.fileId) { letters[document.fileId] = text } }
+        }
+    }
+
+    @ViewBuilder
+    private func chosenDay(_ day: String, label: String, choose: @escaping (String) -> Void) -> some View {
+        if let date = DayText.noon(day) {
+            DatePicker(selection: Binding(get: { date }, set: { choose(DayText.iso($0)) }), in: ...Date.now, displayedComponents: .date) { Text(verbatim: label) }
         }
     }
 

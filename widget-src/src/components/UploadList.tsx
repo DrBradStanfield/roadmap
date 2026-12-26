@@ -10,7 +10,7 @@ import { transition, type Draft, type DraftEvent } from '../lib/upload-list-draf
 import type { ListNameIds } from '../lib/upload-list-names';
 import { UploadListRow, type RowEvents } from './UploadListRow';
 import { DayHeader } from './UploadListDays';
-import { titleKey, UploadListDocuments } from './UploadListDocuments';
+import { FitRow, titleKey, UploadListDocuments } from './UploadListDocuments';
 import { Done, Files, NotSaved } from './UploadListParts';
 import './UploadList.css';
 
@@ -172,6 +172,8 @@ export function UploadList({ list, view, page, choose, reread, save, stop, retry
           </p>
         )}
       </div>
+      {page.fits?.map(row => <FitRow key={row.fileId} row={row} name={view.files.rows.find(f => f.fileId === row.fileId)?.name ?? ''}
+        editable={editable} fix={document => pick(row.fileId, { document })} />)}
       {view.documents && (
         <UploadListDocuments
           documents={view.documents} names={new Map(view.files.rows.map((f) => [f.fileId, f.name]))} letters={page.letters} editable={editable} on={on}

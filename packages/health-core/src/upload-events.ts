@@ -2,7 +2,7 @@
 // File counts: `truncated` and `docx` overlap others; `picturesOnly` is a textless .docx; `refused` and `tooLong` are Claude refusals; `known` is already held; `failedFinal` failed at end.
 // Value counts (not files): `valuesDropped`, `undatedPrevious`, `unitsGuessed`, `unitsRefused` (creatinine), `valuesLimit` (excluded from `valuesDropped`), `valuesLimitUngraded`.
 // `cancelled` is 0 or 1. `firstReadSeconds` is whole seconds from pick to first read.
-export const UPLOAD_OUTCOME_KEYS = ['picked', 'withValues', 'documentOnly', 'noValues', 'openFailed', 'tooLarge', 'truncated', 'serverError', 'limitError', 'refused', 'tooLong', 'valuesDropped', 'docx', 'picturesOnly', 'undatedPrevious', 'unitsGuessed', 'unitsRefused', 'valuesLimit', 'valuesLimitUngraded', 'cancelled', 'known', 'failedFinal', 'firstReadSeconds'] as const;
+export const UPLOAD_OUTCOME_KEYS = ['picked', 'withValues', 'screeningsOffered', 'documentOnly', 'noValues', 'openFailed', 'tooLarge', 'truncated', 'serverError', 'limitError', 'refused', 'tooLong', 'valuesDropped', 'docx', 'picturesOnly', 'undatedPrevious', 'unitsGuessed', 'unitsRefused', 'valuesLimit', 'valuesLimitUngraded', 'cancelled', 'known', 'failedFinal', 'firstReadSeconds'] as const;
 export type UploadOutcomeKey = (typeof UPLOAD_OUTCOME_KEYS)[number];
 /* The server refuses higher counts. */
 export const UPLOAD_OUTCOME_MAX = 1000;
