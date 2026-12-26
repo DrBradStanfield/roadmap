@@ -65,6 +65,8 @@ interface RuleBase {
   readonly followupInterval?: { readonly key: string; readonly label: string; readonly notGiven: string; readonly maxYears: number };
   readonly reminder?: { readonly category: ReminderCategory; readonly label: string };
   readonly evidenceKey: string;
+  // An abnormal result for a later month than the follow-up's starts the follow-up again (Dr Brad's rule).
+  readonly newAbnormalRestarts?: true;
   readonly notes: readonly Note[];
   readonly cards: {
     readonly start: CardText | { readonly ref: 'breastStart' | 'colorectalStart' | 'prostateStart' | 'dexaStart' };
@@ -112,6 +114,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     followupInterval: { key: 'colorectal_followup_interval_years', label: 'Did the colonoscopy report give a follow-up time?', notGiven: 'Not given', maxYears: 10 },
     reminder: { category: 'screening_colorectal', label: 'Colorectal screening' },
     evidenceKey: 'screening-colorectal',
+    newAbnormalRestarts: true,
     notes: [
       { below: 45, text: 'The American Cancer Society starts screening at 45 for people at average risk. Starting at 35 is Dr Brad\'s recommendation, because colorectal cancer has become more common in younger adults. Discuss timing with your doctor.' },
       { above: 75, text: 'Screening is individualized at your age. Discuss with your doctor whether continued screening is appropriate.' },
@@ -136,6 +139,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     followupIgnoresUpperAge: false,
     reminder: { category: 'screening_breast', label: 'Mammogram' },
     evidenceKey: 'screening-breast',
+    newAbnormalRestarts: true,
     notes: [{ ref: 'breastByAge' }],
     cards: {
       start: { ref: 'breastStart' },
@@ -180,6 +184,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     followupIgnoresUpperAge: true,
     reminder: { category: 'screening_lung', label: 'Lung screening (low-dose CT)' },
     evidenceKey: 'screening-lung',
+    newAbnormalRestarts: true,
     notes: [],
     cards: {
       start: { title: 'Start lung cancer screening', description: 'With {packYears} pack-years of smoking history, annual low-dose CT screening is recommended. Discuss with your doctor.' },
