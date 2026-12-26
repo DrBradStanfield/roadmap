@@ -54,6 +54,7 @@ export interface FormSlots {
   rows: { open: (s: PageSubject, from?: Element) => void; withoutWeight: boolean };
   vitalsCue: ReactNode;
   bloodCue: ReactNode;
+  lpaCheck: ReactNode;
   tableShown: boolean;
   showTable: (open: boolean) => void;
   table: ReactNode;
@@ -243,7 +244,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
           : id === 'bloodPressure' ? <>
             <RowsCard rows={rows.slice(0, 1)} onOpen={onOpen}/>
             <RowsCard rows={rows.slice(1)} onOpen={onOpen}/>
-          </> : rows.length > 0 && <RowsCard rows={rows} onOpen={onOpen} extra={id === 'weight' ? form.vitalsCue : undefined}/>}
+          </> : rows.length > 0 && <RowsCard rows={rows} onOpen={onOpen} extra={id === 'weight' ? form.vitalsCue : id === 'cholesterol' ? form.lpaCheck : undefined}/>}
         {/* US-80: the suggested list holds the supplement cards, then the person's own and the add row; with no
             plan there is no list, and the topic draws as before (US-73 AC19). */}
         {id === 'supplements' ? screen?.supplementMenu ? form.supplements(data?.supplements, screen.supplementMenu) : layout.order.map(key => (

@@ -12,6 +12,7 @@ import type { FormSection } from '@roadmap/health-core/input-form';
 import { type HealthInputs, type ScreeningInputs } from '@roadmap/health-core/types';
 import type { CorrectFn, Refused, SaveTask } from '../lib/matrix-save';
 import { mayStillFit } from '../lib/blood-test-cell';
+import { lpaRowsToCheck } from '../lib/lpa-unit';
 import { useRangeWait } from '../lib/useRangeWait';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import type { ApiLabValue, ApiSupplement } from '../lib/api-types';
@@ -45,6 +46,7 @@ import { ScreeningQuestions } from './ScreeningQuestions';
 import { BoneDensity } from './BoneDensity';
 import { AboutRows, AlcoholField, BirthFields, SexField } from './AboutYou';
 import { HeightField, useHeightPair } from './HeightField';
+import { LpaChecks } from './LpaChecks';
 import { LongitudinalField, WEIGHT_FIELD } from './LongitudinalField';
 import { MyDataTable } from './MyDataTable';
 import { useAboutCardMove } from '../hooks/useAboutCardMove';
@@ -386,6 +388,11 @@ export function InputPanel({
 
   const addTest = onLabValueAdded && <AddLabTest onAdded={onLabValueAdded} labValues={labValues}
     coreValues={bloodTestHistory} onCorrect={onCorrectValue} savePsa={offersPsa ? onSaveBloodTestBatch : undefined}/>;
+  // Asked in one place at a time: the open Lp(a) page, the open table, or under the Cholesterol rows.
+  // No element until there is a result to ask about, so the Cholesterol card keeps its memo. Then it stays, to say the last answer.
+  const [lpaAsked, setLpaAsked] = useState(false);
+  if (!lpaAsked && lpaRowsToCheck(bloodTestHistory, unitSystem).length > 0) setLpaAsked(true);
+  const lpaCheck = (waiting: boolean, onPage = false) => lpaAsked && onCorrectValue && <LpaChecks rows={bloodTestHistory} unitSystem={unitSystem} onCorrect={onCorrectValue} waiting={waiting} onPage={onPage}/>;
   const panel = children({
     panelRef, messages: panelMessages, aboutCard, aboutYouLow, unitPill, fullForm, planReady: !!planBasis,
     sheet, send, pageOpen: !!pageShown,
@@ -396,18 +403,19 @@ export function InputPanel({
         if (sheet.kind === 'released' && e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) closePage();
       }}>
         <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
-                 ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))}/>
+                 ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))} lpaCheck={waiting => lpaCheck(waiting, true)}/>
       </div>}
     </>,
     rows: { open: openPage, withoutWeight: weightInProfile },
     vitalsCue: unsavedCue(draftedVitals),
     bloodCue: unsavedCue(draftedBlood),
+    lpaCheck: !pageShown && !tableShown && lpaCheck(false),
     tableShown,
     showTable,
     // The grids stay mounted, hidden under the rows: their drafts, the chat's
     // prefill (US-16 AC2) and the save before an upload keep working (US-62 AC11).
     table: (
-      <MyDataTable addTest={addTest} tableShown={tableShown} showTable={showTable} move={move} setDraftedVitals={setDraftedVitals} setDraftedBlood={setDraftedBlood}
+      <MyDataTable addTest={addTest} tableShown={tableShown} asksLpa={tableShown && !pageShown} showTable={showTable} move={move} setDraftedVitals={setDraftedVitals} setDraftedBlood={setDraftedBlood}
         formStage={formStage} answered={answered} rested={rested} weightRef={weightRef} weightInProfile={weightInProfile}
         vitalsHistory={vitalsHistory} unitSystem={unitSystem} onSaveBloodTestBatch={onSaveBloodTestBatch} onCorrectValue={onCorrectValue}
         unitOverrides={unitOverrides} onToggleFieldUnit={onToggleFieldUnit} startUnitOf={startUnitOf}
