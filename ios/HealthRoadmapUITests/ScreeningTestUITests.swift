@@ -60,6 +60,33 @@ final class ScreeningTestUITests: XCTestCase {
     }
 
     @MainActor
+    func testReopeningTheWheelAtHalfHeightShowsNext_US77_AC55() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--demo-record", "--demo-sample", "--ui-testing"]
+        app.launch()
+        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Colorectal")).firstMatch
+        _ = row.waitForExistence(timeout: 20)
+        for _ in 0..<20 where !(row.exists && row.isHittable) { app.swipeUp() }
+        row.tap()
+        let bar = app.navigationBars["Colorectal"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "the screening sheet")
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.tap()
+        let month = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "[A-Z][a-z]+ 20[0-9]{2}")).firstMatch
+        XCTAssertTrue(month.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(app.navigationBars["Edit test"].frame.minY, app.frame.height * 0.3, "the sheet is at half height")
+        month.tap()
+        XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5))
+        let next = app.buttons["Next"].firstMatch
+        let shows = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in next.exists && next.isHittable && next.frame.maxY <= app.frame.maxY }, object: nil)
+        let seen = XCTWaiter.wait(for: [shows], timeout: 4)
+        keepScreenshot(app.screenshot(), named: "wheel-half-height")
+        XCTAssertEqual(seen, .completed, "Next shows without a scroll")
+    }
+
+    @MainActor
     private func latest(_ app: XCUIApplication, says month: String) -> XCUIElement {
         app.staticTexts["Date of last screening, \(month)"].firstMatch
     }

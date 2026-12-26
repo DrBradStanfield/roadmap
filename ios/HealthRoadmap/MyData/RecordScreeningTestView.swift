@@ -17,6 +17,14 @@ struct RecordScreeningTestView: View {
     private var months: [String] { (store.myData?.months.past ?? []).reversed() }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form.onChange(of: entry?.step) { _, step in
+                if step == .month { withAnimation { proxy.scrollTo(ScreeningText.next, anchor: .bottom) } }
+            }
+        }
+    }
+
+    private var form: some View {
         Form {
             if let screening, let entry {
                 steps(screening, entry)
@@ -71,6 +79,7 @@ struct RecordScreeningTestView: View {
                         .controlSize(.large)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
+                        .id(ScreeningText.next)
                 } else {
                     Button { send(.monthAgain) } label: {
                         Text(DayText.month(entry.draft.month)).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(Rectangle())

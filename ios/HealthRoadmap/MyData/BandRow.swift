@@ -125,11 +125,17 @@ struct AddRow: View {
 /// In a list, iOS wraps a label's words under its icon at the largest text sizes.
 struct BesideIcon: LabelStyle {
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 24
+    @Environment(\.dynamicTypeSize) private var typeSize
 
+    @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
-            configuration.icon.frame(width: iconWidth)
-            configuration.title
+        if typeSize.isAccessibilitySize {
+            HStack(alignment: .firstTextBaseline, spacing: 14) {
+                configuration.icon.frame(width: iconWidth)
+                configuration.title
+            }
+        } else {
+            Label(configuration)
         }
     }
 }
