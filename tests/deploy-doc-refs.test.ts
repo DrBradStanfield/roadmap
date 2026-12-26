@@ -59,8 +59,13 @@ describe('deploy docs name what exists', () => {
     const [workflow, book] = ['.github/workflows/deploy.yml', 'docs/deploy-runbook.md'].map((file) => read(file).map((l) => l.trim()));
     const ci = workflow.flatMap((l) => l.match(/^run: (shopify app deploy .*)$/)?.[1] ?? []);
     expect(ci).toEqual(['shopify.app.toml', 'shopify.app.edu.toml'].map((config) => `shopify app deploy --allow-updates --config ${config}`));
-    // The commands a person pastes, in order, without the trailing comments.
-    const steps = book.flatMap((l) => l.match(/^inrel && (.*?)(?:\s+#.*)?$/)?.[1] ?? []);
+    // Pasted into zsh, a comment after a command becomes its arguments. Comment lines need the option on, set by its
+    // own earlier paste: zsh reads a whole paste before it runs any of it.
+    expect(book.filter((l) => /^(inrel|gh|fly|git) .*\s#/.test(l))).toEqual([]);
+    const [option, zero] = [book.indexOf('setopt interactivecomments'), book.findIndex((l) => l.startsWith('# 0. '))];
+    expect(option).toBeGreaterThan(-1);
+    expect(book.slice(option, zero)).toContain('```');
+    const steps = book.flatMap((l) => l.match(/^inrel && (.*)$/)?.[1] ?? []);
     expect(steps.filter((c) => c.includes('shopify app deploy'))).toEqual(ci);
     const check = steps.findIndex((c) => c.includes('sync-shared-docs.mjs --check'));
     expect(check).toBeGreaterThan(-1);

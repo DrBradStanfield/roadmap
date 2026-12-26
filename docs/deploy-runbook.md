@@ -42,7 +42,12 @@ that day, each fixed by running the Deploy again:
   cancelled. The storefront extensions and health-tool-app are deployed; whether edu took the new build is not
   known, and the health gates and the live check never ran. Run the Deploy again; the gates and the live check then run.
 
-Full manual deploy (widget + Shopify extensions + backend):
+Full manual deploy (widget + Shopify extensions + backend). In a Mac terminal (zsh), run this line on its own first, in
+each new window. Without it the comments below are read as commands. In bash, skip it.
+
+```bash
+setopt interactivecomments
+```
 
 ```bash
 # 0. Only merged code ships, cut from the main checkout (Brad 2026-10-31/11-01, docs/git-workflow.md). Never deploy
@@ -81,13 +86,13 @@ inrel && rm -f extensions/health-tool-widget/assets/*.map
 #     each copy against the hash its last sync recorded.)
 inrel && (cd ~/Documents/claude_business.nosync && node tools/sync-shared-docs.mjs --check --road "$D")
 
-# 4. Publish the tool page to both stores with deploy.yml's own two commands. Each names its config, so the active
-#    config does not matter. The success banner must say health-roadmap-<N>, then health-roadmap-edu-<N>. If one
+# 4. Publish the tool page to both stores: microvitamin.com, then drstanfield.com. These are the two commands
+#    deploy.yml runs. Each names its config, so the active config does not matter. The success banner must say health-roadmap-<N>, then health-roadmap-edu-<N>. If one
 #    fails, run that line again before step 6: both stores must get the same page.
-#    Run `shopify version` first; if it is not deploy.yml's 4.9.4: npm i -g @shopify/cli@4.9.4
+#    Run `shopify version` first; if it is not 4.9.4, as in deploy.yml: npm i -g @shopify/cli@4.9.4
 #    By hand, these two lines have only been run with stubs. CI runs them for real.
-inrel && shopify app deploy --allow-updates --config shopify.app.toml       # microvitamin.com
-inrel && shopify app deploy --allow-updates --config shopify.app.edu.toml   # drstanfield.com
+inrel && shopify app deploy --allow-updates --config shopify.app.toml
+inrel && shopify app deploy --allow-updates --config shopify.app.edu.toml
 
 # 5. (RETIRED 2026-08-10 — no symlink dance. docs/products.md is now a real tracked
 #    file in this repo; the Docker build ships it as-is. Just make sure product-content
@@ -134,8 +139,8 @@ inrel && fly deploy -c fly.edu.toml --strategy canary \
 # 7. (RETIRED 2026-08-10 — nothing to restore; see step 5.)
 
 # 8. Verify both apps are healthy (fly's own deploy health-checks gate success; confirm with):
-fly status -c fly.toml      # health-tool-app
-fly status -c fly.edu.toml  # health-tool-edu
+fly status -c fly.toml
+fly status -c fly.edu.toml
 #    (Each app has a *.fly.dev hostname — health-tool-app.fly.dev / health-tool-edu.fly.dev —
 #     but in production the chatbot is reached through the Shopify app proxy, and a public
 #     healthz may not be exposed, so prefer `fly status` / `fly logs`. End-to-end sanity check:
@@ -150,29 +155,41 @@ still revert on main: the next Deploy ships main again.
 
 **Never go behind commit `979aa66c7` (deployed 2026-12-17).** Older code refuses a record saved as `schemaVersion` 5. An
 older edu server drops the marks the connector's refresh rotation needs, and people can be signed out once the newer
-server is back (Hosted MCP, below). If the version has gone up since, the limit is later: after step 0, this must print
-the same number for the good commit and for `origin/main`:
-`git show <commit>:packages/health-core/src/roadmap-file.ts | grep 'CURRENT_SCHEMA_VERSION ='`
+server is back (Hosted MCP, below).
 
-**Only run with stubs so far:** the `fly` commands in A and all of B. The `gh` and `git show` lines have been run for real.
-Neither A nor B undoes SQL, Fly secrets or an engine already on phones.
+**Only run with stubs so far:** the `fly` commands in A, and everything in B after step 0. The `gh`, `git merge-base` and
+`git show` lines have been run for real. Neither A nor B undoes SQL, Fly secrets, GitHub Pages or an engine already on phones.
 
-**A. Both servers, no build.** Do step 0 and the `fly version` check in step 6. Each app has its own image.
+**Find the good commit and check the limit.** In a Mac terminal run `setopt interactivecomments` on its own first, then
+do step 0.
 
 ```bash
-gh run list --workflow deploy.yml                                     # find the last good Deploy's run id
-gh run view <run id> --log | grep -o 'image: registry.fly.io/.*'      # its two images, one per app
-#   After a manual deploy: fly releases -a health-tool-app --image, and the same for health-tool-edu.
+# The run id of the last good Deploy, then its commit:
+gh run list --workflow deploy.yml
+gh run view <run id> --json headSha --jq .headSha
+# This must print ok. If it does not, the commit is behind the limit: stop.
+git merge-base --is-ancestor 979aa66c7 <good commit> && echo ok
+# These must print the same number. If not, the record version has gone up since: stop.
+git show <good commit>:packages/health-core/src/roadmap-file.ts | grep 'CURRENT_SCHEMA_VERSION ='
+git show origin/main:packages/health-core/src/roadmap-file.ts | grep 'CURRENT_SCHEMA_VERSION ='
+```
+
+**A. Both servers, no build.** Do the `fly version` check in step 6. Each app has its own image. If one line fails, run it
+again: both servers must match. If an image is gone, use B.
+
+```bash
+# The two images of that Deploy, one per app. After a manual deploy use: fly releases -a health-tool-app --image
+# and the same for health-tool-edu.
+gh run view <run id> --log | grep -o 'image: registry.fly.io/.*'
 inrel && fly deploy --image registry.fly.io/health-tool-app:deployment-<id> -c fly.toml --strategy canary
 inrel && fly deploy --image registry.fly.io/health-tool-edu:deployment-<id> -c fly.edu.toml --strategy canary
 fly status -c fly.toml && fly status -c fly.edu.toml
 ```
 
-**B. Both store pages.** Do step 0, move that checkout to the good commit, then do steps 1 to 4 without 3a (an old
-commit holds older chatbot files). To rebuild the servers from it too, go on to step 8.
+**B. Both store pages.** Move the step 0 checkout to the good commit, then do steps 1 to 4 without 3a (an old commit holds
+older chatbot files). To rebuild the servers from it too, go on to step 8.
 
 ```bash
-gh run view <run id> --json headSha --jq .headSha                     # the good commit
 inrel && git checkout --detach <good commit> && npm ci
 ```
 
