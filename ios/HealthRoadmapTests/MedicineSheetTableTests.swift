@@ -163,6 +163,51 @@ final class MedicineSheetTableTests: XCTestCase {
         }
     }
 
+    func testWhatSaveDoes_US79_AC29a() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "medicine-sheet-save-cases", withExtension: "json"))
+        let table = try XCTUnwrap(JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? Row)
+        let entries = try XCTUnwrap(table["cases"] as? [Row]), rows = try classRows(), engine = try HealthEngine()
+        XCTAssertGreaterThan(entries.count, 20)
+        for entry in entries {
+            let name = entry["name"] as? String ?? "?"
+            var row = try holding(try XCTUnwrap(rows[try XCTUnwrap(entry["key"] as? String)]), entry["record"])
+            row.doseUnit = (entry["record"] as? Row)?["doseUnit"] as? String
+            let held = try answers(entry["held"])
+            let save = { [row] in try engine.blocking { try $0.medicineSave(row: row, held: held) } }
+            switch entry["kind"] as? String {
+            case "close": XCTAssertNil(try save(), name)
+            case "write": XCTAssertEqual(try save(), try edit(entry["answer"]), name)
+            case "wait":
+                XCTAssertThrowsError(try save(), name)
+                XCTAssertNil(answer(row, held), "Save is off: \(name)")
+            case let kind: throw Unknown.name("kind \(kind ?? "nil")")
+            }
+        }
+    }
+
+    /// The text this phone fills a typed dose with reads back as the dose, or leaves Save off.
+    func testAnUntouchedTypedDoseIsNotWritten_US79_AC29a() throws {
+        let base = try XCTUnwrap(try classRows()["statin"]), engine = try HealthEngine()
+        for dose in [15, 0.1, 0.0001, 2.55, 12000, 12000.5, 99999.99] {
+            let row = try holding(base, ["status": "taking", "drug": "atorvastatin", "dose": dose] as Row)
+            XCTAssertNil(try engine.blocking { try $0.medicineSave(row: row, held: MedicineSheet.start(row)) }, "\(dose)")
+        }
+        for dose in [0.00005, 1e16] {
+            let row = try holding(base, ["status": "taking", "drug": "atorvastatin", "dose": dose] as Row)
+            XCTAssertNil(answer(row, MedicineSheet.start(row)), "Save is off: \(dose)")
+        }
+    }
+
+    func testAnEngineWithoutTheDoorSavesNothing_US79_AC29a() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
+        let strip = "HealthEngine = (function (e) { var o = Object.assign({}, e); delete o.medicineSheetSaveJson; return o; })(HealthEngine);"
+        let older = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + strip, sourceURL: nil)
+        let row = try holding(try XCTUnwrap(try classRows()["statin"]), ["status": "taking", "drug": "atorvastatin", "dose": 10] as Row)
+        XCTAssertThrowsError(try older.blocking { try $0.medicineSave(row: row, held: MedicineSheet.start(row)) }) { error in
+            XCTAssertEqual(RecordStore.ApplyResult(refusal: error), .refused(message: "Something went wrong inside the app.", existingId: nil))
+        }
+    }
+
     func testARowWithNoUnitReadsAsMg_US79_AC35() throws {
         let row = try JSONDecoder().decode(MyData.MedicineRow.self, from: Data(#"""
         {"key":"ezetimibe","topic":"cholesterol","label":"Ezetimibe","status":"taking","drug":"ezetimibe","dose":10,
@@ -181,7 +226,7 @@ final class MedicineSheetTableTests: XCTestCase {
             let row = try holding(try XCTUnwrap(try classRows()[key]), ["status": "taking", "drug": drug, "dose": dose] as Row)
             let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
             window.frame = CGRect(x: 0, y: 0, width: 375, height: 812)
-            window.rootViewController = UIHostingController(rootView: MedicineSheet(row: row) { _ in .saved() })
+            window.rootViewController = UIHostingController(rootView: MedicineSheet(row: row, engine: try HealthEngine()) { _ in .saved() })
             window.isHidden = false
             defer { window.isHidden = true }
             try await Task.sleep(for: .seconds(2))

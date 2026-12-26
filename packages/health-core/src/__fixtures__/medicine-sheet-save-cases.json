@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/record-medicine-sheet.ts medicineSheetSave: what Save does (US-79 AC29a). record is what the row held when the sheet opened, held is the sheet now. Read by health-core and the web sheet.",
+  "reference": "packages/health-core/src/record-medicine-sheet.ts medicineSheetSave: what Save does (US-79 AC29a). record is what the row held when the sheet opened, held is the sheet now. Read by health-core, the web sheet, the engine door and the iPhone tests.",
   "cases": [
     {"name": "a listed dose as it opened", "key": "statin", "record": {"status": "taking", "drug": "atorvastatin", "dose": 10}, "held": {"status": "taking", "drug": "atorvastatin", "dose": {"kind": "listed", "mg": 10}}, "kind": "close"},
     {"name": "another listed dose", "key": "statin", "record": {"status": "taking", "drug": "atorvastatin", "dose": 10}, "held": {"status": "taking", "drug": "atorvastatin", "dose": {"kind": "listed", "mg": 20}}, "kind": "write", "answer": {"key": "statin", "status": "taking", "drug": "atorvastatin", "dose": 20}},

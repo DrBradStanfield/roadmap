@@ -64,7 +64,7 @@ const supplements = z.object({
   list: maybe(supplementList),
 }).check(z.meta({ id: 'SupplementsView' }));
 const medicineChoice = z.object({ value: text, label: text, doses: numbers }).check(z.meta({ id: 'RecordMedicineChoice' }));
-const medicine = z.object({
+export const medicine = z.object({
   key: text, topic: text, label: text, status: word, summary: word, drug: word, dose: maybe(number), doseUnit: word,
   choices: z.array(medicineChoice), typedDose: flag,
 }).check(z.meta({ id: 'RecordMedicineRow' }));

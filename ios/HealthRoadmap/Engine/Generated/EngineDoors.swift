@@ -451,6 +451,16 @@ extension HealthEngine {
         try JSONDecoder().decode(SupplementSearch.self, from: Data(text.utf8))
     }
 
+    /// `medicineSheetSaveJson`: answers at once; nil from an engine without it.
+    func doorMedicineSheetSaveJson(ask: String) throws -> String? {
+        try optionalCall("medicineSheetSaveJson", [ask])
+    }
+
+    /// `medicineSheetSaveJson`'s answer read as MedicineSheetSave: a field this build does not know is ignored, an optional one left out is nil.
+    static func readMedicineSheetSaveJson(_ text: String) throws -> MedicineSheetSave {
+        try JSONDecoder().decode(MedicineSheetSave.self, from: Data(text.utf8))
+    }
+
     /// `phoneEdit`: answers at once; nil from an engine without it.
     func doorPhoneEdit(recordJson: String, editJson: String, shownEpoch: Int, shownUnits: String, shownLpaUnit: String, nowIso: String, deviceId: String, unitsJson: String) throws -> String? {
         try optionalCall("phoneEdit", [recordJson, editJson, shownEpoch, shownUnits, shownLpaUnit, nowIso, deviceId, unitsJson])
