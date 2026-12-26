@@ -348,4 +348,3 @@ describe('US-02 AC4c: feet and inches, typed one key at a time with the save in 
     expect([feet.value, inches.value, await saved()]).toEqual(['6', '1x', ['172.72 cm', '80 active']]);
   });
 });
-

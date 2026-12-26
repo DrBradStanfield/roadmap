@@ -57,6 +57,7 @@ describe('US-02 AC20, AC21: a blood pressure fraction, door by door', () => {
     ['the slash of "12/8", typed after 12, stays (AC4c)', 'refuse', () => pressureBoxText('12', '12/'), '12/'],
     ['the 8 of "12/8", typed next, stays and joins nothing (AC4c)', 'refuse', () => pressureBoxText('12/', '12/8'), '12/8'],
     ['a slash typed into the middle of 128 stays (AC4c)', 'refuse', () => pressureBoxText('128', '12/8'), '12/8'],
+    ['a paste of "/12" after 12 is two numbers, and keeps 12 (AC20a)', 'refuse', () => pressureBoxText('12', '12/12'), '12'],
     ['the last letter of "90 mmHg" typed gives 90', 'take', () => pressureBoxText('90 mmH', '90 mmHg'), '90'],
     ['a mark typed over 120 is refused as before', 'refuse', () => pressureBoxText('120', '120.'), '120'],
     ['emptying a box by key is still a change', 'take', () => pressureBoxText('120', ''), ''],

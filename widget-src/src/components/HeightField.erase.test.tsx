@@ -155,7 +155,7 @@ it('US-02 AC4c: words after a number never bring back a height erased while it w
   act(() => replaceForm({}, 'e2'));
   set(box(d, 'heightFeet'), '5');
   set(box(d, 'heightInches'), '1', '1x');
-  expect(sent.at(-1)).toBeUndefined();
+  expect([sent.at(-1), boxes(d)]).toEqual([undefined, ['5', '1x']]); // the text stays, though no height is left
   act(() => replaceForm({}, 'e3'));
   expect(boxes(d)).toEqual(['', '']);
 });
@@ -169,10 +169,27 @@ it('US-02 AC4c: words after a number leave a height another page saved meanwhile
   set(box(c, 'heightInches'), '7x');
   act(() => replaceForm({ heightCm: 165.1 }));
   expect([boxes(c), sent.length]).toEqual([['5', '7x'], before]);
+  // Even one equal to a number typed and taken back here.
+  set(box(c, 'heightInches'), '1');
+  const typed = sent.at(-1)!;
+  set(box(c, 'heightInches'), '1x');
+  expect(sent.at(-1)).toBe(165.1);
+  act(() => replaceForm({ heightCm: typed }));
+  const after = sent.length;
+  set(box(c, 'heightInches'), '1xx');
+  expect(sent.length).toBe(after);
 });
 
 it('US-02 AC4c: a height emptied, then typed with words, goes back to the one before', () => {
   const { container: c } = render(<Panel start={{ heightCm: 178 }} unitSystem="si"/>);
   set(box(c, 'heightCm'), '', '1', '17', '170', '170 o');
   expect(sent.at(-1)).toBe(178);
+});
+
+it('US-02 AC4c: a height typed in cm and left is the one words typed later keep', () => {
+  const { container: c } = render(<Panel start={{ heightCm: 178 }} unitSystem="si"/>);
+  set(box(c, 'heightCm'), '17', '175');
+  fireEvent.blur(box(c, 'heightCm'));
+  set(box(c, 'heightCm'), '175 or less');
+  expect([box(c, 'heightCm').value, sent.at(-1)]).toEqual(['175 or less', 175]);
 });

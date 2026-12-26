@@ -12,7 +12,7 @@ export { type CellUnit, cellToSI, cellFromSI, cellDecimalPlaces, cellText, cellL
 export { comparatorSymbol } from '@roadmap/health-core/lab-limits';
 export { mayStillFit } from '@roadmap/health-core/typed-number';
 
-// Only for the birth year and the single-topic widgets, whose boxes take numbers only (US-74, US-75).
+// Only for the birth year and the waist-to-height widget, whose boxes take numbers only (US-74).
 // Dropping keys can leave another number, so a box that shows its error at once must not use these.
 const blockKeysOutside = (allowed: RegExp) => (e: React.KeyboardEvent<HTMLInputElement>) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;

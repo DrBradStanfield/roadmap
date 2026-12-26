@@ -6,7 +6,6 @@ import { localDay } from '@roadmap/health-core/merge';
 import { typedText } from '@roadmap/health-core/typed-number';
 import { formatShortDate } from '../lib/constants';
 import { trackProductEvent } from '../lib/server-api';
-import { blockNonIntegerKeys } from '../lib/blood-test-cell';
 import { useBpPair } from '../lib/useBpPair';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { useOnPageHide } from '../lib/page-hide';
@@ -45,7 +44,7 @@ function ReadingBoxes({ index, typed, note, onChange, onEnter, next, sysRef }: {
         <label htmlFor={`${id}-${h}`}>{LABEL[h]}</label>
         <input id={`${id}-${h}`} ref={h === 'sys' ? sysRef : pair.diaRef} type="text" inputMode="numeric" pattern="[0-9]*" autoComplete="off"
           value={typed[h]} onChange={(e) => (h === 'sys' ? pair.handleSysChange : pair.handleDiaChange)(e.target.value)}
-          onBeforeInput={pair.onBeforeInput} onKeyDown={(e) => { blockNonIntegerKeys(e); pair.onKey(e); }} onBlur={pair.settle} aria-invalid={invalid} aria-describedby={described} />
+          onBeforeInput={pair.onBeforeInput} onKeyDown={pair.onKey} onBlur={pair.settle} aria-invalid={invalid} aria-describedby={described} />
         {error && <span id={errorId(h)} className="error-message">{error}</span>}
       </div>
     );
