@@ -23,8 +23,8 @@
   font-size: 20px;
   scroll-margin-top: 18px;
 }
-/* The accent darkened, so its words keep 4.5:1 on every band. */
-.mh-topic-head .mh-head-text-btn { color: #00695a; }
+/* Its 44px target adds no height to the heading. The accent is darkened, so its words keep 4.5:1 on every band. */
+.mh-topic-head .mh-head-text-btn { margin: -11px 0; color: #00695a; }
 .mh-topic .section-card { margin-bottom: 0; }
 .mh-topic :is(.suggestion-card--calm, .health-records-list) {
   background: #fff;
