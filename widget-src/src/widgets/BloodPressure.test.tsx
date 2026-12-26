@@ -540,6 +540,15 @@ describe('US-75 blood pressure widget', () => {
     expect(active('diastolic_bp')).toEqual([]);
   });
 
+  it.each([['118', ' mmHg80', '118', '80'], ['151', '90 mmHg', '151', '90'], ['151', '90mm Hg', '151', '90']])('AC2, US-02 AC4c: the unit typed after "%s", then "%s", leaves no text behind and the pair saves', async (first, then, top, bottom) => {
+    render(<BloodPressureWidget />);
+    act(() => box(1, 'top').focus());
+    for (const k of first + then) press(k);
+    expect([box(1, 'top').value, box(1, 'bottom').value, box(2, 'top').value, error(box(2, 'top')), shown('.hr-widget-v')]).toEqual([top, bottom, '', false, `${top}/${bottom} mmHg`]);
+    await leave();
+    expect([active('systolic_bp'), active('diastolic_bp')]).toEqual([[Number(top)], [Number(bottom)]]);
+  });
+
   it('AC4, US-02 AC4c: refused text in Reading 2 leaves Reading 1\'s own result and holds the save back', async () => {
     render(<BloodPressureWidget />);
     enterPair(1, '118', '76');

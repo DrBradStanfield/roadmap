@@ -348,3 +348,59 @@ describe('US-02 AC4c: feet and inches, typed one key at a time with the save in 
     expect([feet.value, inches.value, await saved()]).toEqual(['6', '1x', ['172.72 cm', '80 active']]);
   });
 });
+
+it.each<[keys: string, more: string, top: string, bottom: string, saves: boolean]>([
+  ['118 mmHg', '80', '118', '80', true],
+  ['118mm hg', '80', '118', '80', true],
+  ['118 mm', '80', '118', 'mm80', false],
+  ['118 H', '80', '118', 'H80', false],
+  ['118/80 mmHg', '', '118', '80', true],
+])('US-02 AC4c: "%s" then "%s" typed straight through a blood pressure', async (keys, more, top, bottom, saves) => {
+  for (const name of ['value page, blood pressure', 'vitals table, blood pressure']) {
+    const view = await shown();
+    const before = await saved();
+    BOXES[name].open(view);
+    const sys = at(BOXES[name].box);
+    focus(sys);
+    for (const k of keys) key(document.activeElement as HTMLInputElement, k);
+    const dia = document.activeElement as HTMLInputElement;
+    expect(dia).not.toBe(sys);
+    if (/hg$/i.test(keys) && more) expect([dia.value, message(dia)]).toEqual(['', false]);
+    for (const k of more) key(dia, k);
+    expect([sys.value, dia.value, !!message(dia)], name).toEqual([top, bottom, !saves]);
+    if (at('form.md-add')) fireEvent.submit(at('form.md-add')); else key(dia, 'Enter');
+    await wait(700);
+    expect(await saved(), name).toEqual(saves ? [...before, `${top} active`, `${bottom} active`].sort() : before);
+    view.unmount();
+    localStorage.clear();
+  }
+});
+
+it('US-02 AC4c: "90 mmHg" typed in the bottom box is 90; the unit alone, pasted, stays and is refused', async () => {
+  for (const name of ['value page, blood pressure', 'vitals table, blood pressure']) {
+    const view = await shown();
+    const before = await saved();
+    BOXES[name].open(view);
+    const sys = at(BOXES[name].box), dia = [...sys.closest('form, .bt-cell-draft')!.querySelectorAll<HTMLInputElement>('input[aria-label*=iastolic]')][0];
+    fireEvent.change(sys, { target: { value: '150' } });
+    for (const start of ['', '120']) {
+      fireEvent.change(dia, { target: { value: start } });
+      act(() => dia.focus());
+      dia.select();
+      paste(dia, 'mmHg');
+      expect([dia.value, !!message(dia)], `${name} over ${start}`).toEqual(['mmHg', true]);
+    }
+    if (at('form.md-add')) fireEvent.submit(at('form.md-add')); else key(dia, 'Enter');
+    await wait(700);
+    expect(await saved(), name).toEqual(before);
+    fireEvent.change(dia, { target: { value: '' } });
+    act(() => dia.focus());
+    for (const k of '90 mmHg') key(dia, k);
+    expect([dia.value, message(dia)]).toEqual(['90', false]);
+    if (at('form.md-add')) fireEvent.submit(at('form.md-add')); else key(dia, 'Enter');
+    await wait(700);
+    expect(await saved(), name).toEqual([...before, '150 active', '90 active'].sort());
+    view.unmount();
+    localStorage.clear();
+  }
+});

@@ -1,10 +1,16 @@
 import { useRef } from 'react';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
 import { pressureBoxText } from '@roadmap/health-core/typed-number';
+import { sameMetricUnit } from '@roadmap/health-core/units-reported';
 import { pressureStillSaves } from '@roadmap/health-core/pressure-box-wait';
 import { bpDiaAdvance, bpSysAdvance, readTypedValue, refuseTypedPast, validateTypedValue } from './blood-test-cell';
 import { useAutoAdvance } from './useAutoAdvance';
 import { useRangeWait } from './useRangeWait';
+
+// The focus moves on at 118, so the unit of "118 mmHg" lands in the next box. Its last key empties that box again.
+// Only a key at the end: a pasted unit must never clear a number.
+const typedText = (old: string, raw: string) =>
+  (raw.length === old.length + 1 && raw.startsWith(old) && sameMetricUnit('systolic_bp', 'mmHg', raw) ? '' : pressureBoxText(old, raw));
 
 export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, next }: {
   sys: string;
@@ -35,7 +41,7 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   const [sysWaits, diaWaits] = [waits('sys', sys), waits('dia', dia)];
   const rangeError = (half: 'sys' | 'dia', text: string, waiting: boolean) => (waiting ? undefined : check(half, text).error ?? undefined);
   const handleSysChange = (raw: string) => {
-    const v = pressureBoxText(sys, raw);
+    const v = typedText(sys, raw);
     if (v === sys) return;
     typedHalf('sys', v);
     onSysChange(v);
@@ -45,7 +51,7 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
     advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
   };
   const handleDiaChange = (raw: string) => {
-    const v = pressureBoxText(dia, raw);
+    const v = typedText(dia, raw);
     if (v === dia) return;
     typedHalf('dia', v);
     onDiaChange(v);
