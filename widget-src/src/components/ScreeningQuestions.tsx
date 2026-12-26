@@ -7,6 +7,7 @@ import { formatShortDate } from '../lib/constants';
 import { screeningsToInputs, type ApiMeasurement, type ApiScreening } from '@roadmap/health-core/mappings';
 import { formatGradedOrLimit } from '@roadmap/health-core/lab-limits';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { numericCellText } from '../lib/blood-test-cell';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { newestUsablePsa } from '@roadmap/health-core/measurement-history';
 import { SCREENING_TEXT, type FormField, type FormGroup, type FormSection } from '@roadmap/health-core/input-form';
@@ -67,7 +68,7 @@ function ScreeningNumber({ field, form, onScreeningChange }: Pick<ScreeningQuest
 
 export function ScreeningQuestions(props: ScreeningQuestionsProps) {
   const { form, screenings, onScreeningChange, psaDate, onPsaDateChange, onPsaCommit, bloodTestHistory, section } = props;
-  const { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, range, typeIn, blurOnWheel, settleOnEnter, autoSaveGate, rangeWait } = form;
+  const { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, typeIn, settleOnEnter, autoSaveGate, rangeWait } = form;
 
   const scr = screeningsToInputs(screenings);
 
@@ -98,23 +99,20 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
           if (autoSaveGate && !unreadable.psa && !e.currentTarget.contains(e.relatedTarget as Node | null)) onPsaCommit(false);
         }}>
           <input
-            type="number"
+            // A number input drops the sign of a pasted "<5".
+            type="text"
+            inputMode="decimal"
             id="psa-input"
             {...errorAria('psa-error', [unreadable.psa, errors.psa])}
-            onWheel={blurOnWheel}
             value={value}
             onChange={(e) => {
-              if (refuseTypedNumber(e, value)) return;
-              const val = e.target.value;
+              if (refuseTypedNumber(e, value, true)) return;
+              const val = numericCellText(e.target.value);
+              const num = /^[+-]/.test(val) ? undefined : parseLocalisedNumber(val);
               typeIn('psa', val);
               setRawInputs(prev => ({ ...prev, psa: val }));
-              if (!readable('psa', e)) return;
-              if (val === '') {
-                updateField('psa', undefined);
-              } else {
-                const num = parseLocalisedNumber(val);
-                if (num !== undefined) updateField('psa', num);
-              }
+              updateField('psa', num);
+              readable('psa', e, val !== '' && num === undefined);
             }}
             onBlur={() => {
               if (unreadable.psa) return;
@@ -122,15 +120,12 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
               setRawInputs(prev => { const next = { ...prev }; delete next.psa; return next; });
             }}
             onKeyDown={(e) => {
-              blockBadNumericKeys(e); settleOnEnter(e);
+              blockBadNumericKeys(e, true); settleOnEnter(e);
               if (e.key !== 'Enter') return;
               e.preventDefault();
               if (autoSaveGate && !unreadable.psa) onPsaCommit(true);
             }}
             placeholder=""
-            step="0.1"
-            min={range('psa').min}
-            max={range('psa').max}
             className={errors.psa ? 'error' : ''}
           />
           <input type="date" aria-label="PSA test date" value={psaDay} max={today}

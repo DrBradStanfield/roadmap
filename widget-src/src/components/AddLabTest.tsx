@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useRef, useState, type MutableRefObject } from 'react';
 import { canonicalToReported } from '@roadmap/health-core/units-reported';
-import { commaQuestion, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { typedTextError } from '@roadmap/health-core/cell-input';
 import { displayLabUnit, LAB_CATALOG, LAB_GROUPS, labNameForUnit, resolveLabCatalogEntry } from '@roadmap/health-core/lab-catalog';
 import { inputRangeFault } from '@roadmap/health-core/validation';
 import { cellLabel, labRangeMessage } from '@roadmap/health-core/cell-unit';
@@ -118,7 +119,7 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
   const psa = testKey === 'psa' && savePsa;
   const entry = LAB_CATALOG.find(e => e.key === testKey);
   const value = parseLocalisedNumber(valueStr);
-  const question = commaQuestion(valueStr);
+  const question = valueStr.trim() && !(value !== undefined && value >= 0) ? typedTextError(valueStr) : null;
   const metricName = psa ? 'psa' : entry ? entry.key : labNameForUnit(otherName(testKey, customName), customUnit.trim());
   const unit = psa ? cellLabel('psa', 'si') : entry ? entry.unit : customUnit.trim();
   const core = bloodTestKeyOf(metricName);

@@ -30,7 +30,7 @@ async function box(id: string) {
   }
   const input = await waitFor(() => {
     const element = container.querySelector<HTMLInputElement>('#' + id);
-    expect(element?.type).toBe('number');
+    expect(element?.type).toBe(id === 'psa-input' ? 'text' : 'number');
     return element!;
   });
   act(() => input.focus());

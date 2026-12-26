@@ -5,7 +5,7 @@
 import { SectionIcon } from './icons';
 import { sheetTransition } from './RecordSheets';
 import type { FileMedication } from '@roadmap/health-core/roadmap-file';
-import { useReducer, useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useReducer, useState, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react';
 import type { UploadOpen } from './UploadModal';
 import type { PlanBasis } from '@roadmap/health-core/plan-basis';
 import type { FormSection } from '@roadmap/health-core/input-form';
@@ -144,11 +144,13 @@ export function InputPanel({
   // validity.badInput): not a clear, so nothing is written or saved (US-02 AC7).
   const [unreadable, setUnreadable] = useState<Record<string, boolean>>({});
   /** Records whether the box can be read; false means leave the saved value alone. */
-  const readable = (field: string, e: React.ChangeEvent<HTMLInputElement>) => {
-    const bad = e.target.validity.badInput;
+  const readable = (field: string, e: React.ChangeEvent<HTMLInputElement>, bad = e.target.validity.badInput) => {
     setUnreadable(prev => ({ ...prev, [field]: bad }));
     return !bad;
   };
+  // An earlier PSA must not save while the box holds text it cannot read. Its number is gone by this render,
+  // so this commits an empty row, which withdraws the waiting one.
+  useEffect(() => { if (unreadable.psa && hasApiResponse) onPsaCommit(false); }, [unreadable.psa]);
   // One auto-advance instance per TARGET, so a new keystroke on any source
   // field cancels a pending advance to that target.
   const advanceToWeight = useAutoAdvance();
@@ -175,6 +177,8 @@ export function InputPanel({
   const [sheetErase, setSheetErase] = useState(shownErase);
   if (sheetErase !== shownErase) {
     setSheetErase(shownErase);
+    setRawInputs(({ psa: _erased, ...rest }) => rest);
+    setUnreadable(prev => ({ ...prev, psa: false }));
     send({ kind: 'closed' });
   }
   const { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, drop, showTable, pageDirty, panelMessages } =

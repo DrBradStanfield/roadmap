@@ -59,7 +59,7 @@ export interface FormKit {
   /** `unit` is the unit a weight or waist was typed in. */
   updateField: <K extends keyof HealthInputs>(field: K, value: HealthInputs[K] | undefined, unit?: UnitSystem) => void;
   /** Records whether the box can be read; false means leave the saved value alone. */
-  readable: (field: string, e: React.ChangeEvent<HTMLInputElement>) => boolean;
+  readable: (field: string, e: React.ChangeEvent<HTMLInputElement>, bad?: boolean) => boolean;
   unreadable: Record<string, boolean>;
   /** A field's allowed range, in the unit it shows. */
   range: (field: string) => { min: number; max: number };

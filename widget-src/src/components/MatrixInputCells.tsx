@@ -1,6 +1,6 @@
 import type { MetricType } from '@roadmap/health-core/units';
 import { longDate } from '@roadmap/health-core/upload-text';
-import { type CellUnit, blockBadNumericKeys } from '../lib/blood-test-cell';
+import { type CellUnit, blockBadNumericKeys, isBloodTest } from '../lib/blood-test-cell';
 import { NumericInputCell } from './NumericInputCell';
 
 export const SAME_SLOT = 'This test already has a value on that day in another column.';
@@ -44,7 +44,7 @@ export function BackfillCell({ metric, name, display, value, error, validationRe
       onFocus={onFocus}
       onBlur={onBlur}
       onKeyDown={e => {
-        blockBadNumericKeys(e);
+        blockBadNumericKeys(e, isBloodTest(metric));
         if (e.key === 'Enter') { e.preventDefault(); onEnter(); }
       }}
     />
