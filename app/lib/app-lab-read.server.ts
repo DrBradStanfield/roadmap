@@ -10,7 +10,7 @@ const KEEP_ALIVE_MS = 15_000;
 
 export async function appLabRead(request: Request, store?: KeyStore, places?: ReadPlaces): Promise<Response> {
   // A refusal for a full server comes before the stream, so the phone sees a 503 and offers Try again.
-  const gate = await labGate(request, store, places);
+  const gate = await labGate(request, 'lab-read', store, places);
   return gate instanceof Response ? gate : stream(gate);
 }
 

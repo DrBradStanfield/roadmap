@@ -1,6 +1,7 @@
 // One count per process for every lab upload, in bytes, from before its body is read until its read ends.
 import { readBody } from './capped-body.server';
 import type { IpKey } from './ip-key.server';
+import { captureAllowListedWarning } from './sentry-allow-listed.server';
 
 const MB = 1024 * 1024;
 export const LAB_BODY_CAP = 25 * MB;
@@ -11,7 +12,7 @@ export const LAB_BODY_TIME = { idleMs: 30_000, totalMs: 240_000 };
 type Release = (keep?: number) => void;
 interface Waiting { address: IpKey; bytes: number; start: (release: Release | null) => void }
 
-export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, waitMs = 25_000, waitingMax = 200 } = {}) {
+export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, waitMs = 25_000, waitingMax = 200, waitingPerAddress = 50 } = {}) {
   let held = 0;
   const byAddress = new Map<IpKey, number>();
   const line: Waiting[] = [];
@@ -48,7 +49,7 @@ export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, wa
   }
 
   return {
-    // Null when the wait runs out, the line is full or the caller goes away.
+    // Null when the wait runs out, the line or the address's share of it is full, or the caller goes away.
     take(address: IpKey, bytes: number, signal: AbortSignal): Promise<Release | null> {
       return new Promise((resolve) => {
         const leave = () => {
@@ -66,7 +67,7 @@ export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, wa
         if (signal.aborted) return leave();
         signal.addEventListener('abort', leave);
         startNext();
-        if (line.length > waitingMax) leave();
+        if (line.length > waitingMax || line.filter((w) => w.address === address).length > waitingPerAddress) leave();
       });
     },
     held: () => held,
@@ -77,9 +78,20 @@ export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, wa
 export type ReadPlaces = ReturnType<typeof createReadPlaces>;
 export const labReadPlaces = createReadPlaces();
 
+export type LabRoute = 'lab-import-v2' | 'lab-read' | 'lab-import';
+let noLengthWarned = false;
+
+// Once per process, with the route's name only.
+function warnNoLength(route: LabRoute): void {
+  if (noLengthWarned) return;
+  noLengthWarned = true;
+  captureAllowListedWarning('Lab upload with no stated length', ['lab-upload-no-stated-length'], { tags: { route } });
+}
+
 // A result with a body holds its place until the caller releases it. Null means the body did not arrive whole.
-export async function readLabBody(request: Request, address: IpKey, places: ReadPlaces = labReadPlaces) {
+export async function readLabBody(request: Request, address: IpKey, route: LabRoute, places: ReadPlaces = labReadPlaces) {
   const stated = request.headers.get('content-length');
+  if (stated === null) warnNoLength(route);
   const bytes = stated && /^\d+$/.test(stated) ? Number(stated) : LAB_BODY_CAP;
   if (bytes > LAB_BODY_CAP) return 'too_large';
   const release = await places.take(address, bytes, request.signal);

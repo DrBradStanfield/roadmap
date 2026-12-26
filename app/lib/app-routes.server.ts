@@ -6,7 +6,7 @@ import { appGate, appLimits, appRoutesOff, readUpTo, supabaseKeyStore, type KeyS
 import { SMALL_BODY_CAP } from './capped-body.server';
 import { captureAllowListedWarning } from './sentry-allow-listed.server';
 import { extractOneFileResult, parseLabRequest, type LabOutcome } from './lab-extract-one.server';
-import { labReadPlaces, readLabBody, type ReadPlaces } from './lab-read-places.server';
+import { labReadPlaces, readLabBody, type LabRoute, type ReadPlaces } from './lab-read-places.server';
 import { BODY_TOO_LARGE, parseSimpleRequestJson } from './local-first-route.server';
 import { clientKey } from './ip-key.server';
 import { chatDocs } from './chat-system-prompt.server';
@@ -78,7 +78,7 @@ export async function appChat(request: Request, store?: KeyStore): Promise<Respo
 }
 
 export async function appLabImport(request: Request, store?: KeyStore, places?: ReadPlaces): Promise<Response> {
-  const gate = await labGate(request, store, places);
+  const gate = await labGate(request, 'lab-import', store, places);
   if (gate instanceof Response) return gate;
   try {
     return await labRead(gate);
@@ -91,7 +91,7 @@ export async function appLabImport(request: Request, store?: KeyStore, places?: 
 // Keep only the parsed request, never the raw body or its text.
 export interface AcceptedLab { data: LabImportRequest; start: number; release: () => void }
 
-export async function labGate(request: Request, store?: KeyStore, places: ReadPlaces = labReadPlaces): Promise<Response | AcceptedLab> {
+export async function labGate(request: Request, route: LabRoute, store?: KeyStore, places: ReadPlaces = labReadPlaces): Promise<Response | AcceptedLab> {
   if (appRoutesOff()) return unavailable();
   // Include the gate's upload read in the reported duration.
   const start = Date.now();
@@ -101,7 +101,7 @@ export async function labGate(request: Request, store?: KeyStore, places: ReadPl
     if (parsed === undefined) parsed = parseLabRequest(body);
     return parsed;
   }
-  const gate = await appGate(request, { kind: 'lab', store, read: (req, ip) => readLabBody(req, ip, places),
+  const gate = await appGate(request, { kind: 'lab', store, read: (req, ip) => readLabBody(req, ip, route, places),
     isInbox: body => parse(body)?.inbox === true });
   if (gate instanceof Response) return gate;
   const release = gate.release ?? (() => {});

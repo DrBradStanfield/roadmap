@@ -44,7 +44,7 @@ async function readUpload(request: Request, ip: IpKey): Promise<{ data: LabImpor
     const body = await readBody(request, SMALL_BODY_CAP, LAB_BODY_TIME);
     return body instanceof Buffer ? { data: parseLabRequest(body) } : dailyLimit();
   }
-  const got = await readLabBody(request, ip);
+  const got = await readLabBody(request, ip, 'lab-import-v2');
   if (got === 'busy') return refuse(429, 'Server busy. Please try again later.', { code: 'busy' });
   // The upload window offers no Try again for too_long, and offers it for a 400.
   if (got === 'too_large') return refuse(422, 'Not read', { errorCode: 'too_long' });

@@ -289,6 +289,21 @@ describe('US-12 AC17d: one count, shared fairly', () => {
     expect(places.held()).toBe(0);
   });
 
+  it('an address with 50 waiting is told busy at once, and another address still joins', async () => {
+    const releases = await fill();
+    const fifty = Array.from({ length: 50 }, () => labReadPlaces.take(at('10.24.0.1'), 1, never));
+    expect((await send('the website', { address: '10.24.0.1' })).status).toBe(429);
+    expect((await send('/lab-read', { address: '10.24.0.1' })).status).toBe(503);
+    expect(labReadPlaces.waiting()).toBe(50);
+    const other = send('the website', { address: '10.24.0.2' });
+    await vi.waitFor(() => expect(labReadPlaces.waiting()).toBe(51));
+    releases.forEach((release) => release!());
+    (await Promise.all(fifty)).forEach((release) => release!());
+    await vi.waitFor(() => expect(open).toHaveLength(1));
+    answerAll();
+    expect((await other).status).toBe(200);
+  });
+
   it('an upload that has room is taken however many wait', async () => {
     const places = createReadPlaces({ perAddress: 1, waitingMax: 1 });
     const first = await places.take(at('a'), 1, never);

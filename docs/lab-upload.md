@@ -274,7 +274,7 @@ The lipoprotein(a) PDF showed `93 mg/L`. The LLM correctly extracted `{ metric: 
 | Max files | 200 per upload session (client) | `UploadModal.tsx` |
 | Max pages | 20 per PDF (client); 100 page blocks per request (`labImportRequestSchema`) | `pdf-extract.ts`, `validation.ts` |
 | Max file size | 10 MB per file (client only); server rejects bodies over 25 MB (US-12 AC17d) | health-core `upload-rules.ts` (`UPLOAD_LIMITS.web.fileBytes`), `lab-read-places.server.ts` (`LAB_BODY_CAP`) |
-| Uploads at once | 250 MB per machine, website and iPhone together, 150 MB per IP; an upload counts its body's own size once it has arrived; one with no room waits up to 25 s, 200 at most in line, then is told the server is busy (US-12 AC17d) | `createReadPlaces` in `lab-read-places.server.ts` |
+| Uploads at once | 250 MB per machine, website and iPhone together, 150 MB per IP; an upload counts its body's own size once it has arrived; one with no room waits up to 25 s, 200 at most in line and 50 from one IP, then is told the server is busy (US-12 AC17d) | `createReadPlaces` in `lab-read-places.server.ts` |
 | Time for a body | 240 s in all, 30 s with no byte (US-12 AC17d) | `LAB_BODY_TIME` in `lab-read-places.server.ts` |
 | Max tokens | 10000 (`'full'`, one file), 12288 (BYOK), 3072 (`'metadata'`) | `anthropic.server.ts`, `lab-extraction.ts` |
 | Worst-case cost | bounded by the machine cap, not the per-IP limit: about 2000 files a day per machine (`AI_DAILY_FILE_CAP`), 4x the old 500 cap and its worst-case cost, per machine and per Fly app (the figure the cap's comment in `api.lab-import-v2.ts` gives). Since the per-IP limit rose to 200, ten IPs can reach the cap in a day (three could reach the old 500). | |
