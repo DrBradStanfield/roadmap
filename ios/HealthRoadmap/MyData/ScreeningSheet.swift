@@ -23,7 +23,12 @@ struct ScreeningSheet: View {
         NavigationStack {
             Group {
                 if let data = store.myData, let screening = ScreeningRecord.find(screeningId, in: data) {
-                    list(screening, data: data)
+                    ScrollViewReader { proxy in
+                        list(screening, data: data)
+                            .onChange(of: data.screeningHistory?.value?[screening.id]) {
+                                if route != nil { proxy.scrollTo(suggestions.first?.id, anchor: .top) }
+                            }
+                    }
                 } else {
                     Color.clear.onAppear { dismiss() }
                 }
