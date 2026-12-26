@@ -52,7 +52,7 @@ export function transition(view: ValueView, event: ValueViewEvent): ValueView {
   switch (event.type) {
     case 'sheet':
       return view.kind === 'rows' || view.kind === 'sheet'
-        ? { kind: 'sheet', from: event.from, table: view.table, seen: event.reveal } : view;
+        ? { kind: 'sheet', from: event.from, table: shown(view, event.reveal).table, seen: event.reveal } : view;
     case 'reading':
       return view.kind === 'reading' ? view
         : { kind: 'reading', parent: view, from: event.from, id: event.id, table: view.table, seen: event.reveal };
