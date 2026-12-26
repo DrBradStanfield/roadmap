@@ -98,7 +98,7 @@ export function usePageHideStage({ stagePendingSave, profileTimer, flushListSave
   // iOS can kill hidden tabs. Stage queued edits synchronously with their original erase identities.
   // Timers and promises run too late for the single write. Matrix drafts stay on device.
   useEffect(() => onPageHide(closing => {
-    // Closing fires no blur for PSA or weight. On hide alone, unfinished PSA waits for its date.
+    // Closing fires no blur for PSA, pack-years or weight. On hide alone, unfinished PSA waits for its date and pack-years for its last digit.
     const focused = document.activeElement;
     if (closing && focused instanceof HTMLElement && leftOnClose(focused)) focused.blur();
     profileTimer.flush();

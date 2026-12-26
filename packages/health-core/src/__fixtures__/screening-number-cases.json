@@ -33,10 +33,46 @@
     },
     {
       "value": "12.5",
-      "error": "That is not an answer this question offers."
+      "error": null
     },
     {
       "value": "2.0",
+      "error": null
+    },
+    {
+      "value": "7.5",
+      "error": null
+    },
+    {
+      "value": "7,5",
+      "error": null
+    },
+    {
+      "value": ".5",
+      "error": null
+    },
+    {
+      "value": "7.",
+      "error": null
+    },
+    {
+      "value": "19.9",
+      "error": null
+    },
+    {
+      "value": "7.50",
+      "error": null
+    },
+    {
+      "value": "7.55",
+      "error": "That is not an answer this question offers."
+    },
+    {
+      "value": "200.5",
+      "error": "That is not an answer this question offers."
+    },
+    {
+      "value": "1,234",
       "error": "That is not an answer this question offers."
     },
     {

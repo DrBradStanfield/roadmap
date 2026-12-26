@@ -5,6 +5,7 @@ import { recordMedicationWrite } from '../../packages/health-core/src/record-med
 import { recordMedicineWrite, type MedicineStatus } from '../../packages/health-core/src/record-medicine-rows';
 import { saveRecordMedication, saveRecordScreening } from '../../packages/health-core/src/record-writes';
 import { screeningMonths, type FormField, type FormSection } from '../../packages/health-core/src/input-form';
+import { screeningNumberError } from '../../packages/health-core/src/screening-inputs';
 import { recordScreeningForms } from '../../packages/health-core/src/record-screening-form';
 import * as z from '../../packages/health-core/src/zod';
 import { SCREENING_KEYS, medicationSchema, screeningSchema, supplementSchema } from '../../packages/health-core/src/upsert-schemas';
@@ -44,11 +45,7 @@ function offered(field: FormField, value: string, months: FormsView['months']): 
   switch (field.kind) {
     case 'choice': return field.options.some((o) => o.value === value && !o.disabled);
     case 'month': return value === '' || (months[field.when].includes(value) && !(field.min && value < field.min));
-    case 'number': {
-      if (value === '') return true;
-      const n = Number(value);
-      return /^\d+$/.test(value) && n >= field.min && n <= field.max;
-    }
+    case 'number': return screeningNumberError(field, value) === null;
     default: return false;
   }
 }

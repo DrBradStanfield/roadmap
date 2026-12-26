@@ -47,7 +47,8 @@ export const SCREENING_RANGES = {
 
 // Blank clears the answer.
 export function screeningNumberError(range: { min: number; max: number }, value: string): string | null {
-  return value === '' || (/^\d+$/.test(value) && !rangeFault(range, Number(value)))
+  const n = parseLocalisedNumber(value, range);
+  return value === '' || (n !== undefined && !rangeFault(range, n) && Math.round(n * 10) / 10 === n)
     ? null : 'That is not an answer this question offers.';
 }
 

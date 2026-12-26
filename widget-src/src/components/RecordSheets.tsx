@@ -13,6 +13,7 @@ import type { recordScreen } from '../lib/roadmap-data';
 import { LibrarySources } from './library/LibrarySources';
 import { ReadingText } from './library/ReadingText';
 import { PlanCardList } from './PlanCards';
+import { inPackYears } from './ScreeningQuestions';
 import type { FormSlots } from './MyHealth';
 import type { PlanView } from './ResultsPanel';
 
@@ -42,7 +43,11 @@ function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
 }) {
   const id = useId();
   const ref = useModalDialog(opener, { suspended: pageOpen });
-  const close = () => send({ kind: 'closed' });
+  const close = () => {
+    const box = document.activeElement;
+    if (inPackYears(box)) (box as HTMLElement).blur();
+    send({ kind: 'closed' });
+  };
   return <dialog className="mh-sheet" ref={ref} aria-labelledby={id} onCancel={event => {
     if (!reading) return close();
     event.preventDefault();
@@ -52,7 +57,9 @@ function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
     <div hidden={!!reading}>
       <div className="mh-settings-head">
         <h3 id={id} data-initial-focus tabIndex={-1}>{title}</h3>
-        <button type="button" className="md-back" onClick={close}>{actions ? 'Cancel' : 'Done'}</button>
+        <button type="button" className="md-back" onClick={close}
+          // Saving on the press would grow the sheet and move this button before the click lands.
+          onMouseDown={e => { if (inPackYears(document.activeElement)) e.preventDefault(); }}>{actions ? 'Cancel' : 'Done'}</button>
       </div>
       {children}
     </div>
