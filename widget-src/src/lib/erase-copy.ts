@@ -32,7 +32,7 @@ export const ERASE_CONFIRM =
   'enrolment of that address does not send a second welcome email; anyone who enrols the address ' +
   'again restarts the schedule, and each email carries the off link. ' +
   'Cancelling from a Google sign-in deletes that row. ' +
-  'If you typed your email to get reminders, they continue until you use the unsubscribe link in one of them.';
+  'If you typed your email for reminders or your PDF plan, they continue until you use the unsubscribe link in one of them.';
 
 const ERASE_DONE_TAIL =
   '\n\nA value another device had not saved yet, or saved during the erase, is kept and arrives later.' +
