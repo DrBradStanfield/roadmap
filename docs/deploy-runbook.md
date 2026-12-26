@@ -25,7 +25,7 @@ environment admits `main` only. Once it passes the deploy runs with no pause: th
 environment lost its 30-minute wait timer on 2026-09-02 by owner decision, and
 has no required reviewer either. The notification issue is a heads-up, not a
 veto; to stop a deploy, cancel the run. CI ships the commit it was dispatched on, main's tip at that moment; a commit pushed later needs its own Deploy, and a re-run is refused once main has moved.
-Two traps: `tsx` is pinned to `4.23.13` (do not float it), and the gate trims
+Two traps: `tsx` is pinned to `4.23.16` (do not float it), and the gate trims
 output with `sed -n`, never `head`. The manual
 sequence below remains valid for local/emergency use. The main session may run
 `gh workflow run deploy.yml` once per merge batch at the checkpoint after CI
@@ -42,7 +42,12 @@ that day, each fixed by running the Deploy again:
   cancelled. The storefront extensions and health-tool-app are deployed; whether edu took the new build is not
   known, and the health gates and the live check never ran. Run the Deploy again; the gates and the live check then run.
 
-Full manual deploy (widget + Shopify extensions + backend):
+Full manual deploy (widget + Shopify extensions + backend). In a Mac terminal (zsh), run this line on its own first, in
+each new window. Without it the comments below are read as commands. In bash, skip it.
+
+```bash
+setopt interactivecomments
+```
 
 ```bash
 # 0. Only merged code ships, cut from the main checkout (Brad 2026-10-31/11-01, docs/git-workflow.md). Never deploy
@@ -72,21 +77,28 @@ inrel && cd widget-src && npm run sentry:sourcemaps && cd ..
 # 3. Remove sourcemaps before Shopify deploy (they push the extension over the 10MB limit)
 inrel && rm -f extensions/health-tool-widget/assets/*.map
 
-# 4. Deploy Shopify extensions to CDN (--allow-updates, as deploy.yml does; CLI 4 has no --force)
-inrel && npx shopify app deploy --allow-updates
-
-# 5. (RETIRED 2026-08-10 — no symlink dance. docs/products.md is now a real tracked
-#    file in this repo; the Docker build ships it as-is. Just make sure product-content
-#    edits are COMMITTED first: fly deploy ships the working tree.)
-
-# 5a. Shared chatbot docs must be current (2026-10-14). docs/writing-style.md and the
+# 3a. Before anything is published: shared chatbot docs must be current (2026-10-14). docs/writing-style.md and the
 #     generated docs/chatbot/answer-bank.md come from the private claude_business repo.
 #     Run in claude_business against the release checkout; a non-zero exit means stale or diverged copies:
 #     do NOT deploy. Fix with `node tools/sync-shared-docs.mjs --road <a roadmap worktree>` there (never the
 #     roadmap main checkout), land both repos' PRs, then start again from step 0.
 #     (CI cannot see claude_business: its guard, scripts/check-symlinks.mjs, only checks
 #     each copy against the hash its last sync recorded.)
+#     Pasting this whole block does NOT stop when this check fails: the store publishes in step 4
+#     still run. Paste up to and including the command below, read its answer, and paste step 4 only if it passed.
 inrel && (cd ~/Documents/claude_business.nosync && node tools/sync-shared-docs.mjs --check --road "$D")
+
+# 4. Publish the tool page to both stores: microvitamin.com, then drstanfield.com. These are the two commands
+#    deploy.yml runs. Each names its config, so the active config does not matter. The success banner must say health-roadmap-<N>, then health-roadmap-edu-<N>. If one
+#    fails, run that line again before step 6: both stores must get the same page.
+#    Run `shopify version` first; if it is not 4.9.4, as in deploy.yml: npm i -g @shopify/cli@4.9.4
+#    By hand, these two lines have only been run with stubs. CI runs them for real.
+inrel && shopify app deploy --allow-updates --config shopify.app.toml
+inrel && shopify app deploy --allow-updates --config shopify.app.edu.toml
+
+# 5. (RETIRED 2026-08-10 — no symlink dance. docs/products.md is now a real tracked
+#    file in this repo; the Docker build ships it as-is. Just make sure product-content
+#    edits are COMMITTED first: fly deploy ships the working tree.)
 
 # 6. Deploy backend to Fly.io (MUST run from project root where Dockerfile lives).
 #    THERE ARE TWO FLY APPS sharing the same Dockerfile + the same chatbot knowledge files:
@@ -129,17 +141,65 @@ inrel && fly deploy -c fly.edu.toml --strategy canary \
 # 7. (RETIRED 2026-08-10 — nothing to restore; see step 5.)
 
 # 8. Verify both apps are healthy (fly's own deploy health-checks gate success; confirm with):
-fly status -c fly.toml      # health-tool-app
-fly status -c fly.edu.toml  # health-tool-edu
+fly status -c fly.toml
+fly status -c fly.edu.toml
 #    (Each app has a *.fly.dev hostname — health-tool-app.fly.dev / health-tool-edu.fly.dev —
 #     but in production the chatbot is reached through the Shopify app proxy, and a public
 #     healthz may not be exposed, so prefer `fly status` / `fly logs`. End-to-end sanity check:
 #     ask the live chatbot a question on microvitamin.com and on drstanfield.com.)
 ```
 
+### Roll back a bad deploy
+
+**First choice:** revert the bad merge in a PR, wait for green CI on main, run Deploy. It covers both servers, both store
+pages and GitHub Pages. Use A or B only when that is too slow or Deploy itself fails, and ask Brad first. After A or B,
+still revert on main: the next Deploy ships main again. If the bad merge raised `CURRENT_SCHEMA_VERSION`, do not revert
+it: records are already saved in the new form. Fix forward.
+
+**Never go behind commit `979aa66c7` (deployed 2026-12-17).** Older code refuses a record saved as `schemaVersion` 5. An
+older edu server drops the marks the connector's refresh rotation needs, and people can be signed out once the newer
+server is back (Hosted MCP, below).
+
+**Only run with stubs so far:** the `fly` commands in A, and everything in B after step 0. The `gh`, `git merge-base` and
+`git show` lines have been run for real. Neither A nor B undoes SQL, Fly secrets, GitHub Pages or an engine already on phones.
+
+**Find the good commit and check the limit.** In a Mac terminal run `setopt interactivecomments` on its own first, then
+do step 0.
+
+```bash
+# The run id of the last good Deploy, then its commit:
+gh run list --workflow deploy.yml
+gh run view <run id> --json headSha --jq .headSha
+# This must print ok. If it does not, the commit is behind the limit: stop.
+git merge-base --is-ancestor 979aa66c7 <good commit> && echo ok
+# These must print the same number. If not, the record version has gone up since: stop.
+git show <good commit>:packages/health-core/src/roadmap-file.ts | grep 'CURRENT_SCHEMA_VERSION ='
+git show origin/main:packages/health-core/src/roadmap-file.ts | grep 'CURRENT_SCHEMA_VERSION ='
+```
+
+**A. Both servers, no build.** Do the `fly version` check in step 6. Each app has its own image. If one line fails, run it
+again: both servers must match. If an image is gone, use B.
+
+```bash
+# The two images of that Deploy, one per app. After a manual deploy use: fly releases -a health-tool-app --image
+# and the same for health-tool-edu.
+gh run view <run id> --log | grep -o 'image: registry.fly.io/.*'
+inrel && fly deploy --image registry.fly.io/health-tool-app:deployment-<id> -c fly.toml --strategy canary
+inrel && fly deploy --image registry.fly.io/health-tool-edu:deployment-<id> -c fly.edu.toml --strategy canary
+fly status -c fly.toml && fly status -c fly.edu.toml
+```
+
+**B. Both store pages.** Move the step 0 checkout to the good commit, then do steps 1 to 4 without 3a (an old commit holds
+older chatbot files). To rebuild the servers from it too, go on to step 8. A store page from before `6ef02f072`
+(2026-12-23) does not clear the Apple Health file when a person deletes their data (US-81 AC6).
+
+```bash
+inrel && git checkout --detach <good commit> && npm ci
+```
+
 **Shared crons run only on health-tool-app (US-28 AC8, US-23 AC14, 2026-11-11).** Reminders and the chat purge start only where `RUN_SHARED_CRONS = 'true'`, which only fly.toml sets. So health-tool-app must deploy successfully with the flag before or with the edu deploy (CI's deploy job runs fly.toml first). If its deploy fails, no machine runs the shared crons until it is fixed: health-tool-edu never takes them over. Fix it and redeploy the main app (6a), not edu. The day's reminders then run on the first hourly tick after the main app boots (any tick from 08:00 UTC to midnight catches up). A day the main app misses entirely goes out a day late: the next pass sends everything due on or before its date. Each machine logs one line at boot: `Shared crons (reminders, chat purge): on` on health-tool-app, `...: off (RUN_SHARED_CRONS is not 'true')` on edu. A missing day shows two ways: no `Reminder v2 cron: completed, sent N emails` line in `fly logs -c fly.toml` that day, and `cron_lock.lock_date` for `reminder_v2_cron` (and `chat_text_purge`) not advancing to today. The gate reaches edu only once edu runs the new image: until edu's deploy succeeds (a failed canary, an edu-only run, edu skipped), its old-image machines can still win the shared crons with edu's env. After the first deploy with this change, check that each edu machine logs the `off` line.
 
-**Single-app shortcut for a chatbot-knowledge-only change** (most common — e.g. a prompt or blog edit, no Dockerfile/dep change): commit the content change, run step 5a, then steps 6a → 6b. You do NOT need the Shopify-extension steps (1-4) unless the widget itself changed.
+**Single-app shortcut for a chatbot-knowledge-only change** (most common — e.g. a prompt or blog edit, no Dockerfile/dep change): commit the content change, run step 3a, then steps 6a → 6b. You do NOT need the Shopify-extension steps (1-4) unless the widget itself changed.
 
 **Record schemaVersion 2 ships everywhere at once (US-09 AC23, 2026-10-20).** An erase now writes `schemaVersion` 2, and older bundles and CLIs refuse that file. Ship the storefront extension, both Fly apps (the hosted MCP runs on health-tool-edu) and the GitHub Pages build in the same deploy window, or a user who erases on a new surface locks themselves out of an old one until it updates.
 
@@ -313,7 +373,7 @@ to both — deploy twice, see "Shopify app configs".**)
   FLY_API_TOKEN="$TOK" fly secrets list -c fly.toml
   ```
   This nearly produced a wrong report that `CHAT_SURFACE` was unset on the commerce app (it is set and Deployed). Treat an auth-failed command as *no information*: re-run it authenticated, then conclude.
-- **Use `fly deploy --strategy canary` for risky server deploys (framework/runtime/dep changes).** Fly's DEFAULT rolling deploy + the `/healthz` check does NOT protect against a boot crash — on 2026-06-14 the RR7 cutover crashed on boot (server never bound `:3000`) and the rolling strategy updated BOTH machines to the broken image anyway, taking production down (rolled back via `fly deploy --image <prev>`). Canary boots ONE throwaway machine, health-checks it FIRST, and leaves the serving machines untouched if it fails. The boot crash was `@supabase/realtime-js >=2.108` hard-throwing "Node.js 20 detected without native WebSocket support" — local Node was 22 so it only failed in the `node:*-alpine` container; that's why the Docker base is now `node:22`. **Lesson: anything that regenerates package-lock.json (a migration, a dep add/remove) can silently bump a runtime dep that only fails in the Docker Node version — canary-deploy it.**
+- **Use `fly deploy --strategy canary` for risky server deploys (framework/runtime/dep changes).** Fly's DEFAULT rolling deploy + the `/healthz` check does NOT protect against a boot crash — on 2026-06-14 the RR7 cutover crashed on boot (server never bound `:3000`) and the rolling strategy updated BOTH machines to the broken image anyway, taking production down (rolled back by image: see "Roll back a bad deploy"). Canary boots ONE throwaway machine, health-checks it FIRST, and leaves the serving machines untouched if it fails. The boot crash was `@supabase/realtime-js >=2.108` hard-throwing "Node.js 20 detected without native WebSocket support" — local Node was 22 so it only failed in the `node:*-alpine` container; that's why the Docker base is now `node:22`. **Lesson: anything that regenerates package-lock.json (a migration, a dep add/remove) can silently bump a runtime dep that only fails in the Docker Node version — canary-deploy it.**
 
 ## Environment variables
 
