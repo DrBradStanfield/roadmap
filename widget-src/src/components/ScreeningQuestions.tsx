@@ -2,12 +2,12 @@ import { screeningNumberError } from '@roadmap/health-core/screening-inputs';
 import { Fragment, useState } from 'react';
 import { CommitTickButton } from './CommitTickButton';
 import { errorAria, screeningField, selectId, type FormKit, type ScreeningDraw } from './form-kit';
-import { refuseTypedNumber, blockBadNumericKeys, blockNonIntegerKeys } from '../lib/blood-test-cell';
+import { refuseTypedNumber, blockNonIntegerKeys } from '../lib/blood-test-cell';
 import { formatShortDate } from '../lib/constants';
 import { screeningsToInputs, type ApiMeasurement, type ApiScreening } from '@roadmap/health-core/mappings';
 import { formatGradedOrLimit } from '@roadmap/health-core/lab-limits';
-import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
-import { numericCellText } from '../lib/blood-test-cell';
+import { commaQuestion, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { hasNumericSyntax } from '../lib/blood-test-cell';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { newestUsablePsa } from '@roadmap/health-core/measurement-history';
 import { SCREENING_TEXT, type FormField, type FormGroup, type FormSection } from '@roadmap/health-core/input-form';
@@ -106,13 +106,14 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
             {...errorAria('psa-error', [unreadable.psa, errors.psa])}
             value={value}
             onChange={(e) => {
-              if (refuseTypedNumber(e, value, true)) return;
-              const val = numericCellText(e.target.value);
-              const num = /^[+-]/.test(val) ? undefined : parseLocalisedNumber(val);
+              const val = e.target.value;
+              if (hasNumericSyntax(val) && refuseTypedNumber(e, value)) return;
+              // "less than 0.1" and "0.1 or less" are no exact 0.1: read the text only when all of it is a number.
+              const num = hasNumericSyntax(val.trim()) ? parseLocalisedNumber(val) : undefined;
               typeIn('psa', val);
               setRawInputs(prev => ({ ...prev, psa: val }));
               updateField('psa', num);
-              readable('psa', e, val !== '' && num === undefined);
+              readable('psa', e, val.trim() !== '' && num === undefined);
             }}
             onBlur={() => {
               if (unreadable.psa) return;
@@ -120,7 +121,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
               setRawInputs(prev => { const next = { ...prev }; delete next.psa; return next; });
             }}
             onKeyDown={(e) => {
-              blockBadNumericKeys(e, true); settleOnEnter(e);
+              settleOnEnter(e);
               if (e.key !== 'Enter') return;
               e.preventDefault();
               if (autoSaveGate && !unreadable.psa) onPsaCommit(true);
@@ -134,7 +135,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
             <CommitTickButton ariaLabel="Save PSA" onClick={() => onPsaCommit(true)}/>
           )}
         </div>
-        {(unreadable.psa || errors.psa || psaDayError) && <span className="field-error" id="psa-error">{unreadable.psa ? 'Enter a number' : errors.psa ?? psaDayError}</span>}
+        {(unreadable.psa || errors.psa || psaDayError) && <span className="field-error" id="psa-error">{unreadable.psa ? (hasNumericSyntax(value.trim()) && commaQuestion(value)) || 'Enter a number' : errors.psa ?? psaDayError}</span>}
         <div className="field-meta">
           <span className="field-hint">{SCREENING_TEXT.psaHint}</span>
         </div>

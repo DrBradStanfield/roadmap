@@ -33,9 +33,9 @@ export function blockNonIntegerKeys(e: React.KeyboardEvent<HTMLInputElement>) {
 }
 
 // Number inputs expose no caret.
-export function refuseTypedNumber(e: React.ChangeEvent<HTMLInputElement>, old: string, bloodTest = false): boolean {
+export function refuseTypedNumber(e: React.ChangeEvent<HTMLInputElement>, old: string): boolean {
   const { inputType, data } = e.nativeEvent as InputEvent;
-  return inputType === 'insertText' && data?.length === 1 && !(bloodTest && SIGN.test(data)) && refusesTypedChange('value', old, e.target.value);
+  return inputType === 'insertText' && data?.length === 1 && refusesTypedChange('value', old, e.target.value);
 }
 
 // React can report Enter as "\r". Refusing it would stop form submission.

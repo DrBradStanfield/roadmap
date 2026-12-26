@@ -88,11 +88,11 @@ describe('US-02 AC7: an unreadable number box is not a clear', () => {
     const input = p.box('psa-input');
     fireEvent.change(input, { target: { value: '175,500' } });
     fireEvent.blur(input);
-    expect([input.value, p.getByText('Enter a number').id]).toEqual(['175,500', input.getAttribute('aria-describedby')]);
+    expect([input.value, p.getByText('Did you mean 175500 or 175.5?').id]).toEqual(['175,500', input.getAttribute('aria-describedby')]);
     expect(p.onChange.mock.calls).toEqual([['psa', undefined]]);
     expect(p.onPsaCommit.mock.calls).toEqual([[false]]);
     p.erase();
-    expect([p.box('psa-input').value, p.queryByText('Enter a number')]).toEqual(['2', null]); // the props' own value
+    expect([p.box('psa-input').value, p.queryByText(/^Did you mean/)]).toEqual(['2', null]); // the props' own value
   });
 
   it.each(['heightCm', 'weightKg', 'psa'])('%s: an emptied box clears', field => {

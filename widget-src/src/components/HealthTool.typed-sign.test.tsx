@@ -49,6 +49,8 @@ function key(input: HTMLInputElement, k: string) {
   if (!fireEvent.keyPress(input, { key: k, charCode: k.charCodeAt(0), which: k.charCodeAt(0) })) return;
   if (k !== 'Enter') fireEvent.input(input, { inputType: 'insertText', data: k, target: { value: input.value + k } });
 }
+// A drop reaches a plain text box as an insert only.
+const drop = (input: HTMLInputElement, text: string) => fireEvent.input(input, { inputType: 'insertFromDrop', data: null, target: { value: text } });
 function paste(input: HTMLInputElement, text: string) {
   const event = createEvent.paste(input, { clipboardData: { getData: () => text } });
   if (fireEvent(input, event)) fireEvent.input(input, { inputType: 'insertFromPaste', data: text, target: { value: text } });
@@ -57,16 +59,20 @@ const focus = (input: HTMLInputElement) => { act(() => input.focus()); fireEvent
 const message = (input: HTMLInputElement) => input.className === 'alr-add-input alr-add-value' ? at('.alr-add-notice')?.textContent
   : input.getAttribute('aria-invalid') === 'true' && document.getElementById(input.getAttribute('aria-describedby')!)?.textContent;
 
-const SIGNED = ['<5', '< 5', '≤5', '<=5', '>90', '> 90', '5<', '<', '-5', '5-10', '<5,2', '<0.1'];
-it.each(Object.entries(BOXES))('US-02 AC4b: %s keeps every sign typed or pasted and saves nothing', async (name, { open, box, says = NUMERIC_SYNTAX_GUIDANCE }) => {
+const SIGNED = ['<5', '< 5', '≤5', '<=5', '>90', '> 90', '5<', '<', '-5', '5-10', '<5,2', '<0.1', '+5'];
+// The PSA box reads its text only when all of it is a number.
+const PSA_WORDS = ['less than 0.1', '0.1 or less', 'PSA less than 0.1 ng/mL', 'PSA 5.4', '5.4 ng/mL', '5 H', '-1,234', '1,234'];
+it.each(Object.entries(BOXES))('US-02 AC4b: %s keeps every sign typed or pasted and saves nothing', async (name, { open, box, says: refusal = NUMERIC_SYNTAX_GUIDANCE }) => {
   const view = await shown();
   const before = await saved();
-  for (const text of SIGNED) for (const route of ['type', 'paste']) {
+  const psa = name === 'PSA';
+  for (const text of psa ? [...SIGNED, ...PSA_WORDS] : SIGNED) for (const route of psa ? ['type', 'paste', 'drop'] : ['type', 'paste']) {
+    const says = text === '1,234' ? 'Did you mean 1234 or 1.234?' : refusal;
     open(view);
     const input = at(box);
     focus(input);
     expect(message(input) || null, 'an empty box says nothing').toBeNull();
-    if (route === 'paste') paste(input, text); else for (const k of text) key(input, k);
+    if (route === 'paste') paste(input, text); else if (route === 'drop') drop(input, text); else for (const k of text) key(input, k);
     expect([input.value.replace(' ', ''), message(input)], `${route} ${text}`).toEqual([text.replace(' ', ''), says]);
     key(input, 'Enter');
     if (at('form.md-add')) fireEvent.submit(at('form.md-add'));
@@ -74,7 +80,7 @@ it.each(Object.entries(BOXES))('US-02 AC4b: %s keeps every sign typed or pasted 
     if (at('.alr-add-save')) expect((at('.alr-add-save') as unknown as HTMLButtonElement).disabled).toBe(true);
     expect(at('[aria-label="Save PSA"]')).toBeNull();
     expect([input.isConnected, message(input)], `Enter ${text}`).toEqual([true, says]);
-    if (text === '<0.1') act(() => { window.dispatchEvent(new Event('pagehide')); });
+    if (text === '<0.1' || text === 'less than 0.1') act(() => { window.dispatchEvent(new Event('pagehide')); });
     act(() => input.blur());
     fireEvent.focusIn(document.body);
     await wait(700);
@@ -101,8 +107,10 @@ it('US-02 AC4b: a sign typed in the PSA box drops the 5 that waits to save, and 
   focus(input);
   for (const k of '10001') key(input, k);
   expect(message(input)).toBe('PSA must be at most 10,000 ng/mL');
-  paste(input, '5.4 ng/mL');
-  expect([input.value, message(input)]).toEqual(['5.4', false]);
+  paste(input, ' ');
+  expect([input.value, message(input)]).toEqual([' ', false]);
+  paste(input, ' 5.4 ');
+  expect([input.value, message(input)]).toEqual([' 5.4 ', false]);
   focus(input);
   for (const k of '5,2') key(input, k);
   act(() => input.blur());

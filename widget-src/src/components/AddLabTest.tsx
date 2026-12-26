@@ -118,7 +118,7 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
 
   const psa = testKey === 'psa' && savePsa;
   const entry = LAB_CATALOG.find(e => e.key === testKey);
-  const value = parseLocalisedNumber(valueStr);
+  const value = /^\s*\+/.test(valueStr) ? undefined : parseLocalisedNumber(valueStr);
   const question = valueStr.trim() && !(value !== undefined && value >= 0) ? typedTextError(valueStr) : null;
   const metricName = psa ? 'psa' : entry ? entry.key : labNameForUnit(otherName(testKey, customName), customUnit.trim());
   const unit = psa ? cellLabel('psa', 'si') : entry ? entry.unit : customUnit.trim();
