@@ -144,10 +144,7 @@ function screeningAnswers(data: Data) {
   for (const section of data.screenings) {
     const answers: Lines[] = [];
     for (const group of section.groups) {
-      const latest = latestAndPast(data.screeningHistory[group.id as ScreeningTestId] ?? []).latest;
       const entries = group.fields.flatMap(field => {
-        // The form can ask a saved result again. The page still prints what is saved.
-        if (field.kind === 'choice' && !field.value && field.key === `${group.id}_result` && latest?.resultLabel) return [{ label: field.label, parts: [latest.resultLabel] }];
         if (field.kind === 'measurement' || !field.value) return [];
         const value = field.kind === 'choice' ? field.options.find(o => o.value === field.value)?.label : field.value;
         return [{ label: field.label, parts: [field.kind === 'month' ? paperDate(field.value) : value ?? field.value] }];

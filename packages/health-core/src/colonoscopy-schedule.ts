@@ -20,31 +20,29 @@ export function followupIntervalYears(value: string): number | undefined {
   return n >= 1 && n <= max ? n : undefined;
 }
 
-const monthOf = (d: string): string => (/^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : '');
+const monthOf = (d: string | undefined): string => (/^\d{4}-\d{2}/.test(d ?? '') ? d!.slice(0, 7) : '');
 
 // Dr Brad's rule restarts follow-up only for a later abnormal screening month.
 // Never restart in the same month or without a follow-up date.
-const reopens = (r: ScreeningRule, s: ScreeningInputs, result: string): boolean => {
-  const followed = monthOf(readScreening(s, `${r.id}_followup_date`));
-  return !!r.newAbnormalRestarts && opensFollowup(r, result) && !!followed && monthOf(readScreening(s, r.dateKey!)) > followed;
-};
+const reopens = (result: string | undefined, lastDate: string | undefined, followupDate: string | undefined): boolean =>
+  opensFollowup(ruleOf('colorectal'), result) && !!monthOf(followupDate) && monthOf(lastDate) > monthOf(followupDate);
 
-// `countedScreenings` leaves a cervical follow-up date beside no follow-up only for a proven second test.
-export const isNewAbnormal = (r: ScreeningRule, s: ScreeningInputs): boolean =>
-  r.newAbnormalRestarts === 'discuss' && reopens(r, s, readScreening(s, r.result!.key)) && !followupStarted(readScreening(s, followupStatusKey(r)));
-
-// Only the form and the history blank the result. The plan and reminders use the stored answer.
-export function shownScreeningResult(r: ScreeningRule, s: ScreeningInputs): string {
-  const stored = readScreening(s, r.result!.key);
-  return reopens(r, s, stored) && !isNewAbnormal(r, s) ? '' : stored;
-}
+// Only the form blanks the result. The plan and reminders use the stored answer.
+export const shownColorectalResult = (s: ScreeningInputs): string =>
+  reopens(s.colorectalResult, s.colorectalLastDate, s.colorectalFollowupDate) ? '' : (s.colorectalResult ?? '');
 
 // Form bound only. Uploads and merges can supply earlier dates.
 export const followupDateMin = (r: ScreeningRule, s: ScreeningInputs): string => (r.newAbnormalRestarts ? monthOf(readScreening(s, r.dateKey!)) : '');
 
+// `countedScreenings` leaves a cervical follow-up month beside no follow-up only for a proven second test.
+export const isNewAbnormal = (r: ScreeningRule, s: ScreeningInputs): boolean => r.newAbnormalRestarts === 'discuss' && opensFollowup(r, readScreening(s, r.result!.key))
+  && !followupStarted(readScreening(s, followupStatusKey(r))) && !!readScreening(s, `${r.id}_followup_date`);
+
 // Always write stamped nulls so the cleared answers win a merge. A date write never clears.
-export const reopenClears = (r: ScreeningRule | undefined, s: ScreeningInputs, value: string): string[] =>
-  (r && reopens(r, s, value) ? chainKeys(r).slice(1) : []);
+export function reopenClears(s: ScreeningInputs, key: string, value: string): string[] {
+  const r = ruleOf('colorectal');
+  return key === r.result!.key && reopens(value, s.colorectalLastDate, s.colorectalFollowupDate) ? chainKeys(r).slice(1) : [];
+}
 
 export const onColonoscopySchedule = (s: ScreeningInputs): boolean =>
   opensFollowup(ruleOf('colorectal'), s.colorectalResult) && s.colorectalFollowupStatus === 'completed';

@@ -8,6 +8,7 @@ import { stampFields } from './merge-fields';
 import { commaQuestion, parseLocalisedNumber } from './parseNumber';
 import { newId, stampUpdatedAt } from './record-edits';
 import { mergeOptIn, ownRow } from './reminder-rows';
+import { SCREENING_RULES, asksEachResult } from './screening-rules';
 import type { FileMedication, FileScreenings, FileSupplement, HistoryChangeType, ReminderTokenRow, RoadmapFile, RoadmapProfile } from './roadmap-file';
 
 export interface StateEditResult {
@@ -100,6 +101,8 @@ export function setScreening(file: RoadmapFile, screeningKey: string, value: str
   const parsed = !range ? value : value.trim() === '' ? null : parseLocalisedNumber(value, range);
   const groupedOut = typeof parsed === 'number' && commaQuestion(value) !== null && (parsed < range!.min || parsed > range!.max);
   if (parsed === undefined || groupedOut) return file;
+  // The status blanked this month in its own write. One more could make an older "Not having it" count.
+  if (value === '' && !file.screenings[screeningFieldName(screeningKey)] && SCREENING_RULES.some((r) => asksEachResult(r) && screeningKey === `${r.id}_followup_date`)) return file;
   // Stamp only this answer or the merge could discard it or overwrite other answers.
   const answer = { ...endedFollowup(file.screenings, screeningKey, value), [screeningFieldName(screeningKey)]: parsed } as Partial<FileScreenings>;
   return stampUpdatedAt({ ...file, screenings: stamp(file.screenings, answer, now) }, now);

@@ -65,7 +65,7 @@ interface RuleBase {
   readonly followupInterval?: { readonly key: string; readonly label: string; readonly notGiven: string; readonly maxYears: number };
   readonly reminder?: { readonly category: ReminderCategory; readonly label: string };
   readonly evidenceKey: string;
-  // An abnormal result for a later month than the follow-up's starts the follow-up again (Dr Brad's rule).
+  // A follow-up from a month before the abnormal test does not count for it (Dr Brad's rule).
   // 'discuss': for a proven separate, later test the card asks the person to discuss it. Any other restart is urgent.
   readonly newAbnormalRestarts?: true | 'discuss';
   readonly notes: readonly Note[];
@@ -377,6 +377,16 @@ export function intervalClosedBy(key: string, value: string, before = ''): strin
 
 /** A follow-up of this result is booked or done. */
 export const followupStarted = (status: unknown): boolean => status === 'scheduled' || status === 'completed';
+
+/** Breast, cervical and lung. Colorectal asks the result again instead. */
+export const asksEachResult = (r: ScreeningRule): boolean => !!r.newAbnormalRestarts && r.id !== 'colorectal';
+
+/** Dr Brad's rule: a follow-up from a month before the stored abnormal test is an earlier test's, so no screen reads it as this one's.
+ *  A read rule: nothing is written. */
+export function followupIsEarlier(r: ScreeningRule, value: (key: string) => unknown): boolean {
+  const month = (key: string) => /^\d{4}-\d{2}/.exec(String(value(key) ?? ''))?.[0] ?? '', done = month(`${r.id}_followup_date`);
+  return asksEachResult(r) && opensFollowup(r, String(value(r.result!.key) ?? '')) && followupStarted(value(followupStatusKey(r))) && !!done && done < month(r.dateKey!);
+}
 
 export function readScreening(scr: ScreeningInputs, key: string): string {
   const value = scr[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];

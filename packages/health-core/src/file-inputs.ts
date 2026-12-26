@@ -4,7 +4,7 @@ import type { ScreeningInputs } from './types';
 import { encodeSex, encodeUnitSystem, isSex } from './profile-codes';
 import { SCREENING_KEYS } from './upsert-schemas';
 import { fieldWrittenAfter } from './merge-fields';
-import { AGREED_NOT_HAVING, SCREENING_RULES, chainKeys, followupStarted, followupStatusKey, opensFollowup, type ScreeningRule } from './screening-rules';
+import { AGREED_NOT_HAVING, SCREENING_RULES, asksEachResult, chainKeys, followupIsEarlier, followupStarted, followupStatusKey, opensFollowup, type ScreeningRule } from './screening-rules';
 
 export function screeningFieldName(key: string): keyof ScreeningInputs {
   return key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs;
@@ -44,25 +44,25 @@ function repeatProven(s: FileScreenings, r: ScreeningRule, history?: RoadmapFile
     && (!history || history.some((t) => t.screening === r.id && t.status === 'active' && opensFollowup(r, t.result ?? '') && t.date <= String(s[date])));
 }
 
-// Taking an abnormal result back, or a follow-up answer that needs no month, blanks what it ends even when this device holds none,
-// so the blank beats one another device gave before. A new cervical follow-up never takes over an earlier one's month.
-// The blanks take the answer's own stamp: one more write could make an older "Not having it" count.
+// Taking an abnormal result back, a follow-up answer that needs no month, or a new follow-up blanks what it ends even when this device holds none,
+// so the blank beats one another device gave before. It takes the answer's own stamp: one more write could make an older "Not having it" count.
 export function endedFollowup(s: FileScreenings, key: string, value: string): Partial<FileScreenings> {
-  const r = SCREENING_RULES.find((x) => x.newAbnormalRestarts && x.id !== 'colorectal' && chainKeys(x).includes(key));
+  const r = SCREENING_RULES.find((x) => asksEachResult(x) && chainKeys(x).includes(key));
   if (!r) return {};
-  const [result, status, date] = chainKeys(r), held = (k: string) => s[screeningFieldName(k)];
-  const newOne = r.newAbnormalRestarts === true ? !followupStarted(value) : !!held(date) && !followupStarted(held(status)) && followupStarted(value);
-  const ends = key === result ? (opensFollowup(r, String(held(result) ?? '')) && !opensFollowup(r, value) ? [status, date] : [])
-    : key === status && newOne ? [date] : [];
+  const [result, status, date] = chainKeys(r);
+  const ends = key === result ? (opensFollowup(r, String(s[screeningFieldName(result)] ?? '')) && !opensFollowup(r, value) ? [status, date] : [])
+    : key === status && (followupStarted(value) ? !followupStarted(s[screeningFieldName(status)]) || followupIsEarlier(r, (k) => s[screeningFieldName(k)]) : r.newAbnormalRestarts === true) ? [date] : [];
   return Object.fromEntries(ends.map((k) => [screeningFieldName(k), null]));
 }
 
 // Every reader of raw answers goes through here. An answer that no longer counts reads as blank; the file keeps it.
 export function countedScreenings(s: FileScreenings, history?: RoadmapFile['screeningHistory']): FileScreenings {
-  const blank = SCREENING_RULES.flatMap((r) => [
-    ...(s[screeningFieldName(followupStatusKey(r))] === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r) ? [followupStatusKey(r)] : []),
-    ...(r.newAbnormalRestarts === 'discuss' && !followupStarted(s[screeningFieldName(followupStatusKey(r))]) && !repeatProven(s, r, history) ? [`${r.id}_followup_date`] : []),
-  ]);
+  const blank = SCREENING_RULES.flatMap((r) => {
+    const status = followupStatusKey(r), value = s[screeningFieldName(status)], earlier = followupIsEarlier(r, (key) => s[screeningFieldName(key)]);
+    const noMonth = earlier || (r.newAbnormalRestarts === 'discuss' && !followupStarted(value));
+    return [...(earlier || (value === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r)) ? [status] : []),
+      ...(noMonth && !(r.newAbnormalRestarts === 'discuss' && repeatProven(s, r, history)) ? [`${r.id}_followup_date`] : [])];
+  });
   return blank.length === 0 ? s : { ...s, ...Object.fromEntries(blank.map((key) => [screeningFieldName(key), null])) };
 }
 

@@ -1,6 +1,7 @@
 import { rangeFault, UNIT_DEFS } from './units';
 import { parseLocalisedNumber } from './parseNumber';
 import { followupIntervalYears } from './colonoscopy-schedule';
+import { SCREENING_RULES, followupIsEarlier, readScreening } from './screening-rules';
 
 export interface ApiScreening {
   id: string;
@@ -169,5 +170,6 @@ export function screeningsToInputs(
         break;
     }
   }
+  for (const r of SCREENING_RULES) if (followupIsEarlier(r, (key) => readScreening(inputs, key))) Object.assign(inputs, { [`${r.id}FollowupStatus`]: undefined, [`${r.id}FollowupDate`]: undefined });
   return inputs;
 }

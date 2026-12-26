@@ -1,10 +1,10 @@
 import { SCREENING_INTERVALS } from './followup-due';
-import { followupDateMin, isNewAbnormal, reopenClears, shownScreeningResult } from './colonoscopy-schedule';
+import { followupDateMin, isNewAbnormal, reopenClears, shownColorectalResult } from './colonoscopy-schedule';
 import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
-  AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, chainKeys, keepsQuestions, opensFollowup, readScreening, ruleNotes, ruleOf, ruleTakes,
-  followupStatusKey, intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
+  AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, asksEachResult, chainKeys, followupStarted, followupStatusKey, keepsQuestions, opensFollowup, readScreening, ruleNotes, ruleOf, ruleTakes,
+  intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, type ScreeningInputs } from './types';
 import type { MetricType } from './units';
@@ -102,7 +102,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
   const choice = (key: string, label: string, options: FormOption[], value = str(key)): FormField => ({ kind: 'choice', key, label, options, value });
   const month = (key: string, label: string, when: 'past' | 'future' = 'past', min = ''): FormField => ({ kind: 'month', key, label, value: str(key), when, ...(min ? { min } : {}) });
   const L = SCREENING_LABELS, O = SCREENING_OPTIONS, X = SCREENING_TEXT;
-  const shown = (r: ScreeningRule) => shownScreeningResult(r, scr);
+  const shown = (r: ScreeningRule) => (r.id === 'colorectal' ? shownColorectalResult(scr) : str(r.result!.key));
 
   const followup = (r: ScreeningRule, method: string): FormField[] => {
     const [, statusKey, dateKey] = chainKeys(r);
@@ -191,11 +191,13 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   } else if (byResult) {
     if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
-    const r = SCREENING_RULES.find((x) => followupStatusKey(x) === key), noDate = value === 'not_organized' || value === AGREED_NOT_HAVING || value === '';
-    // Beside a proven second cervical test the stored date is the earlier follow-up's, so these answers keep it. `setScreening` drops it for a new one.
-    clear(...(noDate && !(r && isNewAbnormal(r, scr)) ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    const r = SCREENING_RULES.find((x) => followupStatusKey(x) === key)!, dateKey = `${r.id}_followup_date`;
+    // Beside a proven second cervical test the stored month is the earlier follow-up's, so an answer that needs no month keeps it.
+    clear(...(!followupStarted(value) && !isNewAbnormal(r, scr) ? [dateKey] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    // A new follow-up never takes over an earlier one's month, which `screeningsToInputs` hides. The page needs this write; in the file the status has blanked it.
+    if (asksEachResult(r) && followupStarted(value) && !followupStarted(readScreening(scr, key))) writes.push([dateKey, '']);
   }
-  return [...writes, ...reopenClears(byResult, scr, value).map((k): [string, string] => [k, ''])];
+  return [...writes, ...reopenClears(scr, key, value).map((k): [string, string] => [k, ''])];
 }
 
 // Twice the longest interval, so an overdue test can be entered. The youngest age asked is above this.

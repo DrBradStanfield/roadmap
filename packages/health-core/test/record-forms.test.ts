@@ -7,9 +7,7 @@ import { metricHistory } from '../../../ios/engine/my-data-forms';
 import type { RoadmapFile } from '../src/roadmap-file';
 import { supplementSchema } from '../src/upsert-schemas';
 import { upsertMedication, upsertSupplement } from '../src/state-edits';
-import { SCREENING_TEXT, readScreening } from '../src/input-form';
-import { fileScreeningRows } from '../src/file-inputs';
-import { screeningsToInputs } from '../src/screening-inputs';
+import { SCREENING_TEXT } from '../src/input-form';
 import { NOW, LATER, edited } from '../../../ios/engine/my-data.test-helpers';
 
 describe('forms (AC8)', () => {
@@ -124,23 +122,24 @@ describe('forms (AC8)', () => {
     expect(file.screenings.colorectalLastDate ?? '').toBe('');
   });
 
-  const smoker = [{ kind: 'screening', key: 'lung_smoking_history', value: 'former_smoker' }, { kind: 'screening', key: 'lung_pack_years', value: '30' }] as const;
-  describe.each([['colorectal', 'colorectal_method', 'fit_annual', []], ['lung', 'lung_screening', 'annual_ldct', smoker]] as const)('US-07 AC1j: %s on the iPhone', (id, method, option, before) => {
-    const say = (key: string, value: string) => ({ kind: 'screening' as const, key, value });
-    const held = (file: RoadmapFile) => ['result', 'followup_status', 'followup_date'].map((k) => readScreening(screeningsToInputs(fileScreeningRows(file.screenings), new Date(NOW)), `${id}_${k}`));
+  it('US-07 AC1j: after a newer last screening, abnormal is taken and clears the old follow-up', () => {
+    let file = man60(
+      { kind: 'screening', key: 'colorectal_method', value: 'fit_annual' }, { kind: 'screening', key: 'colorectal_last_date', value: '2019-06' },
+      { kind: 'screening', key: 'colorectal_result', value: 'abnormal' }, { kind: 'screening', key: 'colorectal_followup_status', value: 'completed' },
+      { kind: 'screening', key: 'colorectal_followup_date', value: '2020-01' }, { kind: 'screening', key: 'colorectal_last_date', value: '2026-07' });
+    expect(file.screenings).toMatchObject({ colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2020-01' });
+    file = edited(file, { kind: 'screening', key: 'colorectal_result', value: 'abnormal' });
+    expect(file.screenings.colorectalResult).toBe('abnormal');
+    expect([file.screenings.colorectalFollowupStatus ?? '', file.screenings.colorectalFollowupDate ?? ''])
+      .toEqual(['', '']);
+  });
 
-    it('after a newer last screening, abnormal is taken and clears the old follow-up', () => {
-      const file = man60(...before, say(method, option), say(`${id}_last_date`, '2019-06'), say(`${id}_result`, 'abnormal'),
-        say(`${id}_followup_status`, 'completed'), say(`${id}_followup_date`, '2020-01'), say(`${id}_last_date`, '2026-07'));
-      expect(held(file)).toEqual(['abnormal', 'completed', '2020-01']);
-      expect(held(edited(file, say(`${id}_result`, 'abnormal')))).toEqual(['abnormal', '', '']);
-    });
-
-    it('the follow-up date takes nothing before the last screening month', () => {
-      const file = man60(...before, say(method, option), say(`${id}_last_date`, '2025-09'), say(`${id}_result`, 'abnormal'), say(`${id}_followup_status`, 'completed'));
-      expect(applyEdit(file, say(`${id}_followup_date`, '2025-08'), NOW)).toMatchObject({ ok: false, reason: 'invalid-value' });
-      expect(held(edited(file, say(`${id}_followup_date`, '2025-09')))[2]).toBe('2025-09');
-    });
+  it('US-07 AC1j: the colorectal follow-up date takes nothing before the last screening month', () => {
+    const file = man60(
+      { kind: 'screening', key: 'colorectal_method', value: 'fit_annual' }, { kind: 'screening', key: 'colorectal_last_date', value: '2025-09' },
+      { kind: 'screening', key: 'colorectal_result', value: 'abnormal' }, { kind: 'screening', key: 'colorectal_followup_status', value: 'completed' });
+    expect(applyEdit(file, { kind: 'screening', key: 'colorectal_followup_date', value: '2025-08' }, NOW)).toMatchObject({ ok: false, reason: 'invalid-value' });
+    expect(edited(file, { kind: 'screening', key: 'colorectal_followup_date', value: '2025-09' }).screenings.colorectalFollowupDate).toBe('2025-09');
   });
 
   it('refuses an unknown key, a hidden question, a month out of range and a bad pack-years', () => {

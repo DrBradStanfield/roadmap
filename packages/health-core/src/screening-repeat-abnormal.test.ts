@@ -1,108 +1,81 @@
-// US-07 AC1j (g): a new abnormal breast or lung result starts the follow-up again, as for colorectal (Brad 2026-12-23).
-// Bone density keeps a completed follow-up; cervical has its own file. Synthetic people. January 2026: abnormal. March: its follow-up is done. December: a new abnormal test.
-// "form" answers the shared questions (web page and iPhone); "add test" is the iPhone's add-a-test sheet.
+// US-07 AC1j (g): a follow-up from a month before the stored abnormal test does not count for that test. A read rule: nothing is written.
+// Invented people. Every card and date is written by hand from the rule. January 2026: abnormal. March: its follow-up. December: a new abnormal test.
 import { describe, expect, it } from 'vitest';
-import { fileScreeningRows } from './file-inputs';
+import { countedScreenings, fileScreeningRows } from './file-inputs';
 import { screeningForm, screeningWrites } from './input-form';
+import { mergeFiles } from './merge';
+import { stampFields } from './merge-fields';
 import { computePlan } from './plan';
 import { computeRecordPlan } from './record-plan';
+import { recordReminderSchedule } from './record-reminders';
 import { saveRecordScreening } from './record-writes';
 import { computeReminderSchedule, followupKinds } from './reminder-schedule';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory } from './screening-history';
 import { screeningsToInputs } from './screening-inputs';
-import { chainKeys, ruleOf } from './screening-rules';
-import { writeScreeningDates } from './upload-screening';
-
-const NOW = new Date('2026-12-21T12:00:00Z'), [JAN, MAR, DEC] = ['2026-01-20T12:00:00.000Z', '2026-03-20T12:00:00.000Z', '2026-12-20T12:00:00.000Z'];
-
-const ROWS = [
-  { id: 'colorectal', sex: 'male', born: 1970, method: ['colorectal_method', 'fit_annual'], bad: 'abnormal', restarts: true, card: '[urgent] Organize colonoscopy' },
-  { id: 'breast', sex: 'female', born: 1970, method: ['breast_frequency', 'annual'], bad: 'abnormal', restarts: true, card: '[urgent] Organize diagnostic imaging/biopsy' },
-  { id: 'lung', sex: 'male', born: 1960, method: ['lung_screening', 'annual_ldct'], bad: 'abnormal', restarts: true, card: '[urgent] Organize follow-up imaging' },
-  { id: 'dexa', sex: 'female', born: 1955, method: ['dexa_screening', 'dexa_scan'], bad: 'osteoporosis', restarts: false, card: '[info] DEXA screening up to date' },
-] as const;
-type Row = (typeof ROWS)[number];
-const RESTARTS = ROWS.filter((r) => r.restarts), KEEPS = ROWS.filter((r) => !r.restarts);
 
 type Pairs = ReadonlyArray<readonly [string, string]>;
-const answer = (file: RoadmapFile, pairs: Pairs, at: string) => pairs.reduce((f, [key, value]) => saveRecordScreening(f, key, value, at), file);
-function followedUp(r: Row, born: number = r.born, packYears = '30'): RoadmapFile {
-  const empty = createEmptyFile({ deviceId: 'repeat-abnormal', now: JAN });
-  const file: RoadmapFile = { ...empty, profile: { ...empty.profile, sex: r.sex, birthYear: born, birthMonth: 1, heightCm: 170 } };
-  const first = answer(file, [...(r.id === 'lung' ? [['lung_smoking_history', 'current_smoker'], ['lung_pack_years', packYears]] as const : []), r.method, [`${r.id}_last_date`, '2026-01'], [`${r.id}_result`, r.bad]], JAN);
-  return answer(first, [[`${r.id}_followup_status`, 'completed'], [`${r.id}_followup_date`, '2026-03']], MAR);
-}
-const newDate = (r: Row, file = followedUp(r), month = '2026-12') => answer(file, [[`${r.id}_last_date`, month]], DEC);
-const byForm = (r: Row, file = followedUp(r), month = '2026-12') => answer(newDate(r, file, month), [[`${r.id}_result`, r.bad]], DEC);
-const test = (r: Row, date: string, result: string = r.bad) => ({ screening: r.id, method: r.method[1], date, result });
-const byAddTest = (r: Row) => recordScreeningTest(followedUp(r), test(r, '2026-12'), DEC);
+const NOW = new Date('2026-12-21T12:00:00Z'), at = (n: number) => new Date(Date.UTC(2026, 11, 20, 0, n)).toISOString();
+const ROWS: Array<['breast' | 'cervical' | 'lung', string, string, 'female' | 'male', number, string]> = [
+  ['breast', 'breast_frequency', 'annual', 'female', 1970, '[urgent] Organize diagnostic imaging/biopsy'], ['breast', 'breast_frequency', 'biennial', 'female', 1970, '[urgent] Organize diagnostic imaging/biopsy'],
+  ['cervical', 'cervical_method', 'hpv_every_5yr', 'female', 1985, '[urgent] Organize colposcopy'], ['cervical', 'cervical_method', 'other', 'female', 1985, '[urgent] Organize colposcopy'],
+  ['lung', 'lung_screening', 'annual_ldct', 'male', 1964, '[urgent] Organize follow-up imaging'],
+];
 
-const scr = (file: RoadmapFile) => screeningsToInputs(fileScreeningRows(file.screenings), NOW);
-const own = (r: Row) => (s: { id: string }) => s.id.startsWith(`screening-${r.id}`);
-const fullPlan = (r: Row, file: RoadmapFile) => computePlan(file, NOW).results.suggestions.filter(own(r)).map((s) => `[${s.priority}] ${s.title}`);
-const recordPlan = (r: Row, file: RoadmapFile, now = NOW) => computeRecordPlan(file, now)!.suggestions.filter(own(r)).map((s) => s.title);
-const emailDue = (r: Row, file: RoadmapFile) => computeReminderSchedule(file, NOW).find((i) => i.category === `screening_${r.id}`)?.dueAt;
-const phoneKind = (r: Row, file: RoadmapFile) => followupKinds(file, NOW)[`screening_${r.id}`]?.kind;
-/** The follow-up part of the form, [key, value, min]. */
-const asked = (r: Row, file: RoadmapFile) => screeningForm(2026 - r.born, r.sex, scr(file)).flatMap((s) => s.groups.flatMap((g) => g.fields))
-  .flatMap((f) => ('key' in f && chainKeys(ruleOf(r.id)).slice(0, 3).includes(f.key) ? [[f.key.replace(`${r.id}_`, ''), 'value' in f ? f.value : '', 'min' in f ? f.min : undefined]] : []));
-/** Whether the form offers "Not having it (agreed with my doctor)" (AC1l): never over a completed follow-up. */
-const offersNotHaving = (r: Row, file: RoadmapFile) => screeningForm(2026 - r.born, r.sex, scr(file)).flatMap((s) => s.groups.flatMap((g) => g.fields))
-  .some((f) => f.kind === 'choice' && f.key === `${r.id}_followup_status` && f.options.some((o) => o.value === 'agreed_not_having'));
-const shownInHistory = (r: Row, file: RoadmapFile) => screeningHistory(file, r.id).find((e) => e.current)?.result;
+describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, organize) => {
+  const person = (packs = '30', year = born): RoadmapFile => {
+    const f = createEmptyFile({ deviceId: 'd', now: at(0) }), file: RoadmapFile = { ...f, profile: { ...f.profile, sex, birthYear: year, birthMonth: 1, heightCm: 170 } };
+    return ([['lung_smoking_history', 'former_smoker'], ['lung_pack_years', packs]] as Pairs).reduce((g, [k, v]) => saveRecordScreening(g, k, v, at(0)), file);
+  };
+  const say = (f: RoadmapFile, n: number, ...pairs: Pairs) => pairs.reduce((g, [k, v]) => saveRecordScreening(g, `${id}_${k}`, v, at(n)), f);
+  const first = (p = person(), status = 'completed', month = '2026-03') => say(saveRecordScreening(p, key, method, at(1)), 1, ['last_date', '2026-01'], ['result', 'abnormal'], ['followup_status', status], ['followup_date', month]);
+  const second = (f = first()) => say(f, 5, ['last_date', '2026-12'], ['result', 'abnormal']);
+  const own = (list: ReadonlyArray<{ id: string; priority: string; title: string }>) => list.filter((c) => c.id.startsWith(`screening-${id}`)).map((c) => `[${c.priority}] ${c.title}`);
+  const full = (f: RoadmapFile) => own(computePlan(f, NOW).results.suggestions), mine = (f: RoadmapFile) => own(computeRecordPlan(f, NOW)!.suggestions);
+  const due = (f: RoadmapFile, schedule: (f: RoadmapFile, now: Date) => ReturnType<typeof computeReminderSchedule> = computeReminderSchedule) => schedule(f, NOW).filter((i) => i.category === `screening_${id}`).map((i) => i.dueAt);
+  const asked = (f: RoadmapFile) => screeningForm(2026 - born, sex, screeningsToInputs(fileScreeningRows(f.screenings), NOW)).flatMap((s) => s.groups).find((g) => g.id === id)!.fields
+    .flatMap((x) => ('key' in x && /_(result|followup_status|followup_date)$/.test(x.key) ? [[x.key.replace(`${id}_`, ''), x.value]] : []));
+  /** What every reader says while the follow-up of the test in `month` is open. */
+  const open = (f: RoadmapFile, month = '2026-12') => {
+    expect([full(f), mine(f), due(f), due(f, recordReminderSchedule), followupKinds(f, NOW)[`screening_${id}`]?.kind, asked(f)])
+      .toEqual([[organize], [], [`${month}-01`], [], 'organize', [['result', 'abnormal'], ['followup_status', '']]]);
+    const read = countedScreenings(f.screenings, f.screeningHistory) as unknown as Record<string, unknown>;
+    expect([read[`${id}Result`], read[`${id}FollowupStatus`] || null, read[`${id}FollowupDate`] || null]).toEqual(['abnormal', null, null]);
+  };
 
-describe.each(RESTARTS)('US-07 AC1j (g): $id, a new abnormal result after a completed follow-up', (r) => {
-  it.each([['form', byForm], ['add test', byAddTest]] as const)('%s: every reader starts the follow-up again, with no "overdue" on the web page and iPhone 13 months after the old one', (_, save) => {
-    const file = save(r);
-    expect([fullPlan(r, file), recordPlan(r, file), emailDue(r, file), phoneKind(r, file), asked(r, file), shownInHistory(r, file)]).toEqual([[r.card], [], '2026-12-01', 'organize', [['result', 'abnormal', undefined], ['followup_status', '', undefined]], 'abnormal']);
-    expect([offersNotHaving(r, followedUp(r)), offersNotHaving(r, file)]).toEqual([false, true]);
-    expect(recordPlan(r, answer(followedUp(r), [[`${r.id}_last_date`, '2027-04'], [`${r.id}_result`, 'abnormal']], '2027-04-20T12:00:00.000Z'), new Date('2027-04-21T12:00:00Z'))).toEqual([]);
-  });
-  it('a date write clears nothing: the form asks the result again, the history keeps showing the stored one (colorectal: none), the plan keeps the stored answers', () => {
-    const file = newDate(r);
-    expect([asked(r, file), shownInHistory(r, file), fullPlan(r, file), emailDue(r, file), phoneKind(r, file)]).toEqual([[['result', '', undefined]], r.id === 'colorectal' ? null : 'abnormal', fullPlan(r, followedUp(r)), r.id === 'colorectal' ? '2029-03-01' : '2027-03-01', undefined]); // counted from the March follow-up
-  });
-  it('the same month, or a follow-up with no date, keeps the follow-up, and its date is offered from the last test\'s month', () => {
-    expect(asked(r, followedUp(r))[2]).toEqual(['followup_date', '2026-03', '2026-01']);
-    for (const file of [newDate(r, followedUp(r), '2026-03'), newDate(r, answer(followedUp(r), [[`${r.id}_followup_date`, '']], MAR))]) {
-      expect([asked(r, file)[0], screeningWrites(scr(file), `${r.id}_result`, 'abnormal')]).toEqual([['result', 'abnormal', undefined], [[`${r.id}_result`, 'abnormal']]]);
+  it.each(['completed', 'scheduled'])('a new abnormal test after a follow-up %s in March, typed in the form or saved by an older app: every reader asks, and nothing stored is lost', (status) => {
+    const before = first(person(), status), typed = second(before);
+    const older = [['LastDate', '2026-12'], ['Result', 'abnormal']].reduce((f, [k, v], i) => ({ ...f, screenings: stampFields(f.screenings, { [`${id}${k}`]: v }, at(5 + i)) }), before);
+    for (const f of [typed, older, mergeFiles(typed, before, { deviceId: 'm', now: at(9) }), mergeFiles(before, older, { deviceId: 'm', now: at(9) })]) {
+      open(f);
+      expect(f.screenings).toMatchObject({ [`${id}FollowupStatus`]: status, [`${id}FollowupDate`]: '2026-03' });
     }
   });
-  it('after "Not having it (agreed with my doctor)", a new abnormal result or a date alone asks for follow-up again, a normal result does not', () => {
-    const agreed = answer(followedUp(r), [[`${r.id}_followup_status`, 'agreed_not_having']], MAR), dated = newDate(r, agreed);
-    expect(fullPlan(r, agreed)).toEqual([expect.stringMatching(/^\[info\] .*: decided with your doctor$/)]);
-    for (const file of [byForm(r, agreed), recordScreeningTest(agreed, test(r, '2026-12'), DEC), dated]) expect([fullPlan(r, file), recordPlan(r, file), emailDue(r, file), phoneKind(r, file), asked(r, file)[1]]).toEqual([[r.card], [], '2026-12-01', 'organize', ['followup_status', '', undefined]]);
-    for (const file of [recordScreeningTest(agreed, test(r, '2026-12', 'normal'), DEC), answer(dated, [[`${r.id}_result`, 'normal']], DEC)]) expect([fullPlan(r, file), asked(r, file)]).toEqual([[expect.stringContaining('up to date')], [['result', 'normal', undefined]]]);
+  it('a newer date alone, a test re-dated by Edit, and a month from before the test: asked too; put right, the follow-up counts again', () => {
+    const edited = correctScreeningTest(first(), null, { screening: id, method, date: '2026-12', result: 'abnormal' }, at(5));
+    open(say(first(), 5, ['last_date', '2026-12']));
+    open(edited);
+    open(first(person(), 'completed', '2025-12'), '2026-01');
+    const back = correctScreeningTest(edited, screeningHistory(edited, id)[0].id, { screening: id, method, date: '2026-01', result: 'abnormal' }, at(6));
+    expect([full(back), asked(back)]).toEqual([full(first()), [['result', 'abnormal'], ['followup_status', 'completed'], ['followup_date', '2026-03']]]);
   });
-  it('adding or correcting an older test leaves the follow-up; the current test corrected past it keeps its result and asks the month again (colorectal asks the result)', () => {
-    const moved = correctScreeningTest(followedUp(r), null, test(r, '2026-12'), DEC), older = recordScreeningTest(followedUp(r), test(r, '2024-05'), DEC), id = screeningHistory(older, r.id).find((e) => e.date === '2024-05')!.id;
-    for (const file of [older, correctScreeningTest(older, id, test(r, '2024-06'), DEC)]) expect(asked(r, file)[1]).toEqual(['followup_status', 'completed', undefined]);
-    expect([asked(r, moved), moved.screeningHistory.at(-1)!.result]).toEqual(r.id === 'colorectal' ? [[['result', '', undefined]], null] : [[['result', 'abnormal', undefined], ['followup_status', 'completed', undefined], ['followup_date', '', '2026-12']], 'abnormal']);
+  it('the test\'s own month is not before it, and a normal or awaited result closes the follow-up as before', () => {
+    expect([full(first(person(), 'completed', '2026-01'))[0], asked(first(person(), 'completed', '2026-01'))[1]]).toEqual([expect.stringMatching(/up to date$/), ['followup_status', 'completed']]);
+    for (const result of ['normal', 'awaiting']) expect(full(say(first(), 5, ['last_date', '2026-12'], ['result', result]))).toEqual([expect.stringMatching(/^\[info\] .*up to date$/)]);
   });
-  // The history holds and shows the stored result while the form asks it again. Colorectal logs it blank (US-77 AC10b).
-  it.runIf(r.id !== 'colorectal').each<[string, (f: RoadmapFile) => RoadmapFile]>([
-    ['a result an older app stored beside the old follow-up', (f) => answer(byForm(r, f, '2026-11'), [[`${r.id}_followup_status`, 'completed'], [`${r.id}_followup_date`, '2026-03']], DEC)],
-    ['a date typed in the form', (f) => newDate(r, f, '2026-11')],
-    ['a date from an upload where none was stored', (f) => writeScreeningDates(answer(f, [[`${r.id}_last_date`, '']], MAR), [{ key: `${r.id}_last_date`, date: '2026-11-10', ticked: true, scan: undefined, result: null }], DEC).file],
-  ])('%s, then a normal test added and removed before the result is answered: every reader shows the urgent card', (_, make) => {
-    const file = make(followedUp(r)), later = recordScreeningTest(file, test(r, '2026-12', 'normal'), DEC), list = (f: RoadmapFile) => screeningHistory(f, r.id).slice(0, 2).map((e) => e.result);
-    expect([asked(r, file), list(file)[0], fullPlan(r, file), list(later)]).toEqual([[['result', '', undefined]], 'abnormal', fullPlan(r, followedUp(r)), ['normal', 'abnormal']]);
-    const back = retractScreeningTest(later, r.id, screeningHistory(later, r.id)[0].id, DEC);
-    expect([fullPlan(r, back), recordPlan(r, back), emailDue(r, back), phoneKind(r, back), asked(r, back), list(back)[0]]).toEqual([[r.card], [], '2026-11-01', 'organize', [['result', 'abnormal', undefined], ['followup_status', '', undefined]], 'abnormal']);
+  it('a new answer never takes over the earlier month, on the page or in the file', () => {
+    const done = say(second(), 6, ['followup_status', 'completed']);
+    expect([full(done), mine(done), asked(done)]).toEqual([[expect.stringContaining('[attention] Add your ')], method === 'other' ? [] : full(done), [['result', 'abnormal'], ['followup_status', 'completed'], ['followup_date', '']]]);
+    for (const [answer, card] of [['scheduled', /follow-up scheduled$/], ['agreed_not_having', /decided with your doctor$/], ['not_organized', /^\[urgent\] Organize /]] as const) expect(full(say(second(), 6, ['followup_status', answer]))).toEqual([expect.stringMatching(card)]);
+    // The page keeps its own answers between saves, so the blank month is one of the form's writes.
+    expect(screeningWrites(screeningsToInputs(fileScreeningRows(second().screenings), NOW), `${id}_followup_status`, 'completed')).toEqual([[`${id}_followup_status`, 'completed'], [`${id}_followup_date`, '']]);
   });
-});
-
-describe('US-07 AC1f, AC1g: a new abnormal low-dose CT outside the routine gate', () => {
-  it.each([['below 20 pack-years', 1960, '10'], ['past 80', 1944, '30']] as const)('%s: the follow-up starts again', (_, born, packYears) => {
-    const r = ROWS.find((x) => x.id === 'lung')!, done = followedUp(r, born, packYears);
-    expect([fullPlan(r, done)[0] === r.card, fullPlan(r, byForm(r, done)), emailDue(r, byForm(r, done))]).toEqual([false, [r.card], '2026-12-01']);
+  it('a new test added on the sheet, then removed: the first test and its own follow-up are back', () => {
+    const added = recordScreeningTest(first(), { screening: id, method, date: '2026-12', result: 'abnormal' }, at(5)), gone = retractScreeningTest(added, id, screeningHistory(added, id)[0].id, at(6));
+    expect(full(added)).toEqual([id === 'cervical' ? '[attention] Discuss your new cervical result' : organize]);
+    expect([full(gone), asked(gone)[1]]).toEqual([full(first()), ['followup_status', 'completed']]);
   });
-});
-
-describe.each(KEEPS)('US-07 AC1j (g): $id, a repeat result keeps a completed follow-up (pin)', (r) => {
-  it.each([['form', byForm], ['add test', byAddTest]] as const)('%s: nothing is cleared or asked again, and the follow-up date has no minimum', (_, save) => {
-    const file = save(r);
-    expect([asked(r, file), fullPlan(r, file), phoneKind(r, file), shownInHistory(r, file)]).toEqual([[['result', r.bad, undefined], ['followup_status', 'completed', undefined], ['followup_date', '2026-03', undefined]], [r.card], undefined, r.bad]);
+  it.runIf(id === 'lung')('below 20 pack-years and past 80 the full plan asks too', () => {
+    for (const p of [person('10'), person('30', 1944)]) expect(full(second(first(p)))).toEqual([organize]);
   });
 });

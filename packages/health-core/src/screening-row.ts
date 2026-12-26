@@ -24,8 +24,7 @@ function agrees(group: FormGroup, current: ScreeningHistoryEntry, answers: reado
   // A question outside the form's age range has no edit. An empty answer is a clear.
   return (answer(rule.choice.key) ?? current.method) === current.method
     && monthOf(answer(rule.dateKey) ?? current.date) === current.date
-    // While the form asks the result again, its blank is no edit.
-    && (((answer(rule.result?.key) ?? current.result) || null) === current.result || (!answer(rule.result?.key) && group.fields.some(f => 'key' in f && f.key === rule.result?.key && !f.value)));
+    && ((answer(rule.result?.key) ?? current.result) || null) === current.result;
 }
 
 /** US-79 AC34. A stored day and an edited month name the same test within that month. */

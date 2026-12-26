@@ -28,7 +28,6 @@ const shown = (f: RoadmapFile, s: ScreeningTestId) => screeningHistory(f, s).fin
 /** November's result in the history once a normal December test is added. */
 const november = (f: RoadmapFile, s: ScreeningTestId, n = 90) => screeningHistory(add(f, s, n, '2026-12', 'normal'), s).filter((e) => e.date === '2026-11').map((e) => e.result);
 const story = (s: ScreeningTestId) => { const jan = add(empty(), s, 1, '2026-01'); return orders(add(jan, s, 5, '2026-11'), form(jan, s, 9, ...FOLLOWED), 10); };
-const LOGS_SHOWN = (s: ScreeningTestId) => s === 'colorectal'; // Breast, lung and cervical log the stored result (US-07 AC1j (g), AC1o).
 const ALL: ScreeningTestId[] = ['colorectal', 'breast', 'lung', 'cervical', 'dexa'];
 // The screenings whose form asks the result again, read from the code so a new one is covered here too.
 const ASKS = ALL.filter((s) => shown(story(s)[0], s) === null);
@@ -60,10 +59,10 @@ describe.each(ASKS)('US-77 AC10b: %s', (s) => {
     ['an old client leaves old field stamps', () => restamp(() => {}, { updatedAt: at(20), lamport: 99 })],
     ['the row has no readable time', () => { const f = story(s)[0]; return { ...f, screeningHistory: f.screeningHistory.map((r) => ({ ...r, createdAt: '' })) }; }],
   ];
-  it.each(stories)(`${LOGS_SHOWN(s) ? 'no result is kept' : 'the stored result is logged'}: %s`, (_, make) => {
+  it.each(stories)('no result is kept: %s', (_, make) => {
     const file = make();
     expect(shown(file, s)).toBeNull();
-    expect(november(file, s)).toEqual([LOGS_SHOWN(s) ? null : bad(s)]);
+    expect(november(file, s)).toEqual([null]);
   });
   it('saving abnormal again from the sheet, added or edited, or removing the December test, starts the follow-up again', () => {
     const file = story(s)[0], january = add(file, s, 20, '2026-01'), test = { screening: s, method: methods(s)[0], date: '2026-11', result: bad(s) };
@@ -72,29 +71,29 @@ describe.each(ASKS)('US-77 AC10b: %s', (s) => {
     const later = add(file, s, 20, '2026-12', 'normal'), december = screeningHistory(later, s).find((e) => e.current)!.id;
     for (const after of [recordScreeningTest(file, test, at(20)), correctScreeningTest(file, id, test, at(20)), retractScreeningTest(later, s, december, at(21))]) {
       expect(shown(after, s)).toBe(bad(s));
-      expect(fileScreeningRows(after.screenings).filter((r) => [keys(s).status, keys(s).followed].includes(r.screeningKey)).map((r) => r.value)).toEqual([]);
+      expect(fileScreeningRows(after.screenings).filter((r) => [keys(s).status, keys(s).followed].includes(r.screeningKey))).toEqual([]);
     }
   });
   it('after each of those the plans and the reminder follow the abnormal result again', () => {
-    const person = (f: RoadmapFile): RoadmapFile => ({ ...f, profile: { ...f.profile, sex: 'female' as const, birthYear: 1966, birthMonth: 1, heightCm: 165 }, screenings: { ...f.screenings, lungSmokingHistory: 'current_smoker', lungPackYears: 30 } });
+    const person = (f: RoadmapFile) => ({ ...f, profile: { ...f.profile, sex: 'female' as const, birthYear: 1966, birthMonth: 1, heightCm: 165 } });
     const now = new Date(at(60)), of = (list: Array<{ id: string; priority: string }>) => list.filter((c) => c.id.startsWith(`screening-${s}`)).map((c) => `${c.priority} ${c.id}`);
     const reads = (f: RoadmapFile) => [of(computePlan(person(f), now).results.suggestions), of(computeRecordPlan(person(f), now)!.suggestions),
       computeReminderSchedule(person(f), now).filter((i) => i.category === `screening_${s}`).map((i) => i.dueAt)];
     const file = story(s)[0], test = { screening: s, method: methods(s)[0], date: '2026-11', result: bad(s) }, current = (f: RoadmapFile) => screeningHistory(f, s).find((e) => e.current)!.id;
     const later = add(file, s, 20, '2026-12', 'normal');
-    expect(reads(later)).toEqual([[`info screening-${s}-upcoming`], [`info screening-${s}-upcoming`], [s === 'cervical' ? '2031-12-01' : '2027-12-01']]);
+    expect(reads(later)).toEqual([[`info screening-${s}-upcoming`], [`info screening-${s}-upcoming`], ['2027-12-01']]);
     for (const after of [recordScreeningTest(file, test, at(21)), correctScreeningTest(file, current(file), test, at(21)), retractScreeningTest(later, s, current(later), at(21))]) {
       expect(reads(after)).toEqual([[`urgent screening-${s}-followup`], [], ['2026-11-01']]);
     }
   });
   // Stated limit (iv).
-  it('Edit on the asked test, saved with the result still blank, writes no answer and logs a colorectal test blank', () => {
+  it('Edit on the asked test, saved with the result still blank, logs it blank', () => {
     const file = story(s)[0], id = screeningHistory(file, s).find((e) => e.current)!.id;
     const edited = correctScreeningTest(file, id, { screening: s, method: methods(s)[0], date: '2026-11', result: '' }, at(20));
-    expect([shown(edited, s), november(edited, s), edited.screenings, edited === file]).toEqual([null, [LOGS_SHOWN(s) ? null : bad(s)], file.screenings, !LOGS_SHOWN(s)]);
+    expect([shown(edited, s), november(edited, s)]).toEqual([null, [null]]);
   });
   // The log of what was last said about each test is kept apart from the record. A date alone says nothing about its result.
-  it.runIf(LOGS_SHOWN(s))('generated: two devices, both merge orders. A kept result is the last one given, unless unsynced devices wrote the date or method and the result', () => {
+  it('generated: two devices, both merge orders. A kept result is the last one given, unless unsynced devices wrote the date or method and the result', () => {
     type Said = Map<string, { n: number; value: string | null }>;
     type Device = { f: RoadmapFile; said: Said; wrote: Record<string, { n: number; by: string }> };
     const seen = { right: 0, mixed: 0 }, MONTHS = ['2026-01', '2026-05', '2026-08', '2026-11'], M = methods(s).slice(0, 2);

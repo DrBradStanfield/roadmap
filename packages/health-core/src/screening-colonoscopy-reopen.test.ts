@@ -1,22 +1,20 @@
 // US-07 AC1j (Brad 2026-11-12): "The new abnormal result starts the follow-up again. The old follow-up
 // answers are cleared, the existing urgent 'Organize colonoscopy' card shows, and the person works through
-// the follow-up questions afresh. No new words." Breast and lung follow the same rule (screening-repeat-abnormal.test.ts). While the last screening's month is later
-// than the follow-up's, the form asks the result again (shownScreeningResult: blank, follow-up hidden).
+// the follow-up questions afresh. No new words." Colorectal only. While the last screening's month is later
+// than the follow-up's, the form asks the result again (shownColorectalResult: blank, follow-up hidden).
 // Writing abnormal then clears the follow-up status, date and time (screeningWrites, web and iPhone), always,
 // so the stamped nulls win a merge. A date write never clears; the plan reads the stored answers as they are.
 import { rawDose } from './mappings';
 import { describe, expect, it } from 'vitest';
 import { screeningForm, screeningWrites } from './input-form';
-import { shownScreeningResult } from './colonoscopy-schedule';
+import { shownColorectalResult } from './colonoscopy-schedule';
 import { computeNextDueDates, followupKinds } from './reminder-schedule';
 import { mergeFiles } from './merge';
 import { computePlan, derivePlanInputs } from './plan';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import { setScreening } from './state-edits';
-import { ruleOf } from './screening-rules';
 import type { ScreeningInputs } from './types';
 
-const shownColorectalResult = (s: ScreeningInputs) => shownScreeningResult(ruleOf('colorectal'), s);
 const NOW = new Date('2026-11-12T12:00:00Z');
 const AT = '2026-11-12T00:00:00Z';
 const METHODS = ['fit_annual', 'colonoscopy_10yr', 'other'] as const;
@@ -158,7 +156,7 @@ describe('US-07 AC1j: while the result shows blank, the plan does not move (it r
   });
 });
 
-describe('US-07 AC1j: breast starts again; cervical has its own rule (AC1o)', () => {
+describe('US-07 AC1j: breast and cervical write nothing over a newer last date; the earlier follow-up is not read for it', () => {
   const female = (scr: ScreeningInputs) => {
     const f = fileWith(scr);
     return { ...f, profile: { ...f.profile, sex: 'female', heightCm: 165, birthYear: 1976 } as RoadmapFile['profile'] };
@@ -169,18 +167,18 @@ describe('US-07 AC1j: breast starts again; cervical has its own rule (AC1o)', ()
     cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2026-03', cervicalResult: 'abnormal', cervicalFollowupStatus: 'completed', cervicalFollowupDate: '2024-01',
   };
 
-  it('over a newer last date, the abnormal result clears the breast and the cervical follow-up; a date clears neither', () => {
-    expect(screeningWrites(stored, 'breast_result', 'abnormal').slice(1)).toEqual([['breast_followup_status', ''], ['breast_followup_date', '']]);
-    expect(screeningWrites(stored, 'cervical_result', 'abnormal').slice(1)).toEqual([['cervical_followup_status', ''], ['cervical_followup_date', '']]);
-    for (const t of ['breast', 'cervical']) expect(screeningWrites(stored, `${t}_last_date`, '2026-04').slice(1), t).toEqual([]);
+  it('an abnormal result or a date over a newer last date clears nothing, and the result shows as stored', () => {
+    for (const t of ['breast', 'cervical']) {
+      expect(screeningWrites(stored, `${t}_result`, 'abnormal').slice(1), t).toEqual([]);
+      expect(screeningWrites(stored, `${t}_last_date`, '2026-04').slice(1), t).toEqual([]);
+    }
     const fields = screeningForm(50, 'female', stored)[0].groups.flatMap((g) => g.fields);
-    expect(fields.filter((f) => 'key' in f && /^(breast|cervical)_result$/.test(f.key)).map((f) => 'value' in f && f.value)).toEqual(['', '']);
-    expect(fields.flatMap((f) => ('key' in f && /^(breast|cervical)_followup_status$/.test(f.key) ? [f.key] : []))).toEqual([]);
+    expect(fields.filter((f) => 'key' in f && /^(breast|cervical)_result$/.test(f.key)).map((f) => 'value' in f && f.value)).toEqual(['abnormal', 'abnormal']);
+    expect(fields.filter((f) => 'key' in f && /^(breast|cervical)_followup_status$/.test(f.key))).toHaveLength(2);
   });
 
-  it('a stored second abnormal result moves no card until its result is written', () => {
-    expect(other(female(stored))).toEqual(['Breast screening overdue', 'Cervical screening overdue']);
-    expect(other(answer(female(stored), 'breast_result', 'abnormal'))).toEqual(['Organize diagnostic imaging/biopsy', 'Cervical screening overdue']);
+  it('the file shows the urgent cards', () => {
+    expect(other(female(stored))).toEqual(['Organize diagnostic imaging/biopsy', 'Organize colposcopy']);
   });
 });
 
