@@ -15,7 +15,7 @@ export const READ_TIMEOUT_MS = 180_000;
 export interface InboxPorts {
   platform: UploadPlatform;
   changed?(): void;
-  usage?(name: 'inbox_enabled' | 'inbox_saved' | 'inbox_read', metadata?: { count: number }): void;
+  usage?(name: 'inbox_enabled' | 'inbox_saved' | 'inbox_read', metadata?: { count: number; screeningsOffered?: number; screeningsSaved?: number }): void;
   write(value: boolean, erase: string): boolean;
   agreed(): boolean;
   create(account: string): Promise<void>;
@@ -136,7 +136,11 @@ export class InboxSession {
         this.writing = Promise.resolve().then(() => this.io.store(book, prior?.revision ?? null));
         if (await this.writing) {
           if (action.type === 'results') this.io.usage?.('inbox_read', { count: 1 });
-          if (action.type === 'saved') this.io.usage?.('inbox_saved', { count: action.outcome.values + action.outcome.documents });
+          if (action.type === 'saved') {
+            const { values, documents, labScreenings = 0, screeningsOffered } = action.outcome;
+            this.io.usage?.('inbox_saved', { count: values + documents + labScreenings,
+              ...(screeningsOffered && { screeningsOffered }), ...(labScreenings && { screeningsSaved: labScreenings }) });
+          }
           return;
         }
         if (!this.current()) return;

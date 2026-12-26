@@ -178,7 +178,7 @@ export const SERVER_ONLY_EVENT_NAMES = [
 /** Count each action without tab throttling. Visitor and IP limits still apply.
  * Widgets enforce once per page view, cancellations count once per Turn off,
  * and cloud identity checks use a daily key per provider. */
-export const PER_ACTION_EVENT_NAMES = ['inbox_enabled', 'inbox_read', 'inbox_saved', 'apple_health_history_opened', 'upload_outcome', 'upload_review', 'save_retry', 'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', 'reminder_optout', 'reminder_cancel_many', 'cloud_identity_read', 'drive_record_copies', 'drive_reconnect_check'] as const satisfies readonly ProductEventName[];
+export const PER_ACTION_EVENT_NAMES = ['value_removed', 'inbox_enabled', 'inbox_read', 'inbox_saved', 'apple_health_history_opened', 'upload_outcome', 'upload_review', 'save_retry', 'waist_widget_viewed', 'waist_widget_saved', 'bp_widget_viewed', 'bp_widget_saved', 'reminder_optout', 'reminder_cancel_many', 'cloud_identity_read', 'drive_record_copies', 'drive_reconnect_check'] as const satisfies readonly ProductEventName[];
 
 export const MCP_IMPORT_ROUTES = ['dropbox', 'drive_refused', 'assistant'] as const;
 /** footer is the mobile column footer. plan_footer belongs to the plan. */

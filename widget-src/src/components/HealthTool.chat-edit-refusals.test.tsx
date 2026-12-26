@@ -31,7 +31,7 @@ vi.mock('../lib/chat-api', async (original) => ({
   getChatGate: () => null,
   listConversations: async () => ({ conversations: [{ id: 'saved-1', title: 'Saved chat', updatedAt: 'x', createdAt: 'x' }] }),
   loadConversation: async () => [{ id: 'saved-q', role: 'user', content: 'An older question', createdAt: 'x' }],
-  deleteConversation: async () => true,
+  deleteConversation: async () => 'deleted',
 }));
 vi.mock('../lib/chat-sync', () => ({
   postSync: vi.fn(), postInputSync: vi.fn(), generateInstanceId: () => 'test', subscribeSync: () => () => {},

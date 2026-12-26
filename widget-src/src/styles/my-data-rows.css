@@ -194,6 +194,7 @@ div.md-row { cursor: default; }
 }
 .md-foot-btn,
 .md-back,
+.remove-value,
 .md-history-correct {
   background: none;
   border: 0;
@@ -399,3 +400,7 @@ button.md-history-correct { min-height: 44px; }
   .md-page .alr-add-input { min-width: 0; width: 100%; padding-inline: 4px; }
   .md-page .alr-add-actions { flex-direction: column; align-items: stretch; }
 }
+
+.md-history-row { flex-wrap: wrap; }
+.md-history-row .remove-value { margin-left: auto; min-height: 44px; }
+.mh-sheet .md-back + .md-back { margin-left: 20px; }
