@@ -183,7 +183,7 @@
   gap: 8px;
   margin-top: 10px;
 }
-/* US-05 AC3: the Lp(a) check under the blood-test matrix: four answers that wrap at phone width. */
+/* US-05 AC3: the Lp(a) check: four answers that wrap at phone width. */
 .lpa-check { margin: 12px 0 0; }
 .lpa-check p { margin: 0; }
 .lpa-check .alr-add-actions { flex-wrap: wrap; }
