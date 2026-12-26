@@ -26,6 +26,8 @@ export function sheetStart(row: Pick<MedicineRow, 'status' | 'drug' | 'dose' | '
   const drug = row.drug ?? (row.choices.length === 1 ? row.choices[0].value : null);
   if (row.status !== 'taking') return { status, drug, dose: null };
   const choice = choiceOf(row, drug);
+  // The saved dose does not read as mg, so any pick is a change.
+  if (row.typedDose && row.doseUnit && row.doseUnit !== 'mg') return { status, drug, dose: null };
   if (row.dose === null) return { status, drug, dose: { kind: 'notSure' } };
   if ((!row.doseUnit || row.doseUnit === 'mg') && choice?.doses.includes(row.dose)) return { status, drug, dose: { kind: 'listed', mg: row.dose } };
   if (!row.typedDose) return { status, drug, dose: { kind: 'held', mg: row.dose } };

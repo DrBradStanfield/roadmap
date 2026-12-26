@@ -4,6 +4,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { upsertMedication } from '@roadmap/health-core/state-edits';
+import { getShownErase, saveMedication } from '../lib/roadmap-data';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { recordOnDisk, seedGuest, settle, stopLiveRefresh, trackLiveRefresh, useHealthToolLifecycle } from '../testing/health-tool-harness';
 import { openRecordSheet, recordButton } from '../testing/record-sheet';
@@ -96,4 +97,22 @@ it.each<[string, Key, Med | null, Med | null, Step[], Med]>([
 ])('US-79 AC29a Save with %s writes it, with one history row', async (_, key, held, other, steps, saved) => {
   const { before, after } = await save(key, held, other, steps);
   expect(after).toEqual({ held: [saved], history: [...before.history, saved] });
+});
+
+it.each<[string, number, string, string, number | null]>([
+  ['10 mL', 10, 'mL', '10', 10],
+  ['5 mcg', 5, 'mcg', 'unknown', null],
+])('US-79 AC29a a stored %s opens with no dose, and a dose picked is written', async (_, value, unit, pick, saved) => {
+  await seedGuest({ sex: 'male', heightCm: 178, birthYear: 1960, birthMonth: 1, unitSystem: 'si' }, [['weight', 92], ['ldl', 4.4]]);
+  await saveMedication('statin', 'atorvastatin', value, unit, getShownErase());
+  const view = render(<HealthTool />);
+  await waitFor(() => expect(recordButton(view, LABEL.statin)?.textContent).toBe(`StatinAtorvastatin ${value} ${unit}`));
+  const sheet = openRecordSheet(view, LABEL.statin);
+  const dose = sheet.getByLabelText<HTMLSelectElement>('Dose');
+  expect([dose.value, sheet.getByText<HTMLButtonElement>('Save').disabled]).toEqual(['empty', true]);
+  fireEvent.change(dose, { target: { value: pick } });
+  fireEvent.click(sheet.getByText('Save'));
+  await settle(700);
+  const [held] = (await recordOnDisk()).medications.filter(m => m.medicationKey === 'statin');
+  expect([held.doseValue, held.doseUnit]).toEqual([saved, saved === null ? null : 'mg']);
 });
