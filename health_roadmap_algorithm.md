@@ -871,7 +871,7 @@ Each marker has three tiers (borderline/high/very high) using the thresholds in 
 Below 75 nmol/L (in any unit it was typed in) there is no card: the Lp(a) result row and tile already say Normal (Brad 2026-11-23, US-07 AC18; the `lpa-normal` card, "Your Lp(a) is in the normal range (<75 nmol/L). This is a one-time test…", is gone). Nothing in the plan asks for Lp(a) to be tested again: no card, reminder or prompt ever did.
 
 **Elevated Lp(a) checklist** (modifiable risk factors):
-- Lipids (ApoB > non-HDL > LDL, on-treatment targets; ⚠️ at or above the target, shown as "target <X"). With total cholesterol or HDL on record but no usable marker, omit the “Lipids — not tested” line. Keep printed limits.
+- Lipids (ApoB > non-HDL > LDL, on-treatment targets; ⚠️ at or above the target, shown as "target <X"). With total cholesterol and HDL both on record but no usable marker, omit the “Lipids — not tested” line. Keep printed limits.
 - Blood pressure (the age-dependent target: < 120/80 under 65, < 130/80 at 65 or older)
 - BMI (target < 25; shows ✅ when BMI 25–29.9 with WHtR < 0.5)
 - HbA1c (target < 38.8 mmol/mol)

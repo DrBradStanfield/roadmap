@@ -81,12 +81,13 @@ for (const [name, read] of Object.entries(readers)) describe(name, () => {
   it('US-07 AC38 falls through to LDL after a later total alone', () => {
     expect(ids(labs(['total_cholesterol', 5, 3], ['hdl', 1, 3], ['total_cholesterol', 6, 1], ['ldl', 6, 4]))).toContain('ldl-very-high');
   });
-  it('US-07 AC38 omits the Lp(a) lipids line for incomplete results', () => {
+  it('US-07 AC38 the Lp(a) checklist asks for lipids until a total and an HDL are both on record', () => {
     const checklist = (f: RoadmapFile) => read(f).find(s => s.id === 'lpa-elevated')!.description;
     expect(checklist(labs(['lpa', 200, 1]))).toContain('Lipids — not tested');
     for (const metric of ['total_cholesterol', 'hdl']) {
-      expect(checklist(labs(['lpa', 200, 1], [metric, 2, 2]))).not.toContain('Lipids');
+      expect(checklist(labs(['lpa', 200, 1], [metric, 2, 2]))).toContain('Lipids — not tested');
     }
+    expect(checklist(labs(['lpa', 200, 1], ['total_cholesterol', 5, 2], ['hdl', 1, 3]))).not.toContain('Lipids');
   });
   it('C skips ezetimibe only on active Nexlizet', () => {
     const f = apply(treated(nexlizet), { kind: 'add', metric: 'lpa', value: 200, day: at(1) });

@@ -195,7 +195,7 @@ function lipidLabCards({ newerLdl, inputs, results, medications, lipidMarker, us
           ...limitLine('Total cholesterol', 'totalCholesterol', 'total_cholesterol'), ...limitLine('HDL', 'hdlC', 'hdl'),
         ];
         if (limited.length) checklist.push(...limited);
-        else if (inputs.totalCholesterol === undefined && inputs.hdlC === undefined) {
+        else if (inputs.totalCholesterol === undefined || inputs.hdlC === undefined) {
           checklist.push('\u2753 Lipids \u2014 not tested (consider getting ApoB or a lipid panel)');
         }
       }
