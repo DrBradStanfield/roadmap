@@ -12,6 +12,7 @@ vi.mock('./product-events.server', async (importOriginal) => {
   return { ...original, recordServerEvent: vi.fn(async () => {}) };
 });
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
+import * as Sentry from '@sentry/react-router';
 import * as importModule from './mcp-import.server';
 import * as serverModule from './mcp.server';
 import * as zipModule from './mcp-import-zip.server';
@@ -147,6 +148,17 @@ describe('T30 · the hosted importer with no extractor passed calls the real mod
     expect(machineFiles.remaining('machine')).toBe(machineBefore - 3);
     expect(spendWrites(key, WRITES_PER_HOUR - 3)).toBe(true);
     expect(spendWrites(key, 1)).toBe(false);
+  });
+
+  it('US-12 AC17c: the connector read that spends the machine\'s last file is reported once, with no file name', async () => {
+    stubModel();
+    vi.mocked(Sentry.captureMessage).mockClear();
+    machineFiles.take('machine', machineFiles.remaining('machine') - 1);
+    const answer = await call(await folder(), {});
+    expect((answer.structured as { files: Array<{ reason?: string }> }).files.filter((f) => f.reason === 'quota')).toHaveLength(2);
+    expect(vi.mocked(Sentry.captureMessage).mock.calls.filter(([m]) => m.startsWith('Lab file'))).toEqual([
+      ['Lab file machine cap reached', { level: 'warning', tags: { feature: 'rate_limit', map: 'machine files per day' } }],
+    ]);
   });
 
   it('pins the refusal texts that come before any model call', async () => {

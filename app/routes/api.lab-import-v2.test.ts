@@ -85,6 +85,15 @@ describe('US-12 AC17: one IP may send as many files a day as one upload takes', 
     } finally { machineFiles.reset(); }
   });
 
+  it('US-12 AC17c: the website read that spends the machine\'s last file is reported once, with no address', async () => {
+    machineFiles.take('machine', machineFiles.remaining('machine') - 1);
+    try {
+      await spend('10.4.0.9', 1);
+      expect((await action({ request: single({}, '10.4.0.9') } as never)).status).toBe(429);
+      expect(vi.mocked(Sentry.captureMessage).mock.calls).toEqual([['Lab file machine cap reached', { level: 'warning', tags: { feature: 'rate_limit', map: 'machine files per day' } }]]);
+    } finally { machineFiles.reset(); }
+  });
+
   // A refund hands back the count, not the clock: a refused file must not start the IP's 24 hours,
   // or after a machine-cap day one IP reads 200 files when the machine resets and 200 more 12 hours later.
   it('a file the machine cap refuses does not start the IP\'s day', async () => {

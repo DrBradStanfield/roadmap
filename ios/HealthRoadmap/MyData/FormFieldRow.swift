@@ -168,6 +168,7 @@ struct MonthPickerSheet: View {
             }
             .onAppear { picked = choices.selected }
         }
+        .announces(state.message)
         .interactiveDismissDisabled(state.busy)
     }
 

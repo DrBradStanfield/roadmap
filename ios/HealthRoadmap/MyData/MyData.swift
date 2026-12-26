@@ -142,7 +142,7 @@ enum RecordEdit: Encodable, Equatable {
 
     static func birthYear(_ year: Int, storedMonth: Int?, now: Date) -> RecordEdit {
         let latest = DayText.latestBirthMonth(year: year, now: now)
-        guard let storedMonth, storedMonth > latest else { return .profile(birthYear: year) }
+        guard let storedMonth, storedMonth > latest, storedMonth <= 12 else { return .profile(birthYear: year) }
         return .profile(birthYear: year, birthMonth: latest)
     }
 

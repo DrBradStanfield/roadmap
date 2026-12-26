@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { deleteTransition, originalTransition, type DeleteStep, type OriginalView } from './document-original';
 
 interface Row<S, E> { state: S; event: E; next: S }
-const table: { delete: Row<DeleteStep, 'press' | 'settled'>[]; original: Row<OriginalView, 'open' | 'opened' | 'missing'>[] } =
+const table: { delete: Row<DeleteStep, 'press' | 'settled' | 'refused'>[]; original: Row<OriginalView, 'open' | 'opened' | 'missing'>[] } =
   JSON.parse(readFileSync(join(__dirname, '__fixtures__/document-original-cases.json'), 'utf8'));
 
 const product = <S, E>(states: S[], events: E[]) => states.flatMap((state) => events.map((event) => `${state} ${event}`)).sort();
@@ -20,7 +20,7 @@ const keys = (rows: Row<unknown, unknown>[]) => rows.map((r) => `${r.state} ${r.
 
 describe('US-14 AC9: the document original and delete table', () => {
   it('names every state x event once', () => {
-    expect(keys(table.delete)).toEqual(product(['idle', 'confirming', 'deleting'], ['press', 'settled']));
+    expect(keys(table.delete)).toEqual(product(['idle', 'confirming', 'deleting', 'failed'], ['press', 'settled', 'refused']));
     expect(keys(table.original)).toEqual(product(['idle', 'opening', 'failed'], ['open', 'opened', 'missing']));
   });
 

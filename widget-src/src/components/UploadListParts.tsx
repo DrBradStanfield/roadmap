@@ -1,5 +1,6 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { UploadView } from '@roadmap/health-core/upload-view';
+import { focusDropped } from '../lib/dropped-focus';
 import { FileNotices } from './UploadNotices';
 
 type Section<K extends UploadView['sections'][number]['kind']> = Extract<UploadView['sections'][number], { kind: K }>;
@@ -33,10 +34,12 @@ export function Files({ files, failed, retry, nameId }: { files: UploadView['fil
 export function Done({ done, label, files, onDone }: {
   done: NonNullable<UploadView['done']>; label: string | undefined; files: Array<{ name: string; line: string }>; onDone: () => void;
 }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (focusDropped(line.current!)) line.current!.focus({ preventScroll: true }); }, []);
   return (
     <div className="upload-list upload-done">
       <div className="upload-done-icon">&#10003;</div>
-      <p className="upload-done-text">{done.line}</p>
+      <p ref={line} className="upload-done-text" tabIndex={-1}>{done.line}</p>
       {[done.archived, done.unstored, ...done.skipped, ...done.notSaved].filter((l): l is string => !!l).map((line, i) => <p key={i} className="upload-done-skipped">{line}</p>)}
       {/* Keep `text` nonempty or the notice falls back to `openFailed`. */}
       <FileNotices notices={files.map((f) => ({ name: f.name, reason: 'openFailed' as const, text: f.line }))} />

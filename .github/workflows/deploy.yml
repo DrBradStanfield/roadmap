@@ -33,9 +33,9 @@ on:
         default: all
       pages_sha:
         # auto-ship passes the commit it merged (US-46 AC15): main may have
-        # moved on by the time pages-smoke runs, and then the tip's own Pages
-        # run is waited on too. Empty = main's tip only.
-        description: "Commit whose Pages run the Pages smoke waits for (empty = main's tip)"
+        # moved on by the time Deploy is dispatched, and then the dispatched
+        # commit's own Pages run is waited on too. Empty = that one only.
+        description: "Commit whose Pages run the Pages smoke waits for (empty = the dispatched commit)"
         type: string
         default: ""
       run_tests:
@@ -44,6 +44,12 @@ on:
         description: "Run the full test suite even if CI already passed this commit"
         type: boolean
         default: false
+      override_ci:
+        # US-64 AC51: the ci-green job refuses a commit CI has not passed. Text here lets it through; the
+        # reason, who gave it and what CI said go into the run's log and the Deploying issue. The suite still runs.
+        description: "Deploy although CI is not green. Needs Brad's word: give it and the reason, which is public, so keep it general (empty = refuse). A failed Pages build or a failing suite still stops it: then use the manual deploy in docs/deploy-runbook.md"
+        type: string
+        default: ""
 # No pull_request trigger (GHSA-v69g-jc5m-3993, 2026-11-02): auto-ship and
 # people deploy by dispatching on main. The labelled-merge path it replaced was
 # unused. This file alone cannot keep the secrets on main (a branch runs its own
@@ -70,7 +76,8 @@ jobs:
       # Zero-click autonomy relies on a VISIBLE veto window: this issue is
       # Brad's native-email notification that a deploy is pending. The
       # 'production' environment has had no wait timer or reviewer since
-      # 2026-09-02 — this gate job is the only check for manual deploys.
+      # 2026-09-02 — this gate job and ci-green are the only checks on who and
+      # what may deploy by hand.
       # auto-ship's own 30-min wait step (not this environment) is the Tier 3
       # veto window; the veto here is cancelling the run. verify-live closes
       # the issue on success, and older ones a failed deploy left open (US-46
@@ -100,7 +107,7 @@ jobs:
             --title "🚀 Deploying: ${subject}" \
             --assignee DrBradStanfield \
             --body "$(printf '%s\n' \
-              "@DrBradStanfield, production deploy is starting. There is no wait timer: production changes begin once the Pages smoke, the tests and the builds pass, usually 6 to 10 minutes after this email." \
+              "@DrBradStanfield, production deploy is starting. There is no wait timer: production changes begin once CI is green on this commit and the Pages smoke, the tests and the builds pass, usually 6 to 10 minutes after this email." \
               "" \
               "## What is shipping" \
               "**${subject}**" \
@@ -128,8 +135,9 @@ jobs:
   # the live Pages app in real WebKit. CAVEAT (why production live-verify still
   # exists): Pages has no Shopify theme CSS and no Brad server — theme-CSS bugs
   # and app-proxy paths only reproduce on the real stores.
+  # It starts after ci-green, so a refused deploy ends at once and stops holding merges (US-64 AC51).
   pages-smoke:
-    needs: gate
+    needs: [gate, ci-green]
     runs-on: ubuntu-latest
     # pages.yml now waits for CI on main before building (US-64 AC9), so the
     # wait below allows 25 min: CI (~3-4) plus the Pages build, with queue room.
@@ -137,11 +145,28 @@ jobs:
     permissions:
       contents: read
       actions: read # the Pages run lookups
-      issues: write # the missing-run comment on the gate's issue (US-46 AC16)
+      issues: write # comments on the gate's issue: a missing run (US-46 AC16), an override (US-64 AC51)
     steps:
+      - name: Put an override on the Deploying issue, so Brad's email shows it
+        # US-64 AC51. In this job because it already may write issues and starts only once ci-green allows.
+        # NOTE is ci-green's one cleaned line. A failed write is warned about and does not hold the deploy.
+        if: needs.ci-green.outputs.override_note != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTE: ${{ needs.ci-green.outputs.override_note }}
+          NOTIFY_ISSUE: ${{ needs.gate.outputs.notify_issue }}
+        run: |
+          set -uo pipefail
+          for try in 1 2 3; do
+            timeout 30 gh issue comment "${NOTIFY_ISSUE}" -R "${GITHUB_REPOSITORY}" --body "@DrBradStanfield, ${NOTE} Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" && exit 0
+            [ "${try}" -eq 3 ] || sleep 5
+          done
+          msg="The override could not be written on the Deploying issue #${NOTIFY_ISSUE}, so no email shows it. The deploy goes on."
+          echo "::warning title=Override not on the Deploying issue::${msg}"
+          echo "${msg}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: main
+          ref: ${{ github.sha }} # the commit the deploy job ships, not main's tip (US-64 AC51)
           persist-credentials: false # keeps the token out of .git/config (it is still in the runner's memory)
       - name: Wait for the Pages deploy of this commit (if one was triggered)
         env:
@@ -153,8 +178,8 @@ jobs:
           # US-46 AC15: auto-ship names the commit it merged and has just
           # dispatched its Pages run, which takes a few seconds to list, so look
           # for up to 2 minutes. A push's own Pages run lists at once: one look.
-          # The deploy job ships main's tip, so when main has moved on past the
-          # named commit, the tip's own Pages run is waited on too (one look).
+          # HEAD is the dispatched commit, the one the deploy job ships: when it is
+          # later than the named one, its own Pages run is waited on too (one look).
           HEAD_SHA=$(git rev-parse HEAD)
           SHA="${PAGES_SHA:-${HEAD_SHA}}"
           [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] \
@@ -179,7 +204,8 @@ jobs:
           }
           # wait_run ID: up to 25 minutes for the run to finish; fails the step unless it succeeded.
           # US-46 AC16: pages.yml's concurrency cancels a pending run when a newer one queues, and
-          # every Pages run builds main's tip, so a cancelled run hands over to a newer run on main.
+          # every Pages run builds main's tip, so a cancelled run hands over to a newer run on main
+          # (which may hold later commits too).
           wait_run() {
             for i in $(seq 1 150); do
               status=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/$1" --jq '.status')
@@ -207,7 +233,7 @@ jobs:
             echo "::warning::No pages.yml run for ${SHA} after 12 looks (about 2 minutes) — smoking the existing Pages site."
             # A ::warning:: reaches no one: say it on the deploy's notification issue (US-46 AC16).
             if [ -n "${NOTIFY_ISSUE:-}" ]; then
-              gh issue comment "${NOTIFY_ISSUE}" -R "${GITHUB_REPOSITORY}" --body "@DrBradStanfield, the Pages smoke found no pages.yml run for \`${SHA}\` after 12 looks (about 2 minutes); this alone does not stop the deploy. If main has moved on and its tip has a Pages run, the deploy waits for that run and stops unless it (or a newer run that replaces it) succeeds. Otherwise it smokes the Pages site as it stands, which may not hold this commit yet. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+              gh issue comment "${NOTIFY_ISSUE}" -R "${GITHUB_REPOSITORY}" --body "@DrBradStanfield, the Pages smoke found no pages.yml run for \`${SHA}\` after 12 looks (about 2 minutes); this alone does not stop the deploy. If this Deploy ships a later commit that has a Pages run, the deploy waits for that run and stops unless it (or a newer run that replaces it) succeeds. Otherwise it smokes the Pages site as it stands, which may not hold this commit yet. Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
                 || echo "::warning::Could not comment on the deploy notification issue #${NOTIFY_ISSUE}."
             fi
           else
@@ -269,9 +295,9 @@ jobs:
   # checks, test and all 12 unit shards green in its latest attempt. It never
   # fails for "not proven": it leaves proven_sha empty and the deploy runs the
   # suite as before. The deploy job skips its suite only when the commit it
-  # checked out equals proven_sha, since main may move on meanwhile.
+  # checked out equals proven_sha.
   ci-proof:
-    needs: gate
+    needs: [gate, ci-green]
     runs-on: ubuntu-latest
     timeout-minutes: 30 # the 20-minute wait below, with room
     permissions:
@@ -328,13 +354,104 @@ jobs:
           echo "CI push run ${id} passed every suite job on ${SHA}."
           echo "proven_sha=${SHA}" >> "$GITHUB_OUTPUT"
 
+  # US-64 AC51 (Brad 2026-12-23: "Deploy refuses unless every CI check on that exact commit is green,
+  # with a stated override that is logged in the run"). The run that decides is ci.yml's newest push run
+  # on main for github.sha. Only when there is none (auto-ship merges with GITHUB_TOKEN, which starts no
+  # push run) does the newest manual run of ci.yml on main for that sha decide; auto-ship starts one.
+  # Green means the run succeeded with checks, test and all 12 unit shards green in its latest attempt.
+  # flake-watch is not asked for: it is skipped on most runs and never fails one. A nightly run never
+  # stands in for the run above, but the newest nightly or manual run refuses when it is red or being
+  # re-run. Other workflows and pull-request runs, a review job among them, are not read. This job only
+  # allows or refuses; ci-proof alone decides whether the suite is repeated.
+  ci-green:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45 # the 20-minute wait below, with room for slow reads
+    permissions:
+      actions: read # ci.yml's runs and their jobs
+    outputs:
+      override_note: ${{ steps.check.outputs.override_note }}
+    steps:
+      - name: Refuse unless CI is green on this exact commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OVERRIDE: ${{ inputs.override_ci }}
+        run: |
+          set -uo pipefail
+          SHA="${GITHUB_SHA}"
+          # The reason is typed text: one line, no control characters, 300 characters at most, and no backtick,
+          # so it cannot leave the code spans below, where GitHub reads no mention, link or markup.
+          reason=$(jq -rn --arg r "${OVERRIDE}" '$r | gsub("`"; "\u0027") | gsub("[\\p{C}\\p{Z}\\s]+"; " ")
+            | sub("^ "; "") | sub(" $"; "") | if length > 300 then .[0:300] + "…" else . end')
+          # refuse WHY: ends the job red, so the deploy job never starts, unless an override was stated.
+          refuse() {
+            if [ -n "${reason}" ]; then
+              msg="CI gate overridden by \`${GITHUB_TRIGGERING_ACTOR}\` for \`${SHA}\`. Reason: \`${reason}\`. What the gate found: \`$1\`."
+              echo "::warning title=CI gate overridden::${msg//\%/%25}"
+              echo "${msg}" >> "$GITHUB_STEP_SUMMARY"
+              echo "override_note=${msg}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error title=Deploy refused::$1. Nothing was deployed. Get CI green on this commit and dispatch Deploy again. Shipping without green CI needs Brad's word for this commit; with it: gh workflow run deploy.yml --ref main -f override_ci=\"Brad's words, and why\" (the reason is public: keep it general). A failed Pages build or a failing suite still stops an override; the way past those is the manual deploy in docs/deploy-runbook.md, also only with Brad's word"
+            exit 1
+          }
+          [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] || refuse "the dispatched commit '${SHA}' is not a full commit sha"
+          # read_api PATH: sets $answer; 3 tries of 30 s, then the gate refuses.
+          read_api() {
+            for try in 1 2 3; do
+              if answer=$(timeout 30 gh api "$1") && jq -e 'type == "object"' <<<"${answer}" >/dev/null 2>&1; then return 0; fi
+              [ "${try}" -eq 3 ] || sleep 5
+            done
+            refuse "GitHub could not be read ($1)"
+          }
+          # A run that lists but has not finished is waited for, 120 looks 10 s apart: Deploy is usually
+          # dispatched right after a merge, while CI runs. None after 6 looks is none. An override does not wait here;
+          # ci-proof still waits for a running push run, unless run_tests is set.
+          for i in $(seq 1 120); do
+            read_api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&branch=main&per_page=100"
+            run=$(jq -r --arg sha "${SHA}" --arg repo "${GITHUB_REPOSITORY}" '[.workflow_runs[]
+              | select(.head_sha == $sha and .head_branch == "main" and .path == ".github/workflows/ci.yml"
+                and .head_repository.full_name == $repo)]
+              | (map(select(.event == "push")) | max_by(.id)) // (map(select(.event == "workflow_dispatch")) | max_by(.id)) // empty
+              | "\(.id)|\(.status)|\(.conclusion // "")|\(.event)"' <<<"${answer}") || refuse "the CI run list could not be parsed"
+            IFS='|' read -r id status conclusion event <<<"${run}"
+            [ "${status}" != completed ] || break
+            if [ -z "${run}" ]; then
+              { [ "${i}" -lt 6 ] && [ -z "${reason}" ]; } || refuse "CI has no push or manual run on main for ${SHA} (start one: gh workflow run ci.yml --ref main)"
+            else
+              { [ "${i}" -lt 120 ] && [ -z "${reason}" ]; } || refuse "CI's ${event} run ${id} for ${SHA} has not finished"
+            fi
+            sleep 10
+          done
+          [[ "${id}" =~ ^[0-9]+$ ]] || refuse "the CI run's id '${id}' is not a number"
+          [ "${conclusion}" = success ] || refuse "CI's ${event} run ${id} for ${SHA} ended '${conclusion}'"
+          # A nightly or manual run on this commit can be red where the run above is green (Auckland, a later day).
+          # Judged as merge-gated.sh judges main: the newest one that finished and was not cancelled, or is being
+          # re-run. A green one never outranks the run above.
+          red=$(jq -r --arg sha "${SHA}" --arg repo "${GITHUB_REPOSITORY}" '[.workflow_runs[]
+            | select(.head_sha == $sha and .head_branch == "main" and .path == ".github/workflows/ci.yml" and .head_repository.full_name == $repo
+              and (.event == "schedule" or .event == "workflow_dispatch"))
+            | select(if .status == "completed" then .conclusion != "cancelled" else (.run_attempt // 1) >= 2 end)]
+            | max_by(.id) // empty
+            | (if .status != "completed" then "is being re-run" elif (.conclusion | IN("failure", "timed_out", "startup_failure")) then "ended \(.conclusion)" else empty end) as $why
+            | "\(.event) run \(.id) \($why)"' <<<"${answer}") || refuse "the CI run list could not be parsed"
+          [ -z "${red}" ] || refuse "CI's newest nightly or manual run on ${SHA} is not green: ${red}"
+          read_api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/jobs?filter=latest&per_page=100"
+          missing=$(jq -r '[.jobs[] | select(.status == "completed" and .conclusion == "success") | .name] as $ok
+            | ["checks", "test", (range(1; 7) as $s | ("UTC", "America/Los_Angeles") | "unit (\($s), \(.))")]
+            | map(select(. as $n | any($ok[]; . == $n) | not)) | join(", ")' <<<"${answer}") \
+            || refuse "the jobs of CI run ${id} could not be parsed"
+          [ -z "${missing}" ] || refuse "CI run ${id} has these checks missing or not green: ${missing}"
+          echo "CI's ${event} run ${id} is green on ${SHA}, every required check."
+
   deploy:
-    needs: [gate, pages-smoke, ci-proof]
+    needs: [gate, pages-smoke, ci-proof, ci-green]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Deploy credentials live in the 'production' environment. It has had no
-    # wait timer or required reviewer since 2026-09-02 — the gate job above is
-    # the only check for manual deploys (auto-ship's own 30-min wait step is
+    # wait timer or required reviewer since 2026-09-02 — the gate and
+    # ci-green jobs above are the only checks on who and what may deploy by hand (auto-ship's own 30-min wait step is
     # the Tier 3 veto window, separate from this environment).
     environment: production
     # The token needs only the checkout; the credentials are the secrets below.
@@ -343,7 +460,15 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: main # always deploy main tip — never a PR snapshot
+          ref: ${{ github.sha }} # the commit ci-green checked, main's tip at the dispatch (US-64 AC51)
+
+      - name: Guard — a re-run ships only main's tip
+        # A re-run keeps its first dispatch's commit, so an old Deploy run would put old code back.
+        if: github.run_attempt != '1'
+        run: |
+          tip=$(git ls-remote origin refs/heads/main | cut -f1)
+          [ "${tip}" = "${GITHUB_SHA}" ] \
+            || { echo "::error::Main is at '${tip}', this run at ${GITHUB_SHA}: dispatch a new Deploy instead of re-running this one."; exit 1; }
 
       - name: Guard — products.md must be a real file (not a symlink)
         run: |
@@ -362,7 +487,7 @@ jobs:
 
       - name: Skip the suite only if CI passed this exact commit
         # US-64 AC45: ci-proof names the commit whose push CI run passed; this
-        # run deploys main's tip as checked out above. Anything else, an empty
+        # run deploys the commit checked out above. Anything else, an empty
         # proof included, leaves skip unset and the suite runs.
         id: suite
         env:
@@ -430,18 +555,11 @@ jobs:
       # SHA-pinned (audit MED-4): @master on a secret-bearing job is a supply-
       # chain hole. This SHA = tag v1/1.6.
       # flyctl 0.5.40 gives up on the canary's removal after about 10 s; ours takes 11 to 14 s (run 51163265506).
-      # Until 26 December 2026 (UTC) use 0.5.38, then the latest again: delete this step and `with:` after that day.
-      - name: Pick the flyctl version
-        id: flyctl
-        if: inputs.surfaces != 'shopify-only'
-        run: |
-          version=latest
-          if [[ "$(date -u +%F)" < 2026-12-26 ]]; then version=0.5.38; fi
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      # Keep 0.5.38 until a newer flyctl is seen to wait longer (Brad 2026-12-26).
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # v1 / 1.6
         if: inputs.surfaces != 'shopify-only'
         with:
-          version: ${{ steps.flyctl.outputs.version }}
+          version: 0.5.38
 
       - name: Fly deploy — health-tool-app (commerce)
         if: inputs.surfaces != 'shopify-only'
@@ -502,7 +620,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: main
+          ref: ${{ github.sha }} # the check that belongs to the code just shipped (US-64 AC51)
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22

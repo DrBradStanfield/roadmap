@@ -64,6 +64,9 @@ final class ChatHistoryStore {
     /// Hide pending deletions from concurrent refreshes until the tombstone write finishes.
     @ObservationIgnored private var deleting: Set<String> = []
 
+    /// Chats whose last delete did not get through, kept until a new try or the app closes.
+    private(set) var undeleted: Set<String> = []
+
     private(set) var thread = ChatThreadRead.ready(attempt: 0)
 
     /// The task yields nil for a stale load. An unreadable current thread fails instead of opening empty.
@@ -107,14 +110,16 @@ final class ChatHistoryStore {
     func delete(_ conversationId: String) -> Task<Void, Never> {
         list = HistoryList.transition(list, .deleting(conversationId))
         deleting.insert(conversationId)
+        undeleted.remove(conversationId)
         refreshes += 1
         let (file, deviceId) = (file, deviceId)
         return Task {
-            await engine.perform { engine in
-                guard let next = try? engine.deleteChat(historyJSON: Self.stored(file), conversationId: conversationId, now: .now, deviceId: deviceId) else { return }
-                Self.write(next, to: file)
+            let deleted = await engine.perform { engine in
+                guard let next = try? engine.deleteChat(historyJSON: Self.stored(file), conversationId: conversationId, now: .now, deviceId: deviceId) else { return false }
+                return Self.write(next, to: file)
             }
             deleting.remove(conversationId)
+            if !deleted { undeleted.insert(conversationId) }
             await refresh()
         }
     }

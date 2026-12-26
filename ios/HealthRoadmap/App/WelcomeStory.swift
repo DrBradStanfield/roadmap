@@ -84,7 +84,7 @@ private struct NumbersScene: View {
                 if still || index < shown {
                     let row = rows[index]
                     HStack(spacing: 10) {
-                        Image(systemName: row.symbol).foregroundStyle(row.tint.softInDark).frame(width: iconWidth)
+                        row.symbol.foregroundStyle(row.tint.softInDark).frame(width: iconWidth)
                         Text(row.label).font(.subheadline)
                         Spacer()
                         Text(row.value).font(.subheadline.weight(.semibold)).monospacedDigit()
@@ -109,7 +109,7 @@ private struct PlanScene: View {
     @State private var shown = 0
     @ScaledMetric(relativeTo: .subheadline) private var iconWidth = 22.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let steps = [("heart.fill", Color.red, "Blood pressure"), ("drop.fill", Color.blue, "Cholesterol"), ("scalemass.fill", Color.purple, "Weight")]
+    private let steps: [(HealthSymbol, Color, String)] = [("heart.fill", .red, "Blood pressure"), (.artery, .cholesterol, "Cholesterol"), ("scalemass.fill", .purple, "Weight")]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -118,7 +118,7 @@ private struct PlanScene: View {
                 if still || index < shown {
                     let step = steps[index]
                     HStack(spacing: 10) {
-                        Image(systemName: step.0).foregroundStyle(step.1.softInDark).frame(width: iconWidth)
+                        step.0.foregroundStyle(step.1.softInDark).frame(width: iconWidth)
                         Text(step.2).font(.subheadline.weight(.medium))
                         Spacer()
                         Text("Recorded").font(.caption).foregroundStyle(.secondary)
@@ -224,7 +224,7 @@ private func reveal(_ shown: Binding<Int>, count: Int, at reduceMotion: Bool, fi
 extension WelcomeStory {
     enum Sample {
         struct Row {
-            let symbol: String
+            let symbol: HealthSymbol
             let tint: Color
             let label: String
             let value: String
@@ -235,7 +235,7 @@ extension WelcomeStory {
             [
                 Row(symbol: "scalemass.fill", tint: .purple, label: "Weight", value: us ? "164" : "74.2", unit: us ? "lb" : "kg"),
                 Row(symbol: "heart.fill", tint: .red, label: "Blood pressure", value: "124/80", unit: "mmHg"),
-                Row(symbol: "drop.fill", tint: .blue, label: "LDL", value: us ? "112" : "2.9", unit: us ? "mg/dL" : "mmol/L"),
+                Row(symbol: .artery, tint: .cholesterol, label: "LDL", value: us ? "112" : "2.9", unit: us ? "mg/dL" : "mmol/L"),
             ]
         }
     }

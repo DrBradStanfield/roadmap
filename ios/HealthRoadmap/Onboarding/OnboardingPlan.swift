@@ -59,6 +59,16 @@ extension OnboardingPlan {
 }
 
 extension OnboardingPlan {
+    /// After an erase the questions never start Apple Health again (US-72 AC10a).
+    func withoutHealthPage() -> OnboardingPlan {
+        var plan = self
+        if first == .health { plan.first = next[.health] ?? .sex }
+        plan.previous = previous.filter { $0.value != .health }
+        return plan
+    }
+}
+
+extension OnboardingPlan {
     /// The page shown and the plan Back reads must come from one request.
     /// At the retry limit the last answer stands, even if the inputs changed again.
     @MainActor

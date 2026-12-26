@@ -320,6 +320,7 @@ export async function computeAndWriteTrending(): Promise<TrendingEntry[]> {
   const handleMap = buildStoreHandleMap(loadBlogIndex(), shopDomain);
   const ranked = computeTrending(current7dRows, priorBaselineRows, handleMap);
   console.log(`Trending: ranked ${ranked.length} candidates (TOP_N=${TOP_N})`);
+  if (ranked.length === 0) throw new Error('Trending: no article ranked, so the stored list stays');
 
   for (const entry of ranked) {
     console.log(

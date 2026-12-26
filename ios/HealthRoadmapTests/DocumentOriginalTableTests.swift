@@ -4,7 +4,7 @@ import XCTest
 
 final class DocumentOriginalTableTests: XCTestCase {
     /// Check the port against each changed row before updating this pin.
-    static let tableSHA256 = "d78311d4c37e5c77ddc9964d61ca0e3cbbb5c564a93750a24c2cf9adc5131be1"
+    static let tableSHA256 = "2a89493aca04f6093ddab7b02c5cf3a339a2c36a9f2789a16483c077d227e2cc"
 
     private let file = URL(fileURLWithPath: "/tmp/originals/Letter.pdf")
     private let notice = "Could not load the original file from your cloud storage."

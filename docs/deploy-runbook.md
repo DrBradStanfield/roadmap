@@ -7,21 +7,24 @@
 ### Deploy Workflow
 
 **Preferred path (since 2026-08-10): the CI pipeline.** `.github/workflows/deploy.yml`
-runs the whole sequence below deterministically — gate → GitHub Pages WebKit smoke →
+runs the whole sequence below deterministically — gate → CI check (US-64 AC51) → GitHub Pages WebKit smoke →
 full test suite (in America/Los_Angeles; PRs test in UTC only; skipped when ci.yml's push run on main already passed the exact commit being deployed, every suite job green, US-64 AC45; the `run_tests` input forces it) → typecheck:all (skipped with the suite, since that CI run's `checks` job ran it on the same commit, US-64 AC49) → builds → Sentry maps → Shopify deploy ×2 → Fly deploy ×2
 (`--strategy canary`) → health gates → live WebKit verify of both stores' tool pages (US-46 AC22) — with all deploy
 credentials in GitHub Actions secrets (proven end-to-end: run 31332275404,
 fly-only, shipped v396/v30). Trigger: Actions → Deploy → Run workflow (choose
-surfaces; main's CI must be green first: it is the only UTC run of a merged
-tree), or by auto-ship, which dispatches it on `main` after its own
+surfaces; the run refuses unless CI is green on that exact commit, waiting up to
+20 minutes for a run in progress, and nothing else starts until it allows; to ship
+anyway you need Brad's word for that commit: put it and the reason in `override_ci`,
+which the run logs and comments on the Deploying issue, US-64 AC51; a failed Pages
+build of that commit still stops it, US-46 AC15), or by auto-ship, which dispatches it on `main` after its own
 reviewer, green checks and 30-minute veto window, for a PR labelled `auto-ship` (US-46 AC21) (the Tier 3 loop pipeline,
 docs/loops/deploy-pipeline-proposal.md). There is no PR-merge trigger since
-2026-11-02 (US-46 AC13). **The gate is the only check in this workflow:** it
+2026-11-02 (US-46 AC13). **The gate and the CI check are the only checks on who and what may deploy by hand:** the gate
 runs only for a dispatch on `refs/heads/main`, and the `production`
 environment admits `main` only. Once it passes the deploy runs with no pause: the `production`
 environment lost its 30-minute wait timer on 2026-09-02 by owner decision, and
 has no required reviewer either. The notification issue is a heads-up, not a
-veto; to stop a deploy, cancel the run. CI ships the exact main-tip commit.
+veto; to stop a deploy, cancel the run. CI ships the commit it was dispatched on, main's tip at that moment; a commit pushed later needs its own Deploy, and a re-run is refused once main has moved.
 Two traps: `tsx` is pinned to `4.23.13` (do not float it), and the gate trims
 output with `sed -n`, never `head`. The manual
 sequence below remains valid for local/emergency use. The main session may run
@@ -95,6 +98,17 @@ inrel && (cd ~/Documents/claude_business.nosync && node tools/sync-shared-docs.m
 #    docs/chatbot/answer-bank.md, packages/health-core/src/evidence*.ts — MUST be deployed to BOTH apps
 #    to go live on both surfaces. A change touching only one app's env/proxy → deploy just that one.
 #    Flags (identical for both, only the config + SENTRY_RELEASE app-name differ):
+#    --strategy canary: as deploy.yml. Fly boots one new machine, checks it, removes it, then replaces the others.
+#      It cannot be used with attached volumes; neither config mounts one.
+#      Run `fly version` first: 0.5.39 to 0.5.41 stop waiting for that removal after 10 s and end the deploy with
+#      the old machines still serving; ours takes 11 to 14 s. Install the version that waits,
+#      and keep it for 6a and 6b by running all four lines in the terminal you deploy from:
+#      curl -L https://fly.io/install.sh | sh -s 0.5.38
+#      export PATH="$HOME/.fly/bin:$PATH"   # or a Homebrew fly earlier on the PATH still runs
+#      export FLY_NO_UPDATE_CHECK=1         # or fly replaces itself with the latest in the background
+#      fly version                          # must say v0.5.38
+#      If canary still cannot finish and the fix cannot wait, --strategy rolling skips that machine and its check.
+#      https://fly.io/docs/reference/configuration/#picking-a-deployment-strategy
 #    --build-arg SENTRY_RELEASE: per-commit release for the SERVER source-map upload (the
 #      node:22-alpine container has no git CLI, so the SHA can't be auto-detected there;
 #      org/project slugs come from the [build.args] of each fly config).
@@ -103,12 +117,12 @@ inrel && (cd ~/Documents/claude_business.nosync && node tools/sync-shared-docs.m
 #      skips/garbles the server map upload.
 
 # 6a. Commerce / brand app (default config — fly.toml):
-inrel && fly deploy -c fly.toml \
+inrel && fly deploy -c fly.toml --strategy canary \
   --build-arg SENTRY_RELEASE="health-tool-app@$(git rev-parse --short HEAD)" \
   --build-secret sentry_auth_token="$(grep -E '^SENTRY_AUTH_TOKEN=' .env | cut -d= -f2-)"
 
 # 6b. Education / doctor app (fly.edu.toml):
-inrel && fly deploy -c fly.edu.toml \
+inrel && fly deploy -c fly.edu.toml --strategy canary \
   --build-arg SENTRY_RELEASE="health-tool-edu@$(git rev-parse --short HEAD)" \
   --build-secret sentry_auth_token="$(grep -E '^SENTRY_AUTH_TOKEN=' .env | cut -d= -f2-)"
 

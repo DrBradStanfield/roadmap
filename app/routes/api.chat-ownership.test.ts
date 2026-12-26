@@ -74,7 +74,7 @@ beforeEach(() => {
     const filters: Array<[string, unknown]> = [];
     let operation = 'select'; let payload: Record<string, unknown>; let oneRow = false;
     const q: any = {};
-    for (const method of ['select', 'order', 'limit']) q[method] = () => q;
+    for (const method of ['select', 'order', 'limit', 'range']) q[method] = () => q;
     for (const method of ['single', 'maybeSingle']) q[method] = () => { oneRow = true; return q; };
     q.eq = (key: string, value: unknown) => { filters.push([key, value]); return q; };
     q.insert = (row: Record<string, unknown>) => { operation = 'insert'; payload = row; return q; };

@@ -10,4 +10,16 @@ extension View {
             Text(message.wrappedValue ?? "")
         }
     }
+
+    /// VoiceOver speaks `words` when they appear or change, wherever its focus is. Nothing changes on screen.
+    /// Put it on a view that is there before the words are. An alert speaks for itself.
+    func announces(_ words: String?) -> some View {
+        onChange(of: words) { if let words { Announce.post(words) } }
+    }
+}
+
+@MainActor
+enum Announce {
+    /// Tests replace it. VoiceOver is off in the simulator.
+    static var post: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
 }

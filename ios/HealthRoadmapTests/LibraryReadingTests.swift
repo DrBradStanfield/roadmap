@@ -58,7 +58,7 @@ final class LibraryReadingTests: XCTestCase {
     func testEveryPageIsDrawnAsTheEngineSendsIt_US77_AC35() throws {
         let engine = try HealthEngine()
         let ids = try engine.blocking { try $0.libraryIndex() }.groups.flatMap(\.pages).map(\.id)
-        XCTAssertEqual(ids.count, 15)
+        XCTAssertEqual(ids.count, 14)
         var lists = 0, rows = 0
         for id in ids {
             let reading = try XCTUnwrap(engine.blocking { $0.libraryReading(id: id) }, id)
@@ -86,7 +86,7 @@ final class LibraryReadingTests: XCTestCase {
     func testEveryPageReadsThroughTheEngineWithEveryWord_US77_AC34() throws {
         let engine = try HealthEngine()
         let ids = try engine.blocking { try $0.libraryIndex() }.groups.flatMap(\.pages).map(\.id)
-        XCTAssertEqual(ids.count, 15)
+        XCTAssertEqual(ids.count, 14)
         for id in ids {
             let page = try XCTUnwrap(try engine.blocking { try $0.libraryPage(id: id) }, id)
             let reading = try XCTUnwrap(engine.blocking { $0.libraryReading(id: id) }, "\(id): the door answers")
