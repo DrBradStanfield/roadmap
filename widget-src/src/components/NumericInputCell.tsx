@@ -1,3 +1,4 @@
+import { cellRange } from '@roadmap/health-core/cell-unit';
 import { useId } from 'react';
 import type React from 'react';
 import { commaQuestion } from '@roadmap/health-core/parseNumber';
@@ -72,10 +73,9 @@ export function NumericInputCell({
 }: NumericInputCellProps) {
   const errorId = useId();
   const limitId = useId();
-  const checked = metric && display ? validateTypedValue(metric, value, display) : null;
   const validationError = validationResult !== undefined ? validationResult
     : value !== '' && !hasNumericSyntax(value) ? NUMERIC_SYNTAX_GUIDANCE
-    : checked ? checked.error
+    : metric && display ? validateTypedValue(metric, value, display).error
     : commaQuestion(value) ?? (value !== '' && readNumericCell(value) === undefined ? 'Enter a number' : null);
   const rangeWait = useRangeWait();
   const waits = !!validationError && rangeWait.waits('cell', value);
@@ -93,7 +93,8 @@ export function NumericInputCell({
       value={value}
       onChange={e => {
         const text = numericCellText(e.target.value);
-        rangeWait.typed('cell', text, !!checked && mayStillFit(text, checked.range.min, checked.range.max));
+        const range = metric && display && cellRange(metric, display);
+        rangeWait.typed('cell', text, !!range && mayStillFit(text, range.min, range.max));
         onChange(text);
       }}
       {...insertedText(value, text => onChange(numericCellText(text)))}

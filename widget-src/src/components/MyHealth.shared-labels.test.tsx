@@ -3,7 +3,7 @@
  *  headings and shortcut words come from TOPICS, and whether Blood tests lists a saved PSA from planRows.listsPsa.
  *  The shared table and field are wrapped here so their answers are marked (headings and shortcuts) or flipped (PSA):
  *  a web that kept its own words or its own PSA rule fails. Rendered whole over a real store; synthetic records. */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, waitFor, within } from '@testing-library/react';
 import { openRecordSheet } from '../testing/record-sheet';
 import { addMeasurement, saveScreening, getShownErase, loadAllHistorySync } from '../lib/roadmap-data';
@@ -27,6 +27,9 @@ vi.mock('@roadmap/health-core/record-plan-rows', async (original) => {
     },
   };
 });
+
+// jsdom keeps one history for the file: an earlier test's open sheet is not this page's.
+beforeEach(() => history.replaceState(null, ''));
 
 const woman = async () => {
   await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1970, birthMonth: 3, unitSystem: 'si' }, [['weight', 70], ['psa', 1.2]], [], DAY);
