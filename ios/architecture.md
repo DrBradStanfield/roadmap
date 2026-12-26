@@ -2692,6 +2692,11 @@ app" (Brad 2026-11-23). Pinned by
   35 lines per client, is not run by a test. A trim is allowed only on a layer of one path or line: a rect or an
   ellipse has no start the clients agree on. Once a build ships, a new need
   takes the next version.
+- **A drawing on a suggestion card (US-77 AC53, 2026-12-26):** a card's drawing, legend and steps come as the optional
+  `Suggestion.figure` (health-core `library/figures/cards.ts`). `CardFigureView` draws them with the library's `FigureStage`,
+  `NumberedSteps` and playback, and `SuggestionRow` fetches the scene by key through `libraryFigureJson`, so opening the
+  card waits for nothing. Why data on the card and not a card id in Swift: the next cards arrive by engine update. A new
+  drawing must use only what scene format version 1 has, or installed apps show its steps without it.
 - **All four drawings as data (US-77 AC39, 2026-12-19):** waist measuring (`library/figures/waist-measure.ts`) and ApoB
   (`apob.ts`) moved to health-core's scenes too, so every library drawing is one scene that the iPhone draws through
   `SceneDrawing` and the web through `FigureStage`. `ApoBFigure.swift`, `WaistMeasureFigure.swift` and `FigureInk.swift`

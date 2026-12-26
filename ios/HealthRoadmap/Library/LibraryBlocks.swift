@@ -12,6 +12,7 @@ struct NumberedSteps: View {
     var marked: Int?
     /// A tap on step `n` (0-based).
     var tap: ((Int) -> Void)?
+    var font = Font.body
     @ScaledMetric(relativeTo: .body) private var badge = 28.0
     @ScaledMetric(relativeTo: .body) private var textDrop = 3.0
 
@@ -41,7 +42,7 @@ struct NumberedSteps: View {
                 .frame(width: badge, height: badge)
                 .background(on ? Color.accentColor : Color.accentColor.opacity(Color.statusFill), in: Circle())
                 .accessibilityLabel("Step \(index + 1)")
-            Prose(item)
+            Prose(item, font: font)
                 .padding(.top, textDrop)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -175,10 +176,11 @@ extension ReadingList {
 
 struct Prose: View {
     let text: String
-    init(_ text: String) { self.text = text }
+    let font: Font
+    init(_ text: String, font: Font = .body) { (self.text, self.font) = (text, font) }
 
     var body: some View {
-        Text(text).font(.body).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(font).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
     }
 }
 

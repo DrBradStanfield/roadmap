@@ -1,5 +1,6 @@
 import type { FormField, FormSection } from './input-form';
 import type { Suggestion } from './types';
+import { CARD_FIGURES } from './library/figures/cards';
 
 export type PlanSectionKey = 'urgent' | 'attention' | 'info' | 'skin' | 'supplements';
 
@@ -29,13 +30,16 @@ function highestPriority(suggestions: Suggestion[]): Suggestion['priority'] {
 }
 
 export function plainSuggestion(s: Suggestion): boolean {
-  return !s.reason && !s.guidelines?.length && !s.references?.length && !s.ingredients?.length && !s.link
+  return !s.figure && !s.reason && !s.guidelines?.length && !s.references?.length && !s.ingredients?.length && !s.link
     && s.description.trim().length > 0 && s.description.length <= 80 && !/[\r\n]/.test(s.description);
 }
 
 function card<S extends Suggestion>(suggestions: S[]): TopicCard<S> {
   return { category: suggestions[0].category, priority: highestPriority(suggestions),
-    suggestions: suggestions.map(s => plainSuggestion(s) ? { ...s, plain: true } : s) };
+    suggestions: suggestions.map(s => {
+      const figure = CARD_FIGURES.get(s.id);
+      return figure ? { ...s, figure } : plainSuggestion(s) ? { ...s, plain: true } : s;
+    }) };
 }
 
 const isSectionedApart = (s: Pick<Suggestion, 'category'>) => s.category === 'supplements' || s.category === 'skin';

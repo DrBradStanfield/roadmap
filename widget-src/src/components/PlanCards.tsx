@@ -1,5 +1,6 @@
 import { plainSuggestion } from '@roadmap/health-core/plan-sections';
 import { aboutPage } from '@roadmap/health-core/library/links';
+import { CardFigureRoute } from './library/LibraryRoute';
 import { ReadingLink } from './library/ReadingLink';
 import React, { createContext, useContext, useState, useId } from 'react';
 import type { Suggestion } from '@roadmap/health-core/types';
@@ -106,6 +107,7 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
         </button>
       )}</Heading>
       {open && <div className="suggestion-open">
+        {suggestion.figure && <CardFigureRoute card={suggestion.figure}/>}
         {suggestion.description && <p className="suggestion-desc">{suggestion.description}</p>}
         {suggestion.link && <a className="suggestion-link" href={suggestion.link} target="_blank" rel="noopener noreferrer">View product</a>}
         {suggestion.ingredients && suggestion.ingredients.length > 0 && (

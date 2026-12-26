@@ -24,7 +24,7 @@ export function transition(state: FigurePlayback, event: PlaybackEvent, segments
         return segment + 1 < segments
           ? { kind: 'playing', run, segment: segment + 1 } : { kind: 'settled', run };
       }
-      return state;
+      return event.kind === 'tapped' ? { kind: 'showing', step: event.step, run } : state;
     }
     case 'settled':
     case 'showing':

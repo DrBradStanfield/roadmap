@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 5dc0aa5dc7d39f87
+// contractHash: d396a5eca607eb3b
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -18,6 +18,38 @@ import kotlinx.serialization.json.JsonElement
 
 
 @Serializable
+data class CardFigure(
+    val figure: LibraryFigureKey,
+    val legendLabel: String,
+    val legend: List<CardFigureMark>,
+    val steps: List<String>
+)
+
+@Serializable
+data class CardFigureMark(
+    val label: String,
+    val shape: CardFigureShape,
+    val fill: CardFigureShade,
+    val edge: CardFigureShade? = null
+)
+
+@Serializable
+data class CardFigureShade(
+    val colour: String,
+    val opacity: Double? = null
+)
+
+@Serializable
+@JvmInline
+value class CardFigureShape(val value: String) {
+    companion object {
+        val DOT = CardFigureShape("dot")
+        val BLOCK = CardFigureShape("block")
+        val KNOWN: List<CardFigureShape> = listOf(DOT, BLOCK)
+    }
+}
+
+@Serializable
 @JvmInline
 value class LibraryFigureKey(val value: String) {
     companion object {
@@ -25,7 +57,8 @@ value class LibraryFigureKey(val value: String) {
         val WAIST_HEIGHT = LibraryFigureKey("waistHeight")
         val BLOOD_PRESSURE_CUFF = LibraryFigureKey("bloodPressureCuff")
         val APOB_PARTICLES = LibraryFigureKey("apobParticles")
-        val KNOWN: List<LibraryFigureKey> = listOf(WAIST_MEASURING, WAIST_HEIGHT, BLOOD_PRESSURE_CUFF, APOB_PARTICLES)
+        val SOLUBLE_FIBRE = LibraryFigureKey("solubleFibre")
+        val KNOWN: List<LibraryFigureKey> = listOf(WAIST_MEASURING, WAIST_HEIGHT, BLOOD_PRESSURE_CUFF, APOB_PARTICLES, SOLUBLE_FIBRE)
     }
 }
 

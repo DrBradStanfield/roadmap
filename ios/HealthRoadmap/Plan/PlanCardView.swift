@@ -103,6 +103,8 @@ struct SuggestionRow: View {
     var open: Binding<Bool>?
     @State private var ownExpanded = false
     private var expanded: Bool { open?.wrappedValue ?? ownExpanded }
+    @State private var art: SceneArt?
+    @Environment(\.figureEngine) private var figureEngine
     @State private var dismissFlow = AlcoholDismissFlow.idle
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -195,7 +197,7 @@ struct SuggestionRow: View {
 
             if expanded {
                 VStack(alignment: .leading, spacing: 12) {
-                    if let details { SuggestionDetails(suggestion: details) }
+                    if let details { SuggestionDetails(suggestion: details, art: art) }
                     extra
                     if let dismiss { dismissButton(dismiss) }
                 }
@@ -204,6 +206,10 @@ struct SuggestionRow: View {
         }
         .padding(16)
         .clipped()
+        .task(id: details?.figure?.value?.figure) {
+            guard let key = details?.figure?.value?.figure else { return }
+            art = await figureEngine?.libraryFigure(key)
+        }
     }
 
     private func dismissButton(_ dismiss: AlcoholDismiss) -> some View {
@@ -227,9 +233,11 @@ struct SuggestionRow: View {
 /// Never cut the description: a cut line could drop its qualification.
 struct SuggestionDetails: View {
     let suggestion: Suggestion
+    var art: SceneArt?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if let figure = suggestion.figure?.value { CardFigureView(card: figure, art: art) }
             if !suggestion.description.isEmpty {
                 Text(suggestion.description)
                     .font(.subheadline)
