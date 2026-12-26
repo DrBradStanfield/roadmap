@@ -19,7 +19,7 @@ object EngineBridge {
     /** The native bridge: the first 16 hex digits of the SHA-256 of ios/engine/bridge-contract.json. */
     const val BRIDGE = "7f19eeb6cad4bb11"
     /** The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json. */
-    const val CONTRACT_HASH = "67f7f2ebb3df4075"
+    const val CONTRACT_HASH = "e9abc8c2df0044d2"
     /** Every door the engine must have (the contract's doors). */
     val DOORS: List<String> = listOf(
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",
@@ -184,7 +184,8 @@ sealed interface EngineEdit {
     @SerialName("screening")
     data class Screening(
         val key: String,
-        val value: String
+        val value: String,
+        val seen: ScreeningSeen? = null
     ) : EngineEdit
 
     @Serializable
@@ -364,6 +365,13 @@ value class RefusalReason(val value: String) {
         val KNOWN: List<RefusalReason> = listOf(INVALID_EDIT, INVALID_VALUE, OUT_OF_RANGE, SLOT_OCCUPIED, RECORD_CHANGED, CHAT_REFUSED, UNITS_CHANGED, NOT_OPEN, ERASED, PHONE_WRITE, NOT_FOUND, INVALID_DATE, CORE_NAME, UNKNOWN_METRIC, CORE_METRIC, UNKNOWN_UNIT, FUTURE_DATE, NOT_ACTIVE, VALUE_CHANGED, INVALID_PLATFORM, INVALID_STATE, INVALID_EVENT, INVALID_RECORD, RECORD_TOO_NEW, ENGINE_ERROR, INVALID_ORIGINALS, NOT_SAVING, NOT_READY)
     }
 }
+
+@Serializable
+data class ScreeningSeen(
+    val method: String,
+    val date: String,
+    val result: String
+)
 
 @Serializable
 data class UnitConversion(

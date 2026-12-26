@@ -33,6 +33,13 @@ struct ScreeningRecord: Identifiable, Equatable {
         return fields.filter { !test.contains($0.key) }
     }
 
+    /// Send the test on screen, so the engine can refuse an answer meant for another one.
+    func answer(_ field: FormField, _ value: String) -> RecordEdit { .form(.screening(key: field.key, value: value, seen: seen)) }
+
+    var seen: ScreeningSeen? {
+        methodKey == nil ? nil : ScreeningSeen(method: value(methodField), date: value(dateField), result: value(resultField))
+    }
+
     var recordsTests: Bool { methodField != nil }
 
     var methods: [FormOption] { Self.pickable(methodField).filter { $0.value != Self.notStarted } }
