@@ -136,19 +136,21 @@ async function ghJson(url) {
   } catch { return null; }
 }
 
-// Reads every page, ten at most. If a later page fails, keeps what it has.
-async function ghList(kind) {
+// Reads every page, ten at most. If a later page fails, keeps what it has. `gap` is the line to show when the list may be short.
+async function ghList(kind, name) {
+  const short = `Some open ${name} may be missing from this list.`;
   const all = [];
   for (let page = 1; page <= 10; page++) {
     const items = await ghJson(`https://api.github.com/repos/${REPO}/${kind}?state=open&per_page=100&page=${page}`);
-    if (!items) return page === 1 ? null : all;
+    if (!items) return page === 1 ? { items: null, gap: `Open ${name} could not be read.` } : { items: all, gap: short };
     all.push(...items);
-    if (items.length < 100) break;
+    if (items.length < 100) return { items: all, gap: null };
   }
-  return all;
+  return { items: all, gap: short };
 }
 
-const [issues, prs] = await Promise.all([ghList('issues'), ghList('pulls')]);
+const lists = await Promise.all([ghList('issues', 'issues'), ghList('pulls', 'pull requests')]);
+const [issues, prs] = lists.map((list) => list.items);
 
 function attentionSection() {
   if (!issues && !prs) return '<p class="dim">GitHub API unreachable at build time.</p>';
@@ -160,7 +162,9 @@ function attentionSection() {
   for (const p of prs ?? []) {
     if (p.head?.ref?.startsWith('claude/')) items.push(`<li>PR <a href="${p.html_url}">#${p.number} ${esc(p.title)}</a> <span class="dim">(in ship pipeline)</span></li>`);
   }
-  return items.length ? `<ul>${items.join('')}</ul>` : '<p class="dim">Nothing needs attention. 🎉</p>';
+  const gaps = lists.filter((list) => list.gap).map((list) => `<p>${list.gap}</p>`).join('');
+  if (!items.length) return gaps || '<p class="dim">Nothing needs attention. 🎉</p>';
+  return `${gaps}<ul>${items.join('')}</ul>`;
 }
 
 let built = 'unknown';
