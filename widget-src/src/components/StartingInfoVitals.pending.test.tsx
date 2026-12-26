@@ -62,8 +62,8 @@ it.each(['erase', 'account'])('US-11 AC6 ignores the old reply after %s', async 
   if (mode === 'erase') {
     act(dropDraftsOnScreen);
     expect(weight.value).toBe('');
-    change(weight, '81');
+    change(weight, '82');
   } else localStorage.setItem(BACKEND_KEY, 'dropbox');
   await finish();
-  expect(weight.value === '81').toBe(true);
+  expect(weight.value).toBe(mode === 'erase' ? '82' : '81');
 });
