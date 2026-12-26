@@ -154,11 +154,20 @@ struct MeasureWaistLink: View {
             if let link {
                 Divider().padding(.leading, 16)
                 Button { open(link) } label: {
-                    ReadingRowLabel(text: link.displayLabel)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 4)
-                        .frame(minHeight: 48)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 12) {
+                        Label(link.displayLabel, systemImage: "book.closed")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
             } else {

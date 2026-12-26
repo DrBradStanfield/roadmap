@@ -1,80 +1,56 @@
 import SwiftUI
 
-struct PlanRow: Identifiable {
-    let suggestion: Suggestion
-    /// Its card's priority, on the first row of a headed card only.
-    let badge: String?
-
-    /// Also the row's scroll id.
-    var id: String { suggestion.anchor }
-}
-
-extension PlanCard {
-    static func rows(_ cards: [PlanCard]) -> [PlanRow] {
-        grouped(cards).flatMap { card in
-            card.suggestions.enumerated().map { index, suggestion in
-                PlanRow(suggestion: suggestion, badge: index == 0 && card.suggestions.count > 1 && !card.hidesHeading && PlanCardWords.priority[card.priority] != nil ? card.priority : nil)
-            }
-        }
-    }
-}
-
-struct PlanRowView: View {
-    let row: PlanRow
-    var label: String? = nil
+struct PlanCardView: View {
+    let card: PlanCard
     var askAboutAlcohol: AlcoholQuestion? = nil
     var footer: AnyView? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if label != nil || row.badge != nil { PartLabel(label ?? "", priority: row.badge) }
-            SuggestionRow(suggestion: row.suggestion, dismiss: dismiss)
+            if let badge = card.badge {
+                HStack(spacing: 12) {
+                    Text(card.category.replacingOccurrences(of: "_", with: " ").capitalized).font(.headline)
+                    Spacer()
+                    StatusCapsule(label: badge, tone: card.priority)
+                }
+                .accessibilityAddTraits(.isHeader)
+                .padding([.horizontal, .top], 16)
+                .padding(.bottom, 4)
+            }
+            CardRows(card.suggestions) { suggestion in
+                SuggestionRow(suggestion: suggestion, dismiss: dismiss(for: suggestion))
+            }
             footer
         }
     }
 
-    var dismiss: AlcoholDismiss? {
-        guard row.suggestion.id == Suggestion.reduceAlcohol, let askAboutAlcohol, let words = row.suggestion.alcoholQuestion?.value else { return nil }
+    func dismiss(for suggestion: Suggestion) -> AlcoholDismiss? {
+        guard suggestion.id == Suggestion.reduceAlcohol, let askAboutAlcohol, let words = suggestion.alcoholQuestion?.value else { return nil }
         return AlcoholDismiss(question: askAboutAlcohol, words: words)
     }
 }
 
-/// The quiet words over a part of a topic's card.
-struct PartLabel: View {
-    let text: String
-    var note: String?
-    var priority: String?
+extension PlanCard {
+    /// Over a run of suggestions, whose category heads the card only beside it (US-60 AC9).
+    var badge: String? { suggestions.count > 1 && !hidesHeading ? PlanCardWords.priority[priority] : nil }
+}
 
-    init(_ text: String, note: String? = nil, priority: String? = nil) { (self.text, self.note, self.priority) = (text, note, priority) }
+/// A quiet label at the top of a card, or of a part of one.
+struct CardLabel: View {
+    let text: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 12) {
-                if !text.isEmpty { Text(text).font(.footnote.weight(.semibold)) }
-                Spacer(minLength: 0)
-                if let priority, let label = PlanCardWords.priority[priority] { StatusCapsule(label: label, tone: priority) }
-            }
-            .accessibilityElement(children: .combine)
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.status(nil))
             .accessibilityAddTraits(.isHeader)
-            if let note { Text(note).font(.footnote) }
-        }
-        .foregroundStyle(Color.status(nil))
-        .padding([.horizontal, .top], 16)
-        .padding(.bottom, -6)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
     }
 }
 
 extension RoundedRectangle {
     static let cardShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-}
-
-extension View {
-    /// For a List row that pads itself by 16: its words then line up with List's own rows, 20 from the card's edge.
-    func paddedRow() -> some View {
-        listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 16 }
-            .alignmentGuide(.listRowSeparatorTrailing) { $0.width - 16 }
-    }
 }
 
 struct CardRows<Item: Identifiable, Row: View>: View {
@@ -370,7 +346,6 @@ private struct BulletLabelStyle: LabelStyle {
 }
 
 enum PlanCardWords {
-    static let suggestions = "Suggestions"
     static let why = "Why this suggestion?"
     static let priority = ["urgent": "Urgent", "attention": "Next step"]
 }

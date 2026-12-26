@@ -26,9 +26,9 @@ vi.mock('../lib/build-flags', () => ({ SHOPIFY_SURFACE: true, LOCAL_FIRST: true 
 vi.mock('../lib/server-api', async original => ({ ...await original<object>(), trackProductEvent: vi.fn() }));
 const archived = vi.hoisted(() => vi.fn());
 vi.mock('../lib/roadmap-data', () => ({
-  getLpaUnit: () => null, recordFileSync: () => record, getDocumentArchiveMode: () => 'cloud', getShownErase: () => '[0,null]', saveUpload: vi.fn<typeof saveUpload>(async (engine, s, now, io) => {
+  getLpaUnit: () => null, recordFileSync: () => record, getDocumentArchiveMode: () => 'cloud', getShownErase: () => '[0,null]', saveUpload: vi.fn<typeof saveUpload>(async (engine, s, now, io, person) => {
     const out = await engine.uploadSave(s, record, now, true, { ...io, stopped: () => false,
-      write: async (_, original) => archived(await original()) });
+      write: async (_, original) => archived(await original()) }, person);
     if (!out.ok) return out;
     const { outcome, file } = out.commit(record);
     return { ok:true, outcome, added:file.measurements };
@@ -41,7 +41,7 @@ vi.mock('../lib/upload-bundle', async original => {
   return { uploadBundle: () => ({ ...bundle, loadPdfReader: async () => {} }) };
 });
 
-let count = 0;
+let count = 0, withFit = false;
 const requests = vi.fn(async (url: string, init: RequestInit) => {
   const data = JSON.parse(String(init.body ?? 'null'));
   if (url.endsWith('/create_folder_v2')) return Response.json({ error_summary: 'path/conflict/folder/...' }, { status: 409 });
@@ -53,12 +53,14 @@ const requests = vi.fn(async (url: string, init: RequestInit) => {
     const id = path.replace('rev:', '');
     return new Response(Uint8Array.of(Number(id), 1), { headers: { 'Dropbox-API-Result': JSON.stringify({ id, rev: id }) } });
   }
-  if (data?.inbox) return Response.json({ success: true, data: { ...result.extraction, reportDate: DAY, values: [core()] } });
+  if (data?.inbox) return Response.json({ success: true, data: { ...result.extraction,
+    ...(withFit && { stoolTests: [{ name: 'FIT', result: 'Negative', day: '2024-06-01', previous: false, unit: '', flag: '', range: '', symptoms: '' }] }), reportDate: DAY, values: [core()] } });
   throw Error();
 });
 beforeEach(() => {
   vi.clearAllMocks();
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  withFit = false;
   count = 0; localStorage.setItem('health_roadmap_backend','dropbox');
   vi.stubGlobal('indexedDB', database());
   vi.stubGlobal('fetch', requests);
@@ -140,7 +142,7 @@ function Page({ controller }: { controller: InboxController }) {
   return <>
     <Inbox controller={controller} place="settings"/>
     <Inbox controller={controller} place="plan"/>
-    <UploadModal open={open} onOpen={() => set(true)} onClose={() => set(false)} unitSystem="si" onComplete={() => {}}/>
+    <UploadModal age={60} open={open} onOpen={() => set(true)} onClose={() => set(false)} unitSystem="si" onComplete={() => {}}/>
   </>;
 }
 it('US-82 AC11 lists an empty folder quietly', async () => {
@@ -218,7 +220,8 @@ it('US-82 AC5 skips a held lock and treats only a missing folder as empty', asyn
   await expect(io.list('one')).rejects.toThrow();
 });
 
-it.each(['save','missing','erase','disconnect','account','expired','logout','close','decline'])('US-82 AC10-12 review ends on %s', async why => {
+it.each(['save','fit','missing','erase','disconnect','account','expired','logout','close','decline'])('US-82 AC10-12 review ends on %s', async why => {
+  withFit = why === 'fit'; // US-13 AC30
   const cloud = source();
   const ctl = new InboxController(cloud, () => 'si');
   ctl.io.hash = async data => bytes(data[0]).sha256.slice(7);
@@ -232,13 +235,13 @@ it.each(['save','missing','erase','disconnect','account','expired','logout','clo
   const save = await screen.findByRole('button',{ name:/^Save/ });
   expect(cloud.refresh).toHaveBeenCalled();
   const adapter = new DropboxAdapter({clientId:'test',redirectUri:''});
-  if (why === 'save' || why === 'missing') {
+  if (withFit || why === 'save' || why === 'missing') {
     fireEvent.click(save);
     await waitFor(() => expect(saveUpload).toHaveBeenCalledOnce());
     if (why === 'missing') expect(archived).not.toHaveBeenCalled();
     else expect(archived).toHaveBeenCalledWith(expect.any(File));
     fireEvent.click(await screen.findByRole('button',{name:'Done'}));
-    await waitFor(() => expect(trackProductEvent).toHaveBeenCalledWith('inbox_saved',{count:1}));
+    await waitFor(() => expect(trackProductEvent).toHaveBeenCalledWith('inbox_saved', withFit ? { count: 2, screeningsOffered: 1, screeningsSaved: 1 } : {count:1}));
     expect(vi.mocked(trackProductEvent).mock.calls.some(([name]) => name.startsWith('upload_'))).toBe(false);
   } else if (why === 'close' || why === 'decline') {
     fireEvent.click(screen.getByRole('button',{name:why === 'close' ? 'Close' : "Don't add these"}));
@@ -262,7 +265,7 @@ it.each(['save','missing','erase','disconnect','account','expired','logout','clo
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   if (why === 'expired' || why === 'account') expect(await inboxDevice.load()).toMatchObject({entries:[{status:'waiting'}]});
   else if (why === 'close') expect(await screen.findByText('1 new file from your Inbox')).toBeTruthy();
-  else if (why === 'save' || why === 'missing' || why === 'decline') await waitFor(async () =>
+  else if (withFit || why === 'save' || why === 'missing' || why === 'decline') await waitFor(async () =>
     expect(await inboxDevice.load()).toMatchObject({ entries:[{status:'done'}] }));
   else await waitFor(async () => expect(await inboxDevice.load()).toBeUndefined());
 });

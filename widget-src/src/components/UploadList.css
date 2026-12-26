@@ -159,6 +159,7 @@
 }
 .upload-list-document .upload-list-letter-text { font-size: 13px; color: var(--color-text-secondary); }
 .upload-list-document .review-screening-update { flex: 1 1 100%; min-height: 44px; }
+.upload-list-document-date + .review-screening-update { border-top: 0; padding-top: 0; }
 .upload-list-result { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .upload-list-result p { flex: 1 1 100%; margin: 0; font-size: 13px; color: var(--color-text-secondary); }
 .upload-list-document .review-screening-update input[type="checkbox"] { width: 20px; height: 20px; flex: none; margin: 0; }

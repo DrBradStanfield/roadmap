@@ -40,7 +40,7 @@ const OFF_LINE = 'Get an email when a check-up or blood test comes due.';
 const NEEDS_EMAIL = 'We could not read the email address on your cloud storage account. Type the address reminders should go to.';
 const BAD_MARKETING = 'That email doesn’t look right — please check it (or untick the box).';
 const BAD_REMINDER = 'That email doesn’t look right — please check it.';
-const REFRESHED = `Reminders are already set up for ${ADDRESS} — we refreshed your schedule. To turn them off, use the link in any reminder email.`;
+const REFRESHED = `Reminders are already set up for ${ADDRESS}. To turn them off, use the link in any reminder email.`;
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

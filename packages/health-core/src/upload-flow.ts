@@ -194,9 +194,9 @@ function leave(s: Exclude<UploadState, { phase: 'choosing' }>): UploadStep {
   return { state: choosing, effects: [...abort(s.run, idsIn(s.files, ['sending'])), ...forget(s.run, s.files.map((f) => f.id))] };
 }
 
-function save(s: Pick, attempt: number, { reviewed, erase }: Extract<UploadEvent, { type: 'saveStarted' }>): UploadStep {
+function save(s: Pick, attempt: number, { reviewed, reviewedFits, erase }: Extract<UploadEvent, { type: 'saveStarted' }>): UploadStep {
   erase = s.inbox?.erase ?? erase;
-  return { state: { ...pickOf(s), phase: 'saving', attempt, ...(reviewed ? { reviewed } : {}), ...(erase !== undefined ? { erase } : {}) }, effects: [{ type: 'save', run: s.run, attempt }] };
+  return { state: { ...pickOf(s), phase: 'saving', attempt, ...(reviewed ? { reviewed } : {}), ...(reviewedFits && { reviewedFits }), ...(erase !== undefined ? { erase } : {}) }, effects: [{ type: 'save', run: s.run, attempt }] };
 }
 
 const retries = (f: UploadFile, id: string) => f.status.s === 'failed' && RETRYABLE[f.status.reason] && (id === 'all' || f.id === id);

@@ -1,5 +1,6 @@
 import { calculateHealthResults } from './calculations';
 import { withPsaMeasurement, type ApiMeasurement } from './mappings';
+import { lipidHistory } from './lipid-readings';
 import { planPsa } from './measurement-history';
 import { planBasisOf, type PlanBasis } from './plan-basis';
 import type { HealthInputs, HealthResults, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
@@ -14,7 +15,7 @@ export interface PlanFromInputs {
   unitSystem: UnitSystem;
   medications: MedicationInputs;
   screenings: ScreeningInputs;
-  // Prostate cards use the newest usable saved PSA alongside the person's answers.
+  // All active measurements for dated lipids and the newest usable saved PSA.
   psaRows: readonly ApiMeasurement[];
   // Per-metric display units.
   unitOverrides?: Partial<Record<MetricType, UnitSystem>>;
@@ -33,6 +34,6 @@ export function planFromInputs({ inputs, unitSystem, medications, screenings, ps
   const kept = planInputsFrom(inputs, validation);
   if (!kept) return { validation, kept, results: null, basis: null };
   const results = calculateHealthResults(kept, unitSystem, medications,
-    withPsaMeasurement(screenings, planPsa(psaRows, now, screenings)), unitOverrides, now);
+    withPsaMeasurement(screenings, planPsa(psaRows, now, screenings)), unitOverrides, now, { lipidHistory: lipidHistory(psaRows) });
   return { validation, kept, results, basis: planBasisOf(kept, results, now) };
 }

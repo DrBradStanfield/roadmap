@@ -104,7 +104,7 @@ struct ScreeningSheet: View {
                     NavigationLink {
                         ScreeningInfoCard(engine: store.engine, screening: screening.id, page: link.page, views: store.screeningViews)
                     } label: {
-                        QuestionRowLabel(text: link.question, tint: HealthTopic.screening.style.tint, chevron: false)
+                        Text(link.question)
                     }
                 }
             }

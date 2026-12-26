@@ -1,6 +1,5 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: e064af7d257808b9
 
 import Foundation
 
@@ -455,12 +454,6 @@ struct SupplementsView: Decodable, Equatable, Sendable {
 
 struct TileStatus: Decodable, Equatable, Sendable {
     let label: String
-}
-
-struct TopicLabel: Decodable, Equatable, Sendable {
-    let topic: String
-    let title: String
-    let shortcut: String
 }
 
 struct TopicLayout: Decodable, Equatable, Sendable {

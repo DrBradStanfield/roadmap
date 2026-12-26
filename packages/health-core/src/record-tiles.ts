@@ -1,4 +1,3 @@
-import { nonHdlCholesterol } from './plan-measures';
 import type { RecordPlan } from './record-plan';
 import { STAT_TILE_ABOUT, type StatTile } from './stat-tile-about';
 import type { MetricType, UnitSystem } from './units';
@@ -32,9 +31,7 @@ export function recordTiles(plan: RecordPlan, unitOverrides: Partial<Record<Metr
     });
     tiles.push({ key: 'protein', label: 'Daily protein', value: String(measures.proteinTarget), unit: 'g/day', about: RECORD_TILE_ABOUT.protein });
   }
-  const current = (metric: string) => plan.currentRows.find((r) => r.metricType === metric);
-  const nonHdl = plan.excluded.includes('totalCholesterol') || plan.excluded.includes('hdlC')
-    ? undefined : nonHdlCholesterol(current('total_cholesterol'), current('hdl'));
+  const nonHdl = measures.nonHdlCholesterol;
   if (nonHdl !== undefined) {
     const lipidUnits = unitOverrides.ldl ?? unitSystem;
     tiles.push({ key: 'nonHdl', label: 'Non-HDL cholesterol', value: formatDisplayValue('ldl', nonHdl, lipidUnits), unit: getDisplayLabel('ldl', lipidUnits),

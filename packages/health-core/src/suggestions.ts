@@ -26,6 +26,7 @@ export function generateSuggestions(
   screenings?: ScreeningInputs,
   unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
   now = new Date(),
+  newerLdl = false,
 ): Suggestion[] {
   if (results.knownMinor) {
     return withEvidence([adultsOnlyCard()]);
@@ -56,7 +57,7 @@ export function generateSuggestions(
 
   const weightMeds = weightMedicationTrigger(inputs, results);
 
-  const ctx: SuggestionContext = { inputs, results, unitSystem, medications, screenings, now, us, shown, limitLine, bare, potassiumSafe, lipidMarker, weightMeds };
+  const ctx: SuggestionContext = { newerLdl, inputs, results, unitSystem, medications, screenings, now, us, shown, limitLine, bare, potassiumSafe, lipidMarker, weightMeds };
   const metabolic = buildMetabolicSuggestions(ctx);
   const lipids = buildLipidSuggestions(ctx);
   const suggestions: Suggestion[] = [

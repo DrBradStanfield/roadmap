@@ -10,71 +10,80 @@ struct SuggestedSupplementsSection: View {
     let show: (MyDataView.Up) -> Void
     /// Scrolls a row back into view by key after the floating Close.
     var reveal: (String) -> Void = { _ in }
-    let heading: AnyView
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
+    @State private var renameRefused: String?
 
     var body: some View {
+        let others = supplements.active.filter { list.others.contains($0.key) }
         Section {
-            heading
             listRows
-            ForEach(supplements.active.filter { list.others.contains($0.key) }) { row in
+            BandCard(others, below: 1 + supplements.stopped.count) { row in
                 HStack(spacing: 0) {
-                    SupplementTick(title: row.name, ticked: true, busy: state.busy) { save(Self.stop(row)) }
+                    SupplementTick(title: row.name, ticked: true, busy: state.busy) { save { _ in Self.stop(row) } }
                     Button { show(.supplement(row)) } label: { SupplementRow(row: row).padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 12) }
-                        .tint(.primary)
+                        .buttonStyle(.plain)
                 }
-                .paddedRow()
             }
-            Button { show(.sheet(.addSupplement)) } label: { Label(add, systemImage: "plus.circle.fill") }
-                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-            StoppedSupplements(rows: supplements.stopped, busy: state.busy) { save(.supplement(key: $0.key, name: $0.name, dose: $0.dose, unit: $0.unit, stopped: false)) }
-        } footer: {
+            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(others.count, of: others.count + 1 + supplements.stopped.count))
+            StoppedSupplements(rows: supplements.stopped, above: others.count + 1, busy: state.busy) { row in
+                save { _ in .supplement(key: row.key, name: row.name, dose: row.dose, unit: row.unit, stopped: false) }
+            }
             lines
         }
-        .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
+        .refusalAlert(Binding(get: { state.message ?? renameRefused }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale); renameRefused = nil } }))
     }
 
     /// The ownership line goes here. The FDA line belongs in the page's disclaimer.
     @ViewBuilder
     private var lines: some View {
         if !list.lines.isEmpty {
-            VStack(alignment: .leading, spacing: 6) { ForEach(list.lines, id: \.self) { Text($0) } }
+            BandNote { ForEach(list.lines, id: \.self) { Text($0) } }
                 .accessibilityIdentifier("supplements.lines")
         }
     }
 
     private var listRows: some View {
         let group = list.group?.rows ?? []
-        return ForEach(list.rows + group) { row in
+        return BandCard(list.rows + group) { row in
             VStack(alignment: .leading, spacing: 0) {
-                if let title = list.group?.title, row.id == group.first?.id { PartLabel(title) }
-                SuggestedSupplementRow(row: row, words: list.words, active: supplements.active.first { $0.key == (row.savedKey ?? row.key) }, busy: state.busy,
-                                       tick: { save(Self.edit(row, ticked: $0, supplements: supplements)) },
+                if let title = list.group?.title, row.id == group.first?.id {
+                    CardLabel(text: title)
+                }
+                SuggestedSupplementRow(row: row, words: list.words, active: Self.active(row, supplements), busy: state.busy,
+                                       tick: { ticked in save { Self.edit(row, ticked: ticked, supplements: $0) } },
                                        rename: { name in rename(row, name) }, openDose: { show(.supplement($0)) },
                                        closed: { reveal(row.key) })
             }
-            .paddedRow()
             .id(row.key)
         }
     }
 
     static let closes = false
 
-    private func save(_ edit: FormEdit) {
+    private func save(_ edit: @escaping (SupplementsView) -> FormEdit?) {
         guard SheetSave.send(&state, .tapped) else { return }
         Task {
-            let result = saved(await store.apply(.form(edit)))
-            SheetSave.send(&state, .landed(result, closes: Self.closes, asks: .never))
+            let result = await store.apply(inTurn: { store.myData.flatMap { edit($0.supplements) } }).map(saved)
+            SheetSave.send(&state, .landed(result ?? .saved(), closes: Self.closes, asks: .never))
         }
     }
 
+    /// Holds no tick back: the store saves each change in the order made.
     private func rename(_ row: SupplementListRow, _ typed: String) {
-        guard let active = supplements.active.first(where: { $0.key == (row.savedKey ?? row.key) }) else { return }
         Task {
-            let search = try? await store.engine.supplementSearch(search: typed, choices: [], taken: [])
-            guard let name = Self.typedName(search, row: row), name != active.name else { return }
-            save(.supplement(key: active.key, name: name, dose: active.dose, unit: active.unit, stopped: false))
+            if case .refused(let words, _) = await store.apply(inTurn: { await Self.renamed(row, typed, in: store) }).map(saved) { renameRefused = words }
         }
+    }
+
+    static func renamed(_ row: SupplementListRow, _ typed: String, in store: RecordStore) async -> FormEdit? {
+        guard let active = (store.myData?.supplements).flatMap({ active(row, $0) }),
+              let name = typedName(try? await store.engine.supplementSearch(search: typed, choices: [], taken: []), row: row), name != active.name else { return nil }
+        return .supplement(key: active.key, name: name, dose: active.dose, unit: active.unit, stopped: false)
+    }
+
+    /// The saved key may belong to an older typed entry with this name.
+    nonisolated static func active(_ row: SupplementListRow, _ supplements: SupplementsView) -> SupplementsView.Row? {
+        supplements.active.first { $0.key == (row.savedKey ?? row.key) }
     }
 
     nonisolated static func typedName(_ search: SupplementSearch?, row: SupplementListRow) -> String? {
@@ -84,14 +93,13 @@ struct SuggestedSupplementsSection: View {
     }
 
     /// A stopped row comes back as it was. An untick must keep it in history.
-    nonisolated static func edit(_ row: SupplementListRow, ticked: Bool, supplements: SupplementsView) -> FormEdit {
-        // The saved key may belong to an older typed entry with this name.
-        if !ticked, let active = supplements.active.first(where: { $0.key == (row.savedKey ?? row.key) }) { return stop(active) }
+    nonisolated static func edit(_ row: SupplementListRow, ticked: Bool, supplements: SupplementsView) -> FormEdit? {
+        guard ticked else { return active(row, supplements).map(stop) }
         if let before = supplements.stopped.first(where: { $0.key == row.key }) {
             return .supplement(key: row.key, name: before.name, dose: before.dose, unit: before.unit, stopped: false)
         }
         let preset = row.dose ? supplements.choices.first { $0.key == row.key } : nil
-        return .supplement(key: row.key, name: row.name, dose: preset?.dose, unit: preset?.unit, stopped: !ticked)
+        return .supplement(key: row.key, name: row.name, dose: preset?.dose, unit: preset?.unit, stopped: false)
     }
 
     nonisolated static func stop(_ row: SupplementsView.Row) -> FormEdit {
@@ -248,23 +256,27 @@ extension SupplementInsideRow: Identifiable {
 
 struct StoppedSupplements: View {
     let rows: [SupplementsView.Row]
+    /// The rows of the same card over these.
+    let above: Int
     let busy: Bool
     let take: (SupplementsView.Row) -> Void
 
     var body: some View {
-        ForEach(rows) { row in
-            VStack(alignment: .leading, spacing: 0) {
-                if row.id == rows.first?.id { PartLabel("Stopped", note: "Kept in your record with the day you stopped.").padding(.bottom, 4) }
-                HStack {
-                    SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
-                    Button("Taking again") { take(row) }
-                        .disabled(busy)
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+        if !rows.isEmpty {
+            BandCard(rows, above: above) { row in
+                VStack(alignment: .leading, spacing: 0) {
+                    if row.id == rows.first?.id { CardLabel(text: "Stopped") }
+                    HStack {
+                        SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
+                        Button("Taking again") { take(row) }
+                            .disabled(busy)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
             }
-            .paddedRow()
+            BandNote { Text("Kept in your record with the day you stopped.") }
         }
     }
 }

@@ -217,7 +217,7 @@ describe('US-15 AC69: while a history layer exists, no read goes to the server p
   });
 
   it('a delete answers failed, with no server request', async () => {
-    await expect(deleteConversation('c1')).resolves.toBe(false);
+    await expect(deleteConversation('c1')).resolves.toBe('failed');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

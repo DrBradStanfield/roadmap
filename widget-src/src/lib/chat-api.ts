@@ -322,22 +322,25 @@ export async function sendMessage(
   }
 }
 
-export async function deleteConversation(conversationId: string): Promise<boolean> {
+/** `elsewhere`: the server cannot tell that this guest owns the chat, so its text stays until the 30-day purge. */
+export type DeleteOutcome = 'deleted' | 'failed' | 'elsewhere';
+
+export async function deleteConversation(conversationId: string): Promise<DeleteOutcome> {
   const store = await cloudHistory();
-  if (store === 'unavailable') return false;
+  if (store === 'unavailable') return 'failed';
   if (store) {
     // The server holds no copy of the user's cloud history.
     try {
       await store.deleteConversation(conversationId);
     } catch {
-      return false;
+      return 'failed';
     }
-    return true;
+    return 'deleted';
   }
   return deleteServerConversation(conversationId);
 }
 
-async function deleteServerConversation(conversationId: string): Promise<boolean> {
+async function deleteServerConversation(conversationId: string): Promise<DeleteOutcome> {
   try {
     const gen = logOffId();
     const response = await fetchWithTransientRetry(`${PROXY_PATH}/api/chat`, {
@@ -349,20 +352,20 @@ async function deleteServerConversation(conversationId: string): Promise<boolean
       }),
     });
     if (!response.ok) {
-      if (guestThreadGone(response.status, await parseJsonResponse<ChatReply>(response).catch(() => null), gen)) return true;
+      if (guestThreadGone(response.status, await parseJsonResponse<ChatReply>(response).catch(() => null), gen)) return 'elsewhere';
       Sentry.captureMessage('Chat deleteConversation failed', {
         level: 'warning',
         tags: { feature: 'chat' },
         extra: { status: response.status, contentType: response.headers.get('content-type') },
       });
-      return false;
+      return 'failed';
     }
     const data = await parseJsonResponse<{ success: boolean }>(response);
-    return data?.success ?? false;
+    return data?.success ? 'deleted' : 'failed';
   } catch (error) {
     console.warn('Chat delete failed');
     Sentry.captureException(recordFailure(error, 'Chat delete failed'), { tags: { feature: 'chat', kind: 'delete' } });
-    return false;
+    return 'failed';
   }
 }
 

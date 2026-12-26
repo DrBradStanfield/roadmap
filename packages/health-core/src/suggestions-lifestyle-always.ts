@@ -75,7 +75,7 @@ export const LOW_SALT_TEXT = 'Aim for less than 1,500mg of sodium daily. Most ex
 
 export const HIGH_POTASSIUM_TEXT = 'Aim for 3,500–5,000mg of potassium daily from fruits, vegetables, and legumes. High potassium intake supports healthy blood pressure and cardiovascular function.';
 
-export const LIPID_DIET_ADVICE = 'Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don\'t have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fibre that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.';
+export const LIPID_DIET_ADVICE = 'Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don\'t have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fiber that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.';
 
 export const recordLowSaltCard = (): Suggestion => ({ id: 'low-salt', category: 'nutrition', priority: 'info', title: 'Reduce sodium intake', description: LOW_SALT_TEXT });
 // Keep the same safety gate as the full plan. Potassium advice needs a current eGFR of 45 or more.

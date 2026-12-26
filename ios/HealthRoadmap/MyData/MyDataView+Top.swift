@@ -3,7 +3,7 @@ import SwiftUI
 extension MyDataView {
     @ViewBuilder
     func top(_ page: HealthPage, proxy: ScrollViewProxy) -> some View {
-        Section {
+        Group {
             let title = Text("My health").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
             let buttons = HStack(spacing: 4) {
                 settingsButton
@@ -17,9 +17,8 @@ extension MyDataView {
                 HStack(spacing: 14) { title.fixedSize(); Spacer(); buttons }
                 VStack(alignment: .leading, spacing: 8) { title; buttons }
             }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
-            .listRowSeparator(.hidden)
+            .padding(.top, 8)
+            .bandRow(.bare, padding: 4)
             .id(TourTarget.top.id)
             // At accessibility sizes, three across cuts each label to "Bl…".
             (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
@@ -33,11 +32,9 @@ extension MyDataView {
                     .buttonStyle(JumpPillStyle(tint: .accentColor))
                 }
             }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-            .listRowSeparator(.hidden)
+            .padding(.vertical, 6)
+            .bandRow(.bare)
         }
-        .listSectionSpacing(.compact)
     }
 
     var settingsButton: some View {
