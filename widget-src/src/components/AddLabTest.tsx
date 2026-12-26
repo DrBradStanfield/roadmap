@@ -13,7 +13,6 @@ import { slotKey } from '@roadmap/health-core/record-edit-rules';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import { bloodTestKeyOf, coreStored } from '@roadmap/health-core/blood-tests';
-import { insertedText } from './NumericInputCell';
 import { UnitChip } from './UnitChip';
 import { SAVE_ERRORS, saveErrorText } from './MatrixSavedCells';
 import { addLabValue, getEraseIdentity, getShownErase } from '../lib/roadmap-data';
@@ -137,7 +136,6 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
 
   // Every edit must withdraw the offer to replace the previously named value.
   const clearNotice = () => send({ type: 'edit' });
-  const typeValue = (typed: string) => { setValueStr(typed); clearNotice(); };
 
   const known = entry ?? resolveLabCatalogEntry(metricName);
   const labelOf = (v: Held) => `${savedLabText(v.value, v.comparator)} ${displayLabUnit(v.unit, known)}`;
@@ -265,8 +263,7 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
             type="text"
             inputMode="decimal"
             value={valueStr}
-            onChange={e => typeValue(e.target.value)}
-            {...insertedText(valueStr, typeValue)}
+            onChange={e => { setValueStr(e.target.value); clearNotice(); }}
           />
         </label>
         {entry || psa

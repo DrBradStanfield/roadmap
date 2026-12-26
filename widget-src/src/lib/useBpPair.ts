@@ -1,16 +1,11 @@
 import { useRef } from 'react';
 import { PRESSURE_ORDER, pressureInverted } from '@roadmap/health-core/validation';
 import { pressureBoxText } from '@roadmap/health-core/typed-number';
-import { sameMetricUnit } from '@roadmap/health-core/units-reported';
 import { pressureStillSaves } from '@roadmap/health-core/pressure-box-wait';
+import { AFTER, jumpTo, leftover } from './after-jump';
 import { bpDiaAdvance, bpSysAdvance, readTypedValue, refuseTypedPast, validateTypedValue } from './blood-test-cell';
 import { useAutoAdvance } from './useAutoAdvance';
 import { useRangeWait } from './useRangeWait';
-
-// The focus moves on at 118, so the unit of "118 mmHg" lands in the next box. Its last key empties that box again.
-// Only a key at the end: a pasted unit must never clear a number.
-const typedText = (old: string, raw: string) =>
-  (raw.length === old.length + 1 && raw.startsWith(old) && sameMetricUnit('systolic_bp', 'mmHg', raw) ? '' : pressureBoxText(old, raw));
 
 export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, next }: {
   sys: string;
@@ -40,23 +35,31 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   const waits = (half: 'sys' | 'dia', text: string) => rangeWait.waits(half, text) && stillSaves(half, text);
   const [sysWaits, diaWaits] = [waits('sys', sys), waits('dia', dia)];
   const rangeError = (half: 'sys' | 'dia', text: string, waiting: boolean) => (waiting ? undefined : check(half, text).error ?? undefined);
+  const toDia = () => jumpTo(diaRef.current, AFTER.pressure);
   const handleSysChange = (raw: string) => {
-    const v = typedText(sys, raw);
+    if (leftover(raw)) return;
+    // "90/" ends a number that was waiting for a third digit.
+    if (bpSysAdvance(sys, dia) === 'defer' && raw.startsWith(sys) && AFTER.pressure.test(raw.slice(sys.length))) {
+      advanceToDia({ ambiguous: false, advance: toDia });
+      return;
+    }
+    const v = pressureBoxText(sys, raw);
     if (v === sys) return;
     typedHalf('sys', v);
     onSysChange(v);
     // Defer a plausible two-digit value for 800 ms. Check focus at the end, even after leaving and returning.
     // Never advance if diastolic had content when systolic last changed.
     const adv = bpSysAdvance(v, dia);
-    advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: () => diaRef.current?.focus() } : null);
+    advanceToDia(adv !== 'stay' ? { ambiguous: adv === 'defer', advance: toDia } : null);
   };
   const handleDiaChange = (raw: string) => {
-    const v = typedText(dia, raw);
+    if (leftover(raw)) return;
+    const v = pressureBoxText(dia, raw);
     if (v === dia) return;
     typedHalf('dia', v);
     onDiaChange(v);
     const box = next?.();
-    if (next) advanceToNext(box && box.value === '' && bpDiaAdvance(v) === 'advance' ? { ambiguous: false, advance: () => box.focus() } : null);
+    if (next) advanceToNext(box && box.value === '' && bpDiaAdvance(v) === 'advance' ? { ambiguous: false, advance: () => jumpTo(box, AFTER.pressure) } : null);
   };
   const inverted = !sysWaits && !diaWaits && pressureInverted(read('sys'), read('dia'));
   const pairError = clash ?? (inverted ? PRESSURE_ORDER : undefined);

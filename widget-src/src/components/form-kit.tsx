@@ -1,3 +1,5 @@
+import { jumpTo } from '../lib/after-jump';
+import { flushSync } from 'react-dom';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { describedBy } from '../lib/aria';
 import type { useRangeWait } from '../lib/useRangeWait';
@@ -7,6 +9,11 @@ import type { FormField } from '@roadmap/health-core/input-form';
 import { OFF_LIST_LABEL } from '@roadmap/health-core/medication-fields';
 
 export const focusById = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+// At once: a frame later, the "c" of "178 cm" can land in the box being left. Draw this key first, so leaving reads it.
+export const jumpToId = (id: string, after: RegExp) => {
+  flushSync(() => {});
+  jumpTo(document.getElementById(id) as HTMLInputElement | null, after);
+};
 
 /** `also` describes the box even when no error is shown. */
 export function errorAria(errorId: string, errors: unknown[], also?: string) {

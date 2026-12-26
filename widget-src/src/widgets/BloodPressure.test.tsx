@@ -534,8 +534,8 @@ describe('US-75 blood pressure widget', () => {
     render(<BloodPressureWidget />);
     type(1, 'top', '150');
     act(() => box(1, 'bottom').focus());
-    for (const k of '90 H') press(k);
-    expect([box(1, 'bottom').value, box(2, 'top').value, error(box(2, 'top'))]).toEqual(['90', 'H', NUMERIC_SYNTAX_GUIDANCE]);
+    for (const k of '90 x') press(k);
+    expect([box(1, 'bottom').value, box(2, 'top').value, error(box(2, 'top'))]).toEqual(['90', 'x', NUMERIC_SYNTAX_GUIDANCE]);
     await leave();
     expect(active('diastolic_bp')).toEqual([]);
   });

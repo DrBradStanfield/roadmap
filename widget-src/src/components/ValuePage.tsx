@@ -1,5 +1,4 @@
 import type { FileMedication } from '@roadmap/health-core/roadmap-file';
-import { insertedText } from './NumericInputCell';
 import { RemoveValue } from './RemoveValue';
 import { medicationAnnotations, medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { chartState, valueReadings } from '@roadmap/health-core/chart-state';
@@ -365,8 +364,7 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
         <label className="md-add-field">
           <span>Value</span>
           <span className="md-add-input">
-            <input ref={firstRef} type="text" inputMode="decimal" value={text} readOnly={saving} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)}
-                   {...(saving ? {} : insertedText(text, value => typed('text', value)))} {...box(valueError)}/>
+            <input ref={firstRef} type="text" inputMode="decimal" value={text} readOnly={saving} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)} {...box(valueError)}/>
             <span className="md-add-unit">{cellLabel(metric, unit)}</span>
           </span>
         </label>

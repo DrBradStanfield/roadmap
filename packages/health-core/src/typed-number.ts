@@ -42,9 +42,9 @@ export function refusesTypedChange(field: TypedNumberField, old: string, next: s
 // Lab flag arrows, brackets and an asterisk change nothing.
 const CHANGES_THE_NUMBER = [
   /\p{Pd}|(?![↑↓])\p{Sm}/u,
-  /[\t\p{Sk}\p{Pi}\p{Pf}➖]/u,
+  /[\t#\p{Sk}\p{Pi}\p{Pf}➖]/u,
   /(?![0-9])\p{N}/u,
-  // 44" is in inches.
+  // 44" is in inches, so only an inches box reads it.
   /^[^'"′″]*[0-9.,]\s*['"′″]/u,
 ];
 const WORDS = /[\p{L}%‰]/u;

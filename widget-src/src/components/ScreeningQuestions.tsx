@@ -1,7 +1,6 @@
 import { screeningNumberError } from '@roadmap/health-core/screening-inputs';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { CommitTickButton } from './CommitTickButton';
-import { insertedText } from './NumericInputCell';
 import { errorAria, screeningField, selectId, type FormKit, type ScreeningDraw } from './form-kit';
 import { refuseTypedPast } from '../lib/blood-test-cell';
 import { getShownErase, stillShown } from '../lib/roadmap-data';
@@ -73,12 +72,6 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
   const { form, screenings, onScreeningChange, psaDate, onPsaDateChange, onPsaCommit, bloodTestHistory, section } = props;
   const { inputs, rawInputs, setRawInputs, errors, updateField, read, unreadable, typeIn, settleOnEnter, autoSaveGate, rangeWait } = form;
 
-  const typePsa = (text: string) => {
-    typeIn('psa', text);
-    setRawInputs(prev => ({ ...prev, psa: text }));
-    updateField('psa', read('psa', text).number);
-  };
-
   const scr = screeningsToInputs(screenings);
 
   const note = (group: FormGroup, text: string) => !group.fields.length ? <p key={text} className="screening-age-message">{text}</p>
@@ -115,8 +108,12 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
             {...errorAria('psa-error', [unreadable.psa, errors.psa])}
             value={value}
             onBeforeInput={refuseTypedPast('value')}
-            onChange={(e) => typePsa(e.target.value)}
-            {...insertedText(value, typePsa)}
+            onChange={(e) => {
+              const val = e.target.value;
+              typeIn('psa', val);
+              setRawInputs(prev => ({ ...prev, psa: val }));
+              updateField('psa', read('psa', val).number);
+            }}
             onBlur={() => {
               if (unreadable.psa) return;
               rangeWait.settle();

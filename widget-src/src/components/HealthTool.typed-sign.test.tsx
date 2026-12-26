@@ -67,13 +67,15 @@ function key(input: HTMLInputElement, k: string) {
   const [from, to] = [input.selectionStart!, input.selectionEnd!];
   if (k !== 'Enter') fireEvent.input(input, { inputType: 'insertText', data: k, target: { value: input.value.slice(0, from) + k + input.value.slice(to) } });
 }
+// A browser puts a space between two lines in a text box; jsdom joins them.
+const oneLine = (text: string) => text.replace(/\n/g, ' ');
 function drop(input: HTMLInputElement, text: string) {
   const event = createEvent.drop(input, { dataTransfer: { getData: () => text } });
-  if (fireEvent(input, event)) fireEvent.input(input, { inputType: 'insertFromDrop', data: null, target: { value: text } });
+  if (fireEvent(input, event)) fireEvent.input(input, { inputType: 'insertFromDrop', data: null, target: { value: oneLine(text) } });
 }
 function paste(input: HTMLInputElement, text: string) {
   const event = createEvent.paste(input, { clipboardData: { getData: () => text } });
-  if (fireEvent(input, event)) fireEvent.input(input, { inputType: 'insertFromPaste', data: text, target: { value: text } });
+  if (fireEvent(input, event)) fireEvent.input(input, { inputType: 'insertFromPaste', data: text, target: { value: oneLine(text) } });
 }
 const focus = (input: HTMLInputElement) => { act(() => input.focus()); fireEvent.change(input, { target: { value: '' } }); };
 const message = (input: HTMLInputElement) => input.className === 'alr-add-input alr-add-value' ? at('.alr-add-notice')?.textContent
@@ -85,8 +87,7 @@ const PRESSURE_WORDS = ['<120', '120<', '-120', 'less than 120', '120 or less', 
 const bare = (text: string) => text.replace(/\s/g, '');
 it.each(Object.entries(BOXES))('US-02 AC4b, AC4c: %s keeps signs and words, typed or pasted, and saves nothing', async (name, { open, box, says: refusal = NUMERIC_SYNTAX_GUIDANCE, words = [] }) => {
   const view = await shown();
-  // Emptying the dose box first is itself an answer: no dose.
-  const before = (await saved()).map(row => (name === 'supplement dose' ? row.replace('200 mg', 'null mg') : row)).sort();
+  const before = await saved();
   const psa = name === 'PSA';
   const pressure = /blood pressure/.test(name), dose = name === 'supplement dose';
   for (const text of pressure ? PRESSURE_WORDS : dose ? WORDS : [...SIGNED, ...WORDS, ...words]) for (const route of psa ? ['type', 'paste', 'drop'] : ['type', 'paste']) {
@@ -110,7 +111,7 @@ it.each(Object.entries(BOXES))('US-02 AC4b, AC4c: %s keeps signs and words, type
     await wait(700);
     if (!/saved|Correct/.test(name)) expect(at(box).value, `left ${text}`).toBe(input.value);
   }
-  expect((await saved()).sort()).toEqual(before);
+  expect(await saved()).toEqual(before);
 }, 60_000);
 
 it('US-02 AC4b: a sign typed in the PSA box drops the 5 that waits to save, and a plain number then saves', async () => {
@@ -172,6 +173,7 @@ it.each<[box: string, text: string, saves: string]>([
   ['value page, blood pressure', '118 mmHg', '118 active'],
   ['vitals table, blood pressure', '118 mm Hg', '118 active'],
   ['supplement dose', '300 mg', '300 mg'],
+  ['supplement dose', '300 mg.', '300 mg'],
 ])('US-02 AC4c: %s reads "%s", the number and its own unit', async (name, text, saves) => {
   for (const route of ['type', 'paste']) {
     const view = await shown();
@@ -200,13 +202,14 @@ it.each([
   ['weightKg', ['less than 80', '80 or less', 'max 80', '<80', '-80', '80 lbs', '80 H'], '82 kg', '82 active'],
   ['heightCm', ['less than 170', '170 or less', 'max 170', '<170', '170 in', '170 H'], '175 cm', '175 cm'],
 ] as const)('US-02 AC4c: the form\'s %s box keeps words and its saved value, and reads its own unit', async (id, texts, own, saves) => {
-  await seedGuest({ sex: 'male', heightCm: 178, unitSystem: 'si' });
+  // With a weight on record the focus stays in the height box.
+  await seedGuest({ sex: 'male', heightCm: 178, unitSystem: 'si' }, id === 'heightCm' ? [['weight', 80]] : []);
   render(<HealthTool />);
   const input = await waitFor(() => { expect(at('#' + id)).toBeTruthy(); return at('#' + id); });
   const before = await saved();
   const enter = (text: string, route: string) => {
     act(() => input.focus());
-    if (route === 'type') { input.select(); fireEvent.input(input, { inputType: 'insertText', data: text[0], target: { value: text[0] } }); for (const k of text.slice(1)) key(input, k); } else paste(input, text);
+    if (route === 'type') { input.select(); fireEvent.input(input, { inputType: 'insertText', data: text[0], target: { value: text[0] } }); for (const k of text.slice(1)) key(input, k); } else { input.select(); paste(input, text); }
   };
   for (const text of texts) for (const route of ['type', 'paste']) {
     enter(text, route);
@@ -284,7 +287,7 @@ it.each<[string, [number, number], string, string]>([
   }
 }, 30_000);
 
-it('US-02 AC4c: "120/80" typed straight through saves the pair, and "70 " over 78 says why it does not', async () => {
+it('US-02 AC4c: "120/80" typed straight through saves the pair, and 70 over 78 says why it does not', async () => {
   for (const name of ['value page, blood pressure', 'vitals table, blood pressure']) {
     const view = await shown();
     const before = await saved();
@@ -296,7 +299,7 @@ it('US-02 AC4c: "120/80" typed straight through saves the pair, and "70 " over 7
     const dia = document.activeElement as HTMLInputElement;
     expect(dia).not.toBe(input);
     for (const k of '78') key(dia, k);
-    expect([input.value, message(input)]).toEqual(['70 ', PRESSURE_ORDER]);
+    expect([input.value, message(input)]).toEqual(['70', PRESSURE_ORDER]);
     leave();
     await wait(700);
     expect(await saved()).toEqual(before);
@@ -324,7 +327,7 @@ describe('US-02 AC4c: feet and inches, typed one key at a time with the save in 
     input.select();
     for (const k of text) { key(input, k); await wait(1500); }
   };
-  it.each(['1x', '9.', '1 '])('inches typed as "%s" put the saved height back', async (text) => {
+  it.each(['1x', '9.', '1 0', '9 cm', '10.5'])('inches typed as "%s" put the saved height back', async (text) => {
     const [feet, inches] = await open();
     await typeOver(inches, text);
     expect([feet.value, inches.value, message(inches), await saved()]).toEqual(['5', text, 'Enter a number', ['178 cm', '80 active']]);
@@ -352,8 +355,9 @@ describe('US-02 AC4c: feet and inches, typed one key at a time with the save in 
 it.each<[keys: string, more: string, top: string, bottom: string, saves: boolean]>([
   ['118 mmHg', '80', '118', '80', true],
   ['118mm hg', '80', '118', '80', true],
-  ['118 mm', '80', '118', 'mm80', false],
-  ['118 H', '80', '118', 'H80', false],
+  ['118 mm', '80', '118', '80', true],
+  ['118 x', '80', '118', 'x80', false],
+  ['118<', '80', '118', '<80', false],
   ['118/80 mmHg', '', '118', '80', true],
 ])('US-02 AC4c: "%s" then "%s" typed straight through a blood pressure', async (keys, more, top, bottom, saves) => {
   for (const name of ['value page, blood pressure', 'vitals table, blood pressure']) {
@@ -403,4 +407,303 @@ it('US-02 AC4c: "90 mmHg" typed in the bottom box is 90; the unit alone, pasted,
     view.unmount();
     localStorage.clear();
   }
+});
+
+describe('US-02 AC4c: what is typed between two numbers, once the focus has moved on by itself', () => {
+  const FEET = ['#heightFeet', '#heightInches', '#weightKg'], CM = ['#heightCm', '#weightKg'];
+  /** Types from the first box into whichever box has the focus, as a person does; "~" is a pause. */
+  const typeOn = async (first: string, text: string) => {
+    await waitFor(() => expect(at(first)).toBeTruthy());
+    act(() => at(first).focus());
+    at(first).select();
+    for (const k of text) {
+      if (k === '~') { await wait(900); continue; }
+      const input = document.activeElement as HTMLInputElement;
+      if (input.id !== 'heightFeet' || input.value === '' || input.selectionEnd !== input.selectionStart) key(input, k); // maxLength 1
+      await wait(25);
+    }
+    await wait(900);
+  };
+  const start = async (unitSystem: 'si' | 'conventional', weight = false) => {
+    await seedGuest({ sex: 'male', unitSystem }, weight ? [['weight', 80]] : []);
+    return render(<HealthTool />);
+  };
+  const messages = (boxes: string[]) => boxes.map(b => at(b) && message(at(b))).filter(Boolean);
+  const left = async () => { act(() => (document.activeElement as HTMLElement).blur()); await wait(1500); return saved(); };
+
+  /** A key in the order Chromium's input method sent it: shown in the box, then committed `late` ms after into whatever has the focus, or never. */
+  const compose = async (k: string, late: number | null) => {
+    const box = document.activeElement as HTMLInputElement, held = box.value.slice(0, box.selectionStart!) + k + box.value.slice(box.selectionEnd!);
+    const send = (to: HTMLInputElement, inputType: string) => {
+      if (!fireEvent(to, new InputEvent('beforeinput', { inputType, data: k, bubbles: true, cancelable: true }))) return;
+      if (inputType === 'insertText') key(to, k); else fireEvent.input(to, { inputType, data: k, isComposing: true, target: { value: held } });
+    };
+    fireEvent.compositionStart(box);
+    send(box, 'insertCompositionText');
+    const kept = document.activeElement === box && box.value === held;
+    if (!kept || late === null) fireEvent.compositionEnd(box, { data: k });
+    await wait(late ?? 0);
+    if (late !== null && kept) { send(box, 'insertCompositionText'); fireEvent.compositionEnd(box, { data: k }); }
+    if (late !== null && !kept) send(document.activeElement as HTMLInputElement, 'insertText');
+    await wait(25);
+  };
+  it.each([
+    ['#heightFeet', '510', '177.8 cm'], ['#heightFeet', "5'10", '177.8 cm'], ['#heightFeet', '5 10', '177.8 cm'], ['#heightFeet', '55', '165.1 cm'], ['#heightCm', '17880', '80 active'],
+    ['value page, blood pressure', '11880', '80 active'], ['vitals table, blood pressure', '120/80', '80 active'],
+  ])('a composing keyboard: in %s, %s puts no digit in twice and loses none', async (name, text, saves) => {
+    for (const late of [0, 40, 300, null]) {
+      const view = name.startsWith('#') ? await start(name === '#heightCm' ? 'si' : 'conventional') : await shown();
+      if (!name.startsWith('#')) BOXES[name].open(view);
+      const first = name.startsWith('#') ? name : BOXES[name].box;
+      await waitFor(() => expect(at(first)).toBeTruthy());
+      act(() => at(first).focus());
+      for (const k of text) await compose(k, late);
+      const last = document.activeElement as HTMLInputElement;
+      if (at('form.md-add')) fireEvent.submit(at('form.md-add')); else if (!name.startsWith('#')) key(last, 'Enter');
+      expect(await left(), `${late}`).toContain(saves);
+      view.unmount();
+      localStorage.clear();
+    }
+  });
+
+  it('a composing keyboard: only the late commit is refused, never the next key, the same digit or an ordinary keyboard', async () => {
+    const plain = async (k: string) => {
+      const box = document.activeElement as HTMLInputElement;
+      if (fireEvent(box, new InputEvent('beforeinput', { inputType: 'insertText', data: k, bubbles: true, cancelable: true }))) key(box, k);
+      await wait(25);
+    };
+    for (const [first, unit, composes, keys, saves] of [['#heightCm', 'si', '178', '80', '80 active'], ['#heightFeet', 'conventional', '', '55', '165.1 cm'], ['#heightFeet', 'conventional', '5', '10', '177.8 cm']] as const) {
+      const view = await start(unit);
+      await waitFor(() => expect(at(first)).toBeTruthy());
+      act(() => at(first).focus());
+      for (const k of composes) await compose(k, composes === '5' ? null : 0);
+      for (const k of keys) await plain(k);
+      expect(await left(), keys).toContain(saves);
+      view.unmount();
+      localStorage.clear();
+    }
+  });
+
+  it.each([
+    ['a real key', '165.1 cm'], ['leaving the box', '165.1 cm'], ['the keydown 229 of a late commit', '152.4 cm'],
+  ])('a composing keyboard that never commits its 5, then %s and a 5: %s', async (how, saves) => {
+    await start('conventional');
+    await waitFor(() => expect(at(FEET[0])).toBeTruthy());
+    act(() => at(FEET[0]).focus());
+    await compose('5', null);
+    const inches = at(FEET[1]);
+    if (how === 'leaving the box') { act(() => inches.blur()); act(() => inches.focus()); } else fireEvent.keyDown(inches, how === 'a real key' ? { key: '5' } : { key: 'Unidentified', keyCode: 229 });
+    if (fireEvent(inches, new InputEvent('beforeinput', { inputType: 'insertText', data: '5', bubbles: true, cancelable: true }))) key(inches, '5');
+    expect(await left()).toContain(saves);
+  });
+
+  it('a composing keyboard: "\'1", kept in one piece, waits for its second digit', async () => {
+    await start('conventional');
+    await typeOn(FEET[0], '5');
+    for (const text of ["'", "'1"]) fireEvent.input(at(FEET[1]), { inputType: 'insertCompositionText', data: text, isComposing: true, target: { value: text } });
+    await wait(150);
+    expect(document.activeElement!.id).toBe('heightInches');
+    fireEvent.input(at(FEET[1]), { inputType: 'insertCompositionText', data: "'10", isComposing: true, target: { value: "'10" } });
+    expect(await left()).toContain('177.8 cm');
+  });
+
+  it.each([
+    "5'10", "5'10\"", "5' 10\"", "5'10''", '5\u201910\u201d', '5\u203210\u2033', '5 10', '5-10', '5.10', '5,10', '5/10', '5ft10', '5ft 10in', '5 ft 10 in', '5 feet 10 inches', '5 foot 10', '5ft. 10in.', "5~'~10",
+  ])('a height typed as %s from the feet box is 5 ft 10 in, with and without a weight on record', async (text) => {
+    for (const weight of [false, true]) {
+      const view = await start('conventional', weight);
+      await typeOn(FEET[0], text);
+      expect([at(FEET[0]).value, at(FEET[1]).value.slice(0, 2), at(FEET[2]).value, messages(FEET)], `${text} ${weight}`).toEqual(['5', '10', weight ? '176' : '', []]);
+      expect(await left()).toContain('177.8 cm');
+      view.unmount();
+      localStorage.clear();
+    }
+  });
+
+  it.each([
+    ["6'1", '1', '185.42 cm'], ['6 ft 1', '1', '185.42 cm'], ['61', '1', '185.42 cm'], ["6'10", '10', '208.28 cm'], ["6'", '', '182.88 cm'], ['6 ft', '', '182.88 cm'],
+  ])('%s typed over a saved 5 ft 10 or 5 ft 8 is the height typed', async (text, inches, cm) => {
+    for (const heightCm of [177.8, 172.72]) {
+      await seedGuest({ sex: 'male', heightCm, unitSystem: 'conventional' }, [['weight', 80]]);
+      const view = render(<HealthTool />);
+      await typeOn(FEET[0], text);
+      expect([at(FEET[0]).value, at(FEET[1]).value, messages(FEET)]).toEqual(['6', inches, []]);
+      expect((await left()).map(row => row.replace(/(\.\d\d)0{6,}\d+/, '$1'))).toContain(cm);
+      view.unmount();
+      localStorage.clear();
+    }
+  });
+
+  it('6 alone keeps the saved inches; "6x" is refused and the saved height comes back', async () => {
+    await seedGuest({ sex: 'male', heightCm: 177.8, unitSystem: 'conventional' }, [['weight', 80]]);
+    render(<HealthTool />);
+    await typeOn(FEET[0], '6');
+    expect(at(FEET[1]).value).toBe('10');
+    expect(await left()).toContain('208.28 cm');
+    await typeOn(FEET[0], '5x');
+    expect([at(FEET[1]).value, messages(FEET).length > 0]).toEqual(['x', true]);
+    expect(await left()).toContain('208.28 cm');
+  });
+
+  it('a cm height pasted over refused text leaves no typed text behind', async () => {
+    await start('si');
+    await typeOn(CM[0], '17x');
+    at(CM[0]).focus();
+    at(CM[0]).select();
+    paste(at(CM[0]), '178');
+    expect(document.activeElement!.id).toBe('weightKg');
+    press('.basic-info-units [data-unit-control=all]');
+    press('.basic-info-units [data-unit-control=all]');
+    expect([at(CM[0]).value, messages(CM)]).toEqual(['178', []]);
+  });
+
+  it('keys that come at once, before the page has drawn, still land in the right box', async () => {
+    await start('si');
+    await waitFor(() => expect(at(CM[0])).toBeTruthy());
+    act(() => at(CM[0]).focus());
+    for (const k of '178cm') { key(document.activeElement as HTMLInputElement, k); await Promise.resolve(); }
+    expect([at(CM[0]).value, at(CM[1]).value, messages(CM)]).toEqual(['178', '', []]);
+  });
+
+  it.each([["5'9\"", '175.26 cm'], ['5 ft 9 in', '175.26 cm'], ["5'1\"", '154.94 cm'], ["6'", '182.88 cm']])('%s is read whole with a weight on record, where the focus stays in the inches', async (text, cm) => {
+    await start('conventional', true);
+    await typeOn(FEET[0], text);
+    expect(messages(FEET)).toEqual([]);
+    expect(await left()).toContain(cm);
+  });
+
+  it.each([
+    ['conventional', "5'10 180", '177.8 cm', '180'], ['conventional', '5 ft 10 in 180 lbs', '177.8 cm', '180 lbs'],
+    ['si', '178 cm', '178 cm', ''], ['si', '178 cm 80', '178 cm', '80'], ['si', '178/80', '178 cm', '80'], ['si', '178 cm 80 kg', '178 cm', '80 kg'], ['si', '178 cm, 80 kg', '178 cm', '80 kg'], ['si', '178cm.', '178 cm', ''], ['conventional', '5 ft 10 in, 180', '177.8 cm', '180'],
+  ] as const)('%s: "%s" typed straight on gives the height, and a weight only from its own number', async (unit, text, cm, weight) => {
+    await start(unit);
+    const boxes = unit === 'si' ? CM : FEET;
+    await typeOn(boxes[0], text);
+    expect([at('#weightKg').value, messages(boxes)]).toEqual([weight, []]);
+    expect(await left()).toContain(cm);
+  });
+
+  it.each([['182,5', ',5'], ['182,75', ',75'], ['182 ,75', ',75'], ['182.75', '.75'], ['178, 80', ', 80'], ['178 H', 'H'], ['178<80', '<80'], ['178 in', 'in']])('"%s": what is no separator and no unit of the cm box stays in the weight box as "%s", refused', async (text, stays) => {
+    await start('si');
+    await typeOn(CM[0], text);
+    expect([at(CM[1]).value, !!message(at(CM[1]))]).toEqual([stays, true]);
+    expect((await left()).filter(row => /active/.test(row))).toEqual([]);
+  });
+
+  it('nothing is dropped after the box is left, in a box that holds text, or from a paste', async () => {
+    await start('si');
+    await typeOn(CM[0], '178');
+    act(() => at(CM[1]).blur());
+    act(() => at(CM[1]).focus());
+    for (const k of '-80') key(at(CM[1]), k);
+    expect(at(CM[1]).value).toBe('-80');
+    fireEvent.change(at(CM[1]), { target: { value: '' } });
+    await typeOn(CM[0], '179');
+    paste(at(CM[1]), '-80');
+    expect([at(CM[1]).value, message(at(CM[1]))]).toEqual(['-80', 'Enter a number']);
+  });
+
+  it.each([
+    ['90/~60', '90', '60'], ['90/60', '90', '60'], ['90-60', '90', '60'], ['90~/60', '90', '60'], ['95 mmHg 65', '95', '65'], ['120-80', '120', '80'], ['120 - 80', '120', '80'], ['120\u201380', '120', '80'],
+    ['120 80', '120', '80'], ['120 / 80', '120', '80'], ['120 mmHg / 80 mmHg', '120', '80'], ['12/8', '12/8', ''], ['12/~8', '12/8', ''], ['1:40', '1:40', ''], ['12 - 8', '12 - 8', ''], ['90x', '90x', ''],
+  ])('a pressure typed as "%s" leaves "%s" and "%s"', async (text, top, bottom) => {
+    for (const name of ['value page, blood pressure', 'vitals table, blood pressure']) {
+      const view = await shown();
+      const before = await saved();
+      BOXES[name].open(view);
+      const sys = at(BOXES[name].box), dia = sys.closest('form, .bt-cell-draft')!.querySelector<HTMLInputElement>('input[aria-label*=iastolic]')!;
+      await typeOn(BOXES[name].box, text);
+      expect([sys.value, dia.value, !!message(sys), !!message(dia)], name).toEqual([top, bottom, !bottom, false]);
+      if (at('form.md-add')) fireEvent.submit(at('form.md-add')); else key(dia, 'Enter');
+      await wait(700);
+      expect(await saved(), name).toEqual(bottom ? [...before, `${top} active`, `${bottom} active`].sort() : before);
+      view.unmount();
+      localStorage.clear();
+    }
+  }, 20_000);
+});
+
+it.each([
+  ['#weightKg', '175 lbs', 'si', '79.38 active'], ['#weightKg', '80 kg', 'conventional', '80 active'],
+] as const)('US-02 AC4c: %s with "%s" is refused, then read and saved once the units are its own', async (box, text, unitSystem, saves) => {
+  await seedGuest({ sex: 'male', heightCm: 178, unitSystem });
+  render(<HealthTool />);
+  await waitFor(() => expect(at(box)).toBeTruthy());
+  act(() => at(box).focus());
+  paste(at(box), text);
+  act(() => at(box).blur());
+  expect(message(at(box))).toBe('Enter a number');
+  press('.basic-info-units [data-unit-control=all]');
+  await wait(1500);
+  expect(at(box) && message(at(box))).toBeFalsy();
+  expect((await saved()).map(row => row.replace(/^79\.37\d*/, '79.38'))).toContain(saves);
+  press('.basic-info-units [data-unit-control=all]'); // and back: the number, never the text
+  await wait(300);
+  expect([at(box).value, message(at(box))]).toEqual([unitSystem === 'si' ? '79.4' : '176', false]);
+});
+
+// Spellings and units a box does not take. None may leave its number behind.
+it.each<[box: string, texts: string[]]>([
+  ['supplement dose', ['300 milligrams', '300 milligram', '300 mgs', '300 mcg', '300 g', '0.3 grams', '300mg/day']],
+  ['vitals table, new cell', ['180 lbs', '180#', '180 pounds', '80-kg', '80 kg approx', '80 st']],
+  ['value page, weight', ['180 lbs', '180#', '80-kg', '80 kg approx']],
+  ['vitals table, empty cell', ['36 in', '36"', "36''", '36 inches', '0.9 m', '900 mm', '90 centi']],
+  ['value page, Add', ['130 mg/dL', '3.1 mmol', '3.1 mmols/L', '3.1 millimoles']],
+  ['value page, blood pressure', ['16 kPa', '120 mercury', '120 mm mercury']],
+])('US-02 AC4c: %s keeps a spelling it does not know, says so, and saves nothing', async (name, texts) => {
+  await shown();
+  const before = await saved(), { open, box } = BOXES[name];
+  for (const text of texts) for (const route of ['type', 'paste']) {
+    open(null!);
+    const input = at(box);
+    focus(input);
+    if (route === 'paste') paste(input, text); else for (const k of text) key(document.activeElement as HTMLInputElement, k);
+    const top = /pressure/.test(name) && route === 'type' && text.startsWith('120'); // the words land in the bottom box
+    const shows = top ? document.activeElement as HTMLInputElement : input;
+    expect([!!message(shows), top || input.value === text], `${route} ${text}`).toEqual([true, true]);
+    if (at('form.md-add')) fireEvent.submit(at('form.md-add')); else key(input, 'Enter');
+    act(() => { window.dispatchEvent(new Event('pagehide')); });
+    act(() => (document.activeElement as HTMLElement).blur());
+    fireEvent.focusIn(document.body);
+    await wait(900);
+    if (top) fireEvent.change(shows, { target: { value: '' } });
+    expect(await saved(), `${route} ${text}`).toEqual(before);
+  }
+}, 60_000);
+
+it.each<['si' | 'conventional', string, string[]]>([
+  ['si', '#weightKg', ['180#', '180 pounds', '80-kg', '80 st', '80 kg approx']],
+  ['conventional', '#weightKg', ['80 kg', '80 kilos', '180-lbs', '12 st']],
+  ['si', '#heightCm', ['70 in', '70"', '178 centi', '1.78 m', '178 mm']],
+  ['conventional', '#heightInches', ['9 cm', "9'", '9 ft', '9 in tall']],
+])('US-02 AC4c: in %s, %s refuses other spellings and keeps the record', async (unitSystem, box, texts) => {
+  await seedGuest({ sex: 'male', heightCm: 178, unitSystem }, box !== '#weightKg' ? [['weight', 80]] : []);
+  render(<HealthTool />);
+  await waitFor(() => expect(at(box)).toBeTruthy());
+  const before = await saved();
+  for (const text of texts) for (const route of ['type', 'paste']) {
+    const input = at(box);
+    act(() => input.focus());
+    input.select();
+    if (route === 'paste') paste(input, text); else for (const k of text) key(document.activeElement as HTMLInputElement, k);
+    expect([input.value, !!message(input)], `${route} ${text}`).toEqual([text, true]);
+    await wait(900);
+    act(() => input.blur());
+    await wait(1200);
+    expect(await saved(), `${route} ${text}`).toEqual(before);
+  }
+}, 60_000);
+
+it.each(['-', '<', '~'])('US-06 AC26, US-02 AC4c: a %s put in front of a dose just typed brings the dose before it back', async (sign) => {
+  await shown();
+  const dose = at('.supplement-dose');
+  act(() => dose.focus());
+  dose.select();
+  key(dose, '5');
+  await wait(900);
+  expect(await saved()).toContain('5 mg');
+  dose.setSelectionRange(0, 0);
+  key(dose, sign);
+  await wait(900);
+  expect([dose.value, message(dose), await saved()]).toEqual([`${sign}5`, SUPPLEMENT_DOSE_REFUSED, expect.arrayContaining(['200 mg'])]);
 });

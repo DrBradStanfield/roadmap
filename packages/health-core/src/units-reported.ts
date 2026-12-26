@@ -48,15 +48,17 @@ export function lookupUnit(metric: MetricType, statedUnit: string): UnitAlias | 
   return aliases && Object.prototype.hasOwnProperty.call(aliases, wanted) ? aliases[wanted] : null;
 }
 
-/** Whether both spell one unit of `metric`, on one scale. */
-export function sameMetricUnit(metric: MetricType, a: string, b: string): boolean {
-  const [own, other] = [lookupUnit(metric, a), lookupUnit(metric, b)];
-  return !!own && own.system === other?.system && (own.scale ?? 1) === (other.scale ?? 1);
-}
+// How people write these units by hand. Imports keep to the tables above.
+const BY_HAND: Record<string, string> = {
+  kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogram: 'kg', kilograms: 'kg', '#': 'lbs',
+  cms: 'cm', centimeters: 'cm', centimetres: 'cm', inch: 'in', inches: 'in', '"': 'in', '″': 'in', '”': 'in',
+};
 
-export function sameDoseUnit(a: string, b: string): boolean {
-  const own = doseUnitOf(a);
-  return normaliseUnit(a) === normaliseUnit(b) || (own !== null && own !== 'mg/period' && own === doseUnitOf(b));
+/** Whether `b`, as a person writes it, is the unit `a` of `metric`, on one scale. */
+export function sameMetricUnit(metric: MetricType, a: string, b: string): boolean {
+  const written = normaliseUnit(b).replace(/\.$/, '');
+  const [own, other] = [lookupUnit(metric, a), lookupUnit(metric, Object.prototype.hasOwnProperty.call(BY_HAND, written) ? BY_HAND[written] : written)];
+  return !!own && own.system === other?.system && (own.scale ?? 1) === (other.scale ?? 1);
 }
 
 export function reportedToCanonical(metric: MetricType, value: number, statedUnit: string): { valueSI: number; system: UnitSystem } | null {

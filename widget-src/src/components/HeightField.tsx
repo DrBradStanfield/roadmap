@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
-import { focusById, type FormKit } from './form-kit';
+import { jumpToId, type FormKit } from './form-kit';
+import { AFTER, leftover } from '../lib/after-jump';
 import { lineBreaksAsSpaces, refuseTypedPast } from '../lib/blood-test-cell';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
@@ -8,7 +9,6 @@ import { getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health
 import { ENTER_A_NUMBER } from '@roadmap/health-core/cell-input';
 import { asciiDigits } from '@roadmap/health-core/parseNumber';
 import { numberText } from '@roadmap/health-core/typed-number';
-import { sameMetricUnit } from '@roadmap/health-core/units-reported';
 import { typedFeetInches } from '@roadmap/health-core/typed-profile';
 
 export type HeightPairState =
@@ -20,7 +20,7 @@ export type HeightPairEvent =
   | { type: 'height'; heightCm: number | undefined; unitSystem: UnitSystem; erased?: boolean };
 
 export const typedHeightCm = (feet: string, inches: string): number | undefined => {
-  const typed = typedFeetInches(feet, inches);
+  const typed = typedFeetInches(partNumber('feet', feet) ?? feet, partNumber('inches', inches) ?? inches);
   return typed ? feetInchesToCm(typed.feet, typed.inches) : undefined;
 };
 
@@ -65,8 +65,13 @@ export interface HeightIds { cm: string; feet: string; inches: string }
 const APP_IDS: HeightIds = { cm: 'heightCm', feet: 'heightFeet', inches: 'heightInches' };
 
 const FITS = { feet: /^\d?$/, inches: /^\d{0,2}$/ };
-const pairRefused = (feet: string, inches: string) => !FITS.feet.test(feet) || !FITS.inches.test(inches);
-const OWN = { feet: (written: string) => /^ft$/i.test(written), inches: (written: string) => sameMetricUnit('height', 'in', written) };
+const OWN = { feet: /^(?:ft\.?|feet|foot|['’′])$/i, inches: /^(?:in\.?|inch|inches|["”″]|['’′]{2})$/i };
+/** The whole number a feet or inches box's text gives, alone or with its unit (`9"`), or null. */
+const partNumber = (part: 'feet' | 'inches', text: string): string | null => {
+  const number = numberText(text, written => OWN[part].test(written));
+  return FITS[part].test(number) ? number : null;
+};
+const pairRefused = (feet: string, inches: string) => partNumber('feet', feet) === null || partNumber('inches', inches) === null;
 
 export interface HeightBoxesProps {
   unitSystem: UnitSystem;
@@ -100,17 +105,17 @@ export function HeightBoxes(props: HeightBoxesProps) {
   const enter = (part: 'feet' | 'inches', text: string) => {
     // Arabic-Indic digits count as their ASCII twins, as on the iPhone.
     const val = asciiDigits(text);
-    if (!FITS[part].test(val)) { onRefused(part, text); return; }
+    if (partNumber(part, val) === null) { onRefused(part, text); return; }
     if (part === 'inches') { onInches(val); return; }
     onFeet(val);
-    if (val.length === 1) focusById(ids.inches);
+    if (val.length === 1) jumpToId(ids.inches, AFTER.feet);
   };
   const whole = (part: 'feet' | 'inches') => (e: React.ClipboardEvent<HTMLInputElement> | React.DragEvent<HTMLInputElement>) => {
     const input = e.currentTarget, given = ('clipboardData' in e ? e.clipboardData : e.dataTransfer).getData('text');
     const next = lineBreaksAsSpaces(input.value.slice(0, input.selectionStart ?? input.value.length) + given + input.value.slice(input.selectionEnd ?? input.value.length));
     if (next !== '' && FITS[part].test(asciiDigits(next))) return;
     e.preventDefault();
-    const own = numberText(next, OWN[part]);
+    const own = partNumber(part, next) ?? next;
     enter(part, own === next.trim() ? next : own);
   };
   const leavePair = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -174,9 +179,8 @@ export function HeightBoxes(props: HeightBoxesProps) {
             inputMode="numeric"
             pattern="[0-9]*"
             value={inches}
-            onChange={(e) => enter('inches', e.target.value)}
+            onChange={(e) => enter('inches', leftover(e.target.value) ? '' : e.target.value)}
             placeholder=""
-            maxLength={2}
             onPaste={whole('inches')}
             onDrop={whole('inches')}
             onBlur={leavePair}
@@ -243,7 +247,7 @@ export function HeightField(props: HeightFieldProps) {
         if (heightNum !== undefined && /^\d{2,3}$/.test(raw) && heightNum >= heightRange.min && heightNum <= heightRange.max && mayAdvanceToWeight) {
           advanceToWeight({
             ambiguous: /^\d{2}$/.test(raw) && heightNum * 10 <= heightRange.max,
-            advance: () => focusById('weightKg'),
+            advance: () => jumpToId('weightKg', AFTER.cm),
           });
         }
       }}
@@ -269,8 +273,8 @@ export function HeightField(props: HeightFieldProps) {
         sendHeight(typedHeightCm(heightFeet, val));
         const inches = parseInt(val, 10) || 0;
         advanceToWeight(heightFeet !== '' && val !== '' && inches <= 11 && mayAdvanceToWeight ? {
-          ambiguous: val === '1',
-          advance: () => focusById('weightKg'),
+          ambiguous: /^\D*1$/.test(val),
+          advance: () => jumpToId('weightKg', AFTER.inches),
         } : null);
       }}
       onPairLeave={() => { rangeWait.settle(); typing.current = null; }}

@@ -48,9 +48,9 @@ function Panel({ start, unitSystem }: { start: Partial<HealthInputs>; unitSystem
 
 const box = (c: HTMLElement, id: string) => c.querySelector<HTMLInputElement>(`#${id}`)!;
 const boxes = (c: HTMLElement) => [box(c, 'heightFeet').value, box(c, 'heightInches').value];
-/** One box's keys, as a person types them at the end of what it shows; a full box takes none (its maxLength). */
+/** One box's keys, as a person types them at the end of what it shows; a full box takes none (one digit of feet, two of inches). */
 const typeInto = (input: HTMLInputElement, keys: string) => {
-  const next = (input.value + keys).slice(0, input.maxLength);
+  const next = (input.value + keys).slice(0, input.maxLength > 0 ? input.maxLength : 2);
   if (next !== input.value) fireEvent.change(input, { target: { value: next } });
 };
 const erase = () => act(() => replaceForm({})); // forgetRecord's setInputs({})

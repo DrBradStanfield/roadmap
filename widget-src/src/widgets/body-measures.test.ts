@@ -126,13 +126,20 @@ describe('US-74 AC2: each box reads and checks as the full app\'s does (review A
   });
 
   it.each([
-    ['waist', '88 cm'], ['weight', '82kg'], ['weight', '1,234'], ['waist', 'abc'], ['height', '178cm'],
+    ['waist', '88 in'], ['waist', 'less than 88'], ['waist', '88 cm H'], ['weight', '82lbs'], ['weight', '1,234'], ['waist', 'abc'], ['height', '178in'], ['height', 'about 178'],
   ] as Array<[Field, string]>)('the %s box refuses "%s" as unreadable: an error, never a blank or a cut number', (field, text) => {
     const read = readBoxes(typeInto(empty(), { height: '178', [field]: text }), 'si');
     const key = { height: 'heightCm', weight: 'weightKg', waist: 'waistCm' }[field];
     expect(read.errors[key]).toBeTruthy();
     expect(read.values).not.toHaveProperty(key);
     if (field !== 'height') expect(read.errors[key]).toBe(validateTypedValue(field, text, 'si').error);
+  });
+
+  it.each([['waist', '88 cm', 88], ['weight', '82kg', 82], ['height', '178cm', 178]] as Array<[Field, string, number]>)('US-02 AC4c: the %s box reads "%s", a number and its own unit', (field, text, value) => {
+    const read = readBoxes(typeInto(empty(), { height: '170', [field]: text }), 'si');
+    expect(read.errors).toEqual({});
+    expect(read.values[({ height: 'heightCm', weight: 'weightKg', waist: 'waistCm' } as const)[field]]).toBe(value);
+    expect(read.entered.has(field)).toBe(true);
   });
 
   it.each([['5', '10.5'], ['5', '10in'], ['5.5', ''], ['5ft', '10']])('US height %s ft %s in is refused, never truncated', (feet, inches) => {
@@ -142,9 +149,17 @@ describe('US-74 AC2: each box reads and checks as the full app\'s does (review A
   });
 
   it('unreadable text survives a unit switch, as typed', () => {
+    const switched = switchBoxes(typeInto(empty(), { height: '178', waist: 'about 88' }), 'si', 'conventional');
+    expect(switched.waist.text).toBe('about 88');
+    expect(readBoxes(switched, 'conventional').values).toEqual({ heightCm: 178 }); // typed 178 keeps its exact value
+    // Text typed under cm is not read under inches either.
+    const inches = switchBoxes(typeInto(empty(), { height: '178', waist: '44 in' }), 'si', 'conventional');
+    expect([inches.waist.text, readBoxes(inches, 'conventional').values.waistCm]).toEqual(['44 in', undefined]);
+  });
+
+  it('US-02 AC4c: "88 cm" shows as 34.6 in after a unit switch and stays exactly 88 cm', () => {
     const switched = switchBoxes(typeInto(empty(), { height: '178', waist: '88 cm' }), 'si', 'conventional');
-    expect(switched.waist.text).toBe('88 cm');
-    expect(readBoxes(switched, 'conventional').values.heightCm).toBe(178); // typed 178 keeps its exact value
+    expect([switched.waist.text, readBoxes(switched, 'conventional').values.waistCm]).toEqual(['34.6', 88]);
   });
 });
 

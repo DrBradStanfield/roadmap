@@ -3,6 +3,8 @@ import { FIELD_METRIC_MAP, type ApiMeasurement, type FormStage } from '@roadmap/
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayLabel, hasUnitChoice } from '@roadmap/health-core/units-display';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
+import { useEffect } from 'react';
+import { leftover } from '../lib/after-jump';
 import { refuseTypedPast } from '../lib/blood-test-cell';
 import { formatShortDate } from '../lib/constants';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
@@ -65,6 +67,23 @@ export function LongitudinalField({
   const r = range(field);
   const { previous, shown } = savedOf(field);
   const value = rawInputs[field] ?? toDisplay(field, (inputs[field] as number | undefined) ?? previous?.value);
+  const enter = (raw: string) => {
+    typeIn(field, raw);
+    setRawInputs(prev => ({ ...prev, [field]: raw }));
+    const { number: n, refused } = read(field, raw);
+    const complete = n !== undefined && /^\d{2,3}$/.test(raw) && n >= r.min && n <= r.max;
+    if (field === 'weightKg' && rested) advanceToMyHealth(complete ? { ambiguous: /^\d{2}$/.test(raw) && n * 10 <= r.max, advance: rested } : null);
+    // Text it cannot read drops the number typed before. A saved weight stays.
+    updateField(field, toStored(field, n), fieldUnit(field));
+    if (field === 'weightKg' && !refused) answered?.('weightKg');
+  };
+  // "175 lbs" refused in the kg box reads once the box is in lbs.
+  useEffect(() => {
+    if (!unreadable[field] || read(field, value).refused) return;
+    enter(value);
+    setRawInputs(({ [field]: _read, ...rest }) => rest);
+    autoSaveOnBlur();
+  }, [fieldUnit(field)]);
   const needsAttention = field === 'weightKg' && formStage === 1 && inputs.heightCm !== undefined && inputs.weightKg === undefined;
   return (
     <div className={`health-field${needsAttention ? ' field-attention' : ''}`} key={field}>
@@ -91,17 +110,7 @@ export function LongitudinalField({
           id={field} ref={field === 'weightKg' ? weightRef : undefined}
           onBeforeInput={refuseTypedPast('value')} {...errorAria(`${field}-error`, [unreadable[field], errors[field]], previous && rawInputs[field] === '' ? WEIGHT_STILL_COUNTS_ID : undefined)}
           value={value}
-          onChange={(e) => {
-            const raw = e.target.value;
-            typeIn(field, raw);
-            setRawInputs(prev => ({ ...prev, [field]: raw }));
-            const { number: n, refused } = read(field, raw);
-            const complete = n !== undefined && /^\d{2,3}$/.test(raw) && n >= r.min && n <= r.max;
-            if (field === 'weightKg' && rested) advanceToMyHealth(complete ? { ambiguous: /^\d{2}$/.test(raw) && n * 10 <= r.max, advance: rested } : null);
-            // Text it cannot read drops the number typed before. A saved weight stays.
-            updateField(field, toStored(field, n), fieldUnit(field));
-            if (field === 'weightKg' && !refused) answered?.('weightKg');
-          }}
+          onChange={(e) => { if (!leftover(e.target.value)) enter(e.target.value); }}
           onBlur={() => {
             rangeWait.settle();
             if (unreadable[field]) return;

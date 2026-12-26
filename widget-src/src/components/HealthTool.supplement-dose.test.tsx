@@ -147,9 +147,14 @@ describe('US-06 AC1b: supplement dose autosave', () => {
     await waitFor(() => expect(dose(reloaded.container)?.value).toBe(''));
   });
 
-  it('does not replace a pending valid autosave with an invalid draft', async () => {
+  it('keeps a pending dose under one over the limit; a sign brings back the dose from before the edit (US-02 AC4c)', async () => {
     const view = await page(25);
     fireEvent.change(dose(view.container), { target: { value: '30' } });
+    fireEvent.change(dose(view.container), { target: { value: '300000' } });
+    await settle();
+    expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 30, doseUnit: null });
+    fireEvent.blur(dose(view.container));
+    fireEvent.change(dose(view.container), { target: { value: '5' } });
     fireEvent.change(dose(view.container), { target: { value: '-5' } });
     await settle();
     expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 30, doseUnit: null });

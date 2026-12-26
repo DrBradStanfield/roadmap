@@ -561,7 +561,7 @@ describe('US-74 fourth review round', () => {
   it('F2: a paste of whole digits that fit goes in; a feet paste of two characters is refused', async () => {
     render(<WaistToHeightWidget />);
     toUS();
-    expect(paste(/^Feet/, "5'")).toBe(false);
+    expect(paste(/^Feet/, '5x')).toBe(false);
     expect(screen.getByText('Enter a number')).toBeTruthy();
     type(/^Feet/, '5');
     expect(paste(/^Inches/, '10')).toBe(true);
