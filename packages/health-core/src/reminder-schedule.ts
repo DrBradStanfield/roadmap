@@ -4,7 +4,7 @@
  */
 import type { ScreeningInputs } from './types';
 import { getPostFollowupDueDate, getScreeningNextDueDate, isSex, SCREENING_FOLLOWUP_INFO } from './types';
-import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge, screeningScheduleLabels, type ScreeningId, type ScreeningRule } from './screening-rules';
+import { AGREED_NOT_HAVING, SCREENING_REFS, followupRuns, opensFollowup, ruleOf, ruleTakes, screeningAge, screeningScheduleLabels, type ScreeningId, type ScreeningRule } from './screening-rules';
 import type {
   MeasurementDates,
   MedicationRecord,
@@ -108,8 +108,14 @@ function screeningSchedule(
     if (due) items.push({ category, group: getCategoryGroup(category), label: own ?? label, dueAt: localDay(due) });
   };
   const takes = (r: ScreeningRule) => ruleTakes(r, r.cardAges, age, sex);
+  // Outside the routine gate only a follow-up is left to remind of (Dr Brad's rule).
+  const followupKeeps = (r: ScreeningRule, status: string | undefined, ...answers: [method: string | undefined, lastDate: string | undefined, result: string | undefined]) =>
+    status !== AGREED_NOT_HAVING && followupRuns(r, age, sex, ...answers);
+  // Outside the routine gate, a completed, dated follow-up sets the reminder alone, as on its card.
+  const followupDue = (routine: boolean, after: Date | null, ...others: Array<Date | null>) => (!routine && after) || earliest(after, ...others);
 
-  if (takes(COLORECTAL) && s.colorectalMethod && s.colorectalMethod !== 'not_yet_started') {
+  if ((takes(COLORECTAL) || followupKeeps(COLORECTAL, s.colorectalFollowupStatus, s.colorectalMethod, s.colorectalLastDate, s.colorectalResult))
+    && s.colorectalMethod && s.colorectalMethod !== 'not_yet_started') {
     push(COLORECTAL, s.colorectalMethod, onColonoscopySchedule(s) ? nextColonoscopyDue(s) : earliest(
       getScreeningNextDueDate(s.colorectalLastDate, s.colorectalMethod),
       followupDueDate(COLORECTAL, s.colorectalResult, s.colorectalFollowupStatus, s.colorectalLastDate),
@@ -124,25 +130,25 @@ function screeningSchedule(
     ));
   }
 
-  if (takes(CERVICAL) && s.cervicalMethod && s.cervicalMethod !== 'not_yet_started') {
-    push(CERVICAL, s.cervicalMethod, earliest(
-      getScreeningNextDueDate(s.cervicalLastDate, s.cervicalMethod),
+  if ((takes(CERVICAL) || followupKeeps(CERVICAL, s.cervicalFollowupStatus, s.cervicalMethod, s.cervicalLastDate, s.cervicalResult))
+    && s.cervicalMethod && s.cervicalMethod !== 'not_yet_started') {
+    push(CERVICAL, s.cervicalMethod, followupDue(takes(CERVICAL),
       getPostFollowupDueDate('cervical', s.cervicalMethod, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate),
+      getScreeningNextDueDate(s.cervicalLastDate, s.cervicalMethod),
       followupDueDate(CERVICAL, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalLastDate),
     ));
   }
 
   // ACS 2023 sets the 20+ pack-year threshold for smokers.
-  // Below 20 or past 80, keep a dated abnormal CT reminder until follow-up is completed.
-  const lungFollowupCard = opensFollowup(LUNG, s.lungResult) && !!s.lungLastDate && s.lungFollowupStatus !== 'completed';
+  // Below 20 or past 80, an abnormal CT keeps its whole follow-up.
+  const lungRoutine = takes(LUNG) && SCREENING_REFS.lungPackYears(s);
   if (
-    inAges(LUNG.cardAges, age, sex, LUNG.followupIgnoresUpperAge) && SCREENING_REFS.lungSmoker(s) &&
-    ((inAges(LUNG.cardAges, age, sex) && SCREENING_REFS.lungPackYears(s)) || lungFollowupCard) &&
+    SCREENING_REFS.lungSmoker(s) && (lungRoutine || followupKeeps(LUNG, s.lungFollowupStatus, s.lungScreening, s.lungLastDate, s.lungResult)) &&
     s.lungScreening && s.lungScreening !== 'not_yet_started'
   ) {
-    push(LUNG, s.lungScreening, earliest(
-      getScreeningNextDueDate(s.lungLastDate, s.lungScreening),
+    push(LUNG, s.lungScreening, followupDue(lungRoutine,
       getPostFollowupDueDate('lung', s.lungScreening, s.lungResult, s.lungFollowupStatus, s.lungFollowupDate),
+      getScreeningNextDueDate(s.lungLastDate, s.lungScreening),
       followupDueDate(LUNG, s.lungResult, s.lungFollowupStatus, s.lungLastDate),
     ));
   }

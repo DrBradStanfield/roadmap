@@ -1,7 +1,7 @@
 import type { Suggestion } from './types';
 import { getScreeningNextDueDate } from './types';
 import { endometrialBleedingCard } from './screening-bleeding';
-import { SCREENING_REFS, inAges, opensFollowup, ruleOf, ruleTakes, screeningAge, type CardText, type ScreeningRule } from './screening-rules';
+import { SCREENING_REFS, followupRuns, opensFollowup, ruleOf, ruleTakes, screeningAge, type CardText, type ScreeningRule } from './screening-rules';
 import { monthLabel } from './colonoscopy-schedule';
 import { screeningFollowupCard } from './screening-followups';
 import { psaNextDue, psaRaised, psaRuleHolds, raisedPsaCards } from './psa-schedule';
@@ -56,7 +56,8 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
       else pushDue(r, lastDate, method);
     }
 
-    if (ruleTakes(COLORECTAL, COLORECTAL.cardAges, age, sex)) {
+    if (ruleTakes(COLORECTAL, COLORECTAL.cardAges, age, sex)
+      || followupRuns(COLORECTAL, age, sex, screenings.colorectalMethod, screenings.colorectalLastDate, screenings.colorectalResult)) {
       if (notStarted(COLORECTAL, screenings.colorectalMethod)) pushStart(COLORECTAL, 'attention');
       else if (screenings.colorectalLastDate) pushStarted(COLORECTAL, screenings.colorectalMethod!, screenings.colorectalLastDate,
         screenings.colorectalResult, screenings.colorectalFollowupStatus, screenings.colorectalFollowupDate);
@@ -68,21 +69,17 @@ export function buildScreeningSuggestions({ inputs, results, screenings, now }: 
         screenings.breastResult, screenings.breastFollowupStatus, screenings.breastFollowupDate);
     }
 
-    if (ruleTakes(CERVICAL, CERVICAL.cardAges, age, sex)) {
+    if (ruleTakes(CERVICAL, CERVICAL.cardAges, age, sex)
+      || followupRuns(CERVICAL, age, sex, screenings.cervicalMethod, screenings.cervicalLastDate, screenings.cervicalResult)) {
       if (notStarted(CERVICAL, screenings.cervicalMethod)) pushStart(CERVICAL, 'attention');
       else if (screenings.cervicalLastDate) pushStarted(CERVICAL, screenings.cervicalMethod!, screenings.cervicalLastDate,
         screenings.cervicalResult, screenings.cervicalFollowupStatus, screenings.cervicalFollowupDate);
     }
 
     // ACS 2023 covers current and former smokers aged 50-80 with 20+ pack-years.
-    // Dr Brad's rule: below 20 or past 80, keep abnormal CT follow-up until completed.
-    const lungSmoker = inAges(LUNG.cardAges, age, sex, LUNG.followupIgnoresUpperAge) && SCREENING_REFS.lungSmoker(screenings);
-    if (lungSmoker && (!inAges(LUNG.cardAges, age, sex) || !SCREENING_REFS.lungPackYears(screenings))) {
-      const followup = screenings.lungScreening && !notStarted(LUNG, screenings.lungScreening) && screenings.lungLastDate
-        && opensFollowup(LUNG, screenings.lungResult) && screenings.lungFollowupStatus !== 'completed'
-        && screeningFollowup(LUNG, screenings.lungScreening, screenings.lungResult, screenings.lungFollowupStatus, screenings.lungFollowupDate);
-      if (followup) suggestions.push(followup);
-    } else if (lungSmoker) {
+    // Dr Brad's rule: below 20 or past 80, an abnormal CT keeps its whole follow-up.
+    if (SCREENING_REFS.lungSmoker(screenings) && ((ruleTakes(LUNG, LUNG.cardAges, age, sex) && SCREENING_REFS.lungPackYears(screenings))
+      || followupRuns(LUNG, age, sex, screenings.lungScreening, screenings.lungLastDate, screenings.lungResult))) {
       if (notStarted(LUNG, screenings.lungScreening)) pushStart(LUNG, 'attention');
       else if (screenings.lungLastDate) pushStarted(LUNG, screenings.lungScreening!, screenings.lungLastDate,
         screenings.lungResult, screenings.lungFollowupStatus, screenings.lungFollowupDate);

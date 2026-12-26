@@ -1,7 +1,7 @@
 // US-25 AC2: the plan's layout is one function, shared by the web's results
 // panel and the iOS app, so both show the same cards in the same order.
 import { describe, expect, it } from 'vitest';
-import { LEADING_IDS, planSections, plainSuggestion } from './plan-sections';
+import { DOCUMENTS_BAND, LEADING_IDS, planSections, plainSuggestion, TOPICS } from './plan-sections';
 import { generateSuggestions } from './suggestions';
 import type { Suggestion } from './types';
 
@@ -120,4 +120,26 @@ it('US-73 AC26 shows just one short line without evidence in full', () => {
     { reason: 'why' }, { link: 'https://example.org' }, { ingredients: ['one'] }, { guidelines: ['guide'] }, { references: [{ label: 'source', url: 'https://example.org' }] }]) {
     expect(plainSuggestion({ ...tip, ...extra })).toBe(false);
   }
+});
+
+describe('US-62 AC66: one table of topic bands', () => {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  it.each([...TOPICS.map(t => [t.topic, t.band] as const), ['documents', DOCUMENTS_BAND] as const])('%s: quiet text and "Upload labs" keep 4.5:1', (_, band) => {
+    for (const text of ['#1a1a1a', '#666666', '#00695a']) expect(contrast(text, band.light), text).toBeGreaterThanOrEqual(4.5);
+    for (const text of ['#ffffff', '#aeaeb2']) expect(contrast(text, band.dark), text).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('red means status only: the two topics with a red symbol are neutral', () => {
+    const bandOf = (id: string) => TOPICS.find(t => t.topic === id)!.band;
+    expect(bandOf('bloodPressure')).toEqual(DOCUMENTS_BAND);
+    expect(bandOf('bloodTests')).toEqual(DOCUMENTS_BAND);
+  });
 });
