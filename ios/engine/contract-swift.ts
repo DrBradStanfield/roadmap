@@ -46,15 +46,14 @@ export function contractSchema() {
 }
 
 export const contractSchemaJson = () => groupedJson(contractSchema());
-/** The first 16 hex digits of contract.schema.json's SHA-256: the generated files carry it. */
+/** The first 16 hex digits of contract.schema.json's SHA-256: the EngineContract files carry it. */
 export const contractHash = () => createHash('sha256').update(contractSchemaJson()).digest('hex').slice(0, 16);
 export const bridgeId = () => createHash('sha256').update(bridgeContractJson()).digest('hex').slice(0, 16);
 
 // --- Swift -----------------------------------------------------------------------------------
 
-const HEADER = (hash: string) => `// Generated from ios/engine/contract.ts by \`npx tsx ios/scripts/gen-contract.ts\`. Never edit it:
+const HEADER = `// Generated from ios/engine/contract.ts by \`npx tsx ios/scripts/gen-contract.ts\`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: ${hash}
 `;
 
 function swiftType(type: WireType): string {
@@ -82,7 +81,6 @@ function appleHealthDisplaySwift(): string {
                                spokenUnit: ${quote(m.spokenUnit)}, decimals: ${m.decimals}, grouped: ${m.grouped})`;
   });
   return `// Generated from health-core by npx tsx ios/scripts/gen-contract.ts
-// contractHash: ${contractHash()}
 
 struct AppleHealthDisplay {
     let topic: HealthTopic
@@ -116,7 +114,7 @@ ${cases.join('\n')}
 /** EngineContract.swift: the bridge's facts and its wire types, Foundation only. */
 export function engineContractSwift(): string {
   const schema = contractSchema();
-  const lines = [HEADER(contractHash()), 'import Foundation', '', 'extension EngineRelease {',
+  const lines = [HEADER, 'import Foundation', '', 'extension EngineRelease {',
     '    /// The native bridge this binary serves: the first 16 hex digits of the SHA-256 of',
     '    /// ios/engine/bridge-contract.json (generated from contract.ts).',
     `    static let bridge = ${quote(schema.bridge)}`,
@@ -173,7 +171,7 @@ export function typeGroup(schema: Schema) {
 function answerFile(group: Group, schema = contractSchema()): string {
   const whole = group === 'answers' ? Object.values(schema.doors).flatMap(({ settled }) =>
     settled?.whole ? ['', `extension ${swiftType(settled)}: SettledWhole {}`] : []) : [];
-  return [HEADER(contractHash()), 'import Foundation', ...(group === 'inbox' || group === 'upload' ? ['import JavaScriptCore'] : []), ...swiftTypes(schema, group), ...whole].join('\n') + '\n';
+  return [HEADER, 'import Foundation', ...(group === 'inbox' || group === 'upload' ? ['import JavaScriptCore'] : []), ...swiftTypes(schema, group), ...whole].join('\n') + '\n';
 }
 
 function swiftTypes(schema: Schema, group: Group): string[] {
@@ -353,7 +351,7 @@ function doorsSwift(names: readonly string[], schema = contractSchema()): string
 /** EngineDoors.swift: one typed method per door on HealthEngine, the app's only way to a door (the library's
  *  and the Inbox's optional doors, and the upload's that take `fits`, are in their own files). */
 export function engineDoorsSwift(schema = contractSchema()): string {
-  const lines = [HEADER(contractHash()), 'import Foundation', 'import JavaScriptCore', '', 'extension HealthEngine {'];
+  const lines = [HEADER, 'import Foundation', 'import JavaScriptCore', '', 'extension HealthEngine {'];
   // The manual import needs the whole medicine flow, including the list and choice save.
   const medicines = ['medicationRecordsRulesJson', 'medicationListJson', 'medicationReviewJson',
     'medicationImportJson', 'medicationReviewSaveJson'];
