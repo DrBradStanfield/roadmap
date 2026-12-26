@@ -61,12 +61,11 @@ function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
 }
 
 export function Questions({ ids, cards, send }: { ids?: string[]; cards?: Question[]; send: Send }) {
-  if (!ids?.length) return null;
-  return <div className="section-card mh-rows-card">{ids.map(id => {
+  return <>{ids?.map(id => {
     const card = cards?.find(c => c.id === id);
-    return card && <button key={id} type="button" className="mh-question-row" aria-haspopup="dialog"
-      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><span aria-hidden="true" className="mh-chevron"/></button>;
-  })}</div>;
+    return card && <div key={id} className="section-card mh-rows-card"><button type="button" className="mh-question-row" aria-haspopup="dialog"
+      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><span aria-hidden="true" className="mh-chevron"/></button></div>;
+  })}</>;
 }
 
 export function Medicines({ rows, send }: { rows: MedicineRow[]; send: Send }) {

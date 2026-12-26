@@ -181,13 +181,7 @@ struct MyDataView: View {
             })
             liveTopic(.sleep, page)
             liveTopic(.fitness, page, bands: data.vo2Bands?.value.map { [.vo2Max: $0] } ?? [:])
-            topicSection(.bloodPressure, page, rows: {
-                if let pressure = page.pressure { metric(pressure, card: pressure.latest != nil) }
-                if let creatinine = page.creatinine {
-                    metric(creatinine, column: page.pressureColumn)
-                    if let egfr = page.egfr { egfrRow(egfr, column: page.pressureColumn) }
-                }
-            })
+            topicSection(.bloodPressure, page, rows: { pressureRows(page) })
             topicSection(.cholesterol, page, rows: { cholesterolRows(page) }, after: {
                 MedicationsSection(rows: data.medicineRows("cholesterol")) { send(.show(.medicine($0))) }
                 ProviderMedicineSection(page: medicines)
@@ -201,26 +195,28 @@ struct MyDataView: View {
             topicSection(.bloodTests, page, rows: { bloodTestRows(page) })
             let parts = SupplementParts(data.supplements.layout?.value)
             let list = data.supplements.list?.value
-            if let list {
-                SuggestedSupplementsSection(store: store, supplements: data.supplements, list: list, add: parts.add, saved: saved, show: { send(.show($0)) },
-                                            reveal: { key in withAnimation { proxy.scrollTo(key, anchor: .top) } }, heading: AnyView(heading(.supplements, page)))
-            } else {
-                SupplementsSection(store: store, supplements: data.supplements, parts: parts, saved: saved, show: { send(.show($0)) },
-                                   heading: AnyView(heading(.supplements, page)),
-                                   cards: AnyView(planRows(PlanCard.rows(page[.supplements].cards), page: page, label: parts.cardsHeading)))
+            supplementsTopic(page, parts: parts, listed: list != nil) {
+                if let list {
+                    SuggestedSupplementsSection(store: store, supplements: data.supplements, list: list, add: parts.add, saved: saved, show: { send(.show($0)) },
+                                                reveal: { key in withAnimation { proxy.scrollTo(key, anchor: .top) } })
+                } else {
+                    SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
+                                       saved: saved, show: { send(.show($0)) })
+                }
             }
             if !page[.other].isEmpty { topicSection(.other, page) }
             if let documents = data.documents?.value { DocumentSections(store: store, documents: documents) }
-            Section {
-            } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(PlanText.disclaimer)
-                    if let fda = list?.fdaLine { Text(fda).accessibilityIdentifier("disclaimer.fda") }
-                }
+            BandNote {
+                Text(PlanText.disclaimer)
+                if let fda = list?.fdaLine { Text(fda).accessibilityIdentifier("disclaimer.fda") }
             }
+            .padding(.top, 8)
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(20)
+        .listStyle(.plain)
+        .listSectionSpacing(0)
+        .environment(\.defaultMinListRowHeight, 0)
+        .scrollContentBackground(.hidden)
+        .background(Color(.systemGroupedBackground))
         .contentMargins(.top, 0, for: .scrollContent)
         .contentMargins(.bottom, 12, for: .scrollContent)
         // The overlay respects the safe area. The list extends under the tab bar
@@ -248,14 +244,10 @@ struct MyDataView: View {
         return targets
     }
 
-    func metric(_ row: MyData.Row, card: Bool = false, column: ValueRow.Column? = nil) -> some View {
-        metric(row, label: Self.valueRow(row, tint: MetricChart.colors(for: row.metric)[0], card: card, column: column))
-    }
-
     /// Disabled while a unit switch is in flight so sheets do not open with stale units.
     func metric(_ page: MyData.Row, label: ValueRow) -> some View {
         Button { open(page) } label: { label }
-            .tint(.primary)
+            .buttonStyle(CardRowStyle())
             .disabled(store.unitSwitches > 0)
     }
 

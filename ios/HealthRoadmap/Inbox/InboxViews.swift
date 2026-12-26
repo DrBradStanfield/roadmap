@@ -81,11 +81,12 @@ struct InboxNotice: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Section {
+        Group {
             if let command = line.command, line.label == nil {
                 Button { run(.line(command)) } label: {
                     Text(verbatim: line.text).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                 }
+                .buttonStyle(.borderless)
                 .disabled(busy)
             } else {
                 (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))) {
@@ -99,7 +100,9 @@ struct InboxNotice: View {
                 }
             }
         }
-        .listSectionSpacing(.compact)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+        .bandRow(.whole)
     }
 }
 
