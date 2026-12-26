@@ -10,7 +10,7 @@
 # re-verifies (sha unchanged, still open, still 'auto-ship' and no 'hold') → if the branch is behind
 # main, merges main into it via the API and re-runs 'test' on the new head
 # (US-46 AC5; up to 3 rounds) → merges at that exact sha → dispatches pages.yml
-# (AC15, AC16) and deploy.yml, which runs its own gate job (the
+# (AC15, AC16), ci.yml on main (US-64 AC51) and deploy.yml, which runs its own gate job (the
 # 'production' environment itself has had no wait timer or reviewer since
 # 2026-09-02). Total path to production ≈ 35 min, up to ~80 min when the
 # branch is behind main, two veto emails.
@@ -300,10 +300,14 @@ jobs:
           # not hold the deploy; a failed or slow Pages run does, since
           # pages-smoke waits for it, and so does a cancelled one that no newer
           # Pages run on main replaced (AC16). pages_sha names the merge commit,
-          # because main may move on before pages-smoke runs.
+          # because main may move on before Deploy is dispatched.
           pages=""
           gh workflow run pages.yml -R "${GITHUB_REPOSITORY}" --ref main \
             || pages=" Dispatching pages.yml failed, so the Pages smoke checked the previous Pages build."
+          # CI too (US-64 AC51): Deploy refuses a commit with no green ci.yml run, and this merge started none.
+          ci=""
+          gh workflow run ci.yml -R "${GITHUB_REPOSITORY}" --ref main \
+            || ci=" Dispatching ci.yml failed, so Deploy will refuse this commit: run CI on main, then Deploy, by hand."
           # Before the merge shows, merge_commit_sha is GitHub's test merge: use it only once merged.
           # The merged state can lag the merge call: up to 3 reads, 2 s apart (US-46 AC16).
           for i in 1 2 3; do
@@ -314,4 +318,4 @@ jobs:
           gh workflow run deploy.yml -R "${GITHUB_REPOSITORY}" --ref main -f surfaces=all -f pages_sha="${merge_sha}"
           finished=1
           gh issue close "${issue}" -R "${GITHUB_REPOSITORY}" \
-            --comment "Merged ${HEAD_SHA} and dispatched deploy.yml (its notification email follows; it has no wait timer).${pages}"
+            --comment "Merged ${HEAD_SHA} and dispatched deploy.yml (its notification email follows; it has no wait timer).${pages}${ci}"

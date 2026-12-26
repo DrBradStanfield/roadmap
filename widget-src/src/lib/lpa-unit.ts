@@ -30,9 +30,11 @@ const listeners = new Set<() => void>();
 function subscribe(onChange: () => void): () => void {
   listeners.add(onChange);
   window.addEventListener(REMOTE_CHANGED_EVENT, onChange);
+  window.addEventListener('storage', onChange);
   return () => {
     listeners.delete(onChange);
     window.removeEventListener(REMOTE_CHANGED_EVENT, onChange);
+    window.removeEventListener('storage', onChange);
   };
 }
 
@@ -95,7 +97,7 @@ if (typeof window !== 'undefined') {
   });
 }
 
-// The move panel waits on the check and must see the answer as soon as it is given.
-export function useLpaKept(): void {
-  useSyncExternalStore(subscribe, () => `${keptHere.size}:${safeGetItem(LPA_CHECK_KEPT_KEY)}`);
+// The move panel and the check itself must see an answer as soon as it is given, in this tab or another.
+export function useLpaKept(): string {
+  return useSyncExternalStore(subscribe, () => `${keptHere.size}:${safeGetItem(LPA_CHECK_KEPT_KEY)}`);
 }

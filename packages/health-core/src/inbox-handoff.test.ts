@@ -77,13 +77,55 @@ it('US-82 AC2 names unsupported and large files once before download', async () 
   d.io.platform = 'phone';
   d.io.list = async () => ({ files: [{ ...file(1), name: 'a.exe' }, { ...file(2), size: 1e9 }] });
   await s.run('open');
-  for (const name of ['a.exe','2.pdf']) {
-    expect(s.snapshot).toMatchObject({ phase: 'notice', name });
-    await s.run('acknowledge');
-  }
+  expect(inboxView(s.snapshot).notice?.text).toBe("We couldn't read a.exe and 1 other file.");
+  await s.run('acknowledge');
   await s.run('open');
+  expect(s.snapshot.phase).toBe('idle');
   expect(d.trace).not.toContain('download');
   expect(JSON.stringify(d.ledger)).not.toContain('name');
+});
+
+it('US-82 AC4 reads both PDFs before one OK settles 60 unsupported files', async () => {
+  const { d, s } = await enabled();
+  d.io.platform = 'phone';
+  const scans = Array.from({ length: 60 }, (_, i) => ({ ...file(i + 3), name: i + '.dcm' }));
+  d.io.list = async (_, cursor) => cursor ? { files: [...scans.slice(30), file(2)] }
+    : { files: [...scans.slice(0, 30), file(1)], cursor: 'next' };
+  await s.run('open');
+  expect(d.sent).toEqual([bytes(1).sha256, bytes(2).sha256]);
+  const notice = { action: 'OK', text: "We couldn't read 0.dcm and 59 other files." };
+  expect(inboxView(s.snapshot).notice).toEqual(notice);
+  const again = d.session();
+  await again.run('open');
+  expect(inboxView(again.snapshot).notice).toEqual(notice);
+  await again.run('acknowledge');
+  expect(inboxView(again.snapshot).results?.count).toBe(2);
+  await again.run('open');
+  expect(again.snapshot.phase).toBe('waiting');
+  expect(d.trace.filter(step => step === 'download')).toHaveLength(2);
+  expect(JSON.stringify(d.ledger)).not.toContain('.dcm');
+});
+
+it('US-82 AC4 keeps a server read failure separate from files refused before download', async () => {
+  const { d, s } = await enabled();
+  d.failure = 'unreadable';
+  d.io.list = async () => ({ files: [{ ...file(1), size: 1e9 }, file(2)] });
+  await s.run('open');
+  expect(inboxView(s.snapshot).notice?.text).toBe("We couldn't read 2.pdf.");
+  await s.run('acknowledge');
+  expect(inboxView(s.snapshot).notice?.text).toBe("We couldn't read 1.pdf.");
+  await s.run('acknowledge');
+  expect(s.snapshot.phase).toBe('idle');
+});
+
+it('US-82 AC2 saves the shorter list before a download reloads it', async () => {
+  const { d, s } = await enabled();
+  d.ledger = { ...book(s.snapshot), entries: [{ status: 'unreadablePending', file: { ...file(2), name: '.DS_Store' } }] };
+  d.count = 1;
+  const again = d.session();
+  await again.run('open');
+  expect(again.snapshot.phase).toBe('waiting');
+  expect(JSON.stringify(d.ledger)).not.toContain('.DS_Store');
 });
 
 it('US-82 AC4 shares document keys with hand uploads in both directions', async () => {

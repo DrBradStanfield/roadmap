@@ -5,6 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 vi.mock('../shopify.server', () => ({ unauthenticated: { admin: vi.fn() } }));
 vi.mock('./supabase-cron-lock.server', () => ({ tryAcquireCronLock: vi.fn(), endCronLock: vi.fn() }));
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn() }));
+vi.mock('./blog-index.server', () => import('./trending-article.test-helpers'));
 
 import {
   computeTrending,
@@ -12,6 +13,7 @@ import {
   writeTrendingMetafield,
 } from './trending-cron.server';
 import type { BlogIndexEntry } from './blog-index.server';
+import { articleRow } from './trending-article.test-helpers';
 
 const COMMERCE_DOMAIN = 'microvitamin.myshopify.com';
 const EDU_DOMAIN = 'sz5utw-1r.myshopify.com';
@@ -286,14 +288,15 @@ describe('trending cron tick — US-28 AC6: a failed run leaves the day open', (
   const HOUR_MS = 60 * 60 * 1000;
   let stop: (() => void) | null = null;
 
-  // A Shopify admin that answers each query the run makes with an empty but
-  // well-formed result, and echoes the metafield value back as written.
+  // A Shopify admin that answers each query the run makes with one article's
+  // traffic, and echoes the metafield value back as written.
+  let trafficRows: Record<string, unknown>[] = [articleRow];
   const okAdmin = {
     graphql: vi.fn(async (query: string, opts?: { variables?: any }) => {
       let body: unknown;
       if (query.includes('shopifyqlQuery')) {
         body = { data: { shopifyqlQuery: { parseErrors: [], tableData: {
-          columns: [{ name: 'landing_page_path' }, { name: 'sessions' }], rows: [],
+          columns: [{ name: 'landing_page_path' }, { name: 'sessions' }], rows: trafficRows,
         } } } };
       } else if (query.includes('shop { id }')) {
         body = { data: { shop: { id: 'gid://shopify/Shop/1' } } };
@@ -310,6 +313,7 @@ describe('trending cron tick — US-28 AC6: a failed run leaves the day open', (
   afterEach(() => {
     stop?.();
     stop = null;
+    trafficRows = [articleRow];
     vi.unstubAllEnvs();
     vi.useRealTimers();
   });
@@ -356,6 +360,29 @@ describe('trending cron tick — US-28 AC6: a failed run leaves the day open', (
     await vi.advanceTimersByTimeAsync(HOUR_MS); // 06:30: done for the day
     expect(lockMock).toHaveBeenCalledTimes(2);
     expect(adminMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['no traffic rows', []],
+    ['traffic on no indexed article', [{ landing_page_path: '/pages/roadmap', sessions: '900' }]],
+  ])('US-28 AC6a: %s writes nothing, is reported, and the next tick tries again', async (_case, rows) => {
+    const { cron, adminMock, lockMock, Sentry } = await loadTick();
+    const written = () => okAdmin.graphql.mock.calls.filter(([q]) => q.includes('metafieldsSet')).map(([, o]) => o?.variables?.metafields[0].value);
+    lockMock.mockResolvedValue('won');
+    adminMock.mockResolvedValue({ admin: okAdmin } as unknown as Awaited<ReturnType<typeof adminMock>>);
+    trafficRows = rows;
+
+    cron.startTrendingCron();
+    await vi.advanceTimersByTimeAsync(HOUR_MS); // 04:30: an empty ranking
+    expect(written()).toEqual([]);
+    expect(vi.mocked(Sentry.captureException).mock.calls).toEqual([
+      [new Error('Trending: no article ranked, so the stored list stays'), { tags: { feature: 'trending_cron' } }],
+    ]);
+
+    trafficRows = [articleRow];
+    await vi.advanceTimersByTimeAsync(2 * HOUR_MS); // 05:30: written. 06:30: done for the day
+    expect(written()).toEqual([JSON.stringify([{ handle: 'commerce-handle', score: 5.29 }])]);
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
   });
 
   // US-28 AC2 at the trending caller: a lock-acquire rejection leaves the day

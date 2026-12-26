@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { articleRow } from './trending-article.test-helpers';
 
 // US-28 AC9 at the cron: each daily cron's tick with the real lock against a
 // fake cron_lock table, across a restart (a fresh module graph, as a deploy
@@ -29,6 +30,7 @@ vi.mock('./supabase-client.server', async () => {
   db.fake.other = (table) => chain(table === 'chat_match_events' ? work : noRows);
   return { supabaseAdmin: helpers.fakeAdmin(db.fake), createUserClient: vi.fn() };
 });
+vi.mock('./blog-index.server', () => import('./trending-article.test-helpers'));
 vi.mock('../shopify.server', () => ({ unauthenticated: { admin: vi.fn(() => work()) } }));
 vi.mock('./reminder-v2.server', () => ({
   buildUnsubscribeUrl: vi.fn(),
@@ -53,7 +55,7 @@ const okAdmin = {
     let body: unknown;
     if (query.includes('shopifyqlQuery')) {
       body = { data: { shopifyqlQuery: { parseErrors: [], tableData: {
-        columns: [{ name: 'landing_page_path' }, { name: 'sessions' }], rows: [],
+        columns: [{ name: 'landing_page_path' }, { name: 'sessions' }], rows: [articleRow],
       } } } };
     } else if (query.includes('shop { id }')) {
       body = { data: { shop: { id: 'gid://shopify/Shop/1' } } };

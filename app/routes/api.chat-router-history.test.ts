@@ -40,9 +40,10 @@ beforeEach(() => {
   mocks.from.mockReset().mockImplementation((table: string) => {
     const query: Record<string, unknown> = {};
     for (const m of ['select', 'eq', 'order', 'limit', 'update', 'delete', 'insert']) query[m] = () => query;
+    let newestFirst = false; query.order = (key: string, o: { ascending: boolean }) => { newestFirst ||= key === 'created_at' && !o.ascending; return query; };
     query.single = async () => ({ data: { id }, error: null });
     query.maybeSingle = async () => ({ data: { id }, error: null });
-    query.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: table === 'chat_messages' ? mocks.stored : [], error: null }).then(resolve);
+    query.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data: table === 'chat_messages' ? (newestFirst ? [...mocks.stored].reverse() : mocks.stored) : [], error: null }).then(resolve);
     return query;
   });
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -91,7 +92,7 @@ describe('US-15 AC85: the web chat hands the router the first and last three use
     expectSeen('Why?', 'Is fish oil worth it?', ['Is fish oil worth it?']);
   });
 
-  it('widget, app and stream read the last 20 messages; the saved chat reads every stored row', async () => {
+  it('widget, app and stream read the last 20 messages; the saved chat reads its newest 200 rows and its first question', async () => {
     const long = alternating(24);
     for (const path of ['widget', 'app', 'stream'] as const) {
       await web(path, 'Next?', long);

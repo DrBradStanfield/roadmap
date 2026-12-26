@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { transition } from './cloud-inbox';
-import { live, hash, file, first, bytes, known, stored, result, step, list, book, restore, idle, listing, checking, sending, waiting, reviewing, preparing, loading, notice, stopped } from './cloud-inbox.test-helpers';
+import { live, hash, file, first, bytes, known, stored, result, step, list, book, restore, idle, listing, checking, sending, waiting, reviewing, preparing, loading, notice, stopped, states } from './cloud-inbox.test-helpers';
 
 it('US-82 AC2 waits for every page before reading even the first files', () => {
   const partial = list(listing, [first], true);
@@ -8,9 +8,31 @@ it('US-82 AC2 waits for every page before reading even the first files', () => {
   expect(list(partial, [file(2)])).toMatchObject({ phase: 'checking', file: first, queue: [file(2)] });
 });
 
-it('US-82 AC2 excludes ZIPs and nested paths', () => {
+it('US-82 AC2 excludes ZIPs and malformed file names containing a slash', () => {
   expect(list(listing, [{ ...file(2), name: 'a.ZiP' }, { ...file(3), name: 'a/b.pdf' }, file(4)]))
     .toMatchObject({ phase: 'checking', file: file(4), queue: [] });
+});
+
+it('US-82 AC2 ignores desktop files before asking or reading', () => {
+  const hidden = ['.DS_Store', '.mist.pdf', 'Thumbs.db', 'DESKTOP.INI', '~$mist.pdf'].map((name, i) => ({ ...file(i + 2), name }));
+  expect(list(states.looking, hidden).phase).toBe('quiet');
+  expect(list(listing, [...hidden, first])).toMatchObject({ phase: 'checking', file: first, queue: [] });
+});
+
+it('US-82 AC2 suppresses an old desktop file notice without losing a waiting review', () => {
+  const pending = { status: 'unreadablePending', file: { ...file(2), name: 'thumbs.DB' } };
+  expect(restore({ ...book(waiting), entries: [...book(waiting).entries, pending] }).phase).toBe('waiting');
+});
+
+it('US-82 AC2 reads both same-named files and skips a move with a new revision', () => {
+  const other = { ...file(2), name: first.name };
+  const both = list(listing, [first, other]);
+  const next = step(step(both, 'downloaded'), 'results');
+  expect(next).toMatchObject({ phase: 'checking', file: other });
+  const sent = transition(next, { ...live, from: next, type: 'downloaded', ...bytes(2) });
+  const ready = step(sent, 'results');
+  expect(book(ready).entries.map(e => e.status)).toEqual(['waiting', 'waiting']);
+  expect(list(step(restore(book(ready)), 'open'), [{ ...first, rev: 'moved' }, other])).toEqual(ready);
 });
 
 it('US-82 AC3 skips the same revision and declined copies but checks changed bytes', () => {

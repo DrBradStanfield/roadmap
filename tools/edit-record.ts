@@ -144,7 +144,7 @@ function refuse(result: Extract<EditResult<Row>, { ok: false }>, path: string, f
         `Correct it instead: npx tsx tools/edit-record.ts correct ${path} --id ${oneLine(held.id)} --value <new value>`,
     );
   }
-  if (result.message === PRESSURE_NEEDS_BOTH) throw new PlanError(result.message, `Nothing was written. ${BOTH_FLAGS}`);
+  if (result.message.startsWith(PRESSURE_NEEDS_BOTH)) throw new PlanError(result.message, `Nothing was written. ${BOTH_FLAGS}`);
   throw new PlanError(result.message, 'Nothing was written. Run with --help for the options.');
 }
 

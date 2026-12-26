@@ -67,6 +67,7 @@ export function ChatEmbed({ isLoggedIn, guestInputs, muted, onProposeEdit, cardR
     <ChatThreadList
       conversations={state.conversations}
       list={state.list}
+      undeleted={state.undeleted}
       activeConversationId={state.activeConversationId}
       className="chat-embed-thread-list"
       onSelect={handleSelectConversation}

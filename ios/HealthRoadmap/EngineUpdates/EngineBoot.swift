@@ -123,5 +123,9 @@ final class EngineTrial {
         if !state.proven.contains(version) { state.proven.append(version) }
         guard (try? folder.write(state)) != nil else { return }
         confirmed = true
+        // Keep one proven fallback and all above it. A launch tries versions from the top, so what goes was behind a proven one.
+        let fallback = folder.stagedVersions().first { $0 < version && state.proven.contains($0) && !state.bad.contains($0) }
+        guard let fallback else { return }
+        for old in folder.stagedVersions() where old < fallback { folder.remove(old) }
     }
 }

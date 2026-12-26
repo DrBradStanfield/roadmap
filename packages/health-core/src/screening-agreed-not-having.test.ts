@@ -8,6 +8,7 @@ import { buildChatContextJson, chatContextOf } from './chat-context';
 import { buildErasedFile } from './erase';
 import { agreedAnswerCounts, fileScreeningRows, screeningFieldName } from './file-inputs';
 import { SCREENING_OPTIONS } from './input-form';
+import { LUNG_PAGE } from './library/screening-more';
 import { rawDose } from './mappings';
 import { getPlan, readRecord } from './mcp-read-tools';
 import type { ToolOutcome } from './mcp-tool-contract';
@@ -83,16 +84,21 @@ function read(file: RoadmapFile, id: Id, now = NOW) {
   };
 }
 
-const CARDS: Record<string, [name: string, means: string]> = {
-  fit_annual: ['colonoscopy', 'positive FIT test'], colonoscopy_10yr: ['repeat colonoscopy', 'polyps found on colonoscopy'],
-  'colorectal other': ['follow-up investigation', 'abnormal result'], annual: ['diagnostic imaging/biopsy', 'abnormal mammogram'],
-  biennial: ['diagnostic imaging/biopsy', 'abnormal mammogram'], hpv_every_5yr: ['colposcopy', 'HPV positive result'],
-  pap_every_3yr: ['colposcopy', 'abnormal Pap test'], 'cervical other': ['colposcopy', 'abnormal result'],
-  annual_ldct: ['follow-up imaging', 'abnormal LDCT result'], dexa_scan: ['treatment review', 'recorded result of osteoporosis'],
+// Brad approved the words for colonoscopy, mammogram, HPV and low-dose CT on 2026-12-25. The rest use the shared names.
+const CARDS: Record<string, [title: string, declined: string]> = {
+  fit_annual: ['Colonoscopy', 'a colonoscopy after your positive FIT test'],
+  colonoscopy_10yr: ['Repeat colonoscopy', 'a repeat colonoscopy after polyps were found on your colonoscopy'],
+  'colorectal other': ['Follow-up investigation', 'a follow-up investigation after your abnormal result'],
+  annual: ['Diagnostic imaging or biopsy', 'diagnostic imaging or a biopsy after your abnormal mammogram'],
+  biennial: ['Diagnostic imaging or biopsy', 'diagnostic imaging or a biopsy after your abnormal mammogram'],
+  hpv_every_5yr: ['Colposcopy', 'a colposcopy after your positive HPV result'], pap_every_3yr: ['Colposcopy', 'a colposcopy after your abnormal Pap test'],
+  'cervical other': ['Colposcopy', 'a colposcopy after your abnormal result'],
+  annual_ldct: ['Follow-up imaging', 'follow-up imaging after your abnormal LDCT result'],
+  dexa_scan: ['Treatment review', 'a treatment review after your recorded result of osteoporosis'],
 };
 const card = (method: string) => {
-  const [name, means] = CARDS[method];
-  return `[info] ${name[0].toUpperCase()}${name.slice(1)}: decided with your doctor :: You recorded that you and your doctor decided not to go ahead with a ${name} after your ${means}. If your health or your wishes change, talk to your doctor again.`;
+  const [title, declined] = CARDS[method];
+  return `[info] ${title}: decided with your doctor :: You recorded that you and your doctor decided not to go ahead with ${declined}. If your health or your wishes change, talk to your doctor again.`;
 };
 
 describe('US-07 AC1l: the card, the same at any age, and no follow-up reminder', () => {
@@ -100,6 +106,10 @@ describe('US-07 AC1l: the card, the same at any age, and no follow-up reminder',
     const id = IDS.find((i) => ruleOf(i).choice.options.some((o) => o.value === name) || name.startsWith(i))!;
     const file = agree(setScreening(tested(), METHOD[id][0], name.split(' ').at(-1)!, at(50)));
     expect(read(file, id).cards).toEqual([card(name)]);
+  });
+
+  it('the lung library page says the follow-up also ends with this answer, in Dr Brad\'s words', () => {
+    expect(JSON.stringify(LUNG_PAGE)).toContain('because it does not ask when someone quit. If a scan finds something that needs follow-up, the plan keeps that follow-up, even past 80, until it is done or you record that you and your doctor decided against it. Follow-up is part of diagnosis, not routine screening."');
   });
 
   // Dates: the routine interval from October 2026. Past the routine ages nothing is left to remind of.
@@ -403,5 +413,15 @@ describe('US-07 AC1l: the word at each door', () => {
     undated = setScreening(setScreening(undated, 'dexa_screening', 'dexa_scan', at(1)), 'dexa_result', 'osteoporosis', at(2));
     expect([offered(undated), offered(setScreening(undated, 'dexa_last_date', '2026-10', at(3)))]).toEqual([false, true]);
     expect(status(agree(undated, 100, ['dexa']), 'dexa')).toBeUndefined();
+  });
+
+  it.each(IDS)('is not offered for %s once the follow-up is completed, so its date stays', (id) => {
+    const offered = (file: RoadmapFile) => {
+      const status = recordScreeningForms(file, NOW).screenings.flatMap((s) => s.groups.flatMap((g) => g.fields)).find((q) => 'key' in q && q.key === `${id}_followup_status`)!;
+      return 'options' in status && status.options.some((o) => o.value === AGREED);
+    };
+    const completed = setScreening(tested(), `${id}_followup_status`, 'completed', at(200));
+    const scheduled = setScreening(tested(), `${id}_followup_status`, 'scheduled', at(200));
+    expect([offered(tested()), offered(scheduled), offered(completed), offered(agree(tested()))]).toEqual([true, true, false, true]);
   });
 });

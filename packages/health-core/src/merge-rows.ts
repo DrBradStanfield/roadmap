@@ -164,22 +164,24 @@ export function mergeDocuments(local: FileDocument[], remote: FileDocument[]): F
   }).sort((a, b) => cmpStr(a.id, b.id));
 }
 
+// Unreadable snapshots stay in the file, so date and suggestions may be missing or of any type.
+const snapshotKey = (snap: RecommendationSnapshot) => stableStringify([snap.date]);
+const snapshotSize = (snap: RecommendationSnapshot) => (Array.isArray(snap.suggestions) ? snap.suggestions.length : -1);
+
 export function mergeSnapshots(
   local: RecommendationSnapshot[],
   remote: RecommendationSnapshot[],
 ): RecommendationSnapshot[] {
   const map = new Map<string, RecommendationSnapshot>();
   for (const snap of [...remote, ...local]) {
-    const existing = map.get(snap.date);
+    const key = snapshotKey(snap);
+    const existing = map.get(key);
     if (!existing) {
-      map.set(snap.date, snap);
+      map.set(key, snap);
       continue;
     }
-    const richer =
-      snap.suggestions.length > existing.suggestions.length ||
-      (snap.suggestions.length === existing.suggestions.length &&
-        stableStringify(snap) > stableStringify(existing));
-    if (richer) map.set(snap.date, snap);
+    const more = snapshotSize(snap) - snapshotSize(existing);
+    if (more > 0 || (more === 0 && stableStringify(snap) > stableStringify(existing))) map.set(key, snap);
   }
-  return [...map.values()].sort((a, b) => cmpStr(a.date, b.date));
+  return [...map.entries()].sort(([a], [b]) => cmpStr(a, b)).map(([, snap]) => snap);
 }

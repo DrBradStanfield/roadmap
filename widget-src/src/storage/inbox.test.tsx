@@ -73,6 +73,14 @@ const source = () => {
     setting: () => current.profile.inbox, refresh: vi.fn(async () => true), identify: async () => 'one', connected: () => true,
   };
 };
+it('US-82 AC2 lists the whole Inbox tree and continues with just the cursor', async () => {
+  const io = webPorts(source(), () => 'si');
+  const page = await io.list('one');
+  await io.list('one', page.cursor);
+  expect(requests.mock.calls.filter(([url]) => url.includes('/list_folder'))
+    .map(([, init]) => JSON.parse(String(init.body)))).toEqual([{ path: '/Inbox', recursive: true }, { cursor: 'next' }]);
+});
+
 it.each(cases.checks)('US-82 AC11 web $name', async c => {
   const cloud = source();
   const io = webPorts(cloud, () => 'si');

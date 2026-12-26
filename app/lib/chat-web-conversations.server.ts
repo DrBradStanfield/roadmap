@@ -35,23 +35,41 @@ export async function checkConversationParent(auth: AuthResult, conversationId: 
   return parent ? null : conversationNotFound(auth);
 }
 
+// Supabase answers at most 1,000 rows per request by default.
+const TRANSCRIPT_PAGE = 1000;
+// 200 rows fill the model's 8,000-token history when they average 160 characters.
+const HISTORY_ROWS = 200;
+
+type TranscriptRow = { id: string; role: string; content: string | null; created_at: string };
+
+// The count ends the read. A server row cap can make any page short.
+async function readTranscript(auth: AuthResult, conversationId: string): Promise<TranscriptRow[] | null> {
+  const rows: TranscriptRow[] = [];
+  for (;;) {
+    const { data, error, count } = await auth.client!
+      .from('chat_messages')
+      .select('id, role, content, created_at', { count: 'exact' })
+      .eq('conversation_id', conversationId)
+      .order('created_at', { ascending: true }).order('id', { ascending: true })
+      .range(rows.length, rows.length + TRANSCRIPT_PAGE - 1);
+    if (error) return null;
+    rows.push(...(data ?? []));
+    if (!data?.length || rows.length >= (count ?? 0)) return rows;
+  }
+}
+
 export async function loadMessages(auth: AuthResult, conversationId: string): Promise<Response> {
   const parentFailure = await checkConversationParent(auth, conversationId);
   if (parentFailure) return parentFailure;
-  const { data, error } = await auth.client!
-    .from('chat_messages')
-    .select('id, role, content, created_at')
-    .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: true });
-
-  if (error) {
+  const rows = await readTranscript(auth, conversationId);
+  if (!rows) {
     reportChatError('Chat: Failed to load messages');
     return Response.json({ success: false, error: 'Failed to load messages' }, { status: 500 });
   }
 
   return Response.json({
     success: true,
-    messages: (data ?? []).map((m: { id: string; role: string; content: string | null; created_at: string }) => ({
+    messages: rows.map((m) => ({
       id: m.id,
       role: m.role,
       // A turn past the 30-day window keeps its place in the thread but loses its words.
@@ -114,16 +132,26 @@ export async function deleteConversation(auth: AuthResult, conversationId: strin
 
 /** Run only after the ownership check has passed. */
 export async function readStoredHistory(auth: AuthResult, conversationId: string): Promise<DedupHistoryItem[]> {
-  const { data: historyRows, error: historyError } = await auth.client!
+  const stored = () => auth.client!
     .from('chat_messages')
-    .select('role, content, created_at, is_fallback, failure_mode')
-    .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: true });
+    .select('id, role, content, created_at, is_fallback, failure_mode')
+    .eq('conversation_id', conversationId);
+  const { data: newest, error: historyError } = await stored()
+    .order('created_at', { ascending: false }).order('id', { ascending: false })
+    .limit(HISTORY_ROWS);
   if (historyError) reportChatError('Chat: Failed to load conversation history');
+  const rows = [...(newest ?? [])].reverse();
+  // The model, the classifier and the router all read the conversation's first question.
+  if (rows.length === HISTORY_ROWS) {
+    const { data: opener, error: openerError } = await stored()
+      .eq('role', 'user').not('content', 'is', null)
+      .order('created_at', { ascending: true }).order('id', { ascending: true })
+      .limit(1);
+    if (openerError) reportChatError('Chat: Failed to load conversation history');
+    rows.unshift(...(opener ?? []).filter((o) => !rows.some((r) => r.id === o.id)));
+  }
   // Keep purged turns out of model history and dedup.
-  const live = (historyRows ?? []).filter(
-    (m: { content: string | null }) => m.content !== null,
-  ) as DedupHistoryItem[];
+  const live = rows.filter((m) => m.content !== null) as DedupHistoryItem[];
   // Per-row purge can leave a leading reply. Start at the first user turn if one remains.
   return live.slice(Math.max(0, live.findIndex((m) => m.role === 'user')));
 }
