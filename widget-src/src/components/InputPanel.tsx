@@ -403,7 +403,7 @@ export function InputPanel({
       {pageShown && pageShown.kind !== 'appleHealth' && <div hidden={!!reading} onKeyDown={e => {
         if (sheet.kind === 'released' && e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) closePage();
       }}>
-        <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
+        <ValuePage onToggleFieldUnit={onToggleFieldUnit} key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
                  ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))} lpaCheck={waiting => lpaCheck(waiting, true)}/>
       </div>}
     </>,
