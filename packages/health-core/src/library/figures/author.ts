@@ -40,3 +40,17 @@ export function band(a: Point[], b: Point[]) {
   const back = [...b].reverse();
   return path(a[0], [...curve(a), ...lines([back[0]]), ...curve(back)]);
 }
+
+export const cardTiming = { version: 1 as const, aspect: 1.2, duration: 9, segmentEnds: [2 / 9, 4 / 9, 7 / 9, 1] };
+export const rect = (from: Location, to: Location, radius = 0.012): Shape => ({ kind: 'rect', from, to, radius });
+export const line = (from: Location, to: Location): Shape => ({ kind: 'line', from, to });
+
+export function joint(poses: Point[], from: number, to: number) {
+  return { easing: 'linear' as const, frames: poses.map((p, i) =>
+    ({ at: from + (to - from) * i / (poses.length - 1), value: finePoint(p) })) };
+}
+
+export function limb([x, y]: Point, length: number, angle: number): Point {
+  const radians = angle * Math.PI / 180;
+  return [x + length * Math.sin(radians), y - length * Math.cos(radians)];
+}

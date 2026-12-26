@@ -147,7 +147,7 @@ export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = 
   },
 
   'lipid-diet': {
-    reason: 'These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fibre (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.',
+    reason: 'These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fiber (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.',
     guidelines: ['ACC/AHA 2026 Dyslipidemia'],
     references: [
       { label: 'Jenkins 2011 – Portfolio Diet effect on LDL cholesterol (JAMA)', url: 'https://doi.org/10.1001/jama.2011.1202' },

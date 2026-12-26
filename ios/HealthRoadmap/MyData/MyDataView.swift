@@ -99,7 +99,7 @@ struct MyDataView: View {
             }
             .sheet(item: shown(.supplement) { if case .supplement(let row) = $0 { row } else { nil } }, onDismiss: { gone(asksOffer: true) }) { row in
                 if let supplements = store.myData?.supplements {
-                    SupplementSheet(row: row, units: supplements.units, engine: store.engine) { edit in saved(await store.apply(.form(edit))) }
+                    SupplementSheet(row: supplements.active.first { $0.key == row.key } ?? row, units: supplements.units, engine: store.engine) { edit in saved(await store.apply(.form(edit))) }
                         .partSheetDetents([.medium, .large])
                 } else {
                     Color.clear.onAppear { send(.closed(.supplement)) }

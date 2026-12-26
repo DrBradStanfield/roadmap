@@ -963,6 +963,14 @@ Beans, lentils, chickpeas, and mixed vegetables — high in soluble fibre but al
 
 ---
 
+### Suggestion card drawings
+
+- `lipid-diet` shows soluble fiber carrying bile acids out of the gut and the liver taking up LDL (Wei 2009, 10.1038/ejcn.2008.49 and the oats and psyllium evidence above).
+- `protein-target` follows amino acids from food to muscle protein (Nordic review 2023, PMC10770649, 10.29219/fnr.v67.10261 and Gorissen 2020, PMC7398787, 10.1093/jn/nxaa024).
+- `fiber` shows bacteria making butyrate that can fuel colon cells (10.3389/fmicb.2026.1927734).
+- `exercise-cardio` compares moderate and vigorous minutes toward a weekly goal (Piercy 2018, 10.1001/jama.2018.14854 and CDC, “What Counts as Physical Activity for Adults”).
+- `exercise-strength` shows hip and leg muscles at work during a chair rise and progression with weight (Liu 2009, 10.1002/14651858.CD002759.pub2 and Caruthers 2016, 10.1123/jab.2015-0291).
+
 ## 5. Cholesterol Medication Cascade
 
 Source: `suggestions-lipids.ts` (lipids section) + `medication-cascades.ts` (`lipidCascade`, the step decisions) + `types.ts` (statin helpers)
@@ -1253,6 +1261,7 @@ For abnormal results, the follow-up status progresses through:
 3. `completed` + follow-up date -> check post-follow-up interval for overdue/upcoming
 4. Colorectal, completed with no follow-up date: the 'Add your colonoscopy date' card (attention); no reminder until the date is added (Brad 2026-11-12).
 5. Colorectal, a last screening later (by month) than the follow-up date: the form asks the result again; once abnormal is written for it, back to step 1. "The old follow-up answers are cleared" by that result write alone (Brad 2026-11-12).
+   Cervical and lung, completed with no follow-up date: "Add your colposcopy date" or "Add your follow-up scan date" (attention; Brad 2026-12-26) on the full plan, in place of the routine card. The reminder is unchanged (section 11).
 6. `agreed_not_having`, the answer "Not having it (agreed with my doctor)" -> **info**, no organize or check-in reminder (section 11), at any age, for every screening with a follow-up (Brad 2026-12-23). Card: "{Colonoscopy}: decided with your doctor". Text: "You recorded that you and your doctor decided not to go ahead with a {colonoscopy} after your {positive FIT test}. If your health or your wishes change, talk to your doctor again." Four tests have their own words here (Brad 2026-12-25): "a repeat colonoscopy after polyps were found on your colonoscopy", "diagnostic imaging or a biopsy after your abnormal mammogram" (title "Diagnostic imaging or biopsy: decided with your doctor"), "a colposcopy after your positive HPV result" and "follow-up imaging after your abnormal LDCT result". The organize, scheduled and completed cards keep the shared names. The answer is about one test: it counts only while it was written after that screening's result, last date and method. Any later write to one of them asks again, back to step 1. The abnormal result stays recorded, and no card says "up to date".
 
 ### A Test Chosen With No Last Date
