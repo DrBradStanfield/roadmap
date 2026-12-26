@@ -113,11 +113,42 @@ export async function getOrCreateSupabaseUser(
       return retryProfile.id;
     }
 
-    // Another account may hold this email. Never adopt it. Treat the caller as a guest.
-    return refuseUnprovenLink(null);
+    // An earlier visit may have made the account and lost the link.
+    const provenId = await findProvenAccount(shopifyCustomerId, email);
+    if (!provenId) return refuseUnprovenLink(null);
+    try {
+      return await linkAccount(provenId, 'IDENTITY_LINK_REPAIRED', shopifyCustomerId, email, firstName, lastName);
+    } catch {
+      return refuseUnprovenLink(provenId);
+    }
   }
   if (!authUser?.user) throw new Error('Failed to create Supabase user');
-  const userId = authUser.user.id;
+  return linkAccount(authUser.user.id, 'USER_CREATED', shopifyCustomerId, email, firstName, lastName);
+}
+
+// The email only finds a candidate. Another account may hold it, so only the proof for this customer counts.
+// Any doubt or failed read is null.
+async function findProvenAccount(shopifyCustomerId: string, email: string): Promise<string | null> {
+  try {
+    // Supabase Auth stores emails in lower case, and the trigger copies that.
+    const { data, error } = await supabaseAdmin!
+      .from('profiles').select('id').eq('email', email.toLowerCase()).limit(2);
+    if (error || data?.length !== 1) return null;
+    return (await hasLinkProof(data[0].id, shopifyCustomerId)) ? data[0].id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function linkAccount(
+  userId: string,
+  auditAction: 'USER_CREATED' | 'IDENTITY_LINK_REPAIRED',
+  shopifyCustomerId: string,
+  email: string,
+  firstName?: string | null,
+  lastName?: string | null,
+): Promise<string | null> {
+  if (!supabaseAdmin) throw new Error('Supabase admin client not configured');
 
   // Never overwrite a competing link, including one created concurrently.
   const { data: candidateProfile, error: candidateError } = await supabaseAdmin
@@ -168,7 +199,7 @@ export async function getOrCreateSupabaseUser(
     if (nameError) throw new Error('Profile name update failed');
   }
 
-  logAudit(userId, 'USER_CREATED', 'user', userId);
+  logAudit(userId, auditAction, 'user', userId);
   cacheUserId(shopifyCustomerId, userId);
   return userId;
 }
