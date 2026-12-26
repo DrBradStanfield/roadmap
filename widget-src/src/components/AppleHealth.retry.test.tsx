@@ -55,8 +55,8 @@ afterEach(() => {
 });
 
 /** A page whose reads all fail until `works` is called. */
-async function failedPage(watcher: unknown = Watcher) {
-  vi.stubGlobal('IntersectionObserver', watcher);
+async function failedPage(watch = true) {
+  vi.stubGlobal('IntersectionObserver', watch ? Watcher : undefined);
   localStorage.setItem(BACKEND_KEY, 'dropbox');
   localStorage.setItem(DROPBOX_TOKEN_KEY, JSON.stringify({ refreshToken: 'test-token-good' }));
   const adapter = new DropboxAdapter({ clientId: 'test', redirectUri: 'https://example.test' });
@@ -69,9 +69,10 @@ async function failedPage(watcher: unknown = Watcher) {
   return { view, reads: () => read.mock.calls.length, works: () => read.mockResolvedValue({ body: file, version: '1' }) };
 }
 
-it.each([['with', Watcher], ['without', undefined]])('a card in view does not read again by itself, for ten minutes (%s IntersectionObserver)', async (_, watcher) => {
+it.each([['with', true], ['without', false]])('a card in view does not read again by itself, for ten minutes (%s IntersectionObserver)', async (_, watcher) => {
   if (!watcher) vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 50, 300, 100));
   const { view, reads } = await failedPage(watcher);
+  expect(watchers.size > 0).toBe(watcher);
   for (let i = 0; i < 10; i++) { view.rerender(<Page/>); await wait(SAVE_RETRY_MS); }
   expect(reads()).toBe(1);
 });
