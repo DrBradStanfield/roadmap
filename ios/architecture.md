@@ -281,7 +281,9 @@ three forms; a later Android app follows the same three:
   (US-06 AC35) the sheet keeps no copy: Save, already async, asks health-core's `supplementDoseSave`
   through the optional door `supplementDoseSaveJson` (`HealthEngine.supplementDose`), which answers the
   dose to send or refuses in that sentence; an engine without the door saves nothing and shows the
-  generic engine failure (US-25 AC74). The typing guard's widths stay native constants: they run per
+  generic engine failure (US-25 AC74). The medicine sheet's Save asks `medicineSheetSaveJson` (health-core
+  `medicineSheetSave`, US-79 AC29a) the same way: with the row it opened with, it writes, closes or fails.
+  Its Save button still uses Swift's own `answer`, which must not wait for the engine. The typing guard's widths stay native constants: they run per
   keystroke.
   **Three more moves to the engine (2026-12-20).** The add-a-supplement search's rows come from the optional
   door `supplementSearchJson` (health-core `supplementSearchOptions`, US-06 AC36), asked in `.task(id:)` as the

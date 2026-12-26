@@ -39,6 +39,7 @@ struct MedicineRowView: View {
 
 struct MedicineSheet: View {
     let row: MyData.MedicineRow
+    let engine: HealthEngine
     let save: (FormEdit) async -> RecordStore.ApplyResult
 
     enum Dose: Hashable {
@@ -180,6 +181,8 @@ struct MedicineSheet: View {
         let drug = row.drug ?? (row.choices.count == 1 ? row.choices.first?.value : nil)
         var opened = Answers(status: row.status ?? .taking, drug: drug)
         guard row.status == .taking else { return opened }
+        // The saved dose does not read as mg, so any pick is a change (health-core sheetStart).
+        if row.typedDose, !["", "mg"].contains(row.doseUnit ?? "mg") { return opened }
         if let recorded = row.dose {
             if ["", "mg"].contains(row.doseUnit ?? "mg"), choice(row: row, drug: drug)?.doses.contains(recorded) == true {
                 opened.dose = .listed(recorded)
@@ -234,9 +237,51 @@ struct MedicineSheet: View {
     }
 
     private func submit() {
-        if unchanged { return dismiss() }
-        guard let answer else { return }
-        SheetSave.submit($state, dismiss: { dismiss() }) { await save(answer) }
+        let held = Answers(status: status, drug: drug, dose: dose, typed: typed)
+        SheetSave.submit($state, dismiss: { dismiss() }) {
+            do {
+                guard let edit = try await engine.medicineSave(row: row, held: held) else { return .saved() }
+                return await save(edit)
+            } catch {
+                return RecordStore.ApplyResult(refusal: error)
+            }
+        }
+    }
+}
+
+extension HealthEngine {
+    /// `row` is the row the sheet opened with. Nil closes the sheet and writes nothing.
+    func medicineSave(row: MyData.MedicineRow, held: MedicineSheet.Answers) throws -> FormEdit? {
+        let ask = MedicineAsk(row: row, held: .init(status: held.status, drug: held.drug, dose: held.dose.map { .init($0, typed: held.typed) }))
+        guard let json = try doorMedicineSheetSaveJson(ask: String(decoding: try JSONEncoder().encode(ask), as: UTF8.self)) else {
+            throw EngineError.callFailed("no medicineSheetSaveJson")
+        }
+        let next = try Self.readMedicineSheetSaveJson(json)
+        switch (next.kind, next.answer) {
+        case ("close", _): return nil
+        case ("write", let answer?): return .medicine(key: answer.key, status: answer.status, drug: answer.drug, dose: answer.dose)
+        // Save is off without an answer, so wait means the engine reads the sheet otherwise.
+        default: throw EngineError.callFailed("medicineSheetSaveJson \(next.kind)")
+        }
+    }
+
+    private struct MedicineAsk: Encodable {
+        struct Held: Encodable { let status: MyData.MedicineStatus, drug: String?, dose: Dose? }
+        struct Dose: Encodable {
+            let kind: String
+            var mg: Double?
+            var text: String?
+
+            init(_ dose: MedicineSheet.Dose, typed: String) {
+                switch dose {
+                case .listed(let value): (kind, mg) = ("listed", value)
+                case .held(let value): (kind, mg) = ("held", value)
+                case .typed: (kind, text) = ("typed", typed)
+                case .notSure: kind = "notSure"
+                }
+            }
+        }
+        let row: MyData.MedicineRow, held: Held
     }
 }
 

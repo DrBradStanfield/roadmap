@@ -10,7 +10,7 @@ import { describedBy } from '../lib/aria';
 import { monthYear } from '../lib/my-data-rows';
 import { MEDICINE_ANSWER_REFUSED, recordMedicineWrite, type MedicineRow, type MedicineStatus } from '@roadmap/health-core/record-medicine-rows';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
-import { medicineSheet, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
+import { medicineSheet, medicineSheetSave, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
 import { useModalDialog } from '../lib/use-dialog';
 import type { recordScreen } from '../lib/roadmap-data';
 import { LibrarySources } from './library/LibrarySources';
@@ -91,8 +91,8 @@ const statuses = { taking: 'Taking', notTaking: 'Not taking', notTolerated: 'Not
 
 export function medicineDecision(state: Medicine) {
   const sheet = medicineSheet(state.row, state);
-  const { answer } = sheet;
-  return { ...sheet, write: answer && answer !== 'unchanged' ? recordMedicineWrite(answer) : answer };
+  const next = medicineSheetSave(state.row, state);
+  return { ...sheet, write: next.kind === 'close' ? 'unchanged' as const : next.kind === 'write' ? recordMedicineWrite(next.answer) : null };
 }
 
 /** Why Save waits on a typed dose. A negative number gets the words about signs. */

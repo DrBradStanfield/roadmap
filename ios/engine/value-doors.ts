@@ -5,9 +5,12 @@ import { otherUnitOffer } from '../../packages/health-core/src/cell-input';
 import { isCellMetric, unitFits, type CellUnit } from '../../packages/health-core/src/cell-unit';
 import { RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
 import { KEEP_VALUE, REMOVE_ACTION, REMOVE_BODY, REMOVE_TITLE, REMOVE_VALUE } from '../../packages/health-core/src/move-test-view';
+import type { MedicineRow } from '../../packages/health-core/src/record-medicine-rows';
+import { medicineSheetSave } from '../../packages/health-core/src/record-medicine-sheet';
 import { removeValues } from '../../packages/health-core/src/record-remove';
 import { cloudTarget } from './cloud';
 import { checkArgs } from './contract';
+import { MEDICINE_SHEET_ASK } from './contract-medicine-sheet';
 import type { OTHER_UNIT, REMOVE_VALUE_ANSWER } from './contract-value-doors';
 import { commitEdit } from './guarded-edit';
 import { readRecord, readView, refused } from './my-data';
@@ -65,4 +68,13 @@ export function otherUnitJson(metric: string, typed: string, unit: string): stri
   const answer: z.infer<typeof OTHER_UNIT> = isCellMetric(metric) && unitFits(metric, unit as CellUnit)
     ? otherUnitOffer(metric, typed, unit as CellUnit) : null;
   return JSON.stringify(answer);
+}
+
+/** What the medicine sheet does on Save, as JSON {kind, answer?} (health-core medicineSheetSave, US-79 AC29a).
+ *  Optional, like labSearchJson. */
+export function medicineSheetSaveJson(ask: string): string {
+  checkArgs('medicineSheetSaveJson', arguments);
+  const { row, held: { status, drug = null, dose = null } } = MEDICINE_SHEET_ASK.parse(JSON.parse(ask));
+  const opened = { ...row, status: row.status ?? null, drug: row.drug ?? null, dose: row.dose ?? null, doseUnit: row.doseUnit ?? undefined };
+  return JSON.stringify(medicineSheetSave(opened as MedicineRow, { status, drug, dose }));
 }
