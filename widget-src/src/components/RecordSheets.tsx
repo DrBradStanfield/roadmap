@@ -16,6 +16,7 @@ import type { recordScreen } from '../lib/roadmap-data';
 import { LibrarySources } from './library/LibrarySources';
 import { ReadingText } from './library/ReadingText';
 import { PlanCardList } from './PlanCards';
+import { inPackYears } from './ScreeningQuestions';
 import type { FormSlots } from './MyHealth';
 import type { PlanView } from './ResultsPanel';
 
@@ -57,7 +58,9 @@ function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
     <div hidden={!!reading}>
       <div className="mh-settings-head">
         <h3 id={id} data-initial-focus tabIndex={-1}>{title}</h3>
-        <button type="button" className="md-back" onClick={close}>{actions ? 'Cancel' : 'Done'}</button>
+        <button type="button" className="md-back" onClick={close}
+          // Saving on the press would grow the sheet and move this button before the click lands.
+          onMouseDown={e => { if (inPackYears(document.activeElement)) e.preventDefault(); }}>{actions ? 'Cancel' : 'Done'}</button>
       </div>
       {children}
     </div>
