@@ -159,6 +159,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
       expect(read(path), path).toBe(text);
       expect(text.startsWith('// Generated from ios/engine/contract.ts'), path).toBe(true);
     }
+    expect(Object.keys(files).filter(path => files[path].includes(contractHash()))).toEqual([CONTRACT]);
     expect(read(CONTRACT)).toContain(`const val BRIDGE = "${schema.bridge}"`);
     expect(read(CONTRACT)).toContain(`const val CONTRACT_HASH = "${contractHash()}"`);
   });

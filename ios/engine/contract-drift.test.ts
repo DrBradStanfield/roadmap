@@ -20,10 +20,10 @@ describe('US-25 AC18c: the generated files match the contract (I-2 step 3)', () 
     for (const [path, text] of Object.entries(generatedFiles())) expect(read(path), path).toBe(text);
   });
 
-  it('only the two EngineContract files carry the contract\'s hash, so one contract change leaves the other files alone', () => {
+  it('only EngineContract.swift carries the contract\'s hash, so one contract change leaves the other files alone', () => {
     const hash = contractHash();
-    const holders = Object.entries(generatedFiles()).filter(([path, text]) => /\.(swift|kt)$/.test(path) && text.includes(hash));
-    expect(holders.map(([path]) => path.split('/').pop()).sort()).toEqual(['EngineContract.kt', 'EngineContract.swift']);
+    const holders = Object.entries(generatedFiles()).filter(([path, text]) => path.endsWith('.swift') && text.includes(hash));
+    expect(holders.map(([path]) => path.split('/').pop())).toEqual(['EngineContract.swift']);
     expect(readCode(join(ios, 'HealthRoadmap/Engine/Generated/EngineContract.swift'))).toContain(`static let contractHash = "${hash}"`);
   });
 
