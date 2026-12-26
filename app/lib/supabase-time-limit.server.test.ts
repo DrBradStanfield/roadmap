@@ -106,10 +106,12 @@ describe('US-09 AC31b: the limit', () => {
 
   it('the archive insert waits for its answer, as its counts must say what landed', async () => {
     let finish = () => {};
-    replies = [(res) => { finish = () => res.writeHead(201).end(); }];
+    let sent: http.IncomingHttpHeaders = {};
+    replies = [(res, req) => { sent = req.headers; finish = () => res.writeHead(201).end(); }];
     const { archiveQuestions } = await import('./chat-question-archive.server');
     const after = follow(archiveQuestions({ questions: [{ platform: 'widget', week: '2026-09-07', text: 'What is ApoB?', conversationId: null }], eligible: 1, ids: new Set() }));
     expect(await after(60_000)).toBe(WAITING);
+    expect(sent).toMatchObject({ apikey: 'test-service-key', authorization: 'Bearer test-service-key' }); // its own fetch still carries the key
     finish();
     expect(await after(0)).toEqual({ eligible: 1, kept: 1, skipped: 0 });
   });
