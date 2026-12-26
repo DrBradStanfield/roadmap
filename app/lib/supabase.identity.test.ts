@@ -309,6 +309,8 @@ describe('an account left without its link', () => {
     ['a proof read that fails', c => { leave(c); state.getById.mockResolvedValue({ data: { user: null }, error: down }); }],
     ['a deleted account', c => { leave(c); authUsers.clear(); }],
     ['an account deleted before the claim', c => { leave(c); upsertFails = { ...down, code: '23503' }; onQuery = q => { if ('id' in q.filters) profiles = []; }; }],
+    ['a profile deleted before the claim, its auth user still there', c => { leave(c); let gone = false; onQuery = q => { if (!gone && 'id' in q.filters) { gone = true; profiles = []; } }; }],
+    ['a profile deleted during the claim, its auth user still there', c => { leave(c); onQuery = q => { if (q.write) profiles = []; }; }],
     ['an unproven profile deleted before the claim', () => { leave(null); onQuery = q => { if ('id' in q.filters) profiles = []; }; }],
     ['a claim that fails', c => { leave(c); onQuery = q => q.write ? down : undefined; }],
     ['a claim whose answer is lost', c => { leave(c); onQuery = q => { if (q.write && 'id' in q.filters) { profiles[0].shopify_customer_id = c; return down; } }; }],
@@ -330,6 +332,19 @@ describe('an account left without its link', () => {
     await mapUser(customer, email).catch(() => null);
     expect(asked).toHaveBeenCalled();
     logs.forEach(l => l.mockRestore());
+  });
+  it.each(['left', 'new'])('keeps the link of the %s account when only the name update fails', async id => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const customer = identity();
+    if (id === 'left') leave(customer);
+    else state.create.mockImplementationOnce(async () => { addAuth(id, customer); return { data: { user: { id } }, error: null }; });
+    onQuery = q => q.write && q.filters.shopify_customer_id === customer ? down : undefined;
+    expect(await mapUser(customer, email, 'Synthetic')).toBe(id);
+    expect(profiles[0].shopify_customer_id).toBe(customer);
+    expect(state.warn).not.toHaveBeenCalled();
+    expect(log.mock.calls).toEqual([['Profile name update failed:', expect.objectContaining({ code: '08006' })]]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(email);
+    log.mockRestore();
   });
   it('makes a new account for a changed email that nobody holds, and leaves the old one', async () => {
     const customer = identity(); leave(customer, { email: 'old@example.invalid' });

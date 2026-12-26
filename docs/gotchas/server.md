@@ -14,7 +14,7 @@
 
 ## Supabase already registered race
 
-- **`getOrCreateSupabaseUser` resilience**: Handles "already registered" and race conditions by falling back to email lookup.
+- **`getOrCreateSupabaseUser` resilience**: Handles "already registered" and race conditions by reading the customer id again, then by an email lookup. The email only finds a candidate: it is linked only when its auth user's `app_metadata` names this customer and its customer id is empty. Anything else is a guest (US-09 AC27c).
 
 ## CREATE TABLE skipped new columns
 

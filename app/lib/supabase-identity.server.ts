@@ -166,16 +166,19 @@ async function linkAccount(
     if (claimError) return refuseUnprovenLink(userId);
   }
 
-  const { error: upsertError } = await supabaseAdmin
-    .from('profiles')
-    .upsert(
-      { id: userId, shopify_customer_id: shopifyCustomerId, email, first_name: firstName ?? null, last_name: lastName ?? null },
-      { onConflict: 'id', ignoreDuplicates: true },
-    );
+  // A repair only claims a row that exists. The read-back below refuses one that is gone.
+  if (auditAction === 'USER_CREATED') {
+    const { error: upsertError } = await supabaseAdmin
+      .from('profiles')
+      .upsert(
+        { id: userId, shopify_customer_id: shopifyCustomerId, email, first_name: firstName ?? null, last_name: lastName ?? null },
+        { onConflict: 'id', ignoreDuplicates: true },
+      );
 
-  if (upsertError) {
-    console.error('Failed to create profile:', safeErrorFields(upsertError));
-    throw new Error('Failed to create profile');
+    if (upsertError) {
+      console.error('Failed to create profile:', safeErrorFields(upsertError));
+      throw new Error('Failed to create profile');
+    }
   }
 
   // A competing insert or silent failure can leave the row without this link.
@@ -196,7 +199,8 @@ async function linkAccount(
   if (Object.keys(names).length) {
     const { error: nameError } = await supabaseAdmin.from('profiles').update(names)
       .eq('id', userId).eq('shopify_customer_id', shopifyCustomerId);
-    if (nameError) throw new Error('Profile name update failed');
+    // The link is read back by now. A later visit writes the names.
+    if (nameError) console.error('Profile name update failed:', safeErrorFields(nameError));
   }
 
   logAudit(userId, auditAction, 'user', userId);
