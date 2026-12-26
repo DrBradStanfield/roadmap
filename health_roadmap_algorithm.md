@@ -111,7 +111,9 @@ The newer by measurement day wins. On the same day the lab's eGFR wins: the lab 
 
 ### Non-HDL Cholesterol
 
-`totalCholesterol - HDL` (mmol/L), kept to 4 decimal places only to strip float noise (3.80 − 2.20 is 1.5999… in floating point). Every threshold compares it unrounded; it is rounded only for display (1 decimal place in mmol/L, whole mg/dL). So 1.56 is below the 1.6 target, and 190 mg/dL reaches the 190 mg/dL line. Beside its target (section 5), 1.56 shows as 1.56, not 1.6: see `formatGradedValue` there. BMI and waist-to-height, which are unitless, keep their rounded rule.
+Without a shared day, or with a printed limit in that pair, non-HDL is absent.
+
+`totalCholesterol - HDL` (mmol/L) on the newest calendar day with both results, kept to 4 decimal places only to strip float noise (3.80 − 2.20 is 1.5999… in floating point). Every threshold compares it unrounded; it is rounded only for display (1 decimal place in mmol/L, whole mg/dL). So 1.56 is below the 1.6 target, and 190 mg/dL reaches the 190 mg/dL line. Beside its target (section 5), 1.56 shows as 1.56, not 1.6: see `formatGradedValue` there. BMI and waist-to-height, which are unitless, keep their rounded rule.
 
 ---
 
@@ -847,9 +849,9 @@ Below 38.8 mmol/mol there is no card: the HbA1c result row and tile already say 
 
 **Guidelines:** 2026 ACC/AHA Dyslipidemia Guideline (JACC, DOI: 10.1016/j.jacc.2025.11.016), ESC/EAS 2019.
 
-**Only show the best available marker:** ApoB > non-HDL > LDL.
+**Use the best available marker:** ApoB > non-HDL > LDL.
 
-ApoB is always shown when available. LDL is only shown when both ApoB AND non-HDL are unavailable. Non-HDL is only shown when ApoB is unavailable.
+ApoB is always shown when available. LDL is used when both ApoB and non-HDL are unavailable. If the latest LDL is newer than the chosen marker and in the Very high range, always show the existing urgent LDL card as well, even during the medicine cascade. This changes no other card or step, and the website's and iPhone's record plan (section 14) still shows no such card. Non-HDL is only shown when ApoB is unavailable.
 
 Each marker has three tiers (borderline/high/very high) using the thresholds in section 3.
 
@@ -925,7 +927,7 @@ Source: `suggestions-lifestyle.ts` (nutrition section) + `evidence.ts`
 
 The plan's one lipid marker (ApoB, else non-HDL, else LDL-C: `lipidMarkerFor`) at or above its on-treatment target, the same test as the medicine cascade and the Lp(a) checklist's lipid line (US-07 AC28, approved by Brad 2026-12-04: "yes, it should follow the top card"; until then any one marker at or above its line, each checked on its own, so ApoB under target beside an LDL over it still showed the card):
 - ApoB ≥ 0.5 g/L (50 mg/dL), when ApoB is on record; else
-- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), when total cholesterol and HDL are on record; else
+- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), when total cholesterol and HDL have a usable same-day pair; else
 - LDL-C ≥ 1.4 mmol/L (55 mg/dL)
 
 **NOT suppressed by medication cascade** — diet is always complementary to medications.
@@ -985,6 +987,8 @@ Both conditions must hold:
 **Muscle damage (Brad 2026-11-02):** "statin muscle damage is rare but it does happen. if it does happen, switch to PCSK9i". The person records the statin as not tolerated, and the plan moves to the PCSK9 inhibitor (the statin-intolerant path below). The `med-pcsk9i` reason says: "Statin muscle damage is rare. If it happens, the statin is usually stopped, and a PCSK9 inhibitor is one option to discuss with your doctor."
 
 ### Step 2: Add Ezetimibe (`med-ezetimibe`)
+
+Taking Nexlizet (`bempedoic_acid_ezetimibe`) counts as ezetimibe 'yes' throughout the steps and Lp(a) checklist. Stopped or not tolerated leaves the separate answer in force.
 
 **Condition:** On a listed statin AND ezetimibe is `undefined`, `'no'`, or `'not_yet'`. With the statin not tolerated, ezetimibe comes after the PCSK9 inhibitor instead (below).
 

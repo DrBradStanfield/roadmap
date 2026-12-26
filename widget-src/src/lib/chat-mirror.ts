@@ -1,6 +1,7 @@
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { screeningsToInputs, type ApiMeasurement, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
 import { labEgfrOf } from '@roadmap/health-core/plan';
+import { withCholesterolPair } from '@roadmap/health-core/lipid-readings';
 import { planPsa } from '@roadmap/health-core/measurement-history';
 import type { ApiLabValue } from './api-types';
 import { getEraseIdentity, loadAllHistorySync, loadLabValuesSync, loadLatestMeasurementsSync } from './roadmap-data';
@@ -24,7 +25,7 @@ export const NO_RECORD: MirrorSources = { profile: {}, latest: [], medications: 
 export function mirrorOf(saved: MirrorSources, now: Date) {
   return {
     inputs: saved.profile,
-    previousMeasurements: saved.latest,
+    previousMeasurements: withCholesterolPair(saved.latest, saved.history),
     medications: saved.medications,
     screenings: saved.screenings,
     labEgfr: labEgfrOf(saved.labRows),

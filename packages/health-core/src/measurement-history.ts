@@ -44,6 +44,17 @@ export function canWriteDay(day: string, now: string): boolean {
   return day <= latestDayOnEarth(now);
 }
 
+export function newestCholesterolPair(history: MeasurementHistoryMap) {
+  const hdl = new Map(history.hdl?.map(p => [p.date, p]));
+  const totals = history.total_cholesterol ?? [];
+  for (let i = totals.length - 1; i >= 0; i--) {
+    const total = totals[i];
+    const match = hdl.get(total.date);
+    if (match && isCalendarDay(total.date)) return { total_cholesterol: total, hdl: match };
+  }
+  return undefined;
+}
+
 export function buildMeasurementHistory(
   records: Array<{ metricType: string; value: number; recordedAt?: string | null; comparator?: Comparator; id?: string; createdAt?: string; raisedBefore?: boolean }>,
   cap = HISTORY_CAP_PER_METRIC,
@@ -64,8 +75,13 @@ export function buildMeasurementHistory(
   }
   // The last conclusive PSA may fall outside the cap. Keep a carried answer even when false.
   if (newestPsa && raisedBeforeOf(newestPsa, anchor, answers, newestPsa.raisedBefore)) out.psa.at(-1)!.raisedBefore = true;
+  // Keep the newest shared day within the chat limit even after many single tests.
+  const paired = newestCholesterolPair(out);
   for (const k of Object.keys(out)) {
-    if (out[k].length > cap) out[k] = out[k].slice(-cap);
+    if (out[k].length <= cap) continue;
+    const point = (k === 'hdl' || k === 'total_cholesterol') && paired?.[k];
+    out[k] = out[k].slice(-cap);
+    if (point && cap > 1 && !out[k].includes(point)) out[k][0] = point;
   }
   return out;
 }
