@@ -21,12 +21,11 @@ useHealthToolLifecycle({ fakeTimers: true });
 async function box(id: string) {
   await seedGuest({ sex: 'male', birthYear: 1960, birthMonth: 1, heightCm: 178, unitSystem: 'si' });
   if (id === 'psa-input') await saveScreening('prostate_discussion', 'will_screen', getShownErase());
-  if (id === 'lung-pack-years') await saveScreening('lung_smoking_history', 'former_smoker', getShownErase());
   const view = render(<HealthTool />);
   const { container } = view;
-  if (id === 'psa-input' || id === 'lung-pack-years') {
+  if (id === 'psa-input') {
     await waitFor(() => expect(container.querySelector('[data-topic="screening"] .mh-record-row')).toBeTruthy());
-    openRecordSheet(view, id === 'psa-input' ? /prostate/i : /lung/i);
+    openRecordSheet(view, /prostate/i);
   }
   const input = await waitFor(() => {
     const element = container.querySelector<HTMLInputElement>('#' + id);
@@ -42,7 +41,7 @@ function insert(input: HTMLInputElement, value: string, inputType = 'insertText'
 }
 
 describe('US-25 AC67 number inputs', () => {
-  it.each(['heightCm', 'weightKg', 'psa-input', 'lung-pack-years'])('%s keeps five whole digits and accepts a paste', async id => {
+  it.each(['heightCm', 'weightKg', 'psa-input'])('%s keeps five whole digits and accepts a paste', async id => {
     const input = await box(id);
     insert(input, '12345', 'insertFromPaste');
     expect(input.value).toBe('12345');

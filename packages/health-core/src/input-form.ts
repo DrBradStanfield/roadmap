@@ -17,7 +17,7 @@ export type FormField =
   | { kind: 'choice'; key: string; label: string; hint?: string; options: FormOption[]; value: string }
   // New choices use YYYY-MM and never precede `min`.
   | { kind: 'month'; key: string; label: string; value: string; when: 'past' | 'future'; min?: string }
-  /** A whole number. */
+  /** One decimal place at most. */
   | { kind: 'number'; key: string; label: string; hint?: string; value: string; min: number; max: number }
   | { kind: 'measurement'; metric: MetricType; label: string; hint?: string };
 

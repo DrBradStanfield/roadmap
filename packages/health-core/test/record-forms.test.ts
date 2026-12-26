@@ -149,8 +149,15 @@ describe('forms (AC8)', () => {
     refused('breast_frequency', 'annual');
     refused('colorectal_method', 'tea_leaves');
     refused('lung_pack_years', '-3');
-    refused('lung_pack_years', '2.5');
+    for (const value of ['7.55', '200.5', '1,234', '1e1']) refused('lung_pack_years', value);
     expect(edited(file, { kind: 'screening', key: 'lung_pack_years', value: '30' }).screenings.lungPackYears).toBe(30);
+    for (const value of ['7.5', '19.9', '20.5']) {
+      const saved = edited(file, { kind: 'screening', key: 'lung_pack_years', value });
+      expect(saved.screenings.lungPackYears).toBe(Number(value));
+      const lung = myData(saved, NOW).screenings.flatMap((s) => s.groups).find((g) => g.id === 'lung')!.fields;
+      expect(lung.map((f) => ('key' in f ? [f.key, 'value' in f && f.value] : []))).toEqual([
+        ['lung_smoking_history', 'former_smoker'], ['lung_pack_years', value], ...(value === '20.5' ? [['lung_screening', '']] : [])]);
+    }
     const dated = man60({ kind: 'screening', key: 'colorectal_method', value: 'fit_annual' });
     expect(applyEdit(dated, { kind: 'screening', key: 'colorectal_last_date', value: '2027-01' }, NOW)).toMatchObject({ ok: false });
     expect(applyEdit(dated, { kind: 'screening', key: 'colorectal_last_date', value: '2026-13' }, NOW)).toMatchObject({ ok: false });

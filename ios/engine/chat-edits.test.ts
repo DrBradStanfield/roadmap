@@ -504,6 +504,11 @@ it('US-06 AC38: the engine accepts Metformin IR 500mg/day as one option', () => 
   ] } });
 });
 
+it('US-79 AC35a: the engine refuses a medicine dose over 10,000 mg in the words the web sheet shows', () => {
+  expect(applyFormEdit(metric(), { kind: 'medicine', key: 'statin', status: 'taking', drug: 'atorvastatin', dose: 20000 }, NOW))
+    .toEqual({ ok: false, reason: 'invalid-value', message: 'That is not an answer this medicine offers.' });
+});
+
 it('US-06 AC38: screenJson places chat-recorded Metformin after SGLT2 only while taking it', () => {
   const base = saved(metric(), 'review', [profile({ sex: 'male', height: { value: 178, unit: 'cm' } })]);
   const screen = (file: RoadmapFile) => JSON.parse(screenJson(JSON.stringify(file), NOW, 'phone'));

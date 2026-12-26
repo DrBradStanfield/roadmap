@@ -150,8 +150,8 @@ it.each([
 it('US-02 AC5a: the PSA box and the pack-years box carry their errors', () => {
   const box = renderPanel({ errors: { psa: 'PSA must be at most 10,000 ng/mL' } });
   expect([invalid(box('psa-input')), description(box('psa-input'))]).toEqual(['true', 'PSA must be at most 10,000 ng/mL']);
-  typeUnreadable(box('lung-pack-years'));
-  expect([invalid(box('lung-pack-years')), description(box('lung-pack-years'))]).toEqual(['true', 'Enter a number']);
+  fireEvent.change(box('lung-pack-years'), { target: { value: '1,234' } });
+  expect([invalid(box('lung-pack-years')), description(box('lung-pack-years'))]).toEqual(['true', 'That is not an answer this question offers.']);
   cleanup();
   const unread = renderPanel();
   fireEvent.change(unread('psa-input'), { target: { value: '<5' } });

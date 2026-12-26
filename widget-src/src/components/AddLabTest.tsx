@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useId, useReducer, useRef, useState, type MutableRefObject } from 'react';
 import { canonicalToReported } from '@roadmap/health-core/units-reported';
 import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { typedTextError } from '@roadmap/health-core/cell-input';
@@ -91,6 +91,7 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
   useEffect(() => () => { if (dirtyRef) dirtyRef.current = false; }, []);
 
   const addRef = useRef<HTMLButtonElement>(null);
+  const dayErrorId = useId();
   const wasOpen = useRef(false);
   useEffect(() => {
     if (wasOpen.current && addRef.current && focusDropped(addRef.current)) addRef.current.focus({ preventScroll: true });
@@ -127,6 +128,8 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
   const stored = core && value !== undefined ? coreStored(core, value, unit)?.value : value;
   const canSave = mode.kind === 'open' && !!metricName && !!date && date <= localDay(new Date()) &&
     value !== undefined && value >= 0;
+
+  const dayError = !date || date > localDay(new Date()) ? 'Choose a day up to today.' : null;
 
   // Every edit must withdraw the offer to replace the previously named value.
   const clearNotice = () => send({ type: 'edit' });
@@ -214,6 +217,8 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
         type="date"
         value={date}
         max={localDay(new Date())}
+        aria-invalid={!!dayError || undefined}
+        aria-describedby={dayError ? dayErrorId : undefined}
         onChange={e => { setDate(e.target.value); clearNotice(); }}
       />
     </label>
@@ -273,6 +278,7 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
         {dayField}
       </div>
       {(notice ?? question) && <div className="alr-add-notice" role={notice ? 'alert' : undefined}>{notice ?? question}</div>}
+      {dayError && <div className="alr-add-notice" id={dayErrorId}>{dayError}</div>}
       <div className="alr-add-actions">
         <button type="button" className="alr-add-save" disabled={!canSave}
                 onClick={() => void (held && !psa ? replace(held) : save())}>
