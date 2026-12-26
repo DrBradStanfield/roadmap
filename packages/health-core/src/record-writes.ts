@@ -23,7 +23,7 @@ export function saveRecordMedication(file: RoadmapFile, save: MedicationSave & {
 }
 
 // A save can clear other screening answers. Save follow-up status first, then its date.
-export function saveRecordScreening(file: RoadmapFile, key: string, value: string, now: string): RoadmapFile {
+export function saveRecordScreening(file: RoadmapFile, key: string, value: string, now: string, stamp?: Parameters<typeof setScreening>[4]): RoadmapFile {
   const answers = screeningsToInputs(fileScreeningRows(file.screenings), new Date(now));
-  return screeningWrites(answers, key, value).reduce((next, [k, v]) => setScreening(next, k, v, now), file);
+  return screeningWrites(answers, key, value).reduce((next, [k, v]) => setScreening(next, k, v, now, stamp), file);
 }

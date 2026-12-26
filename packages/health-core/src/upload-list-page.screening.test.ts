@@ -26,13 +26,13 @@ const page = (s: UploadState, person?: ScreeningPerson) => uploadListPage(s, EMP
 describe('US-13 AC6: the screening box on the web list', () => {
   it('names the type and the date it writes, in the grid\'s words, ticked by default with a known age', () => {
     expect(page(open('web', letter('colorectal', '2026-10-20')), { age: 60 }).letters[0].screening)
-      .toEqual({ lead: 'Update ', type: 'colorectal', tail: ' screening date to 20 Oct 2026', checked: true, disabled: false });
+      .toEqual({ lead: 'Update ', type: 'colorectal', tail: ' screening date to 20 Oct 2026', checked: true, disabled: false, result: expect.objectContaining({ label: 'Result', value: '' }) });
   });
 
   it('a month alone dates it; a removed date disables it, unticked, asking for the date first', () => {
     expect(page(open('web', letter('colorectal', '2026-06')), { age: 60 }).letters[0].screening?.tail).toBe(' screening date to Jun 2026');
     expect(page(open('web', letter('colorectal', '2026-06'), { date: null }), { age: 60 }).letters[0].screening)
-      .toEqual({ lead: 'Update ', type: 'colorectal', tail: ' screening date (pick the document date first)', checked: false, disabled: true });
+      .toEqual({ lead: 'Update ', type: 'colorectal', tail: ' screening date (pick the document date first)', checked: false, disabled: true, result: null });
   });
 
   it('no age: shown unticked; the person\'s tick stands either way', () => {
@@ -46,7 +46,7 @@ describe('US-13 AC6: the screening box on the web list', () => {
     expect(page(open('web', letter('colorectal', '2026-10-20')), { age: 30 }).letters[0].screening).toBeUndefined();
     expect(page(open('web', letter(null, '2026-10-20')), { age: 60 }).letters[0].screening).toBeUndefined();
     // A screening box only for a type in the screening table.
-    for (const type of ['knee', 'colorectal_method', 'endometrial']) expect(page(open('web', letter(type, '2026-10-20')), { age: 60 }).letters[0].screening, type).toBeUndefined();
+    for (const type of ['prostate', 'knee', 'colorectal_method', 'endometrial']) expect(page(open('web', letter(type, '2026-10-20')), { age: 60 }).letters[0].screening, type).toBeUndefined();
     expect(page(open('phone', letter('colorectal', '2026-10-20')), { age: 60 }).letters[0].screening).toBeUndefined();
     expect(page(open('web', letter('colorectal', '2026-10-20'))).letters[0].screening).toBeUndefined();
   });

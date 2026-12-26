@@ -6,7 +6,7 @@ import { screeningForm } from './input-form';
 import { createEmptyFile, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
 import { recordScreeningTest, screeningHistory } from './screening-history';
 import { screeningRowLine, screeningRowSummary, type ScreeningRowSummary } from './screening-row';
-import { writeScreeningDates } from './upload-screening';
+import { setScreening } from './state-edits';
 
 const now = '2026-01-01T00:00:00.000Z';
 const empty = createEmptyFile({ deviceId: 'test', now });
@@ -14,7 +14,7 @@ const method = 'fit_annual';
 const methodLabel = 'FIT test (annual)';
 const fit = (file: RoadmapFile, date: string, result: string | null) =>
   recordScreeningTest(file, { screening: 'colorectal', method, date, result }, now);
-const letter = (file: RoadmapFile) => writeScreeningDates(file, [['colorectal_last_date', '2025-10-15']], now).file;
+const letter = (file: RoadmapFile) => setScreening(file, 'colorectal_last_date', '2025-10-15', now);
 const started = { ...empty, screenings: { ...empty.screenings, colorectalMethod: method } } as const;
 const normal = fit(empty, '2025-09', 'normal');
 const cervical = recordScreeningTest(empty, { screening: 'cervical', method: 'hpv_every_5yr', date: '2025-09', result: 'normal' }, now);

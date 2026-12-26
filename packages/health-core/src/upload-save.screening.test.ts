@@ -32,10 +32,10 @@ function mulberry32(seed: number): () => number {
 }
 
 /** The oracle's own reading of the screening table, copied by hand from screening-rules.ts (each row's uploadMinAge and
- *  uploadSex): the six types with a `<type>_last_date` in SCREENING_KEYS. */
+ *  uploadSex): the five types whose form asks a result. Prostate has none, so no box (AC6a). */
 const RULES: Record<string, { age: number; sex?: 'male' | 'female' }> = {
   colorectal: { age: 35 }, breast: { age: 40, sex: 'female' }, cervical: { age: 25, sex: 'female' },
-  lung: { age: 50 }, prostate: { age: 45, sex: 'male' }, dexa: { age: 50 },
+  lung: { age: 50 }, dexa: { age: 50 },
 };
 const IN_TABLE = Object.keys(RULES);
 const inTable = (type: string) => Object.prototype.hasOwnProperty.call(RULES, type);
@@ -58,7 +58,7 @@ const letter = (type: string | null, raw: string | null): UnifiedExtractionResul
   document: { classification: 'scan_result', title: 'Synthetic scan', documentDate: raw, contentMarkdown: 'Synthetic', metadata: type ? { screeningType: type } : {} },
 });
 const readFile = (id: string, hash: string, x: UnifiedExtractionResult, document: DocumentFix): UploadFile =>
-  ({ id, name: `${id}.pdf`, bytes: 1, hash, pages: { count: 1, truncated: false }, status: { s: 'read', extraction: x, choices: { ...NO_CHOICES, document } } });
+  ({ id, name: `${id}.pdf`, bytes: 1, hash, pages: { count: 1, truncated: false }, status: { s: 'read', extraction: x, choices: { ...NO_CHOICES, document: { result: 'normal', ...document } } } });
 const saving = (platform: 'web' | 'phone', files: UploadFile[]): UploadState => ({ phase: 'saving', platform, run: 1, files, started: NOW, firstRead: NOW, attempt: 1 });
 const offCloud = (): UploadSaveIO<string> => { let n = 0; return { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => { throw new Error('no cloud'); }, now: () => NOW, newId: () => `id-${n++}` }; };
 /** A cloud whose write fails for the files named. */
@@ -112,7 +112,7 @@ const page = (s: UploadState, record: RoadmapFile, on: boolean, person?: Screeni
 function shownTicked(s: UploadState, record: RoadmapFile, on: boolean, person?: ScreeningPerson): Map<string, string> {
   const shown = new Map<string, string>();
   for (const { screening: b } of page(s, record, on, person).letters) {
-    const date = b?.checked ? dateOf(/ to (.+)$/.exec(b.tail)![1]) : null;
+    const date = b?.checked && !b.result?.hint ? dateOf(/ to (.+)$/.exec(b.tail)![1]) : null;
     const key = `${b?.type}_last_date`;
     if (date && (!shown.has(key) || dayOf(date) > dayOf(shown.get(key)!))) shown.set(key, date);
   }
@@ -121,13 +121,13 @@ function shownTicked(s: UploadState, record: RoadmapFile, on: boolean, person?: 
 
 /** `knee`, `colorectal_method` and `endometrial` are outside the screening table (validation.ts SCREENING_KEYS has no
  *  `<type>_last_date` for them). */
-const TYPES = [...IN_TABLE, 'knee', 'colorectal_method', 'endometrial', null];
+const TYPES = [...IN_TABLE, 'prostate', 'knee', 'colorectal_method', 'endometrial', null];
 const PEOPLE: ScreeningPerson[] = [{}, { age: 20 }, { age: 30 }, { age: 42, sex: 'female' }, { age: 47, sex: 'male' }, { age: 55 }, { age: 72, sex: 'female' }, { age: 60, sex: 'male' }, { sex: 'female' }];
 
 describe('US-13 AC6: a letter\'s screening box, written by the shared Save (web only)', () => {
   it('over 1200 seeded picks: the dates written are exactly the oracle\'s, the latest the list page shows ticked per type, and a second Save changes nothing', async () => {
     // How often each case the properties name came up: every one must, or the seeds prove nothing about it.
-    const seen = { written: 0, heldBeaten: 0, heldBehind: 0, heldUnread: 0, unticked: 0, ineligible: 0, copy: 0, phone: 0, twoOfAType: 0, threeOfAType: 0, outsideTable: 0, heldStored: 0, heldStoredDated: 0, heldDated: 0, heldUndated: 0, writeFailed: 0, monthOnly: 0, cloudOn: 0, cloudOff: 0 };
+    const seen = { written: 0, unanswered: 0, heldBeaten: 0, heldBehind: 0, heldUnread: 0, unticked: 0, ineligible: 0, copy: 0, phone: 0, twoOfAType: 0, threeOfAType: 0, outsideTable: 0, heldStored: 0, heldStoredDated: 0, heldDated: 0, heldUndated: 0, writeFailed: 0, monthOnly: 0, cloudOn: 0, cloudOff: 0 };
     for (let seed = 1; seed <= 1200; seed++) {
       const r = mulberry32(seed);
       const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
@@ -136,11 +136,11 @@ describe('US-13 AC6: a letter\'s screening box, written by the shared Save (web 
       const on = r() < 0.5;
       const held = new Map<string, Held>();
       // Some picks are letters of one type only, so two and three of a type come up in every order of their dates.
-      const oneType = r() < 0.3 ? pick(IN_TABLE) : null;
+      const oneType = r() < 0.5 ? pick(IN_TABLE) : null;
       const failing = new Set<string>();
       // A screening date the record already holds, per type.
       const heldDates = new Map(IN_TABLE.map((t) => [`${t}_last_date`, pick(HELD_SCREENING)] as const));
-      const letters: Array<{ type: string | null; hash: string; rawDate: string | null; fix: string | null | undefined; tick: boolean | undefined; file: UploadFile }> = [];
+      const letters: Array<{ type: string | null; hash: string; rawDate: string | null; fix: string | null | undefined; tick: boolean | undefined; answered: boolean; file: UploadFile }> = [];
       for (let i = 0, n = 1 + Math.floor(r() * (oneType ? 5 : 4)); i < n; i++) {
         const type = oneType ?? pick(TYPES);
         const [raw, rawDate] = pick(RAW);
@@ -150,12 +150,13 @@ describe('US-13 AC6: a letter\'s screening box, written by the shared Save (web 
         const hash = letters.length && r() < 0.15 ? pick(letters).hash : `h${i}`;
         if (!held.has(hash) && r() < 0.25) held.set(hash, pick(HELD));
         if (r() < 0.2) failing.add(`f${i}`);
-        const document: DocumentFix = { ...(fix ? fix[0] : {}), ...(tick === undefined ? {} : { screening: tick }) };
-        letters.push({ type, hash, rawDate, fix: fix ? fix[1] : undefined, tick, file: readFile(`f${i}`, hash, letter(type, raw), document) });
+        const answered = r() < 0.95;
+        const document: DocumentFix = { ...(answered ? {} : { result: pick(['', 'awaiting', 'junk']) }), ...(fix ? fix[0] : {}), ...(tick === undefined ? {} : { screening: tick }) };
+        letters.push({ type, hash, rawDate, fix: fix ? fix[1] : undefined, tick, answered, file: readFile(`f${i}`, hash, letter(type, raw), document) });
       }
       const expected = new Map<string, string>();
       const perType = new Map<string, number>();
-      letters.forEach(({ type, hash, rawDate, fix, tick, file: f }, i) => {
+      letters.forEach(({ type, hash, rawDate, fix, tick, answered, file: f }, i) => {
         const shown = letters.findIndex((l) => l.hash === hash) === i;
         // US-13 AC6: the person's date fix, else the date the reader gave (a day, or a month alone). A row the record
         // holds for the same bytes, stored or metadata-only, dated or not, never dates the box (owner ruling 2026-11-22).
@@ -166,7 +167,7 @@ describe('US-13 AC6: a letter\'s screening box, written by the shared Save (web 
         // record's date as; a date the plan does not read counts as none.
         const [stored, heldDay] = type && inTable(type) ? heldDates.get(`${type}_last_date`)! : [null, null];
         const forward = date !== null && (heldDay === null || dayOf(date) > heldDay);
-        if (platform === 'web' && rest && shown && eligible(type!, person!) && !forward) seen.heldBeaten++;
+        if (platform === 'web' && rest && shown && eligible(type!, person!) && !(forward && answered)) seen[forward ? 'unanswered' : 'heldBeaten']++;
         else if (platform === 'web' && rest && shown && eligible(type!, person!)) {
           if (heldDay !== null) seen.heldBehind++;
           else if (stored !== null) seen.heldUnread++;
@@ -194,7 +195,7 @@ describe('US-13 AC6: a letter\'s screening box, written by the shared Save (web 
       const docs = held.size ? { ...EMPTY, documents: [...held].map(([h, k]) => heldRow(h, k)) } : EMPTY;
       const record = [...heldDates].reduce((f, [key, [stored]]) => (stored === null ? f : setScreening(f, key, stored, NOW)), docs);
       const after = new Map<string, string>([...heldDates].flatMap(([key, [stored]]) => (stored === null ? [] : [[key, stored] as const])));
-      for (const [key, date] of expected) after.set(key, date);
+      for (const [key, date] of expected) after.set(key, date).set(key.replace('last_date', 'result'), 'normal');
       const s = saving(platform, letters.map((l) => l.file));
       const { file, outcome } = await save(s, record, person, on, on ? cloud(failing) : offCloud());
       expect(writtenKeys(file), `seed ${seed}`).toEqual([...after.keys()].map(field).sort());
@@ -306,16 +307,16 @@ describe('US-13 AC6: a letter\'s screening box, written by the shared Save (web 
   });
 
   it('a screening box only for a type in the screening table: a ticked letter of any other type writes nothing', async () => {
-    for (const type of ['knee', 'colorectal_method', 'endometrial']) {
+    for (const type of ['prostate', 'knee', 'colorectal_method', 'endometrial']) {
       const { file, outcome } = await save(saving('web', [readFile('a', 'ha', letter(type, '2026-10-20'), { screening: true })]), EMPTY, { age: 60 });
       expect(writtenKeys(file), type).toEqual([]);
       expect(outcome.screenings, type).toBeUndefined();
     }
   });
 
-  it('the write itself takes only a key in the screening table, whatever a state carries', () => {
-    const { file } = writeScreeningDates(EMPTY, [['knee_last_date', '2026-10-20'], ['colorectal_method', '2026-10-20'], ['colorectal_last_date', '2026-10-20']], NOW);
-    expect(writtenKeys(file)).toEqual(['colorectalLastDate']);
+  it('the write itself takes only a key in the screening table and a result its form offers, whatever a state carries', () => {
+    const { file } = writeScreeningDates(EMPTY, [['knee_last_date', 'normal'], ['colorectal_method', 'normal'], ['prostate_last_date', 'normal'], ['breast_last_date', 'osteoporosis'], ['cervical_last_date', 'junk'], ['dexa_last_date', 'abnormal'], ['colorectal_last_date', 'normal']].map(([key, result]) => ({ key, date: '2026-10-20', ticked: true, scan: undefined, result })), NOW);
+    expect(writtenKeys(file)).toEqual(['colorectalLastDate', 'colorectalResult']);
   });
 
   it('a phone Save writes no screening date, even for an eligible ticked letter', async () => {
