@@ -22,7 +22,7 @@ interface FieldConfig {
 export const WEIGHT_FIELD: FieldConfig = { field: 'weightKg', name: 'Weight' };
 
 /** Inputs blurred manually on tab close, since a closing tab fires no blur. */
-export const leftOnClose = (el: Element): boolean => inPsaRow(el) || el.id === WEIGHT_FIELD.field;
+export const leftOnClose = (el: Element): boolean => inPsaRow(el) || el.id === WEIGHT_FIELD.field || !!el.closest('.supplement-which');
 
 const hasUnitToggle = (field: string): boolean => {
   const metric = FIELD_METRIC_MAP[field];
