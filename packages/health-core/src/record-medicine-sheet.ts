@@ -17,7 +17,7 @@ export interface MedicineSheet {
   choice: MedicineChoice | null;
   /** The medicine has listed strengths or the class takes a typed dose. */
   needsDose: boolean;
-  /** Save sends an answer, closes without writing for unchanged, or waits on null. */
+  /** The answer the sheet holds, 'unchanged' for a held dose, null when it has none. What Save does with it: medicineSheetSave. */
   answer: MedicineAnswer | 'unchanged' | null;
 }
 
@@ -26,6 +26,8 @@ export function sheetStart(row: Pick<MedicineRow, 'status' | 'drug' | 'dose' | '
   const drug = row.drug ?? (row.choices.length === 1 ? row.choices[0].value : null);
   if (row.status !== 'taking') return { status, drug, dose: null };
   const choice = choiceOf(row, drug);
+  // The saved dose does not read as mg, so any pick is a change.
+  if (row.typedDose && row.doseUnit && row.doseUnit !== 'mg') return { status, drug, dose: null };
   if (row.dose === null) return { status, drug, dose: { kind: 'notSure' } };
   if ((!row.doseUnit || row.doseUnit === 'mg') && choice?.doses.includes(row.dose)) return { status, drug, dose: { kind: 'listed', mg: row.dose } };
   if (!row.typedDose) return { status, drug, dose: { kind: 'held', mg: row.dose } };
@@ -59,6 +61,17 @@ export function medicineSheet(row: Pick<MedicineRow, 'key' | 'choices' | 'typedD
     needsDose,
     answer: unchanged ? 'unchanged' : answerOf(row.key, held, choice, needsDose),
   };
+}
+
+export type MedicineSave = { kind: 'wait' } | { kind: 'close' } | { kind: 'write'; answer: MedicineAnswer };
+
+/** What Save does. `row` is the row the sheet opened with, never a newer one: another device may have changed the record since. */
+export function medicineSheetSave(row: Pick<MedicineRow, 'key' | 'status' | 'drug' | 'dose' | 'doseUnit' | 'choices' | 'typedDose'>, held: SheetAnswers): MedicineSave {
+  const { answer } = medicineSheet(row, held);
+  if (!answer) return { kind: 'wait' };
+  // A first answer always writes.
+  const opened = row.status && medicineSheet(row, sheetStart(row)).answer;
+  return answer === 'unchanged' || JSON.stringify(answer) === JSON.stringify(opened) ? { kind: 'close' } : { kind: 'write', answer };
 }
 
 function answerOf(key: string, held: SheetAnswers, choice: MedicineChoice | null, needsDose: boolean): MedicineAnswer | null {
