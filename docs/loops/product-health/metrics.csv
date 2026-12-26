@@ -991,3 +991,87 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W51,mutation_score_suggestions,92.6,92.5,0,stryker,"1408 killed, 112 survived; suggestions-lipids 86.2% (75 'new', string literals, 62bf9b8)"
 2026-W51,mutation_score_units,96.1,96.1,0,stryker,"428 killed + 18 timeouts, 18 survived"
 2026-W51,mutation_score_merge,94.4,93.7,1,stryker,"502 killed + 19 timeouts, 28 survived, 3 nocov; merge-rows.ts:119 unionRows and :28 slotKeeps uncovered, merge.ts:101/:141 regex anchors survive (0654efe, 12-13, US-78); :201-202 still survive"
+2026-W52,product_events_total,2987,3502,-15,supabase,"scripted-excluded both weeks (raw 2,990 vs 3,533); 2 s cut would drop 9 more (22); includes mcp_connect_failed 108 (4), 104 from client codex"
+2026-W52,results_viewed,220,260,-15,supabase,167 visitors (200); events phone 117 / desktop 103 (132 / 128)
+2026-W52,tool_opened,930,1189,-22,supabase,792 visitors (989): phone 259 / desktop 533; events phone 349 / desktop 581 (429 / 760)
+2026-W52,tool_to_plan_phone_pct,31.7,30.7,3,supabase,82/259; prior 93/303
+2026-W52,tool_to_plan_desktop_pct,15.8,15.5,2,supabase,84/533; prior 106/686
+2026-W52,onboarding_step,419,530,-21,supabase,"141 visitors (179); new visitors answering step 1: phone 30.6% (71/232; prior 30.9% 85/275), desktop 13.5% (65/483; prior 14.3% 91/638); desktop by day 12-20..26: 20/13/16/9/7/13/5%; W51 published desktop 14.1 (66/467) used first-event=tool_opened, same rule now 14.7 (53/360)"
+2026-W52,onboarding_done,139,171,-19,supabase,139 visitors (170)
+2026-W52,plan_ready_shown,139,171,-19,supabase,
+2026-W52,plan_ready_dismissed,21,18,17,supabase,
+2026-W52,signin_opened,18,16,12,supabase,top_bar 11 / plan_panel 7
+2026-W52,measurement_added,62,76,-18,supabase,50 visitors; waist 38 / blood_pressure 24
+2026-W52,waist_widget_viewed,11,4,175,supabase,
+2026-W52,waist_widget_saved,0,1,-100,supabase,true zero (useWidgetSave.ts:68)
+2026-W52,bp_widget_viewed,21,9,133,supabase,
+2026-W52,bp_widget_saved,3,2,50,supabase,
+2026-W52,blood_tests_unified,1,0,,supabase,fired 12-22; emitter roadmap-data.ts:55
+2026-W52,blood_test_moved,0,0,,supabase,true zero (usePageRecord.ts:84); last 11-22
+2026-W52,us_product_shown,29,96,-70,supabase,"16 visitors (42); microvitamin_plus 14 / sleep 14 / microvitamin_capsules 1; REDEFINED, do not trend: was block on screen, now supplement card opened (SuggestedSupplements.tsx:146), live about 12-21; 13 visitors on 12-20 then 0-1 a day"
+2026-W52,us_product_link_clicked,0,1,-100,supabase,true zero (SuggestedSupplements.tsx:14)
+2026-W52,alcohol_question_answered,1,9,-89,supabase,
+2026-W52,chat_question_archived,7,7,0,supabase,server visitor id
+2026-W52,upload_started,2,5,-60,supabase,2 visitors
+2026-W52,upload_saved,2,5,-60,supabase,2 visitors; count sum 102
+2026-W52,upload_extract_failed,0,0,,supabase,"true zero (useUploadFlow.ts:130, upload-loader.ts:20); last 10-20"
+2026-W52,upload_outcome_runs,3,6,-50,supabase,2 visitors; picked 3 / withValues 2 / known 1 / valuesLimit 3 / valuesDropped 7 / truncated 1 / firstReadSeconds 28 (sum)
+2026-W52,upload_labs_opened,5,10,-50,supabase,4 visitors; weight 4 / bloodTests 1
+2026-W52,cloud_connect_started,15,8,88,supabase,google-drive 12 / dropbox 3
+2026-W52,cloud_connect_success,9,4,125,supabase,google-drive 7 / dropbox 2
+2026-W52,cloud_connect_refused,3,3,0,supabase,all drive; 3 of 12 drive visitors (25%; prior 38%); no reason key
+2026-W52,cloud_connect_cancelled,0,2,-100,supabase,true zero (standalone/resolve-backend.ts:36-37); 4 visitors (3 drive / 1 dropbox) reached no outcome
+2026-W52,chat_opened,25,22,14,supabase,
+2026-W52,chat_panel_shown,448,584,-23,supabase,415 visitors
+2026-W52,correction_made,5,9,-44,supabase,
+2026-W52,lab_rows_viewed,13,22,-41,supabase,7 visitors
+2026-W52,lab_row_added,0,3,-100,supabase,"true zero (AddLabTest.tsx:185,198, mounted in InputPanel.tsx:385 and ValuePage.tsx:179); emit lines unchanged this week"
+2026-W52,lab_unit_refused,6,8,-25,supabase,1 visitor; unit absent 3 / ng/mL 3
+2026-W52,measurement_refused,0,0,,supabase,true zero (roadmap-data.ts:314-316); 0 ever
+2026-W52,medication_history_viewed,3,0,,supabase,"3 visitors (12-22, 12-23)"
+2026-W52,reminder_optin_events,36,36,0,supabase,typed 28 / google-drive 6 / dropbox 2
+2026-W52,reminder_optout_events,0,1,-100,supabase,true zero (reminders-v2.unsubscribe.tsx:43)
+2026-W52,reminder_optin_total,773,737,5,supabase,763 live / 10 tombstoned (727 / 10); typed 652 / drive 106 / dropbox 15 (live 643/106/14); 36 created in window (typed 28 / drive 6 / dropbox 2)
+2026-W52,reminder_sent,4,1,300,supabase,"sum of count 4 = 4 last_sent stamps (12-21, 12-23 x2, 12-24); 3 are 90-day re-sends on the due day; no live row due and unsent at run; 3 stamps free 12-27/28/31"
+2026-W52,report_email_sent,36,36,0,supabase,
+2026-W52,report_email_clicked,19,23,-17,supabase,53% event ratio (64%)
+2026-W52,report_email_bounced,0,0,,supabase,true zero (api.resend-webhook.ts:71)
+2026-W52,reminder_email_clicked,0,0,,supabase,true zero (roadmap.open.tsx:15); 4 reminders sent; last click 12-02
+2026-W52,email_landing_empty,11,6,83,supabase,10 visitors; recovered 0 of 10 (1 of 5)
+2026-W52,pdf_window_blocked,10,5,100,supabase,8 visitors; PlanPdf.tsx:80
+2026-W52,chat_thinking_opened,0,0,,supabase,true zero (ChatMessageBubble.tsx:25); last 11-23
+2026-W52,lpa_unit_selected,0,2,-100,supabase,true zero (lib/lpa-unit.ts:42)
+2026-W52,lpa_check_answered,0,0,,supabase,true zero (LpaChecks.tsx:75); never fired
+2026-W52,chat_run_roadmap,0,0,,supabase,retired: emitter deleted in 70160fa (US-15 AC110); not dead instrumentation
+2026-W52,chat_profile_edit,0,0,,supabase,"true zero (ChatEdits.tsx:155,189); 0 ever"
+2026-W52,subscription_action_confirmed,0,1,-100,supabase,true zero (api.subscription-action.ts:51)
+2026-W52,guide_opened,2,10,-80,supabase,plan_footer 2
+2026-W52,feedback_organic,1,0,,supabase,"1 widget feedback_submissions (12-19T21:48Z), short positive comment; from-connector issues: 0"
+2026-W52,upload_review,2,6,-67,supabase,
+2026-W52,save_retry,0,0,,supabase,true zero (storage/web-record-host.ts:185)
+2026-W52,record_unreadable_kept,0,0,,supabase,true zero (usePageEvents.ts:14); 0 ever
+2026-W52,report_email_complained,0,0,,supabase,true zero (api.resend-webhook.ts:71); 0 ever
+2026-W52,email_landing_link_copied,0,0,,supabase,true zero (standalone/email-landing.tsx:83)
+2026-W52,cloud_identity_read,20,17,18,supabase,"14 visitors, all ok"
+2026-W52,drive_record_copies,17,17,0,supabase,12 visitors
+2026-W52,pdf_email_submitted,21,12,75,supabase,"US-79 week 2 of 4: 21 of 167 results_viewed visitors (12.6%; W51 since deploy 10/72, 13.9%); email box hidden for connected/known-email visitors since 12-24 (c1f9889f)"
+2026-W52,pdf_window_opened,37,21,76,supabase,"US-79 week 2 of 4: 36 of 167 results_viewed visitors (21.6%; W51 since deploy 17/72, 23.6%); 37 visitors in all; W51 row said 22 (scripted row included)"
+2026-W52,suggestion_opened,51,0,,supabase,"new series; 49 visitors, 48 of 167 plan viewers (28.7%); first 12-21T00:00Z; PlanCards.tsx:89"
+2026-W52,supplement_ticked,9,0,,supabase,new series; 9 visitors; first 12-21T07:43Z; SupplementsSection.tsx:202
+2026-W52,inbox_read,1,0,,supabase,new series; 1 visitor 12-23; inbox-session.ts:138 (US-82)
+2026-W52,chat_messages,114,299,-62,supabase,58 user / 56 assistant; haiku-5-5 36 / sonnet-5-5 20 (youtube 36 haiku; shopify 17 + discord 3 sonnet); 0 fallbacks (chat-persist.server.ts:55/89)
+2026-W52,chat_match_events,61,190,-68,supabase,"youtube 38 / shopify 17 / widget 3 / discord 3; router_error 0 (true zero, chat-persist.server.ts:15); ROUTE 51; misses (empty handles) 15 (29%): youtube 9/35, shopify 4/11, widget 2/2, discord 0/3; ROUTE median 1193 ms p90 1867 (1441/1783); youtube drop = prior had two videos with 80 and 65 rows"
+2026-W52,mcp_authorize_shown,1,7,-86,supabase,"claude; 12-22T05:16, consented and connected within 33 s"
+2026-W52,mcp_authorize_refused,29,34,-15,supabase,"unknown-client/cimd-redirect-refused 20 / register-redirect 9; max 2 rows/s, no consent following: probe-shaped, traffic"
+2026-W52,mcp_consent_posted,1,1,0,supabase,"claude, google-drive, 12-22"
+2026-W52,mcp_connect,1,0,,supabase,claude google-drive 12-22T05:16; via=reviewer 0
+2026-W52,mcp_connect_failed,108,4,2600,supabase,"token-dead-refresh/unseal-failed 107 (codex 104 from 12-19T23:27, claude 3) + no-cookie/missing 1; fits 90-day refresh lifetime (mcp-grants.server.ts:20) after 09-20 codex and 09-21 claude connects: inference"
+2026-W52,mcp_tool_call,6,9,-33,supabase,"all ok: claude 4 / chatgpt 1 / other 1 (read_record 5, get_plan 1); daily ~04:04Z claude caller last seen 12-22"
+2026-W52,mcp_import,0,0,,supabase,"true zero (mcp-import.server.ts:141, mcp.server.ts:189)"
+2026-W52,remote_change_applied,5,3,67,supabase,local 3 / cloud 2; prior recomputed 3 (W51 recorded 2)
+2026-W52,prs_merged,210,235,-11,github,"opened->merged, PRs merged in the 7d window; 2 bot/engine-release PRs left out"
+2026-W52,pr_cycle_time_median_h,1.2,1.1,9,github,"0 open >7d, longest 133.5h"
+2026-W52,pr_cycle_time_p90_h,37.7,13.2,186,github,"nearest-rank p90; 0 open >7d, longest 133.5h"
+2026-W52,sentry_new_issues,0,3,-100,sentry,"no issue first seen in 7d; 0 regressed; 18 unresolved (24); 7X 152 events in 7d vs 137 (14d stats)"
+2026-W52,clarity_roadmap_visits_3d,52,91,-43,clarity,"drstanfield /pages/roadmap; 869 human + 325 bot sessions/3d (27.2% bot; W51 1,324 + 347); script errors 0.58%, dead clicks 5.18%; no flood fingerprint; window is over 24-26 Dec"
+2026-W52,ci_main_red,0,1,-100,github,"155 main push runs: 133 green, 22 cancelled by later pushes (15 show only the aggregate gate job failing on cancelled shards)"

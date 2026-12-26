@@ -52,7 +52,7 @@ ref,kind,origin,opened_utc,loop_replied_utc,brad_replied_utc,status,note
 #266,pr,external,2026-10-26T02:51Z,,2026-10-26T03:42:40Z,closed,new: reject impossible reminder days before storage; merged by Brad with comment
 #267,pr,external,2026-10-26T02:51Z,,2026-10-26T03:42:40Z,closed,new: upload message no longer claims skipped values were saved; merged by Brad with comment
 #268,pr,external,2026-10-26T02:51Z,,2026-10-26T03:37:29Z,closed,"new: recover metadata clocks without reader time (merge.ts, merge class); reviewed, merged by Brad"
-#278,pr,external,2026-10-26T22:03Z,,2026-10-26T22:33:57Z,triaged,"new: persist queued birth-year edits before page departure; open, Brad reviewed"
+#278,pr,external,2026-10-26T22:03Z,,2026-10-26T22:33:57Z,closed,"new: persist queued birth-year edits before page departure; open, Brad reviewed; merged 2026-11-02"
 #279,pr,external,2026-10-26T22:10Z,,2026-10-26T22:34:00Z,closed,"new: refuse ambiguous pasted lab values; reviewed, merged by Brad"
 #280,pr,external,2026-10-26T22:10Z,,2026-10-26T22:33:59Z,closed,"new: enforce supplement dose bounds before autosave; reviewed, merged by Brad"
 #285,issue,external,2026-10-27T15:34Z,,,closed,"new bug report: plan and form use different smoking-history cut-offs for lung screening (clinical-adjacent, spec call is Brad's); open, no maintainer reply; no health data in thread; 11-10 reporter comment says it looks fixed on main, no maintainer reply; closed 2026-11-27T21:18Z by the contributor own account with a comment naming the fixing commit; no maintainer reply on GitHub"
@@ -73,24 +73,24 @@ ref,kind,origin,opened_utc,loop_replied_utc,brad_replied_utc,status,note
 #315,pr,external,2026-10-30T00:11Z,,2026-10-31T09:12:03Z,closed,"new: save whose read conflicts re-reads and merges (sync-manager.ts, merge class); merged by Brad in batch, no comment"
 #317,pr,external,2026-10-30T00:34Z,,2026-10-31T09:12:03Z,closed,new: unit input ranges never exceed the record SI range; merged by Brad in batch
 #318,pr,external,2026-10-30T00:34Z,,2026-10-31T09:12:03Z,closed,new: tab stops writing health data after another tab logs off; merged by Brad in batch
-#320,pr,external,2026-10-30T00:44Z,,2026-10-31T09:12:30Z,triaged,"new: tab still loading when another tab logs off latches once loaded; open, Brad review found a stale-reference break, author fixed and rebased"
+#320,pr,external,2026-10-30T00:44Z,,2026-10-31T09:12:30Z,closed,"new: tab still loading when another tab logs off latches once loaded; open, Brad review found a stale-reference break, author fixed and rebased; merged 2026-11-04"
 #324,pr,external,2026-10-30T17:57Z,,2026-10-31T09:28:06Z,closed,"new: deploy refuses unreviewed swept commits (workflow file, Brad-only class); closed unmerged by Brad's decision with reasons"
 #325,pr,external,2026-10-30T17:58Z,,2026-10-31T09:12:03Z,closed,new: another tab's pending chat reply expires after five minutes; merged by Brad in batch
 #326,pr,external,2026-10-30T18:16Z,,2026-10-31T09:12:03Z,closed,new: keep tool output folders out of the server image; merged by Brad in batch
 #327,pr,external,2026-10-30T18:21Z,,2026-10-31T09:34:12Z,closed,new: deploy notification states the real window (workflow file); merged by Brad in the workflow batch
 #328,pr,external,2026-10-30T18:21Z,,2026-10-31T09:34:12Z,closed,new: pin the Claude review action to a commit SHA (workflow file); merged by Brad in the workflow batch
 #329,pr,external,2026-10-30T18:42Z,,2026-10-31T09:34:12Z,closed,new: workflow-integrity text states accepted residual (workflow file); merged by Brad in the workflow batch
-#330,pr,external,2026-10-30T18:42Z,,2026-10-31T09:28:51Z,triaged,"new: auto-ship counts only the reviewer's own comment (workflow file); open, Brad approved merge once rebased; author rebased"
+#330,pr,external,2026-10-30T18:42Z,,2026-10-31T09:28:51Z,closed,"new: auto-ship counts only the reviewer's own comment (workflow file); open, Brad approved merge once rebased; author rebased; merged 2026-11-02"
 #331,pr,external,2026-10-30T18:42Z,,2026-10-31T09:12:03Z,closed,"new: print the very-high triglycerides figure with correct rounding (clinical files: algorithm doc and evidence.ts touched, roadmap_text.html not touched); merged by Brad in batch"
 #332,pr,external,2026-10-30T20:05Z,,2026-10-31T09:12:03Z,closed,new: chat archive scrub check refuses a placeholder standing for a dose; merged by Brad with follow-up request
 #333,pr,external,2026-10-30T20:30Z,,2026-10-31T09:12:03Z,closed,new: chat history Delete works from the keyboard; merged by Brad in batch
 #334,pr,external,2026-10-30T20:47Z,,2026-10-31T09:12:03Z,closed,new: history charts redraw only on change; merged by Brad in batch
 #335,pr,external,2026-10-30T20:49Z,,2026-10-31T09:12:03Z,closed,new: lab-upload consent wording no longer says report is not kept; merged by Brad in batch
-#336,pr,external,2026-10-30T20:54Z,,2026-10-31T09:12:34Z,triaged,"new: chat erase or delete reported done only after stored file confirms; open, Brad reviewed"
-#337,pr,external,2026-10-30T20:55Z,,2026-10-31T09:12:36Z,triaged,"new: blood test moved on stale copy no longer revives erased values (merge.ts, merge class); open, Brad reviewed"
-#338,pr,external,2026-10-30T21:00Z,,2026-10-31T09:12:37Z,triaged,"new: chat reply stays with the thread it was sent from; open, Brad reviewed"
+#336,pr,external,2026-10-30T20:54Z,,2026-10-31T09:12:34Z,closed,"new: chat erase or delete reported done only after stored file confirms; open, Brad reviewed; merged 2026-11-04"
+#337,pr,external,2026-10-30T20:55Z,,2026-10-31T09:12:36Z,closed,"new: blood test moved on stale copy no longer revives erased values (merge.ts, merge class); open, Brad reviewed; merged 2026-11-02"
+#338,pr,external,2026-10-30T21:00Z,,2026-10-31T09:12:37Z,closed,"new: chat reply stays with the thread it was sent from; open, Brad reviewed; merged 2026-11-04"
 #339,pr,external,2026-10-30T21:01Z,,2026-10-31T09:12:03Z,closed,"new: lab upload from a spent IP or machine refused (rate limit, security-adjacent); merged by Brad in batch"
-#340,pr,external,2026-10-30T21:09Z,,2026-10-31T09:28:09Z,triaged,"new: web chat turns capped per IP and machine (rate limit, security-adjacent); open, Brad reviewed"
+#340,pr,external,2026-10-30T21:09Z,,2026-10-31T09:28:09Z,closed,"new: web chat turns capped per IP and machine (rate limit, security-adjacent); open, Brad reviewed; merged 2026-11-02"
 #341,pr,external,2026-10-30T21:16Z,,2026-10-31T09:12:03Z,closed,new: 50-conversation chat cap evicts by merged copy; merged by Brad in batch
 #342,pr,external,2026-10-30T21:29Z,,2026-10-31T09:12:03Z,closed,new: history lightbox does not chart across mixed units; merged by Brad in batch
 #343,pr,external,2026-10-30T21:29Z,,2026-10-31T09:12:03Z,closed,new: GitHub and WebDAV saves get the same timeout; merged by Brad in batch
@@ -101,11 +101,11 @@ ref,kind,origin,opened_utc,loop_replied_utc,brad_replied_utc,status,note
 #348,pr,external,2026-10-31T01:30Z,,,withdrawn,"new: iOS release host note; author closed unmerged within minutes, no maintainer reply"
 #349,pr,external,2026-10-31T01:33Z,,2026-10-31T09:12:03Z,closed,new: delete the v1 reminder engine and email (algorithm doc source note edited; clinical file touched); merged by Brad in batch
 #350,pr,external,2026-10-31T01:55Z,,2026-10-31T09:12:03Z,closed,new: report a chat turn the history file failed to save; merged by Brad in batch
-#351,pr,external,2026-10-31T02:04Z,,2026-10-31T09:12:47Z,triaged,"new: lockfile bump past an npm advisory (dependency); open, Brad reviewed, asked rebase and ordering"
+#351,pr,external,2026-10-31T02:04Z,,2026-10-31T09:12:47Z,closed,"new: lockfile bump past an npm advisory (dependency); open, Brad reviewed, asked rebase and ordering; merged 2026-11-02"
 #352,pr,external,2026-10-31T02:11Z,,2026-10-31T09:12:03Z,closed,new: stale chat header comments; merged by Brad in batch
 #353,pr,external,2026-10-31T02:17Z,,2026-10-31T09:12:03Z,closed,new: escape two raw fields in the chat audit page; merged by Brad in batch
 #354,pr,external,2026-10-31T02:23Z,,2026-10-31T09:12:03Z,closed,new: point cron comments at existing files; merged by Brad in batch
-#355,pr,external,2026-10-31T02:30Z,,2026-10-31T09:12:48Z,triaged,"new: declare each package where imported (dependency manifest); open, Brad reviewed, asked rebase and ordering"
+#355,pr,external,2026-10-31T02:30Z,,2026-10-31T09:12:48Z,closed,"new: declare each package where imported (dependency manifest); open, Brad reviewed, asked rebase and ordering; merged 2026-11-02"
 #356,pr,external,2026-10-31T02:38Z,,2026-10-31T09:12:03Z,closed,new: deploy docs name what exists; merged by Brad in batch
 #357,pr,external,2026-10-31T02:46Z,,2026-10-31T09:12:03Z,closed,new: keep guest session token only when a string; merged by Brad in batch
 #358,pr,external,2026-10-31T02:54Z,,2026-10-31T09:34:12Z,closed,new: deploy job token read-only (workflow file); merged by Brad in the workflow batch
@@ -119,8 +119,8 @@ ref,kind,origin,opened_utc,loop_replied_utc,brad_replied_utc,status,note
 #366,pr,external,2026-10-31T03:42Z,,2026-10-31T09:12:03Z,closed,new: delete unread exempt-customers var; merged by Brad in batch
 #367,pr,external,2026-10-31T03:48Z,,2026-10-31T09:12:03Z,closed,new: report a Google tokeninfo outage; merged by Brad in batch
 #368,pr,external,2026-10-31T03:54Z,,2026-10-31T09:12:03Z,closed,new: delete dead guest-chat migration; merged by Brad in batch
-#369,pr,external,2026-10-31T04:00Z,,2026-10-31T09:12:39Z,triaged,"new: report failed guest-session cleanup; open, Brad reviewed"
-#370,pr,external,2026-10-31T04:06Z,,2026-10-31T09:12:45Z,triaged,"new: health-core main and types point at src, drop unused build; open, Brad reviewed"
+#369,pr,external,2026-10-31T04:00Z,,2026-10-31T09:12:39Z,closed,"new: report failed guest-session cleanup; open, Brad reviewed; merged 2026-11-04"
+#370,pr,external,2026-10-31T04:06Z,,2026-10-31T09:12:45Z,closed,"new: health-core main and types point at src, drop unused build; open, Brad reviewed; merged 2026-11-02"
 #371,pr,external,2026-10-31T04:12Z,,2026-10-31T09:12:03Z,closed,new: type the upload bundle global; merged by Brad in batch
 #372,pr,external,2026-10-31T04:18Z,,2026-10-31T09:12:03Z,closed,new: delete never-run lint script and unused devDependencies (lockfile); merged by Brad in batch
 #373,pr,external,2026-10-31T04:24Z,,2026-10-31T09:12:33Z,closed,"new: save medication, screening, supplement edits made just before tab close; merged by Brad 11-08 after four review rounds"
@@ -128,8 +128,8 @@ ref,kind,origin,opened_utc,loop_replied_utc,brad_replied_utc,status,note
 #375,pr,external,2026-10-31T04:37Z,,2026-10-31T09:12:03Z,closed,"new: screening cards measure against the plan's now (suggestions.ts, clinical file; roadmap_text.html and evidence.ts untouched); merged by Brad in batch"
 #376,pr,external,2026-10-31T04:43Z,,2026-10-31T09:12:03Z,closed,new: escape placeholder NUL bytes in privacy page builder; merged by Brad in batch
 #377,pr,external,2026-10-31T04:50Z,,2026-10-31T09:12:03Z,closed,new: push guard loaded as CommonJS so it denies force pushes; merged by Brad with comment
-#378,pr,external,2026-10-31T04:55Z,,2026-10-31T09:12:40Z,triaged,"new: tag storefront plan and Pages errors with Sentry release; open, Brad reviewed"
-#379,pr,external,2026-10-31T05:01Z,,2026-10-31T09:12:41Z,triaged,"new: deadline on every server call to Google, Klaviyo, YouTube; open, Brad reviewed"
+#378,pr,external,2026-10-31T04:55Z,,2026-10-31T09:12:40Z,closed,"new: tag storefront plan and Pages errors with Sentry release; open, Brad reviewed; merged 2026-11-02"
+#379,pr,external,2026-10-31T05:01Z,,2026-10-31T09:12:41Z,closed,"new: deadline on every server call to Google, Klaviyo, YouTube; open, Brad reviewed; merged 2026-11-02"
 #380,pr,external,2026-10-31T05:07Z,,2026-10-31T09:12:03Z,closed,new: comment fix in recordedAt; merged by Brad in batch
 #381,pr,external,2026-10-31T05:13Z,,2026-10-31T09:12:03Z,closed,new: tools README tool count; merged by Brad in batch
 #382,pr,external,2026-10-31T05:19Z,,2026-10-31T09:12:02Z,closed,new: drop a stale route note; merged by Brad in batch
@@ -409,7 +409,7 @@ ref,kind,origin,opened_utc,loop_replied_utc,brad_replied_utc,status,note
 #2342,pr,external,2026-12-01T06:25Z,,2026-12-02T20:23:22Z,closed,new: US-15 AC44g: a name placeholder covers no lower-case word glued on by punctuation; merged by Brad 2026-12-02 (~38 h); first response is the merge
 #2367,pr,external,2026-12-01T21:23Z,,2026-12-02T20:22:00Z,closed,"new: wording-only glossary pass, old tab names in two iPhone docs; merged by Brad 2026-12-02 (~23 h); first response is the merge"
 #2424,pr,external,2026-12-03T01:35Z,,2026-12-03T06:05:55Z,closed,"new: wording-only glossary pass, two renamed tabs in two iPhone docs; merged by Brad 2026-12-03 (~5 h); first response is the merge"
-#2426,issue,external,2026-12-03T07:05Z,,,escalated,"new: two same-day lab reports saved from two copies of a record can share one file name and the second replaces the first original on WebDAV and GitHub storage; synthetic, test written, options offered; data-loss on stored originals, Brad picks; open, no maintainer reply"
+#2426,issue,external,2026-12-03T07:05Z,,2026-12-24T02:04:41Z,closed,"new: two same-day lab reports saved from two copies of a record can share one file name and the second replaces the first original on WebDAV and GitHub storage; synthetic, test written, options offered; data-loss on stored originals, Brad picks; closed by Brad 2026-12-24"
 #2427,issue,external,2026-12-03T07:05Z,,,escalated,"new: a grid draft typed in one tab is lost once another tab types or saves in that grid; synthetic; same first cause as #2266 (FHIR one-row-a-day area), options offered, Brad picks; open, no maintainer reply"
 #2461,issue,external,2026-12-03T08:19Z,,,escalated,"new: a stated age turns run-roadmap.test.ts red at the year turn and the adults-only gate and shown age read different years; time-sensitive (2026-12-31); touches age gating in calculations.ts, clinical-adjacent, Brad decides; open, no maintainer reply"
 #2501,pr,external,2026-12-03T17:28Z,,2026-12-06T20:57:18Z,closed,updated 2026-12-13: test-only: pin the clock in lab eGFR and birth-year test rows that go red at the year turn (US-07 AC7); links #2461; merged by Brad 2026-12-06 (~75 h); first response is the merge
@@ -463,27 +463,118 @@ ref,kind,origin,opened_utc,loop_replied_utc,brad_replied_utc,status,note
 #2961,pr,external,2026-12-16T14:42Z,,2026-12-16T20:19:30Z,closed,new: US-21 AC13a Add a blood test: a Replace refused as changed withdraws its offer (AddLabTest.tsx); hold label; merged by Brad 2026-12-16 (~6 h); first response is the merge
 #2962,pr,external,2026-12-16T14:50Z,,2026-12-16T20:19:31Z,closed,"new: US-65 AC1a plan doors read a lab row with no unit as one with an empty unit (lab-catalog.ts, lab-unit/clinical-adjacent); hold label; merged by Brad 2026-12-16 (~6 h); first response is the merge"
 #2963,pr,external,2026-12-16T14:59Z,,2026-12-16T20:19:30Z,closed,"new: US-32 AC41a read_record does not mark a measurement with a null status as current (mcp-read-tools.ts, agent contract); hold label; merged by Brad 2026-12-16 (~5 h); first response is the merge"
-#3065,issue,external,2026-12-18T05:00Z,,,escalated,"escalated: workflow file is Brad-only; remedy test (one option raises timeout-minutes); new: stranded-branch-watch times out at 5 min on ~1,656 branches (11 runs cancelled since 12-07), no try/catch; four options offered; open, no maintainer reply"
+#3065,issue,external,2026-12-18T05:00Z,,2026-12-24T02:04:41Z,closed,"escalated: workflow file is Brad-only; remedy test (one option raises timeout-minutes); new: stranded-branch-watch times out at 5 min on ~1,656 branches (11 runs cancelled since 12-07), no try/catch; four options offered; closed by Brad 2026-12-24"
 #3076,pr,external,2026-12-18T07:46Z,,2026-12-18T21:03:59Z,closed,"new: US-32 AC14a MCP seal: a header decoding to JSON null is refused like any bad token (mcp-seal.server.ts, auth/security surface; stricter); merged by Brad 2026-12-18 (~13 h); first response is the merge"
 #3077,pr,external,2026-12-18T07:46Z,,2026-12-18T21:04:00Z,closed,new: US-15 AC56a YouTube bot: a failed @handle lookup is asked again on the next call (youtube-bot-api.server.ts); merged by Brad 2026-12-18 (~13 h); first response is the merge
-#3078,pr,external,2026-12-18T07:46Z,,,triaged,"new: US-27 AC6a YouTube bot follow-up scan skips a thread whose replies pass one page (youtube-bot*.server.ts, removes listReplies; stricter); open, no maintainer reply"
+#3078,pr,external,2026-12-18T07:46Z,,2026-12-23T19:31:37Z,closed,"new: US-27 AC6a YouTube bot follow-up scan skips a thread whose replies pass one page (youtube-bot*.server.ts, removes listReplies; stricter); merged 2026-12-23"
 #3079,pr,external,2026-12-18T07:46Z,,2026-12-18T21:04:00Z,closed,"new: US-31 AC10a edit-record refuses an option given twice (tools/edit-record.ts, agent tooling); merged by Brad 2026-12-18 (~13 h); first response is the merge"
-#3080,pr,external,2026-12-18T07:47Z,,,triaged,"new: US-38 AC8 guide Copy button says Copied only when the copy happened (build-guide-html.mjs); open, no maintainer reply"
+#3080,pr,external,2026-12-18T07:47Z,,2026-12-23T19:32:56Z,closed,"new: US-38 AC8 guide Copy button says Copied only when the copy happened (build-guide-html.mjs); merged 2026-12-23"
 #3081,pr,external,2026-12-18T07:47Z,,2026-12-18T21:03:59Z,closed,"new: US-64 AC30a guide comparison keeps attribute values' case (guide-compare.mjs, publish-guides.mjs); merged by Brad 2026-12-18 (~13 h); first response is the merge"
 #3082,pr,external,2026-12-18T07:47Z,,2026-12-18T21:04:00Z,closed,new: chat bubble and panel keep mirroring where the browser refuses a BroadcastChannel (chat-sync.ts); merged by Brad 2026-12-18 (~13 h); first response is the merge
 #3083,pr,external,2026-12-18T07:47Z,,2026-12-18T21:04:00Z,closed,new: US-20 AC9a phone tabs: chat card keeps its size after the phone is turned (useTabs.ts); merged by Brad 2026-12-18 (~13 h); first response is the merge
 #3084,pr,external,2026-12-18T07:48Z,,2026-12-18T21:04:00Z,closed,new: US-44 AC3a funnel page reminder box errors announced and tied to the field (PlanPdf.tsx); merged by Brad 2026-12-18 (~13 h); first response is the merge
 #3085,pr,external,2026-12-18T07:48Z,,2026-12-18T21:04:00Z,closed,new: US-74 AC3a waist widget scale redrawn when its box changes width (WidgetResults.tsx); merged by Brad 2026-12-18 (~13 h); first response is the merge
 #3086,pr,external,2026-12-18T07:48Z,,2026-12-18T21:03:59Z,closed,"new: US-20 AC6a a 768px-wide screen gets the phone's widths (base.css, chat-panel.css); merged by Brad 2026-12-18 (~13 h); first response is the merge"
-#3087,pr,external,2026-12-18T07:48Z,,,triaged,"new: US-62 AC20a info button i gets 12px semibold (my-health.css); open, no maintainer reply"
-#3088,pr,external,2026-12-18T07:49Z,,,triaged,"new: US-62 AC29a an opened value-page tile takes a whole row (settings-pages.css); open, no maintainer reply"
+#3087,pr,external,2026-12-18T07:48Z,,,withdrawn,"new: US-62 AC20a info button i gets 12px semibold (my-health.css); closed unmerged by its author 2026-12-23 at the maintainer's request"
+#3088,pr,external,2026-12-18T07:49Z,,2026-12-23T21:21:17Z,closed,"new: US-62 AC29a an opened value-page tile takes a whole row (settings-pages.css); merged 2026-12-23"
 #3089,pr,external,2026-12-18T07:49Z,,2026-12-18T21:04:00Z,closed,new: US-01 AC2a next-field glow holds still under reduced motion (skeleton-upload.css); merged by Brad 2026-12-18 (~13 h); first response is the merge
-#3156,pr,external,2026-12-19T13:19Z,,,triaged,"new: US-09 AC13j WebDAV record read asks the server as the GitHub read does (webdav.ts, storage read path, record-read adjacent; diff not read); open, hold label, no maintainer reply"
-#3157,pr,external,2026-12-19T13:19Z,,,triaged,"new: US-09 AC1b names the GitHub and own-server connect boxes (backend-picker.tsx); open, hold label, no maintainer reply"
-#3158,pr,external,2026-12-19T13:19Z,,,triaged,"new: US-15 AC37b a timed-out router or classifier call is stored as timeout (anthropic-fetch.server.ts); no deadline changed; open, hold label, no maintainer reply"
-#3159,pr,external,2026-12-19T13:19Z,,,triaged,"new: announce failure lines on Add a blood test, Move and View original (AddLabTest, MoveTestPanel, DocumentLightbox.tsx); DocumentLightbox change checked: role=alert on a span plus a test, no raw HTML; open, hold label, no maintainer reply"
-#3160,pr,external,2026-12-19T13:20Z,,,triaged,"new: US-03 AC19 results table typed cells named by test and day (Matrix*Cells.tsx); open, no maintainer reply"
-#3161,pr,external,2026-12-19T13:20Z,,,triaged,"new: US-62 AC8c each grade's coloured mark is also said in words (8 files, +210); open, hold label, no maintainer reply"
-#3162,pr,external,2026-12-19T13:20Z,,,triaged,"new: US-12 AC4b upload window keeps Tab and Shift+Tab inside it (UploadModal.tsx); open, no maintainer reply"
-#3163,pr,external,2026-12-19T13:20Z,,,triaged,"new: US-74 AC4a, US-75 AC5a waist and blood pressure widgets save a typed entry when the tab closes (10 files, +249; page-hide.ts); open, no maintainer reply"
-#3164,pr,external,2026-12-19T13:21Z,,,escalated,"escalated: agent contract, touches mcp-feedback.ts (attack-shapes row 2 file); Brad decides; new: US-32 report_feedback names the issue title as filed in its proposal and answer; guard unchanged; open, no maintainer reply"
+#3156,pr,external,2026-12-19T13:19Z,,2026-12-19T23:05:45Z,closed,"new: US-09 AC13j WebDAV record read asks the server as the GitHub read does (webdav.ts, storage read path, record-read adjacent; diff not read); merged 2026-12-19"
+#3157,pr,external,2026-12-19T13:19Z,,2026-12-19T23:05:45Z,closed,"new: US-09 AC1b names the GitHub and own-server connect boxes (backend-picker.tsx); merged 2026-12-19"
+#3158,pr,external,2026-12-19T13:19Z,,2026-12-19T23:05:45Z,closed,"new: US-15 AC37b a timed-out router or classifier call is stored as timeout (anthropic-fetch.server.ts); no deadline changed; merged 2026-12-19"
+#3159,pr,external,2026-12-19T13:19Z,,2026-12-19T23:05:45Z,closed,"new: announce failure lines on Add a blood test, Move and View original (AddLabTest, MoveTestPanel, DocumentLightbox.tsx); DocumentLightbox change checked: role=alert on a span plus a test, no raw HTML; merged 2026-12-19"
+#3160,pr,external,2026-12-19T13:20Z,,2026-12-19T23:05:44Z,closed,"new: US-03 AC19 results table typed cells named by test and day (Matrix*Cells.tsx); merged 2026-12-19"
+#3161,pr,external,2026-12-19T13:20Z,,,withdrawn,"new: US-62 AC8c each grade's coloured mark is also said in words (8 files, +210); closed unmerged by its author 2026-12-20 at the maintainer's request"
+#3162,pr,external,2026-12-19T13:20Z,,2026-12-19T23:05:45Z,closed,"new: US-12 AC4b upload window keeps Tab and Shift+Tab inside it (UploadModal.tsx); merged 2026-12-19"
+#3163,pr,external,2026-12-19T13:20Z,,2026-12-19T23:05:44Z,closed,"new: US-74 AC4a, US-75 AC5a waist and blood pressure widgets save a typed entry when the tab closes (10 files, +249; page-hide.ts); merged 2026-12-19"
+#3164,pr,external,2026-12-19T13:21Z,,2026-12-20T22:20:11Z,closed,"escalated: agent contract, touches mcp-feedback.ts (attack-shapes row 2 file); Brad decides; new: US-32 report_feedback names the issue title as filed in its proposal and answer; guard unchanged; merged 2026-12-20"
+#3215,pr,external,2026-12-20T19:38Z,,2026-12-20T22:20:11Z,closed,"new: YouTube bot drops its cached sign-in token when the comment list is refused (US-27 AC5b); merged by Brad, merge is the first response"
+#3216,pr,external,2026-12-20T19:38Z,,2026-12-20T22:20:11Z,closed,"new: error reports keep their operation and upload-save labels from one shared list; merged by Brad, merge is the first response"
+#3217,pr,external,2026-12-20T19:38Z,,2026-12-20T22:20:11Z,closed,"new: ratchet against new bare browser-storage use in widget code (US-09 AC16c); merged by Brad, merge is the first response"
+#3219,pr,external,2026-12-20T19:38Z,,2026-12-23T19:33:25Z,closed,"new: number-pin ratchet also counts substring checks; merged by Brad, merge is the first response"
+#3220,pr,external,2026-12-20T19:39Z,,2026-12-20T22:20:11Z,closed,"new: shared-docs guard fails when the products doc is untracked (US-15 AC30a); merged by Brad, merge is the first response"
+#3222,pr,external,2026-12-20T19:52Z,,2026-12-20T22:20:11Z,closed,"new: connector import maps provider refusals to unreadable or too-large (US-35 AC13a); flag: agent contract; merged by Brad, merge is the first response"
+#3223,pr,external,2026-12-20T19:53Z,,2026-12-20T22:20:11Z,closed,"new: upload window keeps focus at an end stop with no control (US-12 AC4b); merged by Brad, merge is the first response"
+#3224,pr,external,2026-12-20T19:53Z,,2026-12-22T20:30:22Z,closed,"new: upload review shows the saved value beside Replace as its grid cell does (US-13 AC3a, AC3b); merged by Brad, merge is the first response"
+#3239,pr,external,2026-12-21T01:41Z,,2026-12-21T02:22:57Z,closed,"new: connector filing asks about a low-looking blood value's unit (US-36 AC4a); flag: agent contract; merged by Brad, merge is the first response"
+#3240,pr,external,2026-12-21T01:42Z,,2026-12-21T06:14:53Z,closed,"new: a chat medication dose in micrograms is saved in mg (US-67 AC2b); merged by Brad, merge is the first response"
+#3241,pr,external,2026-12-21T01:42Z,,2026-12-21T02:22:57Z,closed,"new: printed record keeps a current screening test after its questions stop (US-79 AC26); merged by Brad, merge is the first response"
+#3242,pr,external,2026-12-21T01:42Z,,2026-12-21T06:14:53Z,closed,"new: a chat resend is never answered from a reply marked not saved (US-15 AC92a); merged by Brad, merge is the first response"
+#3243,pr,external,2026-12-21T01:43Z,,2026-12-21T02:22:57Z,closed,"new: chat audit pulls each stored message's user id; merged by Brad, merge is the first response"
+#3244,pr,external,2026-12-21T01:43Z,,2026-12-21T02:22:57Z,closed,"new: privacy page publish fails when the store does not save it; merged by Brad, merge is the first response"
+#3245,pr,external,2026-12-21T01:44Z,,2026-12-21T02:22:57Z,closed,"new: blog index rebuild fails by name on a left-out article; merged by Brad, merge is the first response"
+#3246,pr,external,2026-12-21T01:45Z,,2026-12-21T06:14:53Z,closed,"new: answer-check patterns ignore letter case (US-42 AC5a); merged by Brad, merge is the first response"
+#3248,pr,external,2026-12-21T02:06Z,,2026-12-21T06:14:53Z,closed,"new: release checkout never ships a local ref that shadows origin main (US-64 AC6a); flag: agent contract; merged by Brad, merge is the first response"
+#3250,pr,external,2026-12-21T02:28Z,,2026-12-21T06:14:53Z,closed,"new: iPhone reads a cloud record saved with a byte order mark (US-25 AC11r); merged by Brad, merge is the first response"
+#3251,pr,external,2026-12-21T02:28Z,,2026-12-21T06:14:53Z,closed,"new: iPhone chat writes nothing for a value already recorded (US-67 AC4a); merged by Brad, merge is the first response"
+#3252,pr,external,2026-12-21T02:29Z,,2026-12-22T20:30:22Z,closed,"new: waist widget judges an entry in the units it was typed in (US-74 AC2a); merged by Brad, merge is the first response"
+#3253,pr,external,2026-12-21T02:29Z,,2026-12-22T20:30:22Z,closed,"new: device import fills a cleared height only from a later reading (US-25 AC13i); flag: merge/sync; merged by Brad, merge is the first response"
+#3254,pr,external,2026-12-21T02:30Z,,2026-12-22T20:30:22Z,closed,"new: record screening questions read the birth date the plan keeps (US-23 AC6d); merged by Brad, merge is the first response"
+#3255,pr,external,2026-12-21T02:30Z,,2026-12-21T06:14:53Z,closed,"new: a file dropped outside the drop zone is ignored (US-12 AC4c); merged by Brad, merge is the first response"
+#3256,pr,external,2026-12-21T02:31Z,,2026-12-21T06:14:53Z,closed,"new: answer check fails a turn with nothing to show (US-15 AC24e); merged by Brad, merge is the first response"
+#3260,pr,external,2026-12-21T03:52Z,,2026-12-21T06:14:53Z,closed,"new: merge and worktree tools read the remote main ref; pre-flight scan reads binary-marked files (US-64 AC15); flag: agent contract; merged by Brad, merge is the first response"
+#3316,issue,external,2026-12-23T19:41Z,,,escalated,"escalated: clinical question: does a second abnormal breast, cervical or lung result restart the follow-up as colorectal does; flag: clinical; open, no maintainer reply"
+#3320,pr,external,2026-12-23T20:11Z,,2026-12-23T21:20:24Z,closed,"new: Drive creates the record and uploads originals only in a live app folder (US-10 AC4d); merged by Brad, merge is the first response"
+#3325,pr,external,2026-12-23T21:26Z,,2026-12-23T22:54:13Z,closed,"new: an older last-screening date can be picked (US-06 AC16a); merged by Brad, merge is the first response"
+#3326,pr,external,2026-12-23T21:37Z,,2026-12-26T01:12:03Z,closed,"new: an abnormal screening result keeps its whole follow-up at any age (US-07 AC1f, AC1g); flag: clinical, agent contract; merged by Brad, merge is the first response"
+#3329,pr,external,2026-12-23T23:00Z,,2026-12-24T02:04:39Z,closed,"new: Drive page changes the stored sign-in only for its own grant (US-10 AC4d); merged by Brad, merge is the first response"
+#3331,pr,external,2026-12-23T23:21Z,,2026-12-24T02:04:40Z,closed,"new: deploy closes older notices; stranded-branch watch keeps one issue (US-46 AC23, AC24); flag: workflow; merged by Brad, merge is the first response"
+#3333,pr,external,2026-12-24T00:13Z,,2026-12-24T02:04:39Z,closed,"new: two different reports of one day and title keep two file names (US-14 AC6c); flag: agent contract; merged by Brad, merge is the first response"
+#3334,pr,external,2026-12-24T00:42Z,,2026-12-24T02:04:40Z,closed,"new: CI applies database rules to a throwaway database and runs rotation checks (US-32 AC72a); flag: workflow, security; merged by Brad, merge is the first response"
+#3341,pr,external,2026-12-24T02:33Z,,2026-12-24T03:02:06Z,closed,"new: saved-value button and correction box name their test and day (US-03 AC19a); merged by Brad, merge is the first response"
+#3343,pr,external,2026-12-24T02:55Z,,2026-12-24T03:08:55Z,closed,"new: Drive opens an original from any folder when its checksum matches (US-10 AC4e); flag: merge/sync; merged by Brad, merge is the first response"
+#3347,pr,external,2026-12-24T04:05Z,,2026-12-25T23:23:26Z,closed,"new: a result saved from the add-a-test sheet stays in history (US-77 AC10b); flag: merge/sync; merged by Brad, merge is the first response"
+#3348,pr,external,2026-12-24T06:10Z,,2026-12-25T23:20:24Z,closed,"new: an unreadable snapshot no longer stops every save (US-65 AC1b); flag: merge/sync; merged by Brad, merge is the first response"
+#3349,pr,external,2026-12-24T06:11Z,,2026-12-25T23:18:10Z,closed,"new: connector refuses a blood pressure sent as a lab test and says how to send it (US-32 AC4b); flag: agent contract; merged by Brad, merge is the first response"
+#3350,pr,external,2026-12-24T06:11Z,,2026-12-26T00:31:47Z,closed,"new: a low-cholesterol card prints a value consistent with its line (US-07 AC15a); flag: clinical; merged by Brad, merge is the first response"
+#3352,pr,external,2026-12-24T08:52Z,,2026-12-25T23:21:40Z,closed,"new: a failed document or chat delete says so (US-14 AC9b, US-15 AC46b); merged by Brad, merge is the first response"
+#3353,pr,external,2026-12-24T08:53Z,,2026-12-25T23:16:00Z,closed,"new: upload window announces save and read outcomes and keeps focus (US-12 AC4d); merged by Brad, merge is the first response"
+#3354,pr,external,2026-12-24T08:53Z,,2026-12-25T23:19:02Z,closed,"new: blood pressure boxes in the results table show focus (US-20 AC8a); merged by Brad, merge is the first response"
+#3355,pr,external,2026-12-24T09:30Z,,2026-12-25T23:12:57Z,closed,"new: emergency deploy commands use the CI canary setting (US-46 AC19a); merged by Brad, merge is the first response"
+#3356,pr,external,2026-12-24T09:30Z,,2026-12-25T23:13:24Z,closed,"new: the shared daily lab-file cap is reported when spent (US-12 AC17c); merged by Brad, merge is the first response"
+#3357,pr,external,2026-12-24T09:30Z,,2026-12-25T23:19:56Z,closed,"new: a long web chat keeps newest turns and reads fewer rows (US-15 AC85a); merged by Brad, merge is the first response"
+#3358,pr,external,2026-12-24T09:31Z,,2026-12-25T23:19:30Z,closed,"new: reasons for the lab limits written down again (US-21 AC26a); flag: clinical; merged by Brad, merge is the first response"
+#3359,pr,external,2026-12-24T09:50Z,,2026-12-26T02:00:53Z,closed,"new: a chosen screening test with no last date asks for it (US-07 AC1m); flag: clinical; merged by Brad, merge is the first response"
+#3361,pr,external,2026-12-24T13:59Z,,2026-12-25T23:12:05Z,closed,"new: chat bundle test waits longer for the chat code (US-15 AC97); merged by Brad, merge is the first response"
+#3362,pr,external,2026-12-24T18:03Z,,2026-12-25T23:18:36Z,closed,"new: iPhone tests for library pages and import dates (US-77, US-72); merged by Brad, merge is the first response"
+#3363,pr,external,2026-12-24T20:31Z,,2026-12-26T02:10:08Z,closed,"new: an uploaded letter asks for its result before setting a screening (US-13 AC6a); flag: clinical, merge/sync; merged by Brad, merge is the first response"
+#3364,pr,external,2026-12-24T21:19Z,,2026-12-25T23:16:26Z,closed,"new: iPhone Settings opens for any synced birth month (US-54 AC5e); merged by Brad, merge is the first response"
+#3365,pr,external,2026-12-24T21:19Z,,2026-12-25T23:20:52Z,closed,"new: iPhone keeps a trialled engine update and one fallback (US-25 AC18d); merged by Brad, merge is the first response"
+#3366,pr,external,2026-12-24T21:20Z,,2026-12-25T23:22:08Z,closed,"new: iPhone says when a chat may not have been deleted (US-52 AC17b); merged by Brad, merge is the first response"
+#3367,pr,external,2026-12-24T21:20Z,,2026-12-25T23:16:53Z,closed,"new: iPhone tells VoiceOver why an entry was refused (US-25 AC81); merged by Brad, merge is the first response"
+#3368,pr,external,2026-12-25T02:49Z,,2026-12-26T00:32:13Z,closed,"new: the lipoprotein(a) question shows with the results table closed (US-05 AC3b); merged by Brad, merge is the first response"
+#3370,pr,external,2026-12-25T17:26Z,,2026-12-25T23:13:50Z,closed,"new: session store recovers after a database restart (US-09 AC31a); flag: security; merged by Brad, merge is the first response"
+#3371,pr,external,2026-12-25T17:27Z,,2026-12-25T23:17:46Z,closed,"new: iPhone questions drop the device-data page after an erase (US-72 AC10a); merged by Brad, merge is the first response"
+#3372,pr,external,2026-12-25T17:27Z,,2026-12-25T23:17:20Z,closed,"new: iPhone says synced only when the cloud answered (US-34 AC12a); merged by Brad, merge is the first response"
+#3373,pr,external,2026-12-25T19:26Z,,2026-12-25T23:22:34Z,closed,"new: assistant is told what is held and saved, with units (US-32 AC5b, US-35 AC8a); flag: agent contract; merged by Brad, merge is the first response"
+#3374,pr,external,2026-12-25T19:27Z,,2026-12-25T23:23:00Z,closed,"new: four connector refusals say what to do next (US-12, US-35, US-36); flag: security, agent contract; merged by Brad, merge is the first response"
+#3375,pr,external,2026-12-25T19:27Z,,2026-12-25T23:15:34Z,closed,"new: guest chat keeps the guest when the session read fails (US-15 AC6c); merged by Brad, merge is the first response"
+#3376,pr,external,2026-12-25T19:27Z,,2026-12-25T23:14:42Z,closed,"new: an empty trending ranking keeps the stored list (US-28 AC6a); merged by Brad, merge is the first response"
+#3377,pr,external,2026-12-25T19:28Z,,2026-12-25T23:15:08Z,closed,"new: warning when a signed-in customer lookup fails (US-09 AC27b); flag: security; merged by Brad, merge is the first response"
+#3378,pr,external,2026-12-25T19:41Z,,2026-12-25T23:12:31Z,closed,"new: one table of record cases run by all five web storages (US-10 AC4); merged by Brad, merge is the first response"
+#3379,pr,external,2026-12-25T21:01Z,,2026-12-25T23:14:16Z,closed,"new: Discord bot retries a failed first sign-in (US-15 AC4c); merged by Brad, merge is the first response"
+#3412,pr,external,2026-12-26T07:38Z,,,escalated,"escalated: import loops removed with a guard test; moves code in merge files (US-64 AC52); flag: merge/sync; open, no maintainer reply, hold label"
+#3417,pr,external,2026-12-26T10:56Z,,,triaged,"new: iPhone takes the doctor-agreed follow-up answer only for the test on screen (US-07 AC1l); open, no maintainer reply, hold label"
+#3418,pr,external,2026-12-26T10:56Z,,2026-12-26T12:08:05Z,closed,"new: manual deploy covers both stores and gains roll back steps (US-46 AC19b); merged by Brad, merge is the first response"
+#3419,pr,external,2026-12-26T10:57Z,,2026-12-26T11:24:02Z,closed,"new: fleet page reads every open issue and PR; merged by Brad, merge is the first response"
+#3420,pr,external,2026-12-26T11:27Z,,,triaged,"new: mutation config carries two hand edits (US-48 AC7); open, no maintainer reply, hold label"
+#3421,pr,external,2026-12-26T11:50Z,,,escalated,"escalated: screening write checks a letter or test date as the page does (US-13 AC6a, AC30); flag: clinical; open, no maintainer reply, hold label"
+#3423,pr,external,2026-12-26T14:02Z,,,triaged,"new: web medicine sheet writes only a changed answer; open, no maintainer reply, hold label"
+#3424,pr,external,2026-12-26T14:15Z,,2026-12-26T14:34:28Z,closed,"new: imported medicines print dates with one formatter; merged by Brad, merge is the first response"
+#3425,pr,external,2026-12-26T14:19Z,,2026-12-26T14:35:01Z,closed,"new: move-test panel is announced and keeps focus on close; merged by Brad, merge is the first response"
+#3426,pr,external,2026-12-26T14:21Z,,2026-12-26T14:35:32Z,closed,"new: a failed read of shared device-data days is retried later; merged by Brad, merge is the first response"
+#3427,pr,external,2026-12-26T14:22Z,,,triaged,"new: a supplement brand still in its box is saved on tab close; open, no maintainer reply, hold label"
+#3428,pr,external,2026-12-26T14:31Z,,2026-12-26T14:47:48Z,closed,"new: pack-years take one decimal on web and iPhone; flag: clinical; merged by Brad, merge is the first response"
+#3429,pr,external,2026-12-26T14:32Z,,,escalated,"escalated: log off asks first unless the cloud holds everything (US-09 AC89); flag: security, merge/sync; open, no maintainer reply, hold label"
+#3430,pr,external,2026-12-26T14:46Z,,,escalated,"escalated: connector importer split into named steps (US-35); flag: agent contract; open, no maintainer reply, hold label"
+#3431,pr,external,2026-12-26T15:04Z,,2026-12-26T15:20:50Z,closed,"new: save says why it is off for a typed dose or test day (US-79 AC35a); merged by Brad, merge is the first response"
+#3432,pr,external,2026-12-26T15:05Z,,2026-12-26T15:21:19Z,closed,"new: fleet page says when a list could not be read; merged by Brad, merge is the first response"
+#3433,pr,external,2026-12-26T16:50Z,,,triaged,"new: iPhone medicine sheet asks the shared engine what save does; open, no maintainer reply, hold label"
+#3434,pr,external,2026-12-26T17:07Z,,,escalated,"escalated: no save starts while delete-all reads the record (US-11 AC7a); flag: merge/sync; open, no maintainer reply, hold label"
+#3435,pr,external,2026-12-26T17:09Z,,,triaged,"new: screening form saves only into the record it opened on (US-77 AC10c); open, no maintainer reply, hold label"
+#3436,pr,external,2026-12-26T17:10Z,,,escalated,"escalated: web form takes the doctor-agreed follow-up answer only for the follow-up on screen (US-07 AC1l); flag: clinical; open, no maintainer reply, hold label"
+#3437,pr,external,2026-12-26T17:11Z,,,triaged,"new: a blood test typed with a sign stays in its box, unsaved (US-02 AC4b); open, no maintainer reply, hold label"
+#3438,pr,external,2026-12-26T17:58Z,,,escalated,"escalated: reminders newsletter box follows the email box consent rule (US-23); flag: privacy; open, no maintainer reply, hold label"
+#3439,pr,external,2026-12-26T18:33Z,,,escalated,"escalated: link a signed-in customer to an existing account on server-written proof (US-09 AC27c); flag: security; open, no maintainer reply, hold label"
+#3440,pr,external,2026-12-26T18:49Z,,,escalated,"escalated: database reads and writes get deadlines (US-09 AC31b); flag: security; open, no maintainer reply, hold label"
+#3441,pr,external,2026-12-26T20:05Z,,,triaged,"new: generated Kotlin qualifies List where a nested case hides it (US-25 AC54); first-time contributor; open, no maintainer reply, hold label"
+#3442,pr,external,2026-12-26T20:35Z,,,escalated,"escalated: model request body built once for all attempts (US-12 AC37a); flag: agent contract; open, no maintainer reply, hold label"
