@@ -59,9 +59,9 @@ describe.each(RESTARTS)('US-07 AC1j (g): $id, a new abnormal result after a comp
     expect([offersNotHaving(r, followedUp(r)), offersNotHaving(r, file)]).toEqual([false, true]);
     expect(recordPlan(r, answer(followedUp(r), [[`${r.id}_last_date`, '2027-04'], [`${r.id}_result`, 'abnormal']], '2027-04-20T12:00:00.000Z'), new Date('2027-04-21T12:00:00Z'))).toEqual([]);
   });
-  it('a date write clears nothing: the form and the history ask the result again, the plan keeps the stored answers', () => {
+  it('a date write clears nothing: the form asks the result again, the history keeps showing the stored one (colorectal: none), the plan keeps the stored answers', () => {
     const file = newDate(r);
-    expect([asked(r, file), shownInHistory(r, file), fullPlan(r, file), emailDue(r, file), phoneKind(r, file)]).toEqual([[['result', '', undefined]], null, fullPlan(r, followedUp(r)), r.id === 'colorectal' ? '2029-03-01' : '2027-03-01', undefined]); // counted from the March follow-up
+    expect([asked(r, file), shownInHistory(r, file), fullPlan(r, file), emailDue(r, file), phoneKind(r, file)]).toEqual([[['result', '', undefined]], r.id === 'colorectal' ? null : 'abnormal', fullPlan(r, followedUp(r)), r.id === 'colorectal' ? '2029-03-01' : '2027-03-01', undefined]); // counted from the March follow-up
   });
   it('the same month, or a follow-up with no date, keeps the follow-up, and its date is offered from the last test\'s month', () => {
     expect(asked(r, followedUp(r))[2]).toEqual(['followup_date', '2026-03', '2026-01']);
@@ -75,20 +75,19 @@ describe.each(RESTARTS)('US-07 AC1j (g): $id, a new abnormal result after a comp
     for (const file of [byForm(r, agreed), recordScreeningTest(agreed, test(r, '2026-12'), DEC), dated]) expect([fullPlan(r, file), recordPlan(r, file), emailDue(r, file), phoneKind(r, file), asked(r, file)[1]]).toEqual([[r.card], [], '2026-12-01', 'organize', ['followup_status', '', undefined]]);
     for (const file of [recordScreeningTest(agreed, test(r, '2026-12', 'normal'), DEC), answer(dated, [[`${r.id}_result`, 'normal']], DEC)]) expect([fullPlan(r, file), asked(r, file)]).toEqual([[expect.stringContaining('up to date')], [['result', 'normal', undefined]]]);
   });
-  it('adding or correcting an older test leaves the follow-up; the current test corrected past it is asked again, its row holding the stored result (colorectal: none)', () => {
+  it('adding or correcting an older test leaves the follow-up; the current test corrected past it keeps its result and asks the month again (colorectal asks the result)', () => {
     const moved = correctScreeningTest(followedUp(r), null, test(r, '2026-12'), DEC), older = recordScreeningTest(followedUp(r), test(r, '2024-05'), DEC), id = screeningHistory(older, r.id).find((e) => e.date === '2024-05')!.id;
     for (const file of [older, correctScreeningTest(older, id, test(r, '2024-06'), DEC)]) expect(asked(r, file)[1]).toEqual(['followup_status', 'completed', undefined]);
-    expect([asked(r, moved), moved.screeningHistory.at(-1)!.result]).toEqual([[['result', '', undefined]], r.id === 'colorectal' ? null : 'abnormal']);
+    expect([asked(r, moved), moved.screeningHistory.at(-1)!.result]).toEqual(r.id === 'colorectal' ? [[['result', '', undefined]], null] : [[['result', 'abnormal', undefined], ['followup_status', 'completed', undefined], ['followup_date', '', '2026-12']], 'abnormal']);
   });
-  // The row holds the stored result while the form and the latest test show it blank. Colorectal logs it blank (US-77 AC10b).
+  // The history holds and shows the stored result while the form asks it again. Colorectal logs it blank (US-77 AC10b).
   it.runIf(r.id !== 'colorectal').each<[string, (f: RoadmapFile) => RoadmapFile]>([
     ['a result an older app stored beside the old follow-up', (f) => answer(byForm(r, f, '2026-11'), [[`${r.id}_followup_status`, 'completed'], [`${r.id}_followup_date`, '2026-03']], DEC)],
     ['a date typed in the form', (f) => newDate(r, f, '2026-11')],
     ['a date from an upload where none was stored', (f) => writeScreeningDates(answer(f, [[`${r.id}_last_date`, '']], MAR), [{ key: `${r.id}_last_date`, date: '2026-11-10', ticked: true, scan: undefined, result: null }], DEC).file],
-    ['a test corrected past its follow-up', (f) => correctScreeningTest(f, null, test(r, '2026-11'), DEC)],
   ])('%s, then a normal test added and removed before the result is answered: every reader shows the urgent card', (_, make) => {
     const file = make(followedUp(r)), later = recordScreeningTest(file, test(r, '2026-12', 'normal'), DEC), list = (f: RoadmapFile) => screeningHistory(f, r.id).slice(0, 2).map((e) => e.result);
-    expect([asked(r, file), list(file)[0], fullPlan(r, file), list(later)]).toEqual([[['result', '', undefined]], null, fullPlan(r, followedUp(r)), ['normal', 'abnormal']]);
+    expect([asked(r, file), list(file)[0], fullPlan(r, file), list(later)]).toEqual([[['result', '', undefined]], 'abnormal', fullPlan(r, followedUp(r)), ['normal', 'abnormal']]);
     const back = retractScreeningTest(later, r.id, screeningHistory(later, r.id)[0].id, DEC);
     expect([fullPlan(r, back), recordPlan(r, back), emailDue(r, back), phoneKind(r, back), asked(r, back), list(back)[0]]).toEqual([[r.card], [], '2026-11-01', 'organize', [['result', 'abnormal', undefined], ['followup_status', '', undefined]], 'abnormal']);
   });

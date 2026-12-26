@@ -93,7 +93,9 @@ it.each([...NAMED, ['cervical', 'other', 'hpv_every_5yr'], ['lung', 'ct', 'annua
     ...['', `${start}-13`].map((done) => [`follow-up date "${done}"`, chainOf(done), [{ type, scan }], null]),
     ['a follow-up in the month of the test', chainOf(`${start}-09`), [{ type, scan }], 'normal'], ['no step: an abnormal test after the follow-up', chainOf(`${start}-08`), [{ type, scan }], null], ['a month with no day', due, [{ type, scan, day: '2026-10' }], 'normal'], ['no line: no letter date', due, [{ type, scan, day: 'junk' }], null]] as Array<[string, RoadmapFile, Letter[], string | null]>) {
     const f = await web(letters, record), line = name.startsWith('no line') ? undefined : KEPT + (ruleOf(type).newAbnormalRestarts && name.startsWith('no step') ? '' : FOLLOWUP) + (want && type !== 'colorectal' && !name.startsWith('no step') ? NORMAL : '') + NEWER;
-    if (want === null || !restarts) expect.soft([f.screenings, box(letters[0], record), page(letters[0], record).line], name).toEqual([record.screenings, undefined, line]);
+    // No usable follow-up month: the result is asked, and "normal" changes nothing (US-07 AC1n).
+    if (restarts && name.startsWith('follow-up date')) expect.soft([f.screenings, box(letters[0], record)?.result?.hint, page(letters[0], record).line], name).toEqual([record.screenings, KEPT + FOLLOWUP + NORMAL + NEWER, undefined]);
+    else if (want === null || !restarts) expect.soft([f.screenings, box(letters[0], record), page(letters[0], record).line], name).toEqual([record.screenings, undefined, line]);
     else expect.soft([held(f, type), field(f, `${type}_followup_status`) || '', String(field(f, `${type}_followup_date`) || '').replace(/.*-13$/, ''), cards(f, type)], name).toEqual([[method, letters.at(-1)!.day ?? DAY, want], '', '', [`screening-${type}-${want === bad ? 'followup' : 'upcoming'}`]]);
   }
   // A completed follow-up a merge left beside a normal result never answers a new finding, and a later Save keeps the finding.

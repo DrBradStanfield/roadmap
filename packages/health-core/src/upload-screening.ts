@@ -14,7 +14,7 @@ import { computeReminderSchedule } from './reminder-schedule';
 import { AGREED_NOT_HAVING, chainKeys, opensFollowup, SCREENING_RULES, type ScreeningRule } from './screening-rules';
 import { setScreening } from './state-edits';
 import { longDate } from './upload-text';
-import { getPostFollowupDueDate, isScreeningEligible } from './types';
+import { getPostFollowupDueDate, getScreeningNextDueDate, isScreeningEligible } from './types';
 import { SCREENING_KEYS } from './upsert-schemas';
 
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
@@ -85,13 +85,19 @@ const movesForward = (file: RoadmapFile, key: string, date: string, now: string)
 const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(file.screenings).find((r) => r.screeningKey === key)?.value ?? '';
 
 // After a completed follow-up: is the letter from the month the card gives for the next test, or later? Never for colorectal, whose next test is a colonoscopy at the report's interval.
-// Nor after a follow-up in a month before the stored test's, which is not that test's own, or with no month (US-07 AC1n). The reminder can be off or name an earlier month.
+// Nor after a follow-up in a month before the stored test's, which is not that test's own. With no month the next test is due by the method alone. The reminder can be off or name an earlier month.
 function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, now: string): boolean {
   const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
-  if (r.followupInterval || status !== 'completed' || !date || (screeningDate(done) ?? '').slice(0, 7) < (screeningDate(answerIn(file, r.dateKey!)) ?? '').slice(0, 7)) return false;
+  if (r.followupInterval || status !== 'completed' || !date || (screeningDate(done) ?? '9').slice(0, 7) < (screeningDate(answerIn(file, r.dateKey!)) ?? '').slice(0, 7)) return false;
   const reminder = computeReminderSchedule({ ...file, reminderPreferences: [] }, new Date(now)).find((i) => i.category === r.reminder?.category);
-  const after = getPostFollowupDueDate(r.id, method, result, status, screeningDate(done));
-  return !!reminder && date.slice(0, 7) >= (after ? localDay(after) : reminder.dueAt).slice(0, 7);
+  const after = getPostFollowupDueDate(r.id, method, result, status, screeningDate(done)) ?? getScreeningNextDueDate(screeningDate(answerIn(file, r.dateKey!)), method);
+  return !!reminder && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7);
+}
+
+// While a completed follow-up has no month, a letter that is not abnormal could be that follow-up's own report, so it changes nothing (US-07 AC1n).
+function onlyAbnormal(file: RoadmapFile, r: ScreeningRule): boolean {
+  const [result, status, done] = chainKeys(r).map((key) => answerIn(file, key));
+  return !!r.newAbnormalRestarts && !r.followupInterval && opensFollowup(r, result) && status === 'completed' && !screeningDate(done);
 }
 
 // With an abnormal result and no last date, as the plan reads it, a letter gives its date and nothing else, so the follow-up card can show.
@@ -137,7 +143,7 @@ export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<Scre
   const written = new Set<string>();
   let labScreenings = 0;
   for (const { key, date, scan, result, rule, finding, sets } of due) {
-    if (!takesLetter(out, rule, scan, date, now)) continue;
+    if (!takesLetter(out, rule, scan, date, now) || (result && !finding && onlyAbnormal(out, rule))) continue;
     const save = (k: string, value: string, stamp?: typeof stampFields) => { out = saveRecordScreening(out, k, value, now, stamp); };
     if (scan === FIT) {
       const before = out.screenings;
@@ -198,7 +204,8 @@ export function screeningBox(
     return { line: SCREENING_BOX_TEXT.notTaken(formAsks(record, status, person, now), normalStep) };
   }
   const result = rule.result.options.find((o) => o.value === answered)?.value ?? '', box = { type, key: rule.dateKey!, date, ticked: ticked ?? screeningTickedByDefault(person), scan: metadata?.scanType };
-  return dateOnly(record, rule, metadata?.scanType, date, now) ? { ...box, result: null, hint: box.ticked && date ? SCREENING_BOX_TEXT[agreed(record, rule) ? 'askedAgain' : 'dateOnly'] : '' } : { ...box, result, hint: resultGiven(result) ? '' : SCREENING_BOX_TEXT.noResult(inForm) };
+  return dateOnly(record, rule, metadata?.scanType, date, now) ? { ...box, result: null, hint: box.ticked && date ? SCREENING_BOX_TEXT[agreed(record, rule) ? 'askedAgain' : 'dateOnly'] : '' } : { ...box, result, hint: !resultGiven(result) ? SCREENING_BOX_TEXT.noResult(inForm)
+    : onlyAbnormal(record, rule) && !opensFollowup(rule, result) ? SCREENING_BOX_TEXT.notTaken(formAsks(record, chainKeys(rule)[1], person, now), inForm) : '' };
 }
 
 /** The form's own result question, only beside a ticked and dated box. */

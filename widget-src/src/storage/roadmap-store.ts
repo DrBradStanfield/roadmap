@@ -132,7 +132,7 @@ export class RoadmapStore {
       history: measurements,
       previousMeasurements: planCurrentRows(measurements),
       medications: this.view.medications as ApiMedication[],
-      screenings: fileScreeningRows(this.view.screenings),
+      screenings: fileScreeningRows(this.view.screenings, this.view.screeningHistory),
       supplements: this.view.supplements as ApiSupplement[],
       reminderPreferences: this.view.reminderPreferences.map((p) => ({
         reminderCategory: p.category,

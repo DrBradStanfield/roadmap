@@ -2038,7 +2038,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G005": [
    "# cervical | Cervical",
@@ -2344,7 +2344,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G053": [
    "# cervical | Cervical",
@@ -2754,7 +2754,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G110": [
    "# cervical | Cervical",
@@ -2762,7 +2762,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G111": [
    "# cervical | Cervical",
@@ -2770,7 +2770,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G112": [
    "# cervical | Cervical",
@@ -2815,7 +2815,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G119": [
    "# cervical | Cervical",
@@ -2823,7 +2823,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G120": [
    "# cervical | Cervical",
@@ -2831,7 +2831,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G121": [
    "# cervical | Cervical",
@@ -2839,7 +2839,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G122": [
    "# cervical | Cervical",
@@ -2884,7 +2884,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G129": [
    "# cervical | Cervical",
@@ -2892,7 +2892,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When is the colposcopy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G130": [
    "# cervical | Cervical",
@@ -2900,7 +2900,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G131": [
    "# cervical | Cervical",
@@ -2908,7 +2908,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G132": [
    "# lung | Lung",
@@ -4276,7 +4276,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2025-11\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-11\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-11\",\"when\":\"past\",\"min\":\"2025-11\"}"
   ],
   "G309": [
    "# cervical | Cervical",
@@ -4284,7 +4284,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2025-10\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-10\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-10\",\"when\":\"past\",\"min\":\"2025-10\"}"
   ],
   "G310": [
    "# cervical | Cervical",
@@ -4292,7 +4292,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2025-09\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-09\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-09\",\"when\":\"past\",\"min\":\"2025-09\"}"
   ],
   "G311": [
    "# cervical | Cervical",
@@ -4300,7 +4300,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2025-11\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-11\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-11\",\"when\":\"past\",\"min\":\"2025-11\"}"
   ],
   "G312": [
    "# cervical | Cervical",
@@ -4308,7 +4308,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2025-10\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-10\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-10\",\"when\":\"past\",\"min\":\"2025-10\"}"
   ],
   "G313": [
    "# cervical | Cervical",
@@ -4316,7 +4316,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2025-09\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-09\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-09\",\"when\":\"past\",\"min\":\"2025-09\"}"
   ],
   "G314": [
    "# cervical | Cervical",
@@ -4324,7 +4324,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2025-11\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-11\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-11\",\"when\":\"past\",\"min\":\"2025-11\"}"
   ],
   "G315": [
    "# cervical | Cervical",
@@ -4332,7 +4332,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2025-10\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-10\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-10\",\"when\":\"past\",\"min\":\"2025-10\"}"
   ],
   "G316": [
    "# cervical | Cervical",
@@ -4340,7 +4340,7 @@
    "{\"kind\":\"month\",\"key\":\"cervical_last_date\",\"label\":\"Date of last screening\",\"value\":\"2025-09\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"cervical_followup_status\",\"label\":\"Colposcopy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-09\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"cervical_followup_date\",\"label\":\"When was the colposcopy completed?\",\"value\":\"2025-09\",\"when\":\"past\",\"min\":\"2025-09\"}"
   ],
   "G317": [
    "# lung | Lung",

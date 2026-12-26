@@ -1,4 +1,5 @@
-// US-07 AC1o (Brad 2026-12-25): an abnormal cervical result after an earlier follow-up asks the person to discuss it.
+// US-07 AC1o (Brad 2026-12-25): a separate, later abnormal cervical test, added after a completed follow-up of an earlier abnormal one, asks the
+// person to discuss it. Only the add-a-test sheet says a test is separate. Everything else starts the follow-up again with the urgent card.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildChatContextJson, chatContextOf } from './chat-context';
@@ -6,6 +7,7 @@ import { SUGGESTION_EVIDENCE } from './evidence';
 import { fileScreeningRows } from './file-inputs';
 import { screeningForm } from './input-form';
 import { mergeFiles } from './merge';
+import { stampFields } from './merge-fields';
 import { computePlan } from './plan';
 import { recordReminderSchedule } from './record-reminders';
 import { computeRecordPlan } from './record-plan';
@@ -14,6 +16,7 @@ import { computeReminderSchedule } from './reminder-schedule';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory } from './screening-history';
 import { screeningsToInputs } from './screening-inputs';
+import { writeScreeningDates } from './upload-screening';
 
 const NOW = new Date('2026-12-21T12:00:00Z');
 const at = (n: number) => new Date(Date.UTC(2026, 11, 20, 0, n)).toISOString();
@@ -27,7 +30,7 @@ const FIRST: Pairs = [['method', 'hpv_every_5yr'], ['last_date', '2025-01'], ['r
 const DONE: Pairs = [['followup_status', 'completed'], ['followup_date', '2025-03']];
 const followed = (file = person(), done = DONE) => say(file, 1, ...FIRST, ...done);
 const byForm = (file = followed(), month = '2026-12', n = 5) => say(file, n, ['last_date', month], ['result', 'abnormal']);
-const byAdding = (file = followed(), n = 5) => recordScreeningTest(file, { screening: 'cervical', method: 'hpv_every_5yr', date: '2026-12', result: 'abnormal' }, at(n));
+const byAdding = (file = followed(), n = 5, date = '2026-12', method = 'hpv_every_5yr') => recordScreeningTest(file, { screening: 'cervical', method, date, result: 'abnormal' }, at(n));
 
 const mine = (s: { id: string }) => s.id.startsWith('screening-cervical');
 const cards = (f: RoadmapFile) => computePlan(f, NOW).results.suggestions.filter(mine).map((s) => `${s.priority}: ${s.title}`);
@@ -38,48 +41,48 @@ const DISCUSS = 'attention: Discuss your new cervical result', ADD_DATE = 'atten
 
 describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up', () => {
   it.each([['hpv_every_5yr', 'HPV'], ['pap_every_3yr', 'Pap'], ['other', 'cervical screening']])('%s: the approved words, with the test\'s own name', (method, name) => {
-    const file = byForm(say(followed(), 2, ['method', method]));
+    const file = byAdding(say(followed(), 2, ['method', method]), 5, '2026-12', method);
     expect(computePlan(file, NOW).results.suggestions.filter(mine)).toMatchObject([{ id: 'screening-cervical-followup', priority: 'attention', title: 'Discuss your new cervical result',
       description: `You recorded an abnormal ${name} result after your last follow-up was completed. The next step can depend on this result and on your earlier ones, so it may differ from last time. Discuss with your doctor.` }]);
   });
-  it.each<[string, (f: RoadmapFile) => RoadmapFile, Pairs]>([
-    ['typed in the form, after a completed follow-up', byForm, DONE], ['added as a test, after a completed follow-up', byAdding, DONE],
-    ['typed in the form, after one only scheduled', byForm, [['followup_status', 'scheduled'], ['followup_date', '2025-03']]],
-  ])('%s: the card, the web email due at the new test\'s month, and nothing on My health or the iPhone', (_, save, before) => {
+  it.each<[string, (f: RoadmapFile) => RoadmapFile, Pairs, string]>([
+    ['added as a test, after a completed follow-up', byAdding, DONE, DISCUSS], ['typed in the form, after a completed follow-up', byForm, DONE, ORGANIZE],
+    ['added as a test, after one only scheduled', byAdding, [['followup_status', 'scheduled'], ['followup_date', '2025-03']], ORGANIZE],
+  ])('%s: the card, the web email due at the new test\'s month, and nothing on My health or the iPhone', (_, save, before, card) => {
     const file = save(followed(person(), before)), record = computeRecordPlan(file, NOW)!.suggestions.filter(mine);
-    expect([cards(file), due(file), record, due(file, recordReminderSchedule)]).toEqual([[DISCUSS], ['2026-12-01'], [], []]);
+    expect([cards(file), due(file), record, due(file, recordReminderSchedule)]).toEqual([[card], ['2026-12-01'], [], []]);
     expect(asked(file)).toEqual({ method: 'hpv_every_5yr', last_date: '2026-12', result: 'abnormal', followup_status: '' });
-    expect(file.screenings).toMatchObject({ cervicalFollowupStatus: '', cervicalFollowupDate: '2025-03' });
-    const chat = JSON.stringify(buildChatContextJson(chatContextOf({ heightCm: 170, birthYear: 1985, sex: 'female' }, 'si', [], fileScreeningRows(file.screenings), [])));
-    expect(['Discuss your new cervical result', 'Organize colposcopy', 'up to date'].map((t) => chat.includes(t))).toEqual([true, false, false]);
+    expect([file.screenings.cervicalFollowupStatus || '', file.screenings.cervicalFollowupDate || '']).toEqual(['', card === DISCUSS ? '2025-03' : '']);
+    const chat = JSON.stringify(buildChatContextJson(chatContextOf({ heightCm: 170, birthYear: 1985, sex: 'female' }, 'si', [], fileScreeningRows(file.screenings, file.screeningHistory), [])));
+    expect(['Discuss your new cervical result', 'Organize colposcopy', 'up to date'].map((t) => chat.includes(t))).toEqual([card === DISCUSS, card === ORGANIZE, false]);
   });
   it.each([[24, []], [25, [DISCUSS]], [65, [DISCUSS]], [66, [DISCUSS]], [90, [DISCUSS]]] as const)('at %i', (age, want) => {
-    const file = byForm(followed(person(age)));
+    const file = byAdding(followed(person(age)));
     expect([cards(file), due(file)]).toEqual([want, want.length ? ['2026-12-01'] : []]);
     const ended = say(file, 6, ['followup_status', 'agreed_not_having']);
     expect([cards(ended), due(ended)]).toEqual([want.length ? [DECIDED] : [], age === 25 || age === 65 ? ['2031-12-01'] : []]);
   });
   it.each(['male', 'none'] as const)('sex %s: no card and no reminder', (sex) => {
-    expect([cards, due].map((read) => read(byForm(followed(person(41, sex)))))).toEqual([[], []]);
+    expect([cards, due].map((read) => read(byAdding(followed(person(41, sex)))))).toEqual([[], []]);
   });
   it.each<[string, Pairs, string[], string[]]>([
     ['"Not yet organized"', [['followup_status', 'not_organized']], [DISCUSS], ['2026-12-01']],
     ['"Not yet organized", then "Select..."', [['followup_status', 'not_organized'], ['followup_status', '']], [DISCUSS], ['2026-12-01']],
     ['"Not having it"', [['followup_status', 'agreed_not_having']], [DECIDED], ['2031-12-01']],
     ['"Not having it", then "Not yet organized"', [['followup_status', 'agreed_not_having'], ['followup_status', 'not_organized']], [DISCUSS], ['2026-12-01']],
-    ['"Not having it", then a later abnormal test', [['followup_status', 'agreed_not_having'], ['last_date', '2026-12-20'], ['result', 'abnormal']], [DISCUSS], ['2026-12-01']],
+    ['"Not having it", then a later abnormal test', [['followup_status', 'agreed_not_having'], ['last_date', '2026-12-20'], ['result', 'abnormal']], [ORGANIZE], ['2026-12-01']],
     ['a follow-up scheduled', [['followup_status', 'scheduled'], ['followup_date', '2027-02']], ['info: Cervical follow-up scheduled'], ['2027-03-01']],
     ['a follow-up completed, no month', [['followup_status', 'completed']], [ADD_DATE], ['2027-12-01']],
     ['a follow-up completed, dated', [['followup_status', 'completed'], ['followup_date', '2026-12']], [UP_TO_DATE], ['2027-12-01']],
     ['a normal result', [['result', 'normal']], [UP_TO_DATE], ['2031-12-01']],
     ['results awaited', [['result', 'awaiting']], [UP_TO_DATE], ['2031-12-01']],
-    ['another method', [['method', 'pap_every_3yr']], [DISCUSS], ['2026-12-01']],
+    ['another method', [['method', 'pap_every_3yr']], [ORGANIZE], ['2026-12-01']],
   ])('then %s', (_, next, card, date) => {
-    const file = next.reduce((f, pair, i) => say(f, 6 + i, pair), byForm());
+    const file = next.reduce((f, pair, i) => say(f, 6 + i, pair), byAdding());
     expect([cards(file), due(file)]).toEqual([card, date]);
   });
   it('choosing "Scheduled" or "Completed" drops the old follow-up date, which its question does not show', () => {
-    for (const status of ['scheduled', 'completed']) for (const from of [byForm(), say(byForm(), 6, ['followup_status', 'agreed_not_having'])]) {
+    for (const status of ['scheduled', 'completed']) for (const from of [byAdding(), say(byAdding(), 6, ['followup_status', 'agreed_not_having'])]) {
       expect(asked(say(from, 7, ['followup_status', status]))).toMatchObject({ followup_status: status, followup_date: '' });
     }
   });
@@ -87,7 +90,7 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
     const dated = say(followed(), 5, ['last_date', '2026-12']);
     expect([asked(dated), cards(dated), due(dated)]).toEqual([{ method: 'hpv_every_5yr', last_date: '2026-12', result: '' }, cards(followed()), due(followed())]);
     const history = say(person(), 1, FIRST[0], ['last_date', '2026-12'], FIRST[2], ...DONE);
-    expect([asked(history).result, cards(say(history, 5, ['result', 'abnormal']))]).toEqual(['', [DISCUSS]]);
+    expect([asked(history).result, cards(say(history, 5, ['result', 'abnormal']))]).toEqual(['', [ORGANIZE]]);
   });
   it('a first abnormal result, one in the follow-up\'s own month, and one after an undated follow-up keep today\'s cards', () => {
     expect(cards(say(person(), 1, ...FIRST))).toEqual([ORGANIZE]);
@@ -101,8 +104,8 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
     expect(screeningHistory(file, 'colorectal')[0].result).toBeNull();
   });
   it('a record with no write times: a follow-up date with no status never softens the urgent card', () => {
-    const { fieldStamps: _, ...screenings } = byForm().screenings;
-    expect(cards({ ...byForm(), screenings })).toEqual([ORGANIZE]);
+    const { fieldStamps: _, ...screenings } = byAdding().screenings;
+    expect(cards({ ...byAdding(), screenings })).toEqual([ORGANIZE]);
   });
   it('two devices: the new result and an answer given elsewhere merge the same way in both orders', () => {
     const base = followed(), merged = (a: RoadmapFile, b: RoadmapFile) => {
@@ -111,14 +114,14 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
       return cards(x);
     };
     const older = say(say(base, 2, ['followup_status', 'scheduled'], ['followup_date', '2025-04']), 3, ['followup_status', 'completed'], ['followup_date', '2025-04']);
-    expect(merged(byForm(base), older)).toEqual([DISCUSS]);
+    expect(merged(byForm(base), older)).toEqual([ORGANIZE]);
     expect(merged(byAdding(base), older)).toEqual([DISCUSS]);
     // A follow-up answered on one device never turns the other's first, unorganized result into a second one.
     const first = say(person(), 1, ...FIRST);
     expect(merged(say(first, 9, ['last_date', '2026-08'], ['followup_status', 'not_organized']), say(first, 5, ...DONE))).toEqual([ORGANIZE]);
     const booked = say(byForm(base), 8, ['followup_status', 'scheduled'], ['followup_date', '2027-02']);
     expect(merged(booked, say(byForm(base), 7, ['followup_status', 'not_organized']))).toEqual(['info: Cervical follow-up scheduled']);
-    expect(merged(say(byForm(base), 6, ['followup_status', 'agreed_not_having']), byForm(base, '2026-11', 9))).toEqual([DISCUSS]);
+    expect(merged(say(byForm(base), 6, ['followup_status', 'agreed_not_having']), byForm(base, '2026-11', 9))).toEqual([ORGANIZE]);
   });
   // A follow-up date countedScreenings hides must be cleared in the file, or a later answer makes it count again.
   describe.each([0, 1])('a follow-up date another device brought, merge order %i', (swap) => {
@@ -133,17 +136,18 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
       const file = say(join(say(one, 5, ['followup_status', 'scheduled'], ['followup_date', '2026-03']), no(before, one)), 9, ['followup_status', after], ['followup_status', 'completed']);
       expect([cards(file), asked(file).followup_date, file.screenings.cervicalFollowupDate]).toEqual([[ADD_DATE], '', null]);
     });
-    it('the result set to normal, and the method set back to "Select..." beside a blank result, clear it in the file', () => {
+    it('is hidden from the form, and a normal result clears it in the file', () => {
       const blank = join(done, no('', say(first, 4, ['result', ''])));
-      expect([held, say(held, 9, ['result', 'normal']), blank, say(blank, 9, ['method', ''])].map((f) => f.screenings.cervicalFollowupDate || null)).toEqual(['2025-03', null, '2025-03', null]);
+      expect([held, blank].map((f) => [f.screenings.cervicalFollowupDate, asked(f).followup_date])).toEqual([['2025-03', undefined], ['2025-03', undefined]]);
+      expect(say(held, 9, ['result', 'normal']).screenings.cervicalFollowupDate).toBeNull();
     });
     it('a first test already later than that follow-up: the same result saved again, or a later abnormal test, stays urgent', () => {
       const one = say(first, 2, ['last_date', '2025-06']), file = join(say(one, 5, ...DONE), no('not_organized', one));
       expect([file, say(file, 9, ['result', 'abnormal']), byForm(file, '2026-12', 9)].map(cards)).toEqual([[ORGANIZE], [ORGANIZE], [ORGANIZE]]);
     });
-    it('an abnormal result for a month before that follow-up leaves its date; a later date alone then stays urgent', () => {
+    it('stays hidden after an abnormal result for an earlier month: "Completed" asks for its own month, and a later date alone stays urgent', () => {
       const file = say(held, 9, ['last_date', '2025-02'], ['result', 'abnormal']);
-      expect([asked(say(file, 10, ['followup_status', 'completed'])).followup_date, cards(say(file, 10, ['last_date', '2026-12']))]).toEqual(['2025-03', [ORGANIZE]]);
+      expect([asked(say(file, 10, ['followup_status', 'completed'])).followup_date, cards(say(file, 10, ['last_date', '2026-12']))]).toEqual(['', [ORGANIZE]]);
     });
     it('a normal result another device wrote before it saw the follow-up: the next abnormal result is a first one again', () => {
       const file = join(say(first, 6, ...DONE), say(first, 5, ['last_date', '2026-02'], ['result', 'normal']));
@@ -157,13 +161,69 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
   it('a date alone, then a normal test added and removed: the stored abnormal result and its urgent card come back', () => {
     const later = recordScreeningTest(say(followed(), 5, ['last_date', '2026-11']), { screening: 'cervical', method: 'hpv_every_5yr', date: '2026-12', result: 'normal' }, at(6));
     const moved = correctScreeningTest(followed(), null, { screening: 'cervical', method: 'hpv_every_5yr', date: '2026-12', result: 'abnormal' }, at(6));
-    expect([asked(moved).result, moved.screeningHistory.filter((r) => r.status === 'active').map((r) => r.result)]).toEqual(['', ['abnormal']]);
+    expect([asked(moved).result, moved.screeningHistory.filter((r) => r.status === 'active').map((r) => r.result)]).toEqual(['abnormal', ['abnormal']]);
     expect([cards(later), cards(retractScreeningTest(later, 'cervical', screeningHistory(later, 'cervical')[0].id, at(7)))]).toEqual([[UP_TO_DATE], [ORGANIZE]]);
   });
-  it('the algorithm and the reason carry the rule and its source', () => {
+  // Uncertain means urgent. Each history is written out by hand; `join` syncs two devices in one order or the other.
+  describe.each([0, 1])('only a proven second test is discussed, merge order %i', (swap) => {
+    const join = (a: RoadmapFile, b: RoadmapFile, n = 30) => mergeFiles(swap ? b : a, swap ? a : b, { deviceId: 'm', now: at(n) });
+    const idle = (f: RoadmapFile) => say(f, 20, ['followup_status', '']); // A second device that holds the same record.
+    const one = say(person(), 1, ['method', 'hpv_every_5yr'], ['last_date', '2026-03'], ['result', 'abnormal']);
+    const jan = say(person(), 1, ['method', 'hpv_every_5yr'], ['last_date', '2026-01'], ['result', 'abnormal'], ['followup_status', 'completed'], ['followup_date', '2026-03']);
+    const row = (f: RoadmapFile, month: string) => screeningHistory(f, 'cervical').find((e) => e.date === month)!.id;
+    const test = (date: string, result = 'abnormal') => ({ screening: 'cervical' as const, method: 'hpv_every_5yr', date, result });
+
+    it('a real second test, also once synced and once "Not yet organized" is picked', () => {
+      const file = byAdding(jan, 5, '2026-08');
+      for (const f of [file, join(file, jan), join(file, idle(say(person(), 1))), say(join(file, jan), 40, ['followup_status', 'not_organized'])]) expect(cards(f)).toEqual([DISCUSS]);
+    });
+    it.each(['completed', 'scheduled'])('the first abnormal result ever, its follow-up "%s" with a month typed before the test: urgent once the result is given again', (status) => {
+      const typed = say(one, 2, ['followup_status', status], ['followup_date', '2025-12']);
+      expect(asked(typed).result).toBe('');
+      for (const f of [say(typed, 3, ['result', 'abnormal']), say(join(typed, one), 31, ['result', 'abnormal']), recordScreeningTest(typed, test('2026-03'), at(3)), byAdding(typed, 3, '2026-08')]) expect(cards(f)).toEqual([ORGANIZE]);
+    });
+    // The kinds found among invented histories, one test each. Main shows the urgent card for every one.
+    it('re-dated by Edit to after its own follow-up: the result and "Completed" stay, the month is asked, and "Not yet organized" is urgent', () => {
+      const edited = correctScreeningTest(jan, null, test('2026-11'), at(5));
+      for (const f of [edited, join(edited, jan), recordScreeningTest(edited, test('2026-11'), at(6))]) {
+        expect([cards(f), asked(f)]).toEqual([[ADD_DATE], { method: 'hpv_every_5yr', last_date: '2026-11', result: 'abnormal', followup_status: 'completed', followup_date: '' }]);
+        expect(cards(say(f, 40, ['followup_status', 'not_organized']))).toEqual([ORGANIZE]);
+      }
+    });
+    it('a new date typed over the old one in the form, then "Abnormal": urgent', () => {
+      for (const f of [byForm(jan, '2026-11'), join(byForm(jan, '2026-11'), jan)]) expect(cards(f)).toEqual([ORGANIZE]);
+    });
+    it('a real second test that is re-dated later: urgent', () => {
+      const added = byAdding(jan, 5, '2026-08');
+      for (const f of [say(added, 6, ['last_date', '2026-10']), correctScreeningTest(added, row(added, '2026-08'), test('2026-10'), at(6)), join(added, say(jan, 7, ['last_date', '2026-10']))]) expect(cards(f)).toEqual([ORGANIZE]);
+    });
+    it('the first test removed, re-dated or set to normal, here or on a device that had not seen the second: urgent', () => {
+      const listed = recordScreeningTest(jan, test('2024-05', 'normal'), at(2)), id = row(listed, '2026-01'), added = byAdding(listed, 5, '2026-08');
+      const changes = [(f: RoadmapFile, n: number) => retractScreeningTest(f, 'cervical', id, at(n)), (f: RoadmapFile, n: number) => correctScreeningTest(f, id, test('2026-04'), at(n)), (f: RoadmapFile, n: number) => correctScreeningTest(f, id, test('2026-01', 'normal'), at(n))];
+      expect(cards(added)).toEqual([DISCUSS]);
+      for (const change of changes) for (const f of [change(added, 6), join(added, change(listed, 4))]) expect(cards(f)).toEqual([ORGANIZE]);
+    });
+    it('the same second test typed on one device and added on the other, or its result given again: urgent', () => {
+      const added = byAdding(jan, 5, '2026-08');
+      for (const f of [join(added, byForm(jan, '2026-08', 7)), say(join(added, jan), 31, ['result', 'abnormal'])]) expect(cards(f)).toEqual([ORGANIZE]);
+    });
+    it('an older app adds the second test beside the first follow-up: this version asks its result, then the urgent card', () => {
+      // The older app writes each answer alone and clears nothing.
+      const older = [['cervicalLastDate', '2026-08'], ['cervicalResult', 'abnormal']].reduce((f, [k, v], i) => ({ ...f, screenings: stampFields(f.screenings, { [k]: v }, at(5 + i)) }), jan);
+      for (const f of [older, join(older, jan)]) expect([asked(f).result, cards(f), cards(say(f, 31, ['result', 'abnormal']))]).toEqual(['', cards(jan), [ORGANIZE]]);
+      expect(cards(join(older, byAdding(jan, 4, '2026-08')))).not.toContain(DISCUSS);
+    });
+    it('a letter never makes a second test: it is not taken over an abnormal result', () => {
+      const box = [{ key: 'cervical_last_date', date: '2026-08-10', ticked: true, scan: 'other', result: 'abnormal' }] as const;
+      expect(writeScreeningDates(jan, box, at(5))).toMatchObject({ file: jan, written: 0 });
+      const undated = writeScreeningDates(say(jan, 4, ['last_date', '']), box, at(5)).file;
+      expect(cards(undated)).not.toContain(DISCUSS);
+      expect(cards(say(undated, 6, ['result', 'abnormal']))).toEqual([ORGANIZE]);
+    });
+  });
+  it('the algorithm carries the rule, and the reason says nothing about it', () => {
     const doc = readFileSync(`${__dirname}/../../../health_roadmap_algorithm.md`, 'utf8'), { reason, references } = SUGGESTION_EVIDENCE['screening-cervical'];
-    for (const text of ['Discuss your new cervical result', 'so it may differ from last time. Discuss with your doctor.']) expect(doc.includes(text), text).toBe(true);
-    expect(reason).toContain('After an abnormal result that follows an earlier follow-up, the next step depends on the new result and on past ones.');
-    expect(references.map((r) => r.url)).toContain('https://doi.org/10.1097/LGT.0000000000000525');
+    for (const text of ['Discuss your new cervical result', 'so it may differ from last time. Discuss with your doctor.', 'a separate, later abnormal test']) expect(doc.includes(text), text).toBe(true);
+    expect([reason.endsWith('so the plan keeps an abnormal result\'s follow-up past 65.'), references.some((r) => r.label.startsWith('Perkins'))]).toEqual([true, false]);
   });
 });

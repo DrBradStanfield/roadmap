@@ -66,7 +66,7 @@ interface RuleBase {
   readonly reminder?: { readonly category: ReminderCategory; readonly label: string };
   readonly evidenceKey: string;
   // An abnormal result for a later month than the follow-up's starts the follow-up again (Dr Brad's rule).
-  // 'discuss': the card asks the person to discuss the result, and the earlier follow-up's date stays to tell it from a first one.
+  // 'discuss': for a proven separate, later test the card asks the person to discuss it. Any other restart is urgent.
   readonly newAbnormalRestarts?: true | 'discuss';
   readonly notes: readonly Note[];
   readonly cards: {

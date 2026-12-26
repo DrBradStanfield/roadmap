@@ -10,12 +10,15 @@ import { fileScreeningRows } from '../src/file-inputs';
 import { screeningForm, screeningWrites } from '../src/input-form';
 import { callTool } from '../src/mcp-tools';
 import { mergeFiles } from '../src/merge';
+import { stampFields } from '../src/merge-fields';
 import { computePlan } from '../src/plan';
 import { computeRecordPlan } from '../src/record-plan';
 import { saveRecordScreening } from '../src/record-writes';
 import { computeReminderSchedule } from '../src/reminder-schedule';
 import { createEmptyFile, type RoadmapFile } from '../src/roadmap-file';
+import { screeningHistory } from '../src/screening-history';
 import { screeningsToInputs } from '../src/screening-inputs';
+import { screeningRowSummary } from '../src/screening-row';
 import { setScreening } from '../src/state-edits';
 import { screeningBox, writeScreeningDates } from '../src/upload-screening';
 import { buildVisitReport, visitExtras } from '../src/visit-report';
@@ -122,21 +125,50 @@ describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 
   });
 });
 
-// US-13 AC6a: with no month there is no due month to compare with, so the letter may be the follow-up's own. After the month it is taken as before.
+// US-13 AC6a: with no month a normal letter may be the follow-up's own report. After the month it is taken as before.
 it.each([['breast', 'breast_frequency', 'annual', 'mammogram', 'female', 1970], ['breast', 'breast_frequency', 'biennial', 'mammogram', 'female', 1970], ['lung', 'lung_screening', 'annual_ldct', 'ct', 'male', 1964]] as const)(
-  'US-07 AC1n, US-13 AC6a: %s on %s %s, a letter changes nothing while the month is missing, and the review says why', (id, key, method, scan, sex, born) => {
-    const asked = WAYS['the web form'](followed(id, key, method, sex, born), id, method), day = '2029-07-10', now = '2029-07-12T12:00:00.000Z';
-    const first = FIRST(id, key, method).slice(0, 4).reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born));
-    const box = (f: RoadmapFile) => screeningBox({ screeningType: id, scanType: scan }, { title: '', day, month: null }, undefined, true, { age: 2029 - born, sex }, f, now, 'normal');
-    const save = (f: RoadmapFile, result: string) => writeScreeningDates(f, [{ key: `${id}_last_date`, date: day, ticked: true, scan, result }], now);
+  'US-07 AC1n, US-13 AC6a: %s on %s %s, while the month is missing only an abnormal letter from the next due test on counts', (id, key, method, scan, sex, born) => {
+    const now = '2029-07-12T12:00:00.000Z', due = method === 'biennial' ? '2028-06-02' : '2027-06-02', early = method === 'biennial' ? '2028-05-30' : '2027-05-30';
+    const asked = WAYS['the web form'](followed(id, key, method, sex, born), id, method); // The test is June 2026.
+    const first = [...FIRST(id, key, method).slice(0, 4), [`${id}_last_date`, '2026-06'] as const].reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born));
+    const box = (f: RoadmapFile, day: string, answered?: string) => screeningBox({ screeningType: id, scanType: scan }, { title: '', day, month: null }, undefined, true, { age: 2029 - born, sex }, f, now, answered);
+    const save = (f: RoadmapFile, day: string, result: string) => writeScreeningDates(f, [{ key: `${id}_last_date`, date: day, ticked: true, scan, result }], now);
+    const FORM = 'If it is the report from your follow-up, update the follow-up questions.', NORMAL = 'If it is a newer screening test and the result was normal, enter its date and result in the screening questions.', NEWER = 'If it is a newer test and the result was abnormal, talk to your doctor.';
     for (const file of [asked, first]) {
-      expect(box(file)).toEqual({ line: 'This letter does not change your screening answers. If it is the report from your follow-up, update the follow-up questions. If it is a newer test and the result was abnormal, talk to your doctor.' });
-      for (const result of ['normal', 'abnormal']) expect(save(file, result)).toMatchObject({ file, written: 0 });
+      expect(box(file, early, 'abnormal')).toEqual({ line: `This letter does not change your screening answers. ${FORM} ${NEWER}` });
+      expect(save(file, early, 'abnormal')).toMatchObject({ file, written: 0 });
+      expect(box(file, due)).toMatchObject({ result: '', hint: 'Without a result, this date is not updated. You can add both later in the screening questions.' });
+      expect(box(file, due, 'normal')).toMatchObject({ result: 'normal', hint: `This letter does not change your screening answers. ${FORM} ${NORMAL} ${NEWER}` });
+      expect(save(file, due, 'normal')).toMatchObject({ file, written: 0 });
+      expect(box(file, due, 'abnormal')).toMatchObject({ result: 'abnormal', hint: '' });
+      const taken = save(file, due, 'abnormal').file;
+      expect([full(id, taken, '2029-07-12').map((c) => c.split(':')[0]), email(id, taken, '2029-07-12')]).toEqual([[id === 'breast' ? '[urgent] Organize diagnostic imaging/biopsy' : '[urgent] Organize follow-up imaging'], [`${due.slice(0, 7)}-01`]]);
     }
     const dated = web(asked, 12, [[`${id}_followup_date`, '2026-08']]);
-    expect(box(dated)).toMatchObject({ result: 'normal' });
-    expect(inputs(save(dated, 'normal').file)).toMatchObject({ [`${id}Result`]: 'normal' });
+    expect(box(dated, '2029-07-10', 'normal')).toMatchObject({ result: 'normal', hint: '' });
+    expect(inputs(save(dated, '2029-07-10', 'normal').file)).toMatchObject({ [`${id}Result`]: 'normal' });
   });
+
+// US-07 AC1j: what is saved stays visible. One abnormal test, its follow-up done in April, and the test's month corrected; or a second result today's app saved.
+describe.each([['breast', 'breast_frequency', 'annual', 'female', 1970, BREAST], ['cervical', 'cervical_method', 'hpv_every_5yr', 'female', 1985, CERVICAL], ['lung', 'lung_screening', 'annual_ldct', 'male', 1964, LUNG]] as const)('US-07 AC1j, US-77 AC10b: %s, a saved result', (id, key, method, sex, born, card) => {
+  const field = (f: RoadmapFile, k: string) => screeningForm(2026 - born, sex, inputs(f)).flatMap((s) => s.groups).find((g) => g.id === id)!.fields.flatMap((x) => ('key' in x && x.key === `${id}_${k}` ? [x.value] : []))[0];
+  const printed = (f: RoadmapFile) => screenCallers('2026-12-20T12:00:00.000Z', 'd').map(({ draw }) => JSON.stringify(buildVisitReport(draw(JSON.stringify(f)), visitExtras(f, new Date('2026-12-20T12:00:00Z')))).includes('"label":"Result","parts":["Abnormal"]'));
+  const one = followed(id, key, method, sex, born); // March 2025, followed up in May 2025.
+  it('Edit moves the test past its own follow-up: the result and "Completed" stay, and the month is asked', () => {
+    const add = screeningHistory(one, id)[0], file = phone(one, 10, [{ kind: 'screeningTestCorrect', screening: id, id: add.id, method, date: '2025-08', result: 'abnormal' }]);
+    expect(['last_date', 'result', 'followup_status', 'followup_date'].map((k) => field(file, k))).toEqual(['2025-08', 'abnormal', 'completed', '']);
+    expect([full(id, file, '2025-12-20'), mine(id, file, '2025-12-20'), screeningHistory(file, id).map((e) => e.result), printed(file)]).toEqual([[card], [card], ['abnormal'], [true, true]]);
+    const same = phone(one, 10, [{ kind: 'screeningTestCorrect', screening: id, id: add.id, method, date: '2025-04', result: 'abnormal' }]);
+    expect(['result', 'followup_status', 'followup_date'].map((k) => field(same, k))).toEqual(['abnormal', 'completed', '2025-05']);
+  });
+  it('a second abnormal result saved by an older app: the form asks it again, and the history, My health and the printed page keep showing it', () => {
+    const older = [['LastDate', '2026-06'], ['Result', 'abnormal']].reduce((f, [k, v], i) => ({ ...f, screenings: stampFields(f.screenings, { [`${id}${k}`]: v }, at(10 + i)) }), one);
+    const group = screeningForm(2026 - born, sex, inputs(older)).flatMap((s) => s.groups).find((g) => g.id === id)!;
+    expect([field(older, 'result'), screeningHistory(older, id).map((e) => [e.date, e.result]), printed(older)]).toEqual(['', [['2026-06', 'abnormal']], [true, true]]);
+    expect(screeningRowSummary(group, screeningHistory(older, id), group.fields)).toMatchObject({ kind: 'test', month: '2026-06' });
+    expect(full(id, web(older, 12, [[`${id}_result`, 'abnormal']]), '2026-12-20')[0]).toContain('[urgent] Organize ');
+  });
+});
 
 // US-07 AC1j (viii): one device enters the second abnormal result, then takes it back; the other, which holds that result, answers its follow-up in between.
 describe.each([['breast', 'breast_frequency', 'annual', 'female', 1970, '[urgent] Organize diagnostic imaging/biopsy'], ['cervical', 'cervical_method', 'hpv_every_5yr', 'female', 1985, '[urgent] Organize colposcopy'],
@@ -186,6 +218,21 @@ it('US-07 AC1n: a "Completed" left beside a normal result asks for nothing', () 
   const left = { ...file, screenings: { ...file.screenings, breastLastDate: '2026-06', breastResult: 'normal', breastFollowupDate: null } } as unknown as RoadmapFile;
   expect([full('breast', left, '2026-12-20'), mine('breast', left, '2026-12-20')].map((l) => l.map((c) => c.split(':')[0]))).toEqual([['[info] Mammogram up to date'], ['[info] Mammogram up to date']]);
 });
+
+it.each([['breast', 'breast_frequency', 'annual', 'female', 1970, '[urgent] Organize diagnostic imaging/biopsy'], ['lung', 'lung_screening', 'annual_ldct', 'male', 1964, '[urgent] Organize follow-up imaging']] as const)(
+  'US-07 AC1j: %s on %s %s, a first abnormal result taken for a repeat is asked about again and is urgent, never less', (id, key, method, sex, born, organize) => {
+    const one = FIRST(id, key, method).slice(0, 3).reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born)); // One test, March 2025.
+    // The form and the phone offer no month before the test, so only an older app or a program can store one.
+    const month = screeningForm(2026 - born, sex, inputs(web(one, 9, completed(id)))).flatMap((s) => s.groups).find((g) => g.id === id)!.fields.find((f) => 'key' in f && f.key === `${id}_followup_date`)!;
+    expect('min' in month && month.min).toBe('2025-03');
+    expect(applyEdit(web(one, 9, completed(id)), { kind: 'screening', key: `${id}_followup_date`, value: '2024-12' }, at(10)).ok).toBe(false);
+    const early = saveRecordScreening(web(one, 9, completed(id)), `${id}_followup_date`, '2024-12', at(10)), moved = web(web(one, 9, [...completed(id), [`${id}_followup_date`, '2025-05']]), 10, [[`${id}_last_date`, '2025-08']]);
+    for (const file of [early, moved]) {
+      // Nothing is dropped until the person gives the result again.
+      expect(inputs(file)).toMatchObject({ [`${id}Result`]: 'abnormal', [`${id}FollowupStatus`]: 'completed' });
+      for (const f of [web(file, 11, [[`${id}_result`, 'abnormal']]), web(mergeFiles(file, one, { deviceId: 'm', now: at(20) }), 21, [[`${id}_result`, 'abnormal']])]) expect(full(id, f, '2026-12-20').map((c) => c.split(':')[0])).toEqual([organize]);
+    }
+  });
 
 it('US-07 AC1j (viii), two devices: colorectal blanks only the answers it holds, so a colonoscopy booked elsewhere stays (pin)', () => {
   const one = [['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2026-06'], ['colorectal_result', 'abnormal']].reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person('male', 1970));

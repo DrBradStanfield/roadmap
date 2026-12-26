@@ -109,7 +109,9 @@ describe.each(SCREENINGS)('%s: every edit kind of the current test writes the fo
     const f = withCurrent(s, before);
     const row = active(f, s)[0];
     const after = correctScreeningTest(f, row.id, { screening: s, ...wanted }, T(3));
-    asForm(after, changedKeys(f, s, before, wanted, T(3)));
+    // Moved past its own follow-up, a breast, cervical or lung test keeps its answers, and the follow-up month is asked again (US-07 AC1j).
+    const asks = _name.startsWith('month later') && ['breast', 'cervical', 'lung'].includes(s), form = changedKeys(f, s, before, wanted, T(3));
+    asForm(after, asks ? saveRecordScreening(form, `${s}_followup_date`, '', T(3)) : form);
   });
 });
 

@@ -1,5 +1,5 @@
 import type { ApiProfile, ApiScreening } from './mappings';
-import type { FileScreenings, RoadmapProfile } from './roadmap-file';
+import type { FileScreenings, RoadmapFile, RoadmapProfile } from './roadmap-file';
 import type { ScreeningInputs } from './types';
 import { encodeSex, encodeUnitSystem, isSex } from './profile-codes';
 import { SCREENING_KEYS } from './upsert-schemas';
@@ -36,54 +36,38 @@ export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean
   return s[status] === AGREED_NOT_HAVING && !!s[screeningFieldName(r.dateKey)] && fieldWrittenAfter(s, status, test) && test.every((f) => counter(f) < counter(status));
 }
 
-// With no follow-up scheduled or completed, a follow-up date is an earlier one's only when the result was written after it.
-// Otherwise a merge brought it, and it could soften the first abnormal result's urgent card.
-function strayFollowupDate(s: FileScreenings, r: ScreeningRule): boolean {
-  const [result, status, date] = chainKeys(r).map(screeningFieldName);
-  return r.newAbnormalRestarts === 'discuss' && !!s[date] && !followupStarted(s[status]) && !fieldWrittenAfter(s, result, [date]);
-}
-
-// With no follow-up scheduled or completed, an answer that ends the last one, or starts a new one, blanks the date in the file,
-// also when readers do not count it: a later answer would make it count again.
-// So does an answer that would turn it into an earlier follow-up's date when it was not one.
-// It takes the answer's own stamp. One more write could make an older "Not having it" count.
-export function endedFollowupDate(s: FileScreenings, key: string, value: string): Partial<FileScreenings> {
-  const r = SCREENING_RULES.find((x) => x.newAbnormalRestarts === 'discuss' && [x.choice.key, x.dateKey, ...chainKeys(x)].includes(key));
-  if (!r) return {};
-  const [result, status, date] = chainKeys(r).map(screeningFieldName);
-  if (!s[date] || followupStarted(s[status])) return {};
-  const stray = strayFollowupDate(s, r), month = (v: unknown) => String(v ?? '').slice(0, 7), held = s[screeningFieldName(r.dateKey!)];
-  const later = (last: unknown) => month(last) > month(s[date]);
-  const earlierOne = !stray && opensFollowup(r, String(s[result] ?? '')) && later(held);
-  const ends = key === r.choice.key ? value === '' || value === r.notStarted
-    : key === followupStatusKey(r) ? (followupStarted(value) ? earlierOne : stray)
-      : key === r.dateKey ? later(value) && !earlierOne
-        : key === r.result!.key && (!opensFollowup(r, value) || (later(held) && !earlierOne));
-  return ends ? { [date]: null } : {};
+// Only `recordScreeningTest` saves a new result together with the earlier follow-up's month, after it has proved a separate, later test.
+// Any later write to the result, the date or the method parts them. `history` shows that the earlier abnormal test still stands.
+function repeatProven(s: FileScreenings, r: ScreeningRule, history?: RoadmapFile['screeningHistory']): boolean {
+  const [result, , date] = chainKeys(r).map(screeningFieldName), [a, b] = [result, date].map((f) => s.fieldStamps?.[f]);
+  return !!a && !!b && a.lamport === b.lamport && a.updatedAt === b.updatedAt && fieldWrittenAfter(s, result, [r.dateKey!, r.choice.key].map(screeningFieldName))
+    && (!history || history.some((t) => t.screening === r.id && t.status === 'active' && opensFollowup(r, t.result ?? '') && t.date <= String(s[date])));
 }
 
 // Taking an abnormal result back, or a follow-up answer that needs no month, blanks what it ends even when this device holds none,
-// so the blank beats one another device gave before. It takes the answer's own stamp, as above.
+// so the blank beats one another device gave before. A new cervical follow-up never takes over an earlier one's month.
+// The blanks take the answer's own stamp: one more write could make an older "Not having it" count.
 export function endedFollowup(s: FileScreenings, key: string, value: string): Partial<FileScreenings> {
   const r = SCREENING_RULES.find((x) => x.newAbnormalRestarts && x.id !== 'colorectal' && chainKeys(x).includes(key));
   if (!r) return {};
-  const [result, status, date] = chainKeys(r);
-  const ends = key === result ? (opensFollowup(r, String(s[screeningFieldName(result)] ?? '')) && !opensFollowup(r, value) ? [status, date] : [])
-    : key === status && r.newAbnormalRestarts === true && !followupStarted(value) ? [date] : [];
+  const [result, status, date] = chainKeys(r), held = (k: string) => s[screeningFieldName(k)];
+  const newOne = r.newAbnormalRestarts === true ? !followupStarted(value) : !!held(date) && !followupStarted(held(status)) && followupStarted(value);
+  const ends = key === result ? (opensFollowup(r, String(held(result) ?? '')) && !opensFollowup(r, value) ? [status, date] : [])
+    : key === status && newOne ? [date] : [];
   return Object.fromEntries(ends.map((k) => [screeningFieldName(k), null]));
 }
 
 // Every reader of raw answers goes through here. An answer that no longer counts reads as blank; the file keeps it.
-export function countedScreenings(s: FileScreenings): FileScreenings {
+export function countedScreenings(s: FileScreenings, history?: RoadmapFile['screeningHistory']): FileScreenings {
   const blank = SCREENING_RULES.flatMap((r) => [
     ...(s[screeningFieldName(followupStatusKey(r))] === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r) ? [followupStatusKey(r)] : []),
-    ...(strayFollowupDate(s, r) ? [`${r.id}_followup_date`] : []),
+    ...(r.newAbnormalRestarts === 'discuss' && !followupStarted(s[screeningFieldName(followupStatusKey(r))]) && !repeatProven(s, r, history) ? [`${r.id}_followup_date`] : []),
   ]);
   return blank.length === 0 ? s : { ...s, ...Object.fromEntries(blank.map((key) => [screeningFieldName(key), null])) };
 }
 
-export function fileScreeningRows(stored: FileScreenings): ApiScreening[] {
-  const s = countedScreenings(stored);
+export function fileScreeningRows(stored: FileScreenings, history?: RoadmapFile['screeningHistory']): ApiScreening[] {
+  const s = countedScreenings(stored, history);
   const rows: ApiScreening[] = [];
   for (const key of SCREENING_KEYS) {
     const v = (s as unknown as Record<string, unknown>)[screeningFieldName(key)];

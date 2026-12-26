@@ -192,7 +192,7 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
     if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
     const r = SCREENING_RULES.find((x) => followupStatusKey(x) === key), noDate = value === 'not_organized' || value === AGREED_NOT_HAVING || value === '';
-    // After a new abnormal cervical result the stored date is the earlier follow-up's, so these answers keep it. `setScreening` drops it for a new one.
+    // Beside a proven second cervical test the stored date is the earlier follow-up's, so these answers keep it. `setScreening` drops it for a new one.
     clear(...(noDate && !(r && isNewAbnormal(r, scr)) ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
   }
   return [...writes, ...reopenClears(byResult, scr, value).map((k): [string, string] => [k, ''])];
