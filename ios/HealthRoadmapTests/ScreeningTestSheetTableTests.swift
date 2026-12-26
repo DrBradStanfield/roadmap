@@ -111,7 +111,7 @@ final class ScreeningTestSheetTableTests: XCTestCase {
         XCTAssertEqual(sheet.others, [other], "the test's own questions sit in Latest, not below")
     }
 
-    private func colorectalAfterAnAbnormalFIT(status: String) -> ScreeningRecord {
+    private func colorectalAfterAnAbnormalFIT(status: String, dated: String = "") -> ScreeningRecord {
         let answers = [FormOption(value: "", label: "Select...", disabled: nil), FormOption(value: "not_organized", label: "Not yet organized", disabled: nil),
                        FormOption(value: "scheduled", label: "Scheduled", disabled: nil), FormOption(value: "completed", label: "Completed", disabled: nil),
                        FormOption(value: "agreed_not_having", label: "Not having it (agreed with my doctor)", disabled: nil)]
@@ -120,6 +120,7 @@ final class ScreeningTestSheetTableTests: XCTestCase {
             .month(key: "colorectal_last_date", label: "", value: "2026-08", future: false, min: nil),
             .choice(key: "colorectal_result", label: "Result", options: [], value: "abnormal"),
             .choice(key: "colorectal_followup_status", label: "Colonoscopy status", options: answers, value: status),
+            .month(key: "colorectal_followup_date", label: "", value: dated, future: true, min: nil),
             .number(key: "colorectal_other", label: "", hint: "", value: ""),
         ]))
     }
@@ -134,7 +135,7 @@ final class ScreeningTestSheetTableTests: XCTestCase {
         for history in [[fit(current: true)], [fit(current: nil)], []] {
             let sheet = record.sheet(history)
             XCTAssertNotNil(sheet.latest)
-            XCTAssertEqual(sheet.followup.map(\.key), ["colorectal_followup_status"])
+            XCTAssertEqual(sheet.followup.map(\.key), ["colorectal_followup_status", "colorectal_followup_date"])
             XCTAssertEqual(sheet.others.map(\.key), ["colorectal_other"], "asked once, not below the past tests as well")
         }
         let noCurrent = record.sheet([fit(current: false)])
@@ -142,17 +143,22 @@ final class ScreeningTestSheetTableTests: XCTestCase {
         XCTAssertEqual(noCurrent.others, record.fields)
     }
 
-    func testTheRowRepeatsTheFollowUpAnswer_US77_AC57() {
-        let rows = ["": "Aug 2026 · Abnormal",
-                    "not_organized": "Aug 2026 · Abnormal · colonoscopy not yet organized",
-                    "scheduled": "Aug 2026 · Abnormal · colonoscopy scheduled",
-                    "completed": "Aug 2026 · Abnormal · colonoscopy completed",
-                    "agreed_not_having": "Aug 2026 · Abnormal · colonoscopy: not having it (agreed with my doctor)"]
-        for (status, row) in rows {
-            let record = colorectalAfterAnAbnormalFIT(status: status)
-            let month = ScreeningRecord.shortMonth("2026-08")
-            XCTAssertEqual(record.summary([fit(current: true)]), row.replacingOccurrences(of: "Aug 2026", with: month))
-            XCTAssertEqual(record.line(fit(current: true), dateFirst: true), "\(month) · Abnormal", "a test's own line keeps to the test")
+    func testTheRowRepeatsAFollowUpAnswerDatedFromTheTestOn_US77_AC57() {
+        let month = ScreeningRecord.shortMonth("2026-08"), bare = "\(month) · Abnormal"
+        let cases: [(status: String, dated: String, row: String, why: String)] = [
+            ("", "", bare, "no answer"),
+            ("scheduled", "2026-10", "\(bare) · colonoscopy scheduled", "after the test"),
+            ("completed", "2026-08", "\(bare) · colonoscopy completed", "in the test's month"),
+            ("completed", "2024-10", bare, "an earlier test's follow-up"),
+            ("scheduled", "", bare, "no date, so it could be an earlier test's"),
+            ("completed", "", bare, "no date, so it could be an earlier test's"),
+            ("not_organized", "", bare, "never dated"),
+            ("agreed_not_having", "", bare, "never dated"),
+        ]
+        for one in cases {
+            let record = colorectalAfterAnAbnormalFIT(status: one.status, dated: one.dated)
+            XCTAssertEqual(record.summary([fit(current: true)]), one.row, one.why)
+            XCTAssertEqual(record.line(fit(current: true), dateFirst: true), bare, "a test's own line keeps to the test")
         }
     }
 

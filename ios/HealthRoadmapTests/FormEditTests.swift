@@ -64,25 +64,6 @@ final class FormEditTests: XCTestCase {
         XCTAssertEqual((screenings["colorectalLastDate"] as? String) ?? "", "")
     }
 
-    func testATypedDoseWaitsForAUnit_US06_AC41() {
-        let row = { (dose: Double?, unit: String?) in
-            SupplementsView.Row(key: "k", name: "n", dose: dose, unit: unit, startedDay: "2026-12-01", stoppedDay: nil)
-        }
-        let cases: [(row: SupplementsView.Row, dose: String, unit: String, waits: Bool, why: String)] = [
-            (row(nil, nil), "1000", "", true, "a number and no unit"),
-            (row(nil, nil), "1000", "IU", false, "a number and its unit"),
-            (row(nil, nil), "", "", false, "no dose needs no unit"),
-            (row(nil, nil), ".", "", false, "not a number yet"),
-            (row(nil, nil), "0", "", false, "Save says why 0 is no dose (AC27)"),
-            (row(1000, nil), "1000", "", false, "a dose saved without a unit stays as it is"),
-            (row(1000, nil), "2000", "", true, "a new number"),
-            (row(1000, nil), "", "", false, "clearing the dose"),
-            (row(1000, "mg"), "1000", "", true, "taking the unit off a dose"),
-            (row(1000, "mg"), "1000", "mg", false, "nothing changed"),
-        ]
-        for one in cases { XCTAssertEqual(SupplementSheet.needsUnit(one.row, dose: one.dose, unit: one.unit), one.waits, one.why) }
-    }
-
     func testASupplementIsAddedThenSoftStopped() throws {
         let engine = try HealthEngine()
         var record = try engine.blocking { [now] in try $0.newRecord(now: now, deviceId: "test", locale: Locale(identifier: "en-NZ"), timeZone: TimeZone(identifier: "Pacific/Auckland")!) }

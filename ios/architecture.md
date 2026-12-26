@@ -2255,8 +2255,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     The form sections (US-25 AC8): `FormModels` (the engine's question JSON and `FormEdit`),
     `FormFieldRow` (one question: menu, month wheel, number or dated value),
     `MedicationsSection`, `ScreeningsSection`, `SupplementsSection`
-    with `SupplementSheet` (Save waits for a unit once a number is typed, US-06 AC41). `ScreeningSheet` puts a result's follow-up
-    questions under the result, and My health's row repeats the answer (US-77 AC57). `RecordScreeningTestView` adds or edits a screening test; the month wheel shows only at `TestEntry`'s
+    with `SupplementSheet`. `ScreeningSheet` puts a result's follow-up
+    questions under the result, and My health's row repeats the answer once its date is on or after the test (US-77 AC57). `RecordScreeningTestView` adds or edits a screening test; the month wheel shows only at `TestEntry`'s
     month step, then as a row whose tap (`monthAgain`) goes back to that step (US-77 AC55). Value pages (AC9, AC17): `MetricDetailView` (pushed:
     range picker, headline, values, tap to correct, removal only by the person, never automatic), `MetricChart` (Swift
     Charts, scrubbing, the VoiceOver chart descriptor, the medication markers and their

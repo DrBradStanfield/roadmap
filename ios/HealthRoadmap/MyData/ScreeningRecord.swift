@@ -73,7 +73,7 @@ struct ScreeningRecord: Identifiable, Equatable {
 
     func summary(_ history: [ScreeningHistoryEntry]) -> String? {
         if let current = history.first(where: { $0.current == true }) {
-            return [line(current, dateFirst: false), followupAnswer].compactMap { $0 }.joined(separator: " · ")
+            return [line(current, dateFirst: false), followupAnswer(to: current)].compactMap { $0 }.joined(separator: " · ")
         }
         return fields.lazy.compactMap { field -> String? in
             let shown = Self.label(field, self.value(field))
@@ -81,13 +81,13 @@ struct ScreeningRecord: Identifiable, Equatable {
         }.first
     }
 
-    private var followupAnswer: String? {
+    // An answer can outlive its test, so only one dated from the test's month on is about it.
+    private func followupAnswer(to test: ScreeningHistoryEntry) -> String? {
         guard let field = field("\(id)_followup_status") else { return nil }
-        let status = value(field)
-        guard !status.isEmpty else { return nil }
+        let status = value(field), dated = value(self.field("\(id)_followup_date"))
+        guard !status.isEmpty, !dated.isEmpty, dated >= test.date.prefix(7) else { return nil }
         let name = Self.lowercasedFirst(Self.question(field).replacing(/\ status$/, with: ""))
-        let joint = status == "agreed_not_having" ? ": " : " "
-        return name + joint + Self.lowercasedFirst(Self.label(field, status))
+        return name + " " + Self.lowercasedFirst(Self.label(field, status))
     }
 
     private static func lowercasedFirst(_ text: String) -> String { text.prefix(1).lowercased() + text.dropFirst() }

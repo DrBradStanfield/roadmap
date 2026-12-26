@@ -117,6 +117,11 @@ final class ScreeningTestUITests: XCTestCase {
         question.tap()
         app.buttons["Scheduled"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["When is the colonoscopy scheduled?"].firstMatch.waitForExistence(timeout: 5), "its date follows it")
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "When is the colonoscopy scheduled?")).firstMatch.tap()
+        XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5), "its month")
+        app.pickerWheels.firstMatch.swipeUp()
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.pickerWheels.firstMatch.waitForNonExistence(timeout: 5), "the month is saved")
         app.navigationBars.buttons["Done"].firstMatch.tap()
         let answered = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Abnormal · colonoscopy scheduled")).firstMatch
         XCTAssertTrue(answered.waitForExistence(timeout: 5), "the My health row repeats the answer")
