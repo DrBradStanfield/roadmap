@@ -70,9 +70,16 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
     // The page keeps its own answers between saves, so the blank month is one of the form's writes.
     expect(screeningWrites(screeningsToInputs(fileScreeningRows(second().screenings), NOW), `${id}_followup_status`, 'completed')).toEqual([[`${id}_followup_status`, 'completed'], [`${id}_followup_date`, '']]);
   });
+  it('the page\'s own answers, not yet saved, follow the same rule', () => {
+    const rows = [[key, method], [`${id}_last_date`, '2026-12'], [`${id}_result`, 'abnormal'], [`${id}_followup_status`, 'completed'], [`${id}_followup_date`, '2026-03']].map(([screeningKey, value]) => ({ screeningKey, value }));
+    const inputs = screeningsToInputs(rows, NOW) as Record<string, unknown>;
+    expect([inputs[`${id}Result`], inputs[`${id}FollowupStatus`], inputs[`${id}FollowupDate`]]).toEqual(['abnormal', undefined, undefined]);
+  });
   it('a new test added on the sheet, then removed: the first test and its own follow-up are back', () => {
     const added = recordScreeningTest(first(), { screening: id, method, date: '2026-12', result: 'abnormal' }, at(5)), gone = retractScreeningTest(added, id, screeningHistory(added, id)[0].id, at(6));
     expect(full(added)).toEqual([id === 'cervical' ? '[attention] Discuss your new cervical result' : organize]);
+    // The month stays readable for the cervical proof alone.
+    expect((countedScreenings(added.screenings, added.screeningHistory) as unknown as Record<string, unknown>)[`${id}FollowupDate`] ?? null).toBe(id === 'cervical' ? '2026-03' : null);
     expect([full(gone), asked(gone)[1]]).toEqual([full(first()), ['followup_status', 'completed']]);
   });
   it.runIf(id === 'lung')('below 20 pack-years and past 80 the full plan asks too', () => {
