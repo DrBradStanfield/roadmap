@@ -80,8 +80,9 @@ function lipidLabCards({ newerLdl, inputs, results, medications, lipidMarker, us
   const apoB = inputs.apoB, hasApoBData = apoB !== undefined;
   const nonHdl = results.nonHdlCholesterol, hasNonHdlData = nonHdl !== undefined;
 
-  const statinStatusRecorded = medications?.statin?.drug !== undefined;
-  const lipidMedCascadeActive = medicinesShown(results) && statinStatusRecorded && (lipidMarker?.elevated ?? false);
+  const statinDrug = medications?.statin?.drug;
+  const takingStatin = statinDrug && statinDrug !== 'none' && statinDrug !== 'not_tolerated';
+  const lipidMedCascadeActive = medicinesShown(results) && statinDrug !== undefined && (lipidMarker?.elevated ?? false);
   let hasElevatedAtherogenicSuggestion = false;
 
   // With no birth year, very-high cards must suggest no medicine in their own text.
@@ -120,7 +121,7 @@ function lipidLabCards({ newerLdl, inputs, results, medications, lipidMarker, us
     category: 'bloodwork',
     priority: 'urgent',
     title: 'Very high LDL cholesterol',
-    description: `Your LDL-c of ${shown('ldlC', 'ldl', inputs.ldlC)} is significantly elevated. ${LIPID_INHERITED} ${medicinesShown(results) ? 'Guidelines typically recommend statin therapy at this level. Discuss it with your doctor.' : 'Discuss treatment with your doctor.'}`,
+    description: `Your LDL-c of ${shown('ldlC', 'ldl', inputs.ldlC)} is significantly elevated. ${LIPID_INHERITED} ${medicinesShown(results) && !takingStatin ? 'Guidelines typically recommend statin therapy at this level. Discuss it with your doctor.' : 'Discuss treatment with your doctor.'}`,
   }];
   if (!hasApoBData && !hasNonHdlData && inputs.ldlC !== undefined && !lipidMedCascadeActive) {
     if (urgentLdl.length) {
@@ -193,7 +194,10 @@ function lipidLabCards({ newerLdl, inputs, results, medications, lipidMarker, us
           ...limitLine('ApoB', 'apoB', 'apob'), ...limitLine('LDL-c', 'ldlC', 'ldl'),
           ...limitLine('Total cholesterol', 'totalCholesterol', 'total_cholesterol'), ...limitLine('HDL', 'hdlC', 'hdl'),
         ];
-        checklist.push(...(limited.length ? limited : ['\u2753 Lipids \u2014 not tested (consider getting ApoB or a lipid panel)']));
+        if (limited.length) checklist.push(...limited);
+        else if (inputs.totalCholesterol === undefined && inputs.hdlC === undefined) {
+          checklist.push('\u2753 Lipids \u2014 not tested (consider getting ApoB or a lipid panel)');
+        }
       }
 
       if (inputs.systolicBp !== undefined && inputs.diastolicBp !== undefined) {
@@ -226,8 +230,7 @@ function lipidLabCards({ newerLdl, inputs, results, medications, lipidMarker, us
       // What the user takes or did not tolerate stays.
       const notStarted = (line: string) => { if (medicinesShown(results)) checklist.push(line); };
       const medsFrom = checklist.length; if (medications) {
-        const statinDrug = medications.statin?.drug;
-        if (statinDrug && statinDrug !== 'none' && statinDrug !== 'not_tolerated') {
+        if (takingStatin) {
           const name = statinDrug.charAt(0).toUpperCase() + statinDrug.slice(1);
           const doseStr = medications.statin?.dose ? ` ${medications.statin.dose}mg` : '';
           checklist.push(`\u2705 Statin: ${name}${doseStr}`);

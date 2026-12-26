@@ -18,8 +18,7 @@ vi.mock('./roadmap-data', () => ({
 }));
 
 import { mirrorOf, NO_RECORD, writeMirror, type MirrorSources } from './chat-mirror';
-import { buildChatContextJson } from '@roadmap/health-core/chat-context';
-import { loadGuestInputs, loadFromLocalStorage, MIRROR_KEY } from './storage';
+import { loadFromLocalStorage, MIRROR_KEY } from './storage';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 const psa = (id: string, value: number, day: string, comparator?: '<'): ApiMeasurement =>
@@ -55,18 +54,6 @@ describe('mirrorOf: the whole mirror from saved values (US-34 AC11)', () => {
 });
 
 describe('writeMirror: what a writer leaves out (US-34 AC11)', () => {
-  it('US-07 B keeps the matching day behind a newer single result', () => {
-    const total = { ...psa('total', 5, '2026-06-01'), metricType: 'total_cholesterol' };
-    const old = { ...psa('old', 1, '2026-06-01'), metricType: 'hdl' };
-    const latest = { ...psa('latest', 2, '2026-07-01'), metricType: 'hdl' };
-    const profile = { heightCm: 178 };
-    saveGuestMirror(profile, [], [], []);
-    writeMirror({ profile, latest: [total, latest], history: [total, latest, old] });
-    const ctx = JSON.parse(buildChatContextJson(loadGuestInputs())!);
-    expect(ctx.latestValues.hdlC).toBe('2');
-    expect(ctx.derivedValues.nonHdlCholesterol).toBe(4);
-  });
-
   beforeEach(() => { store.latest = null; store.labRows = null; store.history = []; });
   afterEach(() => { localStorage.clear(); });
 

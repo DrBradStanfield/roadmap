@@ -1,5 +1,5 @@
 import { limitOf } from './lab-limits';
-import { buildMeasurementHistory, latestActivePerMetric, newestCholesterolPair, type MeasurementHistoryMap } from './measurement-history';
+import { buildMeasurementHistory, isCalendarDay, type MeasurementHistoryMap } from './measurement-history';
 import { nonHdlCholesterol } from './plan-measures';
 import type { HealthInputs } from './types';
 import { inRange } from './validation';
@@ -11,19 +11,9 @@ export function lipidHistory(rows: readonly Row[]) {
   return buildMeasurementHistory(rows.filter(r => lipidMetrics.includes(r.metricType) && (r.status ?? 'active') === 'active'), Infinity);
 }
 
-// The storefront mirror keeps the current rows first for mergeLongitudinalInputs.
-export function withCholesterolPair<T extends Row & { id: string; recordedAt: string }>(latest: T[], rows: readonly T[]) {
-  const pair = newestCholesterolPair(lipidHistory(rows));
-  if (!pair) return latest;
-  const matches = latestActivePerMetric(rows.filter(r => (r.metricType === 'hdl' || r.metricType === 'total_cholesterol')
-    && r.recordedAt.slice(0, 10) === pair.hdl.date));
-  return [...latest, ...matches.filter(r => !latest.some(m => m.id === r.id))];
-}
-
 export function lipidReadings(inputs: Partial<HealthInputs>, history: MeasurementHistoryMap) {
-  const pair = newestCholesterolPair(history);
-  const total = pair?.total_cholesterol;
-  const hdl = pair?.hdl;
+  const total = history.total_cholesterol?.at(-1);
+  const hdl = total && isCalendarDay(total.date) ? history.hdl?.filter(p => p.date === total.date).at(-1) : undefined;
   const nonHdl = total && hdl && inRange('totalCholesterol', total.value) && inRange('hdlC', hdl.value)
     ? nonHdlCholesterol(total, hdl) : undefined;
   const markerDay = inputs.apoB !== undefined ? history.apob?.at(-1)?.date : nonHdl !== undefined ? total?.date : undefined;

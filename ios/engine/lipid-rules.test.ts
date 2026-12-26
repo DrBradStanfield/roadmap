@@ -1,5 +1,4 @@
 // US-07 AC37/38, US-06 AC39, US-77 AC52, Brad 2026-12-26. Record screens have no medicine cascade.
-// Exercise that path through each client's chat payload.
 import { describe, expect, it } from 'vitest';
 import { screenJson } from './entry';
 import { chatContextJson } from './app-doors';
@@ -32,8 +31,8 @@ const phonePayload = (f: RoadmapFile) => JSON.parse(chatContextJson(JSON.stringi
 const chat = (payload: unknown) => JSON.parse(buildChatContextJson(payload, undefined, { now })!).currentSuggestions;
 const readers: Record<string, (f: RoadmapFile) => Suggestion[]> = {
   'get_plan / CLI / MCP': f => JSON.parse(getPlan(f, NOW).text).suggestions,
-  'web chat': f => chat(webPayload(f)),
-  'iPhone chat': f => chat(phonePayload(f)),
+  'own-key chat with web payload': f => chat(webPayload(f)),
+  'full context with iPhone payload': f => chat(phonePayload(f)),
 };
 const nexlizet = 'bempedoic_acid_ezetimibe';
 function treated(drugName: string) {
@@ -54,6 +53,9 @@ for (const [name, read] of Object.entries(readers)) describe(name, () => {
     file.medications = treated('none').medications;
     const before = read(file);
     expect(before.filter(s => s.id === 'ldl-very-high')).toHaveLength(1);
+    const warning = before.find(s => s.id === 'ldl-very-high')!.description;
+    expect(warning).toMatch(/Discuss treatment with your doctor\.$/);
+    expect(warning).not.toContain('recommend statin therapy');
     expect(before.find(s => s.id === 'med-ezetimibe')?.description).toContain('non-HDL');
     file.labValues.find(r => r.metricName === 'ldl')!.recordedAt = at(5);
     expect(read(file)).toEqual(before.filter(s => s.id !== 'ldl-very-high'));
@@ -67,7 +69,7 @@ for (const [name, read] of Object.entries(readers)) describe(name, () => {
     ldl.value -= 0.001;
     expect(ids(f)).toEqual(above.filter(id => id !== 'ldl-very-high'));
   });
-  it('B never subtracts a limit or skips the newest complete day', () => {
+  it('B never subtracts a limit or skips the newest total’s day', () => {
     const f = labs(['total_cholesterol', 5, 5], ['hdl', 1, 5], ['total_cholesterol', 6, 2], ['hdl', 2, 2], ['ldl', 6, 3]);
     expect(ids(f)).not.toContain('ldl-very-high');
     f.labValues.find(r => r.metricName === 'hdl' && r.recordedAt.startsWith(at(2)))!.comparator = '>';
@@ -75,6 +77,16 @@ for (const [name, read] of Object.entries(readers)) describe(name, () => {
   });
   it('B falls through to LDL without a shared day', () => {
     expect(ids(mixed())).toContain('ldl-very-high');
+  });
+  it('US-07 AC38 falls through to LDL after a later total alone', () => {
+    expect(ids(labs(['total_cholesterol', 5, 3], ['hdl', 1, 3], ['total_cholesterol', 6, 1], ['ldl', 6, 4]))).toContain('ldl-very-high');
+  });
+  it('US-07 AC38 omits the Lp(a) lipids line for incomplete results', () => {
+    const checklist = (f: RoadmapFile) => read(f).find(s => s.id === 'lpa-elevated')!.description;
+    expect(checklist(labs(['lpa', 200, 1]))).toContain('Lipids — not tested');
+    for (const metric of ['total_cholesterol', 'hdl']) {
+      expect(checklist(labs(['lpa', 200, 1], [metric, 2, 2]))).not.toContain('Lipids');
+    }
   });
   it('C skips ezetimibe only on active Nexlizet', () => {
     const f = apply(treated(nexlizet), { kind: 'add', metric: 'lpa', value: 200, day: at(1) });
@@ -85,32 +97,35 @@ for (const [name, read] of Object.entries(readers)) describe(name, () => {
   });
 });
 const screens = {
-  web: (file: RoadmapFile) => screenReader(() => ({ file, recordRevision: 1, eraseIdentity: 'test' } as RecordSession))(now, {}).plan,
-  iPhone: (file: RoadmapFile) => JSON.parse(screenJson(JSON.stringify(file), NOW, 'phone')).plan,
+  web: (file: RoadmapFile) => screenReader(() => ({ file, recordRevision: 1, eraseIdentity: 'test' } as RecordSession))(now, {}),
+  iPhone: (file: RoadmapFile) => JSON.parse(screenJson(JSON.stringify(file), NOW, 'phone')),
 };
 for (const [name, read] of Object.entries(screens)) describe(name, () => {
   it('A shows no result card on a record screen (US-77 AC15)', () => {
-    const cards = read(urgent()).sections.flatMap((s: { cards: { suggestions: Suggestion[] }[] }) => s.cards.flatMap(c => c.suggestions));
+    const cards = read(urgent()).plan.sections.flatMap((s: { cards: { suggestions: Suggestion[] }[] }) => s.cards.flatMap(c => c.suggestions));
     expect(cards.length).toBeGreaterThan(0);
     expect(cards.map((c: Suggestion) => c.id)).not.toContain('ldl-very-high');
   });
-  it('B shows only the newest same-day difference', () => {
-    const tile = (f: RoadmapFile) => read(f).tiles.find((t: { key: string }) => t.key === 'nonHdl')?.value;
-    expect(tile(mixed())).toBeUndefined();
-    expect(tile(labs(['total_cholesterol', 5, 4], ['hdl', 1, 4], ['total_cholesterol', 6, 2], ['hdl', 1, 2], ['hdl', 2, 1]))).toBe('5.0');
+  it('US-77 AC52 removes the non-HDL row after a later total alone', () => {
+    const screen = read(labs(['total_cholesterol', 5, 4], ['hdl', 1, 4], ['total_cholesterol', 6, 2]));
+    expect(screen.myData.planRows.cholesterol).not.toContain('nonHdl');
+    expect(screen.plan.tiles).not.toContainEqual(expect.objectContaining({ key: 'nonHdl' }));
+  });
+  it('US-77 AC52 keeps the total’s day and difference after a later HDL alone', () => {
+    const { myData, plan } = read(labs(['total_cholesterol', 5, 4], ['hdl', 1, 4], ['hdl', 2, 1]));
+    expect(myData.planRows.cholesterol).toContain('nonHdl');
+    expect(myData.planRows.nonHdlOpens).toBe('total_cholesterol');
+    expect(myData.bloodTests.find((r: { metric: string }) => r.metric === myData.planRows.nonHdlOpens).latest.day).toBe(at(4));
+    expect(plan.tiles).toContainEqual(expect.objectContaining({ key: 'nonHdl', value: '4.0' }));
   });
 });
-it('B record chat omits mixed days', () => {
-  expect(JSON.parse(buildRecordChatContextJson(webPayload(mixed()))!).derivedValues.nonHdlCholesterol).toBeUndefined();
-});
-
-it('B preserves the matching day beyond the chat cap', () => {
-  const f = labs(['total_cholesterol', 5, 40], ['hdl', 1, 40],
-    ...Array.from({ length: 25 }, (_, i): [string, number, number] => ['hdl', 2, i + 1]));
-  const payload = phonePayload(f);
-  expect(payload.measurementHistory.hdl).toHaveLength(24);
-  expect(JSON.parse(buildChatContextJson(payload)!).derivedValues.nonHdlCholesterol).toBe(4);
-});
+for (const [name, payload] of Object.entries({ web: webPayload, iPhone: phonePayload })) {
+  it(`US-77 AC52 ${name} record chat omits suggestions and mixed-day non-HDL`, () => {
+    const context = JSON.parse(buildRecordChatContextJson(payload(mixed()))!);
+    expect(context.currentSuggestions).toBeUndefined();
+    expect(context.derivedValues.nonHdlCholesterol).toBeUndefined();
+  });
+}
 
 it('A dates a stated LDL without adding it to saved history', () => {
   const payload = webPayload(labs(['apob', 0.4, 3]));
