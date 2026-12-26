@@ -179,9 +179,9 @@ final class LibraryFigureTests: XCTestCase {
         let table = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let width = try XCTUnwrap(table["width"] as? Double)
         let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 40)
+        XCTAssertEqual(cases.count, 50)
         let arts = ["waistMeasuring": try figure(.waistMeasuring), "waistHeight": try waistHeight(), "bloodPressureCuff": try bloodPressure(),
-                    "apobParticles": try figure(.apobParticles)]
+                    "apobParticles": try figure(.apobParticles), "solubleFibre": try figure(.solubleFibre)]
         for row in cases {
             let art = try XCTUnwrap(arts[row["figure"] as! String]), t = row["t"] as! Double
             let ours = SceneCommands.commands(art, t: t, size: CGSize(width: width, height: width / art.scene.aspect),
@@ -424,7 +424,7 @@ final class LibraryFigureTests: XCTestCase {
     }
 
     @MainActor func testThePainterDrawsEveryScene_US77_AC39() throws {
-        for key in [LibraryFigureKey.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles] {
+        for key in LibraryFigureKey.allCases {
             let art = try figure(key)
             for (t, scheme) in [(1.0, ColorScheme.light), (0.5, .dark)] {
                 let renderer = ImageRenderer(content: SceneDrawing(art: art, t: t).frame(width: 160, height: 100).environment(\.colorScheme, scheme))

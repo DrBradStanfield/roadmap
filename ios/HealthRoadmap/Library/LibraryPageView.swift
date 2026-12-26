@@ -123,21 +123,7 @@ struct ReadingSectionView: View {
     }
 
     private func send(_ event: FigurePlayback.Event) {
-        guard let figure else { return }
-        let ends = figure.scene.segmentEnds
-        let next = FigurePlayback.transition(playback, event, segments: ends.count)
-        guard next != playback else { return }
-        switch next {
-        case .playing(let run, let segment):
-            let length = ends[segment] - (segment == 0 ? 0 : ends[segment - 1])
-            withAnimation(.linear(duration: figure.scene.duration * length)) { playback = next } completion: {
-                send(.finished(run: run, segment: segment))
-            }
-        case .settled where playback == .ready:
-            playback = next
-        default:
-            withAnimation(.easeInOut(duration: 0.3)) { playback = next }
-        }
+        figure?.send(event, to: $playback)
     }
 }
 
