@@ -35,7 +35,7 @@ extension RecordStore {
     func changeUnit(of row: MyData.Row, to system: String, on seen: Screen) async -> (row: MyData.Row, seen: Screen)? {
         await switchUnits(for: row, to: system).value
         guard units(for: row.metric) == system, let live = MetricDetailView.live(row, in: self) else { return nil }
-        return (live, seen.showing(choices: unitChoices.json))
+        return (live, seen.showing(units: screen.units, choices: unitChoices.json))
     }
 
     static let lpaUnits = ["nmol/L", "mg/dL", "mg/L"]

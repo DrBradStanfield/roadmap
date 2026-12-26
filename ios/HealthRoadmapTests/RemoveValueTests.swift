@@ -175,4 +175,18 @@ final class RemoveValueTests: XCTestCase {
         let late = await store.apply(.add(metric: "ldl", value: 130, day: day), as: shown.seen)
         XCTAssertEqual(late, .refused(message: RecordStore.recordChanged, existingId: nil))
     }
+
+    func testAUnitSwitchedElsewhereAfterTheChangeIsRefused_US03_AC8() async throws {
+        let store = try await store()
+        let (ldl, seen) = (try row("ldl", in: store), store.screen)
+        await XCTAssertSaved(await store.apply(.units("conventional")))
+        let change = await store.changeUnit(of: ldl, to: "conventional", on: seen)
+        let shown = try XCTUnwrap(change)
+        XCTAssertEqual(shown.row.unit, "mg/dL")
+        await XCTAssertSaved(await store.apply(.units("si")))
+        let before = store.recordJSON
+        let late = await store.apply(.add(metric: "ldl", value: 5, day: "2024-04-02"), as: shown.seen)
+        if case .saved = late { XCTFail("5 mg/dL was saved as 5 mmol/L") }
+        XCTAssertEqual(store.recordJSON, before)
+    }
 }
