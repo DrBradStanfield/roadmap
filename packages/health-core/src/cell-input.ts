@@ -4,7 +4,6 @@ import { cellFromSI, cellLabel, cellNumber, cellRange, cellText, cellToSI, isCel
 import type { OfferedValue } from './import-review';
 import type { ExtractedValue } from './lab-extraction';
 import { withComparator } from './lab-limits';
-import { opposite } from './units-machine';
 import { rangeFault, type MetricType } from './units';
 import { REVIEW_CELL_TEXT } from './upload-text';
 import { asTyped } from './typed-number';
@@ -51,7 +50,7 @@ export function otherUnitOffer(metric: MetricType, text: string, display: CellUn
   if (metric === 'lpa' || (display !== 'si' && display !== 'conventional')) return null;
   const n = readTypedValue(metric, text, display);
   if (n === undefined || !rangeFault(cellRange(metric, display), n)) return null;
-  const unit = opposite(display);
+  const unit = display === 'si' ? 'conventional' : 'si';
   if (rangeFault(cellRange(metric, unit), n) || readTypedValue(metric, text, unit) !== n) return null;
   const label = cellLabel(metric, unit);
   return { unit, question: `Is this in ${label}?`, action: `Change to ${label}` };
