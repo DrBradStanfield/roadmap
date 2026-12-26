@@ -15,7 +15,7 @@ final class WriteAdmissionTests: XCTestCase {
         UnitChoices().save()
     }
 
-    private enum Writer: CaseIterable { case typed, upload, medication, move }
+    private enum Writer: CaseIterable { case typed, upload, medication, move, remove }
 
     private static func kind(_ writer: Writer) -> RecordStore.WriteKind { writer == .upload ? .upload : .edit }
 
@@ -50,7 +50,7 @@ final class WriteAdmissionTests: XCTestCase {
           if (__screenFails) throw new Error('test: the screen draw fails');
           return door.apply(this, arguments);
         })(HealthEngine.screenJson) }, Object.fromEntries(
-          ['phoneEdit', 'cloudEdit', 'uploadSaveJson', 'medicationImportJson', 'medicationReviewSaveJson', 'moveTestJson']
+          ['phoneEdit', 'cloudEdit', 'uploadSaveJson', 'medicationImportJson', 'medicationReviewSaveJson', 'moveTestJson', 'removeValueJson']
             .filter(name => typeof HealthEngine[name] === 'function')
             .map(name => [name, (door => function () {
               __writes[name] = (__writes[name] || 0) + 1;
@@ -66,7 +66,8 @@ final class WriteAdmissionTests: XCTestCase {
         return try JSONDecoder().decode([String: Int].self, from: Data(text.utf8))
     }
 
-    private static let door: [Writer: String] = [.typed: "phoneEdit", .upload: "uploadSaveJson", .medication: "medicationReviewSaveJson", .move: "moveTestJson"]
+    private static let door: [Writer: String] = [.typed: "phoneEdit", .upload: "uploadSaveJson", .medication: "medicationReviewSaveJson", .move: "moveTestJson",
+                                                 .remove: "removeValueJson"]
 
     private enum Answer: Equatable { case words(String), moved, failed, other }
 
@@ -95,6 +96,11 @@ final class WriteAdmissionTests: XCTestCase {
         case .move:
             let ask = RecordStore.MoveAsk(from: "2026-09-10", to: "2026-09-11", revision: store.revision, shown: now)
             return await store.moveTest(ask, rows: [], keep: [:], as: seen) == .failed(.error) ? .failed : .other
+        case .remove:
+            let words = RecordStore.Removal.Words(action: "", title: "", remove: "", keep: "", changed: RecordStore.recordChanged)
+            let removal = RecordStore.Removal(rowId: "r", ids: ["r"], body: "", words: words, seen: seen)
+            if case .refused(let message, _) = await store.remove(removal) { return .words(message) }
+            return .other
         }
     }
 
@@ -113,7 +119,7 @@ final class WriteAdmissionTests: XCTestCase {
             XCTAssertEqual(store.recordJSON, record, "\(label), \(writer)")
             XCTAssertEqual(try? Data(contentsOf: file), onDisk, "\(label), \(writer): the phone's file is untouched")
             switch writer {
-            case .typed, .upload: XCTAssertEqual(answer, .words(words), "\(label), \(writer): its words")
+            case .typed, .upload, .remove: XCTAssertEqual(answer, .words(words), "\(label), \(writer): its words")
             case .medication: XCTAssertEqual(answer, .moved, "\(label), \(writer)")
             case .move: XCTAssertEqual(answer, .failed, "\(label), \(writer)")
             }

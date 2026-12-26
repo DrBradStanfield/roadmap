@@ -85,7 +85,8 @@ export interface InputPanelProps {
   moveTest?: MoveTestApi;
   onMedicationChange: FormSlots['saveMedicine'];
   screenings: ApiScreening[];
-  onScreeningChange: (screeningKey: string, value: string) => void;
+  /** False when the answer was not taken. */
+  onScreeningChange: (screeningKey: string, value: string) => boolean | void;
   /** The PSA's day, YYYY-MM-DD (US-06 AC15): null until picked, today shows meanwhile. */
   psaDate: string | null;
   onPsaDateChange: (day: string) => void;
@@ -170,14 +171,9 @@ export function InputPanel({
   }), [lpaUnit, unitOverrides, unitSystem]);
   // My data's view state: the open value page, its history entry and the table (lib/useValuePage).
   const panelRef = useRef<HTMLDivElement>(null);
-  const [sheet, send] = useReducer(sheetTransition, { kind: 'closed' });
-  const [sheetErase, setSheetErase] = useState(shownErase);
-  if (sheetErase !== shownErase) {
-    setSheetErase(shownErase);
-    send({ kind: 'closed' });
-  }
-  const { reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, drop, showTable, pageDirty, panelMessages } =
-    useValuePage(revealCell, panelRef, send);
+  const [sheet, sendSheet] = useReducer(sheetTransition, { kind: 'closed' });
+  const { dispatchSheet: send, reading, openReading, pageShown, tableShown, openPage, switchPage, closePage, drop, showTable, pageDirty, panelMessages } =
+    useValuePage(revealCell, panelRef, sendSheet, shownErase);
   // The value page's history, one array until the vitals or blood test lists change, so its chart is not drawn again (US-62 AC10c).
   const pageHistory = useMemo(() => [...vitalsHistory, ...bloodTestHistory], [vitalsHistory, bloodTestHistory]);
   // A grid's typed text not yet saved, valid or not (the plan and the chat
@@ -369,7 +365,7 @@ export function InputPanel({
 
   /** Send one screening answer and the clears it implies, in order (health-core's rules). */
   const writeScreening = (scr: ScreeningInputs, key: string, value: string) => {
-    for (const [k, v] of screeningWrites(scr, key, value)) onScreeningChange(k, v);
+    for (const [k, v] of screeningWrites(scr, key, value)) if (onScreeningChange(k, v) === false) return;
   };
 
   const renderScreening = (section: FormSection) => {
@@ -402,7 +398,7 @@ export function InputPanel({
       {pageShown && pageShown.kind !== 'appleHealth' && <div hidden={!!reading} onKeyDown={e => {
         if (sheet.kind === 'released' && e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) closePage();
       }}>
-        <ValuePage key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
+        <ValuePage onToggleFieldUnit={onToggleFieldUnit} key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
                  ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))} lpaCheck={waiting => lpaCheck(waiting, true)}/>
       </div>}
     </>,

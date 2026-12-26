@@ -1,6 +1,7 @@
 import type { InputLimits } from './lab-limits';
 import { LUNG_PACK_YEARS, screeningMinAge } from './screening-rules';
 import type { AlcoholAnswer } from './profile-codes';
+import type { CardFigure } from './library/figures/cards';
 
 export interface HealthInputs {
   heightCm: number;
@@ -91,6 +92,7 @@ export interface Suggestion {
   reason?: string;
   guidelines?: string[];
   references?: SuggestionReference[];
+  figure?: CardFigure;
 }
 
 export {
@@ -106,7 +108,7 @@ export type {
 
 export type ScreeningResult = 'normal' | 'abnormal' | 'awaiting';
 
-export type ScreeningFollowupStatus = 'not_organized' | 'scheduled' | 'completed';
+export type ScreeningFollowupStatus = 'not_organized' | 'scheduled' | 'completed' | 'agreed_not_having';
 
 // Date fields use YYYY-MM (month precision).
 export interface ScreeningInputs {

@@ -17,7 +17,9 @@
   {"state": {"kind": "settled", "run": 1}, "event": {"kind": "tapped", "step": 0}, "segments": 3, "expected": {"kind": "showing", "step": 0, "run": 1}, "name": "once settled, a step's tap shows its moment"},
   {"state": {"kind": "showing", "step": 0, "run": 1}, "event": {"kind": "tapped", "step": 2}, "segments": 3, "expected": {"kind": "showing", "step": 2, "run": 1}, "name": "another step switches the moment"},
   {"state": {"kind": "showing", "step": 2, "run": 1}, "event": {"kind": "tapped", "step": 2}, "segments": 3, "expected": {"kind": "settled", "run": 1}, "name": "the same step again returns to the finished frame"},
-  {"state": {"kind": "playing", "run": 1, "segment": 1}, "event": {"kind": "tapped", "step": 0}, "segments": 3, "expected": {"kind": "playing", "run": 1, "segment": 1}, "name": "a tap mid-play does not interrupt it"},
+  {"state": {"kind": "playing", "run": 1, "segment": 1}, "event": {"kind": "tapped", "step": 0}, "segments": 3, "expected": {"kind": "showing", "step": 0, "run": 1}, "name": "a tap mid-play ends the play and shows that step"},
+  {"state": {"kind": "playing", "run": 2, "segment": 1}, "event": {"kind": "tapped", "step": 1}, "segments": 3, "expected": {"kind": "showing", "step": 1, "run": 2}, "name": "so does a tap on the step being drawn"},
+  {"state": {"kind": "showing", "step": 0, "run": 1}, "event": {"kind": "finished", "run": 1, "segment": 1}, "segments": 3, "expected": {"kind": "showing", "step": 0, "run": 1}, "name": "the interrupted play's end is stale"},
   {"state": {"kind": "ready"}, "event": {"kind": "tapped", "step": 1}, "segments": 3, "expected": {"kind": "ready"}, "name": "nothing to show before the drawing has appeared"},
   {"state": {"kind": "showing", "step": 1, "run": 1}, "event": {"kind": "appeared", "reduceMotion": false}, "segments": 3, "expected": {"kind": "showing", "step": 1, "run": 1}, "name": "a step's moment is not played over"},
   {"state": {"kind": "playing", "run": 1, "segment": 0}, "event": {"kind": "finished", "run": 1, "segment": 0}, "segments": 1, "expected": {"kind": "settled", "run": 1}, "name": "one segment settles"}

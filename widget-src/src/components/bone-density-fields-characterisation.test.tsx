@@ -53,7 +53,7 @@ const clears: Record<string, Record<string, string>> = {
 function expectedPick(key: string, value: string) {
   if (key === 'dexa_screening' && value === 'dexa_scan') return {};
   if (key === 'dexa_result' && value === 'osteoporosis') return {};
-  if (key === 'dexa_followup_status' && value && value !== 'not_organized') return {};
+  if (key === 'dexa_followup_status' && value && !['not_organized', 'agreed_not_having'].includes(value)) return {};
   return clears[key] ?? {};
 }
 

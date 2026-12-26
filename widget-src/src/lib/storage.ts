@@ -1,7 +1,8 @@
 import { MIRROR_KEY, AUTH_KEY, UNIT_PREF_KEY, BACKEND_KEY, DOC_KEY_PREFIX, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY, LOG_OFF_ID_KEY } from './browser-keys';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { type ApiMeasurement, type ApiMedication, type ApiScreening, mergeLongitudinalInputs, PREFILL_FIELDS } from '@roadmap/health-core/mappings';
-import { type ChatContextPayload, chatContextOf } from '@roadmap/health-core/chat-context';
+import { type ChatContextPayload, chatContextOf, markChecked } from '@roadmap/health-core/chat-context';
+import { AGREED_NOT_HAVING } from '@roadmap/health-core/screening-rules';
 import { type LabEgfr, withLabEgfr, labEgfrFrom } from '@roadmap/health-core/plan';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { detectUnitSystem } from '@roadmap/health-core/units-locale';
@@ -125,6 +126,7 @@ export function saveToLocalStorage(erase: string, saved: LoadedData): void {
     // A printed limit keeps only its day, comparator and bound.
     const data = {
       ...tabSnapshot,
+      screenings: markChecked(saved.screenings),
       labEgfr: labEgfr?.labEgfrLimit ? { labEgfrDate: labEgfr.labEgfrDate, labEgfrLimit: labEgfr.labEgfrLimit } : labEgfr,
       savedAt: new Date().toISOString(),
     };
@@ -164,7 +166,8 @@ export function loadFromLocalStorage(): LoadedData | null {
         .filter(m => m.comparator === undefined || isComparator(m.comparator))
         .map(m => ({ ...m, value: Number(m.value) })),
       medications: data.medications ?? [],
-      screenings: data.screenings ?? [],
+      // A tab still running the older app writes the bare word unchecked, so it reads as no answer.
+      screenings: (data.screenings ?? []).filter(r => r?.value !== AGREED_NOT_HAVING),
       labEgfr: lab.labEgfrDate === undefined ? null
         : limit ? labEgfrFrom(limit.bound, lab.labEgfrDate, limit.comparator)
         : lab.labEgfr !== undefined ? labEgfrFrom(lab.labEgfr, lab.labEgfrDate) : null,

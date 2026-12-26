@@ -32,7 +32,7 @@ final class LibraryFigureTests: XCTestCase {
         typealias P = FigurePlayback
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-playback-cases", withExtension: "json"))
         let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
-        XCTAssertEqual(rows.count, 22)
+        XCTAssertEqual(rows.count, 24)
         func int(_ o: [String: Any], _ key: String) throws -> Int { try XCTUnwrap(o[key] as? Int, key) }
         func state(_ value: Any?) throws -> P {
             let o = try XCTUnwrap(value as? [String: Any])
@@ -179,9 +179,8 @@ final class LibraryFigureTests: XCTestCase {
         let table = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let width = try XCTUnwrap(table["width"] as? Double)
         let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 40)
-        let arts = ["waistMeasuring": try figure(.waistMeasuring), "waistHeight": try waistHeight(), "bloodPressureCuff": try bloodPressure(),
-                    "apobParticles": try figure(.apobParticles)]
+        XCTAssertEqual(cases.count, LibraryFigureKey.allCases.count * 10)
+        let arts = try Dictionary(uniqueKeysWithValues: LibraryFigureKey.allCases.map { ($0.rawValue, try figure($0)) })
         for row in cases {
             let art = try XCTUnwrap(arts[row["figure"] as! String]), t = row["t"] as! Double
             let ours = SceneCommands.commands(art, t: t, size: CGSize(width: width, height: width / art.scene.aspect),
@@ -424,7 +423,7 @@ final class LibraryFigureTests: XCTestCase {
     }
 
     @MainActor func testThePainterDrawsEveryScene_US77_AC39() throws {
-        for key in [LibraryFigureKey.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles] {
+        for key in LibraryFigureKey.allCases {
             let art = try figure(key)
             for (t, scheme) in [(1.0, ColorScheme.light), (0.5, .dark)] {
                 let renderer = ImageRenderer(content: SceneDrawing(art: art, t: t).frame(width: 160, height: 100).environment(\.colorScheme, scheme))

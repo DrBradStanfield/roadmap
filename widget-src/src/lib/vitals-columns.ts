@@ -1,7 +1,6 @@
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
-import { comparatorOf, type Comparator } from '@roadmap/health-core/lab-limits';
-
-function isoOnly(s: string): string { return s.slice(0, 10); }
+import { comparatorOf, limitText, type Comparator } from '@roadmap/health-core/lab-limits';
+import { dayOf } from '@roadmap/health-core/merge';
 
 // One column per date. Pair systolic and diastolic readings for that day.
 // Each recorded vital carries its SI value and row id.
@@ -24,7 +23,7 @@ export function buildColumns(rows: ApiMeasurement[]): DateColumn[] {
   };
   const keyOf: Record<string, 'weight' | 'waist' | 'sys' | 'dia'> = { weight: 'weight', waist: 'waist', systolic_bp: 'sys', diastolic_bp: 'dia' };
   for (const r of rows) {
-    const date = isoOnly(r.recordedAt);
+    const date = dayOf(r.recordedAt);
     const c = ensure(date);
     if (r.metricType === 'weight') { c.weight = r.value; c.weightId = r.id; }
     else if (r.metricType === 'waist') { c.waist = r.value; c.waistId = r.id; }
@@ -38,4 +37,11 @@ export function buildColumns(rows: ApiMeasurement[]): DateColumn[] {
     c.limits = comparator ? { ...others, [key]: comparator } : others;
   }
   return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function pressureCell(col: DateColumn) {
+  const half = (v: number | undefined, comparator?: Comparator) => v == null ? '—' : comparator ? limitText(v, 0, comparator) : v;
+  const text = `${half(col.sys, col.limits?.sys)}/${half(col.dia, col.limits?.dia)}`;
+  const ids = [col.sysId, col.diaId].filter((id): id is string => !!id);
+  return { day: col.date, text, ids };
 }

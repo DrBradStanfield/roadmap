@@ -1,12 +1,18 @@
 // Never log upload state. It holds file names, hashes and read values.
 import { initialUpload, transition, uploadFileName, type UploadEvent, type UploadState } from '../../packages/health-core/src/upload-flow';
-import { ATTEST_PART, maybeText, NETWORK_FAILURE, PHONE_CHANGE, platform, UPLOAD_EVENTS, UPLOAD_STATE } from '../../packages/health-core/src/upload-schema';
+import { ATTEST_PART, maybeText, NETWORK_FAILURE, PHONE_CHANGE, platform, UPLOAD_EVENTS, UPLOAD_STATE, webDocumentFix } from '../../packages/health-core/src/upload-schema';
 import { knownAs, knownIndex, readIsLegacy, type KnownIndex } from '../../packages/health-core/src/upload-known';
 import { appGateFailure, boundedWords, type FailDetail, type UploadFailure } from '../../packages/health-core/src/upload-failure';
 import { PHONE_FAIL_TEXT } from '../../packages/health-core/src/upload-text';
 import { labStreamAnswer } from '../../packages/health-core/src/upload-answer';
 import { choosesReplace, dropLostReplaces, uploadReview, type UploadReview } from '../../packages/health-core/src/upload-review';
 import { uploadView } from '../../packages/health-core/src/upload-view';
+import { uploadListPage } from '../../packages/health-core/src/upload-list-page';
+import type { ScreeningPerson } from '../../packages/health-core/src/upload-screening';
+import { birthInBounds } from '../../packages/health-core/src/calc-basic';
+import { screeningAge } from '../../packages/health-core/src/screening-rules';
+import { isSex } from '../../packages/health-core/src/profile-codes';
+import type { DocumentFix } from '../../packages/health-core/src/upload-choices';
 import { uploadSavePlan } from '../../packages/health-core/src/upload-plan';
 import { uploadUsageCounts } from '../../packages/health-core/src/upload-usage';
 import { createEmptyFile, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
@@ -64,7 +70,7 @@ const WIRE_EVENT = z.discriminatedUnion('type', [
   z.extend(z.omit(E.sendFailed, { failure: true, detail: true }), { status: z.nullable(z.number().check(z.int())), body: maybeText, contentType: maybeText, local: z.optional(LOCAL) }),
   z.strictObject({ type: z.literal('streamEnded'), run: z.number().check(z.int(), z.nonnegative()), id: z.string(), line: maybeText, now: z.string() }),
   // The phone's Save reads erase from its own session.
-  E.retry, E.stop, z.extend(E.chose, { change: PHONE_CHANGE }), z.omit(E.saveStarted, { erase: true }), E.saved, E.saveFailed, E.close, E.discard,
+  E.retry, E.stop, z.extend(E.chose, { change: z.union([PHONE_CHANGE, z.strictObject({ document: webDocumentFix })]) }), z.omit(E.saveStarted, { erase: true }), E.saved, E.saveFailed, E.close, E.discard,
 ]);
 type Wire = z.infer<typeof WIRE_EVENT>;
 
@@ -80,8 +86,23 @@ function parsed<S extends z.ZodMiniType>(json: string, schema: S, reason: Upload
 // Reject web-only state whatever platform it claims.
 const PHONE_STATE = UPLOAD_STATE.check(z.refine((s) => s.reader === undefined && (!('files' in s)
   || s.files.every((f) => f.status.s !== 'read' || (f.status.choices.columnDays === undefined && f.status.choices.typed === undefined
-    && f.status.choices.editUnits === undefined && f.status.choices.document.screening === undefined)))));
-export const readState = (json: string): UploadState => parsed(json, PHONE_STATE, 'invalid-state');
+    && f.status.choices.editUnits === undefined)))));
+const answersFit = (x: UploadState | Wire): boolean => ('reviewedFits' in x && x.reviewedFits !== undefined)
+  || ('outcome' in x && x.outcome.labScreenings !== undefined)
+  || ('change' in x && 'document' in x.change && fitChoice(x.change.document))
+  || ('files' in x && x.files.some((f) => 'status' in f && f.status.s === 'read' && fitChoice(f.status.choices.document)));
+const fitChoice = ({ screening, result }: DocumentFix) => screening !== undefined || result !== undefined;
+// `fits` true is an app that draws the FIT row. Any other app keeps the refusals it shipped with.
+export function readState(json: string, fits = false): UploadState {
+  const state = parsed(json, PHONE_STATE, 'invalid-state');
+  if (!fits && answersFit(state)) throw new Refused('invalid-state');
+  return state;
+}
+export const personOf = (record: RoadmapFile, now: string, fits = false): ScreeningPerson | undefined => {
+  if (!fits) return undefined;
+  const { sex } = record.profile;
+  return { age: screeningAge(birthInBounds(record.profile, new Date(now)), new Date(now)), sex: isSex(sex) ? sex : undefined };
+};
 
 // An empty string means an empty record. Treat the shared cached record as read-only.
 export function readUploadRecord(json: string, now: string, deviceId: string): RoadmapFile {
@@ -139,9 +160,10 @@ export const uploadStart = (platformName: string) => answer(() => {
   return initialUpload(read.data);
 });
 
-export const uploadStep = (stateJson: string, eventJson: string, recordJson: string, deviceId: string) => answer(() => {
-  const state = readState(stateJson);
+export const uploadStep = (stateJson: string, eventJson: string, recordJson: string, deviceId: string, fits?: boolean) => answer(() => {
+  const state = readState(stateJson, fits);
   const wire = parsed(eventJson, WIRE_EVENT, 'invalid-event');
+  if (!fits && answersFit(wire)) throw new Refused('invalid-event');
   // Use the real clock for migrations. The screen shares the cached record.
   const now = new Date().toISOString();
   const record = () => readUploadRecord(recordJson, now, deviceId);
@@ -158,14 +180,17 @@ function withoutLostReplaces(state: UploadState, recordJson: string, record: () 
   return dropLostReplaces(state, read, now);
 }
 
-const reviewed = <T,>(make: (state: UploadState, record: RoadmapFile, nowIso: string, review: UploadReview, cloudConnected: boolean) => T) =>
-  (stateJson: string, recordJson: string, nowIso: string, cloudConnected: boolean, deviceId: string) => answer(() => {
+const reviewed = <T,>(make: (state: UploadState, record: RoadmapFile, nowIso: string, review: UploadReview, cloudConnected: boolean, person?: ScreeningPerson) => T) =>
+  (stateJson: string, recordJson: string, nowIso: string, cloudConnected: boolean, deviceId: string, fits?: boolean) => answer(() => {
     const record = readUploadRecord(recordJson, nowIso, deviceId);
-    const { state, review } = withoutLostReplaces(readState(stateJson), recordJson, () => record, nowIso);
-    return make(state, record, nowIso, review ?? uploadReview(state, record, nowIso), cloudConnected);
+    const { state, review } = withoutLostReplaces(readState(stateJson, fits), recordJson, () => record, nowIso);
+    return make(state, record, nowIso, review ?? uploadReview(state, record, nowIso), cloudConnected, personOf(record, nowIso, fits));
   });
 // The page keeps engineError for a later call that gives no answer.
-export const uploadViewOf = reviewed((...args: Parameters<typeof uploadView>) => ({ ...uploadView(...args), engineError: REFUSAL_WORDS['engine-error'] }));
+export const uploadViewOf = reviewed((state, record, now, review, cloud, person) => {
+  const fits = person && uploadListPage(state, record, now, review, cloud, person).fits;
+  return { ...uploadView(state, record, now, review, cloud, undefined, person), ...(fits && { fits }), engineError: REFUSAL_WORDS['engine-error'] };
+});
 export const uploadPlanOf = reviewed(uploadSavePlan);
 
-export const uploadUsage = (stateJson: string) => answer(() => uploadUsageCounts(readState(stateJson)));
+export const uploadUsage = (stateJson: string) => answer(() => uploadUsageCounts(readState(stateJson, true)));

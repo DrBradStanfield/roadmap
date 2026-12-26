@@ -103,6 +103,17 @@ describe('forms (AC8)', () => {
     expect(applyEdit(file, { kind: 'medication', medicationKey: 'statin_escalation', drugName: 'not_yet' }, NOW)).toMatchObject({ ok: false, reason: 'invalid-value' });
   });
 
+  // US-07 AC1g: past the upper age the iPhone's form still takes a pending result and a corrected choice.
+  it.each([['colorectal', 1948, 'fit_annual'], ['cervical', 1958, 'hpv_every_5yr']] as const)('US-07 AC1g: %s, born %i: "Awaiting results" and a mistaken "Normal" can be changed', (id, birthYear, method) => {
+    const answer = (key: string, value: string) => ({ kind: 'screening', key: `${id}_${key}`, value }) as const;
+    const file = edited(newRecord(NOW, 'phone', 'en-NZ', 'Pacific/Auckland'), { kind: 'profile', sex: 'female', birthYear, birthMonth: 1, height: 165 });
+    expect(applyEdit(file, answer('method', method), NOW)).toMatchObject({ ok: false }); // nothing stored: not asked
+    const stored = { ...file, screenings: { ...file.screenings, [`${id}Method`]: method, [`${id}LastDate`]: '2026-04', [`${id}Result`]: 'awaiting' } } as RoadmapFile;
+    const after = edited(stored, answer('result', 'normal'), answer('result', 'abnormal'), answer('followup_status', 'scheduled'), answer('method', 'not_yet_started'), answer('method', method));
+    expect(after.screenings).toMatchObject({ [`${id}Method`]: method });
+    expect(edited(stored, answer('result', 'normal'), answer('result', 'abnormal')).screenings).toMatchObject({ [`${id}Result`]: 'abnormal' });
+  });
+
   it('a screening answer is setScreening, and "not yet started" clears what it closes', () => {
     let file = man60({ kind: 'screening', key: 'colorectal_method', value: 'fit_annual' }, { kind: 'screening', key: 'colorectal_last_date', value: '2025-03' });
     expect(file.screenings).toMatchObject({ colorectalMethod: 'fit_annual', colorectalLastDate: '2025-03' });

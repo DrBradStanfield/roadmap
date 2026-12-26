@@ -1,6 +1,5 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 2eb645fc7cb48f64
 
 import Foundation
 
@@ -85,4 +84,17 @@ struct ShelfDocuments: Equatable, Sendable {
 struct ShelfNumberedItem: Codable, Hashable, Sendable {
     let marker: String
     let text: String
+}
+
+struct TopicBand: Decodable, Equatable, Sendable {
+    let light: String
+    let dark: String
+}
+
+struct TopicLabel: Decodable, Equatable, Sendable {
+    let topic: String
+    let title: String
+    let shortcut: String
+    var band: TopicBand?
+    var tint: TopicBand?
 }

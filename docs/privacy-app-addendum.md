@@ -68,7 +68,7 @@ The app sends it nowhere else.
 These four are different. They never go into your record. The app asks to read them in the same
 Apple Health permission as everything else, all at once, when you connect Apple Health during
 setup, or later from "Connect Apple Health" in Settings (the person button on My health). If
-you connected before this was added, My health offers "Turn On", which shows the same permission (iOS lists only what it
+you connected before this was added, My health offers "Continue", which shows the same permission (iOS lists only what it
 has not asked you yet) and also brings in any new weight, height, waist and blood pressure
 readings, as connecting does. If you said no, or Apple Health has none of these readings, My
 health shows an "Open Settings" button. Once you have answered, iOS does not ask again, so the

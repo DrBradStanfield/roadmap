@@ -19,6 +19,18 @@
         ]
       }
     },
+    "fit": {
+      "ok": true,
+      "record": "{\"schemaVersion\":1,\"meta\":{\"createdAt\":\"2026-10-21T08:00:00.000Z\",\"updatedAt\":\"2026-10-21T08:00:00.000Z\",\"lastDeviceId\":\"phone\",\"lamport\":0},\"profile\":{\"updatedAt\":\"\",\"birthYear\":1966},\"measurements\":[],\"medications\":[],\"medicationHistory\":[],\"medicationRecords\":[],\"medicationDecisions\":[],\"supplements\":[],\"supplementHistory\":[],\"screenings\":{\"lamport\":0,\"updatedAt\":\"1970-01-01T00:00:00.000Z\",\"colorectalLastDate\":\"2026-10-02\",\"colorectalMethod\":\"fit_annual\",\"colorectalResult\":\"normal\",\"fieldStamps\":{\"colorectalLastDate\":{\"lamport\":0,\"updatedAt\":\"1970-01-01T00:00:00.000Z\"},\"colorectalMethod\":{\"lamport\":0,\"updatedAt\":\"1970-01-01T00:00:00.000Z\"},\"colorectalResult\":{\"lamport\":0,\"updatedAt\":\"1970-01-01T00:00:00.000Z\"}}},\"screeningHistory\":[],\"labValues\":[],\"documents\":[],\"reminderPreferences\":[],\"recommendationSnapshots\":[]}",
+      "outcome": {
+        "values": 0,
+        "documents": 0,
+        "archived": 0,
+        "unstored": 0,
+        "screenings": 1,
+        "labScreenings": 1
+      }
+    },
     "refused": {
       "kind": "refused",
       "ok": false,

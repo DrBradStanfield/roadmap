@@ -4,12 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { fileScreeningRows, screeningFieldName } from './file-inputs';
 import { mergeFiles } from './merge';
 import { fieldWrittenAfter } from './merge-fields';
+import { computePlan } from './plan';
+import { computeRecordPlan } from './record-plan';
 import { saveRecordScreening } from './record-writes';
+import { computeReminderSchedule } from './reminder-schedule';
 import { createEmptyFile, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory } from './screening-history';
 import { screeningsToInputs } from './screening-inputs';
 import { chainKeys, ruleOf } from './screening-rules';
-import { writeScreeningDates } from './upload-screening';
+import { setScreening } from './state-edits';
 
 const at = (n: number) => new Date(Date.UTC(2027, 0, 1, 0, n)).toISOString();
 const bad = (s: ScreeningTestId) => (s === 'dexa' ? 'osteoporosis' : 'abnormal');
@@ -17,7 +20,7 @@ const methods = (s: ScreeningTestId) => (ruleOf(s).choice.options as ReadonlyArr
 const keys = (s: ScreeningTestId) => { const [result, status, followed] = chainKeys(ruleOf(s)); return { method: ruleOf(s).choice.key, date: ruleOf(s).dateKey!, result, status, followed }; };
 type Key = keyof ReturnType<typeof keys>;
 const form = (f: RoadmapFile, s: ScreeningTestId, n: number, ...pairs: Array<[Key, string]>) => pairs.reduce((g, [k, v]) => saveRecordScreening(g, keys(s)[k], v, at(n)), f);
-const upload = (f: RoadmapFile, s: ScreeningTestId, n: number, day: string) => writeScreeningDates(f, [[keys(s).date, day]], at(n)).file;
+const upload = (f: RoadmapFile, s: ScreeningTestId, n: number, day: string) => setScreening(f, keys(s).date!, day, at(n));
 const add = (f: RoadmapFile, s: ScreeningTestId, n: number, date: string, result = bad(s), method = methods(s)[0]) => recordScreeningTest(f, { screening: s, method, date, result }, at(n));
 const orders = (a: RoadmapFile, b: RoadmapFile, n: number) => [mergeFiles(a, b, { deviceId: 'm', now: at(n) }), mergeFiles(b, a, { deviceId: 'm', now: at(n) })];
 const empty = () => createEmptyFile({ deviceId: 'd', now: at(0) }), FOLLOWED: Array<[Key, string]> = [['status', 'completed'], ['followed', '2026-03']];
@@ -39,10 +42,10 @@ describe.each(ASKS)('US-77 AC10b: %s', (s) => {
   const restamp = (change: (stamps: Record<string, { updatedAt: string; lamport?: number }>) => void, top = {}) => { const f = structuredClone(story(s)[0]); change(f.screenings.fieldStamps!); return { ...f, screenings: { ...f.screenings, ...top } }; };
   const stories: Array<[string, () => RoadmapFile]> = [
     ['the form moves the date away, then dates a new test there', () => form(wrongMonth(), s, 3, ...FOLLOWED, ['date', '2026-11'])],
-    ['the same, dated by an upload', () => upload(form(wrongMonth(), s, 3, ...FOLLOWED), s, 4, '2026-11-10')],
+    ['the same, dated with a day', () => upload(form(wrongMonth(), s, 3, ...FOLLOWED), s, 4, '2026-11-10')],
     ['the first result was corrected to normal', () => upload(form(add(empty(), s, 1, '2026-11'), s, 2, ['result', 'normal'], ['date', '2026-01'], ['result', bad(s)], ...FOLLOWED), s, 4, '2026-11-10')],
-    ['an upload over a month with no row', () => upload(form(add(empty(), s, 1, '2026-01'), s, 2, ...FOLLOWED), s, 4, '2026-11-10')],
-    ['an upload adds the day (a real result left blank)', () => upload(story(s)[0], s, 20, '2026-11-20')],
+    ['a day over a month with no row', () => upload(form(add(empty(), s, 1, '2026-01'), s, 2, ...FOLLOWED), s, 4, '2026-11-10')],
+    ['a day added in the same month (a real result left blank)', () => upload(story(s)[0], s, 20, '2026-11-20')],
     ['the date moves away and back', () => form(story(s)[0], s, 20, ['date', '2026-10'], ['date', '2026-11'])],
     ...(methods(s).length > 1 ? [['the method moves away and back', () => form(story(s)[0], s, 20, ['method', methods(s)[1]], ['method', methods(s)[0]])] as [string, () => RoadmapFile]] : []),
     ['one device dates a new test, another answers the old one later', () => { const f = form(wrongMonth(), s, 3, ['result', 'awaiting']); return orders(upload(f, s, 10, '2026-11-10'), form(f, s, 11, ['result', bad(s)], ...FOLLOWED), 12)[0]; }],
@@ -70,6 +73,24 @@ describe.each(ASKS)('US-77 AC10b: %s', (s) => {
       expect(shown(after, s)).toBe(bad(s));
       expect(fileScreeningRows(after.screenings).filter((r) => [keys(s).status, keys(s).followed].includes(r.screeningKey))).toEqual([]);
     }
+  });
+  it('after each of those the plans and the reminder follow the abnormal result again', () => {
+    const person = (f: RoadmapFile) => ({ ...f, profile: { ...f.profile, sex: 'female' as const, birthYear: 1966, birthMonth: 1, heightCm: 165 } });
+    const now = new Date(at(60)), of = (list: Array<{ id: string; priority: string }>) => list.filter((c) => c.id.startsWith(`screening-${s}`)).map((c) => `${c.priority} ${c.id}`);
+    const reads = (f: RoadmapFile) => [of(computePlan(person(f), now).results.suggestions), of(computeRecordPlan(person(f), now)!.suggestions),
+      computeReminderSchedule(person(f), now).filter((i) => i.category === `screening_${s}`).map((i) => i.dueAt)];
+    const file = story(s)[0], test = { screening: s, method: methods(s)[0], date: '2026-11', result: bad(s) }, current = (f: RoadmapFile) => screeningHistory(f, s).find((e) => e.current)!.id;
+    const later = add(file, s, 20, '2026-12', 'normal');
+    expect(reads(later)).toEqual([[`info screening-${s}-upcoming`], [`info screening-${s}-upcoming`], ['2027-12-01']]);
+    for (const after of [recordScreeningTest(file, test, at(21)), correctScreeningTest(file, current(file), test, at(21)), retractScreeningTest(later, s, current(later), at(21))]) {
+      expect(reads(after)).toEqual([[`urgent screening-${s}-followup`], [], ['2026-11-01']]);
+    }
+  });
+  // Stated limit (iv).
+  it('Edit on the asked test, saved with the result still blank, logs it blank', () => {
+    const file = story(s)[0], id = screeningHistory(file, s).find((e) => e.current)!.id;
+    const edited = correctScreeningTest(file, id, { screening: s, method: methods(s)[0], date: '2026-11', result: '' }, at(20));
+    expect([shown(edited, s), november(edited, s)]).toEqual([null, [null]]);
   });
   // The log of what was last said about each test is kept apart from the record. A date alone says nothing about its result.
   it('generated: two devices, both merge orders. A kept result is the last one given, unless unsynced devices wrote the date or method and the result', () => {
@@ -113,6 +134,18 @@ describe.each(ASKS)('US-77 AC10b: %s', (s) => {
     }
     expect([seen.right > 20, seen.mixed < seen.right / 10], JSON.stringify(seen)).toEqual([true, true]);
   }, 60_000);
+});
+// Stated limit (ii). Run 11915 of the generator above, which its 1,500 runs do not reach, step by step.
+it('two devices not synced, the date and method on one and the result on the other: the result is kept for the wrong test', () => {
+  const s = 'colorectal', [fit, colonoscopy] = methods(s);
+  let a = form(add(empty(), s, 1, '2026-11'), s, 3, ['result', bad(s)]);
+  a = form(form(form(a, s, 4, ['date', '2026-08']), s, 5, ['date', '2026-11']), s, 6, ['method', colonoscopy]);
+  a = form(add(a, s, 8, '2026-05', bad(s), fit), s, 9, ['status', 'completed'], ['followed', '2025-12']);
+  const b = add(form(add(empty(), s, 2, '2026-08', 'normal'), s, 7, ['result', bad(s)]), s, 10, '2026-01', 'normal'); // about August's FIT test
+  for (const f of orders(a, b, 11)) {
+    expect(shown(f, s)).toBeNull();
+    expect(screeningHistory(add(f, s, 12, '2026-12', 'normal'), s).filter((e) => e.method === colonoscopy).map((e) => [e.date, e.result])).toEqual([['2026-11', bad(s)]]);
+  }
 });
 it('fieldWrittenAfter: strictly later than each other field, by time then counter; false when a stamp is missing or the object stamp runs ahead', () => {
   const stamp = (n: number, lamport = n) => ({ updatedAt: at(n), lamport }), read = (own: number, fieldStamps: object) => fieldWrittenAfter({ a: 1, ...stamp(own), fieldStamps } as never, 'a', ['b', 'c']);

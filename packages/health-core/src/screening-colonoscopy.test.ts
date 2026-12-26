@@ -146,17 +146,28 @@ describe('US-07 AC1j: the trigger table, row by row, on every colorectal method 
     }
   });
 
-  it.todo('age 80: the schedule past 75 (Q5) — waits on the orchestrator: the colorectal card, reminder and questions stop at 75 today');
+  it.each(METHODS)('%s: at 80 the report\'s follow-up time sets the card and the reminder, and the form asks for it', (method) => {
+    for (const [date, years, words, dueAt] of [
+      ['2026-06', 1, card(D_TITLE, 'info', D_TEXT.replace('{due}', 'Jun 2027')), '2027-06-01'],
+      ['2025-06', 1, card(C_TITLE, 'attention', C_TEXT.replace('{due}', 'Jun 2026')), '2026-06-01'],
+    ] as const) {
+      const scr = done(method, date, years);
+      expect(plan(scr, 80)).toEqual(words);
+      expect(due(scr, 80)?.dueAt).toBe(dueAt);
+      expect(screeningForm(80, 'male', scr).flatMap((s) => s.groups).find((g) => g.id === 'colorectal')!.fields.at(-1))
+        .toMatchObject({ key: 'colorectal_followup_interval_years', value: String(years) });
+    }
+  });
 });
 
 describe('US-07 AC1j: colorectal only; the other screenings\' follow-ups do not move', () => {
-  it('breast and cervical, completed with no date, still fall back to their routine card', () => {
+  it('completed with no date: breast falls back to its routine card, cervical asks for the date (US-07 AC1n)', () => {
     const results: HealthResults = { heightCm: 165, idealBodyWeight: 60, proteinTarget: 80, age: 50, suggestions: [] };
     const cards = generateSuggestions({ heightCm: 165, sex: 'female' }, results, 'si', {}, {
       breastFrequency: 'annual', breastLastDate: '2026-03', breastResult: 'abnormal', breastFollowupStatus: 'completed',
       cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2024-03', cervicalResult: 'abnormal', cervicalFollowupStatus: 'completed',
     }, undefined, NOW).filter((s) => /^screening-(breast|cervical)/.test(s.id)).map((s) => `${s.id} ${s.title}`);
-    expect(cards).toEqual(['screening-breast-upcoming Mammogram up to date', 'screening-cervical-upcoming Cervical screening up to date']);
+    expect(cards).toEqual(['screening-breast-upcoming Mammogram up to date', 'screening-cervical-followup Add your colposcopy date']);
   });
 
   it('a completed, dated breast follow-up keeps its own words and interval', () => {
@@ -391,10 +402,10 @@ describe('US-07 AC1j: a stale follow-up time never survives the gate reopening (
 });
 
 describe('US-07 AC1j: the evidence, the algorithm doc and the page carry the approved words', () => {
-  it('the screening-colorectal reason ends with the approved sentence; no new reference', () => {
+  it('the screening-colorectal reason carries the approved sentence; no new reference', () => {
     const sentence = ITEM('3. **evidence-screening.ts')[0];
     const e = SUGGESTION_EVIDENCE['screening-colorectal'];
-    expect(e.reason.endsWith(` ${sentence}`)).toBe(true);
+    expect(e.reason).toContain(` ${sentence} `); // Change 7's sentence follows it (AC1g)
     expect(e.references).toHaveLength(3);
     // The follow-up cards carry it by prefix.
     expect(plan(done('fit_annual', '2025-06'))[0].reason).toBe(e.reason);

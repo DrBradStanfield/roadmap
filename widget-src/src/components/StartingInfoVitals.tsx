@@ -14,7 +14,7 @@ import {
 import { VITALS_DRAFT_KEY } from '../lib/storage';
 import { FIELD_OF, vitalsCellsOf, type VitalsKey } from '../lib/vitals-cells';
 import { buildColumns } from '../lib/vitals-columns';
-import { useMatrixDraft, type CellRef } from '../lib/useMatrixDraft';
+import { useMatrixDraft } from '../lib/useMatrixDraft';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { usePrefillRef } from '../lib/usePrefillRef';
@@ -174,7 +174,7 @@ export function StartingInfoVitals({
   const claim = useRef(false); // A second commit in the same render sees this before `saving`.
   const commit = () => withClaim(claim, async () => {
     const lone = cells.filter(c => c.lone && !Object.values(rowsUnder(c.date, 'sys')).some(Boolean));
-    if (lone.length > 0) settle(lone.map((c): [CellRef<VitalsKey>, string] => [[c.column, 'sys'], PRESSURE_NEEDS_BOTH]));
+    if (lone.length > 0) settle(lone.map(c => [c.column, c.keys, PRESSURE_NEEDS_BOTH]));
     if (ready.length === 0) return;
     setSaving(true);
     try {
@@ -183,9 +183,9 @@ export function StartingInfoVitals({
         date, values: values!, expected: expected([column, key]),
         unit: key === 'weight' || key === 'waist' ? typedUnit(column, key) : unitSystem,
       })));
-      settle(ready.flatMap(c => {
+      settle(ready.map(c => {
         const status = Object.keys(c.values!).map(metric => refusedSlots.get(slotOf(c.date, metric))).find(Boolean);
-        return c.keys.map((key): [CellRef<VitalsKey>, string | undefined] => [[c.column, key], status && saveErrorText(status)]);
+        return [c.column, c.keys, status && saveErrorText(status)];
       }));
       if (refusedSlots.size === 0) setActiveCell(null);
       if (ready.some(c => c.column === null && c.keys[0] === 'weight' && !refusedSlots.get(slotOf(c.date, 'weight')))) rested?.();
