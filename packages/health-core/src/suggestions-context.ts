@@ -63,7 +63,7 @@ export const adultsOnlyCard = (): Suggestion => ({
 export function attachEvidence(suggestions: Suggestion[], evidence: Readonly<Record<string, SuggestionEvidence>>): Suggestion[] {
   for (const s of suggestions) {
     const found = evidence[s.id]
-      || evidence[s.id.replace(/-(?:overdue|upcoming|followup)$/, '').replace(/-repeat$/, '-elevated')];
+      || evidence[s.id.replace(/-(?:overdue|upcoming|followup|date)$/, '').replace(/-repeat$/, '-elevated')];
     if (found) {
       // Supplement descriptions already include the trial summary. Show only citations in the expansion.
       if (s.category !== 'supplements') {

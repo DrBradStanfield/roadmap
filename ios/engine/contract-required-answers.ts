@@ -3,6 +3,7 @@ import * as z from '../../packages/health-core/src/zod';
 import { text, flag, number } from './contract-wire';
 import { maybe } from './contract-upload-view';
 import { section, source } from './contract-library';
+import { figure } from './contract-library-reading';
 
 const map = <T extends z.ZodMiniType>(type: T) => z.record(text, type);
 const strings = z.array(text);
@@ -26,9 +27,14 @@ const alcoholChoice = z.object({ label: text, answer: word }).check(z.meta({ id:
 const question = z.object({
   title: text, message: text, stillDrinks: text, choices: maybe(z.array(alcoholChoice)), dismiss: word,
 }).check(z.meta({ id: 'AlcoholWords' }));
+const shade = z.object({ colour: text, opacity: maybe(number) }).check(z.meta({ id: 'CardFigureShade' }));
+const mark = z.object({
+  label: text, shape: z.enum(['dot', 'block']).check(z.meta({ id: 'CardFigureShape', open: true })), fill: shade, edge: maybe(shade),
+}).check(z.meta({ id: 'CardFigureMark' }));
+const cardFigure = z.object({ figure, legendLabel: text, legend: z.array(mark), steps: strings }).check(z.meta({ id: 'CardFigure' }));
 const suggestion = z.object({
   id: text, category: text, priority: text, title: text, description: text, link: word, reason: word, guidelines: maybe(strings),
-  references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word, plain: maybe(flag),
+  references: maybe(z.array(reference)), ingredients: maybe(strings), usProduct: maybe(product), alcoholQuestion: maybe(question), authority: word, plain: maybe(flag), figure: maybe(cardFigure),
 }).check(z.meta({ id: 'Suggestion' }));
 const suggestions = z.array(suggestion);
 const point = z.object({ text, sources: z.array(reference) }).check(z.meta({ id: 'SupplementPoint' }));

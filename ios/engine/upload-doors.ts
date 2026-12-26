@@ -80,7 +80,7 @@ function parsed<S extends z.ZodMiniType>(json: string, schema: S, reason: Upload
 // Reject web-only state whatever platform it claims.
 const PHONE_STATE = UPLOAD_STATE.check(z.refine((s) => s.reader === undefined && (!('files' in s)
   || s.files.every((f) => f.status.s !== 'read' || (f.status.choices.columnDays === undefined && f.status.choices.typed === undefined
-    && f.status.choices.editUnits === undefined && f.status.choices.document.screening === undefined)))));
+    && f.status.choices.editUnits === undefined && f.status.choices.document.screening === undefined && f.status.choices.document.result === undefined)))));
 export const readState = (json: string): UploadState => parsed(json, PHONE_STATE, 'invalid-state');
 
 // An empty string means an empty record. Treat the shared cached record as read-only.

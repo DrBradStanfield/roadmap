@@ -10,7 +10,7 @@ import { saveRecordScreening } from './record-writes';
 import { createEmptyFile, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
 import { computePlan } from './plan';
 import { computeRecordPlan } from './record-plan';
-import { writeScreeningDates } from './upload-screening';
+import { setScreening } from './state-edits';
 import { screeningFieldName } from './file-inputs';
 import { followupTrigger, ruleOf } from './screening-rules';
 import { correctScreeningTest, recordScreeningTest, screeningHistory, type ScreeningTest } from './screening-history';
@@ -60,7 +60,7 @@ describe('an edit writes only what the person changed, judged against what they 
   it('F1(a): fixing the month back under a later upload keeps the abnormal result and its follow-up, as the form\'s date edit does', () => {
     let f = recordScreeningTest(woman(), fit('2024-01', 'abnormal'), T(1));
     f = form(f, [['colorectal_followup_status', 'completed'], ['colorectal_followup_date', '2024-03']], T(2));
-    f = writeScreeningDates(f, [['colorectal_last_date', '2025-10-03']], T(3)).file;
+    f = setScreening(f, 'colorectal_last_date', '2025-10-03', T(3));
     const shown = screeningHistory(f, 'colorectal').find((e) => e.date === '2025-10')!;
     expect(shown).toMatchObject({ id: null, result: null });
     const after = correctScreeningTest(f, shown.id, fit('2024-01', shown.result), T(4));
@@ -203,7 +203,7 @@ describe('a non-current row moved onto the current test\'s slot is judged agains
     const A = (n: number) => new Date(Date.UTC(2026, 3, n, 10)).toISOString();
     const key = ruleOf(s).dateKey!;
     let f = recordScreeningTest(woman(), { screening: s, method, date: '2025-03', result: 'normal' }, A(1));
-    f = writeScreeningDates(f, [[key, '2026-03-15']], A(2)).file;
+    f = setScreening(f, key, '2026-03-15', A(2));
     f = recordScreeningTest(f, { screening: s, method, date: '2026-03', result: 'normal' }, A(3));
     const field = screeningFieldName(key);
     expect(f.screenings[field]).toBe('2026-03-15');
@@ -224,7 +224,7 @@ describe('a non-current row moved onto the current test\'s slot is judged agains
   ] as const)('%s: recording the month of an uploaded day with no test method stored (%s, "%s") keeps the day and its stamp', (s, method, stored) => {
     const A = (n: number) => new Date(Date.UTC(2026, 3, n, 10)).toISOString();
     const r = ruleOf(s), field = screeningFieldName(r.dateKey!);
-    const f = writeScreeningDates(stored ? saveRecordScreening(woman(), r.choice.key, stored, A(1)) : woman(), [[r.dateKey!, '2026-03-15']], A(2)).file;
+    const f = setScreening(stored ? saveRecordScreening(woman(), r.choice.key, stored, A(1)) : woman(), r.dateKey!, '2026-03-15', A(2));
     expect([f.screenings[field], f.screenings[screeningFieldName(r.choice.key)] ?? '']).toEqual(['2026-03-15', stored]);
     const after = recordScreeningTest(f, { screening: s, method, date: '2026-03', result: 'normal' }, A(3));
     expect(after.screenings[field]).toBe('2026-03-15');

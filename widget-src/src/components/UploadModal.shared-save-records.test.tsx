@@ -105,8 +105,8 @@ const CASES: Case[] = [
   { name: 'a core value the write refuses, cleared', cloud: true, files: [pdf('labOutOfRange')], choices: () => [{ file: 0, change: { tick: 'v0', on: false } }], holds: (s) => expect(labs(s)).toHaveLength(1) },
   { name: 'no cloud', cloud: false, files: [pdf('labA'), pdf('letterA')], holds: (s) => { expect(documents(s)).toHaveLength(2); expect(documents(s).every((d) => !d.fileRef && d.contentHash)).toBe(true); } },
   { name: 'a failing original write', cloud: true, failWrite: true, files: [pdf('labA'), pdf('letterA')], holds: (s) => { expect(s.sentry).toBe(2); expect(s.record.originals).toEqual([]); expect(s.counts?.documents).toBe(1); } },
-  { name: 'two letters of one screening type', cloud: true, person: { age: 55, sex: 'female' }, files: [pdf('letterC1'), pdf('letterC2')], holds: (s) => expect(s.record.screenings).toEqual({ colorectalLastDate: '2025-06-12' }) },
-  { name: 'a letter of a type outside the screening table', cloud: true, person: { age: 55, sex: 'female' }, files: [pdf('letterOther'), pdf('letterC1')], holds: (s) => expect(s.record.screenings).toEqual({ colorectalLastDate: '2025-05-10' }) },
+  { name: 'two letters of one screening type', cloud: true, person: { age: 55, sex: 'female' }, files: [pdf('letterC1'), pdf('letterC2')], choices: () => [0, 1].map((file) => ({ file, change: { document: { result: 'normal' } } })), holds: (s) => expect(s.record.screenings).toEqual({ colorectalLastDate: '2025-06-12' }) },
+  { name: 'a letter of a type outside the screening table', cloud: true, person: { age: 55, sex: 'female' }, files: [pdf('letterOther'), pdf('letterC1')], choices: () => [{ file: 1, change: { document: { result: 'normal' } } }], holds: (s) => expect(s.record.screenings).toEqual({ colorectalLastDate: '2025-05-10' }) },
   {
     name: 'another writer\'s edit between plan and commit (another test)', cloud: true, files: [pdf('labA'), pdf('letterA')],
     midway: async () => { await addMeasurement('weight', 80, '2025-09-02', getShownErase()); },
