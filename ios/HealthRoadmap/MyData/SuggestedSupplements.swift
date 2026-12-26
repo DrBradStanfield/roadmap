@@ -10,7 +10,7 @@ struct SuggestedSupplementsSection: View {
     let show: (MyDataView.Up) -> Void
     /// Scrolls a row back into view by key after the floating Close.
     var reveal: (String) -> Void = { _ in }
-    @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
+    @State private var saves = SuggestedSupplementSaves()
 
     var body: some View {
         let others = supplements.active.filter { list.others.contains($0.key) }
@@ -18,16 +18,16 @@ struct SuggestedSupplementsSection: View {
             listRows
             BandCard(others, below: 1 + supplements.stopped.count) { row in
                 HStack(spacing: 0) {
-                    SupplementTick(title: row.name, ticked: true, busy: state.busy) { save(Self.stop(row)) }
+                    SupplementTick(title: row.name, ticked: true, busy: saves.state.busy) { save(.edit(Self.stop(row))) }
                     Button { show(.supplement(row)) } label: { SupplementRow(row: row).padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 12) }
                         .buttonStyle(.plain)
                 }
             }
             AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(others.count, of: others.count + 1 + supplements.stopped.count))
-            StoppedSupplements(rows: supplements.stopped, above: others.count + 1, busy: state.busy) { save(.supplement(key: $0.key, name: $0.name, dose: $0.dose, unit: $0.unit, stopped: false)) }
+            StoppedSupplements(rows: supplements.stopped, above: others.count + 1, busy: saves.state.busy) { save(.edit(.supplement(key: $0.key, name: $0.name, dose: $0.dose, unit: $0.unit, stopped: false))) }
             lines
         }
-        .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
+        .refusalAlert(Binding(get: { saves.state.message }, set: { if $0 == nil { saves.send(.wordsStale) } }))
     }
 
     /// The ownership line goes here. The FDA line belongs in the page's disclaimer.
@@ -46,32 +46,40 @@ struct SuggestedSupplementsSection: View {
                 if let title = list.group?.title, row.id == group.first?.id {
                     CardLabel(text: title)
                 }
-                SuggestedSupplementRow(row: row, words: list.words, active: supplements.active.first { $0.key == (row.savedKey ?? row.key) }, busy: state.busy,
-                                       tick: { save(Self.edit(row, ticked: $0, supplements: supplements)) },
-                                       rename: { name in rename(row, name) }, openDose: { show(.supplement($0)) },
+                SuggestedSupplementRow(row: row, words: list.words, active: Self.active(row, supplements), busy: saves.state.busy,
+                                       tick: { save(.tick(row, $0)) },
+                                       rename: { save(.rename(row, to: $0)) }, openDose: { show(.supplement($0)) },
                                        closed: { reveal(row.key) })
             }
             .id(row.key)
         }
     }
 
-    static let closes = false
-
-    private func save(_ edit: FormEdit) {
-        guard SheetSave.send(&state, .tapped) else { return }
-        Task {
-            let result = saved(await store.apply(.form(edit)))
-            SheetSave.send(&state, .landed(result, closes: Self.closes, asks: .never))
+    private func save(_ change: SuggestedSupplementSaves.Change) {
+        saves.submit(.init(change: change, seen: store.pinned ?? store.screen)) { [store, saved] change, seen in
+            await Self.apply(change, seen: seen, store: store).map(saved)
         }
     }
 
-    private func rename(_ row: SupplementListRow, _ typed: String) {
-        guard let active = supplements.active.first(where: { $0.key == (row.savedKey ?? row.key) }) else { return }
-        Task {
+    /// Reads the record as it is at this change's turn: an earlier one may have renamed or stopped the row.
+    static func apply(_ change: SuggestedSupplementSaves.Change, seen: RecordStore.Screen, store: RecordStore) async -> RecordStore.ApplyResult? {
+        let edit: FormEdit
+        switch change {
+        case .edit(let made): edit = made
+        case .tick(let row, let ticked):
+            guard let supplements = store.myData?.supplements, ticked || active(row, supplements) != nil else { return nil }
+            edit = Self.edit(row, ticked: ticked, supplements: supplements)
+        case .rename(let row, let typed):
             let search = try? await store.engine.supplementSearch(search: typed, choices: [], taken: [])
-            guard let name = Self.typedName(search, row: row), name != active.name else { return }
-            save(.supplement(key: active.key, name: name, dose: active.dose, unit: active.unit, stopped: false))
+            guard let name = typedName(search, row: row), let active = (store.myData?.supplements).flatMap({ active(row, $0) }), name != active.name else { return nil }
+            edit = .supplement(key: active.key, name: name, dose: active.dose, unit: active.unit, stopped: false)
         }
+        return await store.apply(.form(edit), as: seen)
+    }
+
+    /// The saved key may belong to an older typed entry with this row's name.
+    nonisolated static func active(_ row: SupplementListRow, _ supplements: SupplementsView) -> SupplementsView.Row? {
+        supplements.active.first { $0.key == (row.savedKey ?? row.key) }
     }
 
     nonisolated static func typedName(_ search: SupplementSearch?, row: SupplementListRow) -> String? {
@@ -82,8 +90,7 @@ struct SuggestedSupplementsSection: View {
 
     /// A stopped row comes back as it was. An untick must keep it in history.
     nonisolated static func edit(_ row: SupplementListRow, ticked: Bool, supplements: SupplementsView) -> FormEdit {
-        // The saved key may belong to an older typed entry with this name.
-        if !ticked, let active = supplements.active.first(where: { $0.key == (row.savedKey ?? row.key) }) { return stop(active) }
+        if !ticked, let active = active(row, supplements) { return stop(active) }
         if let before = supplements.stopped.first(where: { $0.key == row.key }) {
             return .supplement(key: row.key, name: before.name, dose: before.dose, unit: before.unit, stopped: false)
         }
