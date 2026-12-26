@@ -36,15 +36,15 @@ export const BLOOD_PRESSURE_PAGE: LibraryPage = {
     { heading: 'What helps', blocks: [
       bullets(
         'Less salt. The ACC/AHA guideline gives an ideal sodium intake below 1,500 milligrams a day for most adults. Most excess sodium comes from processed food.',
-        'Potassium-rich food. The ISH suggests 3,500 to 5,000 milligrams a day from food, but only when kidney function is adequate (an eGFR of 45 or more), because impaired kidneys may not clear extra potassium.',
+        'Potassium-rich food. The International Society of Hypertension suggests 3,500 to 5,000 milligrams a day from food. This is only for people whose kidneys work well enough (an eGFR of 45 or more), because weaker kidneys may not clear extra potassium.',
         'Weight loss. In trials, blood pressure fell by about 1 mmHg for each kilogram lost.',
         'Regular exercise, less alcohol, and 7 to 9 hours of sleep.',
       ),
-      p('A potassium-enriched salt substitute can also cut sodium, but not if you are pregnant, have kidney disease or diabetes, have been told to limit potassium, or take a potassium-sparing diuretic, an ACE inhibitor or an ARB, unless your doctor agrees. NICE also advises against them for older people.'),
+      p('A potassium-enriched salt substitute can also cut sodium. Do not use one, unless your doctor agrees, if you are pregnant, have kidney disease or diabetes, or have been told to limit potassium. The same goes if you take an ACE inhibitor, an ARB or a potassium-sparing diuretic, medicines often used for blood pressure. NICE also advises against salt substitutes for older people.'),
     ] },
     { heading: 'Medicines', blocks: [
       p('When lifestyle is not enough, four classes of medicine are first choices: ACE inhibitors, ARBs (angiotensin II receptor blockers), calcium channel blockers and thiazide-type diuretics. ACE inhibitors can cause a cough, and calcium channel blockers can cause ankle swelling. ACE inhibitors and ARBs can harm an unborn baby, and their labels say to stop them as soon as pregnancy is found.'),
-      p('Some high blood pressure has a treatable cause, such as sleep apnoea, kidney disease, a hormonal disorder or another medicine. A doctor can look for one.'),
+      p('Some high blood pressure has a treatable cause, such as sleep apnea, kidney disease, a hormone disorder or another medicine. A doctor can look for one.'),
       note('No doses are given here. Your doctor chooses the medicine and the dose.'),
     ] },
     { heading: 'A reading of 180/120 or higher', blocks: [
@@ -75,8 +75,8 @@ export const BLOOD_SUGAR_PAGE: LibraryPage = {
   group: 'Heart and metabolism',
   sections: [
     { heading: 'What it is', blocks: [
-      p('HbA1c (glycated haemoglobin) reflects average blood sugar over the past 2 to 3 months. The plan uses HbA1c rather than fasting glucose because it shows long-term control instead of a single snapshot, so it varies less from day to day.'),
-      p('HbA1c can be unreliable in people with a haemoglobin variant or a condition that changes red blood cell turnover. Their doctor may order a fasting glucose test instead.'),
+      p('HbA1c (glycated hemoglobin) reflects average blood sugar over the past 2 to 3 months. The plan uses HbA1c rather than fasting glucose because it shows long-term control instead of a single snapshot, so it varies less from day to day.'),
+      p('HbA1c can be unreliable if you have a hemoglobin variant, or a condition that changes how fast your body replaces red blood cells. Your doctor may order a fasting glucose test instead.'),
     ] },
     { heading: 'The ranges', blocks: [
       p('The American Diabetes Association (ADA) ranges:'),
