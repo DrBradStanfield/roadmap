@@ -155,7 +155,7 @@ export function typeGroup(schema: Schema) {
   // US-77 AC34: how a library page reads, in a file of its own so the optional answers stay under the size cap.
   const library = reached(['LibraryReading'], schema.types);
   // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
-  const documents = reached(['ShelfDocuments'], schema.types);
+  const documents = reached(['ShelfDocuments', 'TopicLabel'], schema.types);
   // US-06 AC36: the supplement sheets' answers in a file of their own, so the optional answers stay under the size cap.
   const supplements = reached(['SupplementDoseSave', 'SupplementSearch'], schema.types);
   const inbox = reached(['InboxAnswer'], schema.types);

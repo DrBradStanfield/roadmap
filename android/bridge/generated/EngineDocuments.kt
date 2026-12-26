@@ -104,3 +104,17 @@ data class ShelfNumberedItem(
     val marker: String,
     val text: String
 )
+
+@Serializable
+data class TopicBand(
+    val light: String,
+    val dark: String
+)
+
+@Serializable
+data class TopicLabel(
+    val topic: String,
+    val title: String,
+    val shortcut: String,
+    val band: TopicBand? = null
+)

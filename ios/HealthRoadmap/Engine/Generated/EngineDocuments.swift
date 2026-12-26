@@ -86,3 +86,15 @@ struct ShelfNumberedItem: Codable, Hashable, Sendable {
     let marker: String
     let text: String
 }
+
+struct TopicBand: Decodable, Equatable, Sendable {
+    let light: String
+    let dark: String
+}
+
+struct TopicLabel: Decodable, Equatable, Sendable {
+    let topic: String
+    let title: String
+    let shortcut: String
+    var band: TopicBand?
+}

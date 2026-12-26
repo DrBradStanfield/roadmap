@@ -456,18 +456,6 @@ struct TileStatus: Decodable, Equatable, Sendable {
     let label: String
 }
 
-struct TopicBand: Decodable, Equatable, Sendable {
-    let light: String
-    let dark: String
-}
-
-struct TopicLabel: Decodable, Equatable, Sendable {
-    let topic: String
-    let title: String
-    let shortcut: String
-    var band: TopicBand?
-}
-
 struct TopicLayout: Decodable, Equatable, Sendable {
     let sections: [TopicSection]
     let screenings: [PlacedSuggestions]

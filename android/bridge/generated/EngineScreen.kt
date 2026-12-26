@@ -533,20 +533,6 @@ data class TileStatus(
 )
 
 @Serializable
-data class TopicBand(
-    val light: String,
-    val dark: String
-)
-
-@Serializable
-data class TopicLabel(
-    val topic: String,
-    val title: String,
-    val shortcut: String,
-    val band: TopicBand? = null
-)
-
-@Serializable
 data class TopicLayout(
     val sections: List<TopicSection>,
     val screenings: List<PlacedSuggestions>
