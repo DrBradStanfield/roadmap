@@ -1,4 +1,4 @@
-// US-09 AC31b: a Supabase call that gets no answer ends after 10 seconds.
+// US-09 AC31b: a Supabase read that gets no answer ends after 10 seconds, anything else after 25.
 // Real supabase-js and real fetch against a server on 127.0.0.1. The clock is faked.
 import { execFileSync } from 'node:child_process';
 import { createPublicKey } from 'node:crypto';
@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestClientData } from './app-attest.server';
 import { fakeDevice } from './app-attest.test-helpers';
 import { fakeAdmin, makeFakeLockDb } from './cron-lock-fake.test-helpers';
-
 const warned = vi.hoisted(() => vi.fn());
 vi.mock('./sentry-allow-listed.server', () => ({ captureAllowListedWarning: warned }));
 vi.mock('./chat-question-scrub.server', () => ({ SCRUB_TIMEOUT_MS: 15_000, scrubQuestion: async (text: string) => text }));
@@ -20,13 +19,9 @@ const [WAITING, ID] = ['still waiting', '12345678-1234-4234-8234-123456789abc'];
 type Reply = (res: http.ServerResponse, req: http.IncomingMessage) => unknown;
 const silent: Reply = () => {};
 const stalledBody: Reply = (res) => { res.write('[{"id":'); };
+type Query = PromiseLike<unknown> & { eq(c: string, v: string): Query; or(f: string): Query };
 const json = (body: unknown): Reply => (res) => { res.end(JSON.stringify(body)); };
-let server: http.Server;
-let otherwise: Reply;
-let replies: Reply[];
-let asked: string[];
-let answered: number;
-
+let [server, otherwise, replies, asked, answered]: [http.Server, Reply, Reply[], string[], number] = [http.createServer(), silent, [], [], 0];
 /** Moves the clock `ms` on once `requests` have arrived, and says what `work` has come to. */
 function follow(work: PromiseLike<unknown>) {
   let out: unknown = WAITING;
@@ -41,8 +36,7 @@ function follow(work: PromiseLike<unknown>) {
 }
 
 beforeEach(async () => {
-  replies = []; otherwise = silent; asked = []; answered = 0;
-  warned.mockClear();
+  replies = []; otherwise = silent; asked = []; answered = 0; warned.mockClear();
   server = http.createServer((req, res) => { asked.push(`${req.method} ${req.url?.split('?')[0]}`); (replies.shift() ?? otherwise)(res, req); });
   await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   vi.resetModules();
@@ -57,23 +51,27 @@ beforeEach(async () => {
   for (const method of ['error', 'log'] as const) vi.spyOn(console, method).mockImplementation(() => {});
 });
 afterEach(() => {
-  vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks();
-  server.closeAllConnections(); server.close();
+  vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); server.closeAllConnections(); server.close();
 });
 const load = () => import('./supabase-client.server');
 
 describe('US-09 AC31b: the limit', () => {
-  it.each([
-    ['service client, counter', silent, 0, async () => (await load()).supabaseAdmin!.rpc('f', {})],
-    ['service client, auth', silent, 0, async () => (await load()).supabaseAdmin!.auth.admin.createUser({ email: 'a@example.invalid' })],
-    ['user client, read', silent, 0, async () => (await load()).createUserClient(ID).from('t').select('id')],
-    ['service client, body stops half-way', stalledBody, 1, async () => (await load()).supabaseAdmin!.from('t').select('id')],
-  ])('%s: ends at 10 s, not before, and is sent once', async (_name, reply, headers, call) => {
+  it.each<[string, number, Reply, number, () => Promise<unknown>]>([
+    ['GET, user client', 10_000, silent, 0, async () => (await load()).createUserClient(ID).from('t').select('id')],
+    ['GET, body stops half-way', 10_000, stalledBody, 1, async () => (await load()).supabaseAdmin!.from('t').select('id')],
+    ['HEAD', 10_000, silent, 0, async () => (await load()).supabaseAdmin!.from('t').select('id', { count: 'exact', head: true })],
+    ['POST, a counter', 25_000, silent, 0, async () => (await load()).supabaseAdmin!.rpc('f', {})],
+    ['POST, Auth', 25_000, silent, 0, async () => (await load()).supabaseAdmin!.auth.admin.createUser({ email: 'a@example.invalid' })],
+    ['PUT, Auth', 25_000, silent, 0, async () => (await load()).supabaseAdmin!.auth.admin.updateUserById(ID, {})],
+    ['PATCH', 25_000, silent, 0, async () => (await load()).supabaseAdmin!.from('t').update({ id: 1 }).eq('id', 1)],
+    ['DELETE', 25_000, silent, 0, async () => (await load()).supabaseAdmin!.from('t').delete().eq('id', 1)],
+  ])('%s: ends at %i ms, not before, and is sent once', async (name, limit, reply, headers, call) => {
     replies = [reply];
     const after = follow(call());
-    expect(await after(9_999, 1, headers)).toBe(WAITING);
+    expect(await after(limit - 1, 1, headers)).toBe(WAITING);
+    expect(asked[0].split(' ')[0]).toBe(name.match(/^[A-Z]+/)![0]);
     expect(await after(1)).toMatchObject({ error: { message: expect.stringContaining('Supabase call timed out') } });
-    await after(60_000); // Checks again that one request was sent.
+    await after(60_000).then(() => expect(asked).toHaveLength(1));
   });
 
   it('a slow answer under the limit arrives whole, and warns of nothing later', async () => {
@@ -83,8 +81,7 @@ describe('US-09 AC31b: the limit', () => {
     expect(await after(9_000, 1, 1)).toBe(WAITING);
     finish();
     expect(await after(0)).toMatchObject({ data: [{ id: 7 }], error: null, status: 200 });
-    await after(60_000);
-    expect(warned).not.toHaveBeenCalled();
+    await after(60_000).then(() => expect(warned).not.toHaveBeenCalled());
   });
 
   it("a caller's own shorter limit still ends the call, with no warning", async () => {
@@ -98,10 +95,9 @@ describe('US-09 AC31b: the limit', () => {
   });
 
   it('warns once in ten minutes, with fixed words and the method only', async () => {
-    const { supabaseAdmin } = await load();
     for (const [i, table] of ['a', 'b', 'c'].entries()) {
       if (i === 2) await vi.advanceTimersByTimeAsync(600_000);
-      const out = await follow(supabaseAdmin!.from(table).delete().eq('email', 'a@example.invalid'))(10_000, i + 1);
+      const out = await follow((await load()).supabaseAdmin!.from(table).delete().eq('email', 'a@example.invalid'))(25_000, i + 1);
       expect(JSON.stringify(out)).not.toMatch(/example|127\.0\.0\.1|test-service-key/);
       expect(warned).toHaveBeenCalledTimes(i === 2 ? 2 : 1);
     }
@@ -110,10 +106,9 @@ describe('US-09 AC31b: the limit', () => {
 
   it('the archive insert waits for its answer, as its counts must say what landed', async () => {
     let finish = () => {};
-    replies = [(res) => { finish = () => { res.writeHead(201); res.end(); }; }];
+    replies = [(res) => { finish = () => res.writeHead(201).end(); }];
     const { archiveQuestions } = await import('./chat-question-archive.server');
-    const question = { platform: 'widget', week: '2026-09-07', text: 'What is ApoB?', conversationId: null };
-    const after = follow(archiveQuestions({ questions: [question], eligible: 1, ids: new Set() }));
+    const after = follow(archiveQuestions({ questions: [{ platform: 'widget', week: '2026-09-07', text: 'What is ApoB?', conversationId: null }], eligible: 1, ids: new Set() }));
     expect(await after(60_000)).toBe(WAITING);
     finish();
     expect(await after(0)).toEqual({ eligible: 1, kept: 1, skipped: 0 });
@@ -129,9 +124,8 @@ describe('US-09 AC31b: the limit', () => {
 
 describe('US-09 AC31b: what callers answer at the limit', () => {
   const status = async (res: unknown) => [(res as Response).status, await (res as Response).json()];
-  it.each([['key read', 0], ['counter', 1]])('the app gate refuses with its own 503 when the %s stalls, and keeps no charge', async (_name, answers) => {
-    const APP_ID = 'TEAM123456.com.drstanfield.healthroadmap';
-    const phone = fakeDevice(APP_ID);
+  it.each([['key read', 0, 10_000], ['counter', 1, 25_000]])('the app gate refuses with its own 503 when the %s stalls, and keeps no charge', async (_name, answers, limit) => {
+    const APP_ID = 'TEAM123456.com.drstanfield.healthroadmap', phone = fakeDevice(APP_ID);
     const key = { public_key: createPublicKey(phone.privateKey).export({ type: 'spki', format: 'pem' }), environment: 'production' };
     replies = [json([key])].slice(0, answers);
     const { appGate, appLimits } = await import('./app-gate.server');
@@ -141,7 +135,7 @@ describe('US-09 AC31b: what callers answer at the limit', () => {
     const after = follow(appGate(new Request(`https://app.invalid${path}`, {
       method: 'POST', body, headers: { 'x-app-attest-key': phone.keyId, 'x-app-attest-assertion': phone.assert(requestClientData('POST', path, body), 1, APP_ID) },
     }), { kind: 'chat', bodyCap: 100 }));
-    expect(await after(9_999, answers + 1)).toBe(WAITING);
+    expect(await after(limit - 1, answers + 1)).toBe(WAITING);
     expect(await status(await after(1, answers + 1))).toEqual([503, { success: false, reason: 'unavailable', error: 'This is not available right now. Please try again later.' }]);
     await after(60_000, answers + 1);
     expect(left()).toEqual(before);
@@ -150,9 +144,8 @@ describe('US-09 AC31b: what callers answer at the limit', () => {
   it('a chat delete with no answer is never a success', async () => {
     replies = [json([{ id: ID }])];
     const { deleteConversation } = await import('./chat-web-conversations.server');
-    const auth = { client: (await load()).createUserClient(ID), userId: ID, customerId: null, admin: null, isGuest: true };
-    const after = follow(deleteConversation(auth, ID));
-    expect(await after(9_999, 2)).toBe(WAITING);
+    const after = follow(deleteConversation({ client: (await load()).createUserClient(ID), userId: ID, customerId: null, admin: null, isGuest: true }, ID));
+    expect(await after(24_999, 2)).toBe(WAITING);
     expect(await status(await after(1, 2))).toEqual([500, { success: false, error: 'Failed to delete' }]);
   });
 });
@@ -171,12 +164,9 @@ describe('US-09 AC31b: the daily jobs\' lock', () => {
     let dropped = false;
     otherwise = async (res, req) => {
       if (req.method === 'GET') return res.end(JSON.stringify(db.rows));
-      let sent = '';
-      for await (const chunk of req) sent += chunk;
-      const body = JSON.parse(sent);
+      const body = JSON.parse(Buffer.concat(await req.toArray()).toString());
       const drop = !dropped && body.run_state === lost;
       if (!drop || lands) {
-        type Query = PromiseLike<unknown> & { eq(c: string, v: string): Query; or(f: string): Query };
         let query = (fakeAdmin(db).from('cron_lock') as { update(b: unknown): Query }).update(body);
         for (const [key, value] of new URL(req.url!, 'http://x').searchParams) query = key === 'or' ? query.or(value.slice(1, -1)) : query.eq(key, value.slice(3));
         await query;
@@ -185,19 +175,16 @@ describe('US-09 AC31b: the daily jobs\' lock', () => {
     };
     vi.stubEnv('NODE_ENV', 'production');
     vi.setSystemTime(new Date('2026-08-28T08:30:00Z'));
-    const { dailyCron } = await import('./daily-cron.server');
-    const { tryAcquireCronLock } = await import('./supabase-cron-lock.server');
-    const { lockClock } = await import('./cron-day');
-    const { utcNowParts } = await import('./cron-helpers.server');
+    const [{ dailyCron }, { tryAcquireCronLock }, { lockClock }, { utcNowParts }] = await Promise.all([
+      import('./daily-cron.server'), import('./supabase-cron-lock.server'), import('./cron-day'), import('./cron-helpers.server')]);
     const run = vi.fn(async () => { if (lost === 'failed' && run.mock.calls.length === 1) throw new Error('synthetic'); });
     dailyCron({ label: 'Test', feature: 'test', lockName, targetHour: 8, clock: utcNowParts, startLog: '', run }).start();
     await vi.advanceTimersByTimeAsync(HOUR);
     await vi.waitFor(() => expect(dropped).toBe(true), { interval: 5 });
-    await vi.advanceTimersByTimeAsync(10_000);
-    await realWait(50);
+    await vi.advanceTimersByTimeAsync(25_000).then(() => realWait(50));
     expect(run).toHaveBeenCalledTimes(first);
     expect(await tryAcquireCronLock('machine-b', '2026-08-28', lockName, lockClock(lockName, new Date()))).toBe(other);
-    await vi.advanceTimersByTimeAsync(HOUR - 10_000);
+    await vi.advanceTimersByTimeAsync(HOUR - 25_000);
     for (let i = 0; i < 400 && (run.mock.calls.length < second || i < 40); i++) await realWait(5);
     expect(run).toHaveBeenCalledTimes(second);
   });

@@ -16,40 +16,33 @@ if (!supabaseUrl || !supabaseServiceKey || !supabaseAnonKey || !supabaseJwtSecre
 // These clients use a fixed key or signed JWT, never an Auth session, so disable it.
 const SERVER_AUTH = { autoRefreshToken: false } as const;
 
-// The session store gives the same database 10 seconds per query.
-const DB_LIMIT_MS = 10_000;
+// Two readers give up at 20 seconds. A write cut short is unknown, so it waits longer, inside the 30 seconds a Resend webhook has.
+const READ_LIMIT_MS = 10_000;
+const WRITE_LIMIT_MS = 25_000;
 const REPORT_EVERY_MS = 10 * 60_000;
 let reportedAt = -Infinity;
 
 /** Ends a request, its body included, at the limit or at the caller's own signal.
- *  A write that ends here may still have been applied: its outcome is unknown. */
+ *  A write that ends here may still have been applied: its outcome is unknown.
+ *  A read sent as POST, such as an RPC, gets the write limit. */
 const limitedFetch: typeof fetch = async (input, init) => {
+  const method = init?.method ?? 'GET';
   const stop = new AbortController();
-  const stopped = new Promise<never>((_, reject) => {
-    stop.signal.addEventListener('abort', () => reject(stop.signal.reason), { once: true });
-  });
-  const caller = init?.signal;
-  const onCaller = () => stop.abort(caller?.reason);
-  if (caller?.aborted) onCaller();
-  caller?.addEventListener('abort', onCaller, { once: true });
+  const signal = init?.signal ? AbortSignal.any([init.signal, stop.signal]) : stop.signal;
   const timer = setTimeout(() => {
     if (Date.now() - reportedAt >= REPORT_EVERY_MS) {
       reportedAt = Date.now();
-      captureAllowListedWarning('Supabase call timed out', ['supabase-time-out'], { tags: { method: init?.method ?? 'GET' } });
+      captureAllowListedWarning('Supabase call timed out', ['supabase-time-out'], { tags: { method } });
     }
     // supabase-js sends a failed read again unless the error has this code.
     stop.abort(Object.assign(new Error('Supabase call timed out'), { name: 'TimeoutError', code: 'ABORT_ERR' }));
-  }, DB_LIMIT_MS);
-  const whole = async () => {
-    const res = await fetch(input, { ...init, signal: stop.signal });
+  }, method === 'GET' || method === 'HEAD' ? READ_LIMIT_MS : WRITE_LIMIT_MS);
+  try {
+    const res = await fetch(input, { ...init, signal });
     const body = await res.arrayBuffer();
     return new Response(body.byteLength ? body : null, res);
-  };
-  try {
-    return await Promise.race([whole(), stopped]);
   } finally {
     clearTimeout(timer);
-    caller?.removeEventListener('abort', onCaller);
   }
 };
 

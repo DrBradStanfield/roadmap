@@ -76,8 +76,8 @@ export async function archiveQuestions({ questions, eligible }: Held): Promise<A
     if (!live.length) return counts(0);
     const rows = shuffle(live.map(({ platform, week, question }) => ({ platform, week, question })));
     // Never time out the insert. A timed-out write can still commit,
-    // and the counts must say what landed. Plain fetch replaces the client's 10 s limit.
-    const { error } = await supabaseAdmin!.from('chat_question_archive', { fetch }).insert(rows);
+    // and the counts must say what landed.
+    const { error } = await supabaseAdmin!.from('chat_question_archive', { fetch }).insert(rows); // Plain fetch: no client limit.
     if (error) {
       reportArchiveFailure('insert');
       return counts(0);
