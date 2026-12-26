@@ -78,3 +78,10 @@ export function moveTestView(plan: MovePlan, { from, unitOf }: { from: string; u
     success: `Moved to ${shortDay(to)}.`,
   };
 }
+
+export const REMOVE_ACTION = 'Remove';
+export const REMOVE_TITLE = 'Remove this value?';
+export const REMOVE_BODY = (label: string, value: string, date: string) =>
+  `${label} ${value}, ${date}. It will stop counting towards your plan. Your record keeps it, marked as an error.`;
+export const REMOVE_VALUE = 'Remove this value';
+export const KEEP_VALUE = 'Keep it';

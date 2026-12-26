@@ -270,16 +270,19 @@ describe('US-62 AC27: the sticky check scrolls until the topics pass the top', (
 describe('US-62 AC14, AC17: WebKit phone gate', () => {
   const header = { height: 0, controls: 0 };
   it('passes one gap between sections, the pills on one row, 44px controls, no header row', () => {
-    expect(() => assertPhoneLayout({ gaps: [16, 16, 16], pillRows: 1, smallTargets: [], header })).not.toThrow();
+    expect(() => assertPhoneLayout({ bandGaps: [0, 0], cardGaps: [16, 16], pillRows: 1, smallTargets: [], header })).not.toThrow();
   });
   it('fails uneven gaps, missing sections, wrapped pills and a small control', () => {
-    expect(() => assertPhoneLayout({ gaps: [8, 16], pillRows: 1, smallTargets: [], header })).toThrow('gaps differ');
-    expect(() => assertPhoneLayout({ gaps: [16], pillRows: 1, smallTargets: [], header })).toThrow('missing');
-    expect(() => assertPhoneLayout({ gaps: [16, 16], pillRows: 2, smallTargets: [], header })).toThrow('wrap');
-    expect(() => assertPhoneLayout({ gaps: [16, 16], pillRows: 1, smallTargets: ['Dismiss 20px'], header })).toThrow('44px');
+    expect(() => assertPhoneLayout({ bandGaps: [0, 0], cardGaps: [], pillRows: 1, smallTargets: [], header })).not.toThrow();
+    expect(() => assertPhoneLayout({ bandGaps: [0, 16], cardGaps: [16], pillRows: 1, smallTargets: [], header })).toThrow('between topic colours');
+    expect(() => assertPhoneLayout({ bandGaps: [0, 0], cardGaps: [8, 16], pillRows: 1, smallTargets: [], header })).toThrow('above the topics differ');
+    expect(() => assertPhoneLayout({ bandGaps: [0, 0], cardGaps: [0, 0], pillRows: 1, smallTargets: [], header })).toThrow('above the topics differ');
+    expect(() => assertPhoneLayout({ bandGaps: [0], cardGaps: [16], pillRows: 1, smallTargets: [], header })).toThrow('missing');
+    expect(() => assertPhoneLayout({ bandGaps: [0, 0], cardGaps: [16], pillRows: 2, smallTargets: [], header })).toThrow('wrap');
+    expect(() => assertPhoneLayout({ bandGaps: [0, 0], cardGaps: [16], pillRows: 1, smallTargets: ['Dismiss 20px'], header })).toThrow('44px');
   });
   it('fails a header row on My health, or a control on its title line', () => {
-    const gate = (h: Partial<typeof header>) => () => assertPhoneLayout({ gaps: [16, 16], pillRows: 1, smallTargets: [], header: { ...header, ...h } });
+    const gate = (h: Partial<typeof header>) => () => assertPhoneLayout({ bandGaps: [0, 0], cardGaps: [16], pillRows: 1, smallTargets: [], header: { ...header, ...h } });
     expect(gate({ height: 44 })).toThrow('header row');
     expect(gate({ controls: 2 })).toThrow('title line');
   });
@@ -357,7 +360,7 @@ describe('US-62 AC10b (H78): WebKit focus ring gate', () => {
     const fake = `const say = (m) => process.stdout.write(m + '\\n');
       const results = ${JSON.stringify({
         collectRows: { viewportWidth: 390, documentWidth: 390, rows: [{ label: 'HbA1c', value: '36 (35)', right: 380, height: 58 }] },
-        collectPhoneLayout: { gaps: [16, 16], pillRows: 1, smallTargets: [], header: { height: 0, controls: 0 } },
+        collectPhoneLayout: { bandGaps: [0, 0], cardGaps: [16], pillRows: 1, smallTargets: [], header: { height: 0, controls: 0 } },
         topOf: 72,
       })};
       const valuePages = ${JSON.stringify(valuePages)};

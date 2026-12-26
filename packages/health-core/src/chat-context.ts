@@ -16,7 +16,8 @@ import {
   type DatedMeasurement, type MeasurementHistoryMap,
 } from './measurement-history';
 import { ageOnDay, calculateAge, calculateHealthResults, isKnownMinor, missingPlanInputs } from './calculations';
-import { nonHdlCholesterol, planMeasures } from './plan-measures';
+import { lipidReadings } from './lipid-readings';
+import { planMeasures } from './plan-measures';
 import { fields, screeningRows } from './chat-payload';
 import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, limitSIText, withoutLimit, withRowValue, type Comparator, type LimitField } from './lab-limits';
 
@@ -172,17 +173,14 @@ export function buildRecordChatContextJson(payload: unknown): string | null {
     : null;
   // Keep a known minor's raw numbers. Omit adult readings.
   const adult = measured?.knownMinor ? undefined : measured;
-  const nonHdl = nonHdlCholesterol(
-    { value: inputs.totalCholesterol, comparator: limitOf(inputs, 'totalCholesterol')?.comparator },
-    { value: inputs.hdlC, comparator: limitOf(inputs, 'hdlC')?.comparator },
-  );
+  const { nonHdl } = lipidReadings(inputs, r.measurementHistory);
   return contextJson(r, ageOf(r, measured), measured ? {
     bmi: measured.bmi, waistToHeightRatio: measured.waistToHeightRatio, nonHdlCholesterol: nonHdl, eGFR: egfrAsPrinted(inputs, adult),
   } : undefined);
 }
 
 export function buildChatContextJson(payload: unknown, statedCreatinineDay?: string,
-  run?: { now: Date; ageDay?: string; statedAge?: boolean }): string | null {
+  run?: { now: Date; ageDay?: string; statedAge?: boolean; statedReadings?: MeasurementHistoryMap }): string | null {
   const instant = run?.now ?? new Date();
   const r = recordOf(payload, instant);
   const { inputs, unitSystem, medications, screenings, measurementHistory } = r;
@@ -199,13 +197,19 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   const planInputs = r.schemaPassed ? {
     ...inputs, ...(r.pressure ? { pressureOrder: true as const } : {}), ...(creatinineDay ? { creatinineDay } : {}),
   } as SuggestionInputs : null;
+  // Stated dates apply to this calculation only. Never put them in saved history.
+  const lipidHistory = { ...measurementHistory };
+  for (const [metric, points] of Object.entries(run?.statedReadings ?? {})) {
+    lipidHistory[metric] = [...(lipidHistory[metric] ?? []), ...points];
+  }
+  const options = { ...run, lipidHistory };
   const results = planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(r.medicationRowsOnRecord, rawDose), planScreenings, undefined, instant, run)
+    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(r.medicationRowsOnRecord, rawDose), planScreenings, undefined, instant, options)
     : null;
   if (!results && r.empty) return null;
   // Build descriptions with the prompt's medications so no unlisted name or out-of-range dose reaches the prompt.
   const descriptions = new Map(planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medications, planScreenings, undefined, instant, run).suggestions.map(s => [s.id, s.description])
+    ? calculateHealthResults(planInputs, unitSystem, medications, planScreenings, undefined, instant, options).suggestions.map(s => [s.id, s.description])
     : []);
   const adult = results?.knownMinor ? undefined : results;
 

@@ -12,7 +12,7 @@ import {
   type Enrolment,
 } from '../lib/reminder-v2.server';
 import { emailLimiterKey, scheduleSchema, verifyGoogleIdToken } from '../lib/reminder-v2-request.server';
-import { subscribeSignedIn, subscribeToKlaviyo } from '../lib/klaviyo.server';
+import { subscribeUnlessRefused, subscribeToKlaviyo } from '../lib/klaviyo.server';
 import { sendPlanReadyEmail } from '../lib/email.server';
 import { hashClientIp } from '../lib/supabase-guest.server';
 import { recordServerEvent } from '../lib/product-events.server';
@@ -91,7 +91,7 @@ export async function action({ request }: ActionFunctionArgs) {
     // Send once per enrolment, including abuse enrolments. A bounce or complaint
     // unenrols the address before the three-day quiet period ends.
     if (enrolment.isNew) {
-      if (input.newsletterShown && (input.provider === 'google-drive' || input.provider === 'dropbox')) void subscribeSignedIn(email);
+      if (input.newsletterShown && (input.provider === 'google-drive' || input.provider === 'dropbox')) void subscribeUnlessRefused(email);
       sendPlanReadyEmail(email, 'cloud', {
         schedule: input.schedule,
         unsubscribeUrl: buildUnsubscribeUrl(enrolment.token),

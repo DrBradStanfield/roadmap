@@ -45,7 +45,10 @@ extension HealthEngine {
     }
 
     func libraryFigure(_ figure: LibraryFigureKey) -> SceneArt? {
+        if let read = figures[figure] { return read }
         guard let text = try? doorLibraryFigureJson(id: figure.rawValue) else { return nil }
-        return SceneArt((try? Self.readLibraryFigureJson(text)) ?? nil)
+        let read = SceneArt((try? Self.readLibraryFigureJson(text)) ?? nil)
+        figures[figure] = read
+        return read
     }
 }

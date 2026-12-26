@@ -2,7 +2,7 @@ import type { HealthInputs, HealthResults, Suggestion } from './types';
 import { isBpAboveGoal } from './bp-tier';
 import { BMI_THRESHOLDS } from './bmi-thresholds';
 import { STATIN_DRUGS, shouldSuggestSwitch } from './types';
-import { lipidCascade } from './medication-cascades';
+import { ezetimibeStatus, lipidCascade } from './medication-cascades';
 import { LIPID_INHERITED, LIPID_VERY_HIGH_RISK, lipidBorderlineText, lipidStepCard, lipidTargetText, lpaLipidTargetNote } from './card-wording';
 import { formatLimit, limitOf, type InputLimit } from './lab-limits';
 import {
@@ -74,14 +74,15 @@ export function buildLipidSuggestions(ctx: SuggestionContext): LipidSuggestions 
   return { labs: lipidLabCards(ctx), medicines: lipidMedicineCards(ctx) };
 }
 
-function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, limitLine, bare }: SuggestionContext): Suggestion[] {
+function lipidLabCards({ newerLdl, inputs, results, medications, lipidMarker, us, shown, limitLine, bare }: SuggestionContext): Suggestion[] {
   const suggestions: Suggestion[] = [];
 
   const apoB = inputs.apoB, hasApoBData = apoB !== undefined;
   const nonHdl = results.nonHdlCholesterol, hasNonHdlData = nonHdl !== undefined;
 
-  const statinStatusRecorded = medications?.statin?.drug !== undefined;
-  const lipidMedCascadeActive = medicinesShown(results) && statinStatusRecorded && (lipidMarker?.elevated ?? false);
+  const statinDrug = medications?.statin?.drug;
+  const takingStatin = statinDrug && statinDrug !== 'none' && statinDrug !== 'not_tolerated';
+  const lipidMedCascadeActive = medicinesShown(results) && statinDrug !== undefined && (lipidMarker?.elevated ?? false);
   let hasElevatedAtherogenicSuggestion = false;
 
   // With no birth year, very-high cards must suggest no medicine in their own text.
@@ -115,16 +116,17 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
     }
   }
 
+  const urgentLdl: Suggestion[] = inputs.ldlC === undefined || inputs.ldlC < LDL_THRESHOLDS.veryHigh ? [] : [{
+    id: 'ldl-very-high',
+    category: 'bloodwork',
+    priority: 'urgent',
+    title: 'Very high LDL cholesterol',
+    description: `Your LDL-c of ${shown('ldlC', 'ldl', inputs.ldlC)} is significantly elevated. ${LIPID_INHERITED} ${medicinesShown(results) && !takingStatin ? 'Guidelines typically recommend statin therapy at this level. Discuss it with your doctor.' : 'Discuss treatment with your doctor.'}`,
+  }];
   if (!hasApoBData && !hasNonHdlData && inputs.ldlC !== undefined && !lipidMedCascadeActive) {
-    if (inputs.ldlC >= LDL_THRESHOLDS.veryHigh) {
+    if (urgentLdl.length) {
       hasElevatedAtherogenicSuggestion = true;
-      suggestions.push({
-        id: 'ldl-very-high',
-        category: 'bloodwork',
-        priority: 'urgent',
-        title: 'Very high LDL cholesterol',
-        description: `Your LDL-c of ${shown('ldlC', 'ldl', inputs.ldlC)} is significantly elevated. ${LIPID_INHERITED} ${medicinesShown(results) ? 'Guidelines typically recommend statin therapy at this level. Discuss it with your doctor.' : 'Discuss treatment with your doctor.'}`,
-      });
+      suggestions.push(...urgentLdl);
     } else if (inputs.ldlC >= LDL_THRESHOLDS.high) {
       hasElevatedAtherogenicSuggestion = true;
       suggestions.push({
@@ -144,6 +146,9 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
       });
     }
   }
+
+  // This extra warning must not suppress the total cholesterol card.
+  if (newerLdl) suggestions.push(...urgentLdl);
 
   if (!hasApoBData && hasNonHdlData && !lipidMedCascadeActive) {
     if (nonHdl >= NON_HDL_THRESHOLDS.veryHigh) {
@@ -189,7 +194,10 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
           ...limitLine('ApoB', 'apoB', 'apob'), ...limitLine('LDL-c', 'ldlC', 'ldl'),
           ...limitLine('Total cholesterol', 'totalCholesterol', 'total_cholesterol'), ...limitLine('HDL', 'hdlC', 'hdl'),
         ];
-        checklist.push(...(limited.length ? limited : ['\u2753 Lipids \u2014 not tested (consider getting ApoB or a lipid panel)']));
+        if (limited.length) checklist.push(...limited);
+        else if (inputs.totalCholesterol === undefined || inputs.hdlC === undefined) {
+          checklist.push('\u2753 Lipids \u2014 not tested (consider getting ApoB or a lipid panel)');
+        }
       }
 
       if (inputs.systolicBp !== undefined && inputs.diastolicBp !== undefined) {
@@ -222,8 +230,7 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
       // What the user takes or did not tolerate stays.
       const notStarted = (line: string) => { if (medicinesShown(results)) checklist.push(line); };
       const medsFrom = checklist.length; if (medications) {
-        const statinDrug = medications.statin?.drug;
-        if (statinDrug && statinDrug !== 'none' && statinDrug !== 'not_tolerated') {
+        if (takingStatin) {
           const name = statinDrug.charAt(0).toUpperCase() + statinDrug.slice(1);
           const doseStr = medications.statin?.dose ? ` ${medications.statin.dose}mg` : '';
           checklist.push(`\u2705 Statin: ${name}${doseStr}`);
@@ -233,9 +240,10 @@ function lipidLabCards({ inputs, results, medications, lipidMarker, us, shown, l
           notStarted('\u26A0\uFE0F Statin: not started');
         }
 
-        if (medications.ezetimibe === 'yes') {
+        const ezetimibe = ezetimibeStatus(medications);
+        if (ezetimibe === 'yes') {
           checklist.push('\u2705 Ezetimibe: taking');
-        } else if (medications.ezetimibe === 'not_tolerated') {
+        } else if (ezetimibe === 'not_tolerated') {
           checklist.push('\u26A0\uFE0F Ezetimibe: not tolerated');
         } else {
           notStarted('\u26A0\uFE0F Ezetimibe: not started');
