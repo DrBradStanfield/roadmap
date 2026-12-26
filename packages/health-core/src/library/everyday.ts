@@ -7,7 +7,7 @@ export const WEIGHT_PAGE: LibraryPage = {
   group: 'Everyday',
   sections: [
     { heading: 'What it is', blocks: [
-      p('BMI, the body mass index, is weight in kilograms divided by height in metres squared. It is a quick screen, not a verdict, and it can overstate fat in people with a lot of muscle.'),
+      p('BMI, the body mass index, is weight in kilograms divided by height in meters squared. It is a quick screen, not a verdict, and it can overstate fat in people with a lot of muscle.'),
       p('Where fat sits matters as much as how much there is. Fat around the middle is linked to heart and metabolic risk, even at a healthy weight. Waist-to-height ratio can flag risk that a healthy BMI misses. A ratio of 0.5 or more, a waist of half your height or more, means more risk, whatever your sex, age or ethnicity.'),
     ] },
     { heading: 'Ranges for BMI', blocks: [
@@ -39,11 +39,11 @@ export const WEIGHT_PAGE: LibraryPage = {
       p('Losing even 5 to 10% of body weight can improve health.'),
     ] },
     { heading: 'Weight medicines', blocks: [
-      p('GLP-1 based medicines mimic gut hormones that regulate appetite and blood sugar, and they slow stomach emptying. Some act on the GLP-1 receptor alone; one class acts on both the GIP and GLP-1 receptors. In their main trials, average weight loss was about 15 to 21%. Weight usually returns when they stop: in one trial, people regained about two-thirds of the weight they had lost within a year. Nausea, vomiting, diarrhoea and constipation are common and usually improve. Gallstones are more common on these medicines.'),
-      p('Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same lines, names high blood pressure, dyslipidaemia, type 2 diabetes and obstructive sleep apnea as examples, and pairs the medicine with diet, exercise and behaviour change. SGLT2 inhibitors and metformin are diabetes medicines; the same guideline suggests against using medicines licensed for other conditions only to lose weight.'),
+      p('GLP-1 based medicines mimic gut hormones that regulate appetite and blood sugar, and they slow stomach emptying. Some act on the GLP-1 receptor alone; one class acts on both the GIP and GLP-1 receptors. In their main trials, average weight loss was about 15 to 21%. Weight usually returns when they stop: in one trial, people regained about two-thirds of the weight they had lost within a year. Nausea, vomiting, diarrhea and constipation are common and usually improve. Gallstones are more common on these medicines.'),
+      p('Weight medicines are licensed at a BMI of 30 or more, or 27 or more with a weight-related condition. The Endocrine Society guideline (2015) uses the same cutoffs. Its examples of a weight-related condition are high blood pressure, unhealthy cholesterol levels, type 2 diabetes and obstructive sleep apnea. It pairs the medicine with diet, exercise and behavior change. SGLT2 inhibitors and metformin are diabetes medicines; the same guideline suggests against using medicines licensed for other conditions only to lose weight.'),
       p('Weight loss is not recommended in pregnancy. GLP-1 based medicines are stopped before a planned pregnancy or when one is found; ask your doctor about timing.'),
       view(
-        'Dr Brad raises weight medicines earlier than guidelines do: at a BMI of 30 or more, at a BMI above 28 unless the waist is in the healthy range, and from a BMI of 25 when a marker is raised, such as HbA1c, blood pressure, triglycerides, cholesterol or waist size. He suggests them alongside diet, exercise and sleep, not after months of trying those alone. Below the licensed lines, a doctor may not agree to prescribe.',
+        'Dr Brad brings up weight medicines earlier than guidelines do: at a BMI of 30 or more, at a BMI above 28 unless the waist is in the healthy range, and from a BMI of 25 when another number is raised, such as HbA1c, blood pressure, triglycerides, cholesterol or waist size. He suggests them alongside diet, exercise and sleep, not after months of trying those alone. Below the licensed lines, a doctor may not agree to prescribe.',
         'His order is a GLP-1 based medicine first, preferring one that acts on both the GIP and GLP-1 receptors, then an SGLT2 inhibitor. For weight alone, the SGLT2 inhibitor step is his view.',
       ),
       note('No doses are given here. Your doctor chooses the medicine and the dose.'),

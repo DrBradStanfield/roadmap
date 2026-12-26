@@ -11,7 +11,7 @@ export const CHOLESTEROL_PAGE: LibraryPage = {
       p('LDL, VLDL, remnant particles and Lp(a) each carry one ApoB protein. These particles can enter the artery wall and get stuck there, which starts plaque (atherosclerosis). HDL carries no ApoB. High cholesterol causes no symptoms, and plaque can grow for decades unnoticed.'),
     ] },
     { heading: 'The numbers', blocks: [
-      p('ApoB counts the particles directly. Non-HDL cholesterol is total cholesterol minus HDL, so it captures the cholesterol in all of them. LDL cholesterol measures only the cholesterol in LDL. Evidence suggests ApoB is the best single marker, then non-HDL cholesterol, then LDL cholesterol, so the best one on record is the one to go by.'),
+      p('ApoB counts the particles directly. Non-HDL cholesterol is total cholesterol minus HDL, so it captures the cholesterol in all of them. LDL cholesterol measures only the cholesterol in LDL. Evidence suggests ApoB is the best single marker, then non-HDL cholesterol, then LDL cholesterol. Go by the best one you have on record.'),
       p('Guidelines set goals by heart risk. The 2026 ACC/AHA guideline sets LDL below 100 mg/dL at borderline or intermediate risk, below 70 mg/dL at high risk and below 55 mg/dL at very high risk, with ApoB goals of below 90, 70 and 55 mg/dL. The 2019 European guideline sets ApoB below 65 mg/dL at very high risk.'),
       p('Ranges for LDL cholesterol:'),
       bullets(
@@ -19,7 +19,7 @@ export const CHOLESTEROL_PAGE: LibraryPage = {
         'From 1.4 mmol/L up to 3.36 mmol/L (130 mg/dL): above optimal.',
         'From 3.36 mmol/L (130 mg/dL): borderline. From 4.14 mmol/L (160 mg/dL): high. From 4.91 mmol/L (190 mg/dL): very high.',
       ),
-      p('LDL levels in the very high range can be inherited (familial hypercholesterolaemia). A doctor can check for it.'),
+      p('LDL levels in the very high range can be inherited (familial hypercholesterolemia). A doctor can check for it.'),
     ] },
     { heading: 'Dr Brad\'s targets', blocks: [
       view(
@@ -29,11 +29,11 @@ export const CHOLESTEROL_PAGE: LibraryPage = {
       ),
     ] },
     { heading: 'Lifestyle first', blocks: [
-      p('Diet and exercise come first, and they stay alongside any medicine. Swap saturated fat (butter, fatty meat, coconut oil) for unsaturated fat (olive oil, nuts, seeds, oily fish). Oats, walnuts, almonds, ground flaxseed and edamame lower LDL too. Together these changes may lower LDL by 15 to 25%, but diet has a ceiling, and for many people that leaves a gap.'),
+      p('Diet and exercise come first, and they stay alongside any medicine. Swap saturated fat (butter, fatty meat, coconut oil) for unsaturated fat (olive oil, nuts, seeds, oily fish). Oats, walnuts, almonds, ground flaxseed and edamame lower LDL too. Together these changes may lower LDL by 15 to 25%. For many people that is not enough to reach the target.'),
     ] },
     { heading: 'Medicines', blocks: [
       p('Guidelines name a statin as the first medicine when cholesterol stays above target. Statins block cholesterol production in the liver, and large trials show they reduce cardiovascular events and deaths.'),
-      p('Ezetimibe blocks cholesterol absorption in the gut. Added to a statin, it typically lowers LDL by a further 15 to 20%. PCSK9 inhibitors are injections that can lower LDL by a further 50 to 60%; guidelines recommend them when targets are not met on the highest tolerated statin plus ezetimibe. Bempedoic acid lowers cholesterol production by a different pathway from statins. In people who could not take a statin, it lowered major cardiovascular events by 13% in the CLEAR Outcomes trial.'),
+      p('Ezetimibe blocks cholesterol absorption in the gut. Added to a statin, it typically lowers LDL by a further 15 to 20%. PCSK9 inhibitors are injections that can lower LDL by a further 50 to 60%. Guidelines recommend them when targets are not met on the highest tolerated statin plus ezetimibe. Bempedoic acid lowers cholesterol production by a different pathway from statins. In people who could not take a statin, it lowered major cardiovascular events by 13% in the CLEAR Outcomes trial.'),
       p('The 2019 European guideline raises the statin to the highest tolerated dose first, then adds a non-statin medicine, such as ezetimibe, when the goal is not reached.'),
       view(
         'Dr Brad\'s order is a low-dose statin first, then ezetimibe, then a higher statin dose or a more potent statin, then a PCSK9 inhibitor. He adds ezetimibe before raising the statin dose. In the RACING trial, a moderate-dose statin plus ezetimibe was as good as a high-dose statin over three years, and fewer people stopped or cut the dose for side effects.',
@@ -73,7 +73,7 @@ export const LPA_PAGE: LibraryPage = {
       p('Lp(a) levels are mostly set by your genes. Diet and lifestyle change them very little. A raised Lp(a) is a risk factor for heart disease on its own, whatever the LDL.'),
     ] },
     { heading: 'Testing', blocks: [
-      p('The 2026 ACC/AHA guideline recommends measuring Lp(a) at least once in all adults (a Class I recommendation). Because the level is inherited, a single lifetime measurement is usually enough.'),
+      p('The 2026 ACC/AHA guideline strongly recommends measuring Lp(a) at least once in all adults. Because the level is inherited, a single lifetime measurement is usually enough.'),
       p('Ranges for Lp(a):'),
       bullets(
         'Below 75 nmol/L (about 30 mg/dL): normal.',
@@ -86,7 +86,7 @@ export const LPA_PAGE: LibraryPage = {
       p('Diet and exercise do not lower Lp(a), and no medicine is yet licensed to lower it. So the approach is to lower every other risk factor you can change: cholesterol (ApoB), blood pressure, blood sugar and weight.'),
       p('PCSK9 inhibitors, a cholesterol medicine, also lower Lp(a) by about 25 to 30%, though they are not licensed for that.'),
       view(
-        'Dr Brad holds a raised Lp(a) to the same targets he uses for everyone: ApoB below 0.5 g/L, blood pressure below 120/80 under 65 and below 130/80 from 65, a BMI below 25 or a waist under half your height, and an HbA1c below 5.7%. Where Lp(a) is high, Dr Brad aims for ApoB below 0.5 g/L and is quicker to add a PCSK9 inhibitor.',
+        'Dr Brad holds a raised Lp(a) to the same targets he uses for everyone: ApoB below 0.5 g/L, blood pressure below 120/80 under 65 and below 130/80 from 65, a BMI below 25 or a waist under half your height, and an HbA1c below 5.7%. When Lp(a) is high, he is quicker to add a PCSK9 inhibitor to reach that ApoB target.',
       ),
     ] },
   ],

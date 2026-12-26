@@ -28,13 +28,15 @@ export const URGENT_CARE_PAGE: LibraryPage = {
     ] },
     { heading: 'Thoughts of suicide or self-harm', blocks: [
       p(`Call your emergency number ${EMERGENCY_NUMBERS}, or a crisis line: in New Zealand call or text 1737; in the US call 988; in the UK call Samaritans on 116 123; in Australia call Lifeline on 13 11 14.`),
-      p('For a poisoning, the poison line can also help: New Zealand 0800 764 766; Australia 13 11 26; US 1-800-222-1222; UK call 111.'),
+    ] },
+    { heading: 'Poisoning', blocks: [
+      p('For an overdose or poisoning, call your emergency number. The poison line can also help: New Zealand 0800 764 766; Australia 13 11 26; US 1-800-222-1222; UK call 111.'),
     ] },
     { heading: 'A blood pressure of 180/120 or higher', blocks: [
       p(`A systolic of 180 or more, or a diastolic of 120 or more, is dangerously high. With no symptoms, rest and check again after 5 minutes; if it is still that high, call your doctor. With chest, back or belly pain, shortness of breath, numbness or weakness, a change in vision, difficulty speaking or a sudden severe headache, call your local emergency number ${EMERGENCY_NUMBERS}.`),
     ] },
     { heading: 'During exercise', blocks: [
-      p('Stop if you get chest pain, dizziness, fainting, palpitations or unusual breathlessness, and see your doctor before you exercise again. Chest pain needs emergency care, whatever your pulse. So does a racing pulse with fainting, dizziness or breathlessness. A very slow pulse with fainting, dizziness or breathlessness needs prompt medical care.'),
+      p('Stop if you get chest pain, dizziness, fainting, a racing or fluttering heartbeat, or unusual breathlessness. See your doctor before you exercise again. Chest pain needs emergency care, whatever your pulse. So does a racing pulse with fainting, dizziness or breathlessness. A very slow pulse with fainting, dizziness or breathlessness needs prompt medical care.'),
     ] },
     { heading: 'See a doctor the same day', blocks: [
       bullets(
@@ -47,9 +49,9 @@ export const URGENT_CARE_PAGE: LibraryPage = {
     { heading: 'Book an urgent appointment', blocks: [
       bullets(
         'Any bleeding from the vagina after menopause, even once or only a little.',
-        'Black or dark red poo, or bloody diarrhoea.',
+        'Black or dark red poo, or bloody diarrhea.',
         'Coughing up a small streak of blood.',
-        'A positive or abnormal screening result: organise the follow-up test soon.',
+        'A positive or abnormal screening result: organize the follow-up test soon.',
       ),
       note('This page gives general signs, not a diagnosis. If you are unsure whether something is an emergency, treat it as one.'),
     ] },
