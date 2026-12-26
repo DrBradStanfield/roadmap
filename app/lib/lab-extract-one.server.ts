@@ -1,12 +1,17 @@
 // Extra exports from a route module would pull server code into the client build.
 import * as Sentry from '@sentry/react-router';
-import type { LabImportRequest } from '../../packages/health-core/src/validation';
+import { labImportRequestSchema, type LabImportRequest } from '../../packages/health-core/src/validation';
 import { UNDATED_PREVIOUS } from '../../packages/health-core/src/lab-extraction';
 import { extractOrClassify, ExtractionStopError, reportExtractionStop } from './anthropic.server';
 import { safeErrorFields } from './safe-error-fields.server';
 
 export type LabOutcome = 'success' | ExtractionStopError['code'] | 'timeout' | 'failure';
 const TOO_SLOW = 'The server took too long to read this report. Please try again.';
+
+export function parseLabRequest(body: Buffer): LabImportRequest | null {
+  try { return labImportRequestSchema.safeParse(JSON.parse(body.toString('utf8'))).data ?? null; }
+  catch { return null; }
+}
 
 export async function extractOneFile(...args: Parameters<typeof extractOneFileResult>): Promise<Response> {
   return (await extractOneFileResult(...args)).response;

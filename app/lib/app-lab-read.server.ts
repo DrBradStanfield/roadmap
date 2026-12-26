@@ -4,14 +4,13 @@ import * as Sentry from '@sentry/react-router';
 import type { KeyStore } from './app-gate.server';
 import { labGate, labRead, type AcceptedLab } from './app-routes.server';
 import { NDJSON_HEADERS } from './chat-turn-io.server';
-import { labReadSlots, type ReadSlots } from './lab-read-slots.server';
+import type { ReadPlaces } from './lab-read-places.server';
 
 const KEEP_ALIVE_MS = 15_000;
 
-export async function appLabRead(request: Request, store?: KeyStore, slots: ReadSlots = labReadSlots): Promise<Response> {
-  // Admit reads per machine and key after signature verification, before charging.
-  // Return a slot refusal before streaming so the phone can retry on 503.
-  const gate = await labGate(request, store, slots);
+export async function appLabRead(request: Request, store?: KeyStore, places?: ReadPlaces): Promise<Response> {
+  // A refusal for a full server comes before the stream, so the phone sees a 503 and offers Try again.
+  const gate = await labGate(request, store, places);
   return gate instanceof Response ? gate : stream(gate);
 }
 
@@ -26,7 +25,7 @@ function stream(gate: AcceptedLab): Response {
       };
       write(JSON.stringify({ accepted: true }));
       keepAlive = setInterval(() => write(''), KEEP_ALIVE_MS);
-      // A disconnected read still holds its pages. Release its slots only when the read ends.
+      // A disconnected read still holds its pages. Release its place only when the read ends.
       void (async () => {
         let last;
         try {
@@ -36,7 +35,7 @@ function stream(gate: AcceptedLab): Response {
           Sentry.captureException(err);
           last = { status: 500, body: { success: false, error: 'Failed to process request' } };
         } finally {
-          gate.release?.();
+          gate.release();
         }
         clearInterval(keepAlive);
         write(JSON.stringify(last));

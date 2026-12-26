@@ -1708,8 +1708,9 @@ nested under it would sit behind admin auth.
 `clientDataHash = SHA256("<METHOD>\n<path>\n<hex SHA256 of the raw body bytes>")`
 (UTF-8). The server, in this order (adversary R2): checks the header shapes, parses the
 assertion's CBOR and its `rpIdHash`, and loads the key (one primary-key read), all before
-it reads a byte of the body. Only then does it read the raw body against the route's cap
-(chat 2 MB; lab 25 MB, one file's pages, not the web batch's 200 MB), hash the bytes as
+it reads a byte of the body. A lab request then waits for its place (US-12 AC17d). Only then
+does it read the raw body against the route's cap
+(chat 2 MB; lab 25 MB, one file's pages, as on the website), hash the bytes as
 received, and verify the ECDSA P-256 signature. The signature is over
 `nonce = SHA256(authenticatorData || clientDataHash)` by a key that hashes its input
 again, so the check is `verify('sha256', nonce, ...)` (pinned, R3). Then one SQL function,

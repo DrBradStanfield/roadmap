@@ -1,7 +1,7 @@
 // The phone cannot prove the address, so the row stays when the schedule is emptied.
 // Never reveal which tokens were known or echo or log a token or address.
 import * as z from '../../packages/health-core/src/zod-classic';
-import { appGate, appRoutesOff, type KeyStore } from './app-gate.server';
+import { appGate, appRoutesOff, readUpTo, type KeyStore } from './app-gate.server';
 import { unavailable } from './app-routes.server';
 import { SMALL_BODY_CAP } from './capped-body.server';
 import { cancelByToken } from './reminder-v2.server';
@@ -16,7 +16,7 @@ const answer = (status: number, body: object) => Response.json(body, { status, h
 export async function appReminderCancel(request: Request, store?: KeyStore): Promise<Response> {
   if (appRoutesOff()) return unavailable();
   // A cancel spends one chat unit.
-  const gate = await appGate(request, { kind: 'chat', bodyCap: SMALL_BODY_CAP, store });
+  const gate = await appGate(request, { kind: 'chat', read: readUpTo(SMALL_BODY_CAP), store });
   if (gate instanceof Response) return gate;
   let parsed: unknown;
   try {

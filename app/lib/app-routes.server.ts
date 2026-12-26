@@ -1,17 +1,17 @@
 // Extra exports on route modules would pull server code into the client build.
-import { labImportRequestSchema, type LabImportRequest } from '../../packages/health-core/src/validation';
+import type { LabImportRequest } from '../../packages/health-core/src/validation';
 import { action as webChatAction } from '../routes/api.chat';
 import { attestConfig, AttestError, challengeValid, newChallenge, validKeyId, verifyAttestation } from './app-attest.server';
-import { appGate, appLimits, appRoutesOff, supabaseKeyStore, type GateOptions, type KeyStore } from './app-gate.server';
+import { appGate, appLimits, appRoutesOff, readUpTo, supabaseKeyStore, type KeyStore } from './app-gate.server';
 import { SMALL_BODY_CAP } from './capped-body.server';
 import { captureAllowListedWarning } from './sentry-allow-listed.server';
-import { extractOneFileResult, type LabOutcome } from './lab-extract-one.server';
+import { extractOneFileResult, parseLabRequest, type LabOutcome } from './lab-extract-one.server';
+import { labReadPlaces, readLabBody, type ReadPlaces } from './lab-read-places.server';
 import { BODY_TOO_LARGE, parseSimpleRequestJson } from './local-first-route.server';
 import { clientKey } from './ip-key.server';
 import { chatDocs } from './chat-system-prompt.server';
 
 const APP_CHAT_BODY_CAP = 2 * 1024 * 1024;
-const APP_LAB_BODY_CAP = 25 * 1024 * 1024;
 
 const json = (status: number, body: object) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export const unavailable = () => json(503, { success: false, error: 'This is not available right now. Please try again later.', reason: 'unavailable' });
@@ -69,7 +69,7 @@ export async function appRegister(request: Request, store: KeyStore = supabaseKe
 export async function appChat(request: Request, store?: KeyStore): Promise<Response> {
   // Refuse before the gate so unavailable chat spends no key read or rate-limit unit.
   if (appRoutesOff() || chatDocs().kind === 'missing' || process.env.CHAT_ENABLED === 'false') return unavailable();
-  const gate = await appGate(request, { kind: 'chat', bodyCap: APP_CHAT_BODY_CAP, store });
+  const gate = await appGate(request, { kind: 'chat', read: readUpTo(APP_CHAT_BODY_CAP), store });
   if (gate instanceof Response) return gate;
   const inner = new Request(request.url, { method: 'POST', body: new Uint8Array(gate.body), headers: { 'Content-Type': 'application/json' } });
   // Only the server-built context may signal that App Attest passed.
@@ -77,34 +77,37 @@ export async function appChat(request: Request, store?: KeyStore): Promise<Respo
   return webChatAction({ request: inner, params: {}, context } as unknown as Parameters<typeof webChatAction>[0]);
 }
 
-export async function appLabImport(request: Request, store?: KeyStore): Promise<Response> {
-  const gate = await labGate(request, store);
-  return gate instanceof Response ? gate : labRead(gate);
+export async function appLabImport(request: Request, store?: KeyStore, places?: ReadPlaces): Promise<Response> {
+  const gate = await labGate(request, store, places);
+  if (gate instanceof Response) return gate;
+  try {
+    return await labRead(gate);
+  } finally {
+    gate.release();
+  }
 }
 
-// The counter is spent. Call release to free capacity if admitted.
+// The counter is spent. The read holds its place until the caller calls release.
 // Keep only the parsed request, never the raw body or its text.
-export interface AcceptedLab { data: LabImportRequest; start: number; release?: () => void }
+export interface AcceptedLab { data: LabImportRequest; start: number; release: () => void }
 
-export async function labGate(request: Request, store?: KeyStore, admit?: GateOptions['admit']): Promise<Response | AcceptedLab> {
+export async function labGate(request: Request, store?: KeyStore, places: ReadPlaces = labReadPlaces): Promise<Response | AcceptedLab> {
   if (appRoutesOff()) return unavailable();
   // Include the gate's upload read in the reported duration.
   const start = Date.now();
   // The gate needs the marker after verification, before charging the signed read.
   let parsed: LabImportRequest | null | undefined;
   function parse(body: Buffer) {
-    if (parsed === undefined) {
-      try { parsed = labImportRequestSchema.safeParse(JSON.parse(body.toString('utf8'))).data ?? null; }
-      catch { parsed = null; }
-    }
+    if (parsed === undefined) parsed = parseLabRequest(body);
     return parsed;
   }
-  const gate = await appGate(request, { kind: 'lab', bodyCap: APP_LAB_BODY_CAP, store, admit,
+  const gate = await appGate(request, { kind: 'lab', store, read: (req, ip) => readLabBody(req, ip, places),
     isInbox: body => parse(body)?.inbox === true });
   if (gate instanceof Response) return gate;
+  const release = gate.release ?? (() => {});
   const data = parse(gate.body);
-  if (!data) { gate.release?.(); return json(400, { success: false, error: 'Invalid request' }); }
-  return { data, start, release: gate.release };
+  if (!data) { release(); return json(400, { success: false, error: 'Invalid request' }); }
+  return { data, start, release };
 }
 
 export async function labRead({ data, start }: AcceptedLab): Promise<Response> {

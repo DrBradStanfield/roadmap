@@ -1,0 +1,90 @@
+// One count per process for every lab upload, in bytes, from before its body is read until its read ends.
+import { readBody } from './capped-body.server';
+import type { IpKey } from './ip-key.server';
+
+const MB = 1024 * 1024;
+export const LAB_BODY_CAP = 25 * MB;
+// With the wait, a body's time stays inside the 300 s Node gives a whole request.
+export const LAB_BODY_TIME = { idleMs: 30_000, totalMs: 240_000 };
+
+type Release = () => void;
+interface Waiting { address: IpKey; bytes: number; start: (release: Release | null) => void }
+
+export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, waitMs = 25_000 } = {}) {
+  let held = 0;
+  const byAddress = new Map<IpKey, number>();
+  const line: Waiting[] = [];
+  const heldBy = (address: IpKey) => byAddress.get(address) ?? 0;
+
+  function add(address: IpKey, bytes: number) {
+    held += bytes;
+    const total = heldBy(address) + bytes;
+    if (total) byAddress.set(address, total); else byAddress.delete(address);
+  }
+
+  // Each address waits in its own order. The next place goes to the address that holds the least.
+  function startNext() {
+    for (;;) {
+      const heads = new Map<IpKey, Waiting>();
+      for (const w of line) if (!heads.has(w.address)) heads.set(w.address, w);
+      let next: Waiting | undefined;
+      for (const w of heads.values()) {
+        if (heldBy(w.address) + w.bytes > perAddress) continue;
+        if (!next || heldBy(w.address) < heldBy(next.address)) next = w;
+      }
+      if (!next || held + next.bytes > machine) return;
+      const { address, bytes, start } = next;
+      line.splice(line.indexOf(next), 1);
+      add(address, bytes);
+      let done = false;
+      start(() => {
+        if (done) return;
+        done = true;
+        add(address, -bytes);
+        startNext();
+      });
+    }
+  }
+
+  return {
+    // Null when the wait runs out or the caller goes away.
+    take(address: IpKey, bytes: number, signal: AbortSignal): Promise<Release | null> {
+      return new Promise((resolve) => {
+        const leave = () => {
+          line.splice(line.indexOf(waiting), 1);
+          waiting.start(null);
+          startNext();
+        };
+        const timer = setTimeout(leave, waitMs);
+        const waiting: Waiting = { address, bytes, start(release) {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', leave);
+          resolve(release);
+        } };
+        line.push(waiting);
+        if (signal.aborted) return leave();
+        signal.addEventListener('abort', leave);
+        startNext();
+      });
+    },
+    held: () => held,
+    waiting: () => line.length,
+  };
+}
+
+export type ReadPlaces = ReturnType<typeof createReadPlaces>;
+export const labReadPlaces = createReadPlaces();
+
+// A result with a body holds its place until the caller releases it. Null means the body did not arrive whole.
+export async function readLabBody(request: Request, address: IpKey, places: ReadPlaces = labReadPlaces) {
+  const stated = request.headers.get('content-length');
+  const bytes = stated && /^\d+$/.test(stated) ? Number(stated) : LAB_BODY_CAP;
+  if (bytes > LAB_BODY_CAP) return 'too_large';
+  const release = await places.take(address, bytes, request.signal);
+  if (!release) return 'busy';
+  // A body longer than it stated is too large.
+  const body = await readBody(request, bytes, LAB_BODY_TIME);
+  if (body !== null && body !== 'too_large') return { body, release };
+  release();
+  return body;
+}

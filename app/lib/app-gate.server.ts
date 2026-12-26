@@ -1,7 +1,7 @@
 // Check the key before reading the body so a script with no key cannot make us buffer its upload.
 // Fail closed if config or the key store is unavailable.
 import { INBOX_LIMIT, INBOX_LIMIT_TEXT } from '../../packages/health-core/src/upload-failure';
-import { readCappedBytes } from './capped-body.server';
+import { readBody } from './capped-body.server';
 import { clientKey, type IpKey, type PlainKey } from './ip-key.server';
 import { createQuotaCounter, dailyFileCap, DAY_MS, envCap, INBOX_DAILY_LIMIT, machineFiles } from './rate-limiter';
 import { supabaseAdmin } from './supabase-client.server';
@@ -97,11 +97,17 @@ function logRefusal(kind: AppUseKind, reason: string): void {
 
 export interface GateOptions {
   isInbox?: (body: Buffer) => boolean;
-  kind: AppUseKind; bodyCap: number; store?: KeyStore; env?: NodeJS.ProcessEnv;
-  // `full` must reserve nothing for a claimed key. Call `take` after verification, before spending the counter.
-  // Capacity refusals spend nothing. The caller releases on success. The gate releases on later refusal.
-  admit?: { full(keyId: string): boolean; take(keyId: string): (() => void) | null };
+  kind: AppUseKind; store?: KeyStore; env?: NodeJS.ProcessEnv;
+  // Reads the body once the key is known. `busy` spends nothing.
+  // The caller releases on success. The gate releases on a later refusal.
+  read(request: Request, ip: IpKey): Promise<{ body: Buffer; release?: () => void } | 'too_large' | 'busy' | null>;
 }
+
+// Use the raw bytes the app hashed. Never round-trip through UTF-8.
+export const readUpTo = (cap: number): GateOptions['read'] => async (request) => {
+  const body = await readBody(request, cap);
+  return body === null || body === 'too_large' ? body : { body };
+};
 
 // Parse the returned bytes. The request's body is spent.
 export async function appGate(request: Request, opts: GateOptions): Promise<{ body: Buffer; release?: () => void } | Response> {
@@ -115,17 +121,16 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
   const dev = request.headers.get('x-app-attest-dev');
   if (dev !== null) {
     if (!devBypassAllowed(env) || !/^[A-Za-z0-9-]{1,64}$/.test(dev)) { logRefusal(kind, 'dev_bypass_refused'); return unauthorized('dev_bypass_refused'); }
-    if (opts.admit?.full(`dev:${dev}`)) { logRefusal(kind, 'capacity'); return unavailable(); }
-    const body = await readBody(request, opts.bodyCap);
-    if (!body || body === 'too_large') return refuse(413, 'too_large', 'Request too large');
-    const release = opts.admit?.take(`dev:${dev}`);
-    if (release === null) { logRefusal(kind, 'capacity'); return unavailable(); }
+    const got = await opts.read(request, ip);
+    if (got === 'busy') { logRefusal(kind, 'capacity'); return unavailable(); }
+    if (!got || got === 'too_large') return refuse(413, 'too_large', 'Request too large');
+    const { body, release } = got;
     const inbox = opts.isInbox?.(body);
     const quota = appLimits.dev[kind];
     const allowed = inbox
       ? quota.remaining(dev) >= 2 && reserveShared(kind, ip, `dev:${dev}`) && quota.take(dev, 1)
       : quota.take(dev, 1) && reserveShared(kind, ip);
-    if (allowed) return release ? { body, release } : { body };
+    if (allowed) return got;
     release?.();
     return inbox ? inboxLimit(kind) : overLimit();
   }
@@ -163,22 +168,19 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
     }
     if (!key) return failed('unknown_key');
     if (!config.environments.includes(key.environment)) { charged = true; logRefusal(kind, 'environment_refused'); return unauthorized('unknown_key'); }
-    if (opts.admit?.full(keyId)) { logRefusal(kind, 'capacity'); return unavailable(); }
 
-    const body = await readBody(request, opts.bodyCap);
-    if (body === 'too_large') {
+    const got = await opts.read(request, ip);
+    if (got === 'busy') { logRefusal(kind, 'capacity'); return unavailable(); }
+    if (got === 'too_large') {
       charged = true;
       logRefusal(kind, 'too_large');
       return refuse(413, 'too_large', 'Request too large');
     }
     // A dropped upload is not charged as abuse.
-    if (!body) { logRefusal(kind, 'body_read_failed'); return refuse(400, 'body_read_failed', 'The request did not arrive whole. Please try again.'); }
+    if (!got) { logRefusal(kind, 'body_read_failed'); return refuse(400, 'body_read_failed', 'The request did not arrive whole. Please try again.'); }
+    const { body } = got;
+    release = got.release;
     if (!assertionSignatureValid(assertion, requestClientData(request.method, path, body), key.publicKey)) return failed('bad_signature');
-    if (opts.admit) {
-      const admitted = opts.admit.take(keyId);
-      if (!admitted) { logRefusal(kind, 'capacity'); return unavailable(); }
-      release = admitted;
-    }
 
     // Reserve before the key's use so parallel replays cannot all pass.
     const keyRefund = appLimits.keyFailures.reserve(keyId, 1);
@@ -199,7 +201,7 @@ export async function appGate(request: Request, opts: GateOptions): Promise<{ bo
       return overLimit();
     }
     accepted = true;
-    return release ? { body, release } : { body };
+    return got;
   } finally {
     if (!charged) refund();
     if (!accepted) release?.();
@@ -220,13 +222,4 @@ function reserveShared(kind: AppUseKind, ip: IpKey, inboxKey?: string): (() => v
   const inboxBack = appLimits.inbox.reserve(inboxKey, 1);
   if (!inboxBack) { refund(); return null; }
   return () => { refund(); inboxBack(); };
-}
-
-// Use the raw bytes the app hashed. Never round-trip through UTF-8.
-async function readBody(request: Request, cap: number): Promise<Buffer | 'too_large' | null> {
-  try {
-    return await readCappedBytes(request, cap);
-  } catch (error) {
-    return error instanceof Error && error.message === 'body too large' ? 'too_large' : null;
-  }
 }

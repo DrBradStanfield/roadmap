@@ -41,7 +41,7 @@ import { ipBucket } from './ip-key.server';
 import { fakeDevice } from './app-attest.test-helpers';
 import { requestClientData } from './app-attest.server';
 import { machineFiles } from './rate-limiter';
-import { createReadSlots } from './lab-read-slots.server';
+import { createReadPlaces } from './lab-read-places.server';
 
 const APP_ID = 'TEAM123456.com.drstanfield.healthroadmap';
 const device = fakeDevice(APP_ID);
@@ -83,7 +83,7 @@ function memoryStore(log: string[]): KeyStore & { rows: Map<string, Row> } {
 let store: ReturnType<typeof memoryStore>;
 let log: string[];
 let counter: number;
-let slots: ReturnType<typeof createReadSlots>;
+let places: ReturnType<typeof createReadPlaces>;
 
 function reset() {
   for (const c of [appLimits.inbox, appLimits.failures, appLimits.keyFailures, appLimits.register, appLimits.registered, appLimits.challenges, appLimits.ip.chat, appLimits.ip.lab, appLimits.machine.chat, appLimits.machine.lab, appLimits.dev.chat, appLimits.dev.lab, machineFiles]) c.reset();
@@ -128,7 +128,7 @@ beforeEach(() => {
   delete process.env.APP_ATTEST_DEV_BYPASS;
   delete process.env.CHAT_SURFACE;
   reset();
-  slots = createReadSlots();
+  places = createReadPlaces();
   mocks.extractOne = null;
   mocks.extract.mockReset().mockImplementation(async () => { log.push('read'); return extraction; });
   vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -177,11 +177,11 @@ describe('US-52 AC7e: an accepted read streams NDJSON', () => {
   it('accepts thirty reads per key in a day and refuses the next before extraction', async () => {
     await registered();
     for (let i = 0; i < 30; i++) {
-      const res = await appLabRead(signed(NEW, body), store, slots);
+      const res = await appLabRead(signed(NEW, body), store, places);
       expect(res.status).toBe(200);
       expect((await lines(res)).at(-1)).toMatchObject({ status: 200 });
     }
-    expect((await appLabRead(signed(NEW, body), store, slots)).status).toBe(429);
+    expect((await appLabRead(signed(NEW, body), store, places)).status).toBe(429);
     expect(mocks.extract).toHaveBeenCalledTimes(30);
   });
 
@@ -189,7 +189,7 @@ describe('US-52 AC7e: an accepted read streams NDJSON', () => {
     await registered();
     let finish!: (v: unknown) => void;
     mocks.extract.mockImplementation(() => { log.push('read started'); return new Promise((r) => { finish = r; }); });
-    const res = await appLabRead(signed(NEW, body), store, slots);
+    const res = await appLabRead(signed(NEW, body), store, places);
     log.push('headers');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/x-ndjson');
@@ -203,7 +203,7 @@ describe('US-52 AC7e: an accepted read streams NDJSON', () => {
     await registered();
     const old = await appLabImport(signed(OLD, body), store);
     const oldBody = await old.json();
-    const res = await appLabRead(signed(NEW, body), store, slots);
+    const res = await appLabRead(signed(NEW, body), store, places);
     const got = await lines(res);
     expect(got[0]).toEqual({ accepted: true });
     expect(got.at(-1)).toEqual({ status: old.status, body: oldBody });
@@ -220,7 +220,7 @@ describe('US-52 AC7e: an accepted read streams NDJSON', () => {
     mocks.extract.mockImplementation(async () => { throw fail(); });
     const old = await appLabImport(signed(OLD, body), store);
     const oldBody = await old.json();
-    const res = await appLabRead(signed(NEW, body), store, slots);
+    const res = await appLabRead(signed(NEW, body), store, places);
     expect(res.status).toBe(200);
     const got = await lines(res);
     expect(got[0]).toEqual({ accepted: true });
@@ -234,7 +234,7 @@ describe('US-52 AC7e: an accepted read streams NDJSON', () => {
     vi.useFakeTimers();
     let finish!: (v: unknown) => void;
     mocks.extract.mockImplementation(() => new Promise((r) => { finish = r; }));
-    const res = await appLabRead(request, store, slots);
+    const res = await appLabRead(request, store, places);
     await vi.advanceTimersByTimeAsync(46_000);
     finish(extraction);
     await vi.advanceTimersByTimeAsync(0);
@@ -250,7 +250,7 @@ describe('US-52 AC7e: an accepted read streams NDJSON', () => {
     const request = signed(NEW, body);
     vi.useFakeTimers();
     mocks.extract.mockImplementation(() => new Promise(() => {}));
-    const res = await appLabRead(request, store, slots);
+    const res = await appLabRead(request, store, places);
     expect(vi.getTimerCount()).toBe(1);
     await res.body!.cancel();
     expect(vi.getTimerCount()).toBe(0);
@@ -258,30 +258,23 @@ describe('US-52 AC7e: an accepted read streams NDJSON', () => {
 
   it('the read is the old route\'s call: one 90 s budget with the 429 retry', async () => {
     await registered();
-    await lines(await appLabRead(signed(NEW, body), store, slots));
+    await lines(await appLabRead(signed(NEW, body), store, places));
     expect(mocks.extract).toHaveBeenCalledWith(body.pages, { purpose: 'LABS', timeoutMs: 90_000, retryRateLimit: true, oneDeadline: true, onRetry: expect.any(Function) });
   });
 });
 
 const UNAVAILABLE = { success: false, error: 'This is not available right now. Please try again later.', reason: 'unavailable' };
 
-describe('US-52 AC7e: reads in flight are capped, inside the gate', () => {
-  it('admits five reads per key and ten across keys by default', () => {
-    for (const key of ['first', 'second']) {
-      for (let i = 0; i < 5; i++) expect(slots.take(key)).toBeTypeOf('function');
-      expect(slots.take(key)).toBeNull();
-    }
-    expect(slots.take('third')).toBeNull();
-    expect(slots.inFlight()).toBe(10);
-  });
-
-  /** A read the test ends: `finish` answers it. */
-  function pendingRead() {
-    const ends: Array<{ finish: (v: unknown) => void }> = [];
-    mocks.extract.mockImplementation(() => new Promise((finish) => { ends.push({ finish }); }));
-    return ends;
-  }
+describe.each([OLD, NEW])('US-52 AC7e: %s takes its place inside the gate, by network address', (path) => {
   const IP = ipBucket('203.0.113.9');
+  const SIZE = Buffer.byteLength(JSON.stringify(body));
+  const send = (request: Request) => route(path)(request, store, places);
+  /** `signed`, with its length stated, as the phone sends it. */
+  const stated = (payload: object, o: Parameters<typeof signed>[2] = {}) => {
+    const request = signed(path, payload, o);
+    request.headers.set('content-length', String(Buffer.byteLength(JSON.stringify(payload))));
+    return request;
+  };
   const allowances = () => ({
     spent: log.filter((l) => l === 'counter spent').length,
     count: store.rows.get(device.keyId)!.count,
@@ -293,154 +286,44 @@ describe('US-52 AC7e: reads in flight are capped, inside the gate', () => {
     keyFailures: appLimits.keyFailures.remaining(device.keyId),
   });
 
-  it('uploads that never finish hold no slot: an 11th, valid request is admitted and read', async () => {
+  it('with no place left it answers 503, unread and unverified, and spends nothing', async () => {
     await registered();
-    for (let i = 0; i < 10; i++) {
-      const path = NEW;
-      const raw = Buffer.from(JSON.stringify(body));
-      const never = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new Uint8Array(raw.subarray(0, 10))); } });
-      void appLabRead(new Request(`${BASE}${path}`, {
-        method: 'POST', body: never, duplex: 'half',
-        headers: { 'x-app-attest-key': device.keyId, 'x-app-attest-assertion': device.assert(requestClientData('POST', path, raw), ++counter, APP_ID), 'fly-client-ip': '203.0.113.9' },
-      } as RequestInit), store, slots);
-    }
-    await new Promise((r) => setTimeout(r, 10));
-    expect(slots.inFlight()).toBe(0);
-    const res = await appLabRead(signed(NEW, body), store, slots);
-    expect(res.status).toBe(200);
-    expect((await lines(res)).at(-1)).toMatchObject({ status: 200 });
-    expect(mocks.extract).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    { name: 'the 6th for one key', slotsFor: () => createReadSlots(10, 5), open: 5 },
-    { name: 'the 11th on a full machine', slotsFor: () => createReadSlots(10, 100), open: 10 },
-  ])('$name gets HTTP 503 and spends nothing: no store use, no counter, no allowance', async ({ slotsFor, open }) => {
-    await registered();
-    slots = slotsFor();
-    const ends = pendingRead();
-    const reads = [];
-    for (let i = 0; i < open; i++) reads.push(await appLabRead(signed(NEW, body), store, slots));
-    expect(reads.every((r) => r.status === 200)).toBe(true);
-    const before = allowances();
-    const res = await appLabRead(signed(NEW, body), store, slots);
-    expect(res.status).toBe(503);
-    expect(await res.json()).toEqual(UNAVAILABLE);
-    expect(allowances()).toEqual(before);
-    expect(mocks.extract).toHaveBeenCalledTimes(open);
-    for (const e of ends) e.finish(extraction);
-    await Promise.all(reads.map(lines));
-    expect(slots.inFlight()).toBe(0);
-  });
-
-  it.each([
-    { name: 'the key\'s daily cap', arrange: () => { store.rows.get(device.keyId)!.uses.lab = 30; }, status: 429, payload: body },
-    { name: 'a store outage', arrange: () => { store.use = async () => { throw new Error('down'); }; }, status: 503, payload: body },
-    { name: 'a counter already spent', arrange: () => { store.rows.get(device.keyId)!.count = 99; }, status: 401, payload: body },
-    { name: 'a body the schema refuses', arrange: () => {}, status: 400, payload: { pages: [] } },
-  ])('admitted, then refused by $name: the slot is released', async ({ arrange, status, payload }) => {
-    await registered();
-    slots = createReadSlots(1, 1);
-    arrange();
-    expect((await appLabRead(signed(NEW, payload), store, slots)).status).toBe(status);
-    expect(slots.inFlight()).toBe(0);
-  });
-
-  it.each([
-    { name: 'a success' },
-    { name: 'a read failure', arrange: () => { mocks.extract.mockRejectedValue(new Error('extraction returned malformed JSON')); } },
-    { name: 'a throw', arrange: () => { mocks.extractOne = async () => { throw new TypeError('boom'); }; } },
-  ])('slots are free after $name: the next read on a one-slot machine is accepted', async ({ arrange }) => {
-    await registered();
-    slots = createReadSlots(1, 1);
-    arrange?.();
-    await lines(await appLabRead(signed(NEW, body), store, slots));
-    expect(slots.inFlight()).toBe(0);
-    mocks.extractOne = null;
-    mocks.extract.mockReset().mockResolvedValue(extraction);
-    const next = await appLabRead(signed(NEW, body), store, slots);
-    expect((await lines(next)).at(-1)).toMatchObject({ status: 200 });
-  });
-
-  it('a reader that goes away frees its slot once the read it started ends', async () => {
-    await registered();
-    slots = createReadSlots(1, 1);
-    const ends = pendingRead();
-    const res = await appLabRead(signed(NEW, body), store, slots);
-    await res.body!.cancel();
-    // The read still holds its pages until its budget ends it, so the slot is still taken.
-    expect(slots.inFlight()).toBe(1);
-    expect((await appLabRead(signed(NEW, body), store, slots)).status).toBe(503);
-    ends[0].finish(extraction);
-    await vi.waitFor(() => expect(slots.inFlight()).toBe(0));
-    mocks.extract.mockReset().mockResolvedValue(extraction);
-    const next = await appLabRead(signed(NEW, body), store, slots);
-    expect((await lines(next)).at(-1)).toMatchObject({ status: 200 });
-  });
-
-  it.each([
-    { name: 'a key at its cap', slotsFor: () => createReadSlots(10, 5), open: 5 },
-    { name: 'a full machine', slotsFor: () => createReadSlots(10, 100), open: 10 },
-  ])('the peek: on $name, a further request is refused 503 before its body is read or its signature checked', async ({ slotsFor, open }) => {
-    await registered();
-    slots = slotsFor();
-    const ends = pendingRead();
-    const reads = [];
-    for (let i = 0; i < open; i++) reads.push(await appLabRead(signed(NEW, body), store, slots));
+    places = createReadPlaces({ machine: SIZE - 1, waitMs: 5 });
     const before = allowances();
     mocks.verified = 0;
-    const request = signed(NEW, body);
-    const res = await appLabRead(request, store, slots);
+    const request = stated(body);
+    const res = await send(request);
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual(UNAVAILABLE);
     expect(request.bodyUsed).toBe(false);
     expect(mocks.verified).toBe(0);
     expect(allowances()).toEqual(before);
-    for (const e of ends) e.finish(extraction);
-    await Promise.all(reads.map(lines));
-  });
-
-  it('the peek refuses no one for a key with room: a stranger naming it still fails its signature, as on main', async () => {
-    await registered();
-    const ends = pendingRead();
-    const reads = [];
-    for (let i = 0; i < 4; i++) reads.push(await appLabRead(signed(NEW, body), store, slots));
-    const stranger = fakeDevice(APP_ID);
-    const raw = Buffer.from(JSON.stringify(body));
-    const request = new Request(`${BASE}${NEW}`, {
-      method: 'POST', body: raw,
-      headers: { 'x-app-attest-key': device.keyId, 'x-app-attest-assertion': stranger.assert(requestClientData('POST', NEW, raw), 99, APP_ID), 'fly-client-ip': '198.51.100.7' },
-    });
-    mocks.verified = 0;
-    const res = await appLabRead(request, store, slots);
-    expect(res.status).toBe(401);
-    expect((await res.json()).reason).toBe('bad_signature');
-    expect(request.bodyUsed).toBe(true);
-    expect(mocks.verified).toBe(1);
-    expect(slots.inFlight()).toBe(4);
-    for (const e of ends) e.finish(extraction);
-    await Promise.all(reads.map(lines));
-  });
-
-  it('a peek that passes and a take that then fails end in a clean 503 that holds nothing', async () => {
-    await registered();
-    const raced = { full: () => false, take: () => null, inFlight: () => 0 };
-    const before = allowances();
-    const res = await appLabRead(signed(NEW, body), store, raced as unknown as typeof slots);
-    expect(res.status).toBe(503);
-    expect(await res.json()).toEqual(UNAVAILABLE);
-    expect(allowances()).toEqual(before);
     expect(mocks.extract).not.toHaveBeenCalled();
   });
 
-  it('/lab-import passes no admission: it runs with every lab-read slot taken', async () => {
+  it.each([
+    { name: 'a refused signature', request: () => stated(body, { assertion: fakeDevice(APP_ID).assert(requestClientData('POST', path, Buffer.from(JSON.stringify(body))), 99, APP_ID) }), status: 401 },
+    { name: 'the key\'s daily cap', arrange: () => { store.rows.get(device.keyId)!.uses.lab = 30; }, status: 429 },
+    { name: 'a store outage', arrange: () => { store.use = async () => { throw new Error('down'); }; }, status: 503 },
+    { name: 'a counter already spent', arrange: () => { store.rows.get(device.keyId)!.count = 99; }, status: 401 },
+    { name: 'a body the schema refuses', request: () => stated({ pages: [] }), status: 400 },
+  ] as Array<{ name: string; arrange?: () => void; request?: () => Request; status: number }>)('$name gives the place back, and the next read has it', async ({ arrange, request, status }) => {
     await registered();
-    slots = createReadSlots(0, 0);
-    mocks.gateOpts.length = 0;
-    expect((await appLabImport(signed(OLD, body), store)).status).toBe(200);
-    expect(mocks.gateOpts.map((o) => 'admit' in o && o.admit !== undefined)).toEqual([false]);
-    await appLabRead(signed(NEW, body), store, slots);
-    expect(mocks.gateOpts.map((o) => o.admit !== undefined)).toEqual([false, true]);
+    places = createReadPlaces({ machine: SIZE, waitMs: 5 });
+    const { use } = store;
+    arrange?.();
+    expect((await send(request?.() ?? stated(body))).status).toBe(status);
+    expect(places.held()).toBe(0);
+    store.use = use;
+    Object.assign(store.rows.get(device.keyId)!, { count: 0, uses: { chat: 0, lab: 0 } });
+    expect((await send(stated(body))).status).toBe(200);
+  });
+
+  it('a throw past the read\'s own handling gives the place back', async () => {
+    await registered();
+    mocks.extractOne = async () => { throw new TypeError('boom'); };
+    await send(stated(body)).then((res) => res.text(), () => {});
+    expect(places.held()).toBe(0);
   });
 });
 
@@ -449,7 +332,7 @@ describe('US-52 AC7e: an unexpected throw reaches Sentry', () => {
     await registered();
     const boom = new TypeError('boom');
     mocks.extractOne = async () => { throw boom; };
-    const got = await lines(await appLabRead(signed(NEW, body), store, slots));
+    const got = await lines(await appLabRead(signed(NEW, body), store, places));
     expect(got.at(-1)).toEqual({ status: 500, body: { success: false, error: 'Failed to process request' } });
     expect(Sentry.captureException).toHaveBeenCalledWith(boom);
     expect(vi.mocked(Sentry.captureException).mock.calls.find((c) => c[0] === boom)).toHaveLength(1);
@@ -462,7 +345,7 @@ describe('US-12 AC17c: the machine\'s last lab file of the day', () => {
     machineFiles.take('machine', machineFiles.remaining('machine') - 1);
     vi.mocked(Sentry.captureMessage).mockClear();
     expect((await appLabImport(signed(OLD, body), store)).status).toBe(200);
-    expect((await appLabRead(signed(NEW, body), store, slots)).status).toBe(429);
+    expect((await appLabRead(signed(NEW, body), store, places)).status).toBe(429);
     expect(vi.mocked(Sentry.captureMessage).mock.calls).toEqual([
       ['Lab file machine cap reached', { level: 'warning', tags: { feature: 'rate_limit', map: 'machine files per day' } }],
     ]);

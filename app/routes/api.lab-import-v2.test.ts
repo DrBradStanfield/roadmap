@@ -329,22 +329,22 @@ describe('US-12 AC19: the dropped values\' names reach the widget', () => {
 
 describe('lab-import body cap (US-09 AC25)', () => {
   const MB = 1024 * 1024;
-  it('answers 413 to a body over 200 MB whose Content-Length lies low, and stops reading', async () => {
-    const { request, pulled } = streamingPost(URL, 260 * MB, {
+  it('answers "too long" to a body longer than its Content-Length, and stops reading', async () => {
+    const { request, pulled } = streamingPost(URL, 60 * MB, {
       headers: { 'fly-client-ip': '10.1.8.1', 'content-length': '1000' }, chunkBytes: MB,
     });
     const res = await action({ request } as never);
-    expect(res.status).toBe(413);
-    expect(await res.json()).toEqual({ success: false, error: 'Request too large' });
-    expect(pulled.bytes).toBeLessThanOrEqual(202 * MB);
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ success: false, error: 'Not read', errorCode: 'too_long' });
+    expect(pulled.bytes).toBeLessThanOrEqual(3 * MB);
     expect(extractOrClassify).not.toHaveBeenCalled();
   });
 
-  it('answers 413 to a declared length over 200 MB without reading it', async () => {
+  it('answers "too long" to a declared length over 25 MB without reading it', async () => {
     const { request, pulled } = streamingPost(URL, 10, {
-      headers: { 'fly-client-ip': '10.1.8.2', 'content-length': String(200 * MB + 1) },
+      headers: { 'fly-client-ip': '10.1.8.2', 'content-length': String(25 * MB + 1) },
     });
-    expect((await action({ request } as never)).status).toBe(413);
+    expect((await action({ request } as never)).status).toBe(422);
     expect(pulled.bytes).toBeLessThanOrEqual(10);
   });
 });
