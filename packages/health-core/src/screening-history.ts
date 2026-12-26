@@ -193,7 +193,7 @@ function appendRow(file: RoadmapFile, test: ScreeningTest, replaced: readonly Fi
 const answersOf = (file: RoadmapFile) => screeningsToInputs(fileScreeningRows(file.screenings), new Date(file.meta.updatedAt));
 const cmpDesc = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
-/** The result a row takes. While the form asks again, breast and lung log the stored result, so removing a later test
+/** The result a row takes. While the form asks again, breast, lung and cervical log the stored result, so removing a later test
  *  brings its urgent card back. Colorectal logs what the form shows, so a stale result is not minted onto a newer month. */
 const loggedResult = (file: RoadmapFile, screening: ScreeningTestId): string | null =>
   (screening === 'colorectal' ? shownResult(file, screening) : readScreening(answersOf(file), ruleOf(screening).result!.key) || null);

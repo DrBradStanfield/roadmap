@@ -22,11 +22,12 @@ export const SCREENING_EVIDENCE: Record<string, SuggestionEvidence> = {
   },
 
   'screening-cervical': {
-    reason: 'Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity. The American Cancer Society\'s 2020 guideline advises stopping after 65 only for people with no CIN2 or worse (serious pre-cancer) in the past 25 years and adequate normal screening in the past 10 years, so the plan keeps an abnormal result\'s follow-up past 65.',
+    reason: 'Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity. The American Cancer Society\'s 2020 guideline advises stopping after 65 only for people with no CIN2 or worse (serious pre-cancer) in the past 25 years and adequate normal screening in the past 10 years, so the plan keeps an abnormal result\'s follow-up past 65. After an abnormal result that follows an earlier follow-up, the next step depends on the new result and on past ones. For example, the 2019 ASCCP guideline allows some people whose colposcopy confirmed normal or low-grade findings to repeat the test in 1 more year rather than return to colposcopy immediately. Your doctor can tell you which applies to you.',
     guidelines: ['ACS'],
     references: [
       ...REFS_SCREENING_ACS,
       { label: 'Fontham 2020 – Cervical cancer screening for individuals at average risk: 2020 guideline update from the American Cancer Society (CA Cancer J Clin)', url: 'https://doi.org/10.3322/caac.21628' },
+      { label: 'Perkins 2020 – 2019 ASCCP risk-based management consensus guidelines for abnormal cervical cancer screening tests and cancer precursors (J Low Genit Tract Dis)', url: 'https://doi.org/10.1097/LGT.0000000000000525' },
     ],
   },
 

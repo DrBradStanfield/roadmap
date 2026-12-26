@@ -28,7 +28,7 @@ const shown = (f: RoadmapFile, s: ScreeningTestId) => screeningHistory(f, s).fin
 /** November's result in the history once a normal December test is added. */
 const november = (f: RoadmapFile, s: ScreeningTestId, n = 90) => screeningHistory(add(f, s, n, '2026-12', 'normal'), s).filter((e) => e.date === '2026-11').map((e) => e.result);
 const story = (s: ScreeningTestId) => { const jan = add(empty(), s, 1, '2026-01'); return orders(add(jan, s, 5, '2026-11'), form(jan, s, 9, ...FOLLOWED), 10); };
-const LOGS_SHOWN = (s: ScreeningTestId) => s === 'colorectal'; // Breast and lung log the stored result (US-07 AC1j (g)).
+const LOGS_SHOWN = (s: ScreeningTestId) => s === 'colorectal'; // Breast, lung and cervical log the stored result (US-07 AC1j (g), AC1o).
 const ALL: ScreeningTestId[] = ['colorectal', 'breast', 'lung', 'cervical', 'dexa'];
 // The screenings whose form asks the result again, read from the code so a new one is covered here too.
 const ASKS = ALL.filter((s) => shown(story(s)[0], s) === null);
@@ -72,7 +72,8 @@ describe.each(ASKS)('US-77 AC10b: %s', (s) => {
     const later = add(file, s, 20, '2026-12', 'normal'), december = screeningHistory(later, s).find((e) => e.current)!.id;
     for (const after of [recordScreeningTest(file, test, at(20)), correctScreeningTest(file, id, test, at(20)), retractScreeningTest(later, s, december, at(21))]) {
       expect(shown(after, s)).toBe(bad(s));
-      expect(fileScreeningRows(after.screenings).filter((r) => [keys(s).status, keys(s).followed].includes(r.screeningKey))).toEqual([]);
+      // Cervical keeps the old follow-up date for its own card (US-07 AC1o), unless a normal result cleared it.
+      expect(fileScreeningRows(after.screenings).filter((r) => [keys(s).status, keys(s).followed].includes(r.screeningKey)).map((r) => r.value)).toEqual(s === 'cervical' && after.screenings.cervicalFollowupDate ? ['2026-03'] : []);
     }
   });
   it('after each of those the plans and the reminder follow the abnormal result again', () => {
@@ -82,9 +83,9 @@ describe.each(ASKS)('US-77 AC10b: %s', (s) => {
       computeReminderSchedule(person(f), now).filter((i) => i.category === `screening_${s}`).map((i) => i.dueAt)];
     const file = story(s)[0], test = { screening: s, method: methods(s)[0], date: '2026-11', result: bad(s) }, current = (f: RoadmapFile) => screeningHistory(f, s).find((e) => e.current)!.id;
     const later = add(file, s, 20, '2026-12', 'normal');
-    expect(reads(later)).toEqual([[`info screening-${s}-upcoming`], [`info screening-${s}-upcoming`], ['2027-12-01']]);
+    expect(reads(later)).toEqual([[`info screening-${s}-upcoming`], [`info screening-${s}-upcoming`], [s === 'cervical' ? '2031-12-01' : '2027-12-01']]);
     for (const after of [recordScreeningTest(file, test, at(21)), correctScreeningTest(file, current(file), test, at(21)), retractScreeningTest(later, s, current(later), at(21))]) {
-      expect(reads(after)).toEqual([[`urgent screening-${s}-followup`], [], ['2026-11-01']]);
+      expect(reads(after)).toEqual([[`${s === 'cervical' && after.screenings.cervicalFollowupDate ? 'attention' : 'urgent'} screening-${s}-followup`], [], ['2026-11-01']]);
     }
   });
   // Stated limit (iv).

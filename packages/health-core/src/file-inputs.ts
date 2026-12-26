@@ -4,7 +4,7 @@ import type { ScreeningInputs } from './types';
 import { encodeSex, encodeUnitSystem, isSex } from './profile-codes';
 import { SCREENING_KEYS } from './upsert-schemas';
 import { fieldWrittenAfter } from './merge-fields';
-import { AGREED_NOT_HAVING, SCREENING_RULES, followupStatusKey, type ScreeningRule } from './screening-rules';
+import { AGREED_NOT_HAVING, SCREENING_RULES, chainKeys, followupStarted, followupStatusKey, opensFollowup, type ScreeningRule } from './screening-rules';
 
 export function screeningFieldName(key: string): keyof ScreeningInputs {
   return key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs;
@@ -36,10 +36,39 @@ export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean
   return s[status] === AGREED_NOT_HAVING && !!s[screeningFieldName(r.dateKey)] && fieldWrittenAfter(s, status, test) && test.every((f) => counter(f) < counter(status));
 }
 
+// With no follow-up scheduled or completed, a follow-up date is an earlier one's only when the result was written after it.
+// Otherwise a merge brought it, and it could soften the first abnormal result's urgent card.
+function strayFollowupDate(s: FileScreenings, r: ScreeningRule): boolean {
+  const [result, status, date] = chainKeys(r).map(screeningFieldName);
+  return r.newAbnormalRestarts === 'discuss' && !!s[date] && !followupStarted(s[status]) && !fieldWrittenAfter(s, result, [date]);
+}
+
+// With no follow-up scheduled or completed, an answer that ends the last one, or starts a new one, blanks the date in the file,
+// also when readers do not count it: a later answer would make it count again.
+// So does an answer that would turn it into an earlier follow-up's date when it was not one.
+// It takes the answer's own stamp. One more write could make an older "Not having it" count.
+export function endedFollowupDate(s: FileScreenings, key: string, value: string): Partial<FileScreenings> {
+  const r = SCREENING_RULES.find((x) => x.newAbnormalRestarts === 'discuss' && [x.choice.key, x.dateKey, ...chainKeys(x)].includes(key));
+  if (!r) return {};
+  const [result, status, date] = chainKeys(r).map(screeningFieldName);
+  if (!s[date] || followupStarted(s[status])) return {};
+  const stray = strayFollowupDate(s, r), month = (v: unknown) => String(v ?? '').slice(0, 7), held = s[screeningFieldName(r.dateKey!)];
+  const later = (last: unknown) => month(last) > month(s[date]);
+  const earlierOne = !stray && opensFollowup(r, String(s[result] ?? '')) && later(held);
+  const ends = key === r.choice.key ? value === '' || value === r.notStarted
+    : key === followupStatusKey(r) ? (followupStarted(value) ? earlierOne : stray)
+      : key === r.dateKey ? later(value) && !earlierOne
+        : key === r.result!.key && (!opensFollowup(r, value) || (later(held) && !earlierOne));
+  return ends ? { [date]: null } : {};
+}
+
 // Every reader of raw answers goes through here. An answer that no longer counts reads as blank; the file keeps it.
 export function countedScreenings(s: FileScreenings): FileScreenings {
-  const blank = SCREENING_RULES.filter((r) => s[screeningFieldName(followupStatusKey(r))] === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r));
-  return blank.length === 0 ? s : { ...s, ...Object.fromEntries(blank.map((r) => [screeningFieldName(followupStatusKey(r)), null])) };
+  const blank = SCREENING_RULES.flatMap((r) => [
+    ...(s[screeningFieldName(followupStatusKey(r))] === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r) ? [followupStatusKey(r)] : []),
+    ...(strayFollowupDate(s, r) ? [`${r.id}_followup_date`] : []),
+  ]);
+  return blank.length === 0 ? s : { ...s, ...Object.fromEntries(blank.map((key) => [screeningFieldName(key), null])) };
 }
 
 export function fileScreeningRows(stored: FileScreenings): ApiScreening[] {

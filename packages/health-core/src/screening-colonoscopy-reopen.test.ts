@@ -158,7 +158,7 @@ describe('US-07 AC1j: while the result shows blank, the plan does not move (it r
   });
 });
 
-describe('US-07 AC1j: cervical keeps its follow-up beside a breast one that starts again (pin)', () => {
+describe('US-07 AC1j: breast starts again; cervical has its own rule (AC1o)', () => {
   const female = (scr: ScreeningInputs) => {
     const f = fileWith(scr);
     return { ...f, profile: { ...f.profile, sex: 'female', heightCm: 165, birthYear: 1976 } as RoadmapFile['profile'] };
@@ -169,13 +169,13 @@ describe('US-07 AC1j: cervical keeps its follow-up beside a breast one that star
     cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2026-03', cervicalResult: 'abnormal', cervicalFollowupStatus: 'completed', cervicalFollowupDate: '2024-01',
   };
 
-  it('over a newer last date, the abnormal result clears the breast follow-up and no cervical answer; a date clears neither', () => {
+  it('over a newer last date, the abnormal result clears the breast follow-up and the cervical status alone; a date clears neither', () => {
     expect(screeningWrites(stored, 'breast_result', 'abnormal').slice(1)).toEqual([['breast_followup_status', ''], ['breast_followup_date', '']]);
-    expect(screeningWrites(stored, 'cervical_result', 'abnormal').slice(1)).toEqual([]);
+    expect(screeningWrites(stored, 'cervical_result', 'abnormal').slice(1)).toEqual([['cervical_followup_status', '']]);
     for (const t of ['breast', 'cervical']) expect(screeningWrites(stored, `${t}_last_date`, '2026-04').slice(1), t).toEqual([]);
     const fields = screeningForm(50, 'female', stored)[0].groups.flatMap((g) => g.fields);
-    expect(fields.filter((f) => 'key' in f && /^(breast|cervical)_result$/.test(f.key)).map((f) => 'value' in f && f.value)).toEqual(['', 'abnormal']);
-    expect(fields.flatMap((f) => ('key' in f && /^(breast|cervical)_followup_status$/.test(f.key) ? [f.key] : []))).toEqual(['cervical_followup_status']);
+    expect(fields.filter((f) => 'key' in f && /^(breast|cervical)_result$/.test(f.key)).map((f) => 'value' in f && f.value)).toEqual(['', '']);
+    expect(fields.flatMap((f) => ('key' in f && /^(breast|cervical)_followup_status$/.test(f.key) ? [f.key] : []))).toEqual([]);
   });
 
   it('a stored second abnormal result moves no card until its result is written', () => {

@@ -66,7 +66,8 @@ interface RuleBase {
   readonly reminder?: { readonly category: ReminderCategory; readonly label: string };
   readonly evidenceKey: string;
   // An abnormal result for a later month than the follow-up's starts the follow-up again (Dr Brad's rule).
-  readonly newAbnormalRestarts?: true;
+  // 'discuss': the card asks the person to discuss the result, and the earlier follow-up's date stays to tell it from a first one.
+  readonly newAbnormalRestarts?: true | 'discuss';
   readonly notes: readonly Note[];
   readonly cards: {
     readonly start: CardText | { readonly ref: 'breastStart' | 'colorectalStart' | 'prostateStart' | 'dexaStart' };
@@ -163,6 +164,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     followupIgnoresUpperAge: true,
     reminder: { category: 'screening_cervical', label: 'Cervical screening' },
     evidenceKey: 'screening-cervical',
+    newAbnormalRestarts: 'discuss',
     notes: [{ above: 65, text: 'Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor.' }],
     cards: {
       start: { title: 'Start cervical cancer screening', description: 'HPV testing every 5 years (preferred) or Pap test every 3 years is recommended. Discuss with your doctor.' },
@@ -372,6 +374,9 @@ export function intervalClosedBy(key: string, value: string, before = ''): strin
   if (!r?.followupInterval) return [];
   return (key === r.choice.key ? value !== before : value !== 'completed' || before !== 'completed') ? [r.followupInterval.key] : [];
 }
+
+/** A follow-up of this result is booked or done. */
+export const followupStarted = (status: unknown): boolean => status === 'scheduled' || status === 'completed';
 
 export function readScreening(scr: ScreeningInputs, key: string): string {
   const value = scr[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];

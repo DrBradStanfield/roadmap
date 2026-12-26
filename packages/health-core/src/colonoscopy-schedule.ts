@@ -2,7 +2,7 @@
 // The schedule is derived; never overwrite colorectalMethod.
 import type { ScreeningInputs, Suggestion } from './types';
 import { getPostFollowupDueDate } from './followup-due';
-import { chainKeys, opensFollowup, readScreening, ruleOf, type ScreeningRule } from './screening-rules';
+import { chainKeys, followupStarted, followupStatusKey, opensFollowup, readScreening, ruleOf, type ScreeningRule } from './screening-rules';
 import { SHORT_MONTHS } from './record-time';
 
 export const monthLabel = (d: Date): string => `${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
@@ -29,19 +29,23 @@ const reopens = (r: ScreeningRule, s: ScreeningInputs, result: string): boolean 
   return !!r.newAbnormalRestarts && opensFollowup(r, result) && !!followed && monthOf(readScreening(s, r.dateKey!)) > followed;
 };
 
+// Cervical keeps the old follow-up date when the new abnormal result clears the status, so that date tells it from a first one.
+export const isNewAbnormal = (r: ScreeningRule, s: ScreeningInputs): boolean =>
+  r.newAbnormalRestarts === 'discuss' && reopens(r, s, readScreening(s, r.result!.key)) && !followupStarted(readScreening(s, followupStatusKey(r)));
+
 // Only the form and the history blank the result. The plan and reminders use the stored answer.
 export function shownScreeningResult(r: ScreeningRule, s: ScreeningInputs): string {
   const stored = readScreening(s, r.result!.key);
-  return reopens(r, s, stored) ? '' : stored;
+  return reopens(r, s, stored) && !isNewAbnormal(r, s) ? '' : stored;
 }
 
-// Form bound only. Uploads and merges can supply earlier dates.
-export const followupDateMin = (r: ScreeningRule, s: ScreeningInputs): string => (r.newAbnormalRestarts ? monthOf(readScreening(s, r.dateKey!)) : '');
+// Form bound only. Uploads and merges can supply earlier dates. None for cervical: an earlier colposcopy can be entered after the test.
+export const followupDateMin = (r: ScreeningRule, s: ScreeningInputs): string => (r.newAbnormalRestarts === true ? monthOf(readScreening(s, r.dateKey!)) : '');
 
 // Always write stamped nulls so the cleared answers win a merge. A date write never clears.
-// `r` is the rule whose result is being written.
+// `r` is the rule whose result is being written. Over a normal result (a sync can leave the follow-up beside one) this abnormal result is a first one again.
 export const reopenClears = (r: ScreeningRule | undefined, s: ScreeningInputs, value: string): string[] =>
-  (r && reopens(r, s, value) ? chainKeys(r).slice(1) : []);
+  (r && reopens(r, s, value) ? (r.newAbnormalRestarts === 'discuss' && opensFollowup(r, readScreening(s, r.result!.key)) ? [followupStatusKey(r)] : chainKeys(r).slice(1)) : []);
 
 export const onColonoscopySchedule = (s: ScreeningInputs): boolean =>
   opensFollowup(ruleOf('colorectal'), s.colorectalResult) && s.colorectalFollowupStatus === 'completed';

@@ -110,7 +110,7 @@ function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: s
       && (date === null || (day !== null && (!held || day > held)));
   }
   // While an abnormal result is stored, any other letter is probably about its follow-up. The form asks about it.
-  return (dateOnly(file, r, scan, date, now) || ((!opensFollowup(r, result) || (!!r.newAbnormalRestarts && nextTestDone(file, r, date, now))) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))))
+  return (dateOnly(file, r, scan, date, now) || ((!opensFollowup(r, result) || (r.newAbnormalRestarts === true && nextTestDone(file, r, date, now))) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))))
     && (date === null || movesForward(file, r.dateKey!, date, now));
 }
 

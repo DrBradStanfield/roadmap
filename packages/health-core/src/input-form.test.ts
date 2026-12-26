@@ -209,14 +209,12 @@ describe('screeningForm', () => {
       expect(keys(screeningForm(60, 'male', scr)), JSON.stringify(scr)).toContain('colorectal_followup_status');
     }
     expect(field(screeningForm(60, 'male', { ...old, colorectalLastDate: '2026-07', colorectalResult: 'normal' }), 'colorectal_result')).toMatchObject({ value: 'normal' });
-    // A newer last date blanks the breast result; cervical shows the stored result and its follow-up.
+    // A newer last date blanks the breast and the cervical result (AC1o), and hides their follow-ups.
     const female = { breastFrequency: 'annual', breastLastDate: '2026-03', breastResult: 'abnormal', breastFollowupStatus: 'completed', breastFollowupDate: '2024-01',
       cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2026-03', cervicalResult: 'abnormal', cervicalFollowupStatus: 'completed', cervicalFollowupDate: '2024-01' } as ScreeningInputs;
     const form = screeningForm(50, 'female', female);
-    expect(field(form, 'breast_result')).toMatchObject({ value: '' });
-    expect(keys(form)).not.toContain('breast_followup_status');
-    expect(field(form, 'cervical_result')).toMatchObject({ value: 'abnormal' });
-    expect(keys(form)).toContain('cervical_followup_date');
+    expect([field(form, 'breast_result'), field(form, 'cervical_result')]).toMatchObject([{ value: '' }, { value: '' }]);
+    expect(keys(form).filter((k) => k.includes('_followup_'))).toEqual([]);
   });
 
   it('US-07 AC1j: the colorectal, breast and lung follow-up date never goes before the last screening: its field carries min = that month', () => {
@@ -229,7 +227,7 @@ describe('screeningForm', () => {
     expect(date({ ...done, colorectalLastDate: undefined })).toBeUndefined();
     // Cervical, bone density and every last-date field: no min.
     const female = { breastFrequency: 'annual', breastLastDate: '2023-11', breastResult: 'abnormal', breastFollowupStatus: 'completed', breastFollowupDate: '2024-01',
-      cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2026-03', cervicalResult: 'abnormal', cervicalFollowupStatus: 'completed', cervicalFollowupDate: '2024-01',
+      cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2023-11', cervicalResult: 'abnormal', cervicalFollowupStatus: 'completed', cervicalFollowupDate: '2024-01',
       dexaScreening: 'dexa_scan', dexaLastDate: '2025-01', dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed', dexaFollowupDate: '2025-02',
       lungSmokingHistory: 'former_smoker', lungPackYears: 30, lungScreening: 'annual_ldct', lungLastDate: '2025-04', lungResult: 'abnormal', lungFollowupStatus: 'scheduled', lungFollowupDate: '2027-01' } as ScreeningInputs;
     const months = [...screeningForm(60, 'female', female), ...screeningForm(60, 'male', done)].flatMap((s) => s.groups.flatMap((g) => g.fields)).filter((f) => f.kind === 'month');

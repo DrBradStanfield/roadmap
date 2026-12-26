@@ -1,10 +1,10 @@
 import { SCREENING_INTERVALS } from './followup-due';
-import { followupDateMin, reopenClears, shownScreeningResult } from './colonoscopy-schedule';
+import { followupDateMin, isNewAbnormal, reopenClears, shownScreeningResult } from './colonoscopy-schedule';
 import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
   AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, chainKeys, keepsQuestions, opensFollowup, readScreening, ruleNotes, ruleOf, ruleTakes,
-  intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
+  followupStatusKey, intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, type ScreeningInputs } from './types';
 import type { MetricType } from './units';
@@ -191,7 +191,9 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   } else if (byResult) {
     if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
-    clear(...(value === 'not_organized' || value === AGREED_NOT_HAVING || value === '' ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    const r = SCREENING_RULES.find((x) => followupStatusKey(x) === key), noDate = value === 'not_organized' || value === AGREED_NOT_HAVING || value === '';
+    // After a new abnormal cervical result the stored date is the earlier follow-up's, so these answers keep it. `setScreening` drops it for a new one.
+    clear(...(noDate && !(r && isNewAbnormal(r, scr)) ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
   }
   return [...writes, ...reopenClears(byResult, scr, value).map((k): [string, string] => [k, ''])];
 }
