@@ -1922,6 +1922,7 @@ health tool (`data-clarity-mask` on `HealthTool.tsx`'s root). The app matches th
   US-78 adds "Medicine list imported" once per saved batch with a new version, including a withdrawal,
   and "Medicines reviewed and saved" once per save with a taking, keep or stop answer. Neither carries metadata.
   US-82 adds "Inbox turned on", "Inbox file read" (once a check, however many files) and "Inbox results saved" (once a review; Brad 2026-12-24).
+  US-04 adds "Value removed" once per confirmed removal (2026-12-26), never which test or value.
   The engine names the step and the app maps it to a word; no count, file name or value goes with it.
   Never a value, a tile's name, a test's name, a count or any other text; nothing before Clarity starts.
   An event fired before Clarity starts (a launch finish's "Tour started", S44) is held, the newest 20, and sent

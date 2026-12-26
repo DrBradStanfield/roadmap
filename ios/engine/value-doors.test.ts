@@ -59,6 +59,14 @@ describe.each(['phone', 'cloud'])('US-04 AC12 removes a saved value on %s', targ
     expect(pair).toMatchObject({ ids: ['s', 'd'], body: body('Blood pressure 128/82 mmHg') });
   });
 
+  it('names an older result in the unit it was saved in', async () => {
+    const file = record();
+    file.labValues.push(createLabValue({ id: 'old', metricName: 'ferritin', value: 190, unit: 'ng/mL', recordedAt: '2025-03-04', createdAt: now }));
+    const { offer } = await open(file);
+    const asked = offer('ferritin', { series: 'lab', dates: { ...dates, '2025-03-04': '4 Mar 2025' } }).values;
+    expect(asked.map((v: { body: string }) => v.body.split('. ')[0])).toEqual(['Ferritin 210 µg/L, 12 Oct 2026', 'Ferritin 190 ng/mL, 4 Mar 2025']);
+  });
+
   it('offers nothing for a struck row, a worked-out series or a day with no date sent', async () => {
     const file = record();
     file.labValues[0].status = 'entered-in-error';
