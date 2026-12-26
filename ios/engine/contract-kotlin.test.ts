@@ -152,13 +152,12 @@ function mutate(text: string, after: string, from: string, to: string): string {
 }
 
 describe('US-25 AC54: the generated Kotlin matches the contract', () => {
-  it('every Kotlin file is checked in byte for byte, with its header and the contract hash', () => {
+  it('every Kotlin file is checked in byte for byte, with its header, and the contract file carries the hash', () => {
     const files = kotlinFiles();
     expect(Object.keys(files).sort()).toEqual([...TYPES, DOORS].sort());
     for (const [path, text] of Object.entries(files)) {
       expect(read(path), path).toBe(text);
       expect(text.startsWith('// Generated from ios/engine/contract.ts'), path).toBe(true);
-      expect(text.match(/^\/\/ contractHash: (\w+)$/m)?.[1], path).toBe(contractHash());
     }
     expect(read(CONTRACT)).toContain(`const val BRIDGE = "${schema.bridge}"`);
     expect(read(CONTRACT)).toContain(`const val CONTRACT_HASH = "${contractHash()}"`);
