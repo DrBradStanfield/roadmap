@@ -20,12 +20,25 @@ export const REFS_BP_LIFESTYLE: SuggestionReference[] = [
   { label: 'Charchar 2023 – ISH lifestyle management of hypertension', url: 'https://doi.org/10.1097/HJH.0000000000003563' },
 ];
 
-const REFS_EXERCISE: SuggestionReference[] = [
+const EXERCISE_GUIDELINES: SuggestionReference[] = [
   { label: 'Bull 2020 – WHO guidelines on physical activity and sedentary behaviour (Br J Sports Med)', url: 'https://doi.org/10.1136/bjsports-2020-102955' },
   { label: 'Piercy 2018 – Physical Activity Guidelines for Americans (JAMA)', url: 'https://doi.org/10.1001/jama.2018.14854' },
+];
+const REFS_EXERCISE: SuggestionReference[] = [
+  ...EXERCISE_GUIDELINES,
   { label: 'Lear 2017 – Physical activity & mortality in 130,000 people (Lancet PURE)', url: 'https://doi.org/10.1016/S0140-6736(17)31634-3' },
   { label: 'Kodama 2009 – Cardiorespiratory fitness & mortality (JAMA)', url: 'https://doi.org/10.1001/jama.2009.681' },
 ];
+
+export const REFS_STRENGTH: SuggestionReference[] = [
+  ...EXERCISE_GUIDELINES,
+  { label: 'Currier 2023 – Resistance training for strength and muscle: 178 trials (Br J Sports Med)', url: 'https://doi.org/10.1136/bjsports-2023-106807' },
+  { label: 'Liu 2009 – Strength training for physical function in older adults (Cochrane)', url: 'https://doi.org/10.1002/14651858.CD002759.pub2' },
+  { label: 'Momma 2022 – Muscle-strengthening and mortality: 16 cohort studies (Br J Sports Med)', url: 'https://doi.org/10.1136/bjsports-2021-105061' },
+];
+
+export const exerciseReason = (includeStrength: boolean) =>
+  `The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes)${includeStrength ? ', plus muscle-strengthening activity on 2 or more days a week' : ''}. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.`;
 
 /** KDIGO 2024 Rec 3.3.1.1: 0.8 g/kg body weight a day in CKD stages 3 to 5. */
 const REF_KDIGO_2024_CKD: SuggestionReference = { label: 'KDIGO 2024 – Clinical practice guideline for the evaluation and management of CKD', url: 'https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf' };
@@ -158,7 +171,7 @@ export const SCOPE_AND_LIFESTYLE_EVIDENCE: Record<string, SuggestionEvidence> = 
   },
 
   'exercise': {
-    reason: 'The World Health Organization (2020) and the Physical Activity Guidelines for Americans recommend at least 150 minutes of moderate-intensity aerobic activity, or at least 75 minutes of vigorous activity, or a mix of the two (each vigorous minute counts as about two moderate minutes), plus muscle-strengthening activity on 2 or more days a week. Large studies (PURE, 130,000 people across 17 countries) show that higher physical activity reduces all-cause mortality regardless of income level or country. Cardiorespiratory fitness is one of the strongest predictors of how long people live.',
+    reason: exerciseReason(true),
     guidelines: ['WHO 2020', 'Physical Activity Guidelines 2018'],
     references: REFS_EXERCISE,
   },

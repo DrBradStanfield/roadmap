@@ -36,7 +36,7 @@ export function generateSuggestions(
   const shown = (field: LimitField, metric: MetricType, value: number): string => {
     const limit = limitOf(inputs, field);
     return limit ? fmtMetric(metric, limit.bound, us(metric), limit.comparator)
-      : `${formatGradedReading(metric, value, us(metric))} ${getDisplayLabel(metric, us(metric))}`;
+      : `${formatGradedReading(metric, value, us(metric), inputs.sex)} ${getDisplayLabel(metric, us(metric))}`;
   };
   // A limit with no graded value is held, not missing.
   const limitLine = (label: string, field: LimitField, metric: MetricType): string[] => {
