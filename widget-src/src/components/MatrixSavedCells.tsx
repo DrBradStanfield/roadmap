@@ -239,7 +239,7 @@ export function ValueCell({
            onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); cancel(); } }}>
         {input}
         <div className="md-correction-actions" onPointerDown={e => {
-          if (e.target instanceof HTMLButtonElement) { e.preventDefault(); e.target.focus(); }
+          if (e.target instanceof HTMLButtonElement) e.target.focus();
         }}>
           <button type="button" disabled={state.kind === 'saving'} className="md-add-save" onClick={submit}>Save</button>
           <button type="button" disabled={state.kind === 'saving'} className="md-history-correct" onClick={cancel}>Cancel</button>
