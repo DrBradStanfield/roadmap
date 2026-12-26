@@ -23,7 +23,8 @@ const outline = { colour: 'objectEdge', width: 0.007, round: true } as const;
 const body = { colour: 'landmark', width: 0.072, round: true } as const;
 const chair = { colour: 'rule', width: 0.032, round: true } as const;
 const weeks = [0, 1, 2, 3];
-const date = (i: number): Point => [0.999, 0.226 + i * 0.038];
+const active = smooth([0, 0], [0.18, 1]);
+const date = (i: number, j: number): Point => [0.909 + j * 0.03, 0.226 + i * 0.038];
 
 export const chairStand: Scene = {
   ...cardTiming,
@@ -41,6 +42,7 @@ export const chairStand: Scene = {
       stroke: { ...body, colour: 'object', width }, shapes })),
     { name: 'foot', fill: 'landmark', shapes: [rect([0.603, 0.874], [0.748, 0.918], 0.022)] },
     { name: 'shin', stroke: body, shapes: [line(ankle, knee)] },
+    { name: 'calf', stroke: { ...body, colour: 'marker' }, opacity: active, shapes: [line(ankle, knee)] },
     { name: 'far-arm', stroke: { ...body, width: 0.045 }, transform: { translate: [0.036, -0.012], rotate: 0 },
       shapes: [line(shoulder, elbow), line(elbow, hand)] },
     { name: 'torso', stroke: { ...body, width: 0.116 }, shapes: [line(hip, shoulder)] },
@@ -48,9 +50,9 @@ export const chairStand: Scene = {
     { name: 'head', fill: 'landmark', shapes: [{ kind: 'ellipse', center: track('head'), rx: 0.048, ry: 0.061 }] },
     { name: 'thigh', stroke: { ...body, width: 0.098 }, shapes: [line(knee, hip)] },
     { name: 'working-muscles', stroke: { ...body, width: 0.098, colour: 'marker' },
-      shapes: [line(knee, hip), { kind: 'ellipse', center: hip, rx: 0.01, ry: 0.01 }], opacity: smooth([0, 0], [0.18, 1]) },
+      shapes: [line(knee, hip), { kind: 'ellipse', center: hip, rx: 0.01, ry: 0.01 }], opacity: active },
     { name: 'arms', stroke: { ...body, width: 0.051, colour: 'edge' }, shapes: [line(shoulder, elbow), line(elbow, hand)] },
-    { name: 'weight', fill: 'tab', opacity: smooth([4 / 9, 0], [0.53, 1], [7 / 9, 1], [0.84, 0]),
+    { name: 'weight', fill: 'tab', opacity: smooth([4 / 9, 0], [0.53, 1]),
       transform: { translate: hand, rotate: 0 },
       shapes: [rect([-0.022, -0.012], [0.06, 0.012]), rect([-0.05, -0.04], [-0.022, 0.04]),
         rect([0.059, -0.04], [0.087, 0.04])] },
@@ -60,8 +62,8 @@ export const chairStand: Scene = {
     { name: 'binding', fill: 'landmark', shapes: [rect([0.895, 0.146], [1.104, 0.193]),
       ...[0.937, 1.06].map(x => rect([x, 0.125], [x + 0.018, 0.172]))] },
     { name: 'weeks', fill: 'objectEdge', shapes: weeks.flatMap(i =>
-      Array.from({ length: 7 }, (_, j) => ellipse([0.909 + j * 0.03, date(i)[1]], 0.008, 0.008))) },
-    ...weeks.map((i): Layer => ({ name: 'date-' + i, fill: 'marker', shapes: [ellipse(date(i), 0.015, 0.015)],
+      Array.from({ length: 7 }, (_, j) => ellipse(date(i, j), 0.008, 0.008))) },
+    ...weeks.map((i): Layer => ({ name: 'date-' + i, fill: 'marker', shapes: [1, 5].map(j => ellipse(date(i, j), 0.015, 0.015)),
       opacity: smooth([0.46 + i * 0.078, 0], [0.515 + i * 0.078, 1]) })),
   ],
 };

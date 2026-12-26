@@ -24,6 +24,14 @@ it.each([
 
 it('US-77 AC54 protein breaks apart, crosses the wall, then five dots join and two travel on', () => {
   const at = (s: number) => frame('muscleProtein', s);
+  expect(at(0)('old-chain').opacity).toBe(1);
+  expect(at(0)('intact-links').opacity).toBe(0);
+  expect(at(2)('intact-links').opacity).toBe(1);
+  for (let i = 0; i < 4; i++) {
+    const dot = 'assembling-' + i;
+    expect(at(0)(dot).matrix).not.toEqual(at(2)(dot).matrix);
+    expect(at(2)('intact').shapes[i]).toMatchObject({ center: at(2)(dot).matrix!.slice(4) });
+  }
   expect(at(2)('old-chain').opacity).toBe(0);
   expect(at(2)('intact').opacity).toBe(1);
   expect(at(9)('partial').opacity).toBe(1);
@@ -61,17 +69,22 @@ it('US-77 AC54 fiber reaches bacteria whole, shortens and the products enter the
   }
 });
 
-it('US-77 AC54 one moderate block to two vigorous, matched at seven seconds, then a full bar', () => {
-  const blocks = (s: number, kind: string) => [0, 1].map(i => frame('weeklyCardio', s)(kind + '-' + i))
-    .filter(l => l.opacity === 1);
-  for (const [s, a, b] of [[2, 1, 0], [4, 1, 2], [7, 2, 2], [9, 1, 2]]) {
-    expect(blocks(s, 'moderate')).toHaveLength(a);
-    expect(blocks(s, 'vigorous')).toHaveLength(b);
+it('US-77 AC54 one vigorous block matching two moderate, then a full bar', () => {
+  const minutes = scenes.get('weeklyCardio')!.layers.map(l => l.name).filter(n => /^(moderate|vigorous)-/.test(n));
+  for (const [s, green, black] of [[2, 1, 0], [4, 1, 1], [7, 2, 1], [9, 2, 1]]) {
+    const visible = minutes.filter(n => cardio(s)(n).opacity > 0);
+    expect(visible.filter(n => n.startsWith('moderate'))).toHaveLength(green);
+    expect(visible.filter(n => n.startsWith('vigorous'))).toHaveLength(black);
+    expect(cardio(s)('equals').opacity).toBe(s >= 7 ? 1 : 0);
   }
-  expect(blocks(7, 'moderate')[1].shapes).toEqual(blocks(7, 'vigorous')[1].shapes);
-  const last = frame('weeklyCardio', 9);
-  expect(last('weekly-moderate').shapes[0]).toMatchObject({ origin: [0.08, 0.8], size: [expect.closeTo(0.446), expect.any(Number)] });
-  expect(last('weekly-vigorous').shapes[0]).toMatchObject({ origin: [0.53, 0.8], size: [expect.closeTo(0.57), expect.any(Number)] });
+  for (const part of [...minutes, 'equals']) expect(cardio(9)(part)).toEqual(cardio(7)(part));
+  const green = cardio(9)('weekly-moderate').shapes;
+  const black = cardio(9)('weekly-vigorous').shapes;
+  expect(green).toHaveLength(4);
+  expect(black).toHaveLength(3);
+  for (const shape of green) expect(shape).toMatchObject({ size: [expect.closeTo(0.096), expect.any(Number)] });
+  for (const shape of black) expect(shape).toMatchObject({ size: [expect.closeTo(0.192), expect.any(Number)] });
+  expect(black[2]).toMatchObject({ origin: [expect.closeTo(0.896), 0.8] });
 });
 
 it('US-77 AC54 chair rise keeps the ankle planted and the joints connected at constant lengths', () => {
@@ -87,13 +100,20 @@ it('US-77 AC54 chair rise keeps the ankle planted and the joints connected at co
       joint = bone.to;
     });
   }
-  expect([4, 7, 9].map(s => frame('chairStand', s)('weight').opacity)).toEqual([0, 1, 0]);
+  expect([4, 7, 9].map(s => frame('chairStand', s)('weight').opacity)).toEqual([0, 1, 1]);
+  const last = frame('chairStand', 9);
+  expect(last('weight').matrix).toEqual(last('grip').matrix);
+  expect(last('calf').shapes).toEqual(last('shin').shapes);
+  expect(last('calf').stroke!.colour).toEqual(last('working-muscles').stroke!.colour);
 });
 
 it('US-77 AC54 the seated silhouette appears only after the weeks accumulate', () => {
   const at = (s: number) => frame('chairStand', s);
   expect([0, 2, 4, 7, 9].map(s => at(s)('seated').opacity)).toEqual([0, 0, 0, 0, 1]);
   for (let i = 0; i < 4; i++) {
+    const days = at(7)('date-' + i).shapes;
+    expect(days).toHaveLength(2);
+    expect(days[0]).not.toEqual(days[1]);
     expect([0, 1, 2, 3].filter(j => at(4.8 + i * 0.7)('date-' + j).opacity === 1)).toHaveLength(i + 1);
   }
 });

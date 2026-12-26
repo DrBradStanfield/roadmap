@@ -8,6 +8,7 @@ const gutSide = (x: number, sign: number): Point[] => Array.from({ length: 17 },
 const artery: Point[] = [[0.34, 0.5], [0.6, 0.5], [0.735, 0.52], [0.79, 0.656], [0.933, 0.81]];
 const vessel = path(artery[0], curve(artery), false);
 const folded: Point[] = [[0.24, 0.38], [0.18, 0.34], [0.13, 0.39], [0.15, 0.46], [0.22, 0.48], [0.23, 0.55], [0.16, 0.58]];
+const intact: Point[] = [[0.928, 0.39], [0.973, 0.335], [1.026, 0.385], [1.074, 0.34]];
 const chain: Point[] = [[1.085, 0.54], [1.035, 0.59], [0.985, 0.535], [0.927, 0.58], [0.916, 0.505]];
 const loose: Point[] = [[0.27, 0.41], [0.2, 0.29], [0.126, 0.36], [0.13, 0.49], [0.24, 0.52], [0.22, 0.63], [0.13, 0.68]];
 const blood: Point[] = [[0.813, 0.55], [0.784, 0.61], [0.753, 0.504], [0.691, 0.545], [0.655, 0.472], [0.569, 0.515], [0.467, 0.54]];
@@ -56,7 +57,13 @@ export const muscleProtein: Scene = {
         const points = fibre(i * 0.046);
         return path(points[0], curve(points), false);
       }) },
-    ...protein('intact', [[0.928, 0.39], [0.973, 0.335], [1.026, 0.385], [1.074, 0.34]], 1),
+    ...intact.map(([x, y], i): Layer => ({
+      name: 'assembling-' + i, fill: 'marker', shapes: [dot],
+      transform: { rotate: 0, translate: smooth<Point>([0.015, [x + (i < 2 ? -0.021 : 0.012), y + (i % 2 ? -0.038 : 0.043)]],
+        [0.1 + i * 0.022, [x, y]]) },
+      opacity: smooth([0.18, 1], [0.21, 0]),
+    })),
+    ...protein('intact', intact, smooth([0.15, 0], [0.2, 1])),
     ...protein('partial', [[0.133, 0.225], [0.19, 0.18], [0.25, 0.223]], 1),
     { name: 'split', fill: 'marker', shapes: [ellipse([0.24, 0.302], 0.022, 0.022), ellipse([0.157, 0.356], 0.022, 0.022)],
       opacity: smooth([0.65, 0], [0.78, 1]) },

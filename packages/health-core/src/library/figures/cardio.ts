@@ -62,15 +62,23 @@ function person(run: boolean): Layer[] {
 }
 
 const block = rect([-0.054, 0], [0.054, 0.076]);
-function credit(i: number, run: boolean): Layer {
-  const x = run ? 0.79 + i * 0.12 : 0.32 + i * 0.12;
-  const start = run ? (2 + i) / 9 : i ? 0.51 : 0;
-  const home: Point = [x, 0.62];
-  const together: Point = [0.4 + i * 0.12 + (run ? 0.28 : 0), 0.62];
-  const opacity = !run && i ? smooth([start, 0], [0.62, 1], [0.78, 1], [0.86, 0])
-    : smooth([start, 0], [start + (run ? 0.11 : 0.22), 1]);
-  return { name: (run ? 'vigorous-' : 'moderate-') + i, fill: run ? 'tab' : 'marker', shapes: [block],
-    opacity, transform: { rotate: 0, translate: smooth<Point>([0.46, home], [0.67, together], [7 / 9, together], [0.91, home]) } };
+function credit(name: string, home: number, target: number, start: number): Layer {
+  return { name, fill: name.startsWith('vigorous') ? 'tab' : 'marker', shapes: [block],
+    opacity: smooth([start, 0], [start + 0.16, 1]),
+    transform: { rotate: 0, translate: smooth<Point>([0.46, [home, 0.63]], [0.69, [target, 0.63]]) } };
+}
+
+// Four moderate minutes and three vigorous minutes span ten moderate units.
+function weekly(run: boolean): Layer {
+  const width = run ? 0.192 : 0.096;
+  const start = run ? 0.496 : 0.08;
+  const duration = run ? 0.04 : 0.025;
+  return { name: run ? 'weekly-vigorous' : 'weekly-moderate', fill: run ? 'tab' : 'marker',
+    shapes: Array.from({ length: run ? 3 : 4 }, (_, i) => {
+      const x = start + i * (width + 0.008);
+      const t = (run ? 0.88 : 0.78) + i * duration;
+      return rect([x, 0.8], smooth<Point>([t, [x, 0.9]], [t + duration, [x + width, 0.9]]));
+    }) };
 }
 
 export const weeklyCardio: Scene = {
@@ -78,10 +86,12 @@ export const weeklyCardio: Scene = {
   layers: [
     { name: 'ground', stroke: { colour: 'objectEdge', width: 0.006, round: true }, shapes: [line([0.08, 0.584], [1.11, 0.584])] },
     ...person(false), ...person(true),
-    credit(0, false), credit(1, false), credit(0, true), credit(1, true),
+    credit('moderate-0', 0.32, 0.36, 0), credit('moderate-1', 0.45, 0.49, 0.48),
+    credit('vigorous-0', 0.85, 0.82, 2 / 9),
+    { name: 'equals', fill: 'landmark', opacity: smooth([0.63, 0], [0.72, 1]),
+      shapes: [rect([0.61, 0.643], [0.7, 0.659]), rect([0.61, 0.677], [0.7, 0.693])] },
     { name: 'week', fill: 'object', shapes: [rect([0.08, 0.8], [1.1, 0.9], 0.02)] },
-    { name: 'weekly-moderate', fill: 'marker', shapes: [rect([0.08, 0.8], smooth<Point>([7 / 9, [0.08, 0.9]], [0.88, [0.526, 0.9]]))] },
-    { name: 'weekly-vigorous', fill: 'tab', shapes: [rect([0.53, 0.8], smooth<Point>([0.88, [0.53, 0.9]], [1, [1.1, 0.9]]))] },
+    weekly(false), weekly(true),
     { name: 'goal', fill: 'landmark', shapes: [rect([1.087, 0.744], [1.113, 0.93])] },
   ],
 };
