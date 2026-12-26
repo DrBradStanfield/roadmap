@@ -16,13 +16,14 @@
 import { SHOPIFY_SURFACE } from '../src/lib/build-flags';
 import { NEWSLETTER_SHOWN_KEY } from '../src/lib/browser-keys';
 import { tabStorage } from '../src/lib/storage';
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GitHubAdapter, WebDavAdapter } from '../src/storage';
 import { adapterFor, finishFormConnect, forgetBackend, logOff, prepareSwitch, type Backend } from './connect';
 import { dispatch, getSwitchFlow, runMove, useSwitchFlow } from './switch-flow';
 import { stepOf, type MoveStep } from '@roadmap/health-core/switch-flow';
-import { PROVIDERS, recordStays } from './providers';
+import { PROVIDERS, recordStays, yours } from './providers';
+import { useLogOffCheck } from './log-off-check';
 import { trackProductEvent } from '../src/lib/server-api';
 import { getChatGate } from '../src/lib/chat-api'; // byok-chat on Pages; null on Shopify
 import { useModalDialog } from '../src/lib/use-dialog';
@@ -126,25 +127,42 @@ export const PICKER_GUEST_LEAD =
 
 /** "Log off this device?", its Back and its button: the picker's step, and the crash screen's (US-11 AC14).
  *  Each caller runs the move (one at a time, AC45) and says when it is its own (`busy`). */
-export function LogOffConfirm({ current, busy, disabled, onBack, onLogOff }: {
-  current: Exclude<Backend, 'local'>; busy: boolean; disabled: boolean; onBack: () => void; onLogOff: () => void;
+export function LogOffConfirm({ current, busy, disabled, crashed = false, onBack, onStay = onBack, onLogOff }: {
+  current: Exclude<Backend, 'local'>; busy: boolean; disabled: boolean; crashed?: boolean; onBack: () => void; onStay?: () => void; onLogOff: () => void;
 }) {
+  const { check, press, confirm } = useLogOffCheck(crashed, onLogOff);
+  const questionId = useId();
+  const cloud = yours(current);
   return (
     <>
       <button className="hr-modal-back" onClick={onBack}>← Back</button>
       <h2>Log off this device?</h2>
       <p className="hr-modal-sub">
-        Your data stays safe in your {PROVIDERS[current].label}. This just signs you out and
-        clears your health record from this browser. Sign back in with the same account to
-        restore everything.
+        This disconnects {PROVIDERS[current].label} and clears your health data from this browser.
         {/* Pages only, while a key is saved: log-off removes it (US-09 AC68). */}
         {getChatGate()?.needsKey === false && ' This browser will also forget your Anthropic key; you will need to paste it again.'}
       </p>
-      <div className="hr-sync-form">
-        <button className="hr-sync-btn" disabled={disabled} onClick={onLogOff}>
-          {busy ? 'Logging off…' : 'Log off'}
-        </button>
-      </div>
+      <div role="status">{check.kind === 'checking' && <p className="hr-modal-sub">Checking that your changes are saved…</p>}</div>
+      {check.kind !== 'asking' ? (
+        <div className="hr-sync-form">
+          <button className="hr-sync-btn" disabled={disabled} aria-disabled={check.kind === 'checking'} onClick={press}>
+            {busy ? 'Logging off…' : 'Log off'}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div id={questionId}>
+            {check.erase && <p className="hr-modal-sub">We couldn't confirm that your erase reached {cloud}. If you log off now, your old record may still be there.</p>}
+            {check.changes && <p className="hr-modal-sub">We couldn't confirm that {cloud} has all your changes. If you log off now, any changes held only in this browser will be removed.</p>}
+          </div>
+          <div className="hr-sync-form">
+            <button className="hr-sync-btn" autoFocus aria-describedby={questionId} onClick={onStay}>Stay</button>
+          </div>
+          <div className="hr-modal-logoff">
+            <button type="button" className="hr-sync-link" disabled={disabled} onClick={confirm}>Log off anyway</button>
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -283,7 +301,7 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
         )}
 
         {step === 'log-off' && current !== 'local' && (
-          <LogOffConfirm current={current} busy={busy} disabled={busy} onBack={() => setStep('list')} onLogOff={() => void runMove({ type: 'logOff' }, () => logOff(current))} />
+          <LogOffConfirm current={current} busy={busy} disabled={busy} onBack={() => setStep('list')} onStay={onClose} onLogOff={() => void runMove({ type: 'logOff' }, () => logOff(current))} />
         )}
 
         {step === 'github' && (
