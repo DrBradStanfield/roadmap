@@ -90,7 +90,15 @@ describe('US-07 AC1l: the iPhone takes the answer only for the test on screen', 
       expect(stored(send('scheduled', { ...seen, ...other })), 'another answer is taken as before').toBe('scheduled');
     }
     // The newer test is normal, so its form no longer asks: the words are still about the change.
-    expect(applyEdit(apply(file, answer(`${id}_result`, 'normal')), { kind: 'screening', key: `${id}_followup_status`, value: AGREED, seen }, tick())).toMatchObject({ reason: 'record-changed' });
+    const sendTo = (held: RoadmapFile, shownTest?: typeof seen) => applyEdit(held, { kind: 'screening', key: `${id}_followup_status`, value: AGREED, seen: shownTest }, tick());
+    expect(sendTo(apply(file, answer(`${id}_result`, 'normal')), seen)).toMatchObject({ reason: 'record-changed' });
+    // The same test, its follow-up completed behind the open question: the form no longer offers the answer.
+    const done = apply(file, answer(`${id}_followup_status`, 'completed'), answer(`${id}_followup_date`, '2026-11'));
+    expect(seenIn(done, id)).toEqual(seen);
+    expect(sendTo(done, seen), 'completed behind the question').toEqual({ ok: false, reason: 'record-changed', message: CHANGED });
+    expect(sendTo(done), 'an app that sends no test').toMatchObject({ reason: 'invalid-value' });
+    // Booked behind the question: the form still offers the answer, so it is taken.
+    expect(stored(sendTo(apply(file, answer(`${id}_followup_status`, 'scheduled')), seen)), 'booked').toBe(AGREED);
   });
 
   it('the sheet sends the test it draws with each answer', () => {
@@ -112,6 +120,20 @@ describe('US-07 AC1l: the iPhone takes the answer only for the test on screen', 
     expect([seenIn(drawn(), 'colorectal').date, shown(drawn(), 'colorectal')]).toEqual(['2026-12', '']);
     const again = tap(seenIn(drawn(), 'colorectal'));
     expect(status(JSON.parse(again.record) as RoadmapFile, 'colorectal')).toBe(AGREED);
+  });
+
+  it('a follow-up another device completes: refused, sent for the redraw, and its date stays', async () => {
+    const dropbox = new FakeDropbox();
+    const shownFile = tested();
+    dropbox.put(shownFile);
+    const { engine, state } = await phone(dropbox);
+    const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'phone', false, false)) as { erase: string };
+    dropbox.put(apply(shownFile, answer('breast_followup_status', 'completed'), answer('breast_followup_date', '2026-11')));
+    expect(await engine.cloudRefresh()).toBe('changed');
+    const tap = { kind: 'screening', key: 'breast_followup_status', value: AGREED, seen: seenIn(shownFile, 'breast') };
+    expect(JSON.parse(engine.cloudEdit(JSON.stringify(tap), erase, 'si', NOW))).toMatchObject({ ok: false, reason: 'record-changed', message: CHANGED });
+    const drawn = JSON.parse((JSON.parse(state.events.filter(([event]) => event === 'changed').at(-1)![1]) as { record: string }).record) as RoadmapFile;
+    expect([shown(drawn, 'breast'), drawn.screenings.breastFollowupDate]).toEqual(['completed', '2026-11']);
   });
 });
 

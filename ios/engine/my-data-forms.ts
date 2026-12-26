@@ -89,17 +89,17 @@ export function applyFormEdit(file: RoadmapFile, edit: Extract<FormEdit, { kind:
     return { ok: false, reason: 'invalid-value', message: 'That is not a screening answer.' };
   }
   const fields = fieldsByKey(recordScreeningForms(file, new Date(now)).screenings);
-  // The answer is about the test on screen. A sync can bring another before the screen redraws (US-07 AC1l).
-  const about = edit.value === AGREED_NOT_HAVING ? SCREENING_RULES.find((r) => followupStatusKey(r) === edit.key) : undefined;
-  const held = (key = '') => { const field = fields.get(key); return field && 'value' in field ? field.value : ''; };
-  if (about && edit.seen && (held(about.choice.key) !== edit.seen.method || held(about.dateKey) !== edit.seen.date || held(about.result?.key) !== edit.seen.result)) {
-    return { ok: false, reason: 'record-changed', message: CHANGED };
-  }
   const field = fields.get(edit.key);
   const today = localDay(new Date(now));
-  if (!field || !offered(field, edit.value, { past: screeningMonths('past', today), future: screeningMonths('future', today) })) {
-    return { ok: false, reason: 'invalid-value', message: 'That is not an answer this question offers.' };
+  const offers = !!field && offered(field, edit.value, { past: screeningMonths('past', today), future: screeningMonths('future', today) });
+  // The answer is about the test on screen. Before the screen redraws, a sync can bring another test or complete
+  // the follow-up, and then the form no longer offers this answer (US-07 AC1l).
+  const about = edit.value === AGREED_NOT_HAVING ? SCREENING_RULES.find((r) => followupStatusKey(r) === edit.key) : undefined;
+  const held = (key = '') => { const f = fields.get(key); return f && 'value' in f ? f.value : ''; };
+  if (about && edit.seen && (!offers || held(about.choice.key) !== edit.seen.method || held(about.dateKey) !== edit.seen.date || held(about.result?.key) !== edit.seen.result)) {
+    return { ok: false, reason: 'record-changed', message: CHANGED };
   }
+  if (!offers) return { ok: false, reason: 'invalid-value', message: 'That is not an answer this question offers.' };
   return { ok: true, file: saveRecordScreening(file, edit.key, edit.value, now) };
 }
 
