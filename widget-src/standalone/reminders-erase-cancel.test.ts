@@ -304,12 +304,11 @@ describe('US-11 AC4c: an erase cancels every active reminders token it sees (lea
     ]);
   });
 
-  // D3 (b): a save that began before Delete folds token B in during the proof
-  // wait (its first pass meets B's write), but announces only when its last
-  // pass lands, after the swap, when the working copy holds the erased opt-in.
+  // D3 (b): a save that began before Delete has folded token B in (its first
+  // pass met B's write), but announces only when its last pass lands, after the swap, when the working copy holds the erased opt-in.
   // Nothing here hears B: it is US-11 AC4c's Limit, lead H126. This pins the
   // limit as it stands; a fix turns the last line into [A, B].
-  it('US-11 AC15: a token a running save folds in during the proof wait, announced only after the swap, is cancelled (was the H126 Limit)', async () => {
+  it('US-11 AC15: a token a running save folded in, announced only after the swap, is cancelled (was the H126 Limit)', async () => {
     const t = await eraseSetUp();
     const before = t.data.getEraseIdentity();
     let foldedSilently = false;
@@ -328,11 +327,11 @@ describe('US-11 AC4c: an erase cancels every active reminders token it sees (lea
     const saving = t.data.flushRoadmapStore();
     await until(() => epochs.length === 1);
     expect(t.data.setLpaUnit('mg/L', t.data.getShownErase())).toBe(true); // owes a second pass
+    await t.otherDeviceWrites();
+    releaseFirst();
+    await until(() => epochs.length === 3); // pass 2 is out before the erase begins: none starts while it reads (US-11 AC7a)
     t.proof.mockImplementation(async () => {
-      await t.otherDeviceWrites();
-      releaseFirst();
-      await until(() => t.data.getReminderOptIn()?.token === TOKEN_B); // folded in, not yet announced
-      foldedSilently = announcedAt.length === 0;
+      foldedSilently = t.data.getReminderOptIn()?.token === TOKEN_B && announcedAt.length === 0; // folded in, not yet announced
       return PROOF;
     });
 
