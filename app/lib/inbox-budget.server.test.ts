@@ -10,7 +10,7 @@ vi.mock('./local-first-route.server', async original => ({
   ...await original<object>(), verifyAppProxySignature: () => true,
 }));
 vi.mock('./cron-helpers.server', async original => ({ ...await original<object>(), sleep: vi.fn() }));
-vi.mock('@sentry/react-router', () => ({ captureException: vi.fn() }));
+vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 
 const ok = () => Response.json({ content: [{ type: 'text', text: JSON.stringify({
   classification: 'lab_report', reportDate: null, values: [], additionalValues: [], document: null,

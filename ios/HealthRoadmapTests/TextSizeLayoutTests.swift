@@ -226,7 +226,7 @@ final class TextSizeLayoutTests: XCTestCase {
         for (screen, texts) in zip(screens, try drawnTexts(screens.map { (page, largest, $0.size) })) {
             XCTAssertGreaterThanOrEqual(texts.drawn, 4, "\(screen.name): the page drew its words (a text that may shrink draws outside the probe, so the pills are measured below)")
             if screen.name == "17e" { XCTAssertEqual(texts.cut, 0, "\(screen.name): no words end in …") }
-            let row = screen.size.width - 2 * 20 - 8
+            let row = screen.size.width - 2 * 20 - 8, strip = screen.size.width - 2 * 16 - 2 * 20
             for word in words("My health") {
                 let width = try measure(Text(word).font(.largeTitle.bold()).fixedSize(), at: largest).width
                 XCTAssertLessThanOrEqual(width, row, "\(screen.name): \(word) fits the title's row")
@@ -240,9 +240,9 @@ final class TextSizeLayoutTests: XCTestCase {
                 let scale = title.title.contains(" ") ? 1 : 0.7
                 for (index, word) in words(title.title).enumerated() {
                     let font = Font.title3.weight(.semibold)
-                    let width = index == 0 ? try measure(SectionTitle(title: word, symbol: title.symbol, tint: title.tint).font(font).fixedSize(), at: largest).width
+                    let width = index == 0 ? try measure(SectionTitle(title: word, symbol: title.symbol, tint: title.tint).labelStyle(TopicTitleStyle()).font(font).fixedSize(), at: largest).width
                         : try measure(Text(word).font(font).fixedSize(), at: largest).width
-                    XCTAssertLessThanOrEqual(width * scale, row, "\(screen.name): \(topic.rawValue)'s \(word) fits its heading")
+                    XCTAssertLessThanOrEqual(width * scale, strip, "\(screen.name): \(topic.rawValue)'s \(word) fits its heading")
                 }
             }
         }

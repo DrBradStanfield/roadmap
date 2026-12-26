@@ -158,7 +158,7 @@ final class HealthRecordsImportTests: XCTestCase {
     private var memory: HealthSyncMemory { HealthSyncMemory(defaults: defaults) }
     private static var result: HealthRecord { DemoHealthRecords.labResults[1] }
 
-    private var firstRead: S { .imported(1, names: ["HbA1c · " + DayText.short("2026-12-01")]) }
+    private var firstRead: S { .imported(1, names: ["HbA1c · 1 Dec 2026"]) }
 
     func testOverlappingImportsWithoutAConnection_US72_AC20() async throws { try await overlappingImports(connected: false) }
 
@@ -499,7 +499,7 @@ final class HealthRecordsImportTests: XCTestCase {
     func testTheDemosThreeResultsLand_US72_AC20() async throws {
         let (_, sync) = try parts(DemoRecord.health(arguments: ["--demo-health-records"]))
         let first = await sync.importHealthRecords().task.value
-        let names = ["LDL cholesterol", "HbA1c", "Creatinine"].map { $0 + " · " + DayText.short("2026-12-01") }
+        let names = ["LDL cholesterol", "HbA1c", "Creatinine"].map { $0 + " · 1 Dec 2026" }
         XCTAssertEqual(first, .imported(3, names: names))
         let again = await sync.importHealthRecords().task.value
         XCTAssertEqual(again, .upToDate)

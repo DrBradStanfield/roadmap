@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { articleRow } from './trending-article.test-helpers';
 
 // Pins for what the trending and reminder v2 crons say when they move onto the
 // shared daily runner (untangle S-4, US-28): the startup line, the
@@ -9,6 +10,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 const { work } = vi.hoisted(() => ({ work: vi.fn<() => Promise<unknown>>() }));
 
 vi.mock('./supabase-cron-lock.server', () => ({ tryAcquireCronLock: vi.fn(), endCronLock: vi.fn() }));
+vi.mock('./blog-index.server', () => import('./trending-article.test-helpers'));
 vi.mock('../shopify.server', () => ({ unauthenticated: { admin: vi.fn(() => work()) } }));
 vi.mock('./reminder-v2.server', () => ({
   buildUnsubscribeUrl: vi.fn(),
@@ -23,13 +25,13 @@ vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessa
 
 const HOUR_MS = 60 * 60 * 1000;
 
-// Answers the trending run's three Shopify calls: no sessions, so 0 entries.
+// Answers the trending run's three Shopify calls: one article's sessions, so 1 entry.
 const okAdmin = {
   graphql: async (query: string, opts?: { variables?: any }) => {
     let body: unknown;
     if (query.includes('shopifyqlQuery')) {
       body = { data: { shopifyqlQuery: { parseErrors: [], tableData: {
-        columns: [{ name: 'landing_page_path' }, { name: 'sessions' }], rows: [],
+        columns: [{ name: 'landing_page_path' }, { name: 'sessions' }], rows: [articleRow],
       } } } };
     } else if (query.includes('shop { id }')) {
       body = { data: { shop: { id: 'gid://shopify/Shop/1' } } };
@@ -65,7 +67,7 @@ const crons: LogCase[] = [
     feature: 'trending_cron',
     shared: false,
     startLine: 'Trending cron started (will run on first tick ≥ 3:00 NZ daily, machine: pin-machine, shop: microvitamin.myshopify.com, lock: trending_cron)',
-    completedLine: 'Trending cron: completed, wrote 0 entries' },
+    completedLine: 'Trending cron: completed, wrote 1 entries' },
   { name: 'reminder v2',
     load: async () => { const m = await import('./reminder-v2-cron.server'); return { start: m.startReminderV2Cron, stop: m.stopReminderV2Cron }; },
     atTarget: '2026-08-28T07:30:00Z',

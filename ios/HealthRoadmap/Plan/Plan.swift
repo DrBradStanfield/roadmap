@@ -7,6 +7,8 @@ extension Suggestion: Identifiable {
     /// Mark sources before the card is opened (App Review 1.4.1).
     var hasSources: Bool { !(references ?? []).isEmpty }
 
+    var hasEvidence: Bool { reason != nil || !(guidelines ?? []).isEmpty || hasSources }
+
     static let reduceAlcohol = "reduce-alcohol"
 
     static let measureWaist = "measure-waist"

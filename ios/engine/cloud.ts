@@ -295,11 +295,11 @@ async function reread(at: Open, reason: RefreshReason = 'automatic'): Promise<bo
   // Retry a failed save first. The working copy may be ahead of the cloud.
   at.session.flushSync();
   try {
-    const before = at.host.store.lastRecord;
+    const { lastRecord: before, recordReads: reads } = at.host.store;
     const changed = await at.session.refreshFromRemote(reason);
-    // Never signal synced with a pending edit. A skipped poll also returns false,
-    // so only a fresh read can resume reminders.
-    if (!__native.pending('get')) __native.notify('synced', before !== at.host.store.lastRecord ? 'read' : '', at.id);
+    // Never signal synced with a pending edit or for a skipped read, which also returns false.
+    // Only a fresh record can resume reminders.
+    if (at.host.store.recordReads !== reads && !__native.pending('get')) __native.notify('synced', before !== at.host.store.lastRecord ? 'read' : '', at.id);
     return changed;
   } catch (error) {
     const failure = cloudFailure(at.provider, error);

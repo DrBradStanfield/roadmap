@@ -73,7 +73,7 @@ describe('ci.yml jobs (US-64 AC12)', () => {
     expect(tz('pull_request')).toEqual(['UTC']);
     expect(tz('push')).toEqual(['UTC', 'America/Los_Angeles']);
     expect(tz('schedule', '0 3 * * *')).toEqual(['UTC', 'America/Los_Angeles']);
-    // A superset of a push run's zones: Pages and Deploy accept any green `test` on main's sha.
+    // A superset of a push run's zones: Pages accepts any green `test` on main's sha, and Deploy a manual run when there is no push run.
     // A manual run re-checks an Auckland-only failure without waiting for the 12:00 nightly.
     expect(tz('workflow_dispatch')).toEqual(['UTC', 'America/Los_Angeles', 'Pacific/Auckland']);
     expect(tz('schedule', '0 12 * * *')).toEqual(['UTC', 'America/Los_Angeles', 'Pacific/Auckland']);

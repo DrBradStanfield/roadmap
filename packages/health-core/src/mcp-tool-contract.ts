@@ -1,8 +1,7 @@
-import { isCoreRow } from './blood-tests';
 import { dayOf } from './merge';
 import { ISO_DATE } from './measurement-history';
 import { DOCUMENT_CLASSIFICATIONS, MAX_FILE_NAME_LENGTH, MAX_NAME_LENGTH } from './lab-extraction';
-import { oneLine, REPO_PUBLIC } from './plan';
+import { REPO_PUBLIC } from './plan';
 import { REPO_SLUG, REPO_URL } from './repo-links';
 import type { FileLabValue, FileMeasurement, RoadmapFile } from './roadmap-file';
 import { CANONICAL_UNITS, type MetricType } from './units';
@@ -195,17 +194,6 @@ export function rowValue(row: FileMeasurement | FileLabValue): { value: number; 
     unit: 'metricType' in row ? CANONICAL_UNITS[row.metricType as MetricType] ?? null : row.unit == null ? null : asText(row.unit),
     recordedAt: dayOf(row.recordedAt ?? ''),
   };
-}
-
-export function describe(verb: string, rows: Array<FileMeasurement | FileLabValue>): string {
-  return rows
-    .map((row) => {
-      const name = 'metricType' in row ? row.metricType : row.metricName;
-      // A core value is in its metric's SI unit.
-      const unit = 'unit' in row && row.unit != null && !isCoreRow(row) ? ` ${oneLine(asText(row.unit))}` : '';
-      return `${verb} ${oneLine(asText(name))} ${row.value}${unit} on ${dayOf(row.recordedAt ?? '')} — row ${oneLine(row.id)}`;
-    })
-    .join('\n');
 }
 
 // Only show or compare a readable row's value.

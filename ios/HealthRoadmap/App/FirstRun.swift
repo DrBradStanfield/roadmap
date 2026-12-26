@@ -8,7 +8,8 @@ enum Cover: Equatable {
     case none
 
     /// `onlyMissing` asks only what the cloud record lacks.
-    /// With `afterErase`, the phone's region must never override the units the erase kept.
+    /// With `afterErase`, the phone's region must never override the units the erase kept,
+    /// and the questions leave out the Apple Health page (US-72 AC10a).
     enum Run: Equatable { case fresh, onlyMissing, afterErase }
 
     struct Launch: Equatable {

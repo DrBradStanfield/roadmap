@@ -1,8 +1,10 @@
 import {
   Client,
+  DiscordjsErrorCodes,
   Events,
   GatewayIntentBits,
   Partials,
+  SimpleShardingStrategy,
 } from 'discord.js';
 import * as Sentry from '@sentry/react-router';
 import { platformChatCompletion } from './platform-chat.server';
@@ -29,6 +31,7 @@ import {
   CONCURRENCY_LIMIT,
   QUEUE_MAX_DEPTH,
   PLATFORM_DISCORD,
+  SIGN_IN_RETRY_WAITS_MS,
 } from './discord-bot-config.server';
 import {
   type GuildMessage,
@@ -54,6 +57,7 @@ const ERROR_REPLY = 'Something went wrong on my end. Please try again in a momen
 
 let client: Client | null = null;
 let isRunning = false;
+let signInTimer: NodeJS.Timeout | undefined;
 let activeLlmCalls = 0;
 let waitingLlmCalls = 0;
 const checkUserRateLimit = createRateLimiter<PlainKey>(
@@ -102,13 +106,24 @@ export function startDiscordBot(): void {
     return;
   }
 
-  client = new Client({
+  isRunning = true;
+  signIn(0);
+}
+
+function signIn(attempt: number): void {
+  const bot: Client = client = new Client({
     intents: [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMessages,
       GatewayIntentBits.MessageContent,
     ],
     partials: [Partials.Message, Partials.Channel],
+    // discord.js can reconnect a client it has closed. It reads the session before each connection, so a client that is not the current one waits there for good.
+    ws: { buildStrategy: (manager) => {
+      const { retrieveSessionInfo } = manager.options;
+      manager.options.retrieveSessionInfo = (id) => client === bot ? retrieveSessionInfo(id) : new Promise(() => undefined);
+      return new SimpleShardingStrategy(manager);
+    } },
   });
 
   client.once(Events.ClientReady, (c) => {
@@ -129,18 +144,30 @@ export function startDiscordBot(): void {
     Sentry.captureException(err, { tags: { platform: PLATFORM_DISCORD } });
   });
 
-  client.login(DISCORD_BOT_TOKEN).catch((err) => {
-    console.error('Discord login failed:', safeErrorFields(err));
-    Sentry.captureException(err, { tags: { platform: PLATFORM_DISCORD } });
-    client = null;
-    isRunning = false;
-  });
+  // discord.js emits this for the closes Discord allows no reconnect after, such as 4004 for a refused token.
+  let refused = false;
+  bot.once(Events.ShardDisconnect, () => { refused = true; });
 
-  isRunning = true;
+  bot.login(DISCORD_BOT_TOKEN).catch((err) => {
+    console.error('Discord login failed:', safeErrorFields(err));
+    if (client !== bot) return; // stopped during the try
+    refused ||= err?.code === DiscordjsErrorCodes.TokenInvalid;
+    const wait = refused ? undefined : SIGN_IN_RETRY_WAITS_MS[attempt];
+    if (attempt === 0 || wait === undefined) {
+      Sentry.captureException(err, { tags: { platform: PLATFORM_DISCORD, sign_in: wait === undefined ? 'gave_up' : 'retrying' } });
+    }
+    client = null;
+    if (wait === undefined) isRunning = false;
+    else signInTimer = setTimeout(signIn, wait, attempt + 1);
+  });
 }
 
 export function stopDiscordBot(): void {
-  if (!client) return;
+  clearTimeout(signInTimer);
+  if (!client) {
+    isRunning = false;
+    return;
+  }
   try {
     client.destroy();
     console.log('Discord bot stopped');
