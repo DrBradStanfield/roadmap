@@ -12,18 +12,19 @@ struct ScreeningsSection: View {
             Label(note, systemImage: "stethoscope")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .bandRow(.whole)
         } else {
             ForEach(ScreeningRecord.sections(data.screenings), id: \.section.id) { section, records in
-                ForEach(records) { record in
+                BandCard(records) { record in
                     Button { show(record.id) } label: {
                         ScreeningRow(record: record, summary: record.summary(data.screeningHistory?.value?[record.id] ?? []),
                                      plan: grouped[record.id]?.first)
                     }
-                    .tint(.primary)
-                    .listRowSeparator(record.id == records.last?.id ? .hidden : .automatic, edges: .bottom)
+                    .buttonStyle(CardRowStyle())
                 }
-                Text(section.intro).font(.footnote).foregroundStyle(.secondary)
-                    .listRowSeparator(.hidden, edges: .top)
+                BandNote { Text(section.intro) }
             }
         }
     }

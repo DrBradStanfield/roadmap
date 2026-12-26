@@ -6,7 +6,7 @@ import { scenes } from './figures/registry';
 import { tiesSteps } from './figures/playback';
 export * from './pieces';
 
-export type LibraryFigure = 'waistMeasuring' | 'waistHeight' | 'bloodPressureCuff' | 'apobParticles';
+export type LibraryFigure = 'waistMeasuring' | 'waistHeight' | 'bloodPressureCuff' | 'apobParticles' | 'solubleFibre';
 export type FigurePlace = 'leads' | 'after';
 
 interface PagePresentation {

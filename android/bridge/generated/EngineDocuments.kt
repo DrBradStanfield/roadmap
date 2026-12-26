@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: e29d8b91fff53cb1
+// contractHash: d078206743abe695
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -103,4 +103,19 @@ data class ShelfDocuments(
 data class ShelfNumberedItem(
     val marker: String,
     val text: String
+)
+
+@Serializable
+data class TopicBand(
+    val light: String,
+    val dark: String
+)
+
+@Serializable
+data class TopicLabel(
+    val topic: String,
+    val title: String,
+    val shortcut: String,
+    val band: TopicBand? = null,
+    val tint: TopicBand? = null
 )

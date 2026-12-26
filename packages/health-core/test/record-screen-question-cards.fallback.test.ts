@@ -25,7 +25,7 @@ describe.each(screenCallers(NOW, 'fallback-test'))('$name US-77 AC32: plan.quest
     const { cards, topics } = answer(sample);
     expect(vi.mocked(planSectionsModule.topicSections)).toHaveBeenCalled();
     expect(cards.map(card => card.id)).toEqual(['weight-sugar', 'protein', 'apob', 'blood-pressure']);
-    expect(topics.weight).toEqual({ underRows: [], amongCards: [], cardsAbove: 0, last: ['weight-sugar', 'protein'] });
+    expect(topics.weight).toEqual({ underRows: ['weight-sugar'], amongCards: ['protein'], cardsAbove: 0, last: [] });
   });
 
   it('still offers a known minor protein alone (US-79 AC7)', () => {

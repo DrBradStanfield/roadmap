@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * US-62 AC30a: each My health section symbol takes its iPhone tint, at 3:1 or more
- * on white and on the page's grey (WCAG 1.4.11's non-text ratio).
+ * US-62 AC30a: each My health section symbol takes the shared table's tint (health-core TOPICS), at 3:1 or more
+ * on white and on the page's grey (WCAG 1.4.11's non-text ratio). On its own band: plan-sections.test.ts.
  */
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
@@ -19,7 +19,6 @@ const colourOf = (section: SectionKey) => {
   return m!.slice(1).map(Number);
 };
 
-// The iPhone's hue per topic (TopicPlan.swift); orange, green, cyan and gray as Apple's increased-contrast variants.
 const IPHONE: Array<[SectionKey, number[]]> = [
   ['weight', [175, 82, 222]], ['sleep', [0, 113, 164]], ['fitness', [201, 52, 0]], ['bloodPressure', [255, 59, 48]],
   ['cholesterol', [178, 106, 0]], ['screening', [88, 86, 214]], ['skin', [201, 52, 0]], ['bloodTests', [255, 59, 48]],
