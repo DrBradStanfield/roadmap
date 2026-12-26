@@ -34,12 +34,12 @@ extension MyDataView {
         let below = Array(cards.dropFirst(questions.cardsAbove))
         return banded(topic, page) {
             rows()
-            questionCards(questions.underRows, topic)
+            questionCards(questions.underRows)
             planCards(above, page: page, heading: cardsHeading)
-            questionCards(questions.amongCards, topic)
+            questionCards(questions.amongCards)
             planCards(below, page: page, heading: above.isEmpty ? cardsHeading : nil)
             after()
-            questionCards(questions.last, topic)
+            questionCards(questions.last)
         }
     }
 
@@ -50,8 +50,8 @@ extension MyDataView {
         }
     }
 
-    private func questionCards(_ cards: [QuestionCard], _ topic: HealthTopic) -> some View {
-        QuestionCardButton(cards: cards, tint: topic.style.tint) { send(.show(.questionCard($0))) }
+    private func questionCards(_ cards: [QuestionCard]) -> some View {
+        QuestionCardButton(cards: cards) { send(.show(.questionCard($0))) }
     }
 
     @ViewBuilder

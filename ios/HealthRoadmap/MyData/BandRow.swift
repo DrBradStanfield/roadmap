@@ -77,20 +77,21 @@ private struct BandGround: View {
     }
 }
 
-/// One white card with a List row for each item. `below` counts the rows the caller adds under them; `padding` is `bandRow`'s.
+/// One white card with a List row for each item. `above` and `below` count the card's rows the caller adds around them; `padding` is `bandRow`'s.
 struct BandCard<Item: Identifiable, Row: View>: View {
     let items: [Item]
+    let above: Int
     let below: Int
     let padding: CGFloat
     @ViewBuilder let row: (Item) -> Row
 
-    init(_ items: [Item], below: Int = 0, padding: CGFloat = 0, @ViewBuilder row: @escaping (Item) -> Row) {
-        (self.items, self.below, self.padding, self.row) = (items, below, padding, row)
+    init(_ items: [Item], above: Int = 0, below: Int = 0, padding: CGFloat = 0, @ViewBuilder row: @escaping (Item) -> Row) {
+        (self.items, self.above, self.below, self.padding, self.row) = (items, above, below, padding, row)
     }
 
     var body: some View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-            row(item).bandRow(BandRow(index, of: items.count + below), padding: padding)
+            row(item).bandRow(BandRow(above + index, of: above + items.count + below), padding: padding)
         }
     }
 }

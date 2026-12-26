@@ -1,7 +1,7 @@
 // US-25 AC2: the plan's layout is one function, shared by the web's results
 // panel and the iOS app, so both show the same cards in the same order.
 import { describe, expect, it } from 'vitest';
-import { DOCUMENTS_BAND, LEADING_IDS, planSections, plainSuggestion, TOPICS } from './plan-sections';
+import { DOCUMENTS_BAND, LEADING_IDS, planSections, plainSuggestion, TINTS, TOPICS } from './plan-sections';
 import { generateSuggestions } from './suggestions';
 import type { Suggestion } from './types';
 
@@ -135,6 +135,10 @@ describe('US-62 AC66: one table of topic bands', () => {
   it.each([...TOPICS.map(t => [t.topic, t.band] as const), ['documents', DOCUMENTS_BAND] as const])('%s: quiet text and "Upload labs" keep 4.5:1', (_, band) => {
     for (const text of ['#1a1a1a', '#666666', '#00695a']) expect(contrast(text, band.light), text).toBeGreaterThanOrEqual(4.5);
     for (const text of ['#ffffff', '#aeaeb2']) expect(contrast(text, band.dark), text).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([...TOPICS.map(t => [t.topic, t.tint, t.band] as const), ['documents', TINTS.gray, DOCUMENTS_BAND] as const])('%s: its symbol keeps 3:1', (_, tint, band) => {
+    for (const mode of ['light', 'dark'] as const) expect(contrast(tint[mode], band[mode]), mode).toBeGreaterThanOrEqual(3);
   });
 
   it('red means status only: the two topics with a red symbol are neutral', () => {

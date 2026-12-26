@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: d396a5eca607eb3b
+// contractHash: 4feba1691ab9afbe
 
 import Foundation
 
@@ -97,4 +97,5 @@ struct TopicLabel: Decodable, Equatable, Sendable {
     let title: String
     let shortcut: String
     var band: TopicBand?
+    var tint: TopicBand?
 }

@@ -2718,7 +2718,9 @@ app" (Brad 2026-11-23). Pinned by
   card brings and the hairline all follow from it. Nothing is measured, so a row List makes late looks right at once.
   `BandCard` gives each item its part. `banded` puts a topic's colour in the environment (`topicBand`), adds the heading
   and leaves room under the last card. The colour is `myData.topicLabels[].band` (health-core `TOPICS`); an engine
-  without one, or a value that is not "#RRGGBB", gives the page's grey, which rows outside a topic also have.
+  without one, or a value that is not "#RRGGBB", gives the page's grey, which rows outside a topic also have. The symbol's
+  colour is `tint` beside it, the web's own; without one, `HealthTopic.style`. A category title shows only beside a
+  priority badge (`PlanCard.badge`); every other label inside a card is a `CardLabel`, the web's quiet one.
   A plan card, a run of `PlanCard.grouped`, is one row (`PlanCardView`), and its ForEach id `card.<first suggestion>` is
   the scroll id; numbers, medicines, screenings and supplements are one row each, `BandCard`'s parts of one card.
   `CardRowStyle` makes a whole card row one button of at least 44 points, since a plain List's own row button would also

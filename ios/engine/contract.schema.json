@@ -206,7 +206,7 @@
     "SyncFailureKind": {"type":"enum","values":["sign-in","too-new","storage-full","unreachable"],"open":true},
     "TileStatus": {"type":"object","fields":[{"name":"label","type":"string"}]},
     "TopicBand": {"type":"object","fields":[{"name":"light","type":"string"},{"name":"dark","type":"string"}]},
-    "TopicLabel": {"type":"object","fields":[{"name":"topic","type":"string"},{"name":"title","type":"string"},{"name":"shortcut","type":"string"},{"name":"band","type":"ref","ref":"TopicBand","optional":true,"nullable":true}]},
+    "TopicLabel": {"type":"object","fields":[{"name":"topic","type":"string"},{"name":"title","type":"string"},{"name":"shortcut","type":"string"},{"name":"band","type":"ref","ref":"TopicBand","optional":true,"nullable":true},{"name":"tint","type":"ref","ref":"TopicBand","optional":true,"nullable":true}]},
     "TopicLayout": {"type":"object","fields":[{"name":"sections","type":"array","items":{"type":"ref","ref":"TopicSection"}},{"name":"screenings","type":"array","items":{"type":"ref","ref":"PlacedSuggestions"}}]},
     "TopicSection": {"type":"object","fields":[{"name":"topic","type":"string"},{"name":"cards","type":"array","items":{"type":"ref","ref":"PlanCard"}},{"name":"ownershipLine","type":"string","optional":true,"nullable":true}]},
     "UnitConversion": {"type":"object","fields":[{"name":"value","type":"number"},{"name":"text","type":"string"},{"name":"feetInches","type":"ref","ref":"HeightFeetInches","nullable":true}]},

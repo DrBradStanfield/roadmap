@@ -107,7 +107,7 @@ const planRows = z.object({
   listsPsa: maybe(flag), offersPsa: maybe(flag),
 }).check(z.meta({ id: 'PhonePlanRows' }));
 const topicBand = z.object({ light: text, dark: text }).check(z.meta({ id: 'TopicBand' }));
-const topicLabel = z.object({ topic: text, title: text, shortcut: text, band: maybe(topicBand) }).check(z.meta({ id: 'TopicLabel' }));
+const topicLabel = z.object({ topic: text, title: text, shortcut: text, band: maybe(topicBand), tint: maybe(topicBand) }).check(z.meta({ id: 'TopicLabel' }));
 const documents = z.object({ scans: z.array(document), others: z.array(document) }).check(z.meta({ id: 'ShelfDocuments' }));
 const data = z.object({
   unitSystem: text, lpaUnit: word, eraseEpoch: maybe(integer), unreadableNote: word, profile,

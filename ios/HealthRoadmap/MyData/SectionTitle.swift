@@ -9,7 +9,7 @@ struct SectionTitle: View {
         Label {
             Text(title)
         } icon: {
-            symbol.foregroundStyle(tint.softInDark)
+            symbol.foregroundStyle(tint)
         }
     }
 

@@ -122,6 +122,7 @@ it('US-79 AC33 shows closed questions on an empty record and returns to ApoB on 
   expect(topics.nextElementSibling?.matches('.plan-empty-preview')).toBe(true);
   expect([...topics.querySelectorAll('h3')].map(h => h.textContent)).toEqual(['Weight & blood sugar', 'Blood pressure', 'Cholesterol']);
   expect(topics.querySelectorAll('.mh-question-row')).toHaveLength(4);
+  for (const row of topics.querySelectorAll('.mh-question-row')) expect(row.parentElement!.children, 'US-62 AC66: each guide is its own card').toHaveLength(1);
   expect(topics.querySelector('input, select, .md-row, .suggestion-card, .mh-head-text-btn')).toBeNull();
   expect(view.queryByRole('dialog')).toBeNull();
   fireEvent.click(button);

@@ -21,7 +21,7 @@ final class TopicBandTests: XCTestCase {
         let page = try demoPage()
         for topic in HealthTopic.allCases {
             let band = try XCTUnwrap(page.labels[topic.rawValue]?.band, "\(topic): the bundled engine sends one")
-            let sent = try XCTUnwrap(Color(band: band), "\(topic): it reads")
+            let sent = try XCTUnwrap(Color(band), "\(topic): it reads")
             for mode in modes {
                 XCTAssertEqual(drawn(page.band(topic), mode), drawn(sent, mode), "\(topic)")
                 XCTAssertNotEqual(drawn(page.band(topic), mode), UIColor.secondarySystemGroupedBackground.resolvedColor(with: mode), "\(topic): a card shows on it")
@@ -31,12 +31,12 @@ final class TopicBandTests: XCTestCase {
     }
 
     func testABandIsTwoHexColoursOrNothing_US73_AC28() throws {
-        let read = try XCTUnwrap(Color(band: TopicBand(light: "#FF8000", dark: "#0080ff")))
+        let read = try XCTUnwrap(Color(TopicBand(light: "#FF8000", dark: "#0080ff")))
         XCTAssertEqual(drawn(read, modes[0]), UIColor(red: 1, green: 128 / 255, blue: 0, alpha: 1))
         XCTAssertEqual(drawn(read, modes[1]), UIColor(red: 0, green: 128 / 255, blue: 1, alpha: 1))
         for bad in ["", "FF8000", "#FF800", "#FF80000", "#GG8000", "#-F8000", "#+F8000", "orange"] {
-            XCTAssertNil(Color(band: TopicBand(light: bad, dark: "#000000")), bad)
-            XCTAssertNil(Color(band: TopicBand(light: "#FFFFFF", dark: bad)), bad)
+            XCTAssertNil(Color(TopicBand(light: bad, dark: "#000000")), bad)
+            XCTAssertNil(Color(TopicBand(light: "#FFFFFF", dark: bad)), bad)
         }
     }
 
@@ -50,6 +50,41 @@ final class TopicBandTests: XCTestCase {
     func testAnEnginesAnswerWithoutABandStillReads_US73_AC28() throws {
         let label = try JSONDecoder().decode(TopicLabel.self, from: Data(#"{"topic":"skin","title":"Skin","shortcut":"Skin"}"#.utf8))
         XCTAssertNil(label.band)
+        XCTAssertNil(label.tint)
+        let old = HealthPage(data: nil, plan: nil, layout: nil, whtr: nil)
+        for topic in HealthTopic.allCases {
+            for mode in modes { XCTAssertEqual(drawn(old.tint(topic), mode), drawn(topic.style.tint.softInDark, mode), "\(topic): the app's own tint") }
+        }
+    }
+
+    func testEverySymbolIsTheEnginesTintAndShowsOnItsBand_US73_AC28() throws {
+        let page = try demoPage()
+        for topic in HealthTopic.allCases {
+            let sent = try XCTUnwrap(page.labels[topic.rawValue]?.tint.flatMap(Color.init(_:)), "\(topic): the bundled engine sends one")
+            for mode in modes {
+                XCTAssertEqual(drawn(page.title(topic).tint, mode), drawn(sent, mode), "\(topic)")
+                XCTAssertGreaterThanOrEqual(UIColor.contrast(drawn(sent, mode), drawn(page.band(topic), mode)), 3, "\(topic) \(mode.userInterfaceStyle.rawValue)")
+            }
+        }
+    }
+
+    func testACardDrawsItsCategoryAndPriorityBadgeOnce_US60_AC9() throws {
+        let card = { (priority: String, count: Int) in
+            PlanCard(category: "nutrition", priority: priority, suggestions: try (0..<count).map {
+                try JSONDecoder().decode(Suggestion.self, from: Data(#"{"id":"s\#($0)","category":"nutrition","priority":"\#(priority)","title":"T","description":"D"}"#.utf8))
+            })
+        }
+        let heading = { (count: Int) in
+            let height = { (priority: String) in
+                UIHostingController(rootView: PlanCardView(card: try card(priority, count))).sizeThatFits(in: CGSize(width: 343, height: 4000)).height
+            }
+            return try height("attention") - height("info")
+        }
+        XCTAssertEqual(try card("attention", 2).badge, "Next step")
+        XCTAssertNil(try card("attention", 1).badge, "one suggestion has no heading")
+        XCTAssertNil(try card("info", 4).badge)
+        XCTAssertGreaterThan(try heading(2), 20)
+        XCTAssertEqual(try heading(4), try heading(2), accuracy: 1, "once, however many suggestions")
     }
 
     func testARowsPlaceShapesItsPartOfTheCard_US73_AC28() throws {
@@ -108,6 +143,7 @@ final class TopicBandTests: XCTestCase {
     func testWordsOnABandKeepTheirContrast_US73_AC28() throws {
         let page = try demoPage()
         for mode in modes {
+            XCTAssertGreaterThanOrEqual(UIColor.contrast(drawn(.status(nil), mode), UIColor.secondarySystemGroupedBackground.resolvedColor(with: mode)), 4.5, "a label in a card")
             for topic in HealthTopic.allCases {
                 let band = drawn(page.band(topic), mode)
                 let uploads = topic.uploadLabsEvent == nil ? [] : [Color.accentColor]
@@ -118,17 +154,13 @@ final class TopicBandTests: XCTestCase {
         }
     }
 
-    func testCholesterolHasItsOwnSymbol_US73_AC28() throws {
+    func testCholesterolHasItsOwnSymbol_US73_AC28() {
         let (cholesterol, blood) = (HealthTopic.cholesterol.style, HealthTopic.bloodTests.style)
         XCTAssertNotEqual(cholesterol.symbol, blood.symbol)
         XCTAssertEqual(cholesterol.symbol, .artery)
         XCTAssertEqual(blood.symbol, "drop.fill")
         for us in [true, false] {
             XCTAssertEqual(WelcomeStory.Sample.rows(us: us).first { $0.label == "LDL" }?.symbol, .artery)
-        }
-        let page = try demoPage()
-        for mode in modes {
-            XCTAssertGreaterThanOrEqual(UIColor.contrast(drawn(cholesterol.tint.softInDark, mode), drawn(page.band(.cholesterol), mode)), 3)
         }
     }
 

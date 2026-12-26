@@ -16,15 +16,15 @@ struct SuggestedSupplementsSection: View {
         let others = supplements.active.filter { list.others.contains($0.key) }
         Section {
             listRows
-            BandCard(others, below: 1) { row in
+            BandCard(others, below: 1 + supplements.stopped.count) { row in
                 HStack(spacing: 0) {
                     SupplementTick(title: row.name, ticked: true, busy: state.busy) { save(Self.stop(row)) }
                     Button { show(.supplement(row)) } label: { SupplementRow(row: row).padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 12) }
                         .buttonStyle(.plain)
                 }
             }
-            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(others.count, of: others.count + 1))
-            StoppedSupplements(rows: supplements.stopped, busy: state.busy) { save(.supplement(key: $0.key, name: $0.name, dose: $0.dose, unit: $0.unit, stopped: false)) }
+            AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(others.count, of: others.count + 1 + supplements.stopped.count))
+            StoppedSupplements(rows: supplements.stopped, above: others.count + 1, busy: state.busy) { save(.supplement(key: $0.key, name: $0.name, dose: $0.dose, unit: $0.unit, stopped: false)) }
             lines
         }
         .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
@@ -44,7 +44,7 @@ struct SuggestedSupplementsSection: View {
         return BandCard(list.rows + group) { row in
             VStack(alignment: .leading, spacing: 0) {
                 if let title = list.group?.title, row.id == group.first?.id {
-                    PartHeading(text: title).font(.subheadline.weight(.semibold)).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 2)
+                    CardLabel(text: title)
                 }
                 SuggestedSupplementRow(row: row, words: list.words, active: supplements.active.first { $0.key == (row.savedKey ?? row.key) }, busy: state.busy,
                                        tick: { save(Self.edit(row, ticked: $0, supplements: supplements)) },
@@ -245,21 +245,25 @@ extension SupplementInsideRow: Identifiable {
 
 struct StoppedSupplements: View {
     let rows: [SupplementsView.Row]
+    /// The rows of the same card over these.
+    let above: Int
     let busy: Bool
     let take: (SupplementsView.Row) -> Void
 
     var body: some View {
         if !rows.isEmpty {
-            BandNote { Text("Stopped").fontWeight(.semibold).accessibilityAddTraits(.isHeader) }
-            BandCard(rows) { row in
-                HStack {
-                    SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
-                    Button("Taking again") { take(row) }
-                        .disabled(busy)
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+            BandCard(rows, above: above) { row in
+                VStack(alignment: .leading, spacing: 0) {
+                    if row.id == rows.first?.id { CardLabel(text: "Stopped") }
+                    HStack {
+                        SupplementRow(row: row, stopped: true).foregroundStyle(.secondary)
+                        Button("Taking again") { take(row) }
+                            .disabled(busy)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
             }
             BandNote { Text("Kept in your record with the day you stopped.") }
         }

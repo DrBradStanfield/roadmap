@@ -7,10 +7,15 @@ struct PlanCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if card.suggestions.count > 1, !card.hidesHeading {
-                CardHeading(title: card.category.replacingOccurrences(of: "_", with: " ").capitalized) {
-                    PriorityBadge(priority: card.priority)
+            if let badge = card.badge {
+                HStack(spacing: 12) {
+                    Text(card.category.replacingOccurrences(of: "_", with: " ").capitalized).font(.headline)
+                    Spacer()
+                    StatusCapsule(label: badge, tone: card.priority)
                 }
+                .accessibilityAddTraits(.isHeader)
+                .padding([.horizontal, .top], 16)
+                .padding(.bottom, 4)
             }
             CardRows(card.suggestions) { suggestion in
                 SuggestionRow(suggestion: suggestion, dismiss: dismiss(for: suggestion))
@@ -25,19 +30,22 @@ struct PlanCardView: View {
     }
 }
 
-struct CardHeading<Trailing: View>: View {
-    let title: String
-    @ViewBuilder var trailing: Trailing
+extension PlanCard {
+    /// Over a run of suggestions, whose category heads the card only beside it (US-60 AC9).
+    var badge: String? { suggestions.count > 1 && !hidesHeading ? PlanCardWords.priority[priority] : nil }
+}
+
+/// A quiet label at the top of a card, or of a part of one.
+struct CardLabel: View {
+    let text: String
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(title).font(.headline)
-            Spacer()
-            trailing
-        }
-        .accessibilityAddTraits(.isHeader)
-        .padding([.horizontal, .top], 16)
-        .padding(.bottom, 4)
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.status(nil))
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
     }
 }
 
@@ -340,16 +348,6 @@ private struct BulletLabelStyle: LabelStyle {
 enum PlanCardWords {
     static let why = "Why this suggestion?"
     static let priority = ["urgent": "Urgent", "attention": "Next step"]
-}
-
-private struct PriorityBadge: View {
-    let priority: String
-
-    var body: some View {
-        if let label = PlanCardWords.priority[priority] {
-            StatusCapsule(label: label, tone: priority)
-        }
-    }
 }
 
 struct PressableStyle: ButtonStyle {

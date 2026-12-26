@@ -30,7 +30,7 @@ enum HealthTopic: String, CaseIterable, Identifiable {
         AppleHealthDisplay.order.filter { $0.display.topic == self }
     }
 
-    /// The heading's symbol and tint. Its words are the engine's (`HealthPage.title`, US-73 AC23).
+    /// The heading's symbol, and its tint for an engine that sends none. Its words are the engine's (`HealthPage.title`, US-73 AC23).
     @MainActor var style: (symbol: HealthSymbol, tint: Color) {
         switch self {
         case .weight: ("scalemass.fill", .purple)
@@ -189,11 +189,14 @@ struct HealthPage {
 
     /// A topic's heading: the engine's words beside the topic's symbol.
     @MainActor func title(_ topic: HealthTopic) -> SectionTitle {
-        SectionTitle(title: labels[topic.rawValue]?.title ?? "", symbol: topic.style.symbol, tint: topic.style.tint)
+        SectionTitle(title: labels[topic.rawValue]?.title ?? "", symbol: topic.style.symbol, tint: tint(topic))
     }
 
+    /// The symbol's colour from the engine's table (US-73 AC28); the app's own without one that reads.
+    @MainActor func tint(_ topic: HealthTopic) -> Color { labels[topic.rawValue]?.tint.flatMap(Color.init(_:)) ?? topic.style.tint.softInDark }
+
     /// The topic's colour from the engine's table (US-73 AC28); the page's own without one that reads.
-    func band(_ topic: HealthTopic) -> Color { labels[topic.rawValue]?.band.flatMap(Color.init(band:)) ?? Color(.systemGroupedBackground) }
+    func band(_ topic: HealthTopic) -> Color { labels[topic.rawValue]?.band.flatMap(Color.init(_:)) ?? Color(.systemGroupedBackground) }
 
     /// A jump shortcut's word, the engine's; none without it.
     func shortcut(_ topic: HealthTopic) -> String { labels[topic.rawValue]?.shortcut ?? "" }

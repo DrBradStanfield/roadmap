@@ -1,15 +1,9 @@
 // Our own simple drawings, never traced from SF Symbols (Apple's licence).
 import type { ReactNode } from 'react';
+import { TINTS, TOPICS, type TopicId } from '@roadmap/health-core/plan-sections';
 
 type IconName = 'person' | 'heart' | 'drop' | 'artery' | 'pills' | 'stethoscope' | 'leaf'
   | 'fork' | 'run' | 'moon' | 'sun' | 'sparkles' | 'scale' | 'bed' | 'document' | 'ellipsis';
-
-const TINTS = {
-  red: [255, 59, 48], orange: [255, 149, 0], yellow: [255, 204, 0], green: [52, 199, 89],
-  mint: [0, 199, 190], teal: [48, 176, 199], blue: [0, 122, 255], indigo: [88, 86, 214],
-  purple: [175, 82, 222], pink: [255, 45, 85], gray: [142, 142, 147], cyan: [50, 173, 230], amber: [178, 106, 0],
-} as const;
-type Tint = keyof typeof TINTS;
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -51,31 +45,14 @@ function Icon({ name, size }: { name: IconName; size: number }) {
   );
 }
 
-// Apple's increased-contrast variants for the four hues under 3:1 on the page's grey (#f2f2f7).
-const ACCESSIBLE: Partial<Record<Tint, readonly [number, number, number]>> = {
-  orange: [201, 52, 0], green: [36, 138, 61], cyan: [0, 113, 164], gray: [108, 108, 112],
-};
-
-
 const SECTIONS = {
-  aboutYou: ['person', 'orange'],
-  weight: ['scale', 'purple'],
-  sleep: ['bed', 'cyan'],
-  fitness: ['run', 'orange'],
-  bloodPressure: ['heart', 'red'],
-  cholesterol: ['artery', 'amber'],
-  skin: ['sun', 'orange'],
-  documents: ['document', 'gray'],
-  other: ['ellipsis', 'gray'],
-  vitals: ['heart', 'red'],
-  bloodTests: ['drop', 'red'],
-  screening: ['stethoscope', 'indigo'],
-  supplements: ['leaf', 'green'],
-} as const satisfies Record<string, readonly [IconName, Tint]>;
+  aboutYou: 'person', weight: 'scale', sleep: 'bed', fitness: 'run', bloodPressure: 'heart', cholesterol: 'artery', skin: 'sun',
+  documents: 'document', other: 'ellipsis', bloodTests: 'drop', screening: 'stethoscope', supplements: 'leaf',
+} as const satisfies Record<TopicId | 'aboutYou' | 'documents', IconName>;
 export type SectionKey = keyof typeof SECTIONS;
 
 export function SectionIcon({ section }: { section: SectionKey }) {
-  const [name, tint] = SECTIONS[section];
-  const color = `rgb(${(ACCESSIBLE[tint] ?? TINTS[tint]).join(', ')})`;
-  return <span className="section-icon" data-icon={name} aria-hidden="true" style={{ color }}><Icon name={name} size={20}/></span>;
+  const name = SECTIONS[section];
+  const tint = TOPICS.find(t => t.topic === section)?.tint ?? (section === 'aboutYou' ? TINTS.orange : TINTS.gray);
+  return <span className="section-icon" data-icon={name} aria-hidden="true" style={{ color: tint.light }}><Icon name={name} size={20}/></span>;
 }
