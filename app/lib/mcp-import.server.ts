@@ -4,7 +4,7 @@ import * as Sentry from '@sentry/react-router';
 import { extractOrClassify, ExtractionStopError, isNetworkOrTimeoutError, reportExtractionStop } from './anthropic.server';
 import { type McpClientLabel } from './mcp-clients.server';
 import { type AccessPayload, chargeWrites, claimImport, connectionKey, importFiles, MAX_REPLACEMENTS, WRITE_COST } from './mcp-grants.server';
-import { audienceFor, hash, sha256Hex } from './mcp-seal.server';
+import { audienceFor, hash, type SealAudience, sha256Hex } from './mcp-seal.server';
 import { earlyRefusal, openStep, signStep, UUID } from './mcp-step.server';
 import { recordServerEvent } from './product-events.server';
 import { machineFiles } from './rate-limiter';
@@ -103,7 +103,225 @@ function fail(name: string, status: ImportFileStatus, reason: string): Extracted
   return { name, status, reason };
 }
 
-interface Unit { name: string; size?: number; fetch(): Promise<Uint8Array> }
+const macFields = (id: string, payload: unknown) => [id, sha256Hex(JSON.stringify(payload))];
+
+function count(route: McpImportRoute, phase: 'extract' | 'commit', files: number, fromNudge = false): void {
+  void recordServerEvent('mcp_import', { route, phase, files: importFilesBucket(files), ...(fromNudge ? { fromNudge: true } : null) });
+}
+
+async function sweepStale(adapter: StorageAdapter, nowMs: number, signal: AbortSignal): Promise<void> {
+  if (!adapter.list || !adapter.remove) return;
+  try {
+    for (const stale of await adapter.list(PENDING_FOLDER, signal)) {
+      if (!PENDING_NAME.test(stale.name)) continue;
+      const at = Date.parse(stale.modified);
+      if (Number.isFinite(at) && nowMs - at > PENDING_STALE_MS) await adapter.remove(stale.name, signal);
+    }
+  } catch {
+    countCleanupFailure();
+  }
+}
+
+// Only `stash` signs. The MAC binds the id and payload hash to the connection and client.
+function verifiedPayload(body: unknown, id: string, conn: string, audience: SealAudience, nowMs: number): PendingFile['payload'] | ImportRefusal {
+  const pending = body as Partial<PendingFile>;
+  if (pending.v !== 2 || typeof pending.payload !== 'object' || pending.payload === null || !Number.isSafeInteger(pending.issued) || typeof pending.mac !== 'string') {
+    return { refusal: PENDING_UNREADABLE };
+  }
+  // A file too deep to serialise was never ours.
+  let fields: string[];
+  try {
+    fields = macFields(id, pending.payload);
+  } catch {
+    return { refusal: PENDING_UNREADABLE };
+  }
+  const opened = openStep('import', fields, conn, pending.mac, pending.issued as number, audience, nowMs);
+  if (opened.status === 'expired' || (opened.status === 'ok' && pending.payload.erase === undefined)) return { refusal: `That receipt has expired: a pending import waits ${RECEIPT_LIFETIME_SECONDS / 60} minutes. Nothing was written. Extract again and show the user the fresh candidates.` };
+  if (opened.status !== 'ok') return { refusal: opened.status === 'early' ? earlyRefusal(opened.notBefore, nowMs) : RECEIPT_INVALID };
+  return pending.payload;
+}
+
+function chooseFiles(listed: StoredFile[], fileNames: string[] | undefined): StoredFile[] | ImportRefusal {
+  // Use the same rule as the nudge so `fileNames` matches the names it offered.
+  const listing = listed
+    .flatMap((entry) => { const name = importableFileName(entry.name); return name ? [{ ...entry, name }] : []; })
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const chosen = fileNames ? [] : listing;
+  for (const wanted of fileNames ?? []) {
+    const found = listing.find((entry) => entry.name === wanted);
+    if (!found) {
+      return { refusal: `“${cleanName(wanted)}” is not an importable file in the folder root. Nothing was read. The folder holds: ${listing.map((e) => e.name).join(', ') || 'no importable files'}.` };
+    }
+    if (!chosen.includes(found)) chosen.push(found);
+  }
+  return chosen.length ? chosen : { refusal: IMPORT_REFUSALS.emptyFolder };
+}
+
+type AddJobs = (jobs: Job[]) => void;
+type Job = (addJobs: AddJobs) => Promise<void>;
+
+// The first error stops the queue. It is thrown once the jobs in flight are done.
+async function runJobs(first: Job[]): Promise<void> {
+  const queue: Job[] = [];
+  const runners: Array<Promise<void>> = [];
+  let running = 0;
+  let thrown: { error: unknown } | undefined;
+  const run = async () => {
+    try { while (!thrown && queue.length) await queue.shift()!(addJobs); } catch (error) { thrown ??= { error }; } finally { running--; }
+  };
+  const addJobs: AddJobs = (jobs) => {
+    queue.push(...jobs);
+    for (let n = Math.min(EXTRACT_CONCURRENCY - running, queue.length); n > 0; n--) {
+      running++;
+      runners.push(run());
+    }
+  };
+  addJobs(first);
+  for (let seen = 0; seen < runners.length;) {
+    seen = runners.length;
+    await Promise.allSettled(runners);
+  }
+  if (thrown) throw thrown.error;
+}
+
+// What the files of one extract share while they are read side by side.
+interface Reading {
+  file: RoadmapFile;
+  adapter: StorageAdapter;
+  connection: string;
+  extract: Extractor;
+  ioDeadline: number;
+  signal: AbortSignal;
+  modelCalls: number;
+  // ZIP members that timed out on a shortened model call after the first three calls,
+  // with a full timeout left when the ZIP opened.
+  cutShort: Set<string>;
+  // Members left to inflate across all ZIPs in this call.
+  zipBudget: { left: number };
+  zipTurn: Promise<unknown>;
+  remaining: string[];
+}
+
+function askAgain({ remaining }: Reading, name: string): void {
+  if (!remaining.includes(name)) remaining.push(name);
+}
+
+function refundFile(connection: string): void {
+  machineFiles.refund('machine', 1);
+  importFiles.refund(connection, 1);
+}
+
+// A refusal by a later counter must refund earlier charges for a file the model never saw.
+function chargeFile(connection: string): Pick<ExtractedFile, 'reason' | 'sharedLimit'> | null {
+  if (!importFiles.take(connection, 1)) return { reason: 'quota' };
+  if (!machineFiles.take('machine', 1)) { importFiles.refund(connection, 1); return { reason: 'quota', sharedLimit: true }; }
+  if (chargeWrites(connection, WRITE_COST.add)) { refundFile(connection); return { reason: 'allowance' }; }
+  return null;
+}
+
+async function readFile(name: string, bytes: Uint8Array, mimeType: SniffedType, reading: Reading, zipLeft = 0): Promise<ExtractedFile> {
+  const left = reading.ioDeadline - Date.now();
+  const timeoutMs = Math.min(EXTRACT_TIMEOUT_MS, left);
+  if (left <= 0) return fail(name, 'skipped', 'time');
+  const contentHash = documentKey(sha256Hex(bytes));
+  const base = { name, contentHash, mimeType };
+  if (isAlreadyImported(reading.file, name, contentHash)) return { ...base, status: 'already_imported' };
+  const refused = chargeFile(reading.connection);
+  if (refused) return { ...base, status: 'failed', ...refused };
+  const content = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
+  const pages: PageContent[] = mimeType === 'application/pdf' ? [{ type: 'pdf', content }] : [{ type: 'image', content, mimeType }];
+  const startedBefore = reading.modelCalls++;
+  try {
+    // The connector files no letter text, so none is asked for.
+    return { ...base, status: 'extracted', result: await reading.extract(pages, { purpose: 'CONNECTOR', timeoutMs, httpAttempts: 1, documentMode: 'metadata' }) };
+  } catch (error) {
+    const reason = failureReason(error);
+    if (reason === 'time') {
+      refundFile(reading.connection);
+      if (timeoutMs < EXTRACT_TIMEOUT_MS && startedBefore >= EXTRACT_CONCURRENCY && zipLeft >= EXTRACT_TIMEOUT_MS) reading.cutShort.add(name);
+    } else if (error instanceof ExtractionStopError) {
+      reportExtractionStop(error.code, error.refusalCategory, 'connector');
+    } else if (reason === 'unreadable') {
+      // Log only the error class and file kind. A parse error's message quotes document text.
+      const scrubbed = new Error('import_documents: extraction failed');
+      scrubbed.name = error instanceof Error ? error.name : 'unknown';
+      Sentry.captureException(scrubbed, { tags: { feature: 'mcp_import', errorName: scrubbed.name }, extra: { kind: mimeType } });
+    }
+    return { ...base, status: 'failed', reason };
+  }
+}
+
+type OpenedZip = Awaited<ReturnType<typeof unzip>> | 'time' | 'too_many';
+
+// Open ZIPs one at a time. Sharing the budget could cut both short
+// and reopen the same members on every retry.
+function openZip(bytes: Uint8Array, reading: Reading): Promise<OpenedZip> {
+  const turn = reading.zipTurn.then(async (): Promise<OpenedZip> => (reading.signal.aborted ? 'time' : reading.zipBudget.left <= 0 ? 'too_many' : unzip(bytes, reading.zipBudget)));
+  reading.zipTurn = turn.catch(() => undefined);
+  return turn;
+}
+
+// Members join the queue. Their rows come first, in the archive's order.
+function readMembers(zip: string, opened: OpenedZip, reading: Reading, addJobs: AddJobs): ExtractedFile | ExtractedFile[] {
+  if (typeof opened === 'string') {
+    if (opened === 'too_many') askAgain(reading, zip);
+    return fail(zip, 'skipped', opened);
+  }
+  const zipLeft = reading.ioDeadline - Date.now();
+  // Use the same `zip/member` name as the website for the same `sourceFileName`.
+  const member = (path: string) => zipMemberName(zip, path);
+  const skipped = (path: string, reason: string): ExtractedFile => ({ ...fail(member(path), 'skipped', reason), zip });
+  const rows = new Array<ExtractedFile>(opened.entries.length);
+  addJobs(opened.entries.map((entry, k) => async () => { rows[k] = { ...await readFile(member(entry.name), entry.bytes, entry.mimeType, reading, zipLeft), zip }; }));
+  for (const { name, reason } of opened.skipped) rows.push(skipped(name, reason));
+  for (const { reason, count } of opened.more) rows.push(skipped(`(and ${count} more)`, reason));
+  if (opened.deferred) askAgain(reading, zip);
+  return rows;
+}
+
+async function download({ adapter, signal }: Reading, ref: string): Promise<Uint8Array> {
+  return new Uint8Array(await (await adapter.readDocument(ref, signal)).arrayBuffer());
+}
+
+// An opened ZIP answers with a list, one row per member. The answer goes to a callback because
+// a returned one arrives a turn later, after another file may have taken the next place.
+async function readUnit({ name, ref, size }: StoredFile, reading: Reading, addJobs: AddJobs, answer: (read: ExtractedFile | ExtractedFile[]) => void): Promise<void> {
+  if (reading.signal.aborted) {
+    reading.remaining.push(name);
+    return answer([]);
+  }
+  const isZip = name.toLowerCase().endsWith('.zip');
+  if (size > (isZip ? MAX_IMPORT_ZIP_BYTES : MAX_IMPORT_FILE_BYTES)) return answer(fail(name, 'failed', 'too_large'));
+  let bytes: Uint8Array;
+  try {
+    // Use the listing's own ref, never a name an assistant supplied.
+    bytes = await download(reading, ref);
+  } catch (error) {
+    // A refused token needs the route's reconnect hint.
+    if (error instanceof StorageError && (error.status === 401 || error.status === 403)) throw error;
+    return answer(reading.signal.aborted ? fail(name, 'skipped', 'time') : fail(name, 'failed', 'unreadable'));
+  }
+  const mimeType = sniff(bytes);
+  if (!mimeType) return answer(fail(name, 'failed', 'unsupported'));
+  if (mimeType !== 'application/zip') {
+    return answer(bytes.length > MAX_IMPORT_FILE_BYTES ? fail(name, 'failed', 'too_large') : await readFile(name, bytes, mimeType, reading));
+  }
+  const refused = bytes.length > MAX_IMPORT_ZIP_BYTES ? 'too_large' : zipRefusal(bytes);
+  if (refused) return answer(fail(name, 'failed', refused));
+  let opened: OpenedZip;
+  try {
+    opened = await openZip(bytes, reading);
+  } catch {
+    return answer(fail(name, 'failed', 'unreadable'));
+  }
+  answer(readMembers(name, opened, reading, addJobs));
+}
+
+// Stop time-based retries when a named retry extracts no member.
+function cutByTime(read: ExtractedFile | ExtractedFile[], named: boolean, cutShort: ReadonlySet<string>): boolean {
+  if (Array.isArray(read) && named && !read.some((f) => f.status === 'extracted')) return false;
+  return [read].flat().some((f) => f.reason === 'time' && (f.status === 'skipped' || cutShort.has(f.name)));
+}
 
 export interface HostedImporterOptions {
   token: AccessPayload;
@@ -122,24 +340,6 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
   const connection = connectionKey(token);
   const audience = audienceFor(token.clientId);
   const conn = hash(connection);
-  const macFields = (id: string, payload: unknown) => [id, sha256Hex(JSON.stringify(payload))];
-
-  async function sweepStale(nowMs: number, signal: AbortSignal): Promise<void> {
-    if (!adapter.list || !adapter.remove) return;
-    try {
-      for (const stale of await adapter.list(PENDING_FOLDER, signal)) {
-        if (!PENDING_NAME.test(stale.name)) continue;
-        const at = Date.parse(stale.modified);
-        if (Number.isFinite(at) && nowMs - at > PENDING_STALE_MS) await adapter.remove(stale.name, signal);
-      }
-    } catch {
-      countCleanupFailure();
-    }
-  }
-
-  function count(route: McpImportRoute, phase: 'extract' | 'commit', files: number, fromNudge = false): void {
-    void recordServerEvent('mcp_import', { route, phase, files: importFilesBucket(files), ...(fromNudge ? { fromNudge: true } : null) });
-  }
 
   return {
     maxCorrectionAgeDays: options.maxCorrectionAgeDays,
@@ -167,9 +367,6 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
     async extract(request: ImportRequest, file: RoadmapFile, deadline: number): Promise<ImportBundle | ImportRefusal> {
       const ioDeadline = deadline - BUDGET_RESERVE_MS;
       const signal = deadlineSignal(ioDeadline);
-      const units: Unit[] = [];
-      const remaining: string[] = [];
-
       if (token.provider === 'google' || !adapter.list) {
         count('drive_refused', 'extract', 0);
         return { refusal: driveRefusal(client) };
@@ -181,173 +378,21 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
         if (!signal.aborted) throw error;
         return { refusal: 'The folder did not list in time, so nothing was read. Try once more.' };
       }
-      // Use the same rule as the nudge so `fileNames` matches the names it offered.
-      const listing = listed
-        .flatMap((entry) => { const name = importableFileName(entry.name); return name ? [{ ...entry, name }] : []; })
-        .sort((a, b) => a.name.localeCompare(b.name));
-      let chosen = listing;
-      if (request.fileNames) {
-        chosen = [];
-        for (const wanted of request.fileNames) {
-          const found = listing.find((entry) => entry.name === wanted);
-          if (!found) {
-            return { refusal: `“${cleanName(wanted)}” is not an importable file in the folder root. Nothing was read. The folder holds: ${listing.map((e) => e.name).join(', ') || 'no importable files'}.` };
-          }
-          if (!chosen.includes(found)) chosen.push(found);
-        }
-      }
-      if (chosen.length === 0) return { refusal: IMPORT_REFUSALS.emptyFolder };
-      for (const entry of chosen.slice(0, IMPORT_FILES_PER_CALL)) {
-        // Use the listing's own ref, never a name an assistant supplied.
-        units.push({ name: entry.name, size: entry.size, fetch: async () => new Uint8Array(await (await adapter.readDocument(entry.ref, signal)).arrayBuffer()) });
-      }
-      remaining.push(...chosen.slice(IMPORT_FILES_PER_CALL).map((entry) => entry.name));
-
-      // ZIP members that timed out on a shortened model call after the first three calls,
-      // with a full timeout left when the ZIP opened.
-      const cutShort = new Set<string>();
-      let modelCalls = 0;
-      const extractOne = async (name: string, bytes: Uint8Array, mimeType: SniffedType, zipLeft = 0): Promise<ExtractedFile> => {
-        const left = ioDeadline - Date.now();
-        const timeoutMs = Math.min(EXTRACT_TIMEOUT_MS, left);
-        if (left <= 0) return fail(name, 'skipped', 'time');
-        const contentHash = documentKey(sha256Hex(bytes));
-        const base = { name, contentHash, mimeType };
-        if (isAlreadyImported(file, name, contentHash)) return { ...base, status: 'already_imported' };
-        // A refusal by a later counter must refund earlier charges for a file the model never saw.
-        const refundFile = () => { machineFiles.refund('machine', 1); importFiles.refund(connection, 1); };
-        if (!importFiles.take(connection, 1)) return { ...base, status: 'failed', reason: 'quota' };
-        if (!machineFiles.take('machine', 1)) { importFiles.refund(connection, 1); return { ...base, status: 'failed', reason: 'quota', sharedLimit: true }; }
-        if (chargeWrites(connection, WRITE_COST.add)) { refundFile(); return { ...base, status: 'failed', reason: 'allowance' }; }
-        const content = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
-        const pages: PageContent[] = mimeType === 'application/pdf' ? [{ type: 'pdf', content }] : [{ type: 'image', content, mimeType }];
-        const startedBefore = modelCalls++;
-        try {
-          // The connector files no letter text, so none is asked for.
-          return { ...base, status: 'extracted', result: await extract(pages, { purpose: 'CONNECTOR', timeoutMs, httpAttempts: 1, documentMode: 'metadata' }) };
-        } catch (error) {
-          const reason = failureReason(error);
-          if (reason === 'time') {
-            refundFile();
-            if (timeoutMs < EXTRACT_TIMEOUT_MS && startedBefore >= EXTRACT_CONCURRENCY && zipLeft >= EXTRACT_TIMEOUT_MS) cutShort.add(name);
-          } else if (error instanceof ExtractionStopError) {
-            reportExtractionStop(error.code, error.refusalCategory, 'connector');
-          } else if (reason === 'unreadable') {
-            // Log only the error class and file kind. A parse error's message quotes document text.
-            const scrubbed = new Error('import_documents: extraction failed');
-            scrubbed.name = error instanceof Error ? error.name : 'unknown';
-            Sentry.captureException(scrubbed, { tags: { feature: 'mcp_import', errorName: scrubbed.name }, extra: { kind: mimeType } });
-          }
-          return { ...base, status: 'failed', reason };
-        }
+      const chosen = chooseFiles(listed, request.fileNames);
+      if ('refusal' in chosen) return chosen;
+      const units = chosen.slice(0, IMPORT_FILES_PER_CALL);
+      const remaining = chosen.slice(IMPORT_FILES_PER_CALL).map((entry) => entry.name);
+      const reading: Reading = {
+        file, adapter, connection, extract, ioDeadline, signal, remaining,
+        modelCalls: 0, cutShort: new Set(), zipBudget: { left: MAX_IMPORT_FILES_PER_CALL }, zipTurn: Promise.resolve(),
       };
-
       const results: Array<ExtractedFile | ExtractedFile[]> = [];
-      // Members left to inflate across all ZIPs in this call.
-      const zipBudget = { left: MAX_IMPORT_FILES_PER_CALL };
-      // Open ZIPs one at a time. Sharing the budget could cut both short
-      // and reopen the same members on every retry.
-      let zipTurn: Promise<unknown> = Promise.resolve();
-      const queue: Array<() => Promise<void>> = units.map((unit, i) => async () => {
-        if (signal.aborted) {
-          remaining.push(unit.name);
-          return;
-        }
-        const isZip = unit.name.toLowerCase().endsWith('.zip');
-        if (unit.size !== undefined && unit.size > (isZip ? MAX_IMPORT_ZIP_BYTES : MAX_IMPORT_FILE_BYTES)) {
-          results[i] = fail(unit.name, 'failed', 'too_large');
-          return;
-        }
-        let bytes: Uint8Array;
-        try {
-          bytes = await unit.fetch();
-        } catch (error) {
-          // A refused token needs the route's reconnect hint.
-          if (error instanceof StorageError && (error.status === 401 || error.status === 403)) throw error;
-          results[i] = signal.aborted ? fail(unit.name, 'skipped', 'time') : fail(unit.name, 'failed', 'unreadable');
-          return;
-        }
-        const mimeType = sniff(bytes);
-        if (mimeType === 'application/zip') {
-          if (bytes.length > MAX_IMPORT_ZIP_BYTES) {
-            results[i] = fail(unit.name, 'failed', 'too_large');
-            return;
-          }
-          const refused = zipRefusal(bytes);
-          if (refused) {
-            results[i] = fail(unit.name, 'failed', refused);
-            return;
-          }
-          let opened: Awaited<ReturnType<typeof unzip>> | 'time' | 'spent';
-          try {
-            const turn = zipTurn.then(async (): Promise<typeof opened> => (signal.aborted ? 'time' : zipBudget.left <= 0 ? 'spent' : unzip(bytes, zipBudget)));
-            zipTurn = turn.catch(() => undefined);
-            opened = await turn;
-          } catch {
-            results[i] = fail(unit.name, 'failed', 'unreadable');
-            return;
-          }
-          if (opened === 'time') {
-            results[i] = fail(unit.name, 'skipped', 'time');
-            return;
-          }
-          if (opened === 'spent') {
-            results[i] = fail(unit.name, 'skipped', 'too_many');
-            if (!remaining.includes(unit.name)) remaining.push(unit.name);
-            return;
-          }
-          // Use the same `zip/member` name as the website for the same `sourceFileName`.
-          const member = (path: string) => zipMemberName(unit.name, path);
-          const inZip = (read: ExtractedFile): ExtractedFile => ({ ...read, zip: unit.name });
-          const inside: ExtractedFile[] = new Array<ExtractedFile>(opened.entries.length);
-          results[i] = inside;
-          const zipLeft = ioDeadline - Date.now();
-          opened.entries.forEach((entry, k) => queue.push(async () => { inside[k] = inZip(await extractOne(member(entry.name), entry.bytes, entry.mimeType, zipLeft)); }));
-          startRunners();
-          for (const skip of opened.skipped) inside.push(inZip(fail(member(skip.name), 'skipped', skip.reason)));
-          for (const { reason, count } of opened.more) inside.push(inZip(fail(member(`(and ${count} more)`), 'skipped', reason)));
-          if (opened.deferred && !remaining.includes(unit.name)) remaining.push(unit.name);
-          return;
-        }
-        if (!mimeType) {
-          results[i] = fail(unit.name, 'failed', 'unsupported');
-          return;
-        }
-        if (bytes.length > MAX_IMPORT_FILE_BYTES) {
-          results[i] = fail(unit.name, 'failed', 'too_large');
-          return;
-        }
-        results[i] = await extractOne(unit.name, bytes, mimeType);
-      });
-      let running = 0;
-      let thrown: { error: unknown } | undefined;
-      const runners: Array<Promise<void>> = [];
-      const startRunners = () => {
-        for (let n = Math.min(EXTRACT_CONCURRENCY - running, queue.length); n > 0; n--) {
-          running++;
-          runners.push((async () => {
-            try { while (!thrown && queue.length) await queue.shift()!(); } catch (error) { thrown ??= { error }; } finally { running--; }
-          })());
-        }
-      };
-      startRunners();
-      for (let seen = 0; seen < runners.length;) {
-        seen = runners.length;
-        await Promise.allSettled(runners);
-      }
-      if (thrown) throw thrown.error;
-
-      const files = results.flat();
+      await runJobs(units.map((unit, i) => (addJobs) => readUnit(unit, reading, addJobs, (read) => { results[i] = read; })));
       // A ZIP entry isn't in the folder root. Retry by the ZIP's own name.
-      // Stop time-based retries when a named retry extracts no member.
-      results.forEach((r, i) => {
-        if (Array.isArray(r) && request.fileNames?.includes(units[i].name) && !r.some((f) => f.status === 'extracted')) return;
-        for (const f of [r].flat()) {
-          if (f.reason !== 'time' || (f.status !== 'skipped' && !cutShort.has(f.name))) continue;
-          const name = Array.isArray(r) ? units[i].name : f.name;
-          if (!remaining.includes(name)) remaining.push(name);
-        }
+      units.forEach(({ name }, i) => {
+        if (cutByTime(results[i], !!request.fileNames?.includes(name), reading.cutShort)) askAgain(reading, name);
       });
+      const files = results.flat();
       count('dropbox', 'extract', files.filter((f) => f.contentHash).length, request.fromNudge === true);
       return { route: 'dropbox', files, remaining };
     },
@@ -364,7 +409,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
       if (!parked) {
         return { refusal: 'The candidates could not be parked in the user’s folder, so there is nothing to commit. Try the import again.' };
       }
-      await sweepStale(Date.parse(payload.createdAt), signal);
+      await sweepStale(adapter, Date.parse(payload.createdAt), signal);
       return { receipt: payload.id, receiptFrom: notBefore, expiresAt: new Date((issued + RECEIPT_LIFETIME_SECONDS) * 1000).toISOString() };
     },
 
@@ -388,22 +433,9 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
       if (body == null) {
         return { refusal: 'That receipt names no pending import: it was committed, discarded or mistyped. Nothing was written. Extract again if the user still wants it.' };
       }
-      const pending = body as Partial<PendingFile>;
-      if (pending.v !== 2 || typeof pending.payload !== 'object' || pending.payload === null || !Number.isSafeInteger(pending.issued) || typeof pending.mac !== 'string') {
-        return { refusal: PENDING_UNREADABLE };
-      }
-      // Only `stash` signs. The MAC binds the id and payload hash to the connection and client.
-      // A file too deep to serialise was never ours.
-      let fields: string[];
-      try {
-        fields = macFields(id, pending.payload);
-      } catch {
-        return { refusal: PENDING_UNREADABLE };
-      }
-      const opened = openStep('import', fields, conn, pending.mac, pending.issued as number, audience, Date.parse(now));
-      if (opened.status === 'expired' || (opened.status === 'ok' && pending.payload.erase === undefined)) return { refusal: `That receipt has expired: a pending import waits ${RECEIPT_LIFETIME_SECONDS / 60} minutes. Nothing was written. Extract again and show the user the fresh candidates.` };
-      if (opened.status !== 'ok') return { refusal: opened.status === 'early' ? earlyRefusal(opened.notBefore, Date.parse(now)) : RECEIPT_INVALID };
-      const { erase, ...payload } = pending.payload;
+      const verified = verifiedPayload(body, id, conn, audience, Date.parse(now));
+      if ('refusal' in verified) return verified;
+      const { erase, ...payload } = verified;
       if (erase !== eraseIdentityOf(file)) return { reason: 'value-changed', refusal: RECORD_CHANGED_SINCE_ASKED + ' Extract again and show the user the fresh candidates.' };
       // Invented ids must not spend the hourly allowance.
       const ids = new Set(payload.candidates.map((c) => c.id));
