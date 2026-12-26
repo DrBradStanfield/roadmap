@@ -5,12 +5,17 @@ import { opensRow } from '../lib/opens-row';
 
 export const HISTORY_UNAVAILABLE = 'Chat history unavailable';
 // A lost answer can follow a delete that worked, so never say it was not deleted.
-const CHAT_MAYBE_KEPT = 'This chat may not have been deleted. Please try again.';
+const NOT_DELETED = {
+  failed: 'This chat may not have been deleted. Please try again.',
+  elsewhere: 'This chat could not be deleted from this connection. Its text is removed automatically within 30 days.',
+};
+/** Why a chat is still in the list after Delete, by its id. */
+export type Undeleted = Record<string, keyof typeof NOT_DELETED | undefined>;
 
 interface ChatThreadListProps {
   conversations: ChatConversation[];
   list: List['phase'];
-  undeleted?: string[];
+  undeleted?: Undeleted;
   activeConversationId: string | null;
   className: string;
   onSelect: (id: string) => void;
@@ -25,7 +30,7 @@ export function ChatThreadList({ conversations, list, undeleted, activeConversat
     <div className={className}>
       <span id={`${id}delete`} hidden>Delete conversation</span>
       <button className="chat-new-btn" onClick={onNew}>+ New Chat</button>
-      {list === 'failed' ? <div className="chat-thread-empty" role="status">{HISTORY_UNAVAILABLE}</div> : conversations.map((conv, i) => { const title = conv.title || 'Untitled'; return (
+      {list === 'failed' ? <div className="chat-thread-empty" role="status">{HISTORY_UNAVAILABLE}</div> : conversations.map((conv, i) => { const title = conv.title || 'Untitled', why = undeleted?.[conv.id]; return (
         <Fragment key={conv.id}>
         <div
           className={`chat-thread-item ${conv.id === activeConversationId ? 'active' : ''}`}
@@ -42,7 +47,7 @@ export function ChatThreadList({ conversations, list, undeleted, activeConversat
             aria-labelledby={`${id}delete ${id}${i}`}
           >✕</button>
         </div>
-        {undeleted?.includes(conv.id) && <div className="chat-error" role="alert">{CHAT_MAYBE_KEPT}</div>}
+        {why && <div className="chat-error" role="alert">{NOT_DELETED[why]}</div>}
         </Fragment>
       ); })}
       {list !== 'failed' && conversations.length === 0 && (

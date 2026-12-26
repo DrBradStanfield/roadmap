@@ -13,7 +13,7 @@ import { chatAskedUnder } from './chat-erase';
 import { askReplyMark, saveExchange } from './chat-history-save';
 import { recordFailure } from './error-diagnostics';
 import { ByokAnthropicError, callAnthropicDirectRaw } from './byok-anthropic';
-import type { ChatDelta, ChatGate, ChatListResult, ChatMessage, ChatSent, ReplyMark, SendMessageResult } from './chat-api';
+import type { ChatDelta, ChatGate, ChatListResult, ChatMessage, ChatSent, DeleteOutcome, ReplyMark, SendMessageResult } from './chat-api';
 
 
 import { BYOK_KEY as KEY_STORAGE } from './browser-keys';
@@ -56,14 +56,14 @@ export async function loadConversation(conversationId: string): Promise<ChatMess
   }
 }
 
-export async function deleteConversation(conversationId: string): Promise<boolean> {
+export async function deleteConversation(conversationId: string): Promise<DeleteOutcome> {
   const store = await getChatHistory();
-  if (!store) return false;
+  if (!store) return 'failed';
   try {
     await store.deleteConversation(conversationId);
-    return true;
+    return 'deleted';
   } catch {
-    return false; // A failed cloud write leaves the conversation in the list.
+    return 'failed'; // A failed cloud write leaves the conversation in the list.
   }
 }
 

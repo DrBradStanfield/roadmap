@@ -106,7 +106,7 @@ async function mayReceiveMarketing(email: string): Promise<boolean> {
   return consent !== 'UNSUBSCRIBED' && !suppression.length && !listSuppressions.length;
 }
 
-export async function subscribeSignedIn(email: string): Promise<void> {
+export async function subscribeUnlessRefused(email: string): Promise<void> {
   if (!klaviyoApiKey() || !klaviyoListId()) return;
   try {
     if (!(await mayReceiveMarketing(email))) return;

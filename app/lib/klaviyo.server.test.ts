@@ -9,7 +9,7 @@ import * as Sentry from '@sentry/react-router';
 import {
   computeCaptureTrend,
   getKlaviyoCaptureStats,
-  subscribeSignedIn,
+  subscribeUnlessRefused,
   subscribeToKlaviyo,
   suppressInKlaviyo,
 } from './klaviyo.server';
@@ -64,7 +64,7 @@ describe('US-18 AC10: signing in never undoes an unsubscribe', () => {
   const run = async (status: number, body: unknown) => {
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => (url.includes('/profiles/?') ? Response.json(body, { status }) : new Response(null, { status: 202 })));
     vi.stubGlobal('fetch', fetchMock);
-    await subscribeSignedIn(email);
+    await subscribeUnlessRefused(email);
     vi.unstubAllGlobals();
     return fetchMock.mock.calls;
   };
