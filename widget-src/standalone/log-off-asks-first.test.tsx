@@ -167,7 +167,9 @@ describe('US-09 AC89: a press decides, never a late answer', () => {
     await settle(60_000);
     expect(uploads).toEqual([]);
     expect(says()).toEqual([erase('dropbox'), changes('dropbox')]);
+    reload.mockImplementation(() => page.data.flushRoadmapStoreSync()); // a real reload closes the page, and closing saves
     await click('Log off anyway');
+    await settle(60_000);
     expect(reload).toHaveBeenCalledTimes(1);
     expect([uploads, inCloud()]).toEqual([[], '80']);
   });
