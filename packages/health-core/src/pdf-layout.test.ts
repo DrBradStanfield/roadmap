@@ -232,7 +232,7 @@ describe('US-12 AC35: the lab prompt says how TAB lines read (the owner\'s words
     expect(prompt).not.toContain("Text pages keep the report's layout");
     const lines = prompt.split('\n');
     const at = lines.indexOf(`  ${sentence}`);
-    expect(lines[at - 1]).toMatch(mode === 'full' ? /^  12\. / : /^  11\. /);
+    expect(lines[at - 1]).toMatch(mode === 'full' ? /^  13\. / : /^  11\. /);
     expect(lines.slice(at + 1, at + 3)).toEqual(['', expect.stringMatching(/^  ADDITIONAL VALUES/)]);
   });
 });

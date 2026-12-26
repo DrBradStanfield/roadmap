@@ -12,6 +12,8 @@ extension Color {
         })
     }
 
+    static let cholesterol = Color(light: 0xB26A00, dark: 0xF0A030)
+
     static func status(_ tone: String?) -> Color {
         switch tone {
         case "normal": .accentColor

@@ -111,7 +111,7 @@ jobs:
           set -euo pipefail
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
           test "$(git rev-parse HEAD)" = "$SHA"
-          # Main moved: Deploy ships main's tip, which may not be this commit.
+          # Main may have moved since: Deploy ships the commit it was dispatched on, not main's newer tip.
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           if ! git diff --quiet "$SHA" origin/main -- packages/health-core ios/engine ios/engine-floor.json ios/scripts ios/HealthRoadmap.xcodeproj/project.pbxproj package.json package-lock.json ':(glob)**/.npmrc' ':(glob)**/tsconfig*'; then
             echo "::error::main moved since this Deploy; dispatch Engine release again"; exit 1

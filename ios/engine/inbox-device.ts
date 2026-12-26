@@ -4,7 +4,7 @@ import * as z from '../../packages/health-core/src/zod';
 
 /** Swift's side: one JSON request in, one JSON answer out. A read answers later, through `done`. */
 export type InboxPort = (request: string, bytes?: ArrayBuffer, done?: (answer: string) => void) => unknown;
-type Request = { kind: 'account' | 'agreed' | 'load' | 'remove' | 'hash' | 'forget' } | { kind: 'save'; text: string }
+type Request = { kind: 'account' | 'folders' | 'agreed' | 'load' | 'remove' | 'hash' | 'forget' } | { kind: 'save'; text: string }
   | { kind: 'original'; id: string; name: string; mimeType: string } | { kind: 'view'; answer: object }
   | { kind: 'usage'; name: 'inbox_enabled' | 'inbox_read' | 'inbox_saved' }
   | { kind: 'read'; id: string; name: string; timeoutMs: number; flags: RequestFlags } | { kind: 'cancelRead'; id: string };
@@ -63,9 +63,12 @@ export function clearList(consent: { account: string; erase: string } | null): v
   if (!consent || (now?.account === consent.account && now.erase === consent.erase)) removeList();
 }
 
-/** The connected Dropbox account's id. Null in an app without the Inbox. */
-export const inboxAccount = (): string | null =>
-  port && ask({ kind: 'account' }, z.strictObject({ account: z.nullable(z.string().check(z.minLength(1))) })).account;
+const accountReply = z.strictObject({ account: z.nullable(z.string().check(z.minLength(1))) });
+export const inboxAccount = (): string | null => (port && ask({ kind: 'account' }, accountReply).account) || null;
+/** An app from before folders answers with an error, which means no. */
+export function inboxFolders(): boolean {
+  try { return ask({ kind: 'folders' }, z.strictObject({ folders: z.boolean() })).folders; } catch { return false; }
+}
 
 /** Ends an open review from before `erase`, then deletes a list kept under an earlier one. Throws when it is still there. */
 export function dropInboxBefore(erase: string): void {

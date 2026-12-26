@@ -25,7 +25,7 @@ import { CANONICAL_UNITS, unitSystemOf, type MetricType } from './units';
 import { getDisplayLabel } from './units-display';
 import { reportedToCanonical } from './units-reported';
 import { comparatorOf, formatValue, withComparator, type Comparator } from './lab-limits';
-import { importHint, refusedNote } from './import-hints';
+import { importHint, refusedNote, SHARED_QUOTA_HINT } from './import-hints';
 import { LAB_ARCHIVE_TITLE } from './document-path';
 import { isAlreadyImported, type ImportedMatch } from './import-documents';
 import { DOCUMENT_TYPES, type DocumentType, PRESSURE_ORDER, pressureInverted } from './validation';
@@ -49,7 +49,10 @@ function alreadyImportedHint(match: ImportedMatch | null): string {
   const when = match.row.date ?? dayOf(match.row.addedAt);
   const as = match.row.sourceFileName ? ` as ${oneLine(match.row.sourceFileName)}` : '';
   if (match.by === 'hash') return `Already in the record: the same file was filed on ${when}${as}. Nothing to do.`;
-  if (match.by === 'name_date') return `Already in the record: a file with this name and date was filed on ${when}${as}. Nothing to do.`;
+  if (match.by === 'name_date') {
+    return `A file with this name and date was filed on ${match.row.addedAt ? dayOf(match.row.addedAt) : when}. Nothing from this one was saved. ` +
+      'If it is the same file, there is nothing to do. If it is another page or report, send it again under a different name; adding only a number such as (2) is not enough.';
+  }
   return `A file with this name was filed on ${when}${as}, and that row carries no fingerprint to tell the two apart. Rename the file to import it.`;
 }
 
@@ -116,6 +119,9 @@ export function extractNext(prepared: PreparedImport, remaining: string[], route
         `${docs ? `, ${docs} document(s) to file (titles in documents)` : ''}. ` +
         'Show the user each candidate (value, unit, date, file)' + (docs ? ' and document' : '') + ', then WAIT for their own answer, naming what to file; nothing is written to the record until they confirm.' + dropped,
     );
+    if (payload.candidates.some((c) => c.slot.state === 'held_different' && c.slot.existingValue !== undefined)) {
+      lines.push('For each one that differs, show the user what the record holds, with its own unit and sign, from read_record: existingValue is only the stored number.');
+    }
     if (questions.length) lines.push(`${questions.length} candidate(s) carry a question from the extractor (${questions.slice(0, 5).join(', ')}): show it beside the value.`);
     if (shared) lines.push(`${shared} candidate(s) share a day with another (sameDayAs): the record keeps one value per metric per day, so the user picks one.`);
     const split = splitReportNote(route, payload.candidates.length + prepared.refused);
@@ -199,7 +205,7 @@ export function prepareImport(
       continue;
     }
     if (read.status !== 'extracted' || !read.result) {
-      files.push({ name, status: read.status, ...(read.reason ? { reason: read.reason } : null), hint: importHint(read.reason) });
+      files.push({ name, status: read.status, ...(read.reason ? { reason: read.reason } : null), hint: read.sharedLimit ? SHARED_QUOTA_HINT : importHint(read.reason) });
       continue;
     }
     const twin = read.contentHash ? seenBytes.get(read.contentHash) : undefined;

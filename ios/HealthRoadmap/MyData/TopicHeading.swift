@@ -6,6 +6,7 @@ struct TopicHeading<Controls: View>: View {
     let anchor: String
     let tourTip: Bool
     let controls: Controls
+    @Environment(\.colorScheme) private var colorScheme
 
     init(_ title: SectionTitle, anchor: String, tourTip: Bool = false, @ViewBuilder controls: () -> Controls) {
         self.title = title
@@ -15,38 +16,48 @@ struct TopicHeading<Controls: View>: View {
     }
 
     var body: some View {
-        Section {
-            let text = title
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Color(.label))
-                .lineLimit(title.title.contains(" ") ? nil : 1)
-                .minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
-            // List's Label style reports the wrong ideal width under fixedSize.
-            // The hidden .titleAndIcon copy gives ViewThatFits the one-line width.
-            let line = text.labelStyle(.titleAndIcon).fixedSize(horizontal: true, vertical: false).hidden()
-            let row = ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) { line.overlay(alignment: .topLeading) { text }; Spacer(minLength: 0); controls }
-                // List's Label style clips three-line titles to two.
-                // Without bottom padding the rounded corner can clip buttons on an SE.
-                VStack(alignment: .leading, spacing: 8) { text.labelStyle(.titleAndIcon).fixedSize(horizontal: false, vertical: true); controls }
-                    .padding(.bottom, 4)
-            }
-            .buttonStyle(.borderless)
-            .font(.body)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // Keep listRowBackground, listRowInsets and id outside tourTip so its popover
-            // wrapper does not hide them from List.
-            Group { if tourTip { row.tourTip(BloodTestsTip(), rowTop: Self.rowTop) } else { row } }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: Self.rowTop, leading: 4, bottom: 0, trailing: 4))
-                .id(anchor)
+        let text = title
+            .labelStyle(TopicTitleStyle())
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(Color(.label))
+            .lineLimit(title.title.contains(" ") ? nil : 1)
+            .minimumScaleFactor(0.7)
+            .accessibilityAddTraits(.isHeader)
+        let row = ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) { text.fixedSize(horizontal: true, vertical: false); Spacer(minLength: 8); controls }
+            VStack(alignment: .leading, spacing: 0) { text.fixedSize(horizontal: false, vertical: true); controls }
+                .padding(.vertical, 4)
         }
-        .listSectionSpacing(.compact)
+        .buttonStyle(.borderless)
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        // Keep listRowBackground, listRowInsets and id outside tourTip so its popover
+        // wrapper does not hide them from List.
+        Group { if tourTip { row.tourTip(BloodTestsTip(), rowTop: Self.rowTop) } else { row } }
+            .listRowBackground(Color(.secondarySystemGroupedBackground).overlay(title.strip.opacity(colorScheme == .dark ? 0.13 : 0.07)))
+            .listRowInsets(EdgeInsets(top: Self.rowTop, leading: 20, bottom: Self.rowTop, trailing: 20))
+            .listRowSeparator(.hidden)
+            .id(anchor)
     }
 
     /// The tour counts the space above the heading as part of it.
-    static var rowTop: CGFloat { 20 }
+    static var rowTop: CGFloat { 4 }
+}
+
+/// List's own Label style sets the title too far from its symbol and clips a three-line title.
+struct TopicTitleStyle: LabelStyle {
+    @ScaledMetric(relativeTo: .body) private var scale = 1.0
+
+    /// The symbol and its frame grow by one number, so the widest symbol fits at every text size.
+    static func font(_ scale: CGFloat) -> Font { .system(size: 17 * scale, weight: .semibold) }
+    static func frame(_ scale: CGFloat) -> CGFloat { 26.5 * scale }
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            configuration.icon.font(Self.font(scale)).frame(width: Self.frame(scale)).accessibilityHidden(true)
+            configuration.title
+        }
+    }
 }
 
 extension TopicHeading where Controls == EmptyView {

@@ -26,7 +26,10 @@ enum InboxCall: CaseIterable {
         case .create:
             return NSDictionary(dictionary: asked).isEqual(to: ["path": "/Inbox"]) ? Data(#"{"path":"/Inbox"}"#.utf8) : nil
         case .list:
-            return NSDictionary(dictionary: asked).isEqual(to: ["path": "/Inbox", "recursive": false]) ? Data(#"{"path":"/Inbox","recursive":false}"#.utf8) : nil
+            guard asked.count == 2, asked["path"] as? String == "/Inbox",
+                  let recursive = asked["recursive"] as? NSNumber,
+                  CFGetTypeID(recursive) == CFBooleanGetTypeID() else { return nil }
+            return Data((recursive.boolValue ? #"{"path":"/Inbox","recursive":true}"# : #"{"path":"/Inbox","recursive":false}"#).utf8)
         case .next:
             guard asked.count == 1, let cursor = asked["cursor"] as? String, cursors.contains(cursor) else { return nil }
             return try? JSONEncoder().encode(["cursor": cursor])

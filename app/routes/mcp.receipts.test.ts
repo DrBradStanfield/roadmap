@@ -2,16 +2,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ROADMAP_FILE_NAME, StorageError } from '../../packages/health-core/src/adapter';
 import { buildErasedFile, RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
 import { MemoryAdapter } from '../../packages/health-core/src/memory-adapter';
+import { createCoreRow } from '../../packages/health-core/src/blood-tests';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { audienceFor, hash, sha256Hex } from '../lib/mcp-seal.server';
 import { signStep } from '../lib/mcp-step.server';
-import { chargeWrites, WRITES_PER_HOUR, claimCode, connectionKey, issueTokens, resetMcpMemory } from '../lib/mcp-grants.server';
+import { chargeWrites, WRITES_PER_HOUR, claimCode, connectionKey, importFiles, issueTokens, resetMcpMemory } from '../lib/mcp-grants.server';
+import { createLabValue } from '../../packages/health-core/src/roadmap-file';
 import { mcpEndpoint } from '../lib/mcp.server';
 import { resetClaimsState, type ClaimsState } from '../lib/single-use-claims.test-helpers';
+import { machineFiles } from '../lib/rate-limiter';
 
 const warning = vi.hoisted(() => vi.fn());
 const event = vi.hoisted(() => vi.fn());
-vi.mock('@sentry/react-router', () => ({ captureMessage: warning }));
+vi.mock('@sentry/react-router', () => ({ captureMessage: warning, captureException: warning }));
 vi.mock('../lib/product-events.server', () => ({ recordServerEvent: event }));
 
 const claims = vi.hoisted(() => ({} as { state: ClaimsState }));
@@ -193,6 +196,74 @@ it('releases the claim without counting a commit when the allowance is spent', a
   expect((await commit(receipt)).refused).toBe(false);
 });
 
+async function twelve(last: 'limit' | 'unit' = 'limit') {
+  const days = Array.from({ length: 12 }, (_, i) => `2026-08-${10 + i}`);
+  const file = createEmptyFile(ctx);
+  file.measurements.push(...days.map((recordedAt, i) => createMeasurement({ id: `w${i}`, metricType: 'ldl', value: 3.2, recordedAt, createdAt: now })));
+  file.labValues.push(createLabValue({ id: 'z', metricName: 'zonulin', value: 50, unit: 'nmol/L', recordedAt: days[11], createdAt: now }));
+  await store(file);
+  const odd = last === 'unit' ? { metric: 'zonulin', printedName: 'Zonulin', value: 20, unit: 'ng/mL' } : { comparator: '<' };
+  const values = days.map((recordedAt, i) => ({ metric: 'ldl', printedName: 'LDL', value: 2.93, unit: 'mmol/L', recordedAt, ...(i === 11 ? odd : null) }));
+  const report = { ...rows, values, document: { title: 'Labs', type: 'pathology_report', date: rows.collectedOn, sha256: 'a'.repeat(64) } };
+  const { receipt } = await call('file_results', report);
+  const pick = (from: string, ids: string[]) => call('file_results', { commit: { receipt: from, accept: [], replace: ids, approval } }, later);
+  return { report, replace: (n: number) => pick(receipt, days.slice(0, n).map((_, i) => `c${i + 1}`)), pick };
+}
+
+it.each([['limit', 'w11', { value: 2.93, comparator: '<' }], ['unit', 'z', { value: 20, unit: 'ng/mL' }]] as const)('US-35 AC10c: 12 replacements are told the most one commit takes, the same receipt then takes 11, and the one left over (another %s) is saved as told', async (last, held, saved) => {
+  const { report, replace, pick } = await twelve(last);
+  const { version } = record();
+  expect(await replace(12)).toMatchObject({ refused: true, text: 'This commit replaces 12 values, and one commit can replace at most 11, so waiting will not help. Nothing was written. ' +
+    "Ask the user which to replace first, then commit again with the same receipt and at most 11 ids in replace; fewer may fit if this connection has read files or made other changes this hour. " +
+    'The rest can wait until the allowance comes back: send those lines again with file_results then, without sha256, under a different file name (adding only (2) is not enough), and put the new ids it returns in replace. ' +
+    'Do not use correct_value for them: it cannot save a limit such as < 3, and a number without its unit can be saved wrong. The user can also correct an exact number in the app now.' });
+  expect(record().version).toBe(version);
+  expect((await replace(11)).refused).toBe(false);
+  expect(read().labValues.filter((row) => row.value === 2.93)).toHaveLength(11);
+  const left = { ...rows, values: report.values.slice(11), sourceFileName: 'labs last line.pdf' };
+  expect((await call('file_results', { ...left, document: report.document })).receipt).toBeUndefined();
+  expect((await call('file_results', { ...left, sourceFileName: 'labs (2).pdf' })).receipt).toBeUndefined();
+  const { receipt } = await call('file_results', left);
+  expect((await pick(receipt, ['c1'])).text).toContain('spent its write allowance');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61 * 60_000);
+  access = issueTokens('test-client', 'dropbox', { rt: 'test-refresh' }, Date.now()).access_token;
+  expect((await pick((await call('file_results', left)).receipt, ['c1'])).refused).toBe(false);
+  clock.mockRestore();
+  expect(read().labValues.find((row) => row.correctsId === held)).toMatchObject(saved);
+});
+
+it.each([['2 files read', 2, 11], ['3 files read', 3, 10], ['a correction proposed and never confirmed', 0, 10]])('US-35 AC10c: after %s, one commit takes no more than what is left', async (_used, files, most) => {
+  const { replace } = await twelve();
+  for (let i = 0; i < files; i++) adapter.cloud.docs.set(`scan ${i}.pdf`, new Blob([`%PDF-1.4\n${i} 0 obj\nendobj\n`]));
+  // A call that reads costs 1, and so does each file.
+  await (files ? call('import_documents', {}) : call('correct_value', { id: 'w0', newValue: 2.8, expectedValue: 3.2 }));
+  if (most < 11) expect((await replace(11)).text).toContain('spent its write allowance');
+  expect((await replace(most)).refused).toBe(false);
+});
+
+it('US-35 AC10c: the shared daily limit is not called the person\'s own, and their own keeps its words', async () => {
+  adapter.cloud.docs.set('labs.pdf', new Blob(['%PDF-1.4\n1 0 obj\nendobj\n']));
+  const hint = async () => JSON.parse((await call('import_documents', {})).text).files[0];
+  machineFiles.take('machine', machineFiles.remaining('machine'));
+  expect(await hint()).toMatchObject({ reason: 'quota', hint: 'The server has read as many files as it can for one day, counting everyone who uses it. This is not the user’s own limit. ' +
+    'Try again tomorrow, or ask the user to drop the file into this chat: read it yourself and call file_results. The website’s upload has the same kind of limit and may refuse the file too.' });
+  importFiles.take(connectionKey({ rt: 'test-refresh' }), 30);
+  expect(await hint()).toMatchObject({ reason: 'quota', hint: expect.stringContaining('This connection has read its 30 files for today') });
+  machineFiles.reset();
+});
+
+it('US-12 AC20c, US-35 AC10c, US-36 AC5a: no log, error report or event carries a value from a refused call', async () => {
+  const lines = vi.fn();
+  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) => vi.spyOn(console, level).mockImplementation(lines));
+  const report = { ...rows, values: [{ ...rows.values[0], value: 61.37 }] };
+  expect((await call('add_lab_values', { values: [{ metricName: 'eGFR', value: '> 61.37', unit: 'mL/min', recordedAt: '2026-08-28' }] })).text).toContain('exact numbers only');
+  expect((await commit((await call('file_results', report)).receipt)).text).toContain('61.37');
+  expect((await call('file_results', report)).text).toContain('Nothing from this one was saved');
+  for (const spy of spies) spy.mockRestore();
+  expect(event).toHaveBeenCalled();
+  expect([lines, warning, event].flatMap((sink) => sink.mock.calls.flat()).map((arg) => `${String(arg)} ${JSON.stringify(arg)}`).join('\n')).not.toContain('61.37');
+});
+
 const saveFailure = (outcome: StorageError['outcome']) =>
   new StorageError('save failed', 'Try a different action.', undefined, undefined, undefined, outcome);
 
@@ -256,4 +327,32 @@ it('US-16 AC8 refuses valid signatures without an erase field', async () => {
   pending.json = JSON.stringify(body);
   expect((await commit(receipt)).text).toBe('That receipt has expired: a pending import waits 60 minutes. Nothing was written. Extract again and show the user the fresh candidates.');
   expect(record().version).toBe(1);
+});
+
+it('US-32 AC5b, US-35 AC8a: the answers carry the values; no log, error report or event does', async () => {
+  const lines = vi.fn();
+  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) => vi.spyOn(console, level).mockImplementation(lines));
+  const file = createEmptyFile(ctx);
+  file.labValues.push(createCoreRow({ id: 'held', metric: 'ldl', value: 4.3719, comparator: '<', recordedAt: '2026-08-28', createdAt: now }));
+  await store(file);
+  const report = (value: number, sourceFileName: string) => call('file_results', { ...rows, sourceFileName, values: [{ metric: 'ldl', printedName: 'LDL', value, unit: 'mmol/L' }] });
+  const pick = async (receipt: string, ids: object) => (await call('file_results', { commit: { receipt, accept: [], replace: [], approval, ...ids } }, later)).text;
+
+  expect((await call('add_measurement', { metricType: 'ldl', value: 5.9128, recordedAt: '2026-08-28' })).text).toContain('already holds < 4.3719 (about 4.372) mmol/L');
+  const fix = { id: 'held', newValue: 5.9128, expectedValue: 4.3719 };
+  const proposed = await call('correct_value', fix);
+  expect(proposed.text).toContain('Corrected ldl < 4.3719 (about 4.372) → 5.9128 (about 5.913) mmol/L');
+  const { receipt } = await report(5.9128, 'labs.pdf');
+  vi.spyOn(adapter, 'write').mockRejectedValueOnce(saveFailure('refused'));
+  expect(await pick(receipt, { replace: ['c1'] })).toContain('save failed');
+  expect(await pick(receipt, { replace: ['c1'] })).toContain('Replaced ldl < 4.3719 (about 4.372) → 5.9128 (about 5.913) mmol/L');
+  expect(await pick((await report(4.3719, 'other.pdf')).receipt, { accept: ['c1'] })).toContain('Not filed: the record already holds a different ldl');
+  claims.state.down = 'error';
+  await call('correct_value', { ...fix, confirm: proposed.receipt, approval }, later);
+
+  for (const spy of spies) spy.mockRestore();
+  expect(event).toHaveBeenCalled();
+  expect(warning).toHaveBeenCalled();
+  const sent = [lines, warning, event].flatMap((sink) => sink.mock.calls.flat()).map((arg) => `${String(arg)} ${JSON.stringify(arg)} ${(arg as Error)?.stack}`).join('\n');
+  expect(sent).not.toMatch(/4\.37|5\.91/);
 });

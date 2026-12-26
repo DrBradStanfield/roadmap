@@ -162,7 +162,8 @@ commits only the new files.
   by `GITHUB_TOKEN` and chains of `workflow_run`). Check the first one: if no Engine
   release ran, run Actions, Engine release, Run workflow on `main` by hand, after it and
   after any merged-PR Deploy.
-- **Main moved.** A dispatched Deploy ships `main`'s tip, which may be newer than the
+- **Main moved.** A dispatched Deploy ships the commit it was dispatched on, even when
+  `main` has moved since (US-64 AC51), so `main` may by then be newer than the
   commit the event names. If the engine's inputs (health-core, `ios/engine`,
   `ios/engine-floor.json`, `ios/scripts`, the Xcode project file, `package.json`, `package-lock.json`, any
   `.npmrc` or `tsconfig*`) differ between the two, `verify` fails: "main moved since

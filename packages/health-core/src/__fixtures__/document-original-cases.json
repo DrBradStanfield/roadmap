@@ -6,7 +6,13 @@
     { "state": "deleting", "event": "press", "next": "deleting" },
     { "state": "idle", "event": "settled", "next": "idle" },
     { "state": "confirming", "event": "settled", "next": "confirming" },
-    { "state": "deleting", "event": "settled", "next": "idle" }
+    { "state": "deleting", "event": "settled", "next": "idle" },
+    { "state": "failed", "event": "press", "next": "confirming" },
+    { "state": "failed", "event": "settled", "next": "failed" },
+    { "state": "idle", "event": "refused", "next": "idle" },
+    { "state": "confirming", "event": "refused", "next": "confirming" },
+    { "state": "deleting", "event": "refused", "next": "failed" },
+    { "state": "failed", "event": "refused", "next": "failed" }
   ],
   "original": [
     { "state": "idle", "event": "open", "next": "opening" },
