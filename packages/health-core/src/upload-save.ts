@@ -144,7 +144,7 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
       }
       const { file: out, written: screenings, labScreenings } = writeScreeningDates(filed, boxes, now);
       const screeningsOffered = s.inbox && plan.fits?.filter(row => row.screening).length;
-      if (s.reviewedFits?.length && !labScreenings && !screenings) {
+      if (s.reviewedFits?.length && !labScreenings) {
         refused.push({ line: 'Your screening answers changed during review, so the FIT was not saved.' });
       }
       const stored = storedHashes(out);

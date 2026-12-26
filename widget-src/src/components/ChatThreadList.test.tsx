@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
-import { ChatThreadList } from './ChatThreadList';
+import { ChatThreadList, COPY_KEPT } from './ChatThreadList';
 import { cascaded, focusOn } from '../testing/css-cascade';
 
 const conversations = [
@@ -27,6 +27,13 @@ function list() {
 afterEach(cleanup);
 
 describe('US-15 AC46 — the Delete control in the chat History list', () => {
+  it('US-15 AC46c: a list with chats to delete says what may be kept, and an empty one does not', () => {
+    const { view } = list();
+    expect(view.getByText('We may keep a copy of a health question, with personal details removed.')).toBeTruthy();
+    view.rerender(<ChatThreadList conversations={[]} list="read" activeConversationId={null} className="t" onSelect={vi.fn()} onNew={vi.fn()} onDelete={vi.fn()} />);
+    expect(view.queryByText(COPY_KEPT)).toBeNull();
+  });
+
   it('US-15 AC46: each Delete control is named after its thread', () => {
     const { view } = list();
     expect(view.getByRole('button', { name: 'Delete conversation Old thread' })).toBeTruthy();
