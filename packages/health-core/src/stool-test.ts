@@ -79,14 +79,14 @@ function readBand(text: string, unit: string) {
   return { label: found?.slice(1).find(Boolean)?.toLowerCase(), low, high };
 }
 
-/** The band the lab calls normal. It must have a top and sit below every other band. */
+/** The band the lab calls normal. It is the bottom band: it has a top and no floor above zero. */
 function normalBand(range: string, unit: string, flag: Result | undefined) {
   const bands = range.split(/[;\n|]/).filter(band => band.trim()).map(band => readBand(band.trim(), unit));
   const labelled = bands.filter(band => band?.label);
   if (labelled.length && labelled.length < bands.length || bands.length > 1 && !labelled.length && flag !== 'normal') return;
   const normal = labelled.length ? labelled.filter(band => /^(?:normal|negative)$/.test(band!.label!)) : bands.slice(0, 1);
   const [band] = normal;
-  if (normal.length !== 1 || !band || band.high === Infinity || !bands.every(other => other && (other === band || other.low >= band.high))) return;
+  if (normal.length !== 1 || !band || band.low > 0 || band.high === Infinity || !bands.every(other => other && (other === band || other.low >= band.high))) return;
   return band;
 }
 
@@ -96,13 +96,12 @@ function numeric(row: StoolTest, flag: Result | undefined): Result | undefined {
   const band = normalBand(row.range, unit, flag);
   const reading = row.result.replace(/^<=/, '≤').match(/^([<>≤]?)\s*([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
   if (!band || !reading || reading[3] && unitKey(reading[3]) !== unit) return;
-  const { low, high } = band;
+  const { high } = band;
   const value = decimal(reading[2]);
-  if (!(value > low || low === 0 && value === 0)) return;
-  if (reading[1] === '<' && value === high && low <= 0 && flag !== 'abnormal') return 'normal';
+  if (!(value >= 0)) return;
+  if (reading[1] === '<' && value === high && flag !== 'abnormal') return 'normal';
   if (value >= high) return !/[<≤]/.test(reading[1]) && flag === 'abnormal' ? flag : undefined;
   if (reading[1] === '>' || flag === 'abnormal') return;
-  if (reading[1] && low > 0) return;
   return 'normal';
 }
 

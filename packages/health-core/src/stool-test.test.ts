@@ -113,6 +113,7 @@ describe('US-13 AC29 invented FIT cells', () => {
   });
 
   const traps: Partial<StoolTest>[] = [
+    { result: '30', range: '10-50' }, { result: '100', range: '10 - 149' }, { result: '30', range: 'Normal: 10-50; High: >50' }, { result: '7', range: '5 - 10; > 10', flag: 'N' }, { result: '7', range: '0.5-50' },
     { result: '60', range: '>50' }, { result: '120', range: '>= 10' }, { result: '120', range: '(≥10)' }, { result: '120', range: '>50;' },
     { result: '120', range: '>=10', flag: 'N' }, { result: '120', range: '> 50 (Normal)' }, { result: '120', range: 'Normal: >50' },
     { result: '120', range: '10 or more' }, { result: '120', range: 'over 10' }, { result: '120', range: '10+' }, { result: '120', range: 'Normal: <50; Abnormal: 50 or more' },
