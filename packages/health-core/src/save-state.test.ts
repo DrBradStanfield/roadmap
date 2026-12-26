@@ -4,7 +4,7 @@
 // every sample state x event pair.
 import { describe, expect, it } from 'vitest';
 import {
-  debounceArmed, saveStatus, transition, unsaved, writePending,
+  debounceArmed, retryHeld, savePaused, saveStatus, transition, unsaved, writePending,
   type SaveBase, type SaveEffect, type SaveEvent, type SaveState,
 } from './save-state';
 
@@ -14,6 +14,7 @@ const saving = (changes: number, saved: number, from: number, armed = false): Sa
 // Lead A1 step e: every failed row here fails for a reason other than a refused grant (save-retry.test.ts has both).
 const failed = (changes: number, saved: number, mirrored = false): SaveBase => ({ mode: 'failed', changes, saved, mirrored, cause: 'other' });
 const reading = (under: SaveBase): SaveState => ({ mode: 'erasing', phase: 'reading', under });
+const asked = (under: SaveBase): SaveState => ({ mode: 'erasing', phase: 'reading', under, asked: true });
 const writing = (under: SaveBase): SaveState => ({ mode: 'erasing', phase: 'writing', under });
 
 const ARM: SaveEffect = { type: 'arm' };
@@ -48,6 +49,7 @@ const STATES: Record<string, SaveState> = {
   readingWaiting: reading(waiting(6, 5)), // the debounce put aside, its mode kept
   readingSavingArmed: reading(saving(7, 4, 6, true)),
   readingFailed: reading(failed(6, 4)),
+  readingAsked: asked(failed(6, 4)),
   writingClean: writing(clean(7)),
   writingSaving: writing(saving(7, 4, 6)),
   writingFailed: writing(failed(7, 4)),
@@ -100,7 +102,7 @@ const TABLE: Record<string, Record<string, Row>> = {
   },
   readingWaiting: {
     edited: same(reading(waiting(6, 5))), // refused: refuses() answers the caller
-    save: [reading(saving(6, 5, 6)), [CANCEL, pass(6)]], // a flush during the read saves the pre-erase copy, as today
+    save: same(reading(waiting(6, 5))), // US-11 AC7a: nothing starts until the erase ends
     landed: same(reading(waiting(6, 5))), failed: same(reading(waiting(6, 5))),
     synced: [reading(clean(6)), [CANCEL]],
     began: same(reading(waiting(6, 5))), // erase() refuses a second erase before dispatching
@@ -110,19 +112,24 @@ const TABLE: Record<string, Record<string, Row>> = {
     mirrored: same(reading(waiting(6, 5))),
   },
   readingSavingArmed: {
-    edited: same(reading(saving(7, 4, 6, true))), save: [reading(saving(7, 4, 6)), [CANCEL]],
-    landed: [reading(saving(7, 6, 7, true)), [pass(7)]], failed: [reading(waiting(7, 4)), []],
+    edited: same(reading(saving(7, 4, 6, true))), save: same(reading(saving(7, 4, 6, true))),
+    landed: [reading(waiting(7, 6)), []], failed: [reading(waiting(7, 4)), []], // the newer edit waits
     synced: [reading(saving(7, 7, 6)), [CANCEL]], began: same(reading(saving(7, 4, 6, true))),
     swapped: [writing(saving(8, 4, 6)), []], // the pass goes on and carries the erased copy
     aborted: [saving(7, 4, 6, true), [ARM]], ended: [saving(7, 4, 6, true), []],
     mirrored: same(reading(saving(7, 4, 6, true))),
   },
   readingFailed: {
-    edited: same(reading(failed(6, 4))), save: [reading(saving(6, 4, 6)), [pass(6)]],
+    edited: same(reading(failed(6, 4))), save: [asked(failed(6, 4)), []],
     landed: same(reading(failed(6, 4))), failed: same(reading(failed(6, 4))),
     synced: [reading(clean(6)), []], began: same(reading(failed(6, 4))),
     swapped: [writing(failed(7, 4)), []], aborted: [failed(6, 4), []], ended: [failed(6, 4), []],
     mirrored: [reading(failed(6, 4, true)), []], // passes to `under`: the device write held change 6
+  },
+  readingAsked: { // a failed save asked for again while the erase reads
+    edited: same(asked(failed(6, 4))), save: same(asked(failed(6, 4))), landed: same(asked(failed(6, 4))), failed: same(asked(failed(6, 4))),
+    synced: [asked(clean(6)), []], began: same(asked(failed(6, 4))), swapped: [writing(failed(7, 4)), []],
+    aborted: [waiting(6, 4), [ARM]], ended: [failed(6, 4), []], mirrored: [asked(failed(6, 4, true)), []],
   },
   writingClean: {
     edited: same(writing(clean(7))), save: same(writing(clean(7))), landed: same(writing(clean(7))),
@@ -171,6 +178,21 @@ describe('save-state transition table (A1, A6)', () => {
       });
     }
   }
+
+  it('US-11 AC7a: while an erase reads, no event starts a save or arms one, except the abort, which arms at most one', () => {
+    for (const under of [clean(5), waiting(6, 5), waiting(5, 5), saving(6, 4, 6), saving(7, 4, 6), saving(7, 4, 6, true), failed(6, 4), failed(6, 4, true)]) {
+      for (const [name, event] of Object.entries(EVENTS)) for (const state of [reading(under), asked(under)]) {
+        const started = transition(state, event).effects.filter((e) => e.type !== 'cancel');
+        expect([name, started]).toEqual([name, name === 'aborted' && started.length ? [ARM] : []]);
+      }
+    }
+  });
+
+  it('US-11 AC7a: changes are held, and a retry put off, only while the erase reads', () => {
+    for (const held of [savePaused, retryHeld]) {
+      expect([reading(failed(6, 4)), writing(failed(6, 4)), failed(6, 4), reading(clean(5))].map(held)).toEqual([true, false, false, false]);
+    }
+  });
 
   it('edge rows: a leftover debounce over nothing unsaved, a stale pass report, a failed pass after a sync landed', () => {
     expect(transition(waiting(5, 5), EVENTS.save)).toEqual({ state: clean(5), effects: [CANCEL] });
@@ -312,7 +334,7 @@ describe('any order is safe where two events race', () => {
 
   it('a pass landing during the read vs after an abort: the debounce comes back either way', () => {
     const a = run(saving(7, 4, 6, true), [EVENTS.began, EVENTS.landed, EVENTS.aborted]);
-    expect(a).toEqual({ state: saving(7, 6, 7, true), effects: [CANCEL, pass(7), ARM] });
+    expect(a).toEqual({ state: waiting(7, 6), effects: [CANCEL, ARM] }); // no pass inside the read (US-11 AC7a)
     const b = run(saving(7, 4, 6, true), [EVENTS.began, EVENTS.aborted, EVENTS.landed]);
     expect(b).toEqual({ state: saving(7, 6, 7, true), effects: [CANCEL, ARM, pass(7)] });
   });

@@ -304,12 +304,11 @@ describe('US-11 AC4c: an erase cancels every active reminders token it sees (lea
     ]);
   });
 
-  // D3 (b): a save that began before Delete folds token B in during the proof
-  // wait (its first pass meets B's write), but announces only when its last
-  // pass lands, after the swap, when the working copy holds the erased opt-in.
+  // D3 (b): a save that began before Delete has folded token B in (its first
+  // pass met B's write), but announces only when its last pass lands, after the swap, when the working copy holds the erased opt-in.
   // Nothing here hears B: it is US-11 AC4c's Limit, lead H126. This pins the
   // limit as it stands; a fix turns the last line into [A, B].
-  it('US-11 AC15: a token a running save folds in during the proof wait, announced only after the swap, is cancelled (was the H126 Limit)', async () => {
+  it('US-11 AC15: a token a running save folded in, announced only after the swap, is cancelled (was the H126 Limit)', async () => {
     const t = await eraseSetUp();
     const before = t.data.getEraseIdentity();
     let foldedSilently = false;
@@ -328,11 +327,11 @@ describe('US-11 AC4c: an erase cancels every active reminders token it sees (lea
     const saving = t.data.flushRoadmapStore();
     await until(() => epochs.length === 1);
     expect(t.data.setLpaUnit('mg/L', t.data.getShownErase())).toBe(true); // owes a second pass
+    await t.otherDeviceWrites();
+    releaseFirst();
+    await until(() => epochs.length === 3); // pass 2 is out before the erase begins: none starts while it reads (US-11 AC7a)
     t.proof.mockImplementation(async () => {
-      await t.otherDeviceWrites();
-      releaseFirst();
-      await until(() => t.data.getReminderOptIn()?.token === TOKEN_B); // folded in, not yet announced
-      foldedSilently = announcedAt.length === 0;
+      foldedSilently = t.data.getReminderOptIn()?.token === TOKEN_B && announcedAt.length === 0; // folded in, not yet announced
       return PROOF;
     });
 
@@ -352,6 +351,34 @@ describe('US-11 AC4c: an erase cancels every active reminders token it sees (lea
     expect(t.otherWrites.count).toBe(1);
     expect(t.otherAnnounced).toEqual([]);
     window.removeEventListener(REMOTE, announcer);
+  });
+
+  it('US-11 AC15, AC7a: a token a running save reads during the proof wait, that save still out at the swap, is cancelled', async () => {
+    const t = await eraseSetUp();
+    const before = t.data.getEraseIdentity();
+    let releaseFirst!: () => void;
+    const firstHeld = new Promise<void>((r) => { releaseFirst = r; });
+    const epochs: number[] = [];
+    t.held.hold = async (body) => {
+      epochs.push(body.meta.eraseEpoch ?? 0);
+      if (epochs.length === 1) await firstHeld; // B writes meanwhile, so this write conflicts and the save reads again
+      else if (epochs.length === 2) await settle(() => t.data.getEraseIdentity() !== before); // still out at the swap
+    };
+    expect(t.data.setLpaUnit('mg/dL', t.data.getShownErase())).toBe(true);
+    const saving = t.data.flushRoadmapStore();
+    await until(() => epochs.length === 1);
+    t.proof.mockImplementation(async () => {
+      await t.otherDeviceWrites();
+      releaseFirst();
+      await until(() => epochs.length === 2);
+      return PROOF;
+    });
+
+    expect((await t.data.deleteUserData()).success).toBe(true);
+    await saving;
+
+    expect(epochs).toEqual([0, 0, 1]); // the running save and the erase's own; none began while it read
+    expect(t.posts.filter((p) => p.op === 'cancel')).toEqual([{ op: 'cancel', token: TOKEN_B }, { op: 'cancel', token: TOKEN_A, idToken: PROOF }]);
   });
 
   // Re-check F1 / Codex R1: a token merged in after the swap, while the
