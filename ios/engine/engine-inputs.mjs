@@ -17,6 +17,7 @@ export const IPHONE_INPUTS = {
     'library/screening-cancer.ts', 'library/screening-more.ts',
     'library/figures/apob.ts', 'library/figures/author.ts', 'library/figures/blood-pressure.ts', 'library/figures/cards.ts', 'library/figures/palette.ts',
     'library/figures/playback.ts',
+    'library/figures/protein.ts', 'library/figures/fiber.ts', 'library/figures/cardio.ts', 'library/figures/strength.ts', 'library/figures/routes.ts',
     'library/figures/registry.ts', 'library/figures/sample.ts', 'library/figures/scene.ts', 'library/figures/soluble-fibre.ts',
     'library/figures/waist-height.ts',
     'library/figures/waist-measure.ts',
