@@ -6,14 +6,21 @@
 
 package com.drstanfield.healthroadmap.bridge
 
-import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.json.JsonContentPolymorphicSerializer
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -204,10 +211,13 @@ sealed interface UploadEffect {
     data class Unknown(val type: String) : UploadEffect
 }
 
-/** UploadEffect read by its "type": a tag this build does not list reads as Unknown. */
-object UploadEffectSerializer : JsonContentPolymorphicSerializer<UploadEffect>(UploadEffect::class) {
-    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<UploadEffect> =
-        when (element.jsonObject["type"]?.jsonPrimitive?.contentOrNull) {
+/** UploadEffect read and written by its "type": a tag this build does not list reads as Unknown. */
+object UploadEffectSerializer : KSerializer<UploadEffect> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("UploadEffect")
+    override fun deserialize(decoder: Decoder): UploadEffect {
+        val input = decoder as JsonDecoder
+        val element = input.decodeJsonElement()
+        val strategy = when (element.jsonObject["type"]?.jsonPrimitive?.contentOrNull) {
             "list" -> UploadEffect.List.serializer()
             "hash" -> UploadEffect.Hash.serializer()
             "convert" -> UploadEffect.Convert.serializer()
@@ -217,6 +227,22 @@ object UploadEffectSerializer : JsonContentPolymorphicSerializer<UploadEffect>(U
             "save" -> UploadEffect.Save.serializer()
             else -> UploadEffect.Unknown.serializer()
         }
+        return input.json.decodeFromJsonElement(strategy, element)
+    }
+    override fun serialize(encoder: Encoder, value: UploadEffect) {
+        val output = encoder as JsonEncoder
+        val (tag, body) = when (value) {
+            is UploadEffect.List -> "list" to output.json.encodeToJsonElement(UploadEffect.List.serializer(), value)
+            is UploadEffect.Hash -> "hash" to output.json.encodeToJsonElement(UploadEffect.Hash.serializer(), value)
+            is UploadEffect.Convert -> "convert" to output.json.encodeToJsonElement(UploadEffect.Convert.serializer(), value)
+            is UploadEffect.Send -> "send" to output.json.encodeToJsonElement(UploadEffect.Send.serializer(), value)
+            is UploadEffect.Abort -> "abort" to output.json.encodeToJsonElement(UploadEffect.Abort.serializer(), value)
+            is UploadEffect.Forget -> "forget" to output.json.encodeToJsonElement(UploadEffect.Forget.serializer(), value)
+            is UploadEffect.Save -> "save" to output.json.encodeToJsonElement(UploadEffect.Save.serializer(), value)
+            is UploadEffect.Unknown -> value.type to output.json.encodeToJsonElement(UploadEffect.Unknown.serializer(), value)
+        }
+        output.encodeJsonElement(JsonObject(mapOf("type" to JsonPrimitive(tag)) + body.jsonObject))
+    }
 }
 
 @Serializable
@@ -450,16 +476,32 @@ sealed interface UploadViewSection {
     data class Unknown(val kind: String) : UploadViewSection
 }
 
-/** UploadViewSection read by its "kind": a tag this build does not list reads as Unknown. */
-object UploadViewSectionSerializer : JsonContentPolymorphicSerializer<UploadViewSection>(UploadViewSection::class) {
-    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<UploadViewSection> =
-        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
+/** UploadViewSection read and written by its "kind": a tag this build does not list reads as Unknown. */
+object UploadViewSectionSerializer : KSerializer<UploadViewSection> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("UploadViewSection")
+    override fun deserialize(decoder: Decoder): UploadViewSection {
+        val input = decoder as JsonDecoder
+        val element = input.decodeJsonElement()
+        val strategy = when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
             "undated" -> UploadViewSection.Undated.serializer()
             "unsure" -> UploadViewSection.Unsure.serializer()
             "failed" -> UploadViewSection.Failed.serializer()
             "notSaved" -> UploadViewSection.NotSaved.serializer()
             else -> UploadViewSection.Unknown.serializer()
         }
+        return input.json.decodeFromJsonElement(strategy, element)
+    }
+    override fun serialize(encoder: Encoder, value: UploadViewSection) {
+        val output = encoder as JsonEncoder
+        val (tag, body) = when (value) {
+            is UploadViewSection.Undated -> "undated" to output.json.encodeToJsonElement(UploadViewSection.Undated.serializer(), value)
+            is UploadViewSection.Unsure -> "unsure" to output.json.encodeToJsonElement(UploadViewSection.Unsure.serializer(), value)
+            is UploadViewSection.Failed -> "failed" to output.json.encodeToJsonElement(UploadViewSection.Failed.serializer(), value)
+            is UploadViewSection.NotSaved -> "notSaved" to output.json.encodeToJsonElement(UploadViewSection.NotSaved.serializer(), value)
+            is UploadViewSection.Unknown -> value.kind to output.json.encodeToJsonElement(UploadViewSection.Unknown.serializer(), value)
+        }
+        output.encodeJsonElement(JsonObject(mapOf("kind" to JsonPrimitive(tag)) + body.jsonObject))
+    }
 }
 
 @Serializable

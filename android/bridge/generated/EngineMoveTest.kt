@@ -6,14 +6,21 @@
 
 package com.drstanfield.healthroadmap.bridge
 
-import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.json.JsonContentPolymorphicSerializer
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -68,10 +75,13 @@ sealed interface MoveTestAnswer {
     data class Unknown(val kind: String) : MoveTestAnswer
 }
 
-/** MoveTestAnswer read by its "kind": a tag this build does not list reads as Unknown. */
-object MoveTestAnswerSerializer : JsonContentPolymorphicSerializer<MoveTestAnswer>(MoveTestAnswer::class) {
-    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<MoveTestAnswer> =
-        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
+/** MoveTestAnswer read and written by its "kind": a tag this build does not list reads as Unknown. */
+object MoveTestAnswerSerializer : KSerializer<MoveTestAnswer> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("MoveTestAnswer")
+    override fun deserialize(decoder: Decoder): MoveTestAnswer {
+        val input = decoder as JsonDecoder
+        val element = input.decodeJsonElement()
+        val strategy = when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
             "eligible" -> MoveTestAnswer.Eligible.serializer()
             "preview" -> MoveTestAnswer.Preview.serializer()
             "saved" -> MoveTestAnswer.Saved.serializer()
@@ -79,6 +89,20 @@ object MoveTestAnswerSerializer : JsonContentPolymorphicSerializer<MoveTestAnswe
             "invalid" -> MoveTestAnswer.Invalid.serializer()
             else -> MoveTestAnswer.Unknown.serializer()
         }
+        return input.json.decodeFromJsonElement(strategy, element)
+    }
+    override fun serialize(encoder: Encoder, value: MoveTestAnswer) {
+        val output = encoder as JsonEncoder
+        val (tag, body) = when (value) {
+            is MoveTestAnswer.Eligible -> "eligible" to output.json.encodeToJsonElement(MoveTestAnswer.Eligible.serializer(), value)
+            is MoveTestAnswer.Preview -> "preview" to output.json.encodeToJsonElement(MoveTestAnswer.Preview.serializer(), value)
+            is MoveTestAnswer.Saved -> "saved" to output.json.encodeToJsonElement(MoveTestAnswer.Saved.serializer(), value)
+            is MoveTestAnswer.Changed -> "changed" to output.json.encodeToJsonElement(MoveTestAnswer.Changed.serializer(), value)
+            is MoveTestAnswer.Invalid -> "invalid" to output.json.encodeToJsonElement(MoveTestAnswer.Invalid.serializer(), value)
+            is MoveTestAnswer.Unknown -> value.kind to output.json.encodeToJsonElement(MoveTestAnswer.Unknown.serializer(), value)
+        }
+        output.encodeJsonElement(JsonObject(mapOf("kind" to JsonPrimitive(tag)) + body.jsonObject))
+    }
 }
 
 @Serializable
@@ -141,13 +165,28 @@ sealed interface RemoveValueAnswer {
     data class Unknown(val kind: String) : RemoveValueAnswer
 }
 
-/** RemoveValueAnswer read by its "kind": a tag this build does not list reads as Unknown. */
-object RemoveValueAnswerSerializer : JsonContentPolymorphicSerializer<RemoveValueAnswer>(RemoveValueAnswer::class) {
-    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<RemoveValueAnswer> =
-        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
+/** RemoveValueAnswer read and written by its "kind": a tag this build does not list reads as Unknown. */
+object RemoveValueAnswerSerializer : KSerializer<RemoveValueAnswer> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("RemoveValueAnswer")
+    override fun deserialize(decoder: Decoder): RemoveValueAnswer {
+        val input = decoder as JsonDecoder
+        val element = input.decodeJsonElement()
+        val strategy = when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
             "offer" -> RemoveValueAnswer.Offer.serializer()
             "saved" -> RemoveValueAnswer.Saved.serializer()
             "changed" -> RemoveValueAnswer.Changed.serializer()
             else -> RemoveValueAnswer.Unknown.serializer()
         }
+        return input.json.decodeFromJsonElement(strategy, element)
+    }
+    override fun serialize(encoder: Encoder, value: RemoveValueAnswer) {
+        val output = encoder as JsonEncoder
+        val (tag, body) = when (value) {
+            is RemoveValueAnswer.Offer -> "offer" to output.json.encodeToJsonElement(RemoveValueAnswer.Offer.serializer(), value)
+            is RemoveValueAnswer.Saved -> "saved" to output.json.encodeToJsonElement(RemoveValueAnswer.Saved.serializer(), value)
+            is RemoveValueAnswer.Changed -> "changed" to output.json.encodeToJsonElement(RemoveValueAnswer.Changed.serializer(), value)
+            is RemoveValueAnswer.Unknown -> value.kind to output.json.encodeToJsonElement(RemoveValueAnswer.Unknown.serializer(), value)
+        }
+        output.encodeJsonElement(JsonObject(mapOf("kind" to JsonPrimitive(tag)) + body.jsonObject))
+    }
 }

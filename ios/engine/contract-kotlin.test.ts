@@ -38,7 +38,7 @@ const SWIFT_ONLY = [/\blet\s/, /\bstruct\s/, /\bfunc\s/, /\bguard\s/, /\bimport 
 const swiftTokens = (text: string) => SWIFT_ONLY.filter((re) => re.test(code(text))).map(String);
 
 const BUILT_IN = new Set(['JsonObject', 'String', 'Double', 'Long', 'Boolean', 'Map', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
-  'JsonContentPolymorphicSerializer', 'DeserializationStrategy']);
+  'KSerializer', 'SerialDescriptor', 'Decoder', 'Encoder']);
 /** Each type a property, list or supertype names that the file neither declares nor imports. */
 function undeclared(text: string): string[] {
   const body = code(text);
@@ -113,10 +113,26 @@ function typeProblems(text: string): string[] {
       if (!shape.open) continue;
       // US-25 AC59: an open union reads a tag it does not list as Unknown, through its own serializer.
       if (!inner.includes(`    data class Unknown(val ${shape.discriminator}: String) : ${name}`, b.at)) problems.push(`${name}: no Unknown case`);
-      const sb = block(lines, `object ${name}Serializer : JsonContentPolymorphicSerializer<${name}>(${name}::class) {`, '}');
-      const want = [`override fun selectDeserializer(element: JsonElement): DeserializationStrategy<${name}> =`,
-        `when (element.jsonObject[${JSON.stringify(shape.discriminator)}]?.jsonPrimitive?.contentOrNull) {`,
-        ...shape.cases.map((c) => `${JSON.stringify(c.tag)} -> ${name}.${pascal(c.tag)}.serializer()`), `else -> ${name}.Unknown.serializer()`, '}'];
+      const sb = block(lines, `object ${name}Serializer : KSerializer<${name}> {`, '}');
+      const disc = JSON.stringify(shape.discriminator);
+      const want = [`override val descriptor: SerialDescriptor = buildClassSerialDescriptor(${JSON.stringify(name)})`,
+        `override fun deserialize(decoder: Decoder): ${name} {`,
+        'val input = decoder as JsonDecoder',
+        'val element = input.decodeJsonElement()',
+        `val strategy = when (element.jsonObject[${disc}]?.jsonPrimitive?.contentOrNull) {`,
+        ...shape.cases.map((c) => `${JSON.stringify(c.tag)} -> ${name}.${pascal(c.tag)}.serializer()`),
+        `else -> ${name}.Unknown.serializer()`,
+        '}',
+        'return input.json.decodeFromJsonElement(strategy, element)',
+        '}',
+        `override fun serialize(encoder: Encoder, value: ${name}) {`,
+        'val output = encoder as JsonEncoder',
+        'val (tag, body) = when (value) {',
+        ...shape.cases.map((c) => `is ${name}.${pascal(c.tag)} -> ${JSON.stringify(c.tag)} to output.json.encodeToJsonElement(${name}.${pascal(c.tag)}.serializer(), value)`),
+        `is ${name}.Unknown -> value.${shape.discriminator} to output.json.encodeToJsonElement(${name}.Unknown.serializer(), value)`,
+        '}',
+        `output.encodeJsonElement(JsonObject(mapOf(${disc} to JsonPrimitive(tag)) + body.jsonObject))`,
+        '}'];
       if (!sb || props(sb.body).join('\n') !== want.join('\n')) problems.push(`${name}: serializer ${JSON.stringify(sb && props(sb.body))}`);
     }
   }
@@ -257,6 +273,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
       ['an open union\'s case left to Unknown', (t) => t.replace('            "failed" -> UploadViewSection.Failed.serializer()\n', ''), 'UploadViewSection: serializer'],
       ['an open union without Unknown', (t) => t.replace('    data class Unknown(val kind: String) : UploadViewSection', '    data class Other(val kind: String) : UploadViewSection'), 'UploadViewSection: no Unknown'],
       ['an open union made closed', (t) => t.replace('@Serializable(with = UploadViewSectionSerializer::class)\nsealed', '@Serializable\nsealed'), 'UploadViewSection: annotations'],
+      ['an open union\'s serializer drops the tag on encode', (t) => t.replace('JsonObject(mapOf("type" to JsonPrimitive(tag)) + body.jsonObject)', 'body'), 'UploadEffect: serializer'],
     ])('EngineContract.kt: %s', (_what, change, named) => {
       const broken = change(contract);
       expect(broken).not.toBe(contract);

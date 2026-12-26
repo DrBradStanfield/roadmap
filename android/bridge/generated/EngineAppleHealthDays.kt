@@ -6,14 +6,21 @@
 
 package com.drstanfield.healthroadmap.bridge
 
-import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.json.JsonContentPolymorphicSerializer
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -51,10 +58,13 @@ sealed interface AppleHealthDaysAnswer {
     data class Unknown(val kind: String) : AppleHealthDaysAnswer
 }
 
-/** AppleHealthDaysAnswer read by its "kind": a tag this build does not list reads as Unknown. */
-object AppleHealthDaysAnswerSerializer : JsonContentPolymorphicSerializer<AppleHealthDaysAnswer>(AppleHealthDaysAnswer::class) {
-    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<AppleHealthDaysAnswer> =
-        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
+/** AppleHealthDaysAnswer read and written by its "kind": a tag this build does not list reads as Unknown. */
+object AppleHealthDaysAnswerSerializer : KSerializer<AppleHealthDaysAnswer> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("AppleHealthDaysAnswer")
+    override fun deserialize(decoder: Decoder): AppleHealthDaysAnswer {
+        val input = decoder as JsonDecoder
+        val element = input.decodeJsonElement()
+        val strategy = when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
             "off" -> AppleHealthDaysAnswer.Off.serializer()
             "mine" -> AppleHealthDaysAnswer.Mine.serializer()
             "other" -> AppleHealthDaysAnswer.Other.serializer()
@@ -62,4 +72,18 @@ object AppleHealthDaysAnswerSerializer : JsonContentPolymorphicSerializer<AppleH
             "erased" -> AppleHealthDaysAnswer.Erased.serializer()
             else -> AppleHealthDaysAnswer.Unknown.serializer()
         }
+        return input.json.decodeFromJsonElement(strategy, element)
+    }
+    override fun serialize(encoder: Encoder, value: AppleHealthDaysAnswer) {
+        val output = encoder as JsonEncoder
+        val (tag, body) = when (value) {
+            is AppleHealthDaysAnswer.Off -> "off" to output.json.encodeToJsonElement(AppleHealthDaysAnswer.Off.serializer(), value)
+            is AppleHealthDaysAnswer.Mine -> "mine" to output.json.encodeToJsonElement(AppleHealthDaysAnswer.Mine.serializer(), value)
+            is AppleHealthDaysAnswer.Other -> "other" to output.json.encodeToJsonElement(AppleHealthDaysAnswer.Other.serializer(), value)
+            is AppleHealthDaysAnswer.RecordChanged -> "recordChanged" to output.json.encodeToJsonElement(AppleHealthDaysAnswer.RecordChanged.serializer(), value)
+            is AppleHealthDaysAnswer.Erased -> "erased" to output.json.encodeToJsonElement(AppleHealthDaysAnswer.Erased.serializer(), value)
+            is AppleHealthDaysAnswer.Unknown -> value.kind to output.json.encodeToJsonElement(AppleHealthDaysAnswer.Unknown.serializer(), value)
+        }
+        output.encodeJsonElement(JsonObject(mapOf("kind" to JsonPrimitive(tag)) + body.jsonObject))
+    }
 }

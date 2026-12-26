@@ -73,14 +73,18 @@ function engineContractKotlin(group: Group): string {
   const types = Object.entries(schema.types).filter(([name]) => file(name) === group);
   const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
   const lines = [HEADER, '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
-    ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
+    ...(open ? ['import kotlinx.serialization.KSerializer'] : []),
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
+    ...(open ? ['import kotlinx.serialization.descriptors.SerialDescriptor', 'import kotlinx.serialization.descriptors.buildClassSerialDescriptor',
+      'import kotlinx.serialization.encoding.Decoder', 'import kotlinx.serialization.encoding.Encoder'] : []),
     ...(group === 'answers' ? ['import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive',
       'import kotlinx.serialization.json.decodeFromJsonElement'] : []),
     'import kotlinx.serialization.json.JsonClassDiscriminator',
-    ...(open ? ['import kotlinx.serialization.json.JsonContentPolymorphicSerializer'] : []), 'import kotlinx.serialization.json.JsonElement',
-    ...(open ? ['import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
+    ...(open ? ['import kotlinx.serialization.json.JsonDecoder'] : []), 'import kotlinx.serialization.json.JsonElement',
+    ...(open ? ['import kotlinx.serialization.json.JsonEncoder',
+      ...(group === 'answers' ? [] : ['import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive']),
+      'import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
     '// Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.', '',
   ];
   if (group === 'contract') lines.push('object EngineBridge {',
@@ -170,14 +174,30 @@ function kotlinUnion(name: string, union: Extract<Named, { type: 'union' }>): st
       : [`    object ${pascal(c.tag)} : ${name}`]));
   }
   if (!union.open) return [...lines, '}'];
+  const disc = quote(union.discriminator);
   lines.push('', '    /** A case this build does not list (a later engine added it), by its tag. */', '    @Serializable',
     `    data class Unknown(val ${union.discriminator}: String) : ${name}`, '}', '',
-    `/** ${name} read by its ${quote(union.discriminator)}: a tag this build does not list reads as Unknown. */`,
-    `object ${serializer} : JsonContentPolymorphicSerializer<${name}>(${name}::class) {`,
-    `    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<${name}> =`,
-    `        when (element.jsonObject[${quote(union.discriminator)}]?.jsonPrimitive?.contentOrNull) {`,
+    `/** ${name} read and written by its ${disc}: a tag this build does not list reads as Unknown. */`,
+    `object ${serializer} : KSerializer<${name}> {`,
+    `    override val descriptor: SerialDescriptor = buildClassSerialDescriptor(${quote(name)})`,
+    `    override fun deserialize(decoder: Decoder): ${name} {`,
+    '        val input = decoder as JsonDecoder',
+    '        val element = input.decodeJsonElement()',
+    `        val strategy = when (element.jsonObject[${disc}]?.jsonPrimitive?.contentOrNull) {`,
     ...union.cases.map((c) => `            ${quote(c.tag)} -> ${name}.${pascal(c.tag)}.serializer()`),
-    `            else -> ${name}.Unknown.serializer()`, '        }', '}');
+    `            else -> ${name}.Unknown.serializer()`,
+    '        }',
+    '        return input.json.decodeFromJsonElement(strategy, element)',
+    '    }',
+    `    override fun serialize(encoder: Encoder, value: ${name}) {`,
+    '        val output = encoder as JsonEncoder',
+    '        val (tag, body) = when (value) {',
+    ...union.cases.map((c) => `            is ${name}.${pascal(c.tag)} -> ${quote(c.tag)} to output.json.encodeToJsonElement(${name}.${pascal(c.tag)}.serializer(), value)`),
+    `            is ${name}.Unknown -> value.${union.discriminator} to output.json.encodeToJsonElement(${name}.Unknown.serializer(), value)`,
+    '        }',
+    `        output.encodeJsonElement(JsonObject(mapOf(${disc} to JsonPrimitive(tag)) + body.jsonObject))`,
+    '    }',
+    '}');
   return lines;
 }
 
