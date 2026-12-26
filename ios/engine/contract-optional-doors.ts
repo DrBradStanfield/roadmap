@@ -18,6 +18,7 @@ import { libraryLink } from './contract-library';
 import { ONBOARDING_PLAN } from './contract-onboarding-plan';
 import { SUPPLEMENT_DOSE_SAVE, SUPPLEMENT_SEARCH } from './contract-supplement-dose';
 import { INBOX_ANSWER } from './contract-inbox';
+import { OTHER_UNIT, REMOVE_VALUE_ANSWER } from './contract-value-doors';
 
 export const OPTIONAL_DOORS = {
   moveTestJson: {
@@ -26,6 +27,22 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['request', text]],
     returns: "US-04 AC10: eligible blood test rows, a preview, or the result of moving the whole test. Without this door the app offers no move.",
+  },
+  removeValueJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['request', text]],
+    result: REMOVE_VALUE_ANSWER,
+    returns: "US-04 AC12: a request of kind offer answers each active history row that can be removed, its record row ids and the confirmation's words, with each day written as the request's dates give it; kind remove marks those rows entered-in-error on the phone's record or the open cloud (saved), or writes nothing when they changed or an erase landed since (changed). Without this door the app offers no Remove.",
+  },
+  otherUnitJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['metric', text], ['typed', text], ['unit', text]],
+    result: OTHER_UNIT,
+    returns: "US-03 AC8: health-core otherUnitOffer as JSON {unit, question, action}, or null, for a number typed in unit (\"si\" or \"conventional\"): outside that unit's limits but inside the other's. Without this door the app asks nothing.",
   },
   appleHealthDaysJson: {
     kind: 'promise',

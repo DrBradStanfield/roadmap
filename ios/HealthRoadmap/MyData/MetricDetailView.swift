@@ -266,6 +266,9 @@ struct AllDataView: View {
     @State private var moving: MovingTest?
     @State private var moveFinished: MoveTestSheet.Finished?
     @State private var moveNotice: String?
+    @State private var removable: RecordStore.Removable?
+    @State private var removing: SheetSave.State<RecordStore.Removal> = .editing(message: nil)
+    @Environment(\.analytics) private var analytics
 
     struct MovingTest: Identifiable {
         let id: String
@@ -282,29 +285,41 @@ struct AllDataView: View {
                 Section {
                     ForEach(history.rows) { value in
                         let open = { editing = .correct(value, MetricDetailView.live(row, in: store) ?? row, store.screen) }
-                        if let title = Self.moveTitle(value, in: movable, revision: store.revision) {
-                            HistoryRow(row: value, unit: history.unit, excluded: history.excluded,
-                                       move: .init(title: title) { moving = MovingTest(id: value.id, day: value.day, title: title, seen: store.screen) },
-                                       correct: open, focus: $focused)
-                                .disabled(store.unitSwitches > 0 || !current)
-                        } else {
-                            Group {
-                                if value.isActive {
-                                    Button(action: open) {
+                        Group {
+                            if let title = Self.moveTitle(value, in: movable, revision: store.revision) {
+                                HistoryRow(row: value, unit: history.unit, excluded: history.excluded,
+                                           move: .init(title: title) { moving = MovingTest(id: value.id, day: value.day, title: title, seen: store.screen) },
+                                           correct: open, focus: $focused)
+                                    .disabled(store.unitSwitches > 0 || !current)
+                            } else {
+                                Group {
+                                    if value.isActive {
+                                        Button(action: open) {
+                                            HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
+                                        }
+                                        .tint(.primary)
+                                        .disabled(store.unitSwitches > 0 || !current)
+                                        .accessibilityHint("Opens a correction")
+                                    } else {
                                         HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
                                     }
-                                    .tint(.primary)
-                                    .disabled(store.unitSwitches > 0 || !current)
-                                    .accessibilityHint("Opens a correction")
-                                } else {
-                                    HistoryRow(row: value, unit: history.unit, excluded: history.excluded)
                                 }
+                                .accessibilityFocused($focused, equals: value.id)
                             }
-                            .accessibilityFocused($focused, equals: value.id)
+                        }
+                        .swipeActions(allowsFullSwipe: false) {
+                            if let removal = Self.removal(value, in: removable, revision: store.revision), !removing.busy {
+                                Button(removal.words.action) { SheetSave.send(&removing, .asked(removal)) }
+                                    .tint(.red)
+                                    .accessibilityLabel("\(removal.words.action), \(DayText.short(value.day))")
+                                Button("Correct", action: open).tint(.accentColor)
+                                    .accessibilityLabel("Correct, \(DayText.short(value.day))")
+                                    .disabled(store.unitSwitches > 0 || !current)
+                            }
                         }
                     }
                 } footer: {
-                    Text(Self.footer(history.rows, movable: movable, revision: store.revision))
+                    Text(Self.footer(history.rows, movable: movable, removable: removable, revision: store.revision))
                 }
             }
         }
@@ -312,8 +327,9 @@ struct AllDataView: View {
         .navigationTitle("All Recorded Data")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: store.revision) {
-            _ = await store.chart(for: row.metric, series: row.series)
+            let history = await store.chart(for: row.metric, series: row.series)?.history
             movable = await store.moveEligible()
+            removable = await store.removable(row, in: history)
         }
         .editingSheet($editing, store: store, saved: saved) { closed in
             guard case .correct(let value, _, _) = closed else { return }
@@ -324,6 +340,27 @@ struct AllDataView: View {
                 .onDisappear(perform: landMove)
         }
         .refusalAlert($moveNotice)
+        .confirmationDialog(removing.held?.words.title ?? "", isPresented: Binding(get: { removing.held != nil }, set: { if !$0 { SheetSave.send(&removing, .declined) } }),
+                            titleVisibility: .visible, presenting: removing.held) { removal in
+            Button(removal.words.remove, role: .destructive) { remove(removal) }
+            Button(removal.words.keep) {}
+        } message: { Text($0.body) }
+        .refusalAlert(Binding(get: { removing.message }, set: { _ in SheetSave.send(&removing, .wordsStale) }))
+    }
+
+    private func remove(_ removal: RecordStore.Removal) {
+        guard SheetSave.send(&removing, .confirmed(removal)) else { return }
+        Task {
+            let result = saved(await store.remove(removal))
+            if result == .saved() { analytics?.event(.valueRemoved) }
+            SheetSave.send(&removing, .landed(result, closes: false, asks: .never))
+            focused = removal.rowId
+        }
+    }
+
+    static func removal(_ value: MetricHistory.Row, in removable: RecordStore.Removable?, revision: Int) -> RecordStore.Removal? {
+        guard value.isActive, let removable, removable.revision == revision else { return nil }
+        return removable.rows[value.id]
     }
 
     static func moveTitle(_ value: MetricHistory.Row, in movable: RecordStore.MoveEligible?, revision: Int) -> String? {
@@ -331,8 +368,9 @@ struct AllDataView: View {
         return movable.title
     }
 
-    static func footer(_ rows: [MetricHistory.Row], movable: RecordStore.MoveEligible?, revision: Int) -> String {
-        let correct = "Tap a value to correct it. The old value stays in your record, struck through and kept as a mistake."
+    static func footer(_ rows: [MetricHistory.Row], movable: RecordStore.MoveEligible?, removable: RecordStore.Removable? = nil, revision: Int) -> String {
+        let remove = rows.contains { removal($0, in: removable, revision: revision) != nil } ? " Swipe left on a value to remove it." : ""
+        let correct = "Tap a value to correct it. The old value stays in your record, struck through and kept as a mistake." + remove
         guard rows.contains(where: { moveTitle($0, in: movable, revision: revision) != nil }) else { return correct }
         return correct + " Tap a date to move the whole blood test to another day."
     }
@@ -387,6 +425,7 @@ private struct EditingSheet: View {
                 saved(await store.apply(shown.series == "lab" ? .labCorrect(id: value.id, value: number) : .correct(id: value.id, value: number), as: seen))
             }
             .lpaUnits(store, shown) { reopen(.correct(value, shown, seen.showing(lpaUnit: $0))) }
+            .asksOtherUnit(store, shown, seen: seen) { reopen(.correct(value, $0, $1)) }
             .reads(in: store.inputRange(for: shown, in: store.lpaUnit(for: shown) == nil ? nil : unit))
         }
     }

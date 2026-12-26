@@ -68,7 +68,7 @@ export const RECORD_PLAN_EXCLUDED = [
   'medication-cascades.ts', 'medication-form.ts', 'row-target.ts', 'psa-schedule.ts',
   'bp-crisis.ts', 'screening-followups.ts', 'screening-bleeding.ts', 'evidence-screening.ts',
   'plan.ts', 'plan-from-inputs.ts', 'plan-basis.ts', 'stat-tiles.ts', 'calculations.ts', 'calc-grades.ts',
-  'reminder-schedule.ts', 'chat-context.ts', 'metric-guides.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts',
+  'reminder-schedule.ts', 'chat-context.ts', 'lab-extraction.ts', 'lab-extraction-contract.ts',
   'evidence.ts', 'evidence-flags.ts', 'evidence-medicines.ts', 'card-wording.ts',
 ];
 

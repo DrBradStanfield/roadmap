@@ -1,7 +1,6 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 1c021eb00e36dfb0
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -57,6 +56,8 @@ enum class EngineDoor(
     FILE_NAMES_JSON("fileNamesJson", DoorKind.SYNC, false, true, false, listOf("filesJson"), listOf(), "List<String>"),
     SETTLED_JSON("settledJson", DoorKind.SYNC, false, false, false, listOf(), listOf(), null),
     MOVE_TEST_JSON("moveTestJson", DoorKind.SYNC, true, true, false, listOf("request"), listOf(), "MoveTestAnswer"),
+    REMOVE_VALUE_JSON("removeValueJson", DoorKind.SYNC, true, true, false, listOf("request"), listOf(), "RemoveValueAnswer"),
+    OTHER_UNIT_JSON("otherUnitJson", DoorKind.SYNC, true, true, false, listOf("metric", "typed", "unit"), listOf(), "OtherUnitOffer?"),
     APPLE_HEALTH_DAYS_JSON("appleHealthDaysJson", DoorKind.PROMISE, true, true, false, listOf("request"), listOf(), "AppleHealthDaysAnswer"),
     LAB_SEARCH_JSON("labSearchJson", DoorKind.SYNC, true, true, false, listOf("text"), listOf(), "List<LabSearchMatch>"),
     BP_SYS_ADVANCE("bpSysAdvance", DoorKind.SYNC, true, true, false, listOf("systolic", "diastolic"), listOf(), "BpAdvance"),

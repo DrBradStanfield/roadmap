@@ -33,9 +33,9 @@ const arity = (name: string) => (optional.optionalDoors[name] ?? contract.doors[
 /** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
  *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = ['entry.ts', 'library.ts', 'inbox.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
+  const source = ['entry.ts', 'library.ts', 'inbox.ts', 'value-doors.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
-  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, library.ts or inbox.ts`);
+  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, library.ts, inbox.ts or value-doors.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
 }
 
@@ -110,6 +110,14 @@ describe('bridge contract (US-25 AC18)', () => {
         lpaUnit: 'nmol/L', choicesJson: '{}' })],
       shape: { kind: 'string', rowIds: ['string'], title: 'string' },
     },
+    removeValueJson: {
+      args: ['request'], envelope: true,
+      call: [JSON.stringify({ kind: 'offer', record: SAMPLE, now: NOW, deviceId: 'phone', choicesJson: '{}', metric: 'ldl',
+        dates: Object.fromEntries((JSON.parse(SAMPLE).labValues as { recordedAt: string }[]).map(row => [row.recordedAt.slice(0, 10), 'a day'])) })],
+      shape: { kind: 'string', values: [{ rowId: 'string', ids: ['string'], body: 'string' }], action: 'string', title: 'string',
+        remove: 'string', keep: 'string', changed: 'string' },
+    },
+    otherUnitJson: { args: ['metric', 'typed', 'unit'], call: ['ldl', '130', 'si'], shape: { unit: 'string', question: 'string', action: 'string' }, envelope: true },
     // With no cloud open every other request answers not-open; its answers are pinned in apple-health-days.test.ts.
     appleHealthDaysJson: { args: ['request'], call: [JSON.stringify({ kind: 'status', erase: '[0,null]' })], notOpen: true, envelope: true },
     inboxStart: { args: ['port'], call: [() => '{"text":null}'], words: [''], envelope: true }, // US-82 AC13; the port and the answers with a cloud open: inbox.test.ts
