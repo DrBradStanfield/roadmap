@@ -32,7 +32,7 @@ function stepScript(yaml: string, name: string): string {
 }
 
 const M = "1".repeat(40); // the commit auto-ship merged
-const N = "2".repeat(40); // main's tip when pages-smoke starts (a later server-only commit)
+const N = "2".repeat(40); // the dispatched commit, which the deploy ships (US-64 AC51): here a later one than M
 
 // Scenario: runs[sha] = { id, appearsOn (1-based list call for that sha it first shows on), conclusion
 // ("running" = still in progress on every poll) }; main = the runs on main by id, newest first in the list
@@ -75,7 +75,7 @@ function run(opts: { pagesSha?: string; runs?: Record<string, Run>; main?: { id:
   const scen = join(dir, "scen.json");
   mkdirSync(bin);
   writeFileSync(join(bin, "gh"), FAKE_GH);
-  // The job checks out main: by now its tip is N, not the merged commit.
+  // The job checks out the dispatched commit: N, not the merged commit.
   writeFileSync(join(bin, "git"), `#!/bin/sh\n[ "$*" = "rev-parse HEAD" ] && { echo ${N}; exit 0; }\nexit 9\n`);
   writeFileSync(join(bin, "sleep"), "#!/bin/sh\necho \"$1\" >> \"$LOG.sleeps\"\n");
   for (const f of ["gh", "git", "sleep"]) chmodSync(join(bin, f), 0o755);
@@ -145,8 +145,8 @@ describe("pages-smoke waits for the merged commit's Pages run (US-46 AC15)", { t
     expect(r.out).toContain("smoking the existing Pages site");
   });
 
-  // Adversary B1 (round 2): the deploy job ships main's tip, so a commit that
-  // landed after the merge must not reach production without its own Pages run.
+  // Adversary B1 (round 2): a commit that landed after the merge and before the Deploy
+  // dispatch is shipped, so it must not reach production without its own Pages run.
   it("main moved on to a commit whose own Pages run failed: the step fails", () => {
     const r = run({ pagesSha: M, runs: { [M]: { id: 5, appearsOn: 1, conclusion: "success" },
       [N]: { id: 6, appearsOn: 1, conclusion: "failure" } } });
@@ -228,7 +228,7 @@ describe("pages-smoke waits for the merged commit's Pages run (US-46 AC15)", { t
 const P = "3".repeat(40); // a commit that landed on main after M; its Pages run is the newer one
 const notice = (sha: string) =>
   `issue comment 42 -R o/r --body @DrBradStanfield, the Pages smoke found no pages.yml run for \`${sha}\` after 12 looks ` +
-  "(about 2 minutes); this alone does not stop the deploy. If main has moved on and its tip has a Pages run, the " +
+  "(about 2 minutes); this alone does not stop the deploy. If this Deploy ships a later commit that has a Pages run, the " +
   "deploy waits for that run and stops unless it (or a newer run that replaces it) succeeds. Otherwise it smokes the " +
   "Pages site as it stands, which may not hold this commit yet. Run: https://x/o/r/actions/runs/77";
 
@@ -308,6 +308,16 @@ describe("pages-smoke: a replaced Pages run, a missing run (US-46 AC16)", { time
     expect(hand.newer).toEqual([newerThan(6)]);
   });
 
+  // US-64 AC51: HEAD is the dispatched commit (its checkout is pinned below), so a later commit's run has no say.
+  it("the dispatched commit's finished run decides, whatever a later commit's run says", () => {
+    for (const [own, later, code] of [["success", "failure", 0], ["success", "running", 0], ["failure", "success", 1]] as const) {
+      const r = run({ runs: { [N]: { id: 6, appearsOn: 1, conclusion: own }, [P]: { id: 7, appearsOn: 1, conclusion: later } },
+        main: [{ id: 7, appearsOn: 1 }] });
+      expect([r.code, r.lists, r.newer]).toEqual([code, [listFor(N)], []]);
+      expect(r.calls.some((c) => c.includes("/actions/runs/7"))).toBe(false);
+    }
+  });
+
   it("a failed newer-run lookup ends the step at once: no retry, no further looks, no ::error:: line", () => {
     const r = run({ pagesSha: M, runs: { [M]: { id: 5, appearsOn: 1, conclusion: "cancelled" } }, failNewer: true });
     expect(r.code).toBe(1);
@@ -373,6 +383,6 @@ describe("pages-smoke: a replaced Pages run, a missing run (US-46 AC16)", { time
     const perms = job.match(/\n {4}permissions:\n((?: {6}.*\n)+)/);
     expect(perms?.[1].split("\n").filter(Boolean).map((l) => l.replace(/#.*/, "").trim()))
       .toEqual(["contents: read", "actions: read", "issues: write"]);
-    expect(job).toMatch(/- uses: actions\/checkout@\S+(?: #.*)?\n {8}with:\n {10}ref: main\n {10}persist-credentials: false(?: #.*)?\n/);
+    expect(job).toMatch(/- uses: actions\/checkout@\S+(?: #.*)?\n {8}with:\n {10}ref: \$\{\{ github\.sha \}\}(?: #.*)?\n {10}persist-credentials: false(?: #.*)?\n/);
   });
 });

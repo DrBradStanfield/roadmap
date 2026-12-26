@@ -12,6 +12,7 @@ const consent = {
 export function inboxView(s: InboxState, setting?: boolean | null) {
   const checked = setting !== false && s.phase !== 'off' && !(s.phase === 'asking' && s.manual);
   const count = s.phase === 'waiting' ? waiting(s.book).length : 0;
+  const others = s.phase === 'notice' ? s.hashes.size - 1 : 0;
   const view = {
     ask: s.phase === 'asking',
     consent: s.phase === 'asking' ? consent : null,
@@ -27,7 +28,8 @@ export function inboxView(s: InboxState, setting?: boolean | null) {
       : s.phase === 'preparing' ? 'Checking your files…' : null,
     results: count ? { count, label: count === 1 ? '1 new file from your Inbox' : count + ' new files from your Inbox' } : null,
     notice: s.phase === 'notice' ? { action: 'OK', text: s.reason === 'changed'
-      ? s.name + " changed after we read it, so nothing was saved from it. We'll read it again." : "We couldn't read " + s.name + '.' } : null,
+      ? s.name + " changed after we read it, so nothing was saved from it. We'll read it again."
+      : "We couldn't read " + s.name + (others ? ` and ${others} other file${others === 1 ? '' : 's'}.` : '.') } : null,
   };
   const { storageError, message, results, notice, limit, progress } = view;
   const error = storageError ?? message;

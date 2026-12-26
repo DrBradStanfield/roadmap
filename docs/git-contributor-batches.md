@@ -65,8 +65,8 @@ and Brad merges them. In batches:
 5. **One CI run, one merge.** Wait for CI, merge with `--match-head-commit`. A batch with Swift starts its
    simulator suite only after the batch PR's `ios-compile` is green on that head. Fix a compile failure in the member's
    branch, or as a "Batch NN:" commit when it is a pure cross-PR mismatch. The batch ships with the next
-   checkpoint's Deploy, which starts only after any running Deploy finishes (deploy.yml's later jobs check out
-   main by name). If CI fails, find the PR by halves (rebuild the batch without half, re-run) rather than re-running
+   checkpoint's Deploy, which starts only after any running Deploy finishes (deploy.yml runs one at a time).
+   If CI fails, find the PR by halves (rebuild the batch without half, re-run) rather than re-running
    each PR alone.
 6. **Our own held PRs batch too**. When held PRs conflict with each other only in a shared
    ledger file, build one batch PR rather than merging them one by one. A batch that includes Swift gets one
