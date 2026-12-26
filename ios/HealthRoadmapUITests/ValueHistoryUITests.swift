@@ -11,6 +11,7 @@ final class ValueHistoryUITests: XCTestCase {
         XCTAssertTrue(change.waitForExistence(timeout: 5), "the button")
         XCTAssertTrue(app.staticTexts["Is this in mg/dL?"].exists, "the question")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Max ")).firstMatch.exists, "the limit's words stay")
+        XCTAssertFalse(app.navigationBars.buttons["Save"].isEnabled, "Save waits while the number is outside the limits (US-02 AC26)")
         keepScreenshot(app.screenshot(), named: "wrong-unit-asked")
         change.tap()
         XCTAssertTrue(change.waitForNonExistence(timeout: 5), "the question goes")

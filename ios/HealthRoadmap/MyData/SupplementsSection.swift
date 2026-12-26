@@ -39,12 +39,15 @@ struct SupplementsSection: View {
 struct SupplementRow: View {
     let row: SupplementsView.Row
     var stopped = false
+    /// False under a title that already shows the name. VoiceOver still reads it.
+    var named = true
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.name)
-                Text(row.dayLine(stopped: stopped)).font(.caption).foregroundStyle(.secondary)
+                if named { Text(row.name) }
+                let day = row.dayLine(stopped: stopped)
+                Text(day).font(.caption).foregroundStyle(.secondary).accessibilityLabel(named ? day : "\(row.name), \(day)")
             }
             Spacer()
             if let dose = row.dose {
