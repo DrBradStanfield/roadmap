@@ -468,7 +468,7 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W52,router_latency_p90_ms,1867,1783,5,chat_match_events,"nearest-rank n=51; max 3582; no timeouts"
 2026-W52,router_cache_hit_rate_pct,33.3,76.5,-56,chat_match_events,"17/51; traffic fell by two thirds (LEARNINGS 2026-09-19)"
 2026-W52,yt_reply_median_words,65.5,66,-1,chat_messages,"n=24 replies within 90 words, all claude-haiku-5-5, excluding 10 SKIP_NO_REPLY and 2 dropped"
-2026-W52,yt_reply_gt90w_count_7d,0,0,,chat_messages,"0/24 posted over 90 words. 2 dropped by the 90-word step (REPLY_OVER_CAP; rows 153 and 130 words; W51 4): a long-standing multiple sclerosis comment and a follow-up on reporting a vaccine reaction"
+2026-W52,yt_reply_gt90w_count_7d,0,0,,chat_messages,"0/24 posted over 90 words. 2 dropped by the 90-word step (REPLY_OVER_CAP; rows 153 and 130 words; W51 4): a comment describing a chronic illness and a follow-up on reporting a vaccine reaction"
 2026-W52,harness_full_pass,298,302,-1,tools/test-chatbot-matching.ts,"Sonnet 298/330 (90.3%), --runs 3, 0 API errors, $3.12, pre-edit index; 328 fixtures carried from W51 plus 2 new tadalafil fixtures that fail on that index: 298/328 on the old set"
 2026-W52,harness_haiku_arm_pass,293,291,1,tools/test-chatbot-matching.ts,"293/330 (88.8%), 0 API errors, $0.30, same index and fixtures: 293/328 on the old set, both new fixtures fail"
 2026-W52,harness_classifier_pass,32,32,0,tools/test-classifier.ts,"--runs 1, 32/37, $0.0008; 'female', calcium-score upload, book-promo SPAM, Kalimoru, V9/V8 PRODUCT, all known"
