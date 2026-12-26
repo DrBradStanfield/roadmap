@@ -1,9 +1,10 @@
+import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
 @MainActor
 final class SuggestedSupplementSavesTests: XCTestCase {
-    private typealias Saves = SuggestedSupplementSaves
+    private typealias Section = SuggestedSupplementsSection
     private var folder: URL!
 
     override func setUp() async throws {
@@ -29,75 +30,80 @@ final class SuggestedSupplementSavesTests: XCTestCase {
         return try XCTUnwrap((list.rows + (list.group?.rows ?? [])).first { $0.key == key }, key)
     }
 
-    /// Makes the changes in one turn, as fast as a person can, and waits for them all.
-    private func make(_ changes: [Saves.Change], _ store: RecordStore) async throws -> Saves {
-        let saves = Saves()
-        for change in changes {
-            saves.submit(.init(change: change, seen: store.screen)) { await SuggestedSupplementsSection.apply($0, seen: $1, store: store) }
-        }
-        for _ in 0..<300 {
-            if case .editing = saves.state { break }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        XCTAssertEqual(saves.state, .editing(message: nil))
-        return saves
+    /// Asks for each change without waiting for the one before, as the list does.
+    private func make(_ changes: [@MainActor () async -> FormEdit?], _ store: RecordStore) async {
+        for save in changes.map({ change in Task { await store.apply(inTurn: change) } }) { _ = await save.value }
+    }
+
+    private func untick(_ row: SupplementListRow, _ store: RecordStore) -> @MainActor () async -> FormEdit? {
+        { store.myData.flatMap { Section.edit(row, ticked: false, supplements: $0.supplements) } }
     }
 
     func testARenameThenAnUntickEndsStoppedUnderTheNewName_US80_AC28() async throws {
-        let (store, magnesium, _) = try await taking()
-        _ = try await make([.rename(magnesium, to: "Brand X"), .tick(magnesium, false)], store)
+        let (store, magnesium, _) = try await taking(), saves = store.ownSaves
+        await make([{ await Section.renamed(magnesium, "Brand X", in: store) }, untick(magnesium, store)], store)
         XCTAssertEqual(store.myData?.supplements.active.map(\.key), ["creatine"])
         XCTAssertEqual(store.myData?.supplements.stopped.map(\.name), ["Brand X"])
+        XCTAssertEqual(store.ownSaves, saves + 2)
     }
 
     func testAnUntickThenALateRenameStaysStopped_US80_AC28() async throws {
-        let (store, magnesium, _) = try await taking()
-        _ = try await make([.tick(magnesium, false), .rename(magnesium, to: "Brand X")], store)
+        let (store, magnesium, _) = try await taking(), saves = store.ownSaves
+        await make([untick(magnesium, store), { await Section.renamed(magnesium, "Brand X", in: store) }], store)
         XCTAssertEqual(store.myData?.supplements.active.map(\.key), ["creatine"])
         XCTAssertEqual(store.myData?.supplements.stopped.map(\.name), [magnesium.name])
+        XCTAssertEqual(store.ownSaves, saves + 1, "a rename with no row to name is no save")
     }
 
-    func testARenameDuringAnotherRowsSaveIsKept_US80_AC28() async throws {
-        let (store, magnesium, creatine) = try await taking()
-        _ = try await make([.tick(creatine, false), .rename(magnesium, to: "Brand X"), .rename(magnesium, to: "Brand X")], store)
+    /// Done and then leaving the box send the same name twice.
+    func testARenameDuringAnotherRowsSaveIsSavedOnce_US80_AC28() async throws {
+        let (store, magnesium, creatine) = try await taking(), saves = store.ownSaves
+        let rename: @MainActor () async -> FormEdit? = { await Section.renamed(magnesium, "Brand X", in: store) }
+        await make([untick(creatine, store), rename, rename], store)
         XCTAssertEqual(store.myData?.supplements.active.map(\.name), ["Brand X"])
         XCTAssertEqual(store.myData?.supplements.stopped.map(\.key), ["creatine"])
+        XCTAssertEqual(store.ownSaves, saves + 2)
     }
 
-    func testAChangeWaitingAcrossAnEraseIsRefused_US80_AC28() async throws {
+    func testAChangeWaitingAcrossAnErase_US80_AC28() async throws {
         let (store, magnesium, _) = try await taking()
-        let seen = store.screen
-        _ = await store.erasePhone(historyJSON: nil) { _ in true }
-        let late = await SuggestedSupplementsSection.apply(.tick(magnesium, true), seen: seen, store: store)
-        XCTAssertEqual(late, .refused(message: RecordStore.recordChanged, existingId: nil))
-        XCTAssertEqual(store.myData?.supplements.active ?? [], [])
+        let erase = Task { await store.erasePhone(historyJSON: nil) { _ in true } }
+        let tick = Task { await store.apply(inTurn: { store.myData.flatMap { Section.edit(magnesium, ticked: true, supplements: $0.supplements) } }) }
+        let rename = Task { await store.apply(inTurn: { await Section.renamed(magnesium, "Brand X", in: store) }) }
+        let stop = Task { [untick = untick(magnesium, store)] in await store.apply(inTurn: untick) }
+        let (_, ticked, renamed, stopped) = await (erase.value, tick.value, rename.value, stop.value)
+        XCTAssertEqual(ticked, .refused(message: RecordStore.recordChanged, existingId: nil))
+        XCTAssertNil(renamed, "nothing left to rename")
+        XCTAssertNil(stopped, "nothing left to stop")
+        XCTAssertEqual(store.myData?.supplements.active, [])
     }
 
-    func testEveryStateAndEvent_US80_AC28() async throws {
-        let (store, magnesium, creatine) = try await taking()
-        let ask = { (change: Saves.Change) in Saves.Ask(change: change, seen: store.screen) }
-        let rename = ask(.rename(magnesium, to: "X")), other = ask(.rename(creatine, to: "Y")), untick = ask(.tick(magnesium, false)), stop = ask(.edit(.customSupplement(name: "Z")))
-        let idle = Saves.State.editing(message: nil), refused = Saves.State.editing(message: "No.")
-        let renaming = Saves.State.saving(rename, waiting: [], message: nil), unticking = Saves.State.saving(untick, waiting: [], message: nil)
-        let both = Saves.State.saving(rename, waiting: [untick], message: nil)
-        let rows: [(Saves.State, Saves.Event, Saves.State, String)] = [
-            (idle, .asked(rename), renaming, "a rename claims before its name is looked up"),
-            (refused, .asked(untick), unticking, "the next change clears the words"),
-            (idle, .landed(refusal: nil), idle, "nothing was saving"),
-            (refused, .wordsStale, idle, "the alert is read"),
-            (renaming, .asked(rename), renaming, "Done, then leaving the box: one rename"),
-            (renaming, .asked(untick), both, "a tick waits its turn"),
-            (renaming, .asked(other), .saving(rename, waiting: [other], message: nil), "so does another rename"),
-            (both, .asked(stop), both, "one tick at a time"),
-            (unticking, .asked(untick), unticking, "a double tap is one tick"),
-            (unticking, .asked(rename), .saving(untick, waiting: [rename], message: nil), "a rename is never dropped"),
-            (both, .landed(refusal: nil), unticking, "the waiting change runs"),
-            (both, .landed(refusal: "No."), .saving(untick, waiting: [], message: "No."), "a refused rename does not lose the tick"),
-            (.saving(untick, waiting: [], message: "No."), .landed(refusal: nil), refused, "the words outlast the next save"),
-            (.saving(untick, waiting: [], message: "No."), .wordsStale, unticking, "until read"),
-            (unticking, .landed(refusal: "No."), refused, "refused"),
-        ]
-        for (state, event, expected, why) in rows { XCTAssertEqual(Saves.transition(state, event), expected, why) }
-        XCTAssertEqual([idle, renaming, both, unticking].map(\.busy), [false, false, true, true], "ticks stay open during a rename alone")
+    func testAnAddOfferCountsOnlyForTheWordsTyped_US06_AC40_US73_AC29() {
+        let answer = SearchAnswer<String, [String]>(query: "vit", rows: [])
+        XCTAssertTrue(answer.fits("vit"))
+        XCTAssertFalse(answer.fits("vitamin d"), "typed on: nothing has answered for these words")
+    }
+
+    @Observable final class Opened {
+        var row = SupplementEntry(key: "magnesium", name: "Magnesium", dose: nil, unit: nil, startedDay: "2026-01-01", stoppedDay: nil)
+        var saved: [FormEdit] = []
+    }
+
+    private struct Sheet: View {
+        let opened: Opened, engine: HealthEngine
+        var body: some View {
+            SupplementSheet(row: opened.row, units: ["mg"], engine: engine) { opened.saved.append($0); return .saved() }
+        }
+    }
+
+    func testADoseTypedWhileTheRowIsRenamedSavesUnderTheNewName_US80_AC29() async throws {
+        let opened = Opened(), heard = try await Heard(Color.clear)
+        defer { heard.stop() }
+        try await heard.open(Sheet(opened: opened, engine: HealthEngine()), focused: false)
+        try await heard.type("70", in: 0)
+        opened.row = SupplementEntry(key: "magnesium", name: "Brand X", dose: nil, unit: nil, startedDay: "2026-01-01", stoppedDay: nil)
+        try await heard.type("5", in: 0)
+        try await heard.tap(true)
+        XCTAssertEqual(opened.saved, [.supplement(key: "magnesium", name: "Brand X", dose: 705, unit: nil, stopped: false)])
     }
 }

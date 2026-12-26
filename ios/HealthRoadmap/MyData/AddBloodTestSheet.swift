@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// The last finished search, drawn until the next one lands.
+struct SearchAnswer<Query: Equatable, Rows> {
+    let query: Query
+    /// Nil when the engine has no search.
+    let rows: Rows?
+
+    /// An "Add" offer counts only for the words typed now. A listed row is always the row shown.
+    func fits(_ typed: Query) -> Bool { query == typed }
+}
+
 struct AddBloodTestSheet: View {
     enum Pick {
         case row(MyData.Row)
@@ -13,15 +23,14 @@ struct AddBloodTestSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
-    @State private var matches: TypedSearch<String, [LabSearchMatch]> = .found("", [])
+    @State private var answer = SearchAnswer<String, [LabSearchMatch]>(query: "", rows: [])
 
     var body: some View {
-        let shown = matches.shown
-        let items = Self.items(typed: shown.query, held: Self.held(data), found: shown.rows)
+        let items = Self.items(typed: answer.query, held: Self.held(data), found: answer.rows)
         NavigationStack {
             List {
                 ForEach(items, id: \.id) { item in
-                    Button { choose(item.pick, from: shown) } label: {
+                    Button { choose(item.pick) } label: {
                         HStack {
                             Text(item.name)
                             Spacer()
@@ -30,13 +39,13 @@ struct AddBloodTestSheet: View {
                     }
                     .tint(.primary)
                 }
-                if items.isEmpty, !shown.query.isEmpty {
-                    if shown.rows != nil {
-                        Button { choose(.named(shown.query, units: []), from: shown) } label: {
-                            Label("Add \u{201C}\(shown.query)\u{201D} as a new test", systemImage: "plus.circle.fill")
+                if items.isEmpty, !answer.query.isEmpty {
+                    if answer.rows != nil {
+                        Button { if answer.fits(typed) { choose(.named(typed, units: [])) } } label: {
+                            Label("Add \u{201C}\(answer.query)\u{201D} as a new test", systemImage: "plus.circle.fill")
                         }
                     } else {
-                        Text("\u{201C}\(shown.query)\u{201D} is not on the list. A test the app does not know cannot be added on iPhone yet.")
+                        Text("\u{201C}\(answer.query)\u{201D} is not on the list. A test the app does not know cannot be added on iPhone yet.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -51,17 +60,18 @@ struct AddBloodTestSheet: View {
 
     private var typed: String { search.trimmingCharacters(in: .whitespaces) }
 
-    private func choose(_ picked: Pick, from shown: TypedSearch<String, [LabSearchMatch]>.Answer) {
-        guard shown.fits(typed) else { return }
+    private func choose(_ picked: Pick) {
         pick(picked)
         dismiss()
     }
 
     private func find() async {
         let text = typed
-        matches.send(.asked(text))
-        let rows = text.isEmpty ? [] : try? await engine.labSearch(text)
-        matches.send(.answered(text, rows))
+        // Only nil means the engine has no search. A failed search finds nothing.
+        var rows: [LabSearchMatch]? = []
+        if !text.isEmpty { do { rows = try await engine.labSearch(text) } catch {} }
+        guard !Task.isCancelled, text == typed else { return }
+        answer = SearchAnswer(query: text, rows: rows)
     }
 
     struct Item {
@@ -76,7 +86,7 @@ struct AddBloodTestSheet: View {
         data.bloodTests + (data.planRows?.value?.offersPsa?.value == true ? [data.psa] : []) + (data.labTests ?? [])
     }
 
-    /// Nil `found` means the search could not run: only the record's own tests are listed.
+    /// Nil `found` means the engine has no search: only the record's own tests are listed.
     static func items(typed: String, held: [MyData.Row], found: [LabSearchMatch]?) -> [Item] {
         let row = { (row: MyData.Row) in Item(id: "row:\(row.id)", name: row.label, unit: row.unit, pick: .row(row)) }
         guard !typed.isEmpty else { return held.map(row) }

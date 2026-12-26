@@ -148,7 +148,7 @@ struct AddSupplementSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
-    @State private var found: TypedSearch<Ask, [Row]> = .found(Ask(search: "", choices: [], taken: []), [])
+    @State private var answer: SearchAnswer<Ask, [Row]>?
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
 
     var body: some View {
@@ -156,17 +156,16 @@ struct AddSupplementSheet: View {
     }
 
     private var sheet: some View {
-        let shown = found.shown
-        return NavigationStack {
+        NavigationStack {
             List {
                 if let message = state.message {
                     Text(message).foregroundStyle(.red)
                 }
-                ForEach(shown.rows ?? []) { row in
+                ForEach(answer?.rows ?? []) { row in
                     switch row {
                     case .choice(let choice):
                         Button {
-                            submit(.supplement(key: choice.key, name: choice.name, dose: choice.dose, unit: choice.unit, stopped: false), from: shown)
+                            submit(.supplement(key: choice.key, name: choice.name, dose: choice.dose, unit: choice.unit, stopped: false))
                         } label: {
                             HStack {
                                 Text(choice.name)
@@ -179,7 +178,7 @@ struct AddSupplementSheet: View {
                         .tint(.primary)
                         .disabled(state.busy)
                     case .custom(let name):
-                        Button { submit(.customSupplement(name: name), from: shown) } label: {
+                        Button { if answer?.fits(ask) == true { submit(.customSupplement(name: name)) } } label: {
                             Label("Add \u{201C}\(name)\u{201D}", systemImage: "plus.circle.fill")
                         }
                         .disabled(state.busy)
@@ -204,9 +203,9 @@ struct AddSupplementSheet: View {
     private var ask: Ask { Ask(search: search, choices: choices, taken: taken) }
 
     private func find(_ asked: Ask) async {
-        found.send(.asked(asked))
-        let answer = try? await engine.supplementSearch(search: asked.search, choices: asked.choices, taken: asked.taken)
-        found.send(.answered(asked, Self.rows(answer, choices: asked.choices)))
+        let found = try? await engine.supplementSearch(search: asked.search, choices: asked.choices, taken: asked.taken)
+        guard !Task.isCancelled, asked == ask else { return }
+        answer = SearchAnswer(query: asked, rows: Self.rows(found, choices: asked.choices))
     }
 
     nonisolated static func rows(_ answer: SupplementSearch?, choices: [SupplementsView.Choice]) -> [Row] {
@@ -219,8 +218,7 @@ struct AddSupplementSheet: View {
         }
     }
 
-    private func submit(_ edit: FormEdit, from shown: TypedSearch<Ask, [Row]>.Answer) {
-        guard shown.fits(ask) else { return }
+    private func submit(_ edit: FormEdit) {
         SheetSave.submit($state, dismiss: { dismiss() }) { await save(edit) }
     }
 }
