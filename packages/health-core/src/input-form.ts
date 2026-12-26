@@ -189,9 +189,7 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   } else if (key === 'lung_smoking_history') {
     if (value === 'never_smoked' || value === '') clear('lung_pack_years', LUNG.choice.key, LUNG.dateKey!, ...chainKeys(LUNG));
   } else if (byResult) {
-    // Taking an abnormal result back blanks the follow-up even when this device holds none, so it beats one another device answered for that result.
-    const takenBack = !!byResult.newAbnormalRestarts && byResult.id !== 'colorectal' && opensFollowup(byResult, readScreening(scr, key));
-    if (!opensFollowup(byResult, value)) for (const k of chainKeys(byResult).slice(1)) if (takenBack || readScreening(scr, k)) writes.push([k, '']);
+    if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
     const r = SCREENING_RULES.find((x) => followupStatusKey(x) === key), noDate = value === 'not_organized' || value === AGREED_NOT_HAVING || value === '';
     // After a new abnormal cervical result the stored date is the earlier follow-up's, so these answers keep it. `setScreening` drops it for a new one.

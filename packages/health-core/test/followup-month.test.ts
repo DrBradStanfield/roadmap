@@ -151,6 +151,19 @@ describe.each([['breast', 'breast_frequency', 'annual', 'female', 1970, '[urgent
   });
 });
 
+// Two histories found by comparing with main. Each blank shares its answer's write, so the edit counters stay as they were.
+it('US-07 AC1j, AC1l, two devices: "Not having it" does not count beside a result this device never saw, also after a result was taken back', () => {
+  const one = FIRST('lung', 'lung_screening', 'annual_ldct').slice(0, 3).reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person('male', 1964));
+  const b = web(web(web(one, 10, [['lung_followup_status', 'completed'], ['lung_followup_date', '2025-04']]), 11, [['lung_result', 'abnormal']]), 14, [['lung_result', 'abnormal']]);
+  const a = web(web(web(one, 12, [['lung_last_date', '2026-03'], ['lung_result', 'normal']]), 13, [['lung_result', 'abnormal']]), 15, [['lung_followup_status', 'agreed_not_having']]);
+  for (const [x, y] of [[a, b], [b, a]]) expect(full('lung', mergeFiles(x, y, { deviceId: 'm', now: at(20) }), '2026-12-20').map((c) => c.split(':')[0])).toEqual(['[urgent] Organize follow-up imaging']);
+});
+it.each([['breast', 'breast_frequency', 'annual', 'female', 1970, BREAST], ['lung', 'lung_screening', 'annual_ldct', 'male', 1964, LUNG]] as const)('US-07 AC1n, two devices: %s on %s %s, "Not yet organized" on one drops a month the other gave before it', (id, key, method, sex, born, card) => {
+  const both = web(followed(id, key, method, sex, born), 10, second(id));
+  const a = web(web(both, 11, [[`${id}_followup_status`, 'scheduled'], [`${id}_followup_date`, '2026-08']]), 13, completed(id)), b = web(both, 12, [[`${id}_followup_status`, 'not_organized']]);
+  for (const [x, y] of [[a, b], [b, a]]) expect(full(id, mergeFiles(x, y, { deviceId: 'm', now: at(20) }), '2026-12-20')).toEqual([card]);
+});
+
 it('US-07 AC1n: a first abnormal result\'s follow-up asks for its month in the same way', () => {
   const first = (id: Id, key: string, method: string, f: RoadmapFile) => FIRST(id, key, method).slice(0, 4).reduce((g, [k, v], i) => saveRecordScreening(g, k, v, at(2 + i)), f);
   const breast = first('breast', 'breast_frequency', 'biennial', person('female', 1970)), junk = { ...breast, screenings: { ...breast.screenings, breastFollowupDate: '2026-13' } };

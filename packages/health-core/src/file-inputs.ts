@@ -62,6 +62,17 @@ export function endedFollowupDate(s: FileScreenings, key: string, value: string)
   return ends ? { [date]: null } : {};
 }
 
+// Taking an abnormal result back, or a follow-up answer that needs no month, blanks what it ends even when this device holds none,
+// so the blank beats one another device gave before. It takes the answer's own stamp, as above.
+export function endedFollowup(s: FileScreenings, key: string, value: string): Partial<FileScreenings> {
+  const r = SCREENING_RULES.find((x) => x.newAbnormalRestarts && x.id !== 'colorectal' && chainKeys(x).includes(key));
+  if (!r) return {};
+  const [result, status, date] = chainKeys(r);
+  const ends = key === result ? (opensFollowup(r, String(s[screeningFieldName(result)] ?? '')) && !opensFollowup(r, value) ? [status, date] : [])
+    : key === status && r.newAbnormalRestarts === true && !followupStarted(value) ? [date] : [];
+  return Object.fromEntries(ends.map((k) => [screeningFieldName(k), null]));
+}
+
 // Every reader of raw answers goes through here. An answer that no longer counts reads as blank; the file keeps it.
 export function countedScreenings(s: FileScreenings): FileScreenings {
   const blank = SCREENING_RULES.flatMap((r) => [
