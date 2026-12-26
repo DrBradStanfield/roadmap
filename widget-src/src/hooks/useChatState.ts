@@ -13,6 +13,7 @@ import {
 import { postSync, postInputSync, subscribeSync, generateInstanceId } from '../lib/chat-sync';
 import { getShownErase } from '../lib/roadmap-data';
 import { useChatBusy } from './useChatBusy';
+import type { Undeleted } from '../components/ChatThreadList';
 import { useOffline } from './useOffline';
 import { createChatStore, joinChats } from './chatStore';
 import { LOAD_TIMEOUT_MS, readThread } from './chatReads';
@@ -75,7 +76,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
   const [approachById, setApproachById] = useState<Record<string, ChatApproach>>({});
   // This tab only: never persisted, synced, or sent anywhere except confirm.
   const [cardsById, setCardsById] = useState<Record<string, SubscriptionCardState>>({});
-  const [undeleted, setUndeleted] = useState<string[]>([]);
+  const [undeleted, setUndeleted] = useState<Undeleted>({});
   const isOffline = useOffline();
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -249,14 +250,15 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
 
   const handleDelete = useCallback(async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const mark = (on: boolean) => setUndeleted((ids) => (ids.includes(id) === on ? ids : on ? [...ids, id] : ids.filter((other) => other !== id)));
-    mark(false);
-    const timer = setTimeout(mark, LOAD_TIMEOUT_MS, true);
-    const deleted = await deleteConversation(id).catch(() => false);
+    const mark = (why?: Undeleted[string]) => setUndeleted((all) => (all[id] === why ? all : { ...all, [id]: why }));
+    mark();
+    const mayBeGone = undeleted[id] === 'failed';
+    const timer = setTimeout(mark, LOAD_TIMEOUT_MS, 'failed');
+    const outcome = await deleteConversation(id).catch(() => 'failed' as const);
     clearTimeout(timer);
-    if (!deleted) return mark(true);
+    if (outcome !== 'deleted') return mark(mayBeGone ? 'failed' : outcome);
     await store.dispatch({ type: 'thread-gone', id, tell: true });
-  }, [store]);
+  }, [store, undeleted]);
 
   const cardsRef = useRef(cardsById);
   useEffect(() => { cardsRef.current = cardsById; }, [cardsById]);

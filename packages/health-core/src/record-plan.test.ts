@@ -73,10 +73,10 @@ const withoutScreening = (plan: RecordPlan | null) => plan && { ...plan, suggest
 
 /** What the record plan must equal in the full plan: its kept cards in order, its numbers, rows and dates. */
 function fullCounterpart(plan: Plan): RecordPlan {
-  const { heightCm, idealBodyWeight, proteinTarget, bmi, waistToHeightRatio, age, knownMinor } = plan.results;
+  const { heightCm, idealBodyWeight, proteinTarget, bmi, waistToHeightRatio, age, knownMinor, nonHdlCholesterol } = plan.results;
   // A known minor's adult readings: null in the full plan's payload, absent here (US-07 AC6).
   const adult = knownMinor ? {} : { idealBodyWeight, proteinTarget };
-  const measures = Object.fromEntries(Object.entries({ heightCm, ...adult, bmi, waistToHeightRatio, age, knownMinor }).filter(([, v]) => v !== undefined));
+  const measures = Object.fromEntries(Object.entries({ heightCm, ...adult, bmi, waistToHeightRatio, age, knownMinor, nonHdlCholesterol }).filter(([, v]) => v !== undefined));
   return {
     generatedAt: plan.generatedAt, today: plan.today, unitSystem: plan.unitSystem, currentRows: plan.currentRows, labs: plan.labs,
     excluded: plan.excluded, ...(plan.pressureOrder ? { pressureOrder: true } : {}),

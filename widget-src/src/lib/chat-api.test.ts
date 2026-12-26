@@ -322,10 +322,10 @@ describe('chat-api: a thread the server no longer recognizes (US-15 AC6a)', () =
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ signal: abort.signal });
   });
 
-  it('US-15 AC6a: deleting a guest thread that 404s keeps the handed-back session and counts as gone', async () => {
+  it('US-15 AC6a: deleting a guest thread that 404s keeps the handed-back session and says it was not deleted from here', async () => {
     fetchMock.mockResolvedValueOnce(guestNotFound('new-tok'));
 
-    expect(await deleteConversation('c1')).toBe(true);
+    expect(await deleteConversation('c1')).toBe('elsewhere');
     expect(localStorage.getItem('health_roadmap_guest_session')).toBe('new-tok');
   });
 });
