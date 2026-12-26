@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { type Comparator } from '@roadmap/health-core/lab-limits';
 import type { MetricType } from '@roadmap/health-core/units';
 import { formatLabValue, savedLabText } from '@roadmap/health-core/lab-series';
@@ -282,7 +282,7 @@ export function ValueCell({
 }
 
 // `limits[i]` marks a bound. Leave it out of the line.
-export function Sparkline({ points, limits, width = 44, height = 18 }: { points: number[]; limits?: boolean[]; width?: number; height?: number }) {
+export const Sparkline = memo(function Sparkline({ points, limits, width = 44, height = 18 }: { points: number[]; limits?: boolean[]; width?: number; height?: number }) {
   if (points.length < 2) {
     return (
       <svg width={width} height={height} style={{ display: 'block' }}>
@@ -302,4 +302,4 @@ export function Sparkline({ points, limits, width = 44, height = 18 }: { points:
       ))}
     </svg>
   );
-}
+});
