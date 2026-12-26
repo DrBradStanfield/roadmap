@@ -265,6 +265,7 @@
 /* A suggestion card's drawing, on the card's own type size. */
 .health-tool .hr-card-figure { container-type: inline-size; margin-bottom: 18px; font-size: 15px; }
 .health-tool .hr-card-figure .hr-figure { margin-block: 4px 10px; }
+.health-tool .hr-card-figure .hr-reserved { visibility: hidden; }
 .health-tool .hr-card-figure .hr-legend {
   display: flex;
   flex-wrap: wrap;
@@ -288,3 +289,4 @@
 .health-tool .hr-card-figure .hr-mark-block { width: 14px; border-radius: 4px; }
 .health-tool .hr-card-figure .hr-steps { margin-block: 0; }
 .health-tool .hr-card-figure .hr-steps li:not(:last-child) { padding-bottom: 14px; }
+.health-tool .hr-card-figure .hr-steps li > * { box-sizing: border-box; min-height: 44px; }

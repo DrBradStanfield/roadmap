@@ -9,7 +9,7 @@ final class CardFigureTests: XCTestCase {
 
     private let sent = #","figure":{"figure":"solubleFibre","legendLabel":"Key","legend":[{"label":"Gel","shape":"block","fill":{"colour":"tapeLight","opacity":0.3},"edge":{"colour":"edge"}}],"steps":["One.","Two.","Three.","Four."]}"#
 
-    func testACardReadsItsFigureAndAnUnreadableOneNeverFailsTheCard_US77_AC51() throws {
+    func testACardReadsItsFigureAndAnUnreadableOneNeverFailsTheCard_US77_AC53() throws {
         let card = try XCTUnwrap(suggestion(sent).figure?.value)
         XCTAssertEqual(card.figure, .solubleFibre)
         XCTAssertEqual(card.steps, ["One.", "Two.", "Three.", "Four."])
@@ -21,7 +21,7 @@ final class CardFigureTests: XCTestCase {
         XCTAssertEqual(try suggestion(sent.replacingOccurrences(of: "\"block\"", with: "\"star\"")).figure?.value?.legend.first?.shape, .unknown("star"))
     }
 
-    func testTheBundledSceneTiesFourStepsAndSettlesOnTheLast_US77_AC51() throws {
+    func testTheBundledSceneTiesFourStepsAndSettlesOnTheLast_US77_AC53() throws {
         let art = try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.solubleFibre) })
         let ends = art.scene.segmentEnds
         XCTAssertEqual(ends.count, 4)
@@ -34,7 +34,7 @@ final class CardFigureTests: XCTestCase {
         XCTAssertEqual(FigurePlayback.transition(.ready, .appeared(reduceMotion: true), segments: ends.count), .settled(run: 1))
     }
 
-    @MainActor func testTheOpenCardDrawsAboveItsAdviceAndKeepsItsStepsWithNoDrawing_US77_AC51() throws {
+    @MainActor func testTheOpenCardDrawsAboveItsAdviceAndKeepsItsStepsWithNoDrawing_US77_AC53() throws {
         let art = try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.solubleFibre) })
         func height(_ figure: String, _ art: SceneArt?) throws -> CGFloat {
             UIHostingController(rootView: SuggestionDetails(suggestion: try suggestion(figure), art: art).frame(width: 311))
@@ -48,6 +48,7 @@ final class CardFigureTests: XCTestCase {
 
     @MainActor @Observable final class OpeningCard {
         var open = false
+        @ObservationIgnored var send: ((FigurePlayback.Event) -> Void)?
         var moves: [(at: Date, to: FigurePlayback)] = []
     }
 
@@ -58,9 +59,11 @@ final class CardFigureTests: XCTestCase {
         @State private var playback = FigurePlayback.ready
 
         var body: some View {
-            FigureStage(figure: art, playback: playback) {
-                art.send($0, to: Binding(get: { playback }, set: { playback = $0; card.moves.append((.now, $0)) }))
-            }
+            FigureStage(figure: art, playback: playback, send: send).onAppear { card.send = send }
+        }
+
+        private func send(_ event: FigurePlayback.Event) {
+            art.send(event, to: Binding(get: { playback }, set: { playback = $0; card.moves.append((.now, $0)) }))
         }
     }
 
@@ -79,7 +82,7 @@ final class CardFigureTests: XCTestCase {
         }
     }
 
-    @MainActor func testAPlayThatStartsAsItsCardOpensKeepsEachStepsTime_US77_AC51() async throws {
+    @MainActor func testAPlayThatStartsAsItsCardOpensKeepsEachStepsTime_US77_AC53() async throws {
         try XCTSkipIf(UIAccessibility.isReduceMotionEnabled, "Reduce Motion plays nothing")
         let art = try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.solubleFibre) })
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
@@ -94,5 +97,40 @@ final class CardFigureTests: XCTestCase {
         XCTAssertEqual(card.moves.prefix(2).map(\.to), [.playing(run: 1, segment: 0), .playing(run: 1, segment: 1)])
         guard card.moves.count >= 2 else { return }
         XCTAssertGreaterThan(card.moves[1].at.timeIntervalSince(card.moves[0].at), art.scene.duration * art.scene.segmentEnds[0] * 0.8)
+    }
+
+    func testASceneIsReadFromTheEngineOnce_US77_AC53() throws {
+        let script = try String(contentsOf: XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js")), encoding: .utf8)
+        let once = """
+        ;(() => { const read = HealthEngine.libraryFigureJson, seen = {};
+        HealthEngine = { ...HealthEngine, libraryFigureJson(id) { if (seen[id]) throw new Error("read twice"); seen[id] = true; return read(id); } }; })();
+        """
+        let engine = try HealthEngine(source: script + once, sourceURL: nil)
+        let first = try XCTUnwrap(engine.blocking { $0.libraryFigure(.solubleFibre) })
+        XCTAssertEqual(engine.blocking { $0.libraryFigure(.solubleFibre) }, first)
+        XCTAssertNotNil(engine.blocking { $0.libraryFigure(.waistHeight) })
+    }
+
+    @MainActor func testAStepTappedMidPlayStopsItAndReplayStartsAfresh_US77_AC53() async throws {
+        try XCTSkipIf(UIAccessibility.isReduceMotionEnabled, "Reduce Motion plays nothing")
+        let art = try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.solubleFibre) })
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene), card = OpeningCard()
+        card.open = true
+        window.rootViewController = UIHostingController(rootView: Row(card: card, art: art))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let deadline = Date.now + 10
+        while card.moves.isEmpty, .now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        let send = try XCTUnwrap(card.send)
+        try await Task.sleep(for: .milliseconds(300))
+        send(.tapped(step: 2))
+        try await Task.sleep(for: .seconds(2.5))
+        XCTAssertEqual(card.moves.map(\.to), [.playing(run: 1, segment: 0), .showing(step: 2, run: 1)], "the play has ended")
+        send(.replay)
+        while card.moves.count < 4, .now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(card.moves.last?.to, .playing(run: 2, segment: 1))
+        guard card.moves.count == 4 else { return }
+        XCTAssertGreaterThan(card.moves[3].at.timeIntervalSince(card.moves[2].at), art.scene.duration * art.scene.segmentEnds[0] * 0.8)
     }
 }

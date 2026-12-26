@@ -77,7 +77,33 @@ it('US-77 AC53 a drawing that cannot load leaves every word of the card', async 
   fireEvent.click(title());
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
   expect(screen.queryByRole('img')).toBeNull();
-  expect(screen.queryByRole('list', { name: 'Key' })).toBeNull();
+  expect(view.container.querySelector('.hr-reserved, .hr-figure, .hr-legend')).toBeNull();
   expect([...view.container.querySelectorAll('ol li')].map(li => li.textContent)).toEqual(drawn.steps);
   expect(view.container.querySelector('.suggestion-desc')!.textContent).toBe(recordLipidDietCard().description);
+});
+
+it('US-77 AC53 while the drawing loads its box and legend row are held above the steps, unheard', async () => {
+  const view = await card();
+  fireEvent.click(title());
+  const held = view.container.querySelector<HTMLElement>('.hr-reserved')!;
+  expect(held.getAttribute('aria-hidden')).toBe('true');
+  expect(held.querySelector<HTMLElement>('.hr-figure')!.style.aspectRatio).toBe(scenes.get(drawn.figure)!.aspect + ' / 1');
+  expect([...held.querySelectorAll('.hr-legend li')].map(li => li.textContent)).toEqual(drawn.legend.map(mark => mark.label));
+  expect(held.nextElementSibling!.matches('ol')).toBe(true);
+  await screen.findByRole('img');
+  expect(view.container.querySelector('.hr-reserved')).toBeNull();
+});
+
+it('US-77 AC53 a step tapped during the play shows its frame at once', async () => {
+  const view = await card();
+  fireEvent.click(title());
+  const svg = await screen.findByRole('img');
+  act(() => intersect(true));
+  const step = screen.getByRole('button', { name: drawn.steps[2] });
+  fireEvent.click(step);
+  const scene = scenes.get(drawn.figure)!;
+  const layers = (root: Element) => [...root.querySelectorAll('[data-layer]')].map(l => [l.getAttribute('data-layer'), l.getAttribute('transform'), l.getAttribute('opacity')]);
+  expect(layers(svg)).toEqual(layers(render(<FigureFrame scene={scene} t={scene.segmentEnds[2]}/>).container));
+  expect(view.getByRole('button', { pressed: true })).toBe(step);
+  expect(screen.getByRole('button', { name: 'Replay' })).toBeTruthy();
 });

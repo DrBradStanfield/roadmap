@@ -6,7 +6,7 @@ enum FigurePlayback: Equatable, Sendable {
     case playing(run: Int, segment: Int)
     /// The finished frame, at once under Reduce Motion.
     case settled(run: Int)
-    /// The tapped step (0-based) after a play.
+    /// The tapped step (0-based), during a play or after it.
     case showing(step: Int, run: Int)
 
     enum Event: Equatable, Sendable {
@@ -24,7 +24,7 @@ enum FigurePlayback: Equatable, Sendable {
             segment + 1 < segments ? .playing(run: run, segment: segment + 1) : .settled(run: run)
         case (.settled(let run), .replay), (.showing(_, let run), .replay):
             .playing(run: run + 1, segment: 0)
-        case (.settled(let run), .tapped(let step)):
+        case (.playing(let run, _), .tapped(let step)), (.settled(let run), .tapped(let step)):
             .showing(step: step, run: run)
         case (.showing(let shown, let run), .tapped(let step)):
             shown == step ? .settled(run: run) : .showing(step: step, run: run)
@@ -158,6 +158,11 @@ extension SceneArt {
             withAnimation(.linear(duration: scene.duration * length)) { playback.wrappedValue = next }
         case .settled where now == .ready:
             playback.wrappedValue = next
+        case .showing where !now.canReplay:
+            // The play stops where it is; a fade would first run on to the finished frame.
+            var cut = Transaction()
+            cut.disablesAnimations = true
+            withTransaction(cut) { playback.wrappedValue = next }
         default:
             withAnimation(.easeInOut(duration: 0.3)) { playback.wrappedValue = next }
         }

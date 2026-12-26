@@ -19,6 +19,9 @@ export interface CardFigure {
   readonly steps: readonly string[];
 }
 
+/** Width over height of every card's scene, for the space held while a scene loads. */
+export const CARD_FIGURE_ASPECT = 1.2;
+
 /** By suggestion id. */
 export const CARD_FIGURES: ReadonlyMap<string, CardFigure> = new Map([
   ['lipid-diet', {

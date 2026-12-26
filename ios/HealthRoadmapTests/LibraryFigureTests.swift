@@ -32,7 +32,7 @@ final class LibraryFigureTests: XCTestCase {
         typealias P = FigurePlayback
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-playback-cases", withExtension: "json"))
         let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
-        XCTAssertEqual(rows.count, 22)
+        XCTAssertEqual(rows.count, 24)
         func int(_ o: [String: Any], _ key: String) throws -> Int { try XCTUnwrap(o[key] as? Int, key) }
         func state(_ value: Any?) throws -> P {
             let o = try XCTUnwrap(value as? [String: Any])
