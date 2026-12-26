@@ -71,7 +71,7 @@ struct AppleHealthSection: View {
             LabeledContent {
                 Text(health.offersHealthRecords ? HealthRecordsText.settingsStatus : HealthRecordsText.settingsUnavailable)
             } label: {
-                Label(HealthRecordsText.settingsRow, systemImage: "list.clipboard")
+                Label(HealthRecordsText.settingsRow, systemImage: "list.clipboard").labelStyle(BesideIcon())
             }
         }
         .accessibilityIdentifier("settings.healthRecords")

@@ -4,9 +4,9 @@ import XCTest
 
 final class ScreeningTestSheetTableTests: XCTestCase {
     private typealias Row = [String: Any]
-    private let checkedCounts = ["transitions": 133, "starts": 6, "latestAndPast": 7, "lines": 6, "choices": 33]
+    private let checkedCounts = ["transitions": 146, "starts": 6, "latestAndPast": 7, "lines": 6, "choices": 33]
     // Check the Swift against each changed row before updating this pin.
-    static let tableSHA256 = "bda360531bf6b2ccadc366e920214a6ad8127f177bfe4802a8488e7aef245abb"
+    static let tableSHA256 = "c16776f40e4928876b69a10e75326c79583f07a8ede379865668efa54f4d3d2f"
 
     private enum Unknown: Error { case name(String) }
 
@@ -55,6 +55,7 @@ final class ScreeningTestSheetTableTests: XCTestCase {
         case "method": return .method(try XCTUnwrap(json["value"] as? String))
         case "month": return .month(try XCTUnwrap(json["value"] as? String))
         case "monthDone": return .monthDone
+        case "monthAgain": return .monthAgain
         case "result": return .result(try XCTUnwrap(json["value"] as? String))
         case "save": return .save
         case "remove": return .remove

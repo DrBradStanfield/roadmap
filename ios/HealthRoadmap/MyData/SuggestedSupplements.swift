@@ -121,6 +121,8 @@ private struct SuggestedSupplementRow: View {
     /// The Close's tap height. Its capsule is drawn smaller.
     @ScaledMetric(relativeTo: .footnote) private var closeHeight: CGFloat = 44
     @ScaledMetric(relativeTo: .headline) private var titleLine: CGFloat = 22
+    @ScaledMetric(relativeTo: .footnote) private var closeRoom: CGFloat = 68
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -133,11 +135,11 @@ private struct SuggestedSupplementRow: View {
                           lead: AnyView(SupplementTick(title: row.title, ticked: row.ticked, busy: busy, line: titleLine, action: tapTick)
                             .padding(.leading, -16).padding(.trailing, 8)),
                           open: $open)
+                .environment(\.linkRoom, typeSize.isAccessibilitySize ? 0 : closeRoom)
             if row.ticked, row.dose, let active {
                 VStack(alignment: .leading, spacing: 8) {
-                    Button { openDose(active) } label: { SupplementRow(row: active) }
-                        .tint(.primary)
-                        .frame(minHeight: 44)
+                    Button { openDose(active) } label: { SupplementRow(row: active, named: active.name != row.name).frame(minHeight: 44) }
+                        .buttonStyle(.plain)
                     WhichOne(words: words, saved: active.name == row.name ? "" : active.name, rename: rename)
                 }
                 .padding(.leading, 52)
@@ -187,6 +189,8 @@ private struct SuggestedSupplementRow: View {
 extension EnvironmentValues {
     /// Window y at the top of the tab bar. Nil outside My health.
     @Entry var listVisibleBottom: CGFloat? = nil
+    /// Kept clear at the trailing edge of source links, where a floating Close passes over them.
+    @Entry var linkRoom: CGFloat = 0
 }
 
 struct SupplementTick: View {
@@ -231,9 +235,12 @@ private struct WhichOne: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(words.whichOne).font(.subheadline).foregroundStyle(.secondary)
             TextField(words.placeholder, text: $text)
-                .textFieldStyle(.roundedBorder)
-                .frame(minHeight: 44)
                 .focused($focused)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+                .contentShape(.rect)
+                .simultaneousGesture(TapGesture().onEnded { focused = true })
                 .analyticsMasked()
                 .submitLabel(.done)
                 .onSubmit { if text != saved { rename(text) } }

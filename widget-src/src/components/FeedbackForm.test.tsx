@@ -56,6 +56,19 @@ describe('US-19 AC3: a send that ends after the form closed changes nothing', ()
     }
   });
 
+  it('the boxes cannot change while a send is out, and can after it fails', async () => {
+    const answer = deferred();
+    sendFeedback.mockReturnValue(answer.promise);
+    const utils = render(<FeedbackForm initialExpanded />);
+    fill(utils);
+    const boxes = () => [utils.getByPlaceholderText('your@email.com'), utils.getByPlaceholderText('Your feedback...')] as HTMLInputElement[];
+    expect(boxes().map((b) => b.readOnly)).toEqual([false, false]);
+    fireEvent.submit(utils.container.querySelector('form')!);
+    expect(boxes().map((b) => b.readOnly)).toEqual([true, true]);
+    await act(async () => { answer.resolve(false); });
+    expect(boxes().map((b) => b.readOnly)).toEqual([false, false]);
+  });
+
   it('a send that succeeds after Cancel shows no thank-you and keeps the form closed', async () => {
     const answer = deferred();
     sendFeedback.mockReturnValue(answer.promise);

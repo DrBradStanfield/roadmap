@@ -12,6 +12,7 @@ struct BloodPressureSheet: View {
     enum Field { case systolic, diastolic }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var systolic = ""
     @State private var diastolic = ""
     @State private var day = Date.now
@@ -35,9 +36,11 @@ struct BloodPressureSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    HStack(alignment: .lastTextBaseline, spacing: 12) {
+                    let stacked = typeSize.isAccessibilitySize
+                    let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 12))
+                    layout {
                         half("Systolic", text: $systolic, hint: correcting?.systolic, field: .systolic)
-                        Text("/").font(.system(.largeTitle, design: .rounded)).foregroundStyle(.secondary)
+                        if !stacked { Text("/").font(.system(.largeTitle, design: .rounded)).foregroundStyle(.secondary) }
                         half("Diastolic", text: $diastolic, hint: correcting?.diastolic, field: .diastolic)
                         Text("mmHg").font(.title3).foregroundStyle(.secondary)
                     }

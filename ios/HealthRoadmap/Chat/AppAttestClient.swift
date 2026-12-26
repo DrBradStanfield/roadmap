@@ -158,7 +158,7 @@ actor AppAttestClient {
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let challenge = object["challenge"] as? String
-        else { throw Failure.server(status: (response as? HTTPURLResponse)?.statusCode ?? 0, message: "Chat is not available right now. Please try again later.") }
+        else { throw Failure.server(status: (response as? HTTPURLResponse)?.statusCode ?? 0, message: "This is not available right now. Please try again later.") }
         return challenge
     }
 

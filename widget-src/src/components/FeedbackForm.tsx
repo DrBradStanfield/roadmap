@@ -121,6 +121,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
               className="feedback-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              readOnly={mode.kind === 'sending'}
               placeholder="your@email.com"
               required
               maxLength={200}
@@ -132,6 +133,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
               className="feedback-textarea"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
+              readOnly={mode.kind === 'sending'}
               placeholder="Your feedback..."
               required
               maxLength={2000}

@@ -74,6 +74,7 @@ struct ChatView: View {
                         .font(.subheadline)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
+                        .frame(minHeight: 44)
                         .background(.tint.opacity(0.1), in: .capsule)
                 }
                 .buttonStyle(.plain)
@@ -137,7 +138,7 @@ struct ChatView: View {
                 QuestionField(draft: Binding(get: { draft }, set: { (draft, draftCut) = ChatLimits.edit($0) }), asking: $asking)
                 if chat.canStop {
                     Button(action: stop) {
-                        Image(systemName: "stop.circle.fill").font(.title)
+                        Image(systemName: "stop.circle.fill").font(.title).frame(minWidth: 44, minHeight: 44)
                     }
                     .accessibilityLabel("Stop")
                 } else {
@@ -147,7 +148,7 @@ struct ChatView: View {
                         draftCut = false
                         ask(question)
                     } label: {
-                        Image(systemName: "arrow.up.circle.fill").font(.title)
+                        Image(systemName: "arrow.up.circle.fill").font(.title).frame(minWidth: 44, minHeight: 44)
                     }
                     .disabled(!canAsk || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Send")

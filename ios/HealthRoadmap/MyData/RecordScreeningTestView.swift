@@ -17,6 +17,14 @@ struct RecordScreeningTestView: View {
     private var months: [String] { (store.myData?.months.past ?? []).reversed() }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form.onChange(of: entry?.step) { _, step in
+                if step == .month { withAnimation { proxy.scrollTo(ScreeningText.next, anchor: .bottom) } }
+            }
+        }
+    }
+
+    private var form: some View {
         Form {
             if let screening, let entry {
                 steps(screening, entry)
@@ -57,20 +65,28 @@ struct RecordScreeningTestView: View {
             }
         }
         if entry.shown != .method {
-            Section(screening.dateField.map(ScreeningRecord.question) ?? ScreeningText.when) {
-                Picker(ScreeningText.when, selection: Binding(get: { entry.draft.month }, set: { send(.month($0)) })) {
-                    ForEach(months, id: \.self) { Text(DayText.month($0)).tag($0) }
-                }
-                .pickerStyle(.wheel)
-                .labelsHidden()
-                .disabled(entry.busy)
+            Section(ScreeningText.when) {
                 if entry.shown == .month {
+                    Picker(ScreeningText.when, selection: Binding(get: { entry.draft.month }, set: { send(.month($0)) })) {
+                        ForEach(months, id: \.self) { Text(DayText.month($0)).tag($0) }
+                    }
+                    .pickerStyle(.wheel)
+                    .labelsHidden()
+                    .disabled(entry.busy)
                     Button { send(.monthDone) } label: { Text(ScreeningText.next).frame(maxWidth: .infinity) }
                         .disabled(entry.busy)
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
+                        .id(ScreeningText.next)
+                } else {
+                    Button { send(.monthAgain) } label: {
+                        Text(DayText.month(entry.draft.month)).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .tint(.primary)
+                    .disabled(entry.busy)
+                    .accessibilityHint("Changes the month")
                 }
             }
         }
@@ -138,7 +154,7 @@ struct TestEntry: Equatable {
     /// A refused removal returns to the step where Remove was pressed.
     indirect enum Step: Equatable { case method, month, result, saving, removing(from: Step), done }
     enum Event: Equatable {
-        case method(String), month(String), monthDone, result(String), save, remove
+        case method(String), month(String), monthDone, monthAgain, result(String), save, remove
         case landed(RecordStore.ApplyResult), removed(RecordStore.ApplyResult)
     }
 
@@ -189,6 +205,9 @@ struct TestEntry: Equatable {
         case (.month, .monthDone):
             guard !s.draft.method.isEmpty, !s.draft.month.isEmpty else { return s }
             next.step = .result
+        case (.result, .monthAgain):
+            next.step = .month
+            next.message = nil
         case (.result, .result(let result)):
             next.draft.result = result
             next.message = nil

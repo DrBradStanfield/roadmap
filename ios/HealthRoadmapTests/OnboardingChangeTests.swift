@@ -12,6 +12,9 @@ final class OnboardingChangeTests: XCTestCase {
         kept.weight.text = "70"
         var otherYear = kept
         otherYear.birthYear = 1981
+        var yearOnly = OnboardingView.Answers()
+        yearOnly.birthYear = 1981
+        XCTAssertFalse(yearOnly.birthAnswered, "a blank month wheel is no answer (US-54 AC15)")
         var changed = kept
         changed.sex = "male"
         changed.birthMonth = 4
@@ -38,6 +41,7 @@ final class OnboardingChangeTests: XCTestCase {
             (.sex, kept, .unchanged),
             (.sex, changed, .edit(.profile(sex: "male"))),
             (.birth, kept, .unchanged),
+            (.birth, yearOnly, .stay),
             (.birth, otherYear, .edit(.profile(birthYear: 1981, birthMonth: 3))),
             (.birth, changed, .edit(.profile(birthYear: 1980, birthMonth: 4))),
             (.height, kept, .unchanged),

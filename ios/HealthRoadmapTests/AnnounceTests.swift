@@ -37,10 +37,14 @@ final class Heard {
     }
 
     /// Cancel is the bar's first button and Save its last.
-    func tap(_ save: Bool) async throws {
+    func button(_ save: Bool) throws -> UIBarButtonItem {
         let bar = try XCTUnwrap(all(UINavigationBar.self).first?.topItem)
         let items = (bar.leadingItemGroups + bar.trailingItemGroups).flatMap(\.barButtonItems)
-        let item = try XCTUnwrap(save ? items.last : items.first)
+        return try XCTUnwrap(save ? items.last : items.first)
+    }
+
+    func tap(_ save: Bool) async throws {
+        let item = try button(save)
         UIApplication.shared.sendAction(try XCTUnwrap(item.action), to: item.target, from: item, for: nil)
         try await settle()
         if !save { try await until { self.sheet == nil } }
@@ -82,7 +86,7 @@ final class AnnounceTests: XCTestCase {
         XCTAssertEqual(heard.words, ["Max 661 lbs", "Max 661 lbs", "Min 45 lbs", refused, refused, refused])
     }
 
-    /// The sheets themselves: a number typed in each box named, Save tapped, then Cancel.
+    /// The sheets themselves: a number typed in each box named, Save tapped, then Cancel. Nil saves: Save is off (US-02 AC26).
     func testASheetSaysEachRefusalAndNothingAsItIsCancelled_US25_AC81() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Announce \(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -94,10 +98,10 @@ final class AnnounceTests: XCTestCase {
         }
         let stored = MetricHistory.Row(id: "r", value: "80/90", day: "2026-10-20", status: "active", current: true, correction: false, systolic: "80", diastolic: "90")
         let refusing = AnyView(BloodPressureSheet(store: store, seen: store.screen) { _ in .refused(message: "No.", existingId: nil) })
-        let rows: [(String, sheet: AnyView, typed: [String], saves: Int, said: [String])] = [
+        let rows: [(String, sheet: AnyView, typed: [String], saves: Int?, said: [String])] = [
             ("half a weight", try entry("weight"), ["4"], 0, []),
             ("half a weight, saved twice", try entry("weight"), ["4"], 2, ["Min 20 kg", "Min 20 kg"]),
-            ("too heavy, then refused twice in the same words", try entry("weight"), ["9999"], 2, ["Max 300 kg", "Max 300 kg", "Max 300 kg"]),
+            ("too heavy", try entry("weight"), ["9999"], nil, ["Max 300 kg"]),
             ("half a pressure", try entry(MyData.bloodPressure), ["1"], 0, []),
             ("half a pressure, then the other box", try entry(MyData.bloodPressure), ["1", "8"], 0, ["Min 60 mmHg"]),
             ("a pressure refused twice", refusing, ["120", "80"], 2, ["No.", "No."]),
@@ -108,7 +112,8 @@ final class AnnounceTests: XCTestCase {
             defer { heard.stop() }
             try await heard.open(row.sheet)
             for (box, text) in row.typed.enumerated() { try await heard.type(text, in: box) }
-            for _ in 0..<row.saves { try await heard.tap(true) }
+            if row.saves == nil { XCTAssertFalse(try heard.button(true).isEnabled, row.0) }
+            for _ in 0..<(row.saves ?? 0) { try await heard.tap(true) }
             try await heard.tap(false)
             XCTAssertEqual(heard.words, row.said, row.0)
         }

@@ -38,8 +38,11 @@ export function refusesTypedChange(field: TypedNumberField, old: string, next: s
 }
 
 export function pressureBoxText(old: string, next: string): string {
+  const digits = asciiDigits(next);
+  // Joining two numbers ("12/8") would make a third.
+  if (/\d[^0-9.,]+\d/.test(digits)) return old;
   // Either mark before exactly three zeros may group thousands ("1,000", "1.000").
-  const cleaned = asciiDigits(next).replace(/[^0-9.,]/g, '').replace(/[.,](?!000$)0*$/, '');
+  const cleaned = digits.replace(/[^0-9.,]/g, '').replace(/[.,](?!000$)0*$/, '');
   // Pasting text with no number must not clear the box.
   if (cleaned === '' && next !== '') return old;
   return refusesTypedChange('pressure', old, cleaned) ? old : cleaned;
