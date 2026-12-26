@@ -179,6 +179,15 @@ it.each<[string, Id, string, string, 'female' | 'male', number, string, string]>
   expect([full(id, file, '2026-12-20'), mine(id, file, '2026-12-20'), email(id, file), phoneDue(id, file)]).toEqual([[card], [], ['2027-06-01'], []]);
 });
 
+it('US-07 AC1j (viii), two devices: colorectal blanks only the answers it holds, so a colonoscopy booked elsewhere stays (pin)', () => {
+  const one = [['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2026-06'], ['colorectal_result', 'abnormal']].reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person('male', 1970));
+  const booked = web(one, 11, [['colorectal_followup_status', 'scheduled'], ['colorectal_followup_date', '2026-09']]), taken = web(one, 12, [['colorectal_result', 'normal']]);
+  for (const [x, y] of [[booked, taken], [taken, booked]]) {
+    const file = web(mergeFiles(x, y, { deviceId: 'm', now: at(20) }), 21, [['colorectal_result', 'abnormal']]);
+    expect(full('colorectal', file, '2026-07-20').map((c) => c.split(':')[0])).toEqual(['[info] Colorectal follow-up scheduled']);
+  }
+});
+
 it('US-07 AC1n: colorectal and bone density keep their own cards and reminders (pin)', () => {
   const save = (f: RoadmapFile, pairs: Pairs) => pairs.reduce((g, [k, v], i) => saveRecordScreening(g, k, v, at(2 + i)), f);
   const bowel = save(person('male', 1970), [['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2026-06'], ['colorectal_result', 'abnormal'], ['colorectal_followup_status', 'completed']]);
