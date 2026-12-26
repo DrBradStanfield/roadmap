@@ -1,5 +1,5 @@
 {
- "source": "715289371 + US-06 AC22: weight steps end at the SGLT2 inhibitor (2026-12-21)",
+ "source": "715289371 + US-06 AC22: weight steps end at the SGLT2 inhibitor (2026-12-21) + US-06 AC39: active Nexlizet counts as ezetimibe (2026-12-26)",
  "fields": {
   "weight": [
    "glp1",
@@ -2776,7 +2776,7 @@
   },
   "lipid": {
    "rows": 78890,
-   "sha256": "f7f0e63a6c94bb3968f4aeb23d3d6f1c9a0f28b09821856fd4e3f71207ac216d"
+   "sha256": "5a2cec00235c699a36218eabf05a09fa35b758e8ccbb29b5225a47de97720bfe"
   }
  }
 }

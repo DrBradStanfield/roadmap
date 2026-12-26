@@ -36,6 +36,18 @@ describe('trackProductEvent on the Shopify surface', () => {
     fetchMock = stubBrowserGlobals();
   });
 
+  it('US-04 AC12 counts each removal in a tab with no metadata', async () => {
+    const { trackProductEvent } = await import('./server-api');
+    trackProductEvent('value_removed');
+    trackProductEvent('value_removed');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetchMock.mock.calls) {
+      const body = JSON.parse((init as RequestInit).body as string);
+      expect(body.eventName).toBe('value_removed');
+      expect(body.metadata).toBeUndefined();
+    }
+  });
+
   it('US-09 AC83 ends visitor tracking when log-off starts', async () => {
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
     const { trackProductEvent, getVisitorId } = await import('./server-api');

@@ -27,6 +27,7 @@ export interface ScreeningBox { type: string; key: string; date: string | null; 
 const FIT = Symbol('FIT');
 const normalStepText = 'If it is a newer screening test and the result was normal, enter its date and result in the screening questions.';
 const newerAbnormal = 'If it is a newer test and the result was abnormal, talk to your doctor.';
+const positiveFit = 'This FIT was positive. If you have not followed it up yet, talk to your doctor.';
 
 export const SCREENING_BOX_TEXT = {
   lead: 'Update ',
@@ -184,11 +185,11 @@ export function screeningBox(
   if (!takesLetter(record, rule, metadata?.scanType, date, now)) {
     if (metadata?.scanType === FIT) {
       const held = asDay(screeningDate(answerIn(record, rule.dateKey!)));
-      const positive = metadata.printedResult === 'abnormal';
       if (metadata.picked && date && held && date <= held && takesLetter(record, rule, FIT, null, now)) {
         return { type, key: rule.dateKey!, date, scan: FIT, ticked: false, disabled: true, result: '', hint: '' };
       }
-      return positive || (opensFollowup(rule, answerIn(record, rule.result.key)) && (!held || !date || date > held)) ? { line: newerAbnormal } : null;
+      if (metadata.printedResult === 'abnormal') return { line: positiveFit };
+      return opensFollowup(rule, answerIn(record, rule.result.key)) && (!held || !date || date > held) ? { line: newerAbnormal } : null;
     }
     if (date === null || !opensFollowup(rule, answerIn(record, rule.result.key)) || !movesForward(record, rule.dateKey!, date, now)) return null;
     const [, status, done] = chainKeys(rule), month = (key: string) => (screeningDate(answerIn(record, key)) ?? '').slice(0, 7);
@@ -214,7 +215,7 @@ export function fitReview(rows: StoolTest[], fix: DocumentFix, person: Screening
   if (read.kind === 'none') return null;
   const title = 'Colorectal screening: FIT test';
   if (age === undefined || !(age >= 35 && age <= 75)) {
-    return read.kind === 'clear' && read.result === 'abnormal' ? { title, printed: read.printed, line: newerAbnormal } : null;
+    return read.kind === 'clear' && read.result === 'abnormal' ? { title, printed: read.printed, line: positiveFit } : null;
   }
   if (read.kind === 'unclear') return { title, line: `${normalStepText} ${newerAbnormal}` };
   const day = validDay(read.day, { now });
@@ -225,7 +226,7 @@ export function fitReview(rows: StoolTest[], fix: DocumentFix, person: Screening
   if (!box || 'line' in box) return box && { title, printed: read.printed, line: box.line };
   const line = [
     box.disabled && 'The test day must be later than your saved screening date.',
-    box.disabled && read.result === 'abnormal' && newerAbnormal,
+    box.disabled && read.result === 'abnormal' && positiveFit,
     read.symptoms && 'This test was ordered for symptoms, so it may not count as screening.',
   ].filter(Boolean).join(' ');
   return { title, screening: box, printed: read.printed, line: line || undefined };

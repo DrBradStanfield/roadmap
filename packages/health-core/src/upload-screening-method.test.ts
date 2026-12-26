@@ -322,12 +322,13 @@ it('US-13 AC30: a picked earlier or equal day stays correctable and cannot save'
   expect(rows([fit('Negative', DAY, { date: '2026-05-02' })], 60, record)[0].ready).toBe(true);
 });
 it('US-13 AC30: a blocked Positive always names the test and result', () => {
+  const says = 'This FIT was positive. If you have not followed it up yet, talk to your doctor.';
   for (const age of [undefined, 34, 76]) {
-    expect(rows([fit('Positive')], age)).toEqual([{ fileId: 'a', ready: false, title: 'Colorectal screening: FIT test', printed: 'Positive', line: NEWER.trim() }]);
+    expect(rows([fit('Positive')], age)).toEqual([{ fileId: 'a', ready: false, title: 'Colorectal screening: FIT test', printed: 'Positive', line: says }]);
   }
   for (const date of ['2026-04', DAY, '2026-11']) {
     expect(rows([fit('Positive')], 60, answers('colorectal', 'other', date))).toEqual([
-      { fileId: 'a', ready: false, title: 'Colorectal screening: FIT test', printed: 'Positive', line: NEWER.trim() },
+      { fileId: 'a', ready: false, title: 'Colorectal screening: FIT test', printed: 'Positive', line: says },
     ]);
   }
 });
