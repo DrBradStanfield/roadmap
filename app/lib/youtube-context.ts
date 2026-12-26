@@ -1,6 +1,6 @@
 import { loadBlogIndex, type BlogIndexEntry } from './blog-index.server';
 import { requireChatDocs } from './chat-system-prompt.server';
-import { loadBlogArticle, contentHeader } from './matched-content';
+import { loadBlogArticle, contentHeader } from './blog-article';
 import { parseFrontmatter, stripFrontmatter } from './frontmatter';
 import { safetyBlocks } from './master-safety';
 

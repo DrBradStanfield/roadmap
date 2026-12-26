@@ -1,6 +1,5 @@
-// Keep free of validation.ts and blood-tests.ts imports to avoid an import cycle with merge.ts.
 import { labSlotKey } from './lab-catalog';
-import { baseIdOf } from './merge-rows';
+import { baseIdOf } from './merge-fields';
 import { CORE_BLOOD_UNITS, type FileLabValue } from './roadmap-file';
 import type { MetricType } from './units';
 

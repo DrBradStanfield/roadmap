@@ -1,6 +1,7 @@
 import { stableStringify, type FileMedicationRecord, type FileDocument, type RecommendationSnapshot } from './roadmap-file';
 import type { MeasurementStatus } from './validation';
 import { v2FormOf } from './core-rows';
+import { baseIdOf } from './merge-fields';
 import { cmpStr, dayOf, latestStamp } from './record-time';
 
 interface SlottableRow {
@@ -35,12 +36,6 @@ function shortHash(text: string): string {
     hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
   }
   return (hash >>> 0).toString(16).padStart(8, '0');
-}
-
-// Strip all trailing quarantine suffixes so repeated merges regroup under the original id.
-// #si conversion ids must survive here, or a converted row merges into its parent's group.
-export function baseIdOf(id: string): string {
-  return id.replace(/(?:#dup-[0-9a-f]{8})+$/, '');
 }
 
 // A second writer can forge createdAt. The smallest signature takes the base id
