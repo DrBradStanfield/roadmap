@@ -3,14 +3,15 @@
  * the same bytes are sent again. `fetch` is a fake (503, then 200) and the
  * retry wait is stubbed: no network, no paid call.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 vi.mock('./cron-helpers.server', () => ({ sleep: vi.fn().mockResolvedValue(undefined) }));
 
-import { fetchAnthropicRaw } from './anthropic-fetch.server';
+import { callAnthropicWithUsage } from './anthropic.server';
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+beforeEach(() => { vi.stubEnv('ANTHROPIC_API_KEY', 'test-token-good'); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe('US-12 AC37: one serialisation per request, however many HTTP attempts', () => {
   it('a 503 then a 200: the body is serialised once and both attempts send the same text', async () => {
@@ -27,7 +28,7 @@ describe('US-12 AC37: one serialisation per request, however many HTTP attempts'
     // A synthetic stand-in for a large page image; JSON.stringify calls toJSON once per serialisation.
     const body = { model: 'test', image: 'x'.repeat(1024), toJSON() { serialised++; return { model: this.model, image: this.image }; } };
 
-    const result = await fetchAnthropicRaw('test-token-good', body);
+    const result = await callAnthropicWithUsage(body, 'CHAT');
 
     expect(result.content).toBe('ok');
     expect(fetchMock).toHaveBeenCalledTimes(2);

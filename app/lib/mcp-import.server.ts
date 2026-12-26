@@ -219,8 +219,9 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
         if (!importFiles.take(connection, 1)) return { ...base, status: 'failed', reason: 'quota' };
         if (!machineFiles.take('machine', 1)) { importFiles.refund(connection, 1); return { ...base, status: 'failed', reason: 'quota', sharedLimit: true }; }
         if (chargeWrites(connection, WRITE_COST.add)) { refundFile(); return { ...base, status: 'failed', reason: 'allowance' }; }
-        const content = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
-        const pages: PageContent[] = mimeType === 'application/pdf' ? [{ type: 'pdf', content }] : [{ type: 'image', content, mimeType }];
+        const page = mimeType === 'application/pdf' ? { type: 'pdf' as const } : { type: 'image' as const, mimeType };
+        // The extractor takes the pages.
+        const pages: PageContent[] = [{ ...page, content: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64') }];
         const startedBefore = modelCalls++;
         try {
           // The connector files no letter text, so none is asked for.
