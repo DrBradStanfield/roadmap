@@ -228,8 +228,10 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
     payload.unitSystem = stated.values().next().value?.system ?? 'si';
   }
   // Use age on the stated creatinine day for eGFR. Only a stated age uses the minor gate’s day.
+  const statedReadings = Object.fromEntries([...stated].map(([field, point]) =>
+    [FIELD_TO_METRIC[field], [{ date: point.date, value: point.si }]]));
   const contextJson = buildChatContextJson(payload, stated.get('creatinine')?.date,
-    applied.includes('age') ? { now, ageDay, statedAge: true } : { now });
+    { now, statedReadings, ...(applied.includes('age') && { ageDay, statedAge: true }) });
   const plan = contextJson ? JSON.parse(contextJson) : null;
   if (!plan?.currentSuggestions && !plan?.profile?.knownMinor) return { contextJson: null, applied, rejected };
   // Without eGFR the standard protein target could silently drop a kidney adjustment.

@@ -297,7 +297,7 @@ struct ScrollingChart<Item: Equatable>: ViewModifier {
             .sensoryFeedback(.selection, trigger: selected) { _, new in new != nil }
             .environment(\.calendar, geometry.calendar)
             .environment(\.timeZone, geometry.calendar.timeZone)
-            .frame(minHeight: 220)
+            .frame(minHeight: textSize.isAccessibilitySize ? 440 : 220)
     }
 }
 

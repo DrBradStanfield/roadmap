@@ -256,8 +256,8 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(Set(creatinines.map(\.id)), ["creatinine", "lab:creatinine"])
         XCTAssertEqual(Set(creatinines.map(\.label)).count, 1, "the two share a name: \(creatinines.map(\.label))")
         let core = LabSearchMatch(name: "Creatinine", key: "creatinine", kind: "core", units: ["µmol/L"])
-        for (typed, found) in [("", [LabSearchMatch]()), ("creat", [core])] {
-            let items = AddBloodTestSheet.items(typed: typed, held: held, found: found, searches: true)
+        for (typed, found) in [("", []), ("creat", [core]), ("creat", nil)] as [(String, [LabSearchMatch]?)] {
+            let items = AddBloodTestSheet.items(typed: typed, held: held, found: found)
             XCTAssertEqual(Set(items.map(\.id)).count, items.count, "'\(typed)': one identity a row, \(items.map(\.id))")
             let rows = items.compactMap { item -> String? in if case .row(let row) = item.pick { row.id } else { nil } }
             XCTAssertTrue(Set(rows).isSuperset(of: ["creatinine", "lab:creatinine"]), "'\(typed)': both can be picked, \(rows)")

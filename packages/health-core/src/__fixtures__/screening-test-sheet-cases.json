@@ -97,6 +97,37 @@
       "canSave": false
     },
     {
+      "name": "method, nothing picked + monthAgain",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
       "name": "method, nothing picked + result",
       "from": {
         "step": {
@@ -408,6 +439,37 @@
       },
       "event": {
         "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "shown": "method",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "method, a refusal shown + monthAgain",
+      "from": {
+        "step": {
+          "kind": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "monthAgain"
       },
       "to": {
         "step": {
@@ -753,6 +815,37 @@
       "canSave": false
     },
     {
+      "name": "month, method picked + monthAgain",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
       "name": "month, method picked + result",
       "from": {
         "step": {
@@ -1064,6 +1157,37 @@
       },
       "event": {
         "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "month, no method + monthAgain",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
       },
       "to": {
         "step": {
@@ -1409,6 +1533,37 @@
       "canSave": false
     },
     {
+      "name": "month, no month + monthAgain",
+      "from": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
       "name": "month, no month + result",
       "from": {
         "step": {
@@ -1733,6 +1888,37 @@
         "message": null
       },
       "shown": "result",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "result, no result + monthAgain",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
       "busy": false,
       "canSave": false
     },
@@ -2065,6 +2251,37 @@
       "canSave": true
     },
     {
+      "name": "result, a result picked + monthAgain",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
       "name": "result, a result picked + result",
       "from": {
         "step": {
@@ -2393,6 +2610,37 @@
       "canSave": true
     },
     {
+      "name": "result, a refusal shown + monthAgain",
+      "from": {
+        "step": {
+          "kind": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": "Refused."
+      },
+      "event": {
+        "kind": "monthAgain"
+      },
+      "to": {
+        "step": {
+          "kind": "month"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": false,
+      "canSave": false
+    },
+    {
       "name": "result, a refusal shown + result",
       "from": {
         "step": {
@@ -2704,6 +2952,37 @@
       },
       "event": {
         "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "saving + monthAgain",
+      "from": {
+        "step": {
+          "kind": "saving"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
       },
       "to": {
         "step": {
@@ -3036,6 +3315,39 @@
       },
       "event": {
         "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "method",
+      "busy": true,
+      "canSave": false
+    },
+    {
+      "name": "removing from method + monthAgain",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "method"
+        },
+        "draft": {
+          "method": "",
+          "month": "2026-11",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
       },
       "to": {
         "step": {
@@ -3399,6 +3711,39 @@
       "canSave": false
     },
     {
+      "name": "removing from month + monthAgain",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "month"
+        },
+        "draft": {
+          "method": "colonoscopy_10yr",
+          "month": "2025-09",
+          "result": ""
+        },
+        "message": null
+      },
+      "shown": "month",
+      "busy": true,
+      "canSave": false
+    },
+    {
       "name": "removing from month + result",
       "from": {
         "step": {
@@ -3744,6 +4089,39 @@
       "canSave": false
     },
     {
+      "name": "removing from result + monthAgain",
+      "from": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
+      },
+      "to": {
+        "step": {
+          "kind": "removing",
+          "from": "result"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "result",
+      "busy": true,
+      "canSave": false
+    },
+    {
       "name": "removing from result + result",
       "from": {
         "step": {
@@ -4066,6 +4444,37 @@
       },
       "event": {
         "kind": "monthDone"
+      },
+      "to": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "shown": "done",
+      "busy": false,
+      "canSave": false
+    },
+    {
+      "name": "done + monthAgain",
+      "from": {
+        "step": {
+          "kind": "done"
+        },
+        "draft": {
+          "method": "fit_annual",
+          "month": "2025-09",
+          "result": "normal"
+        },
+        "message": null
+      },
+      "event": {
+        "kind": "monthAgain"
       },
       "to": {
         "step": {

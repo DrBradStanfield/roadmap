@@ -75,6 +75,7 @@ export function getVisitorId(): string {
 
 
 export interface ProductEventMetadata extends Partial<Record<UploadOutcomeKey | UploadReviewKey, number>> {
+  screeningsSaved?: number;
   provider?: 'google-drive' | 'dropbox' | 'github' | 'webdav' | 'local' | 'typed';
   count?: number;
   placement?: (typeof GUIDE_PLACEMENTS)[number] | (typeof SIGNIN_PLACEMENTS)[number] | (typeof UPLOAD_LABS_PLACEMENTS)[number];

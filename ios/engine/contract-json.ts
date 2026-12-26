@@ -87,7 +87,7 @@ export function bridgeOptionalJson(): string {
       ...(door.optionalReturns && { optionalReturns: door.optionalReturns }),
     }]);
   const optionalDoors = doors.filter(([, door]) => door.optionalDoor)
-    .map(([name, door]) => [name, { args: names(door.args), returns: door.returns }]);
+    .map(([name, door]) => [name, { args: names(door.args), ...(door.optionalArgs && { optionalArgs: names(door.optionalArgs) }), returns: door.returns }]);
   const file = { about: OPTIONAL_ABOUT, doors: Object.fromEntries(additions), optionalDoors: Object.fromEntries(optionalDoors), optionalFields: optionalFields() };
   return JSON.stringify(file, null, 2) + '\n';
 }

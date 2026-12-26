@@ -133,7 +133,7 @@ export function inboxStart(port: InboxPort): string {
 
 function ending({ state, answer }: { state: string; answer: 'closed' | 'declined' }) {
   try {
-    const upload = readState(state);
+    const upload = readState(state, true);
     if (upload.phase === 'done') return { type: 'saved' as const, outcome: upload.outcome };
   } catch { /* A state nobody can read still ends the review as the person chose. */ }
   return answer;

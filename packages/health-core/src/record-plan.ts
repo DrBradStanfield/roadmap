@@ -1,3 +1,5 @@
+import { currentValueRows } from './blood-tests';
+import { lipidHistory, lipidReadings } from './lipid-readings';
 import { RECORD_RETINOID_TEXT } from './card-wording-general';
 import { BP_MEASURE_EVIDENCE, SCOPE_AND_LIFESTYLE_EVIDENCE, SUPPLEMENT_AND_SKIN_EVIDENCE, WAIST_EVIDENCE } from './evidence-general';
 import { rawDose, type ApiMeasurement } from './mappings';
@@ -27,7 +29,7 @@ const RECORD_EVIDENCE = { ...SCOPE_AND_LIFESTYLE_EVIDENCE, ...WAIST_EVIDENCE, ..
   'skin-retinoid': RECORD_RETINOID_EVIDENCE };
 
 /** A known minor's ideal body weight and protein target are withheld. */
-export type RecordMeasures = Pick<HealthResults, 'heightCm' | 'idealBodyWeight' | 'proteinTarget' | 'bmi' | 'waistToHeightRatio' | 'age' | 'knownMinor'>;
+export type RecordMeasures = Pick<HealthResults, 'nonHdlCholesterol' | 'heightCm' | 'idealBodyWeight' | 'proteinTarget' | 'bmi' | 'waistToHeightRatio' | 'age' | 'knownMinor'>;
 
 export interface RecordPlan {
   generatedAt: string;
@@ -62,6 +64,7 @@ export function recordPlanWithKidney(file: RoadmapFile, now: Date, unitOverrides
   if (!inputs) return null;
   const us = (metric: MetricType): UnitSystem => unitOverrides?.[metric] ?? derived.unitSystem;
   const measures = planMeasures(inputs, now);
+  const { nonHdl } = lipidReadings(inputs, lipidHistory(currentValueRows(file)));
   // The full plan's crisis, follow-up, raised-PSA and bleeding cards stay on the web.
   const cards: Suggestion[] = measures.knownMinor ? [adultsOnlyCard()] : [
     ...recordMeasurementPrompts({ inputs, results: measures }),
@@ -88,7 +91,7 @@ export function recordPlanWithKidney(file: RoadmapFile, now: Date, unitOverrides
     labs: derived.labs ?? derivePlanLabs(file),
     excluded: excludedFields(validation),
     ...(inputs.pressureOrder ? { pressureOrder: true } : {}),
-    measures: { heightCm: inputs.heightCm, ...adult, ...shown },
+    measures: { heightCm: inputs.heightCm, ...adult, ...shown, ...(nonHdl !== undefined && { nonHdlCholesterol: nonHdl }) },
     // Keep screening cards out of RECORD_EVIDENCE so attachEvidence preserves the authority's reason.
     suggestions: attachEvidence(cards, RECORD_EVIDENCE),
     screeningViews: RECORD_SCREENING_VIEWS,

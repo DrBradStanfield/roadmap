@@ -287,6 +287,7 @@ struct EvidenceDetails: View {
     let guidelines: [String]
     let references: [Suggestion.Reference]
     var heading: String?
+    @Environment(\.linkRoom) private var linkRoom
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -304,11 +305,13 @@ struct EvidenceDetails: View {
                             Label(reference.label, systemImage: "arrow.up.right.square")
                                 .font(.footnote)
                                 .multilineTextAlignment(.leading)
+                                .padding(.vertical, 4)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())
                         }
                     }
                 }
+                .padding(.trailing, linkRoom)
             }
         }
     }

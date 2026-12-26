@@ -17,6 +17,7 @@ export const IPHONE_INPUTS = {
     'library/screening-cancer.ts', 'library/screening-more.ts',
     'library/figures/apob.ts', 'library/figures/author.ts', 'library/figures/blood-pressure.ts', 'library/figures/cards.ts', 'library/figures/palette.ts',
     'library/figures/playback.ts',
+    'library/figures/protein.ts', 'library/figures/fiber.ts', 'library/figures/cardio.ts', 'library/figures/strength.ts', 'library/figures/routes.ts',
     'library/figures/registry.ts', 'library/figures/sample.ts', 'library/figures/scene.ts', 'library/figures/soluble-fibre.ts',
     'library/figures/waist-height.ts',
     'library/figures/waist-measure.ts',
@@ -53,14 +54,14 @@ export const IPHONE_INPUTS = {
     'lab-extraction-parse.ts', 'lab-extraction.ts', 'mcp-oauth-events.ts', 'mcp-vocab.ts',
     'models.ts', 'product-events.ts', 'review-slots.ts', 'upload-answer.ts',
     'upload-candidates.ts', 'upload-choices.ts', 'upload-events.ts', 'upload-failure.ts',
-    'upload-flow.ts', 'upload-known.ts', 'upload-plan.ts', 'upload-review.ts',
+    'upload-flow.ts', 'upload-known.ts', 'upload-list-page.ts', 'upload-plan.ts', 'upload-review.ts',
     'upload-rules.ts', 'upload-save.ts', 'upload-schema.ts', 'upload-screening.ts',
     'upload-text.ts', 'upload-usage.ts', 'upload-view.ts',
   ],
   /** My health's rows, edits and forms: the record writes, the plain medicine form, profile and value edits, Apple Health and Health Records, units and typed numbers, the plain tiles, the plan layout and the rows built from the plan, the US product overlay, reminder words. */
   myHealth: [
     'bulk-row-target.ts', 'lab-series.ts', 'pressure-halves.ts', 'printed-range.ts',
-    'readable-rows.ts', 'record-edits-bulk.ts', 'record-edits-move.ts', 'record-edits.ts',
+    'readable-rows.ts', 'record-edits-bulk.ts', 'record-edits-move.ts', 'record-edits.ts', 'record-remove.ts',
     'alcohol-question-words.ts', 'bp-advance.ts', 'cell-input.ts', 'cell-unit.ts', 'device-export.ts',
     'chart-state.ts', 'device-import.ts', 'health-records-fhir.ts', 'health-records-import.ts', 'history-change.ts',
     'chart-days.ts', 'health-records-medication-fhir.ts', 'health-records-medications.ts', 'health-records-summary.ts', 'medication-digest.ts',
@@ -70,7 +71,7 @@ export const IPHONE_INPUTS = {
     'profile-edits.ts', 'profile-fields.ts', 'record-edits-pressure.ts', 'record-medication-form.ts', 'record-medicine-rows.ts',
     ...RECORD_SCREEN_INPUTS,
     'record-screening-form.ts', 'record-writes.ts', 'reminders.ts', 'screening-history.ts', 'screening-note.ts', 'screening-test-edits.ts', 'screening-test-sheet.ts', 'screening-followup-info.ts', 'stat-tile-about.ts',
-    'state-edits.ts', 'supplement-dose.ts', 'supplement-list.ts', 'supplement-sheet.ts', 'typed-number.ts', 'types.ts',
+    'state-edits.ts', 'stool-test.ts', 'supplement-dose.ts', 'supplement-list.ts', 'supplement-sheet.ts', 'typed-number.ts', 'types.ts',
     'us-product-cards.ts', 'us-products.ts', 'vo2max-bands.ts', 'whtr-series.ts',
   ],
 };

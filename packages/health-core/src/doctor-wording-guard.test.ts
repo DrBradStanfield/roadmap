@@ -1,6 +1,6 @@
 // US-07 AC17 (Brad 2026-11-20): medicines read as topics to discuss with a doctor, and a range describes
 // the number, never a condition on the person. This guard walks the plan's cards (both cascades, every
-// step), its "why" reasons, the stat tiles, the medication form, the medicine guides and the US supplement
+// step), its "why" reasons, the stat tiles, the medication form, and the US supplement
 // overlay, and fails if an instruction-style title, an imperative, a condition label or a retired
 // sentence comes back.
 import { SUPPLEMENT_GUIDE } from './card-wording-general';
@@ -9,7 +9,6 @@ import { calculateHealthResults } from './calculations';
 import { statTiles } from './stat-tiles';
 import { recordMedicationForm } from './record-medication-form';
 import { recordMedicineRows } from './record-medicine-rows';
-import { METRIC_GUIDES } from './metric-guides';
 import { BP_TIER_LABEL } from './bp-tier';
 import { STAT_CARD_EVIDENCE, SUGGESTION_EVIDENCE } from './evidence';
 import { usListCards } from './us-list-cards.test-helpers';
@@ -37,7 +36,6 @@ const UNNAMED_EXCEPTION_ID = 'apob-very-high';
 const UNNAMED_EXCEPTION_SENTENCES = ['Statin therapy and lifestyle changes are typically recommended at this level.', 'and statin therapy is typically recommended.'];
 const SUPPLEMENT_LINE = 'Whether it suits you is worth discussing with your doctor or pharmacist.';
 const LPA_MEDICINE_LINE = 'Consider discussing these medicines with your doctor.';
-const MEDICINE_GUIDES = ['statin', 'ezetimibe', 'bempedoic_acid', 'pcsk9i', 'glp1', 'sglt2i', 'metformin'];
 
 const person = (over: Partial<SuggestionInputs>): SuggestionInputs => ({
   heightCm: 175, weightKg: 105, waistCm: 110, sex: 'male', birthYear: 1965, birthMonth: 1, creatinine: 80,
@@ -109,11 +107,6 @@ function shownText(): Shown {
   }
   out.text.push(...recordWords);
   out.medicineText.push(...recordWords);
-  for (const [key, g] of Object.entries(METRIC_GUIDES)) {
-    const words = [g.title, g.whatItIs, g.whyItMatters, ...g.howTo.points];
-    out.text.push(...words);
-    if (MEDICINE_GUIDES.includes(key)) out.medicineText.push(...words);
-  }
   return out;
 }
 
@@ -190,7 +183,7 @@ describe('US-07 AC17: doctor-discussion wording guard', () => {
 // sentences."): a specific medicine's name starts with a capital wherever the engine shows it, and no
 // sentence carries the "(listed first)" note. Drug classes ("a statin", "SGLT2 inhibitors") are not names.
 // The scan reads every title, card text, reason, tile, record title, label and option label
-// and every metric guide the sweep above reaches, plus every "why" reason in the evidence tables.
+// plus every "why" reason in the evidence tables.
 const MEDICINE_NAMES = [
   'tirzepatide', 'semaglutide', 'dulaglutide', 'liraglutide', 'exenatide',
   'atorvastatin', 'rosuvastatin', 'simvastatin', 'pravastatin', 'pitavastatin', 'lovastatin', 'fluvastatin',

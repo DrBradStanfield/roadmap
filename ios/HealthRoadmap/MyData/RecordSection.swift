@@ -8,13 +8,13 @@ struct RecordSection: View {
         Section {
             if let json = store.readable?.json {
                 ShareLink(item: RecordExport(json: json), preview: SharePreview(RecordExport.fileName)) {
-                    Label("Export my record", systemImage: "square.and.arrow.up")
+                    Label("Export my record", systemImage: "square.and.arrow.up").labelStyle(BesideIcon())
                 }
             }
             NavigationLink {
                 EraseView(sync: sync)
             } label: {
-                Label(EraseText.title, systemImage: "trash").foregroundStyle(.red)
+                Label(EraseText.title, systemImage: "trash").labelStyle(BesideIcon()).foregroundStyle(.red)
             }
         } header: {
             SectionTitle.record()

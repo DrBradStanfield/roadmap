@@ -47,6 +47,7 @@ import { useRecordApply } from '../hooks/useRecordApply';
 import { useTabs } from '../hooks/useTabs';
 import { useUnits } from '../hooks/useUnits';
 import { useLongitudinalSave } from '../hooks/useLongitudinalSave';
+import { RemovalProvider } from './RemoveValue';
 import { useFirstRead, useRecordEdits, usePageHideStage, useForgetRecord } from '../hooks/usePageRecord';
 import { useChatPrefetch, useRevealCell, useChatSectionProps } from '../hooks/usePageChat';
 import { useUnreadable, useOpenEvents } from '../hooks/usePageEvents';
@@ -325,7 +326,9 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
       {children}
     </div>
   );
-  const healthForm = <fieldset className="health-form-lock" disabled={isDeleting}><InputPanel {...inputPanelProps}>{myHealth}</InputPanel></fieldset>;
+  const healthForm = <fieldset className="health-form-lock" disabled={isDeleting}><RemovalProvider erase={shownErase} reread={ownSave}>
+    <InputPanel {...inputPanelProps}>{myHealth}</InputPanel>
+  </RemovalProvider></fieldset>;
   const chat = (
     <div className="health-tool-chat">
       <ChatEmbed isLoggedIn={chatSectionProps.isLoggedIn} guestInputs={chatSectionProps.guestInputs} muted={formStage < 4} onProposeEdit={chatEditTarget} cardRef={chatCardRef}/>
