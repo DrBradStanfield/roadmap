@@ -14,6 +14,7 @@ type MyDataTableProps = Pick<InputPanelProps,
   | 'bloodTestPrefillRef' | 'labValues'> & {
   addTest: React.ReactNode;
   tableShown: boolean;
+  asksLpa: boolean;
   showTable: (shown: boolean) => void;
   move: ReturnType<typeof useMoveTest>;
   setDraftedVitals: Dispatch<SetStateAction<boolean>>;
@@ -26,7 +27,7 @@ type MyDataTableProps = Pick<InputPanelProps,
 };
 
 export function MyDataTable({
-  tableShown, showTable, move, setDraftedVitals, setDraftedBlood, formStage, answered, rested, weightRef, weightInProfile,
+  tableShown, asksLpa, showTable, move, setDraftedVitals, setDraftedBlood, formStage, answered, rested, weightRef, weightInProfile,
   vitalsHistory, unitSystem, onSaveBloodTestBatch, onCorrectValue, unitOverrides,
   onToggleFieldUnit, startUnitOf, vitalsPrefillRef, vitalsFlushRef, bloodTestHistory, onUnitSwitch,
   isSavingLongitudinal, setShowUploadModal, hasApiResponse, bloodTestFlushRef,
@@ -72,6 +73,7 @@ export function MyDataTable({
       flushRef={bloodTestFlushRef}
       prefillRef={bloodTestPrefillRef}
       drawSaved={drawSaved}
+      asksLpa={asksLpa}
     />
   );
 
