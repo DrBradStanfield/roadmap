@@ -261,3 +261,32 @@
   border-radius: 50%;
   background: color-mix(in srgb, white 85%, transparent);
 }
+
+/* A suggestion card's drawing, on the card's own type size. */
+.health-tool .hr-card-figure { container-type: inline-size; margin-bottom: 18px; font-size: 15px; }
+.health-tool .hr-card-figure .hr-figure { margin-block: 4px 10px; }
+.health-tool .hr-card-figure .hr-reserved { visibility: hidden; }
+.health-tool .hr-card-figure .hr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 18px;
+  font-size: .8667em;
+  color: var(--color-text-secondary);
+}
+@container (min-width: 20em) {
+  .health-tool .hr-card-figure .hr-legend { justify-content: space-between; }
+}
+.health-tool .hr-card-figure .hr-legend li { display: flex; align-items: center; gap: 6px; margin: 0; }
+.health-tool .hr-card-figure .hr-mark {
+  box-sizing: border-box;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+}
+.health-tool .hr-card-figure .hr-mark-block { width: 14px; border-radius: 4px; }
+.health-tool .hr-card-figure .hr-steps { margin-block: 0; }
+.health-tool .hr-card-figure .hr-steps li:not(:last-child) { padding-bottom: 14px; }
+.health-tool .hr-card-figure .hr-steps li > * { box-sizing: border-box; min-height: 44px; }

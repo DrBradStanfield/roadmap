@@ -64,7 +64,7 @@ const layer = z.strictObject({
   z.refine(l => !!l.stroke || (!!l.fill && l.shapes.every(s => s.kind !== 'line'))),
   z.refine(l => l.stroke?.trim === undefined || (l.shapes.length === 1 && (l.shapes[0].kind === 'path' || l.shapes[0].kind === 'line'))),
 );
-const window = z.strictObject({ from: unit, to: unit }).check(z.refine(w => w.from < w.to));
+const phase = z.strictObject({ from: unit, to: unit }).check(z.refine(w => w.from < w.to));
 function named(value: unknown): string[] {
   if (!value || typeof value !== 'object') return [];
   const own = 'frames' in value && 'phase' in value && typeof value.phase === 'string' ? [value.phase] : [];
@@ -74,7 +74,7 @@ const scene = z.strictObject({
   version: z.literal(1), aspect: z.number().check(z.gte(0.25), z.lte(4)),
   duration: z.number().check(z.gte(0.1), z.lte(30)),
   segmentEnds: z.array(unit).check(z.minLength(1), z.maxLength(32), z.refine(a => a[a.length - 1] === 1 && a.every((v, i) => v > (i ? a[i - 1] : 0)))),
-  phases: z.optional(z.record(z.string().check(z.maxLength(40)), window).check(z.refine(p => Object.keys(p).length <= 32))),
+  phases: z.optional(z.record(z.string().check(z.maxLength(40)), phase).check(z.refine(p => Object.keys(p).length <= 32))),
   layers: z.array(layer).check(z.minLength(1), z.maxLength(256), z.refine(a => new Set(a.map(l => l.name)).size === a.length)),
 }).check(z.refine(s => named(s.layers).every(name => Object.prototype.hasOwnProperty.call(s.phases ?? {}, name))));
 
