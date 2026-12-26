@@ -117,20 +117,10 @@ duplicates.
   shown→consent rows with no return (15:55Z, 16:03Z), while the 19:50Z burst
   with every refusal reason was Brad's probes. His `docs/reviews/` write-up
   for the week names both; read it before attributing any connector row.
-- **2026-09-26 [fleet]** A GitHub account flag (~09-18, support ticket open a
-  week) removed three sources at once: Actions (the CI tripwire, Tier 3, deploys —
-  the API just shows zero runs and a truncated history), Pages (the US-38
-  self-host, 404) and the `loop-issue-notify` relay (#118 never reached Brad).
-  sentry-fix's 09-20 report had recorded the flag; this loop's Gather never reads
-  sibling reports, so the fact arrived via Brad's Gmail support thread instead.
-  Read the week's sibling-loop reports before the pulls, and read "0 Actions
-  runs" as a question about the account, never a quiet week. While the relay is
-  dead an issue is the durable record, not a delivery. (Cousin of the 09-19
-  silent-fleet entry: that one was our routines, this one is the platform. **Lifted 10-05;
-  push and event triggers returned 10-06, but the cron schedules did not** (Workflow
-  Integrity and Stranded branch watch: 0 runs 09-18 → 10-10, W41). After any outage,
-  check runs per workflow, crons included, not just "Actions runs again". Both crons back
-  daily from 10-12 after a disable/enable, W42.)
+- **2026-09-26 [fleet]** A GitHub account flag (~09-18 → 10-05) removed Actions, Pages and the
+  `loop-issue-notify` relay at once; this loop learned it from Gmail, not from sentry-fix's 09-20 report.
+  Read "0 Actions runs" as an account question. Cron schedules did not return with push triggers (W41; back
+  10-12 after a disable/enable): after any outage check runs per workflow, crons included.
 - **2026-09-26 [usage]** Reach can double in a week with no source we hold able
   to say why: `results_viewed` 172 → 384, the 09-20 spike (91 views, 73 visitors,
   22 of 24 hours), while Clarity's 3-day window had already rolled past it and
@@ -195,3 +185,7 @@ duplicates.
   answered all three onboarding steps within 1 s (92%; real visitors 2%, median 10 s) and never came back.
   Check that gap before reading any funnel spike; a 1 s cut is brittle (W51: 13 wave-2 look-alikes at 1.0-1.6 s; use ~2 s).
   Desktop's "opened only" share fell 70% → 30% on 11-25 because `chat_panel_shown` went live, not engagement.
+- **2026-12-27 [instrumentation]** An expired connector refresh token (90 days from consent, US-32 AC14) is
+  counted `token-dead-refresh` / `unseal-failed`, and the client retries: W52 had 107. Check connect dates first.
+- **2026-12-27 [tooling]** Model qualification takes ~2 h (answer check ~50 min a model, ~$35 each); start it
+  detached, early. `byok-chat.ts` has its own Haiku `CHAT_MODEL`: the health-core pin is server-only.
