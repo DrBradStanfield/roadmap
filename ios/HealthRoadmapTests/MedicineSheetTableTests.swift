@@ -173,6 +173,7 @@ final class MedicineSheetTableTests: XCTestCase {
             var row = try holding(try XCTUnwrap(rows[try XCTUnwrap(entry["key"] as? String)]), entry["record"])
             row.doseUnit = (entry["record"] as? Row)?["doseUnit"] as? String
             let held = try answers(entry["held"])
+            if let opens = entry["opens"] { XCTAssertEqual(MedicineSheet.start(row), try answers(opens), "opens: \(name)") }
             let save = { [row] in try engine.blocking { try $0.medicineSave(row: row, held: held) } }
             switch entry["kind"] as? String {
             case "close": XCTAssertNil(try save(), name)

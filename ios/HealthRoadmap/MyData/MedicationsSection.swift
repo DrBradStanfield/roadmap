@@ -181,6 +181,8 @@ struct MedicineSheet: View {
         let drug = row.drug ?? (row.choices.count == 1 ? row.choices.first?.value : nil)
         var opened = Answers(status: row.status ?? .taking, drug: drug)
         guard row.status == .taking else { return opened }
+        // The saved dose does not read as mg, so any pick is a change (health-core sheetStart).
+        if row.typedDose, !["", "mg"].contains(row.doseUnit ?? "mg") { return opened }
         if let recorded = row.dose {
             if ["", "mg"].contains(row.doseUnit ?? "mg"), choice(row: row, drug: drug)?.doses.contains(recorded) == true {
                 opened.dose = .listed(recorded)
