@@ -84,6 +84,8 @@ inrel && rm -f extensions/health-tool-widget/assets/*.map
 #     roadmap main checkout), land both repos' PRs, then start again from step 0.
 #     (CI cannot see claude_business: its guard, scripts/check-symlinks.mjs, only checks
 #     each copy against the hash its last sync recorded.)
+#     Pasting this whole block does NOT stop when this check fails: the store publishes in step 4
+#     still run. Paste up to and including the command below, read its answer, and paste step 4 only if it passed.
 inrel && (cd ~/Documents/claude_business.nosync && node tools/sync-shared-docs.mjs --check --road "$D")
 
 # 4. Publish the tool page to both stores: microvitamin.com, then drstanfield.com. These are the two commands
@@ -188,7 +190,8 @@ fly status -c fly.toml && fly status -c fly.edu.toml
 ```
 
 **B. Both store pages.** Move the step 0 checkout to the good commit, then do steps 1 to 4 without 3a (an old commit holds
-older chatbot files). To rebuild the servers from it too, go on to step 8.
+older chatbot files). To rebuild the servers from it too, go on to step 8. A store page from before `6ef02f072`
+(2026-12-23) does not clear the Apple Health file when a person deletes their data (US-81 AC6).
 
 ```bash
 inrel && git checkout --detach <good commit> && npm ci
