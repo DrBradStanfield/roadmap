@@ -28,9 +28,12 @@ struct ScreeningRecord: Identifiable, Equatable {
     var dateField: FormField? { field(dateKey) }
     var resultField: FormField? { field(resultKey) }
 
+    var followupFields: [FormField] { fields.filter { $0.key.hasPrefix("\(id)_followup_") } }
+
     var otherFields: [FormField] {
         let test: Set<String?> = [methodKey, dateKey, resultKey]
-        return fields.filter { !test.contains($0.key) }
+        let followup = followupFields
+        return fields.filter { !test.contains($0.key) && !followup.contains($0) }
     }
 
     var recordsTests: Bool { methodField != nil }
@@ -46,15 +49,15 @@ struct ScreeningRecord: Identifiable, Equatable {
         resultField.map { Self.question($0) } ?? engine?[id] ?? ""
     }
 
-    func sheet(_ history: [ScreeningHistoryEntry]?) -> (latest: ScreeningTest?, past: [ScreeningHistoryEntry], others: [FormField]) {
+    func sheet(_ history: [ScreeningHistoryEntry]?) -> (latest: ScreeningTest?, past: [ScreeningHistoryEntry], followup: [FormField], others: [FormField]) {
         guard let history, !history.isEmpty else {
             let latest = formTest
-            return (latest, [], latest == nil ? fields : otherFields)
+            return latest == nil ? (nil, [], [], fields) : (latest, [], followupFields, otherFields)
         }
         let (latest, past) = history.latestAndPast
         // Without current marks, the form decides which questions stay.
         let current = history.allSatisfy { $0.current == nil } ? formTest : latest
-        return (latest, past, current == nil ? fields : otherFields)
+        return current == nil ? (latest, past, [], fields) : (latest, past, followupFields, otherFields)
     }
 
     func latestLine(_ history: [ScreeningHistoryEntry]?) -> String? {
@@ -69,12 +72,25 @@ struct ScreeningRecord: Identifiable, Equatable {
     }
 
     func summary(_ history: [ScreeningHistoryEntry]) -> String? {
-        if let current = history.first(where: { $0.current == true }) { return line(current, dateFirst: false) }
+        if let current = history.first(where: { $0.current == true }) {
+            return [line(current, dateFirst: false), followupAnswer].compactMap { $0 }.joined(separator: " · ")
+        }
         return fields.lazy.compactMap { field -> String? in
             let shown = Self.label(field, self.value(field))
             return shown.isEmpty ? nil : shown
         }.first
     }
+
+    private var followupAnswer: String? {
+        guard let field = field("\(id)_followup_status") else { return nil }
+        let status = value(field)
+        guard !status.isEmpty else { return nil }
+        let name = Self.lowercasedFirst(Self.question(field).replacing(/\ status$/, with: ""))
+        let joint = status == "agreed_not_having" ? ": " : " "
+        return name + joint + Self.lowercasedFirst(Self.label(field, status))
+    }
+
+    private static func lowercasedFirst(_ text: String) -> String { text.prefix(1).lowercased() + text.dropFirst() }
 
     func line(_ test: ScreeningHistoryEntry, dateFirst: Bool) -> String {
         let method = methods.count > 1 ? test.methodLabel : ""

@@ -91,6 +91,30 @@ final class RowSheetsUITests: XCTestCase {
     }
 
     @MainActor
+    func testATypedDoseWaitsForAUnit_US06_AC41() throws {
+        let app = launch()
+        let tick = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "supplements.tick", "Melatonin")).firstMatch
+        for _ in 0..<20 where !(tick.exists && tick.isHittable) { app.swipeUp() }
+        tick.tap()
+        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Melatonin, Since")).firstMatch
+        let dose = app.textFields["Dose"].firstMatch, save = app.buttons["Save"].firstMatch
+        firstOpenStays(row, sheet: dose, in: app, "supplement")
+        XCTAssertTrue(save.isEnabled, "no dose needs no unit")
+        dose.tap()
+        dose.typeText("3")
+        let why = app.staticTexts["Choose a unit to save this dose."].firstMatch
+        XCTAssertTrue(why.waitForExistence(timeout: 3), "why Save waits")
+        XCTAssertFalse(save.isEnabled)
+        snap(app, "dose waits for a unit")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Unit")).firstMatch.tap()
+        app.buttons["mg"].firstMatch.tap()
+        XCTAssertTrue(why.waitForNonExistence(timeout: 3))
+        save.tap()
+        XCTAssertTrue(dose.waitForNonExistence(timeout: 5), "saved")
+        XCTAssertTrue(row.label.contains("3, mg"), row.label)
+    }
+
+    @MainActor
     func testAMedicineRowOpensItsSheetFirstTime_US73_AC17() throws {
         let app = launch()
         let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Statin")).firstMatch

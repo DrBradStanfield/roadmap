@@ -38,7 +38,7 @@ struct SupplementSheet: View {
                         .onChange(of: unit) { SheetSave.send(&state, .wordsStale) }
                     }
                 } footer: {
-                    if let message = state.message { Text(message).foregroundStyle(.red) } else { Text(row.dayLine(stopped: false)) }
+                    if let message = state.message { Text(message).foregroundStyle(.red) } else { Text(waitsForUnit ? "Choose a unit to save this dose." : row.dayLine(stopped: false)) }
                 }
                 Section {
                     Button("Stop taking \(row.name)") { confirmingStop = true }.disabled(state.busy)
@@ -50,7 +50,7 @@ struct SupplementSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: saveDose).disabled(state.busy) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: saveDose).disabled(state.busy || waitsForUnit) }
             }
             .confirmationDialog("Stop taking \(row.name)?", isPresented: $confirmingStop, titleVisibility: .visible) {
                 Button("Stop taking") {
@@ -64,6 +64,13 @@ struct SupplementSheet: View {
         }
         .announces(state.message)
         .interactiveDismissDisabled(state.busy)
+    }
+
+    private var waitsForUnit: Bool { Self.needsUnit(row, dose: dose, unit: unit) }
+
+    nonisolated static func needsUnit(_ row: SupplementsView.Row, dose: String, unit: String) -> Bool {
+        guard unit.isEmpty, let typed = TypedNumber.read(dose), typed > 0 else { return false }
+        return row.unit?.isEmpty == false || dose != row.dose.map(doseText)
     }
 
     // Keep the stored unit selectable even if it is missing from the list.

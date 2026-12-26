@@ -75,6 +75,7 @@ struct HealthPage {
     // Weight & diabetes: waist-to-height (or waist), weight with its BMI, HbA1c.
     private(set) var whtr: DerivedRow?
     private(set) var waist: MyData.Row?
+    private(set) var waistLine: String?
     private(set) var weight: MyData.Row?
     private(set) var hba1c: MyData.Row?
     /// The line under weight: its BMI, as a plain number ("BMI 26.3").
@@ -152,6 +153,7 @@ struct HealthPage {
 
         whtr = DerivedRow(whtrHistory)
         waist = data.vitals.first { $0.metric == "waist" }
+        if let latest = waist?.latest, let unit = waist?.unit, latest.day == whtr?.latest.day { waistLine = "\(latest.value) \(unit)" }
         weight = data.vitals.first { $0.metric == "weight" }
         hba1c = data.bloodTests.first { $0.metric == "hba1c" }
         weightTarget = given?.weightTarget

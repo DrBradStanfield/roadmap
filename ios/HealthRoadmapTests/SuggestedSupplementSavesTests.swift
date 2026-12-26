@@ -85,7 +85,7 @@ final class SuggestedSupplementSavesTests: XCTestCase {
     }
 
     @Observable final class Opened {
-        var row = SupplementEntry(key: "magnesium", name: "Magnesium", dose: nil, unit: nil, startedDay: "2026-01-01", stoppedDay: nil)
+        var row = SupplementEntry(key: "magnesium", name: "Magnesium", dose: nil, unit: "mg", startedDay: "2026-01-01", stoppedDay: nil)
         var saved: [FormEdit] = []
     }
 
@@ -101,9 +101,9 @@ final class SuggestedSupplementSavesTests: XCTestCase {
         defer { heard.stop() }
         try await heard.open(Sheet(opened: opened, engine: HealthEngine()), focused: false)
         try await heard.type("70", in: 0)
-        opened.row = SupplementEntry(key: "magnesium", name: "Brand X", dose: nil, unit: nil, startedDay: "2026-01-01", stoppedDay: nil)
+        opened.row = SupplementEntry(key: "magnesium", name: "Brand X", dose: nil, unit: "mg", startedDay: "2026-01-01", stoppedDay: nil)
         try await heard.type("5", in: 0)
         try await heard.tap(true)
-        XCTAssertEqual(opened.saved, [.supplement(key: "magnesium", name: "Brand X", dose: 705, unit: nil, stopped: false)])
+        XCTAssertEqual(opened.saved, [.supplement(key: "magnesium", name: "Brand X", dose: 705, unit: "mg", stopped: false)])
     }
 }

@@ -73,10 +73,9 @@ struct RecordScreeningTestView: View {
                     .pickerStyle(.wheel)
                     .labelsHidden()
                     .disabled(entry.busy)
-                    Button { send(.monthDone) } label: { Text(ScreeningText.next).frame(maxWidth: .infinity) }
+                    Button(ScreeningText.next) { send(.monthDone) }
                         .disabled(entry.busy)
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.accent)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                         .id(ScreeningText.next)
