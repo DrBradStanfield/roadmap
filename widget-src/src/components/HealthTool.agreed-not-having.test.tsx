@@ -3,6 +3,7 @@
  * US-07 AC1l: "Not having it (agreed with my doctor)" on the web form. The whole widget renders over a real
  * RoadmapStore on jsdom's localStorage, so the form shows what the record says after each save.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { countedScreenings } from '@roadmap/health-core/file-inputs';
@@ -10,6 +11,7 @@ import { readScreening } from '@roadmap/health-core/input-form';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
+import { REMOTE_CHANGED_EVENT, RoadmapStore } from '../storage/roadmap-store';
 import { flushRoadmapStore, getShownErase, saveScreening } from '../lib/roadmap-data';
 import { loadGuestInputs } from '../lib/storage';
 import { seedGuest, useHealthToolLifecycle, wait } from '../testing/health-tool-harness';
@@ -29,8 +31,11 @@ import { HealthTool } from './HealthTool';
 useHealthToolLifecycle({ fakeTimers: true });
 
 const AGREED = 'agreed_not_having';
+// The iPhone's words (`RecordStore.recordChanged`), read from the app so the two stay the same.
+const CHANGED = /static let recordChanged = "(.+)"/.exec(readFileSync('ios/HealthRoadmap/MyData/RecordStore.swift', 'utf8'))![1];
 const SCREENINGS = {
   colorectal: { button: /colorectal/i, method: ['colorectal_method', 'fit_annual'], result: 'abnormal' },
+  breast: { button: /breast/i, method: ['breast_frequency', 'annual'], result: 'abnormal' },
   cervical: { button: /cervical/i, method: ['cervical_method', 'hpv_every_5yr'], result: 'abnormal' },
   lung: { button: /lung/i, method: ['lung_screening', 'annual_ldct'], result: 'abnormal' },
   dexa: { button: /bone density/i, method: ['dexa_screening', 'dexa_scan'], result: 'osteoporosis' },
@@ -41,7 +46,8 @@ type Id = keyof typeof SCREENINGS;
 async function open(id: Id, extra: Array<[string, string]> = [], birthYear = 1960) {
   const { button, method, result } = SCREENINGS[id];
   await seedGuest({ sex: 'female', heightCm: 165, birthYear, birthMonth: 1 }, [['weight', 70]]);
-  for (const [key, value] of [[...method], [`${id}_last_date`, '2025-01'], [`${id}_result`, result], ...extra]) await saveScreening(key, value, getShownErase());
+  const smoked = id === 'lung' ? [['lung_smoking_history', 'former_smoker'], ['lung_pack_years', '30']] : [];
+  for (const [key, value] of [...smoked, [...method], [`${id}_last_date`, '2025-01'], [`${id}_result`, result], ...extra]) await saveScreening(key, value, getShownErase());
   await flushRoadmapStore();
   const { container, findByRole } = render(<HealthTool />);
   HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
@@ -49,7 +55,8 @@ async function open(id: Id, extra: Array<[string, string]> = [], birthYear = 196
   const field = (key: string) => container.querySelector<HTMLSelectElement>(`select#${`${id}_${key}`}, select#${`${id}-${key}`.replace(/_/g, '-')}`);
   await waitFor(() => expect(field('followup_status')).not.toBeNull());
   const pick = (key: string, value: string) => fireEvent.change(field(key)!, { target: { value } });
-  return { container, field, pick, shown: () => field('followup_status')?.value };
+  const said = vi.spyOn(window, 'alert').mockImplementation(() => {});
+  return { container, field, pick, said, shown: () => field('followup_status')?.value };
 }
 async function record() {
   await wait(1200);
@@ -108,15 +115,90 @@ describe.each(['colorectal', 'dexa'] as const)('US-07 AC1l: the web form, %s', (
   });
 
   it('a test the page does not show yet is shown, and the question stays open', async () => {
-    const { field, pick, shown } = await open(id, [[`${id}_followup_status`, 'scheduled'], [`${id}_followup_date`, '2027-03']]);
+    const { field, pick, said, shown } = await open(id, [[`${id}_followup_status`, 'scheduled'], [`${id}_followup_date`, '2027-03']]);
     await saveScreening(`${id}_last_date`, '2025-09', getShownErase()); // the record moves on, the page is not told
     pick('followup_status', AGREED);
     expect([field('last_date')!.value, shown()]).toEqual(['2025-09', 'scheduled']);
+    expect(said.mock.calls).toEqual([[CHANGED]]);
     const saved = await record();
     expect([saved(`${id}_followup_status`), saved(`${id}_followup_date`)]).toEqual(['scheduled', '2027-03']);
     pick('followup_status', AGREED);
     expect((await record())(`${id}_followup_status`)).toBe(AGREED);
   });
+});
+
+// The record moves on and the page is not told yet, as when a sync lands while the profile form holds the redraw.
+const behind = async (rows: Array<[string, string]>) => { for (const [key, value] of rows) await saveScreening(key, value, getShownErase()); };
+const offered = (box: HTMLSelectElement | null) => [...box!.options].some((o) => o.value === AGREED);
+
+describe.each(Object.keys(SCREENINGS) as Id[])('US-07 AC1l: the follow-up moves on behind the web form, %s', (id) => {
+  const STATUS = `${id}_followup_status`, DATE = `${id}_followup_date`;
+
+  it.each([['2026-11'], ['']])('completed (month "%s"): the answer is not taken, the page shows the completed follow-up, and a new answer is', async (month) => {
+    const { field, pick, said, shown } = await open(id, [[STATUS, 'scheduled'], [DATE, '2027-03']]);
+    await behind([[STATUS, 'completed'], [DATE, month]]);
+    pick('followup_status', AGREED);
+    expect([shown(), field('followup_date')!.value, offered(field('followup_status'))]).toEqual(['completed', month, false]);
+    expect(said.mock.calls).toEqual([[CHANGED]]);
+    const saved = await record();
+    expect([saved(STATUS), saved(DATE)]).toEqual(['completed', month]);
+    pick('followup_status', 'not_organized');
+    pick('followup_status', AGREED);
+    const again = await record();
+    expect([again(STATUS), again(DATE), shown()]).toEqual([AGREED, '', AGREED]);
+    expect(said).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[''], ['not_organized'], ['scheduled']])('booked, or given a month, over "%s": the answer is taken and clears the month', async (before) => {
+    const { pick, said, shown } = await open(id, before ? [[STATUS, before]] : []);
+    await behind([[STATUS, 'scheduled'], [DATE, '2027-03']]);
+    pick('followup_status', AGREED);
+    const saved = await record();
+    expect([shown(), saved(STATUS), saved(DATE), said.mock.calls]).toEqual([AGREED, AGREED, '', []]);
+  });
+
+  it('another result: the answer is not taken and the page shows the record', async () => {
+    const { field, pick, said, shown } = await open(id);
+    await behind([[`${id}_result`, '']]);
+    pick('followup_status', AGREED);
+    expect([field('result')!.value, field('followup_status'), said.mock.calls]).toEqual(['', null, [[CHANGED]]]);
+    pick('result', SCREENINGS[id].result);
+    pick('followup_status', AGREED);
+    expect([(await record())(STATUS), shown()]).toEqual([AGREED, AGREED]);
+    expect(said).toHaveBeenCalledTimes(1);
+  });
+
+  it('completed news that lands in the same moment as the pick', async () => {
+    const { field, pick, said, shown } = await open(id);
+    await behind([[STATUS, 'completed'], [DATE, '2026-11']]);
+    act(() => { window.dispatchEvent(new CustomEvent(REMOTE_CHANGED_EVENT)); pick('followup_status', AGREED); });
+    const saved = await record();
+    expect([shown(), offered(field('followup_status')), saved(STATUS), saved(DATE)]).toEqual(['completed', false, 'completed', '2026-11']);
+    expect(said.mock.calls).toEqual([[CHANGED]]);
+  });
+
+  it('the other order: the answer is saved, then another tab completes the follow-up', async () => {
+    const { field, pick, said, shown } = await open(id, [[STATUS, 'scheduled'], [DATE, '2027-03']]);
+    pick('followup_status', AGREED);
+    await record();
+    const tab = await RoadmapStore.create(new LocalStorageAdapter());
+    tab.saveScreening(STATUS, 'completed', tab.shownErase);
+    tab.saveScreening(DATE, '2026-11', tab.shownErase);
+    await tab.flush();
+    window.dispatchEvent(new Event('focus'));
+    const saved = await record();
+    expect([shown(), field('followup_date')?.value, offered(field('followup_status')), saved(STATUS), saved(DATE), said.mock.calls]).toEqual(['completed', '2026-11', false, 'completed', '2026-11', []]);
+  });
+});
+
+it('US-07 AC1l: an erase behind the page: the answer is not taken', async () => {
+  const { field, pick, said } = await open('colorectal');
+  const tab = await RoadmapStore.create(new LocalStorageAdapter());
+  await tab.deleteAllData({});
+  await flushRoadmapStore();
+  pick('followup_status', AGREED);
+  const saved = await record();
+  expect([saved('colorectal_followup_status'), field('followup_status'), said.mock.calls]).toEqual(['', null, []]);
 });
 
 // Brad 2026-12-24, passed on by his agent: "My health shows the filled-in answer only, no new card there."
