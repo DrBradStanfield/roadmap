@@ -11,7 +11,7 @@ import { BusyError } from '@roadmap/health-core/adapter';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import type { UnifiedExtractionResult } from '@roadmap/health-core/lab-extraction';
 import { NO_CHOICES } from '@roadmap/health-core/upload-choices';
-import type { UploadFile, UploadState } from '@roadmap/health-core/upload-flow';
+import { transition, type UploadFile, type UploadState } from '@roadmap/health-core/upload-flow';
 import { reviewedWrites, uploadReview } from '@roadmap/health-core/upload-review';
 import { uploadSave } from '@roadmap/health-core/upload-save';
 import type { RecordSession } from '@roadmap/health-core/record-session';
@@ -347,4 +347,34 @@ describe('US-12 AC23: a ZIP member\'s original is inflated only as it is written
     expect(member.async).toHaveBeenCalledTimes(1);
     expect(clouded.file.documents[0].fileRef).not.toBe('');
   });
+});
+
+it('US-13 AC30: erase during FIT review refuses the entire Save, including the lab rows', async () => {
+  const { store } = await opened();
+  const file = read('lab', { ...labX, stoolTests: [{ name: 'FIT', result: 'Negative', day: '2025-09-01', previous: false, unit: '', flag: '', range: '', symptoms: '' }] });
+  const open: UploadState = { phase: 'open', platform: 'web', run: 1, files: [file], started: NOW, firstRead: NOW, reviewErase: store.shownErase };
+  expect((await store.deleteAllData()).success).toBe(true);
+  store.showErase(store.eraseIdentity);
+  const before = JSON.stringify(store.file);
+  const s = transition(open, { type: 'saveStarted', erase: store.shownErase }).state;
+  expect(await store.saveUpload(ENGINE, stamped(s, store.shownErase), NOW, false, webUploadIO(emptyHeld(1)), PERSON)).toMatchObject({ ok: false, reason: 'erased' });
+  expect(JSON.stringify(store.file)).toBe(before);
+});
+
+it('US-13 AC30: the numeric lab value still saves with or without the FIT tick', async () => {
+  for (const ticked of [false, true]) {
+    const { store } = await opened();
+    const file = read('lab', { ...labX, values: [], additionalValues: [{ name: 'FIT', value: 7, unit: 'µg/g', referenceHigh: 10 }],
+      stoolTests: [{ name: 'FIT', result: '7', day: '2025-09-01', previous: false, unit: 'µg/g', flag: '', range: '<10', symptoms: '' }] });
+    if (file.status.s !== 'read') throw Error();
+    file.status.choices.document = { screening: ticked };
+    const s = saving(store, [file]);
+    if (s.phase !== 'saving') throw Error();
+    s.reviewedFits = ticked ? ['lab'] : [];
+    const answer = await store.saveUpload(ENGINE, stamped(s, store.shownErase), NOW, false, webUploadIO(emptyHeld(1)), PERSON);
+    expect(answer).toMatchObject({ ok: true, outcome: { values: 1 } });
+    expect(store.file.labValues).toHaveLength(1);
+    expect(store.file.screenings.colorectalLastDate).toBe(ticked ? '2025-09-01' : undefined);
+    expect(answer.ok && answer.outcome.labScreenings).toBe(ticked ? 1 : undefined);
+  }
 });

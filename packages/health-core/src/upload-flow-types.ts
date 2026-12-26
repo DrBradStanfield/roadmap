@@ -43,7 +43,7 @@ export interface UploadFile {
 // unstored counts originals missing from the cloud. Skips count reviewed rows another writer took.
 // refused includes review and commit refusals. refusedCodes covers only the commit.
 export interface SaveOutcome {
-  values: number; documents: number; archived: number; unstored?: number; skippedValues?: number; skippedLabValues?: number; screenings?: number;
+  values: number; documents: number; archived: number; unstored?: number; skippedValues?: number; skippedLabValues?: number; screenings?: number; labScreenings?: number;
   refused?: Array<{ label: string; reason: NotSavedReason } | { line: string }>;
   refusedCodes?: RefusedCode[];
 }
@@ -54,14 +54,14 @@ export type RefusedCode =
 
 // started and firstRead are ISO times.
 // The web sets reader once at upload start to word a failed read.
-export interface Pick { inbox?: { account: string; erase: string }; platform: UploadPlatform; reader?: UploadReader; run: number; files: UploadFile[]; started: string; firstRead: string | null }
+export interface Pick { reviewErase?: string; inbox?: { account: string; erase: string }; platform: UploadPlatform; reader?: UploadReader; run: number; files: UploadFile[]; started: string; firstRead: string | null }
 export type UploadState =
   | { phase: 'choosing'; platform: UploadPlatform; reader?: UploadReader; run: number } // Last run number.
   | (Pick & { phase: 'consent' })
   | (Pick & { phase: 'open' })                                      // Reading and review at once.
   // reviewed is what the page would write when Save was pressed.
-  // Inbox keeps the erase shown at review. Other web uploads use the Save press. The phone uses its session's stamp.
-  | (Pick & { phase: 'saving'; attempt: number; reviewed?: ReviewedValue[]; erase?: string })
+  // Inbox keeps the erase shown at review. FIT reviews keep the pick stamp. Other web uploads use the Save press. The phone uses its session's stamp.
+  | (Pick & { phase: 'saving'; attempt: number; reviewed?: ReviewedValue[]; reviewedFits?: string[]; erase?: string })
   | (Pick & { phase: 'saveFailed'; attempt: number; message: string })
   | (Pick & { phase: 'done'; outcome: SaveOutcome })
   | (Pick & { phase: 'failed'; refused: RunRefusal | null });      // null means only unreadable or empty ZIPs.
@@ -73,7 +73,7 @@ export interface ZipMember { id: string; name: string; bytes: number }
 
 export type UploadEvent =
   | { type: 'alreadyRead'; account: string; erase: string; files: UploadFile[]; now: string }
-  | { type: 'picked'; files: PickedFile[]; needsConsent: boolean; now: string }
+  | { type: 'picked'; reviewErase?: string; files: PickedFile[]; needsConsent: boolean; now: string }
   | { type: 'consented' }
   | { type: 'listed'; run: number; zip: string; members: ZipMember[] }
   | { type: 'zipFailed'; run: number; zip: string }
@@ -88,7 +88,7 @@ export type UploadEvent =
   | { type: 'stop' }
   | { type: 'chose'; id: string; change: ChoiceChange; now: string }
   | { type: 'replacesLost'; lost: Array<{ id: string; ref: string }> }
-  | { type: 'saveStarted'; reviewed?: ReviewedValue[]; erase?: string }
+  | { type: 'saveStarted'; reviewed?: ReviewedValue[]; reviewedFits?: string[]; erase?: string }
   | { type: 'saved'; run: number; attempt: number; outcome: SaveOutcome }
   | { type: 'saveFailed'; run: number; attempt: number; message: string }
   | { type: 'close' }    // leaves only when nothing read would be lost

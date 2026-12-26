@@ -10,6 +10,8 @@ import { cellUnitFor } from './record-display-units';
 import { isCoreRow } from './core-rows';
 import { shownValue, type ShownValue } from './cell-input';
 import { filesCounted, inFlight, RETRYABLE, saveEnabled, uploadFileName, type FileStatus, type SaveOutcome, type UploadFile, type UploadState } from './upload-flow';
+import { readStoolTest } from './stool-test';
+import type { ScreeningPerson } from './upload-screening';
 import { labReadFound, planIsEmpty, uploadSavePlan, type UploadSavePlan } from './upload-plan';
 import { readFiles, reviewedWrites, type ReviewedValue, type UploadReview } from './upload-review';
 import { failLine, FILE_NOTICE_TEXT, FIX_ERRORS_TEXT, longDate, REFUSED_TEXT, REVIEW_CELL_TEXT, UNREADABLE_VALUE_TEXT, UPLOAD_TEXT } from './upload-text';
@@ -296,8 +298,8 @@ export const saveBlocked = (review: UploadReview, s: UploadState): string | null
 
 // Use the same review for display and saving so the counts match.
 // Only store and count originals with a cloud connection.
-export function uploadView(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, unitOf?: (metric: MetricType) => CellUnit): UploadView {
-  const plan = uploadSavePlan(s, record, now, review, cloudConnected);
+export function uploadView(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, unitOf?: (metric: MetricType) => CellUnit, person?: ScreeningPerson): UploadView {
+  const plan = uploadSavePlan(s, record, now, review, cloudConnected, person);
   const files = 'files' in s ? s.files : [];
   const values = review.classification.values;
   const readById = new Map(readFiles(s).map((f) => [f.id, f]));
@@ -329,6 +331,7 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
     }] : []),
   ];
   const waiting = inFlight(s);
+  const savedValues = s.phase === 'done' ? s.outcome.values + (s.outcome.labScreenings ?? 0) : 0;
   const beside = FILE_REASON_DRAWN[s.platform][s.phase === 'done' ? 'done' : 'review'].includes('notices');
   const alreadySaved = offered.filter((v) => v.group === 'saved' && !('duplicate' in v && v.duplicate)).length;
   return {
@@ -350,7 +353,9 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
       setDate: UPLOAD_TEXT.setDate, removeDate: UPLOAD_TEXT.removeDate,
     } : null,
     files: { row: UPLOAD_TEXT.filesRow(filesCounted(files)), rows: files.map((f) => {
-      const reason = fileReason(f, s);
+      const hasScreening = plan.fits?.some(row => row.fileId === f.id)
+        || (s.platform === 'web' && s.phase === 'done' && s.outcome.labScreenings && f.status.s === 'read' && readStoolTest(f.status.extraction.stoolTests).kind === 'clear');
+      const reason = hasScreening ? (f.pages?.truncated ? FILE_NOTICE_TEXT.truncated : null) : fileReason(f, s);
       const status = reason !== null && !(beside && f.status.s === 'read') ? reason : statusWords(f.status, s);
       return { fileId: f.id, name: uploadFileName(f), status, notFullyRead: reason !== null };
     }) },
@@ -358,10 +363,10 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
     save: save(s, plan, review),
     stop: s.phase === 'open' && waiting ? { label: UPLOAD_TEXT.stop } : null,
     done: s.phase === 'done' ? {
-      ...(s.outcome.archived && !s.outcome.values && !s.outcome.documents
+      ...(s.outcome.archived && !savedValues && !s.outcome.documents
         ? { line: UPLOAD_TEXT.archivedLine(s.outcome.archived), archived: null }
-        : { line: UPLOAD_TEXT.savedLine(s.outcome.values, s.outcome.documents), archived: s.outcome.archived ? UPLOAD_TEXT.archivedLine(s.outcome.archived) : null }),
-      unstored: s.outcome.unstored ? (s.outcome.values || s.outcome.documents ? UPLOAD_TEXT.unstoredLine : UPLOAD_TEXT.unstoredAlone) : null,
+        : { line: UPLOAD_TEXT.savedLine(savedValues, s.outcome.documents), archived: s.outcome.archived ? UPLOAD_TEXT.archivedLine(s.outcome.archived) : null }),
+      unstored: s.outcome.unstored ? (savedValues || s.outcome.documents ? UPLOAD_TEXT.unstoredLine : UPLOAD_TEXT.unstoredAlone) : null,
       skipped: [
         ...(s.outcome.skippedValues ? [UPLOAD_TEXT.skippedLine(s.outcome.skippedValues, false)] : []),
         ...(s.outcome.skippedLabValues ? [UPLOAD_TEXT.skippedLine(s.outcome.skippedLabValues, true)] : []),

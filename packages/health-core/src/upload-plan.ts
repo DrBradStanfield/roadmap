@@ -8,9 +8,10 @@ import { documentDate } from './upload-choices';
 import { uploadFileName, type UploadState } from './upload-flow';
 import { readDocumentFields } from './upload-known';
 import type { UploadReview } from './upload-review';
-import { letterStart, screeningBox, type ScreeningBox, type ScreeningPerson } from './upload-screening';
+import { fitReview, readyFit, letterStart, screeningBox, type ScreeningBox, type ScreeningPerson } from './upload-screening';
 
 export interface UploadSavePlan {
+  fits?: Array<{ fileId: string; title: string; printed?: string; screening?: ScreeningBox; line?: string }>;
   /** Lab rows in Save's order. */
   labRows: Array<{ fileId: string; rows: BulkRow[] }>;
   /** Save writes the screening key and date only when the box is ticked and dated. */
@@ -34,6 +35,20 @@ const fieldsOf = (d: ReturnType<typeof documentView>, sourceFileName: string): D
   documentType: d.documentType, title: d.title, documentDate: d.documentDate, contentMd: d.contentMd, metadata: d.metadata, sourceFileName,
 });
 
+export function fitRows(s: UploadState, record: RoadmapFile, now: string, person?: ScreeningPerson) {
+  const fits: NonNullable<UploadSavePlan['fits']> = [];
+  if (s.platform !== 'web' || !person || !('files' in s)) return fits;
+  const offered = new Set<string>();
+  for (const { id, hash, status } of s.files) {
+    if (status.s !== 'read' || status.extraction.classification !== 'lab_report' || !status.extraction.stoolTests || offered.has(hash ?? id)) continue;
+    const row = fitReview(status.extraction.stoolTests, status.choices.document, person, record, now);
+    if (!row) continue;
+    fits.push({ fileId: id, ...row });
+    offered.add(hash ?? id);
+  }
+  return fits;
+}
+
 // Pass the same review to uploadSavePlan and uploadView.
 // The web passes the person's age and sex for screening. The phone passes neither.
 export function uploadSavePlan(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, person?: ScreeningPerson): UploadSavePlan {
@@ -47,6 +62,7 @@ export function uploadSavePlan(s: UploadState, record: RoadmapFile, now: string,
   // An unticked report must never hide a letter or a ticked copy with the same bytes.
   const alone: Array<UploadSavePlan['labArchives'][number] & { hash: string }> = [];
   const stored = storedHashes(record);
+  const fits = fitRows(s, record, now, person);
   for (const f of 'files' in s ? s.files : []) {
     if (f.hash && seen.has(f.hash)) continue;
     if (f.status.s === 'read' && f.status.extraction.classification !== 'lab_report' && f.status.extraction.document) {
@@ -86,9 +102,9 @@ export function uploadSavePlan(s: UploadState, record: RoadmapFile, now: string,
     return rows ? [{ fileId, rows }] : [];
   });
   return {
-    labRows, documents, labArchives, archiveOnly,
+    labRows, documents, labArchives, archiveOnly, ...(fits.length ? { fits } : {}),
     counts: {
-      values: review.classification.rows.length, documents: documents.length, archived: archiveOnly.length,
+      values: review.classification.rows.length + Number(fits.some(f => readyFit(f.screening))), documents: documents.length, archived: archiveOnly.length,
       originals: cloudConnected ? labArchives.length + archiveOnly.length : 0,
     },
   };

@@ -41,7 +41,7 @@ const idsIn = (files: UploadFile[], stages: readonly FileStage[]) => files.filte
 const forget = (run: number, ids: string[]): UploadEffect[] => (ids.length ? [{ type: 'forget', run, ids }] : []);
 const abort = (run: number, ids: string[]): UploadEffect[] => (ids.length ? [{ type: 'abort', run, ids }] : []);
 const readerOf = ({ reader }: { reader?: UploadReader }) => (reader ? { reader } : {});
-const pickOf = ({ inbox, platform, reader, run, files, started, firstRead }: Pick): Pick => ({ ...(inbox && { inbox }), platform, ...readerOf({ reader }), run, files, started, firstRead });
+const pickOf = ({ reviewErase, inbox, platform, reader, run, files, started, firstRead }: Pick): Pick => ({ ...(reviewErase !== undefined && { reviewErase }), ...(inbox && { inbox }), platform, ...readerOf({ reader }), run, files, started, firstRead });
 const failed = (f: UploadFile, reason: FailReason, attempt = 0, detail?: FailDetail): UploadFile =>
   ({ ...f, status: { s: 'failed', reason, attempt, ...(detail ? { detail } : {}) } });
 const dailyLimited = (f: UploadFile) => f.status.s === 'failed' && f.status.reason === 'dailyLimit';
@@ -194,9 +194,9 @@ function leave(s: Exclude<UploadState, { phase: 'choosing' }>): UploadStep {
   return { state: choosing, effects: [...abort(s.run, idsIn(s.files, ['sending'])), ...forget(s.run, s.files.map((f) => f.id))] };
 }
 
-function save(s: Pick, attempt: number, { reviewed, erase }: Extract<UploadEvent, { type: 'saveStarted' }>): UploadStep {
-  erase = s.inbox?.erase ?? erase;
-  return { state: { ...pickOf(s), phase: 'saving', attempt, ...(reviewed ? { reviewed } : {}), ...(erase !== undefined ? { erase } : {}) }, effects: [{ type: 'save', run: s.run, attempt }] };
+function save(s: Pick, attempt: number, { reviewed, reviewedFits, erase }: Extract<UploadEvent, { type: 'saveStarted' }>): UploadStep {
+  erase = s.inbox?.erase ?? (s.files.some(f => f.status.s === 'read' && f.status.extraction.stoolTests?.length) ? s.reviewErase : undefined) ?? erase;
+  return { state: { ...pickOf(s), phase: 'saving', attempt, ...(reviewed ? { reviewed } : {}), ...(reviewedFits && { reviewedFits }), ...(erase !== undefined ? { erase } : {}) }, effects: [{ type: 'save', run: s.run, attempt }] };
 }
 
 const retries = (f: UploadFile, id: string) => f.status.s === 'failed' && RETRYABLE[f.status.reason] && (id === 'all' || f.id === id);
@@ -211,7 +211,7 @@ export function transition(s: UploadState, e: UploadEvent): UploadStep {
       if (s.phase !== 'choosing' || !e.files.length) return same(s);
       const run = s.run + 1;
       const { files, hidden } = admit(s.platform, e.files);
-      const pick: Pick = { platform: s.platform, ...readerOf(s), run, files, started: e.now, firstRead: null };
+      const pick: Pick = { ...(e.reviewErase !== undefined && { reviewErase: e.reviewErase }), platform: s.platform, ...readerOf(s), run, files, started: e.now, firstRead: null };
       // When consent is required, nothing runs before it, not even a hash.
       if (e.needsConsent) return same({ ...pick, phase: 'consent' });
       return pump({ ...pick, phase: 'open' }, opening(run, files, hidden));
