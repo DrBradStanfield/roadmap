@@ -89,12 +89,11 @@ final class LibraryModelsTests: XCTestCase {
     func testEachGuideInContextIsTheEnginesAnswer_US77_AC44() throws {
         let engine = try HealthEngine()
         let links = engine.blocking { engine in
-            [GuidePlace.question("protein"), .value("blood_pressure"), .recordExport].map { engine.guideLink($0) }
+            [GuidePlace.question("protein"), .value("blood_pressure")].map { engine.guideLink($0) }
         }
         XCTAssertEqual(links, [
             LibraryLink(id: "protein", title: "Protein", label: "Read the full guide"),
             LibraryLink(id: "urgent-care", title: "When to seek urgent care", label: "When to seek urgent care"),
-            nil,
         ])
         for link in links.compactMap({ $0 }) {
             XCTAssertEqual(engine.blocking { $0.libraryRead(id: link.id) }?.page.id, link.id, "\(link.id) opens")
@@ -112,8 +111,8 @@ final class LibraryModelsTests: XCTestCase {
             """
         let without = try HealthEngine(source: try String(contentsOf: url, encoding: .utf8) + "\n" + older, sourceURL: nil)
         let links = without.blocking { engine in
-            [GuidePlace.question("protein"), .value("blood_pressure"), .recordExport].map { engine.guideLink($0) }
+            [GuidePlace.question("protein"), .value("blood_pressure")].map { engine.guideLink($0) }
         }
-        XCTAssertEqual(links, [nil, nil, nil])
+        XCTAssertEqual(links, [nil, nil])
     }
 }

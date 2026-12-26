@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState, type MutableRefObject } from 'react';
+import { useEffect, useReducer, useRef, useState, type MutableRefObject } from 'react';
 import { canonicalToReported } from '@roadmap/health-core/units-reported';
 import { commaQuestion, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { displayLabUnit, LAB_CATALOG, LAB_GROUPS, labNameForUnit, resolveLabCatalogEntry } from '@roadmap/health-core/lab-catalog';
@@ -14,6 +14,7 @@ import { UnitChip } from './UnitChip';
 import { SAVE_ERRORS, saveErrorText } from './MatrixSavedCells';
 import { addLabValue, getEraseIdentity, getShownErase } from '../lib/roadmap-data';
 import { trackProductEvent } from '../lib/server-api';
+import { focusDropped } from '../lib/dropped-focus';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import type { ApiLabValue } from '../lib/api-types';
 
@@ -88,6 +89,13 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
   if (dirtyRef) dirtyRef.current = mode.kind !== 'closed' && valueStr.trim() !== '';
   useEffect(() => () => { if (dirtyRef) dirtyRef.current = false; }, []);
 
+  const addRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && addRef.current && focusDropped(addRef.current)) addRef.current.focus({ preventScroll: true });
+    wasOpen.current = !addRef.current;
+  }, [mode.kind]);
+
   const open = () => {
     setTestKey(presetKey ?? '');
     setCustomName(presetKey === 'custom' ? preset!.metricName : '');
@@ -99,7 +107,7 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
 
   if (mode.kind === 'closed') {
     return (<>
-      <button type="button" className="alr-add-btn" onClick={open}>
+      <button ref={addRef} type="button" className="alr-add-btn" onClick={open}>
         {preset ? '+ Add a value' : '+ Add a blood test'}
       </button>
       {mode.notice && <div className="alr-add-notice" role="alert">{mode.notice}</div>}

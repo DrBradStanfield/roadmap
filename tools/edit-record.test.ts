@@ -394,6 +394,10 @@ describe('US-31 — adversarial review fixes', () => {
     const weight = await captureRun(['add', path, '--test', 'Weight', '--value', '2.1', '--unit', 'mmol/L', '--date', '2026-08-14']);
     expect(weight.code).toBe(1);
     expect(weight.stderr).toContain('core metric');
+    const pressure = await captureRun(['add', path, '--test', 'blood pressure', '--value', '120', '--unit', 'mmHg', '--date', '2026-08-14']);
+    expect(pressure.code).toBe(1);
+    expect(pressure.stderr).toContain('A blood pressure needs both numbers. "blood pressure" is not a lab test');
+    expect(pressure.stderr).toContain('Give both numbers: --metric systolic_bp --value <top> --diastolic <bottom>.');
     expect(read(path).labValues.filter((l) => !l.core)).toEqual([]);
     rmSync(dir, { recursive: true, force: true });
   });

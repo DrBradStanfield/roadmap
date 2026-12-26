@@ -4,8 +4,8 @@ import {
   AppDistribution,
   shopifyApp,
 } from "@shopify/shopify-app-react-router/server";
-import { PostgreSQLSessionStorage } from "@shopify/shopify-app-session-storage-postgresql";
 import { assertSessionDbTls } from "./lib/session-db-tls.server";
+import { createSessionStore } from "./lib/session-store.server";
 
 assertSessionDbTls();
 
@@ -16,9 +16,7 @@ const shopify = shopifyApp({
   scopes: process.env.SCOPES?.split(","),
   appUrl: process.env.SHOPIFY_APP_URL || "",
   authPathPrefix: "/auth",
-  sessionStorage: new PostgreSQLSessionStorage(
-    process.env.SESSION_DATABASE_URL!,
-  ),
+  sessionStorage: createSessionStore(process.env.SESSION_DATABASE_URL!),
   distribution: AppDistribution.AppStore,
   // @shopify/shopify-app-react-router v1 defaults to embedded auth and a GraphQL-only Admin API client.
   ...(process.env.SHOP_CUSTOM_DOMAIN

@@ -1,5 +1,6 @@
 /** Strict schemas reject unknown keys so callers run only the validated branch. Always use the parsed value, never the raw input. */
 import * as z from './zod';
+import { stoolTests } from './lab-extraction-parse';
 import { COMPARATORS } from './lab-limits';
 import { LAB_CATALOG } from './lab-catalog';
 import type { AdditionalLabValue, DocumentResult, ExtractedValue, RefusedLabValue, UnifiedExtractionResult } from './lab-extraction';
@@ -38,6 +39,7 @@ const loose = <S extends z.core.$ZodShape>(o: z.ZodMiniObject<S>) => z.looseObje
 export const UPLOAD_EXTRACTION = z.pipe(z.looseObject({
   classification: text,
   reportDate: maybeText,
+  stoolTests,
   values: z.array(loose(VALUE)),
   additionalValues: z.array(loose(ADDITIONAL)),
   // The server may omit this when nothing is unrecognised.

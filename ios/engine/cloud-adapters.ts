@@ -165,10 +165,15 @@ export class PhoneCloudAdapter implements StorageAdapter {
   /** The record as the newest read found it, the session's open read included:
    *  what an open compares its moved record with (US-66 AC14). */
   lastRecord: unknown = null;
+  /** Record reads the cloud answered, a missing file included. */
+  recordReads = 0;
 
   async read(fileName: string, signal?: AbortSignal): Promise<ReadResult> {
     const result = await this.run((cloud) => cloud.read(fileName, signal));
-    if (fileName === ROADMAP_FILE_NAME) this.lastRecord = result.body;
+    if (fileName === ROADMAP_FILE_NAME) {
+      this.lastRecord = result.body;
+      this.recordReads += 1;
+    }
     return result;
   }
 

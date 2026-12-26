@@ -72,7 +72,7 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
       onDeleted?.(doc.id);
       onClose();
     }
-    sendDelete('settled');
+    sendDelete(success ? 'settled' : 'refused');
   };
 
   // Outside the widget root the dialog needs its own Clarity mask.
@@ -109,8 +109,9 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
             </button>
           )}
           {original === 'failed' && <span className="doc-view-original-error" role="alert">Could not load the original file from your cloud storage.</span>}
+          {deleteStep === 'failed' && <span className="doc-view-original-error" role="alert">Could not delete this document. Please try again.</span>}
           <button
-            className={`doc-delete-btn${deleteStep !== 'idle' ? ' doc-delete-btn--confirm' : ''}`}
+            className={`doc-delete-btn${deleteStep === 'confirming' || deleteStep === 'deleting' ? ' doc-delete-btn--confirm' : ''}`}
             onClick={handleDelete}
             disabled={deleteStep === 'deleting'}
           >

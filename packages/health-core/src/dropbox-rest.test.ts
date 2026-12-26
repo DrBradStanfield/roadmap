@@ -11,6 +11,19 @@ import { describeStorageFailure, SyncManager } from './sync-manager';
 import { ROADMAP_DOC } from './roadmap-doc';
 import { createEmptyFile } from './roadmap-file';
 import { dropboxApiArg, dropboxWrite, DropboxAdapter } from './dropbox-rest';
+import { listInbox } from './dropbox-inbox';
+
+it('US-82 AC2 lists all Inbox depths, then sends only the cursor and keeps both file identities', async () => {
+  const entry = (id: string, folder: string) => ({ '.tag': 'file', name: 'mist.pdf', id, rev: 'a', size: 2,
+    content_hash: id.repeat(64), path_display: '/Inbox/' + folder + '/mist.pdf' });
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json({ entries: [{ '.tag': 'folder' }, entry('a', 'Pine')], has_more: true, cursor: 'more' }))
+    .mockResolvedValueOnce(Response.json({ entries: [entry('b', 'Sand/Dune/Bay')], has_more: false }));
+  vi.stubGlobal('fetch', fetch);
+  const first = await listInbox('token');
+  const second = await listInbox('token', 'cursor' in first ? first.cursor : undefined);
+  expect(fetch.mock.calls.map(([, init]) => JSON.parse(init.body))).toEqual([{ path: '/Inbox', recursive: true }, { cursor: 'more' }]);
+  expect([...first.files, ...second.files]).toMatchObject([{ id: 'a', name: 'mist.pdf' }, { id: 'b', name: 'mist.pdf' }]);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();

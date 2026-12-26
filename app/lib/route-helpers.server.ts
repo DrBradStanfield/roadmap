@@ -14,6 +14,11 @@ export function getCustomerId(request: Request): string | null {
   return id && /^\d+$/.test(id) ? id : null;
 }
 
+// Fixed words only. Never add the customer id or the error.
+function reportCustomerLookup(reason: 'lookup_failed' | 'no_shop_session'): void {
+  Sentry.captureMessage('Signed-in customer lookup failed', { level: 'warning', tags: { feature: 'customer_lookup', reason } });
+}
+
 export async function getCustomerInfo(
   admin: AdminApiContext,
   customerId: string,
@@ -38,6 +43,7 @@ export async function getCustomerInfo(
     };
   } catch (error) {
     console.error('Error looking up customer info:', safeErrorFields(error));
+    reportCustomerLookup('lookup_failed');
     return null;
   }
 }
@@ -48,6 +54,7 @@ export async function getAuthenticatedUser(request: Request) {
   const customerId = getCustomerId(request);
   if (!customerId) return null;
 
+  if (!admin) reportCustomerLookup('no_shop_session');
   const customerInfo = admin ? await getCustomerInfo(admin, customerId) : null;
   if (!customerInfo) return null;
 

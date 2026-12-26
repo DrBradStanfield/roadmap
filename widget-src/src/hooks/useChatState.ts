@@ -15,7 +15,7 @@ import { getShownErase } from '../lib/roadmap-data';
 import { useChatBusy } from './useChatBusy';
 import { useOffline } from './useOffline';
 import { createChatStore, joinChats } from './chatStore';
-import { readThread } from './chatReads';
+import { LOAD_TIMEOUT_MS, readThread } from './chatReads';
 import { cutText } from '@roadmap/health-core/chat-history';
 import { busy, CUT_NOTICE, initialChatState, isLocalSender, MAX_CHARS, repliesLeft, showsPending, withSaves, type ChatEvent, type Effect } from '@roadmap/health-core/chat-turn';
 import type { ChatContextPayload } from '@roadmap/health-core/chat-context';
@@ -75,6 +75,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
   const [approachById, setApproachById] = useState<Record<string, ChatApproach>>({});
   // This tab only: never persisted, synced, or sent anywhere except confirm.
   const [cardsById, setCardsById] = useState<Record<string, SubscriptionCardState>>({});
+  const [undeleted, setUndeleted] = useState<string[]>([]);
   const isOffline = useOffline();
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -248,7 +249,13 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
 
   const handleDelete = useCallback(async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (await deleteConversation(id)) await store.dispatch({ type: 'thread-gone', id, tell: true });
+    const mark = (on: boolean) => setUndeleted((ids) => (ids.includes(id) === on ? ids : on ? [...ids, id] : ids.filter((other) => other !== id)));
+    mark(false);
+    const timer = setTimeout(mark, LOAD_TIMEOUT_MS, true);
+    const deleted = await deleteConversation(id).catch(() => false);
+    clearTimeout(timer);
+    if (!deleted) return mark(true);
+    await store.dispatch({ type: 'thread-gone', id, tell: true });
   }, [store]);
 
   const cardsRef = useRef(cardsById);
@@ -282,6 +289,7 @@ export function useChatState({ isLoggedIn, guestInputs, prefetchedData, onRemote
       isLocalSender: isLocalSender(chat),
       load: chat.load.phase,
       list: chat.list.phase,
+      undeleted,
       // This tab's send still locks the box after an erase or a switch to another chat.
       wait: chat.turn.phase === 'orphaned' ? 'orphaned' as const : chat.turn.phase !== 'idle' && chat.turn.asked.key !== chat.shown.key ? 'other-chat' as const : null,
       error: cut ? CUT_NOTICE : chat.error,

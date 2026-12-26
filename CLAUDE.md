@@ -114,8 +114,8 @@ ALLOW_BROAD_TESTS=<reason> npm run test:all   # a flake hunt or a run Brad asks 
 **Primary path: CI** (`.github/workflows/deploy.yml`; its stages, triggers, the
 manual/emergency sequence, the two-app split and every variable and secret: docs/deploy-runbook.md).
 Deploy secrets live ONLY in GitHub's gated `production` environment, which
-since 2026-09-02 has NO wait timer and NO required reviewer: the gate is the
-only check, and the notification issue is a heads-up, not a veto. **Standing deploy permission (Brad 2026-10-22):** the main session may run the CI
+since 2026-09-02 has NO wait timer and NO required reviewer: the gate and
+the CI check (US-64 AC51) are the only checks, and the notification issue is a heads-up, not a veto. **Standing deploy permission (Brad 2026-10-22):** the main session may run the CI
 Deploy (`gh workflow run deploy.yml`) once CI is green and the required reviews are done (once per
 batch of merges, at the checkpoint), then reports each deploy (sha, result, live checks) to Brad.
 **Commit before any deploy** — `fly deploy` ships the working tree.

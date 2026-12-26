@@ -19,7 +19,7 @@ function inboxPage(data: unknown) {
   };
 }
 
-export function dropboxInbox(live: InboxPorts['live'], access: () => Promise<string>): Pick<InboxPorts, 'list' | 'create' | 'download'> {
+export function dropboxInbox(live: InboxPorts['live'], access: () => Promise<string>, folders = () => true): Pick<InboxPorts, 'list' | 'create' | 'download'> {
   async function token(account: string, download = false) {
     const value = await access(), current = live();
     if (current?.account !== account || download && current.record.profile.inbox !== true) throw Error('Inbox unavailable');
@@ -27,7 +27,7 @@ export function dropboxInbox(live: InboxPorts['live'], access: () => Promise<str
   }
   return {
     create: async account => createInbox(await token(account)),
-    list: async (account, cursor) => listInbox(await token(account), cursor),
+    list: async (account, cursor) => listInbox(await token(account), cursor, cursor ? undefined : folders()),
     download: async (account, id, rev) => downloadInbox(await token(account, true), id, rev),
   };
 }
@@ -43,9 +43,9 @@ function inboxRpc(token: string, url: string, body: object) {
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' } });
 }
 
-export async function listInbox(token: string, cursor?: string) {
+export async function listInbox(token: string, cursor?: string, recursive = true) {
   const res = await (cursor ? inboxRpc(token, LIST_CONTINUE_URL, { cursor })
-    : inboxRpc(token, LIST_URL, { path: '/Inbox', recursive: false }));
+    : inboxRpc(token, LIST_URL, { path: '/Inbox', recursive }));
   if (res.status === 409 && !cursor) {
     await expectNotFound(res, 'list');
     return { files: [], missing: true as const };

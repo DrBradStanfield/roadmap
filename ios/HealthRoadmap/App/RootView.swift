@@ -144,7 +144,7 @@ struct RootView: View {
             }
         case .questions(let run):
             if let health {
-                OnboardingView(store: store, health: health, onlyMissing: run == .onlyMissing, keepUnits: run == .afterErase) { send(.finished) }
+                OnboardingView(store: store, health: health, onlyMissing: run == .onlyMissing, afterErase: run == .afterErase) { send(.finished) }
             } else {
                 Color.clear.onAppear { send(.finished) }
             }

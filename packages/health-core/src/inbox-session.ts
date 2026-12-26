@@ -4,7 +4,7 @@ import { eraseIdentityOf } from './erase-identity';
 import { inboxReview } from './inbox-review';
 import { localDay } from './record-time';
 import type { LabAnswer } from './upload-answer';
-import { fileVerdict, type UploadPlatform } from './upload-rules';
+import type { UploadPlatform } from './upload-rules';
 import { UPLOAD_EXTRACTION } from './upload-schema';
 
 type File = Extract<InboxState, { phase: 'checking' }>['file'];
@@ -129,7 +129,7 @@ export class InboxSession {
         const next = this.state = transition(from, { ...action, from, ...live, day: localDay(this.io.now()) });
         if (!('book' in next)) return;
         const prior = 'book' in from ? from.book : action.type === 'restore' ? action.stored as Stored : null;
-        if (prior === next.book || (action.type === 'restore' && prior &&
+        if (prior === next.book || (action.type === 'restore' && prior && prior.entries.length === next.book.entries.length &&
           next.book.entries.every((e, j) => e.status === prior.entries[j].status))) return;
         const book = { ...next.book, revision: this.io.revision() };
         this.state = { ...next, book } as InboxState;
@@ -197,8 +197,7 @@ export class InboxSession {
         if (page.missing) {
           try { await this.io.create(account); } catch { return this.step({ type: 'failed' }); }
         }
-        const files = s.phase === 'looking' ? page.files.filter(f => this.keep(f)) : page.files;
-        await this.step({ type: 'page', files, more: !!page.cursor, cursor: page.cursor });
+        await this.step({ type: 'page', files: page.files, platform: this.io.platform, more: !!page.cursor, cursor: page.cursor });
       } else return;
     }
   }
@@ -227,10 +226,6 @@ export class InboxSession {
     await this.step({ type: 'prepared', originals, changed });
   }
 
-  private keep(file: File) {
-    return fileVerdict({ name: file.name, bytes: file.size, platform: this.io.platform }) === 'keep';
-  }
-
   private async fresh() {
     const fresh = ledger.safeParse(await this.io.load()).data;
     if (!this.current()) return;
@@ -240,8 +235,6 @@ export class InboxSession {
   }
 
   private async send(account: string, file: File) {
-    if (!this.keep(file))
-      return this.step({ type: 'unreadable' });
     const got = await this.download(account, file.id, file.rev);
     if (!this.current()) return;
     if (typeof got === 'string') return this.step({ type: got === 'offline' ? 'refused' : got === 'uploading' ? got : 'failed' });

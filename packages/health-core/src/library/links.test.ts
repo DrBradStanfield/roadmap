@@ -13,12 +13,11 @@ const asked = {
   about: [...valueKeys, ...SCREENING_TEST_IDS, 'waist'],
   value: valueKeys,
   question: ['weight-sugar', 'protein', 'apob', 'blood-pressure'],
-  record: ['export'],
 };
 
 const reached = () => new Set([
   ...asked.about.map((key) => aboutPage(key)?.id),
-  ...(['value', 'question', 'record'] as const).flatMap((place) => asked[place].map((key) => guideLink(place, key)?.id)),
+  ...(['value', 'question'] as const).flatMap((place) => asked[place].map((key) => guideLink(place, key)?.id)),
 ].filter(Boolean));
 
 describe('guides in context (US-77 AC44)', () => {

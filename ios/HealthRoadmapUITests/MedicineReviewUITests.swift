@@ -27,6 +27,11 @@ final class MedicineReviewUITests: HealthRecordsTestCase {
         let title = count == 1 ? "1 medicine to review" : "\(count) medicines to review"
         let row = card(app).buttons["providerMedicines.reviewRow"]
         XCTAssertTrue(scrollTo(row, in: app))
+        // XCUITest calls a row hittable while the floating tab bar covers its middle.
+        if row.frame.maxY > app.tabBars.firstMatch.frame.minY {
+            let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            middle.press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -200)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
         XCTAssertEqual(row.label, title)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", title)).count, 1)
         XCTAssertGreaterThanOrEqual(row.frame.height, 43.9)
