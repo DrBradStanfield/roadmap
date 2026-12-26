@@ -136,10 +136,19 @@ async function ghJson(url) {
   } catch { return null; }
 }
 
-const [issues, prs] = await Promise.all([
-  ghJson(`https://api.github.com/repos/${REPO}/issues?state=open&per_page=30`),
-  ghJson(`https://api.github.com/repos/${REPO}/pulls?state=open&per_page=20`),
-]);
+// Reads every page, ten at most. If a later page fails, keeps what it has.
+async function ghList(kind) {
+  const all = [];
+  for (let page = 1; page <= 10; page++) {
+    const items = await ghJson(`https://api.github.com/repos/${REPO}/${kind}?state=open&per_page=100&page=${page}`);
+    if (!items) return page === 1 ? null : all;
+    all.push(...items);
+    if (items.length < 100) break;
+  }
+  return all;
+}
+
+const [issues, prs] = await Promise.all([ghList('issues'), ghList('pulls')]);
 
 function attentionSection() {
   if (!issues && !prs) return '<p class="dim">GitHub API unreachable at build time.</p>';
