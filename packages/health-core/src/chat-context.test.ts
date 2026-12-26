@@ -633,7 +633,10 @@ describe('US-15 AC10/AC11: latestValues are the values the plan was computed fro
 describe('US-15 AC31: the context carries the plan\'s own verdicts', () => {
   const INPUTS = { ...PROFILE, weightKg: 92, waistCm: 104, ldlC: 3.6, totalCholesterol: 5.8, hdlC: 1.1, systolicBp: 136, diastolicBp: 86, creatinine: 90 };
   const build = (inputs: Record<string, unknown>, meds: ApiMedication[] = []) =>
-    JSON.parse(buildChatContextJson(chatContextOf(inputs, 'si', meds, [], []))!);
+    JSON.parse(buildChatContextJson(chatContextOf(inputs, 'si', meds, [], inputs.totalCholesterol === undefined ? [] : [
+      { metricType: 'total_cholesterol', recordedAt: '2026-03-01', value: INPUTS.totalCholesterol },
+      { metricType: 'hdl', recordedAt: '2026-03-01', value: INPUTS.hdlC },
+    ]))!);
 
   it('US-15 AC31: each card carries the description the widget shows', () => {
     const context = build(INPUTS);

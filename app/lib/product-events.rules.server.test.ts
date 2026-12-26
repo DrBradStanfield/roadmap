@@ -61,6 +61,7 @@ const fields = {
   device: 'phone', step: 'birth', backend: 'local', key: 'wbc', unit: 'mg/dL', from: 'mg/dL',
   answer: 'keep', metric: 'weight', refusal: 'invalid-value', field: 'sex', choice: 'shown',
   moved: 1, folded: 1, keptApart: 1, product: 'sleep', measure: 'waist', limitUngradedTests: [LIMIT_TEST_WORDS[0]],
+  screeningsSaved: 1,
   ...Object.fromEntries([...UPLOAD_OUTCOME_KEYS, ...UPLOAD_REVIEW_KEYS].map(key => [key, 1])),
 };
 
@@ -109,6 +110,8 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
       ],
       "count requires count": [
         "inbox_read",
+      ],
+      "count screeningsSaved screeningsOffered requires count": [
         "inbox_saved",
       ],
       "device requires device": [
@@ -117,7 +120,7 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
       "field choice": [
         "chat_profile_edit",
       ],
-      "limitUngradedTests picked withValues documentOnly noValues openFailed tooLarge truncated serverError limitError refused tooLong valuesDropped docx picturesOnly undatedPrevious unitsGuessed unitsRefused valuesLimit valuesLimitUngraded cancelled known failedFinal firstReadSeconds": [
+      "limitUngradedTests picked withValues screeningsOffered documentOnly noValues openFailed tooLarge truncated serverError limitError refused tooLong valuesDropped docx picturesOnly undatedPrevious unitsGuessed unitsRefused valuesLimit valuesLimitUngraded cancelled known failedFinal firstReadSeconds": [
         "upload_outcome",
       ],
       "measure requires measure": [
@@ -150,7 +153,6 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
         "medication_history_viewed",
         "upload_started",
         "upload_extract_failed",
-        "upload_saved",
         "cloud_connect_started",
         "cloud_connect_success",
         "cloud_connect_refused",
@@ -181,6 +183,9 @@ it('US-62 AC1 replays every browser metadata key against every existing event', 
       ],
       "provider count tool client route phase files fromNudge backend key unit": [
         "lab_unit_refused",
+      ],
+      "provider count tool client route phase files fromNudge backend screeningsSaved": [
+        "upload_saved",
       ],
       "provider outcome grant tokenReply requires provider requires grant requires outcome": [
         "cloud_identity_read",
