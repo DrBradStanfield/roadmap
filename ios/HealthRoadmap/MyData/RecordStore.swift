@@ -51,8 +51,8 @@ final class RecordStore {
         // Lp(a) units sync with the record and can change on another device.
         let lpaUnit: String
 
-        func showing(lpaUnit: String) -> Screen {
-            Screen(erase: erase, epoch: epoch, erasures: erasures, units: units, choices: choices, lpaUnit: lpaUnit)
+        func showing(lpaUnit: String? = nil, units: String? = nil, choices: String? = nil) -> Screen {
+            Screen(erase: erase, epoch: epoch, erasures: erasures, units: units ?? self.units, choices: choices ?? self.choices, lpaUnit: lpaUnit ?? self.lpaUnit)
         }
     }
     private(set) var pinned: Screen?
