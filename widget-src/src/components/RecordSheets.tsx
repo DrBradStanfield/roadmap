@@ -4,8 +4,11 @@ import { Fragment, useId, type ReactNode } from 'react';
 import { screeningRowLine, screeningRowSummary, screeningTestSummary, type ScreeningRowSummary } from '@roadmap/health-core/screening-row';
 import type { FormSection } from '@roadmap/health-core/input-form';
 import { pieces } from '@roadmap/health-core/library/pieces';
+import { typedTextError } from '@roadmap/health-core/cell-input';
+import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { describedBy } from '../lib/aria';
 import { monthYear } from '../lib/my-data-rows';
-import { recordMedicineWrite, type MedicineRow, type MedicineStatus } from '@roadmap/health-core/record-medicine-rows';
+import { MEDICINE_ANSWER_REFUSED, recordMedicineWrite, type MedicineRow, type MedicineStatus } from '@roadmap/health-core/record-medicine-rows';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
 import { medicineSheet, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
 import { useModalDialog } from '../lib/use-dialog';
@@ -92,9 +95,18 @@ export function medicineDecision(state: Medicine) {
   return { ...sheet, write: answer && answer !== 'unchanged' ? recordMedicineWrite(answer) : answer };
 }
 
+/** Why Save waits on a typed dose. A negative number gets the words about signs. */
+function typedDoseError({ dose }: Medicine, write: unknown): string | null {
+  if (write || dose?.kind !== 'typed' || !dose.text.trim()) return null;
+  const mg = parseLocalisedNumber(dose.text);
+  return mg === undefined || mg < 0 ? typedTextError(dose.text) : MEDICINE_ANSWER_REFUSED;
+}
+
 function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; save: (answer: RecordMedicationSave) => void }) {
   const { row, drug, dose, status, opener } = state;
   const { layout, choice, write } = medicineDecision(state);
+  const errorId = useId();
+  const error = typedDoseError(state, write);
   const actions = <button type="button" className="mh-ready-btn" disabled={!write} onClick={() => {
     if (write && write !== 'unchanged') save(write);
     send({ kind: 'closed' });
@@ -126,8 +138,10 @@ function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; sav
       </select>
     </label>}
     {layout.dose && dose?.kind === 'typed' && <label className="health-field">Dose <span>mg</span>
-      <input inputMode="decimal" value={dose.text} onChange={e => send({ kind: 'dose', dose: { kind: 'typed', text: e.target.value } })}/>
+      <input inputMode="decimal" value={dose.text} aria-invalid={!!error || undefined} aria-describedby={describedBy(error && errorId)}
+        onChange={e => send({ kind: 'dose', dose: { kind: 'typed', text: e.target.value } })}/>
     </label>}
+    {error && <span className="error-message" id={errorId} role="alert">{error}</span>}
   </Dialog>;
 }
 

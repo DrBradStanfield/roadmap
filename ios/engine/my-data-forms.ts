@@ -2,7 +2,7 @@ import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/s
 import { isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { computeRecordPlan, type RecordPlan } from '../../packages/health-core/src/record-plan';
 import { recordMedicationWrite } from '../../packages/health-core/src/record-medication-form';
-import { recordMedicineWrite, type MedicineStatus } from '../../packages/health-core/src/record-medicine-rows';
+import { MEDICINE_ANSWER_REFUSED, recordMedicineWrite, type MedicineStatus } from '../../packages/health-core/src/record-medicine-rows';
 import { saveRecordMedication, saveRecordScreening } from '../../packages/health-core/src/record-writes';
 import { screeningMonths, type FormField, type FormSection } from '../../packages/health-core/src/input-form';
 import { screeningNumberError } from '../../packages/health-core/src/screening-inputs';
@@ -64,7 +64,7 @@ export function applyFormEdit(file: RoadmapFile, edit: Extract<FormEdit, { kind:
   if (edit.kind === 'medicine') {
     const save = recordMedicineWrite({ key: edit.key, status: edit.status as MedicineStatus, drug: edit.drug, dose: edit.dose });
     if (!save || !['notTaking', 'taking', 'notTolerated'].includes(edit.status) || !medicationSchema.safeParse(save).success) {
-      return { ok: false, reason: 'invalid-value', message: 'That is not an answer this medicine offers.' };
+      return { ok: false, reason: 'invalid-value', message: MEDICINE_ANSWER_REFUSED };
     }
     return { ok: true, file: saveRecordMedication(file, save, now).file };
   }
