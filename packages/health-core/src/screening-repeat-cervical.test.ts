@@ -188,7 +188,7 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
     });
     it('a real second test that is re-dated later: urgent', () => {
       const added = byAdding(jan, 5, '2026-08');
-      for (const f of [say(added, 6, ['last_date', '2026-10']), correctScreeningTest(added, row(added, '2026-08'), test('2026-10'), at(6)), join(added, say(jan, 7, ['last_date', '2026-10']))]) expect(cards(f)).toEqual([ORGANIZE]);
+      for (const f of [say(added, 6, ['last_date', '2026-10']), say(added, 6, ['last_date', '2026-10'], ['last_date', '2026-08']), correctScreeningTest(added, row(added, '2026-08'), test('2026-10'), at(6)), join(added, say(jan, 7, ['last_date', '2026-10']))]) expect(cards(f)).toEqual([ORGANIZE]);
     });
     it('the first test removed, re-dated or set to normal, here or on a device that had not seen the second: urgent', () => {
       const listed = recordScreeningTest(jan, test('2024-05', 'normal'), at(2)), id = row(listed, '2026-01'), added = byAdding(listed, 5, '2026-08');

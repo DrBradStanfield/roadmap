@@ -70,6 +70,10 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
     // The page keeps its own answers between saves, so the blank month is one of the form's writes.
     expect(screeningWrites(screeningsToInputs(fileScreeningRows(second().screenings), NOW), `${id}_followup_status`, 'completed')).toEqual([[`${id}_followup_status`, 'completed'], [`${id}_followup_date`, '']]);
   });
+  it('beside a result that is not abnormal the stored answers read as they are', () => {
+    const f = first(), left = { ...f.screenings, [`${id}LastDate`]: '2026-12', [`${id}Result`]: 'normal' } as unknown as RoadmapFile['screenings'];
+    expect(countedScreenings(left, f.screeningHistory)).toBe(left);
+  });
   it('the page\'s own answers, not yet saved, follow the same rule', () => {
     const rows = [[key, method], [`${id}_last_date`, '2026-12'], [`${id}_result`, 'abnormal'], [`${id}_followup_status`, 'completed'], [`${id}_followup_date`, '2026-03']].map(([screeningKey, value]) => ({ screeningKey, value }));
     const inputs = screeningsToInputs(rows, NOW) as Record<string, unknown>;
