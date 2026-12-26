@@ -106,7 +106,7 @@ sealed interface LibraryReadingPiece {
     @Serializable
     @SerialName("prose")
     data class Prose(
-        val runs: List<String>
+        val runs: kotlin.collections.List<String>
     ) : LibraryReadingPiece
 
     @Serializable
@@ -114,7 +114,7 @@ sealed interface LibraryReadingPiece {
     data class List(
         val lead: String? = null,
         val ordered: Boolean,
-        val items: List<LibraryReadingItem>,
+        val items: kotlin.collections.List<LibraryReadingItem>,
         val layout: LibraryListLayout? = null,
         val labelColumn: Boolean? = null,
         val tiesFigure: Boolean? = null
@@ -130,7 +130,7 @@ sealed interface LibraryReadingPiece {
     @SerialName("view")
     data class View(
         val label: String,
-        val paragraphs: List<String>
+        val paragraphs: kotlin.collections.List<String>
     ) : LibraryReadingPiece
 
     @Serializable

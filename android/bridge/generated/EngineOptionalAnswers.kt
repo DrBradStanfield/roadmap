@@ -183,13 +183,13 @@ sealed interface UploadEffect {
     @Serializable
     @SerialName("abort")
     data class Abort(
-        val ids: List<String>
+        val ids: kotlin.collections.List<String>
     ) : UploadEffect
 
     @Serializable
     @SerialName("forget")
     data class Forget(
-        val ids: List<String>
+        val ids: kotlin.collections.List<String>
     ) : UploadEffect
 
     @Serializable
