@@ -17,7 +17,7 @@ export interface MedicineSheet {
   choice: MedicineChoice | null;
   /** The medicine has listed strengths or the class takes a typed dose. */
   needsDose: boolean;
-  /** Save sends an answer, closes without writing for unchanged, or waits on null. */
+  /** The answer the sheet holds, 'unchanged' for a held dose, null when it has none. What Save does with it: medicineSheetSave. */
   answer: MedicineAnswer | 'unchanged' | null;
 }
 
