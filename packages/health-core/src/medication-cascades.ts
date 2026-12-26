@@ -73,16 +73,21 @@ const answered = (value: string | undefined) => !!value && value !== 'no' && val
 // With statin intolerance, 'no' means declined or stopped and moves the cascade on.
 const settled = (value: string | undefined) => !!value && value !== 'not_yet';
 
+export function ezetimibeStatus(meds: MedicationInputs) {
+  return meds.bempedoicAcid === 'bempedoic_acid_ezetimibe' ? 'yes' : meds.ezetimibe;
+}
+
 // For statin intolerance, Dr Brad puts PCSK9i first, then ezetimibe, then bempedoic acid.
 // Ezetimibe has little evidence as a sole agent.
 export function lipidCascade(meds: MedicationInputs): LipidCascade {
+  const ezetimibe = ezetimibeStatus(meds);
   const statin = meds.statin;
   const statinDrug = statin?.drug;
   // Legacy values like 'tier_1' must keep the statin step open.
   const onStatin = listed(STATIN_DRUGS, statinDrug);
   const intolerant = statinDrug === 'not_tolerated';
   const pcsk9iAnswered = settled(meds.pcsk9i);
-  const ezetimibeAnswered = answered(meds.ezetimibe);
+  const ezetimibeAnswered = answered(ezetimibe);
 
   const dose = statin?.dose ?? null;
   const doseMissing = onStatin && dose === null;
@@ -94,14 +99,14 @@ export function lipidCascade(meds: MedicationInputs): LipidCascade {
 
   const ezetimibeReached = onStatin || (intolerant && pcsk9iAnswered);
   const pcsk9iReached = intolerant || (onStatin && ezetimibeAnswered && !escalating && !doseMissing);
-  const bempedoicAcidReached = intolerant && pcsk9iAnswered && settled(meds.ezetimibe);
+  const bempedoicAcidReached = intolerant && pcsk9iAnswered && settled(ezetimibe);
   const b = meds.bempedoicAcid;
 
   const suggest: LipidStep[] = [];
   if (!onStatin && !intolerant) suggest.push('statin');
   else if (intolerant) {
     if (!pcsk9iAnswered) suggest.push('pcsk9i');
-    else if (!settled(meds.ezetimibe)) suggest.push('ezetimibe');
+    else if (!settled(ezetimibe)) suggest.push('ezetimibe');
     else if (bempedoicAcidReached && (!b || b === 'not_yet' || b === 'none')) suggest.push('bempedoic-acid');
   } else if (!ezetimibeAnswered) suggest.push('ezetimibe');
   else if (escalating) suggest.push(escalation === 'increase' ? 'statin-increase' : 'statin-switch');

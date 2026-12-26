@@ -5,7 +5,7 @@ import { maybe } from './contract-upload-view';
 import { flag, text } from './contract-wire';
 import type { FigurePlace, LibraryFigure } from '../../packages/health-core/src/library/reading';
 
-const FIGURES = { waistMeasuring: true, waistHeight: true, bloodPressureCuff: true, apobParticles: true } satisfies Record<LibraryFigure, true>;
+const FIGURES = { waistMeasuring: true, waistHeight: true, bloodPressureCuff: true, apobParticles: true, solubleFibre: true } satisfies Record<LibraryFigure, true>;
 const PLACES = { leads: true, after: true } satisfies Record<FigurePlace, true>;
 
 const layout = z.enum(['steps', 'rows', 'bullets']).check(z.meta({ id: 'LibraryListLayout', open: true }));
@@ -17,7 +17,7 @@ const piece = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('view'), label: text, paragraphs: z.array(text) }),
   z.object({ kind: z.literal('note'), text }),
 ]).check(z.meta({ id: 'LibraryReadingPiece' }));
-const figure = z.enum(Object.keys(FIGURES) as [LibraryFigure, ...LibraryFigure[]]).check(z.meta({ id: 'LibraryFigureKey', open: true }));
+export const figure = z.enum(Object.keys(FIGURES) as [LibraryFigure, ...LibraryFigure[]]).check(z.meta({ id: 'LibraryFigureKey', open: true }));
 const place = z.enum(Object.keys(PLACES) as [FigurePlace, ...FigurePlace[]]).check(z.meta({ id: 'LibraryFigurePlace', open: true }));
 const section = z.object({
   heading: text, pieces: z.array(piece), figure: z.optional(figure), figurePlace: z.optional(place), urgent: z.optional(flag),

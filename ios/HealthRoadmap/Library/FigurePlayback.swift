@@ -6,7 +6,7 @@ enum FigurePlayback: Equatable, Sendable {
     case playing(run: Int, segment: Int)
     /// The finished frame, at once under Reduce Motion.
     case settled(run: Int)
-    /// The tapped step (0-based) after a play.
+    /// The tapped step (0-based), during a play or after it.
     case showing(step: Int, run: Int)
 
     enum Event: Equatable, Sendable {
@@ -24,7 +24,7 @@ enum FigurePlayback: Equatable, Sendable {
             segment + 1 < segments ? .playing(run: run, segment: segment + 1) : .settled(run: run)
         case (.settled(let run), .replay), (.showing(_, let run), .replay):
             .playing(run: run + 1, segment: 0)
-        case (.settled(let run), .tapped(let step)):
+        case (.playing(let run, _), .tapped(let step)), (.settled(let run), .tapped(let step)):
             .showing(step: step, run: run)
         case (.showing(let shown, let run), .tapped(let step)):
             shown == step ? .settled(run: run) : .showing(step: step, run: run)
@@ -77,6 +77,7 @@ struct FigureStage: View {
     let playback: FigurePlayback
     let send: (FigurePlayback.Event) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.listVisibleBottom) private var visibleBottom
 
     var body: some View {
         let ends = figure.scene.segmentEnds
@@ -84,7 +85,7 @@ struct FigureStage: View {
         ZStack {
             // Keep the play on stage under a tapped step so replay starts from the settled clock
             // instead of the first segment's end.
-            Clocked(clock: playback.clock(ends), run: playback.run) { SceneDrawing(art: figure, t: $0) }
+            Clocked(clock: playback.clock(ends), playback: playback, ends: ends, send: send) { SceneDrawing(art: figure, t: $0) }
                 .animation(.easeInOut(duration: 0.3)) { $0.opacity(step == nil ? 1 : 0) }
             if let step {
                 SceneDrawing(art: figure, t: ends[step])
@@ -102,21 +103,28 @@ struct FigureStage: View {
                 Button { send(.replay) } label: {
                     Image(systemName: "arrow.counterclockwise")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                         .frame(width: 44, height: 44)
+                        .background(Color(.systemBackground).opacity(0.85), in: Circle().inset(by: 4))
                         .contentShape(Rectangle())
                 }
                 .spoken(figure.replayLabel)
                 .transition(.opacity)
             }
         }
-        .onAppear { send(.appeared(reduceMotion: reduceMotion)) }
+        .onGeometryChange(for: Bool.self) { [visibleBottom] in
+            let middle = $0.frame(in: .global).midY
+            return middle > 0 && middle < visibleBottom ?? .infinity
+        } action: { if $0 || reduceMotion { send(.appeared(reduceMotion: reduceMotion)) } }
     }
 }
 
+/// Ends each step when its drawing gets there. `withAnimation`'s completion can come at once in a List row's first open.
 private struct Clocked<Drawing: View>: View, Animatable {
     var clock: Double
-    let run: Int
+    let playback: FigurePlayback
+    let ends: [Double]
+    let send: (FigurePlayback.Event) -> Void
     let drawing: (Double) -> Drawing
 
     nonisolated var animatableData: Double {
@@ -124,13 +132,40 @@ private struct Clocked<Drawing: View>: View, Animatable {
         set { clock = newValue }
     }
 
-    var body: some View { drawing(FigurePlayback.progress(clock: clock, run: run)) }
+    var body: some View {
+        drawing(FigurePlayback.progress(clock: clock, run: playback.run))
+            .onChange(of: clock >= playback.clock(ends) ? playback : nil, initial: true) { _, reached in
+                if case .playing(let run, let segment)? = reached { send(.finished(run: run, segment: segment)) }
+            }
+    }
 }
 
 extension View {
     /// Hide from VoiceOver when the engine gives no label; never invent app copy.
     @ViewBuilder func spoken(_ label: String?) -> some View {
         if let label { accessibilityLabel(label) } else { accessibilityHidden(true) }
+    }
+}
+
+extension SceneArt {
+    @MainActor func send(_ event: FigurePlayback.Event, to playback: Binding<FigurePlayback>) {
+        let ends = scene.segmentEnds, now = playback.wrappedValue
+        let next = FigurePlayback.transition(now, event, segments: ends.count)
+        guard next != now else { return }
+        switch next {
+        case .playing(_, let segment):
+            let length = ends[segment] - (segment == 0 ? 0 : ends[segment - 1])
+            withAnimation(.linear(duration: scene.duration * length)) { playback.wrappedValue = next }
+        case .settled where now == .ready:
+            playback.wrappedValue = next
+        case .showing where !now.canReplay:
+            // The play stops where it is; a fade would first run on to the finished frame.
+            var cut = Transaction()
+            cut.disablesAnimations = true
+            withTransaction(cut) { playback.wrappedValue = next }
+        default:
+            withAnimation(.easeInOut(duration: 0.3)) { playback.wrappedValue = next }
+        }
     }
 }
 

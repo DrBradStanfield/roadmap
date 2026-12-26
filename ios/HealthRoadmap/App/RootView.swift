@@ -62,6 +62,7 @@ struct RootView: View {
         .environment(store)
         .environment(tour)
         .environment(\.analytics, analytics)
+        .environment(\.figureEngine, engine)
         .environment(\.sheetClosed, SheetClosed(run: closed))
         .onAppear {
             tour.analytics = analytics

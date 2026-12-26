@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { answeredText } from './bundle.test-helpers';
 import { UPLOAD_VIEW } from './contract-upload-view';
-import { bridgeId, contractSchema, engineContractSwift, engineDoorsSwift, engineOptionalAnswersSwift } from './contract-swift';
+import { bridgeId, contractSchema, engineContractSwift, engineOptionalAnswersSwift, generatedFiles } from './contract-swift';
 
 const NOW = '2026-10-21T08:00:00.000Z';
 const TABLE = join(__dirname, '__fixtures__/upload-view-answers.json');
@@ -66,8 +66,8 @@ describe('US-25 AC59: uploadViewJson answers a typed UploadView, the bridge id u
   });
 
   it('Swift: the door keeps its text and gains a reader; an open union reads an unknown case; nested unions decode', () => {
-    const doors = engineDoorsSwift();
-    expect(doors).toContain('func doorUploadViewJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String) throws -> String? {');
+    const doors = generatedFiles()['HealthRoadmap/Engine/Generated/EngineUpload.swift'];
+    expect(doors).toContain('func doorUploadViewJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String, fits: Bool? = nil) throws -> String? {');
     expect(doors).toContain('static func readUploadViewJson(_ text: String) throws -> UploadView {\n        try JSONDecoder().decode(UploadView.self, from: Data(text.utf8))');
     const contract = engineContractSwift();
     const answers = engineOptionalAnswersSwift();

@@ -26,6 +26,7 @@ export interface SuggestionContext {
   readonly bare: (field: LimitField, value: number) => string;
   /** eGFR of 45 or more with no newer creatinine. */
   readonly potassiumSafe: boolean;
+  readonly newerLdl?: boolean;
   /** The plan's one lipid marker (ApoB > non-HDL > LDL-c), or null with no lipid on record. */
   readonly lipidMarker: DeepReadonly<LipidMarker> | null;
   /** Weight and diabetes medicine trigger. Builders must leave its reasons unchanged. */

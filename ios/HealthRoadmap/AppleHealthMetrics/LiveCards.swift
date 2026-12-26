@@ -82,12 +82,15 @@ struct LiveRows: View {
     var body: some View {
         if let connect {
             HealthConnectCard(live: live, mode: connect, sleep: sleep)
-                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .bandRow(.whole)
         }
         ForEach(metrics) { metric in
             if let card = live.cards[metric] {
                 Button { open(metric) } label: { LiveCardView(metric: metric, card: card, now: live.now(), calendar: live.calendar, position: bands[metric]?.position(card.value)) }
-                    .tint(.primary)
+                    .buttonStyle(CardRowStyle())
+                    .bandRow(.whole)
             }
         }
     }

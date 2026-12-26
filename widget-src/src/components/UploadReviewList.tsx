@@ -64,7 +64,9 @@ export function UploadReviewList({ flow, engine, unitSystem, metricUnitOverrides
       save={() => {
         const s = flow.live.current;
         // Pass what the reviewed page would write so Save can name anything skipped on the current record.
-        flow.save(reviewedWrites(see(s).review), counts(true));
+        const shown = see(s);
+        const fits = shown.page.fits?.filter(row => row.ready).map(row => row.fileId) ?? [];
+        flow.save(reviewedWrites(shown.review), counts(true), fits);
       }}
       stop={() => send({ type: 'stop' })}
       retry={() => send({ type: 'retry', id: 'all' })}

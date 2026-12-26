@@ -16,14 +16,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const enrolByEmail = vi.fn<(email: string, provider: string, s: unknown) => Promise<{ token: string; isNew: true } | { isNew: false }>>();
 const sendPlanReadyEmail = vi.fn(async () => true);
-const subscribeToKlaviyo = vi.fn(async () => {});
+const subscribeUnlessRefused = vi.fn(async () => {});
 const recordServerEvent = vi.fn(async () => {});
 
 vi.mock('../shopify.server', () => ({
   authenticate: { public: { appProxy: vi.fn(async () => ({})) } },
 }));
 vi.mock('../lib/klaviyo.server', () => ({
-  subscribeToKlaviyo: (...a: unknown[]) => subscribeToKlaviyo(...(a as [])),
+  subscribeUnlessRefused: (...a: unknown[]) => subscribeUnlessRefused(...(a as [])),
 }));
 vi.mock('../lib/email.server', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -157,13 +157,13 @@ describe('input hardening', () => {
     expect(sendPlanReadyEmail).not.toHaveBeenCalled();
   });
 
-  it('Klaviyo subscribe still fires on every valid capture (marketing list unchanged)', async () => {
+  it('every valid capture goes through the check for an earlier unsubscribe (US-18 AC2)', async () => {
     enrolByEmail.mockResolvedValue({ token: 't', isNew: false });
     const email = freshEmail();
 
     await action({ request: capture({ email, schedule: SCHEDULE }) } as never);
 
-    expect(subscribeToKlaviyo).toHaveBeenCalledWith({ email });
+    expect(subscribeUnlessRefused).toHaveBeenCalledWith(email);
   });
 });
 
@@ -176,7 +176,7 @@ describe('an unsigned capture stops at the app-proxy check', () => {
 
     await expect(action({ request: capture({ email: freshEmail(), schedule: SCHEDULE }) } as never)).rejects.toBe(refusal);
 
-    expect(subscribeToKlaviyo).not.toHaveBeenCalled();
+    expect(subscribeUnlessRefused).not.toHaveBeenCalled();
     expect(enrolByEmail).not.toHaveBeenCalled();
     expect(sendPlanReadyEmail).not.toHaveBeenCalled();
   });
@@ -188,7 +188,7 @@ describe('api.measurements body cap (US-09 AC25)', () => {
     const res = await action({ request } as never);
     expect(res.status).toBe(413);
     expect(pulled.bytes).toBeLessThanOrEqual(SMALL_BODY_CAP + 2 * 16 * 1024);
-    expect(subscribeToKlaviyo).not.toHaveBeenCalled();
+    expect(subscribeUnlessRefused).not.toHaveBeenCalled();
   });
 });
 

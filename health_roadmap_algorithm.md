@@ -111,6 +111,8 @@ The newer by measurement day wins. On the same day the lab's eGFR wins: the lab 
 
 ### Non-HDL Cholesterol
 
+Start with the newest total cholesterol. Subtract HDL from that same calendar day only. If that day has no HDL or either result is a printed limit, non-HDL is absent and LDL is next. Never use an older pair. A later HDL alone leaves the day and value unchanged.
+
 `totalCholesterol - HDL` (mmol/L), kept to 4 decimal places only to strip float noise (3.80 − 2.20 is 1.5999… in floating point). Every threshold compares it unrounded; it is rounded only for display (1 decimal place in mmol/L, whole mg/dL). So 1.56 is below the 1.6 target, and 190 mg/dL reaches the 190 mg/dL line. Beside its target (section 5), 1.56 shows as 1.56, not 1.6: see `formatGradedValue` there. BMI and waist-to-height, which are unitless, keep their rounded rule.
 
 ---
@@ -847,13 +849,13 @@ Below 38.8 mmol/mol there is no card: the HbA1c result row and tile already say 
 
 **Guidelines:** 2026 ACC/AHA Dyslipidemia Guideline (JACC, DOI: 10.1016/j.jacc.2025.11.016), ESC/EAS 2019.
 
-**Only show the best available marker:** ApoB > non-HDL > LDL.
+**Use the best available marker:** ApoB > non-HDL > LDL.
 
-ApoB is always shown when available. LDL is only shown when both ApoB AND non-HDL are unavailable. Non-HDL is only shown when ApoB is unavailable.
+ApoB is always shown when available. LDL is used when both ApoB and non-HDL are unavailable. If the latest LDL is newer than the chosen marker and in the Very high range, always show the existing urgent LDL card as well, even during the medicine cascade. For someone recorded as taking a statin, the urgent LDL card ends with “Discuss treatment with your doctor.” and omits the statin recommendation. This changes no other card or step, and the website's and iPhone's record plan (section 14) still shows no such card. Non-HDL is only shown when ApoB is unavailable.
 
 Each marker has three tiers (borderline/high/very high) using the thresholds in section 3.
 
-**Total cholesterol** is suppressed when an elevated atherogenic marker already produced an attention/urgent suggestion, or when the lipid medication cascade is active.
+**Total cholesterol** is suppressed when an elevated atherogenic marker already produced an attention/urgent suggestion, or when the lipid medication cascade is active. The extra newer-LDL card in section 4 does not itself suppress total cholesterol.
 
 **The lipid medication cascade is active** when a statin status is recorded, the plan's marker is at or above its target, and the age is known. Then the marker's own card and total cholesterol give way to the cascade, whose cards carry the value. With no birth year the cascade is not shown (US-07 AC6), so nothing gives way to it.
 
@@ -869,7 +871,7 @@ Each marker has three tiers (borderline/high/very high) using the thresholds in 
 Below 75 nmol/L (in any unit it was typed in) there is no card: the Lp(a) result row and tile already say Normal (Brad 2026-11-23, US-07 AC18; the `lpa-normal` card, "Your Lp(a) is in the normal range (<75 nmol/L). This is a one-time test…", is gone). Nothing in the plan asks for Lp(a) to be tested again: no card, reminder or prompt ever did.
 
 **Elevated Lp(a) checklist** (modifiable risk factors):
-- Lipids (ApoB > non-HDL > LDL, on-treatment targets; ⚠️ at or above the target, shown as "target <X")
+- Lipids (ApoB > non-HDL > LDL, on-treatment targets; ⚠️ at or above the target, shown as "target <X"). With total cholesterol and HDL both on record but no usable marker, omit the “Lipids — not tested” line. Keep printed limits.
 - Blood pressure (the age-dependent target: < 120/80 under 65, < 130/80 at 65 or older)
 - BMI (target < 25; shows ✅ when BMI 25–29.9 with WHtR < 0.5)
 - HbA1c (target < 38.8 mmol/mol)
@@ -925,7 +927,7 @@ Source: `suggestions-lifestyle.ts` (nutrition section) + `evidence.ts`
 
 The plan's one lipid marker (ApoB, else non-HDL, else LDL-C: `lipidMarkerFor`) at or above its on-treatment target, the same test as the medicine cascade and the Lp(a) checklist's lipid line (US-07 AC28, approved by Brad 2026-12-04: "yes, it should follow the top card"; until then any one marker at or above its line, each checked on its own, so ApoB under target beside an LDL over it still showed the card):
 - ApoB ≥ 0.5 g/L (50 mg/dL), when ApoB is on record; else
-- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), when total cholesterol and HDL are on record; else
+- Non-HDL ≥ 1.6 mmol/L (62 mg/dL), when the newest total cholesterol has a usable HDL on the same day; else
 - LDL-C ≥ 1.4 mmol/L (55 mg/dL)
 
 **NOT suppressed by medication cascade** — diet is always complementary to medications.
@@ -985,6 +987,8 @@ Both conditions must hold:
 **Muscle damage (Brad 2026-11-02):** "statin muscle damage is rare but it does happen. if it does happen, switch to PCSK9i". The person records the statin as not tolerated, and the plan moves to the PCSK9 inhibitor (the statin-intolerant path below). The `med-pcsk9i` reason says: "Statin muscle damage is rare. If it happens, the statin is usually stopped, and a PCSK9 inhibitor is one option to discuss with your doctor."
 
 ### Step 2: Add Ezetimibe (`med-ezetimibe`)
+
+Taking Nexlizet (`bempedoic_acid_ezetimibe`) counts as ezetimibe 'yes' throughout the steps and Lp(a) checklist. Stopped or not tolerated leaves the separate answer in force.
 
 **Condition:** On a listed statin AND ezetimibe is `undefined`, `'no'`, or `'not_yet'`. With the statin not tolerated, ezetimibe comes after the PCSK9 inhibitor instead (below).
 
@@ -1194,7 +1198,9 @@ With no sex on record only the unsexed screenings (colorectal, lung) show (US-07
 
 **Reading a FIT from a lab report (Brad, 2026-12-26).** Guaiac, stool DNA, pending, insufficient and cancelled tests give no result, and any of them beside a FIT makes the reading unclear. An occult blood or stool haemoglobin test needs an immunochemical name or haemoglobin mass units to count as FIT. A name holding any word the reader does not know is unclear. Ignore known previous columns. Multiple samples or current tests and uncertain columns are unclear. Keep only the collection day and any printed symptom wording. Never substitute the report date.
 
-Read only the test's result and flag cells for a verdict. Negative or not detected means normal. Positive or abnormal means abnormal. Ignore comments. For a number, require one normal range or upper limit in the same row and unit, or the one band the lab labels normal or negative. Zero is inside a range that starts at zero. A value strictly inside is normal, including a less-than bound inside the range or equal to its top ("<10" with a limit of 10). At or above the upper limit require the lab's high or abnormal flag. Conflicts, borderline results, missing ranges, ambiguous separators, mixed units and uncertain bounds are unclear. Never infer a threshold.
+Read only the test's result and flag cells for a verdict. Negative or not detected means normal. Positive or abnormal means abnormal. Ignore comments. For a number, require one normal range or upper limit in the same row and unit, or the one band the lab labels normal or negative, below every other band. The first of several bands with no labels counts only if the lab also flags the result normal. The normal band is the bottom band: it must have a top and start at zero or have no lower limit. A range that starts above zero ("10-149") or prints only a lower limit (">=10") is never read as normal, whatever its label or the lab's flag. Every band must be readable and in the row's unit. Zero is inside a range that starts at zero. A value strictly inside is normal, including a less-than bound inside the range or equal to its top ("<10" with a limit of 10). At or above the upper limit require the lab's high or abnormal flag. Conflicts, borderline results, missing ranges, ambiguous separators, mixed units and uncertain bounds are unclear. Never infer a threshold.
+
+**Saving a FIT from a lab report (Brad, 2026-12-26).** Website uploads and Inbox offer the clear reading at ages 35 through 75. Tick it from 45 with a known collection day and no printed symptoms. With symptoms ask for the result. On Save, require a tick, day and Normal or Abnormal. Check again at commit. Never move a stored date back or repeat it (a month counts from day one), replace an abnormal result even without a date, or change another method. For no method, not yet started or yearly FIT, save yearly FIT, day and result together. For Normal, write all three with `fillFields` so each yields to an unread newer answer. For a finding, give all three the same ordinary write stamp. A merge compares fields separately, so an unread method alone can win while the FIT supplies a missing date and result. Keep a hand-picked day on or before the stored date visible for correction and disable its box. Show the printed Positive and guidance even when no update is offered. As for letters, prioritize a finding, then the latest day. A finding starts a fresh follow-up. Keep the lab value independent. No earlier screening is copied to history.
 
 Colorectal method by age (Brad 2026-11-12): Dr Brad's sequence is a FIT test every year until 55, then a colonoscopy every 10 years; the ACS treats them as equal options. The start card names the sequence by age (35-44, 45-54, 55-75). From 55 to 75, a person on `fit_annual` sees one more line on the FIT up-to-date and overdue cards, suggesting a colonoscopy. The FIT schedule and reminder are unchanged until the method changes.
 The line is not shown when the recorded result is abnormal (Brad 2026-11-12).

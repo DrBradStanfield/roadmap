@@ -44,10 +44,10 @@ describe('bridge contract source (I-2, US-25 AC18, AC18c)', () => {
     }
   });
 
-  it('a door is a contract door or an optional door, and only a contract door carries additions', () => {
+  it('a door is a contract door or an optional door, and an optional door carries only optional arguments', () => {
     for (const [name, door] of Object.entries(DOORS) as [string, Door][]) {
-      if (door.optionalDoor) expect(door.optionalAt ?? door.optionalArgs ?? door.optionalReturns, name).toBeUndefined();
-      expect(door.optionalAt === undefined, name).toBe(door.optionalArgs === undefined && door.optionalReturns === undefined);
+      if (door.optionalDoor) expect(door.optionalAt ?? door.optionalReturns, name).toBeUndefined();
+      else expect(door.optionalAt === undefined, name).toBe(door.optionalArgs === undefined && door.optionalReturns === undefined);
     }
   });
 
