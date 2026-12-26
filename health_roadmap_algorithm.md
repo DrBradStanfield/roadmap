@@ -963,6 +963,14 @@ Beans, lentils, chickpeas, and mixed vegetables — high in soluble fibre but al
 
 ---
 
+### Suggestion card drawings
+
+- `lipid-diet` shows soluble fiber carrying bile acids out of the gut and the liver taking up LDL (Wei 2009, 10.1038/ejcn.2008.49 and the oats and psyllium evidence above).
+- `protein-target` follows amino acids from food to muscle protein (Nordic review 2023, PMC10770649, 10.29219/fnr.v67.10261 and Gorissen 2020, PMC7398787, 10.1093/jn/nxaa024).
+- `fiber` shows bacteria making butyrate that can fuel colon cells (10.3389/fmicb.2026.1927734).
+- `exercise-cardio` compares moderate and vigorous minutes toward a weekly goal (Piercy 2018, 10.1001/jama.2018.14854 and CDC, “What Counts as Physical Activity for Adults”).
+- `exercise-strength` shows hip and leg muscles at work during a chair rise and progression with weight (Liu 2009, 10.1002/14651858.CD002759.pub2 and Caruthers 2016, 10.1123/jab.2015-0291).
+
 ## 5. Cholesterol Medication Cascade
 
 Source: `suggestions-lipids.ts` (lipids section) + `medication-cascades.ts` (`lipidCascade`, the step decisions) + `types.ts` (statin helpers)
