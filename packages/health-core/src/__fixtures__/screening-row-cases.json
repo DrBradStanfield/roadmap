@@ -559,7 +559,67 @@
         "notes": [
           "Screening is individualized at your age. Discuss with your doctor whether continued screening is appropriate."
         ],
-        "fields": []
+        "fields": [
+          {
+            "kind": "choice",
+            "key": "colorectal_method",
+            "label": "Screening method",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "fit_annual",
+                "label": "FIT test (annual)"
+              },
+              {
+                "value": "colonoscopy_10yr",
+                "label": "Colonoscopy (every 10 years)"
+              },
+              {
+                "value": "other",
+                "label": "Other method"
+              },
+              {
+                "value": "not_yet_started",
+                "label": "Not yet started"
+              }
+            ],
+            "value": "fit_annual"
+          },
+          {
+            "kind": "month",
+            "key": "colorectal_last_date",
+            "label": "Date of last screening",
+            "value": "2025-09",
+            "when": "past"
+          },
+          {
+            "kind": "choice",
+            "key": "colorectal_result",
+            "label": "Result",
+            "options": [
+              {
+                "value": "",
+                "label": "Select..."
+              },
+              {
+                "value": "normal",
+                "label": "Normal"
+              },
+              {
+                "value": "abnormal",
+                "label": "Abnormal"
+              },
+              {
+                "value": "awaiting",
+                "label": "Awaiting results"
+              }
+            ],
+            "value": "normal"
+          }
+        ]
       },
       "history": [
         {
