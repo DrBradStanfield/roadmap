@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 1c021eb00e36dfb0
+// contractHash: 67f7f2ebb3df4075
 
 import Foundation
 import JavaScriptCore
@@ -256,6 +256,26 @@ extension HealthEngine {
     /// `moveTestJson`'s answer read as MoveTestAnswer: a field this build does not know is ignored, an optional one left out is nil.
     static func readMoveTestJson(_ text: String) throws -> MoveTestAnswer {
         try JSONDecoder().decode(MoveTestAnswer.self, from: Data(text.utf8))
+    }
+
+    /// `removeValueJson`: answers at once; nil from an engine without it.
+    func doorRemoveValueJson(request: String) throws -> String? {
+        try optionalCall("removeValueJson", [request])
+    }
+
+    /// `removeValueJson`'s answer read as RemoveValueAnswer: a field this build does not know is ignored, an optional one left out is nil.
+    static func readRemoveValueJson(_ text: String) throws -> RemoveValueAnswer {
+        try JSONDecoder().decode(RemoveValueAnswer.self, from: Data(text.utf8))
+    }
+
+    /// `otherUnitJson`: answers at once; nil from an engine without it.
+    func doorOtherUnitJson(metric: String, typed: String, unit: String) throws -> String? {
+        try optionalCall("otherUnitJson", [metric, typed, unit])
+    }
+
+    /// `otherUnitJson`'s answer read as OtherUnitOffer?: a field this build does not know is ignored, an optional one left out is nil.
+    static func readOtherUnitJson(_ text: String) throws -> OtherUnitOffer? {
+        try JSONDecoder().decode(OtherUnitOffer?.self, from: Data(text.utf8))
     }
 
     /// `appleHealthDaysJson`: answers a Promise; nil from an engine without it.
