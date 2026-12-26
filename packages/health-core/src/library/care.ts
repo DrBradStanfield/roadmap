@@ -36,7 +36,7 @@ export const URGENT_CARE_PAGE: LibraryPage = {
       p(`A systolic of 180 or more, or a diastolic of 120 or more, is dangerously high. With no symptoms, rest and check again after 5 minutes; if it is still that high, call your doctor. With chest, back or belly pain, shortness of breath, numbness or weakness, a change in vision, difficulty speaking or a sudden severe headache, call your local emergency number ${EMERGENCY_NUMBERS}.`),
     ] },
     { heading: 'During exercise', blocks: [
-      p('Stop if you get chest pain, dizziness, fainting, a racing or fluttering heartbeat, or unusual breathlessness. See your doctor before you exercise again. Chest pain needs emergency care, whatever your pulse. So does a racing pulse with fainting, dizziness or breathlessness. A very slow pulse with fainting, dizziness or breathlessness needs prompt medical care.'),
+      p('Stop if you get chest pain, dizziness, fainting, palpitations (a pounding, racing or fluttering heartbeat) or unusual breathlessness. See your doctor before you exercise again. Chest pain needs emergency care, whatever your pulse. So does a racing pulse with fainting, dizziness or breathlessness. A very slow pulse with fainting, dizziness or breathlessness needs prompt medical care.'),
     ] },
     { heading: 'See a doctor the same day', blocks: [
       bullets(

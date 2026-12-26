@@ -86,7 +86,7 @@ export const LPA_PAGE: LibraryPage = {
       p('Diet and exercise do not lower Lp(a), and no medicine is yet licensed to lower it. So the approach is to lower every other risk factor you can change: cholesterol (ApoB), blood pressure, blood sugar and weight.'),
       p('PCSK9 inhibitors, a cholesterol medicine, also lower Lp(a) by about 25 to 30%, though they are not licensed for that.'),
       view(
-        'Dr Brad holds a raised Lp(a) to the same targets he uses for everyone: ApoB below 0.5 g/L, blood pressure below 120/80 under 65 and below 130/80 from 65, a BMI below 25 or a waist under half your height, and an HbA1c below 5.7%. When Lp(a) is high, he is quicker to add a PCSK9 inhibitor to reach that ApoB target.',
+        'Dr Brad holds a raised Lp(a) to the same targets he uses for everyone: ApoB below 0.5 g/L, blood pressure below 120/80 under 65 and below 130/80 from 65, a BMI below 25 or a waist under half your height, and an HbA1c below 5.7%. When Lp(a) is high, he is quicker to add a PCSK9 inhibitor.',
       ),
     ] },
   ],

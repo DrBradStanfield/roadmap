@@ -44,7 +44,7 @@ export const PROSTATE_PAGE: LibraryPage = {
   sections: [
     { heading: 'What it is', blocks: [
       p('PSA (prostate-specific antigen) is a blood test. Screening with it is a shared decision between a man and his doctor, because the benefit is small and the harms are real. A rectal exam is no longer recommended as a screening test.'),
-      p('Screening men aged 55 to 69 may prevent about 1.3 prostate cancer deaths per 1000 men over about 13 years. For every 1000 men screened, about 1 more goes to the hospital with sepsis (a life-threatening reaction to an infection), 3 more need pads for leaking urine, and 25 more report erection problems. Screening also finds slow-growing cancers that would never have caused harm (overdiagnosis), and some are treated when they did not need to be.'),
+      p('Screening men aged 55 to 69 may prevent about 1.3 prostate cancer deaths per 1000 men over about 13 years. For every 1000 men screened, about 1 more is admitted to the hospital with sepsis (a life-threatening reaction to an infection), 3 more need pads for leaking urine, and 25 more report erection problems. Screening also finds slow-growing cancers that would never have caused harm (overdiagnosis), and some are treated when they did not need to be.'),
     ] },
     { heading: 'What guidelines recommend', blocks: [
       bullets(

@@ -40,7 +40,7 @@ export const BLOOD_PRESSURE_PAGE: LibraryPage = {
         'Weight loss. In trials, blood pressure fell by about 1 mmHg for each kilogram lost.',
         'Regular exercise, less alcohol, and 7 to 9 hours of sleep.',
       ),
-      p('A potassium-enriched salt substitute can also cut sodium. Do not use one, unless your doctor agrees, if you are pregnant, have kidney disease or diabetes, or have been told to limit potassium. The same goes if you take an ACE inhibitor, an ARB or a potassium-sparing diuretic, which are blood pressure medicines. NICE also advises against salt substitutes for older people.'),
+      p('A potassium-enriched salt substitute can also cut sodium. Do not use one, unless your doctor agrees, if you are pregnant, have kidney disease or diabetes, or have been told to limit potassium. The same goes if you take an ACE inhibitor, an ARB or a potassium-sparing diuretic, medicines often used for blood pressure. NICE also advises against salt substitutes for older people.'),
     ] },
     { heading: 'Medicines', blocks: [
       p('When lifestyle is not enough, four classes of medicine are first choices: ACE inhibitors, ARBs (angiotensin II receptor blockers), calcium channel blockers and thiazide-type diuretics. ACE inhibitors can cause a cough, and calcium channel blockers can cause ankle swelling. ACE inhibitors and ARBs can harm an unborn baby, and their labels say to stop them as soon as pregnancy is found.'),
