@@ -65,6 +65,18 @@ describe('US-21 phase 2 — AddLabTest', () => {
     expect(queryByLabelText('Blood test')).toBeNull();
   });
 
+  it('US-02 AC4c: Arabic-Indic digits still read, with the own unit too; "-0" does not', async () => {
+    const { getByLabelText, getByRole } = openForm();
+    fireEvent.change(getByLabelText('Blood test'), { target: { value: 'ggt' } });
+    const save = getByRole('button', { name: /^save$/i }) as HTMLButtonElement;
+    for (const [text, off] of [['-0', true], ['٣٠ mmol/L', true], ['٣٠ U/L', false]] as const) {
+      fireEvent.change(getByLabelText('Result'), { target: { value: text } });
+      expect([text, save.disabled]).toEqual([text, off]);
+    }
+    fireEvent.click(save);
+    await waitFor(() => expect(addLabValue.mock.calls[0][0]).toMatchObject({ metricName: 'ggt', value: 30 }));
+  });
+
   it('US-16 AC2d: a save the record refuses with its erase unchanged keeps the form and the value, and asks for a retry', async () => {
     addLabValue.mockResolvedValue(null);
     const { getByLabelText, getByRole, findByText, onAdded } = openForm();

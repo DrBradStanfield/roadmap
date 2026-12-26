@@ -38,7 +38,7 @@ function renderPanel({ errors = {}, unitSystem = 'si', onboarding = DONE, previo
       { id: 's2', screeningKey: 'lung_smoking_history', value: 'former_smoker', updatedAt: '' },
       { id: 's3', screeningKey: 'lung_pack_years', value: '25', updatedAt: '' },
     ],
-    onSupplementDelete: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
+    onSupplementDelete: vi.fn(), onPsaCommit: vi.fn(), scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: true, onboarding, planBasis: { age: 66, screeningAge: 66 },
   };
   const view = render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />);
@@ -51,15 +51,8 @@ const description = (el: Element) => (el.getAttribute('aria-describedby') ?? '')
   .map(id => document.getElementById(id)?.textContent ?? `(missing #${id})`).join(' | ');
 const invalid = (el: Element) => el.getAttribute('aria-invalid');
 
-/** What a browser hands the handler for "175,500" in a type="number" box (US-02 AC7). */
-const typeUnreadable = (input: HTMLInputElement) => {
-  Object.defineProperty(input, 'validity', { configurable: true, value: { ...input.validity, badInput: true } });
-  fireEvent.change(input, { target: { value: '' } });
-};
-const typeEmpty = (input: HTMLInputElement) => {
-  Object.defineProperty(input, 'validity', { configurable: true, value: { ...input.validity, badInput: false } });
-  fireEvent.change(input, { target: { value: '' } });
-};
+const typeUnreadable = (input: HTMLInputElement) => fireEvent.change(input, { target: { value: 'about 80' } });
+const typeEmpty = (input: HTMLInputElement) => fireEvent.change(input, { target: { value: '' } });
 
 it('US-02 AC5a: with no error shown, no box is invalid or described', () => {
   const box = renderPanel();
@@ -139,8 +132,8 @@ it.each([
   ['conventional', 'Weight lbs', 'lbs', 'Save weight'],
 ] as const)('US-06 AC15b: in %s units the onboarding weight box, its unit pill and its save tick are named %j, %j, %j', (unitSystem, box, pill, tick) => {
   const field = renderPanel({ onboarding: WEIGHT_BOX, unitSystem })('weightKg').closest<HTMLElement>('.health-field')!;
-  expect(within(field).getAllByRole('spinbutton').map(el => el.id)).toEqual(['weightKg']);
-  expect(within(field).getByRole('spinbutton', { name: box }).id).toBe('weightKg');
+  expect(within(field).getAllByRole('textbox').map(el => el.id)).toEqual(['weightKg']);
+  expect(within(field).getByRole('textbox', { name: box }).id).toBe('weightKg');
   expect(within(field).getAllByRole('button')).toEqual([
     within(field).getByRole('button', { name: pill }), within(field).getByRole('button', { name: tick })]);
   const tickButton = within(field).getByRole('button', { name: tick });
@@ -154,6 +147,6 @@ it('US-02 AC5a: the PSA box and the pack-years box carry their errors', () => {
   expect([invalid(box('lung-pack-years')), description(box('lung-pack-years'))]).toEqual(['true', 'That is not an answer this question offers.']);
   cleanup();
   const unread = renderPanel();
-  typeUnreadable(unread('psa-input'));
+  fireEvent.change(unread('psa-input'), { target: { value: '<5' } });
   expect([invalid(unread('psa-input')), description(unread('psa-input'))]).toEqual(['true', 'Enter a number']);
 });

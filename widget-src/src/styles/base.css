@@ -372,7 +372,7 @@
   gap: 8px;
 }
 
-.psa-inline-row input[type="number"] {
+.psa-inline-row input[type="text"] {
   flex: 0 0 80px;
 }
 

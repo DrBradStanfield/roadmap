@@ -1,4 +1,5 @@
 import type { FileMedication } from '@roadmap/health-core/roadmap-file';
+import { insertedText } from './NumericInputCell';
 import { RemoveValue } from './RemoveValue';
 import { medicationAnnotations, medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { chartState, valueReadings } from '@roadmap/health-core/chart-state';
@@ -9,6 +10,7 @@ import type { FieldUnitToggle } from '../lib/useBloodDraftUnits';
 import { cellDecimalPlaces, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
 import { type StatTile } from '@roadmap/health-core/stat-tiles';
+import { isOwnUnit } from '@roadmap/health-core/own-unit';
 import { sameAsTyped, typedText } from '@roadmap/health-core/typed-number';
 import { localDay } from '@roadmap/health-core/merge';
 import { groupLabValues, savedLabText } from '@roadmap/health-core/lab-series';
@@ -16,7 +18,7 @@ import { limitText } from '@roadmap/health-core/lab-limits';
 import { printedRange } from '@roadmap/health-core/printed-range';
 import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
 import { LAB_EGFR, type ValueSubject } from '@roadmap/health-core/plan-rows';
-import { blockBadNumericKeys, mayStillFit, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
+import { mayStillFit, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import type { DayReading } from '@roadmap/health-core/day-readings';
 import { chartTimestamp, formatShortDate } from '../lib/constants';
@@ -205,7 +207,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
                 <ValueCell historyRow metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}
                            onActivate={() => setEditors(n => n + 1)} onDeactivate={() => setEditors(n => n - 1)} labelledBy={`${titleId} ${titleId}day${i}`}/>
               ) : (
-                <ValueCell historyRow value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)}
+                <ValueCell historyRow value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)} isOwnUnit={written => isOwnUnit(lab?.seriesKey ?? '', labPoints.get(r.id)?.unit ?? '', written)}
                            labelledBy={`${titleId} ${titleId}day${i}`} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
               )}
               {onCorrect && <RemoveValue dayId={`${titleId}day${i}`} ids={r.dia ? [r.id, r.dia.id] : [r.id]} label={label} day={r.day}
@@ -363,7 +365,8 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
         <label className="md-add-field">
           <span>Value</span>
           <span className="md-add-input">
-            <input ref={firstRef} type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)} {...box(valueError)}/>
+            <input ref={firstRef} type="text" inputMode="decimal" value={text} readOnly={saving} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)}
+                   {...(saving ? {} : insertedText(text, value => typed('text', value)))} {...box(valueError)}/>
             <span className="md-add-unit">{cellLabel(metric, unit)}</span>
           </span>
         </label>

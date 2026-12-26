@@ -1,6 +1,9 @@
 import { useEffect, useId, useReducer, useRef, useState, type MutableRefObject } from 'react';
 import { canonicalToReported } from '@roadmap/health-core/units-reported';
-import { commaQuestion, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { asciiDigits } from '@roadmap/health-core/parseNumber';
+import { readNumericCell, typedTextError } from '@roadmap/health-core/cell-input';
+import { isOwnUnit } from '@roadmap/health-core/own-unit';
+import { numberText } from '@roadmap/health-core/typed-number';
 import { displayLabUnit, LAB_CATALOG, LAB_GROUPS, labNameForUnit, resolveLabCatalogEntry } from '@roadmap/health-core/lab-catalog';
 import { inputRangeFault } from '@roadmap/health-core/validation';
 import { cellLabel, labRangeMessage } from '@roadmap/health-core/cell-unit';
@@ -10,6 +13,7 @@ import { slotKey } from '@roadmap/health-core/record-edit-rules';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { Comparator } from '@roadmap/health-core/lab-limits';
 import { bloodTestKeyOf, coreStored } from '@roadmap/health-core/blood-tests';
+import { insertedText } from './NumericInputCell';
 import { UnitChip } from './UnitChip';
 import { SAVE_ERRORS, saveErrorText } from './MatrixSavedCells';
 import { addLabValue, getEraseIdentity, getShownErase } from '../lib/roadmap-data';
@@ -118,20 +122,22 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
 
   const psa = testKey === 'psa' && savePsa;
   const entry = LAB_CATALOG.find(e => e.key === testKey);
-  const value = parseLocalisedNumber(valueStr);
-  const question = commaQuestion(valueStr);
   const metricName = psa ? 'psa' : entry ? entry.key : labNameForUnit(otherName(testKey, customName), customUnit.trim());
   const unit = psa ? cellLabel('psa', 'si') : entry ? entry.unit : customUnit.trim();
   const core = bloodTestKeyOf(metricName);
+  const text = numberText(asciiDigits(valueStr), written => isOwnUnit(core ?? metricName, unit, written));
+  const value = readNumericCell(text);
+  const question = valueStr.trim() && value === undefined ? typedTextError(text) : null;
   const slot = core ? slotKey('measurement', core, date) : slotKey('lab', metricName, date);
   const stored = core && value !== undefined ? coreStored(core, value, unit)?.value : value;
   const canSave = mode.kind === 'open' && !!metricName && !!date && date <= localDay(new Date()) &&
-    value !== undefined && value >= 0;
+    value !== undefined;
 
   const dayError = !date || date > localDay(new Date()) ? 'Choose a day up to today.' : null;
 
   // Every edit must withdraw the offer to replace the previously named value.
   const clearNotice = () => send({ type: 'edit' });
+  const typeValue = (typed: string) => { setValueStr(typed); clearNotice(); };
 
   const known = entry ?? resolveLabCatalogEntry(metricName);
   const labelOf = (v: Held) => `${savedLabText(v.value, v.comparator)} ${displayLabUnit(v.unit, known)}`;
@@ -259,7 +265,8 @@ export function AddLabTest({ savePsa, onAdded, labValues = [], coreValues = [], 
             type="text"
             inputMode="decimal"
             value={valueStr}
-            onChange={e => { setValueStr(e.target.value); clearNotice(); }}
+            onChange={e => typeValue(e.target.value)}
+            {...insertedText(valueStr, typeValue)}
           />
         </label>
         {entry || psa

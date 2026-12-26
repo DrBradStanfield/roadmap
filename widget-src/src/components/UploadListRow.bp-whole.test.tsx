@@ -61,7 +61,7 @@ describe('US-02 AC20: the upload review\'s blood pressure row takes a whole mmHg
     expect(host.see().list.rows[0].shown.text).toBe('130');
   });
 
-  it.each([['120.5', ''], ['120,5', ''], ['120 mmHg', '120'], ['abc', ''], ['1205', '']])('a paste of %j into the emptied row goes in as %j', (text, kept) => {
+  it.each([['120.5', ''], ['120,5', ''], ['120 mmHg', '120'], ['abc', 'abc'], ['less than 120', 'less than 120'], ['1205', '']])('a paste of %j into the emptied row goes in as %j', (text, kept) => {
     read();
     openAll();
     typeInto('f0:v0', '');

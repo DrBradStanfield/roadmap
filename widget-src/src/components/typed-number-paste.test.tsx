@@ -96,21 +96,20 @@ const halves: Array<[string, () => HTMLInputElement]> = [
 ];
 
 describe('US-25 AC39: a paste is not judged by the keystroke rule', () => {
-  // A matrix cell trims what is pasted (numericCellText); the other boxes keep it as pasted.
-  describe.each(boxes)('%s', (name, box) => {
+  describe.each(boxes)('%s', (_name, box) => {
     it('typing still refuses a sixth digit', () => expect(type(box(), '123456')).toBe('12345'));
-    it.each([['123456', '123456'], ['1.2.3', '1.2.3'], ['5.2 ', name === 'a matrix cell' ? '5.2' : '5.2 '], ['72.5\n', '72.5']])('a paste of %j goes in as %j', (text, kept) => {
+    it.each([['123456', '123456'], ['1.2.3', '1.2.3'], ['5.2 ', '5.2 ']])('a paste of %j goes in as %j', (text, kept) => {
       expect(paste(box(), text)).toBe(kept);
     });
   });
 
-  // US-02 AC20: every blood pressure half takes a paste by one shared rule (health-core's pressureBoxText): everything
-  // but digits and decimal marks is removed, and text that then breaks the pressure rule is refused, the box keeping
-  // what it had, with no words. Before, the grid and the widget kept digits only ("120.5" went in as "1205", "Max 250
+  // US-02 AC20: every blood pressure half takes a paste by one shared rule (health-core's pressureBoxText): its
+  // own unit is removed, words stay for the box to refuse (AC4c), and a number that breaks the pressure rule is refused,
+  // the box keeping what it had, with no words. Before, the grid and the widget kept digits only ("120.5" went in as "1205", "Max 250
   // mmHg"), and the value page kept a paste as pasted ("120.5" saved as 120.5).
   describe.each(halves)('%s', (_name, box) => {
     it('typing still refuses a fourth digit', () => expect(type(box(), '1234')).toBe('123'));
-    it.each([['120.5', ''], ['120,5', ''], ['120 mmHg', '120'], ['120 ', '120'], ['abc', ''], ['1205', ''], ['1234', '']])('a paste of %j goes in as %j', (text, kept) => {
+    it.each([['120.5', ''], ['120,5', ''], ['120 mmHg', '120'], ['120 ', '120'], ['abc', 'abc'], ['less than 120', 'less than 120'], ['120 kPa', '120 kPa'], ['12 8', ''], ['1205', ''], ['1234', '']])('a paste of %j goes in as %j', (text, kept) => {
       expect(paste(box(), text)).toBe(kept);
     });
     it('a refused paste leaves what the box had', () => {

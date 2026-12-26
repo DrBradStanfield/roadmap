@@ -1,8 +1,9 @@
 import { screeningNumberError } from '@roadmap/health-core/screening-inputs';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { CommitTickButton } from './CommitTickButton';
+import { insertedText } from './NumericInputCell';
 import { errorAria, screeningField, selectId, type FormKit, type ScreeningDraw } from './form-kit';
-import { refuseTypedNumber, blockBadNumericKeys } from '../lib/blood-test-cell';
+import { refuseTypedPast } from '../lib/blood-test-cell';
 import { getShownErase, stillShown } from '../lib/roadmap-data';
 import { formatShortDate } from '../lib/constants';
 import { screeningsToInputs, type ApiMeasurement, type ApiScreening } from '@roadmap/health-core/mappings';
@@ -70,7 +71,13 @@ function ScreeningNumber({ field, onScreeningChange }: Pick<ScreeningQuestionsPr
 
 export function ScreeningQuestions(props: ScreeningQuestionsProps) {
   const { form, screenings, onScreeningChange, psaDate, onPsaDateChange, onPsaCommit, bloodTestHistory, section } = props;
-  const { inputs, rawInputs, setRawInputs, errors, updateField, readable, unreadable, range, typeIn, blurOnWheel, settleOnEnter, autoSaveGate, rangeWait } = form;
+  const { inputs, rawInputs, setRawInputs, errors, updateField, read, unreadable, typeIn, settleOnEnter, autoSaveGate, rangeWait } = form;
+
+  const typePsa = (text: string) => {
+    typeIn('psa', text);
+    setRawInputs(prev => ({ ...prev, psa: text }));
+    updateField('psa', read('psa', text).number);
+  };
 
   const scr = screeningsToInputs(screenings);
 
@@ -101,39 +108,27 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
           if (autoSaveGate && !unreadable.psa && !e.currentTarget.contains(e.relatedTarget as Node | null)) onPsaCommit(false);
         }}>
           <input
-            type="number"
+            // A number input drops the sign of a pasted "<5".
+            type="text"
+            inputMode="decimal"
             id="psa-input"
             {...errorAria('psa-error', [unreadable.psa, errors.psa])}
-            onWheel={blurOnWheel}
             value={value}
-            onChange={(e) => {
-              if (refuseTypedNumber(e, value)) return;
-              const val = e.target.value;
-              typeIn('psa', val);
-              setRawInputs(prev => ({ ...prev, psa: val }));
-              if (!readable('psa', e)) return;
-              if (val === '') {
-                updateField('psa', undefined);
-              } else {
-                const num = parseLocalisedNumber(val);
-                if (num !== undefined) updateField('psa', num);
-              }
-            }}
+            onBeforeInput={refuseTypedPast('value')}
+            onChange={(e) => typePsa(e.target.value)}
+            {...insertedText(value, typePsa)}
             onBlur={() => {
               if (unreadable.psa) return;
               rangeWait.settle();
               setRawInputs(prev => { const next = { ...prev }; delete next.psa; return next; });
             }}
             onKeyDown={(e) => {
-              blockBadNumericKeys(e); settleOnEnter(e);
+              settleOnEnter(e);
               if (e.key !== 'Enter') return;
               e.preventDefault();
               if (autoSaveGate && !unreadable.psa) onPsaCommit(true);
             }}
             placeholder=""
-            step="0.1"
-            min={range('psa').min}
-            max={range('psa').max}
             className={errors.psa ? 'error' : ''}
           />
           <input type="date" aria-label="PSA test date" value={psaDay} max={today}
@@ -142,7 +137,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
             <CommitTickButton ariaLabel="Save PSA" onClick={() => onPsaCommit(true)}/>
           )}
         </div>
-        {(unreadable.psa || errors.psa || psaDayError) && <span className="field-error" id="psa-error">{unreadable.psa ? 'Enter a number' : errors.psa ?? psaDayError}</span>}
+        {(unreadable.psa || errors.psa || psaDayError) && <span className="field-error" id="psa-error">{unreadable.psa || (errors.psa ?? psaDayError)}</span>}
         <div className="field-meta">
           <span className="field-hint">{SCREENING_TEXT.psaHint}</span>
         </div>

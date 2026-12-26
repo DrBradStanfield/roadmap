@@ -1,9 +1,10 @@
-import { commaQuestion } from '@roadmap/health-core/parseNumber';
+import { asciiDigits, commaQuestion } from '@roadmap/health-core/parseNumber';
 import type { MetricType, ValidationRange } from '@roadmap/health-core/units';
-import { typedRangeError, cellRange, limitCellText, type CellUnit } from '@roadmap/health-core/cell-unit';
-import { ENTER_A_NUMBER, hasNumericSyntax, NUMERIC_SYNTAX_GUIDANCE, readTypedValue } from '@roadmap/health-core/cell-input';
+import { typedRangeError, cellLabel, cellRange, limitCellText, type CellUnit } from '@roadmap/health-core/cell-unit';
+import { ENTER_A_NUMBER, hasNumericSyntax, NUMERIC_SYNTAX_GUIDANCE, readTypedValue as readPlainValue } from '@roadmap/health-core/cell-input';
 import { trendRange } from '@roadmap/health-core/recent-trend';
-import { refusesTypedChange, type TypedNumberField } from '@roadmap/health-core/typed-number';
+import { numberText, refusesTypedChange, type TypedNumberField } from '@roadmap/health-core/typed-number';
+import { sameMetricUnit } from '@roadmap/health-core/units-reported';
 
 import type React from 'react';
 
@@ -11,31 +12,20 @@ export { type CellUnit, cellToSI, cellFromSI, cellDecimalPlaces, cellText, cellL
 export { comparatorSymbol } from '@roadmap/health-core/lab-limits';
 export { mayStillFit } from '@roadmap/health-core/typed-number';
 
-// Even type="number" accepts letters in Safari.
-function blockKeysOutside(allowed: RegExp, e: React.KeyboardEvent<HTMLInputElement>) {
+// Only for the birth year and the waist-to-height widget, whose boxes take numbers only (US-74).
+// Dropping keys can leave another number, so a box that shows its error at once must not use these.
+const blockKeysOutside = (allowed: RegExp) => (e: React.KeyboardEvent<HTMLInputElement>) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key.length === 1 && !allowed.test(e.key)) e.preventDefault();
-}
+};
+export const blockBadNumericKeys = blockKeysOutside(/[0-9.,]/);
+export const blockNonIntegerKeys = blockKeysOutside(/[0-9]/);
 
-export function blockBadNumericKeys(e: React.KeyboardEvent<HTMLInputElement>) {
-  blockKeysOutside(/[0-9.,]/, e);
-}
-
-export function blockNonIntegerKeys(e: React.KeyboardEvent<HTMLInputElement>) {
-  blockKeysOutside(/[0-9]/, e);
-}
-
-// Number inputs expose no caret.
-export function refuseTypedNumber(e: React.ChangeEvent<HTMLInputElement>, old: string): boolean {
-  const { inputType, data } = e.nativeEvent as InputEvent;
-  return inputType === 'insertText' && data?.length === 1 && refusesTypedChange('value', old, e.target.value);
-}
-
-// React can report Enter as "\r". Refusing it would stop form submission.
-// Leave longer pastes and drops to the change handler.
+// Refuses a digit past the field's width, and a mark in a pressure box. Any other character stays in the box:
+// dropping it would leave another number ("less than 5", "1:40", "1.2.3").
 export function refuseTypedPast(field: TypedNumberField) {
   return (e: React.FormEvent<HTMLInputElement> & { data?: string | null }) => {
-    if (e.data?.length !== 1 || !e.data.trim()) return;
+    if (e.data?.length !== 1 || !(field === 'pressure' ? /[0-9.,]/ : /[0-9]/).test(asciiDigits(e.data))) return;
     const { value, selectionStart, selectionEnd } = e.currentTarget;
     const next = value.slice(0, selectionStart ?? value.length) + e.data + value.slice(selectionEnd ?? value.length);
     if (refusesTypedChange(field, value, next)) e.preventDefault();
@@ -62,29 +52,18 @@ export function trendGeometry(points: number[], limits: boolean[] | undefined, w
 
 export const savedCellText = limitCellText;
 
-export { sameAsSaved, restatesHeld, hasNumericSyntax, readNumericCell, readTypedValue, NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
-
-// Stripping this text could change the number. Lab flag arrows and a unit's
-// own superscript can still be stripped.
-const CHANGES_THE_NUMBER = [
-  /[\t\p{Pd}\p{Sk}\p{Lm}\p{Pi}\p{Pf}➖]/u,
-  /(?![↑↓])\p{Sm}/u,
-  /(?![0-9])[\p{Nd}\p{Nl}]/u,
-  /(?:^|[^\p{L}])\p{No}|\p{No}[0-9.,]/u,
-  /[0-9.,][eE]/,
-];
+export { sameAsSaved, restatesHeld, hasNumericSyntax, readNumericCell, NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
 
 // Text inputs remove line breaks. Keep a visible separator in state
 // so DOM selection offsets and replacement pastes address the same text.
 export const lineBreaksAsSpaces = (text: string): string => text.replace(/\r\n|[\r\n]/g, ' ');
 
-// Keep ambiguous text so validation and every save caller can refuse it.
-export function numericCellText(text: string): string {
-  text = lineBreaksAsSpaces(text);
-  if (CHANGES_THE_NUMBER.some((pattern) => pattern.test(text))) return text;
-  const token = text.match(/^[^0-9.,]*([0-9.,]+)[^0-9.,]*$/);
-  return token ? token[1] : /[0-9.,]/.test(text) ? text : '';
-}
+/** The box's text by the shared rule (`numberText`): its number, or the text as it came. */
+export const metricNumberText = (metric: MetricType, text: string, display: CellUnit): string =>
+  numberText(text, written => sameMetricUnit(metric, cellLabel(metric, display), written));
+
+export const readTypedValue = (metric: MetricType, typed: string, display: CellUnit): number | undefined =>
+  readPlainValue(metric, metricNumberText(metric, typed, display), display);
 
 export function validateTypedValue(
   metric: MetricType,
@@ -93,8 +72,9 @@ export function validateTypedValue(
 ): { error: string | null; range: ValidationRange; number?: number } {
   const range = cellRange(metric, display);
   if (typed === '') return { error: null, range };
-  if (!hasNumericSyntax(typed)) return { error: NUMERIC_SYNTAX_GUIDANCE, range };
-  const n = readTypedValue(metric, typed, display);
-  if (n === undefined) return { error: commaQuestion(typed) ?? ENTER_A_NUMBER, range };
+  const text = metricNumberText(metric, typed, display);
+  if (!hasNumericSyntax(text)) return { error: NUMERIC_SYNTAX_GUIDANCE, range };
+  const n = readPlainValue(metric, text, display);
+  if (n === undefined) return { error: commaQuestion(text) ?? ENTER_A_NUMBER, range };
   return { number: n, error: typedRangeError(metric, n, display), range };
 }

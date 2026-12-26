@@ -7,7 +7,6 @@ import { limitText, type Comparator } from '@roadmap/health-core/lab-limits';
 import { PRESSURE_NEEDS_BOTH } from '@roadmap/health-core/pressure-halves';
 import { slotOf } from '../lib/matrix-save';
 import {
-  blockBadNumericKeys,
   readTypedValue,
   validateTypedValue,
 } from '../lib/blood-test-cell';
@@ -259,7 +258,7 @@ export function StartingInfoVitals({
                             onChange={v => setSimpleDraft(row.metric, v)}
                             onFocus={() => setActiveCell(cellId)}
                             onBlur={unmark(cellId)} inputRef={row.metric === 'weight' ? weightRef : undefined}
-                            onKeyDown={e => { blockBadNumericKeys(e); if (e.key === 'Enter') { e.preventDefault(); void commit(); } }}
+                            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void commit(); } }}
                           />
                         );
                       }

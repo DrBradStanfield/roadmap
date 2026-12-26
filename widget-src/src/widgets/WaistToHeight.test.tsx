@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
+import { NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
 import { toCanonicalValue } from '@roadmap/health-core/units';
 import { RoadmapStore } from '../storage/roadmap-store';
 import * as data from '../lib/roadmap-data';
@@ -81,10 +82,13 @@ describe('US-74 waist-to-height and BMI widget', () => {
       expect(fireEvent.keyDown(box(label), { key: '7' })).toBe(true);
       expect(fireEvent.keyDown(box(label), { key: '.' })).toBe(true);
     }
-    toUS(); // feet and inches are About you's pair: anything but digits is dropped as typed
-    type(/^Feet/, '5.');
+    toUS();
+    for (const label of [/^Feet/, /^Inches/]) expect(fireEvent.keyDown(box(label), { key: 'a' })).toBe(false);
+    // Text that reaches the pair some other way is refused whole (US-02 AC4c).
+    type(/^Feet/, '5');
     type(/^Inches/, 'a1x');
-    expect([box(/^Feet/).value, box(/^Inches/).value]).toEqual(['5', '1']);
+    expect([box(/^Feet/).value, box(/^Inches/).value]).toEqual(['5', 'a1x']);
+    expect(screen.getByText('Enter a number')).toBeTruthy();
   });
 
   it('AC3: results show as soon as a height and a waist or weight are in, before any save, with the widget\'s own labels', () => {
@@ -350,12 +354,12 @@ describe('US-74 review fixes', () => {
   it('A6: unreadable text is an error on its box, never a blank; nothing is saved; the draft survives a unit switch', async () => {
     render(<WaistToHeightWidget />);
     type(/^Height/, '178');
-    type(/^Waist/, '88 cm');
+    type(/^Waist/, 'about 88');
     enter(/^Waist/);
     await screen.findByText('Type one decimal number, without signs, < > or spaces');
     expect(box(/^Waist/).getAttribute('aria-invalid')).toBe('true');
     toUS();
-    expect(box(/^Waist/).value).toBe('88 cm');
+    expect(box(/^Waist/).value).toBe('about 88');
     await data.flushRoadmapStore();
     expect(cloud.files.has(ROADMAP_FILE_NAME) ? active('waist') : []).toEqual([]);
   });
@@ -578,6 +582,24 @@ describe('US-74 fourth review round', () => {
     expect(persisted().profile.heightCm).toBeCloseTo(177.8, 1);
   });
 
+  it('US-02 AC4c: a paste with the box\'s own unit is read; words and another unit stay, and nothing is saved', async () => {
+    render(<WaistToHeightWidget />);
+    type(/^Height/, '178 cm');
+    for (const [text, says] of [['less than 90', NUMERIC_SYNTAX_GUIDANCE], ['36 in', NUMERIC_SYNTAX_GUIDANCE], ['90 cm', null]] as const) {
+      type(/^Waist/, text);
+      enter(/^Waist/);
+      await saved();
+      expect([text, box(/^Waist/).value, says && !!screen.getByText(says)]).toEqual([text, text, says && true]);
+      expect(persisted().measurements.map((m: { value: number }) => m.value)).toEqual(says ? [] : [90]);
+    }
+    toUS();
+    type(/^Feet/, '');
+    paste(/^Feet/, '6 ft');
+    type(/^Inches/, '');
+    paste(/^Inches/, '1 in');
+    expect([box(/^Feet/).value, box(/^Inches/).value]).toEqual(['6', '1']);
+  });
+
   it('Codex 1871b R7: two waist blocks on one page are one page view: one viewed event, one saved event', async () => {
     const { container } = render(<><WaistToHeightWidget /><WaistToHeightWidget /></>);
     expect(calls('waist_widget_viewed')).toHaveLength(1);
@@ -661,12 +683,9 @@ describe('US-74 fourth review round', () => {
     expect(screen.queryByRole('button', { name: /^(cm|ft\/in)$/ })).toBeNull();
   });
 
-  it('F5: a cm box the browser cannot read (validity.badInput, its value blank) says "Enter a number", not "Required"; nothing is saved', async () => {
+  it.each(['17e', 'less than 178', '178 in'])('F5, US-02 AC4c: "%s" in the cm box says "Enter a number", not "Required"; nothing is saved', async (text) => {
     render(<WaistToHeightWidget />);
-    type(/^Height/, '17'); // then the browser loses what is typed, as "17e" leaves it
-    const input = box(/^Height/);
-    Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: true }) });
-    fireEvent.input(input, { target: { value: '' } });
+    type(/^Height/, text);
     enter();
     expect(await screen.findByText('Enter a number')).toBeTruthy();
     expect(screen.queryByText('Required')).toBeNull();

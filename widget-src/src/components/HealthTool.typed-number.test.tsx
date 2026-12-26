@@ -29,7 +29,7 @@ async function box(id: string) {
   }
   const input = await waitFor(() => {
     const element = container.querySelector<HTMLInputElement>('#' + id);
-    expect(element?.type).toBe('number');
+    expect(element?.type).toBe('text');
     return element!;
   });
   act(() => input.focus());
@@ -37,6 +37,9 @@ async function box(id: string) {
 }
 
 function insert(input: HTMLInputElement, value: string, inputType = 'insertText') {
+  const code = value.charCodeAt(value.length - 1);
+  // React's beforeinput in jsdom is the keypress.
+  if (inputType === 'insertText' && !fireEvent.keyPress(input, { key: value.slice(-1), charCode: code, which: code })) return;
   fireEvent.input(input, { inputType, data: value.slice(-1), target: { value } });
 }
 
