@@ -1,8 +1,9 @@
 import { screeningNumberError } from '@roadmap/health-core/screening-inputs';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { CommitTickButton } from './CommitTickButton';
 import { errorAria, screeningField, selectId, type FormKit, type ScreeningDraw } from './form-kit';
 import { refuseTypedNumber, blockBadNumericKeys } from '../lib/blood-test-cell';
+import { getShownErase, stillShown } from '../lib/roadmap-data';
 import { formatShortDate } from '../lib/constants';
 import { screeningsToInputs, type ApiMeasurement, type ApiScreening } from '@roadmap/health-core/mappings';
 import { formatGradedOrLimit } from '@roadmap/health-core/lab-limits';
@@ -37,12 +38,17 @@ function ScreeningNumber({ field, onScreeningChange }: Pick<ScreeningQuestionsPr
   const id = selectId(field.key);
   const [draft, setDraft] = useState<string | null>(null);
   const error = draft !== null && screeningNumberError(field, draft);
+  const [erase] = useState(getShownErase);
   const commit = () => {
-    if (draft === null || error) return;
+    if (draft === null || error || !stillShown(erase)) return;
     const next = draft === '' ? '' : String(parseLocalisedNumber(draft, field));
     setDraft(null);
     if (next !== field.value) onScreeningChange(field.key, next);
   };
+  // However its sheet closes, the box unmounts, and React hears no blur then.
+  const leave = useRef(commit);
+  leave.current = commit;
+  useEffect(() => () => leave.current(), []);
   return (
     <div className="health-field">
       <label htmlFor={id}>{field.label}</label>

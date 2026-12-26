@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { getShownErase, saveScreening } from '../lib/roadmap-data';
+import { getShownErase, saveChangedMeasurements, saveScreening } from '../lib/roadmap-data';
+import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
+import { LocalStorageAdapter } from '../storage/local-storage-adapter';
+import { REMOTE_CHANGED_EVENT, RoadmapStore } from '../storage/roadmap-store';
 import { recordOnDisk, seedGuest, useHealthToolLifecycle, wait } from '../testing/health-tool-harness';
 import { openRecordSheet, recordButton } from '../testing/record-sheet';
 import { HealthTool } from './HealthTool';
@@ -90,27 +93,68 @@ it('US-25 AC8 an emptied box clears the answer on leaving, and a box left alone 
   expect(await saved()).toBeNull();
 });
 
-const LEAVE: Record<string, (page: Awaited<ReturnType<typeof open>>) => void> = {
-  Enter: ({ box }) => { fireEvent.keyDown(box(), { key: 'Enter' }); },
+type Page = Awaited<ReturnType<typeof open>>;
+const signal = (name: string) => act(() => { window.dispatchEvent(new Event(name)); });
+/** Every way out: the box keeps the focus until the page itself takes it. */
+const LEAVE: Record<string, (page: Page) => unknown> = {
+  'moving on': ({ box }) => act(() => box().blur()),
+  Enter: ({ box }) => fireEvent.keyDown(box(), { key: 'Enter' }),
   Done: ({ view, box }) => {
     // The press leaves the focus and the sheet's height as they are, so the click still lands on Done.
     expect(fireEvent.mouseDown(view.getByText('Done'))).toBe(false);
     expect(document.activeElement).toBe(box());
     fireEvent.click(view.getByText('Done'));
   },
-  'Escape or Back': ({ dialog }) => { fireEvent(dialog(), new Event('cancel', { cancelable: true })); },
-  'closing the tab': () => { act(() => { window.dispatchEvent(new Event('pagehide')); }); },
+  'Escape or the phone\'s back gesture': ({ dialog }) => fireEvent(dialog(), new Event('cancel', { cancelable: true })),
+  'a close by the browser itself': ({ dialog }) => { dialog().removeAttribute('open'); fireEvent(dialog(), new Event('close')); },
+  'browser Back': () => act(() => history.back()),
+  'another sheet opening': ({ view }) => fireEvent.click(recordButton(view, /colorectal/i)!),
+  'a guide link': ({ dialog }) => { const link = dialog().querySelector<HTMLElement>('.hr-guide')!; act(() => link.focus()); fireEvent.click(link); },
+  'closing the tab': () => signal('pagehide'),
+  'a log-off clearing the screen': () => signal(DRAFTS_CLEARED_EVENT),
+  'a change from another device that takes the question away': async () => {
+    await act(async () => { await saveChangedMeasurements({ birthYear: 2000 }, { birthYear: 1961 }, getShownErase()); });
+    signal(REMOTE_CHANGED_EVENT);
+  },
 };
-it.each(Object.keys(LEAVE))('US-25 AC8 %s saves a finished number and never a refused one', async way => {
-  for (const [typed, answer] of [['7.55', null], ['7.5', 7.5]] as const) {
+const OPEN = ['moving on', 'Enter', 'a guide link', 'closing the tab', 'another sheet opening'];
+it.each(Object.keys(LEAVE))('US-25 AC8a %s keeps a finished number, drops a refused one and leaves an untouched box alone', async way => {
+  for (const [typed, answer] of [['45.5', 45.5], ['7.55', 30], ['', 30]] as const) {
     localStorage.clear();
-    const page = await open();
+    history.replaceState(null, '');
+    const page = await open('30');
     await type(page.box, typed, ch => ch);
-    LEAVE[way](page);
+    const stamp = async () => (await recordOnDisk()).screenings;
+    const before = await stamp();
+    await LEAVE[way](page);
+    if (!OPEN.includes(way)) await waitFor(() => expect(page.view.container.querySelector('#lung-pack-years')).toBeNull());
     await wait(400);
-    expect(await saved()).toBe(answer);
+    expect([typed, await saved()]).toEqual([typed, answer]);
+    if (answer === 30) expect(await stamp()).toEqual(before);
     page.view.unmount();
   }
+});
+
+it.each([[false], [true]])('US-25 AC8a an erase drops the number still in the box (record started again, and all drawn in one step: %s)', async again => {
+  const alert = vi.fn();
+  vi.stubGlobal('alert', alert);
+  const { view, box } = await open('30');
+  await type(box, '45.5', ch => ch);
+  const other = await RoadmapStore.create(new LocalStorageAdapter()); // another tab of this browser
+  await act(async () => {
+    await other.deleteAllData();
+    if (again) {
+      other.saveChangedMeasurements({ sex: 'male', birthYear: 1961, birthMonth: 1, heightCm: 178 }, {}, other.eraseIdentity);
+      other.saveScreening('lung_smoking_history', 'former_smoker', other.eraseIdentity);
+    }
+    await other.flush();
+    await vi.advanceTimersByTimeAsync(6000); // re-reads are at most one in five seconds
+    window.dispatchEvent(new Event('focus'));
+    if (again) await vi.advanceTimersByTimeAsync(1000); // React draws as act ends: the sheet goes and the new erase shows at once
+  });
+  await waitFor(() => expect(view.container.querySelector('dialog')).toBeNull());
+  await wait(1500);
+  expect([await saved(), alert.mock.calls]).toEqual([null, []]);
 });
 
 it('US-25 AC8 hiding the page keeps a number half typed on screen and out of the record', async () => {
