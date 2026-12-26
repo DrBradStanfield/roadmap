@@ -12,7 +12,7 @@ import type { PanelOnboarding } from '../hooks/useOnboarding';
 import { CommitTickButton } from './CommitTickButton';
 import { previousReference, WEIGHT_STILL_COUNTS_ID } from './WeightStillCounts';
 import { errorAria, type FormKit } from './form-kit';
-import { inPsaRow } from './ScreeningQuestions';
+import { inPackYears, inPsaRow } from './ScreeningQuestions';
 
 interface FieldConfig {
   field: keyof HealthInputs;
@@ -22,7 +22,7 @@ interface FieldConfig {
 export const WEIGHT_FIELD: FieldConfig = { field: 'weightKg', name: 'Weight' };
 
 /** Inputs blurred manually on tab close, since a closing tab fires no blur. */
-export const leftOnClose = (el: Element): boolean => inPsaRow(el) || el.id === WEIGHT_FIELD.field;
+export const leftOnClose = (el: Element): boolean => inPsaRow(el) || inPackYears(el) || el.id === WEIGHT_FIELD.field;
 
 const hasUnitToggle = (field: string): boolean => {
   const metric = FIELD_METRIC_MAP[field];

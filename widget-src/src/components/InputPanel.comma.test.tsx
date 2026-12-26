@@ -89,10 +89,13 @@ describe('US-02 AC7: an unreadable number box is not a clear', () => {
 
   it('pack-years: unreadable text writes nothing and says so; an emptied box clears', () => {
     const p = renderPanel();
-    typeUnreadable(p.box('lung-pack-years'));
+    const box = p.box('lung-pack-years');
+    fireEvent.change(box, { target: { value: '175,500' } });
+    fireEvent.blur(box);
     expect(p.onScreeningChange).not.toHaveBeenCalled();
-    expect(p.getByText('Enter a number')).toBeTruthy();
-    typeEmpty(p.box('lung-pack-years'));
+    expect(p.getByText('That is not an answer this question offers.')).toBeTruthy();
+    fireEvent.change(box, { target: { value: '' } });
+    fireEvent.blur(box);
     expect(p.onScreeningChange).toHaveBeenLastCalledWith('lung_pack_years', '');
   });
 });
@@ -107,7 +110,7 @@ it('on a phone too, an unreadable height keeps the saved value', () => {
   expect(p.getByText('Enter a number')).toBeTruthy();
 });
 
-it.each(['201', '250', '-1', '12.5', '1e2'])('US-25 AC8: pack-years keeps %s for editing and sends only the correction', value => {
+it.each(['201', '250', '-1', '12.55', '1e2'])('US-25 AC8: pack-years keeps %s for editing and sends only the correction', value => {
   const p = renderPanel();
   const box = p.box('lung-pack-years');
   fireEvent.change(box, { target: { value } });
@@ -118,13 +121,20 @@ it.each(['201', '250', '-1', '12.5', '1e2'])('US-25 AC8: pack-years keeps %s for
   expect(box.getAttribute('aria-describedby')).toBe(p.getByText('That is not an answer this question offers.').id);
   fireEvent.change(box, { target: { value: '200' } });
   expect(box.hasAttribute('aria-invalid')).toBe(false);
+  fireEvent.blur(box);
   expect(p.onScreeningChange.mock.calls).toEqual([['lung_pack_years', '200']]);
 });
 
 it('US-25 AC8: zero and a clear are distinct pack-years answers', () => {
   const p = renderPanel();
   const box = p.box('lung-pack-years');
-  for (const value of ['0', '250', '']) fireEvent.change(box, { target: { value } });
+  fireEvent.change(box, { target: { value: '25,0' } });
+  fireEvent.blur(box);
+  expect([p.onScreeningChange.mock.calls, box.value], 'the held 25 typed again').toEqual([[], '25']);
+  for (const value of ['0', '250', '']) {
+    fireEvent.change(box, { target: { value } });
+    fireEvent.blur(box);
+  }
   expect(p.onScreeningChange.mock.calls).toEqual([['lung_pack_years', '0'], ['lung_pack_years', '']]);
   expect(box.hasAttribute('aria-describedby')).toBe(false);
 });
