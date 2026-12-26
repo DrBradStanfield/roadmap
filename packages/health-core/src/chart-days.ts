@@ -2,15 +2,23 @@
 import { localDay } from './record-time';
 import { ISO_DATE } from './validation';
 
-export function shortDay(day: string, locale?: string): string {
-  return ISO_DATE.test(day)
-    ? new Date(`${day}T00:00:00Z`).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-    : day;
+/** Making a formatter costs far more than using one, so each named language keeps its own.
+ *  With no language named, every call asks for the reader's, which can change while the app is open. */
+function dayText(options: Intl.DateTimeFormatOptions) {
+  const formats = new Map<string, Intl.DateTimeFormat>();
+  return (day: string, locale?: string): string => {
+    if (!ISO_DATE.test(day)) return day;
+    const date = new Date(`${day}T00:00:00Z`);
+    // `format` throws on a day that cannot be read, such as month 13. This prints "Invalid Date".
+    if (!locale || Number.isNaN(date.getTime())) return date.toLocaleDateString(locale, options);
+    let format = formats.get(locale);
+    if (!format) formats.set(locale, format = new Intl.DateTimeFormat(locale, options));
+    return format.format(date);
+  };
 }
 
-export function monthYearOfDay(day: string, locale?: string): string {
-  return ISO_DATE.test(day) ? new Date(`${day}T00:00:00Z`).toLocaleDateString(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }) : day;
-}
+export const shortDay = dayText({ month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+export const monthYearOfDay = dayText({ month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 const dayBefore = (day: string) => {
   const [y, m, d] = day.split('-').map(Number);

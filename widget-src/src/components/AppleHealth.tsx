@@ -35,7 +35,7 @@ function watchTopic(el: Element) {
 export function useAppleHealth(panel: RefObject<HTMLDivElement>, targets: string | null, bands?: Vo2MaxBandsRow | null) {
   const snapshot = useSyncExternalStore(subscribeAppleHealth, appleHealthSnapshot);
   useEffect(() => {
-    if (!targets || snapshot?.phase !== 'idle' || !panel.current) return;
+    if (!targets || (snapshot?.phase !== 'idle' && snapshot?.phase !== 'failed') || !panel.current) return;
     const topics = panel.current.querySelectorAll(targets);
     const stops = Array.from(topics, watchTopic);
     return () => stops.forEach(stop => stop());
