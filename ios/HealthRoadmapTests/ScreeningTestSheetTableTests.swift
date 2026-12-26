@@ -111,6 +111,57 @@ final class ScreeningTestSheetTableTests: XCTestCase {
         XCTAssertEqual(sheet.others, [other], "the test's own questions sit in Latest, not below")
     }
 
+    private func colorectalAfterAnAbnormalFIT(status: String, dated: String = "") -> ScreeningRecord {
+        let answers = [FormOption(value: "", label: "Select...", disabled: nil), FormOption(value: "not_organized", label: "Not yet organized", disabled: nil),
+                       FormOption(value: "scheduled", label: "Scheduled", disabled: nil), FormOption(value: "completed", label: "Completed", disabled: nil),
+                       FormOption(value: "agreed_not_having", label: "Not having it (agreed with my doctor)", disabled: nil)]
+        return ScreeningRecord(group: FormGroup(id: "colorectal", title: "Colorectal", notes: [], fields: [
+            .choice(key: "colorectal_method", label: "", options: [], value: "fit_annual"),
+            .month(key: "colorectal_last_date", label: "", value: "2026-08", future: false, min: nil),
+            .choice(key: "colorectal_result", label: "Result", options: [], value: "abnormal"),
+            .choice(key: "colorectal_followup_status", label: "Colonoscopy status", options: answers, value: status),
+            .month(key: "colorectal_followup_date", label: "", value: dated, future: true, min: nil),
+            .number(key: "colorectal_other", label: "", hint: "", value: ""),
+        ]))
+    }
+
+    private func fit(current: Bool?) -> ScreeningHistoryEntry {
+        ScreeningHistoryEntry(id: "a", method: "fit_annual", methodLabel: "", date: "2026-08", dateLabel: "",
+                              result: "abnormal", resultLabel: "Abnormal", derived: false, current: current)
+    }
+
+    func testTheFollowUpQuestionsSitWithTheResult_US77_AC57() {
+        let record = colorectalAfterAnAbnormalFIT(status: "")
+        for history in [[fit(current: true)], [fit(current: nil)], []] {
+            let sheet = record.sheet(history)
+            XCTAssertNotNil(sheet.latest)
+            XCTAssertEqual(sheet.followup.map(\.key), ["colorectal_followup_status", "colorectal_followup_date"])
+            XCTAssertEqual(sheet.others.map(\.key), ["colorectal_other"], "asked once, not below the past tests as well")
+        }
+        let noCurrent = record.sheet([fit(current: false)])
+        XCTAssertTrue(noCurrent.followup.isEmpty, "no latest test to sit under")
+        XCTAssertEqual(noCurrent.others, record.fields)
+    }
+
+    func testTheRowRepeatsAFollowUpAnswerDatedFromTheTestOn_US77_AC57() {
+        let month = ScreeningRecord.shortMonth("2026-08"), bare = "\(month) · Abnormal"
+        let cases: [(status: String, dated: String, row: String, why: String)] = [
+            ("", "", bare, "no answer"),
+            ("scheduled", "2026-10", "\(bare) · colonoscopy scheduled", "after the test"),
+            ("completed", "2026-08", "\(bare) · colonoscopy completed", "in the test's month"),
+            ("completed", "2024-10", bare, "an earlier test's follow-up"),
+            ("scheduled", "", bare, "no date, so it could be an earlier test's"),
+            ("completed", "", bare, "no date, so it could be an earlier test's"),
+            ("not_organized", "", bare, "never dated"),
+            ("agreed_not_having", "", bare, "never dated"),
+        ]
+        for one in cases {
+            let record = colorectalAfterAnAbnormalFIT(status: one.status, dated: one.dated)
+            XCTAssertEqual(record.summary([fit(current: true)]), one.row, one.why)
+            XCTAssertEqual(record.line(fit(current: true), dateFirst: true), bare, "a test's own line keeps to the test")
+        }
+    }
+
     func testEveryRowOfTheTable_US77_AC26() throws {
         let table = try table()
         for (section, count) in checkedCounts {

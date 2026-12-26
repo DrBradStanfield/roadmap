@@ -55,7 +55,7 @@ struct WelcomeView: View {
             .padding(.top, 16)
             .accessibilityIdentifier("welcome.start")
             if sync != nil {
-                Button("I already use Health Roadmap") { apply(.existing) }
+                Button("I already use this") { apply(.existing) }
                     .padding(.top, 10)
                     .accessibilityIdentifier("welcome.existing")
             }
@@ -81,14 +81,10 @@ struct WelcomeView: View {
             hero
                 .scaleEffect(shown || reduceMotion ? 1 : 0.6)
                 .opacity(shown ? 1 : 0)
-            Text("Your health roadmap")
+            Text("Health by Dr Brad")
                 .font(.largeTitle.bold())
                 .multilineTextAlignment(.center)
                 .padding(.top, 20)
-            Text("By Dr Brad Stanfield")
-                .font(.headline)
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
         }
     }
 

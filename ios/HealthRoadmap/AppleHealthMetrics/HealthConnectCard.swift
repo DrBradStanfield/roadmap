@@ -77,6 +77,7 @@ struct HealthConnectCard: View {
                 Text(mode == .ask ? "Continue" : LiveReconnectRow.title(turnOn: false))
                     .font(.body.weight(.semibold))
                     .frame(maxWidth: .infinity, minHeight: 32)
+                    .onAccentLabel()
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)

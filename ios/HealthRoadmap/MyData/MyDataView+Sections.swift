@@ -140,7 +140,7 @@ extension MyDataView {
             guard let ratio = page.whtr else { return line(waist, id: Self.firstRow, column: page.weightColumn) }
             return ValueLine(id: Self.firstRow, page: waist,
                              label: ValueRow(label: ratio.history.label, value: ratio.latest.value, unit: "", day: ratio.latest.day,
-                                             previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
+                                             target: page.waistLine, previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
         }
         let weight: ValueLine? = page.weight.map { weight in
             ValueLine(id: weight.id, page: weight,

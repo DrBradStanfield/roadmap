@@ -2255,7 +2255,8 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
     The form sections (US-25 AC8): `FormModels` (the engine's question JSON and `FormEdit`),
     `FormFieldRow` (one question: menu, month wheel, number or dated value),
     `MedicationsSection`, `ScreeningsSection`, `SupplementsSection`
-    with `SupplementSheet`. `RecordScreeningTestView` adds or edits a screening test; the month wheel shows only at `TestEntry`'s
+    with `SupplementSheet`. `ScreeningSheet` puts a result's follow-up
+    questions under the result, and My health's row repeats the answer once its date is on or after the test (US-77 AC57). `RecordScreeningTestView` adds or edits a screening test; the month wheel shows only at `TestEntry`'s
     month step, then as a row whose tap (`monthAgain`) goes back to that step (US-77 AC55). Value pages (AC9, AC17): `MetricDetailView` (pushed:
     range picker, headline, values, tap to correct, removal only by the person, never automatic), `MetricChart` (Swift
     Charts, scrubbing, the VoiceOver chart descriptor, the medication markers and their
@@ -2365,7 +2366,7 @@ A new user answers sex, birth month and year, height and weight, one per screen,
 - **Health's sex and date of birth** are now read (new purpose text). Only the birth month
   and year are used, and only once the person continues; the day is never stored.
 - **Existing users skip it**: a record holding sex, birth year and height. "I already use
-  Health Roadmap" connects the cloud first, then asks only what is missing.
+  this" connects the cloud first, then asks only what is missing.
 - **No usage event** (D9 holds): App Store Connect retention is the signal.
 - **One named state (2026-11-13, iPhone survey S6, US-54 AC5d).** `OnboardingFlow.Mode` is
   starting, connecting, `page(Page, SheetSave.State<Replace>)` or `finished(Page?)`, changed
@@ -2762,7 +2763,7 @@ app" (Brad 2026-11-23). Pinned by
   and simulator only (`DemoRecord.swift`).
 - **Version 0.5 (build 18, 2026-12-12; US-77 AC7, AC8, AC15 to AC17):** the rows show a person's own values and the
   range their lab printed. A core row carries no target or cut-off line (`row-target.ts` and `reference-hints.ts`
-  are excluded from the engine; Weight keeps its BMI as a plain number). The record plan shows no card raised by a
+  are excluded from the engine; Weight keeps its BMI as a plain number, and Waist-to-height the waist from the same day, US-77 AC56). The record plan shows no card raised by a
   value or a symptom answer (the crisis, follow-up, raised-PSA and bleeding cards stay on the web), so no card is
   urgent and My health has no "Needs attention" banner. A result that opens a follow-up withholds the routine due
   card while the follow-up is open. Reminders keep the routine ones only (D7). The retinoid card, its reason and its sources name no prescription medicine. The bridge id

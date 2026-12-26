@@ -26,3 +26,9 @@ describe('US-52 AC13e: the lab-upload consent says where the report is kept', ()
     expect(labLine).not.toMatch(/server/i);
   });
 });
+
+it('US-25 AC83: the lab-upload consent says Anthropic reads the values, not that it writes an answer', () => {
+  expect(labBranch).toContain('the company that makes the Claude AI, which reads the values.');
+  expect(labBranch).not.toContain('writes the answer');
+  expect(swift).toContain('Anthropic (Claude AI), which writes the replies.');
+});

@@ -198,6 +198,18 @@ final class MyHealthTests: XCTestCase {
         XCTAssertEqual(whtr.trend.count, 2)
     }
 
+    func testTheWaistShowsUnderItsRatioFromTheSameDay_US77_AC56() throws {
+        XCTAssertEqual(try page(try kidneysAndWaist()).waistLine, "84 cm")
+        let inches = try record(measurements: [Self.measurement("w1", "waist", 101.6, "2026-06-01")]) { $0["unitSystem"] = "conventional" }
+        XCTAssertEqual(try page(inches).waistLine, "40.0 in")
+        let noHeight = try record(measurements: [Self.measurement("w1", "waist", 84, "2026-06-01")]) { $0.removeValue(forKey: "heightCm") }
+        XCTAssertNil(try page(noHeight).waistLine, "no ratio: the row is the waist itself")
+        let shown = try drawn(try kidneysAndWaist())
+        let earlier = #"{"metric":"whtr","label":"Waist-to-height","unit":"","excluded":false,"rows":[{"id":"a","value":"0.50","day":"2026-03-01","status":"active","current":false,"correction":false,"number":0.5}]}"#
+        let history = try JSONDecoder().decode(MetricHistory.self, from: Data(earlier.utf8))
+        XCTAssertNil(HealthPage(data: shown.myData, plan: shown.plan, layout: shown.topics, whtr: history).waistLine, "a waist from another day is not this ratio's")
+    }
+
     func testTheCoreRowsPrintNoLine_US77_AC7() throws {
         let shown = try page(try text(sample()))
         XCTAssertNil(shown.hba1c?.target)
