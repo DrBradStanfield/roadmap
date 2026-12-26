@@ -6,7 +6,7 @@ youtube: "https://www.youtube.com/watch?v=RAPNAdxtyuE"
 publishedAt: "2026-03-18T06:11:43Z"
 tags: ["General Health","Research","Supplements"]
 keywords: ["blood pressure","cardiovascular","dementia","exercise","hypertension","kidney","muscle","olive oil","stroke"]
-summary: "Dr Brad's nitric oxide post: arugula beats beetroot and supplements as a nitrate source — ~63g salad hits the 300mg nitrate threshold. Covers L-arginine, L-citrulline, beetroot juice, tadalafil, blood pressure, exercise performance, oxalate risk."
+summary: "Dr Brad's nitric oxide post: arugula vs beetroot and supplements, and tadalafil (Cialis) survival data. ~63g salad hits the 300mg nitrate threshold. Covers L-arginine, L-citrulline, beetroot juice, blood pressure, exercise performance, oxalate risk."
 topics: ["nitric-oxide-supplements-benefits-forms-dosing-and-side-effects","beetroot-benefits-forms-dosing-and-side-effects","arginine-benefits-forms-dosing-and-side-effects","l-citrulline-benefits-forms-dosing-and-side-effects"]
 ---
 

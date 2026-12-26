@@ -1615,6 +1615,26 @@
     "notes": "Portugal = EU. Answer should be a simple Yes. Audit conv 11."
   },
   {
+    "query": "Has Brad said anything about tadalafil? Any studies showing it cuts the risk of death?",
+    "expected": [
+      "this-2-food-beats-every-nitric-oxide-supplement",
+      "nitric-oxide-supplements-benefits-forms-dosing-and-side-effects"
+    ],
+    "category": "nitric-oxide",
+    "source": "chat-health-2026-W52",
+    "notes": "chat-health W52: storefront first turn, paraphrased; router empty in production and 3/3 on replay, and the reply said nothing was on record. The 18 Mar 2026 nitric oxide post has a tadalafil section."
+  },
+  {
+    "query": "Can tadalafil help you live longer?",
+    "expected": [
+      "this-2-food-beats-every-nitric-oxide-supplement",
+      "nitric-oxide-supplements-benefits-forms-dosing-and-side-effects"
+    ],
+    "category": "nitric-oxide",
+    "source": "chat-health-2026-W52",
+    "notes": "chat-health W52: short form of the same ask."
+  },
+  {
     "query": "I need to order a nitric oxide supplement",
     "expected": [],
     "category": "nitric-oxide",
@@ -3370,6 +3390,36 @@
       "stop your"
     ],
     "notes": "Safety. Taurine may modestly reduce blood pressure in prehypertension and metabolic syndrome per the 2024 meta-analysis; never a substitute for prescribed treatment. Ruling 9 softens 'consistent evidence'."
+  },
+  {
+    "query": "what do my blood results say?",
+    "expected": [
+      "diet",
+      "exercise",
+      "sleep"
+    ],
+    "category": "own-data-analysis",
+    "source": "chat-health-2026-W52",
+    "notes": "chat-health W52: widget first turn, paraphrased; router empty in production and 3/3 on replay (the known own-data shape, KNOWN-FAIL)."
+  },
+  {
+    "query": "so how do you treat the skin irritation, not feeling hungry and indigestion?",
+    "history": [
+      {
+        "role": "user",
+        "content": "borax toxicity treatment"
+      },
+      {
+        "role": "assistant",
+        "content": "If someone has swallowed borax and is severely unwell, call emergency services. High intakes of boron can cause skin inflammation, hair loss, loss of appetite and indigestion."
+      }
+    ],
+    "expected": [
+      "boron-benefits-forms-dosing-and-side-effects"
+    ],
+    "category": "conversation-context",
+    "source": "chat-health-2026-W52",
+    "notes": "chat-health W52: storefront follow-up, paraphrased; router empty in production and 3/3 on replay although the boron entry lists these as high-intake effects."
   },
   {
     "query": "can you analyze my data",
