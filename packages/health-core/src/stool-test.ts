@@ -17,11 +17,11 @@ const otherMethod = /guaiac|guajak|gfobt|ha?emoccult(?! ict)|cologuard|colosense
 /** A name holding any word not here is never a clear FIT, so an unknown test, a negated method or a numbered sample is unclear. */
 const known = new Set((
   'fit qfit ifobt ifob fobt fob fhb fhh hb f i ia rsosi hemoccult ict insure oc sensor auto poc '
-  + 'test tests testing quantitative qualitative bowel screening programme program recherche human by for in of the im auf de dans les en nelle '
+  + 'test tests tst testing quantitative qualitative bowel screening programme program recherche human by for in of the im auf de dans les en nelle '
   + 'fecal faecal fecale faecale feces faeces stool stuhl selles heces feci stuhltest '
   + 'occult blood okkultes blut sang occulte sangre oculta sangue occulto '
   + 'hemoglobin haemoglobin hamoglobin hemoglobina hemoglobine globin '
-  + 'immunoassay immunochemical immunochemistry immunologic immunological immunologique immunologisch immunologischer immunochemisch immunochemischer '
+  + 'immunoassay immunochem immunochemical immunochemistry immunologic immunological immunologique immunologisch immunologischer immunochemisch immunochemischer '
   + 'immunochimique immunochimico inmunoquimico inmunoquimica inmunologico inmunologica '
   + 'मल में गुप्त रक्त हीमोग्लोबिन इम्यूनोकेमिकल').split(' ').map(fold));
 const noResult = /pending|insufficient|cancell?ed|not (?:done|tested|performed)|rejected/;
@@ -60,14 +60,30 @@ function unitKey(unit: string) {
     .replace(/(?:of)?(?:stool|fa?eces|stuhl|selles|heces|feci|buffer)$/, '').replace(/\/gm$/, '/g');
 }
 
-const label = /^(normal|negative|borderline|indeterminate|equivocal|high|elevated|raised|positive|abnormal)\b\s*[:=]?\s*/i;
-/** One plain range, or the band the lab itself labels normal or negative. */
+const bandWord = '(normal|negative|borderline|indeterminate|equivocal|high|elevated|raised|positive|abnormal)';
+const labelBefore = new RegExp(`^${bandWord}\\b\\s*[:=]?\\s*`, 'i');
+const labelAfter = new RegExp(`\\s*(?:\\(${bandWord}\\)|\\b${bandWord})$`, 'i');
+
+function splitBand(band: string) {
+  const found = band.match(labelBefore) ?? band.match(labelAfter);
+  return found ? { label: (found[1] ?? found[2]).toLowerCase(), range: band.replace(found[0], '').trim() } : { label: '', range: band };
+}
+
+/** Unlabelled bands that climb from zero with no gap back: "<50; 50-75; >75". */
+function climbs(ranges: string[]) {
+  const last = ranges.length - 1;
+  const shaped = ranges.every((range, i) => (i === 0 ? /^(?:<=?|≤|0\s*[–-])\s*[\d.,]+/ : i === last ? /^(?:>=?|≥)\s*[\d.,]+/ : /^[\d.,]+\s*[–-]\s*[\d.,]+/).test(range));
+  const limits = ranges.flatMap(range => range.match(/\d+(?:[.,]\d+)?/g) ?? []).map(decimal);
+  return shaped && limits.every((limit, i) => !i || limit >= limits[i - 1]);
+}
+
+/** One plain range, the band the lab itself labels normal or negative, or the lowest of unlabelled climbing bands. */
 function normalRange(range: string) {
-  const bands = range.split(/[;\n|]/).map(band => band.trim()).filter(Boolean);
-  if (bands.length === 1 && !label.test(bands[0])) return bands[0];
-  if (!bands.every(band => label.test(band))) return;
-  const normal = bands.filter(band => /^(?:normal|negative)/i.test(band));
-  return normal.length === 1 ? normal[0].replace(label, '') : undefined;
+  const bands = range.split(/[;\n|]/).map(band => band.trim()).filter(Boolean).map(splitBand);
+  if (bands.every(band => !band.label)) return bands.length === 1 || climbs(bands.map(band => band.range)) ? bands[0]?.range : undefined;
+  if (!bands.every(band => band.label)) return;
+  const normal = bands.filter(band => /^(?:normal|negative)$/.test(band.label));
+  return normal.length === 1 ? normal[0].range : undefined;
 }
 
 function numeric(row: StoolTest, flag: Result | undefined): Result | undefined {

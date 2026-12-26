@@ -34,6 +34,14 @@ const cases: [string, Partial<StoolTest>, string][] = [
   ['mcg and stool', { ...measured, unit: 'mcg Hb/g stool', range: '<50 µg/g' }, 'normal'],
   ['labelled bands', { ...measured, range: 'Normal: <50; Borderline: 50-100; High: >100' }, 'normal'],
   ['high in labelled bands', { ...measured, result: '120', flag: 'High', range: 'Normal: <50\nHigh: >100' }, 'abnormal'],
+  ['labels in brackets after each band', { ...measured, range: '< 50 (Normal); 50 - 75 (Borderline); > 75 (High)' }, 'normal'],
+  ['labels after each band', { ...measured, range: '< 50 Normal; 50 - 75 Borderline; > 75 High' }, 'normal'],
+  ['labels after units', { ...measured, range: '< 50 µg/g Normal; > 50 µg/g High' }, 'normal'],
+  ['bands with no labels', { ...measured, flag: 'Normal', range: '< 50; 50 - 75; > 75' }, 'normal'],
+  ['bands from zero with no labels', { ...measured, range: '0 - 10; 10 - 50; >= 50' }, 'normal'],
+  ['high above labelled bands', { ...measured, result: '90', flag: 'High', range: '< 50 (Normal); 50 - 75 (Borderline); > 75 (High)' }, 'abnormal'],
+  ['short lab name', { ...measured, name: 'FIT-Faecal Immunochem tst' }, 'normal'],
+  ['short name in brackets', { name: 'FIT (Faecal Immunochem test)' }, 'normal'],
   ['US immunoassay name', { name: 'OCCULT BLOOD, FECAL, IA' }, 'normal'],
   ['US globin name', { name: 'Fecal Globin by Immunochemistry', result: 'Detected' }, 'abnormal'],
   ['UK less than its limit', { ...measured, result: '<10', range: '<10' }, 'normal'],
@@ -97,6 +105,10 @@ describe('US-13 AC29 invented FIT cells', () => {
   });
 
   const traps: Partial<StoolTest>[] = [
+    { result: '62', range: '< 50 (Normal); 50 - 75 (Borderline); > 75 (High)' }, { result: '50', range: '< 50 Normal; 50 - 75 Borderline' },
+    { result: '62', range: '< 50; 50 - 75; > 75' }, { result: '7', range: '< 4; 4 - 10; > 10' }, { range: '< 50 (Normal); 50 - 75; > 75 (High)' },
+    { range: '> 75; 50 - 75; < 50' }, { range: '< 50; < 20' }, { range: '5 - 10; > 10' }, { range: '< 50; 20 - 30; > 75' }, { range: '< 50 (Borderline); > 75 (High)' },
+    { range: 'Normal < 50 (High)' }, { range: '< 50 (Normal); < 10 (Negative)' }, { range: '< 1,050; > 2,000' },
     { result: '50' }, { result: '51' }, { result: '>5' }, { result: '>55' },
     { result: 'Borderline' }, { flag: 'borderline' }, { range: '' }, { unit: '' },
     { result: 'Negative', flag: 'Positive' }, { result: 'Positive', flag: 'Negative' },
