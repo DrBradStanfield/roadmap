@@ -17,7 +17,7 @@ import { computeReminderSchedule } from '../src/reminder-schedule';
 import { createEmptyFile, type RoadmapFile } from '../src/roadmap-file';
 import { screeningsToInputs } from '../src/screening-inputs';
 import { setScreening } from '../src/state-edits';
-import { writeScreeningDates } from '../src/upload-screening';
+import { screeningBox, writeScreeningDates } from '../src/upload-screening';
 import { buildVisitReport, visitExtras } from '../src/visit-report';
 
 type Id = 'breast' | 'cervical' | 'lung' | 'dexa' | 'colorectal';
@@ -119,6 +119,35 @@ describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 
   it('the form keeps the question and the month open, so the person can still answer', () => {
     const fields = screeningForm(2026 - born, sex, inputs(asked)).flatMap((s) => s.groups).find((g) => g.id === id)!.fields;
     expect(fields.flatMap((f) => ('key' in f && f.key.includes('_followup_') ? [[f.key, f.value]] : []))).toEqual([[`${id}_followup_status`, 'completed'], [`${id}_followup_date`, '']]);
+  });
+});
+
+// US-13 AC6a: with no month there is no due month to compare with, so the letter may be the follow-up's own. After the month it is taken as before.
+it.each([['breast', 'breast_frequency', 'annual', 'mammogram', 'female', 1970], ['breast', 'breast_frequency', 'biennial', 'mammogram', 'female', 1970], ['lung', 'lung_screening', 'annual_ldct', 'ct', 'male', 1964]] as const)(
+  'US-07 AC1n, US-13 AC6a: %s on %s %s, a letter changes nothing while the month is missing, and the review says why', (id, key, method, scan, sex, born) => {
+    const asked = WAYS['the web form'](followed(id, key, method, sex, born), id, method), day = '2029-07-10', now = '2029-07-12T12:00:00.000Z';
+    const first = FIRST(id, key, method).slice(0, 4).reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born));
+    const box = (f: RoadmapFile) => screeningBox({ screeningType: id, scanType: scan }, { title: '', day, month: null }, undefined, true, { age: 2029 - born, sex }, f, now, 'normal');
+    const save = (f: RoadmapFile, result: string) => writeScreeningDates(f, [{ key: `${id}_last_date`, date: day, ticked: true, scan, result }], now);
+    for (const file of [asked, first]) {
+      expect(box(file)).toEqual({ line: 'This letter does not change your screening answers. If it is the report from your follow-up, update the follow-up questions. If it is a newer test and the result was abnormal, talk to your doctor.' });
+      for (const result of ['normal', 'abnormal']) expect(save(file, result)).toMatchObject({ file, written: 0 });
+    }
+    const dated = web(asked, 12, [[`${id}_followup_date`, '2026-08']]);
+    expect(box(dated)).toMatchObject({ result: 'normal' });
+    expect(inputs(save(dated, 'normal').file)).toMatchObject({ [`${id}Result`]: 'normal' });
+  });
+
+// US-07 AC1j (viii): one device enters the second abnormal result, then takes it back; the other, which holds that result, answers its follow-up in between.
+describe.each([['breast', 'breast_frequency', 'annual', 'female', 1970, '[urgent] Organize diagnostic imaging/biopsy'], ['cervical', 'cervical_method', 'hpv_every_5yr', 'female', 1985, '[urgent] Organize colposcopy'],
+  ['lung', 'lung_screening', 'annual_ldct', 'male', 1964, '[urgent] Organize follow-up imaging']] as const)('US-07 AC1j, two devices: %s on %s %s', (id, key, method, sex, born, organize) => {
+  const ANSWERS: Array<[string, Pairs]> = [['Completed, dated', [['completed', '2026-06']]], ['Completed, no month', [['completed', '']]], ['Scheduled', [['scheduled', '2026-09']]], ['Not having it', [['agreed_not_having', '']]]];
+  it.each(['normal', 'awaiting', ''].flatMap((back) => ANSWERS.map(([name, [[status, month]]]) => [back, name, status, month])))('the result set back to "%s", the other device says %s: abnormal again is asked about afresh, in both merge orders', (back, _, status, month) => {
+    const a = web(followed(id, key, method, sex, born), 10, second(id)), b = web(a, 11, [[`${id}_followup_status`, status], ...(month ? [[`${id}_followup_date`, month] as const] : [])]), taken = web(a, 12, [[`${id}_result`, back]]);
+    for (const [x, y] of [[taken, b], [b, taken]]) {
+      const file = web(mergeFiles(x, y, { deviceId: 'm', now: at(20) }), 21, [[`${id}_result`, 'abnormal']]);
+      expect([full(id, file, '2026-12-20').map((c) => c.split(':')[0]), mine(id, file, '2026-12-20'), email(id, file)]).toEqual([[organize], [], ['2026-06-01']]);
+    }
   });
 });
 

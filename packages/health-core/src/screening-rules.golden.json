@@ -568,7 +568,10 @@
   },
   "breast | breast:not_yet_started,stale last+abnormal": {
    "breast_frequency=": "clear breast_last_date breast_result",
-   "breast_frequency=not_yet_started": "clear breast_last_date breast_result"
+   "breast_frequency=not_yet_started": "clear breast_last_date breast_result",
+   "breast_result=": "clear breast_followup_status breast_followup_date",
+   "breast_result=normal": "clear breast_followup_status breast_followup_date",
+   "breast_result=awaiting": "clear breast_followup_status breast_followup_date"
   },
   "breast | breast:no-method,last=2026-04": {
    "breast_frequency=": "clear breast_last_date",
@@ -588,21 +591,24 @@
   },
   "breast | breast:annual,last=2026-04,abnormal": {
    "breast_frequency=": "clear breast_last_date breast_result",
-   "breast_frequency=not_yet_started": "clear breast_last_date breast_result"
+   "breast_frequency=not_yet_started": "clear breast_last_date breast_result",
+   "breast_result=": "clear breast_followup_status breast_followup_date",
+   "breast_result=normal": "clear breast_followup_status breast_followup_date",
+   "breast_result=awaiting": "clear breast_followup_status breast_followup_date"
   },
   "breast | breast:annual,last=2026-04,abnormal,fu=not_organized": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status",
    "breast_frequency=not_yet_started": "clear breast_last_date breast_result breast_followup_status",
-   "breast_result=": "clear breast_followup_status",
-   "breast_result=normal": "clear breast_followup_status",
-   "breast_result=awaiting": "clear breast_followup_status"
+   "breast_result=": "clear breast_followup_status breast_followup_date",
+   "breast_result=normal": "clear breast_followup_status breast_followup_date",
+   "breast_result=awaiting": "clear breast_followup_status breast_followup_date"
   },
   "breast | breast:annual,last=2026-04,abnormal,fu=scheduled": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status",
    "breast_frequency=not_yet_started": "clear breast_last_date breast_result breast_followup_status",
-   "breast_result=": "clear breast_followup_status",
-   "breast_result=normal": "clear breast_followup_status",
-   "breast_result=awaiting": "clear breast_followup_status"
+   "breast_result=": "clear breast_followup_status breast_followup_date",
+   "breast_result=normal": "clear breast_followup_status breast_followup_date",
+   "breast_result=awaiting": "clear breast_followup_status breast_followup_date"
   },
   "breast | breast:annual,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status breast_followup_date",
@@ -617,9 +623,9 @@
   "breast | breast:annual,last=2026-04,abnormal,fu=completed": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status",
    "breast_frequency=not_yet_started": "clear breast_last_date breast_result breast_followup_status",
-   "breast_result=": "clear breast_followup_status",
-   "breast_result=normal": "clear breast_followup_status",
-   "breast_result=awaiting": "clear breast_followup_status"
+   "breast_result=": "clear breast_followup_status breast_followup_date",
+   "breast_result=normal": "clear breast_followup_status breast_followup_date",
+   "breast_result=awaiting": "clear breast_followup_status breast_followup_date"
   },
   "breast | breast:annual,last=2026-04,abnormal,fu=completed@2026-07": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status breast_followup_date",
@@ -645,21 +651,24 @@
   },
   "breast | breast:biennial,last=2026-04,abnormal": {
    "breast_frequency=": "clear breast_last_date breast_result",
-   "breast_frequency=not_yet_started": "clear breast_last_date breast_result"
+   "breast_frequency=not_yet_started": "clear breast_last_date breast_result",
+   "breast_result=": "clear breast_followup_status breast_followup_date",
+   "breast_result=normal": "clear breast_followup_status breast_followup_date",
+   "breast_result=awaiting": "clear breast_followup_status breast_followup_date"
   },
   "breast | breast:biennial,last=2026-04,abnormal,fu=not_organized": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status",
    "breast_frequency=not_yet_started": "clear breast_last_date breast_result breast_followup_status",
-   "breast_result=": "clear breast_followup_status",
-   "breast_result=normal": "clear breast_followup_status",
-   "breast_result=awaiting": "clear breast_followup_status"
+   "breast_result=": "clear breast_followup_status breast_followup_date",
+   "breast_result=normal": "clear breast_followup_status breast_followup_date",
+   "breast_result=awaiting": "clear breast_followup_status breast_followup_date"
   },
   "breast | breast:biennial,last=2026-04,abnormal,fu=scheduled": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status",
    "breast_frequency=not_yet_started": "clear breast_last_date breast_result breast_followup_status",
-   "breast_result=": "clear breast_followup_status",
-   "breast_result=normal": "clear breast_followup_status",
-   "breast_result=awaiting": "clear breast_followup_status"
+   "breast_result=": "clear breast_followup_status breast_followup_date",
+   "breast_result=normal": "clear breast_followup_status breast_followup_date",
+   "breast_result=awaiting": "clear breast_followup_status breast_followup_date"
   },
   "breast | breast:biennial,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status breast_followup_date",
@@ -674,9 +683,9 @@
   "breast | breast:biennial,last=2026-04,abnormal,fu=completed": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status",
    "breast_frequency=not_yet_started": "clear breast_last_date breast_result breast_followup_status",
-   "breast_result=": "clear breast_followup_status",
-   "breast_result=normal": "clear breast_followup_status",
-   "breast_result=awaiting": "clear breast_followup_status"
+   "breast_result=": "clear breast_followup_status breast_followup_date",
+   "breast_result=normal": "clear breast_followup_status breast_followup_date",
+   "breast_result=awaiting": "clear breast_followup_status breast_followup_date"
   },
   "breast | breast:biennial,last=2026-04,abnormal,fu=completed@2026-07": {
    "breast_frequency=": "clear breast_last_date breast_result breast_followup_status breast_followup_date",
@@ -700,7 +709,10 @@
   },
   "cervical | cervical:not_yet_started,stale last+abnormal": {
    "cervical_method=": "clear cervical_last_date cervical_result",
-   "cervical_method=not_yet_started": "clear cervical_last_date cervical_result"
+   "cervical_method=not_yet_started": "clear cervical_last_date cervical_result",
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:no-method,last=2026-04": {
    "cervical_method=": "clear cervical_last_date",
@@ -720,21 +732,24 @@
   },
   "cervical | cervical:hpv_every_5yr,last=2026-04,abnormal": {
    "cervical_method=": "clear cervical_last_date cervical_result",
-   "cervical_method=not_yet_started": "clear cervical_last_date cervical_result"
+   "cervical_method=not_yet_started": "clear cervical_last_date cervical_result",
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:hpv_every_5yr,last=2026-04,abnormal,fu=not_organized": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
    "cervical_method=not_yet_started": "clear cervical_last_date cervical_result cervical_followup_status",
-   "cervical_result=": "clear cervical_followup_status",
-   "cervical_result=normal": "clear cervical_followup_status",
-   "cervical_result=awaiting": "clear cervical_followup_status"
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:hpv_every_5yr,last=2026-04,abnormal,fu=scheduled": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
    "cervical_method=not_yet_started": "clear cervical_last_date cervical_result cervical_followup_status",
-   "cervical_result=": "clear cervical_followup_status",
-   "cervical_result=normal": "clear cervical_followup_status",
-   "cervical_result=awaiting": "clear cervical_followup_status"
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:hpv_every_5yr,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status cervical_followup_date",
@@ -749,9 +764,9 @@
   "cervical | cervical:hpv_every_5yr,last=2026-04,abnormal,fu=completed": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
    "cervical_method=not_yet_started": "clear cervical_last_date cervical_result cervical_followup_status",
-   "cervical_result=": "clear cervical_followup_status",
-   "cervical_result=normal": "clear cervical_followup_status",
-   "cervical_result=awaiting": "clear cervical_followup_status"
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:hpv_every_5yr,last=2026-04,abnormal,fu=completed@2026-07": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status cervical_followup_date",
@@ -777,21 +792,24 @@
   },
   "cervical | cervical:pap_every_3yr,last=2026-04,abnormal": {
    "cervical_method=": "clear cervical_last_date cervical_result",
-   "cervical_method=not_yet_started": "clear cervical_last_date cervical_result"
+   "cervical_method=not_yet_started": "clear cervical_last_date cervical_result",
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:pap_every_3yr,last=2026-04,abnormal,fu=not_organized": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
    "cervical_method=not_yet_started": "clear cervical_last_date cervical_result cervical_followup_status",
-   "cervical_result=": "clear cervical_followup_status",
-   "cervical_result=normal": "clear cervical_followup_status",
-   "cervical_result=awaiting": "clear cervical_followup_status"
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:pap_every_3yr,last=2026-04,abnormal,fu=scheduled": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
    "cervical_method=not_yet_started": "clear cervical_last_date cervical_result cervical_followup_status",
-   "cervical_result=": "clear cervical_followup_status",
-   "cervical_result=normal": "clear cervical_followup_status",
-   "cervical_result=awaiting": "clear cervical_followup_status"
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:pap_every_3yr,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status cervical_followup_date",
@@ -806,9 +824,9 @@
   "cervical | cervical:pap_every_3yr,last=2026-04,abnormal,fu=completed": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
    "cervical_method=not_yet_started": "clear cervical_last_date cervical_result cervical_followup_status",
-   "cervical_result=": "clear cervical_followup_status",
-   "cervical_result=normal": "clear cervical_followup_status",
-   "cervical_result=awaiting": "clear cervical_followup_status"
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:pap_every_3yr,last=2026-04,abnormal,fu=completed@2026-07": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status cervical_followup_date",
@@ -834,21 +852,24 @@
   },
   "cervical | cervical:other,last=2026-04,abnormal": {
    "cervical_method=": "clear cervical_last_date cervical_result",
-   "cervical_method=not_yet_started": "clear cervical_last_date cervical_result"
+   "cervical_method=not_yet_started": "clear cervical_last_date cervical_result",
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:other,last=2026-04,abnormal,fu=not_organized": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
    "cervical_method=not_yet_started": "clear cervical_last_date cervical_result cervical_followup_status",
-   "cervical_result=": "clear cervical_followup_status",
-   "cervical_result=normal": "clear cervical_followup_status",
-   "cervical_result=awaiting": "clear cervical_followup_status"
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:other,last=2026-04,abnormal,fu=scheduled": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
    "cervical_method=not_yet_started": "clear cervical_last_date cervical_result cervical_followup_status",
-   "cervical_result=": "clear cervical_followup_status",
-   "cervical_result=normal": "clear cervical_followup_status",
-   "cervical_result=awaiting": "clear cervical_followup_status"
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:other,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status cervical_followup_date",
@@ -863,9 +884,9 @@
   "cervical | cervical:other,last=2026-04,abnormal,fu=completed": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status",
    "cervical_method=not_yet_started": "clear cervical_last_date cervical_result cervical_followup_status",
-   "cervical_result=": "clear cervical_followup_status",
-   "cervical_result=normal": "clear cervical_followup_status",
-   "cervical_result=awaiting": "clear cervical_followup_status"
+   "cervical_result=": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=normal": "clear cervical_followup_status cervical_followup_date",
+   "cervical_result=awaiting": "clear cervical_followup_status cervical_followup_date"
   },
   "cervical | cervical:other,last=2026-04,abnormal,fu=completed@2026-07": {
    "cervical_method=": "clear cervical_last_date cervical_result cervical_followup_status cervical_followup_date",
@@ -885,7 +906,10 @@
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:no-history,py=25": {
    "lung_smoking_history=": "clear lung_pack_years",
@@ -895,13 +919,19 @@
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:never_smoked,py=-,annual_ldct,last=2026-04,abnormal": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:never_smoked,py=25": {
    "lung_smoking_history=": "clear lung_pack_years",
@@ -911,7 +941,10 @@
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=-,not_yet_started": {
    "lung_smoking_history=": "clear lung_screening",
@@ -943,25 +976,28 @@
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=not_organized": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -980,9 +1016,9 @@
    "lung_smoking_history=never_smoked": "clear lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=completed@2026-07": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1030,25 +1066,28 @@
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=not_organized": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1067,9 +1106,9 @@
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=completed@2026-07": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1117,25 +1156,28 @@
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=not_organized": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1154,9 +1196,9 @@
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=completed@2026-07": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1204,25 +1246,28 @@
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=not_organized": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1241,9 +1286,9 @@
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:former_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=completed@2026-07": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1287,25 +1332,28 @@
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=not_organized": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1324,9 +1372,9 @@
    "lung_smoking_history=never_smoked": "clear lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=-,annual_ldct,last=2026-04,abnormal,fu=completed@2026-07": {
    "lung_smoking_history=": "clear lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1374,25 +1422,28 @@
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=not_organized": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1411,9 +1462,9 @@
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=19,annual_ldct,last=2026-04,abnormal,fu=completed@2026-07": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1461,25 +1512,28 @@
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=not_organized": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1498,9 +1552,9 @@
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=20,annual_ldct,last=2026-04,abnormal,fu=completed@2026-07": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1548,25 +1602,28 @@
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result",
    "lung_screening=": "clear lung_last_date lung_result",
-   "lung_screening=not_yet_started": "clear lung_last_date lung_result"
+   "lung_screening=not_yet_started": "clear lung_last_date lung_result",
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=not_organized": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=scheduled": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=scheduled@2026-12": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",
@@ -1585,9 +1642,9 @@
    "lung_smoking_history=never_smoked": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status",
    "lung_screening=": "clear lung_last_date lung_result lung_followup_status",
    "lung_screening=not_yet_started": "clear lung_last_date lung_result lung_followup_status",
-   "lung_result=": "clear lung_followup_status",
-   "lung_result=normal": "clear lung_followup_status",
-   "lung_result=awaiting": "clear lung_followup_status"
+   "lung_result=": "clear lung_followup_status lung_followup_date",
+   "lung_result=normal": "clear lung_followup_status lung_followup_date",
+   "lung_result=awaiting": "clear lung_followup_status lung_followup_date"
   },
   "lung | lung:current_smoker,py=21,annual_ldct,last=2026-04,abnormal,fu=completed@2026-07": {
    "lung_smoking_history=": "clear lung_pack_years lung_screening lung_last_date lung_result lung_followup_status lung_followup_date",

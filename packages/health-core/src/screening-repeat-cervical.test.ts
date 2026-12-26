@@ -135,7 +135,7 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
     });
     it('the result set to normal, and the method set back to "Select..." beside a blank result, clear it in the file', () => {
       const blank = join(done, no('', say(first, 4, ['result', ''])));
-      expect([held, say(held, 9, ['result', 'normal']), blank, say(blank, 9, ['method', ''])].map((f) => f.screenings.cervicalFollowupDate)).toEqual(['2025-03', null, '2025-03', null]);
+      expect([held, say(held, 9, ['result', 'normal']), blank, say(blank, 9, ['method', ''])].map((f) => f.screenings.cervicalFollowupDate || null)).toEqual(['2025-03', null, '2025-03', null]);
     });
     it('a first test already later than that follow-up: the same result saved again, or a later abnormal test, stays urgent', () => {
       const one = say(first, 2, ['last_date', '2025-06']), file = join(say(one, 5, ...DONE), no('not_organized', one));
