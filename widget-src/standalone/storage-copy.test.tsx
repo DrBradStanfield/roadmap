@@ -193,7 +193,7 @@ describe('US-09 AC5 — the picker', () => {
     render(<BackendPickerModal current="dropbox" onClose={vi.fn()} />);
     fireEvent.click(document.querySelector('dialog.hr-modal button.hr-sync-link') as HTMLButtonElement);
     const text = document.querySelector('dialog.hr-modal')?.textContent ?? '';
-    expect(text).toContain('clears your health record from this browser');
+    expect(text).toContain('clears your health data from this browser');
     expect(text).not.toMatch(/—/);
   });
 });

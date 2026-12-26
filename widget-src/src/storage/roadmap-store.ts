@@ -27,6 +27,7 @@ import type { StorageAdapter } from '@roadmap/health-core/adapter';
 export interface DerivedSeries { whtr: WhtrPoint[] }
 import type { RecordHost } from '@roadmap/health-core/record-host';
 import { ensureIsoDatetime } from '../lib/recordedAt';
+import { cloudProof, type CloudProof } from './cloud-proof';
 import { webRecordHost } from './web-record-host';
 import { saveUploadThrough, type UploadEngine, type UploadSaveAnswer, type WebSaving, type WebUploadIO } from './upload-save-store';
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
@@ -39,7 +40,7 @@ export { ERASE_UNREACHABLE } from '@roadmap/health-core/record-session';
 import type { AddMeasurementResult, ApiLabValue, ApiSupplement, BulkSaveResult, LatestMeasurementsResult } from '../lib/api-types';
 import type { BirthRefusal, CorrectStatus, MoveOutcome, ProfileRangeRefusal, ProfileSave, BulkMeasurementInput } from './store-value-saves';
 import { applyProfileChanges, valueView } from './store-value-saves';
-import { tapFirstRead, writeMovedRecord, type BloodTableReport } from './store-open-migration';
+import { tapReads, writeMovedRecord, type BloodTableReport } from './store-open-migration';
 export type { BirthRefusal, CorrectStatus, MoveOutcome, ProfileRangeRefusal, ProfileSave, BulkMeasurementInput } from './store-value-saves';
 export type { BloodTableReport } from './store-open-migration';
 
@@ -58,11 +59,16 @@ export class RoadmapStore {
   static async create(adapter: StorageAdapter, cloudUnreachable = false): Promise<RoadmapStore> {
     const host = webRecordHost(adapter);
     let stored: unknown = null;
-    const session = await RecordSession.open({ ...host, store: tapFirstRead(host.store, (body) => { stored = body; }) }, { cloudUnreachable });
+    let read: unknown = null;
+    const session = await RecordSession.open({ ...host, store: tapReads(host.store, (body) => { stored = body; }, (body) => { read = body; }) }, { cloudUnreachable });
     const store = new RoadmapStore(session, host);
+    store.cloudProof = cloudProof(session, host, () => read);
     store.bloodTablesUnified = store.writeMovedRecord(stored);
     return store;
   }
+
+  /** Asked before a log-off (US-09 AC89). */
+  cloudProof!: CloudProof;
 
   /** Resolves after the blood-test migration save. Null if nothing moved or the write failed. */
   bloodTablesUnified: Promise<BloodTableReport | null> = Promise.resolve(null);

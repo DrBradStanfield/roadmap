@@ -103,8 +103,8 @@ describe('US-09: while a connect or log-off runs, the picker shows it on one mou
     await act(async () => {
       fireEvent.click(logOffButton);
     });
-    expect(logOffButton.textContent).toBe('Logging off…');
-    expect(logOffButton.disabled).toBe(true);
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Log off anyway' })); }); // no record is open, so it asks
+    expect((view.getByRole('button', { name: 'Logging off…' }) as HTMLButtonElement).disabled).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(DROPBOX_TOKENS)).toBeNull();
   });

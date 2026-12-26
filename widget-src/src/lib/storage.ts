@@ -246,6 +246,11 @@ export function removeByPrefix(prefix: string): void {
   } catch { }
 }
 
+// Throws where the browser blocks storage: a caller must not read that as none.
+export function holdsAnyOf(prefixes: readonly string[]): boolean {
+  return Object.keys(localStorage).some((key) => prefixes.some((prefix) => key.startsWith(prefix)));
+}
+
 export function saveUnitPreference(system: UnitSystem): void {
   try {
     localStorage.setItem(UNIT_PREF_KEY, system);
