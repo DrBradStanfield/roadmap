@@ -60,7 +60,7 @@ async function failedPage(watcher: unknown = Watcher) {
   localStorage.setItem(BACKEND_KEY, 'dropbox');
   localStorage.setItem(DROPBOX_TOKEN_KEY, JSON.stringify({ refreshToken: 'test-token-good' }));
   const adapter = new DropboxAdapter({ clientId: 'test', redirectUri: 'https://example.test' });
-  const read = vi.spyOn(adapter, 'read').mockRejectedValue(new StorageError('offline'));
+  const read = vi.spyOn(adapter, 'read').mockRejectedValue(new StorageError('offline', undefined, undefined, undefined, undefined, 'no-answer'));
   setAppleHealthSource(adapter, () => erase, asked => asked === erase);
   bootSignIn({ kind: 'signedIn', provider: 'dropbox' });
   const view = render(<Page/>);
