@@ -143,7 +143,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
   return (
     <section className="md-page" aria-labelledby={titleId} ref={pageRef}>
       <button type="button" className="md-back" onClick={onClose}>‹ Back</button>
-      <h3 id={titleId} ref={titleRef} tabIndex={-1} className="health-section-title md-page-title">{label}</h3>
+      <h3 data-initial-focus id={titleId} ref={titleRef} tabIndex={-1} className="health-section-title md-page-title">{label}</h3>
       {latest && (
         <p className="md-page-latest">
           <span className="md-page-latest-value">{shownText(latest)}</span> <span className="md-page-latest-unit">{shownUnit(latest)}</span>
