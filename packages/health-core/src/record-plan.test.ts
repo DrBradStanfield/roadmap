@@ -186,6 +186,18 @@ describe('US-77 AC3: every kept card and number equals the full plan\'s', () => 
     expect(grams(addLabEgfr(baseRecord(), 40))).toBeLessThan(grams(baseRecord()));
   });
 
+  it('US-77 AC50: strength has its own reason and five sources in order', () => {
+    const cards = computeRecordPlan(baseRecord(), GOLDEN_NOW)!.suggestions;
+    const cardio = cards.find(s => s.id === 'exercise-cardio')!;
+    const strength = cards.find(s => s.id === 'exercise-strength')!;
+    expect(strength.reason).not.toBe(cardio.reason);
+    expect(cardio.reason).toBe(fullPlan(baseRecord())!.results.suggestions.find(s => s.id === 'exercise')!
+      .reason!.replace(', plus muscle-strengthening activity on 2 or more days a week', ''));
+    expect(strength.references?.map(ref => ref.label.split(' – ')[0])).toEqual([
+      'Bull 2020', 'Piercy 2018', 'Currier 2023', 'Liu 2009', 'Momma 2022',
+    ]);
+  });
+
   it('every adult gets the same sleep and fitness cards, in order, whatever the values; the room temperature follows the units', () => {
     let adults = 0;
     for (const [name, file] of [...MIGRATED, ...GRID]) {
