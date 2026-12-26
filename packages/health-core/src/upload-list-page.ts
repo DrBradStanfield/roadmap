@@ -8,9 +8,9 @@ import { declineLabel, UPLOAD_TEXT } from './upload-text';
 import { documentDateLine, saveLabel } from './upload-view';
 
 export interface ScreeningLine { lead: string; type: string; tail: string; checked: boolean; disabled: boolean; result: ResultQuestion | null }
-export interface FitLine { fileId: string; line?: string; screening?: ScreeningLine; day?: string | null; pickerLine?: string; ready: boolean }
+export interface FitLine { fileId: string; title: string; printed?: string; line?: string; screening?: ScreeningLine; day?: string | null; pickerLine?: string; ready: boolean }
 const screeningLine = (box: ScreeningBox, type: string, lead: string, tail: string): ScreeningLine => ({
-  lead, type, tail, checked: !!box.date && box.ticked, disabled: !box.date, result: resultQuestion(box),
+  lead, type, tail, checked: !!box.date && box.ticked, disabled: !box.date || !!box.disabled, result: resultQuestion(box),
 });
 
 // Uploaded Markdown in letter text and previews must be shown as text only, never as HTML.
@@ -24,7 +24,7 @@ export function uploadListPage(s: UploadState, record: RoadmapFile, now: string,
   const offered = plan.fits?.some(row => row.screening) || review.classification.values.some((v) => isOfferedRef(v.ref) && (v.group === 'sure' || v.group === 'unsure' || v.group === 'waiting'));
   return {
     ...(plan.fits && { fits: plan.fits.map(({ fileId, screening: box, title, printed, line }) => ({
-      fileId, line, ready: readyFit(box),
+      fileId, title, printed, line, ready: readyFit(box),
       ...(box && { day: box.date, pickerLine: box.date ? documentDateLine(box.date) : UPLOAD_TEXT.chooseDay,
         screening: screeningLine(box, title, '', ' ' + printed) }),
     })) }),

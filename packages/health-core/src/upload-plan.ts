@@ -37,11 +37,11 @@ const fieldsOf = (d: ReturnType<typeof documentView>, sourceFileName: string): D
 
 export function fitRows(s: UploadState, record: RoadmapFile, now: string, person?: ScreeningPerson) {
   const fits: NonNullable<UploadSavePlan['fits']> = [];
-  if (s.platform !== 'web' || !person || !('files' in s)) return fits;
+  if (s.platform !== 'web' || !('files' in s)) return fits;
   const offered = new Set<string>();
   for (const { id, hash, status } of s.files) {
     if (status.s !== 'read' || status.extraction.classification !== 'lab_report' || !status.extraction.stoolTests || offered.has(hash ?? id)) continue;
-    const row = fitReview(status.extraction.stoolTests, status.choices.document, person, record, now);
+    const row = fitReview(status.extraction.stoolTests, status.choices.document, person ?? {}, record, now);
     if (!row) continue;
     fits.push({ fileId: id, ...row });
     offered.add(hash ?? id);

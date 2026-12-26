@@ -11,7 +11,7 @@ import { BusyError } from '@roadmap/health-core/adapter';
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import type { UnifiedExtractionResult } from '@roadmap/health-core/lab-extraction';
 import { NO_CHOICES } from '@roadmap/health-core/upload-choices';
-import { transition, type UploadFile, type UploadState } from '@roadmap/health-core/upload-flow';
+import type { UploadFile, UploadState } from '@roadmap/health-core/upload-flow';
 import { reviewedWrites, uploadReview } from '@roadmap/health-core/upload-review';
 import { uploadSave } from '@roadmap/health-core/upload-save';
 import type { RecordSession } from '@roadmap/health-core/record-session';
@@ -349,15 +349,15 @@ describe('US-12 AC23: a ZIP member\'s original is inflated only as it is written
   });
 });
 
-it('US-13 AC30: erase during FIT review refuses the entire Save, including the lab rows', async () => {
+it('US-13 AC30: erase after pressing Save refuses the entire Save, including the lab rows', async () => {
   const { store } = await opened();
   const file = read('lab', { ...labX, stoolTests: [{ name: 'FIT', result: 'Negative', day: '2025-09-01', previous: false, unit: '', flag: '', range: '', symptoms: '' }] });
-  const open: UploadState = { phase: 'open', platform: 'web', run: 1, files: [file], started: NOW, firstRead: NOW, reviewErase: store.shownErase };
+  const s = stamped(saving(store, [file]), store.shownErase);
+  s.reviewedFits = ['lab'];
   expect((await store.deleteAllData()).success).toBe(true);
   store.showErase(store.eraseIdentity);
   const before = JSON.stringify(store.file);
-  const s = transition(open, { type: 'saveStarted', erase: store.shownErase }).state;
-  expect(await store.saveUpload(ENGINE, stamped(s, store.shownErase), NOW, false, webUploadIO(emptyHeld(1)), PERSON)).toMatchObject({ ok: false, reason: 'erased' });
+  expect(await store.saveUpload(ENGINE, s, NOW, false, webUploadIO(emptyHeld(1)), PERSON)).toMatchObject({ ok: false, reason: 'erased' });
   expect(JSON.stringify(store.file)).toBe(before);
 });
 

@@ -110,6 +110,7 @@ export function FitRow({ row, name, editable, fix }: Pick<ScreeningProps, 'edita
   return (
     <div className="upload-list-document">
       <span id={id} className="upload-list-file-name">{name}</span>
+      {!row.screening && <span><strong>{row.title}</strong> {row.printed}</span>}
       {row.screening && <span className="upload-list-document-date">
         <ListDatePicker value={row.day ?? ''} empty={!row.day} name={UPLOAD_TEXT.dayOfTest} describedBy={id} disabled={!editable}
           shown={{ id: id + 'day', text: row.pickerLine ?? '' }} onDay={date => fix({ date })} onClear={() => fix({ date: null })} />

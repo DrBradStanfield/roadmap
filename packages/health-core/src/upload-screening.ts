@@ -3,7 +3,8 @@ import type { StoolTest } from './lab-extraction-parse';
 import type { DocumentFix } from './upload-choices';
 import { fileScreeningRows } from './file-inputs';
 import { SCREENING_LABELS, screeningForm, screeningMonths, selectOf, type FormOption } from './input-form';
-import { fillFields } from './merge-fields';
+import { clockOf, cmpClock } from './record-time';
+import { fillFields, mergeFields, stampFields } from './merge-fields';
 import { validDay } from './record-edits';
 import { screeningDate, screeningsToInputs } from './screening-inputs';
 import { localDay } from './merge';
@@ -21,7 +22,7 @@ const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) =>
 export interface ScreeningPerson { age?: number; sex?: 'male' | 'female' }
 
 /** `date` null disables the box until the user picks a document date. `result` is '' until answered, and null where the box asks none and gives its date alone. */
-export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string | null; hint: string }
+export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string | null; hint: string; disabled?: boolean }
 
 const FIT = Symbol('FIT');
 const normalStepText = 'If it is a newer screening test and the result was normal, enter its date and result in the screening questions.';
@@ -112,6 +113,13 @@ function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: s
     && (date === null || movesForward(file, r.dateKey!, date, now));
 }
 
+function fillFit(before: RoadmapFile['screenings'], changes: Partial<RoadmapFile['screenings']>) {
+  // Materialize legacy field clocks. An object clock ahead of every field overrides weak writes on merge.
+  const filled = fillFields(mergeFields(before, before), changes);
+  const newest = Object.values(filled.fieldStamps!).map(clockOf).reduce((a, b) => cmpClock(a, b) >= 0 ? a : b);
+  return { ...filled, ...newest };
+}
+
 const resultGiven = (result: string): boolean => result !== '' && result !== 'awaiting';
 
 // Web only. Write a letter's date, result and method in the same record edit as the letter, or none of the three. `dateOnly` drops the other two, whatever the box carries.
@@ -129,10 +137,25 @@ export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<Scre
   let labScreenings = 0;
   for (const { key, date, scan, result, rule, finding, sets } of due) {
     if (!takesLetter(out, rule, scan, date, now)) continue;
-    const save = (k: string, value: string, stamp?: typeof fillFields) => { out = saveRecordScreening(out, k, value, now, stamp); };
+    const save = (k: string, value: string, stamp?: typeof stampFields) => { out = saveRecordScreening(out, k, value, now, stamp); };
+    if (scan === FIT) {
+      const before = out.screenings;
+      const changes: Partial<RoadmapFile['screenings']> = {};
+      const collect: typeof stampFields = (obj, patch) => {
+        Object.assign(changes, patch);
+        return { ...obj, ...patch };
+      };
+      out = setScreening(out, key, date, now, collect);
+      save(rule.choice.key, 'fit_annual', collect);
+      if (finding) save(rule.result!.key, '', collect);
+      save(rule.result!.key, result, collect);
+      out = { ...out, screenings: finding ? stampFields(before, changes, now) : fillFit(before, changes) };
+      labScreenings = 1;
+      written.add(key);
+      continue;
+    }
     out = setScreening(out, key, date, now);
-    if (scan === FIT) labScreenings = 1;
-    if (sets && (scan === FIT || !answerIn(out, rule.choice.key))) save(rule.choice.key, sets, fillFields);
+    if (sets && !answerIn(out, rule.choice.key)) save(rule.choice.key, sets, fillFields);
     // A finding starts its own follow-up. Any other result must never replace an answer this page has not read.
     if (finding) save(rule.result!.key, '');
     if (result) save(rule.result!.key, result, finding ? undefined : fillFields);
@@ -161,8 +184,11 @@ export function screeningBox(
   if (!takesLetter(record, rule, metadata?.scanType, date, now)) {
     if (metadata?.scanType === FIT) {
       const held = asDay(screeningDate(answerIn(record, rule.dateKey!)));
-      const finding = metadata.printedResult === 'abnormal' || opensFollowup(rule, answerIn(record, rule.result.key));
-      return finding && (!held || !date || date > held) ? { line: newerAbnormal } : null;
+      const positive = metadata.printedResult === 'abnormal';
+      if (metadata.picked && date && held && date <= held && takesLetter(record, rule, FIT, null, now)) {
+        return { type, key: rule.dateKey!, date, scan: FIT, ticked: false, disabled: true, result: '', hint: '' };
+      }
+      return positive || (opensFollowup(rule, answerIn(record, rule.result.key)) && (!held || !date || date > held)) ? { line: newerAbnormal } : null;
     }
     if (date === null || !opensFollowup(rule, answerIn(record, rule.result.key)) || !movesForward(record, rule.dateKey!, date, now)) return null;
     const [, status, done] = chainKeys(rule), month = (key: string) => (screeningDate(answerIn(record, key)) ?? '').slice(0, 7);
@@ -184,18 +210,25 @@ export function resultQuestion({ key, date, ticked, result, hint }: ScreeningBox
 
 export function fitReview(rows: StoolTest[], fix: DocumentFix, person: ScreeningPerson, record: RoadmapFile, now: string) {
   const { age } = person;
-  if (age === undefined || !(age >= 35 && age <= 75)) return null;
   const read = readStoolTest(rows);
   if (read.kind === 'none') return null;
   const title = 'Colorectal screening: FIT test';
+  if (age === undefined || !(age >= 35 && age <= 75)) {
+    return read.kind === 'clear' && read.result === 'abnormal' ? { title, printed: read.printed, line: newerAbnormal } : null;
+  }
   if (read.kind === 'unclear') return { title, line: `${normalStepText} ${newerAbnormal}` };
   const day = validDay(read.day, { now });
   const date = fix.date === undefined ? day : validDay(fix.date, { now });
   const ticked = fix.screening ?? (age >= 45 && !!day && !read.symptoms);
   const answer = fix.result ?? (read.symptoms ? '' : read.result);
-  const box = screeningBox({ screeningType: 'colorectal', scanType: FIT, printedResult: read.result }, { title, day, month: null }, date, ticked, person, record, now, answer);
-  if (!box || 'line' in box) return box && { title, line: box.line };
-  return { title, screening: box, printed: read.printed, line: read.symptoms ? 'This test was ordered for symptoms, so it may not count as screening.' : undefined };
+  const box = screeningBox({ screeningType: 'colorectal', scanType: FIT, printedResult: read.result, picked: !!fix.date }, { title, day, month: null }, date, ticked, person, record, now, answer);
+  if (!box || 'line' in box) return box && { title, printed: read.printed, line: box.line };
+  const line = [
+    box.disabled && 'The test day must be later than your saved screening date.',
+    box.disabled && read.result === 'abnormal' && newerAbnormal,
+    read.symptoms && 'This test was ordered for symptoms, so it may not count as screening.',
+  ].filter(Boolean).join(' ');
+  return { title, screening: box, printed: read.printed, line: line || undefined };
 }
 
 export const readyFit = (box?: ScreeningBox) => !!box?.ticked && !!box.date && !!box.result && resultGiven(box.result);

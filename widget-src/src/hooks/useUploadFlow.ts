@@ -39,17 +39,18 @@ const NO_READ = { results: [] as FileResult[], notices: [] as FileNotice[] };
 
 // Send only counts, first-read seconds and closed-list test keys. Never send names, units or values.
 // Omit zeros for older servers except firstReadSeconds, where zero means under a second.
-function outcomeCounts(picked: number, withValues: number, docx: number, notices: FileNotice[], values: Partial<Record<UploadOutcomeKey, number>> = {}, limitUngradedTests: string[] = []) {
+function trackUploadOutcome(picked: number, withValues: number, docx: number, notices: FileNotice[], values: Partial<Record<UploadOutcomeKey, number>> = {}, limitUngradedTests: string[] = []): void {
+  if (!picked) return;
   const counts: Partial<Record<UploadOutcomeKey, number>> = { picked, withValues, docx, ...values };
   for (const n of notices) counts[n.reason] = (counts[n.reason] ?? 0) + (n.count ?? 1);
   const sent = (k: UploadOutcomeKey) => counts[k] !== undefined && (counts[k]! > 0 || k === 'firstReadSeconds');
-  return {
+  trackProductEvent('upload_outcome', {
     ...Object.fromEntries(UPLOAD_OUTCOME_KEYS.filter(sent).map(k => [k, Math.min(counts[k]!, UPLOAD_OUTCOME_MAX)])),
     ...(limitUngradedTests.length ? { limitUngradedTests } : null),
-  };
+  });
 }
 
-function countRun(s: UploadState, held: Held, results: FileResult[], notices: FileNotice[]) {
+function countRun(s: UploadState, held: Held, results: FileResult[], notices: FileNotice[], person?: ScreeningPerson): void {
   const read = results.filter(r => !r.error);
   const values = {
     undatedPrevious: read.reduce((n, r) => n + [...r.values, ...r.additionalValues].filter(v => v.recordedAt === UNDATED_PREVIOUS).length, 0),
@@ -58,7 +59,12 @@ function countRun(s: UploadState, held: Held, results: FileResult[], notices: Fi
   };
   const { limitUngradedTests, ...limits } = uploadLimitSignal(read);
   const picked = (s.phase === 'choosing' ? 0 : filesCounted(s.files)) + held.leftOut;
-  return outcomeCounts(picked, read.filter(hasValues).length, held.docx, notices, { ...values, ...limits, ...uploadUsageCounts(s) }, limitUngradedTests);
+  let screeningsOffered = 0;
+  if ('files' in s && s.files.some(f => f.status.s === 'read' && f.status.extraction.stoolTests?.length)) {
+    const now = new Date().toISOString(), record = recordFileSync() ?? createEmptyFile({ deviceId: 'web', now });
+    screeningsOffered = fitRows(s, record, now, person).filter(row => row.screening).length;
+  }
+  trackUploadOutcome(picked, read.filter(hasValues).length, held.docx, notices, { screeningsOffered, ...values, ...limits, ...uploadUsageCounts(s) }, limitUngradedTests);
 }
 
 export interface UploadFlowOptions {
@@ -80,10 +86,10 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
   const prepared = useRef<Prepared | null>(null);
   const reviewCounts = useRef<ProductEventMetadata | undefined>(undefined);
   const reviewEnded = useRef<number | null>(null);
-  const runOutcome = useRef<{ run: number; pending?: ProductEventMetadata } | null>(null);
+  const outcomeSent = useRef<number | null>(null);
   const claimOutcome = (run: number) => {
-    if (runOutcome.current?.run === run) return false;
-    runOutcome.current = { run };
+    if (outcomeSent.current === run) return false;
+    outcomeSent.current = run;
     return true;
   };
   const endReview = useRef((counts: ProductEventMetadata | undefined) => {
@@ -107,13 +113,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
       live.current = step.state;
       setUpload(step.state);
       const after = step.state;
-      const outcome = runOutcome.current;
-      if (outcome?.pending && outcome.run === before.run && (after.phase === 'done' || after.phase === 'choosing')) {
-        const screeningsSaved = after.phase === 'done' && after.outcome.labScreenings;
-        trackProductEvent('upload_outcome', { ...outcome.pending, ...(screeningsSaved && { screeningsSaved }) });
-        delete outcome.pending;
-      }
-      if ((after.phase === 'open' || after.phase === 'failed') && inFlight(after) === 0 && (before.phase === 'choosing' || inFlight(before) > 0)) readEnded(after);
+      if (event.type !== 'alreadyRead' && (after.phase === 'open' || after.phase === 'failed') && inFlight(after) === 0 && (before.phase === 'choosing' || inFlight(before) > 0)) readEnded(after);
       if (prepared.current && listingEnded(after, prepared.current.run)) prepared.current.listed();
       for (const effect of step.effects) runEffect(port.current!, effect);
     };
@@ -124,16 +124,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
       // Try again keeps the run number. Count only the first outcome.
       if (!claimOutcome(s.run)) return;
       const { results, notices } = readOutcome(s, h);
-      const counts = countRun(s, h, results, notices);
-      if ('files' in s && s.files.some(f => f.status.s === 'read' && f.status.extraction.stoolTests?.length)) {
-        const now = new Date().toISOString(), record = recordFileSync() ?? createEmptyFile({ deviceId: 'web', now });
-        const offered = fitRows(s, record, now, props.current.person).filter(row => row.screening).length;
-        if (offered) {
-          runOutcome.current = { run: s.run, pending: { ...('inbox' in s && s.inbox ? {} : counts), screeningsOffered: Math.min(offered, UPLOAD_OUTCOME_MAX) } };
-          return;
-        }
-      }
-      if (!('inbox' in s && s.inbox)) trackProductEvent('upload_outcome', counts);
+      countRun(s, h, results, notices, props.current.person);
       if (readErrorOf(s) === NO_FILES_TEXT) {
         Sentry.captureException(recordFailure(new UploadError(NO_FILES_TEXT, 'no_files'), 'Upload processing failed'), { tags: { feature: 'upload', uploadErrorCode: 'no_files' } });
         trackProductEvent('upload_extract_failed');
@@ -216,7 +207,9 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
 
   const done = upload.phase === 'done' ? upload : null;
   useEffect(() => {
-    if (done && !done.inbox) trackProductEvent('upload_saved', { count: done.outcome.values + done.outcome.documents });
+    if (!done || done.inbox) return;
+    const { values, documents, labScreenings = 0 } = done.outcome;
+    trackProductEvent('upload_saved', { count: values + documents + labScreenings, ...(labScreenings && { screeningsSaved: labScreenings }) });
   }, [done]);
 
   const files = upload.phase === 'choosing' ? null : upload.files;
@@ -229,7 +222,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
   const cancel = useCallback(() => {
     const s = live.current;
     if (s.phase === 'open' && inFlight(s) > 0 && claimOutcome(s.run)) {
-      trackProductEvent('upload_outcome', outcomeCounts(filesCounted(s.files) + held.current.leftOut, 0, held.current.docx, pickNotices(s, held.current), { cancelled: 1, ...uploadUsageCounts(s) }));
+      trackUploadOutcome(filesCounted(s.files) + held.current.leftOut, 0, held.current.docx, pickNotices(s, held.current), { cancelled: 1, ...uploadUsageCounts(s) });
     }
     send({ type: 'discard' });
   }, [send]);
@@ -267,7 +260,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
     held.current = { ...emptyHeld(live.current.run + 1), leftOut: selectedFiles.length - fileArray.length, docx: fileArray.filter(isDocx).length };
     fileArray.forEach((file, i) => held.current.files.set(`f${i}`, { file }));
     send({
-      type: 'picked', reviewErase: getShownErase(), needsConsent: false, now: new Date().toISOString(),
+      type: 'picked', needsConsent: false, now: new Date().toISOString(),
       // Some browsers identify DOCX files as ZIP archives. Read them as documents.
       files: fileArray.map((f, i) => ({ id: `f${i}`, name: f.name, bytes: f.size, kind: !isDocx(f) && isZip(f) ? 'zip' : 'file' })),
     });
