@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 29c9c217ba926cbf
+// contractHash: 1c021eb00e36dfb0
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -65,11 +65,11 @@ enum class EngineDoor(
     CLOUD_ONLINE("cloudOnline", DoorKind.SYNC, true, true, false, listOf(), listOf(), null),
     CLOUD_ERASE_HELD("cloudEraseHeld", DoorKind.PROMISE, true, true, false, listOf(), listOf(), "EraseHeldAnswer"),
     UPLOAD_START_JSON("uploadStartJson", DoorKind.SYNC, true, true, false, listOf("platform"), listOf(), null),
-    UPLOAD_STEP_JSON("uploadStepJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "eventJson", "recordJson", "deviceId"), listOf(), "UploadEffects"),
-    UPLOAD_VIEW_JSON("uploadViewJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf(), "UploadView"),
-    UPLOAD_SAVE_PLAN_JSON("uploadSavePlanJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf(), "UploadSavePlan"),
+    UPLOAD_STEP_JSON("uploadStepJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "eventJson", "recordJson", "deviceId"), listOf("fits"), "UploadEffects"),
+    UPLOAD_VIEW_JSON("uploadViewJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf("fits"), "UploadView"),
+    UPLOAD_SAVE_PLAN_JSON("uploadSavePlanJson", DoorKind.SYNC, true, true, false, listOf("stateJson", "recordJson", "nowIso", "cloudConnected", "deviceId"), listOf("fits"), "UploadSavePlan"),
     UPLOAD_USAGE_JSON("uploadUsageJson", DoorKind.SYNC, true, true, false, listOf("stateJson"), listOf(), "UploadUsage"),
-    UPLOAD_SAVE_JSON("uploadSaveJson", DoorKind.PROMISE, true, true, false, listOf("stateJson", "recordJson", "erase", "nowIso", "deviceId", "originalsJson", "readOriginal"), listOf(), "UploadSaveResult"),
+    UPLOAD_SAVE_JSON("uploadSaveJson", DoorKind.PROMISE, true, true, false, listOf("stateJson", "recordJson", "erase", "nowIso", "deviceId", "originalsJson", "readOriginal"), listOf("fits"), "UploadSaveResult"),
     PHONE_UNIT_SYSTEM("phoneUnitSystem", DoorKind.SYNC, true, true, false, listOf("locale", "timeZone", "measurement", "regionMeasurement"), listOf(), null),
     MEDICATION_RECORDS_RULES_JSON("medicationRecordsRulesJson", DoorKind.SYNC, true, true, false, listOf(), listOf(), "ClinicalRulesVersion"),
     MEDICATION_LIST_JSON("medicationListJson", DoorKind.SYNC, true, true, false, listOf("recordJson", "nowIso", "deviceId"), listOf(), null),

@@ -14,7 +14,7 @@ import type { UploadEngine } from '../storage/upload-save-store';
 export function uploadScreens(engine: Pick<UploadEngine, 'uploadReview'>, s: UploadState, record: RoadmapFile, now: string, cloud: boolean, unitOf: (m: MetricType) => CellUnit, person?: ScreeningPerson) {
   const review = engine.uploadReview(s, record, now);
   return {
-    review, list: uploadList(s, record, now, review, unitOf), view: uploadView(s, record, now, review, cloud, unitOf),
+    review, list: uploadList(s, record, now, review, unitOf), view: uploadView(s, record, now, review, cloud, unitOf, person),
     page: uploadListPage(s, record, now, review, cloud, person),
   };
 }
