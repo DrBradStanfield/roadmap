@@ -16,7 +16,7 @@ import { saveRecordScreening } from './record-writes';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 import { computePlan } from './plan';
 import { computeRecordPlan } from './record-plan';
-import { writeScreeningDates } from './upload-screening';
+import { setScreening } from './state-edits';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory } from './screening-history';
 
 const ctx = { deviceId: 'd', now: '2026-01-01T00:00:00.000Z' };
@@ -386,7 +386,7 @@ describe('the rule: the scalars stay the authority; a write moves them only for 
 
   it('an upload that moves the screening date forward leaves a state the rule handles', () => {
     const start = recordScreeningTest(empty(), fit('2024-09'), T1);
-    const uploaded = writeScreeningDates(start, [['colorectal_last_date', '2025-10-15']], T2).file;
+    const uploaded = setScreening(start, 'colorectal_last_date', '2025-10-15', T2);
     const after = recordScreeningTest(uploaded, fit('2019-03'), T3);
     expect(after.screenings).toEqual(uploaded.screenings);
     // The upload's day reads as its month: that test is adopted as a row and stays current.

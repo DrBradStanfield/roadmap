@@ -1,4 +1,5 @@
 import type { FileMedication } from '@roadmap/health-core/roadmap-file';
+import { RemoveValue } from './RemoveValue';
 import { medicationAnnotations, medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { chartState, valueReadings } from '@roadmap/health-core/chart-state';
 import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
@@ -26,6 +27,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { scrollToTop } from '../lib/reveal';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useBpPair } from '../lib/useBpPair';
+import { buildColumns, pressureCell } from '../lib/vitals-columns';
 import { bpPairForSave } from '../lib/vitals-cells';
 import { useRangeWait } from '../lib/useRangeWait';
 import { ValueCell, useLiveRegion } from './MatrixSavedCells';
@@ -78,8 +80,11 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
   const pageKey = subjectKey(subject);
   const pageTiles = (tilePages[pageKey] ?? []).flatMap(key => tiles.filter(t => t.key === key));
   const labEgfrHeld = series.some(s => s.seriesKey === LAB_EGFR);
-  const label = subject.kind === 'bp' ? BLOOD_PRESSURE_LABEL : metric ? METRIC_LABELS[metric] ?? metric : lab?.label ?? '';
   const latestLab = lab && labValues.find(v => v.id === lab.points[lab.points.length - 1].id);
+  const preset = lab && latestLab && { metricName: latestLab.metricName, unit: lab.unit, label: lab.label };
+  const [openedLab] = useState(preset);
+  const labForm = preset ?? openedLab;
+  const label = subject.kind === 'bp' ? BLOOD_PRESSURE_LABEL : metric ? METRIC_LABELS[metric] ?? metric : labForm?.label ?? '';
   const range = latestLab && printedRange(latestLab.referenceLow ?? null, latestLab.referenceHigh ?? null);
 
   const annotations = useMemo(() => metric && medicationHistory?.length
@@ -123,9 +128,13 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
   const labKey = (id: string) => labPoints.get(id)?.key ?? id;
   const shownUnit = (r: DayReading) => (subject.kind === 'bp' ? 'mmHg' : metric ? cellLabel(metric, unit) : unitOfPoint(r.id));
   const chart = chartState(readings, key, lab?.mixedUnits);
+  const historyRows = subject.kind === 'bp'
+    ? [...readings, ...buildColumns([...activeRowIndex(history).values()]).map(pressureCell).filter(r => r.ids.length === 1)]
+      .sort((a, b) => b.day.localeCompare(a.day))
+    : readings;
   const latest = readings[0];
-  const latestText = latest && (subject.kind === 'bp' ? pressureText(latest)
-    : metric ? savedCellText(metric, latest.value, unit, latest.comparator) : savedLabText(latest.value, latest.comparator));
+  const shownText = (r: DayReading) => subject.kind === 'bp' ? pressureText(r)
+    : metric ? savedCellText(metric, r.value, unit, r.comparator) : savedLabText(r.value, r.comparator);
   const unitsHome = useIsMobile() ? 'Account' : 'Settings';
 
   return (
@@ -134,7 +143,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
       <h3 id={titleId} ref={titleRef} tabIndex={-1} className="health-section-title md-page-title">{label}</h3>
       {latest && (
         <p className="md-page-latest">
-          <span className="md-page-latest-value">{latestText}</span> <span className="md-page-latest-unit">{shownUnit(latest)}</span>
+          <span className="md-page-latest-value">{shownText(latest)}</span> <span className="md-page-latest-unit">{shownUnit(latest)}</span>
           <span className="md-page-latest-day">{formatShortDate(latest.day)}</span>
         </p>
       )}
@@ -164,18 +173,22 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
 
       <h4 className="md-page-subtitle">Add a value</h4>
       {subject.kind === 'lab'
-        ? latestLab && <AddLabTest onAdded={onLabAdded ?? (() => {})} labValues={labValues} coreValues={history} onCorrect={onCorrect}
-                                   preset={{ metricName: latestLab.metricName, unit: lab!.unit }} dirtyRef={dirtyRef}/>
+        ? labForm && <AddLabTest onAdded={onLabAdded ?? (() => {})} labValues={labValues} coreValues={history} onCorrect={onCorrect}
+                                   preset={labForm} dirtyRef={dirtyRef}/>
         : <AddValue key={draft.form} metric={metric} history={history} unit={unit} draft={draft} send={sendDraft}
                     onSave={onSave} say={say} onDone={corrected} dirtyRef={dirtyRef} onWeightAnswered={onWeightAnswered}/>}
 
       <h4 className="md-page-subtitle">History</h4>
       {subject.kind === 'bp' && <span id={`${titleId}correct`} hidden>Correct the reading of</span>}
-      {readings.length === 0 ? <p className="md-page-empty">No values yet.</p> : (
+      {historyRows.length === 0 ? <p className="md-page-empty">No values yet.</p> : (
         <ul className="md-history">
-          {readings.map((r, i) => (
-            // Key non-lab rows by day so corrections keep focus.
-            // Name each correction from visible date text. Never copy the date into an attribute.
+          {historyRows.map((r, i) => 'ids' in r ? (
+            <li key={r.day} className="md-history-row">
+              <span id={`${titleId}day${i}`} className="md-history-day">{formatShortDate(r.day)}</span>
+              <span className="md-history-value">{r.text} mmHg</span>
+              {onCorrect && <RemoveValue dayId={`${titleId}day${i}`} ids={r.ids} label={label} day={r.day} value={r.text + ' mmHg'}/>}
+            </li>
+          ) : (
             <li key={subject.kind === 'lab' ? labKey(r.id) : r.day} className="md-history-row">
               <span id={`${titleId}day${i}`} className="md-history-day">{formatShortDate(r.day)}</span>
               {subject.kind === 'bp' ? (
@@ -192,6 +205,8 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
                 <ValueCell historyRow value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)}
                            labelledBy={`${titleId} ${titleId}day${i}`} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
               )}
+              {onCorrect && <RemoveValue dayId={`${titleId}day${i}`} ids={r.dia ? [r.id, r.dia.id] : [r.id]} label={label} day={r.day}
+                value={[shownText(r), shownUnit(r)].filter(Boolean).join(' ')}/>}
             </li>
           ))}
         </ul>

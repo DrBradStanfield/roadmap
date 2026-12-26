@@ -20,7 +20,7 @@ final class InboxShots: XCTestCase, CloudFixtures {
         }
         func line() throws -> AnyView {
             let line = try XCTUnwrap(inbox.view?.line)
-            return AnyView(NavigationStack { List { InboxNotice(line: line, busy: false) { _ in } }.navigationTitle("My health") })
+            return AnyView(NavigationStack { List { InboxNotice(line: line, busy: false) { _ in } }.listStyle(.plain).navigationTitle("My health") })
         }
         try await shoot("1-question-dark", AnyView(Color.clear.sheet(isPresented: .constant(true)) {
             if let consent = inbox.view?.consent { InboxCard(inbox: inbox, consent: consent) {} }

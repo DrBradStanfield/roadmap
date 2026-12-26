@@ -12,7 +12,7 @@ import { createEmptyFile, type RoadmapFile, type ScreeningTestId } from './roadm
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory } from './screening-history';
 import { screeningsToInputs } from './screening-inputs';
 import { chainKeys, ruleOf } from './screening-rules';
-import { writeScreeningDates } from './upload-screening';
+import { setScreening } from './state-edits';
 
 const at = (n: number) => new Date(Date.UTC(2027, 0, 1, 0, n)).toISOString();
 const bad = (s: ScreeningTestId) => (s === 'dexa' ? 'osteoporosis' : 'abnormal');
@@ -20,7 +20,7 @@ const methods = (s: ScreeningTestId) => (ruleOf(s).choice.options as ReadonlyArr
 const keys = (s: ScreeningTestId) => { const [result, status, followed] = chainKeys(ruleOf(s)); return { method: ruleOf(s).choice.key, date: ruleOf(s).dateKey!, result, status, followed }; };
 type Key = keyof ReturnType<typeof keys>;
 const form = (f: RoadmapFile, s: ScreeningTestId, n: number, ...pairs: Array<[Key, string]>) => pairs.reduce((g, [k, v]) => saveRecordScreening(g, keys(s)[k], v, at(n)), f);
-const upload = (f: RoadmapFile, s: ScreeningTestId, n: number, day: string) => writeScreeningDates(f, [[keys(s).date, day]], at(n)).file;
+const upload = (f: RoadmapFile, s: ScreeningTestId, n: number, day: string) => setScreening(f, keys(s).date!, day, at(n));
 const add = (f: RoadmapFile, s: ScreeningTestId, n: number, date: string, result = bad(s), method = methods(s)[0]) => recordScreeningTest(f, { screening: s, method, date, result }, at(n));
 const orders = (a: RoadmapFile, b: RoadmapFile, n: number) => [mergeFiles(a, b, { deviceId: 'm', now: at(n) }), mergeFiles(b, a, { deviceId: 'm', now: at(n) })];
 const empty = () => createEmptyFile({ deviceId: 'd', now: at(0) }), FOLLOWED: Array<[Key, string]> = [['status', 'completed'], ['followed', '2026-03']];
@@ -42,10 +42,10 @@ describe.each(ASKS)('US-77 AC10b: %s', (s) => {
   const restamp = (change: (stamps: Record<string, { updatedAt: string; lamport?: number }>) => void, top = {}) => { const f = structuredClone(story(s)[0]); change(f.screenings.fieldStamps!); return { ...f, screenings: { ...f.screenings, ...top } }; };
   const stories: Array<[string, () => RoadmapFile]> = [
     ['the form moves the date away, then dates a new test there', () => form(wrongMonth(), s, 3, ...FOLLOWED, ['date', '2026-11'])],
-    ['the same, dated by an upload', () => upload(form(wrongMonth(), s, 3, ...FOLLOWED), s, 4, '2026-11-10')],
+    ['the same, dated with a day', () => upload(form(wrongMonth(), s, 3, ...FOLLOWED), s, 4, '2026-11-10')],
     ['the first result was corrected to normal', () => upload(form(add(empty(), s, 1, '2026-11'), s, 2, ['result', 'normal'], ['date', '2026-01'], ['result', bad(s)], ...FOLLOWED), s, 4, '2026-11-10')],
-    ['an upload over a month with no row', () => upload(form(add(empty(), s, 1, '2026-01'), s, 2, ...FOLLOWED), s, 4, '2026-11-10')],
-    ['an upload adds the day (a real result left blank)', () => upload(story(s)[0], s, 20, '2026-11-20')],
+    ['a day over a month with no row', () => upload(form(add(empty(), s, 1, '2026-01'), s, 2, ...FOLLOWED), s, 4, '2026-11-10')],
+    ['a day added in the same month (a real result left blank)', () => upload(story(s)[0], s, 20, '2026-11-20')],
     ['the date moves away and back', () => form(story(s)[0], s, 20, ['date', '2026-10'], ['date', '2026-11'])],
     ...(methods(s).length > 1 ? [['the method moves away and back', () => form(story(s)[0], s, 20, ['method', methods(s)[1]], ['method', methods(s)[0]])] as [string, () => RoadmapFile]] : []),
     ['one device dates a new test, another answers the old one later', () => { const f = form(wrongMonth(), s, 3, ['result', 'awaiting']); return orders(upload(f, s, 10, '2026-11-10'), form(f, s, 11, ['result', bad(s)], ...FOLLOWED), 12)[0]; }],

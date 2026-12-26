@@ -109,8 +109,9 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
     if (!opensFollowup(r, shown(r))) return [];
     const name = followupName(r.id, method);
     const status = str(statusKey);
-    // Without a last date the answer has nothing to follow and would not count. Only bone density asks here undated.
-    const fields = [choice(statusKey, `${name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Follow-up'} status`, str(r.dateKey!) ? O.followup_status : O.followup_status.filter((o) => o.value !== AGREED_NOT_HAVING))];
+    // Without a last date the answer would not count. Over a completed follow-up it would clear the date of a test that was done.
+    const offersNotHaving = !!str(r.dateKey!) && status !== 'completed';
+    const fields = [choice(statusKey, `${name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Follow-up'} status`, offersNotHaving ? O.followup_status : O.followup_status.filter((o) => o.value !== AGREED_NOT_HAVING))];
     if (status === 'scheduled' || status === 'completed') fields.push(month(dateKey, followupDateLabel(name, status), status === 'scheduled' ? 'future' : 'past', followupDateMin(r.id, scr)));
     return [...fields, ...intervalQuestion(r, status).map((q) => choice(q.key, q.label, q.options))];
   };

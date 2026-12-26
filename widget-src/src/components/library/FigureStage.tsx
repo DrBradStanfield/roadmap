@@ -1,10 +1,11 @@
-import { useLayoutEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useId, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react';
 import { palette, contrastWeight, miterLimit, minimumStroke, type Ink } from '@roadmap/health-core/library/figures/palette';
-import { canReplay, figureLabel, progress, replayLabel, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
+import { canReplay, figureLabel, markedStep, progress, replayLabel, transition, type FigurePlayback, type PlaybackEvent } from '@roadmap/health-core/library/figures/playback';
 import { resolve, type Command, type Drawn, type Element } from '@roadmap/health-core/library/figures/resolve';
 import type { Gradient, Scene } from '@roadmap/health-core/library/figures/scene';
 import { observeVisibility } from '../../lib/observe-visibility';
 import { useMatchMedia } from '../../lib/useIsMobile';
+import type { StepControls } from './ReadingText';
 
 function colours(mode: 'light' | 'strongLight') {
   return Object.fromEntries(Object.entries(palette).map(([key, values]) => ['--figure-' + key, values[mode]])) as CSSProperties;
@@ -128,6 +129,16 @@ function Clock({ scene, state, send, visible, strong }: PlaybackProps & { visibl
   }, [visible, state, scene, start, send]);
 
   return <FigureFrame scene={scene} t={time} strong={strong}/>;
+}
+
+export function useFigurePlayer(scene: Scene | undefined) {
+  const [state, send] = useReducer((s: FigurePlayback, event: PlaybackEvent) =>
+    transition(s, event, scene?.segmentEnds.length ?? 0), { kind: 'ready' });
+  const controls: StepControls = {
+    marked: markedStep(state), shown: state.kind === 'showing' ? state.step : undefined,
+    tap: step => send({ kind: 'tapped', step }),
+  };
+  return { stage: scene && <FigureStage scene={scene} state={state} send={send}/>, controls: scene && controls };
 }
 
 export function FigureStage({ scene, state, send }: PlaybackProps) {

@@ -6,7 +6,6 @@ struct TopicHeading<Controls: View>: View {
     let anchor: String
     let tourTip: Bool
     let controls: Controls
-    @Environment(\.colorScheme) private var colorScheme
 
     init(_ title: SectionTitle, anchor: String, tourTip: Bool = false, @ViewBuilder controls: () -> Controls) {
         self.title = title
@@ -31,17 +30,15 @@ struct TopicHeading<Controls: View>: View {
         .buttonStyle(.borderless)
         .font(.subheadline)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-        // Keep listRowBackground, listRowInsets and id outside tourTip so its popover
-        // wrapper does not hide them from List.
+        // Keep bandRow and id outside tourTip so its popover wrapper does not hide them from List.
         Group { if tourTip { row.tourTip(BloodTestsTip(), rowTop: Self.rowTop) } else { row } }
-            .listRowBackground(Color(.secondarySystemGroupedBackground).overlay(title.strip.opacity(colorScheme == .dark ? 0.13 : 0.07)))
-            .listRowInsets(EdgeInsets(top: Self.rowTop, leading: 20, bottom: Self.rowTop, trailing: 20))
-            .listRowSeparator(.hidden)
+            .padding(.top, Self.rowTop)
+            .bandRow(.bare, padding: 4)
             .id(anchor)
     }
 
     /// The tour counts the space above the heading as part of it.
-    static var rowTop: CGFloat { 4 }
+    static var rowTop: CGFloat { 12 }
 }
 
 /// List's own Label style sets the title too far from its symbol and clips a three-line title.

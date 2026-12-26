@@ -4,8 +4,8 @@ extension RecordStore {
     /// Pass the record the page opened on as `seen`. Refuse the save if the store no longer shows it.
     func saveUpload(state: String, originals: [String: String], read: @escaping @Sendable (String) -> Data?, as seen: Screen) async -> Result<UploadSaveOutcome, LabRefusal> {
         let saved = await chain { await self.saveUploadInTurn(state: state, originals: originals, read: read, as: seen) }.value
-        // Writing any values counts as one own save. A document alone doesn't count.
-        if case .success(let outcome) = saved, outcome.values > 0 { ownSaves += 1 }
+        // Writing any value or screening answer counts as one own save. A document alone doesn't count.
+        if case .success(let outcome) = saved, outcome.values + (outcome.labScreenings ?? 0) > 0 { ownSaves += 1 }
         return saved
     }
 

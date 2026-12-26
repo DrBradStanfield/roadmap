@@ -25,7 +25,6 @@ import { createEmptyFile, type FileScreenings, type RoadmapFile } from './roadma
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest } from './screening-history';
 import { ruleOf } from './screening-rules';
 import { setScreening } from './state-edits';
-import { writeScreeningDates } from './upload-screening';
 import { screeningSchema } from './upsert-schemas';
 import { buildVisitReport, visitExtras } from './visit-report';
 import { cmpClock } from './record-time';
@@ -176,8 +175,8 @@ const WRITERS: Array<[string, (file: RoadmapFile, id: Id, when: string) => Roadm
   ['the date cleared', (f, id, t) => setScreening(f, `${id}_last_date`, '', t), ['last_date']],
   ['the same abnormal result written again', (f, id, t) => setScreening(f, `${id}_result`, abnormal(id), t), ['result']],
   ['another method', (f, id, t) => setScreening(f, METHOD[id][0], METHOD[id][2] ?? METHOD[id][1], t), ['method']],
-  ['an upload with a later month', (f, id, t) => writeScreeningDates(f, [[`${id}_last_date`, '2026-11-14']], t).file, ['last_date']],
-  ['an upload with a later day in the same month', (f, id, t) => writeScreeningDates(f, [[`${id}_last_date`, '2026-10-14']], t).file, ['last_date']],
+  ['a day in a later month', (f, id, t) => setScreening(f, `${id}_last_date`, '2026-11-14', t), ['last_date']],
+  ['a later day in the same month', (f, id, t) => setScreening(f, `${id}_last_date`, '2026-10-14', t), ['last_date']],
   ['a newer test added', (f, id, t) => recordScreeningTest(f, { screening: id, method: METHOD[id][1], date: '2026-12', result: abnormal(id) }, t), ['last_date', 'result']],
   ['the current test corrected to another month', (f, id, t) => correctScreeningTest(f, null, { screening: id, method: METHOD[id][1], date: '2026-09', result: abnormal(id) }, t), ['last_date']],
   ['the current test corrected to another result', (f, id, t) => correctScreeningTest(f, null, { screening: id, method: METHOD[id][1], date: '2026-10', result: 'awaiting' }, t), ['result']],
@@ -413,5 +412,15 @@ describe('US-07 AC1l: the word at each door', () => {
     undated = setScreening(setScreening(undated, 'dexa_screening', 'dexa_scan', at(1)), 'dexa_result', 'osteoporosis', at(2));
     expect([offered(undated), offered(setScreening(undated, 'dexa_last_date', '2026-10', at(3)))]).toEqual([false, true]);
     expect(status(agree(undated, 100, ['dexa']), 'dexa')).toBeUndefined();
+  });
+
+  it.each(IDS)('is not offered for %s once the follow-up is completed, so its date stays', (id) => {
+    const offered = (file: RoadmapFile) => {
+      const status = recordScreeningForms(file, NOW).screenings.flatMap((s) => s.groups.flatMap((g) => g.fields)).find((q) => 'key' in q && q.key === `${id}_followup_status`)!;
+      return 'options' in status && status.options.some((o) => o.value === AGREED);
+    };
+    const completed = setScreening(tested(), `${id}_followup_status`, 'completed', at(200));
+    const scheduled = setScreening(tested(), `${id}_followup_status`, 'scheduled', at(200));
+    expect([offered(tested()), offered(scheduled), offered(completed), offered(agree(tested()))]).toEqual([true, true, false, true]);
   });
 });

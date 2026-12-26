@@ -32,6 +32,7 @@ const ADULT = {
   ],
   screenings: [{ screeningKey: 'colorectal_method', value: 'colonoscopy_10yr' }],
   measurementHistory: {
+    total_cholesterol: [{ date: '2026-03-01', value: 6.4 }], hdl: [{ date: '2026-03-01', value: 1.1 }],
     ldl: [{ date: '2025-03-01', value: 3.9 }, { date: '2026-03-01', value: 4.2 }],
     psa: [{ date: '2026-01-10', value: 4.4, raisedBefore: true }],
     creatinine: [{ date: '2026-02-01', value: 95 }, { date: '2026-12-01', value: 95, draft: true }],

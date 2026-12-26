@@ -12,7 +12,7 @@ import type { MetricTypeValue } from './validation';
 import type { RefusedCode, SaveOutcome, UploadState } from './upload-flow';
 import { storedHashes, uploadSavePlan } from './upload-plan';
 import { reviewedWrites, uploadReview } from './upload-review';
-import { isScreeningDateKey, writeScreeningDates, type ScreeningPerson } from './upload-screening';
+import { writeScreeningDates, type ScreeningPerson } from './upload-screening';
 import { candidates } from './upload-candidates';
 import { measurementRefusalText } from './upload-text';
 import { saveBlocked } from './upload-view';
@@ -38,7 +38,7 @@ export type UploadSaveResult =
   | { ok: true; commit(file: RoadmapFile): { file: RoadmapFile; outcome: SavedOutcome } }
   | { ok: false; reason: 'not-saving' | 'not-ready'; message: string };
 
-export type SavedOutcome = Required<Omit<SaveOutcome, 'skippedValues' | 'skippedLabValues' | 'refused' | 'refusedCodes' | 'screenings'>> & SaveOutcome;
+export type SavedOutcome = Required<Omit<SaveOutcome, 'skippedValues' | 'skippedLabValues' | 'refused' | 'refusedCodes' | 'screenings' | 'labScreenings' | 'screeningsOffered'>> & SaveOutcome;
 
 export function refusalCodes(written: Pick<BulkAppendResult, 'refused' | 'measurementRefusals'>): RefusedCode[] {
   return [
@@ -138,13 +138,18 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
       const codes = refusalCodes(written);
       const filed = values || docs.saved.length ? committedFile(written.file, docs) : file;
       // Never replace a screening date with an earlier one.
-      const dates = plan.documents.flatMap(({ screening: box }) =>
-        (box?.ticked && box.date !== null && isScreeningDateKey(box.key) ? [[box.key, box.date] as const] : []));
-      const { file: out, written: screenings } = writeScreeningDates(filed, dates, now);
-      // Check at commit so another writer's copy counts as kept.
+      const boxes = plan.documents.flatMap(({ screening }) => screening ?? []);
+      for (const { fileId, screening } of plan.fits ?? []) {
+        if (screening && s.reviewedFits?.includes(fileId)) boxes.push(screening);
+      }
+      const { file: out, written: screenings, labScreenings } = writeScreeningDates(filed, boxes, now);
+      const screeningsOffered = s.inbox && plan.fits?.filter(row => row.screening).length;
+      if (s.reviewedFits?.length && !labScreenings && !screenings) {
+        refused.push({ line: 'Your screening answers changed during review, so the FIT was not saved.' });
+      }
       const stored = storedHashes(out);
       const unstored = [...nominated].filter((h) => !stored.has(h)).length;
-      return { file: out, outcome: { values, documents, archived, unstored, ...(sv ? { skippedValues: sv } : {}), ...(sl ? { skippedLabValues: sl } : {}), ...(refused.length ? { refused } : {}), ...(codes.length ? { refusedCodes: codes } : {}), ...(screenings ? { screenings } : {}) } };
+      return { file: out, outcome: { values, documents, archived, unstored, ...(sv ? { skippedValues: sv } : {}), ...(sl ? { skippedLabValues: sl } : {}), ...(refused.length ? { refused } : {}), ...(codes.length ? { refusedCodes: codes } : {}), ...(screenings ? { screenings } : {}), ...(labScreenings ? { labScreenings } : {}), ...(screeningsOffered && { screeningsOffered }) } };
     },
   };
 }

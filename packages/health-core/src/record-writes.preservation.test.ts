@@ -323,6 +323,7 @@ const CASES: Case[] = [
     (a) => expect([a.screenings.dexaResult, a.screenings.dexaFollowupStatus].every(cleared)).toBe(true),
     [
       'suggestion removed: screening-dexa-followup',
+      'suggestion added: screening-dexa-date',
       'due removed: screening_dexa',
       'screenings.dexaLastDate',
       'screenings.dexaResult',
@@ -333,6 +334,7 @@ const CASES: Case[] = [
     (a) => expect(cleared(a.screenings.breastLastDate)).toBe(true),
     [
       'suggestion removed: screening-breast-followup',
+      'suggestion added: screening-breast-date',
       'due removed: screening_breast',
       'screenings.breastLastDate',
     ]),
