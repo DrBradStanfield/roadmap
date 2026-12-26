@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { seed, fileRows, renderTool, row } from './HealthTool.my-data-rows.test-helpers';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, screen, within, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
+import { RemovalProvider, RemoveValue } from './RemoveValue';
 import { StorageError } from '@roadmap/health-core/adapter';
 import { MemoryAdapter } from '@roadmap/health-core/memory-adapter';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
@@ -194,4 +195,15 @@ it('US-04 AC12 a lone half can leave history without changing the latest complet
   expect(page.querySelector('.md-page-latest-value')?.textContent).toBe('126/80');
   await flushRoadmapStore();
   expect(fileRows('diastolic_bp').find(r => r.value === 77)?.status).toBe('entered-in-error');
+});
+
+it('US-04 AC12 an erase from another device closes the question, so no erased value stays on screen', () => {
+  const page = (erase: string) => <RemovalProvider erase={erase} reread={async () => {}}>
+    <span id="day">12 Oct</span><RemoveValue ids={['a']} label="LDL cholesterol" value="3.4 mmol/L" day="2026-10-12" dayId="day"/>
+  </RemovalProvider>;
+  const view = render(page('before'));
+  fireEvent.click(screen.getByRole('button', { name: remove }));
+  expect(dialog().textContent).toContain('3.4 mmol/L');
+  view.rerender(page('after'));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

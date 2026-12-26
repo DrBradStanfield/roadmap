@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useLayoutEffect, useReducer, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useReducer, type ReactNode } from 'react';
 import { KEEP_VALUE, REMOVE_ACTION, REMOVE_BODY, REMOVE_TITLE, REMOVE_VALUE } from '@roadmap/health-core/move-test-view';
 import { RECORD_CHANGED_SINCE_ASKED } from '@roadmap/health-core/erase';
 import { formatShortDate } from '../lib/constants';
@@ -21,8 +21,9 @@ export function RemoveValue({ ids, label, value, day, dayId }: {
   })}>{REMOVE_ACTION}</button>;
 }
 
-export function RemovalProvider({ children, reread }: { children: ReactNode; reread: () => Promise<void> }) {
+export function RemovalProvider({ children, erase, reread }: { children: ReactNode; erase: string; reread: () => Promise<void> }) {
   const [state, send] = useReducer(transition, { kind: 'idle' });
+  useEffect(() => send({ type: 'keep' }), [erase]);
   const confirm = async () => {
     if (state.kind !== 'confirming') return;
     send({ type: 'confirm' });

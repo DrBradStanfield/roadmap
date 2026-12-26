@@ -326,7 +326,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
       {children}
     </div>
   );
-  const healthForm = <fieldset className="health-form-lock" disabled={isDeleting}><RemovalProvider reread={ownSave}>
+  const healthForm = <fieldset className="health-form-lock" disabled={isDeleting}><RemovalProvider erase={shownErase} reread={ownSave}>
     <InputPanel {...inputPanelProps}>{myHealth}</InputPanel>
   </RemovalProvider></fieldset>;
   const chat = (
