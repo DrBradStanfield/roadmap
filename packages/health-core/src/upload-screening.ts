@@ -1,6 +1,10 @@
+import { readStoolTest } from './stool-test';
+import type { StoolTest } from './lab-extraction-parse';
+import type { DocumentFix } from './upload-choices';
 import { fileScreeningRows } from './file-inputs';
 import { SCREENING_LABELS, screeningForm, screeningMonths, selectOf, type FormOption } from './input-form';
-import { fillFields } from './merge-fields';
+import { clockOf, cmpClock } from './record-time';
+import { fillFields, mergeFields, stampFields } from './merge-fields';
 import { validDay } from './record-edits';
 import { screeningDate, screeningsToInputs } from './screening-inputs';
 import { localDay } from './merge';
@@ -18,7 +22,12 @@ const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) =>
 export interface ScreeningPerson { age?: number; sex?: 'male' | 'female' }
 
 /** `date` null disables the box until the user picks a document date. `result` is '' until answered, and null where the box asks none and gives its date alone. */
-export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string | null; hint: string }
+export interface ScreeningBox { type: string; key: string; date: string | null; ticked: boolean; scan: unknown; result: string | null; hint: string; disabled?: boolean }
+
+const FIT = Symbol('FIT');
+const normalStepText = 'If it is a newer screening test and the result was normal, enter its date and result in the screening questions.';
+const newerAbnormal = 'If it is a newer test and the result was abnormal, talk to your doctor.';
+const positiveFit = 'This FIT was positive. If you have not followed it up yet, talk to your doctor.';
 
 export const SCREENING_BOX_TEXT = {
   lead: 'Update ',
@@ -26,7 +35,7 @@ export const SCREENING_BOX_TEXT = {
   noResult: (inForm: boolean): string => `Without a result, this date is not updated.${inForm ? ' You can add both later in the screening questions.' : ''}`,
   dateOnly: 'Only this date is updated. Your stored result and follow-up answers stay as they are. If this is a newer test and the result was abnormal, talk to your doctor.',
   askedAgain: 'Only this date is updated. Your stored result stays as it is. Your answer "Not having it" was for the date stored before, so it no longer counts. If this is a newer test and the result was abnormal, talk to your doctor.',
-  notTaken: (inForm: boolean, normalStep: boolean): string => `This letter does not change your screening answers.${inForm ? ' If it is the report from your follow-up, update the follow-up questions.' : ''}${normalStep ? ' If it is a newer screening test and the result was normal, enter its date and result in the screening questions.' : ''} If it is a newer test and the result was abnormal, talk to your doctor.`,
+  notTaken: (inForm: boolean, normalStep: boolean): string => `This letter does not change your screening answers.${inForm ? ' If it is the report from your follow-up, update the follow-up questions.' : ''}${normalStep ? ' ' + normalStepText : ''} ${newerAbnormal}`,
 } as const;
 
 // A month alone may date a screening. The letter's day is still the person's to pick.
@@ -89,33 +98,63 @@ function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, 
 // So does a letter of the same test from a later month than an answer "Not having it": the plan then asks again. A letter has a day and the form a month, so one of the same month may be that test's own.
 const agreed = (file: RoadmapFile, r: ScreeningRule): boolean => answerIn(file, chainKeys(r)[1]) === AGREED_NOT_HAVING;
 function dateOnly(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
+  if (scan === FIT) return false;
   const held = screeningDate(answerIn(file, r.dateKey!), new Date(now));
   return opensFollowup(r, answerIn(file, chainKeys(r)[0])) && (!held || (agreed(file, r) && (date ?? '').slice(0, 7) > held.slice(0, 7) && sameTest(r, scan, answerIn(file, r.choice.key))));
 }
 function takesLetter(file: RoadmapFile, r: ScreeningRule, scan: unknown, date: string | null, now: string): boolean {
   const [stored, result] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
+  if (scan === FIT) {
+    const held = asDay(screeningDate(answerIn(file, r.dateKey!)));
+    return !opensFollowup(r, result) && !agreed(file, r) && (!stored || stored === r.notStarted || stored === 'fit_annual')
+      && (!date || !held || date > held);
+  }
   // While an abnormal result is stored, any other letter is probably about its follow-up. The form asks about it.
   return (dateOnly(file, r, scan, date, now) || ((!opensFollowup(r, result) || (!!r.newAbnormalRestarts && nextTestDone(file, r, date, now))) && (!stored || stored === r.notStarted || sameTest(r, scan, stored))))
     && (date === null || movesForward(file, r.dateKey!, date, now));
 }
 
+function fillFit(before: RoadmapFile['screenings'], changes: Partial<RoadmapFile['screenings']>) {
+  // Materialize legacy field clocks. An object clock ahead of every field overrides weak writes on merge.
+  const filled = fillFields(mergeFields(before, before), changes);
+  const newest = Object.values(filled.fieldStamps!).map(clockOf).reduce((a, b) => cmpClock(a, b) >= 0 ? a : b);
+  return { ...filled, ...newest };
+}
+
 const resultGiven = (result: string): boolean => result !== '' && result !== 'awaiting';
 
-// Web only. Write a letter's date, result and method in the same record edit as the letter, or none of the three. `dateOnly` drops the other two, whatever the box carries.
+// Write a letter's date, result and method in the same record edit as the letter, or none of the three. `dateOnly` drops the other two, whatever the box carries.
 // A finding goes first so no other letter hides it, then a letter that sets a method, then the latest, then on one day any result but normal.
-export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type' | 'hint'>>, now: string): { file: RoadmapFile; written: number } {
+export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<ScreeningBox, 'type' | 'hint'>>, now: string): { file: RoadmapFile; written: number; labScreenings?: number } {
   const due = [...boxes].flatMap((box) => {
     const rule = SCREENING_RULES.find((r) => r.dateKey === box.key);
     const alone = !!rule?.result && dateOnly(file, rule, box.scan, box.date, now), result = alone ? '' : box.result ?? '', named = NAMED_TESTS[rule?.id ?? ''];
     if (!rule?.result || !box.ticked || box.date === null || (!alone && !(resultGiven(result) && rule.result.options.some((o) => o.value === result)))) return [];
-    return [{ ...box, date: box.date, result, rule, finding: opensFollowup(rule, result), sets: !alone && named?.scan === box.scan ? named?.sets : undefined }];
+    return [{ ...box, date: box.date, result, rule, finding: opensFollowup(rule, result), sets: box.scan === FIT ? 'fit_annual' : !alone && named?.scan === box.scan ? named?.sets : undefined }];
   }).sort((a, b) => Number(b.finding) - Number(a.finding) || Number(!!b.sets) - Number(!!a.sets) || (asDay(b.date) ?? '').localeCompare(asDay(a.date) ?? '')
     || Number(a.result === 'normal') - Number(b.result === 'normal'));
   let out = file;
   const written = new Set<string>();
+  let labScreenings = 0;
   for (const { key, date, scan, result, rule, finding, sets } of due) {
     if (!takesLetter(out, rule, scan, date, now)) continue;
-    const save = (k: string, value: string, stamp?: typeof fillFields) => { out = saveRecordScreening(out, k, value, now, stamp); };
+    const save = (k: string, value: string, stamp?: typeof stampFields) => { out = saveRecordScreening(out, k, value, now, stamp); };
+    if (scan === FIT) {
+      const before = out.screenings;
+      const changes: Partial<RoadmapFile['screenings']> = {};
+      const collect: typeof stampFields = (obj, patch) => {
+        Object.assign(changes, patch);
+        return { ...obj, ...patch };
+      };
+      out = setScreening(out, key, date, now, collect);
+      save(rule.choice.key, 'fit_annual', collect);
+      if (finding) save(rule.result!.key, '', collect);
+      save(rule.result!.key, result, collect);
+      out = { ...out, screenings: finding ? stampFields(before, changes, now) : fillFit(before, changes) };
+      labScreenings = 1;
+      written.add(key);
+      continue;
+    }
     out = setScreening(out, key, date, now);
     if (sets && !answerIn(out, rule.choice.key)) save(rule.choice.key, sets, fillFields);
     // A finding starts its own follow-up. Any other result must never replace an answer this page has not read.
@@ -123,7 +162,7 @@ export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<Scre
     if (result) save(rule.result!.key, result, finding ? undefined : fillFields);
     written.add(key);
   }
-  return { file: out, written: written.size };
+  return { file: out, written: written.size, ...(labScreenings ? { labScreenings } : {}) };
 }
 
 // The screening form's own questions for this person. One that asks the method then asks the date and the result.
@@ -144,6 +183,14 @@ export function screeningBox(
   const date = fixed !== undefined ? fixed : start.day ?? start.month;
   const inForm = date !== null && formAsks(record, rule.choice.key, person, now) && screeningMonths('past', localDay(new Date(now))).includes(date.slice(0, 7));
   if (!takesLetter(record, rule, metadata?.scanType, date, now)) {
+    if (metadata?.scanType === FIT) {
+      const held = asDay(screeningDate(answerIn(record, rule.dateKey!)));
+      if (metadata.picked && date && held && date <= held && takesLetter(record, rule, FIT, null, now)) {
+        return { type, key: rule.dateKey!, date, scan: FIT, ticked: false, disabled: true, result: '', hint: '' };
+      }
+      if (metadata.printedResult === 'abnormal') return { line: positiveFit };
+      return opensFollowup(rule, answerIn(record, rule.result.key)) && (!held || !date || date > held) ? { line: newerAbnormal } : null;
+    }
     if (date === null || !opensFollowup(rule, answerIn(record, rule.result.key)) || !movesForward(record, rule.dateKey!, date, now)) return null;
     const [, status, done] = chainKeys(rule), month = (key: string) => (screeningDate(answerIn(record, key)) ?? '').slice(0, 7);
     // "Normal" typed in the form ends the follow-up, so name that step only for the next due test, after a follow-up of the stored finding.
@@ -161,3 +208,28 @@ export function resultQuestion({ key, date, ticked, result, hint }: ScreeningBox
   const { options } = SCREENING_RULES.find((r) => r.dateKey === key)!.result!;
   return { label: SCREENING_LABELS.result, options: selectOf(options), value: result, ...(hint ? { hint } : {}) };
 }
+
+export function fitReview(rows: StoolTest[], fix: DocumentFix, person: ScreeningPerson, record: RoadmapFile, now: string) {
+  const { age } = person;
+  const read = readStoolTest(rows);
+  if (read.kind === 'none') return null;
+  const title = 'Colorectal screening: FIT test';
+  if (age === undefined || !(age >= 35 && age <= 75)) {
+    return read.kind === 'clear' && read.result === 'abnormal' ? { title, printed: read.printed, line: positiveFit } : null;
+  }
+  if (read.kind === 'unclear') return { title, line: `${normalStepText} ${newerAbnormal}` };
+  const day = validDay(read.day, { now });
+  const date = fix.date === undefined ? day : validDay(fix.date, { now });
+  const ticked = fix.screening ?? (age >= 45 && !!day && !read.symptoms);
+  const answer = fix.result ?? (read.symptoms ? '' : read.result);
+  const box = screeningBox({ screeningType: 'colorectal', scanType: FIT, printedResult: read.result, picked: !!fix.date }, { title, day, month: null }, date, ticked, person, record, now, answer);
+  if (!box || 'line' in box) return box && { title, printed: read.printed, line: box.line };
+  const line = [
+    box.disabled && 'The test day must be later than your saved screening date.',
+    box.disabled && read.result === 'abnormal' && positiveFit,
+    read.symptoms && 'This test was ordered for symptoms, so it may not count as screening.',
+  ].filter(Boolean).join(' ');
+  return { title, screening: box, printed: read.printed, line: line || undefined };
+}
+
+export const readyFit = (box?: ScreeningBox) => !!box?.ticked && !!box.date && !!box.result && resultGiven(box.result);

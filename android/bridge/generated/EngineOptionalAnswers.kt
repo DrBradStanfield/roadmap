@@ -1,7 +1,7 @@
 // Generated from ios/engine/contract.ts, through ios/engine/contract.schema.json, by
 // `npx tsx ios/scripts/gen-contract.ts` (ios/engine/contract-kotlin.ts). Never edit it:
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
-// contractHash: 4feba1691ab9afbe
+// contractHash: a40f599206d59c11
 
 @file:OptIn(ExperimentalSerializationApi::class)
 
@@ -266,6 +266,7 @@ data class UploadSaveOutcome(
     val unstored: Long? = null,
     val skippedValues: Long? = null,
     val skippedLabValues: Long? = null,
+    val labScreenings: Long? = null,
     val refused: List<Map<String, String>>? = null
 )
 
@@ -325,7 +326,8 @@ data class UploadView(
     val doneLabel: String? = null,
     val engineError: String? = null,
     val editable: Boolean? = null,
-    val reviewed: List<UploadViewReviewed>? = null
+    val reviewed: List<UploadViewReviewed>? = null,
+    val fits: List<UploadViewFit>? = null
 )
 
 @Serializable

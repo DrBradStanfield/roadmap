@@ -113,11 +113,11 @@ final class UploadSession {
                     return
                 }
                 self.tellUsage { [analytics = self.analytics] in analytics?.event(page.files.rows.count >= 2 ? .labSaveAll : .labSaveOne) }
-                let number = await runner.queue(UploadAction.saveEvent(promised: page.reviewed))
+                let number = await runner.queue(UploadAction.saveEvent(promised: page.reviewed, fits: page.fits))
                 self.claim = .queued(number)
                 await runner.drain()
             }
-        case .tick, .replace, .testDay, .title, .kind, .documentDate, .retryAll, .stop:
+        case .tick, .replace, .testDay, .title, .kind, .documentDate, .fitTick, .fitResult, .retryAll, .stop:
             guard !saveClaimed else { return }
             sent = Sent(generation: sent.generation + 1, number: nil)
             let generation = sent.generation
@@ -193,6 +193,7 @@ final class UploadSession {
             if let unstored = o.unstored { outcome["unstored"] = unstored }
             if let skipped = o.skippedValues { outcome["skippedValues"] = skipped }
             if let skipped = o.skippedLabValues { outcome["skippedLabValues"] = skipped }
+            if let screenings = o.labScreenings { outcome["labScreenings"] = screenings }
             if let refused = o.refused { outcome["refused"] = refused }
             return EngineNatives.json(["type": "saved", "run": run, "attempt": attempt, "outcome": outcome])
         case .failure(let refusal):
@@ -203,7 +204,7 @@ final class UploadSession {
 extension HealthEngine {
     func uploadLetters(state: String, record: String, cloudConnected: Bool, deviceId: String) throws -> [String: String]? {
         guard case .answered(let plan)? = try UploadDoors.answer({
-            try doorUploadSavePlanJson(stateJson: state, recordJson: record, nowIso: Date.now.formatted(Self.iso), cloudConnected: cloudConnected, deviceId: deviceId)
+            try doorUploadSavePlanJson(stateJson: state, recordJson: record, nowIso: Date.now.formatted(Self.iso), cloudConnected: cloudConnected, deviceId: deviceId, fits: true)
         }) else { return nil }
         let documents = try Self.readUploadSavePlanJson(plan).documents
         return Dictionary(documents.map { ($0.fileId, $0.fields.contentMd) }, uniquingKeysWith: { first, _ in first })
