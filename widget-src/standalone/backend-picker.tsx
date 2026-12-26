@@ -154,6 +154,7 @@ export function LogOffConfirm({ current, busy, disabled, crashed = false, onBack
           <div id={questionId}>
             {check.erase && <p className="hr-modal-sub">We couldn't confirm that your erase reached {cloud}. If you log off now, your old record may still be there.</p>}
             {check.changes && <p className="hr-modal-sub">We couldn't confirm that {cloud} has all your changes. If you log off now, any changes held only in this browser will be removed.</p>}
+            {check.unfinished && <p className="hr-modal-sub">Something you typed or uploaded hasn't been saved. If you log off now, it may be lost.</p>}
           </div>
           <div className="hr-sync-form">
             <button className="hr-sync-btn" autoFocus aria-describedby={questionId} onClick={onStay}>Stay</button>
@@ -175,8 +176,7 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
   opener?: HTMLElement | null;
   current: Backend;
   /** `current` could not be read this session (US-09 AC13): it is still the
-   *  record's home, but never shown as connected, and this device cannot log off
-   *  it, because its unsynced edits live only in this browser. */
+   *  record's home, but never shown as connected. */
   unreachable?: boolean;
   onClose: () => void;
 }) {
@@ -290,7 +290,7 @@ export function BackendPickerModal({ opener = null, current, unreachable = false
                 </button>
               </React.Fragment>
             ))}
-            {current !== 'local' && !unreachable && (
+            {current !== 'local' && (
               <div className="hr-modal-logoff">
                 <button type="button" className="hr-sync-link" disabled={busy} onClick={() => { dispatch({ type: 'clearError' }); setStep('log-off'); }}>
                   Log off this device

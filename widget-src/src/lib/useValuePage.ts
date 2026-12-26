@@ -3,6 +3,7 @@
 import type { LibraryPageId } from '@roadmap/health-core/library/types';
 import { useEffect, useReducer, useRef, type RefObject } from 'react';
 import { DRAFTS_CLEARED_EVENT } from './storage';
+import { useUnfinished } from './unfinished';
 import { useLiveRegion } from '../components/MatrixSavedCells';
 import type { ValueSubject } from '@roadmap/health-core/plan-rows';
 import { ROWS, depth, type PageSubject, type ValueViewEvent, shown, transition, type CameFrom, type RevealCell } from './value-view-machine';
@@ -50,6 +51,7 @@ export function useValuePage(revealCell: RevealCell, panelRef: RefObject<HTMLDiv
   const level = depth(view);
   /** Written by the open page's form as it renders, while it holds typed, unsaved input. */
   const pageDirty = useRef(false);
+  useUnfinished(() => pageDirty.current);
   const mayLeave = () => !pageDirty.current || window.confirm(LEAVE_UNSAVED);
 
   // `from` is the row pressed: WebKit does not focus a button on a tap, so the active element is stale.

@@ -7,6 +7,7 @@ import { headerDay, MOVE_TITLE } from '@roadmap/health-core/move-test-view';
 import type { CorrectFn } from '../lib/matrix-save';
 import { getShownErase } from '../lib/roadmap-data';
 import { onPageHide } from '../lib/page-hide';
+import { useUnfinished } from '../lib/unfinished';
 import { describedBy } from '../lib/aria';
 import { focusDropped } from '../lib/dropped-focus';
 import { CLOSED, WAIT_MS, type ValueCellEvent, type ValueCellState, type Verdict, isOpen, messageOf, transition } from '../lib/value-cell-state';
@@ -169,10 +170,9 @@ export function ValueCell({
   const canCorrect = !!(rowId && onCorrect);
 
   // Close unsaved on press, before the click can switch units.
-  const leaveForUnit = () => {
-    const now = machine.current;
-    send({ type: 'leftForUnit', edited: isOpen(now) && now.typed !== initialDisplay });
-  };
+  const edited = () => isOpen(machine.current) && machine.current.typed !== initialDisplay;
+  const leaveForUnit = () => send({ type: 'leftForUnit', edited: edited() });
+  useUnfinished(edited);
   // Never save typed text on a unit switch. Converting it back can round twice.
   // Use a layout effect so no keystroke or timer reads the text in the new unit first.
   useLayoutEffect(() => {

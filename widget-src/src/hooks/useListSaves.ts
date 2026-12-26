@@ -6,6 +6,7 @@ import { saveMedicine, saveMedication, saveScreening, saveSupplement, deleteSupp
 import { writeMirror } from '../lib/chat-mirror';
 import * as listSaves from '../lib/list-saves';
 import type { ListSaves } from '../lib/list-saves';
+import { useUnfinished } from '../lib/unfinished';
 import type { useRecordState } from './useRecordState';
 
 type RecordPatches = Pick<ReturnType<typeof useRecordState>, 'screenings' | 'patchMedication' | 'patchScreening' | 'patchSupplement' | 'stopSupplement'>;
@@ -36,6 +37,7 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
   const screeningSaves = useRef<ListSaves>(new Map());
   const supplementSaves = useRef<ListSaves>(new Map());
   const all = () => [medSaves.current, screeningSaves.current, supplementSaves.current];
+  useUnfinished(() => all().some(waiting => waiting.size > 0));
 
   const afterListSave = useCallback((saved: boolean, erase: string) => {
     if (!saved) writeRefused(erase);

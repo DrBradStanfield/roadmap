@@ -37,7 +37,7 @@ export function cloudProof(session: RecordSession, host: RecordHost, lastRead: (
 
   const unread = (): Unconfirmed => {
     const readable = <T>(value: () => T, otherwise: T): T => { try { return value(); } catch { return otherwise; } };
-    const cloud = readable(() => parse(lastRead()), blank);
+    const cloud = host.tier === 'device' ? blank : readable(() => parse(lastRead()), blank); // a fallback page read no cloud
     return { erase: erasing() || readable(copies, [session.file]).some(erasedAfter(cloud)), changes: true };
   };
 
