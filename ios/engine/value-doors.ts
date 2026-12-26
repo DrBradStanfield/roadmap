@@ -1,0 +1,68 @@
+// For phone writes, the store must supply the current file in request.record.
+// Cloud writes use the open session regardless of request.record.
+import * as z from '../../packages/health-core/src/zod';
+import { otherUnitOffer } from '../../packages/health-core/src/cell-input';
+import { isCellMetric, unitFits, type CellUnit } from '../../packages/health-core/src/cell-unit';
+import { RECORD_CHANGED_SINCE_ASKED } from '../../packages/health-core/src/erase';
+import { KEEP_VALUE, REMOVE_ACTION, REMOVE_BODY, REMOVE_TITLE, REMOVE_VALUE } from '../../packages/health-core/src/move-test-view';
+import { removeValues } from '../../packages/health-core/src/record-remove';
+import { cloudTarget } from './cloud';
+import { checkArgs } from './contract';
+import type { OTHER_UNIT, REMOVE_VALUE_ANSWER } from './contract-value-doors';
+import { commitEdit } from './guarded-edit';
+import { readRecord, readView, refused } from './my-data';
+import { labPage, metricHistory } from './my-data-forms';
+import { phoneTarget } from './phone-edit';
+import { readUnitChoices } from './unit-choices';
+
+const text = z.string();
+const context = { record: text, deviceId: text, now: z.iso.datetime({ offset: true }) };
+const requestSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('offer'), ...context, choicesJson: text, metric: text, series: z.optional(text), dates: z.record(text, text),
+  }),
+  z.strictObject({
+    kind: z.literal('remove'), ...context, ids: z.array(text), target: z.enum(['phone', 'cloud']), erase: text, epoch: z.int(),
+  }),
+]);
+type Request = z.infer<typeof requestSchema>;
+type Answer = z.infer<typeof REMOVE_VALUE_ANSWER>;
+
+function offer(r: Extract<Request, { kind: 'offer' }>): Answer {
+  const file = readView(r.record, r.now, r.deviceId);
+  const history = r.series === 'lab' ? labPage(file, r.metric).history
+    : r.series === undefined ? metricHistory(file, r.metric, r.now, readUnitChoices(r.choicesJson)) : null;
+  const values = (history?.rows ?? []).flatMap((row) => {
+    const date = r.dates[row.day];
+    if (row.status !== 'active' || !date) return [];
+    const value = [row.value, row.unit ?? history!.unit].filter(Boolean).join(' ');
+    return [{ rowId: row.id, ids: row.pairIds ?? [row.id], body: REMOVE_BODY(history!.label, value, date) }];
+  });
+  return {
+    kind: 'offer', values, action: REMOVE_ACTION, title: REMOVE_TITLE, remove: REMOVE_VALUE, keep: KEEP_VALUE, changed: RECORD_CHANGED_SINCE_ASKED,
+  };
+}
+
+function remove(r: Extract<Request, { kind: 'remove' }>): Answer {
+  const target = r.target === 'cloud' ? cloudTarget(r.erase, r.now)
+    : phoneTarget(readRecord(r.record, r.now, r.deviceId), r.record, r.epoch);
+  const result = target.stale() ? null : removeValues(target.file, r.ids, r.now);
+  if (!result?.ok) return { kind: 'changed', message: RECORD_CHANGED_SINCE_ASKED };
+  const saved = commitEdit(target, result.file);
+  if (!saved.ok) refused(saved);
+  const { ok: _ok, ...answer } = saved;
+  return { kind: 'saved', ...answer };
+}
+
+export function removeValueJson(request: string): string {
+  checkArgs('removeValueJson', arguments);
+  const r = requestSchema.parse(JSON.parse(request));
+  return JSON.stringify(r.kind === 'offer' ? offer(r) : remove(r));
+}
+
+export function otherUnitJson(metric: string, typed: string, unit: string): string {
+  checkArgs('otherUnitJson', arguments);
+  const answer: z.infer<typeof OTHER_UNIT> = isCellMetric(metric) && unitFits(metric, unit as CellUnit)
+    ? otherUnitOffer(metric, typed, unit as CellUnit) : null;
+  return JSON.stringify(answer);
+}
