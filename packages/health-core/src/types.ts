@@ -108,7 +108,7 @@ export type {
 
 export type ScreeningResult = 'normal' | 'abnormal' | 'awaiting';
 
-export type ScreeningFollowupStatus = 'not_organized' | 'scheduled' | 'completed';
+export type ScreeningFollowupStatus = 'not_organized' | 'scheduled' | 'completed' | 'agreed_not_having';
 
 // Date fields use YYYY-MM (month precision).
 export interface ScreeningInputs {

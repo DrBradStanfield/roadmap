@@ -89,12 +89,12 @@ describe('US-17 AC15: follow-up reminders follow the follow-up card', () => {
     expect(dueOf('female', 60, breast, 'screening_breast')).toBe('2027-09-01');
   });
 
-  it('lung below 20 pack-years (AC1f) and past 80 (AC1g): organize at the last CT, scheduled at 3 months, completed gives no reminder', () => {
+  it('lung below 20 pack-years (AC1f) and past 80 (AC1g): organize at the last CT, scheduled at 3 months, completed 12 months after the follow-up', () => {
     const lung: ScreeningInputs = { lungSmokingHistory: 'former_smoker', lungPackYears: 15, lungScreening: 'annual_ldct', lungLastDate: '2026-09', lungResult: 'abnormal' };
     for (const [age, s] of [[60, lung], [82, { ...lung, lungPackYears: 30 }]] as const) {
       expect(dueOf('male', age, s, 'screening_lung')).toBe('2026-09-01');
       expect(dueOf('male', age, { ...s, lungFollowupStatus: 'scheduled' }, 'screening_lung')).toBe('2026-12-01');
-      expect(dueOf('male', age, { ...s, lungFollowupStatus: 'completed', lungFollowupDate: '2026-10' }, 'screening_lung')).toBeUndefined();
+      expect(dueOf('male', age, { ...s, lungFollowupStatus: 'completed', lungFollowupDate: '2026-10' }, 'screening_lung')).toBe('2027-10-01');
     }
   });
 
