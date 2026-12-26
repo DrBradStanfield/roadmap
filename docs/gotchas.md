@@ -285,3 +285,4 @@ In the same commit as the fix, add the symptom, root cause, fix and evidence und
 - 2026-12-13 [Wall clock ratios failed on noisy runners](gotchas/tests.md#wall-clock-ratios-failed-on-noisy-runners)
 - 2026-12-19 [WebKit restored scroll twice](gotchas/web-ui.md#webkit-restored-scroll-twice)
 - 2026-12-25 [Session store did not outlive a database restart](gotchas/shopify.md#session-store-did-not-outlive-a-database-restart)
+- 2026-12-26 [Live layout check held the old gaps](gotchas/tests.md#live-layout-check-held-the-old-gaps)

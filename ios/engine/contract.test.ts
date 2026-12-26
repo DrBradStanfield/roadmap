@@ -11,7 +11,7 @@ import { answered } from './bundle.test-helpers';
 
 const file = (name: string) => readFileSync(join(__dirname, name), 'utf8');
 
-const source = ['entry.ts', 'phone-edit.ts', 'cloud.ts', 'cloud-documents.ts', 'app-doors.ts', 'erase.ts', 'library.ts', 'inbox.ts'].map(name => readCode(join(__dirname, name))).join('\n');
+const source = ['entry.ts', 'phone-edit.ts', 'cloud.ts', 'cloud-documents.ts', 'app-doors.ts', 'erase.ts', 'library.ts', 'inbox.ts', 'value-doors.ts'].map(name => readCode(join(__dirname, name))).join('\n');
 
 describe('bridge contract source (I-2, US-25 AC18, AC18c)', () => {
   it('generates bridge-contract.json byte for byte, so the bridge id is unchanged', () => {
@@ -44,10 +44,10 @@ describe('bridge contract source (I-2, US-25 AC18, AC18c)', () => {
     }
   });
 
-  it('a door is a contract door or an optional door, and only a contract door carries additions', () => {
+  it('a door is a contract door or an optional door, and an optional door carries only optional arguments', () => {
     for (const [name, door] of Object.entries(DOORS) as [string, Door][]) {
-      if (door.optionalDoor) expect(door.optionalAt ?? door.optionalArgs ?? door.optionalReturns, name).toBeUndefined();
-      expect(door.optionalAt === undefined, name).toBe(door.optionalArgs === undefined && door.optionalReturns === undefined);
+      if (door.optionalDoor) expect(door.optionalAt ?? door.optionalReturns, name).toBeUndefined();
+      else expect(door.optionalAt === undefined, name).toBe(door.optionalArgs === undefined && door.optionalReturns === undefined);
     }
   });
 

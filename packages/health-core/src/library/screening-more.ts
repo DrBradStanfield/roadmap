@@ -20,7 +20,7 @@ export const LUNG_PAGE: LibraryPage = {
         'After 80, regular screening is no longer recommended. If an earlier scan found something that needs follow-up, finish that follow-up with your doctor.',
       ),
       view(
-        'The plan follows the American Cancer Society, because it does not ask when someone quit. If a scan finds something that needs follow-up, the plan keeps that follow-up until it is done, even past 80: finishing it is part of diagnosis, not routine screening.',
+        'The plan follows the American Cancer Society, because it does not ask when someone quit. If a scan finds something that needs follow-up, the plan keeps that follow-up, even past 80, until it is done or you record that you and your doctor decided against it. Follow-up is part of diagnosis, not routine screening.',
       ),
     ] },
     { heading: 'Symptoms are not screening', blocks: [

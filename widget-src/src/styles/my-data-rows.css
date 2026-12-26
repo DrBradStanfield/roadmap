@@ -194,6 +194,7 @@ div.md-row { cursor: default; }
 }
 .md-foot-btn,
 .md-back,
+.remove-value,
 .md-history-correct {
   background: none;
   border: 0;
@@ -399,3 +400,49 @@ button.md-history-correct { min-height: 44px; }
   .md-page .alr-add-input { min-width: 0; width: 100%; padding-inline: 4px; }
   .md-page .alr-add-actions { flex-direction: column; align-items: stretch; }
 }
+
+.md-history-row { flex-wrap: wrap; }
+.md-history-row .remove-value { margin-left: auto; min-height: 44px; }
+.mh-sheet .md-back + .md-back { margin-left: 20px; }
+
+@media (max-width: 299px) {
+  .md-row, .mh-banded .md-row {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    row-gap: 4px;
+  }
+  .md-row-reading {
+    grid-column: 1 / -1;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .md-row-meta, .md-row-reading, .mh-banded .md-row-value {
+    overflow-wrap: anywhere;
+  }
+  .md-row-latest, .md-row-prev, .md-row-unit {
+    display: inline-block;
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+.md-unit-offer, .md-correction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.md-unit-offer { flex-basis: 100%; }
+.md-correction { flex: 1 0 9rem; max-width: 100%; }
+.md-correction .bt-cell-correcting {
+  flex-direction: column;
+  gap: 0;
+}
+.md-correction .bt-input {
+  min-width: 6ch;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+.md-correction-actions { justify-content: center; margin-top: 8px; }
+.md-correction-actions button { min-height: 44px; }

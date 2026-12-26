@@ -13,7 +13,7 @@ const root = join(__dirname, '..', '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const CONTRACT = 'android/bridge/generated/EngineContract.kt';
 const DOORS = 'android/bridge/generated/EngineDoors.kt';
-const TYPES = [CONTRACT, ...['Answers', 'Screen', 'Documents', 'OptionalAnswers', 'MoveTest', 'AppleHealthDays', 'LibraryReading', 'Supplements', 'Inbox'].map((name) => `android/bridge/generated/Engine${name}.kt`)];
+const TYPES = [CONTRACT, ...['Answers', 'Screen', 'Documents', 'OptionalAnswers', 'MoveTest', 'AppleHealthDays', 'LibraryReading', 'Supplements', 'Inbox', 'Upload'].map((name) => `android/bridge/generated/Engine${name}.kt`)];
 const allTypes = TYPES.map(read).join('\n');
 const json = (path: string) => JSON.parse(read(path)) as Record<string, Record<string, unknown>>;
 const schema = contractSchema();
@@ -152,14 +152,14 @@ function mutate(text: string, after: string, from: string, to: string): string {
 }
 
 describe('US-25 AC54: the generated Kotlin matches the contract', () => {
-  it('every Kotlin file is checked in byte for byte, with its header and the contract hash', () => {
+  it('every Kotlin file is checked in byte for byte, with its header, and the contract file carries the hash', () => {
     const files = kotlinFiles();
     expect(Object.keys(files).sort()).toEqual([...TYPES, DOORS].sort());
     for (const [path, text] of Object.entries(files)) {
       expect(read(path), path).toBe(text);
       expect(text.startsWith('// Generated from ios/engine/contract.ts'), path).toBe(true);
-      expect(text.match(/^\/\/ contractHash: (\w+)$/m)?.[1], path).toBe(contractHash());
     }
+    expect(Object.keys(files).filter(path => files[path].includes(contractHash()))).toEqual([CONTRACT]);
     expect(read(CONTRACT)).toContain(`const val BRIDGE = "${schema.bridge}"`);
     expect(read(CONTRACT)).toContain(`const val CONTRACT_HASH = "${contractHash()}"`);
   });

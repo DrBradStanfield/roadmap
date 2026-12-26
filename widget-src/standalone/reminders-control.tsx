@@ -146,8 +146,7 @@ export function RemindersControl({ backend }: { backend: Backend }) {
         </div>
       ) : view.phase === 'refreshed' ? (
         <span className="hr-sync-detail">
-          Reminders are already set up for {view.email} — we refreshed your schedule. To turn them off,
-          use the link in any reminder email.
+          Reminders are already set up for {view.email}. To turn them off, use the link in any reminder email.
         </span>
       ) : (
         <>

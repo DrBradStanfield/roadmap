@@ -6,7 +6,7 @@ import { screeningForm } from './input-form';
 import { createEmptyFile, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
 import { recordScreeningTest, screeningHistory } from './screening-history';
 import { screeningRowLine, screeningRowSummary, type ScreeningRowSummary } from './screening-row';
-import { writeScreeningDates } from './upload-screening';
+import { setScreening } from './state-edits';
 
 const now = '2026-01-01T00:00:00.000Z';
 const empty = createEmptyFile({ deviceId: 'test', now });
@@ -14,7 +14,7 @@ const method = 'fit_annual';
 const methodLabel = 'FIT test (annual)';
 const fit = (file: RoadmapFile, date: string, result: string | null) =>
   recordScreeningTest(file, { screening: 'colorectal', method, date, result }, now);
-const letter = (file: RoadmapFile) => writeScreeningDates(file, [['colorectal_last_date', '2025-10-15']], now).file;
+const letter = (file: RoadmapFile) => setScreening(file, 'colorectal_last_date', '2025-10-15', now);
 const started = { ...empty, screenings: { ...empty.screenings, colorectalMethod: method } } as const;
 const normal = fit(empty, '2025-09', 'normal');
 const cervical = recordScreeningTest(empty, { screening: 'cervical', method: 'hpv_every_5yr', date: '2025-09', result: 'normal' }, now);
@@ -27,6 +27,8 @@ function row(name: string, file: RoadmapFile, expected: ScreeningRowSummary, id:
   const history = screeningHistory(file, id).map((entry, i) => ({ ...entry, id: entry.id && String(i) }));
   return { name, group, history, expected };
 }
+// A form that asks nothing past the upper age, as before US-07 AC1g kept the questions for a stored answer.
+const asksNothing = (r: ReturnType<typeof row>) => ({ ...r, group: { ...r.group, fields: [] } });
 const unlisted = createEmptyFile({ deviceId: 'test', now });
 Object.assign(unlisted.screenings, { colorectalMethod: 'unlisted_method' });
 const cases = [
@@ -38,8 +40,8 @@ const cases = [
     test('2025-09', methodLabel, '2025-09', 'Normal')),
   row('first answer without current test', { ...normal, screenings: started.screenings }, answer),
   row('colorectal names the method past the ask age', normal, test('2025-09', methodLabel, '2025-09', 'Normal'), 'colorectal', 80),
-  row('cervical names the method past the ask age', cervical,
-    test('2025-09', 'HPV test every 5 years (preferred)', '2025-09', 'Normal'), 'cervical'),
+  asksNothing(row('cervical names the method past the ask age', cervical,
+    test('2025-09', 'HPV test every 5 years (preferred)', '2025-09', 'Normal'), 'cervical')),
   row('current lung test after choosing Never smoked', { ...lung, screenings: { ...lung.screenings, lungSmokingHistory: 'never_smoked' } },
     test('2025-09', '2025-09', 'Normal'), 'lung'),
   row('a choice without a matching option has no summary',

@@ -268,6 +268,10 @@ export async function addMeasurement(metricType: string, value: number, recorded
   if (counted && result.status === 'inserted') countMeasuresAdded([result.row]);
   return result;
 }
+export async function removeSavedValues(ids: readonly string[], erase: string) {
+  return store ? store.removeValues(ids, erase) : 'error';
+}
+
 /** Correct a saved core or lab value; `newValue` is in the unit it is stored in. */
 export async function correctValue(id: string, newValue: number, erase: string): Promise<CorrectStatus> {
   return store ? store.correctValue(id, newValue, erase) : 'error';

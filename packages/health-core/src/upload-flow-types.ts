@@ -43,7 +43,7 @@ export interface UploadFile {
 // unstored counts originals missing from the cloud. Skips count reviewed rows another writer took.
 // refused includes review and commit refusals. refusedCodes covers only the commit.
 export interface SaveOutcome {
-  values: number; documents: number; archived: number; unstored?: number; skippedValues?: number; skippedLabValues?: number; screenings?: number;
+  values: number; documents: number; archived: number; unstored?: number; skippedValues?: number; skippedLabValues?: number; screenings?: number; labScreenings?: number; screeningsOffered?: number;
   refused?: Array<{ label: string; reason: NotSavedReason } | { line: string }>;
   refusedCodes?: RefusedCode[];
 }
@@ -61,7 +61,7 @@ export type UploadState =
   | (Pick & { phase: 'open' })                                      // Reading and review at once.
   // reviewed is what the page would write when Save was pressed.
   // Inbox keeps the erase shown at review. Other web uploads use the Save press. The phone uses its session's stamp.
-  | (Pick & { phase: 'saving'; attempt: number; reviewed?: ReviewedValue[]; erase?: string })
+  | (Pick & { phase: 'saving'; attempt: number; reviewed?: ReviewedValue[]; reviewedFits?: string[]; erase?: string })
   | (Pick & { phase: 'saveFailed'; attempt: number; message: string })
   | (Pick & { phase: 'done'; outcome: SaveOutcome })
   | (Pick & { phase: 'failed'; refused: RunRefusal | null });      // null means only unreadable or empty ZIPs.
@@ -88,7 +88,7 @@ export type UploadEvent =
   | { type: 'stop' }
   | { type: 'chose'; id: string; change: ChoiceChange; now: string }
   | { type: 'replacesLost'; lost: Array<{ id: string; ref: string }> }
-  | { type: 'saveStarted'; reviewed?: ReviewedValue[]; erase?: string }
+  | { type: 'saveStarted'; reviewed?: ReviewedValue[]; reviewedFits?: string[]; erase?: string }
   | { type: 'saved'; run: number; attempt: number; outcome: SaveOutcome }
   | { type: 'saveFailed'; run: number; attempt: number; message: string }
   | { type: 'close' }    // leaves only when nothing read would be lost

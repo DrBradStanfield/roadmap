@@ -429,3 +429,19 @@ describe('US-16 AC2a: after this tab\'s own erase, the new record takes saves', 
     expect(alerts).not.toContain(WRITE_REFUSED);
   });
 });
+
+it('US-13 AC30: showing another device’s erase closes the FIT review', async () => {
+  vi.mocked(labImport).mockResolvedValueOnce({ result: { ...extraction.result, stoolTests: [
+    { name: 'FIT', result: 'Negative', day: '2024-06-01', previous: false, unit: '', flag: '', range: '', symptoms: '' },
+  ] } } as unknown as Awaited<ReturnType<typeof labImport>>);
+  await seedProfile();
+  const view = render(<HealthTool />);
+  await act(async () => { await drain(); });
+  await writers["the upload review's Save"].open(view);
+  const tick = () => screen.queryByRole('checkbox', { name: /FIT test Negative/ });
+  expect(tick()).toBeTruthy();
+  await anotherDeviceErasesAndPageShowsIt('answers');
+  expect(tick()).toBeNull();
+  expect(screen.queryByDisplayValue('3.9')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Save 2 values/ })).toBeNull();
+});

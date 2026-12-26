@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sentry/react-router', () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 vi.mock('../shopify.server', () => ({ authenticate: { public: { appProxy: vi.fn(async () => ({})) } } }));
-vi.mock('../lib/klaviyo.server', () => ({ subscribeToKlaviyo: vi.fn(async () => {}) }));
+vi.mock('../lib/klaviyo.server', () => ({ subscribeUnlessRefused: vi.fn(async () => {}) }));
 vi.mock('../lib/email.server', async (importOriginal) => ({ ...(await importOriginal<object>()), sendPlanReadyEmail: vi.fn(async () => true) }));
 vi.mock('../lib/reminder-v2.server', async (importOriginal) => ({ ...(await importOriginal<object>()), enrolByEmail: vi.fn(async () => ({ isNew: false })) }));
 vi.mock('../lib/product-events.server', async (importOriginal) => ({ ...(await importOriginal<object>()), recordServerEvent: vi.fn(async () => {}) }));

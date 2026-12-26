@@ -24,18 +24,18 @@ const contract = JSON.parse(readFileSync(join(__dirname, 'bridge-contract.json')
 // Both-way additions that keep the bridge id (D14): never hashed.
 const optional = JSON.parse(readFileSync(join(__dirname, 'bridge-optional.json'), 'utf8')) as {
   doors: Record<string, { optionalArgs?: string[]; optionalReturns?: string }>;
-  optionalDoors: Record<string, { args: string[]; returns: string }>;
+  optionalDoors: Record<string, { args: string[]; optionalArgs?: string[]; returns: string }>;
   optionalFields: Record<string, ({ name: string } & Record<string, unknown>)[]>;
 };
-const optionalArgs = (name: string) => optional.doors[name]?.optionalArgs ?? [];
-const arity = (name: string) => (optional.optionalDoors[name]?.args.length ?? contract.doors[name].args.length + optionalArgs(name).length);
+const optionalArgs = (name: string) => (optional.optionalDoors[name] ?? optional.doors[name])?.optionalArgs ?? [];
+const arity = (name: string) => (optional.optionalDoors[name] ?? contract.doors[name]).args.length + optionalArgs(name).length;
 
 /** A door's parameter names, in order, read from its signature in entry.ts or library.ts (the library's doors, which
  *  entry.ts re-exports). */
 function parameters(name: string): string[] {
-  const source = ['entry.ts', 'library.ts', 'inbox.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
+  const source = ['entry.ts', 'library.ts', 'inbox.ts', 'value-doors.ts'].map((file) => readCode(join(__dirname, file))).join('\n');
   const signature = source.match(new RegExp(`export (?:async )?function ${name}\\(([^)]*)\\)`))?.[1];
-  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, library.ts or inbox.ts`);
+  if (signature === undefined) throw new Error(`no signature for ${name} in entry.ts, library.ts, inbox.ts or value-doors.ts`);
   return [...signature.matchAll(/(?:^|,)\s*(\w+)\??\s*:/g)].map((m) => m[1]);
 }
 
@@ -80,7 +80,7 @@ describe('bridge contract (US-25 AC18)', () => {
   // new app reaches it only through optionalCall, whose nil for a missing door is the safety.
   it('an optional door names its arguments in entry.ts, says what it answers, and is nowhere in the contract', () => {
     for (const [name, door] of Object.entries(optional.optionalDoors)) {
-      expect(parameters(name), name).toEqual(door.args);
+      expect(parameters(name), name).toEqual([...door.args, ...optionalArgs(name)]);
       expect(door.returns, name).toBeTruthy();
       expect(readFileSync(join(__dirname, 'bridge-contract.json'), 'utf8'), name).not.toContain(name);
     }
@@ -110,6 +110,14 @@ describe('bridge contract (US-25 AC18)', () => {
         lpaUnit: 'nmol/L', choicesJson: '{}' })],
       shape: { kind: 'string', rowIds: ['string'], title: 'string' },
     },
+    removeValueJson: {
+      args: ['request'], envelope: true,
+      call: [JSON.stringify({ kind: 'offer', record: SAMPLE, now: NOW, deviceId: 'phone', choicesJson: '{}', metric: 'ldl',
+        dates: Object.fromEntries((JSON.parse(SAMPLE).labValues as { recordedAt: string }[]).map(row => [row.recordedAt.slice(0, 10), 'a day'])) })],
+      shape: { kind: 'string', values: [{ rowId: 'string', ids: ['string'], body: 'string' }], action: 'string', title: 'string',
+        remove: 'string', keep: 'string', changed: 'string' },
+    },
+    otherUnitJson: { args: ['metric', 'typed', 'unit'], call: ['ldl', '130', 'si'], shape: { unit: 'string', question: 'string', action: 'string' }, envelope: true },
     // With no cloud open every other request answers not-open; its answers are pinned in apple-health-days.test.ts.
     appleHealthDaysJson: { args: ['request'], call: [JSON.stringify({ kind: 'status', erase: '[0,null]' })], notOpen: true, envelope: true },
     inboxStart: { args: ['port'], call: [() => '{"text":null}'], words: [''], envelope: true }, // US-82 AC13; the port and the answers with a cloud open: inbox.test.ts
@@ -205,10 +213,13 @@ describe('bridge contract (US-25 AC18)', () => {
       key in answer ? shapeFaults(inner, (answer as Record<string, unknown>)[key], `${at}.${key}`) : [`${at}.${key}: missing`]);
   }
 
+  // US-13 AC31: an app built before the FIT row sends no `fits`.
+  const FITS_DOORS = ['uploadStepJson', 'uploadViewJson', 'uploadSavePlanJson', 'uploadSaveJson'];
   it('every optional door is frozen, its arguments as they shipped and its answer holding the frozen shape', async () => {
     expect(Object.keys(optional.optionalDoors).sort()).toEqual(Object.keys(FROZEN_OPTIONAL_DOORS).sort());
     for (const [name, frozen] of Object.entries(FROZEN_OPTIONAL_DOORS)) {
       expect(optional.optionalDoors[name].args, name).toEqual(frozen.args);
+      expect(optionalArgs(name), name).toEqual(FITS_DOORS.includes(name) ? ['fits'] : []);
       expect((DOORS as Record<string, Door>)[name].envelope, name).toBe(frozen.envelope);
       const door = engine[name] as (...a: unknown[]) => unknown;
       const answer = async () => {

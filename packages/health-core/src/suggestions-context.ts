@@ -26,6 +26,7 @@ export interface SuggestionContext {
   readonly bare: (field: LimitField, value: number) => string;
   /** eGFR of 45 or more with no newer creatinine. */
   readonly potassiumSafe: boolean;
+  readonly newerLdl?: boolean;
   /** The plan's one lipid marker (ApoB > non-HDL > LDL-c), or null with no lipid on record. */
   readonly lipidMarker: DeepReadonly<LipidMarker> | null;
   /** Weight and diabetes medicine trigger. Builders must leave its reasons unchanged. */
@@ -62,7 +63,7 @@ export const adultsOnlyCard = (): Suggestion => ({
 export function attachEvidence(suggestions: Suggestion[], evidence: Readonly<Record<string, SuggestionEvidence>>): Suggestion[] {
   for (const s of suggestions) {
     const found = evidence[s.id]
-      || evidence[s.id.replace(/-(?:overdue|upcoming|followup)$/, '').replace(/-repeat$/, '-elevated')];
+      || evidence[s.id.replace(/-(?:overdue|upcoming|followup|date)$/, '').replace(/-repeat$/, '-elevated')];
     if (found) {
       // Supplement descriptions already include the trial summary. Show only citations in the expansion.
       if (s.category !== 'supplements') {

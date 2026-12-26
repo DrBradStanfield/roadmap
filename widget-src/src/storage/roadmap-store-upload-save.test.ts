@@ -35,7 +35,7 @@ const letterX: UnifiedExtractionResult = {
   document: { classification: 'clinic_letter', title: 'Synthetic colonoscopy', documentDate: '2025-06-12', contentMarkdown: 'Synthetic', metadata: { screeningType: 'colorectal' } },
 };
 const read = (id: string, x: UnifiedExtractionResult, more: Partial<UploadFile> = {}): UploadFile =>
-  ({ id, name: `${id}.pdf`, bytes: 9, hash: `hash-${id}`, pages: { count: 1, truncated: false }, status: { s: 'read', extraction: x, choices: NO_CHOICES }, ...more });
+  ({ id, name: `${id}.pdf`, bytes: 9, hash: `hash-${id}`, pages: { count: 1, truncated: false }, status: { s: 'read', extraction: x, choices: { ...NO_CHOICES, document: { result: 'normal' } } }, ...more });
 const PERSON = { age: 55, sex: 'female' as const };
 const ENGINE = { uploadSave, uploadReview };
 
@@ -99,6 +99,17 @@ describe('US-52 AC8c, US-16 AC2a: one Save, one edit', () => {
     expect(answer).toMatchObject({ ok: true, outcome: { values: 2, documents: 1, unstored: 0, screenings: 1 } });
     expect(rowsOf(store)).toEqual({ labs: 2, documents: 2, stored: 2, screening: '2025-06-12' });
     expect(adapter.writes).toEqual(['application/pdf', 'application/pdf']);
+  });
+
+  it('US-13 AC6a: two devices, an answer saved elsewhere and not read here stays on both', async () => {
+    const { cloud, store: here } = await opened();
+    const there = await RoadmapStore.create(new GatedCloud(cloud));
+    there.saveScreening('colorectal_method', 'fit_annual', there.eraseIdentity); await there.flush();
+    const scope = read('letter', { ...letterX, document: { ...letterX.document!, metadata: { screeningType: 'colorectal', scanType: 'colonoscopy' } } });
+    await here.saveUpload(ENGINE, stamped(saving(here, [scope]), here.shownErase), new Date().toISOString(), false, webUploadIO(held({})), PERSON);
+    expect(here.file.screenings.colorectalMethod).toBe('colonoscopy_10yr');
+    for (const s of [here, there, here]) { await s.flush(); await (s as unknown as { session: RecordSession }).session.refreshFromRemote('pressed'); s.showErase(s.eraseIdentity); }
+    for (const s of [here, there]) expect(s.file.screenings).toMatchObject({ colorectalMethod: 'fit_annual', colorectalLastDate: '2025-06-12', colorectalResult: 'normal' });
   });
 
   it('a Save the page began before an erase it no longer shows is refused before any original is written', async () => {
@@ -336,4 +347,34 @@ describe('US-12 AC23: a ZIP member\'s original is inflated only as it is written
     expect(member.async).toHaveBeenCalledTimes(1);
     expect(clouded.file.documents[0].fileRef).not.toBe('');
   });
+});
+
+it('US-13 AC30: erase after pressing Save refuses the entire Save, including the lab rows', async () => {
+  const { store } = await opened();
+  const file = read('lab', { ...labX, stoolTests: [{ name: 'FIT', result: 'Negative', day: '2025-09-01', previous: false, unit: '', flag: '', range: '', symptoms: '' }] });
+  const s = stamped(saving(store, [file]), store.shownErase);
+  s.reviewedFits = ['lab'];
+  expect((await store.deleteAllData()).success).toBe(true);
+  store.showErase(store.eraseIdentity);
+  const before = JSON.stringify(store.file);
+  expect(await store.saveUpload(ENGINE, s, NOW, false, webUploadIO(emptyHeld(1)), PERSON)).toMatchObject({ ok: false, reason: 'erased' });
+  expect(JSON.stringify(store.file)).toBe(before);
+});
+
+it('US-13 AC30: the numeric lab value still saves with or without the FIT tick', async () => {
+  for (const ticked of [false, true]) {
+    const { store } = await opened();
+    const file = read('lab', { ...labX, values: [], additionalValues: [{ name: 'FIT', value: 7, unit: 'µg/g', referenceHigh: 10 }],
+      stoolTests: [{ name: 'FIT', result: '7', day: '2025-09-01', previous: false, unit: 'µg/g', flag: '', range: '<10', symptoms: '' }] });
+    if (file.status.s !== 'read') throw Error();
+    file.status.choices.document = { screening: ticked };
+    const s = saving(store, [file]);
+    if (s.phase !== 'saving') throw Error();
+    s.reviewedFits = ticked ? ['lab'] : [];
+    const answer = await store.saveUpload(ENGINE, stamped(s, store.shownErase), NOW, false, webUploadIO(emptyHeld(1)), PERSON);
+    expect(answer).toMatchObject({ ok: true, outcome: { values: 1 } });
+    expect(store.file.labValues).toHaveLength(1);
+    expect(store.file.screenings.colorectalLastDate).toBe(ticked ? '2025-09-01' : undefined);
+    expect(answer.ok && answer.outcome.labScreenings).toBe(ticked ? 1 : undefined);
+  }
 });
