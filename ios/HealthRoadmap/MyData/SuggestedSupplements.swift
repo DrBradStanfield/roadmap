@@ -11,6 +11,7 @@ struct SuggestedSupplementsSection: View {
     /// Scrolls a row back into view by key after the floating Close.
     var reveal: (String) -> Void = { _ in }
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
+    @State private var renameRefused: String?
 
     var body: some View {
         let others = supplements.active.filter { list.others.contains($0.key) }
@@ -18,16 +19,18 @@ struct SuggestedSupplementsSection: View {
             listRows
             BandCard(others, below: 1 + supplements.stopped.count) { row in
                 HStack(spacing: 0) {
-                    SupplementTick(title: row.name, ticked: true, busy: state.busy) { save(Self.stop(row)) }
+                    SupplementTick(title: row.name, ticked: true, busy: state.busy) { save { _ in Self.stop(row) } }
                     Button { show(.supplement(row)) } label: { SupplementRow(row: row).padding(.leading, 8).padding(.trailing, 16).padding(.vertical, 12) }
                         .buttonStyle(.plain)
                 }
             }
             AddRow(title: add) { show(.sheet(.addSupplement)) }.bandRow(BandRow(others.count, of: others.count + 1 + supplements.stopped.count))
-            StoppedSupplements(rows: supplements.stopped, above: others.count + 1, busy: state.busy) { save(.supplement(key: $0.key, name: $0.name, dose: $0.dose, unit: $0.unit, stopped: false)) }
+            StoppedSupplements(rows: supplements.stopped, above: others.count + 1, busy: state.busy) { row in
+                save { _ in .supplement(key: row.key, name: row.name, dose: row.dose, unit: row.unit, stopped: false) }
+            }
             lines
         }
-        .refusalAlert(Binding(get: { state.message }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale) } }))
+        .refusalAlert(Binding(get: { state.message ?? renameRefused }, set: { if $0 == nil { SheetSave.send(&state, .wordsStale); renameRefused = nil } }))
     }
 
     /// The ownership line goes here. The FDA line belongs in the page's disclaimer.
@@ -46,8 +49,8 @@ struct SuggestedSupplementsSection: View {
                 if let title = list.group?.title, row.id == group.first?.id {
                     CardLabel(text: title)
                 }
-                SuggestedSupplementRow(row: row, words: list.words, active: supplements.active.first { $0.key == (row.savedKey ?? row.key) }, busy: state.busy,
-                                       tick: { save(Self.edit(row, ticked: $0, supplements: supplements)) },
+                SuggestedSupplementRow(row: row, words: list.words, active: Self.active(row, supplements), busy: state.busy,
+                                       tick: { ticked in save { Self.edit(row, ticked: ticked, supplements: $0) } },
                                        rename: { name in rename(row, name) }, openDose: { show(.supplement($0)) },
                                        closed: { reveal(row.key) })
             }
@@ -57,21 +60,30 @@ struct SuggestedSupplementsSection: View {
 
     static let closes = false
 
-    private func save(_ edit: FormEdit) {
+    private func save(_ edit: @escaping (SupplementsView) -> FormEdit?) {
         guard SheetSave.send(&state, .tapped) else { return }
         Task {
-            let result = saved(await store.apply(.form(edit)))
-            SheetSave.send(&state, .landed(result, closes: Self.closes, asks: .never))
+            let result = await store.apply(inTurn: { store.myData.flatMap { edit($0.supplements) } }).map(saved)
+            SheetSave.send(&state, .landed(result ?? .saved(), closes: Self.closes, asks: .never))
         }
     }
 
+    /// Holds no tick back: the store saves each change in the order made.
     private func rename(_ row: SupplementListRow, _ typed: String) {
-        guard let active = supplements.active.first(where: { $0.key == (row.savedKey ?? row.key) }) else { return }
         Task {
-            let search = try? await store.engine.supplementSearch(search: typed, choices: [], taken: [])
-            guard let name = Self.typedName(search, row: row), name != active.name else { return }
-            save(.supplement(key: active.key, name: name, dose: active.dose, unit: active.unit, stopped: false))
+            if case .refused(let words, _) = await store.apply(inTurn: { await Self.renamed(row, typed, in: store) }).map(saved) { renameRefused = words }
         }
+    }
+
+    static func renamed(_ row: SupplementListRow, _ typed: String, in store: RecordStore) async -> FormEdit? {
+        guard let active = (store.myData?.supplements).flatMap({ active(row, $0) }),
+              let name = typedName(try? await store.engine.supplementSearch(search: typed, choices: [], taken: []), row: row), name != active.name else { return nil }
+        return .supplement(key: active.key, name: name, dose: active.dose, unit: active.unit, stopped: false)
+    }
+
+    /// The saved key may belong to an older typed entry with this name.
+    nonisolated static func active(_ row: SupplementListRow, _ supplements: SupplementsView) -> SupplementsView.Row? {
+        supplements.active.first { $0.key == (row.savedKey ?? row.key) }
     }
 
     nonisolated static func typedName(_ search: SupplementSearch?, row: SupplementListRow) -> String? {
@@ -81,14 +93,13 @@ struct SuggestedSupplementsSection: View {
     }
 
     /// A stopped row comes back as it was. An untick must keep it in history.
-    nonisolated static func edit(_ row: SupplementListRow, ticked: Bool, supplements: SupplementsView) -> FormEdit {
-        // The saved key may belong to an older typed entry with this name.
-        if !ticked, let active = supplements.active.first(where: { $0.key == (row.savedKey ?? row.key) }) { return stop(active) }
+    nonisolated static func edit(_ row: SupplementListRow, ticked: Bool, supplements: SupplementsView) -> FormEdit? {
+        guard ticked else { return active(row, supplements).map(stop) }
         if let before = supplements.stopped.first(where: { $0.key == row.key }) {
             return .supplement(key: row.key, name: before.name, dose: before.dose, unit: before.unit, stopped: false)
         }
         let preset = row.dose ? supplements.choices.first { $0.key == row.key } : nil
-        return .supplement(key: row.key, name: row.name, dose: preset?.dose, unit: preset?.unit, stopped: !ticked)
+        return .supplement(key: row.key, name: row.name, dose: preset?.dose, unit: preset?.unit, stopped: false)
     }
 
     nonisolated static func stop(_ row: SupplementsView.Row) -> FormEdit {
@@ -110,6 +121,8 @@ private struct SuggestedSupplementRow: View {
     /// The Close's tap height. Its capsule is drawn smaller.
     @ScaledMetric(relativeTo: .footnote) private var closeHeight: CGFloat = 44
     @ScaledMetric(relativeTo: .headline) private var titleLine: CGFloat = 22
+    @ScaledMetric(relativeTo: .footnote) private var closeRoom: CGFloat = 68
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -122,11 +135,11 @@ private struct SuggestedSupplementRow: View {
                           lead: AnyView(SupplementTick(title: row.title, ticked: row.ticked, busy: busy, line: titleLine, action: tapTick)
                             .padding(.leading, -16).padding(.trailing, 8)),
                           open: $open)
+                .environment(\.linkRoom, typeSize.isAccessibilitySize ? 0 : closeRoom)
             if row.ticked, row.dose, let active {
                 VStack(alignment: .leading, spacing: 8) {
-                    Button { openDose(active) } label: { SupplementRow(row: active) }
-                        .tint(.primary)
-                        .frame(minHeight: 44)
+                    Button { openDose(active) } label: { SupplementRow(row: active, named: active.name != row.name).frame(minHeight: 44) }
+                        .buttonStyle(.plain)
                     WhichOne(words: words, saved: active.name == row.name ? "" : active.name, rename: rename)
                 }
                 .padding(.leading, 52)
@@ -176,6 +189,8 @@ private struct SuggestedSupplementRow: View {
 extension EnvironmentValues {
     /// Window y at the top of the tab bar. Nil outside My health.
     @Entry var listVisibleBottom: CGFloat? = nil
+    /// Kept clear at the trailing edge of source links, where a floating Close passes over them.
+    @Entry var linkRoom: CGFloat = 0
 }
 
 struct SupplementTick: View {
@@ -220,9 +235,12 @@ private struct WhichOne: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(words.whichOne).font(.subheadline).foregroundStyle(.secondary)
             TextField(words.placeholder, text: $text)
-                .textFieldStyle(.roundedBorder)
-                .frame(minHeight: 44)
                 .focused($focused)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 44)
+                .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 10))
+                .contentShape(.rect)
+                .simultaneousGesture(TapGesture().onEnded { focused = true })
                 .analyticsMasked()
                 .submitLabel(.done)
                 .onSubmit { if text != saved { rename(text) } }

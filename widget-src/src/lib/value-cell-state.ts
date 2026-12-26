@@ -86,13 +86,13 @@ export function transition(state: ValueCellState, event: ValueCellEvent): Step {
       const pending = (wait: 'delay' | 'press' | 'release'): Step => stay({ ...editing, kind: 'blurPending', wait });
       switch (event.type) {
         case 'unitSwitched': return closed(UNIT_CHANGED, event.hadFocus);
+        case 'escape': return closed(undefined, true);
         case 'leftForUnit': return closed(event.edited ? UNIT_FIRST : undefined);
       }
       if (state.kind === 'editing') {
         switch (event.type) {
           case 'typed': return stay({ kind: 'editing', row, unit, openAt, typed: event.text });
           case 'blurred': return pending('delay');
-          case 'escape': return closed(undefined, true);
           case 'submitted': return submit(state, event.how, event.verdict);
           case 'refocused': return state.refocus ? stay(editing) : stay(state);
           default: return stay(state); // pageHidden does not save text still being edited.

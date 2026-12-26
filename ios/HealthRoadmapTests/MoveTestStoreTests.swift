@@ -301,6 +301,30 @@ final class MoveTestStoreTests: XCTestCase {
         XCTAssertEqual(try active(after, "ldl").count, 0)
     }
 
+    func testAValueIsRemovedInTheCloudAndNeverAfterAnErase_US04_AC12() async throws {
+        let (store, eraser, dropbox) = try await cloudStore()
+        let removal = { @MainActor (metric: String) async throws -> RecordStore.Removal in
+            let data = try XCTUnwrap(store.myData)
+            let row = try XCTUnwrap((data.vitals + data.bloodTests).first { $0.metric == metric })
+            let removable = await store.removable(row, in: await store.chart(for: metric)?.history)
+            return try XCTUnwrap(removable?.rows.values.first)
+        }
+        let ldl = try await removal("ldl")
+        let weight = try await removal("weight")
+        await XCTAssertSaved(await store.remove(ldl))
+        XCTAssertEqual(try active(store.recordJSON, "ldl").count, 0)
+        let flushed = try await store.engine.cloudFlush()
+        XCTAssertTrue(flushed)
+        let sent = (dropbox.record["labValues"] as? [[String: Any]])?.first { $0["id"] as? String == ldl.rowId }
+        XCTAssertEqual(sent?["status"] as? String, "entered-in-error", "the row is kept in the cloud")
+
+        if case .refused(let words) = await eraser.eraseAll() { return XCTFail("the erase was refused: \(words)") }
+        let after = store.recordJSON
+        let refused = await store.remove(weight)
+        XCTAssertEqual(refused, .refused(message: "Not saved: your record changed since you asked.", existingId: nil))
+        XCTAssertEqual(store.recordJSON, after)
+    }
+
     func testAChangedClashClearsMyAnswer() async throws {
         for changed in ["moving", "held", "other"] {
             try? FileManager.default.removeItem(at: RecordStore.file(in: folder))

@@ -40,6 +40,7 @@ export function DocumentLightbox({ doc, opener = null, onClose, onDeleted }: Doc
     if (!doc.fileRef || original === 'opening') return;
     sendOriginal('open');
     const blob = await readDocumentFile(doc.fileRef, doc.contentHash).catch(() => null);
+    if (!dialogRef.current) return;
     if (!blob) {
       sendOriginal('missing');
       return;

@@ -7,12 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { aboutPage, ABOUT_PAGE_FOR_METRIC } from './links';
 import { LIBRARY_PAGES } from './index';
 import {
-  LABEL_MAX, LIBRARY_PRESENTATION, RUN, labelled, libraryReading, pieceBlocks, pieces, readingOf, runs, sentences,
-  type ReadingPiece,
+  LABEL_MAX, LIBRARY_PRESENTATION, RUN, labelled, libraryReading, pieces, readingOf, runs, sentences,
 } from './reading';
 import type { LibraryBlock } from './types';
-
-const blocksOf = (list: readonly ReadingPiece[]): LibraryBlock[] => list.flatMap(pieceBlocks);
 
 describe('US-77 AC34: every page reads whole and in order', () => {
   it('each section groups back into exactly its blocks, character for character, on all 14 pages', () => {
@@ -22,7 +19,16 @@ describe('US-77 AC34: every page reads whole and in order', () => {
       expect(read.map((s) => s.heading).sort()).toEqual(page.sections.map((s) => s.heading).sort());
       for (const section of read) {
         const source = page.sections.find((s) => s.heading === section.heading)!;
-        expect(JSON.stringify(blocksOf(section.pieces)), `${page.id} · ${section.heading}`).toBe(JSON.stringify(source.blocks));
+        const blocks = [...source.blocks];
+        for (const piece of section.pieces) {
+          if (piece.kind === 'list') {
+            if (piece.lead !== undefined) expect(blocks.shift()).toStrictEqual({ kind: 'paragraph', text: piece.lead });
+            expect(blocks.shift()).toStrictEqual({ kind: piece.ordered ? 'steps' : 'bullets', items: piece.items.map(i => i.whole) });
+          } else if (piece.kind === 'prose') {
+            expect(blocks.shift()).toStrictEqual({ kind: 'paragraph', text: piece.runs.join('') });
+          } else expect(piece).toStrictEqual(blocks.shift());
+        }
+        expect(blocks).toHaveLength(0);
       }
     }
   });

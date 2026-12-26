@@ -16,7 +16,7 @@ vi.mock('../lib/chat-api', () => ({
   sendMessage: vi.fn(() => new Promise((r) => { reply.finish = r; })),
   listConversations: vi.fn(async () => ({ conversations: [] })),
   loadConversation: vi.fn(async () => []),
-  deleteConversation: vi.fn(async () => true),
+  deleteConversation: vi.fn(async () => 'deleted'),
 }));
 vi.mock('../lib/server-api', () => ({ trackProductEvent: vi.fn() }));
 vi.mock('../lib/observe-visibility', () => ({ observeVisibility: () => () => {} }));

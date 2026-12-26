@@ -111,7 +111,6 @@ extension OnboardingView {
         if let year = kept?.birthYear ?? health.birthYear {
             answers.birthYear = year
             answers.birthMonth = kept?.birthMonth ?? health.birthMonth ?? answers.birthMonth
-            answers.birthAnswered = true
         }
         for (step, path) in [(OnboardingStep.height, \Answers.height), (.weight, \Answers.weight)] where !answers[keyPath: path].edited {
             let (recorded, recordUnits) = (recorded(step), recordUnits(step))

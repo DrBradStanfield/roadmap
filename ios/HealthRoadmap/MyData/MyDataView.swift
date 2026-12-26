@@ -99,7 +99,7 @@ struct MyDataView: View {
             }
             .sheet(item: shown(.supplement) { if case .supplement(let row) = $0 { row } else { nil } }, onDismiss: { gone(asksOffer: true) }) { row in
                 if let supplements = store.myData?.supplements {
-                    SupplementSheet(row: row, units: supplements.units, engine: store.engine) { edit in saved(await store.apply(.form(edit))) }
+                    SupplementSheet(row: supplements.active.first { $0.key == row.key } ?? row, units: supplements.units, engine: store.engine) { edit in saved(await store.apply(.form(edit))) }
                         .partSheetDetents([.medium, .large])
                 } else {
                     Color.clear.onAppear { send(.closed(.supplement)) }
@@ -114,7 +114,7 @@ struct MyDataView: View {
             }
             .sheet(item: shown(.medicine) { if case .medicine(let row) = $0 { row } else { nil } }, onDismiss: { gone(asksOffer: true) }) { row in
                 MedicineSheet(row: row) { edit in saved(await store.apply(.form(edit))) }
-                    .partSheetDetents([.medium, .large])
+                    .partSheetDetents([.large])
             }
             .sheet(item: shown(.questionCard) { if case .questionCard(let card) = $0 { card } else { nil } }, onDismiss: { send(.gone) }) { card in
                 NavigationStack { QuestionCardSheet(card: card, engine: store.engine) }

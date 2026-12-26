@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from 'vitest';
-import { contractSchema, engineDoorsSwift } from './contract-swift';
+import { contractSchema, generatedFiles } from './contract-swift';
 import type { WireType } from './contract-json';
 import { OPTIONAL_DOORS } from './contract-optional-doors';
 
@@ -19,7 +19,7 @@ export function capture(door: Typed, answers: Record<string, unknown>) {
   const schema = contractSchema();
   expect(schema.bridge).toBe('7f19eeb6cad4bb11');
   expect(schema.doors[door].optionalDoor).toBe(true);
-  expect(engineDoorsSwift()).toContain('static func read' + swift + 'Json(');
+  expect(Object.values(generatedFiles()).join('\n')).toContain('static func read' + swift + 'Json(');
   const parsed = Object.values(answers).map((answer) => OPTIONAL_DOORS[door].result.parse(answer));
   // A field can be absent in one row, but each declared field must occur in at least one.
   function covered(type: WireType, values: unknown[], at: string) {

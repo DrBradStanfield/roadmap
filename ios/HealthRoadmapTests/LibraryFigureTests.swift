@@ -179,9 +179,8 @@ final class LibraryFigureTests: XCTestCase {
         let table = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let width = try XCTUnwrap(table["width"] as? Double)
         let cases = try XCTUnwrap(table["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 50)
-        let arts = ["waistMeasuring": try figure(.waistMeasuring), "waistHeight": try waistHeight(), "bloodPressureCuff": try bloodPressure(),
-                    "apobParticles": try figure(.apobParticles), "solubleFibre": try figure(.solubleFibre)]
+        XCTAssertEqual(cases.count, LibraryFigureKey.allCases.count * 10)
+        let arts = try Dictionary(uniqueKeysWithValues: LibraryFigureKey.allCases.map { ($0.rawValue, try figure($0)) })
         for row in cases {
             let art = try XCTUnwrap(arts[row["figure"] as! String]), t = row["t"] as! Double
             let ours = SceneCommands.commands(art, t: t, size: CGSize(width: width, height: width / art.scene.aspect),

@@ -12,7 +12,7 @@ export type TestStep = { kind: ShownStep } | { kind: 'saving' } | { kind: 'remov
 export interface TestEntry { step: TestStep; draft: TestDraft; message: string | null }
 export type Landing = { ok: true } | { ok: false; message: string };
 export type TestEvent =
-  | { kind: 'method'; value: string } | { kind: 'month'; value: string } | { kind: 'monthDone' }
+  | { kind: 'method'; value: string } | { kind: 'month'; value: string } | { kind: 'monthDone' } | { kind: 'monthAgain' }
   | { kind: 'result'; value: string } | { kind: 'save' } | { kind: 'remove' }
   | { kind: 'landed'; landing: Landing } | { kind: 'removed'; landing: Landing };
 
@@ -53,6 +53,8 @@ export function transitionTestEntry(s: TestEntry, e: TestEvent): TestEntry {
       return { ...s, draft: { ...s.draft, month: e.value }, message: null };
     case 'monthDone':
       return step.kind === 'month' && s.draft.method !== '' && s.draft.month !== '' ? { ...s, step: { kind: 'result' } } : s;
+    case 'monthAgain':
+      return step.kind === 'result' ? { ...s, step: { kind: 'month' }, message: null } : s;
     case 'result':
       return step.kind === 'result' ? { ...s, draft: { ...s.draft, result: e.value }, message: null } : s;
     case 'save':
