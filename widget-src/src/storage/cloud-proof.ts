@@ -64,7 +64,7 @@ export function cloudProof(session: RecordSession, host: RecordHost, lastRead: (
   return {
     unread,
     async take() {
-      if (host.tier === 'device') return unread();
+      if (host.tier === 'device' || erasing()) return unread(); // a save now could upload what the erase is deleting
       let timer: ReturnType<typeof setTimeout> | undefined;
       const limit = new Promise<Unconfirmed>((resolve) => { timer = setTimeout(() => resolve(unread()), PROOF_LIMIT_MS); });
       try {

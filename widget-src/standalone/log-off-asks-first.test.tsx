@@ -38,7 +38,7 @@ const ASKS: Array<[name: string, before: (page: Page) => Promise<unknown> | void
   ['a refused erase', async (page) => { server.mode = 'full'; await erasing(page); }, [erase]],
   ['a refused erase, then a change', async (page) => { server.mode = 'full'; await erasing(page); await page.type(91); }, [erase, changes]],
   ['a refused erase, then offline', async (page) => { server.mode = 'full'; await erasing(page); server.mode = 'offline'; }, [erase, changes]],
-  ['an erase with no answer yet', (page) => { server.mode = 'silent'; void page.data.deleteUserData(); }, [erase, changes], 10_000],
+  ['an erase with no answer yet', (page) => { server.mode = 'silent'; void page.data.deleteUserData(); }, [erase, changes]],
   ['a refused chat reply', async (page) => { server.mode = 'full'; await chatting(page, 'a1'); }, [changes]],
   ['a chat from before the cloud was connected', () => localStorage.setItem(`${RECORD_KEY}:chat-history.json`, JSON.stringify({ conversations: [{ id: 'c0', messages: [] }] })), [changes]],
   ['a file kept only in this browser', () => localStorage.setItem('health_roadmap_doc_v2:d1', '"x"'), [changes]],
@@ -144,6 +144,32 @@ describe('US-09 AC89: a press decides, never a late answer', () => {
     await page.logOff();
     expect(says()).toEqual([changes('dropbox')]);
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it.each([['an edit still waits to save', false], ['a save has failed', true]])('sends no save while an erase is reading the cloud and %s', async (_name, failed) => {
+    const page = await openPage('dropbox');
+    if (failed) server.mode = 'full';
+    await page.type(91);
+    if (failed) await page.data.flushRoadmapStore().catch(() => undefined);
+    server.mode = 'ok';
+    const [real, uploads] = [fetch, [] as string[]];
+    let held = false; // the erase's first request is never answered; every later one is
+    vi.stubGlobal('fetch', (...args: Parameters<typeof fetch>) => {
+      if (String(args[0]).endsWith('/upload')) uploads.push(String(args[0]));
+      if (held) return real(...args);
+      held = true;
+      return new Promise(() => {});
+    });
+    void page.data.deleteUserData();
+    await settle();
+    expect(held).toBe(true);
+    await page.logOff();
+    await settle(60_000);
+    expect(uploads).toEqual([]);
+    expect(says()).toEqual([erase('dropbox'), changes('dropbox')]);
+    await click('Log off anyway');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect([uploads, inCloud()]).toEqual([[], '80']);
   });
 
   it('a double click on Log off never answers the question it opened', async () => {

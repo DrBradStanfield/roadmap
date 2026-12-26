@@ -82,7 +82,7 @@ To take your record to another tool, download the file. The format is published 
 
 ## Log off a device
 
-To stop using the website on a shared computer, open Settings (the Account tab on a phone), click the name of your cloud storage, then Log off this device. That signs this browser out and clears your record from it. The file in your cloud is not touched. Sign back in with the same account to get everything back.
+To stop using the website on a shared computer, open Settings (the Account tab on a phone), click the name of your cloud storage, then Log off this device. If the website cannot confirm that your cloud has all your changes, it asks a second question before it logs off. Choose Stay to keep this browser signed in, or Log off anyway. Logging off signs this browser out and clears your record from it. The file in your cloud is not touched. Sign back in with the same account to get everything back.
 
 ## Delete your data
 
