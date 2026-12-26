@@ -7,7 +7,7 @@ import { pieces } from '@roadmap/health-core/library/pieces';
 import { monthYear } from '../lib/my-data-rows';
 import { recordMedicineWrite, type MedicineRow, type MedicineStatus } from '@roadmap/health-core/record-medicine-rows';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
-import { medicineSheet, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
+import { medicineSheet, medicineSheetSave, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
 import { useModalDialog } from '../lib/use-dialog';
 import type { recordScreen } from '../lib/roadmap-data';
 import { LibrarySources } from './library/LibrarySources';
@@ -85,11 +85,8 @@ const statuses = { taking: 'Taking', notTaking: 'Not taking', notTolerated: 'Not
 
 export function medicineDecision(state: Medicine) {
   const sheet = medicineSheet(state.row, state);
-  const { answer } = sheet;
-  // Compared with the opening answer, not the record: another device may have changed it since. A first answer always writes.
-  const opened = state.row.status && medicineSheet(state.row, sheetStart(state.row)).answer;
-  const same = !!answer && JSON.stringify(answer) === JSON.stringify(opened);
-  return { ...sheet, write: same ? 'unchanged' as const : answer && answer !== 'unchanged' ? recordMedicineWrite(answer) : answer };
+  const next = medicineSheetSave(state.row, state);
+  return { ...sheet, write: next.kind === 'close' ? 'unchanged' as const : next.kind === 'write' ? recordMedicineWrite(next.answer) : null };
 }
 
 function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; save: (answer: RecordMedicationSave) => void }) {

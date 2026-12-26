@@ -61,6 +61,17 @@ export function medicineSheet(row: Pick<MedicineRow, 'key' | 'choices' | 'typedD
   };
 }
 
+export type MedicineSave = { kind: 'wait' } | { kind: 'close' } | { kind: 'write'; answer: MedicineAnswer };
+
+/** What Save does. `row` is the row the sheet opened with, never a newer one: another device may have changed the record since. */
+export function medicineSheetSave(row: Pick<MedicineRow, 'key' | 'status' | 'drug' | 'dose' | 'doseUnit' | 'choices' | 'typedDose'>, held: SheetAnswers): MedicineSave {
+  const { answer } = medicineSheet(row, held);
+  if (!answer) return { kind: 'wait' };
+  // A first answer always writes.
+  const opened = row.status && medicineSheet(row, sheetStart(row)).answer;
+  return answer === 'unchanged' || JSON.stringify(answer) === JSON.stringify(opened) ? { kind: 'close' } : { kind: 'write', answer };
+}
+
 function answerOf(key: string, held: SheetAnswers, choice: MedicineChoice | null, needsDose: boolean): MedicineAnswer | null {
   if (held.status !== 'taking') return { key, status: held.status, drug: null, dose: null };
   if (!choice) return null;

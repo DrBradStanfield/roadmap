@@ -3,9 +3,10 @@ import { expect, it } from 'vitest';
 import { screeningForm } from '@roadmap/health-core/input-form';
 import { screeningHistory } from '@roadmap/health-core/screening-history';
 import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
-import { recordMedicineRows, recordMedicineWrite } from '@roadmap/health-core/record-medicine-rows';
+import { recordMedicineRows, recordMedicineWrite, type MedicineAnswer } from '@roadmap/health-core/record-medicine-rows';
 import { render } from '@testing-library/react';
 import fixture from '../../../packages/health-core/src/__fixtures__/medicine-sheet-cases.json';
+import saves from '../../../packages/health-core/src/__fixtures__/medicine-sheet-save-cases.json';
 import { sheetStart, sheetPickMedicine, medicineSheet, type SheetAnswers } from '@roadmap/health-core/record-medicine-sheet';
 
 import { medicineDecision, Screenings, sheetTransition, type Sheet } from './RecordSheets';
@@ -72,6 +73,12 @@ it.each([
   const summary = button.querySelector('.mh-record-summary')?.textContent;
   view.unmount();
   expect(summary).toBe(expected);
+});
+
+it.each(saves.cases)('US-79 AC29a the sheet and Save: $name', ({ key, record, held, kind, answer }) => {
+  const row = { ...recordMedicineRows([]).find(r => r.key === key)!, ...record as Pick<typeof open.row, 'status' | 'drug' | 'dose'> };
+  expect(medicineDecision({ ...open, row, ...held as SheetAnswers }).write)
+    .toEqual(kind === 'close' ? 'unchanged' : answer ? recordMedicineWrite(answer as MedicineAnswer) : null);
 });
 
 it('US-79 AC35 uses the shared layout and Save decision throughout the medicine table', () => {
