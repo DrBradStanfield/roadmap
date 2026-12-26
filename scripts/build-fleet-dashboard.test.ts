@@ -1,6 +1,6 @@
 /**
- * The fleet page's "Needs attention" list reads the 100 newest open issues and
- * the 100 newest open pull requests, whoever opened them. Housekeeping: the page
+ * The fleet page's "Needs attention" list reads every open issue and pull
+ * request, whoever opened them. Housekeeping: the page
  * is an internal status page with no story. The build runs for real as a child
  * process; its fetch is a stand-in for GitHub's paging, so nothing leaves the machine.
  */
@@ -16,10 +16,10 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 // Runs in the child before the build. GitHub gives 30 a page unless asked, 100 at most, and can filter by author.
 function fakeGitHub() {
-  const forty = <T,>(make: (n: number) => T) => Array.from({ length: 40 }, (_, i) => make(i + 1));
+  const many = <T,>(make: (n: number) => T) => Array.from({ length: 240 }, (_, i) => make(i + 1));
   const lists: Record<string, { user: { login: string } }[]> = {
-    issues: forty((n) => ({ number: n, html_url: `#i${n}`, title: n === 37 ? '🎯 Decision needed: invented' : `Invented issue ${n}`, user: { login: n === 37 ? 'owner' : 'github-actions[bot]' } })),
-    pulls: forty((n) => ({ number: 100 + n, html_url: `#p${n}`, title: `Invented change ${n}`, head: { ref: n === 37 ? 'claude/invented' : 'other/branch' }, user: { login: n === 37 ? 'owner' : 'someone' } })),
+    issues: many((n) => ({ number: n, html_url: `#i${n}`, title: n === 237 ? '🎯 Decision needed: invented' : `Invented issue ${n}`, user: { login: n === 237 ? 'owner' : 'github-actions[bot]' } })),
+    pulls: many((n) => ({ number: 1000 + n, html_url: `#p${n}`, title: `Invented change ${n}`, head: { ref: n === 237 ? 'claude/invented' : 'other/branch' }, user: { login: n === 237 ? 'owner' : 'someone' } })),
   };
   globalThis.fetch = (async (input: string) => {
     const url = new URL(input);
@@ -27,14 +27,14 @@ function fakeGitHub() {
     if (url.host !== 'api.github.com' || !list || url.searchParams.get('state') !== 'open') throw new Error(`unexpected request: ${input}`);
     const author = url.searchParams.get('creator');
     const size = Math.min(100, Number(url.searchParams.get('per_page') ?? 30));
-    return Response.json(list.filter((item) => !author || item.user.login === author).slice(0, size));
+    return Response.json(list.filter((item) => !author || item.user.login === author).slice((Number(url.searchParams.get('page') ?? 1) - 1) * size).slice(0, size));
   }) as typeof fetch;
 }
 
-it('lists a decision issue and a pull request that are 37th of 40 open', () => {
+it('lists a decision issue and a pull request that are 237th of 240 open', () => {
   const [stub, out] = [join(dir, 'github.mjs'), join(dir, 'fleet.html')];
   writeFileSync(stub, `(${fakeGitHub.toString()})();`);
   execFileSync(process.execPath, ['--import', stub, fileURLToPath(new URL('./build-fleet-dashboard.mjs', import.meta.url)), out], { env: { PATH: process.env.PATH } });
   const attention = readFileSync(out, 'utf8').match(/<h2>Needs attention<\/h2>(.*?)<\/section>/s)?.[1] ?? '';
-  expect([...attention.matchAll(/<a href="[^"]*">([^<]*)<\/a>/g)].map(([, text]) => text)).toEqual(['#37 🎯 Decision needed: invented', '#137 Invented change 37']);
+  expect([...attention.matchAll(/<a href="[^"]*">([^<]*)<\/a>/g)].map(([, text]) => text)).toEqual(['#237 🎯 Decision needed: invented', '#1237 Invented change 237']);
 });
