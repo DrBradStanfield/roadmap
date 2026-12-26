@@ -461,8 +461,8 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W52,lint_grokipedia_only_sentences,0,0,,tools/knowledge-lint.ts,weekly lint
 2026-W52,lint_due_entries,42,35,20,tools/knowledge-lint.ts,weekly lint
 2026-W52,empty_handle_turns,15,23,-35,chat_match_events,"window 2026-12-19T22:25Z → 12-26T22:25Z; youtube 9 / shopify 4 / widget 2 / discord 0; events 62 (W51 190) = 11 skipped (ACCOUNT 4 / PRODUCT 4 / GREETING 3 / SPAM 0) + 51 ran (0 error); YouTube empty rate 9/35 (25.7%); duplicates 0; all router v6"
-2026-W52,classifier_catchable_share_pct,6.7,13.0,-48,manual categorisation + replay,"1/15 by the prompt (a Sleep serving question, PRODUCT 3/3 on replay, ROUTE in production). By intent 2 more (widget 'What do you think'; why Brad does not take a drug): 3/15 (20.0%; W51 30.4%)"
-2026-W52,routing_miss_share_pct,20.0,8.7,130,manual categorisation + replay,"3/15, each ∅ 3/3 on replay: widget own-data labs ask; a storefront tadalafil survival-data ask (fixed by summary, not yet merged); a storefront boron follow-up (the boron entry lists those effects). All three added as fixtures"
+2026-W52,classifier_catchable_share_pct,6.7,13.0,-48,manual categorisation + replay,"1/15 by the prompt (a serving-size question, PRODUCT 3/3 on replay, ROUTE in production). By intent 1 more (an ask with no subject): 2/15 (13.3%; W51 30.4%)"
+2026-W52,routing_miss_share_pct,26.7,8.7,207,manual categorisation + replay,"4/15: own-data labs ask; two storefront tadalafil asks (summary fix, not yet merged); a storefront boron follow-up. Fixtures cover three; the why-not-take ask has none"
 2026-W52,router_errors_7d,0,0,,chat_match_events,"0 errors, 0 fallbacks over 51 ran rows"
 2026-W52,router_latency_median_ms,1193,1441,-17,chat_match_events,"n=51; youtube 35: 1053; shopify 11: 1708; discord 3: 1574; widget 2: 2387.5"
 2026-W52,router_latency_p90_ms,1867,1783,5,chat_match_events,"nearest-rank n=51; max 3582; no timeouts"
