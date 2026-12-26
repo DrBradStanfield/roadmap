@@ -12,7 +12,7 @@
  * the newest row left, as the rule names it.
  */
 import { describe, expect, it } from 'vitest';
-import { shownColorectalResult } from './colonoscopy-schedule';
+import { shownScreeningResult } from './colonoscopy-schedule';
 import { fileScreeningRows } from './file-inputs';
 import { readScreening } from './input-form';
 import { mergeFiles } from './merge';
@@ -48,7 +48,7 @@ function shownTest(f: RoadmapFile, s: ScreeningTestId): Test | null {
   const r = ruleOf(s), a = answers(f);
   const method = readScreening(a, r.choice.key), date = month(readScreening(a, r.dateKey!));
   if (!methodsOf(s).includes(method) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(date)) return null;
-  return { method, date, result: (s === 'colorectal' ? shownColorectalResult(a) : readScreening(a, r.result!.key)) || null };
+  return { method, date, result: shownScreeningResult(r, a) || null };
 }
 const sameSlot = (a: { method: string; date: string }, b: Test | null) => !!b && a.method === b.method && a.date === b.date;
 const later = (t: Test, c: Test) => t.date > c.date || (t.date === c.date && t.method !== c.method);

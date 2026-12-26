@@ -2,7 +2,7 @@
 // The schedule is derived; never overwrite colorectalMethod.
 import type { ScreeningInputs, Suggestion } from './types';
 import { getPostFollowupDueDate } from './followup-due';
-import { chainKeys, opensFollowup, ruleOf } from './screening-rules';
+import { chainKeys, opensFollowup, readScreening, ruleOf, type ScreeningRule } from './screening-rules';
 import { SHORT_MONTHS } from './record-time';
 
 export const monthLabel = (d: Date): string => `${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
@@ -20,25 +20,28 @@ export function followupIntervalYears(value: string): number | undefined {
   return n >= 1 && n <= max ? n : undefined;
 }
 
-const monthOf = (d: string | undefined): string => (/^\d{4}-\d{2}/.test(d ?? '') ? d!.slice(0, 7) : '');
+const monthOf = (d: string): string => (/^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : '');
 
 // Dr Brad's rule restarts follow-up only for a later abnormal screening month.
 // Never restart in the same month or without a follow-up date.
-const reopens = (result: string | undefined, lastDate: string | undefined, followupDate: string | undefined): boolean =>
-  opensFollowup(ruleOf('colorectal'), result) && !!monthOf(followupDate) && monthOf(lastDate) > monthOf(followupDate);
+const reopens = (r: ScreeningRule, s: ScreeningInputs, result: string): boolean => {
+  const followed = monthOf(readScreening(s, `${r.id}_followup_date`));
+  return !!r.newAbnormalRestarts && opensFollowup(r, result) && !!followed && monthOf(readScreening(s, r.dateKey!)) > followed;
+};
 
-// Only the form blanks the result. The plan and reminders use the stored answer.
-export const shownColorectalResult = (s: ScreeningInputs): string =>
-  reopens(s.colorectalResult, s.colorectalLastDate, s.colorectalFollowupDate) ? '' : (s.colorectalResult ?? '');
+// Only the form and the history blank the result. The plan and reminders use the stored answer.
+export function shownScreeningResult(r: ScreeningRule, s: ScreeningInputs): string {
+  const stored = readScreening(s, r.result!.key);
+  return reopens(r, s, stored) ? '' : stored;
+}
 
 // Form bound only. Uploads and merges can supply earlier dates.
-export const followupDateMin = (id: string, s: ScreeningInputs): string => (id === 'colorectal' ? monthOf(s.colorectalLastDate) : '');
+export const followupDateMin = (r: ScreeningRule, s: ScreeningInputs): string => (r.newAbnormalRestarts ? monthOf(readScreening(s, r.dateKey!)) : '');
 
 // Always write stamped nulls so the cleared answers win a merge. A date write never clears.
-export function reopenClears(s: ScreeningInputs, key: string, value: string): string[] {
-  const r = ruleOf('colorectal');
-  return key === r.result!.key && reopens(value, s.colorectalLastDate, s.colorectalFollowupDate) ? chainKeys(r).slice(1) : [];
-}
+// `r` is the rule whose result is being written.
+export const reopenClears = (r: ScreeningRule | undefined, s: ScreeningInputs, value: string): string[] =>
+  (r && reopens(r, s, value) ? chainKeys(r).slice(1) : []);
 
 export const onColonoscopySchedule = (s: ScreeningInputs): boolean =>
   opensFollowup(ruleOf('colorectal'), s.colorectalResult) && s.colorectalFollowupStatus === 'completed';

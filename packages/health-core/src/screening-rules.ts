@@ -373,6 +373,11 @@ export function intervalClosedBy(key: string, value: string, before = ''): strin
   return (key === r.choice.key ? value !== before : value !== 'completed' || before !== 'completed') ? [r.followupInterval.key] : [];
 }
 
+export function readScreening(scr: ScreeningInputs, key: string): string {
+  const value = scr[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];
+  return value === undefined || value === null ? '' : String(value);
+}
+
 function followups(r: ScreeningRule): Array<readonly [string, { readonly postMonths: number; readonly followup: Followup }]> {
   if (r.followupBy === 'choice') return r.choice.options.flatMap((o) => (o.followup ? [[`${r.id}_${o.value}`, o] as const] : []));
   const started = r.choice.options.filter((o) => o.value !== r.notStarted);

@@ -2101,7 +2101,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G015": [
    "# breast | Breast",
@@ -2110,7 +2110,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G016": [
    "# colorectal | Colorectal",
@@ -2179,7 +2179,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G028": [
    "# endometrial | Endometrial",
@@ -2193,7 +2193,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G030": [
    "# endometrial | Endometrial",
@@ -2240,7 +2240,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G037": [
    "# prostate | Prostate",
@@ -2256,7 +2256,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G039": [
    "# dexa | ",
@@ -2309,7 +2309,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G048": [
    "# breast | Breast",
@@ -2318,7 +2318,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G049": [
    "# cervical | Cervical",
@@ -2626,7 +2626,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G093": [
    "# breast | Breast",
@@ -2635,7 +2635,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G094": [
    "# breast | Breast",
@@ -2644,7 +2644,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G095": [
    "# breast | Breast",
@@ -2696,7 +2696,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When is the diagnostic imaging/biopsy scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G102": [
    "# breast | Breast",
@@ -2705,7 +2705,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G103": [
    "# breast | Breast",
@@ -2714,7 +2714,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G104": [
    "# cervical | Cervical",
@@ -2981,7 +2981,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G142": [
    "# lung | Lung",
@@ -2991,7 +2991,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G143": [
    "# lung | Lung",
@@ -3001,7 +3001,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G144": [
    "# lung | Lung",
@@ -3011,7 +3011,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G145": [
    "# lung | Lung",
@@ -3072,7 +3072,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G153": [
    "# lung | Lung",
@@ -3082,7 +3082,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G154": [
    "# lung | Lung",
@@ -3092,7 +3092,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G155": [
    "# lung | Lung",
@@ -3102,7 +3102,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G156": [
    "# lung | Lung",
@@ -3159,7 +3159,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G163": [
    "# lung | Lung",
@@ -3169,7 +3169,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G164": [
    "# lung | Lung",
@@ -3179,7 +3179,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G165": [
    "# lung | Lung",
@@ -3189,7 +3189,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G166": [
    "# lung | Lung",
@@ -3260,7 +3260,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G175": [
    "# lung | Lung",
@@ -3270,7 +3270,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G176": [
    "# lung | Lung",
@@ -3280,7 +3280,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G177": [
    "# lung | Lung",
@@ -3290,7 +3290,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G178": [
    "# lung | Lung",
@@ -3360,7 +3360,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G187": [
    "# lung | Lung",
@@ -3370,7 +3370,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G188": [
    "# lung | Lung",
@@ -3380,7 +3380,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G189": [
    "# lung | Lung",
@@ -3390,7 +3390,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G190": [
    "# lung | Lung",
@@ -3460,7 +3460,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G199": [
    "# lung | Lung",
@@ -3470,7 +3470,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G200": [
    "# lung | Lung",
@@ -3480,7 +3480,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G201": [
    "# lung | Lung",
@@ -3490,7 +3490,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G202": [
    "# lung | Lung",
@@ -3561,7 +3561,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G211": [
    "# lung | Lung",
@@ -3571,7 +3571,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G212": [
    "# lung | Lung",
@@ -3581,7 +3581,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G213": [
    "# lung | Lung",
@@ -3591,7 +3591,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2026-07\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G214": [
    "# lung | Lung",
@@ -3662,7 +3662,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G223": [
    "# lung | Lung",
@@ -3672,7 +3672,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":\"SCREENING_OPTIONS.followup_status\",\"value\":\"scheduled\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When is the follow-up imaging scheduled?\",\"value\":\"2026-12\",\"when\":\"future\",\"min\":\"2026-04\"}"
   ],
   "G224": [
    "# lung | Lung",
@@ -3682,7 +3682,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2026-04\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"\",\"when\":\"past\",\"min\":\"2026-04\"}"
   ],
   "G225": [
    "# prostate | Prostate",
@@ -4222,7 +4222,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2025-11\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2025-11\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2025-11\",\"when\":\"past\",\"min\":\"2025-11\"}"
   ],
   "G303": [
    "# breast | Breast",
@@ -4231,7 +4231,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2025-10\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2025-10\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2025-10\",\"when\":\"past\",\"min\":\"2025-10\"}"
   ],
   "G304": [
    "# breast | Breast",
@@ -4240,7 +4240,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2025-09\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2025-09\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2025-09\",\"when\":\"past\",\"min\":\"2025-09\"}"
   ],
   "G305": [
    "# breast | Breast",
@@ -4249,7 +4249,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2024-11\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2024-11\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2024-11\",\"when\":\"past\",\"min\":\"2024-11\"}"
   ],
   "G306": [
    "# breast | Breast",
@@ -4258,7 +4258,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2024-10\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2024-10\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2024-10\",\"when\":\"past\",\"min\":\"2024-10\"}"
   ],
   "G307": [
    "# breast | Breast",
@@ -4267,7 +4267,7 @@
    "{\"kind\":\"month\",\"key\":\"breast_last_date\",\"label\":\"Date of last mammogram\",\"value\":\"2024-09\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"breast_followup_status\",\"label\":\"Diagnostic imaging/biopsy status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2024-09\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"breast_followup_date\",\"label\":\"When was the diagnostic imaging/biopsy completed?\",\"value\":\"2024-09\",\"when\":\"past\",\"min\":\"2024-09\"}"
   ],
   "G308": [
    "# cervical | Cervical",
@@ -4349,7 +4349,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2025-11\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2025-11\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2025-11\",\"when\":\"past\",\"min\":\"2025-11\"}"
   ],
   "G318": [
    "# lung | Lung",
@@ -4359,7 +4359,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2025-10\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2025-10\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2025-10\",\"when\":\"past\",\"min\":\"2025-10\"}"
   ],
   "G319": [
    "# lung | Lung",
@@ -4369,7 +4369,7 @@
    "{\"kind\":\"month\",\"key\":\"lung_last_date\",\"label\":\"Date of last low-dose CT\",\"value\":\"2025-09\",\"when\":\"past\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_result\",\"label\":\"Result\",\"options\":\"FORM_OPTIONS.result\",\"value\":\"abnormal\"}",
    "{\"kind\":\"choice\",\"key\":\"lung_followup_status\",\"label\":\"Follow-up imaging status\",\"options\":[{\"value\":\"\",\"label\":\"Select...\"},{\"value\":\"not_organized\",\"label\":\"Not yet organized\"},{\"value\":\"scheduled\",\"label\":\"Scheduled\"},{\"value\":\"completed\",\"label\":\"Completed\"}],\"value\":\"completed\"}",
-   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2025-09\",\"when\":\"past\"}"
+   "{\"kind\":\"month\",\"key\":\"lung_followup_date\",\"label\":\"When was the follow-up imaging completed?\",\"value\":\"2025-09\",\"when\":\"past\",\"min\":\"2025-09\"}"
   ],
   "G320": [
    "# dexa | ",

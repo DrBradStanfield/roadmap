@@ -1,6 +1,6 @@
 // `screenings` scalars are the only authority the plan reads; rows are a log and never overrule them.
 // After a history write, the current test for that screening must have an active row.
-import { monthLabel, shownColorectalResult } from './colonoscopy-schedule';
+import { monthLabel, shownScreeningResult } from './colonoscopy-schedule';
 import { fileScreeningRows, screeningFieldName } from './file-inputs';
 import { readScreening } from './input-form';
 import { fieldWrittenAfter, fieldWrittenAt } from './merge-fields';
@@ -44,7 +44,7 @@ export function recordScreeningTest(file: RoadmapFile, test: ScreeningTest, now:
   if (!isScreeningTest(test, now)) return file;
   const adopted = adopt(file, test.screening, now);
   const held = activeIn(adopted, test);
-  if (held && held.result === (test.result || null) && !asksAgain(adopted, held)) return follow(adopted, adopted, test.screening, held, now);
+  if (held && unchanged(adopted, held, test.result || null)) return follow(adopted, adopted, test.screening, held, now);
   if (held && held.id === currentRow(adopted, test.screening)?.id) return editCurrent(adopted, test, [held], now);
   const written = appendRow(adopted, test, held ? [held] : [], now);
   return follow(adopted, written, test.screening, lastRow(written), now);
@@ -56,7 +56,7 @@ export function correctScreeningTest(file: RoadmapFile, id: string | null, test:
   const adopted = adopt(file, test.screening, now);
   const old = rowFor(adopted, file, test.screening, id);
   if (!old) return file;
-  if (old.method === test.method && old.date === test.date && old.result === (test.result || null) && !asksAgain(adopted, old)) return follow(adopted, adopted, test.screening, null, now);
+  if (old.method === test.method && old.date === test.date && unchanged(adopted, old, test.result || null)) return follow(adopted, adopted, test.screening, null, now);
   // Moving onto an occupied slot retracts both rows. The new row corrects the edited one.
   const taken = activeIn(adopted, test);
   const replaced = taken && taken.id !== old.id ? [old, taken] : [old];
@@ -92,7 +92,7 @@ function rowFor(adopted: RoadmapFile, original: RoadmapFile, screening: Screenin
 // If two devices adopt the same test and only one retracts it, merge can leave
 // cleared scalars beside an active row.
 function adopt(file: RoadmapFile, screening: ScreeningTestId, now: string): RoadmapFile {
-  const test = scalarTest(file, screening);
+  const current = scalarTest(file, screening), test = current && { ...current, result: loggedResult(file, screening) };
   if (!test || !isScreeningTest(test, now)) return file;
   const held = activeIn(file, test);
   if (held && (held.result === test.result || savedResult(file, held))) return file;
@@ -113,9 +113,9 @@ function currentRow(file: RoadmapFile, screening: ScreeningTestId): FileScreenin
   return current ? activeIn(file, current) : undefined;
 }
 
-// The row kept its result while the form shows none, so saving that same result is a new answer.
-const asksAgain = (file: RoadmapFile, row: FileScreeningTest) =>
-  currentRow(file, row.screening)?.id === row.id && shownResult(file, row.screening) !== row.result;
+// The current test is judged by the result the form shows. While that is blank, the row's own result saved again is a new answer.
+const unchanged = (file: RoadmapFile, row: FileScreeningTest, result: string | null) => (currentRow(file, row.screening)?.id === row.id
+  ? row.result === loggedResult(file, row.screening) && result === shownResult(file, row.screening) : row.result === result);
 
 // A corrected current test stays current even when moved to an earlier month.
 // Judge changes against the row shown before the edit, before any form clears run.
@@ -128,7 +128,7 @@ function editCurrent(adopted: RoadmapFile, test: ScreeningTest, replaced: readon
   if (test.date !== shown.date && monthOf(readScreening(held, rule.dateKey!)) !== test.date) next = saveRecordScreening(next, rule.dateKey!, test.date, now);
   // Moving past a follow-up can hide the result. Resending the old result then counts as a new edit.
   if ((test.result || null) !== shown.result) next = saveRecordScreening(next, rule.result!.key, test.result || '', now);
-  return appendRow(next, { ...test, result: shownResult(next, test.screening) }, replaced, now);
+  return appendRow(next, { ...test, result: loggedResult(next, test.screening) }, replaced, now);
 }
 
 // before must already include the adopted test. written breaks ties in the same month.
@@ -193,12 +193,15 @@ function appendRow(file: RoadmapFile, test: ScreeningTest, replaced: readonly Fi
 const answersOf = (file: RoadmapFile) => screeningsToInputs(fileScreeningRows(file.screenings), new Date(file.meta.updatedAt));
 const cmpDesc = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
-/** Uses `shownColorectalResult` so a stale abnormal colorectal result is not minted onto a newer month. */
+/** The result a row takes. While the form asks again, breast and lung log the stored result, so removing a later test
+ *  brings its urgent card back. Colorectal logs what the form shows, so a stale result is not minted onto a newer month. */
+const loggedResult = (file: RoadmapFile, screening: ScreeningTestId): string | null =>
+  (screening === 'colorectal' ? shownResult(file, screening) : readScreening(answersOf(file), ruleOf(screening).result!.key) || null);
+
+/** The current test's result as the form shows it: blank while the form asks it again. */
 function shownResult(file: RoadmapFile, screening: ScreeningTestId): string | null {
   const rule = ruleOf(screening);
-  if (!rule.result) return null;
-  const answers = answersOf(file);
-  return (screening === 'colorectal' ? shownColorectalResult(answers) : readScreening(answers, rule.result.key)) || null;
+  return rule.result ? shownScreeningResult(rule, answersOf(file)) || null : null;
 }
 
 function scalarTest(file: RoadmapFile, screening: ScreeningTestId): ScreeningTest | null {

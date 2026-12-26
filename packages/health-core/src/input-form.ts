@@ -1,9 +1,9 @@
 import { SCREENING_INTERVALS } from './followup-due';
-import { followupDateMin, reopenClears, shownColorectalResult } from './colonoscopy-schedule';
+import { followupDateMin, reopenClears, shownScreeningResult } from './colonoscopy-schedule';
 import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
-  AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, chainKeys, keepsQuestions, opensFollowup, ruleNotes, ruleOf, ruleTakes,
+  AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, chainKeys, keepsQuestions, opensFollowup, readScreening, ruleNotes, ruleOf, ruleTakes,
   intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, type ScreeningInputs } from './types';
@@ -102,7 +102,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
   const choice = (key: string, label: string, options: FormOption[], value = str(key)): FormField => ({ kind: 'choice', key, label, options, value });
   const month = (key: string, label: string, when: 'past' | 'future' = 'past', min = ''): FormField => ({ kind: 'month', key, label, value: str(key), when, ...(min ? { min } : {}) });
   const L = SCREENING_LABELS, O = SCREENING_OPTIONS, X = SCREENING_TEXT;
-  const shown = (r: ScreeningRule) => (r.id === 'colorectal' ? shownColorectalResult(scr) : str(r.result!.key));
+  const shown = (r: ScreeningRule) => shownScreeningResult(r, scr);
 
   const followup = (r: ScreeningRule, method: string): FormField[] => {
     const [, statusKey, dateKey] = chainKeys(r);
@@ -112,7 +112,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
     // Without a last date the answer would not count. Over a completed follow-up it would clear the date of a test that was done.
     const offersNotHaving = !!str(r.dateKey!) && status !== 'completed';
     const fields = [choice(statusKey, `${name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Follow-up'} status`, offersNotHaving ? O.followup_status : O.followup_status.filter((o) => o.value !== AGREED_NOT_HAVING))];
-    if (status === 'scheduled' || status === 'completed') fields.push(month(dateKey, followupDateLabel(name, status), status === 'scheduled' ? 'future' : 'past', followupDateMin(r.id, scr)));
+    if (status === 'scheduled' || status === 'completed') fields.push(month(dateKey, followupDateLabel(name, status), status === 'scheduled' ? 'future' : 'past', followupDateMin(r, scr)));
     return [...fields, ...intervalQuestion(r, status).map((q) => choice(q.key, q.label, q.options))];
   };
   const resultChain = (r: ScreeningRule, method: string): FormField[] =>
@@ -175,10 +175,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
   return sections;
 }
 
-export function readScreening(scr: ScreeningInputs, key: string): string {
-  const value = scr[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];
-  return value === undefined || value === null ? '' : String(value);
-}
+export { readScreening };
 
 // Apply writes in order. An empty string clears a later answer.
 export function screeningWrites(scr: ScreeningInputs, key: string, value: string): Array<[string, string]> {
@@ -196,7 +193,7 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   } else if (key.endsWith('_followup_status')) {
     clear(...(value === 'not_organized' || value === AGREED_NOT_HAVING || value === '' ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
   }
-  return [...writes, ...reopenClears(scr, key, value).map((k): [string, string] => [k, ''])];
+  return [...writes, ...reopenClears(byResult, scr, value).map((k): [string, string] => [k, ''])];
 }
 
 // Twice the longest interval, so an overdue test can be entered. The youngest age asked is above this.
