@@ -75,7 +75,7 @@ final class OnboardingLandingTests: XCTestCase {
     func testARestartForgetsAnswersTheRecordNoLongerHolds_US54_AC5d() {
         var answers = OnboardingView.Answers()
         answers.sex = "female"
-        (answers.birthYear, answers.birthMonth, answers.birthAnswered) = (1980, 5, true)
+        (answers.birthYear, answers.birthMonth) = (1980, 5)
         var kept = answers
         answers.forget(whatIsNotIn: MyData.Profile(sex: nil, birthYear: nil, birthMonth: nil, height: nil, heightUnit: "cm", feetInches: nil))
         XCTAssertNil(answers.sex)

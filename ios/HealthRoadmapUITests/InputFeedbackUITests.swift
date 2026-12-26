@@ -63,6 +63,9 @@ final class InputFeedbackUITests: XCTestCase {
         XCTAssertTrue(box.waitForExistence(timeout: 5), "the value sheet")
         box.typeText("999")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Max ")).firstMatch.waitForExistence(timeout: 3), "the range words, before Save")
+        XCTAssertFalse(app.navigationBars.buttons["Save"].isEnabled, "Save waits, and the range words say why (US-02 AC26)")
         keepScreenshot(app.screenshot(), named: "waist-range-while-typing")
+        box.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(app.navigationBars.buttons["Save"].isEnabled, "99 is inside the limits")
     }
 }
