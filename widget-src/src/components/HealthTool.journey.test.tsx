@@ -400,9 +400,13 @@ describe('the 2026-09-22 feedback: blood tests on the wrong day', () => {
       .find((b) => b.querySelector('input')!.value === '2026-08-15')!;
     fireEvent.change(header.querySelector('input[type="date"]')!, { target: { value: '2025-12-01' } });
     expect(active(await rowsOf('ldl')).map(day).sort()).toEqual(['2026-01-10', '2026-08-15']); // picking writes nothing
-    fireEvent.click(within(view.container.querySelector('.bt-move-panel') as HTMLElement).getByRole('button', { name: 'Move' }));
+    const move = within(view.container.querySelector('.bt-move-panel') as HTMLElement).getByRole('button', { name: 'Move' });
+    move.focus();
+    fireEvent.click(move);
 
     await waitFor(() => expect(ldlReading(view.container)).toBe('3.9 mmol/L'));
+    // US-04 AC5e: the focus goes to the date header of the day the test is now on.
+    await waitFor(() => expect((document.activeElement as HTMLElement).querySelector('input')?.value).toBe('2025-12-01'));
     expect(await activeOn('ldl')).toEqual([[2.1, '2025-12-01'], [3.9, '2026-01-10']]);
     const moved = (await rowsOf('ldl')).find((m) => day(m) === '2025-12-01')!;
     expect((await rowsOf('ldl')).find((m) => m.id === moved.correctsId)).toMatchObject({ status: 'entered-in-error', recordedAt: expect.stringMatching(/^2026-08-15/) });
