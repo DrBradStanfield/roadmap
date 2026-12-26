@@ -1249,6 +1249,15 @@ For abnormal results, the follow-up status progresses through:
 5. Colorectal, a last screening later (by month) than the follow-up date: the form asks the result again; once abnormal is written for it, back to step 1. "The old follow-up answers are cleared" by that result write alone (Brad 2026-11-12).
 6. `agreed_not_having`, the answer "Not having it (agreed with my doctor)" -> **info**, no organize or check-in reminder (section 11), at any age, for every screening with a follow-up (Brad 2026-12-23). Card: "{Colonoscopy}: decided with your doctor". Text: "You recorded that you and your doctor decided not to go ahead with a {colonoscopy} after your {positive FIT test}. If your health or your wishes change, talk to your doctor again." Four tests have their own words here (Brad 2026-12-25): "a repeat colonoscopy after polyps were found on your colonoscopy", "diagnostic imaging or a biopsy after your abnormal mammogram" (title "Diagnostic imaging or biopsy: decided with your doctor"), "a colposcopy after your positive HPV result" and "follow-up imaging after your abnormal LDCT result". The organize, scheduled and completed cards keep the shared names. The answer is about one test: it counts only while it was written after that screening's result, last date and method. Any later write to one of them asks again, back to step 1. The abnormal result stays recorded, and no card says "up to date".
 
+### A Test Chosen With No Last Date
+
+`screening-<id>-date` (attention, no reminder): "Add the date of your last {test}" / "You've chosen how you screen, but not when you last did it. Add the month of your last {test} to see when the next one is due. If you haven't had one yet, choose "Not yet started"." (words: Brad 2026-12-24; when it shows is the rule this change chose, US-07 AC1m).
+
+- {test}: FIT test, colonoscopy, colorectal screening (other method), mammogram, HPV test, Pap test, cervical screening (other method), low-dose CT or DEXA scan.
+- It shows inside the ages, sex and smoking history above when a test is chosen, the plan reads no last date and no other card shows for that screening. A date or `not_yet_started` ends it.
+- With a result that opens a follow-up the last sentence is left out, because `not_yet_started` erases that result (this change's choice).
+- Not shown on the colonoscopy schedule, while a DEXA result is awaited, or for prostate, which has no `not_yet_started` answer.
+
 ### Overdue Calculation
 
 ```
@@ -1554,7 +1563,9 @@ as equal options). Breast: ACS, from 40. Cervical: ACS, 25 to 65. Lung: ACS 2023
 Prostate: ACS 2026, 45 to 69. Endometrial: ACS, information at menopause. Bone density: USPSTF 2025 for women from 65;
 Bone Health and Osteoporosis Foundation 2022 for men from 70. A result that opens a follow-up withholds the routine
 due card while the follow-up is open; once it is completed the due card shows again, dated as the schedule dates its
-reminder (section 11: the colonoscopy schedule, else the earlier of the routine and post-follow-up dates). Dr Brad's view, where his rule differs (colorectal,
+reminder (section 11: the colonoscopy schedule, else the earlier of the routine and post-follow-up dates). A chosen test with
+no last date shows section 8's card asking for it where a date gives a due card, so not for another method, bone density
+or a result that opens a follow-up (US-07 AC1m). Dr Brad's view, where his rule differs (colorectal,
 bone density), is shown to everyone as a fixed note, never chosen by age, sex or a value
 (`RECORD_SCREENING_VIEWS`). Recorded tests are kept in `screeningHistory` (schema version 4).
 
