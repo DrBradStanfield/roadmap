@@ -1,18 +1,68 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: 2eb645fc7cb48f64
+// contractHash: e064af7d257808b9
 
 import Foundation
+
+struct CardFigure: Codable, Equatable, Hashable, Sendable {
+    let figure: LibraryFigureKey
+    let legendLabel: String
+    let legend: [CardFigureMark]
+    let steps: [String]
+}
+
+struct CardFigureMark: Codable, Equatable, Hashable, Sendable {
+    let label: String
+    let shape: CardFigureShape
+    let fill: CardFigureShade
+    let edge: CardFigureShade?
+}
+
+struct CardFigureShade: Codable, Equatable, Hashable, Sendable {
+    let colour: String
+    let opacity: Double?
+}
+
+enum CardFigureShape: Codable, Hashable, Sendable {
+    case dot
+    case block
+    /// A value this build does not list (a later engine added it), as it was sent.
+    case unknown(String)
+
+    static let allCases: [CardFigureShape] = [.dot, .block]
+
+    init(rawValue: String) {
+        self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
+    }
+
+    var rawValue: String {
+        switch self {
+        case .dot: return "dot"
+        case .block: return "block"
+        case .unknown(let text): return text
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        self.init(rawValue: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var json = encoder.singleValueContainer()
+        try json.encode(rawValue)
+    }
+}
 
 enum LibraryFigureKey: Codable, Hashable, Sendable {
     case waistMeasuring
     case waistHeight
     case bloodPressureCuff
     case apobParticles
+    case solubleFibre
     /// A value this build does not list (a later engine added it), as it was sent.
     case unknown(String)
 
-    static let allCases: [LibraryFigureKey] = [.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles]
+    static let allCases: [LibraryFigureKey] = [.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles, .solubleFibre]
 
     init(rawValue: String) {
         self = Self.allCases.first { $0.rawValue == rawValue } ?? .unknown(rawValue)
@@ -24,6 +74,7 @@ enum LibraryFigureKey: Codable, Hashable, Sendable {
         case .waistHeight: return "waistHeight"
         case .bloodPressureCuff: return "bloodPressureCuff"
         case .apobParticles: return "apobParticles"
+        case .solubleFibre: return "solubleFibre"
         case .unknown(let text): return text
         }
     }

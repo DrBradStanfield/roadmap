@@ -18,3 +18,4 @@ export function LibraryReader({ id }: { id: string }) {
 }
 
 export default LibraryReader;
+export { CardFigureView } from './CardFigureView';
