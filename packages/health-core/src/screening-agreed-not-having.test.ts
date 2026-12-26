@@ -414,4 +414,14 @@ describe('US-07 AC1l: the word at each door', () => {
     expect([offered(undated), offered(setScreening(undated, 'dexa_last_date', '2026-10', at(3)))]).toEqual([false, true]);
     expect(status(agree(undated, 100, ['dexa']), 'dexa')).toBeUndefined();
   });
+
+  it.each(IDS)('is not offered for %s once the follow-up is completed, so its date stays', (id) => {
+    const offered = (file: RoadmapFile) => {
+      const status = recordScreeningForms(file, NOW).screenings.flatMap((s) => s.groups.flatMap((g) => g.fields)).find((q) => q.key === `${id}_followup_status`)!;
+      return 'options' in status && status.options.some((o) => o.value === AGREED);
+    };
+    const completed = setScreening(tested(), `${id}_followup_status`, 'completed', at(200));
+    const scheduled = setScreening(tested(), `${id}_followup_status`, 'scheduled', at(200));
+    expect([offered(tested()), offered(scheduled), offered(completed), offered(agree(tested()))]).toEqual([true, true, false, true]);
+  });
 });
