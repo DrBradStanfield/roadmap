@@ -55,14 +55,7 @@ extension RecordStore {
             guard let (answer, order) = try await engine.moveTest(request) else { return .failed(.error) }
             switch answer {
             case .saved(let next, let nextErase):
-                if let erase = seen.erase {
-                    // The session took the save. Do not update a different record's screen.
-                    guard cloudErase == erase, let nextErase else { return .ok }
-                    await showSavedRecord(next, erase: nextErase, order: order)
-                } else {
-                    guard try await commitPhoneDocument(next, over: before) else { return .failed(.error) }
-                }
-                return .ok
+                return try await landSaved(next, erase: nextErase, as: seen, over: before, order: order) ? .ok : .failed(.error)
             case .changed(let message): return .changed(message: message)
             case .invalid(let reason, let message): return .failed(.invalid(reason: reason, message: message))
             case .eligible, .preview, .unknown: return .failed(.error)
@@ -70,6 +63,14 @@ extension RecordStore {
         } catch {
             return .failed(.error)
         }
+    }
+
+    /// The caller holds the store's turn. False when the phone's record moved on, so nothing was written.
+    func landSaved(_ next: String, erase nextErase: String?, as seen: Screen, over before: String, order: Int) async throws -> Bool {
+        guard let erase = seen.erase else { return try await commitPhoneDocument(next, over: before) }
+        // The session took the save. Do not update a different record's screen.
+        if cloudErase == erase, let nextErase { await showSavedRecord(next, erase: nextErase, order: order) }
+        return true
     }
 
     private func request(_ kind: HealthEngine.MoveTestRequest.Kind, on shown: Screen) -> HealthEngine.MoveTestRequest {

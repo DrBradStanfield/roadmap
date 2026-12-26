@@ -1,5 +1,4 @@
 // Generated from health-core by npx tsx ios/scripts/gen-contract.ts
-// contractHash: 1c021eb00e36dfb0
 
 struct AppleHealthDisplay {
     let topic: HealthTopic
