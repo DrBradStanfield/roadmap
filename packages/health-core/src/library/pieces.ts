@@ -106,15 +106,3 @@ export function pieces(blocks: readonly LibraryBlock[]): ReadingPiece[] {
   }
   return out;
 }
-
-export function pieceBlocks(piece: ReadingPiece): LibraryBlock[] {
-  switch (piece.kind) {
-    case 'prose': return [{ kind: 'paragraph', text: piece.runs.join('') }];
-    case 'paragraph': case 'view': case 'note': return [piece];
-    case 'list': {
-      const items = piece.items.map((item) => item.whole);
-      const list: LibraryBlock = piece.ordered ? { kind: 'steps', items } : { kind: 'bullets', items };
-      return piece.lead === undefined ? [list] : [{ kind: 'paragraph', text: piece.lead }, list];
-    }
-  }
-}
