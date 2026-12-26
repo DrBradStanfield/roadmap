@@ -37,6 +37,7 @@ const ASKS: Array<[name: string, before: (page: Page) => Promise<unknown> | void
   ['a refused erase', async (page) => { server.mode = 'full'; await erasing(page); }, [erase]],
   ['a refused erase, then a change', async (page) => { server.mode = 'full'; await erasing(page); await page.type(91); }, [erase, changes]],
   ['a refused erase, then offline', async (page) => { server.mode = 'full'; await erasing(page); server.mode = 'offline'; }, [erase, changes]],
+  ['an erase with no answer yet', (page) => { server.mode = 'silent'; void page.data.deleteUserData(); }, [erase, changes], 10_000],
   ['a refused chat reply', async (page) => { server.mode = 'full'; await chatting(page, 'a1'); }, [changes]],
   ['a chat from before the cloud was connected', () => localStorage.setItem(`${RECORD_KEY}:chat-history.json`, JSON.stringify({ conversations: [{ id: 'c0', messages: [] }] })), [changes]],
   ['a file kept only in this browser', () => localStorage.setItem('health_roadmap_doc_v2:d1', '"x"'), [changes]],
