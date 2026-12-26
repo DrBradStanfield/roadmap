@@ -137,8 +137,8 @@ async function ghJson(url) {
 }
 
 const [issues, prs] = await Promise.all([
-  ghJson(`https://api.github.com/repos/${REPO}/issues?state=open&per_page=30`),
-  ghJson(`https://api.github.com/repos/${REPO}/pulls?state=open&per_page=20`),
+  ghJson(`https://api.github.com/repos/${REPO}/issues?state=open&per_page=100`),
+  ghJson(`https://api.github.com/repos/${REPO}/pulls?state=open&per_page=100`),
 ]);
 
 function attentionSection() {
