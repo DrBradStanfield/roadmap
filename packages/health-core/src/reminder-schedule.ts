@@ -4,6 +4,7 @@
  */
 import type { ScreeningInputs } from './types';
 import { getPostFollowupDueDate, getScreeningNextDueDate, isSex, SCREENING_FOLLOWUP_INFO } from './types';
+import { completedFollowupDue } from './followup-due';
 import { AGREED_NOT_HAVING, SCREENING_REFS, followupRuns, opensFollowup, ruleOf, ruleTakes, screeningAge, screeningScheduleLabels, type ScreeningId, type ScreeningRule } from './screening-rules';
 import type {
   MeasurementDates,
@@ -125,7 +126,7 @@ function screeningSchedule(
   if (takes(BREAST) && s.breastFrequency && s.breastFrequency !== 'not_yet_started') {
     push(BREAST, s.breastFrequency, earliest(
       getScreeningNextDueDate(s.breastLastDate, s.breastFrequency),
-      getPostFollowupDueDate('breast', s.breastFrequency, s.breastResult, s.breastFollowupStatus, s.breastFollowupDate),
+      completedFollowupDue('breast', s.breastFrequency, s.breastResult, s.breastFollowupStatus, s.breastFollowupDate, s.breastLastDate),
       followupDueDate(BREAST, s.breastResult, s.breastFollowupStatus, s.breastLastDate),
     ));
   }
@@ -133,7 +134,7 @@ function screeningSchedule(
   if ((takes(CERVICAL) || followupKeeps(CERVICAL, s.cervicalFollowupStatus, s.cervicalMethod, s.cervicalLastDate, s.cervicalResult))
     && s.cervicalMethod && s.cervicalMethod !== 'not_yet_started') {
     push(CERVICAL, s.cervicalMethod, followupDue(takes(CERVICAL),
-      getPostFollowupDueDate('cervical', s.cervicalMethod, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate),
+      completedFollowupDue('cervical', s.cervicalMethod, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate, s.cervicalLastDate),
       getScreeningNextDueDate(s.cervicalLastDate, s.cervicalMethod),
       followupDueDate(CERVICAL, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalLastDate),
     ));
@@ -147,7 +148,7 @@ function screeningSchedule(
     s.lungScreening && s.lungScreening !== 'not_yet_started'
   ) {
     push(LUNG, s.lungScreening, followupDue(lungRoutine,
-      getPostFollowupDueDate('lung', s.lungScreening, s.lungResult, s.lungFollowupStatus, s.lungFollowupDate),
+      completedFollowupDue('lung', s.lungScreening, s.lungResult, s.lungFollowupStatus, s.lungFollowupDate, s.lungLastDate),
       getScreeningNextDueDate(s.lungLastDate, s.lungScreening),
       followupDueDate(LUNG, s.lungResult, s.lungFollowupStatus, s.lungLastDate),
     ));

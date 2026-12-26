@@ -69,7 +69,7 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
     ['"Not having it", then "Not yet organized"', [['followup_status', 'agreed_not_having'], ['followup_status', 'not_organized']], [DISCUSS], ['2026-12-01']],
     ['"Not having it", then a later abnormal test', [['followup_status', 'agreed_not_having'], ['last_date', '2026-12-20'], ['result', 'abnormal']], [DISCUSS], ['2026-12-01']],
     ['a follow-up scheduled', [['followup_status', 'scheduled'], ['followup_date', '2027-02']], ['info: Cervical follow-up scheduled'], ['2027-03-01']],
-    ['a follow-up completed, no month', [['followup_status', 'completed']], [ADD_DATE], ['2031-12-01']],
+    ['a follow-up completed, no month', [['followup_status', 'completed']], [ADD_DATE], ['2027-12-01']],
     ['a follow-up completed, dated', [['followup_status', 'completed'], ['followup_date', '2026-12']], [UP_TO_DATE], ['2027-12-01']],
     ['a normal result', [['result', 'normal']], [UP_TO_DATE], ['2031-12-01']],
     ['results awaited', [['result', 'awaiting']], [UP_TO_DATE], ['2031-12-01']],

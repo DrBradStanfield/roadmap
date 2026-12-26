@@ -1,5 +1,5 @@
 // US-07 AC1j (g): a new abnormal breast or lung result starts the follow-up again, as for colorectal (Brad 2026-12-23).
-// Cervical and bone density keep a completed follow-up. Synthetic people. January 2026: abnormal. March: its follow-up is done. December: a new abnormal test.
+// Bone density keeps a completed follow-up; cervical has its own file. Synthetic people. January 2026: abnormal. March: its follow-up is done. December: a new abnormal test.
 // "form" answers the shared questions (web page and iPhone); "add test" is the iPhone's add-a-test sheet.
 import { describe, expect, it } from 'vitest';
 import { fileScreeningRows } from './file-inputs';
@@ -20,7 +20,6 @@ const ROWS = [
   { id: 'colorectal', sex: 'male', born: 1970, method: ['colorectal_method', 'fit_annual'], bad: 'abnormal', restarts: true, card: '[urgent] Organize colonoscopy' },
   { id: 'breast', sex: 'female', born: 1970, method: ['breast_frequency', 'annual'], bad: 'abnormal', restarts: true, card: '[urgent] Organize diagnostic imaging/biopsy' },
   { id: 'lung', sex: 'male', born: 1960, method: ['lung_screening', 'annual_ldct'], bad: 'abnormal', restarts: true, card: '[urgent] Organize follow-up imaging' },
-  { id: 'cervical', sex: 'female', born: 1985, method: ['cervical_method', 'hpv_every_5yr'], bad: 'abnormal', restarts: false, card: '[info] Cervical screening up to date' },
   { id: 'dexa', sex: 'female', born: 1955, method: ['dexa_screening', 'dexa_scan'], bad: 'osteoporosis', restarts: false, card: '[info] DEXA screening up to date' },
 ] as const;
 type Row = (typeof ROWS)[number];
