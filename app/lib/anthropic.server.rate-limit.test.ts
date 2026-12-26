@@ -27,7 +27,8 @@ const rateLimited = (retryAfter?: string) => Response.json(
   { status: 429, headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter } },
 );
 const after = (ms: number, res: () => Response) => async () => { vi.advanceTimersByTime(ms); return res(); };
-const pages = [{ type: 'text' as const, content: 'x' }];
+// The read empties its list, so each call gets a new one.
+const newPages = () => [{ type: 'text' as const, content: 'x' }];
 
 describe('US-12 AC1a: a lab read retries an Anthropic 429 once inside its deadline', () => {
   let timeouts: MockInstance<typeof AbortSignal.timeout>;
@@ -54,7 +55,7 @@ describe('US-12 AC1a: a lab read retries an Anthropic 429 once inside its deadli
     const fetchMock = vi.fn();
     for (const r of replies) fetchMock.mockImplementationOnce(r);
     global.fetch = fetchMock as unknown as typeof fetch;
-    return { fetchMock, result: extractOrClassify(pages, { purpose: 'LABS', ...opts }) };
+    return { fetchMock, result: extractOrClassify(newPages(), { purpose: 'LABS', ...opts }) };
   }
 
   it.each([
@@ -127,7 +128,7 @@ describe('US-12 AC1a: a lab read retries an Anthropic 429 once inside its deadli
   it('both lab routes opt in through extractOneFile', async () => {
     const fetchMock = vi.fn().mockImplementationOnce(() => rateLimited('1')).mockImplementationOnce(ok);
     global.fetch = fetchMock as unknown as typeof fetch;
-    const res = await extractOneFile({ pages } as Parameters<typeof extractOneFile>[0]);
+    const res = await extractOneFile({ pages: newPages() } as Parameters<typeof extractOneFile>[0]);
     expect(res.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
