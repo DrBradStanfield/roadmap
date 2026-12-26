@@ -68,7 +68,8 @@ const labelAfter = new RegExp(`\\s*(?:[([]${bandWord}[)\\]]|(?:[:=–-]\\s*|\\b)
 function readBand(text: string, unit: string) {
   const found = text.match(labelBefore) ?? text.match(labelAfter);
   const range = (found ? text.replace(found[0], '') : text).trim().replace(/^[([](.*)[)\]]$/, '$1');
-  const above = range.match(/^(?:>=?|≥)\s*([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
+  const above = range.replace(/^(?:over|above)\b/i, '>').replace(/^([\d.,]+)\s*(?:\+|(?:or|and) (?:more|above|over|higher))$/i, '> $1')
+    .match(/^(?:>=?|≥)\s*([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
   const within = range.match(/^(?:(?:<=?|≤)\s*|([\d.,]+)\s*(?:[–-]|to)\s*)?([\d.,]+)\s*([a-zA-Zµμ].*)?$/);
   const printed = above ? above[2] : within?.[3];
   if (!above && !within || printed && unitKey(printed) !== unit) return;
@@ -78,14 +79,14 @@ function readBand(text: string, unit: string) {
   return { label: found?.slice(1).find(Boolean)?.toLowerCase(), low, high };
 }
 
-/** The band the lab calls normal. It must sit below every other band. */
+/** The band the lab calls normal. It must have a top and sit below every other band. */
 function normalBand(range: string, unit: string, flag: Result | undefined) {
   const bands = range.split(/[;\n|]/).filter(band => band.trim()).map(band => readBand(band.trim(), unit));
   const labelled = bands.filter(band => band?.label);
   if (labelled.length && labelled.length < bands.length || bands.length > 1 && !labelled.length && flag !== 'normal') return;
   const normal = labelled.length ? labelled.filter(band => /^(?:normal|negative)$/.test(band!.label!)) : bands.slice(0, 1);
   const [band] = normal;
-  if (normal.length !== 1 || !band || !bands.every(other => other && (other === band || other.low >= band.high))) return;
+  if (normal.length !== 1 || !band || band.high === Infinity || !bands.every(other => other && (other === band || other.low >= band.high))) return;
   return band;
 }
 

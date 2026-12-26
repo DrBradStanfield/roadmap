@@ -45,6 +45,9 @@ const cases: [string, Partial<StoolTest>, string][] = [
   ['a label in square brackets', { ...measured, range: '<50 [Normal]; >=50 [High]' }, 'normal'],
   ['a bracketed label first', { ...measured, range: '(Normal) < 50; (High) >= 50' }, 'normal'],
   ['one unit on each band', { ...measured, range: '<50 µg/g Normal; 50 to 75 µg/g Borderline; >75 mcg/g High' }, 'normal'],
+  ['a top band in words', { ...measured, range: 'Normal: <50; Abnormal: 50 or more' }, 'normal'],
+  ['a top band with a plus', { ...measured, range: 'Normal: 0-50; High: 51+' }, 'normal'],
+  ['a top band over a limit', { ...measured, range: 'Normal: <50; High: over 50' }, 'normal'],
   ['short lab name', { ...measured, name: 'FIT-Faecal Immunochem tst' }, 'normal'],
   ['short name in brackets', { name: 'FIT (Faecal Immunochem test)' }, 'normal'],
   ['US immunoassay name', { name: 'OCCULT BLOOD, FECAL, IA' }, 'normal'],
@@ -110,6 +113,9 @@ describe('US-13 AC29 invented FIT cells', () => {
   });
 
   const traps: Partial<StoolTest>[] = [
+    { result: '60', range: '>50' }, { result: '120', range: '>= 10' }, { result: '120', range: '(≥10)' }, { result: '120', range: '>50;' },
+    { result: '120', range: '>=10', flag: 'N' }, { result: '120', range: '> 50 (Normal)' }, { result: '120', range: 'Normal: >50' },
+    { result: '120', range: '10 or more' }, { result: '120', range: 'over 10' }, { result: '120', range: '10+' }, { result: '120', range: 'Normal: <50; Abnormal: 50 or more' },
     { result: '62', range: '< 50 (Normal); 50 - 75 (Borderline); > 75 (High)' }, { result: '50', range: '< 50 Normal; 50 - 75 Borderline' },
     { result: '62', range: '< 50; 50 - 75; > 75' }, { result: '7', range: '< 4; 4 - 10; > 10' }, { range: '< 50 (Normal); 50 - 75; > 75 (High)' },
     { range: '< 50; 50 - 75; > 75' }, { range: '0 - 10; 10 - 50; >= 50' }, { result: '62', flag: 'Normal', range: '< 50; 50 - 75; > 75' },
