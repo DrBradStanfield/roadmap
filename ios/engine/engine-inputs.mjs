@@ -53,7 +53,7 @@ export const IPHONE_INPUTS = {
     'lab-extraction-parse.ts', 'lab-extraction.ts', 'mcp-oauth-events.ts', 'mcp-vocab.ts',
     'models.ts', 'product-events.ts', 'review-slots.ts', 'upload-answer.ts',
     'upload-candidates.ts', 'upload-choices.ts', 'upload-events.ts', 'upload-failure.ts',
-    'upload-flow.ts', 'upload-known.ts', 'upload-plan.ts', 'upload-review.ts',
+    'upload-flow.ts', 'upload-known.ts', 'upload-list-page.ts', 'upload-plan.ts', 'upload-review.ts',
     'upload-rules.ts', 'upload-save.ts', 'upload-schema.ts', 'upload-screening.ts',
     'upload-text.ts', 'upload-usage.ts', 'upload-view.ts',
   ],

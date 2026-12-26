@@ -8,7 +8,7 @@ import { declineLabel, UPLOAD_TEXT } from './upload-text';
 import { documentDateLine, saveLabel } from './upload-view';
 
 export interface ScreeningLine { lead: string; type: string; tail: string; checked: boolean; disabled: boolean; result: ResultQuestion | null }
-export interface FitLine { fileId: string; title: string; printed?: string; line?: string; screening?: ScreeningLine; day?: string | null; pickerLine?: string; ready: boolean }
+export interface FitLine { fileId: string; title: string; printed?: string; line?: string; screening?: ScreeningLine; day?: string | null; dayLabel?: string; pickerLine?: string; ready: boolean }
 const screeningLine = (box: ScreeningBox, type: string, lead: string, tail: string): ScreeningLine => ({
   lead, type, tail, checked: !!box.date && box.ticked, disabled: !box.date || !!box.disabled, result: resultQuestion(box),
 });
@@ -25,7 +25,7 @@ export function uploadListPage(s: UploadState, record: RoadmapFile, now: string,
   return {
     ...(plan.fits && { fits: plan.fits.map(({ fileId, screening: box, title, printed, line }) => ({
       fileId, title, printed, line, ready: readyFit(box),
-      ...(box && { day: box.date, pickerLine: box.date ? documentDateLine(box.date) : UPLOAD_TEXT.chooseDay,
+      ...(box && { day: box.date, dayLabel: UPLOAD_TEXT.dayOfTest, pickerLine: box.date ? documentDateLine(box.date) : UPLOAD_TEXT.chooseDay,
         screening: screeningLine(box, title, '', ' ' + printed) }),
     })) }),
     save: saveLabel(s, plan),

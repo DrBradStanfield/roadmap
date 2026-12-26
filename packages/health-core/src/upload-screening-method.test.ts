@@ -244,7 +244,10 @@ it('US-13 AC30: tick, answer and date are independent of lab rows. One finding w
   expect(rows([fit(), fit()], 60)).toHaveLength(1);
   const first = await save(saving([fit()]));
   expect((await save(saving([fit()]), first)).screenings).toBe(first.screenings);
-  expect((await save({ ...saving([fit()]), platform: 'phone' })).screenings).toBe(RECORD.screenings);
+  const onPhone = { ...saving([fit()]), platform: 'phone' as const };
+  const noPerson = await uploadSave(onPhone, RECORD, NOW, false, { stopped: () => false, holds: () => false, original: () => null, mimeType: () => '', write: async () => {} });
+  expect(noPerson.ok && noPerson.commit(RECORD).file.screenings).toBe(RECORD.screenings);
+  expect(held(await save(onPhone), 'colorectal')).toEqual(['fit_annual', DAY, 'normal']);
   const inbox = transition(initialUpload('web'), { type: 'alreadyRead', account: 'one', erase: 'before', now: NOW, files: [fit('Positive')] }).state;
   expect(held(await save(transition(inbox, { type: 'saveStarted', reviewedFits: ['a'], erase: 'after' }).state), 'colorectal')).toEqual(['fit_annual', DAY, 'abnormal']);
 });

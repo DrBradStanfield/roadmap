@@ -1,6 +1,6 @@
 // Generated from ios/engine/contract.ts by `npx tsx ios/scripts/gen-contract.ts`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
-// contractHash: e064af7d257808b9
+// contractHash: 19e01de4177c55b8
 
 import Foundation
 
@@ -275,6 +275,7 @@ struct UploadSaveOutcome: Codable, Equatable, Hashable, Sendable {
     let unstored: Int?
     let skippedValues: Int?
     let skippedLabValues: Int?
+    let labScreenings: Int?
     let refused: [[String: String]]?
 }
 
@@ -329,6 +330,7 @@ struct UploadView: Codable, Equatable, Hashable, Sendable {
     let engineError: String?
     let editable: Bool?
     let reviewed: [UploadViewReviewed]?
+    let fits: [UploadViewFit]?
 }
 
 struct UploadViewDocument: Codable, Equatable, Hashable, Sendable {

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { createEmptyFile } from '../../packages/health-core/src/roadmap-file';
 import { NO_CHOICES } from '../../packages/health-core/src/upload-choices';
 import { FakeDropbox, NOW, phone, recordWith, type Engine } from './cloud.test-helpers';
 import { uploadSaveJson } from './upload-doors.test-helpers';
@@ -21,6 +22,11 @@ it('US-25 AC60: save counts, refusals and the cloud erase', async () => {
   const reviewed = [false, true].map((lab) => ({ file: 'report', ref: lab ? 'other' : 'core', lab }));
   const save = async (state: object): Promise<unknown> => JSON.parse(await uploadSaveJson(JSON.stringify(state), '', '', NOW, 'phone', '{}', () => null));
   const local = await save({ ...pick, files: [report], reviewed });
+  // US-13 AC31: a FIT saved on the phone comes back counted.
+  const stool = { ...report, status: { s: 'read', choices: NO_CHOICES, extraction: { ...extraction, values: [],
+    stoolTests: [{ name: 'FIT', result: 'Negative', range: '', flag: '', day: '2026-10-02', unit: '', symptoms: '', previous: false }] } } };
+  const person = JSON.stringify({ ...createEmptyFile({ deviceId: 'phone', now: NOW }), profile: { birthYear: 1966 } });
+  const fit = JSON.parse(await uploadSaveJson(JSON.stringify({ ...pick, files: [stool], reviewed: [], reviewedFits: ['report'] }), person, '', NOW, 'phone', '{}', () => null, true)) as unknown;
   const refused = await save({ phase: 'choosing', platform: 'phone', run: 0 });
   const store = new FakeDropbox();
   store.put(await recordWith([], 'phone'));
@@ -28,7 +34,7 @@ it('US-25 AC60: save counts, refusals and the cloud erase', async () => {
   const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'phone', false, false)) as { erase: string };
   const cloudSave = (engine as Engine & { uploadSaveJson: typeof uploadSaveJson }).uploadSaveJson;
   const cloud: unknown = JSON.parse(await cloudSave(JSON.stringify(pick), '', erase, NOW, 'phone', '{}', () => null));
-  capture('uploadSaveJson', { local, refused, cloud });
+  capture('uploadSaveJson', { local, fit, refused, cloud });
   expect(local).toMatchObject({ ok: true, outcome: { skippedValues: 1, skippedLabValues: 1 } });
   expect(cloud).toMatchObject({ ok: true, erase });
 });

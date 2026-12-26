@@ -37,7 +37,7 @@ const fieldsOf = (d: ReturnType<typeof documentView>, sourceFileName: string): D
 
 export function fitRows(s: UploadState, record: RoadmapFile, now: string, person?: ScreeningPerson) {
   const fits: NonNullable<UploadSavePlan['fits']> = [];
-  if (s.platform !== 'web' || !('files' in s)) return fits;
+  if ((s.platform !== 'web' && !person) || !('files' in s)) return fits;
   const offered = new Set<string>();
   for (const { id, hash, status } of s.files) {
     if (status.s !== 'read' || status.extraction.classification !== 'lab_report' || !status.extraction.stoolTests || offered.has(hash ?? id)) continue;
@@ -50,7 +50,7 @@ export function fitRows(s: UploadState, record: RoadmapFile, now: string, person
 }
 
 // Pass the same review to uploadSavePlan and uploadView.
-// The web passes the person's age and sex for screening. The phone passes neither.
+// The web passes the person's age and sex for screening. The phone does so only for an app that draws the FIT row.
 export function uploadSavePlan(s: UploadState, record: RoadmapFile, now: string, review: UploadReview, cloudConnected: boolean, person?: ScreeningPerson): UploadSavePlan {
   // Match upload-known.ts: use only rows this build can read.
   const views = record.documents.filter((d) => !d.deleted && isReadableRow('documents', d)).map(documentView);

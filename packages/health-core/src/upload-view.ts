@@ -94,16 +94,16 @@ export const FILE_REASON_DRAWN: Record<UploadPlatform, Record<'review' | 'done',
 };
 
 // Never claim a partial read for a file that was never read.
-function softReasons(f: UploadFile): string[] {
+function softReasons(f: UploadFile, screened = false): string[] {
   if (f.status.s !== 'read') return [];
-  return [f.pages?.truncated ? FILE_NOTICE_TEXT.truncated : null, emptyRead(f)].filter((l): l is string => l !== null);
+  return [f.pages?.truncated ? FILE_NOTICE_TEXT.truncated : null, screened ? null : emptyRead(f)].filter((l): l is string => l !== null);
 }
 
-export function fileReason(f: UploadFile, s: UploadState): string | null {
+export function fileReason(f: UploadFile, s: UploadState, screened = false): string | null {
   const status = f.status;
   switch (status.s) {
     case 'refused': case 'failed': case 'stopped': return statusWords(status, s);
-    case 'read': return softReasons(f).join(' ') || null;
+    case 'read': return softReasons(f, screened).join(' ') || null;
     case 'known': case 'unlisted': case 'listing': case 'waiting': case 'hashing': case 'hashed': case 'converting': case 'ready': case 'sending': return null;
     default: {
       const unknown: never = status;
@@ -330,6 +330,8 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
       lines: [...groups.lines.map((l) => l.text), ...(groups.other ? [groups.other] : [])], footer: IMPORT_REVIEW_TEXT.notSavedFooter,
     }] : []),
   ];
+  const screened = (f: UploadFile) => !!plan.fits?.some((row) => row.fileId === f.id)
+    || (s.phase === 'done' && !!s.outcome.labScreenings && f.status.s === 'read' && readStoolTest(f.status.extraction.stoolTests).kind === 'clear');
   const waiting = inFlight(s);
   const savedValues = s.phase === 'done' ? s.outcome.values + (s.outcome.labScreenings ?? 0) : 0;
   const beside = FILE_REASON_DRAWN[s.platform][s.phase === 'done' ? 'done' : 'review'].includes('notices');
@@ -353,13 +355,11 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
       setDate: UPLOAD_TEXT.setDate, removeDate: UPLOAD_TEXT.removeDate,
     } : null,
     files: { row: UPLOAD_TEXT.filesRow(filesCounted(files)), rows: files.map((f) => {
-      const hasScreening = plan.fits?.some(row => row.fileId === f.id)
-        || (s.platform === 'web' && s.phase === 'done' && s.outcome.labScreenings && f.status.s === 'read' && readStoolTest(f.status.extraction.stoolTests).kind === 'clear');
-      const reason = hasScreening ? (f.pages?.truncated ? FILE_NOTICE_TEXT.truncated : null) : fileReason(f, s);
+      const reason = fileReason(f, s, screened(f));
       const status = reason !== null && !(beside && f.status.s === 'read') ? reason : statusWords(f.status, s);
       return { fileId: f.id, name: uploadFileName(f), status, notFullyRead: reason !== null };
     }) },
-    notices: beside ? files.flatMap((f) => softReasons(f).map((line) => ({ fileId: f.id, name: uploadFileName(f), line }))) : [],
+    notices: beside ? files.flatMap((f) => softReasons(f, screened(f)).map((line) => ({ fileId: f.id, name: uploadFileName(f), line }))) : [],
     save: save(s, plan, review),
     stop: s.phase === 'open' && waiting ? { label: UPLOAD_TEXT.stop } : null,
     done: s.phase === 'done' ? {

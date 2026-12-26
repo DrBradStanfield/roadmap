@@ -2,7 +2,6 @@ import { useId } from 'react';
 import type { DocumentFix } from '@roadmap/health-core/upload-choices';
 import type { FitLine, ListPage } from '@roadmap/health-core/upload-list-page';
 import type { UploadView } from '@roadmap/health-core/upload-view';
-import { UPLOAD_TEXT } from '@roadmap/health-core/upload-text';
 import { ListDatePicker } from './UploadListDatePicker';
 import { draftKeys, type RowEvents } from './UploadListRow';
 
@@ -112,7 +111,8 @@ export function FitRow({ row, name, editable, fix }: Pick<ScreeningProps, 'edita
       <span id={id} className="upload-list-file-name">{name}</span>
       {!row.screening && <span><strong>{row.title}</strong> {row.printed}</span>}
       {row.screening && <span className="upload-list-document-date">
-        <ListDatePicker value={row.day ?? ''} empty={!row.day} name={UPLOAD_TEXT.dayOfTest} describedBy={id} disabled={!editable}
+        <span>{row.dayLabel}</span>
+        <ListDatePicker value={row.day ?? ''} empty={!row.day} name={row.dayLabel ?? ''} describedBy={id} disabled={!editable}
           shown={{ id: id + 'day', text: row.pickerLine ?? '' }} onDay={date => fix({ date })} onClear={() => fix({ date: null })} />
       </span>}
       <Screening page={row} fileId={id} editable={editable} fix={fix} hintId={id + 'hint'} />

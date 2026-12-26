@@ -2675,6 +2675,12 @@ app" (Brad 2026-11-23). Pinned by
   (`GuidePlace`); which guide, and its words, are health-core's. An engine without the door links none (US-25 AC74).
   The library's optional door methods are generated into `EngineLibraryReading.swift`, so `EngineDoors.swift` stays
   under the size cap. Bridge id unchanged.
+- **An optional door may take a trailing optional argument (US-13 AC31, 2026-12-26):** the FIT row needs the app to say
+  it can draw it, or an installed app would save a tick its person never saw. The four upload doors take `fits`, listed as
+  `optionalArgs` in `bridge-optional.json`. Left out, a state or event holding a FIT choice is refused as before. The
+  usage door and the Inbox read a finished review leniently, or the Inbox would offer a saved file again. An older engine
+  ignores the extra argument, and Swift sends `reviewedFits` only when the view held `fits`. No new door, bridge id
+  unchanged. The four methods and the row's types are generated into `EngineUpload.swift`.
 - **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
   (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
   `SceneDrawing`, the web through `FigureStage`, and without the answer it draws nothing (US-25 AC74). The format stays
