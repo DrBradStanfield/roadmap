@@ -69,7 +69,8 @@ enum FormEdit: Equatable {
     /// When taking, supply the medicine and dose in mg or nil for "not sure".
     case medicine(key: String, status: String, drug: String?, dose: Double?)
     /// '' clears the answer.
-    case screening(key: String, value: String)
+    /// `seen` is the test drawn beside the question.
+    case screening(key: String, value: String, seen: ScreeningSeen? = nil)
     /// `stopped` is a soft stop, never a removal.
     case supplement(key: String, name: String, dose: Double?, unit: String?, stopped: Bool)
     case customSupplement(name: String)
@@ -78,7 +79,7 @@ enum FormEdit: Equatable {
         switch self {
         case .medicationField(let field, let value): .medicationField(field: field, value: value)
         case .medicine(let key, let status, let drug, let dose): .medicine(key: key, status: status, drug: drug, dose: dose)
-        case .screening(let key, let value): .screening(key: key, value: value)
+        case .screening(let key, let value, let seen): .screening(key: key, value: value, seen: seen)
         case .supplement(let key, let name, let dose, let unit, let stopped):
             .supplement(supplementKey: key, supplementName: name, doseValue: dose, doseUnit: unit, status: stopped ? "stopped" : "active")
         case .customSupplement(let name): .customSupplement(name: name)

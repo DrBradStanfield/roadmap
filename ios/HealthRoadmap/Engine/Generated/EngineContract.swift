@@ -8,7 +8,7 @@ extension EngineRelease {
     /// ios/engine/bridge-contract.json (generated from contract.ts).
     static let bridge = "7f19eeb6cad4bb11"
     /// The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json.
-    static let contractHash = "67f7f2ebb3df4075"
+    static let contractHash = "e9abc8c2df0044d2"
     /// Every door the engine must have (the contract's doors), checked by the self-test.
     static let doors = [
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",
@@ -86,7 +86,7 @@ enum EngineEdit: Encodable, Equatable, Sendable {
     case healthRecords(records: [HealthRecord])
     case medicationField(field: String, value: String)
     case medicine(key: String, status: String, drug: String?, dose: Double?)
-    case screening(key: String, value: String)
+    case screening(key: String, value: String, seen: ScreeningSeen? = nil)
     case customSupplement(name: String)
     case screeningTest(screening: String, method: String, date: String, result: String?)
     case screeningTestCorrect(id: String?, screening: String, method: String, date: String, result: String?)
@@ -97,7 +97,7 @@ enum EngineEdit: Encodable, Equatable, Sendable {
     case chatUndo(medications: [ChatMedicationRow], written: [ChatMedicationRow]? = nil)
 
     private enum Key: String, CodingKey {
-        case kind, sex, birthYear, birthMonth, height, heightFeet, heightInches, systolic, diastolic, day, replace, seenIds, unitSystem, alcohol, unit, metric, value, id, medicationKey, drugName, doseValue, doseUnit, supplementKey, supplementName, status, startedAt, samples, records, field, key, drug, dose, name, screening, method, date, result, series, part, edits, today, seen, medications, written
+        case kind, sex, birthYear, birthMonth, height, heightFeet, heightInches, systolic, diastolic, day, replace, seenIds, unitSystem, alcohol, unit, metric, value, id, medicationKey, drugName, doseValue, doseUnit, supplementKey, supplementName, status, startedAt, samples, records, field, key, drug, dose, seen, name, screening, method, date, result, series, part, edits, today, medications, written
     }
 
     func encode(to encoder: Encoder) throws {
@@ -166,10 +166,11 @@ enum EngineEdit: Encodable, Equatable, Sendable {
             try json.encode(status, forKey: .status)
             try json.encode(drug, forKey: .drug)
             try json.encode(dose, forKey: .dose)
-        case .screening(let key, let value):
+        case .screening(let key, let value, let seen):
             try json.encode("screening", forKey: .kind)
             try json.encode(key, forKey: .key)
             try json.encode(value, forKey: .value)
+            try json.encodeIfPresent(seen, forKey: .seen)
         case .customSupplement(let name):
             try json.encode("customSupplement", forKey: .kind)
             try json.encode(name, forKey: .name)
@@ -412,6 +413,12 @@ enum RefusalReason: Codable, Hashable, Sendable {
         var json = encoder.singleValueContainer()
         try json.encode(rawValue)
     }
+}
+
+struct ScreeningSeen: Codable, Equatable, Hashable, Sendable {
+    let method: String
+    let date: String
+    let result: String
 }
 
 struct UnitConversion: Codable, Equatable, Hashable, Sendable {

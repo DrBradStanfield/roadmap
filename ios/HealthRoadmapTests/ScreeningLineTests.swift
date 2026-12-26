@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import HealthRoadmap
 
@@ -62,6 +63,59 @@ final class ScreeningLineTests: XCTestCase {
         let hpv = try XCTUnwrap(cervical.methods.first { $0.value == "hpv_every_5yr" }, "a stored test keeps the question at 66 (US-07 AC1g)")
         let entry = try XCTUnwrap(store.myData?.screeningHistory?.value?["cervical"]?.first)
         XCTAssertEqual(cervical.line(entry, dateFirst: true), "\(ScreeningRecord.shortMonth(month)) · \(hpv.label) · Awaiting results")
+    }
+
+    func testTheAgreedAnswerIsTakenOnlyForTheTestOnScreen_US07_AC1l() async throws {
+        let store = try RecordStore(folder: folder, engine: try HealthEngine(), deviceId: "test")
+        await XCTAssertSaved(await store.apply(.profile(sex: "female", birthYear: 1970, birthMonth: 4, height: 165)))
+        let months = try XCTUnwrap(store.myData?.months.past)
+        func add(_ month: String) async { await XCTAssertSaved(await store.apply(.screeningTest(screening: "colorectal", method: "fit_annual", date: month, result: "abnormal"))) }
+        func onScreen() throws -> ScreeningRecord { try XCTUnwrap(ScreeningRecord.find("colorectal", in: store.myData)) }
+        func question(_ screening: ScreeningRecord) throws -> FormField { try XCTUnwrap(screening.fields.first { $0.key == "colorectal_followup_status" }) }
+        await add(try XCTUnwrap(months.dropLast(3).last))
+        let old = try onScreen()
+        await add(try XCTUnwrap(months.last))
+
+        let refused = await store.apply(old.answer(try question(old), "agreed_not_having"))
+        XCTAssertEqual(refused, .refused(message: RecordStore.recordChanged, existingId: nil), "the words the app already has")
+        let redrawn = try onScreen()
+        let open = try question(redrawn)
+        XCTAssertEqual([redrawn.value(redrawn.dateField), redrawn.value(open)], [months.last, ""], "the newer test, its question open")
+
+        await XCTAssertSaved(await store.apply(redrawn.answer(open, "agreed_not_having")))
+        let after = try onScreen()
+        XCTAssertEqual(after.value(try question(after)), "agreed_not_having")
+        let bleeding = ScreeningRecord(group: FormGroup(id: "endometrial", title: "", notes: [], fields: []))
+        XCTAssertEqual(bleeding.answer(open, "no"), .form(.screening(key: "colorectal_followup_status", value: "no")), "no test, nothing seen")
+    }
+
+    /// A rebuilt menu closes if it is open. An answer or another change to the record keeps the menu it has.
+    func testOnlyAnotherTestRebuildsTheAnswerMenu_US07_AC1l() async throws {
+        let store = try RecordStore(folder: folder, engine: try HealthEngine(), deviceId: "test")
+        await XCTAssertSaved(await store.apply(.profile(sex: "female", birthYear: 1970, birthMonth: 4, height: 165)))
+        let months = try XCTUnwrap(store.myData?.months.past)
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        defer { window.isHidden = true }
+        window.rootViewController = UIHostingController(rootView: ScreeningSheet(store: store, screeningId: "colorectal", tests: .history(store: store, saved: { $0 }), saved: { $0 }, suggestions: [], openPSA: {}))
+        window.makeKeyAndVisible()
+        func menus(_ view: UIView) -> [UIButton] { view.subviews.flatMap(menus) + [view as? UIButton].compactMap(\.self).filter(\.showsMenuAsPrimaryAction) }
+        func menu(after edit: RecordEdit) async throws -> UIButton {
+            await XCTAssertSaved(await store.apply(edit))
+            try await Task.sleep(for: .seconds(1))
+            XCTAssertEqual(menus(window).count, 1, "one question with a menu")
+            return try XCTUnwrap(menus(window).first)
+        }
+        func test(_ screening: String, _ method: String, back: Int) -> RecordEdit { .screeningTest(screening: screening, method: method, date: months[months.count - 1 - back], result: "abnormal") }
+        let method = try await menu(after: .profile(sex: "female", birthYear: 1970, birthMonth: 4, height: 166))
+        let picked = try await menu(after: .form(.screening(key: "colorectal_method", value: "fit_annual")))
+        XCTAssertTrue(picked === method, "the method question keeps its menu when it is answered")
+        let followup = try await menu(after: test("colorectal", "fit_annual", back: 3))
+        for same in [.form(.screening(key: "colorectal_followup_status", value: "scheduled")), test("colorectal", "fit_annual", back: 30), test("breast", "annual", back: 0)] {
+            let kept = try await menu(after: same)
+            XCTAssertTrue(kept === followup, "\(same)")
+        }
+        let newer = try await menu(after: test("colorectal", "fit_annual", back: 0))
+        XCTAssertFalse(newer === followup, "another test")
     }
 
     func testTheLatestTestKeepsALineWhenTheFormNoLongerAsks_US77_AC10() async throws {
