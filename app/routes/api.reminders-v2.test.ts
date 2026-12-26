@@ -23,8 +23,8 @@ const recordServerEvent = vi.fn(async () => {});
 
 vi.mock('../lib/supabase-guest.server', () => ({ hashClientIp: (ip: string) => `h:${ip}` }));
 vi.mock('../lib/supabase-client.server', () => ({ supabaseAdmin: null }));
-const subscribeSignedIn = vi.fn(async (_email: string) => {});
-vi.mock('../lib/klaviyo.server', () => ({ subscribeToKlaviyo: vi.fn(async () => {}), subscribeSignedIn: (email: string) => subscribeSignedIn(email) }));
+const subscribeUnlessRefused = vi.fn(async (_email: string) => {});
+vi.mock('../lib/klaviyo.server', () => ({ subscribeToKlaviyo: vi.fn(async () => {}), subscribeUnlessRefused: (email: string) => subscribeUnlessRefused(email) }));
 vi.mock('../lib/email.server', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   sendPlanReadyEmail: (...a: unknown[]) => sendPlanReadyEmail(...(a as [])),
@@ -135,14 +135,14 @@ describe('the reminder row holds the typed address, never the marketing one', ()
 });
 
 describe('US-18 AC10: signing in joins the newsletter once', () => {
-  beforeEach(() => subscribeSignedIn.mockClear());
+  beforeEach(() => subscribeUnlessRefused.mockClear());
 
   it('joins the address Google vouched for, and a new Dropbox address', async () => {
     upsertVerifiedOptin.mockResolvedValue({ token: 'tok-drive', isNew: true });
     await action({ request: post({ op: 'optin', provider: 'google-drive', idToken: 'good', schedule: SCHEDULE, newsletterShown: true }) } as never);
     const email = freshEmail();
     await action({ request: post({ op: 'optin', provider: 'dropbox', email, schedule: SCHEDULE, newsletterShown: true }) } as never);
-    expect(subscribeSignedIn.mock.calls).toEqual([['drive@example.com'], [email]]);
+    expect(subscribeUnlessRefused.mock.calls).toEqual([['drive@example.com'], [email]]);
   });
 
   it.each([
@@ -154,7 +154,7 @@ describe('US-18 AC10: signing in joins the newsletter once', () => {
     enrolByEmail.mockResolvedValue(isNew ? { token: 'tok', isNew: true } : { isNew: false });
     const res = await action({ request: post({ op: 'optin', email: freshEmail(), schedule: SCHEDULE, ...fields }) } as never);
     expect(res.status).toBe(200);
-    expect(subscribeSignedIn).not.toHaveBeenCalled();
+    expect(subscribeUnlessRefused).not.toHaveBeenCalled();
   });
 });
 

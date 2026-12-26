@@ -121,6 +121,7 @@ const RECORDS: Record<string, Rec> = {
   'endometrial: bleeding to report': woman(50, { endometrialAbnormalBleeding: 'yes_need_to_report' }),
   'DEXA: overdue': woman(60, { dexaScreening: 'dexa_scan', dexaLastDate: '2020-01', dexaResult: 'normal' }),
   'DEXA: up to date': woman(60, { dexaScreening: 'dexa_scan', dexaLastDate: '2026-04', dexaResult: 'osteopenia' }),
+  'a test chosen in each screening, no dates': woman(60, { ...smoker, colorectalMethod: 'colonoscopy_10yr', breastFrequency: 'annual', cervicalMethod: 'hpv_every_5yr', lungScreening: 'annual_ldct', dexaScreening: 'dexa_scan' }),
   'DEXA: osteoporosis, follow-up not organized': woman(60, { dexaScreening: 'dexa_scan', dexaLastDate: '2026-04', dexaResult: 'osteoporosis' }),
 };
 
@@ -145,6 +146,7 @@ function emittableIds(): string[] {
       `screening-${r.id}`,
       ...(r.cards.overdue ? [`screening-${r.id}-overdue`] : []),
       ...(r.cards.upToDate ? [`screening-${r.id}-upcoming`] : []),
+      ...(r.choice.options.some((o) => 'testName' in o) ? [`screening-${r.id}-date`] : []),
       ...(r.result?.options.some((o) => 'followup' in o && o.followup) ? [`screening-${r.id}-followup`] : []),
     ]),
     ...literalIds('./psa-schedule.ts'),

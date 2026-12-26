@@ -42,6 +42,7 @@ actor HealthEngine {
     @MainActor var trial: EngineTrial?
     // App Store storefront country code. Nil until StoreKit provides one.
     private(set) var storefront: String?
+    var figures: [LibraryFigureKey: SceneArt] = [:]
 
     init(bundle: Bundle = .main, session: URLSession = EngineHTTP.shared) throws {
         guard let url = bundle.url(forResource: "health-engine", withExtension: "js"),

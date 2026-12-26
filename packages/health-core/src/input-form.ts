@@ -3,7 +3,7 @@ import { followupDateMin, reopenClears, shownColorectalResult } from './colonosc
 import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
-  SCREENING_REFS, SCREENING_RULES, chainKeys, inAges, opensFollowup, ruleNotes, ruleOf, ruleTakes,
+  AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, chainKeys, keepsQuestions, opensFollowup, ruleNotes, ruleOf, ruleTakes,
   intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, type ScreeningInputs } from './types';
@@ -44,7 +44,7 @@ export const SCREENING_TEXT = {
 export const SCREENING_OPTIONS = {
   lung_smoking_history: [SELECT, { value: 'never_smoked', label: 'Never smoked' }, { value: 'former_smoker', label: 'Former smoker' }, { value: 'current_smoker', label: 'Current smoker' }],
   endometrial_abnormal_bleeding: [SELECT, { value: 'no', label: 'No' }, { value: 'yes_reported', label: 'Yes, reported to doctor' }, { value: 'yes_need_to_report', label: 'Yes, need to report to doctor' }],
-  followup_status: [SELECT, { value: 'not_organized', label: 'Not yet organized' }, { value: 'scheduled', label: 'Scheduled' }, { value: 'completed', label: 'Completed' }],
+  followup_status: [SELECT, { value: 'not_organized', label: 'Not yet organized' }, { value: 'scheduled', label: 'Scheduled' }, { value: 'completed', label: 'Completed' }, { value: AGREED_NOT_HAVING, label: 'Not having it (agreed with my doctor)' }],
 } satisfies Record<string, FormOption[]>;
 
 export const SCREENING_LABELS = {
@@ -81,18 +81,14 @@ function anyScreeningEligible(age: number, sex: string | undefined, scr: Screeni
   return CANCER.some((r) => groupShown(r, age, sex, scr));
 }
 const groupShown = (r: ScreeningRule, age: number, sex: string | undefined, scr: ScreeningInputs) =>
-  r.id === 'lung' ? lungGroupShown(age, scr) : ruleTakes(r, r.groupAges, age, sex);
+  ruleTakes(r, r.groupAges, age, sex) || questionsKept(r, age, sex, scr);
+const questionsKept = (r: ScreeningRule, age: number, sex: string | undefined, scr: ScreeningInputs) =>
+  keepsQuestions(r, age, sex, readScreening(scr, r.choice.key), r.result && readScreening(scr, r.result.key));
 
 // Keep LDCT available below 20 pack-years to close an abnormal result's follow-up
 // or pick LDCT again after "Not yet started".
 function lungScreeningAsked(scr: ScreeningInputs): boolean {
   return SCREENING_REFS.lungPackYears(scr) || !!scr.lungScreening || !!scr.lungLastDate || !!scr.lungResult;
-}
-
-// Keep the lung questions past 80 for an abnormal CT or a stored screening answer
-// so the follow-up can be closed and a changed answer put back.
-function lungGroupShown(age: number, scr: ScreeningInputs): boolean {
-  return inAges(LUNG.groupAges, age, undefined, !!scr.lungScreening || scr.lungResult === 'abnormal');
 }
 
 function dexaEligible(age: number, sex: string | undefined): boolean {
@@ -113,7 +109,9 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
     if (!opensFollowup(r, shown(r))) return [];
     const name = followupName(r.id, method);
     const status = str(statusKey);
-    const fields = [choice(statusKey, `${name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Follow-up'} status`, O.followup_status)];
+    // Without a last date the answer would not count. Over a completed follow-up it would clear the date of a test that was done.
+    const offersNotHaving = !!str(r.dateKey!) && status !== 'completed';
+    const fields = [choice(statusKey, `${name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Follow-up'} status`, offersNotHaving ? O.followup_status : O.followup_status.filter((o) => o.value !== AGREED_NOT_HAVING))];
     if (status === 'scheduled' || status === 'completed') fields.push(month(dateKey, followupDateLabel(name, status), status === 'scheduled' ? 'future' : 'past', followupDateMin(r.id, scr)));
     return [...fields, ...intervalQuestion(r, status).map((q) => choice(q.key, q.label, q.options))];
   };
@@ -158,7 +156,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
     const groups: FormGroup[] = [];
     for (const r of CANCER) {
       if (!groupShown(r, age, sex, scr)) continue;
-      const fields = r.id === 'lung' || ruleTakes(r, r.askAges, age, sex) ? asked(r) : [];
+      const fields = ruleTakes(r, r.askAges, age, sex) || questionsKept(r, age, sex, scr) ? asked(r) : [];
       groups.push({ id: r.id, title: r.title, notes: ruleNotes(r, age), fields });
     }
     sections.push({ id: 'cancer-screening', title: X.title, intro: X.intro, groups });
@@ -196,7 +194,7 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   } else if (byResult) {
     if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
-    clear(...(value === 'not_organized' || value === '' ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    clear(...(value === 'not_organized' || value === AGREED_NOT_HAVING || value === '' ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
   }
   return [...writes, ...reopenClears(scr, key, value).map((k): [string, string] => [k, ''])];
 }

@@ -45,6 +45,28 @@ final class RowSheetsUITests: XCTestCase {
     }
 
     @MainActor
+    func testADoseSavedAfterABrandIsTypedKeepsTheBrand_US80_AC29() throws {
+        let app = launch()
+        let row = { (name: String) in app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "\(name), Since")).firstMatch }
+        let brand = app.textFields["supplements.whichOne"].firstMatch, dose = app.textFields["Dose"].firstMatch
+        let tick = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@", "supplements.tick", "Creatine")).firstMatch
+        for _ in 0..<20 where !(tick.exists && tick.isHittable) { app.swipeUp() }
+        XCTAssertTrue(tick.exists, "the suggested list")
+        tick.tap()
+        XCTAssertTrue(brand.waitForExistence(timeout: 5), "the ticked row asks which one")
+        if !brand.isHittable { app.swipeUp() }
+        brand.tap()
+        brand.typeText("Brand X")
+        firstOpenStays(row("Creatine"), sheet: dose, in: app, "supplement")
+        dose.tap()
+        dose.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "77")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(dose.waitForNonExistence(timeout: 5), "the sheet closes")
+        XCTAssertTrue(row("Brand X").waitForExistence(timeout: 5), "the brand is kept")
+        XCTAssertTrue(row("Brand X").label.contains("77"), row("Brand X").label)
+    }
+
+    @MainActor
     func testARefusedDosesWordsGoWhenTheDoseOrUnitChanges_US06_AC27() throws {
         let app = launch()
         let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Vitamin D3, Since")).firstMatch

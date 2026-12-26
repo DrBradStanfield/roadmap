@@ -265,9 +265,9 @@
           "category": "nutrition",
           "priority": "info",
           "title": "Foods that lower cholesterol",
-          "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fibre that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
+          "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fiber that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
           "ingredients": [],
-          "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fibre (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
+          "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fiber (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
           "guidelines": [
             "ACC/AHA 2026 Dyslipidemia"
           ],
@@ -424,7 +424,7 @@
           "title": "Consider discussing Ezetimibe with your doctor",
           "description": "Your LDL-c is 3.6 mmol/L. Guidelines set goals by heart risk. Dr Brad aims for below 1.4 mmol/L, the guideline goal for very high risk. Guidelines usually raise a statin dose first. Dr Brad suggests adding Ezetimibe earlier to reach his lower target. Consider discussing Ezetimibe with your doctor. Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be. The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor.",
           "ingredients": [],
-          "reason": "Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nThe 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.",
+          "reason": "Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nThe 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target and you are not already taking Ezetimibe, including in Nexlizet.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.",
           "guidelines": [
             "ACC/AHA 2026",
             "ESC/EAS 2019"
@@ -463,7 +463,7 @@
           "title": "Start colorectal cancer screening",
           "description": "The American Cancer Society starts colorectal screening at 45. Dr Brad recommends starting at 35, because colorectal cancer has become more common in younger adults. He suggests a FIT test every year until 55, then a colonoscopy every 10 years. Discuss with your doctor.",
           "ingredients": [],
-          "reason": "Dr Brad recommends starting colorectal screening at age 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline: the American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. Dr Brad suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society lists FIT every year and colonoscopy every 10 years, among other tests, as equal options from 45. After a positive test and a colonoscopy, follow the repeat interval in your colonoscopy report, which depends on what was found; if the report gave none, Dr Brad suggests repeating the colonoscopy every 3 years. This default is his recommendation, not a guideline figure.",
+          "reason": "Dr Brad recommends starting colorectal screening at age 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline: the American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. Dr Brad suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society lists FIT every year and colonoscopy every 10 years, among other tests, as equal options from 45. After a positive test and a colonoscopy, follow the repeat interval in your colonoscopy report, which depends on what was found; if the report gave none, Dr Brad suggests repeating the colonoscopy every 3 years. This default is his recommendation, not a guideline figure. If a test finds something that needs follow-up, the plan keeps that follow-up, and the repeat test after it, whatever your age: it is part of diagnosis, not routine screening.",
           "guidelines": [
             "ACS 2018"
           ],
@@ -507,7 +507,7 @@
           "title": "Start cervical cancer screening",
           "description": "HPV testing every 5 years (preferred) or Pap test every 3 years is recommended. Discuss with your doctor.",
           "ingredients": [],
-          "reason": "Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity.",
+          "reason": "Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity. The American Cancer Society's 2020 guideline advises stopping after 65 only for people with no CIN2 or worse (serious pre-cancer) in the past 25 years and adequate normal screening in the past 10 years, so the plan keeps an abnormal result's follow-up past 65.",
           "guidelines": [
             "ACS"
           ],
@@ -515,6 +515,10 @@
             {
               "label": "American Cancer Society – Screening Guidelines",
               "url": "https://www.cancer.org/cancer/screening/american-cancer-society-guidelines-for-the-early-detection-of-cancer.html"
+            },
+            {
+              "label": "Fontham 2020 – Cervical cancer screening for individuals at average risk: 2020 guideline update from the American Cancer Society (CA Cancer J Clin)",
+              "url": "https://doi.org/10.3322/caac.21628"
             }
           ]
         },
@@ -1045,9 +1049,9 @@
           "category": "nutrition",
           "priority": "info",
           "title": "Foods that lower cholesterol",
-          "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fibre that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
+          "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fiber that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
           "ingredients": [],
-          "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fibre (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
+          "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fiber (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
           "guidelines": [
             "ACC/AHA 2026 Dyslipidemia"
           ],
@@ -1222,7 +1226,7 @@
           "title": "Consider discussing Ezetimibe with your doctor",
           "description": "Your LDL-c is 3.6 mmol/L. Guidelines set goals by heart risk. Dr Brad aims for below 1.4 mmol/L, the guideline goal for very high risk. Guidelines usually raise a statin dose first. Dr Brad suggests adding Ezetimibe earlier to reach his lower target. Consider discussing Ezetimibe with your doctor. Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be. The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor.",
           "ingredients": [],
-          "reason": "Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nThe 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.",
+          "reason": "Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nThe 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target and you are not already taking Ezetimibe, including in Nexlizet.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.",
           "guidelines": [
             "ACC/AHA 2026",
             "ESC/EAS 2019"
@@ -1261,7 +1265,7 @@
           "title": "Start colorectal cancer screening",
           "description": "The American Cancer Society starts colorectal screening at 45. Dr Brad recommends starting at 35, because colorectal cancer has become more common in younger adults. He suggests a FIT test every year until 55, then a colonoscopy every 10 years. Discuss with your doctor.",
           "ingredients": [],
-          "reason": "Dr Brad recommends starting colorectal screening at age 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline: the American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. Dr Brad suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society lists FIT every year and colonoscopy every 10 years, among other tests, as equal options from 45. After a positive test and a colonoscopy, follow the repeat interval in your colonoscopy report, which depends on what was found; if the report gave none, Dr Brad suggests repeating the colonoscopy every 3 years. This default is his recommendation, not a guideline figure.",
+          "reason": "Dr Brad recommends starting colorectal screening at age 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline: the American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. Dr Brad suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society lists FIT every year and colonoscopy every 10 years, among other tests, as equal options from 45. After a positive test and a colonoscopy, follow the repeat interval in your colonoscopy report, which depends on what was found; if the report gave none, Dr Brad suggests repeating the colonoscopy every 3 years. This default is his recommendation, not a guideline figure. If a test finds something that needs follow-up, the plan keeps that follow-up, and the repeat test after it, whatever your age: it is part of diagnosis, not routine screening.",
           "guidelines": [
             "ACS 2018"
           ],
@@ -1305,7 +1309,7 @@
           "title": "Start cervical cancer screening",
           "description": "HPV testing every 5 years (preferred) or Pap test every 3 years is recommended. Discuss with your doctor.",
           "ingredients": [],
-          "reason": "Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity.",
+          "reason": "Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity. The American Cancer Society's 2020 guideline advises stopping after 65 only for people with no CIN2 or worse (serious pre-cancer) in the past 25 years and adequate normal screening in the past 10 years, so the plan keeps an abnormal result's follow-up past 65.",
           "guidelines": [
             "ACS"
           ],
@@ -1313,6 +1317,10 @@
             {
               "label": "American Cancer Society – Screening Guidelines",
               "url": "https://www.cancer.org/cancer/screening/american-cancer-society-guidelines-for-the-early-detection-of-cancer.html"
+            },
+            {
+              "label": "Fontham 2020 – Cervical cancer screening for individuals at average risk: 2020 guideline update from the American Cancer Society (CA Cancer J Clin)",
+              "url": "https://doi.org/10.3322/caac.21628"
             }
           ]
         },
@@ -1843,9 +1851,9 @@
           "category": "nutrition",
           "priority": "info",
           "title": "Foods that lower cholesterol",
-          "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fibre that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
+          "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fiber that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
           "ingredients": [],
-          "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fibre (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
+          "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fiber (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
           "guidelines": [
             "ACC/AHA 2026 Dyslipidemia"
           ],
@@ -2020,7 +2028,7 @@
           "title": "Consider discussing Ezetimibe with your doctor",
           "description": "Your LDL-c is 3.6 mmol/L. Guidelines set goals by heart risk. Dr Brad aims for below 1.4 mmol/L, the guideline goal for very high risk. Guidelines usually raise a statin dose first. Dr Brad suggests adding Ezetimibe earlier to reach his lower target. Consider discussing Ezetimibe with your doctor. Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be. The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor.",
           "ingredients": [],
-          "reason": "Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nThe 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.",
+          "reason": "Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nThe 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target and you are not already taking Ezetimibe, including in Nexlizet.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.",
           "guidelines": [
             "ACC/AHA 2026",
             "ESC/EAS 2019"
@@ -2059,7 +2067,7 @@
           "title": "Start colorectal cancer screening",
           "description": "The American Cancer Society starts colorectal screening at 45. Dr Brad recommends starting at 35, because colorectal cancer has become more common in younger adults. He suggests a FIT test every year until 55, then a colonoscopy every 10 years. Discuss with your doctor.",
           "ingredients": [],
-          "reason": "Dr Brad recommends starting colorectal screening at age 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline: the American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. Dr Brad suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society lists FIT every year and colonoscopy every 10 years, among other tests, as equal options from 45. After a positive test and a colonoscopy, follow the repeat interval in your colonoscopy report, which depends on what was found; if the report gave none, Dr Brad suggests repeating the colonoscopy every 3 years. This default is his recommendation, not a guideline figure.",
+          "reason": "Dr Brad recommends starting colorectal screening at age 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline: the American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. Dr Brad suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society lists FIT every year and colonoscopy every 10 years, among other tests, as equal options from 45. After a positive test and a colonoscopy, follow the repeat interval in your colonoscopy report, which depends on what was found; if the report gave none, Dr Brad suggests repeating the colonoscopy every 3 years. This default is his recommendation, not a guideline figure. If a test finds something that needs follow-up, the plan keeps that follow-up, and the repeat test after it, whatever your age: it is part of diagnosis, not routine screening.",
           "guidelines": [
             "ACS 2018"
           ],
@@ -2103,7 +2111,7 @@
           "title": "Start cervical cancer screening",
           "description": "HPV testing every 5 years (preferred) or Pap test every 3 years is recommended. Discuss with your doctor.",
           "ingredients": [],
-          "reason": "Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity.",
+          "reason": "Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity. The American Cancer Society's 2020 guideline advises stopping after 65 only for people with no CIN2 or worse (serious pre-cancer) in the past 25 years and adequate normal screening in the past 10 years, so the plan keeps an abnormal result's follow-up past 65.",
           "guidelines": [
             "ACS"
           ],
@@ -2111,6 +2119,10 @@
             {
               "label": "American Cancer Society – Screening Guidelines",
               "url": "https://www.cancer.org/cancer/screening/american-cancer-society-guidelines-for-the-early-detection-of-cancer.html"
+            },
+            {
+              "label": "Fontham 2020 – Cervical cancer screening for individuals at average risk: 2020 guideline update from the American Cancer Society (CA Cancer J Clin)",
+              "url": "https://doi.org/10.3322/caac.21628"
             }
           ]
         },
@@ -2816,9 +2828,9 @@
           "category": "nutrition",
           "priority": "info",
           "title": "Foods that lower cholesterol",
-          "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fibre that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
+          "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fiber that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
           "ingredients": [],
-          "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fibre (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
+          "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fiber (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
           "guidelines": [
             "ACC/AHA 2026 Dyslipidemia"
           ],
@@ -2939,7 +2951,7 @@
           "title": "Consider discussing Ezetimibe with your doctor",
           "description": "Your LDL-c is 3.6 mmol/L. Guidelines set goals by heart risk. Dr Brad aims for below 1.4 mmol/L, the guideline goal for very high risk. Guidelines usually raise a statin dose first. Dr Brad suggests adding Ezetimibe earlier to reach his lower target. Consider discussing Ezetimibe with your doctor. Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be. The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor.",
           "ingredients": [],
-          "reason": "Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nThe 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.",
+          "reason": "Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nThe 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target and you are not already taking Ezetimibe, including in Nexlizet.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.",
           "guidelines": [
             "ACC/AHA 2026",
             "ESC/EAS 2019"
@@ -2978,7 +2990,7 @@
           "title": "Start colorectal cancer screening",
           "description": "The American Cancer Society starts colorectal screening at 45. Dr Brad recommends starting at 35, because colorectal cancer has become more common in younger adults. He suggests a FIT test every year until 55, then a colonoscopy every 10 years. Discuss with your doctor.",
           "ingredients": [],
-          "reason": "Dr Brad recommends starting colorectal screening at age 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline: the American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. Dr Brad suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society lists FIT every year and colonoscopy every 10 years, among other tests, as equal options from 45. After a positive test and a colonoscopy, follow the repeat interval in your colonoscopy report, which depends on what was found; if the report gave none, Dr Brad suggests repeating the colonoscopy every 3 years. This default is his recommendation, not a guideline figure.",
+          "reason": "Dr Brad recommends starting colorectal screening at age 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline: the American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. Dr Brad suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society lists FIT every year and colonoscopy every 10 years, among other tests, as equal options from 45. After a positive test and a colonoscopy, follow the repeat interval in your colonoscopy report, which depends on what was found; if the report gave none, Dr Brad suggests repeating the colonoscopy every 3 years. This default is his recommendation, not a guideline figure. If a test finds something that needs follow-up, the plan keeps that follow-up, and the repeat test after it, whatever your age: it is part of diagnosis, not routine screening.",
           "guidelines": [
             "ACS 2018"
           ],
@@ -3022,7 +3034,7 @@
           "title": "Start cervical cancer screening",
           "description": "HPV testing every 5 years (preferred) or Pap test every 3 years is recommended. Discuss with your doctor.",
           "ingredients": [],
-          "reason": "Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity.",
+          "reason": "Cervical screening (HPV testing or Pap smear) detects precancerous changes caused by human papillomavirus. Catching these changes early prevents cervical cancer from developing. HPV testing every 5 years is now preferred over Pap smears every 3 years due to higher sensitivity. The American Cancer Society's 2020 guideline advises stopping after 65 only for people with no CIN2 or worse (serious pre-cancer) in the past 25 years and adequate normal screening in the past 10 years, so the plan keeps an abnormal result's follow-up past 65.",
           "guidelines": [
             "ACS"
           ],
@@ -3030,6 +3042,10 @@
             {
               "label": "American Cancer Society – Screening Guidelines",
               "url": "https://www.cancer.org/cancer/screening/american-cancer-society-guidelines-for-the-early-detection-of-cancer.html"
+            },
+            {
+              "label": "Fontham 2020 – Cervical cancer screening for individuals at average risk: 2020 guideline update from the American Cancer Society (CA Cancer J Clin)",
+              "url": "https://doi.org/10.3322/caac.21628"
             }
           ]
         },
@@ -3658,9 +3674,9 @@
           "category": "nutrition",
           "priority": "info",
           "title": "Foods that lower cholesterol",
-          "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fibre that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
+          "description": "Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don't have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fiber that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.",
           "ingredients": [],
-          "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fibre (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
+          "reason": "These foods lower LDL cholesterol through complementary mechanisms: beta-glucan (oats) and soluble fiber (psyllium, flaxseed) bind bile acids, reducing cholesterol reabsorption. Nuts (walnuts, almonds) provide unsaturated fats that improve the LDL-to-HDL ratio. Replacing saturated fat (butter) with monounsaturated fat (extra-virgin olive oil) directly lowers LDL. Soy protein (edamame) modestly reduces LDL when replacing animal protein. Combined, these dietary changes can reduce LDL cholesterol by 15–25%.",
           "guidelines": [
             "ACC/AHA 2026 Dyslipidemia"
           ],
@@ -3897,7 +3913,7 @@
           "title": "Consider discussing Ezetimibe with your doctor",
           "description": "Your ApoB is 120 mg/dL. Guidelines set goals by heart risk. Dr Brad aims for below 50 mg/dL, lower than guideline goals. Guidelines usually raise a statin dose first. Dr Brad suggests adding Ezetimibe earlier to reach his lower target. Consider discussing Ezetimibe with your doctor. Not studied enough in pregnancy: talk to your doctor if you are pregnant or planning to be. The FDA advises most people to stop a statin once they know they are pregnant, and NICE advises stopping 3 months before trying to conceive. Talk to your doctor.",
           "ingredients": [],
-          "reason": "Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nThe 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.",
+          "reason": "Ezetimibe works differently from statins — it blocks cholesterol absorption in the intestine. Adding Ezetimibe to a statin typically lowers LDL by an additional 15–20%. Recent evidence shows that starting Ezetimibe early alongside a statin produces better cardiovascular outcomes than adding it later.\n\nThe 2019 European guideline adds a non-statin medicine, such as Ezetimibe, when the goal for a person's heart risk is not reached on a maximally tolerated statin. Dr Brad suggests Ezetimibe at any statin dose, until the level is below his target.\n\nIf a statin is not tolerated, this plan suggests discussing a PCSK9 inhibitor first, because the outcome evidence for Ezetimibe on its own is limited, and Ezetimibe after it if your level is still above target and you are not already taking Ezetimibe, including in Nexlizet.\n\nIts US label says there are not enough data on Ezetimibe in pregnancy to judge the risk.",
           "guidelines": [
             "ACC/AHA 2026",
             "ESC/EAS 2019"
@@ -3936,7 +3952,7 @@
           "title": "Start colorectal cancer screening",
           "description": "Colorectal screening is recommended. From 55, Dr Brad suggests a colonoscopy every 10 years. A FIT test every year is also a good option (American Cancer Society). Discuss with your doctor.",
           "ingredients": [],
-          "reason": "Dr Brad recommends starting colorectal screening at age 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline: the American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. Dr Brad suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society lists FIT every year and colonoscopy every 10 years, among other tests, as equal options from 45. After a positive test and a colonoscopy, follow the repeat interval in your colonoscopy report, which depends on what was found; if the report gave none, Dr Brad suggests repeating the colonoscopy every 3 years. This default is his recommendation, not a guideline figure.",
+          "reason": "Dr Brad recommends starting colorectal screening at age 35, because colorectal cancer in adults under 50 has become more common in many countries since the mid-1990s. This is his recommendation, not the official guideline: the American Cancer Society recommends starting at 45 for people at average risk and continuing through 75. Dr Brad suggests a stool test (FIT) every year until 55, then a colonoscopy every 10 years. This order is his suggestion; the American Cancer Society lists FIT every year and colonoscopy every 10 years, among other tests, as equal options from 45. After a positive test and a colonoscopy, follow the repeat interval in your colonoscopy report, which depends on what was found; if the report gave none, Dr Brad suggests repeating the colonoscopy every 3 years. This default is his recommendation, not a guideline figure. If a test finds something that needs follow-up, the plan keeps that follow-up, and the repeat test after it, whatever your age: it is part of diagnosis, not routine screening.",
           "guidelines": [
             "ACS 2018"
           ],

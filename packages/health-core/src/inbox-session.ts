@@ -4,7 +4,7 @@ import { eraseIdentityOf } from './erase-identity';
 import { inboxReview } from './inbox-review';
 import { localDay } from './record-time';
 import type { LabAnswer } from './upload-answer';
-import { fileVerdict, type UploadPlatform } from './upload-rules';
+import type { UploadPlatform } from './upload-rules';
 import { UPLOAD_EXTRACTION } from './upload-schema';
 
 type File = Extract<InboxState, { phase: 'checking' }>['file'];
@@ -15,7 +15,7 @@ export const READ_TIMEOUT_MS = 180_000;
 export interface InboxPorts {
   platform: UploadPlatform;
   changed?(): void;
-  usage?(name: 'inbox_enabled' | 'inbox_saved' | 'inbox_read', metadata?: { count: number }): void;
+  usage?(name: 'inbox_enabled' | 'inbox_saved' | 'inbox_read', metadata?: { count: number; screeningsOffered?: number; screeningsSaved?: number }): void;
   write(value: boolean, erase: string): boolean;
   agreed(): boolean;
   create(account: string): Promise<void>;
@@ -129,14 +129,18 @@ export class InboxSession {
         const next = this.state = transition(from, { ...action, from, ...live, day: localDay(this.io.now()) });
         if (!('book' in next)) return;
         const prior = 'book' in from ? from.book : action.type === 'restore' ? action.stored as Stored : null;
-        if (prior === next.book || (action.type === 'restore' && prior &&
+        if (prior === next.book || (action.type === 'restore' && prior && prior.entries.length === next.book.entries.length &&
           next.book.entries.every((e, j) => e.status === prior.entries[j].status))) return;
         const book = { ...next.book, revision: this.io.revision() };
         this.state = { ...next, book } as InboxState;
         this.writing = Promise.resolve().then(() => this.io.store(book, prior?.revision ?? null));
         if (await this.writing) {
           if (action.type === 'results') this.io.usage?.('inbox_read', { count: 1 });
-          if (action.type === 'saved') this.io.usage?.('inbox_saved', { count: action.outcome.values + action.outcome.documents });
+          if (action.type === 'saved') {
+            const { values, documents, labScreenings = 0, screeningsOffered } = action.outcome;
+            this.io.usage?.('inbox_saved', { count: values + documents + labScreenings,
+              ...(screeningsOffered && { screeningsOffered }), ...(labScreenings && { screeningsSaved: labScreenings }) });
+          }
           return;
         }
         if (!this.current()) return;
@@ -197,8 +201,7 @@ export class InboxSession {
         if (page.missing) {
           try { await this.io.create(account); } catch { return this.step({ type: 'failed' }); }
         }
-        const files = s.phase === 'looking' ? page.files.filter(f => this.keep(f)) : page.files;
-        await this.step({ type: 'page', files, more: !!page.cursor, cursor: page.cursor });
+        await this.step({ type: 'page', files: page.files, platform: this.io.platform, more: !!page.cursor, cursor: page.cursor });
       } else return;
     }
   }
@@ -227,10 +230,6 @@ export class InboxSession {
     await this.step({ type: 'prepared', originals, changed });
   }
 
-  private keep(file: File) {
-    return fileVerdict({ name: file.name, bytes: file.size, platform: this.io.platform }) === 'keep';
-  }
-
   private async fresh() {
     const fresh = ledger.safeParse(await this.io.load()).data;
     if (!this.current()) return;
@@ -240,8 +239,6 @@ export class InboxSession {
   }
 
   private async send(account: string, file: File) {
-    if (!this.keep(file))
-      return this.step({ type: 'unreadable' });
     const got = await this.download(account, file.id, file.rev);
     if (!this.current()) return;
     if (typeof got === 'string') return this.step({ type: got === 'offline' ? 'refused' : got === 'uploading' ? got : 'failed' });

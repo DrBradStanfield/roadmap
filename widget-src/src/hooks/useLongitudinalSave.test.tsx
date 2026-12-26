@@ -49,6 +49,18 @@ async function settle(reloads: unknown[], count: number) {
   expect(reloads).toHaveLength(count);
 }
 
+it('US-06 AC15 keeps the next PSA day picked during reload', async () => {
+  const { hook, reloads } = setup({ psa: 1.2 });
+  act(() => {
+    hook.result.current.setPsaDate('2025-01-02');
+    hook.result.current.commitPsa(true);
+  });
+  await settle(reloads, 1);
+  act(() => hook.result.current.setPsaDate('2025-01-01'));
+  await act(async () => reloads[0].resolve());
+  expect(hook.result.current.psaDate).toBe('2025-01-01');
+});
+
 beforeEach(() => { vi.mocked(addMeasurement).mockClear(); shown.erase = 'erase-1'; });
 
 describe('US-03 AC9: the save state', () => {

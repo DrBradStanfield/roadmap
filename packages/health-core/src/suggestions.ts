@@ -26,6 +26,7 @@ export function generateSuggestions(
   screenings?: ScreeningInputs,
   unitOverrides?: Partial<Record<MetricType, UnitSystem>>,
   now = new Date(),
+  newerLdl = false,
 ): Suggestion[] {
   if (results.knownMinor) {
     return withEvidence([adultsOnlyCard()]);
@@ -36,7 +37,7 @@ export function generateSuggestions(
   const shown = (field: LimitField, metric: MetricType, value: number): string => {
     const limit = limitOf(inputs, field);
     return limit ? fmtMetric(metric, limit.bound, us(metric), limit.comparator)
-      : `${formatGradedReading(metric, value, us(metric))} ${getDisplayLabel(metric, us(metric))}`;
+      : `${formatGradedReading(metric, value, us(metric), inputs.sex)} ${getDisplayLabel(metric, us(metric))}`;
   };
   // A limit with no graded value is held, not missing.
   const limitLine = (label: string, field: LimitField, metric: MetricType): string[] => {
@@ -56,7 +57,7 @@ export function generateSuggestions(
 
   const weightMeds = weightMedicationTrigger(inputs, results);
 
-  const ctx: SuggestionContext = { inputs, results, unitSystem, medications, screenings, now, us, shown, limitLine, bare, potassiumSafe, lipidMarker, weightMeds };
+  const ctx: SuggestionContext = { newerLdl, inputs, results, unitSystem, medications, screenings, now, us, shown, limitLine, bare, potassiumSafe, lipidMarker, weightMeds };
   const metabolic = buildMetabolicSuggestions(ctx);
   const lipids = buildLipidSuggestions(ctx);
   const suggestions: Suggestion[] = [

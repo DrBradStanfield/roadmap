@@ -1,5 +1,6 @@
 // Saved values use canonical SI. Drafts keep the text and unit typed.
 
+import { dayOf } from '@roadmap/health-core/merge';
 import { UPLOAD_LABS_LABEL } from '@roadmap/health-core/upload-text';
 import { memo, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type MutableRefObject } from 'react';
 import { type ApiMeasurement, BLOOD_TEST_METRICS, METRIC_TO_FIELD, METRIC_LABELS } from '@roadmap/health-core/mappings';
@@ -15,13 +16,7 @@ import { withClaim } from '../lib/sync-claim';
 import { UPLOAD_INTENT } from '../lib/upload-loader';
 import { matrixSaveLine } from '../lib/matrix-save-line';
 import { slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
-import {
-  cellFromSI,
-  cellLabel,
-  cellText,
-  cellToSI,
-  readTypedValue,
-} from '../lib/blood-test-cell';
+import { cellFromSI, cellLabel, cellText } from '../lib/blood-test-cell';
 import { BackfillCell, SAME_SLOT, cellName } from './MatrixInputCells';
 export { SAME_SLOT } from './MatrixInputCells';
 import { CommitTickButton } from './CommitTickButton';
@@ -58,7 +53,7 @@ interface Batch {
 function groupByBatch(measurements: ApiMeasurement[]): Batch[] {
   const byDate = new Map<string, Batch>();
   for (const m of measurements) {
-    const date = m.recordedAt.slice(0, 10);
+    const date = dayOf(m.recordedAt);
     let b = byDate.get(date);
     if (!b) {
       b = { date, values: {}, ids: {}, comparators: {} };
@@ -96,6 +91,8 @@ export interface BloodTestTimelineProps {
   prefillRef?: MutableRefObject<BloodTestPrefillFn | null>;
   /** False until the table first shows; only the New column is drawn. */
   drawSaved?: boolean;
+  /** False while the Lp(a) check is asked elsewhere on the page. */
+  asksLpa?: boolean;
 }
 
 /** `value` is in `fromUnit`; `date` null targets the draft column. Returns the filled cell key. */
@@ -109,7 +106,7 @@ export type BloodTestPrefillFn = (
 export const BloodTestTimeline = memo(function BloodTestTimeline({
   bloodTestHistory, unitSystem, unitOverrides, onToggleFieldUnit, startUnitOf, onUnitSwitch,
   onSaveBatch, onCorrectValue, move, isSaving, onUploadClick,
-  hasApiResponse, flushRef, prefillRef, onHoldsText, drawSaved = true,
+  hasApiResponse, flushRef, prefillRef, onHoldsText, drawSaved = true, asksLpa = true,
 }: BloodTestTimelineProps) {
   const batches = useMemo(() => groupByBatch(bloodTestHistory), [bloodTestHistory]);
   const onScreen = (date: string, metric: MetricType) => {
@@ -138,11 +135,11 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     return () => { for (const day of typedDays) onHeld(day, false); };
   }, [typedDays, onHeld]);
 
-  const { lpaUnit, pickLpaUnit, toggleUnit, fieldUnit, typedUnit, unreadable, shownText, checkOf } = useBloodDraftUnits({
+  const { lpaUnit, pickLpaUnit, toggleUnit, fieldUnit, read } = useBloodDraftUnits({
     rows: ROWS, unitSystem, unitOverrides, onToggleFieldUnit, onUnitSwitch, unitOf, lpaUnitOf, restamp,
   });
 
-  const trendData = useMemo(() => {
+  const { series, limits, showTrend } = useMemo(() => {
     const series: Partial<Record<MetricType, number[]>> = {};
     const limits: Partial<Record<MetricType, boolean[]>> = {};
     for (const r of ROWS) {
@@ -151,7 +148,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
       for (const b of batches) {
         const v = b.values[r.metric];
         if (v != null) {
-          points.push(v);
+          points.push(cellFromSI(r.metric, v, fieldUnit(r.field)));
           limited.push(!!b.comparators[r.metric]);
         }
       }
@@ -160,8 +157,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     }
     const showTrend = ROWS.some(r => (series[r.metric]?.length ?? 0) >= 2);
     return { series, limits, showTrend };
-  }, [batches]);
-  const { series, limits, showTrend } = trendData;
+  }, [batches, unitSystem, unitOverrides, lpaUnit]);
 
   const columns = useMemo<Array<
     | { kind: 'batch'; date: string; values: Partial<Record<MetricType, number>>; ids: Partial<Record<MetricType, string>>; comparators: Partial<Record<MetricType, Comparator>> }
@@ -175,23 +171,21 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
   );
   const drawn = drawSaved ? columns : columns.slice(-1);
 
-  // Two values for one slot must both wait until one is cleared. Other slots can still save.
+  const parsed = new Map<string, ReturnType<typeof read>>();
   const cellsOf = (column: string | null, typedMap: Partial<Record<MetricType, string>>) =>
     ROWS.flatMap(({ metric, field }) => {
       const typed = typedMap[metric];
       if (!typed || (column !== null && !onScreen(column, metric))) return [];
-      const unit = typedUnit(column, metric, field);
-      const blocked = !!unreadable(column, metric, field, typed) || ((column ?? draft.date) === draft.date && clashes(metric));
-      return [{ column, date: column ?? draft.date, metric, unit: unit ?? fieldUnit(field), si: blocked ? null : cellToSI(metric, readTypedValue(metric, typed, unit!)!, unit!) }];
+      const cell = read(column, metric, field, typed);
+      parsed.set(`${column ?? 'draft'}.${metric}`, cell);
+      const date = column ?? draft.date;
+      if (column === null && !savable[metric]) return [];
+      return [{ column, date, metric, unit: cell.unit, si: date === draft.date && clashes(metric) ? null : cell.si }];
     });
-  const cells = [...Object.entries(backfills).flatMap(([date, typed]) => cellsOf(date, typed)), ...cellsOf(null, savable)];
+  const cells = [...Object.entries(backfills).flatMap(([date, typed]) => cellsOf(date, typed)), ...cellsOf(null, draft.values)];
   const ready = cells.filter(c => c.si !== null);
   const line = matrixSaveLine(isSaving, ready.length > 0, ready.length < cells.length,
     cells.some(c => refusal([c.column, c.metric])));
-
-  const unitStamp = (metric: MetricType) => fieldUnit(METRIC_TO_FIELD[metric]);
-  const setDraftValue = (metric: MetricType, typed: string) => type([null, metric], typed, unitStamp(metric));
-  const setBackfillValue = (batchDate: string, metric: MetricType, typed: string) => type([batchDate, metric], typed, unitStamp(metric));
 
   const prefillCell: BloodTestPrefillFn = (metric, value, fromUnit, date) => {
     const row = ROWS.find(r => r.metric === metric);
@@ -226,7 +220,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     })));
     settle(ready.map(c => {
       const status = refusedSlots.get(slotOf(c.date, c.metric));
-      return [[c.column, c.metric], status && saveErrorText(status)];
+      return [c.column, [c.metric], status && saveErrorText(status)];
     }));
     if (refusedSlots.size === 0) setActiveCell(null);
   });
@@ -285,9 +279,6 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
             const display = fieldUnit(row.field);
             const unitId = `${gridId}unit${rowIdx}`;
 
-            const sparkPoints = (series[row.metric] ?? [])
-              .map(siVal => cellFromSI(row.metric, siVal, display));
-
             return (
               <div key={row.field} className={`bt-row${rowIdx === ROWS.length - 1 ? ' bt-row-last' : ''}`} data-metric={row.metric}>
                 <div className="bt-cell-name">
@@ -298,43 +289,43 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                 </div>
                 {drawn.map((c, colIdx) => {
                   if (c.kind === 'draft') {
-                    const typed = draft.values[row.metric] ?? '';
                     const cellId = `draft.${row.metric}`;
+                    const cell = parsed.get(cellId);
                     return (
                       <BackfillCell draft
                         key={cellId}
                         metric={row.metric}
                         name={cellName(row.label, c.date, true)}
                         display={display}
-                        value={shownText(null, row.metric, row.field, typed)}
-                        validationResult={checkOf(null, row.metric, row.field, typed)}
-                        error={unreadable(null, row.metric, row.field, typed) ?? (clashes(row.metric) || taken(row.metric) ? SAME_SLOT : refusal([null, row.metric]))}
+                        value={cell?.value ?? ''}
+                        validationResult={cell?.error ?? null}
+                        error={cell?.error ?? (clashes(row.metric) || taken(row.metric) ? SAME_SLOT : refusal([null, row.metric]))}
                         active={activeCell === cellId}
                         onFocus={() => setActiveCell(cellId)}
                         onBlur={unmark(cellId)}
                         onEnter={saveNow}
-                        onChange={v => setDraftValue(row.metric, v)}
+                        onChange={v => type([null, row.metric], v, display)}
                       />
                     );
                   }
                   const v = c.values[row.metric];
                   if (v == null) {
                     const cellId = `${c.date}.${row.metric}`;
-                    const typed = backfills[c.date]?.[row.metric] ?? '';
+                    const cell = parsed.get(cellId);
                     return (
                       <BackfillCell
                         key={cellId}
                         metric={row.metric}
                         name={cellName(row.label, c.date)}
                         display={display}
-                        value={shownText(c.date, row.metric, row.field, typed)}
-                        validationResult={checkOf(c.date, row.metric, row.field, typed)}
-                        error={unreadable(c.date, row.metric, row.field, typed) ?? (c.date === draft.date && clashes(row.metric) ? SAME_SLOT : refusal([c.date, row.metric]))}
+                        value={cell?.value ?? ''}
+                        validationResult={cell?.error ?? null}
+                        error={cell?.error ?? (c.date === draft.date && clashes(row.metric) ? SAME_SLOT : refusal([c.date, row.metric]))}
                         active={activeCell === cellId}
                         onFocus={() => setActiveCell(cellId)}
                         onBlur={unmark(cellId)}
                         onEnter={saveNow}
-                        onChange={v => setBackfillValue(c.date, row.metric, v)}
+                        onChange={v => type([c.date, row.metric], v, display)}
                       />
                     );
                   }
@@ -370,7 +361,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
                 <div className="bt-row-filler"/>
                 {showTrend && (
                   <div className="bt-cell-trend">
-                    <Sparkline points={sparkPoints} limits={limits[row.metric]}/>
+                    <Sparkline points={series[row.metric]!} limits={limits[row.metric]}/>
                   </div>
                 )}
               </div>
@@ -380,7 +371,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
         </div>
       </div>
       {cellMessages}
-      {onCorrectValue && <LpaChecks rows={bloodTestHistory} unitSystem={unitSystem} onCorrect={onCorrectValue} waiting={lpaEditors > 0}/>}
+      {asksLpa && onCorrectValue && <LpaChecks rows={bloodTestHistory} unitSystem={unitSystem} onCorrect={onCorrectValue} waiting={lpaEditors > 0}/>}
     </div>
   );
 });

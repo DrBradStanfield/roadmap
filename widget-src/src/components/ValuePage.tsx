@@ -1,8 +1,11 @@
 import type { FileMedication } from '@roadmap/health-core/roadmap-file';
+import { RemoveValue } from './RemoveValue';
 import { medicationAnnotations, medicationChanges } from '@roadmap/health-core/medication-annotations';
 import { chartState, valueReadings } from '@roadmap/health-core/chart-state';
-import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject } from 'react';
-import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS } from '@roadmap/health-core/mappings';
+import { Suspense, useEffect, useId, useMemo, useReducer, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { type ApiMeasurement, BLOOD_PRESSURE_LABEL, METRIC_LABELS, METRIC_TO_FIELD } from '@roadmap/health-core/mappings';
+import { otherUnitOffer } from '@roadmap/health-core/cell-input';
+import type { FieldUnitToggle } from '../lib/useBloodDraftUnits';
 import { cellDecimalPlaces, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
 import { type StatTile } from '@roadmap/health-core/stat-tiles';
@@ -26,6 +29,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { scrollToTop } from '../lib/reveal';
 import { useIsMobile } from '../lib/useIsMobile';
 import { useBpPair } from '../lib/useBpPair';
+import { buildColumns, pressureCell } from '../lib/vitals-columns';
 import { bpPairForSave } from '../lib/vitals-cells';
 import { useRangeWait } from '../lib/useRangeWait';
 import { ValueCell, useLiveRegion } from './MatrixSavedCells';
@@ -56,10 +60,12 @@ interface ValuePageProps {
   onClose: () => void;
   onOpen: (subject: ValueSubject) => void;
   dirtyRef: MutableRefObject<boolean>;
+  onToggleFieldUnit?: FieldUnitToggle;
   onWeightAnswered?: () => void;
+  lpaCheck?: (waiting: boolean) => ReactNode;
 }
 
-export function ValuePage({ subject, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onWeightAnswered }: ValuePageProps) {
+export function ValuePage({ subject, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onToggleFieldUnit, onWeightAnswered, lpaCheck }: ValuePageProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -77,8 +83,11 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
   const pageKey = subjectKey(subject);
   const pageTiles = (tilePages[pageKey] ?? []).flatMap(key => tiles.filter(t => t.key === key));
   const labEgfrHeld = series.some(s => s.seriesKey === LAB_EGFR);
-  const label = subject.kind === 'bp' ? BLOOD_PRESSURE_LABEL : metric ? METRIC_LABELS[metric] ?? metric : lab?.label ?? '';
   const latestLab = lab && labValues.find(v => v.id === lab.points[lab.points.length - 1].id);
+  const preset = lab && latestLab && { metricName: latestLab.metricName, unit: lab.unit, label: lab.label };
+  const [openedLab] = useState(preset);
+  const labForm = preset ?? openedLab;
+  const label = subject.kind === 'bp' ? BLOOD_PRESSURE_LABEL : metric ? METRIC_LABELS[metric] ?? metric : labForm?.label ?? '';
   const range = latestLab && printedRange(latestLab.referenceLow ?? null, latestLab.referenceHigh ?? null);
 
   const annotations = useMemo(() => metric && medicationHistory?.length
@@ -102,6 +111,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
   const [TimeSeriesChart] = useState(timeSeriesChart);
   const [MixedUnitsNote] = useState(mixedUnitsNote);
 
+  const [editors, setEditors] = useState(0);
   const [draft, sendDraft] = useReducer(draftTransition, localDay(new Date()), draftOn);
   // Allow focus to scroll back to the corrected row. Leave focus alone if the user moved on.
   const correctButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -121,21 +131,26 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
   const labKey = (id: string) => labPoints.get(id)?.key ?? id;
   const shownUnit = (r: DayReading) => (subject.kind === 'bp' ? 'mmHg' : metric ? cellLabel(metric, unit) : unitOfPoint(r.id));
   const chart = chartState(readings, key, lab?.mixedUnits);
+  const historyRows = subject.kind === 'bp'
+    ? [...readings, ...buildColumns([...activeRowIndex(history).values()]).map(pressureCell).filter(r => r.ids.length === 1)]
+      .sort((a, b) => b.day.localeCompare(a.day))
+    : readings;
   const latest = readings[0];
-  const latestText = latest && (subject.kind === 'bp' ? pressureText(latest)
-    : metric ? savedCellText(metric, latest.value, unit, latest.comparator) : savedLabText(latest.value, latest.comparator));
+  const shownText = (r: DayReading) => subject.kind === 'bp' ? pressureText(r)
+    : metric ? savedCellText(metric, r.value, unit, r.comparator) : savedLabText(r.value, r.comparator);
   const unitsHome = useIsMobile() ? 'Account' : 'Settings';
 
   return (
     <section className="md-page" aria-labelledby={titleId} ref={pageRef}>
       <button type="button" className="md-back" onClick={onClose}>‹ Back</button>
-      <h3 id={titleId} ref={titleRef} tabIndex={-1} className="health-section-title md-page-title">{label}</h3>
+      <h3 data-initial-focus id={titleId} ref={titleRef} tabIndex={-1} className="health-section-title md-page-title">{label}</h3>
       {latest && (
         <p className="md-page-latest">
-          <span className="md-page-latest-value">{latestText}</span> <span className="md-page-latest-unit">{shownUnit(latest)}</span>
+          <span className="md-page-latest-value">{shownText(latest)}</span> <span className="md-page-latest-unit">{shownUnit(latest)}</span>
           <span className="md-page-latest-day">{formatShortDate(latest.day)}</span>
         </p>
       )}
+      {metric === 'lpa' && lpaCheck?.(editors > 0)}
       {range && <p className="md-page-range">{range.full}</p>}
       {egfrPage?.page === pageKey && <MetricRows rows={[egfrPage.row]}/>}
       {pageTiles.length > 0 && <div className="stats-grid md-page-tiles">{pageTiles.map(tile => <PlanTile key={tile.key} tile={tile}/>)}</div>}
@@ -161,18 +176,22 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
 
       <h4 className="md-page-subtitle">Add a value</h4>
       {subject.kind === 'lab'
-        ? latestLab && <AddLabTest onAdded={onLabAdded ?? (() => {})} labValues={labValues} coreValues={history} onCorrect={onCorrect}
-                                   preset={{ metricName: latestLab.metricName, unit: lab!.unit }} dirtyRef={dirtyRef}/>
-        : <AddValue key={draft.form} metric={metric} history={history} unit={unit} draft={draft} send={sendDraft}
+        ? labForm && <AddLabTest onAdded={onLabAdded ?? (() => {})} labValues={labValues} coreValues={history} onCorrect={onCorrect}
+                                   preset={labForm} dirtyRef={dirtyRef}/>
+        : <AddValue onToggleFieldUnit={onToggleFieldUnit} key={draft.form} metric={metric} history={history} unit={unit} draft={draft} send={sendDraft}
                     onSave={onSave} say={say} onDone={corrected} dirtyRef={dirtyRef} onWeightAnswered={onWeightAnswered}/>}
 
       <h4 className="md-page-subtitle">History</h4>
       {subject.kind === 'bp' && <span id={`${titleId}correct`} hidden>Correct the reading of</span>}
-      {readings.length === 0 ? <p className="md-page-empty">No values yet.</p> : (
+      {historyRows.length === 0 ? <p className="md-page-empty">No values yet.</p> : (
         <ul className="md-history">
-          {readings.map((r, i) => (
-            // Key non-lab rows by day so corrections keep focus.
-            // Name each correction from visible date text. Never copy the date into an attribute.
+          {historyRows.map((r, i) => 'ids' in r ? (
+            <li key={r.day} className="md-history-row">
+              <span id={`${titleId}day${i}`} className="md-history-day">{formatShortDate(r.day)}</span>
+              <span className="md-history-value">{r.text} mmHg</span>
+              {onCorrect && <RemoveValue dayId={`${titleId}day${i}`} ids={r.ids} label={label} day={r.day} value={r.text + ' mmHg'}/>}
+            </li>
+          ) : (
             <li key={subject.kind === 'lab' ? labKey(r.id) : r.day} className="md-history-row">
               <span id={`${titleId}day${i}`} className="md-history-day">{formatShortDate(r.day)}</span>
               {subject.kind === 'bp' ? (
@@ -184,11 +203,13 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
                 </span>
               ) : metric ? (
                 <ValueCell historyRow metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}
-                           labelledBy={`${titleId} ${titleId}day${i}`}/>
+                           onActivate={() => setEditors(n => n + 1)} onDeactivate={() => setEditors(n => n - 1)} labelledBy={`${titleId} ${titleId}day${i}`}/>
               ) : (
                 <ValueCell historyRow value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)}
                            labelledBy={`${titleId} ${titleId}day${i}`} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
               )}
+              {onCorrect && <RemoveValue dayId={`${titleId}day${i}`} ids={r.dia ? [r.id, r.dia.id] : [r.id]} label={label} day={r.day}
+                value={[shownText(r), shownUnit(r)].filter(Boolean).join(' ')}/>}
             </li>
           ))}
         </ul>
@@ -207,13 +228,14 @@ const dayRows = (history: ApiMeasurement[], metrics: readonly MetricType[], day:
   return metrics.map(m => index.get(slotOf(day, m)) ?? null);
 };
 
-function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, onDone, dirtyRef, onWeightAnswered }: {
+function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, onDone, dirtyRef, onToggleFieldUnit, onWeightAnswered }: {
   metric: MetricType | null; history: ApiMeasurement[]; unit: ReturnType<RowContext['unitOf']>;
   draft: ValueEntryDraft; send: (event: DraftEvent) => void;
   onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>; say: (message: string) => void;
   // focusInForm includes focus dropped by a form control.
   onDone: (day: string, focusInForm: boolean) => void;
   dirtyRef: MutableRefObject<boolean>;
+  onToggleFieldUnit?: FieldUnitToggle;
   onWeightAnswered?: () => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -313,6 +335,16 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
   // Read-only keeps focus and the keyboard. Clearing on success must never wipe later typing.
   const saving = form.kind === 'saving';
   const valueError = metric && !rangeWait.waits('value', text) ? validateTypedValue(metric, text, unit).error : null;
+  const offer = metric && valueError && onToggleFieldUnit ? otherUnitOffer(metric, text, unit) : null;
+  const changeUnit = () => {
+    if (!metric || !offer || !onToggleFieldUnit) return;
+    const { to } = onToggleFieldUnit(METRIC_TO_FIELD[metric]);
+    if (to === offer.unit) {
+      sendDraft({ type: 'unitConfirmed', unit: to });
+      send({ type: 'edited' });
+      firstRef.current?.focus();
+    }
+  };
   const { sysError, diaError } = pair;
   const alert = form.kind === 'ready' ? form.message : null;
   const lines = [...new Set([alert, valueError, sysError, diaError].filter((m): m is string => !!m))];
@@ -331,7 +363,7 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
         <label className="md-add-field">
           <span>Value</span>
           <span className="md-add-input">
-            <input type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)} {...box(valueError)}/>
+            <input ref={firstRef} type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)} {...box(valueError)}/>
             <span className="md-add-unit">{cellLabel(metric, unit)}</span>
           </span>
         </label>
@@ -352,7 +384,10 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
       {taken && <p className="md-add-note">This day has {takenText} already. Saving corrects it.</p>}
       {/* Keyed by role so promoting an inline error to role="alert" re-announces it. */}
       {lines.map((m, i) => <p key={`${m === alert}${m}`} id={`${errorId}${i}`} className="error-message" role={m === alert ? 'alert' : undefined}>{m}</p>)}
-      {/* A disabled button loses focus. The claim blocks a second press. */}
+      {offer && <div className="md-unit-offer">
+        <span>{offer.question}</span>
+        <button type="button" className="md-history-correct" data-unit-control onClick={changeUnit}>{offer.action}</button>
+      </div>}
       <button type="submit" className="md-add-save" aria-disabled={saving}>{taken ? 'Save correction' : 'Add'}</button>
     </form>
   );

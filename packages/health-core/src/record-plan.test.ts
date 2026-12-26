@@ -73,10 +73,10 @@ const withoutScreening = (plan: RecordPlan | null) => plan && { ...plan, suggest
 
 /** What the record plan must equal in the full plan: its kept cards in order, its numbers, rows and dates. */
 function fullCounterpart(plan: Plan): RecordPlan {
-  const { heightCm, idealBodyWeight, proteinTarget, bmi, waistToHeightRatio, age, knownMinor } = plan.results;
+  const { heightCm, idealBodyWeight, proteinTarget, bmi, waistToHeightRatio, age, knownMinor, nonHdlCholesterol } = plan.results;
   // A known minor's adult readings: null in the full plan's payload, absent here (US-07 AC6).
   const adult = knownMinor ? {} : { idealBodyWeight, proteinTarget };
-  const measures = Object.fromEntries(Object.entries({ heightCm, ...adult, bmi, waistToHeightRatio, age, knownMinor }).filter(([, v]) => v !== undefined));
+  const measures = Object.fromEntries(Object.entries({ heightCm, ...adult, bmi, waistToHeightRatio, age, knownMinor, nonHdlCholesterol }).filter(([, v]) => v !== undefined));
   return {
     generatedAt: plan.generatedAt, today: plan.today, unitSystem: plan.unitSystem, currentRows: plan.currentRows, labs: plan.labs,
     excluded: plan.excluded, ...(plan.pressureOrder ? { pressureOrder: true } : {}),
@@ -184,6 +184,18 @@ describe('US-77 AC3: every kept card and number equals the full plan\'s', () => 
     const grams = (file: RoadmapFile) => Number(card(file)!.title.match(/(\d+)g$/)?.[1]);
     expect(grams(addLabEgfr(baseRecord(), 50))).toBe(grams(baseRecord()));
     expect(grams(addLabEgfr(baseRecord(), 40))).toBeLessThan(grams(baseRecord()));
+  });
+
+  it('US-77 AC50: strength has its own reason and five sources in order', () => {
+    const cards = computeRecordPlan(baseRecord(), GOLDEN_NOW)!.suggestions;
+    const cardio = cards.find(s => s.id === 'exercise-cardio')!;
+    const strength = cards.find(s => s.id === 'exercise-strength')!;
+    expect(strength.reason).not.toBe(cardio.reason);
+    expect(cardio.reason).toBe(fullPlan(baseRecord())!.results.suggestions.find(s => s.id === 'exercise')!
+      .reason!.replace(', plus muscle-strengthening activity on 2 or more days a week', ''));
+    expect(strength.references?.map(ref => ref.label.split(' – ')[0])).toEqual([
+      'Bull 2020', 'Piercy 2018', 'Currier 2023', 'Liu 2009', 'Momma 2022',
+    ]);
   });
 
   it('every adult gets the same sleep and fitness cards, in order, whatever the values; the room temperature follows the units', () => {

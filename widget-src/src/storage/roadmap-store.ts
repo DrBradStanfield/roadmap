@@ -1,6 +1,7 @@
 import { saveRecordMedication } from '@roadmap/health-core/record-writes';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
 // The record written here goes only to the user's own cloud or localStorage, never to our server.
+import { removeValues } from '@roadmap/health-core/record-remove';
 import { moveRefusal } from '@roadmap/health-core/move-test-view';
 import { type AddLabValueRequest, type AddLabValueResult, addLabValue as addRecordLabValue, placeMeasurement, type MoveKeep, type MoveRejection, type MovePlan, correctValue as correctRecordValue, moveBloodTest as moveRecordBloodTest, planBloodTestMove } from '@roadmap/health-core/record-edits';
 import { bulkAppendValues } from '@roadmap/health-core/record-edits-bulk';
@@ -185,6 +186,14 @@ export class RoadmapStore {
       if (result.reason === 'not-found' || result.reason === 'not-active') return 'changed';
       return result.reason === 'invalid-value' ? { refused: result.message } : 'invalid';
     }
+    this.session.edit(() => result.file, erase);
+    return 'ok';
+  }
+
+  removeValues(ids: readonly string[], erase: string) {
+    if (this.refuses(erase)) return 'record-changed';
+    const result = removeValues(this.file, ids, new Date().toISOString());
+    if (!result.ok) return result.reason;
     this.session.edit(() => result.file, erase);
     return 'ok';
   }

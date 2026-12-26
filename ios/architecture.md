@@ -285,7 +285,8 @@ three forms; a later Android app follows the same three:
   **Three more moves to the engine (2026-12-20).** The add-a-supplement search's rows come from the optional
   door `supplementSearchJson` (health-core `supplementSearchOptions`, US-06 AC36), asked in `.task(id:)` as the
   blood test search asks `labSearchJson`: matches first, the typed name last, on both clients; Swift's name
-  filter and compare rules are deleted, and without the door the list is empty. My health's heading and shortcut
+  filter and compare rules are deleted, and without the door the list is empty. Both add sheets keep one `SearchAnswer`: it stays drawn while the next
+  is found, and an "Add" offer counts only while it is for the words typed (US-06 AC40, US-73 AC29). My health's heading and shortcut
   words come from the screen answer's optional `myData.topicLabels` (health-core `TOPICS`, US-73 AC23; the screening
   heading is "Screening" on both); Swift keeps
   each topic's symbol and tint (`HealthTopic.style`). Blood tests lists a saved PSA where the optional
@@ -954,6 +955,8 @@ answers what to draw, every word included (`ios/engine/inbox.ts`, `inbox-device.
 - *Folder listing, Inbox only* (`Engine/InboxFence.swift`; this reverses the 2026-10-25 decision below for one folder). The fence
   allows `list_folder`, `list_folder/continue` and `create_folder_v2`, and Swift sends a body it built itself: `/Inbox`, or a
   cursor from a listing it allowed, for the same account and cloud session, held in memory.
+  Since 2026-12-26 the app answers `folders` and allows a recursive listing rooted at `/Inbox`, or a shallow one.
+  Without that flag the engine requests a shallow listing so installed apps keep working after an engine update.
 - *The list* is `Record/inbox.json`, protected and kept out of backups as the record is. Disconnect and a switch delete it, checked,
   before the provider file, and stop if they cannot. Connect, a launch with no cloud and Delete all my data delete it too.
 - *A review ends once*: the sheet's state is read before teardown, sent, and sent again before the next command if that failed. A
@@ -1855,7 +1858,7 @@ phones only). Brad decided the order on 2026-10-25.
   token store; the hosted connector still imports from the App folder (US-35 AC2).
 - *Orphans removed (orchestrator, 2026-10-25).* health-core's `dropboxListTree` went with
   its only caller, and the fence no longer allows Dropbox `files/list_folder` or its
-  `/continue`. Since US-82 it allows both for the Inbox folder alone (`InboxFenceTests`); every other folder is still
+  `/continue`. Since US-82 it allows both only for listings rooted at Inbox (`InboxFenceTests`); every other root is still
   refused. The hosted connector's `dropboxListFolder` stays.
 - *Consent moved to the send.* The AI consent now comes after a file is picked and read on
   the phone, before anything goes to the server. Choosing a source and signing in to
@@ -2427,7 +2430,7 @@ A new user answers sex, birth month and year, height and weight, one per screen,
 ### D13 · "Do you drink alcohol?": one profile answer, the engine drops the card (Brad, 2026-10-31, US-60)
 
 Only the reduce-alcohol suggestion has a Dismiss button (keyed off its id in
-`PlanRowView`), shown while the card is on the plan. It opens the app's usual
+`PlanCardView`), shown while the card is on the plan. It opens the app's usual
 confirmation dialog, attached to the button so its arrow points there. Unanswered:
 "Do you drink alcohol?", "I don't drink" or "I drink". A drinker (Brad 2026-11-01): "Do
 you still drink alcohol?", "I've stopped" (saves `none`) or "I still drink", which saves
@@ -2673,6 +2676,12 @@ app" (Brad 2026-11-23). Pinned by
   (`GuidePlace`); which guide, and its words, are health-core's. An engine without the door links none (US-25 AC74).
   The library's optional door methods are generated into `EngineLibraryReading.swift`, so `EngineDoors.swift` stays
   under the size cap. Bridge id unchanged.
+- **An optional door may take a trailing optional argument (US-13 AC31, 2026-12-26):** the FIT row needs the app to say
+  it can draw it, or an installed app would save a tick its person never saw. The four upload doors take `fits`, listed as
+  `optionalArgs` in `bridge-optional.json`. Left out, a state or event holding a FIT choice is refused as before. The
+  usage door and the Inbox read a finished review leniently, or the Inbox would offer a saved file again. An older engine
+  ignores the extra argument, and Swift sends `reviewedFits` only when the view held `fits`. No new door, bridge id
+  unchanged. The four methods and the row's types are generated into `EngineUpload.swift`.
 - **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
   (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
   `SceneDrawing`, the web through `FigureStage`, and without the answer it draws nothing (US-25 AC74). The format stays
@@ -2690,6 +2699,11 @@ app" (Brad 2026-11-23). Pinned by
   35 lines per client, is not run by a test. A trim is allowed only on a layer of one path or line: a rect or an
   ellipse has no start the clients agree on. Once a build ships, a new need
   takes the next version.
+- **A drawing on a suggestion card (US-77 AC53, 2026-12-26):** a card's drawing, legend and steps come as the optional
+  `Suggestion.figure` (health-core `library/figures/cards.ts`). `CardFigureView` draws them with the library's `FigureStage`,
+  `NumberedSteps` and playback, and `SuggestionRow` fetches the scene by key through `libraryFigureJson`, so opening the
+  card waits for nothing. Why data on the card and not a card id in Swift: the next cards arrive by engine update. A new
+  drawing must use only what scene format version 1 has, or installed apps show its steps without it.
 - **All four drawings as data (US-77 AC39, 2026-12-19):** waist measuring (`library/figures/waist-measure.ts`) and ApoB
   (`apob.ts`) moved to health-core's scenes too, so every library drawing is one scene that the iPhone draws through
   `SceneDrawing` and the web through `FigureStage`. `ApoBFigure.swift`, `WaistMeasureFigure.swift` and `FigureInk.swift`
@@ -2703,17 +2717,24 @@ app" (Brad 2026-11-23). Pinned by
   layer's opacity is set on the context its group is drawn into, so the group composites once, as SVG's does. Why each: the ApoB particles are lit by a radial gradient and HDL fades to a
   translucent edge; the rib shading fades from clear; the ApoB marks pop out from their foot and the waist tape's ring
   widens with the breath and settles snug, which a scale says in one track where moving every point would not.
-- **One card per topic (US-73 AC27, 2026-12-24, owner; replaces the grouped cards of AC24):** `topicSection` makes one
-  inset-grouped `Section` per topic: `TopicHeading`, the topic's rows, its suggestions, its medicines, its reading links.
-  Every part gives List rows, never a `Section` or a ground of its own, so the corners, the ground and the hairlines are
-  the system's. `TopicHeading` is the first row; its strip is `SectionTitle.strip` as the row's background (grey for a
-  red symbol). A symbol is a `HealthSymbol`: an SF Symbol's name, or our own artery for Cholesterol (`HealthSymbol.swift`,
-  shapes in a 24-point square, sized by a hidden `circle.fill` so it follows the font). A row that pads itself (`paddedRow`) sets its separator to the same 16 points. `PlanCard.rows` turns
-  the engine's cards into `PlanRow`s, one List row each (`PlanRowView` over `SuggestionRow`), whose ForEach id is
-  the scroll id `card.<suggestion>`. `HealthPage.labelsSuggestions` says when "Suggestions" shows; a label
-  (`PartLabel`) is drawn inside the first row of its part, because List gives a row of its own a minimum height.
+- **Separate cards on each topic's colour (US-73 AC28, 2026-12-26, owner; replaces AC27's one card per topic):** My health
+  is a `.plain` List with no gaps, because an inset-grouped one cannot colour the space between its sections. Every row,
+  the page's own top and notes too, takes `bandRow(_:)` (`BandRow.swift`), whose background draws the topic's colour edge
+  to edge and, over it, that row's part of a white card. `BandRow` is the one value that says which part: `bare` (a
+  heading or a note, straight on the colour), `whole`, `top`, `middle` or `bottom`; the card's corners, the half gap each
+  card brings and the hairline all follow from it. Nothing is measured, so a row List makes late looks right at once.
+  `BandCard` gives each item its part. `banded` puts a topic's colour in the environment (`topicBand`), adds the heading
+  and leaves room under the last card. The colour is `myData.topicLabels[].band` (health-core `TOPICS`); an engine
+  without one, or a value that is not "#RRGGBB", gives the page's grey, which rows outside a topic also have. The symbol's
+  colour is `tint` beside it, the web's own; without one, `HealthTopic.style`. A category title shows only beside a
+  priority badge (`PlanCard.badge`); every other label inside a card is a `CardLabel`, the web's quiet one.
+  A plan card, a run of `PlanCard.grouped`, is one row (`PlanCardView`), and its ForEach id `card.<first suggestion>` is
+  the scroll id; numbers, medicines, screenings and supplements are one row each, `BandCard`'s parts of one card.
+  `CardRowStyle` makes a whole card row one button of at least 44 points, since a plain List's own row button would also
+  take taps in the coloured margin. A symbol is a `HealthSymbol`: an SF Symbol's name, or our own artery for Cholesterol
+  (`HealthSymbol.swift`, shapes in a 24-point square, sized by a hidden `circle.fill` so it follows the font).
   `LiveCardsSection` reads Apple Health and hands its rows to the topic, so a live refresh still redraws that topic
-  alone. The supplements section owns its `Section`, since its refusal alert hangs on it.
+  alone. The supplements keep a `Section`, since their refusal alert hangs on it.
   A row is closed to its title, Sources mark and chevron (US-73 AC18, 2026-12-21); its `expanded` state opens
   `SuggestionDetails` (the description first), then the product block and Dismiss.
 - **One Medications card:** both topics draw `MedicationsSection` from health-core's medicine rows
@@ -2797,8 +2818,10 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
 - **A tick is the supplement save every sheet uses.** `SuggestedSupplementsSection.edit` makes the `.form(.supplement)`
   edit: a product with its name and no dose; a general row with the add list's dose for its key; a row stopped before as
   it was; an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
-  One save at a time through `SheetSave.State`, the one mode the section has; which sheet is open stays MyDataView's
-  `Presented`; an opened row is plain view state.
+  One tick at a time through `SheetSave.State`, the one mode the section has; a rename holds no tick back. Both go through
+  `RecordStore.apply(inTurn:)`, which works the edit out at its turn in the store's queue, a rename's search included, so
+  the last change wins (US-80 AC28). The dose sheet is handed the live row, so it keeps a new name (US-80 AC29). Which
+  sheet is open stays MyDataView's `Presented`; an opened row is plain view state.
 - **Reuse.** A row is `SuggestionRow` (the plan card's row, now given its title and line apart from the card it
   opens, its tick as a `lead` before the title so the opened card takes the full width, and its open state held by
   the row when it has a floating Close), a product's card `SupplementProductBody` inside it, its explainers nested `SuggestionRow`s, the person's rows

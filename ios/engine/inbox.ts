@@ -14,7 +14,7 @@ import { cloudTarget, hides, open, showRecord } from './cloud';
 import { accessToken } from './cloud-adapters';
 import { checkArgs } from './contract';
 import { INBOX_ASK, INBOX_VIEW, type InboxAnswer } from './contract-inbox';
-import { ask, clearList, inboxAccount, installInboxPort, loadList, onInboxEnd, parsed, storeList, type InboxPort } from './inbox-device';
+import { ask, clearList, inboxAccount, inboxFolders, installInboxPort, loadList, onInboxEnd, parsed, storeList, type InboxPort } from './inbox-device';
 import { LOCAL, readFailure, readState } from './upload-doors';
 
 const pages = z.optional(z.strictObject({ count: z.int().check(z.nonnegative()), truncated: z.boolean() }));
@@ -62,7 +62,7 @@ const ports: InboxPorts = {
     }
     try { ask({ kind: 'usage', name }); } catch { /* A label that fails must not undo the step it names. */ }
   },
-  ...dropboxInbox(live, () => accessToken('dropbox', false)),
+  ...dropboxInbox(live, () => accessToken('dropbox', false), inboxFolders),
   hash: async bytes => ask({ kind: 'hash' }, z.strictObject({ hash: z.string() }), bytes).hash,
   async read(account, file, original, { current, timeoutMs }) {
     if (live()?.account !== account || !current()) return { failure: 'dropped' };
@@ -133,7 +133,7 @@ export function inboxStart(port: InboxPort): string {
 
 function ending({ state, answer }: { state: string; answer: 'closed' | 'declined' }) {
   try {
-    const upload = readState(state);
+    const upload = readState(state, true);
     if (upload.phase === 'done') return { type: 'saved' as const, outcome: upload.outcome };
   } catch { /* A state nobody can read still ends the review as the person chose. */ }
   return answer;
