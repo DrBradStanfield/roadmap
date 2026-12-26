@@ -104,8 +104,8 @@ it.each([...NAMED, ['cervical', 'other', 'hpv_every_5yr'], ['lung', 'ct', 'annua
 it('US-13 AC6a: over an abnormal result with no last date a letter writes its date alone, whatever its test or answer, and the follow-up card and reminder come back', async () => {
   for (const [type, method, own, age, sex, packs, ...want] of [
     ['colorectal', 'fit_annual', 'other', 62, 'male', '30', 'urgent Organize colonoscopy', 'info Colorectal screening up to date', 'attention Add your colonoscopy date'], ['colorectal', 'colonoscopy_10yr', 'colonoscopy', 76, 'male', '30'],
-    ['breast', 'annual', 'mammogram', 62, 'female', '30', 'urgent Organize diagnostic imaging/biopsy', 'attention Breast screening overdue', 'info Mammogram up to date'], ['cervical', 'hpv_every_5yr', 'other', 62, 'female', '30', 'urgent Organize colposcopy', 'attention Cervical screening overdue', 'info Cervical screening up to date'],
-    ['cervical', 'pap_every_3yr', undefined, 66, 'female', '30'], ['lung', 'annual_ldct', 'ct', 62, 'male', '30', 'urgent Organize follow-up imaging', 'attention Lung screening overdue', 'info Lung screening up to date'], ['lung', 'annual_ldct', 'ct', 81, 'male', '30', 'urgent Organize follow-up imaging'],
+    ['breast', 'annual', 'mammogram', 62, 'female', '30', 'urgent Organize diagnostic imaging/biopsy', 'attention Breast screening overdue', 'info Mammogram up to date'], ['cervical', 'hpv_every_5yr', 'other', 62, 'female', '30', 'urgent Organize colposcopy', 'attention Cervical screening overdue', 'attention Add your colposcopy date'],
+    ['cervical', 'pap_every_3yr', undefined, 66, 'female', '30'], ['lung', 'annual_ldct', 'ct', 62, 'male', '30', 'urgent Organize follow-up imaging', 'attention Lung screening overdue', 'attention Add your follow-up scan date'], ['lung', 'annual_ldct', 'ct', 81, 'male', '30', 'urgent Organize follow-up imaging'],
     ['lung', 'annual_ldct', 'ct', 62, 'female', '19', 'urgent Organize follow-up imaging'], ['dexa', 'dexa_scan', 'dexa', 62, 'female', '30', 'urgent Organize treatment review', 'attention DEXA screening overdue', 'info Bone density scan up to date'], ['dexa', 'dexa_scan', 'dexa', 59, 'male', '30', '', '', ''],
   ] as Array<[ScreeningId, string, string | undefined, number, 'male' | 'female', string, ...string[]]>) for (const [i, status, done] of [[0, '', ''], [0, 'not_organized', ''], [1, 'completed', '2025-10'], [2, 'completed', '']] as const) for (const stored of ['', ...ruleOf(type).choice.options.map((o) => o.value)]) for (const none of ['', '2026-02-30', '2027-03']) {
     const bad = ruleOf(type).result!.options.find((o) => o.followup)!.value, record = { ...answers(type, stored, none, { [`${type}_result`]: bad, [`${type}_followup_status`]: status, [`${type}_followup_date`]: done, lung_pack_years: packs }), profile: { ...RECORD.profile, sex, birthYear: 2026 - age } } as RoadmapFile;
@@ -346,6 +346,17 @@ it('US-13 AC30: a changed record explains a refused FIT', async () => {
   expect(uploadView(done, changed, NOW, uploadReview(done, changed, NOW), false).done).toMatchObject({
     line: 'Saved 0 values.', notSaved: ['Your screening answers changed during review, so the FIT was not saved.'],
   });
+});
+
+it('US-13 AC30: a refused FIT is explained even when a letter in the same save is kept', async () => {
+  const { outcome } = await commit(saving([fit(), ...files([{ type: 'breast', scan: 'mammogram' }])]), RECORD, answers('colorectal', 'other', DAY));
+  expect(outcome).toMatchObject({ screenings: 1, refused: [{ line: 'Your screening answers changed during review, so the FIT was not saved.' }] });
+});
+it('US-13 AC30: a FIT that gave way to a colonoscopy letter in the same save is not blamed on a change', async () => {
+  const { outcome } = await commit(saving([fit('Negative'), ...files([{ type: 'colorectal', scan: 'colonoscopy' }])]));
+  expect(outcome.labScreenings).toBeUndefined();
+  expect(outcome).toMatchObject({ screenings: 1 });
+  expect(outcome.refused).toBeUndefined();
 });
 
 it('US-13 AC30: an unstamped blank newer than the unread test does not promote Normal', async () => {

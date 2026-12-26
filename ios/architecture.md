@@ -285,7 +285,8 @@ three forms; a later Android app follows the same three:
   **Three more moves to the engine (2026-12-20).** The add-a-supplement search's rows come from the optional
   door `supplementSearchJson` (health-core `supplementSearchOptions`, US-06 AC36), asked in `.task(id:)` as the
   blood test search asks `labSearchJson`: matches first, the typed name last, on both clients; Swift's name
-  filter and compare rules are deleted, and without the door the list is empty. My health's heading and shortcut
+  filter and compare rules are deleted, and without the door the list is empty. Both add sheets keep one `SearchAnswer`: it stays drawn while the next
+  is found, and an "Add" offer counts only while it is for the words typed (US-06 AC40, US-73 AC29). My health's heading and shortcut
   words come from the screen answer's optional `myData.topicLabels` (health-core `TOPICS`, US-73 AC23; the screening
   heading is "Screening" on both); Swift keeps
   each topic's symbol and tint (`HealthTopic.style`). Blood tests lists a saved PSA where the optional
@@ -362,6 +363,7 @@ A signature means "the key holder approved this bundle", nothing more.
   contract field moves; an older engine knows no such kind, and the edit fails as an error.
   **Move a blood test (2026-12-18, US-04 AC10).** The optional `moveTestJson` lists eligible rows, previews the whole test and moves it with the web's rules and words. The iPhone screen calls it since US-04 AC11 (below). A source day needing the older Lp(a) check is unavailable on iPhone. The shared edit guard uses value-entry wording when it refuses a move ("Close this and enter the value again."), so the iPhone move screen must show the web’s existing message for a changed test instead ("This test changed on another device, so nothing moved.").
   **The iPhone's move screen (2026-12-18, US-04 AC11).** Show All Data (`MetricDetailView.swift` `AllDataView`) asks `eligible` once per record revision (`RecordStore.moveEligible`) and makes the date of each active history row whose id it names a control (`HistoryRow.Move`, named by the door's title, "Change this test's date"), the value staying the correction; no answer, nil or an unknown kind leaves every date plain. The sheet's day is a compact `DatePicker`, so the preview and a clash fit a small phone without scrolling. `MoveTestSheet` holds `MoveTestModel`, whose one mode is `MoveTestFlow` (a hand port of move-test-flow.ts held to `move-test-flow-cases.json` by `MoveTestFlowTableTests`). The preview is read data, not a mode: kept with the ask it answers (panel count, days, record revision, the screen's units), so a late answer is never shown and Move waits for the current one. When a refreshed preview's moving rows or clashes differ from the one the clash answers were given against, the model clears them through the shared transition's own events (close, then the same day picked again: a fresh panel), so no answer outlives the values it was given for. `RecordStore.moveTest` runs in `chain`, asks the write rule (`admission`) with `shows(seen)` against the screen the sheet opened on as its pin, hands the door the record held at that turn, and lands a phone move through `commitPhoneDocument` and a cloud move through `showSavedRecord` with the stamp taken as the door answered. Only the door's own refusal keeps its words; an envelope failure or a thrown save is the web's "Could not save. Check your connection and try again.". A lab move gives Apple Health nothing new to write (device-export.ts).
+  **Remove a value and the wrong-unit question (2026-12-26, US-04 AC12, US-03 AC8).** Two optional doors in `value-doors.ts`. `removeValueJson` answers which history rows can go, with the confirmation's words, then marks them through health-core `removeValues` on the same phone or cloud target as the move. Show All Data asks once per revision and holds the question in `SheetSave.State`, which gained the event `asked`. `otherUnitJson` is health-core `otherUnitOffer`; the sheet's button changes the unit on the phone and carries the sheet's own erase mark forward (`RecordStore.changeUnit`), so it never refreshes a stale sheet. Bridge id unchanged. Their types are generated into `EngineMoveTest.swift`, under the size cap.
   **Optional doors (rule extension, 2026-11-05, orchestrator decision):** a third kind in
   `bridge-optional.json`, `optionalDoors`: a whole door `entry.ts` exports that the hashed contract
   leaves out, so adding it keeps the bridge id. An old app never calls a door it does not know.
@@ -1920,6 +1922,7 @@ health tool (`data-clarity-mask` on `HealthTool.tsx`'s root). The app matches th
   US-78 adds "Medicine list imported" once per saved batch with a new version, including a withdrawal,
   and "Medicines reviewed and saved" once per save with a taking, keep or stop answer. Neither carries metadata.
   US-82 adds "Inbox turned on", "Inbox file read" (once a check, however many files) and "Inbox results saved" (once a review; Brad 2026-12-24).
+  US-04 adds "Value removed" once per confirmed removal (2026-12-26), never which test or value.
   The engine names the step and the app maps it to a word; no count, file name or value goes with it.
   Never a value, a tile's name, a test's name, a count or any other text; nothing before Clarity starts.
   An event fired before Clarity starts (a launch finish's "Tour started", S44) is held, the newest 20, and sent
@@ -2044,15 +2047,9 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
   row's own unit and free of the record's units. No row is "used" or carries a limit note: lab tests
   are never graded. A mixed-unit series draws no chart (US-21 AC3a).
 
-**Added 2026-10-26: "About this measure" guides (US-58).** Below Show All Data and Unit, a metric page shows
-"About {title}" (What it is, Why it matters, How to measure or prepare) and its Sources as links, as Apple Health
-does; each drug question on My health has an info button that opens the same sections in a sheet (`GuideSections`,
-`GuideSheet`; both removed 2026-12-11, unused since a rebuild). The text is health-core's `METRIC_GUIDES`, display-only clinical text bound by the three clinical
-files (health_roadmap_algorithm.md says so; `metric-guides.test.ts` checks every source and number). The engine
-serves it as `guides` on `screenJson`'s My health, so a correction ships over the air (D3). Route chosen over a new
-door or the history door: the drug questions live on My health, not on a metric page, and one field on the existing
-answer reaches both without touching the bridge contract (id unchanged, `4bb43ea735cb5a3d`). Cost: about 19 KB of
-static JSON on each draw. An older engine sends no `guides`; Swift reads it as optional and shows none. Swift read the map leniently (`MetricGuides`, removed with `MetricGuide` 2026-12-11, unused): a malformed guide is left out and a malformed map reads as empty, so a bad over-the-air guide never blanks My health. Only https sources are links; any other scheme shows as text. A guide shows only on a page that has data: a metric with no value opens its entry sheet, not the page (Brad's call whether to change that).
+**About this measure (US-58, superseded 2026-12-26).** Metric pages link to the library (US-77 AC34 and AC44).
+Health-core's `library/links.ts` selects the page and `library/reading.ts` supplies its sections. The old
+`screenJson` guide map and per-question guide sheets are retired.
 
 **Added 2026-10-30: medication changes on a metric page's chart (US-25 AC9b, Brad: the web's markers on the phone).** A metric page draws each recorded medication change as a dashed indigo rule (the web's `#6366f1`, `#818CF8` in dark mode), with a dated list below the chart that VoiceOver reads; the rules are hidden from it, so nothing is read twice. The drug-to-metric map, the log projection and the words were the web's (`widget-src/src/lib/medication-annotations.ts`); they moved to health-core's `medication-annotations.ts`, which the web's HistoryPanel and RoadmapStore now import, so there is one source. The engine serves each page's as `markers` (`{id, day, label}`, oldest first) on `historyJson`'s `MetricHistory`. Why there: a marker belongs to one metric page, which already reads `historyJson`; `screenJson` would carry every metric's markers on every draw. Why no bridge change: the contract names `historyJson`'s return only as "MetricHistory JSON", and an older app ignores a field it does not know, as with `guides` (id unchanged, `2d467ff50c66c42d`). An older engine sends none; Swift reads the list leniently (the shared `Lenient` wrapper, `MetricHistory.medicationMarkers`): a malformed marker is left out, a malformed list reads as none. The day is the phone's local day of health-core's `recordedTime`, the time the web's chart plots too: a day slot at local midnight, any other stamp read by `stampInstant`, so V8 and JavaScriptCore agree (adversary R3). The chart's range reaches the markers, as the web's does; the scrub still picks only values (`ChartData.days`).
 
@@ -2817,8 +2814,10 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
 - **A tick is the supplement save every sheet uses.** `SuggestedSupplementsSection.edit` makes the `.form(.supplement)`
   edit: a product with its name and no dose; a general row with the add list's dose for its key; a row stopped before as
   it was; an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
-  One save at a time through `SheetSave.State`, the one mode the section has; which sheet is open stays MyDataView's
-  `Presented`; an opened row is plain view state.
+  One tick at a time through `SheetSave.State`, the one mode the section has; a rename holds no tick back. Both go through
+  `RecordStore.apply(inTurn:)`, which works the edit out at its turn in the store's queue, a rename's search included, so
+  the last change wins (US-80 AC28). The dose sheet is handed the live row, so it keeps a new name (US-80 AC29). Which
+  sheet is open stays MyDataView's `Presented`; an opened row is plain view state.
 - **Reuse.** A row is `SuggestionRow` (the plan card's row, now given its title and line apart from the card it
   opens, its tick as a `lead` before the title so the opened card takes the full width, and its open state held by
   the row when it has a floating Close), a product's card `SupplementProductBody` inside it, its explainers nested `SuggestionRow`s, the person's rows

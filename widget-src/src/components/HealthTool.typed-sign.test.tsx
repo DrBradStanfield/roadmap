@@ -70,6 +70,7 @@ it.each(Object.entries(BOXES))('US-02 AC4b: %s keeps every sign typed or pasted 
     expect([input.value.replace(' ', ''), message(input)], `${route} ${text}`).toEqual([text.replace(' ', ''), says]);
     key(input, 'Enter');
     if (at('form.md-add')) fireEvent.submit(at('form.md-add'));
+    if (at('.md-correction')) press('.md-correction-actions button', /^Save$/);
     if (at('.alr-add-save')) expect((at('.alr-add-save') as unknown as HTMLButtonElement).disabled).toBe(true);
     expect(at('[aria-label="Save PSA"]')).toBeNull();
     expect([input.isConnected, message(input)], `Enter ${text}`).toEqual([true, says]);
@@ -107,6 +108,17 @@ it('US-02 AC4b: a sign typed in the PSA box drops the 5 that waits to save, and 
   act(() => input.blur());
   await wait(700);
   expect(await saved()).toEqual([...before, '5.2 active'].sort());
+});
+
+it('US-02 AC4b: a number that fits only the other unit is asked about; with a sign it is not', async () => {
+  await shown();
+  page(/^LDL/);
+  const input = at('form.md-add input[type=text]');
+  for (const [text, asks] of [['40', true], ['<40', false], ['>40', false], ['40<', false], ['-40', false]] as const) {
+    focus(input);
+    for (const k of text) key(input, k);
+    expect([input.value, document.body.textContent!.includes('Is this in mg/dL?')], text).toEqual([text, asks]);
+  }
 });
 
 const vitals = (cell: string) => () => { showTables(); if (cell.includes('clickable')) press(cell); };

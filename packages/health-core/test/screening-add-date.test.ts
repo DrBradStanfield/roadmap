@@ -137,3 +137,17 @@ it.each<[ScreeningId, 'female' | 'male', Answers, string, string]>([
   };
   expect([ages(full), ages(record)]).toEqual([plan, mine]);
 });
+
+it.each([
+  ['cervical', 'cervicalMethod', 'hpv_every_5yr', 'colposcopy'], ['cervical', 'cervicalMethod', 'pap_every_3yr', 'colposcopy'],
+  ['cervical', 'cervicalMethod', 'other', 'colposcopy'], ['lung', 'lungScreening', 'annual_ldct', 'follow-up scan'],
+] as const)('US-07 AC1n: %s on %s %s, completed with no month, asks for the %s date and never reads as up to date', (id, key, method, test) => {
+  const answers: Answers = { [key]: method, [`${id}LastDate`]: '2026-06', [`${id}Result`]: 'abnormal', [`${id}FollowupStatus`]: 'completed' };
+  const cards = (more: Answers = {}) => computePlan(person({ ...answers, ...more }), NOW).results.suggestions
+    .filter((s) => s.id.startsWith(`screening-${id}`)).map((s) => [s.id, s.priority, s.title, s.description]);
+  const ask = [[`screening-${id}-followup`, 'attention', `Add your ${test} date`,
+    `You've marked your ${test} as done. Add the month it was done to see when your next screening is due.`]];
+  expect(cards()).toEqual(ask);
+  expect(cards({ [`${id}FollowupDate`]: 'junk' })).toEqual(ask);
+  expect(cards({ [`${id}FollowupDate`]: '2026-07' })[0][2]).toMatch(/up to date$/);
+});

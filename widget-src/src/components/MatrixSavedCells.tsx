@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { type Comparator } from '@roadmap/health-core/lab-limits';
 import type { MetricType } from '@roadmap/health-core/units';
 import { formatLabValue, savedLabText } from '@roadmap/health-core/lab-series';
@@ -206,7 +206,8 @@ export function ValueCell({
   latest.current = { leaveForUnit, verdict, onCorrect };
 
   if (open) {
-    return (
+    const submit = () => send({ type: 'submitted', how: 'enter', verdict: verdict('enter') });
+    const input = (
       <NumericInputCell
         metric={core?.metric}
         display={core?.display}
@@ -224,13 +225,27 @@ export function ValueCell({
         ariaLabelledBy={labelledBy && context}
         onKeyDown={e => {
           blockBadNumericKeys(e, isBloodTest(core?.metric));
-          if (e.key === 'Enter') { e.preventDefault(); send({ type: 'submitted', how: 'enter', verdict: verdict('enter') }); }
+          if (e.key === 'Enter') { e.preventDefault(); submit(); }
           if (e.key === 'Escape') { e.preventDefault(); send({ type: 'escape' }); }
         }}
         onFocus={() => send({ type: 'focused' })}
-        // Tab to this row's unit control must never arm a save.
-        onBlur={e => ownUnitControl(e.relatedTarget) ? leaveForUnit() : send({ type: 'blurred' })}
+        onBlur={historyRow ? undefined : e => ownUnitControl(e.relatedTarget) ? leaveForUnit() : send({ type: 'blurred' })}
       />
+    );
+    if (!historyRow) return input;
+    const cancel = () => send({ type: 'escape' });
+    return (
+      <div className="md-correction" onFocus={() => send({ type: 'focused' })}
+           onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) send({ type: 'blurred' }); }}
+           onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); cancel(); } }}>
+        {input}
+        <div className="md-correction-actions" onPointerDown={e => {
+          if (e.target instanceof HTMLButtonElement) e.target.focus();
+        }}>
+          <button type="button" disabled={state.kind === 'saving'} className="md-add-save" onClick={submit}>Save</button>
+          <button type="button" disabled={state.kind === 'saving'} className="md-history-correct" onClick={cancel}>Cancel</button>
+        </div>
+      </div>
     );
   }
 
@@ -268,7 +283,7 @@ export function ValueCell({
 }
 
 // `limits[i]` marks a bound. Leave it out of the line.
-export function Sparkline({ points, limits, width = 44, height = 18 }: { points: number[]; limits?: boolean[]; width?: number; height?: number }) {
+export const Sparkline = memo(function Sparkline({ points, limits, width = 44, height = 18 }: { points: number[]; limits?: boolean[]; width?: number; height?: number }) {
   if (points.length < 2) {
     return (
       <svg width={width} height={height} style={{ display: 'block' }}>
@@ -288,4 +303,4 @@ export function Sparkline({ points, limits, width = 44, height = 18 }: { points:
       ))}
     </svg>
   );
-}
+});
