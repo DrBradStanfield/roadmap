@@ -99,6 +99,10 @@ describe('US-06 AC5: lipidCascade agrees with the plan on every medication combi
         const meds: MedicationInputs = { statin, ezetimibe, bempedoicAcid, statinEscalation, pcsk9i };
         const cascade = lipidCascade(meds);
         const label = JSON.stringify(meds);
+        // US-06 AC39. Compare the open steps as well as the next card.
+        if (bempedoicAcid === 'bempedoic_acid_ezetimibe') {
+          expect(cascade, label).toEqual(lipidCascade({ ...meds, ezetimibe: 'yes' }));
+        }
         expect(cascade.suggest, label).toEqual(steps(meds));
         // Statin not tolerated (US-06 AC20): the PCSK9 inhibitor opens first, then, once it is
         // answered any way but "not yet", ezetimibe and then bempedoic acid.
@@ -111,7 +115,7 @@ describe('US-06 AC5: lipidCascade agrees with the plan on every medication combi
           && !cascade.suggest.includes('statin-dose')));
         if (!intolerant) expect(cascade.suggest, label).not.toContain('bempedoic-acid');
         // The escalation question applies when the plan, with it unanswered, asks it.
-        const unanswered = steps({ statin, ezetimibe });
+        const unanswered = steps({ statin, ezetimibe, bempedoicAcid });
         expect(cascade.escalation, label).toBe(unanswered.includes('statin-increase') ? 'increase'
           : unanswered.includes('statin-switch') ? 'switch' : null);
         checked++;
@@ -229,7 +233,7 @@ describe('US-06 AC10: a dose the form does not list is graded as the nearest lis
 
 // The tables above compare the step functions with a plan that now calls
 // them, so they cannot see a change of behaviour. This record came from the
-// plan before the refactor, with only US-06 AC8's and AC10's dose rows changed since
+// plan before the refactor, updated for approved step changes including US-06 AC39
 // (medication-cascades.golden.ts says how to regenerate it), so today's plan
 // must match it card for card.
 describe('US-06 AC5: the plan\'s cascade cards match the golden record exactly', () => {

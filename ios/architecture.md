@@ -285,7 +285,8 @@ three forms; a later Android app follows the same three:
   **Three more moves to the engine (2026-12-20).** The add-a-supplement search's rows come from the optional
   door `supplementSearchJson` (health-core `supplementSearchOptions`, US-06 AC36), asked in `.task(id:)` as the
   blood test search asks `labSearchJson`: matches first, the typed name last, on both clients; Swift's name
-  filter and compare rules are deleted, and without the door the list is empty. My health's heading and shortcut
+  filter and compare rules are deleted, and without the door the list is empty. Both add sheets keep one `SearchAnswer`: it stays drawn while the next
+  is found, and an "Add" offer counts only while it is for the words typed (US-06 AC40, US-73 AC29). My health's heading and shortcut
   words come from the screen answer's optional `myData.topicLabels` (health-core `TOPICS`, US-73 AC23; the screening
   heading is "Screening" on both); Swift keeps
   each topic's symbol and tint (`HealthTopic.style`). Blood tests lists a saved PSA where the optional
@@ -2678,6 +2679,12 @@ app" (Brad 2026-11-23). Pinned by
   (`GuidePlace`); which guide, and its words, are health-core's. An engine without the door links none (US-25 AC74).
   The library's optional door methods are generated into `EngineLibraryReading.swift`, so `EngineDoors.swift` stays
   under the size cap. Bridge id unchanged.
+- **An optional door may take a trailing optional argument (US-13 AC31, 2026-12-26):** the FIT row needs the app to say
+  it can draw it, or an installed app would save a tick its person never saw. The four upload doors take `fits`, listed as
+  `optionalArgs` in `bridge-optional.json`. Left out, a state or event holding a FIT choice is refused as before. The
+  usage door and the Inbox read a finished review leniently, or the Inbox would offer a saved file again. An older engine
+  ignores the extra argument, and Swift sends `reviewedFits` only when the view held `fits`. No new door, bridge id
+  unchanged. The four methods and the row's types are generated into `EngineUpload.swift`.
 - **Blood pressure as data too (US-77 AC38, 2026-12-19):** the blood pressure drawing moved to health-core's scene
   (`library/figures/blood-pressure.ts`) and `BloodPressureFigure.swift` is gone; the iPhone draws it through
   `SceneDrawing`, the web through `FigureStage`, and without the answer it draws nothing (US-25 AC74). The format stays
@@ -2814,8 +2821,10 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
 - **A tick is the supplement save every sheet uses.** `SuggestedSupplementsSection.edit` makes the `.form(.supplement)`
   edit: a product with its name and no dose; a general row with the add list's dose for its key; a row stopped before as
   it was; an untick a soft stop. "Which one?" asks the add search's door for the typed name, so the cut is health-core's.
-  One save at a time through `SheetSave.State`, the one mode the section has; which sheet is open stays MyDataView's
-  `Presented`; an opened row is plain view state.
+  One tick at a time through `SheetSave.State`, the one mode the section has; a rename holds no tick back. Both go through
+  `RecordStore.apply(inTurn:)`, which works the edit out at its turn in the store's queue, a rename's search included, so
+  the last change wins (US-80 AC28). The dose sheet is handed the live row, so it keeps a new name (US-80 AC29). Which
+  sheet is open stays MyDataView's `Presented`; an opened row is plain view state.
 - **Reuse.** A row is `SuggestionRow` (the plan card's row, now given its title and line apart from the card it
   opens, its tick as a `lead` before the title so the opened card takes the full width, and its open state held by
   the row when it has a floating Close), a product's card `SupplementProductBody` inside it, its explainers nested `SuggestionRow`s, the person's rows

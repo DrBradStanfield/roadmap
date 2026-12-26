@@ -670,7 +670,7 @@ describe('US-15 AC7a — opening another thread while a reply is in flight', () 
 
     async function sendInAThenDeleteB() {
       const api = await import('../lib/chat-api');
-      vi.mocked(api.deleteConversation).mockResolvedValueOnce(true);
+      vi.mocked(api.deleteConversation).mockResolvedValueOnce('deleted');
       const hook = renderHook(() => useChatState({
         isLoggedIn: false,
         prefetchedData: { conversations, messages: threadA, activeConversationId: 'A' },
@@ -808,7 +808,7 @@ describe('US-67 AC2 — the chat identity a reply belongs to', () => {
 
   it('the sending thread deleted while its reply is in flight: the late reply shows nowhere, and the page hears it is not the chat shown', async () => {
     const api = await import('../lib/chat-api');
-    vi.mocked(api.deleteConversation).mockResolvedValueOnce(true);
+    vi.mocked(api.deleteConversation).mockResolvedValueOnce('deleted');
     const onProposeEdit = target();
     const hook = renderHook(() => useChatState({ isLoggedIn: false, onProposeEdit, prefetchedData: { conversations: [{ id: 'A', title: 'A', updatedAt: 'x', createdAt: 'x' }], messages: [], activeConversationId: 'A' } }));
     const { sending } = sendFrom(hook, 'A follow-up');
