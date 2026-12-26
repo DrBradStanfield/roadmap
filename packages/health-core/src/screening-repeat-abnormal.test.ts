@@ -70,6 +70,10 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
     // The page keeps its own answers between saves, so the blank month is one of the form's writes.
     expect(screeningWrites(screeningsToInputs(fileScreeningRows(second().screenings), NOW), `${id}_followup_status`, 'completed')).toEqual([[`${id}_followup_status`, 'completed'], [`${id}_followup_date`, '']]);
   });
+  it('an answer that needs no month stays, also beside a month a merge left', () => {
+    const f = say(second(), 6, ['followup_status', 'not_organized']), left = { ...f.screenings, [`${id}FollowupDate`]: '2026-03' } as unknown as RoadmapFile['screenings'];
+    expect(countedScreenings(left, f.screeningHistory)).toMatchObject({ [`${id}FollowupStatus`]: 'not_organized', [`${id}FollowupDate`]: null });
+  });
   it('beside a result that is not abnormal the stored answers read as they are', () => {
     const f = first(), left = { ...f.screenings, [`${id}LastDate`]: '2026-12', [`${id}Result`]: 'normal' } as unknown as RoadmapFile['screenings'];
     expect(countedScreenings(left, f.screeningHistory)).toBe(left);
