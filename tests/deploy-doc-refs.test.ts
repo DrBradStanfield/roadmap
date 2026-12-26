@@ -54,4 +54,18 @@ describe('deploy docs name what exists', () => {
     expect(deploys('.github/workflows/deploy.yml')).toEqual(['fly.toml --strategy canary', 'fly.edu.toml --strategy canary']);
     expect(deploys('docs/deploy-runbook.md')).toEqual(deploys('.github/workflows/deploy.yml'));
   });
+
+  it('US-46 AC19b: the manual deploy publishes to both stores as deploy.yml does, after the shared-docs check, and the rollback names both servers', () => {
+    const [workflow, book] = ['.github/workflows/deploy.yml', 'docs/deploy-runbook.md'].map((file) => read(file).map((l) => l.trim()));
+    const ci = workflow.flatMap((l) => l.match(/^run: (shopify app deploy .*)$/)?.[1] ?? []);
+    expect(ci).toEqual(['shopify.app.toml', 'shopify.app.edu.toml'].map((config) => `shopify app deploy --allow-updates --config ${config}`));
+    // The commands a person pastes, in order, without the trailing comments.
+    const steps = book.flatMap((l) => l.match(/^inrel && (.*?)(?:\s+#.*)?$/)?.[1] ?? []);
+    expect(steps.filter((c) => c.includes('shopify app deploy'))).toEqual(ci);
+    const check = steps.findIndex((c) => c.includes('sync-shared-docs.mjs --check'));
+    expect(check).toBeGreaterThan(-1);
+    expect(check).toBeLessThan(steps.findIndex((c) => /shopify app deploy|fly deploy/.test(c)));
+    const image = (config: string) => `fly deploy --image registry.fly.io/${read(config).join('\n').match(/^app = ["'](.+)["']/m)?.[1]}:deployment-<id> -c ${config} --strategy canary`;
+    expect(steps.filter((c) => c.includes('--image'))).toEqual(['fly.toml', 'fly.edu.toml'].map(image));
+  });
 });
