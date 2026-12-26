@@ -63,7 +63,7 @@ export const muscleProtein: Scene = {
         [0.1 + i * 0.022, [x, y]]) },
       opacity: smooth([0.18, 1], [0.21, 0]),
     })),
-    ...protein('intact', intact, smooth([0.15, 0], [0.2, 1])),
+    ...protein('intact', intact, smooth([0.05, 0], [0.1, 1])),
     ...protein('partial', [[0.133, 0.225], [0.19, 0.18], [0.25, 0.223]], 1),
     { name: 'split', fill: 'marker', shapes: [ellipse([0.24, 0.302], 0.022, 0.022), ellipse([0.157, 0.356], 0.022, 0.022)],
       opacity: smooth([0.65, 0], [0.78, 1]) },
