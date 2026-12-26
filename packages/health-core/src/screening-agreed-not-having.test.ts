@@ -24,6 +24,7 @@ import { computeReminderSchedule, followupKinds } from './reminder-schedule';
 import { createEmptyFile, type FileScreenings, type RoadmapFile } from './roadmap-file';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest } from './screening-history';
 import { ruleOf } from './screening-rules';
+import { stampFields } from './merge-fields';
 import { setScreening } from './state-edits';
 import { screeningSchema } from './upsert-schemas';
 import { buildVisitReport, visitExtras } from './visit-report';
@@ -213,7 +214,8 @@ describe('US-07 AC1l: any write to the result, last date or method asks again', 
 
   it('normal, then abnormal in the same month, asks again: urgent card, follow-up reminder, no reader sees the word', () => {
     for (const id of IDS) {
-      const file = setScreening(setScreening(agree(tested(), 100, [id]), `${id}_result`, 'normal', at(200)), `${id}_result`, abnormal(id), at(201));
+      const before = agree(tested(), 100, [id]), older = (f: RoadmapFile, value: string, n: number) => ({ ...f, screenings: stampFields(f.screenings, { [`${id}Result`]: value }, at(n)) });
+      const file = older(older(before, 'normal', 200), abnormal(id), 201);
       expect(raw(file, id)).toBe(AGREED); // an older app leaves the word in the file
       const out = read(file, id);
       expect(out.cards[0], id).toMatch(/^\[urgent\] Organize /);
