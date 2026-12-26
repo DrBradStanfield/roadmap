@@ -84,7 +84,7 @@ struct ValueEntrySheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(state.busy) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: submit).disabled(number == nil || state.busy || typedUnit?.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty == true)
+                    Button("Save", action: submit).disabled(number == nil || outside || state.busy || typedUnit?.wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty == true)
                 }
             }
             .confirmationDialog("This day already has a value", isPresented: Binding(get: { state.held != nil }, set: { if !$0 { SheetSave.send(&state, .declined) } }), titleVisibility: .visible, presenting: state.held) { held in
@@ -119,6 +119,9 @@ struct ValueEntrySheet: View {
         return editing && TypedNumber.mayStillFit(text, min: range.min, max: range.max) ? nil : words
     }
 
+    /// Save waits only while the range line says why.
+    private var outside: Bool { number != nil && Self.footer(nil, text: text, range: range, editing: focused) != nil }
+
     /// The typed number and its unit, once the range line says it is outside the limits.
     struct UnitAsk: Equatable {
         let text: String
@@ -126,7 +129,7 @@ struct ValueEntrySheet: View {
     }
 
     private var unitAsk: UnitAsk? {
-        guard otherUnit != nil, number != nil, Self.footer(nil, text: text, range: range, editing: focused) != nil else { return nil }
+        guard otherUnit != nil, outside else { return nil }
         return UnitAsk(text: text, unit: unit)
     }
 

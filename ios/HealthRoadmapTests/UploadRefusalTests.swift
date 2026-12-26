@@ -140,7 +140,7 @@ final class UploadRefusalTests: XCTestCase {
         XCTAssertEqual(register.line, "This is not available right now. Please try again later.")
         XCTAssertTrue(register.retry)
         let challenge = try await failedLine(stored: nil, challenge: .init(status: 500)) { _ in Kit.read() }
-        XCTAssertEqual(challenge.line, "Chat is not available right now. Please try again later.")
+        XCTAssertEqual(challenge.line, "This is not available right now. Please try again later.")
         XCTAssertTrue(challenge.retry)
     }
 
