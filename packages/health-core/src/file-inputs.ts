@@ -33,8 +33,7 @@ export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean
   if (!r.result || !r.dateKey) return false;
   const status = screeningFieldName(followupStatusKey(r));
   const test = [r.result.key, r.dateKey, r.choice.key].map(screeningFieldName);
-  const counter = (field: string) => s.fieldStamps?.[field]?.lamport ?? 0;
-  return s[status] === AGREED_NOT_HAVING && !!s[screeningFieldName(r.dateKey)] && fieldWrittenAfter(s, status, test) && test.every((f) => counter(f) < counter(status));
+  return s[status] === AGREED_NOT_HAVING && !!s[screeningFieldName(r.dateKey)] && savedAfter(s, status, test);
 }
 
 // The record proves a separate, later test only when the add-a-test sheet, the one way of saving that says "a new test", saved its row and this result
@@ -46,15 +45,24 @@ function repeatProven(s: FileScreenings, r: ScreeningRule, history: RoadmapFile[
     && rows.some((t) => !t.correctsId && t.createdAt === s.fieldStamps?.[result]?.updatedAt && t.date === of(last).slice(0, 7) && t.method === of(method));
 }
 
-// With no follow-up month: was the test's date saved after the answer, by time and by counter? A counter passes every answer its device had read, so it catches a wrong clock.
-// Removing a later test saves the date of the one before it again. The answer may be that test's own when its row is older than the answer, or was logged as the removed one was added.
+// Was `field` saved after every one of `others`, by time and by counter? A counter passes every answer its device had read, so it catches a wrong clock.
+function savedAfter(s: FileScreenings, field: string, others: readonly string[]): boolean {
+  const counter = (f: string) => s.fieldStamps?.[f]?.lamport ?? 0;
+  return fieldWrittenAfter(s, field, others) && others.every((f) => counter(f) < counter(field));
+}
+
+// Removing a later test saves the date of the one before it again, so that date looks new. The test is an old one when a later test was removed,
+// and its own row is older than the answer or was logged as the removed one was added.
+function putBack(rows: RoadmapFile['screeningHistory'], month: string, answeredAt: string | undefined): boolean {
+  const removed = rows.filter((t) => t.status !== 'active' && t.date > month);
+  return rows.some((t) => t.status === 'active' && t.date === month && removed.some((o) => o.createdAt === t.createdAt || timeOf(t.createdAt) <= timeOf(answeredAt)));
+}
+
+// Is the stored follow-up an earlier test's? By its month, or with no month when this test's date was saved after it.
 function followupEarlier(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
-  return followupIsEarlier(r, (key) => s[screeningFieldName(key)], () => {
-    const [status, last] = [followupStatusKey(r), r.dateKey!].map(screeningFieldName), [answered, dated] = [s.fieldStamps?.[status], s.fieldStamps?.[last]], now = String(s[last]).slice(0, 7);
-    return fieldWrittenAfter(s, last, [status]) && (dated!.lamport ?? 0) > (answered!.lamport ?? 0)
-      && !history.some((t) => t.screening === r.id && t.status === 'active' && t.date === now && history.some((o) => o.screening === r.id && o.status !== 'active' && o.date > now
-        && (o.createdAt === t.createdAt || timeOf(t.createdAt) <= timeOf(answered!.updatedAt))));
-  });
+  const status = screeningFieldName(followupStatusKey(r)), last = screeningFieldName(r.dateKey!), rows = history.filter((t) => t.screening === r.id);
+  return followupIsEarlier(r, (key) => s[screeningFieldName(key)],
+    () => savedAfter(s, last, [status]) && !putBack(rows, String(s[last]).slice(0, 7), s.fieldStamps?.[status]?.updatedAt));
 }
 
 // Taking an abnormal result back, a follow-up answer that needs no month, or a new follow-up blanks what it ends even when this device holds none,

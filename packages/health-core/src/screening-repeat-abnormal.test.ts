@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { countedScreenings, fileScreeningRows } from './file-inputs';
 import { screeningForm, screeningWrites } from './input-form';
+import { callTool } from './mcp-tools';
 import { mergeFiles } from './merge';
 import { stampFields } from './merge-fields';
 import { computePlan } from './plan';
@@ -180,6 +181,16 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
         expect([...full(f), ...mine(f)].join()).not.toMatch(/up to date/);
         open(say(f, 9, ['last_date', '2026-11'], ['result', 'abnormal']), '2026-11'); // Once read, any new test is after it.
       }
+    });
+    it('after an undo the iPhone reminder and read_record keep the first test\'s own answer too', () => {
+      const added = recordScreeningTest(done, test('2026-12'), at(5)), gone = retractScreeningTest(added, id, screeningHistory(added, id)[0].id, at(6));
+      expect(due(gone, recordReminderSchedule)).toEqual(status === 'completed' ? ['2027-01-01'] : []); // 12 months after January 2026.
+      expect(JSON.parse(callTool('read_record', {}, { file: gone, now: NOW.toISOString() }).text!).screenings).toMatchObject({ [`${id}FollowupStatus`]: status });
+    });
+    it('a later test of another screening, removed, is no undo here', () => {
+      const rowed = say(recordScreeningTest(saveRecordScreening(person(), key, method, at(1)), test('2026-01'), at(1)), 2, ['followup_status', status]);
+      const other = recordScreeningTest(rowed, { screening: 'colorectal', method: 'fit_annual', date: '2026-12', result: 'normal' }, at(5)), gone = retractScreeningTest(other, 'colorectal', screeningHistory(other, 'colorectal')[0].id, at(6));
+      open(say(gone, 7, ['last_date', '2026-12'], ['last_date', '2026-01']), '2026-01');
     });
     it('a new answer for the new test beats a month another device gave for the first one', () => {
       const elsewhere = say(done, 3, ['followup_date', '2026-03']), answered = say(second(done), 6, ['followup_status', status]);
