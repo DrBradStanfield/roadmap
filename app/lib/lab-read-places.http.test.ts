@@ -14,15 +14,16 @@ vi.mock('../routes/api.chat', () => ({ action: vi.fn() }));
 vi.mock('./anthropic.server', async (original) => ({ ...await original<object>(), extractOrClassify: (...a: unknown[]) => extract(...a) }));
 vi.mock('./local-first-route.server', async (original) => ({ ...await original<object>(), verifyAppProxySignature: () => true }));
 
-import { createRequestHandler } from '@react-router/express';
 import { action } from '../routes/api.lab-import-v2';
 import { appLabRead } from './app-lab-read.server';
 import { appLabImport } from './app-routes.server';
 import { labReadPlaces } from './lab-read-places.server';
 
 const MB = 1024 * 1024;
-// The server's own copy of express.
-const express = createRequire(createRequire(import.meta.url).resolve('@react-router/serve/package.json'))('express');
+// The live server's own copies: both are dependencies of @react-router/serve, so they are resolved from it.
+const fromServe = createRequire(createRequire(import.meta.url).resolve('@react-router/serve/package.json'));
+const express = fromServe('express');
+const { createRequestHandler } = fromServe('@react-router/express');
 const PATHS = {
   'api/lab-import-v2': action,
   'api/app/v1/lab-read': ({ request }: { request: Request }) => appLabRead(request),
