@@ -115,6 +115,13 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
       for (const f of [say(done, 5, ['result', 'abnormal']), say(done, 5, ['last_date', '2026-01']), correctScreeningTest(done, null, test('2026-01'), at(5)), say(dayed, 5, ['last_date', '2026-01'])]) counts(f);
       expect(say(dayed, 5, ['last_date', '2026-01']).screenings).toMatchObject({ [`${id}LastDate`]: '2026-01-15' });
     });
+    it('without such an answer the same month saved again is a save as before: "Not having it" ends, and a merge knows who spoke last', () => {
+      const agreed = say(say(done, 3, ['followup_status', 'agreed_not_having']), 5, ['last_date', '2026-01']);
+      expect(full(agreed)).toEqual([organize]);
+      const open1 = say(saveRecordScreening(person(), key, method, at(1)), 1, ['last_date', '2026-05'], ['result', 'abnormal']);
+      const moved = say(open1, 4, ['last_date', '2025-05']), kept = say(open1, 6, ['last_date', '2026-05']);
+      for (const f of [join(moved, kept), join(kept, moved)]) expect([f.screenings[`${id}LastDate`], full(f)]).toEqual(['2026-05', [organize]]);
+    });
     it('an answer for the new test counts: given after it, in the same save, or beside the same test entered on a device that has not synced', () => {
       const answered = say(second(done), 6, ['followup_status', status]);
       for (const f of [answered, join(answered, second(done)), join(done, answered)]) counts(f);
@@ -140,6 +147,7 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
       const rowed = say(recordScreeningTest(saveRecordScreening(person(), key, method, at(1)), test('2026-01'), at(1)), 2, ['followup_status', status]); // The first test added on the sheet too.
       const undo = (f: RoadmapFile, n: number) => retractScreeningTest(f, id, screeningHistory(f, id)[0].id, at(n));
       counts(undo(recordScreeningTest(rowed, test('2026-12'), at(5)), 6));
+      open(say(recordScreeningTest(rowed, test('2026-12'), at(5)), 6, ['last_date', '2026-01']), '2026-01'); // December is not removed: no undo.
       // An older test added and removed is no undo: a date changed and put back is asked about.
       const past = recordScreeningTest(done, test('2025-10'), at(5)), back = retractScreeningTest(past, id, screeningHistory(past, id)[1].id, at(6));
       counts(back);
