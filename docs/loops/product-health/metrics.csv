@@ -1075,3 +1075,7 @@ week,metric,count_7d,count_prior_7d,delta_pct,source,note
 2026-W52,sentry_new_issues,0,3,-100,sentry,"no issue first seen in 7d; 0 regressed; 18 unresolved (24); 7X 152 events in 7d vs 137 (14d stats)"
 2026-W52,clarity_roadmap_visits_3d,52,91,-43,clarity,"drstanfield /pages/roadmap; 869 human + 325 bot sessions/3d (27.2% bot; W51 1,324 + 347); script errors 0.58%, dead clicks 5.18%; no flood fingerprint; window is over 24-26 Dec"
 2026-W52,ci_main_red,0,1,-100,github,"155 main push runs: 133 green, 22 cancelled by later pushes (15 show only the aggregate gate job failing on cancelled shards)"
+2026-W52,mutation_score_calculations,,93.0,,stryker,gap: run lost twice to container restarts; no score
+2026-W52,mutation_score_suggestions,,92.6,,stryker,gap: run lost twice to container restarts; no score
+2026-W52,mutation_score_units,,96.1,,stryker,gap: run lost twice to container restarts; no score
+2026-W52,mutation_score_merge,,94.4,,stryker,gap: run lost twice to container restarts; no score
