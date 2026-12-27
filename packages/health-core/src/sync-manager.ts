@@ -41,8 +41,8 @@ export interface DocumentSpec<T extends SyncedFile> {
    *  Catches overwritten edits that add no row (erases, profile edits). */
   lostWrite?(expected: T, parsed: T, ctx: SyncContext): string | null;
   /** True when the file, as read back, holds all of `given`, the copy the save was handed. Never pass the merged copy:
-   *  a retry starts from the given one and would drop what only an earlier read had. */
-  holds?(parsed: T, given: T, ctx: SyncContext): boolean;
+   *  a retry starts from the given one and would drop what only an earlier read had. `written` is what this save wrote. */
+  holds?(parsed: T, given: T, written: T, ctx: SyncContext): boolean;
   /** Default true. Set false to skip verify-after-write only for best-effort documents. */
   verify?: boolean;
 }
@@ -176,7 +176,7 @@ export class SyncManager<T extends SyncedFile> {
     observe?.(parsed);
     verifyPersistedFile(this.doc, expected, parsed, this.ctx());
     // A file that reads back as written holds it, so only another writer's file is compared.
-    if (JSON.stringify(body) !== JSON.stringify(expected) && this.doc.holds?.(parsed, JSON.parse(given) as T, this.ctx()) === false) {
+    if (JSON.stringify(body) !== JSON.stringify(expected) && this.doc.holds?.(parsed, JSON.parse(given) as T, expected, this.ctx()) === false) {
       throw new LostUpdateError('Verify-after-write failed: a change this save was given is not in the file');
     }
     return parsed;

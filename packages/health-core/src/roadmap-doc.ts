@@ -35,10 +35,15 @@ export const ROADMAP_DOC: DocumentSpec<RoadmapFile> = {
   migrate: migrateRecord,
   merge: (local, base, ctx) => mergeFiles(local, base, ctx),
   // Merging `given` in must change nothing. Clean `given` as reading cleaned the file, and merge the file first,
-  // or a value reading drops or an unknown field would count as lost. Then merge the file in again: across two erase
-  // counts one merge leaves the file's rows in their own order, and order alone is no loss.
-  holds: (parsed, given, ctx) => contentOf(mergeFiles(mergeFiles(parsed, migrateRecord(given, ctx), ctx), parsed, ctx))
-    === contentOf(mergeFiles(parsed, parsed, ctx)),
+  // or a value reading drops or an unknown field would count as lost. Clean it by the clocks of the file this save wrote:
+  // by any others, a row stamped past them gets another time than in the file and reads as another version.
+  // Then merge the file in again: across two erase counts one merge leaves the file's rows in their own order, and
+  // order alone is no loss.
+  holds: (parsed, given, written, ctx) => {
+    const { createdAt, updatedAt } = written.meta;
+    const ours = migrateRecord({ ...given, meta: { ...given.meta, createdAt, updatedAt } }, ctx);
+    return contentOf(mergeFiles(mergeFiles(parsed, ours, ctx), parsed, ctx)) === contentOf(mergeFiles(parsed, parsed, ctx));
+  },
   // Check only ids of append-only rows. recommendationSnapshots are regenerated.
   rowIds: (file) => APPEND_ONLY_ARRAYS.flatMap((key) => file[key].map((row) => row.id)),
   lostWrite: (expected, parsed, ctx) => {

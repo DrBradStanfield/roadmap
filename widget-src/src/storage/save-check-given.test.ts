@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';
 import { recordSync, ROADMAP_DOC } from '@roadmap/health-core/roadmap-doc';
 import { createEmptyFile, createMeasurement, type RoadmapFile } from '@roadmap/health-core/roadmap-file';
-import { upsertMedication } from '@roadmap/health-core/state-edits';
+import { upsertMedication, upsertSupplement } from '@roadmap/health-core/state-edits';
 import { SyncManager } from '@roadmap/health-core/sync-manager';
 import { FakeDrive } from '../../../ios/engine/cloud.test-helpers';
 import { GoogleDriveAdapter } from './drive';
@@ -62,6 +62,7 @@ const seed = (): RoadmapFile => ({
   ...createEmptyFile({ deviceId: 'seed', now: BEFORE }),
   documents: [{ id: 'doc', title: 'Letter', type: 'other', date: null, fileRef: '', contentHash: '', mimeType: '', extractedText: 'text', addedAt: BEFORE }],
   medications: [{ id: 'med', medicationKey: 'statin_escalation', drugName: 'not_yet', doseValue: null, doseUnit: null, updatedAt: BEFORE, lamport: 0 }],
+  supplements: [{ id: 'supp', supplementKey: 'creatine', supplementName: 'Creatine', doseValue: 3, doseUnit: 'g', status: 'stopped', startedAt: BEFORE, updatedAt: BEFORE, lamport: 0 }],
   reminderPreferences: [{ category: 'lipids', enabled: true, updatedAt: BEFORE, lamport: 0 }],
 });
 const later = (file: RoadmapFile): RoadmapFile => ({ ...file, meta: { ...file.meta, updatedAt: NOW } });
@@ -69,6 +70,8 @@ const later = (file: RoadmapFile): RoadmapFile => ({ ...file, meta: { ...file.me
 const KINDS: Record<string, [edit: (file: RoadmapFile) => RoadmapFile, says: (file: RoadmapFile) => unknown, value: unknown]> = {
   'a deleted document': [(f) => later({ ...f, documents: f.documents.map((d) => ({ ...d, deleted: true })) }), (f) => f.documents[0].deleted, true],
   'the "have you tried more" medicine answer': [(f) => upsertMedication(f, { medicationKey: 'statin_escalation', drugName: 'not_tolerated', doseValue: null, doseUnit: null }, NOW).file, (f) => f.medications[0].drugName, 'not_tolerated'],
+  // Both doses are of a stopped supplement, so no history row is written: the older checks would see that one missing.
+  'a supplement': [(f) => upsertSupplement(f, { supplementKey: 'creatine', supplementName: 'Creatine', doseValue: 5, doseUnit: 'g', status: 'stopped' }, NOW).file, (f) => f.supplements[0].doseValue, 5],
   'a reminder choice': [(f) => later({ ...f, reminderPreferences: [{ category: 'lipids', enabled: false, updatedAt: NOW, lamport: 1 }] }), (f) => f.reminderPreferences[0].enabled, false],
 };
 /** Another device's upload, built from `from` before this save landed. */
@@ -77,7 +80,7 @@ const otherDevice = (from: RoadmapFile, lamport: number): RoadmapFile => ({
 });
 
 beforeEach(() => localStorage.clear());
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe.each(Object.keys(STORAGES))('the check after a save, %s (US-10 AC6a)', (storage) => {
   describe.each(Object.entries(KINDS))('%s', (_kind, [edit, says, value]) => {
@@ -118,7 +121,7 @@ describe.each(Object.keys(STORAGES))('the check after a save, %s (US-10 AC6a)', 
 
   it('a page that has not read the newer erase count: the order the file keeps its own rows in is no lost change', async () => {
     const row = (id: string, day: string) => createMeasurement({ id, metricType: 'waist', value: 90, recordedAt: day, createdAt: NOW });
-    const at = start(storage, { ...createEmptyFile({ deviceId: 'b', now: NOW }), schemaVersion: 2, erasedRows: { fromEpoch: 1, ids: ['doc', 'med'] },
+    const at = start(storage, { ...createEmptyFile({ deviceId: 'b', now: NOW }), schemaVersion: 2, erasedRows: { fromEpoch: 1, ids: ['doc', 'med', 'supp'] },
       measurements: [row('z', '2026-11-29'), row('a', '2026-11-30')], meta: { ...seed().meta, updatedAt: NOW, eraseEpoch: 1, erasedAt: NOW } });
     at.afterUpload = () => at.server.put({ ...at.file(), meta: { ...at.file().meta, lamport: at.file().meta.lamport + 1 } });
     expect([(await at.save(KINDS['a deleted document'][0](seed()))).attempts, at.uploads]).toEqual([0, 1]);
@@ -137,6 +140,12 @@ describe.each(Object.keys(STORAGES))('the check after a save, %s (US-10 AC6a)', 
     expect([(await at.save({ ...seed(), medicationHistory: [row] })).attempts, at.uploads]).toEqual([0, 1]);
   });
 
+  it('a choice that lost to a device whose clock is behind is sent again', async () => {
+    const at = start(storage, seed());
+    at.afterUpload = () => at.server.put({ ...seed(), reminderPreferences: [{ ...seed().reminderPreferences[0], lamport: 5 }], meta: { ...seed().meta, lamport: at.file().meta.lamport + 1 } });
+    expect([(await at.save(KINDS['a reminder choice'][0](seed()))).attempts, at.uploads, at.file().reminderPreferences[0].enabled]).toEqual([1, 2, false]);
+  });
+
   it('an answer changed while the save runs starts no second upload of this save', async () => {
     const at = start(storage, seed());
     const working = KINDS['a deleted document'][0](seed());
@@ -151,4 +160,23 @@ describe.each(Object.keys(STORAGES))('the check after a save, %s (US-10 AC6a)', 
     await expect(at.save(KINDS['a deleted document'][0](seed()))).rejects.toMatchObject({ outcome: 'may-have-landed' });
     expect(at.uploads).toBe(5);
   });
+});
+
+it.each<[string, string, (row: { id: string; updatedAt: string; lamport: number }) => Partial<RoadmapFile>]>([
+  ['a history row 30 minutes ahead of its copy', '2026-12-01T09:30:00.000Z', (row) => ({ medicationHistory: [{ ...row, medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' }] })],
+  ['a history row 30 minutes ahead of every clock', '2026-12-01T10:30:00.000Z', (row) => ({ medicationHistory: [{ ...row, medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 10, doseUnit: 'mg' }] })],
+  ['a supplement 30 minutes ahead of every clock', '2026-12-01T10:30:00.000Z', (row) => ({ supplements: [{ ...seed().supplements[0], ...row, doseValue: 5 }] })],
+  ['a supplement ahead of every clock, in a copy created ahead of them too', '2026-12-01T10:30:00.000Z', (row) => ({ meta: { ...seed().meta, createdAt: '2026-12-01T10:20:00.000Z' }, supplements: [{ ...seed().supplements[0], ...row, doseValue: 5 }] })],
+])('two copies in Google Drive: %s is no lost change (US-10 AC6a)', async (_name, updatedAt, rows) => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(NOW) });
+  const at = start('Google Drive', seed());
+  const { answer } = at.server;
+  at.server.answer = (url, ...rest) => {
+    vi.setSystemTime(Date.now() + 1000); // each request takes a second, so the check reads later than the save wrote
+    if (url.includes('/files/file-2')) return { status: 200, body: url.includes('alt=media') ? JSON.stringify(seed()) : '{"version":"1"}' };
+    const one = answer(url, ...rest);
+    return one.body === '{"files":[{"id":"file-1"}]}' ? { ...one, body: '{"files":[{"id":"file-1"},{"id":"file-2"}]}' } : one;
+  };
+  const saved = await at.save({ ...seed(), ...rows({ id: 'row', updatedAt, lamport: 0 }) });
+  expect([saved.attempts, at.uploads]).toEqual([0, 1]);
 });
