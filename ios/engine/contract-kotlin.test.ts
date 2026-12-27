@@ -54,7 +54,7 @@ function kotlin(type: WireType): string {
   if (type.type === 'map') return `Map<String, ${kotlin(type.items!)}>`;
   return type.type === 'array' ? `List<${kotlin(type.items!)}>` : type.type === 'ref' ? type.ref! : plain[type.type];
 }
-const expectedProperty = (f: WireField) => (f.const !== undefined ? `@EncodeDefault val ${f.name}: ${kotlin(f)} = ${JSON.stringify(f.const)}`
+const expectedProperty = (f: WireField) => (f.const !== undefined ? `@Required @EncodeDefault val ${f.name}: ${kotlin(f)} = ${JSON.stringify(f.const)}`
   : `val ${f.name === 'when' ? '`when`' : f.name}: ${kotlin(f)}${f.optional || f.nullable ? '?' : ''}${f.optional ? ' = null' : ''}`);
 const pascal = (tag: string) => tag[0].toUpperCase() + tag.slice(1);
 const constant = (name: string) => name.replace(/-/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
@@ -104,11 +104,17 @@ function typeProblems(text: string): string[] {
       const inner = lines.slice(0, b.at + 1 + b.body.length); // case blocks searched inside this interface only
       for (const c of shape.cases) {
         const what = `${name}.${c.tag}`;
-        const cb = c.fields.length ? block(inner, `    data class ${pascal(c.tag)}(`, `    ) : ${name}`, b.at) : null;
+        const constants = c.fields.filter((f) => f.const !== undefined);
+        const cb = c.fields.length ? block(inner, `    data class ${pascal(c.tag)}(`, constants.length ? `    ) : ${name} {` : `    ) : ${name}`, b.at) : null;
         const at = c.fields.length ? cb?.at ?? -1 : inner.indexOf(`    object ${pascal(c.tag)} : ${name}`, b.at);
         if (at < 0) { problems.push(`${what}: no case class`); continue; }
         annotated(at, ['    @Serializable', `    @SerialName(${JSON.stringify(c.tag)})`], what);
         if (cb) compare(what, props(cb.body), c.fields);
+        if (cb && constants.length) {
+          const check = ['init {', ...constants.map((f) => `require(${f.const === false ? '!' : ''}${f.name}) { "${name}: ${f.name} is not ${JSON.stringify(f.const)}" }`), '}', '}'];
+          const got = inner.slice(cb.at + cb.body.length + 2, cb.at + cb.body.length + 2 + check.length).map((line) => line.trim());
+          if (got.join('\n') !== check.join('\n')) problems.push(`${what}: constant check ${JSON.stringify(got)} is not ${JSON.stringify(check)}`);
+        }
       }
       if (!shape.open) continue;
       // US-25 AC59: an open union reads a tag it does not list as Unknown, through its own serializer.
@@ -214,6 +220,24 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     }
     expect(undeclared(allTypes)).toEqual([]);
     expect(undeclared(read(DOORS))).toEqual([]);
+  });
+
+  // US-25 AC54, D19: Swift decodes ok with decode(Bool), so a missing ok fails, and guards ok == false.
+  it('every EngineFailure case requires ok on decode and refuses ok true, as the generated Swift does', () => {
+    const swift = read('ios/HealthRoadmap/Engine/Generated/EngineContract.swift');
+    expect(swift.match(/guard try json\.decode\(Bool\.self, forKey: \.ok\) == false else \{/g)).toHaveLength(3);
+    const lines = read(CONTRACT).split('\n');
+    const failure = block(lines, 'sealed interface EngineFailure {', '}');
+    expect(failure).not.toBeNull();
+    const body = failure!.body;
+    for (const tag of ['Refused', 'Cloud', 'Failed']) {
+      const at = body.indexOf(`    data class ${tag}(`);
+      expect(at, tag).toBeGreaterThan(-1);
+      const end = body.findIndex((line, i) => i > at && line.startsWith('    ) : EngineFailure'));
+      const own = body.slice(at, end + 5).map((line) => line.trim());
+      expect(own, tag).toContain('@Required @EncodeDefault val ok: Boolean = false,');
+      expect(own, tag).toContain('require(!ok) { "EngineFailure: ok is not false" }');
+    }
   });
 
   describe('each check fails on a mutated copy of the real output', () => {
