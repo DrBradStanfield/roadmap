@@ -74,9 +74,17 @@ function engineContractKotlin(group: Group): string {
   const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
   const lines = [HEADER, '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
     ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
+    ...(group === 'screen' ? ['import kotlinx.serialization.KSerializer', 'import kotlinx.serialization.KeepGeneratedSerializer',
+      'import kotlinx.serialization.builtins.serializer'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
+    ...(group === 'screen' ? ['import kotlinx.serialization.descriptors.SerialDescriptor', 'import kotlinx.serialization.encoding.Decoder',
+      'import kotlinx.serialization.encoding.Encoder'] : []),
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
     ...(group === 'answers' ? ['import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive',
+      'import kotlinx.serialization.json.decodeFromJsonElement'] : []),
+    ...(group === 'screen' ? ['import kotlinx.serialization.json.JsonArray', 'import kotlinx.serialization.json.JsonDecoder',
+      'import kotlinx.serialization.json.JsonNull', 'import kotlinx.serialization.json.JsonPrimitive',
+      'import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.booleanOrNull',
       'import kotlinx.serialization.json.decodeFromJsonElement'] : []),
     'import kotlinx.serialization.json.JsonClassDiscriminator',
     ...(open ? ['import kotlinx.serialization.json.JsonContentPolymorphicSerializer'] : []), 'import kotlinx.serialization.json.JsonElement',
@@ -136,9 +144,55 @@ function engineContractKotlin(group: Group): string {
   return lines.join('\n') + '\n';
 }
 
+const PLAN_LENIENCE: Record<string, string[]> = {
+  ScreenPlan: [
+    '    val json = decoder as? JsonDecoder ?: return generated.deserialize(decoder)',
+    '    val element = json.decodeJsonElement()',
+    '    val obj = element as? JsonObject ?: return json.json.decodeFromJsonElement(generated, element)',
+    '    val fields = obj.toMutableMap()',
+    '    fields.remove("usProducts")',
+    '    if (runCatching { json.json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(StatTile.serializer()), obj["tiles"] ?: JsonNull) }.isFailure) {',
+    '        fields["tiles"] = JsonArray(emptyList())',
+    '    }',
+    '    val planError = obj["planError"] as? JsonPrimitive',
+    '    fields["planError"] = JsonPrimitive(planError != null && !planError.isString && planError.booleanOrNull == true)',
+    '    if ("topics" in obj && runCatching { json.json.decodeFromJsonElement(TopicLayout.serializer(), obj.getValue("topics")) }.isFailure) fields.remove("topics")',
+    '    if (runCatching { json.json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(ScreeningView.serializer()), obj["screeningViews"] ?: JsonNull) }.isFailure) {',
+    '        fields["screeningViews"] = JsonArray(emptyList())',
+    '    }',
+    '    if ("questions" in obj && runCatching { json.json.decodeFromJsonElement(QuestionCards.serializer(), obj.getValue("questions")) }.isFailure) fields.remove("questions")',
+    '    val sections = runCatching {',
+    '        val value = obj["sections"]',
+    '        if (value != null && value !is JsonNull) json.json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(PlanSection.serializer()), value)',
+    '    }',
+    '    val error = runCatching {',
+    '        val value = obj["error"]',
+    '        if (value != null && value !is JsonNull) json.json.decodeFromJsonElement(String.serializer(), value)',
+    '    }',
+    '    if (sections.isFailure || error.isFailure) {',
+    '        fields.remove("sections")',
+    '        val cause = sections.exceptionOrNull() ?: error.exceptionOrNull()',
+    '        fields["error"] = JsonPrimitive("the cards could not be read: " + (cause?.message ?: cause.toString()))',
+    '    }',
+    '    return json.json.decodeFromJsonElement(generated, JsonObject(fields))',
+  ],
+};
+
 function kotlinClass(name: string, fields: WireField[]): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
-  return ['@Serializable', `data class ${name}(`, ...params(fields, '    '), ')'];
+  const plain = ['@Serializable', `data class ${name}(`, ...params(fields, '    '), ')'];
+  const reader = PLAN_LENIENCE[name];
+  if (!reader) return plain;
+  const serializer = `${name}LenientSerializer`;
+  return [`@Serializable(with = ${serializer}::class)`, '@KeepGeneratedSerializer', ...plain.slice(1), '',
+    `internal object ${serializer} : KSerializer<${name}> {`,
+    `    private val generated = ${name}.generatedSerializer()`,
+    '    override val descriptor: SerialDescriptor = generated.descriptor',
+    `    override fun serialize(encoder: Encoder, value: ${name}) = generated.serialize(encoder, value)`,
+    `    override fun deserialize(decoder: Decoder): ${name} {`,
+    ...reader.map((line) => (line ? '    ' + line : line)),
+    '    }',
+    '}'];
 }
 
 /** A closed enum as an enum class; an open one as a string value class, so a value a later engine
