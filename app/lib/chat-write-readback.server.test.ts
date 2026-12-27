@@ -1,4 +1,4 @@
-// US-15 AC6d: a chat write whose answer is lost is read back once before it is called failed.
+// US-15 AC6d and AC70a: a chat write whose answer is lost is read back once before it is called failed.
 // Real supabase-js against a small table server on 127.0.0.1 that applies the row rules of supabase/rls-policies.sql.
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -110,5 +110,42 @@ describe('US-15 AC6d: a chat delete whose answer is lost', () => {
     plan.write = 'normal';
     expect((await remove())[0]).toBe(200);
     expect(chatRequests()).toHaveLength(2);
+  });
+});
+
+describe('US-15 AC70a: a chat question whose save gets no answer', () => {
+  async function ask(isGuest = true, text = 'Synthetic question') {
+    const { openTurnRows } = await import('./chat-web-turn-rows.server');
+    return openTurnRows(await person(isGuest), 'transcript', CHAT, text);
+  }
+  const failed = { failure: { status: 500, reply: { success: false, error: 'Failed to save message' } } };
+
+  it.each([['guest', true], ['customer', false]])('%s: the question is stored, so the turn goes on with one copy', async (_who, isGuest) => {
+    expect(await ask(isGuest)).toEqual({ conversationId: CHAT });
+    expect(tables.chat_messages).toEqual([{ id: expect.any(String), conversation_id: CHAT, user_id: ME, role: 'user', content: 'Synthetic question' }]);
+    expect(asked).toEqual(['POST chat_messages', `HEAD chat_messages id=${tables.chat_messages[0].id} user_id=${ME}`]);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it('an equal question already in the chat does not stand in for one that was not stored', async () => {
+    plan.write = 'normal';
+    await ask();
+    plan = { write: 'lost', lands: false, readBack: 'normal' };
+    expect(await ask()).toEqual(failed);
+    expect(tables.chat_messages).toHaveLength(1);
+  });
+
+  it.each<Answer>(['normal', 'lost'])('two equal questions asked on purpose are both kept (answer: %s)', async (write) => {
+    plan.write = write;
+    for (let i = 0; i < 2; i++) expect(await ask()).toEqual({ conversationId: CHAT });
+    expect(new Set(tables.chat_messages.map((m) => m.id)).size).toBe(2);
+    expect(asked).toHaveLength(write === 'lost' ? 4 : 2);
+  });
+
+  it.each(FAILED_READS)('the read-back ends "%s": the answer is the failure', async (readBack) => {
+    plan.readBack = readBack;
+    expect(await ask()).toEqual(failed);
+    expect(asked).toHaveLength(2);
+    expect(console.error).toHaveBeenCalledExactlyOnceWith('Chat: Failed to save user message');
   });
 });
