@@ -1,7 +1,7 @@
-import { MIRROR_KEY, AUTH_KEY, UNIT_PREF_KEY, BACKEND_KEY, DOC_KEY_PREFIX, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY, LOG_OFF_ID_KEY } from './browser-keys';
+import { MIRROR_KEY, AUTH_KEY, UNIT_PREF_KEY, UNIT_OVERRIDES_KEY, BACKEND_KEY, DOC_KEY_PREFIX, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY, LOG_OFF_ID_KEY } from './browser-keys';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { type ApiMeasurement, type ApiMedication, type ApiScreening, mergeLongitudinalInputs, PREFILL_FIELDS } from '@roadmap/health-core/mappings';
-import { type ChatContextPayload, chatContextOf, markChecked } from '@roadmap/health-core/chat-context';
+import { type ChatContextPayload, type ShownUnits, chatContextOf, markChecked } from '@roadmap/health-core/chat-context';
 import { AGREED_NOT_HAVING } from '@roadmap/health-core/screening-rules';
 import { type LabEgfr, withLabEgfr, labEgfrFrom } from '@roadmap/health-core/plan';
 import { type UnitSystem } from '@roadmap/health-core/units';
@@ -368,7 +368,7 @@ export function sweepStaleSignIns(keys: readonly string[]): void {
 }
 
 
-export function loadGuestInputs(): ChatContextPayload | null {
+export function loadGuestInputs(): (ChatContextPayload & ShownUnits) | null {
   const cached = loadFromLocalStorage();
   if (!cached) return null;
   // Use the newest usable PSA so chat reads what the widget reads.
@@ -379,7 +379,8 @@ export function loadGuestInputs(): ChatContextPayload | null {
   if (Object.keys(merged).length === 0) return null;
   const creatinine = rows.find(m => m.metricType === 'creatinine')?.recordedAt;
   const inputs = withLabEgfr(merged, typeof creatinine === 'string' ? dayOf(creatinine) : null, cached.labEgfr, localDay(new Date()));
-  return chatContextOf(inputs, chatUnitSystem(cached.inputs.unitSystem), cached.medications, cached.screenings, rows);
+  const unitOverrides = getJson<Record<string, UnitSystem>>(UNIT_OVERRIDES_KEY) ?? {}; // the server checks each one
+  return { ...chatContextOf(inputs, chatUnitSystem(cached.inputs.unitSystem), cached.medications, cached.screenings, rows), unitOverrides };
 }
 
 function chatUnitSystem(recorded: UnitSystem | undefined): UnitSystem {

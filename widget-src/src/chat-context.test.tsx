@@ -105,6 +105,18 @@ describe('US-15 AC10: the chat reads the inputs the plan reads', () => {
     }
   });
 
+  it('US-15 AC111: the bubble and the embed send the units chosen on the tool\'s rows; a damaged store sends none', () => {
+    saveGuestMirror({ ...PROFILE, unitSystem: 'conventional' }, SAVED, [], []);
+    const said = () => { const c = JSON.parse(buildChatContextJson(loadGuestInputs()!)!); return [`${c.latestValues.weight} ${c.units.weight}`, `${c.latestValues.ldlC} ${c.units.ldlC}`]; };
+    saveUnitPreference('conventional');
+    localStorage.setItem('health_roadmap_unit_overrides', JSON.stringify({ ldlC: 'si' }));
+    expect(said()).toEqual(['181 lbs', '3.1 mmol/L']);
+    for (const damaged of ['null', '"metric"', '[1]', '{']) {
+      localStorage.setItem('health_roadmap_unit_overrides', damaged);
+      expect(said()).toEqual(['181 lbs', '120 mg/dL']);
+    }
+  });
+
   it('US-15 AC10: a longitudinal value in the mirror\'s inputs (a stale form value an older bundle wrote) never outranks the saved one', () => {
     saveGuestMirror({ ...PROFILE, weightKg: 80, ldlC: 5 }, SAVED, [], []);
     expect(loadGuestInputs()).toMatchObject({ weightKg: 82, ldlC: 3.1 });
