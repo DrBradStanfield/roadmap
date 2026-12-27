@@ -101,8 +101,9 @@ export function setScreening(file: RoadmapFile, screeningKey: string, value: str
   const parsed = !range ? value : value.trim() === '' ? null : parseLocalisedNumber(value, range);
   const groupedOut = typeof parsed === 'number' && commaQuestion(value) !== null && (parsed < range!.min || parsed > range!.max);
   if (parsed === undefined || groupedOut) return file;
-  // The status blanked this month in its own write. One more could make an older "Not having it" count.
-  if (value === '' && !file.screenings[screeningFieldName(screeningKey)] && SCREENING_RULES.some((r) => asksEachResult(r) && screeningKey === `${r.id}_followup_date`)) return file;
+  // The status blanked a follow-up month in its own write. One more could make an older "Not having it" count. Nor is a test's month saved again a new test.
+  const held = String(file.screenings[screeningFieldName(screeningKey)] ?? '');
+  if (SCREENING_RULES.some((r) => asksEachResult(r) && (screeningKey === `${r.id}_followup_date` ? !value && !held : screeningKey === r.dateKey && value.length === 7 && held.startsWith(value)))) return file;
   // Stamp only this answer or the merge could discard it or overwrite other answers.
   const answer = { ...endedFollowup(file, screeningKey, value), [screeningFieldName(screeningKey)]: parsed } as Partial<FileScreenings>;
   return stampUpdatedAt({ ...file, screenings: stamp(file.screenings, answer, now) }, now);

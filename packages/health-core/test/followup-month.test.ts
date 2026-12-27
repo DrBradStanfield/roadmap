@@ -125,6 +125,30 @@ describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 
   });
 });
 
+// Brad's agent 2026-12-27: with a time that cannot be trusted "Completed" with no month asks on every screen, and none says "up to date".
+describe.each(CASES)('US-07 AC1j (viii), a time that cannot be trusted: %s on %s %s, "Completed" with no month', (id, key, method, sex, born, card, onMyHealth) => {
+  const first = [...FIRST(id, key, method).slice(0, 3)].reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born)); // March 2025, abnormal.
+  const asks = (file: RoadmapFile) => {
+    expect([full(id, file, '2026-12-20'), mine(id, file, '2026-12-20'), email(id, file)]).toEqual([[card], onMyHealth ? [card] : [], ['2027-06-01']]); // 12 months after June 2026.
+    const plan = own(id, JSON.parse(callTool('get_plan', {}, { file, now: '2026-12-20T12:00:00.000Z' }).text!).suggestions);
+    const pages = screenCallers('2026-12-20T12:00:00.000Z', 'd').map(({ draw }) => draw(JSON.stringify(file))); // The web page and the iPhone engine.
+    const printed = pages.map((page) => buildVisitReport(page, visitExtras(file, new Date('2026-12-20T12:00:00Z'))));
+    expect(plan).toEqual([card]);
+    for (const text of [...pages, ...printed].map((x) => JSON.stringify(x))) expect([text.includes(card.split('] ')[1].split(':')[0]), /(Mammogram|Breast screening|Cervical screening|Lung screening) (up to date|overdue)/.test(text)]).toEqual([onMyHealth, false]);
+    expect(phoneDue(id, file)).toEqual(['2027-06-01']);
+  };
+  it('(a) no times at all, saved by an app from before September 2026: the month card', () => {
+    const { fieldStamps: _, ...bare } = web(web(first, 10, second(id)), 11, completed(id)).screenings;
+    asks({ ...first, screenings: bare });
+    const { fieldStamps: __, ...later } = web(web(first, 10, completed(id)), 11, second(id)).screenings; // The answer came first, and nothing shows it.
+    asks({ ...first, screenings: later });
+  });
+  it('(b) the answer from a device whose clock is ahead, the new test from one that had not read it: the month card, in both merge orders', () => {
+    const ahead = saveRecordScreening(first, `${id}_followup_status`, 'completed', '2027-06-01T00:00:00.000Z'), other = web(first, 12, second(id));
+    for (const [a, b] of [[ahead, other], [other, ahead]]) asks(mergeFiles(a, b, { deviceId: 'm', now: at(20) }));
+  });
+});
+
 // US-13 AC6a: with no month a normal letter may be the follow-up's own report. After the month it is taken as before.
 it.each([['breast', 'breast_frequency', 'annual', 'mammogram', 'female', 1970], ['breast', 'breast_frequency', 'biennial', 'mammogram', 'female', 1970], ['lung', 'lung_screening', 'annual_ldct', 'ct', 'male', 1964]] as const)(
   'US-07 AC1n, US-13 AC6a: %s on %s %s, while the month is missing only an abnormal letter from the next due test on counts', (id, key, method, scan, sex, born) => {
@@ -199,7 +223,8 @@ it.each<[string, Id, string, string, 'female' | 'male', number, string, string]>
   ['past 80', 'lung', 'lung_screening', 'annual_ldct', 'male', 1944, '30', LUNG],
   ['below 20 pack-years', 'lung', 'lung_screening', 'annual_ldct', 'male', 1964, '15', LUNG],
 ])('US-07 AC1n, AC1f, AC1g: %s, %s keeps the card on the full plan and the same reminder; My health and the phone show nothing', (_, id, key, method, sex, born, packs, card) => {
-  const file = [...FIRST(id, key, method).slice(0, 4), [`${id}_last_date`, '2026-06'] as const].reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born, packs));
+  const [how, , result, done] = FIRST(id, key, method);
+  const file = [how, [`${id}_last_date`, '2026-06'], result, done as const].reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born, packs));
   expect([full(id, file, '2026-12-20'), mine(id, file, '2026-12-20'), email(id, file), phoneDue(id, file)]).toEqual([[card], [], ['2027-06-01'], []]);
 });
 

@@ -99,7 +99,7 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
     /** The answer counts for the test shown. */
     const counts = (f: RoadmapFile) => expect([full(f), asked(f)]).toEqual([[expect.stringMatching(card)], [['result', 'abnormal'], ['followup_status', status], ['followup_date', '']]]);
 
-    it('date and result both saved after it, by the form, the sheet or an older app: every reader asks, in both merge orders, and the answer stays in the file', () => {
+    it('a new test saved after it, by the form, the sheet or an older app: every reader asks, in both merge orders, and the answer stays in the file', () => {
       for (const f of [second(done), recordScreeningTest(done, test('2026-12'), at(5)), older(older(done, { LastDate: '2026-12' }, at(5)), { Result: 'abnormal' }, at(6)), older(done, { LastDate: '2026-12', Result: 'abnormal' }, at(5))]) {
         for (const g of [f, join(f, done), join(done, f)]) {
           open(g);
@@ -107,8 +107,13 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
         }
       }
     });
-    it('only one of the two saved later is no new test: the result again, a date alone, a month corrected by Edit', () => {
-      for (const f of [say(done, 5, ['result', 'abnormal']), say(done, 5, ['last_date', '2026-12']), correctScreeningTest(done, null, test('2026-12'), at(5))]) counts(f);
+    it('the date alone saved after it asks again: typed, as both forms save it, or a month corrected by Edit', () => {
+      for (const f of [say(done, 5, ['last_date', '2026-12']), correctScreeningTest(done, null, test('2026-12'), at(5))]) for (const g of [f, join(f, done), join(done, f)]) open(g);
+    });
+    it('the result picked again, or the same month saved again, is no new test', () => {
+      const dayed = say(older(done, { LastDate: '2026-01-15' }, at(1)), 2, ['followup_status', status]); // A letter gave the day.
+      for (const f of [say(done, 5, ['result', 'abnormal']), say(done, 5, ['last_date', '2026-01']), correctScreeningTest(done, null, test('2026-01'), at(5)), say(dayed, 5, ['last_date', '2026-01'])]) counts(f);
+      expect(say(dayed, 5, ['last_date', '2026-01']).screenings).toMatchObject({ [`${id}LastDate`]: '2026-01-15' });
     });
     it('an answer for the new test counts: given after it, in the same save, or beside the same test entered on a device that has not synced', () => {
       const answered = say(second(done), 6, ['followup_status', status]);
@@ -135,10 +140,10 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
       const rowed = say(recordScreeningTest(saveRecordScreening(person(), key, method, at(1)), test('2026-01'), at(1)), 2, ['followup_status', status]); // The first test added on the sheet too.
       const undo = (f: RoadmapFile, n: number) => retractScreeningTest(f, id, screeningHistory(f, id)[0].id, at(n));
       counts(undo(recordScreeningTest(rowed, test('2026-12'), at(5)), 6));
-      // An older test added and removed is no undo: January typed again in full is asked about.
+      // An older test added and removed is no undo: a date changed and put back is asked about.
       const past = recordScreeningTest(done, test('2025-10'), at(5)), back = retractScreeningTest(past, id, screeningHistory(past, id)[1].id, at(6));
       counts(back);
-      open(say(back, 7, ['last_date', '2026-12'], ['last_date', '2026-01'], ['result', 'abnormal']), '2026-01');
+      open(say(back, 7, ['last_date', '2026-12'], ['last_date', '2026-01']), '2026-01');
       // Two new tests, the later one removed: what is left is still a new test.
       open(undo(recordScreeningTest(recordScreeningTest(rowed, test('2026-10'), at(5)), test('2026-12'), at(6)), 7), '2026-10');
     });
@@ -177,8 +182,8 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
       const kept = letter(start, two ? '2025-02-10' : '2024-02-10', 'normal', 3);
       expect(kept).toMatchObject({ written: 0, file: start });
       const typed = say(start, 5, ['last_date', '2025-03'], ['result', 'abnormal']);
-      // The review of 737e34398 found this card lost: a normal letter, then the new abnormal test typed (date and result saved) or added on the sheet.
-      for (const f of [typed, recordScreeningTest(start, test('2025-03'), at(5))]) {
+      // The review of 737e34398 found this card lost: a normal letter, then the new abnormal test typed (the date alone, as the forms save it, or both) or added on the sheet.
+      for (const f of [typed, say(start, 5, ['last_date', '2025-03']), recordScreeningTest(start, test('2025-03'), at(5))]) {
         open(f, '2025-03');
         // Next due: 12 months after March 2025. Every two years: 24, which is past today.
         const day = two ? '2027-03-10' : '2026-03-10', now = two ? '2027-03-12T12:00:00.000Z' : at(8);

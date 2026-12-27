@@ -107,8 +107,8 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
         return false;
       }
     }
-    // Save at once around an agreed answer. The record decides whether it still counts, and the page shows that.
-    const settles = about && (agreeing || valueOf(shown.current, about.status) === AGREED_NOT_HAVING) ? about.status : null;
+    // Save at once around an agreed answer, and a new test date. The record decides whether the follow-up answer still counts, and the page shows that.
+    const settles = about && (agreeing || screeningKey === about.test[1] || valueOf(shown.current, about.status) === AGREED_NOT_HAVING) ? about.status : null;
     show(screeningKey, value);
     listSaves.debounceSave(screeningSaves.current, screeningKey, (stamp) => void saveScreening(screeningKey, value, stamp).then(saved => {
       afterListSave(saved, stamp);

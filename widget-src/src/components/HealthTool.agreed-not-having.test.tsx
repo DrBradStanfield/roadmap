@@ -119,6 +119,19 @@ describe.each(['colorectal', 'dexa'] as const)('US-07 AC1l: the web form, %s', (
   });
 });
 
+it.each(['completed', 'scheduled'])('US-07 AC1j (viii): the web form, lung, "%s" with no month: a new test date opens the question again on the page, the same month does not', async (status) => {
+  const { field, pick, shown } = await open('lung', [['lung_smoking_history', 'former_smoker'], ['lung_pack_years', '30'], ['lung_followup_status', status]]);
+  expect(shown()).toBe(status);
+  pick('last_date', '2025-06');
+  await act(async () => {});
+  expect([field('last_date')!.value, field('result')!.value, shown()]).toEqual(['2025-06', 'abnormal', '']);
+  expect((await record())('lung_followup_status')).toBe('');
+  pick('followup_status', status);
+  expect([(await record())('lung_followup_status'), shown()]).toEqual([status, status]);
+  await saveScreening('lung_last_date', '2025-06', getShownErase());
+  expect((await record())('lung_followup_status')).toBe(status);
+});
+
 // Brad 2026-12-24, passed on by his agent: "My health shows the filled-in answer only, no new card there."
 it.each([
   ['colorectal', 1960], ['colorectal', 1948], ['cervical', 1948], ['lung', 1940], ['dexa', 1960], ['dexa', 1938],

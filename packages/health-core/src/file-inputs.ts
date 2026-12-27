@@ -46,17 +46,14 @@ function repeatProven(s: FileScreenings, r: ScreeningRule, history: RoadmapFile[
     && rows.some((t) => !t.correctsId && t.createdAt === s.fieldStamps?.[result]?.updatedAt && t.date === of(last).slice(0, 7) && t.method === of(method));
 }
 
-// Both the last date and the result were saved after the follow-up answer: a new test, or a full correction.
-// The counter must agree with the time: a clock can be wrong, and a counter always passes every answer its device had read.
-// Not when removing a later test put back one from before: Undo saves both again, and the answer may be that test's own. That test's row is older than the answer,
-// or was logged beside the row of the test added next.
+// With no follow-up month: was the test's date saved after the answer, by time and by counter? A counter passes every answer its device had read, so it catches a wrong clock.
+// Removing a later test saves the date of the one before it again. The answer may be that test's own when its row is older than the answer, or was logged as the removed one was added.
 function followupEarlier(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
   return followupIsEarlier(r, (key) => s[screeningFieldName(key)], () => {
-    const [status, result, last] = [followupStatusKey(r), r.result!.key, r.dateKey!].map(screeningFieldName), counter = (field: string) => s.fieldStamps?.[field]?.lamport ?? 0;
-    if (![result, last].every((f) => fieldWrittenAfter(s, f, [status]) && counter(f) > counter(status))) return false;
-    const rows = history.filter((t) => t.screening === r.id), now = String(s[last] ?? '').slice(0, 7), at = (field: string) => timeOf(s.fieldStamps?.[field]?.updatedAt);
-    return !(rows.some((t) => t.status !== 'active' && t.date > now)
-      && rows.some((t) => t.status === 'active' && t.date === now && timeOf(t.createdAt) < at(last) && (timeOf(t.createdAt) <= at(status) || rows.some((o) => o !== t && o.createdAt === t.createdAt))));
+    const [status, last] = [followupStatusKey(r), r.dateKey!].map(screeningFieldName), [answered, dated] = [s.fieldStamps?.[status], s.fieldStamps?.[last]], now = String(s[last]).slice(0, 7);
+    return fieldWrittenAfter(s, last, [status]) && (dated!.lamport ?? 0) > (answered!.lamport ?? 0)
+      && !history.some((t) => t.screening === r.id && t.status === 'active' && t.date === now && history.some((o) => o.screening === r.id && o.status !== 'active' && o.date > now
+        && (o.createdAt === t.createdAt || timeOf(t.createdAt) <= timeOf(answered!.updatedAt))));
   });
 }
 
