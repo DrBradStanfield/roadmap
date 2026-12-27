@@ -3,6 +3,7 @@
 // ios/engine/contract-kotlin.test.ts fails when it differs from what the contract generates.
 
 @file:OptIn(ExperimentalSerializationApi::class)
+@file:UseSerializers(StrictLongSerializer::class, StrictDoubleSerializer::class, StrictBooleanSerializer::class)
 
 package com.drstanfield.healthroadmap.bridge
 
@@ -10,6 +11,17 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonElement
 
@@ -371,3 +383,43 @@ data class UnitConversion(
     val text: String,
     val feetInches: HeightFeetInches?
 )
+
+// Read as Swift's JSONDecoder does: a quoted number is not an int, and an int is any integral
+// number that fits (3.0 and 1e2 read, 3.5 does not).
+internal fun strictLong(value: JsonPrimitive): Long? {
+    if (value.isString || value is JsonNull) return null
+    return value.content.toLongOrNull()
+        ?: runCatching { value.content.toBigDecimalOrNull()?.longValueExact() }.getOrNull()
+}
+
+internal object StrictLongSerializer : KSerializer<Long> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("StrictLong", PrimitiveKind.LONG)
+    override fun serialize(encoder: Encoder, value: Long) = encoder.encodeLong(value)
+    override fun deserialize(decoder: Decoder): Long {
+        val json = decoder as? JsonDecoder ?: return decoder.decodeLong()
+        val value = json.decodeJsonElement() as? JsonPrimitive
+        return value?.let(::strictLong) ?: throw SerializationException("Expected a JSON integer, got $value")
+    }
+}
+
+internal object StrictDoubleSerializer : KSerializer<Double> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("StrictDouble", PrimitiveKind.DOUBLE)
+    override fun serialize(encoder: Encoder, value: Double) = encoder.encodeDouble(value)
+    override fun deserialize(decoder: Decoder): Double {
+        val json = decoder as? JsonDecoder ?: return decoder.decodeDouble()
+        val value = json.decodeJsonElement() as? JsonPrimitive
+        val number = if (value == null || value.isString || value is JsonNull) null else value.content.toDoubleOrNull()
+        return number?.takeIf { it.isFinite() } ?: throw SerializationException("Expected a JSON number, got $value")
+    }
+}
+
+internal object StrictBooleanSerializer : KSerializer<Boolean> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("StrictBoolean", PrimitiveKind.BOOLEAN)
+    override fun serialize(encoder: Encoder, value: Boolean) = encoder.encodeBoolean(value)
+    override fun deserialize(decoder: Decoder): Boolean {
+        val json = decoder as? JsonDecoder ?: return decoder.decodeBoolean()
+        val value = json.decodeJsonElement() as? JsonPrimitive
+        return (if (value == null || value.isString) null else value.content.toBooleanStrictOrNull())
+            ?: throw SerializationException("Expected a JSON boolean, got $value")
+    }
+}
