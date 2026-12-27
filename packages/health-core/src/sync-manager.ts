@@ -83,7 +83,7 @@ export class SyncManager<T extends SyncedFile> {
   }
 
   /** `opts.everyCopy` marks an erase save. */
-  async save(local: T, signal?: AbortSignal, opts: { everyCopy?: boolean; observe?: (read: T, local: T) => void } = {}): Promise<SaveResult<T>> {
+  async save(local: T, signal?: AbortSignal, opts: { everyCopy?: boolean; observe?: (read: T, local: T) => void; merge?: DocumentSpec<T>['merge'] } = {}): Promise<SaveResult<T>> {
     // Never pass the observer to the adapter.
     const writeOptions: WriteOptions | undefined = opts.everyCopy ? { everyCopy: true } : undefined;
     const { observe: watch } = opts;
@@ -96,7 +96,7 @@ export class SyncManager<T extends SyncedFile> {
         const { body: remoteRaw, version } = await this.adapter.read(this.doc.fileName, signal);
         const base = this.doc.migrate(remoteRaw, this.ctx());
         observe?.(base);
-        const merged = this.doc.merge(local, base, this.ctx());
+        const merged = (opts.merge ?? this.doc.merge)(local, base, this.ctx());
         try {
           const { version: newVersion, warning, written } = await this.adapter.write(this.doc.fileName, merged, version, signal, writeOptions);
           mayHaveWritten = true;

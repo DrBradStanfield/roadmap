@@ -1008,9 +1008,11 @@ Decisions made building it (agent, 2026-10-21; Brad to confirm):
 - **A blood pressure lands whole or not at all.** Its halves carry the correlation's id
   (`pairId`); a pair with a half refused (out of range, a typed half, a later reading) or
   missing (Health shows only the half the person allowed) lands neither.
-- **Single device only.** These rules hold on one phone. Across devices the merge keeps the
-  newest-written row of a slot, so a phone import written after a web-typed value for the
-  same day can win the merge, and a later-written earlier reading can stay active. The write
+- **Across devices (2026-12-27, US-25 AC13i and AC13j).** A new reading gives way to a value
+  from another source for the same day when the phone's copy meets the cloud's, and a filled
+  height gives way to a typed one. Superseded: "Single device only", for a new import. The merge
+  still keeps the newest-written row of a slot otherwise, so a later-written earlier reading can
+  stay active, and a value typed without reading a synced reading can lose to it. The write
   version (below) has the same limit: when a merge picks another device's correction with a
   shorter chain, its version does not rise, so Health keeps the old value. Fixing these is
   merge-class work for the cloud-sync slice (adversary plus Codex); a version of (chain

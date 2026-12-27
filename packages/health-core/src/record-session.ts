@@ -4,7 +4,7 @@
  */
 import { ROADMAP_FILE_NAME, StorageError } from './adapter';
 import { eraseIdentityOf } from './erase-identity';
-import { mergeFiles } from './merge';
+import { mergeWithCloud } from './merge-device-readings';
 import { SchemaTooNewError } from './migrate';
 import { announce, clearOffFile, laterChange, liftMissed, reportSaveFailure, tellSaveStatus, type DeviceMirror, type SaveReportKey, type RecordHost, type RemoteChange, type SaveTold, type SyncStorage } from './record-host';
 import { contentOf, visibleContentOf } from './record-session-content';
@@ -68,6 +68,8 @@ export class RecordSession {
   /** Pass the latest save warning to the erase caller. */
   /** @internal */ saveWarning: string | undefined;
   private clearReportedFor = ''; // the erase whose failed clear was reported
+  private readonly heldInCloud = new Set<string>();
+  private readonly merge: typeof ROADMAP_DOC.merge = (local, stored, ctx) => (this.host.tier === 'cloud' ? mergeWithCloud(local, stored, ctx, this.heldInCloud) : ROADMAP_DOC.merge(local, stored, ctx));
 
   private constructor(
     /** @internal */ readonly host: RecordHost,
@@ -99,7 +101,7 @@ export class RecordSession {
         const ctx = session.ctx();
         const { body } = await mirror.adapter.read(ROADMAP_FILE_NAME);
         if (body != null && session.mirrorOurs(mirror)) { // Log-off can occur during the read (US-09 AC2c).
-          session.current = ROADMAP_DOC.merge(ROADMAP_DOC.migrate(body, ctx), session.current, ctx);
+          session.current = session.merge(ROADMAP_DOC.migrate(body, ctx), session.current, ctx);
           session.dispatch({ type: 'edited' });
         } else if (session.mirrorOurs(mirror)) {
           mirror.pending.clear(); // stale marker, nothing mirrored
@@ -195,7 +197,7 @@ export class RecordSession {
     const local = this.current;
     // Sampling before the read can cost an extra refresh but cannot miss a write.
     const revision = this.host.sync?.revision(ROADMAP_DOC.fileName) ?? null;
-    const merged = mergeFiles(local, await this.sync.load(), this.ctx());
+    const merged = this.merge(local, await this.sync.load(), this.ctx());
     // Every merge advances the clock. Comparing versions would invent a change on every poll.
     if (contentOf(merged) === before) {
       this.revisionSeen = revision;
@@ -332,7 +334,7 @@ export class RecordSession {
     try {
       while (pass !== null) {
         // Refuse before reading closed files, but await rejection so running is set first.
-        const result = await (this.deviceClosed() ? Promise.reject(new StorageError('Device files closed', undefined, undefined, undefined, 'writes-stopped', 'refused')) : this.sync.save(this.current, undefined, { everyCopy: this.mode.mode === 'erasing' && this.mode.phase === 'writing', observe: this.observeEraseRead }));
+        const result = await (this.deviceClosed() ? Promise.reject(new StorageError('Device files closed', undefined, undefined, undefined, 'writes-stopped', 'refused')) : this.sync.save(this.current, undefined, { everyCopy: this.mode.mode === 'erasing' && this.mode.phase === 'writing', observe: this.observeEraseRead, merge: this.merge }));
         if (this.host.tier === 'cloud' && result.verified) this.host.mirror.verified?.(result.verified.meta.eraseEpoch ?? 0);
         this.revisionSeen = result.version;
         if (result.warning) this.saveWarning = result.warning;
@@ -341,7 +343,7 @@ export class RecordSession {
         if (next === null && owns()) this.running = null;
         if (next === null) this.saveLanded(); // Record success before adopt() or a listener can throw.
         // Preserve edits made during the await.
-        remoteFolded = laterChange(remoteFolded, this.adopt(mergeFiles(this.current, result.file, this.ctx())));
+        remoteFolded = laterChange(remoteFolded, this.adopt(this.merge(this.current, result.file, this.ctx())));
         this.landedOptIn = landedOf(result.verified ?? result.file);
         pass = next;
       }
