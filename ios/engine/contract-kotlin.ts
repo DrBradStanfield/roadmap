@@ -55,15 +55,21 @@ function kotlinType(type: WireType): string {
   }
 }
 
+const CLOSED_ENUMS: Record<string, { type: string; values: string[] }> = {
+  'Vo2MaxBand.band': { type: 'Vo2MaxBandKey', values: ['low', 'belowAverage', 'aboveAverage', 'high'] },
+  'RecordMedicineRow.status': { type: 'MedicineStatus', values: ['notTaking', 'taking', 'notTolerated'] },
+};
+
 /** A field as a constructor property. Optional: nullable with a null default, so a field an older
  *  engine leaves out still decodes. Nullable only: the key is always sent, maybe as null. */
-function property(field: WireField): string {
+function property(field: WireField, owner?: string): string {
   const name = KEYWORDS.has(field.name) ? '`' + field.name + '`' : field.name;
-  if (field.const !== undefined) return `@EncodeDefault val ${name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
-  return `val ${name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
+  const type = (owner && CLOSED_ENUMS[`${owner}.${field.name}`]?.type) || kotlinType(field);
+  if (field.const !== undefined) return `@EncodeDefault val ${name}: ${type} = ${JSON.stringify(field.const)}`;
+  return `val ${name}: ${type}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
 }
 
-const params = (fields: WireField[], indent: string) => fields.map((f, at) => `${indent}${property(f)}${at < fields.length - 1 ? ',' : ''}`);
+const params = (fields: WireField[], indent: string, owner?: string) => fields.map((f, at) => `${indent}${property(f, owner)}${at < fields.length - 1 ? ',' : ''}`);
 
 /** EngineContract.kt: the bridge's facts and its wire types. */
 function engineContractKotlin(group: Group): string {
@@ -138,7 +144,12 @@ function engineContractKotlin(group: Group): string {
 
 function kotlinClass(name: string, fields: WireField[]): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
-  return ['@Serializable', `data class ${name}(`, ...params(fields, '    '), ')'];
+  const lines = ['@Serializable', `data class ${name}(`, ...params(fields, '    ', name), ')'];
+  for (const field of fields) {
+    const closed = CLOSED_ENUMS[`${name}.${field.name}`];
+    if (closed) lines.push('', ...kotlinEnum(closed.type, closed.values));
+  }
+  return lines;
 }
 
 /** A closed enum as an enum class; an open one as a string value class, so a value a later engine

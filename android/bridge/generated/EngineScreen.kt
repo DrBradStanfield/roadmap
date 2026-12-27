@@ -341,7 +341,7 @@ data class RecordMedicineRow(
     val key: String,
     val topic: String,
     val label: String,
-    val status: String? = null,
+    val status: MedicineStatus? = null,
     val summary: String? = null,
     val drug: String? = null,
     val dose: Double? = null,
@@ -349,6 +349,13 @@ data class RecordMedicineRow(
     val choices: List<RecordMedicineChoice>,
     val typedDose: Boolean
 )
+
+@Serializable
+enum class MedicineStatus {
+    @SerialName("notTaking") NOT_TAKING,
+    @SerialName("taking") TAKING,
+    @SerialName("notTolerated") NOT_TOLERATED
+}
 
 @Serializable
 data class ScreenAnswer(
@@ -554,11 +561,19 @@ data class USProduct(
 
 @Serializable
 data class Vo2MaxBand(
-    val band: String,
+    val band: Vo2MaxBandKey,
     val label: String,
     val from: Double? = null,
     val below: Double? = null
 )
+
+@Serializable
+enum class Vo2MaxBandKey {
+    @SerialName("low") LOW,
+    @SerialName("belowAverage") BELOW_AVERAGE,
+    @SerialName("aboveAverage") ABOVE_AVERAGE,
+    @SerialName("high") HIGH
+}
 
 @Serializable
 data class Vo2MaxBands(

@@ -54,8 +54,12 @@ function kotlin(type: WireType): string {
   if (type.type === 'map') return `Map<String, ${kotlin(type.items!)}>`;
   return type.type === 'array' ? `List<${kotlin(type.items!)}>` : type.type === 'ref' ? type.ref! : plain[type.type];
 }
-const expectedProperty = (f: WireField) => (f.const !== undefined ? `@EncodeDefault val ${f.name}: ${kotlin(f)} = ${JSON.stringify(f.const)}`
-  : `val ${f.name === 'when' ? '`when`' : f.name}: ${kotlin(f)}${f.optional || f.nullable ? '?' : ''}${f.optional ? ' = null' : ''}`);
+const closedEnums: Record<string, string> = { 'Vo2MaxBand.band': 'Vo2MaxBandKey', 'RecordMedicineRow.status': 'MedicineStatus' };
+const expectedProperty = (f: WireField, owner?: string) => {
+  const type = (owner && closedEnums[`${owner}.${f.name}`]) || kotlin(f);
+  return f.const !== undefined ? `@EncodeDefault val ${f.name}: ${type} = ${JSON.stringify(f.const)}`
+    : `val ${f.name === 'when' ? '`when`' : f.name}: ${type}${f.optional || f.nullable ? '?' : ''}${f.optional ? ' = null' : ''}`;
+};
 const pascal = (tag: string) => tag[0].toUpperCase() + tag.slice(1);
 const constant = (name: string) => name.replace(/-/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
 
@@ -76,8 +80,8 @@ function typeProblems(text: string): string[] {
     const got = lines.slice(at - want.length, at);
     if (got.join('\n') !== want.join('\n')) problems.push(`${what}: annotations ${JSON.stringify(got)}`);
   };
-  const compare = (what: string, got: string[], fields: WireField[]) => {
-    const want = fields.map(expectedProperty);
+  const compare = (what: string, got: string[], fields: WireField[], owner?: string) => {
+    const want = fields.map((f) => expectedProperty(f, owner));
     if (got.join('\n') !== want.join('\n')) problems.push(`${what}: ${JSON.stringify(got)} is not ${JSON.stringify(want)}`);
   };
   for (const [name, shape] of Object.entries(schema.types) as [string, Named][]) {
@@ -85,7 +89,7 @@ function typeProblems(text: string): string[] {
       const b = block(lines, `data class ${name}(`, ')');
       if (!b) { problems.push(`${name}: no data class`); continue; }
       annotated(b.at, ['@Serializable'], name);
-      compare(name, props(b.body), shape.fields);
+      compare(name, props(b.body), shape.fields, name);
     } else if (shape.type === 'enum') {
       const head = shape.open ? `value class ${name}(val value: String) {` : `enum class ${name} {`;
       const b = block(lines, head, '}');
@@ -204,6 +208,30 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     const optional = Object.values(schema.types).flatMap((s) => (s.type === 'object' ? s.fields : s.type === 'union' ? s.cases.flatMap((c) => c.fields) : []))
       .filter((f) => f.optional);
     expect(optional.length).toBeGreaterThan(10);
+  });
+
+  it('US-25 AC64 reads Vo2MaxBand.band and RecordMedicineRow.status as the closed enums Swift reads', () => {
+    const screen = read('android/bridge/generated/EngineScreen.kt');
+    expect(screen).toContain('    val band: Vo2MaxBandKey,');
+    expect(screen).toContain('    val status: MedicineStatus? = null,');
+    expect(screen).toContain([
+      '@Serializable',
+      'enum class Vo2MaxBandKey {',
+      "    @SerialName(\"low\") LOW,",
+      "    @SerialName(\"belowAverage\") BELOW_AVERAGE,",
+      "    @SerialName(\"aboveAverage\") ABOVE_AVERAGE,",
+      "    @SerialName(\"high\") HIGH",
+      '}',
+    ].join('\n'));
+    expect(screen).toContain([
+      '@Serializable',
+      'enum class MedicineStatus {',
+      "    @SerialName(\"notTaking\") NOT_TAKING,",
+      "    @SerialName(\"taking\") TAKING,",
+      "    @SerialName(\"notTolerated\") NOT_TOLERATED",
+      '}',
+    ].join('\n'));
+    expect(screen).toMatch(/\n    val alcohol: String\? = null/);
   });
 
   it('each file is structurally sound: balanced brackets, no Swift-only tokens, every referenced type declared', () => {
