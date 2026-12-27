@@ -104,7 +104,7 @@ export function setScreening(file: RoadmapFile, screeningKey: string, value: str
   // The status blanked this month in its own write. One more could make an older "Not having it" count.
   if (value === '' && !file.screenings[screeningFieldName(screeningKey)] && SCREENING_RULES.some((r) => asksEachResult(r) && screeningKey === `${r.id}_followup_date`)) return file;
   // Stamp only this answer or the merge could discard it or overwrite other answers.
-  const answer = { ...endedFollowup(file.screenings, screeningKey, value), [screeningFieldName(screeningKey)]: parsed } as Partial<FileScreenings>;
+  const answer = { ...endedFollowup(file, screeningKey, value), [screeningFieldName(screeningKey)]: parsed } as Partial<FileScreenings>;
   return stampUpdatedAt({ ...file, screenings: stamp(file.screenings, answer, now) }, now);
 }
 

@@ -1,7 +1,7 @@
 import { readStoolTest } from './stool-test';
 import type { StoolTest } from './lab-extraction-parse';
 import type { DocumentFix } from './upload-choices';
-import { fileScreeningRows } from './file-inputs';
+import { fileScreeningRows, screeningFieldName } from './file-inputs';
 import { SCREENING_LABELS, screeningForm, screeningMonths, selectOf, type FormOption } from './input-form';
 import { clockOf, cmpClock } from './record-time';
 import { fillFields, mergeFields, stampFields } from './merge-fields';
@@ -82,12 +82,15 @@ const movesForward = (file: RoadmapFile, key: string, date: string, now: string)
   return day !== null && (held === null || day > held);
 };
 
-const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(file.screenings).find((r) => r.screeningKey === key)?.value ?? '';
+const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(file.screenings, file.screeningHistory).find((r) => r.screeningKey === key)?.value ?? '';
+
+// A "Completed" that no longer counts still says how a letter is taken: as before the newer test was typed.
+const storedIn = (file: RoadmapFile, key: string): string => String(file.screenings[screeningFieldName(key)] ?? '');
 
 // After a completed follow-up: is the letter from the month the card gives for the next test, or later? Never for colorectal, whose next test is a colonoscopy at the report's interval.
 // Nor after a follow-up in a month before the stored test's, which is not that test's own. With no month the next test is due by the method alone. The reminder can be off or name an earlier month.
 function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, now: string): boolean {
-  const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => answerIn(file, key));
+  const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => storedIn(file, key));
   if (r.followupInterval || status !== 'completed' || !date || (screeningDate(done) ?? '9').slice(0, 7) < (screeningDate(answerIn(file, r.dateKey!)) ?? '').slice(0, 7)) return false;
   const reminder = computeReminderSchedule({ ...file, reminderPreferences: [] }, new Date(now)).find((i) => i.category === r.reminder?.category);
   const after = getPostFollowupDueDate(r.id, method, result, status, screeningDate(done)) ?? getScreeningNextDueDate(screeningDate(answerIn(file, r.dateKey!)), method);
@@ -96,7 +99,7 @@ function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, 
 
 // While a completed follow-up has no month, a letter that is not abnormal could be that follow-up's own report, so it changes nothing (US-07 AC1n).
 function onlyAbnormal(file: RoadmapFile, r: ScreeningRule): boolean {
-  const [result, status, done] = chainKeys(r).map((key) => answerIn(file, key));
+  const [result, status, done] = chainKeys(r).map((key) => storedIn(file, key));
   return !!r.newAbnormalRestarts && !r.followupInterval && opensFollowup(r, result) && status === 'completed' && !screeningDate(done);
 }
 
@@ -173,7 +176,7 @@ export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<Scre
 
 // The screening form's own questions for this person. One that asks the method then asks the date and the result.
 const formAsks = (file: RoadmapFile, key: string, { age, sex }: ScreeningPerson, now: string): boolean =>
-  screeningForm(age, sex, screeningsToInputs(fileScreeningRows(file.screenings), new Date(now))).some((s) => s.groups.some((g) => g.fields.some((f) => 'key' in f && f.key === key)));
+  screeningForm(age, sex, screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), new Date(now))).some((s) => s.groups.some((g) => g.fields.some((f) => 'key' in f && f.key === key)));
 
 export const screeningTickedByDefault = (person: ScreeningPerson): boolean => person.age !== undefined;
 

@@ -93,7 +93,7 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
   it('a first abnormal result, one in the follow-up\'s own month, and one after an undated follow-up keep today\'s cards', () => {
     expect(cards(say(person(), 1, ...FIRST))).toEqual([ORGANIZE]);
     expect([cards(byForm(followed(), '2025-03')), asked(byForm(followed(), '2025-03')).followup_status]).toEqual([cards(followed()), 'completed']);
-    expect(cards(byForm(followed(person(), [DONE[0]])))).toEqual([ADD_DATE]);
+    expect(cards(byForm(followed(person(), [DONE[0]])))).toEqual([ORGANIZE]); // No month: the new test was saved after the answer.
     expect(cards(byForm(say(followed(), 3, ['result', 'normal'])))).toEqual([ORGANIZE]);
   });
   it('colorectal keeps its own rule: a merged follow-up date with no status asks the result again and shows its urgent card', () => {
@@ -185,6 +185,14 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
     });
     it('a new date typed over the old one in the form, then "Abnormal": urgent', () => {
       for (const f of [byForm(jan, '2026-11'), join(byForm(jan, '2026-11'), jan)]) expect(cards(f)).toEqual([ORGANIZE]);
+    });
+    it('an older test re-dated by Edit: urgent', () => { const f = recordScreeningTest(jan, test('2025-06'), at(2)); expect(cards(correctScreeningTest(f, row(f, '2025-06'), test('2026-08'), at(6)))).toEqual([ORGANIZE]); });
+    it('a second test whose month another device had changed: urgent, because the row saved with the result is of another month', () => {
+      const held = say(recordScreeningTest(say(person(), 1, ['method', 'hpv_every_5yr']), test('2026-01'), at(1)), 1, ['followup_status', 'completed'], ['followup_date', '2026-03']);
+      const aug = say(held, 3, ['last_date', '2026-08'], ['result', 'abnormal']), moved = say(aug, 5, ['last_date', '2026-11']);
+      const added = recordScreeningTest(aug, { ...test('2026-08'), method: 'pap_every_3yr' }, at(7));
+      expect(cards(added)).toEqual([DISCUSS]);
+      for (const f of [mergeFiles(added, moved, { deviceId: 'm', now: at(9) }), mergeFiles(moved, added, { deviceId: 'm', now: at(9) })]) expect([asked(f).last_date, cards(f)]).toEqual(['2026-11', [ORGANIZE]]);
     });
     it('a real second test that is re-dated later: urgent', () => {
       const added = byAdding(jan, 5, '2026-08');
