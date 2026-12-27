@@ -6,8 +6,13 @@
 
 package com.drstanfield.healthroadmap.bridge
 
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -81,7 +86,8 @@ value class CloudCloseAnswer(val value: String) {
     }
 }
 
-@Serializable
+@Serializable(with = CloudEraseAnswerLenientSerializer::class)
+@KeepGeneratedSerializer
 data class CloudEraseAnswer(
     val success: Boolean,
     val error: String? = null,
@@ -95,6 +101,13 @@ data class CloudEraseAnswer(
     val words: String? = null,
     val cancel: List<String>? = null
 )
+
+internal object CloudEraseAnswerLenientSerializer : KSerializer<CloudEraseAnswer> {
+    private val generated = CloudEraseAnswer.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: CloudEraseAnswer) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): CloudEraseAnswer = decodeLenient(decoder, generated, lenient = setOf("error", "chatErased", "cloudChatErased", "cloudChatProblem", "warning", "view", "reason", "words", "cancel"), falseFlags = setOf("chatErased", "cloudChatErased"))
+}
 
 @Serializable
 @JvmInline
@@ -146,13 +159,21 @@ value class EraseReason(val value: String) {
     }
 }
 
-@Serializable
+@Serializable(with = FailedEventLenientSerializer::class)
+@KeepGeneratedSerializer
 data class FailedEvent(
     val kind: SyncFailureKind? = null,
     val eraseEpoch: Long? = null,
     val phase: String? = null,
     val eraseHeldWords: String? = null
 )
+
+internal object FailedEventLenientSerializer : KSerializer<FailedEvent> {
+    private val generated = FailedEvent.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: FailedEvent) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): FailedEvent = decodeLenient(decoder, generated, lenient = setOf("kind", "eraseEpoch", "phase", "eraseHeldWords"), epoch = "eraseEpoch")
+}
 
 @Serializable
 data class HealthWrite(
@@ -204,7 +225,8 @@ data class LibrarySummary(
     val summary: String
 )
 
-@Serializable
+@Serializable(with = MetricHistoryLenientSerializer::class)
+@KeepGeneratedSerializer
 data class MetricHistory(
     val metric: String,
     val label: String,
@@ -216,6 +238,13 @@ data class MetricHistory(
     val markers: List<HistoryMarker>? = null,
     val singleReadingLine: String? = null
 )
+
+internal object MetricHistoryLenientSerializer : KSerializer<MetricHistory> {
+    private val generated = MetricHistory.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: MetricHistory) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): MetricHistory = decodeLenient(decoder, generated, lenient = setOf("markers", "singleReadingLine"), markers = "markers")
+}
 
 @Serializable
 data class MetricHistoryRow(

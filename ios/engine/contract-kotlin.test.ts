@@ -38,7 +38,8 @@ const SWIFT_ONLY = [/\blet\s/, /\bstruct\s/, /\bfunc\s/, /\bguard\s/, /\bimport 
 const swiftTokens = (text: string) => SWIFT_ONLY.filter((re) => re.test(code(text))).map(String);
 
 const BUILT_IN = new Set(['JsonObject', 'String', 'Double', 'Long', 'Boolean', 'Map', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
-  'JsonContentPolymorphicSerializer', 'DeserializationStrategy']);
+  'JsonContentPolymorphicSerializer', 'DeserializationStrategy',
+  'KSerializer', 'SerialDescriptor', 'Encoder', 'Decoder', 'Set', 'JsonArray', 'JsonPrimitive']);
 /** Each type a property, list or supertype names that the file neither declares nor imports. */
 function undeclared(text: string): string[] {
   const body = code(text);
@@ -68,6 +69,22 @@ function block(lines: string[], head: string, end: string, from = 0): { at: numb
 }
 const props = (body: string[]) => body.map((line) => line.trim().replace(/,$/, ''));
 
+// US-25 AC64, AC16h: the types whose optional fields Swift reads with Lenient<...> or try?.
+const LENIENT_TYPES = new Set(['MyData', 'MyDataProfile', 'Suggestion', 'SupplementsView', 'PhonePlanRows', 'CloudEraseAnswer', 'FailedEvent',
+  'MetricHistory', 'HealthRecordCounts']);
+
+/** A lenient type's own serializer follows its class: it reads through decodeLenient and writes as the generated one. */
+function serializerProblems(lines: string[], from: number, name: string, problems: string[]): void {
+  const b = block(lines, '', `internal object ${name}LenientSerializer : KSerializer<${name}> {`, from);
+  const body = b && block(lines, `internal object ${name}LenientSerializer : KSerializer<${name}> {`, '}', b.at);
+  const want = [`private val generated = ${name}.generatedSerializer()`, 'override val descriptor: SerialDescriptor = generated.descriptor',
+    `override fun serialize(encoder: Encoder, value: ${name}) = generated.serialize(encoder, value)`];
+  const got = body ? props(body.body) : [];
+  if (got.slice(0, 3).join('\n') !== want.join('\n') || got.length !== 4 || !got[3].startsWith(`override fun deserialize(decoder: Decoder): ${name} = decodeLenient(decoder, generated, lenient = setOf(`)) {
+    problems.push(`${name}: lenient serializer ${JSON.stringify(got)}`);
+  }
+}
+
 /** Every way EngineContract.kt differs from contractSchema()'s types, each type read in its own block. */
 function typeProblems(text: string): string[] {
   const lines = text.split('\n');
@@ -84,7 +101,8 @@ function typeProblems(text: string): string[] {
     if (shape.type === 'object') {
       const b = block(lines, `data class ${name}(`, ')');
       if (!b) { problems.push(`${name}: no data class`); continue; }
-      annotated(b.at, ['@Serializable'], name);
+      annotated(b.at, LENIENT_TYPES.has(name) ? [`@Serializable(with = ${name}LenientSerializer::class)`, '@KeepGeneratedSerializer'] : ['@Serializable'], name);
+      if (LENIENT_TYPES.has(name)) serializerProblems(lines, b.at + 1 + b.body.length, name, problems);
       compare(name, props(b.body), shape.fields);
     } else if (shape.type === 'enum') {
       const head = shape.open ? `value class ${name}(val value: String) {` : `enum class ${name} {`;
@@ -152,6 +170,20 @@ function mutate(text: string, after: string, from: string, to: string): string {
 }
 
 describe('US-25 AC54: the generated Kotlin matches the contract', () => {
+  it('US-25 AC64, AC16h: optional fields Swift reads with Lenient or try? are read leniently', () => {
+    const files = kotlinFiles();
+    const all = Object.values(files).join('\n');
+    const classes = ['MyData', 'MyDataProfile', 'Suggestion', 'SupplementsView', 'PhonePlanRows', 'CloudEraseAnswer', 'FailedEvent', 'MetricHistory', 'HealthRecordCounts'];
+    for (const name of classes) {
+      expect(all, name).toContain('@Serializable(with = ' + name + 'LenientSerializer::class)\n@KeepGeneratedSerializer\ndata class ' + name + '(');
+      expect(all, name).toContain('internal object ' + name + 'LenientSerializer : KSerializer<' + name + '> {');
+    }
+    expect(all).toContain('internal fun <T> decodeLenient(');
+    expect(all).toContain('markers = "markers"');
+    expect(all).toContain('alcohol = "alcohol"');
+    expect(all).toContain('falseFlags = setOf("chatErased", "cloudChatErased")');
+  });
+
   it('every Kotlin file is checked in byte for byte, with its header, and the contract file carries the hash', () => {
     const files = kotlinFiles();
     expect(Object.keys(files).sort()).toEqual([...TYPES, DOORS].sort());
@@ -226,7 +258,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
       ['Add\'s optional day without its default', (t) => mutate(t, '    @SerialName("add")', 'val day: String? = null', 'val day: String?'), 'EngineEdit.add'],
       ['an int as Int', (t) => mutate(t, 'data class HeightFeetInches(', 'val feet: Long', 'val feet: Int'), 'HeightFeetInches'],
       ['a union\'s discriminator', (t) => t.replace('("kind")\nsealed interface EngineFailure', '("type")\nsealed interface EngineFailure'), 'EngineFailure'],
-      ['@Serializable dropped', (t) => t.replace('@Serializable\ndata class HealthRecordCounts(', 'data class HealthRecordCounts('), 'HealthRecordCounts'],
+      ['@Serializable dropped', (t) => t.replace('@Serializable(with = HealthRecordCountsLenientSerializer::class)\n@KeepGeneratedSerializer\ndata class HealthRecordCounts(', 'data class HealthRecordCounts('), 'HealthRecordCounts'],
       ['a declared case name lost', (t) => t.replace('val NOT_HELD = EraseHeldAnswer("none")', 'val NONE = EraseHeldAnswer("none")'), 'EraseHeldAnswer'],
       ['an open enum made closed', (t) => t.replace('value class CloudReason(val value: String) {', 'enum class CloudReason {'), 'CloudReason'],
       ['a case\'s tag', (t) => t.replace('@SerialName("refused")', '@SerialName("refusal")'), 'EngineFailure.refused'],
