@@ -1,9 +1,10 @@
 // US-67 AC2b: a chat medication dose stated in micrograms is saved in mg, the
 // unit the plan, the medicine row and its sheet read every dose in, when the mg
 // is a plausible dose of that medicine (the rule this change chose: not below a
-// tenth of its lowest listed dose). mg with a per-week or per-day suffix saves
-// as mg. Any other unit, or micrograms of a drug with no listed doses, saves
-// nothing: the chat is told to ask the person.
+// tenth of its lowest listed dose). mg with a per-day suffix saves as mg, and
+// with a per-week suffix too, except for a medicine kept per day. Any other unit,
+// or micrograms of a drug with no listed doses, saves nothing: the chat is told
+// to ask the person.
 import { describe, expect, it } from 'vitest';
 import { medicationDoseAsk, parseProposedEdit, parseProposedEdits, PROPOSE_MEDICATION_EDIT_TOOL } from './chat-edits';
 import { DOSE_UNIT_ASK } from './chat-edit-dose';
@@ -12,6 +13,8 @@ import { medicationsToInputs, rawDose } from './mappings';
 import { weightCascade } from './medication-cascades';
 import { recordMedicineRows } from './record-medicine-rows';
 import { sheetStart } from './record-medicine-sheet';
+import { BEMPEDOIC_ACID_OPTIONS, GLP1_DRUGS, METFORMIN_OPTIONS, SGLT2I_DRUGS, STATIN_DRUGS } from './types';
+import { isTakingDrug } from './history-change';
 
 const MED = PROPOSE_MEDICATION_EDIT_TOOL.name;
 const input = (medicationKey: string, drugName: string, doseValue: number, doseUnit?: string) =>
@@ -165,13 +168,92 @@ describe('US-67 AC2b, unchanged on purpose', () => {
   it.each([
     ['glp1', 'semaglutide_injection', 0.25, 'mg daily'], // a weekly injection: the suffix is dropped, the number kept
     ['glp1', 'tirzepatide', 5, 'mg/day'],
-    ['statin', 'atorvastatin', 20, 'mg/week'],
     ['statin', 'rosuvastatin', 10, 'mg daily'],
-    ['sglt2i', 'empagliflozin', 10, 'mg weekly'],
+    ['sglt2i', 'empagliflozin', 10, 'mg/day'],
     ['ezetimibe', 'ezetimibe', 10, 'mg/day'],
-  ] as Array<[string, string, number, string]>)('%s %s %s %s saves as that many mg for every medicine', (key, drug, dose, unit) => {
+  ] as Array<[string, string, number, string]>)('%s %s %s %s: a per-day suffix saves as that many mg for every medicine', (key, drug, dose, unit) => {
     const edit = parse(key, drug, dose, unit);
     expect([edit.doseValue, edit.doseUnit]).toEqual([dose, 'mg']);
     expect(medicationDoseAsk(MED, input(key, drug, dose, unit))).toBeNull();
+  });
+});
+
+describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine kept per day', () => {
+  const taken = (options: ReadonlyArray<{ value: string }>) => options.map((o) => o.value).filter(isTakingDrug);
+  const WEEKLY = ['tirzepatide', 'semaglutide_injection', 'dulaglutide'];
+  const DAILY: Array<[string, string, number]> = [
+    ...Object.entries(STATIN_DRUGS).map(([drug, d]): [string, string, number] => ['statin', drug, d.doses[0]]),
+    ...Object.entries(SGLT2I_DRUGS).map(([drug, d]): [string, string, number] => ['sglt2i', drug, d.doses[0]]),
+    ...Object.entries(GLP1_DRUGS).filter(([drug]) => !WEEKLY.includes(drug)).map(([drug, d]): [string, string, number] => ['glp1', drug, d.doses[0]]),
+    ...taken(BEMPEDOIC_ACID_OPTIONS).map((drug): [string, string, number] => ['bempedoic_acid', drug, 180]),
+    ...taken(METFORMIN_OPTIONS).map((drug): [string, string, number] => ['metformin', drug, 500]),
+    ['ezetimibe', 'ezetimibe', 10], ['ezetimibe', 'yes', 10], ['statin', 'fluvastatin', 40], ['statin', 'Crestor', 5], ['glp1', 'Rybelsus', 7],
+    ...['liraglutide', 'Victoza', 'Saxenda', 'Byetta', 'lixisenatide', 'orforglipron'].map((drug): [string, string, number] => ['glp1', drug, 1]),
+  ];
+  const asks = (raw: object) => {
+    expect(parseProposedEdit(MED, raw)).toBeNull();
+    expect(round(raw as ReturnType<typeof input>)).toEqual({ ask: DOSE_UNIT_ASK, saved: [] });
+  };
+
+  it.each(DAILY)('%s %s %s: a weekly unit saves nothing and the chat asks; a daily one saves', (key, drug, dose) => {
+    for (const unit of ['mg/week', 'mg weekly', ' MG / Week ']) asks(input(key, drug, dose, unit));
+    for (const unit of ['mg', 'mg/day', 'mg daily']) expect(round(input(key, drug, dose, unit))).toMatchObject({ ask: null, saved: [{ medicationKey: key }] });
+  });
+
+  it.each([
+    'weekly', 'once weekly', 'mg once weekly', 'mg per week', 'mg a week', 'mg every 7 days', 'mg fortnightly', 'mg monthly', 'mg twice a week', 'every other day',
+    'mg/wk', 'mg every Sunday', 'mg alternate days', 'mg every other day', 'mg once every week',
+  ])('rosuvastatin 5 "%s" asks, with the number in its own field or in the drug name', (unit) => {
+    asks(input('statin', 'rosuvastatin', 5, unit));
+    asks({ medicationKey: 'statin', drugName: 'Rosuvastatin 5mg', doseUnit: unit });
+  });
+
+  it.each([
+    ...Object.entries(GLP1_DRUGS).filter(([drug]) => WEEKLY.includes(drug)).flatMap(([drug, d]) => d.doses.map((dose): [string, string, number] => ['glp1', drug, dose])),
+    ['glp1', 'Bydureon', 2], ['glp1', 'exenatide', 2], ['glp1', 'retatrutide', 4], ['glp1', 'other', 5], ['pcsk9i', 'yes', 140],
+  ] as Array<[string, string, number]>)('%s %s %s mg weekly saves as that many mg and nothing asks', (key, drug, dose) => {
+    for (const unit of ['mg/week', 'mg weekly']) {
+      expect(round(input(key, drug, dose, unit))).toMatchObject({ ask: null, saved: [{ medicationKey: key, doseValue: dose, doseUnit: 'mg' }] });
+    }
+  });
+
+  it('a name with its dose keeps a weekly injection and a two-weekly one, and an answer that is not "taking" never asks', () => {
+    expect(round({ medicationKey: 'glp1', drugName: 'Ozempic 0.5mg', doseUnit: 'mg per week' } as never)).toMatchObject({ ask: null, saved: [{ doseValue: 0.5, doseUnit: 'mg' }] });
+    expect(round({ medicationKey: 'pcsk9i', drugName: 'Repatha 140mg', doseUnit: 'mg every 2 weeks' } as never)).toMatchObject({ ask: null, saved: [{ doseValue: 140, doseUnit: 'mg' }] });
+    expect(round(input('statin', 'not_tolerated', 5, 'mg weekly'))).toMatchObject({ ask: null, saved: [{ drugName: 'not_tolerated' }] });
+    expect(round(input('metformin', 'not_tolerated', 500, 'mg weekly'))).toMatchObject({ ask: null, saved: [{ drugName: 'not_tolerated' }] });
+  });
+
+  it('with no number there is no dose to mistake: the medicine saves without one', () => {
+    const raw = { medicationKey: 'statin', drugName: 'rosuvastatin', doseUnit: 'mg weekly' };
+    expect(round(raw as never)).toMatchObject({ ask: null, saved: [{ drugName: 'rosuvastatin', doseValue: null }] });
+  });
+
+  it('a metformin answer names a daily dose, so it asks with no number too', () => {
+    for (const doseUnit of ['mg weekly', 'mg/wk', 'mg every other day']) asks({ medicationKey: 'metformin', drugName: 'ir_500', doseUnit });
+  });
+
+  it('a unit too long for an edit asks for a weekly injection too, and never ends in silence', () => {
+    asks(input('glp1', 'tirzepatide', 5, 'mg once every week'));
+    asks({ medicationKey: 'statin', drugName: 'rosuvastatin', doseUnit: 'mg every other day' });
+    expect(round(input('glp1', 'tirzepatide', 5, 'mg'))).toMatchObject({ ask: null, saved: [{ doseValue: 5, doseUnit: 'mg' }] });
+  });
+
+  it('the words the model gets forbid saving that dose as a daily one, or working one out', () => {
+    expect(DOSE_UNIT_ASK).toContain('do not propose it and do not work out a daily dose');
+    expect(DOSE_UNIT_ASK).toContain('unless they have already answered that question');
+    expect(DOSE_UNIT_ASK).toContain('say that it stays there with its old dose');
+    expect(DOSE_UNIT_ASK).toContain('If they do not, ask nothing more');
+    expect(DOSE_UNIT_ASK).toContain('Do not say how often they should take it');
+  });
+});
+
+describe('US-67 AC2b (2026-12-27): a blank unit counts as no unit', () => {
+  it.each(['', ' ', '  \t'])('unit "%s"', (blank) => {
+    for (const [key, drug, dose] of [['statin', 'atorvastatin', 20], ['glp1', 'semaglutide_injection', 0.25], ['ezetimibe', 'yes', 10]] as Array<[string, string, number]>) {
+      expect(round(input(key, drug, dose, blank))).toEqual(round(input(key, drug, dose)));
+      expect(round(input(key, drug, dose, blank))).toMatchObject({ ask: null, saved: [{ doseValue: dose, doseUnit: null }] });
+    }
+    expect(round(input('glp1', 'semaglutide_injection', 250, blank))).toEqual({ ask: DOSE_UNIT_ASK, saved: [] }); // AC10
   });
 });

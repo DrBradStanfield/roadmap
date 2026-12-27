@@ -284,7 +284,7 @@ const rawMedicationEditSchema = z.object({
   medicationKey: z.enum(MEDICATION_KEYS),
   drugName: z.string().check(z.maxLength(64)),
   doseValue: z.nullable(z.optional(z.number().check(z.positive()))),
-  doseUnit: z.nullable(z.optional(z.string().check(z.maxLength(16)))),
+  doseUnit: z.nullable(z.optional(z.string().check(z.maxLength(64)))),
 });
 
 // The model may send null for an absent field.
@@ -314,9 +314,6 @@ export function parseProposedEdit(toolName: string, rawInput: unknown): Proposed
     const { medicationKey, doseValue, doseUnit } = parsed.data;
     const answer = savedAnswer(medicationKey, parsed.data.drugName);
     if (answer === null) return null;
-    if (medicationKey === 'metformin') {
-      return { kind: 'medication', medicationKey, drugName: answer.drugName, doseValue: null, doseUnit: null };
-    }
     // A trailing dose is in mg unless the model gave a separate dose.
     // Never save a doubtful unit. Ask the user.
     const dose = chatDose(medicationKey, answer.drugName, doseValue ?? null, doseUnit ?? null, doseValue == null ? answer.dose : null);
@@ -349,8 +346,9 @@ export function medicationAnswerMisfit(toolName: string, rawInput: unknown): str
 export function medicationDoseAsk(toolName: string, rawInput: unknown): string | null {
   const parsed = toolName === PROPOSE_MEDICATION_EDIT_TOOL.name ? rawMedicationEditSchema.safeParse(rawInput) : null;
   const answer = parsed?.success ? savedAnswer(parsed.data.medicationKey, parsed.data.drugName) : null;
-  if (!parsed?.success || answer === null || parsed.data.medicationKey === 'metformin') return null;
-  return chatDose(parsed.data.medicationKey, answer.drugName, parsed.data.doseValue ?? null, parsed.data.doseUnit ?? null) ? null : DOSE_UNIT_ASK;
+  if (!parsed?.success || answer === null) return null;
+  const { medicationKey, doseValue, doseUnit } = parsed.data;
+  return chatDose(medicationKey, answer.drugName, doseValue ?? null, doseUnit ?? null, answer.dose) ? null : DOSE_UNIT_ASK;
 }
 
 export function parseProposedEdits(
