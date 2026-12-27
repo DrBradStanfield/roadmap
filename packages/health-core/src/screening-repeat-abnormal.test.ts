@@ -115,6 +115,10 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
       for (const f of [say(done, 5, ['result', 'abnormal']), say(done, 5, ['last_date', '2026-01']), correctScreeningTest(done, null, test('2026-01'), at(5)), say(dayed, 5, ['last_date', '2026-01'])]) counts(f);
       expect(say(dayed, 5, ['last_date', '2026-01']).screenings).toMatchObject({ [`${id}LastDate`]: '2026-01-15' });
     });
+    it('the test\'s date can still be cleared', () => {
+      const cleared = say(done, 5, ['last_date', '']);
+      expect([cleared.screenings[`${id}LastDate`] || null, full(cleared).join()]).toEqual([null, expect.not.stringMatching(/up to date|overdue/)]);
+    });
     it('without such an answer the same month saved again is a save as before: "Not having it" ends, and a merge knows who spoke last', () => {
       const agreed = say(say(done, 3, ['followup_status', 'agreed_not_having']), 5, ['last_date', '2026-01']);
       expect(full(agreed)).toEqual([organize]);

@@ -224,7 +224,7 @@ it.each<[string, Id, string, string, 'female' | 'male', number, string, string]>
   ['below 20 pack-years', 'lung', 'lung_screening', 'annual_ldct', 'male', 1964, '15', LUNG],
 ])('US-07 AC1n, AC1f, AC1g: %s, %s keeps the card on the full plan and the same reminder; My health and the phone show nothing', (_, id, key, method, sex, born, packs, card) => {
   const [how, , result, done] = FIRST(id, key, method);
-  const file = [how, [`${id}_last_date`, '2026-06'], result, done as const].reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born, packs));
+  const file = ([how, [`${id}_last_date`, '2026-06'], result, done] as Pairs).reduce((f, [k, v], i) => saveRecordScreening(f, k, v, at(2 + i)), person(sex, born, packs));
   expect([full(id, file, '2026-12-20'), mine(id, file, '2026-12-20'), email(id, file), phoneDue(id, file)]).toEqual([[card], [], ['2027-06-01'], []]);
 });
 
