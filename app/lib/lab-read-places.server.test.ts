@@ -342,6 +342,34 @@ describe('US-12 AC17d: one count, shared fairly', () => {
     expect(started).toEqual(['a1', 'a2', 'b1', 'c1', 'a3', 'b2', 'c2', 'a4']);
   });
 
+  it('a small upload does not pass a large one from another address that is next', async () => {
+    const places = createReadPlaces();
+    const first = await Promise.all([places.take(at('a'), 125 * MB, never), places.take(at('b'), 110 * MB, never)]);
+    const started: string[] = [];
+    const large = places.take(at('c'), 25 * MB, never).then((release) => { started.push('large'); return release!; });
+    const small = places.take(at('d'), 1 * MB, never).then((release) => { started.push('small'); return release!; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect([started, places.waiting()]).toEqual([[], 2]);
+    first[1]!();
+    (await large)();
+    (await small)();
+    expect(started).toEqual(['large', 'small']);
+    first[0]!();
+  });
+
+  it('leaving after the turn came changes nothing for the others in line', async () => {
+    const places = createReadPlaces({ machine: 1, perAddress: 1 });
+    const caller = new AbortController();
+    // The listener stays on after the turn came.
+    vi.spyOn(caller.signal, 'removeEventListener').mockImplementation(() => {});
+    const first = await places.take(at('a'), 1, caller.signal);
+    const second = places.take(at('b'), 1, never);
+    caller.abort();
+    expect([places.held(), places.waiting()]).toEqual([1, 1]);
+    first!();
+    (await second)!();
+  });
+
   it('a turn that runs out lets the next one go', async () => {
     const places = createReadPlaces({ machine: 4, perAddress: 4, waitMs: 10 });
     const first = await places.take(at('a'), 2, never);

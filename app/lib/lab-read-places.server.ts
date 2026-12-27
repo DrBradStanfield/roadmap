@@ -24,7 +24,8 @@ export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, wa
     if (total) byAddress.set(address, total); else byAddress.delete(address);
   }
 
-  // Each address waits in its own order. The next place goes to the address that holds the least.
+  // Each address waits in its own order. The address that holds the least is next.
+  // While the next upload has no room on the machine, the others wait too.
   function startNext() {
     for (;;) {
       const heads = new Map<IpKey, Waiting>();
@@ -53,7 +54,9 @@ export function createReadPlaces({ machine = 250 * MB, perAddress = 150 * MB, wa
     take(address: IpKey, bytes: number, signal: AbortSignal): Promise<Release | null> {
       return new Promise((resolve) => {
         const leave = () => {
-          line.splice(line.indexOf(waiting), 1);
+          const at = line.indexOf(waiting);
+          if (at < 0) return;
+          line.splice(at, 1);
           waiting.start(null);
           startNext();
         };
