@@ -127,11 +127,18 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
     });
     it('Undo of a later test saves the first one again, and its own answer still counts', () => {
       const added = recordScreeningTest(done, test('2026-12'), at(5)), gone = retractScreeningTest(added, id, screeningHistory(added, id)[0].id, at(6));
-      for (const f of [gone, join(gone, added), join(added, gone)]) counts(f);
+      for (const f of [gone, join(gone, added), join(added, gone)]) {
+        counts(f);
+        expect(due(f)).toEqual([status === 'completed' ? '2027-01-01' : '2026-04-01']); // 12 or 3 months after January 2026.
+      }
       open(recordScreeningTest(gone, test('2026-11'), at(7)), '2026-11');
       const rowed = say(recordScreeningTest(saveRecordScreening(person(), key, method, at(1)), test('2026-01'), at(1)), 2, ['followup_status', status]); // The first test added on the sheet too.
       const undo = (f: RoadmapFile, n: number) => retractScreeningTest(f, id, screeningHistory(f, id)[0].id, at(n));
       counts(undo(recordScreeningTest(rowed, test('2026-12'), at(5)), 6));
+      // An older test added and removed is no undo: January typed again in full is asked about.
+      const past = recordScreeningTest(done, test('2025-10'), at(5)), back = retractScreeningTest(past, id, screeningHistory(past, id)[1].id, at(6));
+      counts(back);
+      open(say(back, 7, ['last_date', '2026-12'], ['last_date', '2026-01'], ['result', 'abnormal']), '2026-01');
       // Two new tests, the later one removed: what is left is still a new test.
       open(undo(recordScreeningTest(recordScreeningTest(rowed, test('2026-10'), at(5)), test('2026-12'), at(6)), 7), '2026-10');
     });
@@ -150,7 +157,8 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
     });
     it('a time in the future: an answer from a clock ahead stays on the answer\'s side for a device that had not read it, and is never "up to date"', () => {
       const first1 = say(saveRecordScreening(person(), key, method, at(1)), 1, ['last_date', '2026-01'], ['result', 'abnormal']), ahead = saveRecordScreening(first1, `${id}_followup_status`, status, '2027-06-01T00:00:00.000Z');
-      for (const f of [join(ahead, second(first1)), join(second(first1), ahead)]) {
+      const busy = [2, 3, 4].reduce((f, n) => saveRecordScreening(f, 'prostate_discussion', 'not_yet', at(n)), first1); // Its counter is higher, its time is not.
+      for (const f of [first1, busy].flatMap((g) => [join(ahead, second(g)), join(second(g), ahead)])) {
         counts(f);
         expect([...full(f), ...mine(f)].join()).not.toMatch(/up to date/);
         open(say(f, 9, ['last_date', '2026-11'], ['result', 'abnormal']), '2026-11'); // Once read, any new test is after it.
