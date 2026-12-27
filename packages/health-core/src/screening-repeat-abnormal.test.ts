@@ -91,59 +91,85 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
     expect((countedScreenings(added.screenings, added.screeningHistory) as unknown as Record<string, unknown>)[`${id}FollowupDate`] ?? null).toBe(id === 'cervical' ? '2026-03' : null);
     expect([full(gone), asked(gone)[1]]).toEqual([full(first()), ['followup_status', 'completed']]);
   });
-  describe('"Completed" with no month, then a new abnormal test', () => {
+  describe.each([['completed', /^\[attention\] Add your .* date$/], ['scheduled', /^\[info\] .*follow-up scheduled$/]] as const)('"%s" with no month, then a new abnormal test', (status, card) => {
     const later = (n: number) => new Date(Date.UTC(2026, 11, 20, 12, n)).toISOString(), join = (a: RoadmapFile, b: RoadmapFile) => mergeFiles(a, b, { deviceId: 'm', now: later(50) });
     const test = (date: string, result = 'abnormal') => ({ screening: id, method, date, result });
-    const done = say(saveRecordScreening(person(), key, method, at(1)), 1, ['last_date', '2026-01'], ['result', 'abnormal'], ['followup_status', 'completed']);
+    const done = say(saveRecordScreening(person(), key, method, at(1)), 1, ['last_date', '2026-01'], ['result', 'abnormal'], ['followup_status', status]);
     const older = (f: RoadmapFile, changes: Record<string, string>, now: string) => ({ ...f, screenings: stampFields(f.screenings, Object.fromEntries(Object.entries(changes).map(([k, v]) => [`${id}${k}`, v])), now) });
-    const month = (f: RoadmapFile) => expect([full(f), asked(f)]).toEqual([[expect.stringContaining('[attention] Add your ')], [['result', 'abnormal'], ['followup_status', 'completed'], ['followup_date', '']]]);
+    /** The answer counts for the test shown. */
+    const counts = (f: RoadmapFile) => expect([full(f), asked(f)]).toEqual([[expect.stringMatching(card)], [['result', 'abnormal'], ['followup_status', status], ['followup_date', '']]]);
 
     it('date and result both saved after it, by the form, the sheet or an older app: every reader asks, in both merge orders, and the answer stays in the file', () => {
       for (const f of [second(done), recordScreeningTest(done, test('2026-12'), at(5)), older(older(done, { LastDate: '2026-12' }, at(5)), { Result: 'abnormal' }, at(6)), older(done, { LastDate: '2026-12', Result: 'abnormal' }, at(5))]) {
         for (const g of [f, join(f, done), join(done, f)]) {
           open(g);
-          expect(g.screenings).toMatchObject({ [`${id}FollowupStatus`]: 'completed' });
+          expect(g.screenings).toMatchObject({ [`${id}FollowupStatus`]: status });
         }
       }
     });
     it('only one of the two saved later is no new test: the result again, a date alone, a month corrected by Edit', () => {
-      for (const f of [say(done, 5, ['result', 'abnormal']), say(done, 5, ['last_date', '2026-12']), correctScreeningTest(done, null, test('2026-12'), at(5))]) month(f);
+      for (const f of [say(done, 5, ['result', 'abnormal']), say(done, 5, ['last_date', '2026-12']), correctScreeningTest(done, null, test('2026-12'), at(5))]) counts(f);
     });
     it('an answer for the new test counts: given after it, in the same save, or beside the same test entered on a device that has not synced', () => {
-      const answered = say(second(done), 6, ['followup_status', 'completed']);
-      for (const f of [answered, join(answered, second(done)), join(done, answered)]) month(f);
-      month(older(done, { LastDate: '2026-12', Result: 'abnormal', FollowupStatus: 'completed' }, at(5)));
+      const answered = say(second(done), 6, ['followup_status', status]);
+      for (const f of [answered, join(answered, second(done)), join(done, answered)]) counts(f);
+      counts(older(done, { LastDate: '2026-12', Result: 'abnormal', FollowupStatus: status }, at(5)));
       const other = older(older(done, { LastDate: '2026-12' }, later(1)), { Result: 'abnormal' }, later(2)); // The same test, entered later, the answer not seen.
-      for (const f of [join(answered, other), join(other, answered)]) month(f);
+      for (const f of [join(answered, other), join(other, answered)]) counts(f);
     });
     it('clocks apart: a new test entered after reading an answer from a clock ahead is still after it, and the other way round', () => {
       const ahead = say(saveRecordScreening(person(), key, method, at(1)), 1, ['last_date', '2026-01'], ['result', 'abnormal']);
-      const fast = saveRecordScreening(ahead, `${id}_followup_status`, 'completed', later(30));
+      const fast = saveRecordScreening(ahead, `${id}_followup_status`, status, later(30));
       for (const f of [second(fast), recordScreeningTest(fast, test('2026-12'), at(5))]) for (const g of [f, join(f, fast), join(fast, f)]) open(g);
       const typed = [['last_date', '2026-12'], ['result', 'abnormal']].reduce((f, [k, v]) => saveRecordScreening(f, `${id}_${k}`, v, later(30)), done);
-      const reply = say(typed, 6, ['followup_status', 'completed']);
-      for (const f of [reply, join(reply, typed), join(typed, reply)]) month(f);
+      const reply = say(typed, 6, ['followup_status', status]);
+      for (const f of [reply, join(reply, typed), join(typed, reply)]) counts(f);
     });
     it('Undo of a later test saves the first one again, and its own answer still counts', () => {
       const added = recordScreeningTest(done, test('2026-12'), at(5)), gone = retractScreeningTest(added, id, screeningHistory(added, id)[0].id, at(6));
-      for (const f of [gone, join(gone, added), join(added, gone)]) month(f);
+      for (const f of [gone, join(gone, added), join(added, gone)]) counts(f);
       open(recordScreeningTest(gone, test('2026-11'), at(7)), '2026-11');
-      const rowed = say(recordScreeningTest(saveRecordScreening(person(), key, method, at(1)), test('2026-01'), at(1)), 2, ['followup_status', 'completed']); // The first test added on the sheet too.
+      const rowed = say(recordScreeningTest(saveRecordScreening(person(), key, method, at(1)), test('2026-01'), at(1)), 2, ['followup_status', status]); // The first test added on the sheet too.
       const undo = (f: RoadmapFile, n: number) => retractScreeningTest(f, id, screeningHistory(f, id)[0].id, at(n));
-      month(undo(recordScreeningTest(rowed, test('2026-12'), at(5)), 6));
+      counts(undo(recordScreeningTest(rowed, test('2026-12'), at(5)), 6));
       // Two new tests, the later one removed: what is left is still a new test.
       open(undo(recordScreeningTest(recordScreeningTest(rowed, test('2026-10'), at(5)), test('2026-12'), at(6)), 7), '2026-10');
     });
-    it('a new "Completed" for the new test beats a month another device gave for the first one', () => {
-      const elsewhere = say(done, 3, ['followup_date', '2026-03']), answered = say(second(done), 6, ['followup_status', 'completed']);
-      for (const f of [join(answered, elsewhere), join(elsewhere, answered)]) month(f);
+    it('equal times: the counter each save gets tells the order, and one save of all three counts', () => {
+      const test2: Pairs = [['last_date', '2026-12'], ['result', 'abnormal']]; // The web page can save what waits within one millisecond.
+      open(say(say(saveRecordScreening(person(), key, method, at(1)), 5, ['last_date', '2026-01'], ['result', 'abnormal'], ['followup_status', status]), 5, ...test2));
+      counts(say(done, 5, ...test2, ['followup_status', status]));
+      counts(older(done, { LastDate: '2026-12', Result: 'abnormal', FollowupStatus: status }, at(5)));
     });
+    it('missing times (an app from before September 2026): the answer counts as before, a new test saved since is asked about, and its answer counts', () => {
+      const { fieldStamps: _, ...bare } = say(done, 5, ['last_date', '2026-12']).screenings, old: RoadmapFile = { ...done, screenings: bare };
+      counts(old);
+      const next = say(old, 6, ['last_date', '2026-11'], ['result', 'abnormal']);
+      open(next, '2026-11');
+      counts(say(next, 7, ['followup_status', status]));
+    });
+    it('a time in the future: an answer from a clock ahead stays on the answer\'s side for a device that had not read it, and is never "up to date"', () => {
+      const first1 = say(saveRecordScreening(person(), key, method, at(1)), 1, ['last_date', '2026-01'], ['result', 'abnormal']), ahead = saveRecordScreening(first1, `${id}_followup_status`, status, '2027-06-01T00:00:00.000Z');
+      for (const f of [join(ahead, second(first1)), join(second(first1), ahead)]) {
+        counts(f);
+        expect([...full(f), ...mine(f)].join()).not.toMatch(/up to date/);
+        open(say(f, 9, ['last_date', '2026-11'], ['result', 'abnormal']), '2026-11'); // Once read, any new test is after it.
+      }
+    });
+    it('a new answer for the new test beats a month another device gave for the first one', () => {
+      const elsewhere = say(done, 3, ['followup_date', '2026-03']), answered = say(second(done), 6, ['followup_status', status]);
+      for (const f of [join(answered, elsewhere), join(elsewhere, answered)]) counts(f);
+    });
+  });
+  describe('"Completed" with no month and letters', () => {
+    const test = (date: string) => ({ screening: id, method, date, result: 'abnormal' });
     it.runIf(id !== 'cervical')('a letter: a normal one changes nothing first, and a later abnormal one is still taken after the new test', () => {
       const scan = id === 'breast' ? 'mammogram' : 'ct', two = method === 'biennial', start = ([['last_date', '2023-01'], ['result', 'abnormal'], ['followup_status', 'completed']] as Pairs).reduce((f, [k, v]) => saveRecordScreening(f, `${id}_${k}`, v, at(1)), saveRecordScreening(person(), key, method, at(1)));
       const letter = (f: RoadmapFile, date: string, result: string, n: number) => writeScreeningDates(f, [{ key: `${id}_last_date`, date, ticked: true, scan, result }], at(n));
       const kept = letter(start, two ? '2025-02-10' : '2024-02-10', 'normal', 3);
       expect(kept).toMatchObject({ written: 0, file: start });
       const typed = say(start, 5, ['last_date', '2025-03'], ['result', 'abnormal']);
+      // The review of 737e34398 found this card lost: a normal letter, then the new abnormal test typed (date and result saved) or added on the sheet.
       for (const f of [typed, recordScreeningTest(start, test('2025-03'), at(5))]) {
         open(f, '2025-03');
         // Next due: 12 months after March 2025. Every two years: 24, which is past today.

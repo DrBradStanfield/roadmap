@@ -46,7 +46,8 @@ function repeatProven(s: FileScreenings, r: ScreeningRule, history: RoadmapFile[
     && rows.some((t) => !t.correctsId && t.createdAt === s.fieldStamps?.[result]?.updatedAt && t.date === of(last).slice(0, 7) && t.method === of(method));
 }
 
-// Both the last date and the result were saved after the follow-up answer, by time and by counter: a new test, or a full correction.
+// Both the last date and the result were saved after the follow-up answer: a new test, or a full correction.
+// The counter must agree with the time: a clock can be wrong, and a counter always passes every answer its device had read.
 // Not when removing a later test put back one from before: Undo saves both again, and the answer may be that test's own. That test's row is older than the answer,
 // or was logged beside the row of the test added next.
 function followupEarlier(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
