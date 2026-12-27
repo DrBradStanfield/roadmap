@@ -34,7 +34,7 @@
 
 ## Dashboard config read only
 
-- **Shopify Dashboard is read-only** — all config via `shopify.app.toml` + `npx shopify app deploy --allow-updates`.
+- **Shopify Dashboard is read-only** — all config via `shopify.app.toml` and `shopify.app.edu.toml`, published by the Deploy workflow or, by hand, with steps 0 to 4 of [deploy-runbook.md](../deploy-runbook.md) § Deploy Workflow.
 
 ## Retired sync embed
 
