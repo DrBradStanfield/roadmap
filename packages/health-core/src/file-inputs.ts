@@ -51,11 +51,13 @@ function repeatProven(s: FileScreenings, r: ScreeningRule, history: RoadmapFile[
 // Not when removing a later test put back one from before: Undo saves both again, and the answer may be that test's own. That test's row is older than the answer,
 // or was logged beside the row of the test added next.
 function followupEarlier(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
-  const [status, result, last] = [followupStatusKey(r), r.result!.key, r.dateKey!].map(screeningFieldName), counter = (field: string) => s.fieldStamps?.[field]?.lamport ?? 0;
-  const savedAfter = [result, last].every((f) => fieldWrittenAfter(s, f, [status]) && counter(f) > counter(status)), now = String(s[last] ?? '').slice(0, 7);
-  const rows = history.filter((t) => t.screening === r.id), at = (field: string) => timeOf(s.fieldStamps?.[field]?.updatedAt), putBack = rows.some((t) => t.status !== 'active' && t.date > now)
-    && rows.some((t) => t.status === 'active' && t.date === now && timeOf(t.createdAt) < at(last) && (timeOf(t.createdAt) <= at(status) || rows.some((o) => o !== t && o.createdAt === t.createdAt)));
-  return followupIsEarlier(r, (key) => s[screeningFieldName(key)], savedAfter && !putBack);
+  return followupIsEarlier(r, (key) => s[screeningFieldName(key)], () => {
+    const [status, result, last] = [followupStatusKey(r), r.result!.key, r.dateKey!].map(screeningFieldName), counter = (field: string) => s.fieldStamps?.[field]?.lamport ?? 0;
+    if (![result, last].every((f) => fieldWrittenAfter(s, f, [status]) && counter(f) > counter(status))) return false;
+    const rows = history.filter((t) => t.screening === r.id), now = String(s[last] ?? '').slice(0, 7), at = (field: string) => timeOf(s.fieldStamps?.[field]?.updatedAt);
+    return !(rows.some((t) => t.status !== 'active' && t.date > now)
+      && rows.some((t) => t.status === 'active' && t.date === now && timeOf(t.createdAt) < at(last) && (timeOf(t.createdAt) <= at(status) || rows.some((o) => o !== t && o.createdAt === t.createdAt))));
+  });
 }
 
 // Taking an abnormal result back, a follow-up answer that needs no month, or a new follow-up blanks what it ends even when this device holds none,
