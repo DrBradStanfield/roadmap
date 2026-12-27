@@ -38,7 +38,8 @@ const SWIFT_ONLY = [/\blet\s/, /\bstruct\s/, /\bfunc\s/, /\bguard\s/, /\bimport 
 const swiftTokens = (text: string) => SWIFT_ONLY.filter((re) => re.test(code(text))).map(String);
 
 const BUILT_IN = new Set(['JsonObject', 'String', 'Double', 'Long', 'Boolean', 'Map', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
-  'JsonContentPolymorphicSerializer', 'DeserializationStrategy']);
+  'JsonContentPolymorphicSerializer', 'DeserializationStrategy', 'KSerializer', 'SerialDescriptor', 'PrimitiveKind', 'Decoder', 'Encoder',
+  'URISyntaxException']);
 /** Each type a property, list or supertype names that the file neither declares nor imports. */
 function undeclared(text: string): string[] {
   const body = code(text);
@@ -54,8 +55,9 @@ function kotlin(type: WireType): string {
   if (type.type === 'map') return `Map<String, ${kotlin(type.items!)}>`;
   return type.type === 'array' ? `List<${kotlin(type.items!)}>` : type.type === 'ref' ? type.ref! : plain[type.type];
 }
-const expectedProperty = (f: WireField) => (f.const !== undefined ? `@EncodeDefault val ${f.name}: ${kotlin(f)} = ${JSON.stringify(f.const)}`
-  : `val ${f.name === 'when' ? '`when`' : f.name}: ${kotlin(f)}${f.optional || f.nullable ? '?' : ''}${f.optional ? ' = null' : ''}`);
+const URL_FIELDS = new Set(['Suggestion.link', 'USProduct.url', 'PlanReference.url']);
+const expectedProperty = (f: WireField, owner = '') => (f.const !== undefined ? `@EncodeDefault val ${f.name}: ${kotlin(f)} = ${JSON.stringify(f.const)}`
+  : `${URL_FIELDS.has(`${owner}.${f.name}`) ? '@Serializable(with = EngineUrlSerializer::class) ' : ''}val ${f.name === 'when' ? '`when`' : f.name}: ${kotlin(f)}${f.optional || f.nullable ? '?' : ''}${f.optional ? ' = null' : ''}`);
 const pascal = (tag: string) => tag[0].toUpperCase() + tag.slice(1);
 const constant = (name: string) => name.replace(/-/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
 
@@ -76,8 +78,8 @@ function typeProblems(text: string): string[] {
     const got = lines.slice(at - want.length, at);
     if (got.join('\n') !== want.join('\n')) problems.push(`${what}: annotations ${JSON.stringify(got)}`);
   };
-  const compare = (what: string, got: string[], fields: WireField[]) => {
-    const want = fields.map(expectedProperty);
+  const compare = (what: string, got: string[], fields: WireField[], owner: string) => {
+    const want = fields.map((f) => expectedProperty(f, owner));
     if (got.join('\n') !== want.join('\n')) problems.push(`${what}: ${JSON.stringify(got)} is not ${JSON.stringify(want)}`);
   };
   for (const [name, shape] of Object.entries(schema.types) as [string, Named][]) {
@@ -85,7 +87,7 @@ function typeProblems(text: string): string[] {
       const b = block(lines, `data class ${name}(`, ')');
       if (!b) { problems.push(`${name}: no data class`); continue; }
       annotated(b.at, ['@Serializable'], name);
-      compare(name, props(b.body), shape.fields);
+      compare(name, props(b.body), shape.fields, name);
     } else if (shape.type === 'enum') {
       const head = shape.open ? `value class ${name}(val value: String) {` : `enum class ${name} {`;
       const b = block(lines, head, '}');
@@ -108,7 +110,7 @@ function typeProblems(text: string): string[] {
         const at = c.fields.length ? cb?.at ?? -1 : inner.indexOf(`    object ${pascal(c.tag)} : ${name}`, b.at);
         if (at < 0) { problems.push(`${what}: no case class`); continue; }
         annotated(at, ['    @Serializable', `    @SerialName(${JSON.stringify(c.tag)})`], what);
-        if (cb) compare(what, props(cb.body), c.fields);
+        if (cb) compare(what, props(cb.body), c.fields, what);
       }
       if (!shape.open) continue;
       // US-25 AC59: an open union reads a tag it does not list as Unknown, through its own serializer.
@@ -214,6 +216,29 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
     }
     expect(undeclared(allTypes)).toEqual([]);
     expect(undeclared(read(DOORS))).toEqual([]);
+  });
+
+  it('reads Suggestion.link, USProduct.url and PlanReference.url as URLs, as Swift does, and leaves LibrarySource.url a plain string', () => {
+    const screen = read('android/bridge/generated/EngineScreen.kt');
+    const lines = screen.split('\n');
+    const field = (type: string, name: string) => {
+      const b = block(lines, `data class ${type}(`, ')');
+      return b?.body.map((line) => line.trim().replace(/,$/, '')).find((line) => line.includes(` val ${name}: `) || line.startsWith(`val ${name}: `));
+    };
+    expect(field('Suggestion', 'link')).toBe('@Serializable(with = EngineUrlSerializer::class) val link: String? = null');
+    expect(field('USProduct', 'url')).toBe('@Serializable(with = EngineUrlSerializer::class) val url: String');
+    expect(field('PlanReference', 'url')).toBe('@Serializable(with = EngineUrlSerializer::class) val url: String');
+    expect(field('LibrarySource', 'url')).toBe('val url: String');
+    expect(screen.match(/@Serializable\((with = EngineUrlSerializer::class\))/g)).toHaveLength(3);
+    const serializer = block(lines, 'object EngineUrlSerializer : KSerializer<String> {', '}');
+    expect(serializer).not.toBeNull();
+    const body = props(serializer!.body).join('\n');
+    expect(body).toContain('if (element !is JsonPrimitive || !element.isString) throw SerializationException(');
+    expect(body).toContain('if (raw.isEmpty()) throw SerializationException(');
+    expect(body).toContain('URI(raw)');
+    expect(body).toContain('} catch (e: URISyntaxException) {');
+    expect(body).toContain('return raw');
+    expect(body).toContain('override fun serialize(encoder: Encoder, value: String) {\nencoder.encodeString(value)');
   });
 
   describe('each check fails on a mutated copy of the real output', () => {
