@@ -336,7 +336,7 @@ describe('resolveChatContext', () => {
   it('builds a personalized context from valid client inputs', () => {
     const ctx = resolveChatContext({ heightCm: 180, sex: 'male', weightKg: 80 });
     expect(ctx.userContextJson).toContain('"sex": "male"');
-    expect(ctx.userContextJson).toContain('"heightCm": 180');
+    expect(ctx.userContextJson).toContain('"height": "180 cm"');
   });
 
   it('falls back to the empty context on malformed inputs', () => {
@@ -351,7 +351,7 @@ describe('resolveChatContext', () => {
     const ctx = resolveChatContext({ weightKg: 80, ldlC: 3.9, unitSystem: 'si', medications: [], screenings: [] });
     expect(ctx).not.toEqual(EMPTY_CHAT_CONTEXT);
     const parsed = JSON.parse(ctx.userContextJson);
-    expect(parsed.latestValues).toEqual({ weightKg: '80', ldlC: '3.9' });
+    expect(parsed.latestValues).toEqual({ weight: '80.0', ldlC: '3.9' });
     expect(parsed).not.toHaveProperty('missingInputs');
     expect(parsed).not.toHaveProperty('currentSuggestions');
     expect(parsed).not.toHaveProperty('derivedValues');
@@ -375,7 +375,7 @@ describe('resolveChatContext — client inputs', () => {
     });
     expect(Object.keys(ctx)).toEqual(['userContextJson']); // S-7: no health documents ride the chat context
     expect(ctx.userContextJson).toContain('"sex": "male"');
-    expect(ctx.userContextJson).toContain('"heightCm": 180');
+    expect(ctx.userContextJson).toContain('"height": "180 cm"');
   });
 
   it('defaults unitSystem to si when not specified', () => {
@@ -401,8 +401,8 @@ describe('resolveChatContext — client inputs', () => {
     })!;
     expect(parsed.latestValues.ldlC).toBeUndefined();
     expect(parsed.latestValues.hdlC).toBe('1.2');
-    expect(parsed.latestValues.weightKg).toBe('80');
-    expect(parsed.profile).toMatchObject({ sex: 'male', heightCm: 180 });
+    expect(parsed.latestValues.weight).toBe('80.0');
+    expect(parsed.profile).toMatchObject({ sex: 'male', height: '180 cm' });
     // The name tells the model a value exists but was unusable; the invalid
     // VALUE never reaches the prompt.
     expect(parsed.excludedFields).toEqual(['ldlC']);

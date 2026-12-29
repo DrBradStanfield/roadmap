@@ -39,7 +39,7 @@ describe('US-12 AC20: the chat context and a lab limit', () => {
     expect(json.latestValues.ldlC).toBe('< 1.5');
     expect(json.currentSuggestions.some((s: { id: string }) => s.id.startsWith('ldl-'))).toBe(false);
     const junk = { ...base, unitSystem: 'si', medications: [], screenings: [], ldlC: 2, limits: { ldlC: { comparator: '=', bound: 1 }, __proto__: {}, apoB: { comparator: '<', bound: 'x' } } };
-    expect(JSON.parse(buildChatContextJson(junk)!).latestValues.ldlC).toBe('2');
+    expect(JSON.parse(buildChatContextJson(junk)!).latestValues.ldlC).toBe('2.0');
   });
 
   it('the payload a client sends never holds the representative: a limit travels as `limits` only', () => {

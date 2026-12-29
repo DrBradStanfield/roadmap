@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, type MutableRefObject } from 'react';
-import { chatContextOf, type ChatContextPayload } from '@roadmap/health-core/chat-context';
+import { chatContextOf, type ChatContextPayload, type ShownUnits } from '@roadmap/health-core/chat-context';
 import type { ChatPrefetchData } from '../components/ChatSection';
 import type { useChatEdits } from '../components/ChatEdits';
 import { listConversations } from '../lib/chat-api';
@@ -46,9 +46,10 @@ export function useRevealCell(isMobileRef: MutableRefObject<boolean>, tabIds: st
 
 type ContextArgs = Parameters<typeof chatContextOf>;
 
-export function useChatSectionProps({ planInputs, unitSystem, medications, screenings, bloodTestHistory, vitalsHistory, prefetchedData, chatEditTarget }: {
+export function useChatSectionProps({ planInputs, unitSystem, shownUnits, medications, screenings, bloodTestHistory, vitalsHistory, prefetchedData, chatEditTarget }: {
   planInputs: ContextArgs[0];
   unitSystem: ContextArgs[1];
+  shownUnits: ShownUnits;
   medications: ContextArgs[2];
   screenings: ContextArgs[3];
   bloodTestHistory: ContextArgs[4];
@@ -58,9 +59,9 @@ export function useChatSectionProps({ planInputs, unitSystem, medications, scree
 }) {
   // Read context at send time. Keep the reader stable across keystrokes.
   const chatContextRef = useRef<() => ChatContextPayload | null>(() => null);
-  chatContextRef.current = () => chatContextOf(
-    planInputs, unitSystem, medications, screenings, [...bloodTestHistory, ...vitalsHistory],
-  );
+  chatContextRef.current = () => ({
+    ...chatContextOf(planInputs, unitSystem, medications, screenings, [...bloodTestHistory, ...vitalsHistory]), ...shownUnits,
+  });
   const readChatContext = useCallback(() => chatContextRef.current(), []);
 
   const chatSectionProps = {
