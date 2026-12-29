@@ -1,22 +1,14 @@
 #!/usr/bin/env tsx
 
+import './model-only-network'; // First, so it is in force before the bot's code loads.
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
 import { escapeHtml } from './escape-html.mjs';
-import { loadBlogIndex, findBlogByVideoId } from '../app/lib/blog-index.server';
-import { loadMatchedContent } from '../app/lib/matched-content';
-import { buildYouTubePlatformContext, loadedHandles } from '../app/lib/youtube-context';
-import { routerParams } from '../app/lib/router-reply';
-import { routerView, routerIndexBlock, preferMasters } from '../app/lib/router-view';
-import { stripFrontmatter } from '../app/lib/frontmatter';
-import { isUnreadableAnswer } from '../app/lib/chat-classifier.server';
-import {
-  CHAT_EFFORT, CHAT_MAX_TOKENS, CLASSIFIER_MAX_TOKENS, CLASSIFIER_MODEL, PROMPT_CACHE, YOUTUBE_MODEL, getArg as getArgOf, modelParams, parseClassification, SILENT_ON_YOUTUBE, type Classification,
-} from '../packages/health-core/src/models';
-import { postMessages } from './anthropic-messages';
-import { extractVideoId, filterComment, type BlogPost, type DryRunResult, type YouTubeComment } from './youtube-comment-dryrun-rules';
+import { filterThread, loadVideoBody, runPipeline } from '../app/lib/youtube-bot-pipeline.server';
+import { YOUTUBE_MODEL, getArg as getArgOf } from '../packages/health-core/src/models';
+import { extractVideoId, isOwnName, type DryRunResult, type YouTubeComment } from './youtube-comment-dryrun-rules';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,34 +36,17 @@ if (!apiKey) {
   process.exit(1);
 }
 const usingTestKey = !!process.env.ANTHROPIC_TEST_API_KEY;
+// The bot's calls read this name first.
+process.env.ANTHROPIC_API_KEY_YOUTUBE = apiKey;
 
+type Video = NonNullable<ReturnType<typeof loadVideoBody>>;
 
-const ROUTER_VIEW = routerView(loadBlogIndex());
-
-const CLASSIFIER_PROMPT = fs.readFileSync(path.join(REPO_ROOT, 'app/lib/chat-classifier-prompt.md'), 'utf-8');
-const ROUTER_PROMPT = fs.readFileSync(path.join(REPO_ROOT, 'app/lib/chat-router-prompt.md'), 'utf-8')
-  .replace(/\{\{ENTRY_COUNT\}\}/g, String(ROUTER_VIEW.length));
-const SYSTEM_PROMPT = fs.readFileSync(path.join(REPO_ROOT, 'app/lib/chat-system-prompt.md'), 'utf-8');
-const ALGORITHM_DOC = fs.readFileSync(path.join(REPO_ROOT, 'health_roadmap_algorithm.md'), 'utf-8');
-const PRODUCTS_DOC = fs.readFileSync(path.join(REPO_ROOT, 'docs/products.md'), 'utf-8');
-
-const VALID_HANDLES = new Set(ROUTER_VIEW.map(e => e.handle));
-const ROUTER_INDEX_BLOCK = routerIndexBlock(ROUTER_VIEW);
-
-
-function loadBlogPostForVideo(videoId: string): BlogPost {
-  const entry = findBlogByVideoId(videoId);
-  if (!entry) {
-    throw new Error(`No blog post found for video ${videoId} — no entry in docs/blog/index.json has a 'youtube:' field with this video.`);
+function loadVideo(videoId: string): Video {
+  const video = loadVideoBody(videoId);
+  if (!video) {
+    throw new Error(`No blog post found for video ${videoId}: no entry in docs/blog/index.json has a 'youtube:' field with this video, or its article file is missing.`);
   }
-  const filepath = path.join(REPO_ROOT, 'docs/blog', `${entry.handle}.md`);
-  const content = fs.readFileSync(filepath, 'utf-8');
-  return {
-    slug: entry.handle,
-    title: entry.title,
-    body: stripFrontmatter(content),
-    entry,
-  };
+  return video;
 }
 
 
@@ -97,145 +72,28 @@ function fetchComments(videoId: string, count: number): YouTubeComment[] {
 }
 
 
-interface CallRaw { status?: number; error?: string; stop_reason?: string; content?: Array<{ type: string; text?: string }> }
+// Everything the bot does to a new comment up to the post itself. Nothing here can post or store.
+async function processOne(c: YouTubeComment, video: Video): Promise<DryRunResult> {
+  // Dated now: the bot meets a comment when it is new, and the preview also reads older ones.
+  const thread = { topLevelCommentId: 'dry-run', videoId: VIDEO_ID, authorDisplayName: c.author, authorChannelId: null, text: c.text, publishedAt: new Date().toISOString() };
+  const filter = isOwnName(c.author) ? { pass: false, reason: "Brad's own comment" } : filterThread(thread);
+  if (!filter.pass) return { comment: c, filtered: true, willPost: false, skipReason: `filtered: ${filter.reason}` };
 
-async function callAnthropic(body: object): Promise<{ ok: boolean; text: string; raw: CallRaw }> {
-  const res = await postMessages(apiKey!, body, { timeoutMs: 60_000 });
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
-    return { ok: false, text: '', raw: { status: res.status, error: errBody.slice(0, 300) } };
-  }
-  const data = await res.json() as { content?: Array<{ type: string; text?: string }>; stop_reason?: string };
-  if (data.stop_reason === 'refusal') return { ok: false, text: '', raw: { stop_reason: 'refusal' } };
-  // Thinking blocks come first on Sonnet.
-  const text = (data.content ?? []).filter(c => c.type === 'text').map(c => c.text ?? '').join('');
-  if (!text && data.stop_reason !== 'max_tokens') return { ok: false, text: '', raw: { status: res.status, error: 'No text in Anthropic response' } };
-  return { ok: true, text, raw: data };
-}
-
-// The bot's skip rule expects production's error format.
-async function classify(comment: string): Promise<{ classification: Classification; raw: string; error: string | null }> {
-  const body = {
-    ...modelParams(CLASSIFIER_MODEL, CLASSIFIER_MAX_TOKENS),
-    system: [{ type: 'text', text: CLASSIFIER_PROMPT, cache_control: PROMPT_CACHE }],
-    messages: [{ role: 'user', content: `(new conversation, no prior turns)\n\nCurrent message: ${comment}\n\nClassification:` }],
-  };
-  const result = await callAnthropic(body);
-  if (!result.ok) {
-    const error = result.raw?.stop_reason === 'refusal' ? 'refusal' : `HTTP ${result.raw?.status}`;
-    return { classification: 'ERROR', raw: JSON.stringify(result.raw), error };
-  }
-  const classification = parseClassification(result.text);
-  return { classification, raw: result.text, error: classification === 'ERROR' ? `unparseable: ${result.text.slice(0, 60)}` : null };
-}
-
-async function routeQuery(comment: string): Promise<{ handles: string[]; raw: string; error: string | null }> {
-  const body = {
-    ...routerParams(YOUTUBE_MODEL),
-    system: [
-      { type: 'text', text: ROUTER_PROMPT, cache_control: PROMPT_CACHE },
-      { type: 'text', text: ROUTER_INDEX_BLOCK, cache_control: PROMPT_CACHE },
-    ],
-    messages: [{ role: 'user', content: `Current query: ${comment}` }],
-  };
-  const result = await callAnthropic(body);
-  if (!result.ok) return { handles: [], raw: JSON.stringify(result.raw), error: 'API error' };
-  const first = result.text.indexOf('{');
-  const last = result.text.lastIndexOf('}');
-  const stripped = first !== -1 && last > first ? result.text.slice(first, last + 1) : result.text;
-  try {
-    const parsed = JSON.parse(stripped) as { handles?: unknown };
-    if (!Array.isArray(parsed.handles)) return { handles: [], raw: result.text, error: null };
-    const handles = parsed.handles
-      .filter((h): h is string => typeof h === 'string' && /^[a-z0-9-]+$/.test(h) && h.length <= 120)
-      .filter(h => VALID_HANDLES.has(h))
-      .slice(0, 3);
-    return { handles, raw: result.text, error: null };
-  } catch {
-    return { handles: [], raw: result.text, error: 'parse failed' };
-  }
-}
-
-async function callMainLLM(comment: string, blogPost: BlogPost, matchedHandles: string[]): Promise<{ text: string; error: string | null }> {
-  const matched = loadMatchedContent(matchedHandles);
-  const matchedContent = matched.content;
-  const platformContext = buildYouTubePlatformContext(VIDEO_ID, blogPost.entry, blogPost.body, loadedHandles(matchedHandles, matched.content ? matched : null));
-
-  const cachedBlocks = [
-    { type: 'text', text: SYSTEM_PROMPT, cache_control: PROMPT_CACHE },
-    { type: 'text', text: ALGORITHM_DOC, cache_control: PROMPT_CACHE },
-    { type: 'text', text: PRODUCTS_DOC, cache_control: PROMPT_CACHE },
-  ];
-  const perRequestBlocks: { type: 'text'; text: string }[] = [
-    { type: 'text', text: platformContext },
-  ];
-  if (matchedContent) {
-    perRequestBlocks.push({ type: 'text', text: `## Referenced Blog Articles\n\n${matchedContent}` });
-  }
-
-  const body = {
-    ...modelParams(YOUTUBE_MODEL, CHAT_MAX_TOKENS, CHAT_EFFORT),
-    system: [...cachedBlocks, ...perRequestBlocks],
-    messages: [{ role: 'user', content: comment }],
-  };
-
-  const result = await callAnthropic(body);
-  if (!result.ok) return { text: '', error: `API error: ${JSON.stringify(result.raw).slice(0, 200)}` };
-  return { text: result.text.trim(), error: null };
-}
-
-
-async function processOne(c: YouTubeComment, blogPost: BlogPost): Promise<DryRunResult> {
-  const filter = filterComment(c);
-  if (!filter.keep) {
-    return { comment: c, filter, willPost: false, skipReason: `filtered: ${filter.reason}` };
-  }
-
-  const cls = await classify(c.text);
-  // A refusal or a non-label answer is skipped. A transport error still fails open.
-  const unreadable = isUnreadableAnswer(cls);
-  if (SILENT_ON_YOUTUBE.has(cls.classification) || unreadable) {
-    return {
-      comment: c, filter, classification: cls.classification,
-      willPost: false,
-      skipReason: `${unreadable ? `classifier=ERROR (${cls.error!.split(':')[0]})` : `classifier=${cls.classification}`} (silent skip)`,
-    };
-  }
-
-  let handles: string[] = [];
-  let routerError: string | null = null;
-  if (cls.classification === 'ROUTE' || cls.classification === 'ERROR') {
-    const r = await routeQuery(c.text);
-    handles = r.handles;
-    routerError = r.error;
-  }
-
-  const routedTurn = cls.classification === 'ROUTE' || cls.classification === 'ERROR';
-  const main = await callMainLLM(c.text, blogPost, routedTurn ? preferMasters(handles, loadBlogIndex(), c.text, { keep: [blogPost.entry.handle] }).handles : handles);
-
-  let willPost = !!main.text && !main.error;
-  let skipReason: string | undefined;
-  if (main.text.trim().startsWith('SKIP_NO_REPLY')) {
-    willPost = false;
-    skipReason = 'main-LLM returned SKIP_NO_REPLY';
-  } else if (main.error) {
-    willPost = false;
-    skipReason = `main-LLM error: ${main.error}`;
-  }
-
+  const outcome = await runPipeline(thread, video.entry, video.body);
   return {
-    comment: c, filter,
-    classification: cls.classification,
-    routerHandles: handles,
-    routerError,
-    reply: main.text,
-    replyError: main.error,
-    willPost,
-    skipReason,
+    comment: c, filtered: false,
+    classification: outcome.classification,
+    routerHandles: outcome.routerHandles,
+    routerError: outcome.routerResult?.error,
+    // A skipped answer is shown too. A failed call only has the bot's stock line.
+    reply: outcome.replyText ?? (outcome.failureMode ? undefined : outcome.completion?.content),
+    replyError: outcome.failureMode,
+    willPost: outcome.posted,
+    skipReason: outcome.skipReason,
   };
 }
 
-async function runAll(comments: YouTubeComment[], blogPost: BlogPost): Promise<DryRunResult[]> {
+async function runAll(comments: YouTubeComment[], video: Video): Promise<DryRunResult[]> {
   const queue = [...comments];
   const out: DryRunResult[] = [];
   let done = 0;
@@ -243,7 +101,7 @@ async function runAll(comments: YouTubeComment[], blogPost: BlogPost): Promise<D
     while (queue.length > 0) {
       const c = queue.shift();
       if (!c) break;
-      const r = await processOne(c, blogPost);
+      const r = await processOne(c, video);
       out.push(r);
       done++;
       process.stdout.write(`\r  ${done}/${comments.length} comments processed`);
@@ -256,10 +114,10 @@ async function runAll(comments: YouTubeComment[], blogPost: BlogPost): Promise<D
 }
 
 
-function renderHTML(results: DryRunResult[], blogPost: BlogPost): string {
+function renderHTML(results: DryRunResult[], video: Video): string {
   const totalComments = results.length;
   const willPost = results.filter(r => r.willPost).length;
-  const filtered = results.filter(r => !r.filter.keep).length;
+  const filtered = results.filter(r => r.filtered).length;
   const silentSkips = results.filter(r => r.skipReason?.startsWith('classifier=')).length;
   const llmSkips = results.filter(r => r.skipReason?.includes('SKIP_NO_REPLY')).length;
   const errors = results.filter(r => r.replyError || r.routerError).length;
@@ -304,7 +162,7 @@ function renderHTML(results: DryRunResult[], blogPost: BlogPost): string {
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"/>
-<title>YouTube dry-run: ${escapeHtml(blogPost.title)}</title>
+<title>YouTube dry-run: ${escapeHtml(video.entry.title)}</title>
 <style>
   body { font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; margin: 0; padding: 24px; max-width: 1100px; color: #1a1a1a; background: #fafafa; }
   h1 { margin: 0 0 4px; font-size: 22px; }
@@ -336,7 +194,7 @@ function renderHTML(results: DryRunResult[], blogPost: BlogPost): string {
 </style>
 </head><body>
 <h1>YouTube comment dry-run</h1>
-<div class="subtitle">Video: <a href="https://youtu.be/${VIDEO_ID}">${escapeHtml(blogPost.title)}</a> · Blog: <code>${escapeHtml(blogPost.slug)}.md</code> · Model: ${YOUTUBE_MODEL}</div>
+<div class="subtitle">Video: <a href="https://youtu.be/${VIDEO_ID}">${escapeHtml(video.entry.title)}</a> · Blog: <code>${escapeHtml(video.entry.handle)}.md</code> · Model: ${YOUTUBE_MODEL}</div>
 
 <div class="summary">
   <strong>Summary</strong>
@@ -382,8 +240,8 @@ async function main() {
   console.log(`Using ${usingTestKey ? 'ANTHROPIC_TEST_API_KEY (test workspace)' : 'ANTHROPIC_API_KEY (production key — billing shared with prod)'}`);
 
   console.log(`${GREY}Looking up blog post...${RESET}`);
-  const blogPost = loadBlogPostForVideo(VIDEO_ID);
-  console.log(`  Matched: ${blogPost.slug}.md ("${blogPost.title}")`);
+  const video = loadVideo(VIDEO_ID);
+  console.log(`  Matched: ${video.entry.handle}.md ("${video.entry.title}")`);
 
   console.log(`${GREY}Fetching comments (max ${limit})...${RESET}`);
   const allComments = fetchComments(VIDEO_ID, limit);
@@ -391,12 +249,12 @@ async function main() {
   console.log(`  Fetched ${allComments.length} top-level comments (using first ${comments.length})`);
 
   console.log(`${GREY}Running pipeline (concurrency=${concurrency})...${RESET}`);
-  const results = await runAll(comments, blogPost);
+  const results = await runAll(comments, video);
 
   const outDir = path.join(REPO_ROOT, 'tools/output');
   fs.mkdirSync(outDir, { recursive: true });
   const outPath = path.join(outDir, `youtube-dryrun-${VIDEO_ID}.html`);
-  fs.writeFileSync(outPath, renderHTML(results, blogPost));
+  fs.writeFileSync(outPath, renderHTML(results, video));
 
   const willPost = results.filter(r => r.willPost).length;
   console.log(`\n${BOLD}=== Results ===${RESET}`);

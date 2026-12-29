@@ -16,8 +16,10 @@ exports[`youtube-comment-dryrun pins (US-64 AC23) > a full run: stdout, every re
     "stdout: "\\r  3/8 comments processed"",
     "stdout: "\\r  4/8 comments processed"",
     "stdout: "\\r  5/8 comments processed"",
+    "error: Anthropic API error (status 500) (unknown)",
     "stdout: "\\r  6/8 comments processed"",
     "stdout: "\\r  7/8 comments processed"",
+    "error: Anthropic API error (status 429) (unknown)",
     "stdout: "\\r  8/8 comments processed"",
     "stdout: "\\n"",
     "log: 
@@ -108,6 +110,9 @@ Classification:",
         true,
         true,
         true,
+        true,
+        false,
+        false,
         false,
         false,
       ],
@@ -120,7 +125,7 @@ Synthetic matched text: synthetic-zeta-guide, synthetic-zeta-video",
         "effort": "medium",
       },
       "platformHasBody": true,
-      "systemBlocks": 5,
+      "systemBlocks": 8,
       "thinking": {
         "display": "summarized",
         "type": "adaptive",
@@ -151,6 +156,9 @@ Classification:",
         true,
         true,
         true,
+        true,
+        false,
+        false,
         false,
       ],
       "matched": null,
@@ -160,7 +168,7 @@ Classification:",
         "effort": "medium",
       },
       "platformHasBody": true,
-      "systemBlocks": 4,
+      "systemBlocks": 7,
       "thinking": {
         "display": "summarized",
         "type": "adaptive",
@@ -226,6 +234,9 @@ Classification:",
         true,
         true,
         true,
+        true,
+        false,
+        false,
         false,
       ],
       "matched": null,
@@ -235,7 +246,7 @@ Classification:",
         "effort": "medium",
       },
       "platformHasBody": true,
-      "systemBlocks": 4,
+      "systemBlocks": 7,
       "thinking": {
         "display": "summarized",
         "type": "adaptive",
@@ -320,6 +331,9 @@ Classification:",
         true,
         true,
         true,
+        true,
+        false,
+        false,
         false,
       ],
       "matched": null,
@@ -329,7 +343,7 @@ Classification:",
         "effort": "medium",
       },
       "platformHasBody": true,
-      "systemBlocks": 4,
+      "systemBlocks": 7,
       "thinking": {
         "display": "summarized",
         "type": "adaptive",
@@ -442,7 +456,7 @@ exports[`youtube-comment-dryrun pins (US-64 AC23) > a full run: stdout, every re
           <span class="author">Ava Sample</span>
           <span class="meta">7♥ · 0 replies · 2026-01-06</span>
           <span class="badge" style="background:#888;color:white">GREETING</span>
-          <span class="badge skip-badge">SKIP — classifier=GREETING (silent skip)</span>
+          <span class="badge skip-badge">SKIP — classifier=GREETING</span>
         </div>
         <div class="comment-text">Hello there and greetings from a zeta fan</div>
         
@@ -478,7 +492,7 @@ exports[`youtube-comment-dryrun pins (US-64 AC23) > a full run: stdout, every re
           <span class="author">Di &lt;Sample&gt;</span>
           <span class="meta">4♥ · 0 replies · 2026-01-07</span>
           <span class="badge" style="background:#2b5fb0;color:white">ROUTE</span>
-          <span class="badge skip-badge">SKIP — main-LLM error: API error: {&quot;status&quot;:500,&quot;error&quot;:&quot;server error body&quot;}</span>
+          <span class="badge skip-badge">SKIP — main-LLM failure (api-error)</span>
         </div>
         <div class="comment-text">Is zeta safe to take with my other pills?</div>
         
@@ -490,7 +504,7 @@ exports[`youtube-comment-dryrun pins (US-64 AC23) > a full run: stdout, every re
           <span class="author">Ed Sample</span>
           <span class="meta">3♥ · 0 replies · 2026-01-08</span>
           <span class="badge" style="background:#c0392b;color:white">ERROR</span>
-          <span class="badge skip-badge">SKIP — classifier=ERROR (refusal) (silent skip)</span>
+          <span class="badge skip-badge">SKIP — classifier=ERROR (refusal)</span>
         </div>
         <div class="comment-text">Please refuse this synthetic zeta comment now</div>
         

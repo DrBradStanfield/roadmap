@@ -515,31 +515,15 @@ describe('omega-3 in the assembled platform prompts (US-50 AC11, US-15 AC79)', (
   });
 });
 
-// US-50 AC6: the dry-run preview builds its context through the bot's function,
-// so it adds master views too. It is a paid script, so this checks its source.
-describe('youtube-comment-dryrun shares the context builder (US-50 AC6)', () => {
+// US-50 AC3, AC6: the dry run routes and builds its context through the bot's own pipeline, so it
+// hides what the bot hides and adds the same master views. tools/youtube-comment-dryrun.same-path.test.ts
+// compares the two; this keeps a second copy from coming back.
+describe('youtube-comment-dryrun runs the bot pipeline (US-50 AC3, AC6)', () => {
   const src = readCode('tools/youtube-comment-dryrun.ts');
-  it('imports buildYouTubePlatformContext from youtube-context and keeps no copy', () => {
-    expect(src).toMatch(/import \{[^}]*\bbuildYouTubePlatformContext\b[^}]*\} from '\.\.\/app\/lib\/youtube-context'/);
-    expect(src).not.toMatch(/function buildYouTubePlatformContext/);
-    expect(src).not.toContain('chat-youtube-prompt.md');
-  });
-  it('passes the loaded handles, so master views are de-duplicated as in the bot', () => {
-    expect(src).toContain('buildYouTubePlatformContext(VIDEO_ID, blogPost.entry, blogPost.body, loadedHandles(matchedHandles,');
-  });
-});
-
-// US-50 AC3: the dry run routes through the production router view and index
-// block, so it hides exactly what production hides, and states the view's count.
-describe('youtube-comment-dryrun uses the router view (US-50 AC3)', () => {
-  const src = readCode('tools/youtube-comment-dryrun.ts');
-  it('builds its allow-list, index block and entry count from routerView', () => {
-    expect(src).toMatch(/import \{[^}]*\brouterView\b[^}]*\brouterIndexBlock\b[^}]*\} from '\.\.\/app\/lib\/router-view'/);
-    expect(src).toContain('routerView(loadBlogIndex())');
-    expect(src).toContain('routerIndexBlock(ROUTER_VIEW)');
-    expect(src).toContain('.replace(/\\{\\{ENTRY_COUNT\\}\\}/g, String(ROUTER_VIEW.length))');
-    expect(src).not.toContain('TYPE_ORDER');
-    expect(src).not.toContain('# KB Index');
+  it('imports the pipeline and reads no prompt, index or model shape of its own', () => {
+    expect(src).toMatch(/import \{[^}]*\brunPipeline\b[^}]*\} from '\.\.\/app\/lib\/youtube-bot-pipeline\.server'/);
+    expect(src.match(/from '\.\.\/app\/[^']+'/g)).toHaveLength(1);
+    expect(src).not.toMatch(/-prompt\.md|modelParams|routerView|buildYouTubePlatformContext/);
   });
 });
 
