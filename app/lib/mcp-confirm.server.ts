@@ -6,7 +6,7 @@ import { stableStringify, type RoadmapFile } from '../../packages/health-core/sr
 import { githubFiler } from './github-issues.server';
 import { type AccessPayload, claimProposal, connectionKey } from './mcp-grants.server';
 import { audienceFor, hash } from './mcp-seal.server';
-import { earlyRefusal, issueProposal, openProposal, STEP_WINDOWS, PROPOSAL } from './mcp-step.server';
+import { SPENT_RECEIPT, earlyRefusal, issueProposal, openProposal, STEP_WINDOWS, PROPOSAL } from './mcp-step.server';
 import type { McpConfirmReason } from './product-events.server';
 
 const TWO_PHASE = new Map(MCP_TOOLS.flatMap((tool) => (tool.twoPhase ? [[tool.name, tool.canonicalArgs ?? ((args: unknown) => args)] as const] : [])));
@@ -71,6 +71,6 @@ export async function checkConfirm(token: AccessPayload, name: string, args: Rec
     return { confirmReason: 'confirm-approval', text: `approval is at most ${MAX_APPROVAL_LENGTH} characters: quote only the user’s own words approving this change. Nothing was written.` };
   }
   const claim = await claimProposal(confirm, conn, ttlSeconds * 1000, nowMs);
-  if (claim === 'spent') return { confirmReason: 'confirm-spent', text: `That confirm receipt has already been used. Nothing was written. If the user wants another change, call ${name} again without confirm.` };
+  if (claim === 'spent') return { confirmReason: 'confirm-spent', text: `That confirm receipt has already been used. ${SPENT_RECEIPT}` };
   return claim === 'unavailable' ? { confirmReason: 'confirm-unavailable', text: 'The confirm could not be checked just now, so nothing was written. Try the same call once more in a minute. If it is then refused as already used, propose the change again.' } : { matchesErase: (file) => matchesErase(eraseIdentityOf(file)) };
 }

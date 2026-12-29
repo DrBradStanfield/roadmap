@@ -6,6 +6,8 @@ import { cutText } from './chat-history';
 export const MAX_CHARS = 8000;
 export const CUT_NOTICE = `Your message was cut at ${MAX_CHARS.toLocaleString('en')} characters.`;
 export const OFFLINE_ERROR = "You're offline. Check your connection and try again.";
+export const QUESTION_UNKNOWN = 'Your question may have been sent. Check History before you ask it again.';
+export const REPLY_UNKNOWN = 'This reply may not be in your chat history yet.';
 export const REPLY_NOT_SAVED = 'This reply was not saved to your chat history.';
 export const REPLY_LEFT_NOT_SAVED = 'Not saved: you opened another conversation before this reply arrived.';
 
@@ -47,7 +49,7 @@ export interface ChatState {
   erase: { shown: Erase; moving: Moving };
   notice: 'none' | 'remote-erase'; error: string | null;
   // Unsaved replies by id, including those off screen. Local to this tab.
-  saves: Record<string, 'held' | 'lost'>;
+  saves: Record<string, 'held' | 'lost' | 'unknown'>;
   seq: { key: number; opening: number; turn: number; read: number };
 }
 
@@ -107,7 +109,7 @@ export function showsPending(s: ChatState): Pending | null {
   return s.turn.phase === 'streaming' && s.turn.asked.key === s.shown.key ? s.turn.pending : null;
 }
 // Save marks are for display only.
-export function withSaves<M extends Msg>(messages: M[], saves: ChatState['saves']): Array<M & { historySave?: 'held' | 'lost' }> {
+export function withSaves<M extends Msg>(messages: M[], saves: ChatState['saves']): Array<M & { historySave?: 'held' | 'lost' | 'unknown' }> {
   if (Object.keys(saves).length === 0) return messages;
   return messages.map((m) => (m.role === 'assistant' && saves[m.id] ? { ...m, historySave: saves[m.id] } : m));
 }

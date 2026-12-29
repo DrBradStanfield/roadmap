@@ -1,3 +1,4 @@
+import { writeAnswer } from './write-answer.server';
 import { randomBytes } from 'node:crypto';
 import { APP_BASE_URL } from './email.server';
 import { supabaseAdmin } from './supabase-client.server';
@@ -178,11 +179,11 @@ export async function unsubscribeByToken(token: string): Promise<ReminderV2Provi
     .maybeSingle();
   if (error) throw new Error(`reminder_optin_v2 unsubscribe lookup failed: ${error.message}`);
   if (!data || (data.schedule as StoredScheduleItem[]).length === 0) return null;
-  const { error: updateError } = await requireAdmin()
+  const { error: updateError } = await writeAnswer(requireAdmin()
     .from('reminder_optin_v2')
     .update({ schedule: [], updated_at: new Date().toISOString() })
     .eq('token', token)
-    .neq('schedule', '[]');
+    .neq('schedule', '[]'));
   if (updateError) throw new Error(`reminder_optin_v2 tombstone failed: ${updateError.message}`);
   return data.provider as ReminderV2Provider;
 }

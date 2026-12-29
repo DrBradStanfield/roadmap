@@ -137,3 +137,11 @@ describe('US-15 AC84: History after a failed list read', () => {
     expect(historyText()).not.toContain(HISTORY_UNAVAILABLE);
   });
 });
+
+it('US-15 distinguishes a reply with an unanswered history write', async () => {
+  render(<ChatEmbed isLoggedIn />);
+  await settle();
+  await ask('A question');
+  await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' }, Promise.resolve([{ id: 'r1', state: 'unknown' }]));
+  expect(screen.getByText('This reply may not be in your chat history yet.')).toBeTruthy();
+});

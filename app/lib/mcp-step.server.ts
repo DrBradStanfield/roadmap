@@ -108,3 +108,5 @@ export function openProposal(receipt: string, subject: string, conn: string, aud
   const [, i, j, m1, m2, m3, tag] = parts;
   return openStep('proposal', [i + j, subject, tag], conn, m1 + m2 + m3, parseInt(i, 16), audience, nowMs, tag);
 }
+
+export const SPENT_RECEIPT = 'This call wrote nothing, but an earlier one may have. Read the record before you propose it again.';

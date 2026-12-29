@@ -585,6 +585,18 @@ describe('US-36 AC9 — a confirm works once across restarts', () => {
     delete process.env.GITHUB_ISSUES_TOKEN;
   });
 
+  it('US-36 a confirmed write loses its answer', async () => {
+    seedWithLdl();
+    const access = await connect();
+    const receipt = OUTPUTS.correct_value.parse((await callToolAt(access, 'correct_value', FIX, NOW)).structured).confirm!;
+    vi.spyOn(MemoryAdapter.prototype, 'write').mockRejectedValueOnce(new TypeError('offline'));
+    const res = await mcpEndpoint(new Request(`${ISSUER}/mcp`, {
+      method: 'POST', headers: { Authorization: `Bearer ${access}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'correct_value', arguments: { ...FIX, confirm: receipt, approval: APPROVED } } }),
+    }), at(11), { makeAdapter });
+    expect((await res.json()).error.message).toBe('The change may have landed. Read the record again before trying it a second time.');
+  });
+
   /** A GitHub that files, counted. */
   function stubGithub(): { filed: number } {
     process.env.GITHUB_ISSUES_TOKEN = 'test-token-good';
@@ -846,7 +858,7 @@ describe('US-36 AC9 (H59) — a refused confirm names its kind on the counter ro
     claims.state!.down = false;
     expect((await confirm({ approval: APPROVED }, at(12))).isError).toBe(false);
     const spent = await confirm({ approval: APPROVED }, at(13));
-    expect(spent.text).toBe('That confirm receipt has already been used. Nothing was written. If the user wants another change, call correct_value again without confirm.');
+    expect(spent.text).toBe('That confirm receipt has already been used. This call wrote nothing, but an earlier one may have. Read the record before you propose it again.');
     // A fresh proposal on the corrected row, let lapse.
     const newRow = storedRecord().labValues.find((m) => m.correctsId === LDL_ID)!;
     const next = { id: newRow.id, newValue: 2.7, expectedValue: 2.8 };

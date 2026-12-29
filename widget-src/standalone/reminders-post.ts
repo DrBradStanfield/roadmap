@@ -104,3 +104,8 @@ export async function retryOwedCancels(isActive: (token: string) => boolean, loa
     if (done) keepOwed(owed().filter((o) => o.token !== token));
   }
 }
+
+export function reminderSaveError(error: unknown): never {
+  if (error instanceof Error && 'cause' in error && error.cause === 'unconfirmed-mirrored') throw new Error('Not synced yet. Your changes are on this browser.');
+  throw error;
+}

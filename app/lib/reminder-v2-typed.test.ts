@@ -19,7 +19,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Chainable Supabase stub: every method returns the query object; awaiting it
 // resolves to whatever the test primed. upsert/update/select terminate via
 // maybeSingle() or by being awaited directly (thenable).
-type Primed = { data?: unknown; error?: { message: string; code?: string } | null };
+type Primed = { status?: number; data?: unknown; error?: { message: string; code?: string } | null };
 const calls: Array<{ method: string; args: unknown[] }> = [];
 let primedResults: Primed[] = [];
 
@@ -201,6 +201,15 @@ describe('cancel — a bare token tombstones; a Google-verified caller deletes (
 });
 
 describe('US-23 AC5/AC8 — unsubscribe is a DURABLE tombstone for every lane', () => {
+  it('US-23 distinguishes a failed lookup and a refused update from an unanswered write', async () => {
+    const error = { message: 'Unavailable' };
+    const row = { data: { provider: 'dropbox', schedule: [VALID_ITEM] } };
+    primedResults = [{ status: 503, error }, row, { status: 403, error }, row, { status: 503, error }];
+    await expect(unsubscribeByToken('tok')).rejects.toThrow('lookup failed');
+    await expect(unsubscribeByToken('tok')).rejects.toThrow('tombstone failed');
+    await expect(unsubscribeByToken('tok')).rejects.toMatchObject({ cause: 'unconfirmed-write' });
+  });
+
   it('tombstones the row (schedule=[], row kept) so a replayed optin is a refresh, not a fresh isNew', async () => {
     primedResults = [
       { data: { provider: 'dropbox', schedule: [VALID_ITEM] }, error: null }, // lookup

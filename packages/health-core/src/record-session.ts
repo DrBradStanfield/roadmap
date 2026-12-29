@@ -182,7 +182,11 @@ export class RecordSession {
 
   /** Force-persist any pending changes (call before navigation). Rejects at once while an erase holds them (US-11 AC7a). */
   async flush(): Promise<void> {
-    if (!(await this.persist())) throw new Error(savePaused(this.mode) ? ERASE_BUSY : SAVE_FAILED);
+    if (await this.persist()) return;
+    if (savePaused(this.mode)) throw new Error(ERASE_BUSY);
+    const state = this.mode.mode === 'erasing' ? this.mode.under : this.mode;
+    if (state.mode === 'failed' && state.landed && state.mirrored) throw Object.assign(new Error(SAVE_FAILED), { cause: 'unconfirmed-mirrored' });
+    throw new Error(SAVE_FAILED);
   }
 
   /** A stale read could compete with a pending local write. A missing file contributes

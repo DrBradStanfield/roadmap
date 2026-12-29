@@ -279,6 +279,13 @@ describe('US-15 AC33: run_roadmap in the Pages chat', () => {
     expect(error).toEqual({ error: 'Empty response from Anthropic. Try again.' });
   });
 
+  it('US-15 a lost Pages chat answer points to History, a refused key keeps its error', async () => {
+    const { ByokAnthropicError } = await import('./byok-anthropic');
+    state.replies = [new ByokAnthropicError('network', 'offline'), new ByokAnthropicError('unauthorized', 'refused')];
+    expect((await sendMessage('q', null, SNAPSHOT)).error?.error).toBe('Your question may have been sent. Check History before you ask it again.');
+    expect((await sendMessage('q', null, SNAPSHOT)).error?.error).toBe('refused');
+  });
+
   it('a failed second call is the chat\'s error, not a partial answer', async () => {
     state.replies = [{ text: '', blocks: [RUN] }, new TypeError('network down')];
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

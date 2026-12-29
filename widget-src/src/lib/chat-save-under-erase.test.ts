@@ -195,7 +195,7 @@ describe.each([
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
     const { result, error } = await send('a question', null, null);
     expect(result).toBeNull();
-    expect(error?.error).toMatch(/Network error/);
+    expect(error?.error).toBe(send === sendWebsite ? 'Your question may have been sent. Check History before you ask it again.' : 'Network error reaching Anthropic. Check your connection.');
     const captured = vi.mocked(Sentry.captureException).mock.calls;
     expect(captured).toHaveLength(1);
     const [reported, context] = captured[0] as unknown as [Error, { tags: Record<string, string> }];

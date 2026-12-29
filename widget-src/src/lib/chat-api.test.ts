@@ -81,6 +81,13 @@ describe('chat-api transient upstream retry (US-15 AC3)', () => {
     expect(Sentry.captureMessage).not.toHaveBeenCalledWith('Chat listConversations failed', expect.anything());
   });
 
+  it('US-15 keeps the old words if the body cannot be sent', async () => {
+    const input: Record<string, unknown> = {};
+    input.circular = input;
+    expect((await sendMessage('q', null, input)).error?.error).toBe('Network error');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('sendMessage retries a proxy-shaped 500 (no content-type, empty body) once and succeeds', async () => {
     fetchMock
       .mockResolvedValueOnce(emptyServerError())
@@ -101,7 +108,7 @@ describe('chat-api transient upstream retry (US-15 AC3)', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(result).toBeNull();
-    expect(error?.error).toBe('Failed to send message');
+    expect(error?.error).toBe('Your question may have been sent. Check History before you ask it again.'); // US-15
   });
 
   it('sendMessage does NOT retry our handler\'s JSON 500', async () => {
@@ -111,7 +118,12 @@ describe('chat-api transient upstream retry (US-15 AC3)', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(result).toBeNull();
-    expect(error?.error).toBe('Failed to process message');
+    expect(error?.error).toBe('Your question may have been sent. Check History before you ask it again.'); // US-15
+  });
+
+  it('US-15 our own 503 keeps its words: chat is switched off, so nothing was sent on', async () => {
+    fetchMock.mockImplementation(async () => jsonError(503, 'Chat is temporarily disabled'));
+    expect((await send()).error?.error).toBe('Chat is temporarily disabled');
   });
 
   it('sendMessage does NOT retry a 429', async () => {
