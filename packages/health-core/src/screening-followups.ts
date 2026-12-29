@@ -41,7 +41,7 @@ export function screeningFollowupCard(
         category: 'screening',
         priority: 'attention',
         title: 'Discuss your new cervical result',
-        description: `You recorded an abnormal ${CERVICAL_RESULT[method] ?? 'cervical screening'} result after your last follow-up was completed. The next step can depend on this result and on your earlier ones, so it may differ from last time. Discuss with your doctor.`,
+        description: `You recorded an abnormal ${CERVICAL_RESULT[method] ?? 'cervical screening'} result after your last follow-up. The next step can depend on this result and on your earlier ones, so it may differ from last time. Discuss with your doctor.`,
       };
     }
     return {

@@ -6,9 +6,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { buildChatContextJson } from '@roadmap/health-core/chat-context';
 import { countedScreenings } from '@roadmap/health-core/file-inputs';
 import { readScreening } from '@roadmap/health-core/input-form';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
+import { computePlan } from '@roadmap/health-core/plan';
+import { recordScreeningTest } from '@roadmap/health-core/screening-history';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { REMOTE_CHANGED_EVENT, RoadmapStore } from '../storage/roadmap-store';
@@ -22,7 +25,8 @@ vi.mock('../lib/server-api', async (importOriginal) => ({
   trackProductEvent: vi.fn(),
 }));
 vi.mock('../lib/chat-api', () => ({ listConversations: () => Promise.resolve(null), getChatGate: () => null }));
-vi.mock('./ChatEmbed', () => ({ ChatEmbed: () => null }));
+const chat = vi.hoisted(() => ({ context: (): unknown => null }));
+vi.mock('./ChatEmbed', () => ({ ChatEmbed: ({ guestInputs }: { guestInputs: () => unknown }) => { chat.context = guestInputs; return null; } }));
 vi.mock('./ChatSection', () => ({ ChatSection: () => null }));
 vi.mock('./UploadModal', () => ({ UploadModal: () => null }));
 
@@ -138,6 +142,70 @@ it.each(['completed', 'scheduled'])('US-07 AC1j (viii): the web form, lung, "%s"
   expect([(await record())('lung_followup_status'), shown()]).toEqual([status, status]);
   await saveScreening('lung_last_date', '2025-06', getShownErase());
   expect((await record())('lung_followup_status')).toBe(status);
+});
+
+describe('US-07 AC1j (viii), AC1o: a new test date on the web form, the page and the saved record give the same card', () => {
+  type Card = { id: string; priority: string; title: string };
+  const own = (id: Id, list: readonly Card[]) => list.filter((c) => c.id.startsWith(`screening-${id}`)).map((c) => `${c.priority}: ${c.title}`);
+  const file = async () => (await new LocalStorageAdapter().read(ROADMAP_FILE_NAME)).body as RoadmapFile;
+  /** The full plan's card from the page's own answers, as the chat is sent it, once the saved record gives the same one. */
+  const card = async (id: Id, step = '') => {
+    const page = () => own(id, JSON.parse(buildChatContextJson(chat.context())!).currentSuggestions);
+    await act(async () => {});
+    const atOnce = page();
+    await record();
+    const saved = own(id, computePlan(await file(), new Date()).results.suggestions);
+    expect([atOnce, page()], step).toEqual([saved, saved]);
+    return saved.join();
+  };
+  const DONE = (id: Id): Array<[string, string]> => [[`${id}_followup_status`, 'completed'], [`${id}_followup_date`, '2025-03']];
+  const ORGANIZE = { breast: 'urgent: Organize diagnostic imaging/biopsy', cervical: 'urgent: Organize colposcopy', lung: 'urgent: Organize follow-up imaging' };
+
+  it('cervical: a newer date typed is urgent on the page too, not "Discuss"', async () => {
+    const { pick } = await open('cervical', DONE('cervical'));
+    pick('last_date', '2025-06');
+    expect(await card('cervical')).toBe(ORGANIZE.cervical);
+  });
+
+  it.each(['breast', 'cervical', 'lung'] as const)('%s: the date put back, on a page opened after the change: the follow-up month is back too', async (id) => {
+    const { field, pick, shown } = await open(id, [...DONE(id), [`${id}_last_date`, '2025-06']]);
+    expect([shown(), await card(id)]).toEqual(['', ORGANIZE[id]]);
+    pick('last_date', '2025-01');
+    expect(await card(id)).toMatch(/up to date|overdue/);
+    expect([shown(), field('followup_date')!.value]).toEqual(['completed', '2025-03']);
+  });
+
+  it.each(Object.keys(SCREENINGS) as Id[])('%s: the same card after each step', async (id) => {
+    const { container, field, pick } = await open(id, DONE(id));
+    const [method, value] = SCREENINGS[id].method, box = () => container.querySelector<HTMLSelectElement>(`select#${method}, select#${method.replace(/_/g, '-')}`)!;
+    for (const [key, to] of [['last_date', '2025-06'], ['last_date', '2025-01'], ['last_date', '2025-06'], ['followup_status', 'scheduled'], ['last_date', '2025-08'], ['followup_status', 'completed'],
+      ['followup_date', '2025-09'], ['last_date', '2025-10'], ['last_date', '2025-08'], ['result', 'normal'], ['result', SCREENINGS[id].result], ['followup_status', 'completed'], ['method', 'not_yet_started'], ['method', value], ['last_date', '2025-09'], ['result', SCREENINGS[id].result]]) {
+      if (key === 'method') fireEvent.change(box(), { target: { value: to } });
+      else if (field(key)) pick(key, to);
+      await card(id, `${key} ${to}`);
+    }
+  });
+
+  it('cervical: a follow-up month picked while the new test date is still being saved stays on the page', async () => {
+    const { field, pick } = await open('cervical', DONE('cervical'));
+    pick('last_date', '2025-02');
+    pick('followup_date', '2025-05');
+    await act(async () => {});
+    expect(field('followup_date')!.value).toBe('2025-05');
+    expect((await record())('cervical_followup_date')).toBe('2025-05');
+    expect(field('followup_date')!.value).toBe('2025-05');
+  });
+
+  it('cervical: a proven second test, then another method: urgent on the page too', async () => {
+    const { container } = await open('cervical', DONE('cervical'));
+    const adapter = new LocalStorageAdapter(), { body, version } = await adapter.read(ROADMAP_FILE_NAME);
+    await adapter.write(ROADMAP_FILE_NAME, recordScreeningTest(body as RoadmapFile, { screening: 'cervical', method: 'hpv_every_5yr', date: '2025-06', result: 'abnormal' }, new Date().toISOString()), version);
+    window.dispatchEvent(new Event('focus'));
+    await wait(100);
+    expect(await card('cervical')).toBe('attention: Discuss your new cervical result');
+    fireEvent.change(container.querySelector('select#cervical-method')!, { target: { value: 'pap_every_3yr' } });
+    expect(await card('cervical')).toBe(ORGANIZE.cervical);
+  });
 });
 
 // The record moves on and the page is not told yet, as when a sync lands while the profile form holds the redraw.

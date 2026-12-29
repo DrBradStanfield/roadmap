@@ -5,7 +5,8 @@ import { encodeSex, encodeUnitSystem, isSex } from './profile-codes';
 import { SCREENING_KEYS } from './upsert-schemas';
 import { fieldWrittenAfter } from './merge-fields';
 import { timeOf } from './record-time';
-import { AGREED_NOT_HAVING, SCREENING_RULES, asksEachResult, chainKeys, followupIsEarlier, followupStarted, followupStatusKey, opensFollowup, type ScreeningRule } from './screening-rules';
+import { followupIsEarlier, screeningDate } from './screening-inputs';
+import { AGREED_NOT_HAVING, SCREENING_RULES, asksEachResult, chainKeys, followupStarted, followupStatusKey, opensFollowup, type ScreeningRule } from './screening-rules';
 
 export function screeningFieldName(key: string): keyof ScreeningInputs {
   return key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs;
@@ -41,7 +42,7 @@ export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean
 function repeatProven(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
   const [result, status, date, last, method] = [...chainKeys(r).slice(0, 3), r.dateKey!, r.choice.key].map(screeningFieldName), of = (key: typeof result) => String(s[key] ?? '');
   const rows = history.filter((t) => t.screening === r.id && t.status === 'active' && opensFollowup(r, t.result ?? ''));
-  return of(status) === 'completed' && fieldWrittenAfter(s, result, [last, method]) && rows.some((t) => t.date <= of(date).slice(0, 7))
+  return of(status) === 'completed' && !!screeningDate(of(date)) && fieldWrittenAfter(s, result, [last, method]) && rows.some((t) => t.date <= of(date).slice(0, 7))
     && rows.some((t) => !t.correctsId && t.createdAt === s.fieldStamps?.[result]?.updatedAt && t.date === of(last).slice(0, 7) && t.method === of(method));
 }
 

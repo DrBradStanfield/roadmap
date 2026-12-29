@@ -43,7 +43,7 @@ describe('US-07 AC1o: a new abnormal cervical result after an earlier follow-up'
   it.each([['hpv_every_5yr', 'HPV'], ['pap_every_3yr', 'Pap'], ['other', 'cervical screening']])('%s: the approved words, with the test\'s own name', (method, name) => {
     const file = byAdding(say(followed(), 2, ['method', method]), 5, '2026-12', method);
     expect(computePlan(file, NOW).results.suggestions.filter(mine)).toMatchObject([{ id: 'screening-cervical-followup', priority: 'attention', title: 'Discuss your new cervical result',
-      description: `You recorded an abnormal ${name} result after your last follow-up was completed. The next step can depend on this result and on your earlier ones, so it may differ from last time. Discuss with your doctor.` }]);
+      description: `You recorded an abnormal ${name} result after your last follow-up. The next step can depend on this result and on your earlier ones, so it may differ from last time. Discuss with your doctor.` }]);
   });
   it.each<[string, (f: RoadmapFile) => RoadmapFile, Pairs, string]>([
     ['added as a test, after a completed follow-up', byAdding, DONE, DISCUSS], ['typed in the form, after a completed follow-up', byForm, DONE, ORGANIZE],

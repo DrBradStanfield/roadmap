@@ -111,6 +111,12 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
     it('the date alone saved after it asks again: typed, as both forms save it, or a month corrected by Edit', () => {
       for (const f of [say(done, 5, ['last_date', '2026-12']), correctScreeningTest(done, null, test('2026-12'), at(5))]) for (const g of [f, join(f, done), join(done, f)]) open(g);
     });
+    it('a follow-up month that is no month, such as 2026-13, reads as none: a new test asks again, the same month saved again does not', () => {
+      const odd = older(done, { FollowupDate: '2026-13' }, at(2));
+      counts(odd);
+      for (const f of [second(odd), say(odd, 5, ['last_date', '2026-12']), recordScreeningTest(odd, test('2026-12'), at(5))]) for (const g of [f, join(f, odd), join(odd, f)]) open(g);
+      counts(say(odd, 5, ['last_date', '2026-01']));
+    });
     it('the result picked again, or the same month saved again, is no new test', () => {
       const dayed = say(older(done, { LastDate: '2026-01-15' }, at(1)), 2, ['followup_status', status]); // A letter gave the day.
       for (const f of [say(done, 5, ['result', 'abnormal']), say(done, 5, ['last_date', '2026-01']), correctScreeningTest(done, null, test('2026-01'), at(5)), say(dayed, 5, ['last_date', '2026-01'])]) counts(f);

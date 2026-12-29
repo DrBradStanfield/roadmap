@@ -112,14 +112,16 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
       // The page clears the month it shows. A month it does not show yet goes too.
       for (const key of about.rest) if (valueOf(held, key) && !valueOf(shown.current, key)) handleScreeningChange(key, '', erase);
     }
-    // Save at once around an agreed answer, and a new test date. The record decides whether the follow-up answer still counts, and the page shows that.
-    const settles = about && (agreeing || screeningKey === about.test[1] || valueOf(shown.current, about.status) === AGREED_NOT_HAVING) ? about.status : null;
+    // Save at once a change to the test, or around an agreed answer. The record decides whether the follow-up still counts, and the page then shows
+    // what the record holds of it, except an answer that still waits to save.
+    const settles = about && (agreeing || about.test.includes(screeningKey) || valueOf(shown.current, about.status) === AGREED_NOT_HAVING) ? [about.status, ...about.rest] : [];
     show(screeningKey, value);
     listSaves.debounceSave(screeningSaves.current, screeningKey, (stamp) => void saveScreening(screeningKey, value, stamp).then(saved => {
       afterListSave(saved, stamp);
-      if (settles) show(settles, valueOf(loadLatestMeasurementsSync()?.screenings, settles));
+      const held = loadLatestMeasurementsSync()?.screenings;
+      for (const key of settles) if (!screeningSaves.current.has(key)) show(key, valueOf(held, key));
     }), erase);
-    if (settles) listSaves.flushShown([screeningSaves.current]);
+    if (settles.length) listSaves.flushShown([screeningSaves.current]);
     return true;
   }, [afterListSave, patchScreening]);
 

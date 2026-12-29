@@ -23,7 +23,7 @@ import { saveRecordScreening } from './record-writes';
 import { computeReminderSchedule, followupKinds } from './reminder-schedule';
 import { createEmptyFile, type FileScreenings, type RoadmapFile } from './roadmap-file';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest } from './screening-history';
-import { ruleOf } from './screening-rules';
+import { asksEachResult, ruleOf } from './screening-rules';
 import { stampFields } from './merge-fields';
 import { setScreening } from './state-edits';
 import { screeningSchema } from './upsert-schemas';
@@ -362,7 +362,7 @@ describe('US-07 AC1l: two devices, both merge orders', () => {
     }
   });
 
-  it('the follow-up is completed on the other device: the later of the two stands, and a month this device never held stays', () => {
+  it('the follow-up is completed on the other device: the later of the two stands, and a month this device never held stays, but for breast, cervical and lung goes with the answer (AC1j)', () => {
     for (const id of IDS) for (const booked of [false, true]) {
       const set = (f: RoadmapFile, part: string, value: string, when: number) => saveRecordScreening(f, `${id}_followup_${part}`, value, at(when));
       const base = booked ? set(set(tested(), 'status', 'scheduled', 60), 'date', '2027-03', 61) : tested();
@@ -371,7 +371,7 @@ describe('US-07 AC1l: two devices, both merge orders', () => {
         return [mergeFiles(a, b, OPTS), mergeFiles(b, a, OPTS)].map((f) => [status(f, id), f.screenings[screeningFieldName(`${id}_followup_date`)] ?? '', read(f, id).cards.some((c) => c.includes('decided with your doctor'))]);
       };
       expect(ends(100, 200), `${id} answered first`).toEqual(Array(2).fill(['completed', '2026-11', false]));
-      expect(ends(200, 100), `${id} completed first, not seen`).toEqual(Array(2).fill([AGREED, booked ? '' : '2026-11', true]));
+      expect(ends(200, 100), `${id} completed first, not seen`).toEqual(Array(2).fill([AGREED, booked || asksEachResult(ruleOf(id)!) ? '' : '2026-11', true]));
     }
   });
 

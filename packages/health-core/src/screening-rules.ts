@@ -381,13 +381,6 @@ export const followupStarted = (status: unknown): boolean => status === 'schedul
 /** Breast, cervical and lung. Colorectal asks the result again instead. */
 export const asksEachResult = (r: ScreeningRule): boolean => !!r.newAbnormalRestarts && r.id !== 'colorectal';
 
-/** Dr Brad's rule: a follow-up from a month before the stored abnormal test is an earlier test's, so no screen reads it as this one's.
- *  So is one with no month when this test's date was saved after it (`savedAfter`). A read rule: nothing is written. */
-export function followupIsEarlier(r: ScreeningRule, value: (key: string) => unknown, savedAfter = () => false): boolean {
-  const month = (key: string) => /^\d{4}-\d{2}/.exec(String(value(key) ?? ''))?.[0] ?? '', done = month(`${r.id}_followup_date`);
-  return asksEachResult(r) && opensFollowup(r, String(value(r.result!.key) ?? '')) && followupStarted(value(followupStatusKey(r))) && (done ? done < month(r.dateKey!) : savedAfter());
-}
-
 export function readScreening(scr: ScreeningInputs, key: string): string {
   const value = scr[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];
   return value === undefined || value === null ? '' : String(value);
