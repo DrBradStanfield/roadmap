@@ -39,8 +39,7 @@ enum FigurePlayback: Equatable, Sendable {
             restart
         case (.showing(let shown, _), .tapped(let step, let reduced)) where shown == step:
             reduced ? .paused(run: run) : restart
-        case (.playing, .tapped(let step, _)), (.resting, .tapped(let step, _)),
-             (.paused, .tapped(let step, _)), (.showing, .tapped(let step, _)):
+        case (_, .tapped(let step, _)):
             .showing(step: step, run: run)
         default:
             state
