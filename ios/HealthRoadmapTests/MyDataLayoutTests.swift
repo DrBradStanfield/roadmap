@@ -44,6 +44,14 @@ final class MyDataLayoutTests: XCTestCase {
     }
 
 
+    @MainActor func testMissingWaistUsesTheAddRow_US77_AC51() throws {
+        let engine = try HealthEngine()
+        let empty = try record(engine)
+        let data = try engine.blocking { [now] in try $0.myData(recordJSON: empty, now: now, deviceId: "test") }
+        let waist = try XCTUnwrap(data.vitals.first { $0.metric == "waist" })
+        XCTAssertNil(MyDataView.valueRow(waist, tint: .blue).value, "ValueRow shows Add for a missing reading")
+    }
+
     func testABloodPressureSavesBothHalvesOrNeither() throws {
         let engine = try HealthEngine()
         let empty = try record(engine)

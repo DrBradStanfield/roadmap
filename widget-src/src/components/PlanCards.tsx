@@ -1,13 +1,12 @@
+import { Chevron } from './icons';
 import { plainSuggestion } from '@roadmap/health-core/plan-sections';
-import { aboutPage } from '@roadmap/health-core/library/links';
 import { CardFigureRoute } from './library/LibraryRoute';
-import { ReadingLink } from './library/ReadingLink';
 import React, { createContext, useContext, useState, useId } from 'react';
 import type { Suggestion } from '@roadmap/health-core/types';
 import type { SuggestionEvidence } from '@roadmap/health-core/evidence';
 import { statTileText, type StatTile } from '@roadmap/health-core/stat-tiles';
 import type { TopicCard } from '@roadmap/health-core/plan-sections';
-import { WHY_THIS_SUGGESTION } from '@roadmap/health-core/plan-card-words';
+import { evidenceHeading } from '@roadmap/health-core/plan-card-words';
 import { trackProductEvent } from '../lib/server-api';
 import { alcoholDismiss, type AlcoholQuestion } from './AlcoholQuestion';
 import type { PlanView } from './ResultsPanel';
@@ -103,12 +102,12 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
             <span className="suggestion-line">{line}</span>
           </span> : <span className="suggestion-title-text">{suggestion.title}</span>}
           {references.length > 0 && <span className="suggestion-sources">Sources</span>}
-          <span className="suggestion-chevron" aria-hidden="true">{open ? '▴' : '▾'}</span>
+          <Chevron/>
         </button>
       )}</Heading>
       {open && <div className="suggestion-open">
-        {suggestion.figure && <CardFigureRoute card={suggestion.figure}/>}
         {suggestion.description && <p className="suggestion-desc">{suggestion.description}</p>}
+        {suggestion.figure && <CardFigureRoute card={suggestion.figure}/>}
         {suggestion.link && <a className="suggestion-link" href={suggestion.link} target="_blank" rel="noopener noreferrer">View product</a>}
         {suggestion.ingredients && suggestion.ingredients.length > 0 && (
           <ul className="suggestion-ingredients">
@@ -119,7 +118,7 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
           {guidelines.map(g => <span key={g} className="guideline-tag"><span>{g}</span></span>)}
         </div>}
         {(suggestion.reason || references.length > 0) && <div className="evidence-content">
-          <p className="evidence-label">{WHY_THIS_SUGGESTION}</p>
+          <p className="evidence-label">{evidenceHeading(suggestion.reason)}</p>
           {suggestion.reason && <p className="evidence-reason">{suggestion.reason}</p>}
           {references.length > 0 && <div className="evidence-refs">
             {references.map(ref => <a key={ref.url} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.label}</a>)}
@@ -139,8 +138,9 @@ export function cardIdAt(ids: readonly string[], i: number): string {
 }
 
 /** Supply one DOM id per card, in the same order. */
-export function PlanCardList({ cards, ids, plan, shown }: {
+export function PlanCardList({ cards, ids, plan, shown, question }: {
   cards: ReadonlyArray<TopicCard>; ids: readonly string[]; plan: PlanView; shown?: boolean;
+  question?: (id: string) => React.ReactNode;
 }) {
   const runs: { card: TopicCard; id: string }[][] = [];
   cards.forEach((card, i) => {
@@ -151,8 +151,7 @@ export function PlanCardList({ cards, ids, plan, shown }: {
   });
   return <>{runs.map(run => <div key={run[0].id} className="suggestion-card suggestion-card--calm">
     {run.map(({ card, id }) => <div key={id} id={id} className="mh-card">
-      {card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} alcoholQuestion={plan.alcoholQuestion} shown={shown || plainSuggestion(s)}/>)}
-      {card.suggestions.some(s => s.id === 'measure-waist') && <ReadingLink link={aboutPage('waist')}/>}
+      {card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} alcoholQuestion={plan.alcoholQuestion} shown={shown || plainSuggestion(s)}>{question?.(s.id)}</SuggestionCard>)}
     </div>)}
   </div>)}</>;
 }

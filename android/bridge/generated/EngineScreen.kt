@@ -310,6 +310,7 @@ data class QuestionCard(
     val label: String,
     val lead: String,
     val intro: String? = null,
+    val suggestionId: String? = null,
     val sections: List<LibrarySection>,
     val sources: List<LibrarySource>,
     val foldSources: Boolean? = null

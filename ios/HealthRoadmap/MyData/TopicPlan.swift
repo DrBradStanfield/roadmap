@@ -248,10 +248,14 @@ extension MyData {
     func tileKeys(for id: String) -> [String] { planRows?.value?.tilePages[id] ?? [] }
 }
 
+extension Suggestion {
+    /// The row's scroll id and its ForEach id: List does not scroll by a `.id` on a ForEach row.
+    var anchor: String { "card.\(id)" }
+}
+
 extension PlanCard {
-    /// The card's scroll id and its ForEach id: List does not scroll by a `.id` on a ForEach row. By its first
-    /// suggestion, so a run of cards drawn as one (`grouped`) keeps its first card's, tour tip 2's.
-    var anchor: String { "card.\(suggestions.first?.id ?? "")" }
+    /// Its first row's, so a run of cards drawn as one (`grouped`) keeps its first card's, tour tip 2's.
+    var anchor: String { suggestions.first?.anchor ?? "" }
 
     /// The reduce-alcohol card's question (US-60) goes only to the card holding it; the rest get nil.
     func asking(_ question: AlcoholQuestion) -> AlcoholQuestion? {

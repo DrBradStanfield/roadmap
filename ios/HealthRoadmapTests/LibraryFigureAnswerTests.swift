@@ -16,12 +16,13 @@ final class LibraryFigureAnswerTests: XCTestCase {
 
     func testTheNamesAreTheEnginesAndAnOlderEngineNamesNothing_US77_AC43() throws {
         let bundled = try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.waistHeight) }, "the bundled engine serves the scene")
-        XCTAssertEqual([bundled.label, bundled.replayLabel], ["Illustration", "Replay"])
+        XCTAssertEqual(bundled.label, "Illustration")
+        let json = try XCTUnwrap(HealthEngine().blocking { try $0.doorLibraryFigureJson(id: "waistHeight") })
+        XCTAssertEqual(try HealthEngine.readLibraryFigureJson(json)?.replayLabel, "Replay", "released builds still read this field")
         let older = try XCTUnwrap(art(), "an answer without the names still draws")
         XCTAssertNil(older.label, "an engine before AC43: no words of the app's own")
-        XCTAssertNil(older.replayLabel)
         let named = try XCTUnwrap(art(["figureLabel": "Drawing", "replayLabel": "Play again"]))
-        XCTAssertEqual([named.label, named.replayLabel], ["Drawing", "Play again"], "the engine's words, not the app's")
+        XCTAssertEqual(named.label, "Drawing", "the stage keeps the figure label")
     }
 
     func testOnlyTheEnginesWordMarksSteps_US77_AC43() throws {

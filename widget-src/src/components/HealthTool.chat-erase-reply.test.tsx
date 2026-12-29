@@ -296,6 +296,22 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await wait(100);
   }
 
+  it.each(['new', 'open'])('US-16 AC2e leaving drops both actions (%s)', async action => {
+    const view = await userOnStatin(new HeldCloud(new MemoryCloud()));
+    await ask(view);
+    await replyLands();
+    expect(undoButton()).toBeTruthy();
+    expect(profileBanner()?.textContent).toContain('Save');
+    if (action === 'open') await openSavedChat(view);
+    else {
+      fireEvent.click(chatPanel(view).querySelector('[aria-label="Show conversations"]')!);
+      fireEvent.click(chatPanel(view).querySelector('.chat-new-btn')!);
+      await wait(100);
+    }
+    expect(undoButton()).toBeUndefined();
+    expect(profileBanner()).toBeNull();
+  });
+
   it('the notice goes at New chat', async () => {
     const view = await userOnStatin(new HeldCloud(new MemoryCloud()));
     await noticeShown(view);

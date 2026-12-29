@@ -112,8 +112,7 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
       'https://microvitamin.com/products/potassium-fiber-drink']);
     expect(list.lines).toEqual(['Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale.']);
     expect(list.fdaLine).toBeNull();
-    // Each product shows three cited points but omega-3 and the drink, which are thin.
-    expect(list.rows.map((r) => r.product!.points.length)).toEqual([3, 3, 3, 0, 0]);
+    expect(list.rows.map((r) => r.product!.points.length)).toEqual([0, 3, 0, 0, 0]);
     for (const point of list.rows.flatMap((r) => r.product!.points)) expect(point.sources.length, point.text).toBeGreaterThan(0);
   });
 
@@ -133,15 +132,21 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
     }
     // Version 9 (products.md): no psyllium and no standalone taurine; the acacia fiber row makes no claim.
     expect(powder.product!.inside.map((r) => r.title)).toEqual([
-      'Creatine monohydrate, 5 g', 'Hyaluronic acid, 200 mg', 'Lutein 10 mg and zeaxanthin 2 mg', 'Collagen peptides, 10 g',
-      'Vitamin D3 25 mcg (1,000 IU) and vitamin K2 90 mcg', 'Multivitamin-mineral core', 'Taurine 2.09 g, from 224 mg of magnesium as taurinate',
-      'TMG, 500 mg', 'CDP-choline, 500 mg', 'Lycopene, 10 mg', 'Acacia fiber, 5 g']);
+      'Collagen peptides, 10 g', 'Creatine monohydrate, 5 g', 'Acacia fiber, 5 g', 'Multivitamin-mineral core',
+      'Taurine 2.09 g, from 224 mg of magnesium as taurinate', 'TMG, 500 mg', 'CDP-choline, 500 mg',
+      'Hyaluronic acid, 200 mg', 'Lutein 10 mg and zeaxanthin 2 mg', 'Lycopene, 10 mg',
+      'Vitamin D3 25 mcg (1,000 IU) and vitamin K2 90 mcg']);
     expect(powder.product!.inside.find((r) => r.title === 'Acacia fiber, 5 g')).toEqual({ title: 'Acacia fiber, 5 g', card: null, note: null });
     expect(JSON.stringify(powder.product)).not.toMatch(/psyllium|12\.5 g|126 mg|version 8|regular/i);
-    expect(powder.product!.points[2].text).toBe('Collagen peptides 10 g, within the 0.5 to 10 g a day that trials used. Collagen peptides may support skin hydration and elasticity.');
+    expect(powder.product!.points).toEqual([]);
     // The warfarin line sits in the D3 and K2 explainer.
     const k2 = powder.product!.inside.find((r) => r.title.startsWith('Vitamin D3'))!.card!;
     expect(k2.description).toMatch(/warfarin/);
+    expect(capsules.product!.inside.map(r => r.title)).toEqual([
+      'Multivitamin-mineral core', 'TMG, 500 mg', 'CDP-choline, 500 mg', 'Hyaluronic acid, 200 mg',
+      'Magnesium 150 mg, as taurate', 'Lutein 10 mg and zeaxanthin 2 mg', 'Lycopene, 10 mg', 'Boron, 3 mg',
+      'Vitamin D3 1,000 IU and vitamin K2 90 mcg',
+    ]);
     expect(capsules.product!.lines).toEqual(['Creatine, collagen and fiber are not in the capsules. MicroVitamin+ Powder has all three in one scoop. It has the same 25 core ingredients, with more magnesium. Take the Powder or the Capsules, not both.']);
   });
 
