@@ -337,7 +337,7 @@ describe('US-16 AC2a: this tab\'s erase', () => {
     }
     expect(alerts.map(a => a.split('\n')[0])).toEqual([
       'Your health record and chat history are deleted.',
-      'Your health record is deleted. Your chat history could not be reached just now; it is erased on your next chat.',
+      'Your health record is deleted. Your chat history could not be reached, so it may still be in your cloud folder. Delete all your data again to finish.',
       'Your health record is deleted. Your chat history could not be read, so any chats you saved are still in your cloud folder, in chat-history.json.',
     ]);
   });

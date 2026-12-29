@@ -16,12 +16,12 @@ describe('US-11 AC16: chat-held transition', () => {
     ['a read begins again while another runs', unknown(a), { type: 'read-began', read: b }, unknown(b)],
     ['a read begins again after a conversation was found', { phase: 'present' }, { type: 'read-began', read: b }, unknown(b)],
     ['a read begins again after a failed read', { phase: 'unavailable' }, { type: 'read-began', read: b }, unknown(b)],
-    ['the read answers with a conversation', unknown(a), { type: 'read-answered', read: a, conversations: 2 }, { phase: 'present' }],
-    ['the read answers with none', unknown(a), { type: 'read-answered', read: a, conversations: 0 }, { phase: 'absent' }],
-    ['the read fails', unknown(a), { type: 'read-answered', read: a, conversations: null }, { phase: 'unavailable' }],
-    ['an earlier read answers late', unknown(b), { type: 'read-answered', read: a, conversations: 0 }, unknown(b)],
-    ['an answer after the read ended', CHAT_HELD_START, { type: 'read-answered', read: a, conversations: 1 }, CHAT_HELD_START],
-    ['an answer after another answer', { phase: 'present' }, { type: 'read-answered', read: a, conversations: 0 }, { phase: 'present' }],
+    ['the read answers with a conversation', unknown(a), { type: 'read-answered', read: a, held: true }, { phase: 'present' }],
+    ['the read answers with none', unknown(a), { type: 'read-answered', read: a, held: false }, { phase: 'absent' }],
+    ['the read fails', unknown(a), { type: 'read-answered', read: a, held: null }, { phase: 'unavailable' }],
+    ['an earlier read answers late', unknown(b), { type: 'read-answered', read: a, held: false }, unknown(b)],
+    ['an answer after the read ended', CHAT_HELD_START, { type: 'read-answered', read: a, held: true }, CHAT_HELD_START],
+    ['an answer after another answer', { phase: 'present' }, { type: 'read-answered', read: a, held: false }, { phase: 'present' }],
     ['the read ends while it runs', unknown(a), { type: 'read-ended' }, CHAT_HELD_START],
     ['the read ends after it answered', { phase: 'present' }, { type: 'read-ended' }, CHAT_HELD_START],
     ['the read ends while idle', CHAT_HELD_START, { type: 'read-ended' }, CHAT_HELD_START],
@@ -32,14 +32,14 @@ describe('US-11 AC16: chat-held transition', () => {
 
   it('a new read refuses the earlier read\'s answer, then takes its own', () => {
     const begun = transition(unknown(a), { type: 'read-began', read: b });
-    const late = transition(begun, { type: 'read-answered', read: a, conversations: 0 });
+    const late = transition(begun, { type: 'read-answered', read: a, held: false });
     expect(late).toEqual(unknown(b));
-    expect(transition(late, { type: 'read-answered', read: b, conversations: 1 })).toEqual({ phase: 'present' });
+    expect(transition(late, { type: 'read-answered', read: b, held: true })).toEqual({ phase: 'present' });
   });
 
   it('an event that changes nothing returns the same state', () => {
     const s = unknown(b);
-    expect(transition(s, { type: 'read-answered', read: a, conversations: 0 })).toBe(s);
+    expect(transition(s, { type: 'read-answered', read: a, held: false })).toBe(s);
     expect(transition(CHAT_HELD_START, { type: 'read-ended' })).toBe(CHAT_HELD_START);
   });
 });
