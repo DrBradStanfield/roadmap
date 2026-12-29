@@ -1,25 +1,33 @@
 import SwiftUI
 
+/// A card of suggestions: one List row for each, so opening one never resizes the others.
 struct PlanCardView: View {
     let card: PlanCard
+    /// The row the tour's second tip points at.
+    var tipRow: String? = nil
     var question: ((Suggestion) -> AnyView?)?
     var askAboutAlcohol: AlcoholQuestion? = nil
+    var seen: (ReviewMoment.Event) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let badge = card.badge {
-                HStack(spacing: 12) {
-                    Text(card.category.replacingOccurrences(of: "_", with: " ").capitalized).font(.headline)
-                    Spacer()
-                    StatusCapsule(label: badge, tone: card.priority)
-                }
-                .accessibilityAddTraits(.isHeader)
-                .padding([.horizontal, .top], 16)
-                .padding(.bottom, 4)
+        let above = card.badge == nil ? 0 : 1
+        if let badge = card.badge {
+            HStack(spacing: 12) {
+                Text(card.category.replacingOccurrences(of: "_", with: " ").capitalized).font(.headline)
+                Spacer()
+                StatusCapsule(label: badge, tone: card.priority)
             }
-            CardRows(card.suggestions) { suggestion in
-                SuggestionRow(suggestion: suggestion, dismiss: dismiss(for: suggestion), extra: question?(suggestion))
-            }
+            .accessibilityAddTraits(.isHeader)
+            .padding([.horizontal, .top], 16)
+            .padding(.bottom, 4)
+            .bandRow(.top, hairline: false)
+        }
+        BandCard(card.suggestions.map(PlanRow.init), above: above) { row in
+            let view = SuggestionRow(suggestion: row.suggestion, dismiss: dismiss(for: row.suggestion), extra: question?(row.suggestion))
+                .onAppear { seen(.cardAppeared(row.id)) }
+                .onDisappear { seen(.cardDisappeared(row.id)) }
+            // Keep bandRow outside tourTip so the popover cannot hide it.
+            if row.id == tipRow { view.tourTip(FoundationTip()) } else { view }
         }
     }
 
@@ -27,6 +35,12 @@ struct PlanCardView: View {
         guard suggestion.id == Suggestion.reduceAlcohol, let askAboutAlcohol, let words = suggestion.alcoholQuestion?.value else { return nil }
         return AlcoholDismiss(question: askAboutAlcohol, words: words)
     }
+}
+
+/// A suggestion under its scroll id.
+struct PlanRow: Identifiable {
+    let suggestion: Suggestion
+    var id: String { suggestion.anchor }
 }
 
 extension PlanCard {
@@ -67,8 +81,8 @@ struct CardRows<Item: Identifiable, Row: View>: View {
     var body: some View {
         ForEach(items) { item in
             if item.id != items.first?.id {
-                // A Divider is a hair under one pixel, so it rounds away at some positions.
-                Color(.separator).frame(height: pixel * 1.001).padding(.horizontal, 16).accessibilityHidden(true)
+                // Rows can start on a half pixel, where a line's two edges round to none or two; the offset keeps it at one.
+                Color(.separator).frame(height: pixel).offset(y: pixel * 0.2).padding(.horizontal, 16).accessibilityHidden(true)
             }
             row(item)
         }
@@ -194,7 +208,7 @@ struct SuggestionRow: View {
             HStack(alignment: .top, spacing: 0) {
                 lead
                 Button {
-                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                    withAnimation(.opening) {
                         if let open { open.wrappedValue.toggle() } else { ownExpanded.toggle() }
                     }
                 } label: {
@@ -231,6 +245,8 @@ struct SuggestionRow: View {
                 .transition(.opacity)
             }
         }
+        // A List row lays out at its old height while it opens, which crushed the drawing.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(16)
         .clipped()
         .task(id: details?.figure?.value?.figure) {
@@ -273,7 +289,7 @@ struct SuggestionDetails: View {
             if let figure = suggestion.figure?.value { CardFigureView(card: figure, art: art).padding(.top, 4) }
             ProductDetails(suggestion: suggestion)
             EvidenceDetails(reason: suggestion.reason, guidelines: suggestion.guidelines ?? [], references: suggestion.references ?? [],
-                            heading: PlanCardWords.why)
+                            heading: PlanCardWords.evidence(reason: suggestion.reason))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -311,10 +327,10 @@ struct EvidenceDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !guidelines.isEmpty { FlowTags(tags: guidelines) }
-            if let reason {
+            if reason != nil || (heading != nil && !references.isEmpty) {
                 VStack(alignment: .leading, spacing: 4) {
                     if let heading { Text(heading).font(.subheadline.weight(.semibold)) }
-                    Text(reason).font(.subheadline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                    if let reason { Text(reason).font(.subheadline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true) }
                 }
             }
             if !references.isEmpty {
@@ -371,6 +387,7 @@ private struct BulletLabelStyle: LabelStyle {
 
 enum PlanCardWords {
     static let why = "Why this suggestion?"
+    static func evidence(reason: String?) -> String { (reason ?? "").isEmpty ? "Sources" : why }
     static let priority = ["urgent": "Urgent", "attention": "Next step"]
 }
 

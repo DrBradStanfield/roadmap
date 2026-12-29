@@ -13,6 +13,18 @@ struct OnboardingPage<Content: View, Actions: View>: View {
     @ViewBuilder let content: () -> Content
     @ViewBuilder let actions: () -> Actions
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At accessibility sizes the words alone fill the screen, so the control comes before them and the icon goes.
+    private var controlFirst: Bool { typeSize.isAccessibilitySize && !spread }
+
+    private var explanation: some View {
+        Text(detail)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if let progress, let index = OnboardingStep.questions.firstIndex(of: progress) {
@@ -24,33 +36,35 @@ struct OnboardingPage<Content: View, Actions: View>: View {
                 ScrollView {
                     VStack(spacing: 14) {
                         if spread { Spacer(minLength: 0) }
-                        Image(systemName: symbol)
-                            .font(.system(size: 44))
-                            .foregroundStyle(tint)
-                            .padding(.top, 24)
-                            .accessibilityHidden(true)
+                        if !controlFirst {
+                            Image(systemName: symbol)
+                                .font(.system(size: spread ? 36 : 44))
+                                .foregroundStyle(tint)
+                                .padding(.top, spread ? 0 : 24)
+                                .accessibilityHidden(true)
+                        }
                         // With `spread`, SwiftUI can squeeze the title and detail to “…” instead of scrolling.
                         Text(title)
                             .font(.title.bold())
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
-                        Text(detail)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if !controlFirst { explanation }
                         if fromHealth {
                             Label("From Apple Health", systemImage: "heart.fill")
                                 .font(.footnote)
                                 .foregroundStyle(.pink)
                         }
-                        if spread { Spacer(minLength: 12).frame(maxHeight: 48) }
+                        if spread { Spacer(minLength: 0).frame(maxHeight: 48) }
                         content().padding(.top, spread ? 0 : 12)
+                        if controlFirst { explanation }
                         if spread { Spacer(minLength: 0) }
                     }
+                    .padding(.bottom, FootFade.height)
                     .frame(maxWidth: .infinity, minHeight: spread ? screen.size.height : nil)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .overlay(alignment: .bottom) { FootFade() }
             }
             VStack(spacing: 6) {
                 // The engine's own words for a refused answer.
@@ -66,6 +80,18 @@ struct OnboardingPage<Content: View, Actions: View>: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 12)
         .announces(message)
+    }
+}
+
+/// Words fade out over the button, so a page with more to scroll to never looks like it ends mid-sentence.
+struct FootFade: View {
+    static let height: CGFloat = 28
+
+    var body: some View {
+        let ground = Color(.systemGroupedBackground)
+        LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom)
+            .frame(height: Self.height)
+            .allowsHitTesting(false)
     }
 }
 

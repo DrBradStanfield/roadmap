@@ -144,10 +144,15 @@ protocol TourTip {
     static var step: TourStep { get }
     static var line: String { get }
     static var actionTitle: String? { get }
+    /// The anchor's side the card sits on.
+    static var side: Edge { get }
 }
 
 extension TourTip {
     static var actionTitle: String? { nil }
+    static var side: Edge { .bottom }
+    /// The last tip has nothing left to skip.
+    static var skippable: Bool { step.next != .done }
     static var counter: String { "\(step.rawValue)/\(tipCount)" }
     static var spokenCounter: String { "Tip \(step.rawValue) of \(tipCount)" }
     private static var tipCount: Int { TourStep.allCases.filter(\.isTip).count }
@@ -157,6 +162,8 @@ extension TourTip {
 struct SnapshotTip: TourTip {
     static let step = TourStep.snapshot
     static let line = "Your numbers, grouped by topic. Tap any row for its history and what it means."
+    /// Above, so the card never covers the numbers it describes.
+    static let side = Edge.top
 }
 
 struct FoundationTip: TourTip {
@@ -189,7 +196,7 @@ private struct TourTipAnchor<T: TourTip>: ViewModifier {
                 return CGRect(x: frame.minX, y: frame.minY - rowTop, width: frame.width, height: frame.height + rowTop)
             } action: { tour?.anchor(T.step, at: $0.isNull ? nil : $0) }
             .onDisappear { tour?.anchor(T.step, at: nil) }
-            .popover(isPresented: Binding(get: { up }, set: { if !$0 { tour?.send(.closed(T.step)) } }), arrowEdge: .top) {
+            .popover(isPresented: Binding(get: { up }, set: { if !$0 { tour?.send(.closed(T.step)) } }), arrowEdge: T.side == .top ? .bottom : .top) {
                 TourTipCard(tip: T.self, width: tour?.cardWidth ?? 360) { tour?.send($0) }
                     .onDisappear { tour?.send(.gone(T.step)) }
                     .presentationCompactAdaptation(.popover)
@@ -241,11 +248,11 @@ private struct TourControls: View {
             VStack(alignment: .leading, spacing: 4) {
                 counter
                 button(tip.nextTitle, next, weight: .semibold, alignment: .leading)
-                button("Skip tour", skip, weight: .regular, alignment: .leading)
+                if tip.skippable { button("Skip tour", skip, weight: .regular, alignment: .leading) }
             }
         } else {
             HStack(spacing: 8) {
-                button("Skip tour", skip, weight: .regular, alignment: .leading)
+                if tip.skippable { button("Skip tour", skip, weight: .regular, alignment: .leading) }
                 counter
                 button(tip.nextTitle, next, weight: .semibold, alignment: .trailing)
             }

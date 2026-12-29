@@ -47,8 +47,10 @@ struct WelcomeView: View {
                         disclaimer
                     }
                     .padding(.top, 12)
+                    .padding(.bottom, FootFade.height)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .overlay(alignment: .bottom) { FootFade() }
             }
             Button("Get started") { apply(.getStarted) }
             .buttonStyle(.accent)

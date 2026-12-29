@@ -85,7 +85,7 @@ extension MyDataView {
         if !cards.isEmpty {
             if let heading { PartHeading(text: heading).bandRow(.bare, padding: 16) }
             ForEach(PlanCard.grouped(cards), id: \.anchor) { card in
-                let view = PlanCardView(card: card, question: { suggestion in
+                PlanCardView(card: card, tipRow: page.firstWeightCard, question: { suggestion in
                     guard let link = links.first(where: { $0.suggestionId == suggestion.id }) else { return nil }
                     return AnyView(Button { send(.show(.questionCard(link))) } label: {
                         HStack {
@@ -93,12 +93,7 @@ extension MyDataView {
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                         }
                     }.buttonStyle(.borderless))
-                }, askAboutAlcohol: card.asking(alcoholQuestion))
-                    .onAppear { planCard(.cardAppeared(card.anchor)) }
-                    .onDisappear { planCard(.cardDisappeared(card.anchor)) }
-                // Keep bandRow outside tourTip so the popover cannot hide it.
-                Group { if card.anchor == page.firstWeightCard { view.tourTip(FoundationTip()) } else { view } }
-                    .bandRow(.whole)
+                }, askAboutAlcohol: card.asking(alcoholQuestion), seen: planCard)
             }
         }
     }
@@ -122,11 +117,11 @@ extension MyDataView {
         let label: ValueRow
     }
 
-    func valueCard(_ lines: [ValueLine], below: Int = 0) -> some View {
+    func valueCard(_ lines: [ValueLine], below: Int = 0, tipRow: String? = nil) -> some View {
         BandCard(lines, below: below) { line in
             let row = metric(line.page, label: line.label)
             // Keep bandRow outside tourTip so the popover cannot hide it.
-            if line.id == Self.firstRow { row.tourTip(SnapshotTip()) } else { row }
+            if line.id == tipRow { row.tourTip(SnapshotTip()) } else { row }
         }
     }
 
@@ -150,7 +145,7 @@ extension MyDataView {
                       label: ValueRow(label: weight.label, value: weight.latest?.value, unit: weight.unit, day: weight.latest?.day,
                                       target: page.weightTarget, previous: weight.previous, trend: weight.trend ?? [], tint: MetricChart.colors(for: weight.metric)[0], column: page.weightColumn))
         }
-        return valueCard([first, weight, page.hba1c.map { line($0, column: page.weightColumn) }].compactMap { $0 })
+        return valueCard([first, weight, page.hba1c.map { line($0, column: page.weightColumn) }].compactMap { $0 }, tipRow: Self.snapshotRow(page))
     }
 
     @ViewBuilder

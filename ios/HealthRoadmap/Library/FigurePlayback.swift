@@ -113,6 +113,7 @@ struct FigureStage: View {
             LinearKeyframe(1, duration: 0.3)
         }
         .aspectRatio(figure.scene.aspect, contentMode: .fit)
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
         .figureGround(figure)
         .contentShape(Rectangle())
