@@ -55,7 +55,7 @@ export const PROSTATE_PAGE: LibraryPage = {
       ),
     ] },
     { heading: 'Reading a PSA', blocks: [
-      p('The American Cancer Society recommends further tests from a PSA of 3 ng/mL under 70, and from 6.5 ng/mL at 70 and over. Some doctors use other levels, such as 2.5 or 4. The tool flags a PSA at these levels, by your age on the day of the test. A raised PSA can have several causes, including an enlarged prostate (benign prostatic hyperplasia), infection or prostate cancer, and a lower level does not rule out cancer. Your doctor can help find the cause. The American Cancer Society advises repeating a high PSA to confirm it, preferably 2 weeks to 3 months later.'),
+      p('The American Cancer Society recommends further tests from a PSA of 3 ng/mL under 70, and from 6.5 ng/mL at 70 and over. Some doctors use other levels, such as 2.5 or 4. A raised PSA can have several causes, including an enlarged prostate (benign prostatic hyperplasia), infection or prostate cancer, and a lower level does not rule out cancer. Your doctor can help find the cause. The American Cancer Society advises repeating a high PSA to confirm it, preferably 2 weeks to 3 months later.'),
       p('For 48 hours before the test, avoid ejaculation, hard exercise and cycling, and wait 4 to 6 weeks after a urine infection. Medicines for an enlarged prostate (5-alpha reductase inhibitors) cut PSA by about half, so tell your doctor if you take one.'),
     ] },
     { heading: 'Where the plan differs', blocks: [

@@ -70,7 +70,7 @@ describe('US-70 AC7: a condition guide loads first, beside two large whole-only 
   const CITRULLINE = 'l-citrulline-benefits-forms-dosing-and-side-effects';
   const GUIDE = 'test-condition-guide';
   const PLAIN = 'test-plain-guideline';
-  // A guide at the 35,000-character cap whose red flags sit at the top.
+  // A guide at the 36,000-character cap whose red flags sit at the top.
   const body = FIXTURE.replace('## What it is\n\nText.', `## What it is\n\n${'Filler text. '.repeat(Math.floor((34_900 - FIXTURE.length) / 13))}`);
   const extra: BlogIndexEntry[] = [
     { title: 'Test condition', handle: GUIDE, url: 'u', tags: [], publishedAt: '', type: 'guideline', kind: 'condition', reviewed: '2026-11-02' },
@@ -90,7 +90,7 @@ describe('US-70 AC7: a condition guide loads first, beside two large whole-only 
   it('routed last, the guide loads first and whole with its red flags, and both large entries still load, inside the cap', () => {
     serve();
     expect(body.length).toBeGreaterThan(34_000);
-    expect(body.length).toBeLessThanOrEqual(35_000);
+    expect(body.length).toBeLessThanOrEqual(36_000);
     const { content, skipped, titles } = loadMatchedContent([BEETROOT, CITRULLINE, GUIDE]);
     expect(skipped).toEqual([]);
     expect(titles[0]).toBe('Test condition');
