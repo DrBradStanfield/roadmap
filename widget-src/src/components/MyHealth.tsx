@@ -284,8 +284,8 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
     if (!settingsOpen || recordHeld) return;
     const read = Symbol('chat-held read');
     sendChatHeld({ type: 'read-began', read });
-    const answer = hasChatHistoryLayer() ? getChatHistory().then(chat => chat?.listConversations().length ?? null) : Promise.resolve(0);
-    void answer.then(conversations => sendChatHeld({ type: 'read-answered', read, conversations }));
+    const answer = hasChatHistoryLayer() ? getChatHistory().then(chat => chat?.mayHoldConversations() ?? null) : Promise.resolve(false);
+    void answer.then(held => sendChatHeld({ type: 'read-answered', read, held }));
     return () => sendChatHeld({ type: 'read-ended' }); // read again at each open: no answer from before an erase
   }, [settingsOpen, recordHeld]);
   // Where the record lives (US-09), while Settings show (one card, one picker). A phone's true

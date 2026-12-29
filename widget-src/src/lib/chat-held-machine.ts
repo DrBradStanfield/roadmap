@@ -7,8 +7,8 @@ export type ChatHeld =
 
 export type ChatHeldEvent =
   | { type: 'read-began'; read: symbol }
-  /** `conversations` null: the read failed. */
-  | { type: 'read-answered'; read: symbol; conversations: number | null }
+  /** `held` null: the read failed. */
+  | { type: 'read-answered'; read: symbol; held: boolean | null }
   | { type: 'read-ended' };
 
 export const CHAT_HELD_START: ChatHeld = { phase: 'idle' };
@@ -19,7 +19,7 @@ export function transition(state: ChatHeld, event: ChatHeldEvent): ChatHeld {
       return { phase: 'unknown', read: event.read };
     case 'read-answered':
       if (state.phase !== 'unknown' || state.read !== event.read) return state;
-      return { phase: event.conversations === null ? 'unavailable' : event.conversations > 0 ? 'present' : 'absent' };
+      return { phase: event.held === null ? 'unavailable' : event.held ? 'present' : 'absent' };
     case 'read-ended':
       return state.phase === 'idle' ? state : CHAT_HELD_START;
   }
