@@ -25,13 +25,18 @@ export const NOT_DAILY_ASK = 'Not saved: this is not an every-day dose, and this
   'Ask whether they take it every day, unless they have already answered that question. If they do, propose the dose they take each day, in mg. ' +
   'If they do not, ask nothing more, do not propose it and do not work out a daily dose: tell them this record keeps only a daily dose of it. Do not say how often they should take it.';
 
-const NOT_EVERY_DAY = /week|wk|fortnight|month|days|other|(sun|mon|tues|wednes|thurs|fri|satur)day/i;
+// Known words for every day pass. Any other wording may mean less often, so the chat asks.
+const UNIT = '(?:mg|milligram(?:me)?s?|mcgs?|[uµμ]g|microgram(?:me)?s?|g|grams?|units?|iu|ml|tablets?|pills?|capsules?)?';
+const DAY = '(?:daily|nightly|qd|od|qhs|q ?24 ?h|(?:(?:per|an?|each|every|at|in the) )?(?:day|night|morning|evening|bedtime|24 ?h(?:ou)?rs?)|7 days (?:a|per) week|mon(?:day)?(?: to | ?- ?)sun(?:day)?)';
+const ONCE_A_DAY = new RegExp(`[\\s/,-]*(?:once|1 ?x)?[\\s/,-]*${DAY}$`, 'i');
+const EVERY_DAY = new RegExp(`^${UNIT}[\\s/,-]*(?:(?:(?:once|twice|thrice|(?:\\d|one|two|three|four) ?(?:x|times))?[\\s/,-]*${DAY})|bid|bd|tid|tds|qid|q ?(?:6|8|12) ?h|every (?:6|8|12) ?h(?:ou)?rs?)?$`, 'i');
+const cleanUnit = (unit: string) => unit.replace(/[.()]/g, '').trim();
 // Any other GLP-1 is a weekly injection or may be one.
 const DAILY_GLP1 = /^(semaglutide_oral|liraglutide|victoza|saxenda|byetta|lixisenatide|orforglipron)$/i;
 const keptPerDay = (medicationKey: string, drugName: string) =>
   isTakingDrug(drugName) && (medicationKey === 'glp1' ? DAILY_GLP1.test(drugName) : medicationKey !== 'pcsk9i');
 const notDaily = (medicationKey: string, drugName: string, doseUnit: string | null) =>
-  doseUnit !== null && NOT_EVERY_DAY.test(doseUnit) && keptPerDay(medicationKey, drugName);
+  doseUnit !== null && !EVERY_DAY.test(cleanUnit(doseUnit)) && keptPerDay(medicationKey, drugName);
 
 /** What the model is told when `chatDose` is null. */
 export const doseAsk = (medicationKey: string, drugName: string, doseUnit: string | null): string =>
@@ -45,6 +50,7 @@ export function chatDose(medicationKey: string, drugName: string, doseValue: num
   // A metformin answer names its daily dose.
   const hasDose = medicationKey === 'metformin' || doseValue !== null || statedDose !== null;
   if (hasDose && notDaily(medicationKey, drugName, doseUnit)) return null;
+  if (hasDose && doseUnit !== null && keptPerDay(medicationKey, drugName)) doseUnit = cleanUnit(doseUnit).replace(ONCE_A_DAY, '') || null;
   if (doseUnit !== null && doseUnit.length > 16) return null; // the longest unit an edit may carry
   if (medicationKey === 'metformin') return { doseValue: null, doseUnit: null };
   if (doseValue === null) return statedDose === null ? { doseValue, doseUnit } : { doseValue: statedDose, doseUnit: 'mg' };

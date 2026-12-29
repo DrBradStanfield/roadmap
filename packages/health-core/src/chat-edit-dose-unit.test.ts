@@ -203,6 +203,9 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
   it.each([
     'weekly', 'once weekly', 'mg once weekly', 'mg per week', 'mg a week', 'mg every 7 days', 'mg fortnightly', 'mg monthly', 'mg twice a week', 'every other day',
     'mg/wk', 'mg every Sunday', 'mg alternate days', 'mg every other day', 'mg once every week',
+    'mg every second day', 'mg every third day', 'mg every 2nd day', 'mg every 3rd day', 'mg alternating', 'mg qod', 'mg eod', 'mg Mon/Wed/Fri',
+    'mg q2d', 'mg q48h', 'mg every 48 hours', 'mg 2x/week', 'mg biweekly', 'mg qw', 'mg PRN', 'mg as needed', 'mg MWF', 'mg weekends', 'mg Sun & Thu', 'mg Mon/Sun',
+    'mg 3 of 7 days', 'mg day on day off', 'mg cycled', 'mg daily except Sunday', 'mg not daily', 'mg every other night', 'mg every 2 day', 'mg twice', 'mg täglich',
   ])('rosuvastatin 5 "%s" asks, with the number in its own field or in the drug name', (unit) => {
     asks(input('statin', 'rosuvastatin', 5, unit));
     asks({ medicationKey: 'statin', drugName: 'Rosuvastatin 5mg', doseUnit: unit });
@@ -222,6 +225,20 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
     expect(round({ medicationKey: 'pcsk9i', drugName: 'Repatha 140mg', doseUnit: 'mg every 2 weeks' } as never)).toMatchObject({ ask: null, saved: [{ doseValue: 140, doseUnit: 'mg' }] });
     expect(round(input('statin', 'not_tolerated', 5, 'mg weekly'))).toMatchObject({ ask: null, saved: [{ drugName: 'not_tolerated' }] });
     expect(round(input('metformin', 'not_tolerated', 500, 'mg weekly'))).toMatchObject({ ask: null, saved: [{ drugName: 'not_tolerated' }] });
+  });
+
+  it.each([
+    'mg per day', 'mg a day', 'mg once a day', 'mg once daily', 'mg nightly', 'mg every morning', 'mg every evening', 'mg every day', 'mg each day', 'mg qd', 'mg q.d.', 'mg od',
+    'mg 1x/day', 'mg every 24 hours', 'mg q24h', 'mg at bedtime', 'mg in the morning', 'mg Mon to Sun', 'mg 7 days a week', 'MG (daily)',
+  ])('rosuvastatin 5 "%s" is once a day: it saves 5 mg and nothing asks; metformin saves too', (unit) => {
+    const { ask, saved } = round(input('statin', 'rosuvastatin', 5, unit));
+    expect([ask, saved.map((e) => e.kind === 'medication' && [e.doseValue, e.doseUnit?.toLowerCase()])]).toEqual([null, [[5, 'mg']]]);
+    expect(round({ medicationKey: 'metformin', drugName: 'ir_500', doseUnit: unit } as never)).toMatchObject({ ask: null, saved: [{ drugName: 'ir_500' }] });
+  });
+
+  it.each(['mg twice daily', 'mg 2x/day', 'mg bid', 'mg b.i.d.', 'g', 'units'])('rosuvastatin 5 "%s" is not called less than daily: the general answer asks; metformin saves', (unit) => {
+    asks(input('statin', 'rosuvastatin', 5, unit), DOSE_UNIT_ASK); // 5 mg twice a day is not 5 mg a day
+    expect(round({ medicationKey: 'metformin', drugName: 'ir_500', doseUnit: unit } as never)).toMatchObject({ ask: null, saved: [{ drugName: 'ir_500' }] });
   });
 
   it('with no number there is no dose to mistake: the medicine saves without one', () => {
