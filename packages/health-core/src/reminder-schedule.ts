@@ -58,7 +58,7 @@ export const SCHEDULE_LABELS: Record<ReminderCategory, readonly string[]> = {
  * Date-only strings parse at UTC midnight. Local getters lose a day west of Greenwich.
  * setUTCMonth rolls excess days into the next month.
  */
-function addMonths(day: string, months: number): string {
+export function addMonths(day: string, months: number): string {
   const date = new Date(day);
   date.setUTCMonth(date.getUTCMonth() + months);
   const pad = (n: number) => String(n).padStart(2, '0');

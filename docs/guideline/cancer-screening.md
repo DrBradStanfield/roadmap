@@ -67,9 +67,11 @@ A pack-year is one pack a day for one year [13].
 
 From 70, the benefit of PSA screening is less clear. Dr Brad suggests healthy men may continue to 79, after talking with their doctor. The American Cancer Society does not recommend screening from 75, though very healthy men of 75 to 79 may continue after that talk. The tool does not ask about your health.
 
+Dr Brad suggests every 2 years if your PSA is below 2.5 ng/mL, and every year at 2.5 or higher.
+
 Routine PSA screening stops at 80, as the American Cancer Society advises, and the plan no longer follows up a raised PSA. If your last PSA was raised, Dr Brad suggests following it up with your doctor.
 
-NZ and Australian labs print PSA in µg/L, the same number. A PSA result may not be accurate, and a high PSA does not mean cancer; an enlarged prostate also raises it [22]. Finasteride and dutasteride, taken for an enlarged prostate, cut PSA by about half: tell your doctor if you take one [23][24]. For 48 hours before the test, do not ejaculate, exercise hard or cycle, and wait 4 to 6 weeks after a urine infection [22].
+NZ and Australian labs print PSA in µg/L, the same number. A PSA result may not be accurate, and a high PSA does not mean cancer; an enlarged prostate also raises it [22]. Finasteride and dutasteride, taken for an enlarged prostate, cut PSA by about half, so a result below these levels can hide a high one: tell your doctor if you take one [23][24]. For 48 hours before the test, do not ejaculate, exercise hard or cycle, and wait 4 to 6 weeks after a urine infection [22].
 
 ## What helps
 
