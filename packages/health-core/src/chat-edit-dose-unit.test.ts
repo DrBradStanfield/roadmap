@@ -77,7 +77,7 @@ describe('US-67 AC2b: a chat dose in micrograms is saved in mg when it is a plau
     ['glp1', 'other', 250, 'mcg'],
     ['ezetimibe', 'yes', 10000, 'mcg'],
     // neither mg nor a microgram spelling
-    ...['mcg/week', 'mcg/day', 'mcg weekly', 'microgramme', 'microgrammes', 'mcgs', 'g', 'units', 'mg per week', 'ml']
+    ...['mcg/week', 'mcg/day', 'mcg weekly', 'microgramme', 'microgrammes', 'mcgs', 'g', 'units', 'mg twice a week', 'mg every 2 weeks', 'mg every other week', 'ml']
       .map((unit) => ['glp1', 'semaglutide_injection', 250, unit]),
   ] as Array<[string, string, number, string]>)('%s %s %s %s: nothing is saved and the chat asks the person', (key, drug, dose, unit) => {
     expect(parseProposedEdit(MED, input(key, drug, dose, unit))).toBeNull();
@@ -220,6 +220,18 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
     }
   });
 
+  it.each(['mg once a week', 'mg per week', 'mg every week', 'mg/wk'])('"%s" of a weekly injection saves like "mg weekly"; a daily medicine still gets the every-day question', (unit) => {
+    for (const drug of [...WEEKLY, 'exenatide']) {
+      expect(round(input('glp1', drug, 2, unit))).toEqual(round(input('glp1', drug, 2, 'mg weekly')));
+      expect(round(input('glp1', drug, 2, unit))).toMatchObject({ ask: null, saved: [{ doseValue: 2, doseUnit: 'mg' }] });
+    }
+    for (const [key, drug, dose] of DAILY) asks(input(key, drug, dose, unit));
+  });
+
+  it.each(['mg twice a week', 'mg every 2 weeks', 'mg every other week', 'mg 2x/wk'])('"%s" of a weekly injection still asks', (unit) => {
+    for (const drug of WEEKLY) asks(input('glp1', drug, 2, unit), DOSE_UNIT_ASK);
+  });
+
   it('a name with its dose keeps a weekly injection and a two-weekly one, and an answer that is not "taking" never asks', () => {
     expect(round({ medicationKey: 'glp1', drugName: 'Ozempic 0.5mg', doseUnit: 'mg per week' } as never)).toMatchObject({ ask: null, saved: [{ doseValue: 0.5, doseUnit: 'mg' }] });
     expect(round({ medicationKey: 'pcsk9i', drugName: 'Repatha 140mg', doseUnit: 'mg every 2 weeks' } as never)).toMatchObject({ ask: null, saved: [{ doseValue: 140, doseUnit: 'mg' }] });
@@ -246,6 +258,22 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
     '"Rosuvastatin 5mg" in the name with "%s" saves 5 mg and nothing asks', (doseUnit) => {
       expect(round({ medicationKey: 'statin', drugName: 'Rosuvastatin 5mg', doseUnit } as never)).toMatchObject({ ask: null, saved: [{ doseValue: 5, doseUnit: 'mg' }] });
     });
+
+  it('"milli grams" and "micro grams", with a space, are plain units: they save, and a less-often wording still asks', () => {
+    for (const unit of ['milli grams', 'milli gram', 'milli grams daily']) {
+      const { ask, saved } = round(input('statin', 'rosuvastatin', 5, unit));
+      expect({ ask, saved }).toMatchObject({ ask: null, saved: [{ doseValue: 5 }] });
+    }
+    for (const unit of ['micro grams', 'micro gram', 'micro grams daily']) {
+      expect(round(input('statin', 'rosuvastatin', 5000, unit))).toMatchObject({ ask: null, saved: [{ doseValue: 5, doseUnit: 'mg' }] });
+      asks(input('statin', 'rosuvastatin', 5, unit), DOSE_UNIT_ASK);
+    }
+    for (const unit of ['milli grams weekly', 'micro grams weekly', 'milli grams every other day', 'micro grams every other day', 'milli grams qod', 'milli  grams']) {
+      asks(input('statin', 'rosuvastatin', 5000, unit));
+      asks({ medicationKey: 'statin', drugName: 'Rosuvastatin 5mg', doseUnit: unit });
+    }
+    asks(input('statin', 'rosuvastatin', 5, 'milli grams twice daily'), DOSE_UNIT_ASK);
+  });
 
   it.each(['mg three times daily', 'mg two times a day'])('metformin 500 "%s" never saves without a question', (doseUnit) => {
     asks(input('metformin', 'ir_500', 500, doseUnit), DOSE_UNIT_ASK);

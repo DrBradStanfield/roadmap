@@ -26,7 +26,7 @@ export const NOT_DAILY_ASK = 'Not saved: this is not an every-day dose, and this
   'If they do not, ask nothing more, do not propose it and do not work out a daily dose: tell them this record keeps only a daily dose of it. Do not say how often they should take it.';
 
 // Known words for every day pass. Any other wording may mean less often, so the chat asks.
-const UNIT = '(?:mg|milligram(?:me)?s?|mcgs?|[uµμ]g|microgram(?:me)?s?|g|grams?|units?|iu|ml|tablets?|pills?|capsules?)?';
+const UNIT = '(?:mg|milli ?gram(?:me)?s?|mcgs?|[uµμ]g|micro ?gram(?:me)?s?|g|grams?|units?|iu|ml|tablets?|pills?|capsules?)?';
 const DAY = '(?:daily|nightly|qd|od|qhs|q ?24 ?h|every-?day|d|(?:(?:per|an?|each|every|at|in the) )?(?:day|night|morning|evening|bedtime|24 ?h(?:ou)?rs?)|7 days (?:a|per) week|mon(?:day)?(?: to | ?- ?)sun(?:day)?)';
 const PLAIN_UNIT = new RegExp(`^${UNIT}[\\s/,-]*$`, 'i');
 const ONCE_A_DAY = new RegExp(`^(${UNIT})[\\s/,-]*(?:once|1 ?x)?[\\s/,-]*${DAY}$`, 'i');
