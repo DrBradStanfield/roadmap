@@ -76,8 +76,8 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     expect((await eraseNotSent((dropbox) => { dropbox.uploadsWork = false; })).refused).toBeUndefined();
     const owed = { kind: 'owed', provider: 'dropbox', epoch: 2, since: 100, failure: 'definite', delivery: 'refused' } as const;
     expect(certainlyRefused(owed)).toBe(true);
-    expect(certainlyRefused({ ...owed, delivery: 'possible' })).toBe(false);
-    expect(certainlyRefused({ ...owed, failure: 'unknown' })).toBe(false);
+    expect(certainlyRefused({ ...owed, delivery: 'possible' as const })).toBe(false);
+    expect(certainlyRefused({ ...owed, failure: 'unknown' as const })).toBe(false);
     expect(certainlyRefused({ kind: 'none', failure: 'definite' })).toBe(false);
   });
 
