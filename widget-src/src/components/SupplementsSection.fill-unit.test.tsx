@@ -77,6 +77,17 @@ it('"400 mg" erased again picks no unit', () => {
   }
 });
 
+it('no message stands under a text that leaving the box will read; under any other text it stands, and stays', () => {
+  for (const [text, reads] of [['400 mg', true], ['5 g', true], ['400 m', false], ['5 gummies', false], ['400 mg/day', false], ['1,000 mg', false]] as const) {
+    type(text);
+    const shown = () => [screen.queryByRole('alert') === null, !menu().disabled, box().getAttribute('aria-invalid')];
+    expect(shown(), text).toEqual([reads, reads, reads ? null : 'true']);
+    expect([held.doseValue, held.doseUnit]).toEqual([7, null]);
+    ENDS.leave();
+    expect(shown(), `${text}, left`).toEqual([reads, reads, reads ? null : 'true']);
+  }
+});
+
 it('the unit menu pressed while "400 mg" stands shows mg, and another unit can then be picked', () => {
   type('400 mg');
   ENDS.leave();

@@ -55,7 +55,13 @@ const typedDose = (s: ApiSupplement) => {
   // "400 mg" must not stand beside another unit picked since.
   return draft && (draft.save.kind === 'refused' || (draft.save.dose === s.doseValue && readDose(draft.text, s.doseValue, s.doseUnit).kind === 'send')) ? draft.text : undefined;
 };
-const refusedDose = (s: ApiSupplement) => supplementDoseDrafts[s.supplementKey]?.save.kind === 'refused';
+const units: readonly string[] = view?.units ?? SUPPLEMENT_DOSE_UNITS;
+// "400 mg" with no unit picked names its unit.
+const unitToFill = (s: ApiSupplement) => {
+  const draft = supplementDoseDrafts[s.supplementKey];
+  return s.doseUnit || draft?.save.kind !== 'refused' ? undefined : units.find(unit => readDose(draft.text, s.doseValue, unit).kind === 'send');
+};
+const refusedDose = (s: ApiSupplement) => supplementDoseDrafts[s.supplementKey]?.save.kind === 'refused' && !unitToFill(s);
 // Use row index for element ids, never the supplement key.
 const idPrefix = useId();
 const doseErrorId = (row: number) => `${idPrefix}dose-error-${row}`;
@@ -119,19 +125,12 @@ useEffect(() => {
     ? addSupplement(option.choice.key, option.choice.name, option.choice.defaultDose, option.choice.defaultUnit)
     : addCustomSupplement(option.name);
 
-  const units: readonly string[] = view?.units ?? SUPPLEMENT_DOSE_UNITS;
-
-  // "400 mg" with no unit picked fills the unit, but only when the entry is finished: "5 g" is on the way to "5 gummies".
+  // Only when the entry is finished: "5 g" is on the way to "5 gummies".
   const fillUnit = (s: ApiSupplement) => {
-    const draft = supplementDoseDrafts[s.supplementKey];
-    if (s.doseUnit || draft?.save.kind !== 'refused') return;
-    for (const unit of units) {
-      const save = readDose(draft.text, s.doseValue, unit);
-      if (save.kind === 'refused') continue;
-      setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: undefined }));
-      onSupplementChange(s.supplementKey, s.supplementName, save.dose, unit);
-      return;
-    }
+    const unit = unitToFill(s), save = unit && readDose(supplementDoseDrafts[s.supplementKey]!.text, s.doseValue, unit);
+    if (!save || save.kind === 'refused') return;
+    setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: undefined }));
+    onSupplementChange(s.supplementKey, s.supplementName, save.dose, unit);
   };
 
   // `row` is the active row index. With stop set to 'row', the list supplies the tick and name.
