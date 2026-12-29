@@ -120,7 +120,7 @@ struct AddRow: View {
     var body: some View {
         Button(action: add) {
             HStack(spacing: 8) {
-                Image(systemName: "plus.circle.fill").frame(width: side - 16, alignment: .leading)
+                Image(systemName: "plus.circle.fill").font(.title2).frame(width: side - 16, alignment: .leading)
                 Text(title)
             }
             .foregroundStyle(Color.accentColor)

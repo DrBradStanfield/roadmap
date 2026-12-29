@@ -88,7 +88,10 @@ extension MyDataView {
                 let view = PlanCardView(card: card, question: { suggestion in
                     guard let link = links.first(where: { $0.suggestionId == suggestion.id }) else { return nil }
                     return AnyView(Button { send(.show(.questionCard(link))) } label: {
-                        Text(link.label).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        HStack {
+                            Text(link.label).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                        }
                     }.buttonStyle(.borderless))
                 }, askAboutAlcohol: card.asking(alcoholQuestion))
                     .onAppear { planCard(.cardAppeared(card.anchor)) }

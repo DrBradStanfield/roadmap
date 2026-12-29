@@ -160,7 +160,7 @@
 .supplement-list .supplement-inside .suggestion-title,
 .supplement-product-headline,
 .supplement-product > .supplement-inside-title { font-size: 15px; font-weight: 600; color: var(--color-text); }
-.supplement-product-subline,
+.supplement-product-subline { color: var(--color-text); }
 .supplement-product-note,
 .supplement-inside-note { color: var(--color-text-secondary); }
 .supplement-product-note,

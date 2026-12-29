@@ -35,9 +35,9 @@ struct SupplementProductBody: View {
             if beside != .lines { lines }
             if let link = product.link, ProductLinks.allows(link.url) {
                 Link(destination: link.url) {
-                    Text("\(link.label) ↗").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    Text("\(link.label) ↗").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
-                .tint(Color.accentColor)
                 .accessibilityLabel(link.label)
                 .accessibilityHint("Opens in your browser")
                 .accessibilityIdentifier("supplements.productLink")
@@ -60,7 +60,7 @@ struct SupplementProductBody: View {
                         }
                     }
                 }
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Color(.quaternarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

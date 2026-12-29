@@ -126,7 +126,7 @@ private struct SuggestedSupplementRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SuggestionRow(title: row.title, line: row.line, details: row.card,
+            SuggestionRow(title: row.title, line: open ? nil : row.line, details: row.card,
                           extra: row.product.map { product in
                               AnyView(SupplementProductBody(product: product, words: words,
                                                             confirm: row.confirmInCard == true && !row.ticked ? { tick(true) } : nil,

@@ -319,6 +319,7 @@ struct EvidenceDetails: View {
                         Link(destination: reference.url) {
                             Label(reference.label, systemImage: "arrow.up.right.square")
                                 .font(.footnote)
+                                .foregroundStyle(Color.accentColor)
                                 .multilineTextAlignment(.leading)
                                 .padding(.vertical, 4)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
