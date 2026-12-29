@@ -74,7 +74,8 @@ data class LibraryFigureArt(
     val minimumStroke: Double,
     val miterLimit: Double? = null,
     val figureLabel: String? = null,
-    val replayLabel: String? = null
+    val replayLabel: String? = null,
+    val pauseLabel: String? = null
 )
 
 @Serializable

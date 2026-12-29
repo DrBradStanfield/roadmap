@@ -68,7 +68,7 @@ struct InboxCard: View {
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
-            .background(.bar)
+            .background(.background)
         }
     }
 }

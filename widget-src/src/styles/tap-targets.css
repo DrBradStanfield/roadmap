@@ -29,6 +29,7 @@
     min-height: 44px;
     box-sizing: border-box;
   }
+  .evidence-refs a { padding-block: 13px; }
   .evidence-refs a,
   .suggestion-link {
     display: inline-flex;
@@ -44,6 +45,8 @@
     width: 44px;
     height: 44px;
   }
+  .bt-cell-name .bt-unit-segments { flex-wrap: nowrap; }
+  .bt-cell-name .bt-unit-segment { padding-inline: 1px; }
   .bt-unit-segments { flex-wrap: wrap; border-radius: 12px; }
   .bt-unit-segment.bt-unit-segment, button.bt-unit-chip { min-width: 44px; }
   /* Keep both 44px inputs in the existing 91px column, including its border. */

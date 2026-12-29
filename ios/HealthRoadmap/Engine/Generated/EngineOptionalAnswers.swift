@@ -97,6 +97,7 @@ struct LibraryFigureArt: Codable, Equatable, Sendable {
     let miterLimit: Double?
     let figureLabel: String?
     let replayLabel: String?
+    let pauseLabel: String?
 }
 
 struct MedicationImportCounts: Codable, Equatable, Hashable, Sendable {

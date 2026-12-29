@@ -26,6 +26,13 @@ describe('US-60 AC9: the plan card words on the web', () => {
     expect(view.container.querySelector('.mh-status')).toBeNull();
   });
 
+  it('US-73 AC18: links alone are headed Sources', () => {
+    const suggestion = { ...card('info'), reason: '', references: [{ label: 'Study', url: 'https://example.org' }] };
+    const view = render(<SuggestionCard suggestion={suggestion}/>);
+    fireEvent.click(view.getByRole('button', { expanded: false }));
+    expect(view.container.querySelector('.evidence-label')?.textContent).toBe('Sources');
+  });
+
   it('the opened card heads its evidence "Why this suggestion?"', () => {
     const view = render(<SuggestionCard suggestion={card('info')}/>);
     expect(view.queryByText('Why this suggestion?')).toBeNull();

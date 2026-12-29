@@ -32,11 +32,11 @@ const takeCardFigure = onDemand<{ card: CardFigure }>(library => library.CardFig
 
 function CardFigureLoading({ card }: { card: CardFigure }) {
   return <>
+    <CardFigureSteps card={card}/>
     <div className="hr-reserved" aria-hidden="true">
       <div className="hr-figure" style={{ aspectRatio: CARD_FIGURE_ASPECT }}/>
       <CardFigureLegend card={card}/>
     </div>
-    <CardFigureSteps card={card}/>
   </>;
 }
 

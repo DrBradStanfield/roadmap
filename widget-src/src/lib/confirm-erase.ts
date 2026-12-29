@@ -6,6 +6,7 @@ export function confirmErase(): boolean | Promise<boolean> {
   if (document.getElementById('hr-erase-title')) return false;
 
   const title = document.createElement('h2');
+  title.style.cssText = 'font:600 20px/1.3 system-ui;letter-spacing:normal;margin:0;color:#1a1a1a';
   title.id = 'hr-erase-title';
   title.textContent = ERASE_TITLE;
   const intro = document.createElement('p');
@@ -29,6 +30,7 @@ export function confirmErase(): boolean | Promise<boolean> {
   cancel.textContent = 'Cancel';
   cancel.style.cssText = 'cursor:pointer;padding:10px 16px;margin:12px 12px 0 0;font:inherit;background:#fff;color:inherit;border:1px solid #767676;border-radius:8px';
   const erase = cancel.cloneNode() as HTMLButtonElement;
+  cancel.autofocus = true;
   erase.textContent = 'Delete';
   erase.style.cssText += ';background:#a32121;color:white;border-color:transparent';
   dialog.append(title, intro, details, cancel, erase);
