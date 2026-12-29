@@ -242,6 +242,7 @@ export const LIMIT_NOT_GRADED = 'Printed as a limit, so the plan cannot grade it
 export function uploadLimitUngraded(value: { comparator?: Comparator; field?: string; valueSI?: number; value?: number; referenceLow?: number | null; referenceHigh?: number | null }): boolean {
   if (!value.comparator) return false;
   const bound = value.valueSI ?? value.value ?? NaN;
+  if (value.field === 'psa') return [PSA_LINES.under70, PSA_LINES.from70].some((line) => limitRepresentative('psa', value.comparator!, bound, line) === null);
   if (value.field && isLimitField(value.field)) return limitRepresentative(value.field, value.comparator, bound) === null;
   return referenceGradeValue({ comparator: value.comparator, bound }, value.referenceLow, value.referenceHigh) === null;
 }

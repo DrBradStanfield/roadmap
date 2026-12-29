@@ -20,7 +20,7 @@ import type { HealthResults, ScreeningInputs } from './types';
 const ROOT = join(__dirname, '../../..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 const design = read('docs/drafts/prostate-stop-age-and-flag-line-design.md').split('\n');
-const approved = (id: string) => design.find(l => l.startsWith(`| ${id} |`))!.split('2026-11-26').at(-1)!.split('"')[1].replaceAll('{line}', '3.0');
+const approved = (id: string) => design.find(l => l.startsWith(`| ${id} |`))!.split('2026-11-26').at(-1)!.split('"')[1].replace(/\{line\}/g, '3.0');
 const SPEC = read('docs/drafts/screening-words-2026-11-12.md');
 const SECTION = SPEC.slice(SPEC.indexOf('## Change 3 '), SPEC.indexOf('## Change 4 ')).split('\n');
 const HTML = read('roadmap_text.html');
@@ -42,7 +42,7 @@ const NOW = new Date('2026-11-12T12:00:00Z');
 
 function plan(scr: ScreeningInputs, age = 60) {
   const results: HealthResults = { heightCm: 175, idealBodyWeight: 73.8, proteinTarget: 89, age, suggestions: [] };
-  return generateSuggestions({ heightCm: 175, sex: 'male' }, results, 'si', undefined, withPsaMeasurement({ prostateLastDate: '2026-10', ...scr }, undefined, { birthYear: 1966 }))
+  return generateSuggestions({ heightCm: 175, sex: 'male' }, results, 'si', undefined, withPsaMeasurement({ prostateLastDate: '2026-10', ...scr }, undefined, { birthYear: 1966 }, NOW))
     .filter((s) => s.id.startsWith('screening-prostate'));
 }
 const ids = (scr: ScreeningInputs) => plan(scr).map((s) => s.id);

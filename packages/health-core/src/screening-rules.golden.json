@@ -1958,16 +1958,16 @@
   "C065": "screening-lung-followup [attention] Add your follow-up scan date :: You've marked your follow-up scan as done. Add the month it was done to see when your next screening is due.",
   "C066": "screening-lung-date [attention] Add the date of your last low-dose CT :: You've chosen how you screen, but not when you last did it. Add the month of your last low-dose CT to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
   "C067": "screening-lung [attention] Start lung cancer screening :: With 21 pack-years of smoking history, annual low-dose CT screening is recommended. Discuss with your doctor.",
-  "C068": "screening-prostate-repeat [attention] Repeat PSA test :: Your last PSA was 3.0 or higher, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
-  "C069": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 3.0 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
-  "C070": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 3.9 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
-  "C071": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 4.0 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
-  "C072": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 6.4 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
-  "C073": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 6.5 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
+  "C068": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 3.0 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
+  "C069": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 3.9 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
+  "C070": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 4.0 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
+  "C071": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 6.4 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
+  "C072": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 6.5 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
+  "C073": "screening-prostate-repeat [attention] Repeat PSA test :: Your last PSA was 3.0 or higher, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
   "C074": "screening-prostate-repeat [attention] Repeat PSA test :: You chose not to have routine prostate screening, and that choice stands. Your last PSA was 3.0 or higher, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 3.0 or higher. Discuss with your doctor.",
   "C075": "screening-prostate-upcoming [info] PSA test up to date :: Next PSA test due Apr 2028.",
-  "C076": "screening-prostate-repeat [attention] Repeat PSA test :: Your last PSA was 6.5 or higher, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 6.5 or higher. Discuss with your doctor.",
-  "C077": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 6.5 ng/mL is 6.5 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 6.5 or higher. Discuss with your doctor.",
+  "C076": "screening-prostate-elevated [attention] Elevated PSA :: Your PSA of 6.5 ng/mL is 6.5 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 6.5 or higher. Discuss with your doctor.",
+  "C077": "screening-prostate-repeat [attention] Repeat PSA test :: Your last PSA was 6.5 or higher, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 6.5 or higher. Discuss with your doctor.",
   "C078": "screening-prostate-repeat [attention] Repeat PSA test :: You chose not to have routine prostate screening, and that choice stands. Your last PSA was 6.5 or higher, so checking it again is about that result, not screening. Dr Brad suggests repeating it every 3 months while it stays at 6.5 or higher. Discuss with your doctor.",
   "C079": "screening-dexa-date [attention] Add the date of your last DEXA scan :: You've chosen how you screen, but not when you last did it. Add the month of your last DEXA scan to see when the next one is due. If you haven't had one yet, choose \"Not yet started\".",
   "C080": "screening-dexa-upcoming [info] Bone density scan up to date :: Next DEXA scan due around Apr 2028.",
@@ -33470,7 +33470,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C068"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33481,7 +33481,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C069"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33492,7 +33492,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C070"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33503,7 +33503,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C015"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33514,7 +33514,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C071"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33525,7 +33525,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C072"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33580,8 +33580,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C069"
+    "C073",
+    "C068"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33595,8 +33595,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C070"
+    "C073",
+    "C069"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33610,8 +33610,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C071"
+    "C073",
+    "C070"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33625,7 +33625,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
+    "C073",
     "C015"
    ],
    "due": [
@@ -33640,8 +33640,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C072"
+    "C073",
+    "C071"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33655,8 +33655,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C073"
+    "C073",
+    "C072"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33714,7 +33714,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C068"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33725,7 +33725,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C069"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33736,7 +33736,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C070"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33747,7 +33747,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C015"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33758,7 +33758,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C071"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33769,7 +33769,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C020"
+    "C072"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33824,8 +33824,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C069"
+    "C073",
+    "C068"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33839,8 +33839,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C070"
+    "C073",
+    "C069"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33854,8 +33854,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C071"
+    "C073",
+    "C070"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33869,7 +33869,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
+    "C073",
     "C015"
    ],
    "due": [
@@ -33884,8 +33884,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C072"
+    "C073",
+    "C071"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33899,8 +33899,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C073"
+    "C073",
+    "C072"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -33953,7 +33953,8 @@
   "B m55 prostate:elected_not_to,last=-,psa=3": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C068"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33963,7 +33964,8 @@
   "B m55 prostate:elected_not_to,last=-,psa=3.9": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C069"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33973,7 +33975,8 @@
   "B m55 prostate:elected_not_to,last=-,psa=4": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C070"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33983,7 +33986,8 @@
   "B m55 prostate:elected_not_to,last=-,psa=4.1": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C015"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -33993,7 +33997,8 @@
   "B m55 prostate:elected_not_to,last=-,psa=6.4": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C071"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -34003,7 +34008,8 @@
   "B m55 prostate:elected_not_to,last=-,psa=6.5": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C072"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -34055,7 +34061,7 @@
    "cards": [
     "C029",
     "C074",
-    "C069"
+    "C068"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34070,7 +34076,7 @@
    "cards": [
     "C029",
     "C074",
-    "C070"
+    "C069"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34085,7 +34091,7 @@
    "cards": [
     "C029",
     "C074",
-    "C071"
+    "C070"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34115,7 +34121,7 @@
    "cards": [
     "C029",
     "C074",
-    "C072"
+    "C071"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34130,7 +34136,7 @@
    "cards": [
     "C029",
     "C074",
-    "C073"
+    "C072"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34183,7 +34189,8 @@
   "B m55 prostate:will_screen,last=-,psa=3": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C068"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -34193,7 +34200,8 @@
   "B m55 prostate:will_screen,last=-,psa=3.9": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C069"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -34203,7 +34211,8 @@
   "B m55 prostate:will_screen,last=-,psa=4": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C070"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -34213,7 +34222,8 @@
   "B m55 prostate:will_screen,last=-,psa=4.1": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C015"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -34223,7 +34233,8 @@
   "B m55 prostate:will_screen,last=-,psa=6.4": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C071"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -34233,7 +34244,8 @@
   "B m55 prostate:will_screen,last=-,psa=6.5": {
    "age": 55,
    "cards": [
-    "C029"
+    "C029",
+    "C072"
    ],
    "due": [
     "annual_checkin (annual) Annual health check-in 2027-10-01"
@@ -34290,7 +34302,7 @@
    "cards": [
     "C029",
     "C014",
-    "C069"
+    "C068"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34305,7 +34317,7 @@
    "cards": [
     "C029",
     "C014",
-    "C070"
+    "C069"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34320,7 +34332,7 @@
    "cards": [
     "C029",
     "C014",
-    "C071"
+    "C070"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34350,7 +34362,7 @@
    "cards": [
     "C029",
     "C014",
-    "C072"
+    "C071"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34365,7 +34377,7 @@
    "cards": [
     "C029",
     "C014",
-    "C073"
+    "C072"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34447,7 +34459,7 @@
    "cards": [
     "C029",
     "C014",
-    "C069"
+    "C068"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34461,8 +34473,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C069"
+    "C073",
+    "C068"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34477,7 +34489,7 @@
    "cards": [
     "C029",
     "C014",
-    "C070"
+    "C069"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34491,8 +34503,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C070"
+    "C073",
+    "C069"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34507,7 +34519,7 @@
    "cards": [
     "C029",
     "C014",
-    "C071"
+    "C070"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34521,8 +34533,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C071"
+    "C073",
+    "C070"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34551,7 +34563,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
+    "C073",
     "C015"
    ],
    "due": [
@@ -34567,7 +34579,7 @@
    "cards": [
     "C029",
     "C014",
-    "C072"
+    "C071"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34581,8 +34593,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C072"
+    "C073",
+    "C071"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34597,7 +34609,7 @@
    "cards": [
     "C029",
     "C014",
-    "C073"
+    "C072"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34611,8 +34623,8 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
-    "C073"
+    "C073",
+    "C072"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-07-01"
@@ -34674,7 +34686,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C068",
     "C025"
    ],
    "due": [
@@ -34686,7 +34698,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C069",
     "C025"
    ],
    "due": [
@@ -34698,7 +34710,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C070",
     "C025"
    ],
    "due": [
@@ -34710,7 +34722,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C015",
     "C025"
    ],
    "due": [
@@ -34722,7 +34734,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C071",
     "C025"
    ],
    "due": [
@@ -34734,7 +34746,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C072",
     "C025"
    ],
    "due": [
@@ -34794,8 +34806,8 @@
    "age": 69,
    "cards": [
     "C029",
+    "C073",
     "C068",
-    "C069",
     "C025"
    ],
    "due": [
@@ -34810,8 +34822,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
-    "C070",
+    "C073",
+    "C069",
     "C025"
    ],
    "due": [
@@ -34826,8 +34838,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
-    "C071",
+    "C073",
+    "C070",
     "C025"
    ],
    "due": [
@@ -34842,7 +34854,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
+    "C073",
     "C015",
     "C025"
    ],
@@ -34858,8 +34870,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
-    "C072",
+    "C073",
+    "C071",
     "C025"
    ],
    "due": [
@@ -34874,8 +34886,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
     "C073",
+    "C072",
     "C025"
    ],
    "due": [
@@ -34938,7 +34950,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C068",
     "C025"
    ],
    "due": [
@@ -34950,7 +34962,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C069",
     "C025"
    ],
    "due": [
@@ -34962,7 +34974,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C070",
     "C025"
    ],
    "due": [
@@ -34974,7 +34986,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C015",
     "C025"
    ],
    "due": [
@@ -34986,7 +34998,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C071",
     "C025"
    ],
    "due": [
@@ -34998,7 +35010,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C020",
+    "C072",
     "C025"
    ],
    "due": [
@@ -35058,8 +35070,8 @@
    "age": 69,
    "cards": [
     "C029",
+    "C073",
     "C068",
-    "C069",
     "C025"
    ],
    "due": [
@@ -35074,8 +35086,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
-    "C070",
+    "C073",
+    "C069",
     "C025"
    ],
    "due": [
@@ -35090,8 +35102,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
-    "C071",
+    "C073",
+    "C070",
     "C025"
    ],
    "due": [
@@ -35106,7 +35118,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
+    "C073",
     "C015",
     "C025"
    ],
@@ -35122,8 +35134,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
-    "C072",
+    "C073",
+    "C071",
     "C025"
    ],
    "due": [
@@ -35138,8 +35150,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
     "C073",
+    "C072",
     "C025"
    ],
    "due": [
@@ -35198,6 +35210,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C068",
     "C025"
    ],
    "due": [
@@ -35209,6 +35222,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C069",
     "C025"
    ],
    "due": [
@@ -35220,6 +35234,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C070",
     "C025"
    ],
    "due": [
@@ -35231,6 +35246,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C015",
     "C025"
    ],
    "due": [
@@ -35242,6 +35258,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C071",
     "C025"
    ],
    "due": [
@@ -35253,6 +35270,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C072",
     "C025"
    ],
    "due": [
@@ -35309,7 +35327,7 @@
    "cards": [
     "C029",
     "C074",
-    "C069",
+    "C068",
     "C025"
    ],
    "due": [
@@ -35325,7 +35343,7 @@
    "cards": [
     "C029",
     "C074",
-    "C070",
+    "C069",
     "C025"
    ],
    "due": [
@@ -35341,7 +35359,7 @@
    "cards": [
     "C029",
     "C074",
-    "C071",
+    "C070",
     "C025"
    ],
    "due": [
@@ -35373,7 +35391,7 @@
    "cards": [
     "C029",
     "C074",
-    "C072",
+    "C071",
     "C025"
    ],
    "due": [
@@ -35389,7 +35407,7 @@
    "cards": [
     "C029",
     "C074",
-    "C073",
+    "C072",
     "C025"
    ],
    "due": [
@@ -35448,6 +35466,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C068",
     "C025"
    ],
    "due": [
@@ -35459,6 +35478,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C069",
     "C025"
    ],
    "due": [
@@ -35470,6 +35490,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C070",
     "C025"
    ],
    "due": [
@@ -35481,6 +35502,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C015",
     "C025"
    ],
    "due": [
@@ -35492,6 +35514,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C071",
     "C025"
    ],
    "due": [
@@ -35503,6 +35526,7 @@
    "age": 69,
    "cards": [
     "C029",
+    "C072",
     "C025"
    ],
    "due": [
@@ -35564,7 +35588,7 @@
    "cards": [
     "C029",
     "C014",
-    "C069",
+    "C068",
     "C025"
    ],
    "due": [
@@ -35580,7 +35604,7 @@
    "cards": [
     "C029",
     "C014",
-    "C070",
+    "C069",
     "C025"
    ],
    "due": [
@@ -35596,7 +35620,7 @@
    "cards": [
     "C029",
     "C014",
-    "C071",
+    "C070",
     "C025"
    ],
    "due": [
@@ -35628,7 +35652,7 @@
    "cards": [
     "C029",
     "C014",
-    "C072",
+    "C071",
     "C025"
    ],
    "due": [
@@ -35644,7 +35668,7 @@
    "cards": [
     "C029",
     "C014",
-    "C073",
+    "C072",
     "C025"
    ],
    "due": [
@@ -35733,7 +35757,7 @@
    "cards": [
     "C029",
     "C014",
-    "C069",
+    "C068",
     "C025"
    ],
    "due": [
@@ -35748,8 +35772,8 @@
    "age": 69,
    "cards": [
     "C029",
+    "C073",
     "C068",
-    "C069",
     "C025"
    ],
    "due": [
@@ -35765,7 +35789,7 @@
    "cards": [
     "C029",
     "C014",
-    "C070",
+    "C069",
     "C025"
    ],
    "due": [
@@ -35780,8 +35804,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
-    "C070",
+    "C073",
+    "C069",
     "C025"
    ],
    "due": [
@@ -35797,7 +35821,7 @@
    "cards": [
     "C029",
     "C014",
-    "C071",
+    "C070",
     "C025"
    ],
    "due": [
@@ -35812,8 +35836,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
-    "C071",
+    "C073",
+    "C070",
     "C025"
    ],
    "due": [
@@ -35844,7 +35868,7 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
+    "C073",
     "C015",
     "C025"
    ],
@@ -35861,7 +35885,7 @@
    "cards": [
     "C029",
     "C014",
-    "C072",
+    "C071",
     "C025"
    ],
    "due": [
@@ -35876,8 +35900,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
-    "C072",
+    "C073",
+    "C071",
     "C025"
    ],
    "due": [
@@ -35893,7 +35917,7 @@
    "cards": [
     "C029",
     "C014",
-    "C073",
+    "C072",
     "C025"
    ],
    "due": [
@@ -35908,8 +35932,8 @@
    "age": 69,
    "cards": [
     "C029",
-    "C068",
     "C073",
+    "C072",
     "C025"
    ],
    "due": [
@@ -36032,7 +36056,7 @@
    "age": 70,
    "cards": [
     "C029",
-    "C020",
+    "C076",
     "C033"
    ],
    "due": [
@@ -36152,8 +36176,8 @@
    "age": 70,
    "cards": [
     "C029",
-    "C076",
     "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -36276,7 +36300,7 @@
    "age": 70,
    "cards": [
     "C029",
-    "C020",
+    "C076",
     "C033"
    ],
    "due": [
@@ -36396,8 +36420,8 @@
    "age": 70,
    "cards": [
     "C029",
-    "C076",
     "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -36511,6 +36535,7 @@
    "age": 70,
    "cards": [
     "C029",
+    "C076",
     "C033"
    ],
    "due": [
@@ -36622,7 +36647,7 @@
    "cards": [
     "C029",
     "C078",
-    "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -36736,6 +36761,7 @@
    "age": 70,
    "cards": [
     "C029",
+    "C076",
     "C033"
    ],
    "due": [
@@ -36857,7 +36883,7 @@
    "cards": [
     "C029",
     "C014",
-    "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -37066,7 +37092,7 @@
    "cards": [
     "C029",
     "C014",
-    "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -37081,8 +37107,8 @@
    "age": 70,
    "cards": [
     "C029",
-    "C076",
     "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -37205,7 +37231,7 @@
    "age": 72,
    "cards": [
     "C029",
-    "C020",
+    "C076",
     "C033"
    ],
    "due": [
@@ -37325,8 +37351,8 @@
    "age": 72,
    "cards": [
     "C029",
-    "C076",
     "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -37449,7 +37475,7 @@
    "age": 72,
    "cards": [
     "C029",
-    "C020",
+    "C076",
     "C033"
    ],
    "due": [
@@ -37569,8 +37595,8 @@
    "age": 72,
    "cards": [
     "C029",
-    "C076",
     "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -37684,6 +37710,7 @@
    "age": 72,
    "cards": [
     "C029",
+    "C076",
     "C033"
    ],
    "due": [
@@ -37795,7 +37822,7 @@
    "cards": [
     "C029",
     "C078",
-    "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -37909,6 +37936,7 @@
    "age": 72,
    "cards": [
     "C029",
+    "C076",
     "C033"
    ],
    "due": [
@@ -38030,7 +38058,7 @@
    "cards": [
     "C029",
     "C014",
-    "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -38239,7 +38267,7 @@
    "cards": [
     "C029",
     "C014",
-    "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -38254,8 +38282,8 @@
    "age": 72,
    "cards": [
     "C029",
-    "C076",
     "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -38368,7 +38396,7 @@
   "B m79 prostate:no-discussion,last=-,psa=6.5": {
    "age": 79,
    "cards": [
-    "C020",
+    "C076",
     "C033"
    ],
    "due": [
@@ -38478,8 +38506,8 @@
   "B m79 prostate:no-discussion,last=2026-04,psa=6.5": {
    "age": 79,
    "cards": [
-    "C076",
     "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -38592,7 +38620,7 @@
   "B m79 prostate:not_yet,last=-,psa=6.5": {
    "age": 79,
    "cards": [
-    "C020",
+    "C076",
     "C033"
    ],
    "due": [
@@ -38702,8 +38730,8 @@
   "B m79 prostate:not_yet,last=2026-04,psa=6.5": {
    "age": 79,
    "cards": [
-    "C076",
     "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -38807,6 +38835,7 @@
   "B m79 prostate:elected_not_to,last=-,psa=6.5": {
    "age": 79,
    "cards": [
+    "C076",
     "C033"
    ],
    "due": [
@@ -38908,7 +38937,7 @@
    "age": 79,
    "cards": [
     "C078",
-    "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -39012,6 +39041,7 @@
   "B m79 prostate:will_screen,last=-,psa=6.5": {
    "age": 79,
    "cards": [
+    "C076",
     "C033"
    ],
    "due": [
@@ -39123,7 +39153,7 @@
    "age": 79,
    "cards": [
     "C014",
-    "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -39315,7 +39345,7 @@
    "age": 79,
    "cards": [
     "C014",
-    "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -39329,8 +39359,8 @@
   "B m79 prostate:no-discussion,psa-row=6.5@2026-04-10": {
    "age": 79,
    "cards": [
-    "C076",
     "C077",
+    "C076",
     "C033"
    ],
    "due": [
@@ -43077,7 +43107,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C070"
+    "C069"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-11-01"
@@ -43092,7 +43122,7 @@
    "cards": [
     "C029",
     "C099",
-    "C070"
+    "C069"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-10-01"
@@ -43107,7 +43137,7 @@
    "cards": [
     "C029",
     "C100",
-    "C070"
+    "C069"
    ],
    "due": [
     "screening_prostate (screening) PSA test 2026-09-01"
@@ -43135,7 +43165,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
+    "C073",
     "C015"
    ],
    "due": [
@@ -43150,7 +43180,7 @@
    "age": 55,
    "cards": [
     "C029",
-    "C068",
+    "C073",
     "C015"
    ],
    "due": [

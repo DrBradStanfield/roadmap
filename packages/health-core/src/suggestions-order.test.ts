@@ -11,6 +11,7 @@
 import { readCode } from '../../../tests/source-code.mjs';
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
+import { withPsaMeasurement } from './mappings';
 import { generateSuggestions } from './suggestions';
 import { getBMICategory } from './calculations';
 import { SCREENING_RULES } from './screening-rules';
@@ -38,7 +39,8 @@ const BP_OK = { systolicBp: 115, diastolicBp: 75 };
 const weightOn = (meds: Record<string, unknown>): Rec => ({ inputs: BP_OK, results: { bmi: 32 }, meds });
 const lipidOn = (meds: Record<string, unknown>): Rec => ({ inputs: { ...BP_OK, ldlC: 3.0 }, meds });
 const woman = (age: number, screenings: ScreeningInputs): Rec => ({ inputs: { sex: 'female', ...BP_OK }, results: { age }, screenings });
-const man = (age: number, screenings: ScreeningInputs): Rec => ({ inputs: BP_OK, results: { age }, screenings });
+const man = (age: number, screenings: ScreeningInputs): Rec => ({ inputs: BP_OK, results: { age },
+  screenings: withPsaMeasurement(screenings, undefined, { birthYear: NOW.getFullYear() - age }, NOW) });
 const smoker = { lungSmokingHistory: 'former_smoker', lungPackYears: 25 } as const;
 
 /** The records, by name. Each name says what it is there to show. */
@@ -114,7 +116,7 @@ const RECORDS: Record<string, Rec> = {
   'lung: overdue': man(60, { ...smoker, lungScreening: 'annual_ldct', lungLastDate: '2025-01', lungResult: 'normal' }),
   'lung: up to date': man(60, { ...smoker, lungScreening: 'annual_ldct', lungLastDate: '2026-04' }),
   'lung: abnormal CT, under 20 pack-years': man(60, { lungSmokingHistory: 'former_smoker', lungPackYears: 10, lungScreening: 'annual_ldct', lungLastDate: '2026-04', lungResult: 'abnormal' }),
-  'prostate: PSA raised, no discussion': man(55, { prostatePsaValue: 4.5 }),
+  'prostate: PSA raised, no discussion': man(55, { prostateLastDate: '2026-09', prostatePsaValue: 4.5 }),
   'prostate: screening, overdue': man(55, { prostateDiscussion: 'will_screen', prostateLastDate: '2024-01', prostatePsaValue: 2 }),
   'prostate: screening, up to date': man(55, { prostateDiscussion: 'will_screen', prostateLastDate: '2026-04', prostatePsaValue: 2 }),
   'prostate: raised PSA dated, repeat test': man(55, { prostateLastDate: '2026-04', prostatePsaValue: 4.5 }),

@@ -61,6 +61,8 @@ export const PROSTATE_PAGE: LibraryPage = {
     { heading: 'Where the plan differs', blocks: [
       view(
         'The plan raises the PSA question from 45 for every man, because it does not ask about race or family history.',
+        'Age 70 to 79: The American Cancer Society says the benefit of screening is less clear from 70, and does not recommend it from 75, though very healthy men of 75 to 79 may continue after a discussion with their doctor. Dr Brad suggests healthy men may continue PSA screening to 79. The tool does not ask about your health.',
+        'Age 80 and over: Routine screening stops. The American Cancer Society discourages screening after 80. If your last PSA was raised, Dr Brad suggests following it up with your doctor; the tool no longer follows it up from 80.',
         'For men who choose to be tested, Dr Brad suggests repeating the test every 2 years when PSA is below 2.5 ng/mL, and every year from 2.5. If your PSA is at or above the level for your age, Dr Brad suggests repeating it every 3 months while you and your doctor look for the cause, even if you chose not to have routine screening, until you turn 80. These intervals are his suggestions, based on earlier American Cancer Society guidance; the Society\'s November 2026 guideline sets the interval by age and risk instead.',
       ),
       note('Trouble peeing, blood in the urine or semen, or worry about prostate cancer risk: see a doctor.'),

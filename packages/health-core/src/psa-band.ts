@@ -1,4 +1,4 @@
-import { ageOnDay } from './calc-basic';
+import { ageOnDay, birthInBounds } from './calc-basic';
 import { comparatorOf, limitRepresentative } from './lab-limits';
 import { PSA_LINES } from './units';
 
@@ -20,7 +20,8 @@ export function psaBand(row: Reading, age: number): PsaBand {
   return { kind: raised ? 'raised' : low ? 'below-interval' : 'interval', line };
 }
 
-export function datedPsa(row: DatedPsa, birth: Birth): PsaBand | undefined {
+export function datedPsa(row: DatedPsa, savedBirth: Birth, now?: Date): PsaBand | undefined {
+  const birth = birthInBounds(savedBirth, now);
   if (!birth.birthYear || !row.recordedAt) return;
   const born = `${birth.birthYear}-${String(birth.birthMonth ?? 1).padStart(2, '0')}`;
   if (row.recordedAt.slice(0, 7) < born) return;

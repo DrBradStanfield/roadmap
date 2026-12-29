@@ -21,7 +21,7 @@ import type { HealthResults, ScreeningInputs } from './types';
 const ROOT = join(__dirname, '../../..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 const design = read('docs/drafts/prostate-stop-age-and-flag-line-design.md').split('\n');
-const approved = (id: string) => design.find(l => l.startsWith(`| ${id} |`))!.split('2026-11-26').at(-1)!.split('"')[1].replaceAll('{line}', '3.0');
+const approved = (id: string) => design.find(l => l.startsWith(`| ${id} |`))!.split('2026-11-26').at(-1)!.split('"')[1].replace(/\{line\}/g, '3.0');
 const SPEC = read('docs/drafts/screening-words-2026-11-12.md');
 const SECTION = SPEC.slice(SPEC.indexOf('## Change 4 '), SPEC.indexOf('## Change 5 ')).split('\n');
 // Brad 2026-11-14: the ACS revised its guideline; the amendment replaces Change 4's attribution sentences.
@@ -67,13 +67,13 @@ const amend26 = (s: string) => AMEND_26.reduce((t, [before, after]) => t
   .replace("is 4.0 or above", "is at or above his line")
   .replace(/An earlier PSA was 4.0.*?screening\./, approved('S7'))
   .replace('a newer PSA below 4.0', 'a newer PSA below the line')
-  .replaceAll('below 4.0', 'below his line');
+  .replace(/below 4\.0/g, 'below his line');
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 
 function plan(scr: ScreeningInputs, now = NOW, age = 60) {
   const results: HealthResults = { heightCm: 175, idealBodyWeight: 73.8, proteinTarget: 89, age, suggestions: [] };
-  return generateSuggestions({ heightCm: 175, sex: 'male' }, results, 'si', undefined, withPsaMeasurement({ prostateLastDate: '2026-10', ...scr }, undefined, { birthYear: 1966 }), undefined, now)
+  return generateSuggestions({ heightCm: 175, sex: 'male' }, results, 'si', undefined, withPsaMeasurement({ prostateLastDate: '2026-10', ...scr }, undefined, { birthYear: 1966 }, now), undefined, now)
     .filter((s) => s.id.startsWith('screening-prostate'));
 }
 const ids = (scr: ScreeningInputs, now = NOW) => plan(scr, now).map((s) => s.id);

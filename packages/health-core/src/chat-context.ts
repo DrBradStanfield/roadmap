@@ -196,7 +196,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
     // Use the full record's flag, never infer it from this trimmed series.
     ...(p.raisedBefore && { raisedBefore: true as const }),
   }));
-  const planScreenings = withPsaMeasurement(screenings, newestUsablePsa(psaPoints, instant), inputs);
+  const planScreenings = withPsaMeasurement(screenings, newestUsablePsa(psaPoints, instant), inputs, instant);
   // A left-out pair turns the blood pressure prompt into "check your reading".
   const creatinineDay = statedCreatinineDay ?? creatinineDayOf(inputs.creatinine, r.raw.measurementHistory);
   const planInputs = r.schemaPassed ? {

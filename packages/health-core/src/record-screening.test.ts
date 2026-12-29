@@ -286,6 +286,8 @@ describe('US-77: the record screening questions', () => {
   };
 
   it('are the web form\'s own questions, with no note that gives Dr Brad\'s view by age', () => {
+    // US-77 AC48: S2 names Dr Brad in its follow-up advice.
+    const stopNote = 'Routine PSA screening stops at 80, as the American Cancer Society advises, and the plan no longer follows up a raised PSA. If your last PSA was raised, Dr Brad suggests following it up with your doctor.';
     for (let age = 18; age <= 100; age++) {
       for (const sex of ['male', 'female', undefined] as const) {
         const { screenings } = recordScreeningForms(record(age, sex), NOW);
@@ -296,7 +298,10 @@ describe('US-77: the record screening questions', () => {
             ? screeningForm(79, sex, {})[0].groups.find(group => group.id === 'prostate')! : g),
         })) : web;
         expect(fields(screenings), `${age} ${sex}`).toEqual(fields(sameQuestions));
-        expect(screenings.flatMap((s) => s.groups.flatMap((g) => g.notes)).filter((n) => /Dr Brad/.test(n)), `${age} ${sex}`).toEqual([]);
+        const groups = screenings.flatMap(s => s.groups);
+        const expected = age >= 80 && sex === 'male' ? [stopNote] : [];
+        expect(groups.flatMap(g => g.notes).filter(n => /Dr Brad/.test(n)), `${age} ${sex}`).toEqual(expected);
+        if (age >= 70 && sex === 'male') expect(groups.find(g => g.id === 'prostate')?.notes).toEqual(expected);
       }
     }
   });

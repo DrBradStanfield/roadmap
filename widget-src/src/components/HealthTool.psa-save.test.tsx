@@ -438,7 +438,9 @@ describe('the line under the PSA field names the newest usable PSA (US-06 AC14, 
   it('a newer PSA dated after today: the line shows the 6.5 the plan reads', async () => {
     const { view, note } = await page([[6.5, '2025-09-03'], [3.0, '2099-01-01']]);
     await waitFor(() => expect(note()).toContain('6.5 ng/mL'));
-    expect(note()).not.toContain('3.0 ng/mL');
+    const previous = view.container.querySelector('.psa-inline-row')!.parentElement!.querySelector('.previous-value')!;
+    expect(previous.textContent).toContain('6.5 ng/mL');
+    expect(previous.textContent).not.toContain('3.0 ng/mL');
     view.unmount();
   });
 });

@@ -283,7 +283,7 @@ function computeItemsFromFile(file: RoadmapFile, now: Date): ReminderScheduleIte
 
 function fileScreenings(file: RoadmapFile, now: Date): ScreeningInputs {
   const answers = screeningsToInputs(fileScreeningRows(file.screenings), now);
-  return withPsaMeasurement(answers, planPsa(currentValueRows(file), now, answers, file.profile), file.profile);
+  return withPsaMeasurement(answers, planPsa(currentValueRows(file), now, answers, file.profile), file.profile, now);
 }
 
 /**

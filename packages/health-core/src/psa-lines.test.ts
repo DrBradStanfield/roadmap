@@ -6,8 +6,9 @@ import { createEmptyFile, createMeasurement } from './roadmap-file';
 import { screeningForm } from './input-form';
 import { buildRecordScreen } from './record-screen';
 import { buildVisitReport, visitExtras } from './visit-report';
-import { readPrintedLimit } from './lab-limits';
+import { readPrintedLimit, uploadLimitUngraded } from './lab-limits';
 import { datedPsa, psaBand } from './psa-band';
+import { withPsaMeasurement } from './mappings';
 import { rowText } from './record-derived-rows';
 import { buildChatContextJson, chatContextOf } from './chat-context';
 
@@ -90,9 +91,47 @@ describe('US-06 AC41 full plan, connector, chat and email', () => {
       recordedAt: '2026-05-01', createdAt: now.toISOString() })];
     expect(due()).toEqual([]);
   });
+  it('says an uploaded limit is ungraded only when some age could not grade it', () => {
+    expect([['<', 0.01], ['>', 100], ['<', 4]].map(([comparator, valueSI]) =>
+      uploadLimitUngraded({ field: 'psa', comparator: comparator as '<', valueSI: valueSI as number }))).toEqual([false, false, true]);
+  });
+  it('reads the line for the later test when that test has a date and no value', () => {
+    const later = withPsaMeasurement({ prostateLastDate: '2026-05' }, { value: 4.5, recordedAt: '2026-03-10' }, { birthYear: 1956, birthMonth: 4 }, now);
+    expect(later.prostatePsaBand).toEqual({ kind: 'undecided', line: 6.5, raisedBefore: true });
+  });
+  it('treats an impossible birth month as unknown, as the plan does', () => {
+    expect(datedPsa({ value: 4, recordedAt: '2026-04-01' }, { birthYear: 1956, birthMonth: 13 })?.kind).toBe('interval');
+  });
   it('keeps only the field and stop note at 80', () => {
     const group = screeningForm(80, 'male', {})[0].groups.find(g => g.id === 'prostate')!;
     expect(group.fields.map(f => f.kind)).toEqual(['measurement']);
     expect(JSON.stringify(group)).toContain('Routine PSA screening stops at 80');
+  });
+});
+
+describe('US-06 AC41', () => {
+  it.each([70, 79, 80, 85])('keeps the approved question sheet with a saved PSA at %i', age => {
+    const at = now.toISOString();
+    const file = createEmptyFile({ deviceId: 'sheet', now: at });
+    Object.assign(file.profile, { heightCm: 175, sex: 'male', birthYear: 2026 - age });
+    file.screenings.prostateDiscussion = 'will_screen';
+    file.measurements = [createMeasurement({ id: 'p', metricType: 'psa', value: 3, recordedAt: at, createdAt: at })];
+    const data = buildRecordScreen(file, at, {}, { documentShelf: () => [], idOf: () => '' }).myData;
+    const prostate = (sections: typeof data.screenings) => sections.flatMap(s => s.groups).find(g => g.id === 'prostate');
+    const group = prostate(data.screenings);
+    expect(group?.notes).toEqual(age < 80 ? [] : ['Routine PSA screening stops at 80, as the American Cancer Society advises, and the plan no longer follows up a raised PSA. If your last PSA was raised, Dr Brad suggests following it up with your doctor.']);
+    expect(group?.fields.map(f => f.kind)).toEqual(['choice', 'measurement']);
+    expect(group?.fields[1]).toMatchObject({ metric: 'psa', hint: undefined });
+    expect(data.planRows.listsPsa).toBe(false);
+  });
+
+  it.each([8, 3.4])('grades an undated answer at the supplied instant (%s)', value => {
+    const file = createEmptyFile({ deviceId: 'legacy', now: now.toISOString() });
+    Object.assign(file.profile, { heightCm: 175, sex: 'male', birthYear: 1966 });
+    file.screenings.prostatePsaValue = value;
+    const elevated = (at: Date) => computePlan(file, at).results.suggestions.some(s => s.id === 'screening-prostate-elevated');
+    expect(elevated(now)).toBe(true);
+    expect(elevated(new Date('2036-10-01T00:00:00Z'))).toBe(value >= 6.5);
+    expect(withPsaMeasurement(file.screenings, undefined, {}, now).prostatePsaBand).toBeUndefined();
   });
 });

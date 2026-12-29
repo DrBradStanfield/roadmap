@@ -187,14 +187,15 @@ export function withPsaMeasurement(
   screenings: import('./types').ScreeningInputs,
   psa: { value: number; recordedAt: string; comparator?: unknown; raisedBefore?: true } | undefined,
   birth: Birth,
+  now: Date,
 ): import('./types').ScreeningInputs {
   const { prostatePsaValue: value, prostateLastDate: recordedAt } = screenings;
   const day = psa?.recordedAt.slice(0, 10);
-  const band = psa && datedPsa(psa, birth);
+  const band = psa && datedPsa(psa, birth, now);
   if (!psa || !day || (recordedAt ?? '') > day) {
-    if (value !== undefined) return { ...screenings, prostatePsaBand: datedPsa({ value, recordedAt }, birth) };
+    if (value !== undefined) return { ...screenings, prostatePsaBand: datedPsa({ value, recordedAt: recordedAt ?? now.toISOString() }, birth, now) };
     if (band?.kind === 'raised' || (band?.kind === 'undecided' && band.raisedBefore))
-      return { ...screenings, prostatePsaBand: { kind: 'undecided', line: band.line, raisedBefore: true } };
+      return { ...screenings, prostatePsaBand: { kind: 'undecided', line: datedPsa({ value: 0, recordedAt }, birth, now)?.line ?? band.line, raisedBefore: true } };
     return screenings;
   }
   const { comparator } = comparatorOf(psa);
