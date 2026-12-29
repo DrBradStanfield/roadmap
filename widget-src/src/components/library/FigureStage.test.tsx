@@ -293,9 +293,9 @@ it('US-77 AC36 loops only while visible and stops on press', () => {
   expect(band()).toBe('0');
   expect(frames.size).toBe(1);
   advance(100);
-  const held = band();
+  expect(band()).not.toBe('0.5');
   fireEvent.click(button);
-  expect(band()).toBe(held);
+  expect(band()).toBe('0.5');
   expect(button.getAttribute('aria-pressed')).toBe('true');
   visible(false);
   visible(true);

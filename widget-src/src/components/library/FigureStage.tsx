@@ -88,14 +88,14 @@ export function FigureFrame({ scene, t, strong = false }: { scene: Scene; t: num
 
 type PlaybackProps = { scene: Scene; state: FigurePlayback; send: (event: PlaybackEvent) => void };
 
-function Clock({ scene, state, send, visible, strong, reduced }: PlaybackProps & { visible: boolean; strong: boolean; reduced: boolean }) {
+function Clock({ scene, state, send, visible, strong }: PlaybackProps & { visible: boolean; strong: boolean }) {
   const start = progress(state, scene.segmentEnds);
   const [time, setTime] = useState(start);
   const elapsed = useRef(0);
   useLayoutEffect(() => {
     elapsed.current = 0;
-    if (reduced || state.kind !== 'paused') setTime(start);
-  }, [state, start, reduced]);
+    setTime(start);
+  }, [state, start]);
 
   useLayoutEffect(() => {
     if (!visible || state.kind !== 'playing') return;
@@ -175,7 +175,7 @@ function FigureStage({ scene, state, send, reduced }: PlaybackProps & { reduced:
     if (!reduced) host.current?.querySelector('svg')?.animate?.({ opacity: [0, 1] }, 300);
   }, [run, step, reduced]);
 
-  const drawing = <Clock scene={scene} state={state} send={send} visible={visible && !reduced} reduced={reduced} strong={strong}/>;
+  const drawing = <Clock scene={scene} state={state} send={send} visible={visible && !reduced} strong={strong}/>;
   return <div className="hr-figure" ref={host}>
     {reduced ? drawing :
       <button type="button" aria-label={`${figureLabel}, ${pauseLabel}`} aria-pressed={state.kind === 'paused'}

@@ -89,7 +89,7 @@ extension MyDataView {
                     guard let link = links.first(where: { $0.suggestionId == suggestion.id }) else { return nil }
                     return AnyView(Button { send(.show(.questionCard(link))) } label: {
                         HStack {
-                            Text(link.label).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            Text(link.label).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                         }
                     }.buttonStyle(.borderless))

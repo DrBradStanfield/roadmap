@@ -177,11 +177,10 @@ extension ReadingList {
 
 struct Prose: View {
     let text: String
-    let font: Font
-    init(_ text: String, font: Font = .body) { (self.text, self.font) = (text, font) }
+    init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).font(font).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.body).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
     }
 }
 

@@ -58,6 +58,7 @@ extension RoundedRectangle {
 }
 
 struct CardRows<Item: Identifiable, Row: View>: View {
+    @Environment(\.pixelLength) private var pixel
     let items: [Item]
     @ViewBuilder let row: (Item) -> Row
 
@@ -66,8 +67,8 @@ struct CardRows<Item: Identifiable, Row: View>: View {
     var body: some View {
         ForEach(items) { item in
             if item.id != items.first?.id {
-                // A Divider is exactly one pixel, which rounds away at some positions.
-                Color(.separator).frame(height: 0.34).padding(.horizontal, 16).accessibilityHidden(true)
+                // A Divider is a hair under one pixel, so it rounds away at some positions.
+                Color(.separator).frame(height: pixel * 1.001).padding(.horizontal, 16).accessibilityHidden(true)
             }
             row(item)
         }

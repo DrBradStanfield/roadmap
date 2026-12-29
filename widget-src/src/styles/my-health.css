@@ -235,6 +235,7 @@
 }
 .suggestion-card--calm .suggestion-sources { font-weight: 400; flex-shrink: 0; font-size: 13px; color: var(--color-text-secondary); }
 .suggestion-card--calm .suggestion-open { padding-bottom: 6px; }
+.suggestion-card--calm .suggestion-open .evidence-reason { color: var(--color-text); }
 .suggestion-card--calm .suggestion-open > * + * { margin-top: 10px; }
 .suggestion-card--calm .suggestion-desc + .hr-card-figure { margin-top: 16px; }
 .suggestion-card--calm .suggestion-desc {
@@ -448,6 +449,6 @@
 
 .mh-inline-question { color: var(--color-brand-text); }
 .mh-chevron { flex: none; color: rgb(60 60 67 / 30%); }
-.suggestion-head .mh-chevron { transform: rotate(90deg); }
+.suggestion-head .mh-chevron { position: relative; top: 2px; transform: rotate(90deg); }
 .suggestion-head[aria-expanded="true"] .mh-chevron { transform: rotate(-90deg); }
 .mh-topic .mh-taken-title { font-size: 15px; margin: 0 4px; }
