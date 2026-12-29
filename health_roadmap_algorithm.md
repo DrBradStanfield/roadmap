@@ -1221,6 +1221,8 @@ Cervical, a new abnormal result after an earlier follow-up (US-07 AC1o): one cas
 
 Lung: the plan does not ask when someone quit. Like the American Cancer Society's 2023 guideline, a former smoker with >= 20 pack-years stays eligible however long ago they quit (Brad 2026-11-03; US-07 AC1e).
 
+The website's My health, an abnormal result with no counted follow-up answer, or "Not yet organized" (US-07 AC1p; Brad 2026-12-29): for breast, cervical, lung, bowel and bone density (osteoporosis), 'Add what happened after your {test}' (attention): "You recorded this result as abnormal. Add whether a follow-up is booked or done." A follow-up that is booked, done or agreed with a doctor ends it. It gives no advice and sets no reminder. The iPhone, the full plan and the printed record do not show it.
+
 Follow-up at any age (Brad 2026-11-12; replaces the 2026-11-03 lung rule): for colorectal, cervical and lung, an abnormal result keeps its whole follow-up chain whatever the age, and for lung whatever the pack-years: organize, scheduled, and after completion the post-follow-up repeat (36 months colorectal, 12 cervical, 12 lung), each with its card and its reminder on the follow-up dates in section 11. The lung exception still needs age 50 or over, a former or current smoking history, a last CT date and the abnormal result. A later normal result ends the chain, and the routine age rules apply again. Within routine ages nothing changes.
 
 ### Screening Intervals (months)
