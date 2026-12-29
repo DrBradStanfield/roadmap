@@ -49,9 +49,11 @@ useEffect(() => {
   });
 }, [supplements]);
 
+const readDose = (text: string, stored: number | null, unit: string | null) => supplementDoseSave(numberText(text, written => isDoseUnit(written, unit)), stored);
 const typedDose = (s: ApiSupplement) => {
   const draft = supplementDoseDrafts[s.supplementKey];
-  return draft && (draft.save.kind === 'refused' || draft.save.dose === s.doseValue) ? draft.text : undefined;
+  // "400 mg" must not stand beside another unit picked since.
+  return draft && (draft.save.kind === 'refused' || (draft.save.dose === s.doseValue && readDose(draft.text, s.doseValue, s.doseUnit).kind === 'send')) ? draft.text : undefined;
 };
 const refusedDose = (s: ApiSupplement) => supplementDoseDrafts[s.supplementKey]?.save.kind === 'refused';
 // Use row index for element ids, never the supplement key.
@@ -119,6 +121,19 @@ useEffect(() => {
 
   const units: readonly string[] = view?.units ?? SUPPLEMENT_DOSE_UNITS;
 
+  // "400 mg" with no unit picked fills the unit, but only when the entry is finished: "5 g" is on the way to "5 gummies".
+  const fillUnit = (s: ApiSupplement) => {
+    const draft = supplementDoseDrafts[s.supplementKey];
+    if (s.doseUnit || draft?.save.kind !== 'refused') return;
+    for (const unit of units) {
+      const save = readDose(draft.text, s.doseValue, unit);
+      if (save.kind === 'refused') continue;
+      setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: undefined }));
+      onSupplementChange(s.supplementKey, s.supplementName, save.dose, unit);
+      return;
+    }
+  };
+
   // `row` is the active row index. With stop set to 'row', the list supplies the tick and name.
   const takenRow = (s: ApiSupplement, row: number, stop: 'remove' | 'tick' | 'row') => (
     <Fragment key={s.supplementKey}>
@@ -141,7 +156,7 @@ useEffect(() => {
               const draft = supplementDoseDrafts[s.supplementKey];
               const stored = s.doseValue ?? null;
               const start = draft ? draft.start : stored;
-              const save = supplementDoseSave(numberText(raw, written => isDoseUnit(written, s.doseUnit)), stored);
+              const save = readDose(raw, stored, s.doseUnit);
               setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
               if (save.kind === 'refused') {
                 // Roll back our own partial dose for unparseable text or possible thousands grouping.
@@ -154,10 +169,15 @@ useEffect(() => {
               }
               onSupplementChange(s.supplementKey, s.supplementName, save.dose, s.doseUnit);
             }}
-            onBlur={() => setSupplementDoseDrafts(prev => {
-              const draft = prev[s.supplementKey];
-              return draft ? { ...prev, [s.supplementKey]: { ...draft, start: s.doseValue ?? null } } : prev;
-            })}
+            onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) fillUnit(s); }}
+            onBlur={e => {
+              setSupplementDoseDrafts(prev => {
+                const draft = prev[s.supplementKey];
+                return draft ? { ...prev, [s.supplementKey]: { ...draft, start: s.doseValue ?? null } } : prev;
+              });
+              // A tab switched blurs the box too, but keeps the cursor in it.
+              if (document.activeElement !== e.currentTarget) fillUnit(s);
+            }}
           />
           <select
             className="supplement-unit"

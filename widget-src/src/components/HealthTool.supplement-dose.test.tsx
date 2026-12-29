@@ -133,6 +133,22 @@ describe('US-06 AC1b: supplement dose autosave', () => {
     expect(view.queryByRole('alert')).toBeNull();
   });
 
+  it.each(['5 g', '400 mg'])('US-06 AC1f: the page closed with "%s" still in the box keeps the old dose and no unit; left first, it saves both', async text => {
+    for (const leave of [false, true]) {
+      const view = await page(25);
+      const box = dose(view.container);
+      act(() => box.focus());
+      for (let i = 1; i <= text.length; i++) { fireEvent.change(box, { target: { value: text.slice(0, i) } }); await settle(); }
+      if (leave) act(() => box.blur());
+      fireEvent(window, new Event('pagehide'));
+      await act(async () => { await flushRoadmapStore(); });
+      view.unmount();
+      await initRoadmapStore(new LocalStorageAdapter());
+      expect((await persisted()).supplements[0]).toMatchObject(leave ? { doseValue: parseInt(text), doseUnit: text.split(' ')[1] } : { doseValue: 25, doseUnit: null });
+      localStorage.clear();
+    }
+  });
+
   it('clears a rejected draft deliberately without removing its supplement', async () => {
     const view = await page(25);
     fireEvent.change(dose(view.container), { target: { value: '-5' } });

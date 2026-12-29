@@ -16,7 +16,7 @@ function Section({ start }: { start: ApiSupplement }) {
     onSupplementChange={(_key, _name, doseValue, doseUnit) => setS(prev => ({ ...prev, doseValue, doseUnit }))}/>;
 }
 /** Types `text` key by key, or pastes it, over a saved 7 of `unit`, then ends the entry. */
-function entered(text: string, unit: string | null, paste = false) {
+function entered(text: string, unit: string, paste = false) {
   cleanup();
   render(<Section start={{ id: 's-test', supplementKey: 'custom_test', supplementName: 'Test', doseValue: 7, doseUnit: unit, status: 'active', startedAt: null, updatedAt: '2026-01-02T00:00:00.000Z' }}/>);
   const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Test dose' });
@@ -44,8 +44,10 @@ it.each<[string, string[]]>([
   }
 });
 
-it('with no unit picked, a dose with a unit is refused, never read without it', () => {
-  for (const text of ['400 mg', '1 capsule', '2 scoops', '5 s']) for (const paste of [false, true]) expect(entered(text, null, paste), text).toEqual([7, null, 'refused']);
+it('a unit picked after the dose was typed with another is the one saved, and the box no longer names the old one', () => {
+  expect(entered('400 mg', 'mg')).toEqual([400, 'mg', '400 mg']);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Test dose unit' }), { target: { value: 'mcg' } });
+  expect([held.doseValue, held.doseUnit, screen.getByRole<HTMLInputElement>('textbox', { name: 'Test dose' }).value]).toEqual([400, 'mcg', '400']);
 });
 
 it('60 random entries with a known meaning: that dose is saved, or the old one stays with the message', () => {
