@@ -1,6 +1,6 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { type MetricType, type UnitSystem, toCanonicalValue, fromCanonicalValue } from '@roadmap/health-core/units';
+import { type UnitSystem, toCanonicalValue, fromCanonicalValue } from '@roadmap/health-core/units';
 import { formatDisplayValue, getDisplayLabel } from '@roadmap/health-core/units-display';
 import { typedText } from '@roadmap/health-core/typed-number';
 import { limitText, type Comparator } from '@roadmap/health-core/lab-limits';
@@ -14,7 +14,7 @@ import {
 import { VITALS_DRAFT_KEY } from '../lib/storage';
 import { FIELD_OF, vitalsCellsOf, type VitalsKey } from '../lib/vitals-cells';
 import { buildColumns } from '../lib/vitals-columns';
-import { useMatrixDraft } from '../lib/useMatrixDraft';
+import { useMatrixDraft, type MatrixPrefill } from '../lib/useMatrixDraft';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { usePrefillRef } from '../lib/usePrefillRef';
@@ -29,12 +29,7 @@ import { ROWS, type StartingInfoVitalsProps } from './StartingInfoVitalsProps';
 
 // `value` is in `fromUnit`. A null date selects today's draft column.
 // Returns the cell key or null for an unhandled metric.
-export type VitalsPrefillFn = (
-  metric: MetricType,
-  value: number,
-  fromUnit: UnitSystem,
-  date: string | null,
-) => string | null;
+export type VitalsPrefillFn = MatrixPrefill;
 
 
 export function StartingInfoVitals({
@@ -59,7 +54,7 @@ export function StartingInfoVitals({
   };
   const {
     holdsText,
-    draft, savable, backfills, type, setDate, unitOf, expected, clashes, taken, settle, refusal,
+    draft, savable, backfills, type, prefill, setDate, unitOf, expected, clashes, taken, settle, refusal,
   } = useMatrixDraft<VitalsKey>(VITALS_DRAFT_KEY, { onScreen, rowsUnder, cellOf: key => (key === 'dia' ? 'sys' : key),
     legacyUnit: key => (key === 'weight' || key === 'waist' ? startUnitOf?.(FIELD_OF[key]) : undefined) });
   // Clear restored or earlier weight drafts so nothing unseen is saved.
@@ -125,33 +120,16 @@ export function StartingInfoVitals({
 
   const setBpDraft = (which: 'sys' | 'dia', typed: string) => type([null, which], typed);
 
-  const prefillCell: VitalsPrefillFn = (metric, value, fromUnit, date) => {
-    const column = date ? dateColumns.find(c => c.date === date) : undefined;
-    const flash = (cellId: string) => { setActiveCell(cellId); return cellId; };
-    // Each blood pressure half is in whole mmHg.
-    const typed = typedText(metric, value);
-
-    if (metric === 'systolic_bp' || metric === 'diastolic_bp') {
-      const which = metric === 'systolic_bp' ? 'sys' : 'dia';
-      // Even a partial BP is a correction. Never backfill over it.
-      if (date && column && column.sys == null && column.dia == null) {
-        setBackfill(date, which, typed);
-        return flash(`${date}.bp`);
-      }
-      if (date) setDate(date);
-      setBpDraft(which, typed);
-      return flash('draft.bp');
-    }
-
-    if (metric !== 'weight' && metric !== 'waist') return null;
-    if (metric === 'weight' && withoutWeight) return null; 
-    if (date && column && column[metric] == null) {
-      type([date, metric], typed, fromUnit, false);
-      return flash(`${date}.${metric}`);
-    }
-    if (date) setDate(date);
-    type([null, metric], typed, fromUnit, false);
-    return flash(`draft.${metric}`);
+  const prefillCell: VitalsPrefillFn = (metric, value, fromUnit, date, source, check) => {
+    const key = metric === 'systolic_bp' ? 'sys' : metric === 'diastolic_bp' ? 'dia' : metric;
+    if (key !== 'weight' && key !== 'waist' && key !== 'sys' && key !== 'dia') return null;
+    if (key === 'weight' && withoutWeight) return 'field';
+    const bp = key === 'sys' || key === 'dia';
+    const column = prefill(key, typedText(metric, value), bp ? undefined : fromUnit, date, source, check);
+    if (!column) return null;
+    const cellId = `${column}.${bp ? 'bp' : key}`;
+    if (!check) setActiveCell(cellId);
+    return cellId;
   };
 
   usePrefillRef(prefillCell, prefillRef);

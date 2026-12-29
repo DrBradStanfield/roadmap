@@ -68,7 +68,7 @@ export function MyDataTable({
       move={move.headers}
       onHoldsText={setDraftedBlood}
       isSaving={isSavingLongitudinal}
-      onUploadClick={onUploadClick}
+      onUploadClick={setShowUploadModal ? onUploadClick : undefined}
       hasApiResponse={hasApiResponse}
       flushRef={bloodTestFlushRef}
       prefillRef={bloodTestPrefillRef}

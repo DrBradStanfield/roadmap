@@ -29,6 +29,7 @@ vi.mock('./UploadModal', () => ({ UploadModal: () => null }));
 
 import { HealthTool } from './HealthTool';
 import { deleteButton } from '../testing/settings';
+import { answerErase } from '../testing/erase-dialog';
 
 // Fake timers that move with the clock: wait(400) jumps the save debounce at
 // once, with the same 400 ms, so each save still lands before the check.
@@ -412,13 +413,12 @@ describe('US-16 AC2 / US-09: erasing the data clears the pending chat Undo', () 
     expect(document.body.textContent).toContain('Medication updated from chat.');
     expect(document.querySelector('.chat-med-undo-btn')).not.toBeNull();
 
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', () => {});
-    fireEvent.click(await waitFor(() => {
+    answerErase(await waitFor(() => {
       const link = deleteButton();
       expect(link).toBeTruthy();
       return link!;
-    }));
+    }), 'Delete');
     await waitFor(() => expect(document.querySelector('.chat-med-undo')).toBeNull());
     expect(document.body.textContent).not.toContain('Medication updated from chat.');
     await settle();

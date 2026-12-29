@@ -10,7 +10,7 @@ const file = createEmptyFile({ deviceId: 'test', now: '2026-12-20T00:00:00Z' });
 const data = myData(file, '2026-12-20T00:00:00Z');
 const valueKeys = [...data.vitals, ...data.bloodTests, data.psa].map((row) => row.metric);
 const asked = {
-  about: [...valueKeys, ...SCREENING_TEST_IDS, 'waist'],
+  about: [...valueKeys, ...SCREENING_TEST_IDS],
   value: valueKeys,
   question: ['weight-sugar', 'protein', 'apob', 'blood-pressure'],
 };
@@ -27,6 +27,7 @@ describe('guides in context (US-77 AC44)', () => {
   });
 
   it('US-79 AC36 keeps protein and urgent care but removes the export guide', () => {
+    expect(guideLink('question', 'weight-sugar')).toEqual({ id: 'weight-waist', title: 'Weight and waist', label: 'Read the full guide' });
     expect(guideLink('question', 'protein')).toEqual({ id: 'protein', title: 'Protein', label: 'Read the full guide' });
     expect(guideLink('value', 'blood_pressure')).toEqual({ id: 'urgent-care', title: 'When to seek urgent care', label: 'When to seek urgent care' });
     expect(guideLink('record', 'export')).toBeNull();
@@ -34,7 +35,7 @@ describe('guides in context (US-77 AC44)', () => {
 
   it('no other place carries a guide, and an unknown place or key is null, never a prototype key', () => {
     for (const key of valueKeys.filter((key) => key !== 'blood_pressure')) expect(guideLink('value', key), key).toBeNull();
-    for (const key of ['weight-sugar', 'apob', 'blood-pressure']) expect(guideLink('question', key), key).toBeNull();
+    for (const key of ['apob', 'blood-pressure']) expect(guideLink('question', key), key).toBeNull();
     for (const [place, key] of [['about', 'protein'], ['value', 'constructor'], ['__proto__', 'export'], ['record', 'toString'], ['', '']]) {
       expect(guideLink(place, key), `${place}/${key}`).toBeNull();
     }

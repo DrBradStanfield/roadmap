@@ -173,7 +173,12 @@ describe('US-79 AC29', () => {
     const view = await show(RECORDS[name]);
     const cards = recordScreen(new Date(), {})!.plan.questions!.cards;
     expect(cards.map(c => c.id).sort()).toEqual(name === 'a known minor' ? ['protein'] : ['apob', 'blood-pressure', 'protein', 'weight-sugar']);
-    expect(view.container.querySelectorAll('.mh-topic .mh-question-row')).toHaveLength(cards.length);
+    const folded = name === 'a known minor' ? [] : cards.filter(c => c.id === 'protein');
+    expect(view.container.querySelectorAll('.mh-topic .mh-question-row')).toHaveLength(cards.length - folded.length);
+    for (const card of folded) {
+      expect(view.queryByRole('button', { name: card.label })).toBeNull();
+      fireEvent.click(view.getByRole('button', { name: /^Daily protein/ }));
+    }
     if (name === 'a known minor') {
       expect(view.getByText('This plan is built for adults')).toBeTruthy();
       expect(view.container.querySelector('.email-capture, .us-product, .reminders-section')).toBeNull();
@@ -208,12 +213,18 @@ describe('US-62 AC17: the jump pills', () => {
 });
 
 describe('US-62 AC21: the rows', () => {
+  it('US-62 shows the waist in the person’s units beside the ratio date', async () => {
+    const view = await show(() => seedGuest({ sex: 'male', heightCm: 180, birthYear: 1980, birthMonth: 1, unitSystem: 'conventional' }, [['weight', 80], ['waist', 101.6]], [], '2026-08-10'));
+    const waist = rowNamed(view, '[data-topic="weight"]', 'Waist-to-height')!;
+    expect(waist.querySelector('.md-row-meta')!.textContent).toBe('40.0 in · Aug 2026');
+  });
+
   it('waist-to-height leads Weight & diabetes without a target, the series\' value and the one before; weight shows the BMI; HbA1c in both topics', async () => {
     const view = await show(RECORDS['urgent results, both cascades, a supplement']);
     const weightRows = [...view.container.querySelectorAll('[data-topic="weight"] .md-row-label')].map(l => l.textContent);
     expect(weightRows).toEqual(['Waist-to-height', 'Weight', 'HbA1c']);
     const whtr = rowNamed(view, '[data-topic="weight"]', 'Waist-to-height')!;
-    expect(whtr.querySelector('.md-row-meta')!.textContent).toBe('Oct 2026');
+    expect(whtr.querySelector('.md-row-meta')!.textContent).toBe('101 cm · Oct 2026');
     expect(whtr.querySelector('.md-row-value')!.textContent).toBe(`${(101 / 178).toFixed(2)} (${(104 / 178).toFixed(2)})`);
     expect(rowNamed(view, '[data-topic="weight"]', 'Weight')!.querySelector('.md-row-meta')!.textContent).toBe(`BMI ${Math.round(92 / 1.78 ** 2 * 10) / 10} · Oct 2026`);
     expect(rowNamed(view, '[data-topic="bloodTests"]', 'HbA1c')).toBeDefined();

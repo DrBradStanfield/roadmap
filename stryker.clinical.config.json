@@ -44,7 +44,6 @@
     ".claude",
     ".git",
     "ios/build",
-    "demo-video",
     "reports",
     ".stryker-tmp*",
     "backups",

@@ -34,7 +34,12 @@ it('US-25 AC60: save counts, refusals and the cloud erase', async () => {
   const { erase } = JSON.parse(await engine.cloudOpen('dropbox', 'phone', false, false)) as { erase: string };
   const cloudSave = (engine as Engine & { uploadSaveJson: typeof uploadSaveJson }).uploadSaveJson;
   const cloud: unknown = JSON.parse(await cloudSave(JSON.stringify(pick), '', erase, NOW, 'phone', '{}', () => null));
-  capture('uploadSaveJson', { local, fit, refused, cloud });
+  store.documentsWork = false;
+  const unsureText = await cloudSave(JSON.stringify({ ...pick, files: [report], reviewed }), '', erase, NOW, 'phone', '{"report":"application/pdf"}', () => new ArrayBuffer(4));
+  // The engine's own context keeps the real clock.
+  const unsure: unknown = JSON.parse(unsureText.replace(/(addedAt\\":\\")[^\\]+/, `$1${NOW}`));
+  expect(unsure, 'US-14, amended 2026-12-29').toMatchObject({ ok: true, outcome: { unstored: 1, unconfirmed: 1 } });
+  capture('uploadSaveJson', { local, fit, refused, cloud, unsure });
   expect(local).toMatchObject({ ok: true, outcome: { skippedValues: 1, skippedLabValues: 1 } });
   expect(cloud).toMatchObject({ ok: true, erase });
 });

@@ -14,8 +14,8 @@ export function CardFigureView({ card }: { card: CardFigure }) {
   const { stage, controls } = useFigurePlayer(scenes.get(card.figure));
   const mode = useMatchMedia('(prefers-contrast: more)') ? 'strongLight' : 'light';
   return <>
+    <CardFigureSteps card={card} controls={controls}/>
     {stage}
     {stage && <CardFigureLegend card={card} paint={shade => paint(shade, mode)}/>}
-    <CardFigureSteps card={card} controls={controls}/>
   </>;
 }

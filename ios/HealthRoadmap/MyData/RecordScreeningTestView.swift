@@ -22,6 +22,8 @@ struct RecordScreeningTestView: View {
                 if step == .month { withAnimation { proxy.scrollTo(ScreeningText.next, anchor: .bottom) } }
             }
         }
+        // Pinned here, not on the screening sheet, which stays open between saves.
+        .pinsRecord()
     }
 
     private var form: some View {
@@ -73,10 +75,9 @@ struct RecordScreeningTestView: View {
                     .pickerStyle(.wheel)
                     .labelsHidden()
                     .disabled(entry.busy)
-                    Button { send(.monthDone) } label: { Text(ScreeningText.next).frame(maxWidth: .infinity) }
+                    Button(ScreeningText.next) { send(.monthDone) }
                         .disabled(entry.busy)
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.accent)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                         .id(ScreeningText.next)

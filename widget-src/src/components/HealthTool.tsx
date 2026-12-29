@@ -316,7 +316,7 @@ export function HealthTool({ syncControl, remindersSection, storageBar, saveAler
     revealCell,
   };
 
-  const chatSectionProps = useChatSectionProps({ planInputs, unitSystem, medications, screenings, bloodTestHistory, vitalsHistory, prefetchedData, chatEditTarget });
+  const chatSectionProps = useChatSectionProps({ planInputs, unitSystem, shownUnits: { unitOverrides, lpaUnit }, medications, screenings, bloodTestHistory, vitalsHistory, prefetchedData, chatEditTarget });
 
   if (recordHidden) return <RecordHidden rootRef={rootRef} storage={<>{storageBar}{storageCard}</>} onDelete={myHealthProps.onDelete} isDeleting={isDeleting}/>;
 

@@ -64,7 +64,7 @@ function ProductBody({ product, words, confirm }: { product: SupplementProductCa
               {row.note && <p className="supplement-inside-note">{row.note}</p>}
             </SuggestionCard>
             : <div key={row.title} className="suggestion-subsection">
-              <h6 className="suggestion-title supplement-inside-plain">{row.title}</h6>
+              <h6 className="suggestion-title"><span className="suggestion-head supplement-inside-plain">{row.title}</span></h6>
               {row.note && <p className="supplement-inside-note">{row.note}</p>}
             </div>)}
         </div>

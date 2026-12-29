@@ -124,7 +124,7 @@ Two app registrations (two `client_id`s, two TOML variants) and two Fly apps bui
 <a id="deploy"></a>
 ## Deployment
 
-- **Pages:** `npm run build:pages` → commit + push `main` → GitHub Actions publishes `drbradstanfield.github.io/roadmap`. (A `dev` branch builds to a `/dev/` subpath, best-effort.)
+- **Pages:** `npm run build:pages` → commit + push `main` → GitHub Actions publishes `drbradstanfield.github.io/roadmap`.
 - **Shopify widget (both stores):** CI is the primary path (see [pipeline](#pipeline)). Manual fallback: [deploy-runbook.md](../deploy-runbook.md) § Deploy Workflow, steps 0 to 4. Each publish names its config, so do not switch the active one. The success banners must name `health-roadmap-<N>`, then `health-roadmap-edu-<N>`.
 - **Backend:** CI is the primary path (see [pipeline](#pipeline)). Manual fallback: from repo root, `fly deploy --strategy canary` per app (`docs/deploy-runbook.md`). `docs/products.md` is a real tracked file here since 2026-08-10, so there is no symlink to dereference. Use canary for any risky change — the default rolling strategy does not protect against a boot crash (see [gotchas](teardown-rejected-gotchas.md#gotchas)).
 

@@ -1,6 +1,6 @@
 /**
  * The reference library: static, the same for every reader, with sources,
- * no product or supplement mention, no dose, no wording about the reader's own
+ * no products or supplement advice, no dose, no wording about the reader's own
  * values, and no engine import. Each threshold a page quotes is pinned to the
  * engine constant it came from, the way app/lib/condition-guides.test.ts pins the
  * guides: the constants are imported here, in the test, never in the library.
@@ -87,10 +87,11 @@ describe('library pages: what they must never say', () => {
   // A dose: a number then mg, not a unit such as mg/dL or mg/L.
   const dose = /\d+\s?mg\b(?!\/)/i;
 
-  it.each(LIBRARY_PAGES.map((pg) => [pg.id, pg] as const))('%s names no product or brand, no supplement, no dose, and never "your result" or "your value"', (_id, pg) => {
+  it.each(LIBRARY_PAGES.map((pg) => [pg.id, pg] as const))('%s names no product or brand, no supplement outside the AC12 warning, no dose, and never "your result" or "your value"', (_id, pg) => {
     const t = pageText(pg);
     for (const b of brands) expect(t.toLowerCase(), b).not.toContain(b.toLowerCase());
-    expect(t).not.toMatch(supplements);
+    const warning = 'Tell your doctor if you take creatine. It can raise creatinine without harming the kidneys.';
+    expect(pg.id === 'kidney-function' ? t.replace(warning, '') : t).not.toMatch(supplements);
     expect(t).not.toMatch(dose);
     expect(t).not.toMatch(/your (result|value)s?\b/i);
   });
@@ -166,7 +167,7 @@ describe('library pages: each quoted threshold equals its engine constant', () =
     ['weight-waist', `${BMI_THRESHOLDS.obese} to ${BMI_THRESHOLDS.obeseClass2 - 0.1}: obesity range, class I. ${BMI_THRESHOLDS.obeseClass2} to ${BMI_THRESHOLDS.obeseClass3 - 0.1}: class II. ${BMI_THRESHOLDS.obeseClass3} or more: class III`],
     ['weight-waist', `A ratio of ${WHTR_TARGET.replace('Normal <', '')} or more`],
     ['weight-waist', `at a BMI above ${BMI_WEIGHT_MEDICINE_ALONE}`],
-    ['weight-waist', `from a BMI of ${BMI_THRESHOLDS.overweight} when a marker is raised`],
+    ['weight-waist', `from a BMI of ${BMI_THRESHOLDS.overweight} when another number is raised`],
     ['weight-waist', `at a BMI of ${BMI_THRESHOLDS.obese} or more, at a BMI above`],
     ['protein', `${getProteinRate(90).toFixed(1)} g of protein per kg of ideal body weight`],
     ['protein', `ideal body weight of 78 kg, that is about ${Math.round(78 * getProteinRate(undefined))} g a day`],
@@ -218,4 +219,40 @@ describe('the library imports no engine module', () => {
 
 it('keeps every link id, title and group identical to its page', () => {
   expect(libraryLinks).toEqual(Object.fromEntries(LIBRARY_PAGES.map(({ id, title, group }) => [id, { title, group }])));
+});
+
+describe('US-77 AC34 guide order', () => {
+  it.each(['screening-colorectal', 'screening-breast', 'screening-lung'] as const)('%s leads with symptoms', id => {
+    expect(libraryPage(id)!.sections[0].heading).toBe('Symptoms are not screening');
+  });
+
+  it('leads with the emergency and puts lifestyle before targets', () => {
+    expect(libraryPage('blood-pressure')!.sections[0].heading).toBe('A reading of 180/120 or higher');
+    expect(libraryPage('cholesterol-apob')!.sections.slice(0, 3).map(s => s.heading))
+      .toEqual(['What it is', 'Lifestyle first', 'The numbers']);
+  });
+});
+
+it('US-77 AC12 restores each October tip in its guide verbatim', () => {
+  function tips(id: LibraryPageId, heading: string) {
+    return libraryPage(id)!.sections.find(s => s.heading === heading)?.blocks.flatMap(b => b.kind === 'bullets' ? b.items : []);
+  }
+  expect(tips('weight-waist', 'How to measure')).toEqual([
+      'Stand up straight and breathe out normally. Don\'t pull your stomach in.',
+      'Wrap the tape around your bare belly, halfway between your lowest rib and the top of your hip bone.',
+      'Keep the tape level and snug, without pressing into the skin.',
+      'Measure at the same time of day each time.',
+      'Weigh at the same time of day. Morning, after the toilet and before eating, works well.',
+      'Use the same scale, on a hard, flat floor, in light clothing.',
+      'Day-to-day changes are mostly water. Watch the trend over weeks, not single days.',
+  ]);
+  expect(tips('kidney-function', 'Before your test')).toEqual([
+      'No fasting is usually needed.',
+      'Avoid hard exercise and a large meat meal the day before. Both can raise creatinine for a short time.',
+      'Tell your doctor if you take creatine. It can raise creatinine without harming the kidneys.',
+  ]);
+  expect(tips('cholesterol-apob', 'Before your test')).toEqual([
+      'Triglycerides are the cholesterol-panel result most changed by a recent meal.',
+      'Most labs accept a non-fasting sample. If yours is high, your doctor may repeat it after a fast.',
+  ]);
 });

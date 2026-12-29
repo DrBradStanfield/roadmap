@@ -1,6 +1,6 @@
 ---
-title: "Another Domino Has Fallen in the Fight Against Cancer"
-url: "https://drstanfield.com/blogs/articles/another-domino-has-fallen-in-the-fight-against-cancer"
+title: "Cancer's Downfall Has Begun"
+url: "https://drstanfield.com/blogs/articles/cancers-downfall-has-begun"
 commerceUrl: "https://microvitamin.com/blogs/articles/personalized-cancer-vaccines-2026"
 youtube: "https://youtu.be/OPVmb0jKhVs"
 publishedAt: "2026-12-27T06:05:35Z"
@@ -9,7 +9,7 @@ keywords: ["kidney", "skin"]
 summary: "Can I get a cancer vaccine? Personalized mRNA vaccine, melanoma, bladder, bowel cancer, glioblastoma, Right to Try"
 ---
 
-*Read the full article at [drstanfield.com/blogs/articles/another-domino-has-fallen-in-the-fight-against-cancer](https://drstanfield.com/blogs/articles/another-domino-has-fallen-in-the-fight-against-cancer)*
+*Read the full article at [drstanfield.com/blogs/articles/cancers-downfall-has-begun](https://drstanfield.com/blogs/articles/cancers-downfall-has-begun)*
 
 Moderna's stock has just jumped, because its personalized cancer vaccine has shown an early sign of working against bladder cancer [1, 2]. And that's only four months after it worked in melanoma. So are we really about to solve cancer? Let's take an unbiased look.
 

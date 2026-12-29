@@ -56,7 +56,7 @@ enum EraseText {
     private static func websiteChat(_ provider: CloudProvider, _ outcome: CloudChat) -> String {
         switch outcome {
         case .erased: " Any website chat history in \(provider.label) is deleted too."
-        case .unreachable: " Your website conversations in \(provider.label) are still there. Try again to delete them."
+        case .unreachable: " Your website conversations in \(provider.label) may not have been deleted. Try again to delete them."
         case .unreadable: " The website's chat history in \(provider.label) could not be read, so it is still there. Delete it on the website, or delete chat-history.json in \(provider.label)."
         }
     }
@@ -64,6 +64,11 @@ enum EraseText {
     /// The record erased here, not yet taken by the cloud: notSent's first words, and what a
     /// Disconnect held over that erase says (US-25 AC16i).
     static func unsent(_ provider: CloudProvider) -> String {
+        "Your record is erased on this iPhone, but the erase may not have reached \(provider.label) yet. The app sends it again when \(provider.label) answers."
+    }
+
+    /// The cloud refused the erase and none of it arrived: a full account, a sign-in taken back.
+    static func unsentRefused(_ provider: CloudProvider) -> String {
         "Your record is erased on this iPhone, but \(provider.label) could not take the erase just now. The app sends it when \(provider.label) answers; until then the copy there is unchanged."
     }
 
@@ -80,8 +85,8 @@ enum EraseText {
     }
 
     /// Erased here, but the cloud has not taken it yet: the app sends it later.
-    static func notSent(provider: CloudProvider, chatErased: Bool, cloudChat: CloudChat) -> String {
-        var text = unsent(provider)
+    static func notSent(provider: CloudProvider, refused: Bool, chatErased: Bool, cloudChat: CloudChat) -> String {
+        var text = refused ? unsentRefused(provider) : unsent(provider)
         text += chatErased ? " Your chat history and reminders are deleted." : " Your reminders are deleted. Your chat history could not be deleted, so it is still on this iPhone."
         text += websiteChat(provider, cloudChat)
         return text

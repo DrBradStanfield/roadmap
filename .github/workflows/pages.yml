@@ -1,20 +1,8 @@
 name: Deploy GitHub Pages
 
-# Front door B (implementation plan §5.4 / §10): the standalone static build is
-# the primary dev + test surface for v2.
-#
-#   main → https://drbradstanfield.github.io/roadmap/        (prod / "front door B")
-#   dev  → https://drbradstanfield.github.io/roadmap/dev/    (staging preview)
-#
-# GitHub Pages serves a single artifact per repo, so every run rebuilds BOTH
-# branches into one site (main at the root, dev under /dev/). A push to either
-# branch refreshes the whole site — the prod root is always the latest `main`,
-# never stale. The dev build is best-effort: if `dev` is broken it is simply
-# omitted, so it can never block the prod deploy.
-
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
     paths:
       - 'widget-src/**'
       - 'packages/health-core/**'
@@ -45,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0 # need both origin/main and origin/dev
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -88,8 +76,6 @@ jobs:
           done
           echo "::error::Timed out waiting for CI on ${SHA}."; exit 1
 
-      # Prod: main → site root. Always built, regardless of which branch
-      # triggered the run, so the root is never left pointing at stale code.
       - name: Build main → /
         run: |
           git checkout --detach "${MAIN_SHA}"
@@ -97,8 +83,7 @@ jobs:
           VITE_BASE=/roadmap/ npm run build:pages
           mkdir -p _site && cp -r widget-src/dist-pages/. _site/
 
-      # Fleet dashboard (must run while main is checked out — the dev step
-      # below switches the tree). GITHUB_TOKEN only raises the API rate limit
+      # GITHUB_TOKEN only raises the API rate limit
       # for the "needs attention" fetch; the page is pure static HTML.
       - name: Build fleet dashboard → /fleet.html
         env:
@@ -111,23 +96,6 @@ jobs:
       - name: Build user stories → /user-stories.html
         continue-on-error: true
         run: npx tsx scripts/build-user-stories-html.ts --link-base https://github.com/DrBradStanfield/roadmap/blob/main/docs/ docs/user-stories.md _site/user-stories.html
-
-      # Staging: dev → /dev/. Best-effort — reuses main's node_modules (dev
-      # rarely diverges in deps); a failed dev build warns and is skipped so it
-      # cannot block the prod deploy above.
-      - name: Build dev → /dev/ (best-effort)
-        run: |
-          if git show-ref --verify --quiet refs/remotes/origin/dev; then
-            git checkout --detach origin/dev
-            if VITE_BASE=/roadmap/dev/ npm run build:pages; then
-              mkdir -p _site/dev && cp -r widget-src/dist-pages/. _site/dev/
-              echo "dev subsite built → /roadmap/dev/"
-            else
-              echo "::warning::dev build failed — publishing prod only"
-            fi
-          else
-            echo "no dev branch yet — publishing prod only"
-          fi
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

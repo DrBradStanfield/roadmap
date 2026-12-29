@@ -185,7 +185,7 @@ export function buildVisitReport(screen: Screen | null | undefined, extras: Extr
     const notes: Lines[] = [];
     if ('sections' in plan) {
       // Keep suggestions in their topics without product overlays on paper.
-      const topics = topicSections(plan.sections, { medications: [], screenings: [] });
+      const topics = topicSections(plan.sections, { medications: [], screenings: [] }, 'report');
       for (const topic of topics.sections) {
         const items = [];
         for (const suggestion of topic.cards.flatMap(c => c.suggestions)) {

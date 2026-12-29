@@ -1,11 +1,13 @@
 import SwiftUI
 
+/// The opened card over its "What's inside" rows, which are List rows of their own (`SupplementPiece`).
 struct SupplementProductBody: View {
     let product: SupplementProductCard
     let words: SupplementListWords
     var confirm: (() -> Void)?
     var close: (() -> Void)?
     @ScaledMetric(relativeTo: .subheadline) private var photoSide: CGFloat = 104
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// Safety text must come before the evidence points.
     private enum Beside { case head, lines, safety }
@@ -35,7 +37,8 @@ struct SupplementProductBody: View {
             if beside != .lines { lines }
             if let link = product.link, ProductLinks.allows(link.url) {
                 Link(destination: link.url) {
-                    Text("\(link.label) ↗").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    Text("\(link.label) ↗").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
                 .accessibilityLabel(link.label)
                 .accessibilityHint("Opens in your browser")
@@ -43,23 +46,6 @@ struct SupplementProductBody: View {
             }
             if !product.inside.isEmpty {
                 Text(words.inside).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 0) {
-                    CardRows(product.inside) { row in
-                        if let card = row.card {
-                            SuggestionRow(title: row.title, details: card,
-                                          extra: row.note.map { AnyView(Text($0).font(.subheadline).fixedSize(horizontal: false, vertical: true)) })
-                        } else {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(row.title).font(.subheadline.weight(.semibold))
-                                if let note = row.note { Text(note).font(.subheadline).foregroundStyle(.secondary) }
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(16)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                }
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,11 +63,13 @@ struct SupplementProductBody: View {
             }
         }
         if let photo = ProductPhoto.image(product.image) {
-            HStack(alignment: .center, spacing: 14) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14)) : AnyLayout(HStackLayout(spacing: 14))
+            layout {
                 Image(uiImage: photo).resizable().scaledToFit()
                     .padding(6)
                     .frame(width: min(photoSide, 112), height: min(photoSide, 112))
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color(.separator), lineWidth: 0.5) }
                     .accessibilityHidden(true)
                 text.frame(maxWidth: .infinity, alignment: .leading)
             }

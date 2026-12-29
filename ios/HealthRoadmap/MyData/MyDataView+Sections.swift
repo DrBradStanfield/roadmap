@@ -35,9 +35,9 @@ extension MyDataView {
         return banded(topic, page) {
             rows()
             questionCards(questions.underRows)
-            planCards(above, page: page, heading: cardsHeading)
-            questionCards(questions.amongCards)
-            planCards(below, page: page, heading: above.isEmpty ? cardsHeading : nil)
+            planCards(above, page: page, links: questions.amongCards, heading: cardsHeading)
+            questionCards(questions.amongCards.filter { $0.suggestionId == nil })
+            planCards(below, page: page, links: questions.amongCards, heading: above.isEmpty ? cardsHeading : nil)
             after()
             questionCards(questions.last)
         }
@@ -81,23 +81,21 @@ extension MyDataView {
     }
 
     @ViewBuilder
-    private func planCards(_ cards: [PlanCard], page: HealthPage, heading: String? = nil) -> some View {
+    private func planCards(_ cards: [PlanCard], page: HealthPage, links: [QuestionCard], heading: String? = nil) -> some View {
         if !cards.isEmpty {
             if let heading { PartHeading(text: heading).bandRow(.bare, padding: 16) }
             ForEach(PlanCard.grouped(cards), id: \.anchor) { card in
-                let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion), footer: cardFoot(for: card))
-                    .onAppear { planCard(.cardAppeared(card.anchor)) }
-                    .onDisappear { planCard(.cardDisappeared(card.anchor)) }
-                // Keep bandRow outside tourTip so the popover cannot hide it.
-                Group { if card.anchor == page.firstWeightCard { view.tourTip(FoundationTip()) } else { view } }
-                    .bandRow(.whole)
+                PlanCardView(card: card, tipRow: page.firstWeightCard, question: { suggestion in
+                    guard let link = links.first(where: { $0.suggestionId == suggestion.id }) else { return nil }
+                    return AnyView(Button { send(.show(.questionCard(link))) } label: {
+                        HStack {
+                            Text(link.label).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                        }
+                    }.buttonStyle(.borderless))
+                }, askAboutAlcohol: card.asking(alcoholQuestion), seen: planCard)
             }
         }
-    }
-
-    private func cardFoot(for card: PlanCard) -> AnyView? {
-        guard card.suggestions.contains(where: { $0.id == Suggestion.measureWaist }) else { return nil }
-        return AnyView(MeasureWaistLink(engine: engine) { libraryPage = $0 })
     }
 
     // When listed is true, the list already holds the supplement cards.
@@ -119,11 +117,11 @@ extension MyDataView {
         let label: ValueRow
     }
 
-    func valueCard(_ lines: [ValueLine], below: Int = 0) -> some View {
+    func valueCard(_ lines: [ValueLine], below: Int = 0, tipRow: String? = nil) -> some View {
         BandCard(lines, below: below) { line in
             let row = metric(line.page, label: line.label)
             // Keep bandRow outside tourTip so the popover cannot hide it.
-            if line.id == Self.firstRow { row.tourTip(SnapshotTip()) } else { row }
+            if line.id == tipRow { row.tourTip(SnapshotTip()) } else { row }
         }
     }
 
@@ -140,14 +138,14 @@ extension MyDataView {
             guard let ratio = page.whtr else { return line(waist, id: Self.firstRow, column: page.weightColumn) }
             return ValueLine(id: Self.firstRow, page: waist,
                              label: ValueRow(label: ratio.history.label, value: ratio.latest.value, unit: "", day: ratio.latest.day,
-                                             previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
+                                             target: page.waistLine, previous: ratio.previous, trend: ratio.trend, tint: MetricChart.colors(for: "waist")[0], column: page.weightColumn))
         }
         let weight: ValueLine? = page.weight.map { weight in
             ValueLine(id: weight.id, page: weight,
                       label: ValueRow(label: weight.label, value: weight.latest?.value, unit: weight.unit, day: weight.latest?.day,
                                       target: page.weightTarget, previous: weight.previous, trend: weight.trend ?? [], tint: MetricChart.colors(for: weight.metric)[0], column: page.weightColumn))
         }
-        return valueCard([first, weight, page.hba1c.map { line($0, column: page.weightColumn) }].compactMap { $0 })
+        return valueCard([first, weight, page.hba1c.map { line($0, column: page.weightColumn) }].compactMap { $0 }, tipRow: Self.snapshotRow(page))
     }
 
     @ViewBuilder

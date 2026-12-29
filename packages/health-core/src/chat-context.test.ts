@@ -345,8 +345,8 @@ describe('US-15 AC36: no plan still sends what is saved', () => {
     const context = build(SAVED, [med('statin', 'atorvastatin', 20)], [scr('colorectal_method', 'fit_annual')]);
     expect(context).not.toBeNull();
     expect(context.profile).toEqual({ sex: 'female', age: calculateHealthResults({ ...SAVED, heightCm: 170 } as HealthInputs).age, unitSystem: 'si' });
-    expect(context.latestValues).toEqual({ weightKg: '70', waistCm: '86', hba1c: '40', ldlC: '3.9', systolicBp: '138', diastolicBp: '88' });
-    expect(context.units).toMatchObject({ ldlC: 'mmol/L', hba1c: 'mmol/mol', weightKg: 'kg', systolicBp: 'mmHg' });
+    expect(context.latestValues).toEqual({ weight: '70.0', waist: '86', hba1c: '40', ldlC: '3.9', systolicBp: '138', diastolicBp: '88' });
+    expect(context.units).toMatchObject({ ldlC: 'mmol/L', hba1c: 'mmol/mol', weight: 'kg', systolicBp: 'mmHg' });
     expect(context.measurementHistory).toEqual({ ldl: [{ date: '2025-06-01', value: 4.2 }, { date: '2026-06-01', value: 3.9 }] });
     expect(context.medications.statin).toEqual({ drug: 'atorvastatin', dose: 20 });
     expect(context.screenings).toEqual({ colorectalMethod: 'fit_annual' });
@@ -362,7 +362,7 @@ describe('US-15 AC36: no plan still sends what is saved', () => {
 
   it('US-07 AC8, US-15 AC36: no sex is a plan without its sex parts: missingInputs names sex, and no protein card', () => {
     const context = build({ ...SAVED, sex: undefined, heightCm: 168 });
-    expect(context.profile).toMatchObject({ heightCm: 168, unitSystem: 'si' });
+    expect(context.profile).toMatchObject({ height: '168 cm', unitSystem: 'si' });
     expect(context.profile).not.toHaveProperty('sex');
     expect(context.missingInputs).toEqual(['sex', 'apoB', 'creatinine']);
     expect(context.derivedValues.bmi).toBe(24.8);
@@ -611,10 +611,10 @@ describe('US-15 AC10/AC11: latestValues are the values the plan was computed fro
     expect(ids(context)).toContain('med-statin');
   });
 
-  it('US-15 AC33 (C9): units names the SI unit of each latestValues field, from the plan read\'s table (US-32 AC35)', () => {
+  it('US-15 AC33 (C9): units names the unit of each latestValues field, the person\'s own (AC111)', () => {
     const { context } = contextFor([], [], { unitSystem: 'conventional', ldlC: 3, hba1c: 40, weightKg: 80, apoB: 1.1, measurementHistory: { lpa: [{ date: '2026-08-01', value: 80 }] } });
     expect(Object.keys(context.units).sort()).toEqual(Object.keys(context.latestValues).sort());
-    expect(context.units).toMatchObject({ ldlC: 'mmol/L', hba1c: 'mmol/mol', apoB: 'g/L', lpa: 'nmol/L', weightKg: 'kg' });
+    expect(context.units).toMatchObject({ ldlC: 'mg/dL', hba1c: '%', apoB: 'mg/dL', lpa: 'mg/dL', weight: 'lbs' });
     expect(context.profile.unitSystem).toBe('conventional');
   });
 

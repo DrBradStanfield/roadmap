@@ -41,7 +41,10 @@ export function aboutPage(metricKey: string): { id: LibraryPageId; title: string
 
 const GUIDE_BESIDE: Readonly<Record<'value' | 'question', Readonly<Record<string, { id: LibraryPageId; label?: string }>>>> = {
   value: { blood_pressure: { id: 'urgent-care' } },
-  question: { protein: { id: 'protein', label: 'Read the full guide' } },
+  question: {
+    protein: { id: 'protein', label: 'Read the full guide' },
+    'weight-sugar': { id: 'weight-waist', label: 'Read the full guide' },
+  },
 };
 
 export function guideLink(place: string, key: string): { id: LibraryPageId; title: string; label: string } | null {

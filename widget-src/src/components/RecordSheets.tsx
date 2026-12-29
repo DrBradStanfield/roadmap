@@ -1,3 +1,4 @@
+import { Chevron, Glyph } from './icons';
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import { ReadingLink } from './library/ReadingLink';
 import { Fragment, useId, type ReactNode } from 'react';
@@ -10,7 +11,7 @@ import { describedBy } from '../lib/aria';
 import { monthYear } from '../lib/my-data-rows';
 import { MEDICINE_ANSWER_REFUSED, recordMedicineWrite, type MedicineRow, type MedicineStatus } from '@roadmap/health-core/record-medicine-rows';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
-import { medicineSheet, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
+import { medicineSheet, medicineSheetSave, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
 import { useModalDialog } from '../lib/use-dialog';
 import type { recordScreen } from '../lib/roadmap-data';
 import { LibrarySources } from './library/LibrarySources';
@@ -68,18 +69,18 @@ function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
   </dialog>;
 }
 
-export function Questions({ ids, cards, send }: { ids?: string[]; cards?: Question[]; send: Send }) {
+export function Questions({ ids, cards, send, inline }: { inline?: boolean; ids?: string[]; cards?: Question[]; send: Send }) {
   return <>{ids?.map(id => {
     const card = cards?.find(c => c.id === id);
-    return card && <div key={id} className="section-card mh-rows-card"><button type="button" className="mh-question-row" aria-haspopup="dialog"
-      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><span aria-hidden="true" className="mh-chevron"/></button></div>;
+    return card && <div key={id} className={inline ? 'mh-inline-question' : 'section-card mh-rows-card'}><button type="button" className="mh-question-row" aria-haspopup="dialog"
+      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><Chevron/></button></div>;
   })}</>;
 }
 
 export function Medicines({ rows, send }: { rows: MedicineRow[]; send: Send }) {
   if (!rows.length) return null;
   return <div className="section-card mh-rows-card">
-    <h4 className="mh-group-label">Medications</h4>
+    <h4 className="mh-group-label"><Glyph name="pills" size={13}/>Medications</h4>
     {rows.map(row => <button type="button" key={row.key} className="mh-record-row" aria-haspopup="dialog"
       onClick={e => send({ kind: 'medicine', row, opener: e.currentTarget })}>
       <span>{row.label}</span><span className={row.summary ? 'mh-record-value' : 'mh-record-add'}>{row.summary ?? 'Add'}</span>
@@ -91,8 +92,8 @@ const statuses = { taking: 'Taking', notTaking: 'Not taking', notTolerated: 'Not
 
 export function medicineDecision(state: Medicine) {
   const sheet = medicineSheet(state.row, state);
-  const { answer } = sheet;
-  return { ...sheet, write: answer && answer !== 'unchanged' ? recordMedicineWrite(answer) : answer };
+  const next = medicineSheetSave(state.row, state);
+  return { ...sheet, write: next.kind === 'close' ? 'unchanged' as const : next.kind === 'write' ? recordMedicineWrite(next.answer) : null };
 }
 
 /** Why Save waits on a typed dose. A negative number gets the words about signs. */
