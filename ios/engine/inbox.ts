@@ -29,6 +29,8 @@ function readAnswer(text: string, hidden: () => boolean): Read {
   const answer = parsed(text, READ);
   if ('failure' in answer) return answer;
   const read = 'line' in answer ? { ...labStreamAnswer(answer.line), pages: answer.pages } : readFailure(answer);
+  // A busy server answers 503, and a sign-in comes before the file is read. Neither says anything about the file.
+  if ('status' in answer && 'failure' in read && read.failure === 'server_error' && (answer.local || answer.status === 503)) return { failure: 'busy' };
   // An app in the background loses its connection, which says nothing about the file.
   return 'failure' in read && read.failure === 'network' && hidden() ? { failure: 'dropped' } : read;
 }
