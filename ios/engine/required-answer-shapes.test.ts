@@ -84,6 +84,12 @@ describe('US-25 AC64: the required answers are declared outside the hash and fro
   const { breaks, text } = freeze(frozen, now);
   if (process.env.WRITE_REQUIRED_SHAPES && text) writeFileSync(path, text);
 
+  it('US-80 AC8 keeps ingredient sources optional for older engines', () => {
+    expect(now.types.SupplementInsideRow).toMatchObject({
+      fields: expect.arrayContaining([expect.objectContaining({ name: 'sources', type: 'array', optional: true })]),
+    });
+  });
+
   it('US-73 AC26 adds plain only as an optional boolean on Suggestion', () => {
     expect(now.types.Suggestion).toMatchObject({
       fields: expect.arrayContaining([{ name: 'plain', type: 'bool', optional: true, nullable: true }]),

@@ -55,7 +55,7 @@ async function open(id: Id, extra: Array<[string, string]> = [], birthYear = 196
   await flushRoadmapStore();
   const { container, findByRole } = render(<HealthTool />);
   HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
-  fireEvent.click(await findByRole('button', { name: button }));
+  fireEvent.click(await findByRole('button', { name: (name) => button.test(name) && !/ is due( and \d+ more)?$/.test(name) }));
   const field = (key: string) => container.querySelector<HTMLSelectElement>(`select#${`${id}_${key}`}, select#${`${id}-${key}`.replace(/_/g, '-')}`);
   await waitFor(() => expect(field('followup_status')).not.toBeNull());
   const pick = (key: string, value: string) => fireEvent.change(field(key)!, { target: { value } });

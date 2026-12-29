@@ -82,6 +82,7 @@ export interface SuggestionReference {
 }
 
 export interface Suggestion {
+  overdueScreening?: { id: string; date: number };
   id: string;
   category: 'nutrition' | 'exercise' | 'bloodwork' | 'blood_pressure' | 'general' | 'sleep' | 'medication' | 'screening' | 'supplements' | 'skin';
   priority: 'info' | 'attention' | 'urgent';
