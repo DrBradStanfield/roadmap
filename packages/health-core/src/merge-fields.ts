@@ -3,6 +3,12 @@ import { clockOf, cmpClock, cmpStored, laterStamp, timeOf, type Clock } from './
 
 export const CLOCK_KEYS: ReadonlySet<string> = new Set(['updatedAt', 'lamport', 'fieldStamps']);
 
+// Strip all trailing quarantine suffixes so repeated merges regroup under the original id.
+// #si conversion ids must survive here, or a converted row merges into its parent's group.
+export function baseIdOf(id: string): string {
+  return id.replace(/(?:#dup-[0-9a-f]{8})+$/, '');
+}
+
 // Only own properties count. A hand-edited file may name a field `__proto__`.
 function fieldValue(obj: FieldStamped, field: string): unknown {
   return Object.prototype.hasOwnProperty.call(obj, field) ? (obj as unknown as Record<string, unknown>)[field] : undefined;

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { CLEARED_ERASE_KEY } from './cleared-erase';
+import { CLEARED_ERASE_KEY } from './browser-keys';
 import { loadFromLocalStorage, MIRROR_KEY } from './storage';
 
 function mockSnapshot(data: object) {

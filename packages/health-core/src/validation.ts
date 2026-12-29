@@ -3,7 +3,7 @@ import { type MetricType, rangeFault, UNIT_DEFS } from './units';
 import type { HealthInputs } from './types';
 import { ALCOHOL_ANSWERS, SEXES } from './profile-codes';
 import { IMPORT_LIMITS } from './import-hints';
-import { latestDayOnEarth } from './merge';
+import { latestDayOnEarth } from './record-time';
 import { zod3Message } from './zod-message';
 export { zod3Message } from './zod-message';
 export { ESCALATION_KEY_OF, MEDICATION_KEYS, medicationSchema, screeningSchema, UNANSWERED_OF } from './upsert-schemas';
