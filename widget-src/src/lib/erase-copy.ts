@@ -54,4 +54,6 @@ export function eraseDone(chat: EraseChatStep, warning?: string): string {
 export const ERASE_FAILED = 'Failed to delete data. Please try again.';
 
 export const CHANGE_NOT_SAVED = 'That change was not saved: your data was just deleted, here or on another device.';
+// The iPhone's words for the same refusal (`RecordStore.recordChanged`).
+export const RECORD_CHANGED = 'Your record changed while this was open, so this was not saved. Close this and enter the value again.';
 export const WRITE_REFUSED = CHANGE_NOT_SAVED + ' The page now shows your record as it is.';
