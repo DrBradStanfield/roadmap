@@ -140,17 +140,6 @@ describe('US-06 AC1b: supplement dose autosave', () => {
     expect((await persisted()).supplements[0]).toMatchObject({ doseValue: 30, doseUnit: 'mg' });
   });
 
-  it('stops asking for a unit once another device has saved one', async () => {
-    const view = await page();
-    fireEvent.change(dose(view.container), { target: { value: '30' } });
-    await settle();
-    expect(view.getByText('Choose a unit.')).toBeTruthy();
-    await act(async () => { await saveSupplement('custom_test_supplement', 'Test supplement', 25, 'mg', undefined, undefined, getShownErase()); });
-    await settle();
-    expect(view.queryByText('Choose a unit.')).toBeNull();
-    expect(dose(view.container).value).toBe('25');
-  });
-
   it('saves valid typing prefixes, refuses an excess digit and accepts a correction', async () => {
     const view = await page(25, 'mg');
     const beforeZero = await persisted();
@@ -346,6 +335,16 @@ describe('US-11: supplement dose draft erase lifecycle', () => {
       expect(dose(view.container).value).toBe('-5');
       expect(dose(view.container).getAttribute('aria-invalid')).toBe('true');
       expect(view.getByRole('alert').textContent).toContain('This dose was not saved.');
+    });
+
+    it('stops asking for a unit once another device has saved a dose with one', async () => {
+      const { adapter, store, view } = await cloudPage();
+      fireEvent.change(dose(view.container), { target: { value: '30' } });
+      expect(view.getByText('Choose a unit.')).toBeTruthy();
+      await remoteDose(adapter, 40);
+      await act(async () => { expect(await store.refreshFromRemote()).toBe(true); });
+      expect(view.queryByText('Choose a unit.')).toBeNull();
+      expect(dose(view.container).value).toBe('40');
     });
 
     it('keeps the rejected draft when the real erase refuses an unreachable cloud read', async () => {
