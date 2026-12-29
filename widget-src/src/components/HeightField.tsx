@@ -166,8 +166,10 @@ export function HeightBoxes(props: HeightBoxesProps) {
             onChange={(e) => enter('feet', e.target.value)}
             // The same digit typed again is no change to React, but the person still goes on to the inches.
             onInput={(e) => { if (feet !== '' && e.currentTarget.value === feet && document.activeElement === e.currentTarget) enter('feet', feet); }}
-            // The box is full: a digit typed beside the old one replaces it. Words stay: "less than 5" is not 5.
-            onBeforeInput={(e: React.FormEvent<HTMLInputElement> & { data?: string }) => { if (/^\d\d$/.test(asciiDigits(e.currentTarget.value + (e.data ?? '')))) e.currentTarget.select(); }}
+            // The box is full: a digit, or a letter or word a keyboard puts in, replaces the old one: "less than 6" is not 6.
+            onBeforeInput={(e: React.FormEvent<HTMLInputElement> & { data?: string }) => { if (/^\d(\d|\D*[^\d\s]\D*)$/.test(asciiDigits(e.currentTarget.value + (e.data ?? '')))) e.currentTarget.select(); }}
+            // A composed word would be cut back to the old digit, which then reads as typed again.
+            onCompositionStart={(e) => { if (/^\d$/.test(asciiDigits(e.currentTarget.value))) e.currentTarget.select(); }}
             placeholder=""
             maxLength={1}
             onPaste={whole('feet')}

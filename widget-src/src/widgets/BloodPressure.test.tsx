@@ -560,7 +560,17 @@ describe('US-75 blood pressure widget', () => {
     expect(active('systolic_bp')).toEqual([]);
   });
 
-  it.each([['120/80', 'type'], ['120.80', 'type'], ['90,80', 'type'], ['120 mmHg', 'paste'], ['95 mmHg', 'type']])('AC2, US-02 AC4c: "%s" (%s) in the top box is read, graded and saved', async (text, route) => {
+  it.each(['95.67', '90,80'])('US-02 AC20: "%s" typed in the top box over an empty bottom box stays there, refused, and saves no pair', async (text) => {
+    render(<BloodPressureWidget />);
+    act(() => box(1, 'top').focus());
+    for (const k of text) press(k);
+    fireEvent.blur(box(1, 'top'));
+    await leave();
+    expect([box(1, 'top').value, box(1, 'bottom').value, error(box(1, 'top'))]).toEqual([text, '', 'Enter a number']);
+    expect([active('systolic_bp'), active('diastolic_bp')]).toEqual([[], []]);
+  });
+
+  it.each([['120/80', 'type'], ['120.80', 'type'], ['90/80', 'type'], ['120 mmHg', 'paste'], ['95 mmHg', 'type']])('AC2, US-02 AC4c: "%s" (%s) in the top box is read, graded and saved', async (text, route) => {
     render(<BloodPressureWidget />);
     act(() => box(1, 'top').focus());
     if (route === 'type') for (const k of text) press(k); else type(1, 'top', text);

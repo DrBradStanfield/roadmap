@@ -38,8 +38,8 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   const toDia = () => jumpTo(diaRef.current, AFTER.pressure);
   const handleSysChange = (raw: string) => {
     if (leftover(raw)) return;
-    // "90/" ends a number that was waiting for a third digit.
-    if (bpSysAdvance(sys, dia) === 'defer' && raw.startsWith(sys) && AFTER.pressure.test(raw.slice(sys.length))) {
+    // "90/" ends a number that was waiting for a third digit. "95.67" is not 95/67: that mark stays.
+    if (bpSysAdvance(sys, dia) === 'defer' && raw.startsWith(sys) && !/[.,]/.test(raw) && AFTER.pressure.test(raw.slice(sys.length))) {
       advanceToDia({ ambiguous: false, advance: toDia });
       return;
     }
