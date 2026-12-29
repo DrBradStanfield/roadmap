@@ -149,6 +149,7 @@ final class UploadRunnerTests: XCTestCase {
         serve { _ in Kit.read() }
         let runner = try runner()
         async let first = runner.pick(Kit.pictures(1), needsConsent: false)
+        try await until("the first pick arrives first") { await runner.picks == 1 }
         async let second = runner.pick(Kit.pictures(2, from: 5), needsConsent: false)
         let (_, two) = await (first, second)
         XCTAssertTrue(two)

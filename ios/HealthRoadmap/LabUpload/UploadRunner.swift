@@ -110,7 +110,7 @@ actor UploadRunner {
     private var upload = Upload.idle
     private var state: String? { if case .started(let text) = upload { text } else { nil } }
     /// A newer pick, Close or Discard makes an older pick stale.
-    private var picks = 0
+    private(set) var picks = 0
     private enum Queued { case event(String), hold([Picked]) }
     private var waiting: [Queued] = []
     private var stepping = false
