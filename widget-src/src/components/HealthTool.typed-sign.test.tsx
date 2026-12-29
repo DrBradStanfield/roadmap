@@ -812,6 +812,30 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
     }
   });
 
+  // The maintainer, 2026-12-29: a number with only an inch mark is inches, so the feet box refuses it and converts nothing.
+  it.each(['61"', '61”', '61“', '61″', "61''", '61’’', '61′′', '61 in', '61 inch', '61 inches', '6"', '6”', '9“', "6''", '6 "', '6 in'])('%s put into the feet box in one piece is refused, empty or over a saved 5 ft 10', async (text) => {
+    for (const filled of [false, true]) for (const route of ['paste', 'word']) {
+      const view = filled ? await over5ft10() : await start('conventional');
+      await waitFor(() => expect(at(FEET[0])).toBeTruthy());
+      const before = await saved();
+      act(() => at(FEET[0]).focus());
+      at(FEET[0]).select();
+      if (route === 'paste') paste(at(FEET[0]), text); else fireEvent.input(at(FEET[0]), { inputType: 'insertText', data: text, target: { value: text } });
+      expect([at(FEET[0]).value, message(at(FEET[0])), document.activeElement!.id], route).toEqual([text, 'Enter a number', 'heightFeet']);
+      expect(await left(), route).toEqual(before);
+      view.unmount();
+      localStorage.clear();
+    }
+  });
+
+  it.each([["6'", '6'], ['6 ft', '6'], ['6', '6']])('%s pasted into the feet box is still 6 feet', async (text, feet) => {
+    await over5ft10();
+    act(() => at(FEET[0]).focus());
+    at(FEET[0]).select();
+    paste(at(FEET[0]), text);
+    expect([at(FEET[0]).value, messages(FEET)]).toEqual([feet, []]);
+  });
+
   it('5 ft 12 typed with no height on record saves nothing and stays on the inches', async () => {
     await start('conventional');
     await typeOn(FEET[0], "5'12");

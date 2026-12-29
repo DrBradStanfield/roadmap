@@ -138,6 +138,19 @@ describe('US-74 waist-to-height and BMI widget', () => {
     expect(persisted().profile.heightCm).toBeCloseTo(175.26, 5);
   });
 
+  it.each(['61"', '6"', '6”', "6''", '61 in'])('US-02 AC4c: %s pasted into the feet box is inches, so it is refused', async (text) => {
+    await data.saveChangedMeasurements({ heightCm: 177.8 }, {}, data.getShownErase());
+    await data.flushRoadmapStore();
+    render(<WaistToHeightWidget />);
+    toUS();
+    act(() => { box(/^Feet/).focus(); box(/^Feet/).select(); });
+    fireEvent.paste(box(/^Feet/), { clipboardData: { getData: () => text } });
+    expect([box(/^Feet/).value, says(/^Feet/)]).toEqual([text, 'Enter a number']);
+    leaveDays();
+    await saved();
+    expect(persisted().profile.heightCm).toBe(177.8);
+  });
+
   it.each(['5\'9“ 36', '5\'1" 36', "5'1'' 36"])('US-02 AC4c: %s goes on to the waist behind the inch mark', async (text) => {
     render(<WaistToHeightWidget />);
     toUS();
