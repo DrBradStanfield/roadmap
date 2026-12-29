@@ -14,6 +14,8 @@ import { buildChatContextJson, buildRecordChatContextJson } from './chat-context
 import { formsOf } from './record-forms';
 import { assembleRecordScreen, prepareRecordScreen } from './record-screen';
 import { projectRecordDraft, type RecordDraft } from './record-draft';
+import { buildRecordScreen } from './record-screen';
+import { buildVisitReport, visitExtras } from './visit-report';
 import { saveRecordMedication } from './record-writes';
 
 const NOW = '2026-12-21T08:00:00.000Z';
@@ -108,6 +110,17 @@ describe('US-67 AC9: through each reader', () => {
     const shown = row(fileWith(med('statin', 'atorvastatin', 10, 'mL')), 'statin');
     expect(shown).toMatchObject({ summary: 'Atorvastatin 10 mL', dose: 10, doseUnit: 'mL' });
     expect(sheetStart(shown).dose).toBeNull();
+  });
+
+  it.each(['mg/wk', 'mg once a week', 'mg per week', 'mg every week'])('US-67 AC2b: a saved "%s" keeps its words on My health, in the medicine sheet and in the visit PDF', (unit) => {
+    for (const [key, drug, name] of [['statin', 'rosuvastatin', 'Rosuvastatin'], ['glp1', 'tirzepatide', 'Tirzepatide']]) {
+      const file = fileWith(med(key, drug, 5, unit));
+      const screen = buildRecordScreen(file, NOW, {}, { documentShelf: () => [], idOf: (s) => s.kind });
+      const shown = screen.myData.medicines.find((r) => r.key === key)!;
+      expect(shown).toMatchObject({ summary: `${name} 5 ${unit}`, doseUnit: unit });
+      expect(sheetStart(shown).dose).toBeNull(); // not opened as a listed 5 mg
+      expect(JSON.stringify(buildVisitReport(screen, visitExtras(file, new Date(NOW))).sections)).toContain(`"Taking","${name} 5 ${unit}"`);
+    }
   });
 
   it('semaglutide 24 mcg reads as no dose: the full plan asks for the dose', () => {

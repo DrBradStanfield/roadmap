@@ -226,6 +226,7 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
       expect(round(input('glp1', drug, 2, unit))).toMatchObject({ ask: null, saved: [{ doseValue: 2, doseUnit: 'mg' }] });
     }
     for (const [key, drug, dose] of DAILY) asks(input(key, drug, dose, unit));
+    asks(input('pcsk9i', 'yes', 140, unit), DOSE_UNIT_ASK); // not given weekly
   });
 
   it.each(['mg twice a week', 'mg every 2 weeks', 'mg every other week', 'mg 2x/wk'])('"%s" of a weekly injection still asks', (unit) => {

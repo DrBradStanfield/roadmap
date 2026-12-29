@@ -36,6 +36,8 @@ const cleanUnit = (unit: string) => unit.replace(/[.()]/g, '').trim();
 const DAILY_GLP1 = /^(semaglutide_oral|liraglutide|victoza|saxenda|byetta|lixisenatide|orforglipron)$/i;
 const keptPerDay = (medicationKey: string, drugName: string) =>
   isTakingDrug(drugName) && (medicationKey === 'glp1' ? DAILY_GLP1.test(drugName) : medicationKey !== 'pcsk9i');
+// Read here, not in doseUnitOf: that also draws saved rows, which must keep these words.
+const ONCE_A_WEEK = /^\s*mg\s*(?:\/\s*wk|(?:once\s*a|per|every)\s*week)\s*$/i;
 const notDaily = (medicationKey: string, drugName: string, doseUnit: string | null) =>
   doseUnit !== null && !EVERY_DAY.test(cleanUnit(doseUnit)) && keptPerDay(medicationKey, drugName);
 
@@ -61,7 +63,7 @@ export function chatDose(medicationKey: string, drugName: string, doseValue: num
     const doses = listedDoses(medicationKey, drugName);
     return doses.length > 0 && doseValue > Math.max(...doses) ? null : { doseValue, doseUnit };
   }
-  const unit = doseUnitOf(doseUnit);
+  const unit = medicationKey === 'glp1' && ONCE_A_WEEK.test(doseUnit) ? 'mg/period' : doseUnitOf(doseUnit);
   if (unit === 'mg') return { doseValue, doseUnit };
   if (unit === 'mg/period') return { doseValue, doseUnit: 'mg' };
   if (unit !== 'mcg') return null;
