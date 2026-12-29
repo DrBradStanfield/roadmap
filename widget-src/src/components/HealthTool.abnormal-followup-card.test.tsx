@@ -23,7 +23,7 @@ it.each([
   ['cervical', /cervical/i, 'cervical_method', 'hpv_every_5yr', 'abnormal', 'Add what happened after your HPV test'],
   ['lung', /lung/i, 'lung_screening', 'annual_ldct', 'abnormal', 'Add what happened after your low-dose CT'],
   ['dexa', /bone density/i, 'dexa_screening', 'dexa_scan', 'osteoporosis', 'Add what happened after your DEXA scan'],
-])('%s: the row says it, a tap opens the question, an answer ends it', async (id, button, method, value, result, title) => {
+])('%s: the row says it, a tap opens the question, "Not yet organized" keeps it, a booking ends it', async (id, button, method, value, result, title) => {
   await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1960, birthMonth: 1 }, [['weight', 70]]);
   const smoked = id === 'lung' ? [['lung_smoking_history', 'former_smoker'], ['lung_pack_years', '30']] : [];
   for (const [key, answer] of [...smoked, [method, value], [`${id}_last_date`, '2025-01'], [`${id}_result`, result]]) await saveScreening(key, answer, getShownErase());
@@ -39,8 +39,13 @@ it.each([
   const sheet = within(container.querySelector('dialog')!);
   expect([sheet.getByText(title), sheet.getByText(TEXT)]).toHaveLength(2);
   expect(sheet.queryByText('Why this suggestion?')).toBeNull();
-  fireEvent.change(status()!, { target: { value: 'scheduled' } });
-  await wait(1200);
-  await act(async () => { await flushRoadmapStore(); });
+  const answer = async (value: string) => {
+    fireEvent.change(status()!, { target: { value } });
+    await wait(1200);
+    await act(async () => { await flushRoadmapStore(); });
+  };
+  await answer('not_organized');
+  expect(container.textContent).toContain(title);
+  await answer('scheduled');
   expect(container.textContent).not.toContain('Add what happened after');
 });

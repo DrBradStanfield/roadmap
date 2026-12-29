@@ -57,8 +57,14 @@ describe.each(TESTS)('US-07 AC1p: %s, %s %s', (...test) => {
     expect(plainSuggestion(mine(id, bare)[0])).toBe(true);
   });
 
-  it.each([['not_organized', ''], ['agreed_not_having', ''], ['scheduled', '2027-03'], ['scheduled', '2026-08'], ['scheduled', ''], ['completed', '2026-08'], ['completed', '']])('"%s" %s: what My health showed before, no card', (value, date) => {
+  it.each([['agreed_not_having', ''], ['scheduled', '2027-03'], ['scheduled', '2026-08'], ['scheduled', ''], ['completed', '2026-08'], ['completed', '']])('"%s" %s: what My health showed before, no card', (value, date) => {
     expect(titles(id, status(value, date))).not.toContain(title);
+  });
+
+  it('"Not yet organized" keeps the card, also when a newer abnormal test follows', () => {
+    expect(titles(id, status('not_organized'))).toEqual([title]);
+    expect(titles(id, answer(status('not_organized'), 30, [[`${id}_last_date`, '2026-11'], [`${id}_result`, test[3]]]))).toEqual([title]);
+    expect(titles(id, answer(status('not_organized'), 30, [[`${id}_followup_status`, 'scheduled'], [`${id}_followup_date`, '2027-03']]))).not.toContain(title);
   });
 
   it('a normal or awaited result, or the answer taken back: gone, then back', () => {
