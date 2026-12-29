@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 /**
- * US-35 AC17 — the PSA field's min and max are the unit table's, so the form
- * cannot drift from the record's own ceiling (Brad 2026-10-20: 10,000 ng/mL).
+ * US-35 AC17 — the PSA field keeps a value at and past the record's own ceiling
+ * (Brad 2026-10-20: 10,000 ng/mL). HealthTool.typed-sign.test.tsx reads its range message on the page.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { UNIT_DEFS } from '@roadmap/health-core/units';
 import { InputPanel } from './InputPanel';
 import { fieldProps } from '../testing/my-health-props';
 
@@ -19,7 +18,7 @@ let phone = false;
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('max-width') ? phone : !phone, media: q, addEventListener() {}, removeEventListener() {} }));
 afterEach(() => { phone = false; });
 
-describe('US-35 AC17 — the PSA input takes the unit table range', () => {
+describe('US-35 AC17 — the PSA input', () => {
   const renderPanel = (unitSystem: 'si' | 'conventional', psa?: number, previousMeasurements: unknown[] = []) => {
     const inputs = { sex: 'male' as const, heightCm: 180, birthYear: 1960, birthMonth: 1, psa };
     const onChange = vi.fn();
@@ -37,14 +36,6 @@ describe('US-35 AC17 — the PSA input takes the unit table range', () => {
     const { container } = render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />);
     return { psa: container.querySelector<HTMLInputElement>('#psa-input'), onChange, container };
   };
-
-  it.each(['si', 'conventional'] as const)('pins min and max to UNIT_DEFS.psa in %s units', unitSystem => {
-    const { psa } = renderPanel(unitSystem);
-    expect(psa).not.toBeNull();
-    const range = UNIT_DEFS.psa.validationRange[unitSystem];
-    expect([psa!.min, psa!.max]).toEqual([String(range.min), String(range.max)]);
-    expect(range.max).toBe(10000);
-  });
 
   // US-12 AC20: a PSA printed as a limit reads with its symbol, its bound
   // as printed: "< 0.01", never a rounded "0.0".
@@ -69,9 +60,10 @@ describe('US-35 AC17 — the PSA input takes the unit table range', () => {
   });
 });
 
-// US-62 AC12: on a phone the PSA field sits where it did, with the same range.
-it('on a phone too, the PSA input keeps the unit table range', () => {
+// US-62 AC12: on a phone the PSA field sits where it did. US-02 AC4b: a text box with the number keypad, named by its label.
+it('on a phone the PSA input is a text box that asks for the decimal keypad', () => {
   phone = true;
+  const onPsaCommit = vi.fn();
   const inputs = { sex: 'male' as const, heightCm: 180, birthYear: 1960, birthMonth: 1 };
   const props = {
 
@@ -79,11 +71,14 @@ it('on a phone too, the PSA input keeps the unit table range', () => {
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
     onMedicationChange: vi.fn(), screenings: [{ id: 's1', screeningKey: 'prostate_discussion', value: 'will_screen', updatedAt: '' }],
-    onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
+    onScreeningChange: vi.fn(), onPsaCommit, supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
     hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 66, screeningAge: 66 },
   };
-  const { container } = render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />);
+  const { container, getByLabelText } = render(<InputPanel {...(fieldProps(props) as unknown as Parameters<typeof InputPanel>[0])} />);
   expect(container.querySelector('.psa-inline-row')).not.toBeNull(); // the phone layout is the one rendered
-  expect(container.querySelector<HTMLInputElement>('#psa-input')!.max).toBe(String(UNIT_DEFS.psa.validationRange.si.max));
+  const input = getByLabelText('PSA (ng/mL)');
+  expect([input.id, input.getAttribute('type'), input.getAttribute('inputmode')]).toEqual(['psa-input', 'text', 'decimal']);
+  fireEvent.change(input, { target: { value: '<5' } });
+  expect([input.getAttribute('aria-invalid'), onPsaCommit.mock.calls], 'the record has not loaded').toEqual(['true', []]);
 });

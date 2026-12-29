@@ -6,8 +6,9 @@ import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { supplementLayout, SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
 import { supplementDoseSave, supplementSearchOptions, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
-import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
-import { blockBadNumericKeys } from '../lib/blood-test-cell';
+import { readNumericCell } from '@roadmap/health-core/cell-input';
+import { asciiDigits } from '@roadmap/health-core/parseNumber';
+import { numberText } from '@roadmap/health-core/typed-number';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
 import type { ApiSupplement } from '../lib/api-types';
@@ -132,7 +133,6 @@ useEffect(() => {
             className="supplement-dose"
             aria-labelledby={`${nameId(row)} ${wordId('dose')}`}
             placeholder="Dose"
-            onKeyDown={blockBadNumericKeys}
             value={typedDose(s) ?? s.doseValue ?? ''}
             aria-invalid={refusedDose(s) || undefined}
             aria-describedby={refusedDose(s) ? doseErrorId(row) : undefined}
@@ -141,13 +141,13 @@ useEffect(() => {
               const draft = supplementDoseDrafts[s.supplementKey];
               const stored = s.doseValue ?? null;
               const start = draft ? draft.start : stored;
-              const save = supplementDoseSave(raw, stored);
+              const save = supplementDoseSave(numberText(raw, written => written.toLowerCase().replace(/\.$/, '') === s.doseUnit?.toLowerCase()), stored);
               setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
               if (save.kind === 'refused') {
                 // Roll back our own partial dose for unparseable text or possible thousands grouping.
                 // An out-of-range number alone keeps the last dose. Never undo an outside change.
                 const mayGroupThousands = /[.,]\d{3}$/.test(asciiDigits(raw).trim());
-                if ((parseLocalisedNumber(raw) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
+                if ((readNumericCell(asciiDigits(raw).trim()) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
                   onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
                 }
                 return;

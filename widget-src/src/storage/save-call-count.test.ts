@@ -2,8 +2,9 @@
 /**
  * US-10 AC4: the calls one ordinary save makes in each cloud, through the page's own store and adapters.
  * Each call is time a person waits, and the largest is the whole record. A save that makes a new call, or
- * moves the whole record once more, fails here and the message names the call. A save that makes fewer
- * passes, and prints the line to lower by hand.
+ * moves the whole record once more, fails here and the message names the call. A save that no longer reads
+ * the record back after its upload fails too. Any other save that makes fewer passes, and prints the line
+ * to lower by hand.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Blob as NodeBlob } from 'node:buffer';
@@ -28,6 +29,10 @@ const CALLS: Record<Cloud, Calls> = {
   github: { [DOWN]: 2, [UP]: 1 },
   'self-host': { [DOWN]: 2, [UP]: 1 },
 };
+/** Downloads that must follow the upload. The save loop reads the record back in every cloud (`verifyAfterWrite`
+ *  in sync-manager.ts); Drive's adapter first reads back the copy it wrote (`verify` in drive-rest-record.ts). */
+const CHECKS: Record<Cloud, number> = { 'google-drive': 2, dropbox: 1, github: 1, 'self-host': 1 };
+const checksIn = (did: string[]) => did.slice(did.lastIndexOf(UP) + 1).filter((call) => call === DOWN).length;
 
 const later = () => Date.now() + 3_600_000;
 const keep = (key: string, value: object) => localStorage.setItem(key, JSON.stringify(value));
@@ -118,6 +123,8 @@ describe('US-10 AC4: the calls one save makes', () => {
     expect(more, `One save to ${name} now makes ${did.length} calls, ${listed} listed. More than listed:\n  ${more.join('\n  ')}\nIn order: ${did.join(', ')}.\n`
       + 'Each one is time a person waits. If the save cannot do without it, set its number in CALLS (a new call needs a new line) and say why in the PR.').toEqual([]);
     expect(cloud.text, `the save did not reach ${name}: ${String(failed)}\nIf it now uses an address FakeCloud does not know, give FakeCloud its answer.`).toContain('"value":81');
+    expect(checksIn(did), `One save to ${name} lost a check after writing: "${DOWN}" ran ${checksIn(did)} times after the upload, ${CHECKS[name]} needed.\nIn order: ${did.join(', ')}.\n`
+      + 'Without it a save another device replaced can be reported as stored. If the save now checks another way, change CHECKS and say why in the PR.').toBeGreaterThanOrEqual(CHECKS[name]);
     if (fewer.length) console.log(`One save to ${name} makes fewer calls than listed. Lower the list in save-call-count.test.ts:\n  ${fewer.join('\n  ')}`);
   });
 
@@ -126,5 +133,6 @@ describe('US-10 AC4: the calls one save makes', () => {
     expect(compare(listed, [DOWN, UP, DOWN])).toEqual({ more: [], fewer: [] });
     expect(compare(listed, [DOWN, UP, DOWN, DOWN, 'GET example.test/new']).more).toEqual([`${DOWN}: 3, listed 2`, 'GET example.test/new: 1, listed 0']);
     expect(compare(listed, [DOWN, UP])).toEqual({ more: [], fewer: [`${DOWN}: 1, listed 2`] });
+    expect([[DOWN, UP, DOWN], [UP, DOWN], [DOWN, DOWN, UP]].map(checksIn)).toEqual([1, 1, 0]); // only a download after the upload is a check
   });
 });

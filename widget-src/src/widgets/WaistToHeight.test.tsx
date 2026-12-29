@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryAdapter, MemoryCloud } from '@roadmap/health-core/memory-adapter';
 import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
 import type { RoadmapFile } from '@roadmap/health-core/roadmap-file';
+import { NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
 import { toCanonicalValue } from '@roadmap/health-core/units';
 import { RoadmapStore } from '../storage/roadmap-store';
 import * as data from '../lib/roadmap-data';
@@ -74,17 +75,84 @@ describe('US-74 waist-to-height and BMI widget', () => {
     expect(screen.queryByText(`from ${formatShortDate('2026-01-10')}`)).toBeNull();
   });
 
-  it('the boxes take numbers only, with the full app\'s own key filter (Brad 2026-11-18)', () => {
-    render(<WaistToHeightWidget />);
-    for (const label of [/^Height/, /^Waist/, /^Weight/]) {
-      expect(fireEvent.keyDown(box(label), { key: 'a' })).toBe(false); // prevented
-      expect(fireEvent.keyDown(box(label), { key: '7' })).toBe(true);
-      expect(fireEvent.keyDown(box(label), { key: '.' })).toBe(true);
+  /** Keys as a browser sends them, each to the box in focus then. */
+  const keys = (label: RegExp, text: string) => {
+    act(() => { box(label).focus(); box(label).select(); });
+    for (const k of text) {
+      const input = document.activeElement as HTMLInputElement;
+      if (!fireEvent.keyDown(input, { key: k }) || !fireEvent.keyPress(input, { key: k, charCode: k.charCodeAt(0), which: k.charCodeAt(0) })) continue;
+      const next = input.value.slice(0, input.selectionStart!) + k + input.value.slice(input.selectionEnd!);
+      if (input.maxLength < 1 || next.length <= input.maxLength) fireEvent.input(input, { target: { value: next } });
     }
-    toUS(); // feet and inches are About you's pair: anything but digits is dropped as typed
-    type(/^Feet/, '5.');
-    type(/^Inches/, 'a1x');
-    expect([box(/^Feet/).value, box(/^Inches/).value]).toEqual(['5', '1']);
+  };
+  const says = (label: RegExp) => document.getElementById(box(label).getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent;
+
+  // Brad 2026-12-29: US-02 AC4c holds here too. Before, a key filter dropped the letters and 90 was saved.
+  it.each<[string, RegExp, string, string, string]>([
+    ['si', /^Waist/, 'less than 90', NUMERIC_SYNTAX_GUIDANCE, '91'], ['si', /^Waist/, '90 or less', NUMERIC_SYNTAX_GUIDANCE, '91'], ['si', /^Waist/, '<90', NUMERIC_SYNTAX_GUIDANCE, '91'], ['si', /^Waist/, '90 in', NUMERIC_SYNTAX_GUIDANCE, '91'],
+    ['si', /^Weight/, 'less than 80', NUMERIC_SYNTAX_GUIDANCE, '80'], ['si', /^Weight/, '80 lbs', NUMERIC_SYNTAX_GUIDANCE, '80'], ['si', /^Weight/, '8-0', NUMERIC_SYNTAX_GUIDANCE, '80'],
+    ['si', /^Height/, 'less than 160', 'Enter a number', '180'], ['us', /^Waist/, 'less than 35', NUMERIC_SYNTAX_GUIDANCE, '35'], ['us', /^Waist/, '90 cm', NUMERIC_SYNTAX_GUIDANCE, '35'],
+    ['us', /^Weight/, '180 kg', NUMERIC_SYNTAX_GUIDANCE, '150'], ['us', /^Inches/, 'less than 9', 'Enter a number', '9'], ['us', /^Feet/, 'less than 6', 'Enter a number', '6'],
+  ])('US-02 AC4c (%s): %s takes "%s" as typed, says why, drops the old result and saves nothing; a number then saves', async (units, label, text, words, number) => {
+    await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase());
+    await data.addMeasurement('waist', 88, OLD, data.getShownErase());
+    await data.addMeasurement('weight', 82, OLD, data.getShownErase());
+    await data.flushRoadmapStore();
+    const { container } = render(<WaistToHeightWidget />);
+    if (units === 'us') toUS();
+    keys(label, text);
+    expect(box(label).value).toBe(text);
+    expect(!!screen.queryByText('Waist-to-height ratio')).toBe(label.source === '^Weight');
+    expect(!!screen.queryByText('Body mass index (BMI)')).toBe(label.source === '^Waist');
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(says(label)).toBe(words);
+    leaveDays();
+    await saved();
+    const held = () => JSON.stringify([persisted().profile.heightCm, active('waist'), active('weight')]);
+    expect(held()).toBe('[178,[88],[82]]');
+    expect(container.querySelectorAll('.error-message')).toHaveLength(1);
+    keys(label, number);
+    leaveDays();
+    await saved();
+    expect(held()).not.toBe('[178,[88],[82]]');
+  });
+
+  it('US-02 AC4c: a phone keyboard that composes puts the "cm" in with no key press; it is dropped all the same', async () => {
+    render(<WaistToHeightWidget />);
+    keys(/^Height/, '178');
+    expect(document.activeElement).toBe(box(/^Waist/));
+    for (const k of 'cm') { type(/^Waist/, k); expect(box(/^Waist/).value).toBe(''); }
+    type(/^Waist/, '90');
+    leaveDays();
+    await saved();
+    expect([persisted().profile.heightCm, active('waist')]).toEqual([178, [90]]);
+  });
+
+  it.each<[string, RegExp, string, string[]]>([['si', /^Height/, '178', ['1789', '178']], ['us', /^Inches/, '10', ['109', '10']]])('US-02 AC4c (%s): digits typed beside %s %s and taken back do not send the focus to the waist', async (units, label, number, values) => {
+    render(<WaistToHeightWidget />);
+    if (units === 'us') { toUS(); type(/^Feet/, '5'); }
+    type(label, number);
+    act(() => box(label).focus());
+    values.forEach((value, i) => fireEvent.input(box(label), { inputType: i ? 'deleteContentBackward' : 'insertText', target: { value } }));
+    await act(() => pause(900));
+    expect(document.activeElement).toBe(box(label));
+  });
+
+  it.each<[string, RegExp, string, number, number]>([
+    ['si', /^Height/, '178 cm 90', 178, 90], ['si', /^Height/, '178 cm, 90 cm', 178, 90], ['us', /^Feet/, '5\'10" 36', 177.8, 91.44], ['us', /^Feet/, '5 ft 10 in 36 in', 177.8, 91.44],
+  ])('US-02 AC4c (%s): %s, "%s" typed straight through: the unit left over never lands in the waist, empty or filled', async (units, label, text, cm, waist) => {
+    for (const filled of [false, true]) {
+      if (filled) await data.addMeasurement('waist', 70, OLD, data.getShownErase());
+      const { unmount } = render(<WaistToHeightWidget />);
+      if (units === 'us') toUS();
+      keys(label, text);
+      leaveDays();
+      await saved();
+      expect(persisted().profile.heightCm).toBeCloseTo(cm, 5);
+      expect(Math.max(...active('waist')), String(filled)).toBeCloseTo(waist, 2);
+      unmount();
+      if (!filled) { cleanup(); localStorage.clear(); localStorage.setItem('health_roadmap_backend', 'memory'); localStorage.setItem('health_roadmap_unit_system', 'si'); cloud = new MemoryCloud(); await data.initRoadmapStore(new MemoryAdapter(cloud)); }
+    }
   });
 
   it('AC3: results show as soon as a height and a waist or weight are in, before any save, with the widget\'s own labels', () => {
@@ -350,12 +418,12 @@ describe('US-74 review fixes', () => {
   it('A6: unreadable text is an error on its box, never a blank; nothing is saved; the draft survives a unit switch', async () => {
     render(<WaistToHeightWidget />);
     type(/^Height/, '178');
-    type(/^Waist/, '88 cm');
+    type(/^Waist/, 'about 88');
     enter(/^Waist/);
     await screen.findByText('Type one decimal number, without signs, < > or spaces');
     expect(box(/^Waist/).getAttribute('aria-invalid')).toBe('true');
     toUS();
-    expect(box(/^Waist/).value).toBe('88 cm');
+    expect(box(/^Waist/).value).toBe('about 88');
     await data.flushRoadmapStore();
     expect(cloud.files.has(ROADMAP_FILE_NAME) ? active('waist') : []).toEqual([]);
   });
@@ -557,7 +625,7 @@ describe('US-74 fourth review round', () => {
   it('F2: a paste of whole digits that fit goes in; a feet paste of two characters is refused', async () => {
     render(<WaistToHeightWidget />);
     toUS();
-    expect(paste(/^Feet/, "5'")).toBe(false);
+    expect(paste(/^Feet/, '5x')).toBe(false);
     expect(screen.getByText('Enter a number')).toBeTruthy();
     type(/^Feet/, '5');
     expect(paste(/^Inches/, '10')).toBe(true);
@@ -576,6 +644,24 @@ describe('US-74 fourth review round', () => {
     expect([box(/^Feet/).value, box(/^Inches/).value]).toEqual(['5', '10']);
     await saved();
     expect(persisted().profile.heightCm).toBeCloseTo(177.8, 1);
+  });
+
+  it('US-02 AC4c: a paste with the box\'s own unit is read; words and another unit stay, and nothing is saved', async () => {
+    render(<WaistToHeightWidget />);
+    type(/^Height/, '178 cm');
+    for (const [text, says] of [['less than 90', NUMERIC_SYNTAX_GUIDANCE], ['36 in', NUMERIC_SYNTAX_GUIDANCE], ['90 cm', null]] as const) {
+      type(/^Waist/, text);
+      enter(/^Waist/);
+      await saved();
+      expect([text, box(/^Waist/).value, says && !!screen.getByText(says)]).toEqual([text, text, says && true]);
+      expect(persisted().measurements.map((m: { value: number }) => m.value)).toEqual(says ? [] : [90]);
+    }
+    toUS();
+    type(/^Feet/, '');
+    paste(/^Feet/, '6 ft');
+    type(/^Inches/, '');
+    paste(/^Inches/, '1 in');
+    expect([box(/^Feet/).value, box(/^Inches/).value]).toEqual(['6', '1']);
   });
 
   it('Codex 1871b R7: two waist blocks on one page are one page view: one viewed event, one saved event', async () => {
@@ -661,12 +747,9 @@ describe('US-74 fourth review round', () => {
     expect(screen.queryByRole('button', { name: /^(cm|ft\/in)$/ })).toBeNull();
   });
 
-  it('F5: a cm box the browser cannot read (validity.badInput, its value blank) says "Enter a number", not "Required"; nothing is saved', async () => {
+  it.each(['17e', 'less than 178', '178 in'])('F5, US-02 AC4c: "%s" in the cm box says "Enter a number", not "Required"; nothing is saved', async (text) => {
     render(<WaistToHeightWidget />);
-    type(/^Height/, '17'); // then the browser loses what is typed, as "17e" leaves it
-    const input = box(/^Height/);
-    Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: true }) });
-    fireEvent.input(input, { target: { value: '' } });
+    type(/^Height/, text);
     enter();
     expect(await screen.findByText('Enter a number')).toBeTruthy();
     expect(screen.queryByText('Required')).toBeNull();

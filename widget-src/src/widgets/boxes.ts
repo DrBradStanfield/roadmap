@@ -4,7 +4,7 @@ import { fromCanonicalValue, toCanonicalValue, type UnitSystem } from '@roadmap/
 import { cmToFeetInches, feetInchesToCm, formatDisplayValue } from '@roadmap/health-core/units-display';
 import { getValidationErrors, validateHealthInputs } from '@roadmap/health-core/validation';
 import { convertValidationErrorsToUnits } from '@roadmap/health-core/validation-units';
-import { NUMERIC_SYNTAX_GUIDANCE, hasNumericSyntax, readTypedValue } from '../lib/blood-test-cell';
+import { NUMERIC_SYNTAX_GUIDANCE, hasNumericSyntax, metricNumberText, readTypedValue } from '../lib/blood-test-cell';
 
 export type Field = 'height' | 'weight' | 'waist';
 export const FIELDS: readonly Field[] = ['height', 'weight', 'waist'];
@@ -47,10 +47,10 @@ export const INCHES_OVER = 'Inches must be 0 to 11';
 const UNFINISHED = /[.,]$/;
 
 function numberIn(field: Field, text: string, system: UnitSystem): number | undefined {
-  const t = text.trim();
-  if (UNFINISHED.test(t)) return undefined;
-  if (field === 'height' && system === 'conventional') return WHOLE.test(t) ? Number(t) : undefined;
+  if (field === 'height' && system === 'conventional') return WHOLE.test(text.trim()) ? Number(text) : undefined;
+  const t = metricNumberText(field, text, system);
   if (!hasNumericSyntax(t)) return undefined;
+  if (UNFINISHED.test(t)) return undefined;
   return field === 'height' ? parseLocalisedNumber(t) : readTypedValue(field, t, system);
 }
 
@@ -78,7 +78,8 @@ export function readBox(field: Field, box: Box, system: UnitSystem): Reading {
   }
   const n = numberIn(field, text, system);
   if (n !== undefined) return { kind: 'value', value: toCanonicalValue(field, n, system), entered: true };
-  const message = field === 'height' ? 'Enter a number' : !hasNumericSyntax(text) ? NUMERIC_SYNTAX_GUIDANCE : commaQuestion(text) ?? 'Enter a number';
+  const number = metricNumberText(field, text, system);
+  const message = field === 'height' ? 'Enter a number' : !hasNumericSyntax(number) ? NUMERIC_SYNTAX_GUIDANCE : commaQuestion(number) ?? 'Enter a number';
   return { kind: 'error', message, part: 'text' };
 }
 

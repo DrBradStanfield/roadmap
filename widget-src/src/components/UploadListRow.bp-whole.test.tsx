@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // US-02 AC20: the upload review's typed edit of a blood pressure row takes a whole mmHg, by the shared pressure rule
-// (pressureBoxText) every pressure box uses: a decimal mark typed is refused, and a paste or change that breaks the rule
-// leaves the row as it was, with no words. Before, a typed "128.5" saved 128.5, shown as 129.
+// (pressureBoxText) every pressure box uses: a decimal mark, typed or pasted, stays and is refused with the row's message
+// (Brad 2026-12-29); more than three digits leave the row as it was. Before, a typed "128.5" saved 128.5, shown as 129.
 // Chrome and Safari report a typed key to React through TextEvent ("textInput"); jsdom has none, so it is defined here
 // before React loads (as typed-number-paste.test.tsx does). Through the real engine. Synthetic values only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -39,29 +39,31 @@ describe('US-02 AC20: the upload review\'s blood pressure row takes a whole mmHg
     expect([input('f0:v0').inputMode, input('f0:v1').inputMode, input('f0:v2').inputMode]).toEqual(['numeric', 'numeric', 'decimal']);
   });
 
-  it('a decimal mark typed into a blood pressure row is refused; a waist row still takes one', () => {
+  it('a decimal mark typed into a blood pressure row goes in, to be refused; a fourth digit does not', () => {
     read();
     openAll();
-    expect(typeKey('f0:v0', '.')).toBe(false);
-    expect(typeKey('f0:v1', ',')).toBe(false);
+    expect(typeKey('f0:v0', '.')).toBe(true);
+    expect(typeKey('f0:v0', '5')).toBe(false); // "1285"
+    expect(typeKey('f0:v1', ',')).toBe(true);
     expect(typeKey('f0:v1', '5')).toBe(true); // "825": three digits
     expect(typeKey('f0:v2', '.')).toBe(true);
   });
 
-  it('a change to "128.5" leaves the row at 128 with no words; "130" is an edit', () => {
+  it.each(['12.8', '128.', '.8', '12,8', '128.5', '128.0'])('a change to "%s" stays and is refused; "130" is an edit', (text) => {
     const host = read();
     openAll();
-    typeInto('f0:v0', '128.5');
+    typeInto('f0:v0', text);
     blur();
-    expect(input('f0:v0').value).toBe('128');
-    expect(host.see().list.rows[0].error).toBeNull();
+    expect(input('f0:v0').value).toBe(text);
+    expect(host.see().list.rows[0].error).toBe('Enter a number');
+    expect(host.see().list.rows[0].shown.text).toBe('128');
     typeInto('f0:v0', '130');
     blur();
     expect(host.see().list.rows[0].error).toBeNull();
     expect(host.see().list.rows[0].shown.text).toBe('130');
   });
 
-  it.each([['120.5', ''], ['120,5', ''], ['120 mmHg', '120'], ['abc', ''], ['1205', '']])('a paste of %j into the emptied row goes in as %j', (text, kept) => {
+  it.each([['120.5', '120.5'], ['120,5', '120,5'], ['120 mmHg', '120'], ['abc', 'abc'], ['less than 120', 'less than 120'], ['1205', '']])('a paste of %j into the emptied row goes in as %j', (text, kept) => {
     read();
     openAll();
     typeInto('f0:v0', '');

@@ -11,7 +11,7 @@ afterEach(cleanup);
 it.each([
   ['ValuePage', '120', '80', 0],
   ['grid', '', '', 1],
-] as const)('%s keeps the old text on decimal paste and leaves Enter to its owner', (source, sys, dia, calls) => {
+] as const)('%s hands a decimal mark on as given and leaves Enter to its owner', (source, sys, dia, calls) => {
   const change = vi.fn(), commit = vi.fn();
   function Boxes() {
     const pair = useBpPair({
@@ -25,7 +25,7 @@ it.each([
   const [top, bottom] = render(<Boxes/>).getAllByRole('textbox');
   fireEvent.change(top, { target: { value: '130.5' } });
   fireEvent.change(bottom, { target: { value: '85,5' } });
-  expect(change).not.toHaveBeenCalled();
+  expect(change.mock.calls).toEqual([['130.5'], ['85,5']]); // Brad 2026-12-29
   expect(fireEvent.keyDown(top, { key: 'Enter' })).toBe(calls === 0);
   expect(commit).toHaveBeenCalledTimes(calls);
 });
