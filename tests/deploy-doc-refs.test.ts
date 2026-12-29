@@ -73,4 +73,23 @@ describe('deploy docs name what exists', () => {
     const image = (config: string) => `fly deploy --image registry.fly.io/${read(config).join('\n').match(/^app = ["'](.+)["']/m)?.[1]}:deployment-<id> -c ${config} --strategy canary`;
     expect(steps.filter((c) => c.includes('--image'))).toEqual(['fly.toml', 'fly.edu.toml'].map(image));
   });
+
+  it('US-46 AC19c: the docs have one way to publish the store pages: each command names its config, and none switches the active one', () => {
+    // The sentences that name a command without telling anyone to run it. Each is taken out once, however its lines wrap; any other mention counts as a step.
+    const named = [
+      '(`shopify app deploy` refuses while any worktree',
+      '`shopify app deploy` without `--config` targets',
+      'the last `shopify app config use` set in that folder',
+      'Do not use `npm run deploy`',
+      'then one `shopify app deploy` for each config',
+      '`shopify app deploy` needs `--allow-updates`',
+      '`shopify app deploy` without `--config`, which is also what `npm run deploy` runs, targets the config last set with `config use` in that folder',
+    ];
+    const steps = (doc: string) => {
+      const text = named.reduce((t, sentence) => t.replace(new RegExp(sentence.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')), ''), read(doc).map((l) => l.trim()).join('\n'));
+      return [...text.matchAll(/(?:shopify app deploy|npm run deploy|config\s+use|config:use)\b[^`\n]*/g)].map(([c]) => c.trim());
+    };
+    expect(steps('docs/deploy-runbook.md')).toEqual(['shopify.app.toml', 'shopify.app.edu.toml'].map((config) => `shopify app deploy --allow-updates --config ${config}`));
+    for (const doc of ['docs/architecture-v2/ops-deployment.md', 'docs/architecture-v2/teardown-rejected-gotchas.md', 'docs/gotchas/shopify.md']) expect(steps(doc), doc).toEqual([]);
+  });
 });
