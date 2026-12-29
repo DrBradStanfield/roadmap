@@ -19,7 +19,7 @@ object EngineBridge {
     /** The native bridge: the first 16 hex digits of the SHA-256 of ios/engine/bridge-contract.json. */
     const val BRIDGE = "7f19eeb6cad4bb11"
     /** The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json. */
-    const val CONTRACT_HASH = "67f7f2ebb3df4075"
+    const val CONTRACT_HASH = "92b919086c8473fb"
     /** Every door the engine must have (the contract's doors). */
     val DOORS: List<String> = listOf(
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",

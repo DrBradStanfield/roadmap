@@ -114,6 +114,7 @@ const data = z.object({
   vitals: z.array(row), bloodTests: z.array(row), psa: row, labTests: maybe(z.array(row)),
   medications: forms, medicines: maybe(z.array(medicine)), egfr: maybe(egfr),
   screeningHistory: maybe(map(z.array(screening))), screeningResults: maybe(map(z.array(option))), screeningResultQuestions: maybe(map(text)),
+  firstDue: maybe(z.object({ id: text, text }).check(z.meta({ id: 'FirstDue' }))), testDates: maybe(map(text)),
   screenings: forms, screeningNote: word, supplements,
   months: z.object({ past: strings, future: strings }).check(z.meta({ id: 'ScreeningMonths' })),
   vo2Bands: maybe(bands), inputRanges: maybe(map(map(range))), documents: maybe(documents),

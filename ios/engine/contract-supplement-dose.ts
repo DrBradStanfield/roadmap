@@ -1,6 +1,6 @@
 import * as z from '../../packages/health-core/src/zod';
 
-export const SUPPLEMENT_DOSE_ASK = z.strictObject({ text: z.string(), stored: z.nullable(z.number()), shown: z.string() });
+export const SUPPLEMENT_DOSE_ASK = z.strictObject({ text: z.string(), stored: z.nullable(z.number()), shown: z.string(), unit: z.optional(z.string()), previousUnit: z.optional(z.string()) });
 
 export const SUPPLEMENT_DOSE_SAVE = z.object({ dose: z.nullable(z.number()) }).check(z.meta({ id: 'SupplementDoseSave' }));
 

@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
 import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { supplementLayout, SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
-import { supplementDoseSave, supplementSearchOptions, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
+import { withDoseUnit, supplementDoseSave, supplementSearchOptions, typedSupplementName } from '@roadmap/health-core/supplement-sheet';
 import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { blockBadNumericKeys } from '../lib/blood-test-cell';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
@@ -24,7 +24,7 @@ export function SupplementsSection({ view, menu, supplements, onSupplementChange
   onSupplementDelete: (key: string) => void;
 }) {
 
-type DoseDraft = { text: string; save: DoseSave; start: number | null; stored: number | null };
+type DoseDraft = { text: string; save: ReturnType<typeof withDoseUnit>; start: number | null; stored: number | null };
 const [supplementDoseDrafts, setSupplementDoseDrafts] = useState<Record<string, DoseDraft | undefined>>({});
 
 // Keep refused text across syncs. Roll back to the newest outside dose.
@@ -47,11 +47,6 @@ useEffect(() => {
   });
 }, [supplements]);
 
-const typedDose = (s: ApiSupplement) => {
-  const draft = supplementDoseDrafts[s.supplementKey];
-  return draft && (draft.save.kind === 'refused' || draft.save.dose === s.doseValue) ? draft.text : undefined;
-};
-const refusedDose = (s: ApiSupplement) => supplementDoseDrafts[s.supplementKey]?.save.kind === 'refused';
 // Use row index for element ids, never the supplement key.
 const idPrefix = useId();
 const doseErrorId = (row: number) => `${idPrefix}dose-error-${row}`;
@@ -116,8 +111,12 @@ useEffect(() => {
     : addCustomSupplement(option.name);
 
   // `row` is the active row index. With stop set to 'row', the list supplies the tick and name.
-  const takenRow = (s: ApiSupplement, row: number, stop: 'remove' | 'tick' | 'row') => (
-    <Fragment key={s.supplementKey}>
+  const takenRow = (s: ApiSupplement, row: number, stop: 'remove' | 'tick' | 'row') => {
+    const draft = supplementDoseDrafts[s.supplementKey];
+    const typed = draft && (draft.save.kind !== 'send' || draft.save.dose === s.doseValue) ? draft.text : undefined;
+    const pending = draft?.save.kind === 'needsUnit' ? draft.save : undefined;
+    const refused = draft?.save.kind === 'refused';
+    return <Fragment key={s.supplementKey}>
       <div className="supplement-row">
         {stop === 'tick' && <SupplementTick checked labelledBy={nameId(row)} onChange={(_, box) => stopOwn(s.supplementKey, box)}/>}
         <span className="supplement-name" id={nameId(row)} hidden={stop === 'row'}>{s.supplementName}</span>
@@ -130,16 +129,16 @@ useEffect(() => {
             aria-labelledby={`${nameId(row)} ${wordId('dose')}`}
             placeholder="Dose"
             onKeyDown={blockBadNumericKeys}
-            value={typedDose(s) ?? s.doseValue ?? ''}
-            aria-invalid={refusedDose(s) || undefined}
-            aria-describedby={refusedDose(s) ? doseErrorId(row) : undefined}
+            value={typed ?? s.doseValue ?? ''}
+            aria-invalid={refused || undefined}
+            aria-describedby={refused ? doseErrorId(row) : undefined}
             onChange={e => {
               const raw = e.target.value;
-              const draft = supplementDoseDrafts[s.supplementKey];
               const stored = s.doseValue ?? null;
               const start = draft ? draft.start : stored;
-              const save = supplementDoseSave(raw, null);
+              const save = withDoseUnit(supplementDoseSave(raw, null), s.doseUnit, stored, s.doseUnit);
               setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
+              if (save.kind === 'needsUnit') return;
               if (save.kind === 'refused') {
                 // Roll back our own partial dose for unparseable text or possible thousands grouping.
                 // An out-of-range number alone keeps the last dose. Never undo an outside change.
@@ -160,9 +159,15 @@ useEffect(() => {
             className="supplement-unit"
             aria-labelledby={`${nameId(row)} ${wordId('unit')}`}
             value={s.doseUnit ?? ''}
-            onChange={e => onSupplementChange(s.supplementKey, s.supplementName, s.doseValue, e.target.value || null)}
+            aria-invalid={pending ? true : undefined}
+            aria-describedby={pending ? doseErrorId(row) : undefined}
+            onChange={e => {
+              const dose = pending?.dose ?? s.doseValue;
+              if (pending) setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: undefined }));
+              onSupplementChange(s.supplementKey, s.supplementName, dose, e.target.value || null);
+            }}
           >
-            <option value="">Unit</option>
+            <option value="" disabled={s.doseValue != null}>Unit</option>
             {(view?.units ?? SUPPLEMENT_DOSE_UNITS).map(unit => <option key={unit} value={unit}>{unit}</option>)}
           </select>
           {stop === 'remove' && <button
@@ -177,11 +182,11 @@ useEffect(() => {
         </div>
       </div>
       {started.has(s.supplementKey) && <span className="md-row-meta">Since {formatShortDate(started.get(s.supplementKey)!)}</span>}
-      {refusedDose(s) && (
-        <span className="error-message" id={doseErrorId(row)} role="alert">{SUPPLEMENT_DOSE_REFUSED}</span>
-      )}
-    </Fragment>
-  );
+      {(pending || refused) && <span className="error-message" id={doseErrorId(row)} role="alert">
+        {pending?.message ?? SUPPLEMENT_DOSE_REFUSED}
+      </span>}
+    </Fragment>;
+  };
   const list = menu && shownSupplements(menu, supplements);
   const stopOwn = (key: string, box: HTMLInputElement) => {
     const ticks = [...(box.closest('.health-section')?.querySelectorAll<HTMLInputElement>('input.supplement-tick') ?? [])];

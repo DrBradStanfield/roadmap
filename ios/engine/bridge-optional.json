@@ -242,7 +242,7 @@
       "args": [
         "ask"
       ],
-      "returns": "US-06 AC35: what the iPhone's supplement sheet sends on Save, health-core supplementDoseSave, as JSON {dose} (a number, or null for no dose): the stored dose as stored when the box still shows the text it was filled with, else the typed dose read. A typed dose the rule does not allow is refused (reason invalid-value) with health-core's words, SUPPLEMENT_DOSE_REFUSED. ask is JSON {text (the box as typed), stored (the stored dose or null), shown (the text the box was filled with)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet saves nothing and shows the generic engine failure, never its own copy of the rule."
+      "returns": "US-06 AC35: what the iPhone's supplement sheet sends on Save, health-core supplementDoseSave, as JSON {dose} (a number, or null for no dose): the stored dose as stored when the box still shows the text it was filled with, else the typed dose read. A typed dose the rule does not allow is refused (reason invalid-value) with health-core's words, SUPPLEMENT_DOSE_REFUSED. ask is JSON {text (the box as typed), stored (the stored dose or null), shown (the text the box was filled with), optional unit and previousUnit (empty for none, US-06 AC1b, a new or changed number requires a unit)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet saves nothing and shows the generic engine failure, never its own copy of the rule."
     },
     "supplementSearchJson": {
       "args": [

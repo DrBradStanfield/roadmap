@@ -101,6 +101,9 @@ struct ScreeningSheet: View {
                                      answer: { value in saved(await store.apply(.form(.screening(key: field.key, value: value)))) },
                                      measurement: field.key == data.psa.metric ? data.psa : nil,
                                      openMeasurement: { dismiss(); openPSA() })
+                        if field.key == data.psa.metric, let due = data.testDates?["psa"] {
+                            Text(due).font(.footnote).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }

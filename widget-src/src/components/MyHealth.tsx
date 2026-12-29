@@ -49,7 +49,7 @@ export interface FormSlots {
   send: Send;
   pageOpen: boolean;
   reading: { reader: ReactNode; back: () => void } | null;
-  renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>, egfrPage?: { page: string; row: RowModel }) => ReactNode;
+  renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>, egfrPage?: { page: string; row: RowModel }, testDates?: Record<string, string>) => ReactNode;
   applePage?: { key: AppleHealthCard['key']; close: () => void; drop: () => void } | null;
   rows: { open: (s: PageSubject, from?: Element) => void; withoutWeight: boolean };
   vitalsCue: ReactNode;
@@ -60,7 +60,7 @@ export interface FormSlots {
   table: ReactNode;
   addTest: ReactNode;
   saveMedicine: (answer: RecordMedicationSave) => void;
-  screening: (section: FormSection) => ReactNode;
+  screening: (section: FormSection, psaDue?: string) => ReactNode;
   supplements: (view?: NonNullable<MyHealthProps['screen']>['myData']['supplements'], menu?: SupplementMenu) => ReactNode;
 }
 
@@ -318,6 +318,10 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         {!inTab && (personButton || storageBar) && <div className="mh-header-actions">{storageBar}{personButton}</div>}
         {inTab && <>{saveAlert}{syncAlert}</>}
       </div>
+      {form.fullForm && data?.firstDue && <button type="button" className="md-back"
+        onClick={() => revealAndFocus(document.getElementById(`mh-screening-${data.firstDue?.id}`), 'center')}>
+        {data.firstDue.text} <span aria-hidden="true">›</span>
+      </button>}
       {inTab && education}
       {!settingsOpen && !chatOpen && !form.pageOpen && !pageReader && sheet.kind === 'closed' && <InboxSlot place="plan" units={inboxUnits}/>}
       {inTab
@@ -325,7 +329,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         : settingsOpen && <SettingsSheet onClose={onSettingsClose}>{settingsParts}</SettingsSheet>}
       {/* Settings cover an open value page; it stays mounted, so its typing waits (US-62 AC10). */}
       <div className="mh-page-host" hidden={settingsOpen}>
-        {form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {}, egfrPage && egfr ? { page: egfrPage, row: egfr } : undefined)}
+        {form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {}, egfrPage && egfr ? { page: egfrPage, row: egfr } : undefined, data?.testDates)}
         {form.applePage && appleCard && <AppleHistory card={appleCard} close={form.applePage.close}/>}
         {pageReader}
       </div>

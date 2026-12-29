@@ -162,9 +162,10 @@ export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanV
       const line = first && screeningRowLine(first);
       const history = screen.myData.screeningHistory;
       const recorded = summaryText(screeningRowSummary(group, history[group.id as keyof typeof history] ?? [], group.fields));
-      return <button key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
+      return <button id={`mh-screening-${group.id}`} key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
         onClick={e => send({ kind: 'screening', id: group.id, opener: e.currentTarget })}>
         <span>{group.title || section.title}
+          {group.id === 'prostate' && screen.myData.testDates?.psa && <span className="md-row-meta">{screen.myData.testDates.psa}</span>}
           {recorded && <span className="mh-record-summary">{recorded}</span>}
           {line && <span className="md-row-meta">{[line.text, line.authority].filter(Boolean).join(' · ')}</span>}
         </span>
@@ -176,7 +177,7 @@ export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanV
 
 export function RecordSheet({ reading, state, send, screen, plan, save, fields }: Pick<FormSlots, 'reading'> & {
   state: Sheet; send: Send; screen: Screen; plan: PlanView; save: (answer: RecordMedicationSave) => void;
-  fields: (section: FormSection) => ReactNode;
+  fields: (section: FormSection, psaDue?: string) => ReactNode;
 }) {
   if (state.kind === 'closed') return null;
   if (state.kind === 'medicine') return <MedicineSheet state={state} send={send} save={save}/>;
@@ -200,7 +201,7 @@ export function RecordSheet({ reading, state, send, screen, plan, save, fields }
   const view = 'sections' in screen.plan && screen.plan.screeningViews.find(v => v.screening === id);
   const past = Object.entries(screen.myData.screeningHistory).find(([key]) => key === id)?.[1].filter(entry => !entry.current);
   return <Dialog pageOpen={state.kind === 'released'} reading={reading} title={group.title || section.title} opener={opener} send={send}>
-    {fields({ ...section, groups: [group] })}
+    {fields({ ...section, groups: [group] }, screen.myData.testDates?.psa)}
     <PlanCardList cards={suggestions.map(s => ({ ...s, suggestions: [s] }))} ids={suggestions.map((_, i) => 'mh-test-' + i)} plan={plan} shown/>
     {suggestions.map(s => {
       const { authority } = screeningRowLine(s);

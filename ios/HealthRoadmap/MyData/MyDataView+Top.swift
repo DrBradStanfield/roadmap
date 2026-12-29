@@ -20,6 +20,20 @@ extension MyDataView {
             .padding(.top, 8)
             .bandRow(.bare, padding: 4)
             .id(TourTarget.top.id)
+            if let due = store.myData?.firstDue {
+                Button {
+                    proxy.scrollTo(due.id, anchor: .center)
+                    screeningFocus = due.id
+                } label: {
+                    HStack {
+                        Text(due.text)
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
+                    }
+                    .font(.subheadline)
+                }
+                .buttonStyle(.plain)
+                .bandRow(.bare, padding: 4)
+            }
             // At accessibility sizes, three across cuts each label to "Bl…".
             (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
                 ForEach(HealthTopic.pills) { topic in

@@ -4,6 +4,7 @@ struct ScreeningsSection: View {
     let data: MyData
     /// The plan's screening suggestions by group id (`HealthPage.screenings`).
     var grouped: [String: [Suggestion]] = [:]
+    let focus: AccessibilityFocusState<String?>.Binding
     /// Opens a screening's sheet by screening id.
     let show: (String) -> Void
 
@@ -20,9 +21,11 @@ struct ScreeningsSection: View {
                 BandCard(records) { record in
                     Button { show(record.id) } label: {
                         ScreeningRow(record: record, summary: record.summary(data.screeningHistory?.value?[record.id] ?? []),
-                                     plan: grouped[record.id]?.first)
+                                     plan: grouped[record.id]?.first, due: record.id == "prostate" ? data.testDates?["psa"] : nil)
                     }
                     .buttonStyle(CardRowStyle())
+                    .id(record.id)
+                    .accessibilityFocused(focus, equals: record.id)
                 }
                 BandNote { Text(section.intro) }
             }
@@ -34,6 +37,7 @@ private struct ScreeningRow: View {
     let record: ScreeningRecord
     let summary: String?
     let plan: Suggestion?
+    let due: String?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -44,6 +48,7 @@ private struct ScreeningRow: View {
                     if let summary {
                         Text(summary).font(.subheadline).foregroundStyle(.secondary)
                     }
+                    if let due { Text(due).font(.footnote).foregroundStyle(.secondary) }
                     if let plan { ScreeningPlanLine(suggestion: plan) }
                 }
                 Spacer(minLength: typeSize.isAccessibilitySize ? 0 : 12)

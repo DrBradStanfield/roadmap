@@ -155,6 +155,7 @@ function routineCards(row: RecordScreeningRow, authority: Authority, age: number
   const text = overdue ? rule.cards.overdue! : rule.cards.upToDate!;
   return [{
     id: `screening-${row.id}-${overdue ? 'overdue' : 'upcoming'}`, category: 'screening', priority: overdue ? 'attention' : 'info',
+    ...(overdue && { overdueScreening: { id: row.id, date: due.getTime() } }),
     title: text.title, description: text.description.replace('{due}', () => monthLabel(due)), ...named,
   }];
 }

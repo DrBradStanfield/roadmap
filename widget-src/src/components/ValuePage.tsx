@@ -53,6 +53,7 @@ interface ValuePageProps {
   ctx: RowContext;
   tiles: StatTile[];
   egfrPage?: { page: string; row: RowModel };
+  testDates?: Record<string, string>;
   tilePages?: Record<string, string[]>;
   onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>;
   onCorrect?: CorrectFn;
@@ -65,7 +66,7 @@ interface ValuePageProps {
   lpaCheck?: (waiting: boolean) => ReactNode;
 }
 
-export function ValuePage({ subject, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onToggleFieldUnit, onWeightAnswered, lpaCheck }: ValuePageProps) {
+export function ValuePage({ subject, testDates, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onToggleFieldUnit, onWeightAnswered, lpaCheck }: ValuePageProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -144,6 +145,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
     <section className="md-page" aria-labelledby={titleId} ref={pageRef}>
       <button type="button" className="md-back" onClick={onClose}>‹ Back</button>
       <h3 data-initial-focus id={titleId} ref={titleRef} tabIndex={-1} className="health-section-title md-page-title">{label}</h3>
+      {metric && testDates?.[metric] && <p className="md-page-hint">{testDates[metric]}</p>}
       {latest && (
         <p className="md-page-latest">
           <span className="md-page-latest-value">{shownText(latest)}</span> <span className="md-page-latest-unit">{shownUnit(latest)}</span>

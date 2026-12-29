@@ -368,10 +368,10 @@ export function InputPanel({
     for (const [k, v] of screeningWrites(scr, key, value)) if (onScreeningChange(k, v) === false) return;
   };
 
-  const renderScreening = (section: FormSection) => {
+  const renderScreening = (section: FormSection, psaDue?: string) => {
     const props = { screenings, section, writeScreening, renderScreeningDateInput };
     return section.id === 'bone-density' ? <BoneDensity {...props}/> :
-      <ScreeningQuestions {...props} form={form} onScreeningChange={onScreeningChange}
+      <ScreeningQuestions {...props} psaDue={psaDue} form={form} onScreeningChange={onScreeningChange}
         openPsa={from => openPage({ kind: 'core', metric: 'psa' }, from)}
         psaDate={psaDate} onPsaDateChange={onPsaDateChange} onPsaCommit={onPsaCommit} bloodTestHistory={bloodTestHistory}/>;
   };
@@ -394,11 +394,11 @@ export function InputPanel({
     sheet, send, pageOpen: !!pageShown,
     applePage: pageShown?.kind === 'appleHealth' ? { key: pageShown.key, close: closePage, drop } : null,
     reading: reading && { reader: <LibraryRoute id={reading.id} back={closePage}/>, back: closePage },
-    renderPage: (tiles, tilePages, egfrPage) => <>
+    renderPage: (tiles, tilePages, egfrPage, testDates) => <>
       {pageShown && pageShown.kind !== 'appleHealth' && <div hidden={!!reading} onKeyDown={e => {
         if (sheet.kind === 'released' && e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) closePage();
       }}>
-        <ValuePage onToggleFieldUnit={onToggleFieldUnit} key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
+        <ValuePage testDates={testDates} onToggleFieldUnit={onToggleFieldUnit} key={JSON.stringify(pageShown)} subject={pageShown} history={pageHistory} medicationHistory={medicationHistory} labValues={labValues}
                  ctx={rowCtx} tiles={tiles} tilePages={tilePages} egfrPage={egfrPage} onSave={onSaveBloodTestBatch} onCorrect={onCorrectValue} onLabAdded={onLabValueAdded} onClose={closePage} onOpen={switchPage} dirtyRef={pageDirty} onWeightAnswered={answered && (() => answered(null))} lpaCheck={waiting => lpaCheck(waiting, true)}/>
       </div>}
     </>,

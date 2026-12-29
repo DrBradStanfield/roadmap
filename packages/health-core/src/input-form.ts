@@ -247,7 +247,7 @@ export function supplementLayout(takingCount: number): SupplementLayout {
   };
 }
 
-export const SUPPLEMENT_DOSE_UNITS = ['mg', 'mcg', 'g', 'IU', 'capsules', 'scoop'] as const;
+export const SUPPLEMENT_DOSE_UNITS = ['mg', 'mcg', 'g', 'IU', 'capsules', 'scoop', 'tablets', 'drops', 'mL', 'billion CFU'] as const;
 
 // Count code points as the iPhone does (`unicodeScalars`).
 // Never split a code point or drop an accent from its letter.
