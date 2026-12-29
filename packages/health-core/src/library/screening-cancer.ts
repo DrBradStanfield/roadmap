@@ -8,6 +8,9 @@ export const COLORECTAL_PAGE: LibraryPage = {
   summary: 'Stool tests and colonoscopy: who guidelines screen, how often, and where Dr Brad starts earlier.',
   group: 'Screening',
   sections: [
+    { heading: 'Symptoms are not screening', blocks: [
+      p('See a doctor for a change in your usual bowel habit, blood in your poo, tummy pain or a lump, or losing weight without trying, whatever your last test showed. Black or dark red poo, or bloody diarrhea, needs an urgent appointment.'),
+    ] },
     { heading: 'What it is', blocks: [
       p('Screening looks for bowel cancer, or polyps that can become cancer, in people who feel well. Stool tests and sigmoidoscopy have lowered deaths from bowel cancer in trials.'),
       p('No test finds every cancer. A stool test (FIT) finds about 74% of bowel cancers in one round. Colonoscopy has rare serious harms: about 3 bowel tears and 15 major bleeds per 10,000 procedures.'),
@@ -28,9 +31,6 @@ export const COLORECTAL_PAGE: LibraryPage = {
         'After a positive test and a colonoscopy, follow the repeat interval in the colonoscopy report, which depends on what was found. If the report gave none, he suggests repeating the colonoscopy every 3 years. This default is his, not a guideline figure.',
       ),
     ] },
-    { heading: 'Symptoms are not screening', blocks: [
-      p('See a doctor for a change in your usual bowel habit, blood in your poo, tummy pain or a lump, or losing weight without trying, whatever your last test showed. Black or dark red poo, or bloody diarrhoea, needs an urgent appointment.'),
-    ] },
   ],
   sources: [
     ACS,
@@ -49,6 +49,9 @@ export const BREAST_PAGE: LibraryPage = {
   summary: 'Mammograms: when they start, how often, and their benefits and harms.',
   group: 'Screening',
   sections: [
+    { heading: 'Symptoms are not screening', blocks: [
+      p('Know how your breasts normally look and feel. See a doctor for a lump or swelling in the breast, chest or armpit, or any unusual change in the breasts or nipples, whatever your last mammogram showed.'),
+    ] },
     { heading: 'What it is', blocks: [
       p('A mammogram is an X-ray of the breast that can find cancer before it causes symptoms. In invited women, mammograms lowered breast cancer deaths by about 20%.'),
       p('Screening has harms too. It finds some cancers that would never have caused harm: a UK review estimated that 11% of breast cancers found in invited women are overdiagnosed. Yearly screening brings more false alarms than screening every 2 years (61% against 42% of women over 10 years).'),
@@ -63,9 +66,6 @@ export const BREAST_PAGE: LibraryPage = {
       p('The US Preventive Services Task Force recommends a mammogram every 2 years from 40 to 74. Evidence is insufficient to judge extra ultrasound or MRI after a normal mammogram in dense breasts.'),
       p('Some women, because of family history, a genetic tendency or other factors, need breast MRI as well as mammograms. Family history may also mean starting earlier.'),
       note('The plan follows the American Cancer Society schedule: it shows breast screening from 40, optional from 40 to 44 and recommended from 45. Dr Brad\'s rule does not differ here.'),
-    ] },
-    { heading: 'Symptoms are not screening', blocks: [
-      p('Know how your breasts normally look and feel. See a doctor for a lump or swelling in the breast, chest or armpit, or any unusual change in the breasts or nipples, whatever your last mammogram showed.'),
     ] },
   ],
   sources: [

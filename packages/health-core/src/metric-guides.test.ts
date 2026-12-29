@@ -29,7 +29,7 @@ const SOURCED: Record<string, Array<{ says: string; in: Source; as: string }>> =
   ],
   'cholesterol-apob': [{ says: 'each carry one ApoB protein', in: 'evidence', as: 'carries exactly one ApoB molecule' }],
   lpa: [
-    { says: 'The 2026 ACC/AHA guideline recommends measuring Lp(a) at least once in all adults', in: 'algorithm',
+    { says: 'The 2026 ACC/AHA guideline strongly recommends measuring Lp(a) at least once in all adults', in: 'algorithm',
       as: '2026 ACC/AHA Dyslipidemia Guideline (Class I: measure Lp(a) at least once in all adults)' },
     { says: 'a single lifetime measurement is usually enough', in: 'evidence', as: 'A single lifetime measurement is usually sufficient' },
   ],

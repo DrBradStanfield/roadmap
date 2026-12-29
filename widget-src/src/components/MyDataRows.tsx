@@ -218,11 +218,13 @@ export function recordRows(screen: RecordScreen<unknown> | undefined, series: De
   const row = (key: string) => pages.get(key)!;
   const tiles = 'tiles' in screen.plan ? screen.plan.tiles : [];
   const [latest, previous] = series.whtr;
+  const measurement = row('waist');
   const waist = latest ? {
-    ...row('waist'), key: 'whtr', label: 'Waist-to-height', detail: null, unit: '', day: latest.day,
+    ...measurement, key: 'whtr', label: 'Waist-to-height', unit: '', day: latest.day,
+    detail: measurement.day === latest.day ? `${measurement.latest} ${measurement.unit}` : null,
     latest: latest.ratio.toFixed(2), previous: previous?.ratio.toFixed(2) ?? null,
     trend: recentTrend(series.whtr, new Date()).map(p => p.ratio),
-  } : row('waist');
+  } : measurement;
   rows.weight = [waist, ...withoutWeight ? [] : [row('weight')], row('hba1c')];
   const kidney = egfr && planRows.egfrOpens ? [{
     ...row(planRows.egfrOpens), key: 'egfr', label: 'eGFR', latest: egfr.value, day: egfr.day,

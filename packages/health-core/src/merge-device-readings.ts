@@ -28,7 +28,9 @@ function isOneReading(rows: Row[], all: Row[]): boolean {
 
 // An Apple Health reading the cloud has never held (`held`: nor this session seen there) was imported before this device
 // read the cloud, so it gives way to a whole reading from another source that day, as on one device.
-// Never use this between two cloud copies or into a device's own copy: each could cross out the other's value.
+// Right only when `local` is this device's copy and `cloud` is what it read from the cloud. The result may be saved to either
+// side: `copyCloudDown` saves it to the device. Never use it for two cloud copies, or for two copies that are both the device's
+// own: neither side then shows what the cloud has held, so a reading could wrongly count as new and be crossed out.
 export function mergeWithCloud(local: RoadmapFile, cloud: RoadmapFile, ctx: SyncContext, held = new Set<string>()): RoadmapFile {
   for (const row of cloud.measurements) held.add(row.id);
   const isNew = (row: Row) => isActive(row) && row.source === 'apple_health' && !held.has(row.id);

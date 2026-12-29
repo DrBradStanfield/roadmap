@@ -6,7 +6,7 @@ import { typedRangeError } from '../../packages/health-core/src/cell-unit';
 import type { PressureEdit, RefusalReason } from './contract';
 import { HALVES, UNIT } from '../../packages/health-core/src/record-pressure-history';
 
-const CHANGED = 'Your record changed while this was open, so this was not saved. Close this and enter the value again.';
+export const CHANGED = 'Your record changed while this was open, so this was not saved. Close this and enter the value again.';
 
 type Outcome =
   | { ok: true; file: RoadmapFile }
