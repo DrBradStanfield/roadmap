@@ -7,10 +7,24 @@
 package com.drstanfield.healthroadmap.bridge
 
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
@@ -385,7 +399,8 @@ data class ScreeningView(
     val paragraphs: List<String>
 )
 
-@Serializable
+@Serializable(with = ScreenPlanLenientSerializer::class)
+@KeepGeneratedSerializer
 data class ScreenPlan(
     val sections: List<PlanSection>? = null,
     val tiles: List<StatTile>? = null,
@@ -396,6 +411,43 @@ data class ScreenPlan(
     val screeningViews: List<ScreeningView>? = null,
     val questions: QuestionCards? = null
 )
+
+internal object ScreenPlanLenientSerializer : KSerializer<ScreenPlan> {
+    private val generated = ScreenPlan.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: ScreenPlan) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): ScreenPlan {
+        val json = decoder as? JsonDecoder ?: return generated.deserialize(decoder)
+        val element = json.decodeJsonElement()
+        val obj = element as? JsonObject ?: return json.json.decodeFromJsonElement(generated, element)
+        val fields = obj.toMutableMap()
+        fields.remove("usProducts")
+        if (runCatching { json.json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(StatTile.serializer()), obj["tiles"] ?: JsonNull) }.isFailure) {
+            fields["tiles"] = JsonArray(emptyList())
+        }
+        val planError = obj["planError"] as? JsonPrimitive
+        fields["planError"] = JsonPrimitive(planError != null && !planError.isString && planError.booleanOrNull == true)
+        if ("topics" in obj && runCatching { json.json.decodeFromJsonElement(TopicLayout.serializer(), obj.getValue("topics")) }.isFailure) fields.remove("topics")
+        if (runCatching { json.json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(ScreeningView.serializer()), obj["screeningViews"] ?: JsonNull) }.isFailure) {
+            fields["screeningViews"] = JsonArray(emptyList())
+        }
+        if ("questions" in obj && runCatching { json.json.decodeFromJsonElement(QuestionCards.serializer(), obj.getValue("questions")) }.isFailure) fields.remove("questions")
+        val sections = runCatching {
+            val value = obj["sections"]
+            if (value != null && value !is JsonNull) json.json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(PlanSection.serializer()), value)
+        }
+        val error = runCatching {
+            val value = obj["error"]
+            if (value != null && value !is JsonNull) json.json.decodeFromJsonElement(String.serializer(), value)
+        }
+        if (sections.isFailure || error.isFailure) {
+            fields.remove("sections")
+            val cause = sections.exceptionOrNull() ?: error.exceptionOrNull()
+            fields["error"] = JsonPrimitive("the cards could not be read: " + (cause?.message ?: cause.toString()))
+        }
+        return json.json.decodeFromJsonElement(generated, JsonObject(fields))
+    }
+}
 
 @Serializable
 data class StatTile(
