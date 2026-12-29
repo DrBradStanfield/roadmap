@@ -157,11 +157,10 @@ it('US-11 AC16: with no record, Delete shows when the chat history could not be 
   expect(deleteButton(view.container)).not.toBeNull();
 });
 
-it('US-11 AC2e: after an erase that could not reach the chat history, the same page still offers Delete, and pressing it erases the chats', async () => {
+it('US-11 AC2e: after an erase that could not reach the chat history, the same page offers Delete until an erase lands', async () => {
   const cloud = new MemoryCloud();
   const adapter = new MemoryAdapter(cloud);
-  const open = () => ChatHistoryStore.create(adapter);
-  const chat = await open();
+  const chat = await ChatHistoryStore.create(adapter);
   await chat.recordExchange({ conversationId: 'c-cloud', isNew: true, userText: 'Synthetic question', assistantText: 'Synthetic answer.' });
   const read = vi.spyOn(adapter, 'read').mockRejectedValue(new Error('cloud down'));
   await expect(chat.eraseAll()).rejects.toThrow('cloud down');
@@ -174,8 +173,13 @@ it('US-11 AC2e: after an erase that could not reach the chat history, the same p
   openSettings(view.container);
   await settle(20);
   expect(deleteButton(view.container)).not.toBeNull();
+  view.unmount();
   await chat.eraseAll();
-  expect((await open()).listConversations()).toEqual([]);
+  const after = render(<HealthTool/>);
+  await loaded(after.container);
+  await settle(20);
+  openSettings(after.container);
+  await waitFor(() => expect(deleteButton(after.container)).toBeNull());
 });
 
 it('US-09 (H114 pin): with a cloud connected, Log off is reachable from the same Settings that hold Delete', async () => {
