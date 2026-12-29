@@ -511,17 +511,17 @@ describe('US-75 blood pressure widget', () => {
   };
   const error = (input: HTMLInputElement) => input.getAttribute('aria-invalid') === 'true' && document.getElementById(input.getAttribute('aria-describedby')!.split(' ')[0])!.textContent;
 
-  it.each(['12/8', '1:40', '14 0', '12 / 8', '12-8', 'less than 90', '<90', '90 H', '90 kPa'])('AC2, US-02 AC4c: "%s" typed or pasted in a top or bottom box stays, says why, and is never graded or saved', async (text) => {
+  it.each(['12.8', '128.', '.8', '12,8', '12/8', '1:40', '14 0', '12 / 8', '12-8', 'less than 90', '<90', '90 H', '90 kPa'])('AC2, US-02 AC4c: "%s" typed or pasted in a top or bottom box stays, says why, and is never graded or saved', async (text) => {
     for (const half of ['top', 'bottom'] as const) for (const route of ['type', 'paste']) {
-      if (route === 'paste' && /^\d+\D+\d/.test(text)) continue; // a paste of two numbers keeps what the box had (US-02 AC20a)
-      if (route === 'type' && half === 'bottom' && /^90 /.test(text)) continue; // the focus moves on at 90: the next test
+      if (route === 'paste' && /^\d+[^\d.,]+\d/.test(text)) continue; // a paste of two numbers keeps what the box had (US-02 AC20a)
+      if (route === 'type' && half === 'bottom' && /^(90 |128)/.test(text)) continue; // the focus moves on at 90 and 128: the next test
       const { unmount } = render(<BloodPressureWidget nextUrl="/next" />);
       const input = box(1, half);
       type(1, half === 'top' ? 'bottom' : 'top', half === 'top' ? '70' : '150');
-      act(() => input.focus());
+      act(() => { input.blur(); input.focus(); }); // chosen by hand: a separator is dropped only after a move
       if (route === 'type') for (const k of text) press(k); else type(1, half, text);
       fireEvent.blur(input);
-      expect([input.value, error(input)], `${half} ${route}`).toEqual([text, NUMERIC_SYNTAX_GUIDANCE]);
+      expect([input.value, error(input)], `${half} ${route}`).toEqual([text, /[.,]/.test(text) ? 'Enter a number' : NUMERIC_SYNTAX_GUIDANCE]);
       expect([shown('.hr-widget-v'), shown('.hr-widget-sr, .hr-widget-status'), advice(), screen.queryByRole('link')]).toEqual([null, null, null, null]);
       fireEvent.keyDown(input, { key: 'Enter' });
       await leave();
@@ -560,7 +560,7 @@ describe('US-75 blood pressure widget', () => {
     expect(active('systolic_bp')).toEqual([]);
   });
 
-  it.each([['120/80', 'type'], ['120 mmHg', 'paste'], ['95 mmHg', 'type']])('AC2, US-02 AC4c: "%s" (%s) in the top box is read, graded and saved', async (text, route) => {
+  it.each([['120/80', 'type'], ['120.80', 'type'], ['90,80', 'type'], ['120 mmHg', 'paste'], ['95 mmHg', 'type']])('AC2, US-02 AC4c: "%s" (%s) in the top box is read, graded and saved', async (text, route) => {
     render(<BloodPressureWidget />);
     act(() => box(1, 'top').focus());
     if (route === 'type') for (const k of text) press(k); else type(1, 'top', text);
@@ -571,13 +571,13 @@ describe('US-75 blood pressure widget', () => {
     expect([active('systolic_bp'), active('diastolic_bp')]).toEqual([[Number(top)], [80]]);
   });
 
-  it('AC2: a paste of two joined numbers, or of a fraction, keeps what the box had (US-02 AC20, AC20a)', () => {
+  it('AC2: a paste of two joined numbers keeps what the box had (US-02 AC20a); a fraction stays, refused (AC20)', () => {
     render(<BloodPressureWidget />);
     type(1, 'top', '1a35');
     expect(box(1, 'top').value).toBe('');
     type(1, 'top', '135');
     type(1, 'top', '13.5');
-    expect(box(1, 'top').value).toBe('135');
+    expect(box(1, 'top').value).toBe('13.5');
   });
 });
 

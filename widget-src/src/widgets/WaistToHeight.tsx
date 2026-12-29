@@ -8,7 +8,8 @@ import { trackProductEvent } from '../lib/server-api';
 import { useDebouncedSave } from '../lib/useDebouncedSave';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { useOnPageHide } from '../lib/page-hide';
-import { blockBadNumericKeys, refuseTypedPast } from '../lib/blood-test-cell';
+import { AFTER, jumpTo, leftover } from '../lib/after-jump';
+import { refuseTypedPast } from '../lib/blood-test-cell';
 import { HeightBoxes } from '../components/HeightField';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import { recordDays, recordMeasured, resultsFor, safeHref, startingUnits } from './body-measures';
@@ -102,7 +103,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
     const valid = height.values.heightCm !== undefined && !height.errors.heightCm;
     const complete = system === 'si' ? /^\d{3}$/.test(value)
       : part === 'inches' && (/^[02-9]$/.test(value) || (/^\d{2}$/.test(value) && Number(value) <= 11) || value === '1');
-    advanceToWaist(complete && valid ? { ambiguous: system === 'conventional' && value === '1', advance: () => document.getElementById(ids.waist)?.focus() } : null);
+    advanceToWaist(complete && valid ? { ambiguous: system === 'conventional' && value === '1', advance: () => jumpTo(document.getElementById(ids.waist) as HTMLInputElement | null, system === 'si' ? AFTER.cm : AFTER.inches) } : null);
   };
   // Keep a refused paste or drop as given. Never read it as a number.
   const refused = (part: 'feet' | 'inches', text: string) => {
@@ -112,7 +113,6 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
   };
   const leave = (field: Field) => () => setLeft((prev) => (prev.has(field) ? prev : new Set([...prev, field])));
   const enter = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    blockBadNumericKeys(e);
     if (e.key !== 'Enter') return;
     e.preventDefault();
     heightTimer.cancel();
@@ -153,7 +153,9 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
       <div className="health-field">
         <label htmlFor={ids[field]}>{LABEL[field]} <span>({getDisplayLabel(field, system)})</span>{optional && <> <small>(optional)</small></>}</label>
         <input id={ids[field]} type="text" inputMode="decimal" pattern="[0-9.,]*" autoComplete="off"
-          value={boxes[field].text} onChange={(e) => edit(field)(e.target.value)} onBeforeInput={refuseTypedPast('value')} onBlur={leave(field)}
+          value={boxes[field].text} onChange={(e) => { if (!leftover(e.target.value)) edit(field)(e.target.value); }}
+          // Stopped before it goes in, or the "cm" of a height would replace the waist on record.
+          onBeforeInput={(e: React.FormEvent<HTMLInputElement> & { data?: string }) => (leftover(e.data ?? '') ? e.preventDefault() : refuseTypedPast('value')(e))} onBlur={leave(field)}
           onKeyDown={enter}
           aria-invalid={!!error} aria-describedby={described(field, note ? noteId : undefined)} />
         {note && <span id={noteId} className="hr-widget-day">{note}</span>}

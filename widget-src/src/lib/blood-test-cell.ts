@@ -12,20 +12,17 @@ export { type CellUnit, cellToSI, cellFromSI, cellDecimalPlaces, cellText, cellL
 export { comparatorSymbol } from '@roadmap/health-core/lab-limits';
 export { mayStillFit } from '@roadmap/health-core/typed-number';
 
-// Only for the birth year and the waist-to-height widget, whose boxes take numbers only (US-74).
-// Dropping keys can leave another number, so a box that shows its error at once must not use these.
-const blockKeysOutside = (allowed: RegExp) => (e: React.KeyboardEvent<HTMLInputElement>) => {
+// Only for the birth year. Dropping keys can leave another number, so a box for a health value must not use it.
+export const blockNonIntegerKeys = (e: React.KeyboardEvent<HTMLInputElement>) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key.length === 1 && !allowed.test(e.key)) e.preventDefault();
+  if (e.key.length === 1 && !/[0-9]/.test(e.key)) e.preventDefault();
 };
-export const blockBadNumericKeys = blockKeysOutside(/[0-9.,]/);
-export const blockNonIntegerKeys = blockKeysOutside(/[0-9]/);
 
-// Refuses a digit past the field's width, and a mark in a pressure box. Any other character stays in the box:
-// dropping it would leave another number ("less than 5", "1:40", "1.2.3").
+// Refuses a digit past the field's width. Any other character stays in the box:
+// dropping it would leave another number ("less than 5", "1:40", "12.8" for a pressure of 12/8).
 export function refuseTypedPast(field: TypedNumberField) {
   return (e: React.FormEvent<HTMLInputElement> & { data?: string | null }) => {
-    if (e.data?.length !== 1 || !(field === 'pressure' ? /[0-9.,]/ : /[0-9]/).test(asciiDigits(e.data))) return;
+    if (e.data?.length !== 1 || !/[0-9]/.test(asciiDigits(e.data))) return;
     const { value, selectionStart, selectionEnd } = e.currentTarget;
     const next = value.slice(0, selectionStart ?? value.length) + e.data + value.slice(selectionEnd ?? value.length);
     if (refusesTypedChange(field, value, next)) e.preventDefault();

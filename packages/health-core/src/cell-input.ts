@@ -6,7 +6,7 @@ import type { ExtractedValue } from './lab-extraction';
 import { withComparator } from './lab-limits';
 import { rangeFault, type MetricType } from './units';
 import { REVIEW_CELL_TEXT } from './upload-text';
-import { asTyped } from './typed-number';
+import { typedFieldOf } from './typed-number';
 
 // typed and shown are in the typed unit. candidate and stored are in the record's unit.
 // Never round the typed number. 3.24 over a shown 3.2 is a change.
@@ -39,11 +39,10 @@ export function readNumericCell(text: string): number | undefined {
   return hasNumericSyntax(text) ? parseLocalisedNumber(text) : undefined;
 }
 
-// Return the number in the typed unit. Reject fractions in whole-number boxes
-// so no box saves a value it shows rounded.
+// Return the number in the typed unit. A blood pressure takes no decimal mark: "12.8" can mean 12/8.
 export function readTypedValue(metric: MetricType, typed: string, display: CellUnit): number | undefined {
-  const n = hasNumericSyntax(typed) ? parseLocalisedNumber(typed, cellRange(metric, display)) : undefined;
-  return n !== undefined && asTyped(metric, n) !== n ? undefined : n;
+  if (!hasNumericSyntax(typed) || (typedFieldOf(metric) === 'pressure' && /[.,]/.test(typed))) return undefined;
+  return parseLocalisedNumber(typed, cellRange(metric, display));
 }
 
 export function otherUnitOffer(metric: MetricType, text: string, display: CellUnit) {

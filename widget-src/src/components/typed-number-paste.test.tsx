@@ -104,18 +104,18 @@ describe('US-25 AC39: a paste is not judged by the keystroke rule', () => {
   });
 
   // US-02 AC20: every blood pressure half takes a paste by one shared rule (health-core's pressureBoxText): its
-  // own unit is removed, words stay for the box to refuse (AC4c), and a number that breaks the pressure rule is refused,
+  // own unit is removed, words and a decimal mark stay for the box to refuse (AC4c; Brad 2026-12-29), and more than three digits are refused,
   // the box keeping what it had, with no words. Before, the grid and the widget kept digits only ("120.5" went in as "1205", "Max 250
   // mmHg"), and the value page kept a paste as pasted ("120.5" saved as 120.5).
   describe.each(halves)('%s', (_name, box) => {
     it('typing still refuses a fourth digit', () => expect(type(box(), '1234')).toBe('123'));
-    it.each([['120.5', ''], ['120,5', ''], ['120 mmHg', '120'], ['120 ', '120'], ['abc', 'abc'], ['less than 120', 'less than 120'], ['120 kPa', '120 kPa'], ['12 8', ''], ['1205', ''], ['1234', '']])('a paste of %j goes in as %j', (text, kept) => {
+    it.each([['120.5', '120.5'], ['120,5', '120,5'], ['120 mmHg', '120'], ['120 ', '120'], ['abc', 'abc'], ['less than 120', 'less than 120'], ['120 kPa', '120 kPa'], ['12 8', ''], ['1205', ''], ['1234', '']])('a paste of %j goes in as %j', (text, kept) => {
       expect(paste(box(), text)).toBe(kept);
     });
     it('a refused paste leaves what the box had', () => {
       const input = box();
       paste(input, '12');
-      expect(paste(input, '0.5')).toBe('12');
+      expect(paste(input, '05')).toBe('12');
     });
   });
 });

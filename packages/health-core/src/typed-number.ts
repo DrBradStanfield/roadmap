@@ -70,14 +70,13 @@ export function pressureBoxText(old: string, next: string): string {
     && [...next].some((_, i) => old.startsWith(next.slice(0, i)) && old.endsWith(next.slice(i + 1)));
   if (oneKey && (two || (/[^0-9.,]/.test(digits) && !WORDS.test(digits)))) return next;
   // Spaces, or the slash typed after the focus has moved on from 120, change nothing.
-  if (/^[\s/.,]+$/.test(digits)) return old;
+  if (/^[\s/]+$/.test(digits)) return old;
   // Joining two pasted numbers ("12/8") would make a third.
   if (two) return old;
   const text = numberText(digits, (written) => sameMetricUnit('systolic_bp', 'mmHg', written));
-  if (/[^0-9.,]/.test(text)) return next;
-  // Either mark before exactly three zeros may group thousands ("1,000", "1.000").
-  const cleaned = text.replace(/[.,](?!000$)0*$/, '');
-  return refusesTypedChange('pressure', old, cleaned) ? old : cleaned;
+  // A decimal mark stays too: "12.8" can mean 12/8.
+  if (/[^0-9]/.test(text)) return next;
+  return refusesTypedChange('pressure', old, text) ? old : text;
 }
 
 // More digits could bring the number into range ("19" on the way to 190).

@@ -262,6 +262,8 @@ it('US-02 AC4c: the feet and inches boxes take "5 ft" and "9 in", and refuse wor
 // Text typed key by key in either half of a blood pressure, the other half filled in. [start, selection, keys, what stays]
 it.each<[string, [number, number], string, string]>([
   ...['12/8', '1:40', '14 0', '12-8', '12//8', '12 /8', '12 / 8', '12: 8', '9e5', '12/80'].map((text): [string, [number, number], string, string] => ['', [0, 0], text, text]),
+  ...['12.8', '12,8', '.8', '128.', '120.0', '12٫8'].map((text): [string, [number, number], string, string] => ['', [0, 0], text, text]), // Brad 2026-12-29
+  ['128', [2, 2], '.', '12.8'],
   ['128', [2, 2], '/', '12/8'],
   ['128', [2, 3], '/8', '12/8'],
   ['12', [1, 2], ':40', '1:40'],
@@ -275,7 +277,7 @@ it.each<[string, [number, number], string, string]>([
     const boxes = [...at(BOXES[name].box).closest('form, .bt-cell-draft')!.querySelectorAll<HTMLInputElement>('input[aria-label*=iastolic], input[aria-label*=ystolic]')];
     expect(boxes).toHaveLength(2);
     fireEvent.change(boxes[1 - half], { target: { value: half ? '150' : '70' } });
-    act(() => boxes[half].focus());
+    act(() => { boxes[half].blur(); boxes[half].focus(); }); // chosen by hand: a separator is dropped only after a move
     fireEvent.change(boxes[half], { target: { value: start } });
     boxes[half].setSelectionRange(from, to);
     for (const k of keys) key(boxes[half], k);
@@ -289,6 +291,48 @@ it.each<[string, [number, number], string, string]>([
     localStorage.clear();
   }
 }, 30_000);
+
+// Brad 2026-12-29 (US-02 AC20). Before, the mark was dropped and "12.8" saved 128.
+it.each([['12.8', 'type'], ['12,8', 'type'], ['.8', 'type'], ['12.8', 'paste'], ['128.', 'paste'], ['.8', 'paste'], ['12,8', 'paste'], ['120.0', 'paste']])('US-02 AC20: "%s" (%s) in a top box with the bottom one empty stays, says why at once and moves no focus; without the mark it saves', async (text, route) => {
+  for (const name of ['value page, blood pressure', 'vitals table, blood pressure']) {
+    const view = await shown();
+    const before = await saved();
+    BOXES[name].open(view);
+    const sys = at(BOXES[name].box), dia = sys.closest('form, .bt-cell-draft')!.querySelector<HTMLInputElement>('input[aria-label*=iastolic]')!;
+    const leave = () => { if (at('form.md-add')) fireEvent.submit(at('form.md-add')); else key(document.activeElement as HTMLInputElement, 'Enter'); };
+    focus(sys);
+    if (route === 'paste') paste(sys, text); else for (const [i, k] of [...text].entries()) {
+      key(document.activeElement as HTMLInputElement, k);
+      if (/[.,]/.test(text.slice(0, i + 1))) expect(message(sys), text.slice(0, i + 1)).toBe('Enter a number');
+    }
+    await wait(900);
+    expect([sys.value, message(sys), document.activeElement === sys]).toEqual([text, 'Enter a number', true]);
+    fireEvent.change(dia, { target: { value: '70' } });
+    leave();
+    await wait(700);
+    expect([sys.value, dia.value, await saved()]).toEqual([text, '70', before]);
+    act(() => sys.focus());
+    fireEvent.change(sys, { target: { value: '128' } });
+    leave();
+    await wait(700);
+    expect(await saved()).toEqual([...before, '128 active', '70 active'].sort());
+    view.unmount();
+    localStorage.clear();
+  }
+}, 30_000);
+
+it('US-02 AC4c: words typed in the feet box stay refused; a digit after them does not become the feet', async () => {
+  await seedGuest({ sex: 'male', heightCm: 178, unitSystem: 'conventional' }, [['weight', 80]]);
+  render(<HealthTool />);
+  await waitFor(() => expect(at('#heightFeet')).toBeTruthy());
+  act(() => at('#heightFeet').focus());
+  at('#heightFeet').select();
+  for (const k of 'less than 6') key(document.activeElement as HTMLInputElement, k);
+  expect([at('#heightFeet').value, message(at('#heightFeet'))]).toEqual(['l', 'Enter a number']);
+  act(() => at('#heightFeet').blur());
+  await wait(700);
+  expect(await saved()).toEqual(['178 cm', '80 active']);
+});
 
 it('US-02 AC4c: "120/80" typed straight through saves the pair, and 70 over 78 says why it does not', async () => {
   for (const name of ['value page, blood pressure', 'vitals table, blood pressure']) {

@@ -29,8 +29,8 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   const metricOf = (half: 'sys' | 'dia') => (half === 'sys' ? 'systolic_bp' : 'diastolic_bp');
   const check = (half: 'sys' | 'dia', text: string) => validateTypedValue(metricOf(half), text, 'si');
   const read = (half: 'sys' | 'dia') => readTypedValue(metricOf(half), half === 'sys' ? sys : dia, 'si');
-  const stillSaves = (half: 'sys' | 'dia', text: string) =>
-    pressureStillSaves(text, check(half, text).range, read(half === 'sys' ? 'dia' : 'sys'), half === 'sys');
+  const stillSaves = (half: 'sys' | 'dia', text: string) => check(half, text).number !== undefined
+    && pressureStillSaves(text, check(half, text).range, read(half === 'sys' ? 'dia' : 'sys'), half === 'sys');
   const typedHalf = (half: 'sys' | 'dia', text: string) => rangeWait.typed(half, text, stillSaves(half, text));
   const waits = (half: 'sys' | 'dia', text: string) => rangeWait.waits(half, text) && stillSaves(half, text);
   const [sysWaits, diaWaits] = [waits('sys', sys), waits('dia', dia)];
