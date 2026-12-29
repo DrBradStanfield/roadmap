@@ -44,13 +44,13 @@ export const PROSTATE_PAGE: LibraryPage = {
   sections: [
     { heading: 'What it is', blocks: [
       p('PSA (prostate-specific antigen) is a blood test. Screening with it is a shared decision between a man and his doctor, because the benefit is small and the harms are real. A rectal exam is no longer recommended as a screening test.'),
-      p('Screening men aged 55 to 69 may prevent about 1.3 prostate cancer deaths per 1000 men over about 13 years. For every 1000 men screened, about 1 more is admitted with sepsis, 3 more need pads for leaking urine, and 25 more report erection problems. Screening also finds slow-growing cancers that would never have caused harm (overdiagnosis), and some are treated when they did not need to be.'),
+      p('Screening men aged 55 to 69 may prevent about 1.3 prostate cancer deaths per 1000 men over about 13 years. For every 1000 men screened, about 1 more is admitted to the hospital with sepsis (a life-threatening reaction to an infection), 3 more need pads for leaking urine, and 25 more report erection problems. Screening also finds slow-growing cancers that would never have caused harm (overdiagnosis), and some are treated when they did not need to be.'),
     ] },
     { heading: 'What guidelines recommend', blocks: [
       bullets(
         'The American Cancer Society (November 2026) recommends screening from 50 to 69 for men at average risk.',
         'It recommends screening from 45 to 69 for Black men and men with a close relative (father, brother or son) who has had prostate cancer.',
-        'Within those ages, it recommends a PSA test every year for Black men. For other men with a family history, it recommends every year if a close relative was diagnosed before 65 or more than one has had prostate cancer, and every 2 years if one close relative was diagnosed at 65 or older.',
+        'Within those ages, it recommends a PSA test every year for Black men. For other men with a family history, it recommends a test every year if a close relative was diagnosed before 65, or if more than one close relative has had prostate cancer. If one close relative was diagnosed at 65 or older, it recommends a test every 2 years.',
         'The US Preventive Services Task Force advises against PSA screening from 70.',
       ),
     ] },
@@ -85,7 +85,7 @@ export const BONE_DENSITY_PAGE: LibraryPage = {
   sections: [
     { heading: 'What it is', blocks: [
       p('Osteoporosis means bones thin enough to break easily. It usually causes no symptoms until a bone breaks. A DEXA (or DXA) scan measures bone mineral density and can find osteoporosis before a fracture.'),
-      p('The scan gives a T-score. A T-score of -2.5 or lower is osteoporosis; between -1.0 and -2.5 is osteopenia (low bone mass). Guidelines base treatment decisions on the 10-year fracture risk, often worked out with FRAX, not on the T-score alone. A bone broken in a minor fall from age 50 points to osteoporosis by itself.'),
+      p('The scan gives a T-score. The lower the number, the thinner the bone. A T-score of -2.5 or lower is osteoporosis. Between -1.0 and -2.5 is osteopenia (low bone mass). Guidelines base treatment decisions on your risk of breaking a bone in the next 10 years, not on the T-score alone. Doctors often work it out with a calculator called FRAX. A bone broken in a minor fall from age 50 points to osteoporosis by itself.'),
       p('Common risk factors include older age, menopause, a previous fracture, a parent with a hip fracture, low body weight, smoking, heavy drinking, liver disease and some medicines, such as long-term steroid tablets.'),
     ] },
     { heading: 'What guidelines recommend', blocks: [
@@ -102,9 +102,9 @@ export const BONE_DENSITY_PAGE: LibraryPage = {
     ] },
     { heading: 'What helps', blocks: [
       bullets(
-        'Progressive strength training at least twice a week, plus impact exercise. Walking and cycling do little for bone.',
-        'Balance exercise: exercise programmes cut falls in older people living at home by about 23%.',
-        'Calcium from food is preferred.',
+        'Strength training at least twice a week, made harder as you get stronger, plus impact exercise. Walking and cycling do little for bone.',
+        'Balance exercise: exercise programs cut falls in older people living at home by about 23%.',
+        'Calcium, from food where you can.',
         'Stop smoking and keep alcohol low.',
       ),
       p('Bisphosphonates, the first-choice bone medicines in the US and New Zealand, and denosumab reduce fractures, and serious side effects are rare. Denosumab must never be stopped without a plan, because fractures can follow quickly. Bone medicines are not used in pregnancy.'),

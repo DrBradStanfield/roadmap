@@ -29,7 +29,7 @@ export const COLORECTAL_PAGE: LibraryPage = {
       ),
     ] },
     { heading: 'Symptoms are not screening', blocks: [
-      p('See a doctor for a change in your usual bowel habit, blood in your poo, tummy pain or a lump, or losing weight without trying, whatever your last test showed. Black or dark red poo, or bloody diarrhoea, needs an urgent appointment.'),
+      p('See a doctor for a change in your usual bowel habit, blood in your poo, tummy pain or a lump, or losing weight without trying, whatever your last test showed. Black or dark red poo, or bloody diarrhea, needs an urgent appointment.'),
     ] },
   ],
   sources: [

@@ -166,7 +166,7 @@ describe('library pages: each quoted threshold equals its engine constant', () =
     ['weight-waist', `${BMI_THRESHOLDS.obese} to ${BMI_THRESHOLDS.obeseClass2 - 0.1}: obesity range, class I. ${BMI_THRESHOLDS.obeseClass2} to ${BMI_THRESHOLDS.obeseClass3 - 0.1}: class II. ${BMI_THRESHOLDS.obeseClass3} or more: class III`],
     ['weight-waist', `A ratio of ${WHTR_TARGET.replace('Normal <', '')} or more`],
     ['weight-waist', `at a BMI above ${BMI_WEIGHT_MEDICINE_ALONE}`],
-    ['weight-waist', `from a BMI of ${BMI_THRESHOLDS.overweight} when a marker is raised`],
+    ['weight-waist', `from a BMI of ${BMI_THRESHOLDS.overweight} when another number is raised`],
     ['weight-waist', `at a BMI of ${BMI_THRESHOLDS.obese} or more, at a BMI above`],
     ['protein', `${getProteinRate(90).toFixed(1)} g of protein per kg of ideal body weight`],
     ['protein', `ideal body weight of 78 kg, that is about ${Math.round(78 * getProteinRate(undefined))} g a day`],
