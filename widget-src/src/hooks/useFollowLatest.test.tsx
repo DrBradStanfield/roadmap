@@ -51,7 +51,7 @@ describe('US-15 AC55: useFollowLatest', () => {
     expect(second.scrollTop).toBe(100);
   });
 
-  it('the jump button shows only once the reader is more than 100px above the bottom', () => {
+  it('the jump button shows from 100px above the bottom, where following stops', () => {
     const el = box(1000, 600);
     const ref = { current: el as HTMLElement | null };
     const { result } = renderHook(() => useFollowLatest(ref, 'c1', M[0], []));
@@ -59,7 +59,40 @@ describe('US-15 AC55: useFollowLatest', () => {
       act(() => { el.scrollTop = 600 - distance; result.current.onScroll(); });
       return result.current.showScrollBtn;
     };
-    expect([at(0), at(100), at(101), at(100)]).toEqual([false, false, true, false]);
+    expect([at(0), at(99), at(100), at(101), at(99)]).toEqual([false, false, true, true, false]);
+  });
+
+  it.each([0, 99, 100, 101])('%ipx above the bottom, a new message is followed or the button shows, never neither', distance => {
+    let height = 1000;
+    let top = 600 - distance;
+    const el = document.createElement('div');
+    Object.defineProperty(el, 'scrollHeight', { get: () => height });
+    Object.defineProperty(el, 'clientHeight', { get: () => 400 });
+    Object.defineProperty(el, 'scrollTop', { get: () => top, set: (v: number) => { top = Math.max(0, Math.min(v, height - 400)); } });
+    const ref = { current: el as HTMLElement | null };
+    const { result, rerender } = renderHook(({ n }) => useFollowLatest(ref, 'c1', M[n], []), { initialProps: { n: 0 } });
+    // The mount itself follows a near list, so the reader scrolls after it.
+    act(() => { top = 600 - distance; result.current.onScroll(); });
+    const button = result.current.showScrollBtn;
+    height = 1200;
+    rerender({ n: 1 });
+    expect(top).toBe(button ? 600 - distance : 800);
+    expect(button).toBe(distance >= 100);
+  });
+
+  it('a list that shrinks to fit under a reader at its top drops the button, though the browser fires no scroll', () => {
+    let height = 1000;
+    let top = 0;
+    const el = document.createElement('div');
+    Object.defineProperty(el, 'scrollHeight', { get: () => height });
+    Object.defineProperty(el, 'clientHeight', { get: () => 400 });
+    Object.defineProperty(el, 'scrollTop', { get: () => top, set: (v: number) => { top = Math.max(0, Math.min(v, height - 400)); } });
+    const ref = { current: el as HTMLElement | null };
+    const { result, rerender } = renderHook(({ n }) => useFollowLatest(ref, 'c1', M[n], []), { initialProps: { n: 0 } });
+    expect(result.current.showScrollBtn).toBe(true);
+    height = 300;
+    rerender({ n: 1 });
+    expect(result.current.showScrollBtn).toBe(false);
   });
 
   it('a reading belongs to its conversation: scrolled up in one, the next one is read as it stands', () => {
