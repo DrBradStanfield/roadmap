@@ -19,8 +19,7 @@ import {
   stopRoadmapLocalWrites,
 } from './local-storage-adapter';
 import { getDeviceId } from './device-id';
-import { adoptLegacyEntries, BACKEND_KEY, clearOffFileHealthData, dropDraftsOnScreen, healthWritesAllowed, logOffId, noteCloudPage, noteDevicePage, ownsOffFileData, safeGetItem, safeRemoveItem, safeSetItem, type LogOffId } from '../lib/storage';
-import { clearedEraseFor, noteClearedFor } from '../lib/cleared-erase';
+import { adoptLegacyEntries, BACKEND_KEY, clearedEraseFor, clearOffFileHealthData, dropDraftsOnScreen, healthWritesAllowed, logOffId, noteClearedFor, noteCloudPage, noteDevicePage, ownsOffFileData, safeGetItem, safeRemoveItem, safeSetItem, type LogOffId } from '../lib/storage';
 import { eraseAppleHealth } from '@roadmap/health-core/apple-health-erase';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { Sentry } from '../lib/sentry';

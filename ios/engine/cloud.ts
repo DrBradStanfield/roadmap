@@ -22,11 +22,19 @@ declare const __native: CloudNatives;
 
 type CloudHost = Extract<RecordHost, { tier: 'cloud' }> & { store: PhoneCloudAdapter; erase: ReturnType<typeof eraseFor> };
 
+/** The stores that may still send: the open session's, one still opening, and an owed erase's. */
+const sending = new Set<PhoneCloudAdapter>();
+function end(store: PhoneCloudAdapter): void {
+  store.end();
+  sending.delete(store);
+}
+
 function hostFor(provider: Provider, deviceId: string, phone: PhoneFileAdapter, id: number): CloudHost {
   // Pending marker generation held by this session.
   let held = 0;
   const erase = eraseFor(provider);
   const store = new PhoneCloudAdapter(provider, id);
+  sending.add(store);
   return {
     tier: 'cloud',
     account: () => (provider === 'dropbox' ? inboxAccount() : null),
@@ -139,7 +147,10 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
     } catch {
       // The session opened below merges the phone copy, still marked pending.
     }
-    if (superseded()) throw new Error('superseded');
+    if (superseded()) {
+      end(host.store);
+      throw new Error('superseded');
+    }
   }
   // Force a merge if the phone took edits while an earlier open ran.
   if (mergePhone) host.mirror.pending.set();
@@ -149,9 +160,11 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   try {
     session = await RecordSession.open(host);
   } catch (error) {
-    if (!superseded()) host.erase({ type: 'failed', failure: eraseFailure(error), writes: host.store.writesOut });
+    end(host.store);
+    if (superseded()) throw new Error('superseded');
+    host.erase({ type: 'failed', failure: eraseFailure(error), writes: host.store.writesOut });
     const failure = cloudFailure(provider, error);
-    if (!superseded() && failure.reason === 'too-new') {
+    if (failure.reason === 'too-new') {
       __native.notify('failed', failed(failure, host.store.lastRecord, 'open'), id);
     }
     throw failure;
@@ -161,6 +174,7 @@ export async function cloudOpen(provider: Provider, deviceId: string, firstConne
   if (superseded()) {
     // Try to flush any pending phone merge before rejecting.
     await session.flush().catch(() => {});
+    end(host.store);
     throw new Error('superseded');
   }
   open = at;
@@ -338,6 +352,8 @@ async function sendOwed(): Promise<void> {
     await liftDeviceCopy(host);
   } catch (error) {
     host.erase({ type: 'failed', failure: eraseFailure(error), writes: host.store.writesOut });
+  } finally {
+    end(host.store);
   }
 }
 
@@ -363,12 +379,14 @@ async function flush(at: Open): Promise<CloudWord<'cloudFlush'>> {
 
 // On Disconnect, merge the cloud record into the phone file.
 // If the cloud is unreachable, the phone keeps its own copy.
+// Once it answers, no session sends anything: an unsent edit or erase is on the phone.
 export async function cloudClose(copyDown: boolean): Promise<CloudWord<'cloudClose'>> {
   checkArgs('cloudClose', arguments);
   latest += 1;
   const at = open;
   open = null;
   closeInbox(); // also after an open that failed, whose review is still up
+  for (const store of sending) if (store !== at?.host.store) end(store);
   if (!at) return 'none';
   return closeAt(at, copyDown);
 }
@@ -376,12 +394,14 @@ export async function cloudClose(copyDown: boolean): Promise<CloudWord<'cloudClo
 async function closeAt(at: Open, copyDown: boolean): Promise<CloudWord<'cloudClose'>> {
   if (open === at) open = null;
   at.live.stop();
-  if (at.unflushed) await flush(at);
-  if (!copyDown) return 'closed';
   try {
+    await flush(at); // Joins a save already under way, whoever asked for it.
+    if (!copyDown) return 'closed';
     await copyCloudDown(at.host);
     return 'copied';
   } catch {
     return 'unreachable';
+  } finally {
+    end(at.host.store);
   }
 }

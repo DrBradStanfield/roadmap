@@ -1,7 +1,7 @@
 // Never let a re-sync undo a person's correction. Across devices, merge can still
 // undo it by keeping the newest-written row in a slot.
 import { isActive } from './blood-tests';
-import { fieldWrittenAt } from './merge-fields';
+import { fieldWrittenAt, fillFields, mergeFields } from './merge-fields';
 import { slotKeeps } from './merge-rows';
 import { isBloodTestKey } from './core-rows';
 import { isCalendarDay } from './measurement-history';
@@ -9,7 +9,6 @@ import { measurementValueFault, newId, stampUpdatedAt } from './record-edits';
 import { stampInstant } from './record-time';
 import { slotKey } from './record-edit-rules';
 import { createMeasurement, type FileMeasurement, type RoadmapFile } from './roadmap-file';
-import { stampProfile } from './state-edits';
 import { healthInputSchema, type MeasurementSource, METRIC_TYPES, pressureInverted } from './validation';
 
 export interface DeviceSample {
@@ -162,7 +161,10 @@ export function importDeviceSamples(
     const held = file.profile.heightCm as number | null | undefined;
     const clearedAt = held === null ? fieldWrittenAt(file.profile, 'heightCm') : undefined;
     if (held === undefined || (clearedAt !== undefined && Date.parse(height.measuredAt) > stampInstant(clearedAt))) {
-      result.file = stampProfile(result.file, { heightCm: height.value }, now);
+      // Give every field its own clock first. An object clock ahead of them would count for this height too.
+      const own = mergeFields(file.profile, file.profile);
+      const profile = fillFields(own.fieldStamps ? own : { ...own, lamport: 0, updatedAt: new Date(0).toISOString() }, { heightCm: height.value });
+      result.file = stampUpdatedAt({ ...result.file, profile }, now);
       result.heightSet = true;
     } else {
       result.skipped.held++;

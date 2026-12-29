@@ -47,6 +47,7 @@ describe('US-67 AC9: the mg number every reader takes from a saved dose', () => 
     ['statin', 'atorvastatin', 20, 'mg', 20],
     ['statin', 'atorvastatin', 20, 'MG', 20],
     ['glp1', 'semaglutide_injection', 0.25, 'mg/week', 0.25],
+    ['glp1', 'semaglutide_injection', 0.25, 'mg once weekly', 0.25],
     ['statin', 'atorvastatin', 20, null, 20], // no unit: read as saved
     ['statin', 'atorvastatin', 20, 'units', 20], // any other unit: read as saved
     ['statin', 'atorvastatin', null, 'mcg', null],
@@ -61,6 +62,18 @@ describe('US-67 AC9: the mg number every reader takes from a saved dose', () => 
 });
 
 describe('US-67 AC9: through each reader', () => {
+  it.each([
+    ['glp1', 'semaglutide_injection', 0.25, 'mg once weekly', 'Semaglutide injection 0.25 mg'],
+    ['glp1', 'semaglutide_injection', 0.25, '  ', 'Semaglutide injection 0.25 mg'],
+    ['statin', 'atorvastatin', 10, '  ', 'Atorvastatin 10 mg'],
+    ['ezetimibe', 'ezetimibe', 10, '  ', '10 mg'],
+  ])('%s %s %s with the unit "%s" reads and opens in mg', (key, drug, value, unit, summary) => {
+    const shown = row(fileWith(med(key, drug, value, unit)), key);
+    expect(shown).toMatchObject({ summary, dose: value });
+    expect(shown.doseUnit).toBeUndefined();
+    expect(sheetStart(shown).dose).toEqual({ kind: 'listed', mg: value });
+  });
+
   it('semaglutide 250 mcg reads as 0.25 mg: plan inputs, the plan step, the row, its sheet, the record form and the chat', () => {
     const file = fileWith(med('glp1', 'semaglutide_injection', 250, 'mcg'));
     const { medications: meds, ids } = planOf(file);
@@ -86,9 +99,15 @@ describe('US-67 AC9: through each reader', () => {
     expect(lipid.suggest).toContain('statin-dose');
     const shown = row(file, 'statin');
     expect(shown).toMatchObject({ status: 'taking', summary: 'Atorvastatin 20 mcg', dose: null });
-    expect(sheetStart(shown).dose).toEqual({ kind: 'notSure' });
+    expect(sheetStart(shown).dose).toBeNull(); // US-79 AC29a: any pick is a change
     const sent = chatContextOf({}, 'si', file.medications as never, [], []).medications;
     expect(sent.find((m) => m.medicationKey === 'statin')).toEqual({ medicationKey: 'statin', drugName: 'atorvastatin', doseValue: null });
+  });
+
+  it('US-79 AC29a: atorvastatin 10 mL shows its own unit in the row, and an empty dose in the sheet', () => {
+    const shown = row(fileWith(med('statin', 'atorvastatin', 10, 'mL')), 'statin');
+    expect(shown).toMatchObject({ summary: 'Atorvastatin 10 mL', dose: 10, doseUnit: 'mL' });
+    expect(sheetStart(shown).dose).toBeNull();
   });
 
   it('semaglutide 24 mcg reads as no dose: the full plan asks for the dose', () => {

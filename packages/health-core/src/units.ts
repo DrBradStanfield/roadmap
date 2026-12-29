@@ -14,6 +14,25 @@ export type MetricType =
   | 'psa'
   | 'lpa';
 
+// Height is stored on the profile. For unit conversions use FIELD_METRIC_MAP.
+export const MEASURED_FIELD_METRIC: Record<string, MetricType> = {
+  weightKg: 'weight',
+  waistCm: 'waist',
+  hba1c: 'hba1c',
+  ldlC: 'ldl',
+  totalCholesterol: 'total_cholesterol',
+  hdlC: 'hdl',
+  triglycerides: 'triglycerides',
+  systolicBp: 'systolic_bp',
+  diastolicBp: 'diastolic_bp',
+  apoB: 'apob',
+  creatinine: 'creatinine',
+  psa: 'psa',
+  lpa: 'lpa',
+};
+
+export const FIELD_METRIC_MAP: Record<string, MetricType> = { heightCm: 'height', ...MEASURED_FIELD_METRIC };
+
 /** SI = metric + mmol/L (NZ, UK, AU, EU). Conventional = imperial + mg/dL (US). */
 export const UNIT_SYSTEMS = ['si', 'conventional'] as const;
 export type UnitSystem = (typeof UNIT_SYSTEMS)[number];

@@ -18,8 +18,7 @@ vi.mock('./roadmap-data', () => ({
 }));
 
 import { mirrorRecord } from '../hooks/useRecordReads';
-import { noteClearedFor } from './cleared-erase';
-import { noteDevicePage, loadGuestInputs, MIRROR_KEY } from './storage';
+import { noteClearedFor, noteDevicePage, loadGuestInputs, MIRROR_KEY } from './storage';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 const row = (id: string, value: number, day: string, comparator?: '<'): ApiMeasurement =>
