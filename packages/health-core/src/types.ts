@@ -146,9 +146,7 @@ export interface ScreeningInputs {
   prostatePsaValue?: number;
   // Show the printed limit, never `prostatePsaValue`. Derived, never stored.
   prostatePsaLimit?: { comparator: import('./lab-limits').Comparator; bound: number };
-  // An earlier PSA was at least 4.0 and the newest does not show it is below 4.0.
-  // The 3-month rule holds. Derived, never stored.
-  prostatePsaRaisedBefore?: true;
+  prostatePsaBand?: import('./psa-band').PsaBand;
   prostateLastDate?: string;
 
   endometrialDiscussion?: 'not_yet' | 'discussed';

@@ -32,19 +32,18 @@ describe('recordReminderSchedule (US-77 AC18)', () => {
     expect(categories(recordReminderSchedule(file, NOW, null))).not.toContain('screening_colorectal');
   });
 
-  it('US-77 AC17: leaves out an open follow-up and a raised PSA\'s repeat, inside the record\'s ages too; the web keeps both', () => {
+  it('US-77 AC17: leaves out an open follow-up and, for a man who did not choose screening, a raised PSA\'s repeat, inside the record\'s ages too; the web keeps both', () => {
     const man60 = (screenings: Record<string, unknown>, psa?: number): RoadmapFile => {
       const file = baseRecord({ birthYear: 1966, birthMonth: 1 });
       return { ...file, screenings: { ...file.screenings, ...screenings } as RoadmapFile['screenings'],
         measurements: psa === undefined ? file.measurements : [...file.measurements, { ...file.measurements[0], id: 'psa', metricType: 'psa', value: psa, recordedAt: '2026-04-10', createdAt: '2026-04-10T08:00:00Z' }] };
     };
     const followup = man60({ colorectalMethod: 'fit_annual', colorectalLastDate: '2026-09', colorectalResult: 'abnormal', colorectalFollowupStatus: 'not_organized' });
-    const raised = man60({ prostateDiscussion: 'will_screen', prostateLastDate: '2026-04' }, 6);
+    const raised = man60({ prostateDiscussion: 'elected_not_to', prostateLastDate: '2026-04' }, 6);
     for (const [file, category] of [[followup, 'screening_colorectal'], [raised, 'screening_prostate']] as const) {
       expect(categories(computeReminderSchedule(file, NOW))).toContain(category);
       expect(categories(recordReminderSchedule(file, NOW))).not.toContain(category);
     }
-    // Below 4.0 the routine PSA reminder stays.
     expect(categories(recordReminderSchedule(man60({ prostateDiscussion: 'will_screen', prostateLastDate: '2026-04' }, 1.2), NOW))).toContain('screening_prostate');
   });
 });

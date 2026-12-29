@@ -79,7 +79,18 @@ function expectParity(container: HTMLElement, sections: FormSection[]) {
   }
 }
 
-describe('US-25 AC8, US-06 — the web screening cards are screeningForm', () => {
+// US-77 AC7, AC48 and US-79 AC29. Keep the expectation independent of the panel fixture.
+function recordSections(age: number, sex: State['sex'], answers: Record<string, string>) {
+  const sections = screeningForm(age, sex, screeningsToInputs(screeningRows(answers)), 'record');
+  for (const group of sections.flatMap(section => section.groups)) {
+    if (group.id !== 'prostate') continue;
+    if (age >= 70 && age < 80) group.notes = [];
+    for (const field of group.fields) if (field.kind === 'measurement') field.hint = undefined;
+  }
+  return sections;
+}
+
+describe('US-25 AC8, US-06 — the web screening cards match the record form', () => {
   const cases: Array<[string, number, 'male' | 'female', Record<string, string>]> = [
     ['woman of 30', 30, 'female', {}],
     ['woman of 50, FIT, dated, abnormal, follow-up scheduled', 50, 'female', {
@@ -106,7 +117,7 @@ describe('US-25 AC8, US-06 — the web screening cards are screeningForm', () =>
   ];
   it.each(cases)('%s', (_name, age, sex, screenings) => {
     const container = renderPanel({ sex, basis: { age }, screenings });
-    const sections = screeningForm(age, sex, screeningsToInputs(screeningRows(screenings)));
+    const sections = recordSections(age, sex, screenings);
     expect(sections.length).toBeGreaterThan(0);
     expectParity(container, sections);
   });
@@ -147,7 +158,7 @@ describe('US-25 AC8, US-06 — the web screening cards are screeningForm', () =>
 
   it('US-07 AC1k: with no sex at 86, the web draws the cancer card only while a group shows, as screeningForm does', () => {
     const lung = { lung_smoking_history: 'former_smoker', lung_pack_years: '25', lung_screening: 'annual_ldct' };
-    expectParity(renderPanel({ basis: { age: 86 }, screenings: lung }), screeningForm(86, undefined, screeningsToInputs(screeningRows(lung))));
+    expectParity(renderPanel({ basis: { age: 86 }, screenings: lung }), recordSections(86, undefined, lung));
     cleanup();
     expect(renderPanel({ basis: { age: 85 } }).querySelector('.screening-group')).toBeTruthy();
     cleanup();

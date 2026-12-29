@@ -55,7 +55,7 @@ const ROWS: Row[] = [
   ['ldl', '2025-11-01', 3.87], ['ldl', '2026-11-01', us('ldl', 139)], ['hdl', '2026-11-01', us('hdl', 43)],
   ['total_cholesterol', '2026-11-01', us('total_cholesterol', 224)], ['triglycerides', '2026-11-01', us('triglycerides', 160)],
   ['apob', '2026-11-01', 1.08], ['lpa', '2026-11-01', 80], ['hba1c', '2026-11-01', us('hba1c', 5.8)], ['creatinine', '2026-11-01', us('creatinine', 1.05)],
-  ['systolic_bp', '2026-12-01', 128], ['diastolic_bp', '2026-12-01', 82], ['psa', '2026-10-01', 3.96],
+  ['systolic_bp', '2026-12-01', 128], ['diastolic_bp', '2026-12-01', 82], ['psa', '2026-10-01', 2.96],
 ];
 
 describe('US-15 AC111: results in the units the person uses', () => {
@@ -64,7 +64,7 @@ describe('US-15 AC111: results in the units the person uses', () => {
     expect(c.profile).toMatchObject({ height: `5'10"`, unitSystem: 'conventional' });
     expect(c.latestValues).toEqual({
       weight: '203', waist: '41.0', hba1c: '5.8', ldlC: '139', totalCholesterol: '224', hdlC: '43', triglycerides: '160', systolicBp: '128',
-      diastolicBp: '82', apoB: '108', creatinine: '1.05', psa: '3.96', lpa: '32.0',
+      diastolicBp: '82', apoB: '108', creatinine: '1.05', psa: '2.96', lpa: '32.0',
     });
     expect(c.units).toMatchObject({
       weight: 'lbs', waist: 'in', hba1c: '%', ldlC: 'mg/dL', totalCholesterol: 'mg/dL', hdlC: 'mg/dL', triglycerides: 'mg/dL', systolicBp: 'mmHg',

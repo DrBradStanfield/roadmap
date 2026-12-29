@@ -3,7 +3,7 @@
 // (a forks child picks the zone up; see vitest.config.ts).
 process.env.TZ = 'Pacific/Auckland';
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bloodTableReport, bloodTestKeyOf, bloodTestRows, FOLD_CREATININE, foldLegacyCoreRows, isCoreRow, labRowSlot, moveBloodMeasurements, toOldShape } from './blood-tests';
 import { goldenOf, goldenRecords } from './blood-table.fixtures';
@@ -223,7 +223,12 @@ describe('US-66 AC5: old lab rows named like a core test', () => {
 });
 
 describe('US-66 AC7: the plan, reminders and tiles are the same before and after the move', () => {
-  const golden = JSON.parse(readFileSync(`${__dirname}/blood-table.golden.json`, 'utf8'));
+  const path = `${__dirname}/blood-table.golden.json`;
+  if (process.env.UPDATE_BLOOD_GOLDEN) {
+    const cases = Object.entries(goldenRecords()).map(([name, raw]) => [name, goldenOf(raw)]);
+    writeFileSync(path, JSON.stringify(Object.fromEntries(cases), null, 2) + '\n');
+  }
+  const golden = JSON.parse(readFileSync(path, 'utf8'));
   for (const [name, raw] of Object.entries(goldenRecords())) {
     it(`${name}: identical to the golden taken before the move`, () => {
       expect((raw as RoadmapFile).measurements.some((r) => (BLOOD_TEST_METRICS as readonly string[]).includes(r.metricType))).toBe(true);

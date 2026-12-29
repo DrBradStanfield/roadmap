@@ -22,7 +22,7 @@ export function chatContextOf(
   dated: Array<{ metricType: string; value: number; recordedAt?: string | null; comparator?: Comparator; id?: string; createdAt?: string; raisedBefore?: boolean }>,
 ): ChatContextPayload {
   const screeningRowsSent = markChecked(screenings.flatMap(r => (r && typeof r === 'object' ? [{ screeningKey: r.screeningKey, value: r.value }] : [])));
-  const measurementHistory = withCreatinineDraft(buildMeasurementHistory(dated, HISTORY_CAP_PER_METRIC, new Date(), screeningsToInputs(screeningRows(screeningRowsSent))), inputs);
+  const measurementHistory = withCreatinineDraft(buildMeasurementHistory(dated, HISTORY_CAP_PER_METRIC, new Date(), screeningsToInputs(screeningRows(screeningRowsSent)), inputs), inputs);
   // Send limits alone. A client that strips `limits` could pass off the
   // representative value as exact.
   const sent: Record<string, unknown> = { ...inputs };

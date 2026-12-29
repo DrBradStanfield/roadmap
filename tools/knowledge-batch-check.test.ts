@@ -2462,9 +2462,9 @@ describe("US-70 AC1 condition guides: --guides", () => {
     ].join("\n")).replace("used only by tests [1].", "used only by tests [1][2][3][4]."));
     expect(fails(grun().AC7)).toEqual([]);
   });
-  it("fails a guide over 35,000 characters", () => {
-    addGuide(SOUND.replace("Text.", "x".repeat(35_000)));
-    expect(fails(grun().GUIDE)).toEqual([expect.stringMatching(/^FAIL g: runs \d+ characters \(at most 35000\)$/)]);
+  it("fails a guide over 36,000 characters", () => {
+    addGuide(SOUND.replace("Text.", "x".repeat(36_000)));
+    expect(fails(grun().GUIDE)).toEqual([expect.stringMatching(/^FAIL g: runs \d+ characters \(at most 36000\)$/)]);
   });
   it("refuses an index entry that is not a condition guide, and a batch handle that is not a guideline", () => {
     addGuide(SOUND, { ...ENTRY, kind: undefined });

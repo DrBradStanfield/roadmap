@@ -155,21 +155,36 @@ describe('the iPhone keeps no result-driven reminder (US-77 AC17)', () => {
     expect(item(record(), 'screening_colorectal')?.label).toBe('Colonoscopy');
   });
 
-  it('a PSA of 4.0 or more, or a vague newer one after it, leaves no prostate reminder on the iPhone; the web keeps it', () => {
+  it('US-77 AC17: a raised PSA, or a vague newer one after it, leaves only the plain yearly reminder of a man who will screen; the web keeps its repeat', () => {
     const vague = psa(4.5, 'will_screen');
     vague.measurements = [...vague.measurements, { ...vague.measurements.at(-1)!, id: 'psa2', value: 5, comparator: '<',
       recordedAt: '2026-06-01T00:00:00.000Z', createdAt: '2026-06-01T00:00:00.000Z' } as RoadmapFile['measurements'][number]];
-    for (const file of [psa(4.5), psa(4.5, 'elected_not_to'), psa(4.5, 'will_screen'), psa(6.0, 'will_screen'), vague]) {
+    for (const file of [psa(4.5), psa(4.5, 'elected_not_to'), psa(4.5, 'not_yet')]) {
       expect(item(file, 'screening_prostate')).toBeUndefined();
       expect(web(file, 'screening_prostate')).toBeDefined();
+    }
+    for (const [file, dueAt] of [[psa(3, 'will_screen'), '2027-04-01'], [psa(6, 'will_screen'), '2027-04-01'], [vague, '2027-06-01']] as const) {
+      expect(item(file, 'screening_prostate')).toMatchObject({ group: 'screening', label: 'PSA test', dueAt });
+      expect(web(file, 'screening_prostate')!.dueAt < dueAt).toBe(true);
     }
     expect(web(psa(4.5, 'elected_not_to'), 'screening_prostate')).toEqual({ category: 'screening_prostate', group: 'screening', label: 'PSA test', dueAt: '2026-07-01' });
     expect(JSON.stringify(phoneReminders(psa(6.0, 'will_screen'), new Date(NOW), undefined, true))).not.toContain('Repeat PSA');
   });
 
-  it('below 4.0 a man who will screen keeps his routine PSA reminder; one who declined has none', () => {
-    expect(item(psa(3.0, 'will_screen'), 'screening_prostate')).toMatchObject({ label: 'PSA test', dueAt: '2027-04-01' });
-    expect(item(psa(3.0, 'elected_not_to'), 'screening_prostate')).toBeUndefined();
+  it('US-06 AC41 and US-77 AC17–18 preserve the phone exclusions', () => {
+    for (const age of [69, 70, 79, 80]) {
+      for (const value of [2.9, 3, 6.4, 6.5]) {
+        const file = psa(value, 'will_screen');
+        Object.assign(file.profile, { birthYear: 2026 - age, birthMonth: 1 });
+        expect(!!item(file, 'screening_prostate')).toBe(age === 69);
+        expect(!!web(file, 'screening_prostate')).toBe(age < 80);
+      }
+    }
+  });
+
+  it('US-06 AC41 below 3.0 a man who will screen keeps his routine PSA reminder; one who declined has none', () => {
+    expect(item(psa(2.9, 'will_screen'), 'screening_prostate')).toMatchObject({ label: 'PSA test', dueAt: '2027-04-01' });
+    expect(item(psa(2.9, 'elected_not_to'), 'screening_prostate')).toBeUndefined();
   });
 
   it('the door answers an empty firstSeen when the app sends its days, so every kept entry clears; none when it sends none', () => {

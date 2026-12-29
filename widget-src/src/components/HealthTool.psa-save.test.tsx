@@ -416,13 +416,13 @@ describe('"Replaces" shows only while a value is typed (US-06 AC15, Codex R6)', 
   });
 });
 
-describe('a PSA prints on its side of 4.0 (US-06 AC18, Brad 2026-11-03; turned round 2026-11-12)', () => {
-  it('a saved 3.96 reads 3.96 under the field and in "Replaces", not 4.0', async () => {
-    const { view, psa, day, note } = await page([[3.96, '2025-01-14']]);
-    await waitFor(() => expect(note()).toContain('3.96 ng/mL ·'));
+describe('a PSA prints on its side of 6.5 (US-06 AC18, Brad 2026-11-03; turned round 2026-11-12)', () => {
+  it('a saved 6.46 reads 6.46 under the field and in "Replaces", not 6.5', async () => {
+    const { view, psa, day, note } = await page([[6.46, '2025-01-14']]);
+    await waitFor(() => expect(note()).toContain('6.46 ng/mL ·'));
     pick(day, '2025-01-14');
     type(psa(), '3.2');
-    await waitFor(() => expect(note()).toContain('Replaces 3.96 ng/mL'));
+    await waitFor(() => expect(note()).toContain('Replaces 6.46 ng/mL'));
     view.unmount();
   });
 
@@ -437,7 +437,9 @@ describe('the line under the PSA field names the newest usable PSA (US-06 AC14, 
   it('a newer PSA dated after today: the line shows the 6.5 the plan reads', async () => {
     const { view, note } = await page([[6.5, '2025-09-03'], [3.0, '2099-01-01']]);
     await waitFor(() => expect(note()).toContain('6.5 ng/mL'));
-    expect(note()).not.toContain('3.0 ng/mL');
+    const previous = view.container.querySelector('.psa-inline-row')!.parentElement!.querySelector('.previous-value')!;
+    expect(previous.textContent).toContain('6.5 ng/mL');
+    expect(previous.textContent).not.toContain('3.0 ng/mL');
     view.unmount();
   });
 });

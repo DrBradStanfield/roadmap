@@ -53,3 +53,25 @@ describe('the cron cooldown counts UTC days (US-23 AC6b)', () => {
     expect(dueItemsFor(followup, '2026-12-30').due).toHaveLength(1);
   });
 });
+
+describe('US-06 AC41 PSA email schedule and rendered reminder', () => {
+  it.each([
+    [69, 3, '2026-07-01'], [70, 3, '2027-04-01'], [79, 6.4, '2027-04-01'],
+    [79, 6.5, '2026-07-01'], [80, 6.4, null], [80, 6.5, null],
+  ] as const)('age %i, PSA %s', async (age, value, dueAt) => {
+    const { buildReminderV2EmailHtml } = await vi.importActual<typeof import('./email.server')>('./email.server');
+    const { createEmptyFile, createMeasurement } = await import('../../packages/health-core/src/roadmap-file');
+    const { computeReminderSchedule } = await import('../../packages/health-core/src/reminder-schedule');
+    const now = '2026-06-01T00:00:00Z';
+    const file = createEmptyFile({ deviceId: 'email', now });
+    Object.assign(file.profile, { sex: 'male', birthYear: 2026 - age, birthMonth: 1 });
+    file.screenings.prostateDiscussion = 'will_screen';
+    file.measurements = [createMeasurement({ id: 'p', metricType: 'psa', value, recordedAt: '2026-04-01', createdAt: now })];
+    const schedule = computeReminderSchedule(file, new Date(now));
+    const { due } = dueItemsFor({ ...optin, schedule }, dueAt ?? '2028-01-01');
+    expect(due.filter(i => i.category === 'screening_prostate').map(i => i.dueAt)).toEqual(dueAt ? [dueAt] : []);
+    const html = buildReminderV2EmailHtml(due, 'https://example.com', { fullSchedule: schedule });
+    expect(html.includes('PSA test, due')).toBe(!!dueAt);
+    expect(html).not.toMatch(/Repeat PSA|ng\/mL/);
+  });
+});

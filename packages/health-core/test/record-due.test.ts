@@ -25,6 +25,12 @@ describe.each(screenCallers(now, device))('US-73 AC30 $name', ({ draw }) => {
       .toEqual({ id: 'prostate', text: 'PSA test is due and 1 more' });
   });
 
+  it.each([['2025-10'], ['2026-09']])('US-77 AC17: after a raised PSA in %s My health gives no yearly date', (prostateLastDate) => {
+    const raised = data({ ...psa, prostateLastDate, prostatePsaValue: 3.4 });
+    expect([raised.testDates.psa, raised.testDates.prostate, raised.firstDue]).toEqual([undefined, undefined, undefined]);
+    expect(data({ ...psa, prostateLastDate, prostatePsaValue: 2.9 }).testDates.psa).toMatch(/^PSA test · /);
+  });
+
   it('names an overdue DEXA scan', () => {
     expect(data({ dexaScreening: 'dexa_scan', dexaLastDate: '2020-01', dexaResult: 'normal' }, 1950).firstDue)
       .toEqual({ id: 'dexa', text: 'DEXA bone density scan is due' });

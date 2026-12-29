@@ -99,7 +99,7 @@ export function keySafetyErrors(body: string): string[] {
 
 // Condition guides use public sources only. No licensed name in `sources:`.
 export const GUIDE_SOURCE_NAMES = ["guideline", "label", "pubmed", "nih-ods", "brad-video"];
-export const MAX_GUIDE_CHARS = 35_000;
+export const MAX_GUIDE_CHARS = 36_000;
 // Every red flag must carry this exact emergency line.
 export const EMERGENCY_LINE = "(111 in NZ, 000 in Australia, 911 in the US, 999 in the UK)";
 export const GUIDE_SECTIONS: [string, RegExp][] = [

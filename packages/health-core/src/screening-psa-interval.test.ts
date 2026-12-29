@@ -1,7 +1,8 @@
+import { withPsaMeasurement } from './mappings';
 // US-06 AC21 (screening Change 4, D15 and D21, Brad 2026-11-12): the next PSA test follows the
 // newest usable PSA (US-06 AC14): 24 months below 2.5 ng/mL and 12 months from 2.5 for men who
-// will screen; 3 months at 4.0 or above for every man in the prostate ages, whatever he answered,
-// until a newer PSA below 4.0 is saved. A man who declined, or recorded no answer, sees
+// will screen; 3 months at or above the line for every man in the prostate ages, whatever he answered,
+// until a newer PSA below his line is saved. A man who declined, or recorded no answer, sees
 // "Repeat PSA test" once 3 months have passed.
 //
 // The expected words are read from the approved spec, docs/drafts/screening-words-2026-11-12.md,
@@ -19,9 +20,10 @@ import type { HealthResults, ScreeningInputs } from './types';
 
 const ROOT = join(__dirname, '../../..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
+const design = read('docs/drafts/prostate-stop-age-and-flag-line-design.md').split('\n');
+const approved = (id: string) => design.find(l => l.startsWith(`| ${id} |`))!.split('2026-11-26').at(-1)!.split('"')[1].replace(/\{line\}/g, '3.0');
 const SPEC = read('docs/drafts/screening-words-2026-11-12.md');
 const SECTION = SPEC.slice(SPEC.indexOf('## Change 4 '), SPEC.indexOf('## Change 5 ')).split('\n');
-const CHANGE_3 = SPEC.slice(SPEC.indexOf('## Change 3 '), SPEC.indexOf('## Change 4 ')).split('\n');
 // Brad 2026-11-14: the ACS revised its guideline; the amendment replaces Change 4's attribution sentences.
 const AMENDED = SPEC.slice(SPEC.indexOf('## Amendment, Brad 2026-11-14')).split('\n');
 // The ACS 2026 amendment replaces the page bullet's first sentence (the rectal exam, Item 1B).
@@ -42,14 +44,11 @@ const outerQuote = (line: string) => line.slice(line.indexOf('"') + 1, line.last
 
 const DECLINED = '**A man who declined screening';
 const REPEAT_TITLE = quotes(specLine(DECLINED, '- Title:'))[0];
-const REPEAT_TEXT = quotes(specLine(DECLINED, '- Text:'))[0];
 const FIRST_SENTENCE = 'You chose not to have routine prostate screening, and that choice stands. ';
+const REPEAT_TEXT = FIRST_SENTENCE + approved('S6') + approved('S8');
 const REPEAT_NO_ANSWER = REPEAT_TEXT.replace(FIRST_SENTENCE, '');
 const [EMAIL_LABEL, PHONE_NAME] = quotes(specLine('**Reminders.**', '**Reminders.**'));
-// Change 3's card, with the sentence that "ships with Change 4" (spec line 94).
-const ELEVATED_LINE = specLine('**Elevated PSA card**', '- After:', CHANGE_3);
-const ELEVATED = quotes(ELEVATED_LINE.slice(ELEVATED_LINE.indexOf('After:')))[0];
-// The six algorithm-doc sentences PR 1604 proposed for old PSA answers (US-06 AC14, AC21), before and after;
+const ELEVATED = approved('S3');
 // Brad accepted them as proposed on 2026-11-26 ("do your recommendations"). They amend the spec lines above.
 const AMEND_26: ReadonlyArray<readonly [string, string]> = [
   ['| `will_screen`, PSA 2.5 to < 4.0, or no PSA value | 12 |', '| `will_screen`, PSA 2.5 to < 4.0, or no PSA value (unless the 3-month rule holds) | 12 |'],
@@ -59,13 +58,22 @@ const AMEND_26: ReadonlyArray<readonly [string, string]> = [
   ['an answer that gives only a month loses to a row from that month. The web plan', 'an answer that gives only a month loses to a row from that month. An answer whose value is outside the PSA range keeps its date and has no value (Brad 2026-11-13); a newer answer with no value keeps the 3-month rule (above). The web plan'],
   ['or the 3-month rule holds through a vague newer PSA, `screening-prostate-upcoming`', 'or the 3-month rule holds through a vague newer PSA or a newer dated answer with no usable value, `screening-prostate-upcoming`'],
 ];
-const amend26 = (s: string) => AMEND_26.reduce((t, [before, after]) => t.replace(before, after), s);
+const amend26 = (s: string) => AMEND_26.reduce((t, [before, after]) => t
+  .replace(before, after), s)
+  .replace("2.5 to < 4.0", "2.5 to below the line (3.0 under 70, 6.5 at 70+)")
+  .replace("PSA >= 4.0", "PSA at or above the line")
+  .replace("at 4.0 or above for every man", "at or above the line for every man through 79")
+  .replace('against 4.0 ("< 5", "<= 4.0")', `against ${approved("S11d")} ("< 5" under 70, "<= 6.5" at 70+)`)
+  .replace("is 4.0 or above", "is at or above his line")
+  .replace(/An earlier PSA was 4.0.*?screening\./, approved('S7'))
+  .replace('a newer PSA below 4.0', 'a newer PSA below the line')
+  .replace(/below 4\.0/g, 'below his line');
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 
 function plan(scr: ScreeningInputs, now = NOW, age = 60) {
   const results: HealthResults = { heightCm: 175, idealBodyWeight: 73.8, proteinTarget: 89, age, suggestions: [] };
-  return generateSuggestions({ heightCm: 175, sex: 'male' }, results, 'si', undefined, scr, undefined, now)
+  return generateSuggestions({ heightCm: 175, sex: 'male' }, results, 'si', undefined, withPsaMeasurement({ prostateLastDate: '2026-10', ...scr }, undefined, { birthYear: 1966 }, now), undefined, now)
     .filter((s) => s.id.startsWith('screening-prostate'));
 }
 const ids = (scr: ScreeningInputs, now = NOW) => plan(scr, now).map((s) => s.id);
@@ -94,8 +102,8 @@ const due = (file: RoadmapFile, now = NOW) => prostateItems(file, now).map((i) =
 describe('US-06 AC21: the next PSA by level, for men who will screen (spec table)', () => {
   const at = (value: number, comparator?: Comparator) => fileWith([{ value, day: '2026-04-10', comparator }], 'will_screen');
 
-  it('2.4 -> 24 months; 2.5 and 3.9 -> 12; 4.0 and 4.1 -> 3', () => {
-    expect([2.4, 2.5, 3.9, 4.0, 4.1].map((v) => due(at(v)))).toEqual([
+  it('2.4 -> 24 months; 2.5 and 2.9 -> 12; 4.0 and 4.1 -> 3', () => {
+    expect([2.4, 2.5, 2.9, 4.0, 4.1].map((v) => due(at(v)))).toEqual([
       ['2028-04-01'], ['2027-04-01'], ['2027-04-01'], ['2026-07-01'], ['2026-07-01'],
     ]);
   });
@@ -115,11 +123,11 @@ describe('US-06 AC21: the next PSA by level, for men who will screen (spec table
     expect(due(at(4.0, '>='))).toEqual(['2026-07-01']);
   });
 
-  it('"Who sees what": 1.2 -> Apr 2028; 3.1 -> Apr 2027; 4.1 -> Jul 2026, then overdue', () => {
+  it('"Who sees what": 1.2 -> Apr 2028; 2.8 -> Apr 2027; 4.1 -> Jul 2026, then overdue', () => {
     const will = (v: number) => ({ prostateDiscussion: 'will_screen' as const, prostateLastDate: '2026-04', prostatePsaValue: v });
     const before = new Date('2026-06-20T12:00:00Z');
     expect(plan(will(1.2), before)).toEqual([expect.objectContaining({ id: 'screening-prostate-upcoming', description: 'Next PSA test due Apr 2028.' })]);
-    expect(plan(will(3.1), before)).toEqual([expect.objectContaining({ id: 'screening-prostate-upcoming', description: 'Next PSA test due Apr 2027.' })]);
+    expect(plan(will(2.8), before)).toEqual([expect.objectContaining({ id: 'screening-prostate-upcoming', description: 'Next PSA test due Apr 2027.' })]);
     // Before Jul 2026: "Elevated PSA" alone; "up to date" stays hidden beside it (US-06 AC17).
     expect(ids(will(4.1), before)).toEqual(['screening-prostate-elevated']);
     expect(plan(will(4.1), new Date('2026-08-05T12:00:00Z'))).toEqual([
@@ -188,8 +196,8 @@ describe('US-06 AC21: 4.0 or above, a man who declined or recorded no answer (sp
       .filter((i) => i.category === 'screening_prostate')).toEqual([]);
   });
 
-  it('a newer PSA below 4.0 ends the 3-month rule', () => {
-    const rows = [{ value: 4.5, day: '2026-04-10' }, { value: 3.0, day: '2026-06-01' }];
+  it('a newer PSA below 3.0 ends the 3-month rule', () => {
+    const rows = [{ value: 4.5, day: '2026-04-10' }, { value: 2.9, day: '2026-06-01' }];
     expect(fileIds(fileWith(rows, 'elected_not_to'))).toEqual([]);
     expect(prostateItems(fileWith(rows, 'elected_not_to'))).toEqual([]);
     expect(due(fileWith(rows, 'will_screen'))).toEqual(['2027-06-01']);
@@ -206,20 +214,20 @@ describe('US-06 AC21: reminders (spec lines 148)', () => {
     }
   });
 
-  it('a man who declined gets no reminder while his newest PSA is below 4.0; nor does one with no answer', () => {
-    for (const v of [1.2, 3.9]) {
+  it('a man who declined gets no reminder while his newest PSA is below his line; nor does one with no answer', () => {
+    for (const v of [1.2, 2.9]) {
       expect(prostateItems(fileWith([{ value: v, day: '2026-04-10' }], 'elected_not_to'))).toEqual([]);
       expect(prostateItems(fileWith([{ value: v, day: '2026-04-10' }]))).toEqual([]);
     }
   });
 
-  it('the iPhone list names the 4.0-or-above case "Repeat PSA (your last result)"; below 4.0, no name', () => {
+  it('the full schedule names the raised case "Repeat PSA (your last result)"; below the line, no name', () => {
     expect(PHONE_NAME).toBe('Repeat PSA (your last result)');
     for (const d of [undefined, 'elected_not_to', 'will_screen']) {
       expect(followupKinds(fileWith([{ value: 4.0, day: '2026-04-10' }], d), NOW).screening_prostate, String(d))
         .toEqual({ kind: 'repeat', name: PHONE_NAME });
     }
-    expect(followupKinds(fileWith([{ value: 3.9, day: '2026-04-10' }], 'will_screen'), NOW).screening_prostate).toBeUndefined();
+    expect(followupKinds(fileWith([{ value: 2.9, day: '2026-04-10' }], 'will_screen'), NOW).screening_prostate).toBeUndefined();
   });
 
   it('other screenings are unchanged by the PSA level', () => {
@@ -235,8 +243,8 @@ describe('US-06 AC21: reminders (spec lines 148)', () => {
 
 describe('US-06 AC21: the Elevated PSA card gains the 3-month sentence (spec Change 3 line 94)', () => {
   it('the card is Change 3\'s approved text in full', () => {
-    expect(ELEVATED).toContain('Dr Brad suggests repeating the test every 3 months while it stays at 4.0 or higher.');
-    expect(card({ prostatePsaValue: 4.0 }, 'screening-prostate-elevated')?.description).toBe(ELEVATED.replace('{value}', '4.0'));
+    expect(ELEVATED).toContain('Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher.');
+    expect(card({ prostatePsaValue: 3.0 }, 'screening-prostate-elevated')?.description).toBe(ELEVATED.replace('{value}', '3.0'));
   });
 });
 
@@ -245,8 +253,8 @@ describe('US-06 AC21: the three files (spec lines 150-171)', () => {
     const [oldProstate] = quotes(specLine('**evidence.ts**', '- `screening-prostate`, add:'));
     const [oldElevated] = quotes(specLine('**evidence.ts**', '- `screening-prostate-elevated`, add:'));
     const [prostate] = quotes(specLine('**evidence.ts**', '- `screening-prostate`, replace:', AMENDED));
-    const [elevated] = quotes(specLine('**evidence.ts**', '- `screening-prostate-elevated`, replace:', AMENDED));
     const url = specLine('**evidence.ts**', '- `screening-prostate`, add:').match(/https:\/\/\S+\.html/)![0];
+    const elevated = approved('S5');
     expect(SUGGESTION_EVIDENCE['screening-prostate'].reason).toContain(prostate);
     expect(SUGGESTION_EVIDENCE['screening-prostate-elevated'].reason).toContain(elevated);
     expect(SUGGESTION_EVIDENCE['screening-prostate'].reason).not.toContain(oldProstate);
@@ -267,7 +275,7 @@ describe('US-06 AC21: the three files (spec lines 150-171)', () => {
 
   it('the algorithm doc: the six sentences for old PSA answers (Brad 2026-11-26, AC14, AC21)', () => {
     for (const [before, after] of AMEND_26) {
-      expect(ALGO).toContain(after);
+      expect(ALGO).toContain(amend26(after));
       expect(ALGO).not.toContain(before);
     }
   });
@@ -277,7 +285,7 @@ describe('US-06 AC21: the three files (spec lines 150-171)', () => {
     const [amendedAfter] = quotes(specLine('**Page**', '- After:', AMENDED));
     const [oldFirst, newFirst] = quotes(specLine('**Page, the PSA bullet**', '- First sentence.', ACS_2026));
     expect(amendedAfter.startsWith(oldFirst)).toBe(true);
-    const after = amendedAfter.replace(oldFirst, newFirst);
+    const after = amendedAfter.replace(oldFirst, newFirst).replace(/If your PSA is 4.0.*?routine screening\./, approved('S10e'));
     expect(HTML).not.toContain(before);
     expect(HTML).not.toContain(oldAfter);
     expect(HTML).not.toContain(amendedAfter);
@@ -297,10 +305,8 @@ describe('US-06 AC21: the three files (spec lines 150-171)', () => {
 });
 
 describe('US-06 AC21 item 6 (Brad 2026-11-13): a newer PSA that does not decide keeps the 3-month rule', () => {
-  const VAGUE = '**A newer PSA that does not show the level';
-  const replaced = quotes(specLine(VAGUE, '- A man who declined, or recorded no answer:'));
-  const OLD_SENTENCE = replaced[replaced.length - 1];
-  const NEW_SENTENCE = quotes(specLine(VAGUE, '- Sentence'))[0];
+  const OLD_SENTENCE = approved('S6');
+  const NEW_SENTENCE = approved('S7');
   const CARRIED = REPEAT_TEXT.replace(OLD_SENTENCE, NEW_SENTENCE);
   const RAISED = { value: 4.5, day: '2026-04-10' };
   const VAGUE_ROW = { value: 5, day: '2026-06-01', comparator: '<' as const };
@@ -350,18 +356,18 @@ describe('US-06 AC21 item 6 (Brad 2026-11-13): a newer PSA that does not decide 
     expect(fileCards(file)).toEqual([expect.objectContaining({ id: 'screening-prostate-repeat', description: CARRIED })]);
   });
 
-  it('"< 4.0", "< 3" and "< 1.0" end it; "< 1.0" gives 24 months for a man who will screen', () => {
-    for (const bound of [4.0, 3, 1.0]) {
+  it('"< 2.9", "< 3" and "< 1.0" end it; "< 1.0" gives 24 months for a man who will screen', () => {
+    for (const bound of [2.9, 3, 1.0]) {
       const declined = fileWith([RAISED, { value: bound, day: '2026-06-01', comparator: '<' }], 'elected_not_to');
       expect(prostateItems(declined), String(bound)).toEqual([]);
       expect(fileIds(declined), String(bound)).toEqual([]);
     }
     const will = (bound: number) => due(fileWith([RAISED, { value: bound, day: '2026-06-01', comparator: '<' }], 'will_screen'));
-    expect([4.0, 3, 1.0].map(will)).toEqual([['2027-06-01'], ['2027-06-01'], ['2028-06-01']]);
+    expect([2.9, 3, 1.0].map(will)).toEqual([['2027-06-01'], ['2027-06-01'], ['2028-06-01']]);
   });
 
   it('a newer "< 5" with no earlier raised PSA behaves as before', () => {
-    for (const rows of [[VAGUE_ROW], [{ value: 3.0, day: '2026-04-10' }, VAGUE_ROW]]) {
+    for (const rows of [[VAGUE_ROW], [{ value: 2.9, day: '2026-04-10' }, VAGUE_ROW]]) {
       expect(due(fileWith(rows, 'will_screen'))).toEqual(['2027-06-01']);
       expect(prostateItems(fileWith(rows, 'elected_not_to'))).toEqual([]);
       expect(fileIds(fileWith(rows, 'elected_not_to'))).toEqual([]);
@@ -369,7 +375,7 @@ describe('US-06 AC21 item 6 (Brad 2026-11-13): a newer PSA that does not decide 
   });
 
   it('a value below 4.0 after the vague result ends it', () => {
-    const rows = [RAISED, VAGUE_ROW, { value: 3.0, day: '2026-07-01' }];
+    const rows = [RAISED, VAGUE_ROW, { value: 2.9, day: '2026-07-01' }];
     expect(prostateItems(fileWith(rows, 'elected_not_to'))).toEqual([]);
     expect(fileIds(fileWith(rows, 'elected_not_to'))).toEqual([]);
   });
@@ -380,8 +386,8 @@ describe('US-06 AC21 item 6 (Brad 2026-11-13): a newer PSA that does not decide 
     expect(fileCards(file)).toEqual([expect.objectContaining({ id: 'screening-prostate-repeat', description: CARRIED })]);
   });
 
-  it('a newest PSA of 4.0 or above behaves as built', () => {
-    const file = fileWith([{ value: 3.0, day: '2026-04-10' }, VAGUE_ROW, { value: 4.2, day: '2026-07-15' }], 'elected_not_to');
+  it('a newest raised PSA restarts the repeat interval', () => {
+    const file = fileWith([{ value: 2.9, day: '2026-04-10' }, VAGUE_ROW, { value: 4.2, day: '2026-07-15' }], 'elected_not_to');
     expect(fileCards(file)).toEqual([
       expect.objectContaining({ id: 'screening-prostate-repeat', description: REPEAT_TEXT }),
       expect.objectContaining({ id: 'screening-prostate-elevated' }),
@@ -389,10 +395,9 @@ describe('US-06 AC21 item 6 (Brad 2026-11-13): a newer PSA that does not decide 
   });
 
   it('followupKinds names the prostate follow-up only inside the prostate ages, as the schedule gates it (owner\'s ruling)', () => {
-    // A woman of 60 and a man of 40 (below 45) fall outside; the prostate row has no upper age, so a man of 90 keeps it.
     const people: Array<[string, Partial<RoadmapFile['profile']>, boolean]> = [
       ['woman 60', { sex: 'female' }, false], ['man 40', { birthYear: 1986 }, false],
-      ['man 60', {}, true], ['man 90', { birthYear: 1936 }, true],
+      ['man 60', {}, true], ['man 90', { birthYear: 1936 }, false],
     ];
     for (const [who, profile, kept] of people) {
       for (const vague of [false, true]) {

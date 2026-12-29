@@ -55,13 +55,15 @@ export const PROSTATE_PAGE: LibraryPage = {
       ),
     ] },
     { heading: 'Reading a PSA', blocks: [
-      p('Many doctors use a PSA of 4.0 ng/mL or higher as the level for further tests; some use a lower level. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer, and a level below 4.0 does not rule out cancer. The American Cancer Society advises repeating a high PSA to confirm it, preferably 2 weeks to 3 months later.'),
+      p('The American Cancer Society recommends further tests from a PSA of 3 ng/mL under 70, and from 6.5 ng/mL at 70 and over. Some doctors use other levels, such as 2.5 or 4. A raised PSA can have several causes, including an enlarged prostate (benign prostatic hyperplasia), infection or prostate cancer, and a lower level does not rule out cancer. Your doctor can help find the cause. The American Cancer Society advises repeating a high PSA to confirm it, preferably 2 weeks to 3 months later.'),
       p('For 48 hours before the test, avoid ejaculation, hard exercise and cycling, and wait 4 to 6 weeks after a urine infection. Medicines for an enlarged prostate (5-alpha reductase inhibitors) cut PSA by about half, so tell your doctor if you take one.'),
     ] },
     { heading: 'Where the plan differs', blocks: [
       view(
         'The plan raises the PSA question from 45 for every man, because it does not ask about race or family history.',
-        'For men who choose to be tested, Dr Brad suggests repeating the test every 2 years when PSA is below 2.5 ng/mL, and every year from 2.5. While PSA stays at 4.0 or higher, he suggests repeating it every 3 months while a doctor looks for the cause, whether or not routine screening was chosen. These intervals are his suggestions, based on earlier American Cancer Society guidance; the Society\'s November 2026 guideline sets the interval by age and risk instead.',
+        'Age 70 to 79: The American Cancer Society says the benefit of screening is less clear from 70, and does not recommend it from 75, though very healthy men of 75 to 79 may continue after a discussion with their doctor. Dr Brad suggests healthy men may continue PSA screening to 79. The tool does not ask about your health.',
+        'Age 80 and over: Routine screening stops. The American Cancer Society discourages screening after 80. If your last PSA was raised, Dr Brad suggests following it up with your doctor; the tool no longer follows it up from 80.',
+        'For men who choose to be tested, Dr Brad suggests repeating the test every 2 years when PSA is below 2.5 ng/mL, and every year from 2.5. If your PSA is at or above the level for your age, Dr Brad suggests repeating it every 3 months while you and your doctor look for the cause, even if you chose not to have routine screening, until you turn 80. These intervals are his suggestions, based on earlier American Cancer Society guidance; the Society\'s November 2026 guideline sets the interval by age and risk instead.',
       ),
       note('Trouble peeing, blood in the urine or semen, or worry about prostate cancer risk: see a doctor.'),
     ] },

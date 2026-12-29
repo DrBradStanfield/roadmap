@@ -1,8 +1,9 @@
 import { METRIC_TO_FIELD } from './mappings';
 import type { HealthInputs, ScreeningInputs } from './types';
-import { comparatorOf, limitRepresentative, type Comparator } from './lab-limits';
+import { comparatorOf, type Comparator } from './lab-limits';
 import { cmpStr, latestDayOnEarth, stampInstant } from './merge';
-import { PSA_THRESHOLDS, UNIT_DEFS } from './units';
+import { datedPsa, type Birth, type DatedPsa } from './psa-band';
+import { UNIT_DEFS } from './units';
 import { ISO_DATE } from './validation';
 
 export interface DatedMeasurement {
@@ -15,7 +16,7 @@ export interface DatedMeasurement {
   /** Unsaved creatinine reading. The server reads its day, then drops it. */
   draft?: true;
   /**
-   * The newest PSA is inconclusive and the last conclusive PSA was at least 4.0 ng/mL.
+   * The newest PSA is inconclusive and the last conclusive PSA was raised.
    * The flag itself carries no earlier value or date.
    */
   raisedBefore?: true;
@@ -49,6 +50,7 @@ export function buildMeasurementHistory(
   cap = HISTORY_CAP_PER_METRIC,
   now = new Date(),
   answers?: PsaAnswers,
+  birth: Birth = {},
 ): MeasurementHistoryMap {
   const out: MeasurementHistoryMap = {};
   // Reject unusable PSAs before capping so they cannot displace the plan’s reading.
@@ -60,10 +62,10 @@ export function buildMeasurementHistory(
     const date = (r.recordedAt || '').slice(0, 10);
     if (!ISO_DATE.test(date) || (r.metricType === 'psa' && !usablePsa(r, latestDay))) continue;
     (out[r.metricType] ??= []).push({ date, value: r.value, ...comparatorOf(r) });
-    if (r.metricType === 'psa') [newestPsa, anchor] = [r, psaGrade(r) === null ? anchor : r];
+    if (r.metricType === 'psa') [newestPsa, anchor] = [r, decides(r, birth) ? r : anchor];
   }
   // The last conclusive PSA may fall outside the cap. Keep a carried answer even when false.
-  if (newestPsa && raisedBeforeOf(newestPsa, anchor, answers, newestPsa.raisedBefore)) out.psa.at(-1)!.raisedBefore = true;
+  if (newestPsa && raisedBeforeOf(newestPsa, birth, anchor, answers, newestPsa.raisedBefore)) out.psa.at(-1)!.raisedBefore = true;
   for (const k of Object.keys(out)) {
     if (out[k].length > cap) out[k] = out[k].slice(-cap);
   }
@@ -86,34 +88,34 @@ export function newestUsablePsa<
   return latestActivePerMetric(rows.filter((r) => r.metricType === 'psa' && usablePsa(r, latestDay)))[0];
 }
 
-// A limit that cannot decide against 4.0 ng/mL gives null.
-const psaGrade = (r: { value: number; comparator?: unknown }): number | null => {
-  const { comparator } = comparatorOf(r);
-  return comparator ? limitRepresentative('psa', comparator, r.value) : r.value;
-};
+function decides(row: DatedPsa, birth: Birth) {
+  const band = datedPsa(row, birth);
+  return band && band.kind !== 'undecided';
+}
 
 export type PsaAnswers = Pick<ScreeningInputs, 'prostatePsaValue' | 'prostateLastDate'>;
 
 /** Pass answers through screeningsToInputs first to drop out-of-range PSA values. */
 const raisedBeforeOf = (
-  newest: { value: number; comparator?: unknown },
-  anchor?: { value: number; comparator?: unknown; recordedAt?: string | null },
+  newest: DatedPsa,
+  birth: Birth,
+  anchor?: DatedPsa,
   answers?: PsaAnswers,
   carried?: boolean,
 ) => {
   const { prostatePsaValue: value, prostateLastDate: day } = answers ?? {};
-  const decider = value !== undefined && day && day > (anchor?.recordedAt ?? '').slice(0, 10) ? { value } : anchor;
-  return psaGrade(newest) === null && (carried ?? (!!decider && psaGrade(decider)! >= PSA_THRESHOLDS.normal));
+  const decider = value !== undefined && day && day > (anchor?.recordedAt ?? '').slice(0, 10) ? { value, recordedAt: day } : anchor;
+  return datedPsa(newest, birth)?.kind === 'undecided' && (carried ?? (decider && datedPsa(decider, birth)?.kind === 'raised'));
 };
 
 /** A vague PSA limit never ends Dr Brad's 3-month rule. Never store the flag in the record. */
 export function planPsa<
   T extends { id: string; metricType: string; value: number; recordedAt: string; createdAt?: string; status?: string; comparator?: unknown },
->(rows: readonly T[], now: Date, answers?: PsaAnswers): (T & { raisedBefore?: true }) | undefined {
+>(rows: readonly T[], now: Date, answers?: PsaAnswers, birth: Birth = {}): (T & { raisedBefore?: true }) | undefined {
   const newest = newestUsablePsa(rows, now);
-  if (!newest || psaGrade(newest) !== null) return newest;
-  const anchor = newestUsablePsa(rows.filter((r) => psaGrade(r) !== null), now);
-  return raisedBeforeOf(newest, anchor, answers) ? { ...newest, raisedBefore: true } : newest;
+  if (!newest || datedPsa(newest, birth)?.kind !== 'undecided') return newest;
+  const anchor = newestUsablePsa(rows.filter((r) => decides(r, birth)), now);
+  return raisedBeforeOf(newest, birth, anchor, answers) ? { ...newest, raisedBefore: true } : newest;
 }
 
 // File order can change on merge. Use the same reading order on every device.
