@@ -14,7 +14,7 @@ export function chatContextJson(recordJson: string, nowIso: string, deviceId: st
   const file = readView(recordJson, nowIso, deviceId);
   const { inputs, unitSystem } = derivePlanInputs(file, rawDose);
   const dated = currentValueRows(file);
-  return JSON.stringify(chatContextOf(inputs, unitSystem, file.medications as unknown as ApiMedication[], fileScreeningRows(file.screenings), dated));
+  return JSON.stringify(chatContextOf(inputs, unitSystem, file.medications as unknown as ApiMedication[], fileScreeningRows(file.screenings, file.screeningHistory), dated));
 }
 
 // Swift reads and saves the file. Keep the device path in memory so it settles before Swift asks.

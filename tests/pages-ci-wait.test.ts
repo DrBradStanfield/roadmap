@@ -83,6 +83,14 @@ function runStep(repo: Repo, scen: { runs: Record<string, (string | null)[]>; pa
 /** origin/main at `sha`, as the Pages checkout sees it. */
 const publish = (repo: Repo, sha: string) => repo.git('update-ref', 'refs/remotes/origin/main', sha);
 
+it('US-64: Pages builds only main and keeps manual dispatch', () => {
+  expect(PAGES).toContain('branches: [main]');
+  expect(PAGES).toContain('workflow_dispatch:');
+  expect(PAGES.match(/npm run build:pages/g)).toHaveLength(1);
+  expect(PAGES).toContain('VITE_BASE=/roadmap/ npm run build:pages');
+  expect(PAGES).not.toMatch(/origin\/dev|_site\/dev|roadmap\/dev/);
+});
+
 describe('pages.yml waits for CI before publishing main (US-64 AC9)', () => {
   it('publishes a main commit whose ci.yml test passed, and pins the build to it', () => {
     const repo = scratchRepo();

@@ -21,12 +21,13 @@ import { setAppleHealthSource } from '../storage/apple-health-reader';
 import { ChatHistoryStore } from '../storage/chat-history-store';
 import { openChatHistory, setChatHistoryFactory } from './chat-history-access';
 import { eraseBegan, setChatEraseReader } from './chat-erase';
-import { PROXY_PATH, parseJsonResponse, trackProductEvent } from './server-api';
+import { postForm, trackProductEvent } from './server-api';
 import { countRefusedSpellings } from './refused-spellings';
 import { clearLocalStorage } from './storage';
 import { readShownEraseFrom } from './stamped-storage';
 import { setInboxSource } from '../storage/inbox-lifetime';
 import { SHOPIFY_SURFACE } from './build-flags';
+import type { CloudProof } from '../storage/cloud-proof';
 import type { StorageAdapter } from '@roadmap/health-core/adapter';
 import type { ScreeningPerson } from '@roadmap/health-core/upload-screening';
 import { SAVE_FAILED, type UploadEngine, type UploadSaveAnswer, type WebSaving, type WebUploadIO } from '../storage/upload-save-store';
@@ -71,6 +72,11 @@ export async function flushRoadmapStore(): Promise<void> {
 /** Before leaving a cloud: this page's record onto the device (US-09 AC2g). */
 export async function copyRecordToDevice(): Promise<void> {
   await store?.copyToDevice();
+}
+
+/** The open record's proof that its cloud holds everything (US-09 AC89); null while none is open. */
+export function currentCloudProof(): CloudProof | null {
+  return store?.cloudProof ?? null;
 }
 
 /** Synchronous last-ditch flush for tab-close / visibilitychange (mobile-safe). */
@@ -451,18 +457,11 @@ export async function sendGuestReport(
   // hit this wall, not a 404 that posts an email address into the void.
   if (!SHOPIFY_SURFACE) return { success: false, error: 'Not available in this version.' };
   try {
-    const response = await fetch(`${PROXY_PATH}/api/measurements`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        klaviyoCapture: { email, schedule: computeCurrentReminderSchedule() },
-      }),
-    });
-    // reminder_optin for the typed lane is counted SERVER-side (the only party
-    // that knows the enrolment landed, and the response deliberately carries
-    // no enrolment state — it would be a membership oracle for typed emails).
-    const result = await parseJsonResponse<{ success: boolean; error?: string }>(response);
-    return result ?? { success: false, error: 'Network error' };
+    // The response omits enrolment state to prevent email lookups. Only the server counts reminder_optin.
+    const result = await postForm('measurements', JSON.stringify({
+      klaviyoCapture: { email, schedule: computeCurrentReminderSchedule() },
+    }));
+    return result === 'unknown' ? { success: false, error: 'We may not have received your email. Please try again.' } : result;
   } catch {
     return { success: false, error: 'Network error' };
   }

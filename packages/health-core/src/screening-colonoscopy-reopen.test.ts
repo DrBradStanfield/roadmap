@@ -156,7 +156,7 @@ describe('US-07 AC1j: while the result shows blank, the plan does not move (it r
   });
 });
 
-describe('US-07 AC1j: colorectal only: breast and cervical keep their follow-up (pin)', () => {
+describe('US-07 AC1j: breast and cervical write nothing over a newer last date; the earlier follow-up is not read for it', () => {
   const female = (scr: ScreeningInputs) => {
     const f = fileWith(scr);
     return { ...f, profile: { ...f.profile, sex: 'female', heightCm: 165, birthYear: 1976 } as RoadmapFile['profile'] };
@@ -177,8 +177,8 @@ describe('US-07 AC1j: colorectal only: breast and cervical keep their follow-up 
     expect(fields.filter((f) => 'key' in f && /^(breast|cervical)_followup_status$/.test(f.key))).toHaveLength(2);
   });
 
-  it('the file shows the same cards as before, never Organize', () => {
-    expect(other(female(stored))).toEqual(['Breast screening overdue', 'Cervical screening overdue']);
+  it('the file shows the urgent cards', () => {
+    expect(other(female(stored))).toEqual(['Organize diagnostic imaging/biopsy', 'Organize colposcopy']);
   });
 });
 

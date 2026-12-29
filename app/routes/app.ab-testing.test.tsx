@@ -62,6 +62,21 @@ describe('US-51 AC2 A/B admin', () => {
     expect(graphql).not.toHaveBeenCalled();
   });
 
+  it('US-51 distinguishes unknown status and publication writes from refusals', async () => {
+    update.mockResolvedValueOnce({ ...failed, status: 503 });
+    expect((await post('pause')).error).toMatch(/may.*check the list/i);
+    update.mockResolvedValueOnce({ ...failed, status: 403 });
+    expect((await post('pause')).error).toBe('Failed to update test status.');
+    graphql.mockResolvedValueOnce({ json: async () => ({ data: { shop: { id: 'shop' } } }) }).mockRejectedValueOnce(new TypeError());
+    expect((await post('pause')).error).toMatch(/storefront.*may.*check the list/i);
+  });
+
+  it('US-51 keeps a refused Shopify publication definite', async () => {
+    graphql.mockResolvedValueOnce({ json: async () => ({ data: { shop: { id: 'shop' } } }) })
+      .mockRejectedValueOnce(Object.assign(new Error(), { response: { code: 403 } }));
+    expect((await post('pause')).error).toBe('Status saved. Could not update the storefront.');
+  });
+
   it('requires a matching test before publishing', async () => {
     update.mockResolvedValue({ count: 0 });
     expect(await post('pause')).toMatchObject({ success: false });
@@ -132,6 +147,12 @@ describe('US-51 AC2 A/B admin', () => {
       vi.mocked(useActionData).mockReturnValue(result.data);
       rerender(<ABTesting />);
     };
+    single.mockResolvedValueOnce({ ...failed, status: 0 });
+    const log = vi.spyOn(console, 'error');
+    await save();
+    expect(log).toHaveBeenCalledExactlyOnceWith('Failed to create AB test:', 'Write not confirmed');
+    log.mockRestore();
+    expect(screen.getByText(/may.*check the list/i)).toBeTruthy();
     single.mockResolvedValueOnce(failed);
     vi.mocked(useLoaderData).mockReturnValue({ tests: [], resultsMap: {}, error: 'Failed to load A/B tests.' });
     await save();

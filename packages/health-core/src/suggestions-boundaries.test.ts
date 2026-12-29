@@ -480,13 +480,14 @@ describe('US-06, US-07 AC1: overdue only AFTER the due instant (doc §8: overdue
     expect(over?.title).toBe('Breast screening overdue');
   });
 
-  it('a scheduled follow-up names its screening; a completed one with no date falls back to the normal interval', () => {
+  it('a scheduled follow-up names its screening; a completed one with no date asks for it (US-07 AC1n)', () => {
     at(2026, 9);
     const scheduled = byId(screening('female', 50, { breastFrequency: 'annual', breastLastDate: '2026-06', breastResult: 'abnormal', breastFollowupStatus: 'scheduled' }), 'screening-breast-followup');
     expect(scheduled?.title).toBe('Breast follow-up scheduled');
     expect(scheduled?.priority).toBe('info');
     const noDate = screening('female', 50, { breastFrequency: 'annual', breastLastDate: '2026-06', breastResult: 'abnormal', breastFollowupStatus: 'completed' });
-    expect(family(noDate, 'screening-breast')).toEqual(['screening-breast-upcoming']);
+    expect(family(noDate, 'screening-breast')).toEqual(['screening-breast-followup']);
+    expect(byId(noDate, 'screening-breast-followup')?.title).toBe('Add your breast follow-up date');
   });
 
   it('DEXA: osteopenia repeats at 2 years, normal at 5; awaiting a result asks for nothing', () => {

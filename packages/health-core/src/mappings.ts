@@ -175,7 +175,7 @@ export function withPsaMeasurement(
   const day = psa?.recordedAt.slice(0, 10);
   const band = psa && datedPsa(psa, birth, now);
   if (!psa || !day || (recordedAt ?? '') > day) {
-    if (value !== undefined) return { ...screenings, prostatePsaBand: datedPsa({ value, recordedAt: recordedAt ?? now.toISOString() }, birth, now) };
+    if (value !== undefined) return { ...screenings, prostatePsaBand: datedPsa({ value, recordedAt: recordedAt || now.toISOString() }, birth, now) };
     if (band?.kind === 'raised' || (band?.kind === 'undecided' && band.raisedBefore))
       return { ...screenings, prostatePsaBand: { kind: 'undecided', line: datedPsa({ value: 0, recordedAt }, birth, now)?.line ?? band.line, raisedBefore: true } };
     return screenings;

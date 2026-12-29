@@ -215,7 +215,7 @@ describe('US-35 AC7 — the receipt is the pending file’s own UUID, and the MA
     const surface = surfaceFor('connection-a');
     await stashed(surface);
     expect(await refusalOf(surface, '99999999-2222-4333-8444-555555555555')).toBe(
-      'That receipt names no pending import: it was committed, discarded or mistyped. Nothing was written. Extract again if the user still wants it.',
+      'That receipt names no pending import: it was committed, discarded or mistyped. This call wrote nothing, but an earlier one may have. Read the record before you propose it again.',
     );
     unchargedOn('connection-a');
   });
@@ -452,6 +452,7 @@ describe('US-35 AC7 — extract then commit, end to end through hostedImporter',
     const again = await call({ commit: { receipt: data.receipt, accept: ['c1'], replace: [], approval: APPROVED } }, AFTER_PAUSE);
     expect(again.isError).toBe(true);
     expect(again.text).toContain('names no pending import');
+    expect(again.text).toContain('This call wrote nothing, but an earlier one may have. Read the record before you propose it again.'); // US-35
   });
 
   it.each([

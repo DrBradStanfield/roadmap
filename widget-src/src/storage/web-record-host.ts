@@ -1,3 +1,4 @@
+import { browserEraseRetry } from '@roadmap/health-core/record-session-erase';
 import { clearInbox, eraseInbox } from './inbox-lifetime';
 /**
  * The web's RecordHost (health-core record-host.ts): localStorage is the
@@ -228,7 +229,7 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
   const openedUnder: LogOffId = 'gen' in store ? (store as { gen: LogOffId }).gen : logOffId();
   return {
     ...base,
-    tier: 'cloud',
+    tier: 'cloud', eraseRetryWords: browserEraseRetry,
     account: () => store.id === 'dropbox' && sameSignInAndProvider(store, openedUnder)
       ? (store as StorageAdapter & { account?(): string | null }).account?.() ?? null : null,
     eraseAppleHealth: (identity) => eraseAppleHealth(store, identity),

@@ -11,13 +11,11 @@
  * the repo's default branch; each file's `sha` is its optimistic-concurrency
  * version token. Uploaded documents live under `documents/`.
  *
- * LIMIT: the GitHub Contents API caps a file at ~1 MB. Fine for the JSON record;
- * a large lab-PDF upload could exceed it (the read returns empty content). The
- * dev/privacy audience can live with that; the Git Data blob API would lift the
- * cap later if needed. See the implementation build log.
+ * LIMIT: the Contents API leaves out the content of a file over 1 MB, so
+ * `fileContent` fetches it from the blobs address, which stops at 100 MB.
  */
 import { GITHUB_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
-import { answerOutcome, ConflictError, StorageError, fetchOrFail, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
+import { answerOutcome, ConflictError, StorageError, fetchOrFail, jsonBody, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
 import { getSignIn, logOffId, safeRemoveItem, writeSignIn, type LogOffId, type SignInWrite } from '../lib/storage';
 import { encodeStoragePath, legacyDocumentUrl } from './storage-path';
@@ -33,6 +31,9 @@ export interface GitHubConfig {
   repo: string;
 }
 
+/** A file from the contents address, or a blob, which has the same fields. */
+interface ContentsAnswer { content?: string; sha: string; size?: number; encoding?: string }
+
 function loadConfig(): GitHubConfig | null {
   return getSignIn<GitHubConfig>(CONFIG_KEY);
 }
@@ -42,6 +43,8 @@ export class GitHubAdapter implements SignInAdapter {
   readonly label = 'GitHub';
   private config: GitHubConfig | null;
   private privacyCheck?: Promise<void>;
+  /** The last record file over 1 MB that parsed, so a check of an unchanged one downloads nothing (US-09 AC13c). */
+  private kept?: { sha: string; content: string };
 
   /** First connect: pass the pasted config. Reconnect: omit, loads from storage.
    *  `gen`: the log-off id this sign-in began under, which its saves carry (US-09 AC45). */
@@ -107,6 +110,7 @@ export class GitHubAdapter implements SignInAdapter {
 
   async disconnect(): Promise<void> {
     this.config = null;
+    this.kept = undefined;
     this.privacyCheck = undefined;
     safeRemoveItem(CONFIG_KEY);
   }
@@ -118,16 +122,17 @@ export class GitHubAdapter implements SignInAdapter {
     const res = await fetchOrFail('GitHub', this.contentsUrl(fileName), { headers: this.headers(), cache: 'no-cache' });
     if (res.status === 404) return { body: null, version: null };
     if (!res.ok) throw new StorageError(`GitHub read failed (${res.status}): ${await res.text()}`, undefined, undefined, res.status, undefined, answerOutcome(res.status));
-    const json = (await res.json()) as { content?: string; sha: string; size?: number; encoding?: string };
-    // Over 1 MB the API answers 200 with empty content and the real sha (header
-    // LIMIT). Reading that as "no record" lets the next save overwrite it (US-09 AC13c).
-    if (!json.content && (json.encoding === 'none' || (json.size ?? 0) > 0)) {
+    const json = (await res.json()) as ContentsAnswer;
+    // Never read a file GitHub would not hand over as "no record": the next save would overwrite it (US-09 AC13c).
+    const content = await this.fileContent('GitHub read', json);
+    if (content === null) {
       throw new StorageError('GitHub read failed: the file is larger than the 1 MB the Contents API returns inline.', undefined, undefined, undefined, undefined, 'no-answer');
     }
     let body: unknown = null;
-    if (json.content) {
+    if (content) {
       try {
-        body = JSON.parse(new TextDecoder().decode(base64ToBytes(json.content))) as unknown;
+        body = JSON.parse(new TextDecoder().decode(base64ToBytes(content))) as unknown;
+        if (!json.content && this.config) this.kept = { sha: json.sha, content }; // not after a log-off
       } catch (error) {
         throw new StorageError('GitHub read failed: file is not valid JSON (possible corruption).', undefined, error, undefined, undefined, 'no-answer');
       }
@@ -165,9 +170,11 @@ export class GitHubAdapter implements SignInAdapter {
     const legacy = res.status === 404 ? legacyDocumentUrl(url, this.contentsUrl(''), ref) : null;
     if (legacy) res = await fetchOrFail('GitHub', legacy, { headers: this.headers(), timeoutMs: TRANSFER_DEADLINE_MS.document });
     if (!res.ok) throw new StorageError(`GitHub document read failed (${res.status}).`, undefined, undefined, res.status, undefined, answerOutcome(res.status));
-    const json = (await res.json()) as { content?: string };
-    if (!json.content) throw new StorageError(`GitHub document empty or too large (>1 MB).`, undefined, undefined, undefined, undefined, 'no-answer');
-    return new Blob([base64ToBytes(json.content)]);
+    const file = (await res.json()) as ContentsAnswer;
+    const content = await this.fileContent('GitHub document read', file, TRANSFER_DEADLINE_MS.document);
+    const bytes = content && base64ToBytes(content);
+    if (!bytes || (file.size && bytes.length !== file.size)) throw new StorageError(`GitHub document empty or too large (>1 MB).`, undefined, undefined, undefined, undefined, 'no-answer');
+    return new Blob([bytes]);
   }
 
   async writeDocument(ref: string, bytes: Blob): Promise<void> {
@@ -193,6 +200,21 @@ export class GitHubAdapter implements SignInAdapter {
   }
 
   // --- helpers --------------------------------------------------------------
+
+  /**
+   * The file's base64: '' when it is empty, null when GitHub did not hand it
+   * over. Over 1 MB the bytes come from the blob the answer's sha names. A sha
+   * names one content for good, so it stays the right version for these bytes
+   * even if another device saves between the two requests (US-09 AC13c).
+   */
+  private async fileContent(what: string, file: ContentsAnswer, timeoutMs?: number): Promise<string | null> {
+    if (file.content || (file.encoding !== 'none' && !file.size)) return file.content ?? '';
+    if (this.kept && this.kept.sha === file.sha) return this.kept.content;
+    const res = await fetchOrFail('GitHub', `${this.repoUrl()}/git/blobs/${file.sha}`, { headers: this.headers(), timeoutMs });
+    if (!res.ok) throw new StorageError(`${what} failed (${res.status}).`, undefined, undefined, res.status, undefined, answerOutcome(res.status));
+    const blob = await jsonBody<ContentsAnswer | null>(res);
+    return blob?.sha === file.sha && blob.content ? blob.content : null;
+  }
 
   /**
    * Refuse a repository that is not private. Fails CLOSED: any status other
@@ -239,9 +261,13 @@ export class GitHubAdapter implements SignInAdapter {
     return this.privacyCheck;
   }
 
-  private contentsUrl(path: string): string {
+  private repoUrl(): string {
     if (!this.config) throw new StorageError('GitHub is not connected.', undefined, undefined, undefined, undefined, 'refused');
-    return `${API}/repos/${this.config.owner}/${this.config.repo}/contents/${encodeStoragePath(path)}`;
+    return `${API}/repos/${this.config.owner}/${this.config.repo}`;
+  }
+
+  private contentsUrl(path: string): string {
+    return `${this.repoUrl()}/contents/${encodeStoragePath(path)}`;
   }
 
   private headers(): Record<string, string> {

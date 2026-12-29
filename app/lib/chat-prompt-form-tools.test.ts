@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
-import { EDITABLE_FIELDS } from '../../packages/health-core/src/chat-edits';
+import { EDITABLE_FIELDS, PROPOSE_MEDICATION_EDIT_TOOL } from '../../packages/health-core/src/chat-edits';
 import { LONGITUDINAL_FIELDS } from '../../packages/health-core/src/mappings';
 
 const system = readFileSync('app/lib/chat-system-prompt.md', 'utf-8');
@@ -41,5 +41,13 @@ describe('US-16 AC4: the chat prompt offers propose_field_edit only for the fiel
   it.each([...LONGITUDINAL_FIELDS])('%s is named exactly when EDITABLE_FIELDS holds it', (field) => {
     const editable = (EDITABLE_FIELDS as readonly string[]).includes(field);
     expect(PROMPT_NAME[field].test(editable ? listed : fieldEditLine), `${field} editable=${editable}`).toBe(editable);
+  });
+});
+
+describe('US-67 AC2b: the unit keeps how often a daily medicine is taken', () => {
+  const RULE = /A daily medicine taken less often than daily, metformin too, keeps that frequency .*mg weekly.*: never reduce it to .mg./;
+  it('in the prompt line of propose_medication_edit and in the tool\'s doseUnit', () => {
+    expect(system.split('\n').find((line) => line.startsWith('- **`propose_medication_edit`**'))).toMatch(RULE);
+    expect(PROPOSE_MEDICATION_EDIT_TOOL.input_schema.properties.doseUnit.description).toMatch(RULE);
   });
 });

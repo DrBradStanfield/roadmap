@@ -9,7 +9,7 @@ final class LibraryFigureTests: XCTestCase {
     private func waistHeight() throws -> SceneArt { try figure(.waistHeight) }
     private func bloodPressure() throws -> SceneArt { try figure(.bloodPressureCuff) }
 
-    func testEveryDrawingPlaysThroughItsSegmentsAndSettles_US77_AC33() throws {
+    func testEveryDrawingPlaysThroughItsSegmentsAndRests_US77_AC33() throws {
         for figure in try [LibraryFigureKey.waistMeasuring, .waistHeight, .bloodPressureCuff, .apobParticles].map(figure) {
             let ends = figure.scene.segmentEnds
             XCTAssertEqual(ends.last, 1, "\(figure) ends at its finished frame")
@@ -20,11 +20,11 @@ final class LibraryFigureTests: XCTestCase {
                 XCTAssertEqual(FigurePlayback.progress(clock: state.clock(ends), run: state.run), ends[segment], accuracy: 1e-9)
                 state = FigurePlayback.transition(state, .finished(run: 1, segment: segment), segments: ends.count)
             }
-            XCTAssertEqual(state, .settled(run: 1), "\(figure) settles after its last segment")
-            XCTAssertEqual(FigurePlayback.transition(.ready, .appeared(reduceMotion: true), segments: ends.count), .settled(run: 1),
+            XCTAssertEqual(state, .resting(run: 1), "\(figure) rests after its last segment")
+            XCTAssertEqual(FigurePlayback.transition(.ready, .appeared(reduceMotion: true), segments: ends.count), .paused(run: 1),
                            "\(figure): Reduce Motion shows the finished frame at once")
             XCTAssertGreaterThan(figure.scene.duration, 2)
-            XCTAssertLessThanOrEqual(figure.scene.duration, 5, "\(figure): plays once, briefly")
+            XCTAssertLessThanOrEqual(figure.scene.duration, 5, "\(figure): each play is brief")
         }
     }
 
@@ -32,14 +32,16 @@ final class LibraryFigureTests: XCTestCase {
         typealias P = FigurePlayback
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "figure-playback-cases", withExtension: "json"))
         let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
-        XCTAssertEqual(rows.count, 24)
+        XCTAssertEqual(rows.count, 58)
         func int(_ o: [String: Any], _ key: String) throws -> Int { try XCTUnwrap(o[key] as? Int, key) }
         func state(_ value: Any?) throws -> P {
             let o = try XCTUnwrap(value as? [String: Any])
             switch o["kind"] as? String {
             case "ready": return .ready
             case "playing": return .playing(run: try int(o, "run"), segment: try int(o, "segment"))
-            case "settled": return .settled(run: try int(o, "run"))
+            case "paused": return .paused(run: try int(o, "run"))
+            case "away": return .away(run: try int(o, "run"))
+            case "resting": return .resting(run: try int(o, "run"))
             case "showing": return .showing(step: try int(o, "step"), run: try int(o, "run"))
             default: throw CocoaError(.coderReadCorrupt)
             }
@@ -49,8 +51,10 @@ final class LibraryFigureTests: XCTestCase {
             switch o["kind"] as? String {
             case "appeared": return .appeared(reduceMotion: try XCTUnwrap(o["reduceMotion"] as? Bool))
             case "finished": return .finished(run: try int(o, "run"), segment: try int(o, "segment"))
-            case "replay": return .replay
-            case "tapped": return .tapped(step: try int(o, "step"))
+            case "pressed": return .pressed
+            case "left": return .left
+            case "rested": return .rested(run: try int(o, "run"))
+            case "tapped": return .tapped(step: try int(o, "step"), reduceMotion: try XCTUnwrap(o["reduceMotion"] as? Bool))
             default: throw CocoaError(.coderReadCorrupt)
             }
         }
@@ -61,8 +65,12 @@ final class LibraryFigureTests: XCTestCase {
 
         XCTAssertEqual(P.playing(run: 1, segment: 1).markedStep, 1)
         XCTAssertEqual(P.showing(step: 2, run: 1).markedStep, 2)
-        XCTAssertNil(P.settled(run: 1).markedStep)
+        XCTAssertNil(P.resting(run: 1).markedStep)
         XCTAssertNil(P.ready.markedStep)
+        XCTAssertEqual(P.rest, .seconds(2))
+        XCTAssertFalse(P.ready.canPress)
+        XCTAssertFalse(P.away(run: 1).canPress)
+        XCTAssertTrue(P.paused(run: 1).canPress)
         XCTAssertEqual(P.showing(step: 2, run: 1).shownStep, 2)
         XCTAssertNil(P.playing(run: 1, segment: 2).shownStep)
 
@@ -71,9 +79,9 @@ final class LibraryFigureTests: XCTestCase {
         XCTAssertEqual(progress(.ready), 0)
         XCTAssertEqual(progress(.playing(run: 1, segment: 0)), ends[0])
         XCTAssertEqual(progress(.playing(run: 1, segment: 1)), ends[1])
-        XCTAssertEqual(progress(.settled(run: 1)), 1)
+        XCTAssertEqual(progress(.resting(run: 1)), 1)
         XCTAssertEqual(progress(.playing(run: 2, segment: 0)), ends[0], accuracy: 1e-9)
-        XCTAssertEqual(P.progress(clock: P.settled(run: 1).clock(ends), run: P.playing(run: 2, segment: 0).run), 0, "a replay starts from the opening frame")
+        XCTAssertEqual(P.progress(clock: P.resting(run: 1).clock(ends), run: P.playing(run: 2, segment: 0).run), 0, "a new play starts from the opening frame")
     }
 
     func testTheTapeIsLevelAtTheMidpointJustAboveTheBellyButton_US77_AC31() throws {

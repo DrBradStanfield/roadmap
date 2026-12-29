@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useReducer, type MutableRefObj
 import { createPortal } from 'react-dom';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import type { ApiMedication } from '@roadmap/health-core/mappings';
-import { FIELD_TO_METRIC } from '@roadmap/health-core/mappings';
+import { localDay } from '@roadmap/health-core/merge';
+import { getDisplayLabel } from '@roadmap/health-core/units-display';
+import { BLOOD_PRESSURE_LABEL, FIELD_TO_METRIC, METRIC_LABELS } from '@roadmap/health-core/mappings';
 import { toCanonicalValue, type MetricType, type UnitSystem } from '@roadmap/health-core/units';
-import { VITALS_INPUT_FIELDS, type ProposedEdit, type ProposedFieldEdit, type ProposedMedicationEdit, type ProposedProfileEdit } from '@roadmap/health-core/chat-edits';
+import { VITALS_INPUT_FIELDS, type ProposedEdit, type ProposedMedicationEdit, type ProposedProfileEdit } from '@roadmap/health-core/chat-edits';
 import { chatMedicationChange, chatProfileRows, chatUndoDecision, chatUndoWritten, statedProfile, unsavedProfile, type ChatMedicationRow } from '@roadmap/health-core/chat-edits-apply';
 import { ERASE_IN_PROGRESS, RECORD_CHANGED_SINCE_ASKED } from '@roadmap/health-core/erase';
 import { askedUnder, getEraseIdentity, loadLatestMeasurementsSync, holdsUnreadableMedication, stillShown } from '../lib/roadmap-data';
@@ -13,6 +15,9 @@ import { chatRefusalLines, type ChatEditRefusal } from '@roadmap/health-core/cha
 import { trackProductEvent } from '../lib/server-api';
 import type { BloodTestPrefillFn } from './BloodTestTimeline';
 import type { VitalsPrefillFn } from './StartingInfoVitals';
+import { correctsDate, type Offer } from '../lib/useMatrixDraft';
+import { formatShortDate } from '../lib/constants';
+import { MOVE_TYPED } from './MoveTestPanel';
 
 // Only a shown reply may apply edits. An erase refusal replaces any earlier Undo or Save.
 // A reply for a thread no longer shown must say and apply nothing.
@@ -53,34 +58,60 @@ interface ChatEditsDeps {
 // Only explicit edits guard Undo. One unreadable prior row rules out the whole Undo.
 type Undo = { before: ChatMedicationRow[]; written: ChatMedicationRow[] } | 'unavailable';
 type Lines = ReturnType<typeof chatRefusalLines>;
-type Edits = Lines & { kind: 'edits'; medUndo: Undo | null; profileProposal: ProposedProfileEdit | null };
+type Placement = Offer & { status: 'waiting' | 'blocked' };
+const keyOf = (edit: Offer) => edit.field + edit.date;
+const latest = <T extends Offer>(offers: T[]) => [...new Map(offers.map(edit => [keyOf(edit), edit])).values()];
+type Edits = Lines & { offers: Placement[]; kind: 'edits'; medUndo: Undo | null; profileProposal: ProposedProfileEdit | null };
 /** `at` is the erase identity at refusal, so the notice survives that erase and no later one. */
 type Refusal = { kind: 'recordChanged' | 'erasing'; at: string };
-type Banners = Edits | Refusal;
+type Banners = Edits | (Refusal & { offers?: Placement[] });
+
+function describeDay(fields: Offer[]) {
+  const sys = fields.find(e => e.field === 'systolicBp');
+  const dia = fields.find(e => e.field === 'diastolicBp');
+  return fields.flatMap(edit => {
+    const metric = FIELD_TO_METRIC[edit.field] as MetricType;
+    const unit = getDisplayLabel(metric, edit.unitSystem);
+    if (sys && dia) {
+      if (edit === dia) return [];
+      if (edit === sys) return [`${BLOOD_PRESSURE_LABEL} ${sys.displayValue}/${dia.displayValue} ${unit}`];
+    }
+    return [`${METRIC_LABELS[metric]} ${edit.displayValue} ${unit}`];
+  }).join(', ');
+}
 type BannerEvent =
   // An undefined profile keeps the earlier proposal. Null clears it.
   | { type: 'reply'; lines: Lines; undo: Undo | null; profile: ProposedProfileEdit | null | undefined }
   | { type: 'refused'; notice: Refusal }
   | { type: 'eraseShown'; at: string }
+  | { type: 'leave' }
+  | { type: 'placed'; fields: Offer[]; remaining: Placement[]; reply?: boolean }
   | { type: 'clearNotice' }
   | { type: 'undoRefused' }
   | { type: 'dismiss'; part: keyof Lines | 'medUndo' | 'profileProposal' };
 
-const empty: Edits = { kind: 'edits', medUndo: null, profileProposal: null, medications: null, review: null };
+const empty: Edits = { offers: [], kind: 'edits', medUndo: null, profileProposal: null, medications: null, review: null };
 
 export function transition(state: Banners, event: BannerEvent): Banners {
+  const waiting = (state.offers ?? []).filter(o => o.status === 'waiting');
   switch (event.type) {
-    case 'refused': return event.notice;
-    case 'eraseShown': return state.kind !== 'edits' && state.at === event.at ? state : empty;
-    case 'clearNotice': return state.kind === 'edits' ? { ...state, medications: null, review: null } : empty;
+    case 'leave': return { ...empty, offers: waiting };
+    case 'placed': {
+      const kept = (state.offers ?? []).filter((o, _, prior) =>
+        !event.fields.some(f => keyOf(f) === keyOf(o)) && !(event.reply && correctsDate(o, prior, event.fields)));
+      return { ...state, offers: [...kept, ...event.remaining] };
+    }
+    case 'refused': return waiting.length ? { ...event.notice, offers: waiting } : event.notice;
+    case 'eraseShown': return state.kind !== 'edits' && state.at === event.at ? { kind: state.kind, at: state.at } : empty;
+    case 'clearNotice': return state.kind === 'edits' ? { ...state, medications: null, review: null } : { ...empty, offers: waiting };
     case 'dismiss': return state.kind === 'edits' ? { ...state, [event.part]: null } : state;
     case 'undoRefused': return state.kind === 'edits' ? { ...state, medUndo: null, medications: RECORD_CHANGED_SINCE_ASKED } : state;
     case 'reply': {
       const prior = state.kind === 'edits' ? state : empty;
       return {
-        kind: 'edits', ...event.lines,
+        kind: 'edits', ...event.lines, offers: event.lines.review ? waiting : state.offers ?? [],
         medUndo: event.undo ?? (event.lines.medications ? null : prior.medUndo),
-        profileProposal: event.profile === undefined ? prior.profileProposal : event.profile,
+        profileProposal: event.lines.review ? null : event.profile === undefined ? prior.profileProposal : event.profile,
       };
     }
   }
@@ -91,6 +122,7 @@ export function useChatEdits({
   medicationWaiting, vitalsPrefillRef, bloodTestPrefillRef, showForm, reveal, chatWeight, fullForm,
 }: ChatEditsDeps) {
   const [state, dispatch] = useReducer(transition, empty);
+  const offers = state.offers ?? empty.offers;
   const { medUndo, profileProposal, medications: medicationLine, review } = state.kind === 'edits' ? state : empty;
   const notice = state.kind === 'edits' ? null : state;
   if (notice?.kind === 'erasing' && !erasing) dispatch({ type: 'clearNotice' });
@@ -99,38 +131,39 @@ export function useChatEdits({
 
   const chatWeightRef = useRef(chatWeight);
   chatWeightRef.current = chatWeight;
-  // Keep pending blood tests out of inputs so they cannot drive the plan before saving.
-  // Only this page holds the latest proposal per test. Erase or reload drops it.
-  const waitingBloodTests = useRef(new Map<MetricType, ProposedFieldEdit>());
-  const applyFieldEdit = useCallback((edit: ProposedFieldEdit): boolean => {
-    const metric = FIELD_TO_METRIC[edit.field] as MetricType | undefined;
-    if (!metric) return false;
-    if (VITALS_INPUT_FIELDS.includes(edit.field)) {
+  const blocked = offers.filter(o => o.status === 'blocked');
+  const days = [...new Set(blocked.map(o => o.date))];
+  const place = useCallback((edit: Offer, reply?: Offer[], check = false) => {
+    const metric = FIELD_TO_METRIC[edit.field] as MetricType;
+    const vital = VITALS_INPUT_FIELDS.includes(edit.field);
+    const grid = vital ? vitalsPrefillRef.current : bloodTestPrefillRef.current;
+    const cell = vital && routeVitalsEdit(!!grid) === 'field' ? 'field'
+      : grid?.(metric, edit.displayValue, edit.unitSystem, edit.date, { edit, reply }, check);
+    if (cell === null) return 'blocked';
+    if (check) return cell ? 'grid' : 'waiting';
+    if (cell && cell !== 'field') {
       if (edit.field === 'weightKg') chatWeightRef.current();
-      const filled = routeVitalsEdit(!!vitalsPrefillRef.current) === 'matrix'
-        && vitalsPrefillRef.current!(metric, edit.displayValue, edit.unitSystem, edit.date) !== null;
-      if (!filled) handleInputChange(edit.field, toCanonicalValue(metric, edit.displayValue, edit.unitSystem), edit.unitSystem, true);
-      return filled;
+      return 'grid';
     }
-    if (!bloodTestPrefillRef.current) { waitingBloodTests.current.set(metric, edit); return false; }
-    return bloodTestPrefillRef.current(metric, edit.displayValue, edit.unitSystem, edit.date) !== null;
+    const today = edit.date === localDay(new Date());
+    if (edit.field === 'weightKg') {
+      chatWeightRef.current();
+    } else if (!vital || !today) return 'waiting';
+    handleInputChange(edit.field, toCanonicalValue(metric, edit.displayValue, edit.unitSystem), edit.unitSystem, true);
+    return edit.field === 'weightKg' ? 'field' : 'waiting';
   }, [handleInputChange, vitalsPrefillRef, bloodTestPrefillRef]);
 
-  // The grids must register their prefills before this effect runs.
-  // Clear waist and pressure from inputs so no later save commits them unconfirmed under today.
   useEffect(() => {
-    const prefill = vitalsPrefillRef.current;
-    if (!fullForm || !prefill) return;
-    const waiting = VITALS_INPUT_FIELDS.filter(field => field !== 'weightKg' && inputsRef.current[field] !== undefined);
-    for (const field of waiting) {
-      prefill(FIELD_TO_METRIC[field] as MetricType, inputsRef.current[field] as number, 'si', null); // canonical: cm, mmHg
-      handleInputChange(field, undefined);
+    if (!fullForm || !vitalsPrefillRef.current || !bloodTestPrefillRef.current) return;
+    const fields = offers.filter(o => o.status === 'waiting');
+    if (fields.length) {
+      const remaining = fields.filter(edit => place(edit) === 'blocked').map(edit => ({ ...edit, status: 'blocked' as const }));
+      dispatch({ type: 'placed', fields, remaining });
     }
-    const bloodTest = bloodTestPrefillRef.current;
-    if (!bloodTest) return;
-    for (const [metric, edit] of waitingBloodTests.current) bloodTest(metric, edit.displayValue, edit.unitSystem, edit.date);
-    waitingBloodTests.current.clear();
-  }, [fullForm, inputsRef, vitalsPrefillRef, bloodTestPrefillRef, handleInputChange]);
+    for (const field of VITALS_INPUT_FIELDS) {
+      if (field !== 'weightKg' && inputsRef.current[field] !== undefined) handleInputChange(field, undefined);
+    }
+  }, [fullForm, inputsRef, vitalsPrefillRef, bloodTestPrefillRef, handleInputChange, place, offers]);
 
   // `stated` includes every medication key in the reply, even those edited later.
   const applyMedicationEdit = useCallback((edit: ProposedMedicationEdit, stated: ReadonlySet<string>) => {
@@ -163,39 +196,44 @@ export function useChatEdits({
       dispatch({ type: 'refused', notice: { kind: standing, at: getEraseIdentity() } });
       return;
     }
+    const today = localDay(new Date());
+    const fields = latest(edits.flatMap(e => e.kind === 'field' ? [{ ...e, date: e.date ?? today }] : []));
+    const remaining: Placement[] = [];
     let editedField: string | null = null;
     let inGrid = false;
     const stated = new Set(edits.flatMap(e => (e.kind === 'medication' ? [e.medicationKey] : [])));
     const undo: ChatMedicationRow[] = [];
     const medicationEdits: ProposedMedicationEdit[] = [];
     let undoable = true;
-    for (const edit of edits) {
-      switch (edit.kind) {
-        case 'field': if (applyFieldEdit(edit)) inGrid = true; editedField ??= edit.field; break;
-        case 'medication': {
-          medicationEdits.push(edit);
-          const rows = applyMedicationEdit(edit, stated);
-          if (rows) undo.unshift(...rows); else undoable = false;
-          break;
-        }
-        case 'profile': break;
-        default: break;
+    for (const edit of fields) {
+      const result = place(edit, fields);
+      if (result === 'blocked' || result === 'waiting') remaining.push({ ...edit, status: result });
+      if (result !== 'blocked' && (!editedField || (!inGrid && result === 'grid'))) {
+        editedField = edit.field;
+        inGrid = result === 'grid';
       }
+    }
+    for (const edit of edits) {
+      if (edit.kind !== 'medication') continue;
+      medicationEdits.push(edit);
+      const rows = applyMedicationEdit(edit, stated);
+      if (rows) undo.unshift(...rows); else undoable = false;
     }
     const profile = statedProfile(edits);
     const pending = profile ? unsavedProfile(profile, inputsRef.current, unitSystem) : undefined;
     dispatch({ type: 'reply', lines: chatRefusalLines(refusals), profile: pending,
       undo: !undoable ? 'unavailable' : undo.length ? { before: undo, written: chatUndoWritten(medicationEdits) } : null });
+    if (fields.length) dispatch({ type: 'placed', fields, remaining, reply: true });
     if (pending) for (const field of profileFields(pending)) trackProductEvent('chat_profile_edit', { field, choice: 'shown' });
     if (editedField) {
       showForm();
       reveal({ field: editedField, grid: inGrid });
     }
-  }, [applyFieldEdit, applyMedicationEdit, unitSystem, inputsRef, showForm, reveal]);
+  }, [place, applyMedicationEdit, unitSystem, inputsRef, showForm, reveal]);
   const chatEditTarget: ChatEditTarget = useMemo(() => ({
     ask: () => { dispatch({ type: 'clearNotice' }); return askedUnder(); },
     take: handleProposeEdit,
-    leave: () => dispatch({ type: 'clearNotice' }),
+    leave: () => dispatch({ type: 'leave' }),
   }), [handleProposeEdit]);
 
   const undoMedEdit = useCallback(() => {
@@ -212,7 +250,6 @@ export function useChatEdits({
   }, [medUndo, handleMedicationChange, medicationWaiting, eraseUnshown]);
 
   const clearChatEdits = useCallback(() => {
-    waitingBloodTests.current.clear();
     dispatch({ type: 'eraseShown', at: getEraseIdentity() });
   }, []);
   const dropProfileProposal = useCallback(() => dispatch({ type: 'dismiss', part: 'profileProposal' }), []);
@@ -230,7 +267,7 @@ export function useChatEdits({
   };
 
   // Portals sit outside the masked widget root, so keep data-clarity-mask="true" here.
-  const banners = (medUndo || pendingProfile || notice || medicationLine || review) && createPortal(
+  const banners = (blocked.length > 0 || medUndo || pendingProfile || notice || medicationLine || review) && createPortal(
     <div className="chat-banners no-print" data-clarity-mask="true">
       {notice && (
         <div className="chat-med-undo" role="status">
@@ -255,6 +292,27 @@ export function useChatEdits({
         </div>
       )}
       {unreadable('review')}
+      {days.map(date => {
+        const fields = blocked.filter(o => o.date === date);
+        const remove = () => dispatch({ type: 'placed', fields, remaining: [] });
+        const retry = () => {
+          if (eraseUnshown()) return remove();
+          if (fields.some(edit => place(edit, undefined, true) !== 'grid')) return;
+          const [first, ...rest] = fields;
+          const result = place(first);
+          for (const edit of rest) place(edit);
+          remove();
+          showForm();
+          reveal({ field: first.field, grid: result === 'grid' });
+        };
+        return (
+          <div key={date} className="chat-med-undo" role="status">
+            <span className="chat-med-undo-text">{describeDay(fields)} · {formatShortDate(date)}. {MOVE_TYPED}</span>
+            <button type="button" className="chat-med-undo-btn" onClick={retry}>Try again</button>
+            <button type="button" className="chat-med-undo-dismiss" onClick={remove}>Not now</button>
+          </div>
+        );
+      })}
       {pendingProfile && (
         <div className="chat-med-undo chat-profile-proposal" role="status">
           <span className="chat-med-undo-text">

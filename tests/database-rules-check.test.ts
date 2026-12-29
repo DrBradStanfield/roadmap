@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
-import { EXPECTED, FILES, twoSessionSteps } from '../tools/database-rules-check.mjs';
+import { ATTEST_STEPS, EXPECTED, FILES, twoSessionSteps } from '../tools/database-rules-check.mjs';
 
 const ROOT = join(__dirname, '..');
 const text = readFileSync(join(ROOT, '.github/workflows/database-rules.yml'), 'utf8');
@@ -65,5 +65,13 @@ describe('database rules job (US-32 AC72a)', () => {
     expect(() => twoSessionSteps(`${checks}-- SELECT 1\n`)).toThrow('unfinished statement');
     const parts = checks.split('-- COMMIT;\n'); // without one of its three COMMITs, the wait before it is never released
     for (const i of [1, 2, 3]) expect(() => twoSessionSteps([parts.slice(0, i), parts.slice(i)].map((p) => p.join('-- COMMIT;\n')).join(''))).toThrow('a waiting step was never released');
+  });
+  it('checks each answer app_attest_use can give, and releases each request it makes wait (US-52 AC4)', () => {
+    const rule = /FUNCTION app_attest_use\([\s\S]*?\n\$\$;/.exec(readFileSync(join(ROOT, 'supabase', FILES.rules), 'utf8'))![0];
+    const answers = [...rule.matchAll(/RETURN '(\w+)'/g)].map((m) => m[1]);
+    const asked = ATTEST_STEPS.filter((s) => s.sql.startsWith('SELECT app_attest_use('));
+    expect([...new Set(asked.map((s) => s.want))].sort()).toEqual([...new Set(answers)].sort());
+    const waits = ATTEST_STEPS.flatMap((s, i) => (s.note?.startsWith('waits') ? [`${s.who} ${s.want}, then ${ATTEST_STEPS[i + 1]?.who} ${ATTEST_STEPS[i + 1]?.sql}`] : []));
+    expect(waits).toEqual(['B stale, then A COMMIT;', 'B limit, then A COMMIT;']);
   });
 });

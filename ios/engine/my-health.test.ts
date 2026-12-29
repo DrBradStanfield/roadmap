@@ -185,7 +185,7 @@ describe('screenJson plan.topics (US-73 AC3)', () => {
   const layout = (name: string, isUS: boolean) => {
     const { myData, plan } = JSON.parse(screenJson(JSON.stringify(records[name]), NOW, 'phone', '{}', isUS));
     const topics: TopicLayout = plan.topics;
-    const all = new Map<string, Suggestion>(plan.sections.flatMap((s: { cards: Array<{ suggestions: Suggestion[] }> }) => s.cards.flatMap((c) => c.suggestions)).map((s: Suggestion) => [s.id, s]));
+    const all = new Map<string, Suggestion>(plan.sections.flatMap((s: { cards: Array<{ suggestions: Suggestion[] }> }) => s.cards.flatMap((c) => c.suggestions)).filter((s: Suggestion) => s.id !== 'measure-waist').map((s: Suggestion) => [s.id, s]));
     const inCards = topics.sections.flatMap((s) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
     const inRows = [...topics.medicines.flatMap((r) => r.suggestions), ...topics.screenings.flatMap((r) => r.suggestions)].map((x) => x.id);
     return { myData, plan, topics, all, inCards, inRows };

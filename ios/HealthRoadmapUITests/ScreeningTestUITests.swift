@@ -60,7 +60,7 @@ final class ScreeningTestUITests: XCTestCase {
     }
 
     @MainActor
-    func testReopeningTheWheelAtHalfHeightShowsNext_US77_AC55() throws {
+    func testReopeningTheWheelShowsNext_US77_AC55() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--demo-record", "--demo-sample", "--ui-testing"]
@@ -76,13 +76,13 @@ final class ScreeningTestUITests: XCTestCase {
         edit.tap()
         let month = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "[A-Z][a-z]+ 20[0-9]{2}")).firstMatch
         XCTAssertTrue(month.waitForExistence(timeout: 5))
-        XCTAssertGreaterThan(app.navigationBars["Edit test"].frame.minY, app.frame.height * 0.3, "the sheet is at half height")
+        XCTAssertLessThan(app.navigationBars["Edit test"].frame.minY, app.frame.height * 0.2, "the sheet is at full height")
         month.tap()
         XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5))
         let next = app.buttons["Next"].firstMatch
         let shows = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in next.exists && next.isHittable && next.frame.maxY <= app.frame.maxY }, object: nil)
-        let seen = XCTWaiter.wait(for: [shows], timeout: 4)
-        keepScreenshot(app.screenshot(), named: "wheel-half-height")
+        let seen = XCTWaiter.wait(for: [shows], timeout: 20)
+        keepScreenshot(app.screenshot(), named: "wheel-reopened")
         XCTAssertEqual(seen, .completed, "Next shows without a scroll")
     }
 

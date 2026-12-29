@@ -13,6 +13,7 @@ import type { FileDocument, RoadmapFile } from './roadmap-file';
 import type { FileChoices } from './upload-choices';
 import type { FileStatus, UploadFile, UploadState } from './upload-flow';
 import { uploadSavePlan } from './upload-plan';
+import { uploadView } from './upload-view';
 import { uploadReview } from './upload-review';
 import { uploadSave, type UploadSaveIO } from './upload-save';
 
@@ -244,4 +245,19 @@ describe('uploadSave equals its documented composition (US-52 AC8c)', () => {
       }
     }
   });
+});
+
+it('US-14 distinguishes a lost upload answer from a refused original with or without saved details', async () => {
+  if (MIXED.phase !== 'saving') throw new Error('Expected saving');
+  for (const outcome of ['refused', 'may-have-landed']) {
+    const saved = await saveOn(MIXED, withDocs([heldDoc({})]), true, {
+      ...cloud(), write: async () => { throw Object.assign(new Error(), { outcome }); },
+    });
+    for (const documents of [0, 1]) {
+      const done = { ...MIXED, phase: 'done' as const, outcome: { ...saved.outcome, documents, values: 0 } };
+      const verb = outcome === 'refused' ? "couldn't be stored" : 'may not have been stored';
+      expect(uploadView(done, EMPTY, NOW, uploadReview(MIXED, EMPTY, NOW), true).done?.unstored)
+        .toBe(`The original file ${verb}${documents ? '; its details are saved.' : '.'}`);
+    }
+  }
 });

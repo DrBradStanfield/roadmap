@@ -26,7 +26,7 @@ describe('US-15 AC33a: a stated value stands in for a saved value printed as a l
   it.each([
     ['ldlC', '<', 1.0, 5.2, 'mmol/L', '5.2'],
     ['hba1c', '<', 30, 50, 'mmol/mol', '50'],
-    ['apoB', '<', 0.3, 1.6, 'g/L', '1.6'],
+    ['apoB', '<', 0.3, 1.6, 'g/L', '1.60'],
   ])('saved %s limit: the stated value is the latest value the plan reads', (field, comparator, bound, value, unit, printed) => {
     const run = runRoadmap(limitOn(field, comparator, bound), { values: [{ field, value, unit }] }, NOW);
     expect(run.applied).toEqual([field]);

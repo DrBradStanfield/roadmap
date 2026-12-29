@@ -65,8 +65,9 @@ interface RuleBase {
   readonly followupInterval?: { readonly key: string; readonly label: string; readonly notGiven: string; readonly maxYears: number };
   readonly reminder?: { readonly category: ReminderCategory; readonly label: string };
   readonly evidenceKey: string;
-  // An abnormal result for a later month than the follow-up's starts the follow-up again (Dr Brad's rule).
-  readonly newAbnormalRestarts?: true;
+  // A follow-up from a month before the abnormal test does not count for it (Dr Brad's rule).
+  // 'discuss': for a proven separate, later test the card asks the person to discuss it. Any other restart is urgent.
+  readonly newAbnormalRestarts?: true | 'discuss';
   readonly notes: readonly Note[];
   readonly cards: {
     readonly start: CardText | { readonly ref: 'breastStart' | 'colorectalStart' | 'prostateStart' | 'dexaStart' };
@@ -163,6 +164,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     followupIgnoresUpperAge: true,
     reminder: { category: 'screening_cervical', label: 'Cervical screening' },
     evidenceKey: 'screening-cervical',
+    newAbnormalRestarts: 'discuss',
     notes: [{ above: 65, text: 'Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor.' }],
     cards: {
       start: { title: 'Start cervical cancer screening', description: 'HPV testing every 5 years (preferred) or Pap test every 3 years is recommended. Discuss with your doctor.' },
@@ -373,6 +375,17 @@ export function intervalClosedBy(key: string, value: string, before = ''): strin
   const r = SCREENING_RULES.find((x) => x.choice.key === key || `${x.id}_followup_status` === key);
   if (!r?.followupInterval) return [];
   return (key === r.choice.key ? value !== before : value !== 'completed' || before !== 'completed') ? [r.followupInterval.key] : [];
+}
+
+/** A follow-up of this result is booked or done. */
+export const followupStarted = (status: unknown): boolean => status === 'scheduled' || status === 'completed';
+
+/** Breast, cervical and lung. Colorectal asks the result again instead. */
+export const asksEachResult = (r: ScreeningRule): boolean => !!r.newAbnormalRestarts && r.id !== 'colorectal';
+
+export function readScreening(scr: ScreeningInputs, key: string): string {
+  const value = scr[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];
+  return value === undefined || value === null ? '' : String(value);
 }
 
 function followups(r: ScreeningRule): Array<readonly [string, { readonly postMonths: number; readonly followup: Followup }]> {

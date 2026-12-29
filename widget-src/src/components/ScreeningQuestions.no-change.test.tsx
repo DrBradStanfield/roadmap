@@ -117,3 +117,10 @@ it('US-77 AC7 and AC48: at 80 the record keeps the choice and omits the flag hin
   expect(text).toContain('Discussed prostate');
   expect(text).not.toContain('Flagged from');
 });
+
+it.each([69, 70, 79, 80, 85])('US-77 AC48: prostate stop note at %i with no answers', age => {
+  const { notes } = cancerCard('male', age, {})!;
+  expect(notes.filter(text => text.includes('Routine PSA'))).toEqual(age < 80 ? [] : [
+    'screening-age-message: Routine PSA screening stops at 80, as the American Cancer Society advises, and the plan no longer follows up a raised PSA. If your last PSA was raised, Dr Brad suggests following it up with your doctor.',
+  ]);
+});

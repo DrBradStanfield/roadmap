@@ -148,6 +148,7 @@ async function tryAnotherMove(view: View): Promise<void> {
   if (link && !link.disabled) {
     fireEvent.click(link);
     await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Log off' })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Log off anyway' })); }); // no record is open, so it asks
   }
 }
 
@@ -252,6 +253,7 @@ describe('US-09 AC45: a picker reopened while a move runs shows it running', () 
     open(view);
     fireEvent.click(logOffLink()!);
     await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Log off' })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Log off anyway' })); }); // no record is open, so it asks
     close(view);
 
     open(view);

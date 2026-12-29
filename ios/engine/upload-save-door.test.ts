@@ -197,7 +197,7 @@ describe('uploadSaveJson through the cloud session (US-52 AC8c, US-14 AC5)', () 
       const done = JSON.parse(uploadStepJson(MIXED, JSON.stringify({ type: 'saved', run: 1, attempt: 1, outcome: answer.outcome }), '', 'phone'));
       expect(done.state.outcome.unstored, String(works)).toBe(works ? 0 : 2);
       const view = JSON.parse(uploadViewJson(JSON.stringify(done.state), '', NOW, true, 'phone'));
-      expect(view.done.unstored, String(works)).toBe(works ? null : "The original file couldn't be stored; its details are saved.");
+      expect(view.done.unstored, String(works)).toBe(works ? null : 'The original file may not have been stored; its details are saved.'); // a 500 is unknown (US-14, 2026-12-29)
     }
   });
 

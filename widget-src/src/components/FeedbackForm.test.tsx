@@ -166,3 +166,12 @@ describe('US-19 AC3b: Send needs both the email and the message', () => {
     expect(button.disabled).toBe(false);
   });
 });
+
+it('US-19 warns when feedback has no answer', async () => {
+  sendFeedback.mockResolvedValueOnce('unknown');
+  const utils = render(<FeedbackForm />);
+  fireEvent.click(utils.getByRole('button', { name: 'Send feedback' }));
+  fill(utils);
+  await act(async () => { fireEvent.click(utils.getByRole('button', { name: 'Send' })); });
+  expect(utils.getByRole('alert').textContent).toBe('Your feedback may not have been sent. Please try again.');
+});

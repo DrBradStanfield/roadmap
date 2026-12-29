@@ -191,6 +191,7 @@ final class UploadSession {
         case .success(let o):
             var outcome: [String: Any] = ["values": o.values, "documents": o.documents, "archived": o.archived]
             if let unstored = o.unstored { outcome["unstored"] = unstored }
+            if let unconfirmed = o.unconfirmed { outcome["unconfirmed"] = unconfirmed }
             if let skipped = o.skippedValues { outcome["skippedValues"] = skipped }
             if let skipped = o.skippedLabValues { outcome["skippedLabValues"] = skipped }
             if let screenings = o.labScreenings { outcome["labScreenings"] = screenings }

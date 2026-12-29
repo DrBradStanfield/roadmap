@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { computePlan } from './plan';
 import { getPlan } from './mcp-read-tools';
@@ -134,4 +135,26 @@ describe('US-06 AC41', () => {
     expect(elevated(new Date('2036-10-01T00:00:00Z'))).toBe(value >= 6.5);
     expect(withPsaMeasurement(file.screenings, undefined, {}, now).prostatePsaBand).toBeUndefined();
   });
+});
+
+it.each([69, 70, 79, 80])('US-06 AC41: an undated legacy PSA uses age %i today without dating the test', age => {
+  const birth = { birthYear: 2026 - age, birthMonth: 10 };
+  for (const prostateLastDate of [undefined, '']) {
+    for (const prostatePsaValue of [2.9, 3, 6.4, 6.5]) {
+      const result = withPsaMeasurement({ prostatePsaValue, prostateLastDate }, undefined, birth, now);
+      const line = age < 70 ? 3 : 6.5;
+      expect(result.prostatePsaBand).toEqual({ line, kind: prostatePsaValue >= line ? 'raised' : 'interval' });
+      expect(result.prostateLastDate).toBe(prostateLastDate);
+    }
+  }
+});
+
+it('US-70 AC4: the chat guide quotes the approved PSA lines and repeat advice verbatim', () => {
+  const read = (path: string) => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
+  const page = read('roadmap_text.html');
+  const lines = page.match(/The American Cancer Society recommends further tests from a PSA of 3 ng\/mL under 70, and from 6\.5 ng\/mL[^<]+/);
+  const repeat = page.match(/If your PSA is at or above the level for your age,[^<]+?until you turn 80\./);
+  expect(lines && repeat).toBeTruthy();
+  const guide = read('docs/guideline/cancer-screening.md');
+  expect(guide.split('\n').filter(line => line.startsWith('**PSA.**'))).toEqual([`**PSA.** ${lines![0]} ${repeat![0]}`]);
 });

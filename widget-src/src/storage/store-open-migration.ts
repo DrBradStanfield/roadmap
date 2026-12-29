@@ -5,14 +5,16 @@ import { ROADMAP_FILE_NAME, type StorageAdapter } from '@roadmap/health-core/ada
 // Counts only for blood_tests_unified.
 export type BloodTableReport = ReturnType<typeof bloodTableReport>;
 
-export function tapFirstRead(adapter: StorageAdapter, seen: (body: unknown) => void): StorageAdapter {
+export function tapReads(adapter: StorageAdapter, seen: (body: unknown) => void, each: (body: unknown) => void): StorageAdapter {
   let first = true;
   return new Proxy(adapter, {
     get(target, prop) {
       if (prop === 'read') {
         return async (fileName: string, signal?: AbortSignal) => {
           const result = await target.read(fileName, signal);
-          if (first && fileName === ROADMAP_FILE_NAME) { first = false; seen(result.body); }
+          if (fileName !== ROADMAP_FILE_NAME) return result;
+          each(result.body);
+          if (first) { first = false; seen(result.body); }
           return result;
         };
       }

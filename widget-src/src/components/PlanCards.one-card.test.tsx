@@ -42,7 +42,11 @@ describe('US-73 AC24: one suggestion card on the web', () => {
     const classes = (cards: Suggestion[]) => {
       const container = drawn(cards);
       const rows = [...container.querySelectorAll('.suggestion-subsection')];
-      for (const row of rows) expect(row.querySelector('svg, img, .section-icon, [data-icon]')).toBeNull();
+      for (const row of rows) {
+        const icons = row.querySelectorAll('svg, img, .section-icon, [data-icon]');
+        expect(icons).toHaveLength(1);
+        expect(icons[0].matches('.suggestion-head > svg.mh-chevron[aria-hidden="true"]')).toBe(true);
+      }
       const result = rows.map(r => r.className);
       cleanup();
       return result;
@@ -92,7 +96,7 @@ describe('US-73 AC24: one suggestion card on the web', () => {
 
   it('US-73 AC26 a short tip shows in full without a disclosure', () => {
     const container = drawn([s('plain', 'sleep', { reason: undefined, references: undefined })]);
-    expect(container.querySelector('button, .suggestion-chevron, .suggestion-sources')).toBeNull();
+    expect(container.querySelector('button, .mh-chevron, .suggestion-sources')).toBeNull();
     expect(container.querySelector('.suggestion-title-text')?.textContent).toBe('plain title');
     expect(container.querySelector('.suggestion-desc')?.textContent).toBe('plain text');
     expect(container.querySelector('.evidence-content')).toBeNull();
@@ -116,7 +120,7 @@ describe('US-73 AC24: one suggestion card on the web', () => {
     const heading = within(container).getByRole('heading', { level: 4, name: /^moisturizer title/ });
     const button = heading.querySelector('button.suggestion-head')!;
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    expect([...button.children].map(c => c.className)).toEqual(['suggestion-title-text', 'suggestion-sources', 'suggestion-chevron']);
+    expect([...button.children].map(c => c.getAttribute('class'))).toEqual(['suggestion-title-text', 'suggestion-sources', 'mh-chevron']);
   });
 
   it('drawn `shown` (a screening sheet): open with no press, no control and no event', () => {

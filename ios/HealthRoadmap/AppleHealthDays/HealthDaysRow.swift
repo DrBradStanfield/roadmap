@@ -12,7 +12,7 @@ enum HealthDaysText {
     static let takeOverBody = "These days are already being saved, from another iPhone or from this app before it was reinstalled. Days already saved are kept."
     static let takeOverAgree = "Use this iPhone"
     /// Health-core's words (erase-outcome.ts) for a file that was not reached.
-    static let eraseUnreached = "Any Apple Health data saved in your cloud folder could not be deleted just now. Delete all your data again to finish."
+    static let eraseUnreached = "Any Apple Health data saved in your cloud folder may not have been deleted. Delete all your data again to finish."
     static func row(_ provider: String) -> String { "Save Apple Health days to \(provider)" }
     static func kept(_ provider: String) -> String {
         "From Apple Health. Kept on this iPhone, and saved by day to your own \(provider) in apple-health.json. Not in your record."
@@ -20,8 +20,8 @@ enum HealthDaysText {
     static func problem(_ problem: AppleHealthDays.Problem, _ provider: String) -> String {
         switch problem {
         case .notRead: "\(provider) could not be read, so nothing changed. Try again."
-        case .notTurnedOn: "This could not be turned on. Try again."
-        case .notTurnedOff: "This could not be turned off just now, so it is still on. Try again."
+        case .notTurnedOn: "This may not have been turned on. Try again."
+        case .notTurnedOff: "This may still be on. Try again."
         case .otherPhone: "Another iPhone saves these now, so this one stopped."
         }
     }

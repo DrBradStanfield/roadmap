@@ -20,7 +20,7 @@ export const UNIT_FIRST = 'Not saved: choose the unit first, then type the value
 // Save only against the original row and unit. openAt is the erase shown
 // when the editor opened. Use it however late the save runs.
 export type ValueCellState =
-  | { kind: 'closed'; message?: string; refocus?: true }
+  | { kind: 'closed'; message?: string; refocus?: true; refused?: string } // refused goes when the shown value changes.
   | { kind: 'editing'; row: string; unit?: CellUnit; openAt: string; typed: string; error?: string; refocus?: true }
   | { kind: 'blurPending'; row: string; unit?: CellUnit; openAt: string; typed: string; error?: string; wait: 'delay' | 'press' | 'release' }
   | { kind: 'saving'; row: string; unit?: CellUnit; openAt: string; typed: string; how: 'enter' | 'leave' }
@@ -31,7 +31,8 @@ export type ValueCellState =
 export const WAIT_MS = { delay: 150, press: 1000, release: 0 } as const;
 
 // unchanged includes empty text. A save value is in stored units.
-export type Verdict = 'unitChanged' | 'unchanged' | 'unusable' | { save: number };
+// refused is why text left in the editor cannot be saved.
+export type Verdict = 'unitChanged' | 'unchanged' | 'unusable' | { refused: string } | { save: number };
 
 export type ValueCellEvent =
   | { type: 'opened'; row: string; unit?: CellUnit; openAt: string; text: string }
@@ -47,6 +48,7 @@ export type ValueCellEvent =
   | { type: 'submitted'; how: 'enter' | 'leave'; verdict: Verdict }
   | { type: 'result'; status: CorrectStatus; hadFocus: boolean } // hadFocus includes focus dropped to the page.
   | { type: 'unitSwitched'; hadFocus: boolean }
+  | { type: 'shownChanged' }
   | { type: 'leftForUnit'; edited: boolean } // A press on or Tab to a unit control that governs this editor.
   | { type: 'refocused' };
 
@@ -64,12 +66,13 @@ export const isOpen = (s: ValueCellState): s is Extract<ValueCellState, { typed:
   s.kind === 'editing' || s.kind === 'blurPending' || s.kind === 'saving';
 
 export const messageOf = (s: ValueCellState): string | undefined =>
-  s.kind === 'closed' ? s.message : s.kind === 'editing' || s.kind === 'blurPending' ? s.error : undefined;
+  s.kind === 'closed' ? s.message ?? s.refused : s.kind === 'editing' || s.kind === 'blurPending' ? s.error : undefined;
 
 function submit(s: Extract<ValueCellState, { kind: 'editing' | 'blurPending' }>, how: 'enter' | 'leave', verdict: Verdict): Step {
   if (verdict === 'unitChanged') return closed(UNIT_CHANGED, how === 'enter');
   if (verdict === 'unchanged') return closed(undefined, how === 'enter');
   if (verdict === 'unusable') return how === 'enter' ? stay(s) : closed();
+  if ('refused' in verdict) return verdict.refused ? stay({ kind: 'closed', refused: verdict.refused }) : closed();
   return { state: { kind: 'saving', row: s.row, unit: s.unit, openAt: s.openAt, typed: s.typed, how }, effects: [{ type: 'save', row: s.row, value: verdict.save, erase: s.openAt }] };
 }
 
@@ -78,6 +81,7 @@ export function transition(state: ValueCellState, event: ValueCellEvent): Step {
     case 'closed':
       if (event.type === 'opened') return stay({ kind: 'editing', row: event.row, unit: event.unit, openAt: event.openAt, typed: event.text });
       if (event.type === 'refocused' && state.refocus) return closed(state.message);
+      if (event.type === 'shownChanged' && state.refused) return closed();
       return stay(state);
     case 'editing':
     case 'blurPending': {

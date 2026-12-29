@@ -89,10 +89,11 @@ final class LibraryModelsTests: XCTestCase {
     func testEachGuideInContextIsTheEnginesAnswer_US77_AC44() throws {
         let engine = try HealthEngine()
         let links = engine.blocking { engine in
-            [GuidePlace.question("protein"), .value("blood_pressure")].map { engine.guideLink($0) }
+            [GuidePlace.question("protein"), .question("weight-sugar"), .value("blood_pressure")].map { engine.guideLink($0) }
         }
         XCTAssertEqual(links, [
             LibraryLink(id: "protein", title: "Protein", label: "Read the full guide"),
+            LibraryLink(id: "weight-waist", title: "Weight and waist", label: "Read the full guide"),
             LibraryLink(id: "urgent-care", title: "When to seek urgent care", label: "When to seek urgent care"),
         ])
         for link in links.compactMap({ $0 }) {

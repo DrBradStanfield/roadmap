@@ -1,3 +1,4 @@
+import { mayHaveLanded } from '@roadmap/health-core/write-refusal';
 import * as Sentry from '@sentry/react';
 import type { SaveChange } from '@roadmap/health-core/chat-save';
 import { hasChatHistoryLayer, type askChatHistory } from './chat-history-access';
@@ -27,7 +28,11 @@ export function saveExchange(opened: ReturnType<typeof askChatHistory>, asked: s
     })
     .catch((error: unknown) => {
       Sentry.captureException(recordFailure(error, 'Chat-history save failed'), { tags: { area: 'chat-history', op: 'save' } });
-      return held();
+      const changes = held();
+      if (!error || typeof error !== 'object' || !mayHaveLanded(error)) return changes;
+      // This write carried the replies held before its own. A later reply has its own write.
+      const own = changes.findIndex(change => change.id === exchange.assistantMessageId);
+      return changes.map((change, i) => i <= own && change.state === 'held' ? { ...change, state: 'unknown' as const } : change);
     });
 }
 

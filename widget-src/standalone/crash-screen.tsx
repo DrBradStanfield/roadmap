@@ -96,6 +96,7 @@ function CrashScreen({ backend }: { backend: Backend }) {
               current={cloud}
               busy={state.kind === 'loggingOff'}
               disabled={state.kind !== 'confirmingLogOff'}
+              crashed
               onBack={() => dispatch({ type: 'back' })}
               onLogOff={() => void logOffHere(cloud)}
             />

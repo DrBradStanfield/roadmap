@@ -84,14 +84,16 @@ inrel && rm -f extensions/health-tool-widget/assets/*.map
 #     roadmap main checkout), land both repos' PRs, then start again from step 0.
 #     (CI cannot see claude_business: its guard, scripts/check-symlinks.mjs, only checks
 #     each copy against the hash its last sync recorded.)
-#     Pasting this whole block does NOT stop when this check fails: the store publishes in step 4
-#     still run. Paste up to and including the command below, read its answer, and paste step 4 only if it passed.
+#     Pasting this whole block does NOT stop when a build or this check fails: the store publishes in step 4
+#     still run. Paste up to and including the command below, read what every command printed, and paste step 4
+#     only if all of them passed.
 inrel && (cd ~/Documents/claude_business.nosync && node tools/sync-shared-docs.mjs --check --road "$D")
 
 # 4. Publish the tool page to both stores: microvitamin.com, then drstanfield.com. These are the two commands
 #    deploy.yml runs. Each names its config, so the active config does not matter. The success banner must say health-roadmap-<N>, then health-roadmap-edu-<N>. If one
 #    fails, run that line again before step 6: both stores must get the same page.
 #    Run `shopify version` first; if it is not 4.9.4, as in deploy.yml: npm i -g @shopify/cli@4.9.4
+#    If a line asks about a removal, or stops and names --allow-deletes, do not add that flag yet: read "Important deploy notes" below.
 #    By hand, these two lines have only been run with stubs. CI runs them for real.
 inrel && shopify app deploy --allow-updates --config shopify.app.toml
 inrel && shopify app deploy --allow-updates --config shopify.app.edu.toml
@@ -282,22 +284,21 @@ to both — deploy twice, see "Shopify app configs".**)
   defined in `vite.config.shopify-prod.ts`.
 - **Shopify app configs (one per app registration — TWO exist).** PRODUCTION =
   `shopify.app.toml` ("Health Roadmap", client_id `94c365…`, extensions
-  `extensions/*`, chat bubble only (no `/pages/roadmap`, see below), Fly app `health-tool-app`,
+  `extensions/*`, the tool at `/pages/health-plan` (no `/pages/roadmap`, see below), Fly app `health-tool-app`,
   store `microvitamin` → **`microvitamin.com` (commerce, post-split)**).
   EDUCATION = `shopify.app.edu.toml` (a separate app in org `222927919`, Fly app
   `health-tool-edu`, store `sz5utw-1r`/"brad-stanfield" → **`drstanfield.com`
   (education, post-split) — the tool lives at `drstanfield.com/pages/roadmap`** —
   see the EDUCATION bullet below). There is NO dev app (the old
   `shopify.app.dev.toml` / "Health Roadmap (Dev)" / `extensions-dev/` /
-  `/pages/test` were all deleted, June 2026). `shopify app deploy` targets the
-  **currently-active config**, which is whatever the last `shopify app config
-  use` set (it drifts!). So:
-  - **Production: `shopify app config use shopify.app.toml` → `npm run build:shopify-prod` → `npm run build:widget`
-    → `rm -f extensions/health-tool-widget/assets/*.map` → `shopify app deploy --allow-updates`.**
-  - **Verify the success banner names the app you INTENDED** (prod
-    `health-roadmap-<N>`, vs the education app) — `shopify app deploy` ships to
-    whatever config is active, so the drift risk is now shipping to the WRONG
-    app (prod vs edu).
+  `/pages/test` were all deleted, June 2026). `shopify app deploy` without
+  `--config` targets the **currently-active config**: the one the last `shopify app config
+  use` set in that folder, or `shopify.app.toml` if none was set. So every publish names its config.
+  Do not use `npm run deploy`: it names none.
+  - **Publish with steps 0 to 4 of "Deploy Workflow" above:** one build, then one `shopify app deploy`
+    for each config. Do not switch the active config, before or after.
+  - **Verify each success banner names the app you INTENDED:** `health-roadmap-<N>` for prod, then
+    `health-roadmap-edu-<N>` for the education app.
   No products.md symlink dance for Shopify deploys (that's Fly-only).
 - **EDUCATION store = a SECOND config + a SECOND Fly app (Option B, June 2026).** Brad's
   education Shopify store `sz5utw-1r.myshopify.com` (display "brad-stanfield", in the
@@ -325,13 +326,8 @@ to both — deploy twice, see "Shopify app configs".**)
   the tool is at `drstanfield.com/pages/roadmap`. `microvitamin.com` = the **commerce** store (prod
   app `shopify.app.toml` / Fly `health-tool-app`). Both stores load the **identical** widget
   extension (built once here; the prod-built assets are deployed to BOTH Shopify apps). **To ship a
-  widget change to both stores, deploy twice (then restore prod active):**
-  1. `shopify app config use shopify.app.toml` → `npm run build:shopify-prod` (+ `build:widget` for
-     side bundles + Sentry sourcemaps + `rm *.map`) → `shopify app deploy --allow-updates` → verify banner
-     **`health-roadmap-<N>`** (prod / microvitamin).
-  2. `shopify app config use shopify.app.edu.toml` → `shopify app deploy --allow-updates` (no rebuild — same
-     assets) → verify banner **`health-roadmap-edu-<N>`** (edu / drstanfield).
-  3. `shopify app config use shopify.app.toml` → **RESTORE prod active** (config drifts!).
+  widget change to both stores, run steps 0 to 4 of "Deploy Workflow" above:** one build, then one
+  publish for each store.
   (Both stores run the tool (Brad, 2026-11-18): `microvitamin.com/pages/health-plan` mounts the full
   roadmap (`health-tool-root`, `health-plan-v2.js`) in brand posture, the hero photo hidden by CSS;
   `microvitamin.com/pages/roadmap` still 404s. The 2026-08-07 note that the commerce store had no
@@ -364,7 +360,7 @@ to both — deploy twice, see "Shopify app configs".**)
 **Important deploy notes:**
 - **`docs/products.md` is a real tracked file (since 2026-08-10)** — the old pre-deploy symlink dance is retired. The master lives HERE; `claude_business/docs/products.md` is now the symlink pointing back at this repo. If a claude_business session edits product content through that symlink, the change appears as an uncommitted modification in THIS repo — land it in its own PR (docs/git-workflow.md) before deploying; only merged code ships.
 - `fly deploy` must be run from the **project root** (`/roadmap/`), not a subdirectory. The Dockerfile is at root level. Do NOT use `--app` flag — Fly reads `fly.toml` from the current directory.
-- `npx shopify app deploy --allow-updates` — in a non-interactive environment (CI, Claude Code) the CLI needs `--allow-updates`, `--allow-deletes` or `--no-release`, since it cannot ask for confirmation. deploy.yml uses `--allow-updates`; a release that removes an extension needs `--allow-deletes`. CLI 4 (deploy.yml pins 4.9.4) rejects the old `--force`: "Nonexistent flag".
+- In a non-interactive environment (CI, Claude Code) `shopify app deploy` needs `--allow-updates`, `--allow-deletes` or `--no-release`, since it cannot ask for confirmation. deploy.yml uses `--allow-updates`. **Run step 4 as written, without `--allow-deletes`.** If the release would then remove an extension or a config setting, it asks first in a terminal, and stops in CI or Claude Code with a message that names `--allow-deletes`. Do not add the flag just to get past that. Unless a merged PR removes that item on purpose, answer no and find out why it is missing. Removing an extension takes its blocks off that store's pages, and the CLI warns that it can permanently delete app user data. Removing a setting such as `[app_proxy]` cuts the store's pages off from the server. When the removal is meant, add `--allow-deletes` to the step 4 line of each store that should lose the item, and leave the rest of the line, `--config` included, as it is: with both flags nothing asks before it removes. CLI 4 (deploy.yml pins 4.9.4) rejects the old `--force`: "Nonexistent flag".
 - `SENTRY_AUTH_TOKEN` is never a Fly RUNTIME secret (the running server only needs `SENTRY_DSN`, set on BOTH Fly apps: edu got it only on 2026-10-13, so diff `fly secrets list` across the apps). For sourcemap uploads it's used two ways: locally for the WIDGET maps (step 2), and passed into the Fly BUILD as a `--build-secret sentry_auth_token=...` (step 6) for the SERVER maps. As a build secret it's mounted only for the `npm run build` RUN in the Dockerfile and never persists in any image layer. The server source-map config lives in `vite.config.ts` (`sentryConfig`) + `react-router.config.ts` (`sentryOnBuildEnd`); when the build secret is absent the upload disables itself gracefully (build stays green).
 - If Fly.io is suspended, `fly deploy` won't unsuspend it. Use `fly machine start <id>` first.
 - **`fly` saying "No access token available" does NOT mean the token expired — and a failed `fly` command is NEVER evidence that a secret or resource is absent.** Observed 2026-08-06/07: `fly deploy`, `fly logs` and `fly status` all worked, then `fly secrets list` began failing with that error while the credential in `~/.fly/config.yml` was still valid — flyctl had simply stopped reading its own config in that shell. **Do not run `fly auth login`** (interactive browser flow; it will hang here). Pass the stored token explicitly instead:
@@ -452,15 +448,15 @@ Setup, rotation, verify sequence, ChatGPT/Claude publishing: [deploy-runbook-mcp
 - Shopify CDN handles all storefront traffic (static assets, Liquid templates) — enterprise-grade DDoS mitigation
 - App proxy routes through Shopify → HMAC verification rejects unauthenticated API calls
 - Fly.io provides basic network-level DDoS protection
-- API rate limiting: 60 req/min per customer (in-memory, per-process — not distributed across machines)
-- Guest users use localStorage only — zero backend load
+- API rate limiting is set route by route (`createRateLimiter` and `createQuotaCounter`, `app/lib/rate-limiter.ts`). Those counts are in memory, per process, and not shared across machines. The iPhone app's daily count for each device key is in the database (`app_attest_use`)
+- A guest's record is kept in the browser (localStorage). Guests still use the servers, for example for chat, lab file reads and usage events
 
 **Current Fly.io config** (`fly.toml`): shared-cpu-1x, 1GB RAM, 1 machine minimum. Auto-scaling enabled (`auto_start_machines = true`, `auto_stop_machines = 'stop'`). Cold-start for new machines: ~5-15 seconds.
 
 **Scaling options if needed**:
 - Bump machine size: shared-cpu-2x/2GB (~$12/mo) or performance-2x/4GB (~$62/mo). API work is I/O-bound (Supabase), so shared CPU is usually sufficient.
 - Increase `min_machines_running` for zero-downtime redundancy (doubles cost).
-- Rate limiting is in-memory — for distributed rate limiting across multiple machines, would need Redis or similar.
+- Rate limiting is in-memory, apart from the iPhone count above — for distributed rate limiting across multiple machines, would need Redis or similar.
 
 **Database connections**: Supabase JS client uses HTTP/REST via PostgREST (already pooled internally). Only `SESSION_DATABASE_URL` (Shopify session storage) uses direct Postgres connections. Connection limits depend on Supabase plan (Free: ~50, Pro: ~200).
 

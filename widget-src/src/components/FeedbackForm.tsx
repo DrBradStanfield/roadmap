@@ -5,10 +5,10 @@ import { focusDropped } from '../lib/dropped-focus';
 // Only the current send's answer counts. Ignore replies after Cancel or a newer send.
 // afterThanks lets the link take back dropped focus without stealing it from elsewhere.
 export type FeedbackMode =
-  | { kind: 'closed'; afterThanks?: true } | { kind: 'open' } | { kind: 'sending'; sendId: symbol } | { kind: 'failed' } | { kind: 'sent' };
+  | { kind: 'closed'; afterThanks?: true } | { kind: 'open' } | { kind: 'sending'; sendId: symbol } | { kind: 'failed'; outcome?: 'unknown' } | { kind: 'sent' };
 export type FeedbackEvent =
   | { type: 'expand' } | { type: 'close' } | { type: 'thanked' }
-  | { type: 'send' | 'sendFailed' | 'sendOk'; sendId: symbol };
+  | { type: 'send' | 'sendFailed' | 'sendOk'; sendId: symbol; outcome?: 'unknown' };
 
 export function feedbackTransition(state: FeedbackMode, event: FeedbackEvent): FeedbackMode {
   const { kind } = state;
@@ -19,6 +19,7 @@ export function feedbackTransition(state: FeedbackMode, event: FeedbackEvent): F
     case 'thanked': return kind === 'sent' ? { kind: 'closed', afterThanks: true } : state;
   }
   if (kind !== 'sending' || state.sendId !== event.sendId) return state;
+  if (event.outcome) return { kind: 'failed', outcome: event.outcome };
   return { kind: event.type === 'sendOk' ? 'sent' : 'failed' };
 }
 
@@ -87,6 +88,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
     const sendId = Symbol('feedback-send');
     send({ type: 'send', sendId });
     const success = await sendFeedback(email.trim(), message.trim());
+    if (success === 'unknown') return send({ type: 'sendFailed', outcome: success, sendId });
     send({ type: success ? 'sendOk' : 'sendFailed', sendId });
   }
 
@@ -141,7 +143,7 @@ export function FeedbackForm({ initialExpanded = false, onClose, showSourceLink 
             />
           </label>
           {mode.kind === 'failed' && (
-            <p className="feedback-error" role="alert">Failed to send. Please try again.</p>
+            <p className="feedback-error" role="alert">{mode.outcome === 'unknown' ? 'Your feedback may not have been sent. Please try again.' : 'Failed to send. Please try again.'}</p>
           )}
           <div className="feedback-actions">
             <button

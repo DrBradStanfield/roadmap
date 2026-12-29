@@ -3,8 +3,22 @@
     "id": "weight-sugar",
     "label": "What is waist-to-height ratio?",
     "lead": "Your waist measurement divided by your height. It shows how much weight you carry around your middle, which BMI cannot show.",
-    "intro": "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
+    "intro": "Fat around the middle raises heart and metabolic risk, even at a healthy weight. Aim for a waist under half your height.",
     "sections": [
+      {
+        "heading": "How to measure your waist",
+        "blocks": [
+          {
+            "kind": "bullets",
+            "items": [
+              "Stand up straight and breathe out normally. Don't pull your stomach in.",
+              "Wrap the tape around your bare belly, halfway between your lowest rib and the top of your hip bone.",
+              "Keep the tape level and snug, without pressing into the skin.",
+              "Measure at the same time of day each time."
+            ]
+          }
+        ]
+      },
       {
         "heading": "Food",
         "blocks": [
@@ -23,6 +37,10 @@
       {
         "heading": "Exercise",
         "blocks": [
+          {
+            "kind": "paragraph",
+            "text": "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%."
+          },
           {
             "kind": "bullets",
             "items": [
@@ -72,6 +90,10 @@
       }
     ],
     "sources": [
+      {
+        "label": "Ashwell 2012 – WHtR better than BMI for cardiometabolic risk (Obes Rev)",
+        "url": "https://doi.org/10.1111/j.1467-789X.2011.00952.x"
+      },
       {
         "label": "Knowler 2002 – Diabetes Prevention Program: lifestyle or metformin & incidence of type 2 diabetes (NEJM)",
         "url": "https://doi.org/10.1056/NEJMoa012512"

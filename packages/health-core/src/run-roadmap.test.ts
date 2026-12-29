@@ -55,7 +55,7 @@ describe('US-15 AC33: runRoadmap overlays stated values and returns the plan cod
       hba1c: reportedToCanonical('hba1c', 6.2, '%')!.valueSI,
       lpa: reportedToCanonical('lpa', 300, 'mg/L')!.valueSI,
     }));
-    expect(Number(ctx(run.contextJson).latestValues.ldlC)).toBeCloseTo(4.09, 2);
+    expect(ctx(run.contextJson).latestValues.ldlC).toBe('4.1'); // 4.09, as the results row prints it (AC111)
   });
 
   it('rejects an unknown unit and a missing unit (ASK, never guess); the saved value does not answer for them (adversary R2)', () => {
@@ -100,7 +100,7 @@ describe('US-15 AC33: runRoadmap overlays stated values and returns the plan cod
     const run = runRoadmap(PROFILE, { values });
     expect(run.rejected.filter(r => r.field === 'values')).toEqual([{ field: 'values', reason: `only the first ${RUN_ROADMAP_MAX_VALUES} values were used` }]);
     // A value past the cap may be the newest, so the field leaves the run (adversary round 2, R2).
-    expect(ctx(run.contextJson).latestValues).not.toHaveProperty('weightKg');
+    expect(ctx(run.contextJson).latestValues).not.toHaveProperty('weight');
     expect(RUN_ROADMAP_TOOL.input_schema.properties.values.maxItems).toBe(RUN_ROADMAP_MAX_VALUES);
   });
 
@@ -115,7 +115,7 @@ describe('US-15 AC33: runRoadmap overlays stated values and returns the plan cod
     const run = runRoadmap(null, { values, sex: 'female', height: { value: 165, unit: 'cm' }, age: new Date().getFullYear() - 1970 });
     expect(run.applied).toEqual(['ldlC', 'hba1c', 'systolicBp', 'diastolicBp', 'sex', 'heightCm', 'age']);
     expect(run.contextJson).toBe(buildChatContextJson({ ldlC: 4.1, hba1c: 41, systolicBp: 132, diastolicBp: 84, sex: 'female', heightCm: 165, birthYear: 1970, birthMonth: 1, unitSystem: 'si' }));
-    expect(ctx(run.contextJson).profile).toMatchObject({ sex: 'female', heightCm: 165, unitSystem: 'si' });
+    expect(ctx(run.contextJson).profile).toMatchObject({ sex: 'female', height: '165 cm', unitSystem: 'si' });
     expect(ctx(run.contextJson).profile.age).toBeGreaterThan(50);
     expect(ctx(run.contextJson).currentSuggestions.length).toBeGreaterThan(0);
   });
@@ -281,7 +281,7 @@ describe('US-15 AC33: a stated value the roadmap cannot hold never lets a saved 
   it('a body measure out of range asks for a check: weight 10 kg', () => {
     const run = runRoadmap(PROFILE, { values: [val('weightKg', 10, 'kg')] });
     expect(run.rejected).toEqual([{ field: 'weightKg', reason: BODY }]);
-    expect(latest(run)).not.toHaveProperty('weightKg');
+    expect(latest(run)).not.toHaveProperty('weight');
     expect(cards(run)).toBeInstanceOf(Array);
   });
 });
@@ -311,7 +311,7 @@ describe('US-15 AC33: dates (C4)', () => {
     expect(run.applied).toEqual([]);
     expect(run.rejected).toEqual([{ field: 'ldlC', reason: DATE }, { field: 'hba1c', reason: DATE }, { field: 'weightKg', reason: DATE }]);
     // Adversary R2: the saved values do not answer for them.
-    for (const f of ['ldlC', 'hba1c', 'weightKg']) expect(ctx(run.contextJson).latestValues).not.toHaveProperty(f);
+    for (const f of ['ldlC', 'hba1c', 'weight']) expect(ctx(run.contextJson).latestValues).not.toHaveProperty(f);
   });
 
   it('a value dated before the latest saved point does not override it', () => {
@@ -338,7 +338,7 @@ describe('US-15 AC33: height goes through the unit table (C5)', () => {
   it('70 in is 177.8 cm, not 70 cm', () => {
     const run = runRoadmap({}, { values: [val('ldlC', 4.1, 'mmol/L')], sex: 'male', height: { value: 70, unit: 'in' } });
     expect(run.applied).toContain('heightCm');
-    expect(ctx(run.contextJson).profile.heightCm).toBeCloseTo(177.8, 1);
+    expect(ctx(run.contextJson).profile.height).toBe('178 cm');
     expect(ctx(run.contextJson).derivedValues.bmi ?? null).toBeNull();
   });
   it('a bare heightCm is not read; a height with no or an unknown unit is rejected', () => {
@@ -349,7 +349,7 @@ describe('US-15 AC33: height goes through the unit table (C5)', () => {
     expect(noUnit.rejected).toEqual([{ field: 'heightCm', reason: 'value or unit missing or not a number' }]);
     const badUnit = runRoadmap(PROFILE, { values: [], height: { value: 5.8, unit: 'ft' } });
     expect(badUnit.rejected).toEqual([{ field: 'heightCm', reason: 'unit not recognised for this field: ask the user which unit' }]);
-    expect(ctx(badUnit.contextJson).profile.heightCm).toBe(178);
+    expect(ctx(badUnit.contextJson).profile.height).toBe('178 cm');
   });
   it('the tool schema takes height as a value and a unit', () => {
     const height = RUN_ROADMAP_TOOL.input_schema.properties.height;
@@ -383,7 +383,7 @@ describe('US-15 AC33: one run_roadmap per turn (S1) and honest stubs (S5)', () =
     expect(round.results[0].content.startsWith('{"applied"')).toBe(true);
     expect(round.results.slice(1).every(r => r.content === NOT_RUN)).toBe(true);
     const first = JSON.parse(round.results[0].content);
-    expect(first.roadmap.latestValues).not.toHaveProperty('weightKg'); // past the cap: out of the run (R2)
+    expect(first.roadmap.latestValues).not.toHaveProperty('weight'); // past the cap: out of the run (R2)
     expect(first.rejected.filter((r: { field: string }) => r.field === 'values')).toHaveLength(1);
     expect(round.counts!.applied).toBe(0);
   });
@@ -482,8 +482,9 @@ describe('US-15 AC33: the third review (R1-R4, R8)', () => {
   it('R2: weight and waist out of range: check the value and unit; the saved value is removed', () => {
     const r = run({ values: [val('weightKg', 10, 'kg'), val('waistCm', 400, 'cm')] });
     expect(r.rejected).toEqual([{ field: 'weightKg', reason: BODY }, { field: 'waistCm', reason: BODY }]);
-    expect(latest(r)).not.toHaveProperty('weightKg');
-    expect(latest(r)).not.toHaveProperty('waistCm');
+    expect(latest(r)).not.toHaveProperty('weight');
+    expect(latest(r)).not.toHaveProperty('waist');
+    expect(latest(run({ values: [] }))).toMatchObject({ weight: expect.any(String), waist: expect.any(String) }); // both are there when nothing is refused
   });
 
   it('R2: a stated height out of range: check the value and unit; the saved height stays, so the plan still runs', () => {
@@ -634,7 +635,7 @@ describe('US-15 AC33: the fourth review (Codex R1; adversary R2, R3, R7)', () =>
   it('R2 exceptions: an older value, even with a bad unit, keeps the newer saved one; a superseded duplicate is harmless', () => {
     const older = run({ values: [val('ldlC', 5.2, 'mmol', '2026-08-01')] });
     expect(older.rejected).toEqual([{ field: 'ldlC', reason: 'older than the saved value' }]);
-    expect(latest(older).ldlC).toBe('2');
+    expect(latest(older).ldlC).toBe('2.0');
     const later = run({ values: [val('ldlC', 3.1, 'mmol/L', '2026-10-10'), val('ldlC', 3.3, 'mmol/L', '2026-10-12')] });
     expect(later.rejected).toEqual([{ field: 'ldlC', reason: 'a later value for the same field was used' }]);
     expect(latest(later).ldlC).toBe('3.3');
@@ -929,10 +930,11 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
   // brands off): they read "Bempedoic acid (Nexletol)" and "Bempedoic acid with Ezetimibe (Nexlizet)". Any other move is a
   // cache-prefix change to explain. US-15 AC110 (2026-12-18) moved the web's: its live chat lost run_roadmap;
   // CHAT_TOOLS includes run_roadmap for Pages. US-06 AC38: both tool lists specify that the Metformin option includes its dose.
+  // US-67 AC2b (2026-12-29): both lists say a daily medicine taken less often than daily keeps that frequency in doseUnit.
   it('US-67 AC3: the web\'s tools are byte-identical to the pinned ones (prompt cache prefix)', () => {
     const sha = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-    expect(sha(CHAT_TOOLS)).toBe('342b4e44075d739a2be39ec9b6029598bbf727cbb408b90c29de3559594f5495');
-    expect(sha(chatEditToolsFor())).toBe('bb7b65a0f53fad0d7a41fa03e920a749194a3a18b3901cb6212c7608c9c199e3');
+    expect(sha(CHAT_TOOLS)).toBe('d39162c296b883ee541c1d3efd91ddc0d992005cb5b809edfc36465c2ed06131');
+    expect(sha(chatEditToolsFor())).toBe('ce9dc7efba4a6701730b1bee4982fc52c450690c050cb876cf6a100060da3b89');
     expect(chatEditToolsFor(true, false)).toEqual(CHAT_TOOLS.filter(t => t.name !== 'run_roadmap'));
   });
 
