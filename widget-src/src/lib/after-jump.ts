@@ -1,11 +1,12 @@
 // The focus moves on by itself after a complete number, so what a person types between two numbers (5'10, "120-80",
 // "178 cm 80") lands in the next box. Until that box takes other text or is left, a key that is a separator or a letter
-// of the unit just left is dropped. A decimal mark after cm or inches is no separator: "182,5" must not leave a 5.
+// of the unit just left is dropped. A decimal mark after cm, inches or a top pressure is no separator: "182,5" must not leave a 5, nor "128.67" a 67.
 export const AFTER = {
   feet: /^[\s\p{Pd}'"‘’′“”″/:.,feto]$/iu,
   inches: /^[\s\p{Pd}'"‘’“”′″/inches]$/iu,
   cm: /^[\s\p{Pd}/cms]$/iu,
-  pressure: /^[\s\p{Pd}/\\|:.,mhg]$/iu,
+  pressure: /^[\s\p{Pd}/\\|:mhg]$/iu,
+  reading: /^[\s\p{Pd}/\\|:.,mhg]$/iu, // "120/80, 118/76"
 };
 
 /** What a phone keyboard shows in the box but has not committed yet, and what it still had not when the focus moved on. */

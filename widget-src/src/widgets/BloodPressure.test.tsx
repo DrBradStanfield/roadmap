@@ -570,7 +570,28 @@ describe('US-75 blood pressure widget', () => {
     expect([active('systolic_bp'), active('diastolic_bp')]).toEqual([[], []]);
   });
 
-  it.each([['120/80', 'type'], ['120.80', 'type'], ['90/80', 'type'], ['120 mmHg', 'paste'], ['95 mmHg', 'type']])('AC2, US-02 AC4c: "%s" (%s) in the top box is read, graded and saved', async (text, route) => {
+  // Brad 2026-12-29: 128.67 is an average typed with its decimals. Before, the mark was dropped here and 128/67 was saved.
+  it.each(['128.67', '120.80', '120,80', '128 .67', '128.'])('US-02 AC20: "%s": the mark typed once the focus has moved on stays in the bottom box, refused, and no pair is saved; without it the pair saves', async (text) => {
+    render(<BloodPressureWidget />);
+    act(() => box(1, 'top').focus());
+    for (const k of text) press(k);
+    await leave();
+    const bottom = text.replace(/^\d+ ?/, '');
+    expect([box(1, 'top').value, box(1, 'bottom').value, error(box(1, 'bottom')), shown('.hr-widget-v')]).toEqual([text.slice(0, 3), bottom, 'Enter a number', null]);
+    expect([active('systolic_bp'), active('diastolic_bp')]).toEqual([[], []]);
+    type(1, 'bottom', '67');
+    await leave();
+    expect([active('systolic_bp'), active('diastolic_bp')]).toEqual([[Number(text.slice(0, 3))], [67]]);
+  });
+
+  it('US-02 AC4c: a comma between two whole readings still goes', () => {
+    render(<BloodPressureWidget />);
+    act(() => box(1, 'top').focus());
+    for (const k of '120/80, 118/76') press(k);
+    expect([box(1, 'top').value, box(1, 'bottom').value, box(2, 'top').value, box(2, 'bottom').value]).toEqual(['120', '80', '118', '76']);
+  });
+
+  it.each([['120/80', 'type'], ['120-80', 'type'], ['120 80', 'type'], ['90/80', 'type'], ['120 mmHg', 'paste'], ['95 mmHg', 'type']])('AC2, US-02 AC4c: "%s" (%s) in the top box is read, graded and saved', async (text, route) => {
     render(<BloodPressureWidget />);
     act(() => box(1, 'top').focus());
     if (route === 'type') for (const k of text) press(k); else type(1, 'top', text);
