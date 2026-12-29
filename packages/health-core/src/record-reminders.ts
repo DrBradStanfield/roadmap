@@ -27,13 +27,18 @@ export function recordReminderSchedule(file: RoadmapFile, now: Date, plan: Recor
   });
 }
 
+function scheduledRow(category: string) {
+  if (category === 'screening_prostate') return 'prostate';
+  if (category === 'screening_dexa') return 'dexa';
+  return undefined;
+}
+
 function firstDue(suggestions: RecordPlan['suggestions'], sections: FormSection[], schedule: ReminderScheduleItem[], today: string) {
   const shown = new Set(sections.flatMap(s => s.groups.map(g => g.id)));
   const due = suggestions.flatMap(({ overdueScreening: d }) => d ? [{ id: d.id, date: localDay(new Date(d.date)) }] : []);
   for (const { category, dueAt } of schedule) {
-    if ((category === 'screening_prostate' || category === 'screening_dexa') && dueAt <= today) {
-      due.push({ id: category.slice('screening_'.length), date: dueAt });
-    }
+    const id = scheduledRow(category);
+    if (id && dueAt <= today) due.push({ id, date: dueAt });
   }
   const visible = due.filter(d => shown.has(d.id)).sort((a, b) => a.date.localeCompare(b.date));
   const id = visible[0]?.id;
@@ -55,7 +60,10 @@ export function reminderRows(file: RoadmapFile, now: Date, plan: RecordPlan | nu
     blood_test_hba1c: ['hba1c'], blood_test_creatinine: ['creatinine'],
   };
   for (const { category, label, dueAt } of schedule) {
-    for (const key of metrics[category] ?? []) dates[key] = `${label} · ${reminderTiming(dueAt, today).dueText}`;
+    const id = scheduledRow(category);
+    const text = `${label} · ${reminderTiming(dueAt, today).dueText}`;
+    if (id) dates[id] = text;
+    for (const key of metrics[category] ?? []) dates[key] = text;
   }
   return { firstDue: firstDue(plan?.suggestions ?? [], sections, schedule, today), testDates: dates };
 }

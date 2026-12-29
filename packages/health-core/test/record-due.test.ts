@@ -36,3 +36,15 @@ describe.each(screenCallers(now, device))('US-73 AC30 $name', ({ draw }) => {
     expect(rows.firstDue).toBeUndefined();
   });
 });
+
+const review = '2026-12-29T12:00:00Z';
+describe.each(screenCallers(review, device))('US-73 AC30 / US-17 AC20 $name', ({ draw }) => {
+  it('shows the reminder on the DEXA row targeted by the due link', () => {
+    const file = createEmptyFile({ deviceId: device, now: review });
+    Object.assign(file.profile, { sex: 'female', birthYear: 1955, birthMonth: 1, heightCm: 165 });
+    Object.assign(file.screenings, { dexaScreening: 'dexa_scan', dexaLastDate: '2015-06', dexaResult: 'normal' });
+    const rows = draw(JSON.stringify(file)).myData;
+    expect(rows.firstDue).toEqual({ id: 'dexa', text: 'DEXA bone density scan is due' });
+    expect(rows.testDates.dexa).toBe('DEXA bone density scan · Due now');
+  });
+});

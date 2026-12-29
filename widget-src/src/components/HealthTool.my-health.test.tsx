@@ -491,3 +491,16 @@ it('US-17 AC20 opens the lab value page with the matching blood test reminder', 
   fireEvent.click(rowNamed(view, '[data-topic="cholesterol"]', 'LDL cholesterol')!);
   expect(view.container.querySelector('.md-page')?.textContent).toContain('Lipid panel blood test · Due now');
 });
+
+it('US-73 AC30 / US-17 AC20 jumps to the DEXA row with the matching reminder', async () => {
+  const view = await show(async () => {
+    await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1955, birthMonth: 1 }, [['weight', 70]], [], DAY);
+    for (const [key, value] of [['dexa_screening', 'dexa_scan'], ['dexa_last_date', '2015-06'],
+      ['dexa_result', 'normal']]) await saveScreening(key, value, getShownErase());
+  });
+  const target = view.getByText('DEXA bone density scan · Due now', { selector: '.mh-record-row span' }).closest('button')!;
+  target.scrollIntoView = vi.fn();
+  fireEvent.click(view.getByRole('button', { name: 'DEXA bone density scan is due' }));
+  expect(document.activeElement).toBe(target);
+  expect(target.scrollIntoView).toHaveBeenCalled();
+});

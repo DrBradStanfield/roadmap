@@ -160,12 +160,13 @@ export function Screenings({ screen, plan, send, dueRow }: { dueRow?: Ref<HTMLBu
     {section.groups.map(group => {
       const first = plan.layout?.screenings.find(g => g.group === group.id)?.suggestions[0];
       const line = first && screeningRowLine(first);
+      const due = screen.myData.testDates?.[group.id];
       const history = screen.myData.screeningHistory;
       const recorded = summaryText(screeningRowSummary(group, history[group.id as keyof typeof history] ?? [], group.fields));
       return <button ref={group.id === screen.myData.firstDue?.id ? dueRow : null} key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
         onClick={e => send({ kind: 'screening', id: group.id, opener: e.currentTarget })}>
         <span>{group.title || section.title}
-          {group.id === 'prostate' && screen.myData.testDates?.psa && <span className="md-row-meta">{screen.myData.testDates.psa}</span>}
+          {due && <span className="md-row-meta">{due}</span>}
           {recorded && <span className="mh-record-summary">{recorded}</span>}
           {line && <span className="md-row-meta">{[line.text, line.authority].filter(Boolean).join(' · ')}</span>}
         </span>

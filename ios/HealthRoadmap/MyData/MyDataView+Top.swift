@@ -23,7 +23,11 @@ extension MyDataView {
             if let due = store.myData?.firstDue {
                 Button {
                     pendingScreening = due.id
-                    proxy.scrollTo(due.id, anchor: .center)
+                    withAnimation(completionCriteria: .removed) {
+                        proxy.scrollTo(due.id, anchor: .center)
+                    } completion: {
+                        if pendingScreening == due.id { pendingScreening = nil }
+                    }
                 } label: {
                     HStack {
                         Text(due.text)

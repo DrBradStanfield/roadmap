@@ -22,7 +22,7 @@ struct ScreeningsSection: View {
                 BandCard(records) { record in
                     Button { show(record.id) } label: {
                         ScreeningRow(record: record, summary: record.summary(data.screeningHistory?.value?[record.id] ?? []),
-                                     plan: grouped[record.id]?.first, due: record.id == "prostate" ? data.testDates?["psa"] : nil)
+                                     plan: grouped[record.id]?.first, due: data.testDates?[record.id])
                     }
                     .buttonStyle(CardRowStyle())
                     .id(record.id)
