@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** US-06 AC1d: the dose box reads its own unit, singular or plural. Synthetic supplements. */
+/** US-06 AC1e: the dose box reads its own unit, singular or plural. Synthetic supplements. */
 import { useState } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -16,7 +16,7 @@ function Section({ start }: { start: ApiSupplement }) {
     onSupplementChange={(_key, _name, doseValue, doseUnit) => setS(prev => ({ ...prev, doseValue, doseUnit }))}/>;
 }
 /** Types `text` key by key, or pastes it, over a saved 7 of `unit`, then ends the entry. */
-function entered(text: string, unit: string, paste = false) {
+function entered(text: string, unit: string | null, paste = false) {
   cleanup();
   render(<Section start={{ id: 's-test', supplementKey: 'custom_test', supplementName: 'Test', doseValue: 7, doseUnit: unit, status: 'active', startedAt: null, updatedAt: '2026-01-02T00:00:00.000Z' }}/>);
   const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Test dose' });
@@ -42,6 +42,10 @@ it.each<[string, string[]]>([
     // A number over the limit keeps the last dose typed, as AC1b says.
     expect([dose, held, shows], text).toEqual([text === '100000 mg' && !paste ? 10000 : 7, unit, 'refused']);
   }
+});
+
+it('with no unit picked, a dose with a unit is refused, never read without it', () => {
+  for (const text of ['400 mg', '1 capsule', '2 scoops', '5 s']) for (const paste of [false, true]) expect(entered(text, null, paste), text).toEqual([7, null, 'refused']);
 });
 
 it('60 random entries with a known meaning: that dose is saved, or the old one stays with the message', () => {

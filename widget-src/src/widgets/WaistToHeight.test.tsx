@@ -138,6 +138,13 @@ describe('US-74 waist-to-height and BMI widget', () => {
     expect(persisted().profile.heightCm).toBeCloseTo(175.26, 5);
   });
 
+  it.each(['5\'9“ 36', '5\'1" 36', "5'1'' 36"])('US-02 AC4c: %s goes on to the waist behind the inch mark', async (text) => {
+    render(<WaistToHeightWidget />);
+    toUS();
+    keys(/^Feet/, text);
+    expect(box(/^Waist/).value).toBe('36');
+  });
+
   it('US-74 A1: 5 ft 10" typed over a 179 cm record leaves it exact', async () => {
     await data.saveChangedMeasurements({ heightCm: 179 }, {}, data.getShownErase());
     await data.flushRoadmapStore();

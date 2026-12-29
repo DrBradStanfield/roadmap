@@ -128,7 +128,7 @@ it.each<[string, string, string]>([
   expect([at(box), shownMessage(), await saved()]).toEqual([null, [says], before]);
   open(view);
   expect(shownMessage()).toEqual([]);
-  fireEvent.change(at(box), { target: { value: '' } });
+  fireEvent.change(at(box), { target: { value: ' ' } });
   act(() => at(box).blur());
   await wait(700);
   expect([at(box), shownMessage(), await saved()]).toEqual([null, [], before]);
