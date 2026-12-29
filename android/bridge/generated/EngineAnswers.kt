@@ -93,7 +93,8 @@ data class CloudEraseAnswer(
     val view: CloudRecordView? = null,
     val reason: EraseReason? = null,
     val words: String? = null,
-    val cancel: List<String>? = null
+    val cancel: List<String>? = null,
+    val refused: Boolean? = null
 )
 
 @Serializable
