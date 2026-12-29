@@ -170,7 +170,10 @@ final class OnboardingUITests: XCTestCase {
                 spot = onScreen(dontAllow, window)
             }
             guard let spot else {
-                if attempt == 2 && window.exists { return "Apple's Health sheet has no Don't Allow" }
+                if attempt == 2 && window.exists {
+                    return "Apple's Health sheet has no Don't Allow on screen. Buttons: \(sheet.buttons.allElementsBoundByIndex.map(\.label)). "
+                        + "Don't Allow: \(String(describing: try? dontAllow.snapshot().frame)). Window: \(String(describing: try? window.snapshot().frame))"
+                }
                 continue
             }
             guard tapDontAllow(spot) else { continue }
