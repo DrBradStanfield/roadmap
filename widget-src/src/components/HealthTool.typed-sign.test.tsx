@@ -134,6 +134,20 @@ it.each<[string, string, string]>([
   expect([at(box), shownMessage(), await saved()]).toEqual([null, [], before]);
 });
 
+it.each(['table, saved cell', 'value page, Correct'])('US-02 AC4b: %s: "2.6 H" left, then 2.7 and Enter: 2.7 is saved and the message is nowhere on the page', async (name) => {
+  const view = await shown(), before = await saved(), { open, box } = BOXES[name];
+  const type = (text: string) => { open(view); focus(at(box)); at(box).select(); for (const k of text) key(at(box), k); };
+  type('2.6 H');
+  act(() => at(box).blur());
+  await wait(700);
+  expect(document.body.textContent).toContain(NUMERIC_SYNTAX_GUIDANCE);
+  type('2.7');
+  key(at(box), 'Enter');
+  await wait(900);
+  expect(document.body.textContent).not.toContain(NUMERIC_SYNTAX_GUIDANCE);
+  expect(await saved()).not.toEqual(before);
+});
+
 it('US-02 AC4b: a sign typed in the PSA box drops the 5 that waits to save, and a plain number then saves', async () => {
   const view = await shown();
   const before = await saved();
