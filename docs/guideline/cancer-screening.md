@@ -95,8 +95,6 @@ NZ and Australian labs print PSA in µg/L, the same number. A PSA result may not
 - **The benefit.** Screening men aged 55 to 69 may prevent about 1.3 prostate cancer deaths and 3 cases of spread cancer per 1000 men over about 13 years [5]. In the largest European trial, after 23 years, prostate cancer deaths were 13% lower with screening: one death prevented for every 456 men invited, and for every 12 men diagnosed [36].
 - **The harms.** For every 1000 men screened, about 1 more is admitted with sepsis, 3 more need pads for leaking urine, and 25 more report erection problems [6]. After prostate removal, about 1 in 5 men have lasting urine leakage and 2 in 3 have lasting erection problems [5].
 - **Age.** The US Task Force advises against PSA screening from 70 [5]. The American Cancer Society suggests the conversation start at 50, or at 45 for Black men and men whose father or brother had prostate cancer before 65 [30].
-- Age 70 to 79: The American Cancer Society says the benefit of screening is less clear from 70, and does not recommend it from 75, though very healthy men of 75 to 79 may continue after a discussion with their doctor. Dr Brad suggests healthy men may continue PSA screening to 79. The tool does not ask about your health.
-- Age 80 and over: Routine screening stops. The American Cancer Society discourages screening after 80. If your last PSA was raised, Dr Brad suggests following it up with your doctor; the tool no longer follows it up from 80.
 
 **Lung cancer.**
 - **The evidence.** In the US trial of 53,454 heavy smokers, low-dose CT lowered lung cancer deaths by 20% and deaths from any cause by 6.7%, compared with chest X-ray [4].

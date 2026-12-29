@@ -619,6 +619,7 @@ Source: KDIGO 2024 CKD guideline (Kidney Int 2024; DOI: 10.1016/j.kint.2023.10.0
 ### PSA (ng/mL)
 
 Flagged at 3.0 ng/mL or above under 70, and 6.5 or above at 70 and over, by age on the day of the test (ACS, revised 2026-11-12; Brad 2026-11-13).
+An old answer with no date uses today's age.
 
 ### Lp(a) (nmol/L)
 
