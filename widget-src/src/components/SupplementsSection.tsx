@@ -15,6 +15,7 @@ import { shownSupplements, type SupplementMenu } from '@roadmap/health-core/supp
 import { trackProductEvent } from '../lib/server-api';
 import { eventProduct } from '@roadmap/health-core/us-products';
 import { SuggestedSupplements, SupplementTick, type SuggestedRowActions } from './SuggestedSupplements';
+import { OFF_LIST } from './form-kit';
 
 export function SupplementsSection({ view, menu, supplements, onSupplementChange, onSupplementDelete }: {
   view?: SupplementsView;
@@ -115,6 +116,8 @@ useEffect(() => {
     ? addSupplement(option.choice.key, option.choice.name, option.choice.defaultDose, option.choice.defaultUnit)
     : addCustomSupplement(option.name);
 
+  const units: readonly string[] = view?.units ?? SUPPLEMENT_DOSE_UNITS;
+
   // `row` is the active row index. With stop set to 'row', the list supplies the tick and name.
   const takenRow = (s: ApiSupplement, row: number, stop: 'remove' | 'tick' | 'row') => (
     <Fragment key={s.supplementKey}>
@@ -138,7 +141,7 @@ useEffect(() => {
               const draft = supplementDoseDrafts[s.supplementKey];
               const stored = s.doseValue ?? null;
               const start = draft ? draft.start : stored;
-              const save = supplementDoseSave(raw, null);
+              const save = supplementDoseSave(raw, stored);
               setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
               if (save.kind === 'refused') {
                 // Roll back our own partial dose for unparseable text or possible thousands grouping.
@@ -159,11 +162,13 @@ useEffect(() => {
           <select
             className="supplement-unit"
             aria-labelledby={`${nameId(row)} ${wordId('unit')}`}
-            value={s.doseUnit ?? ''}
-            onChange={e => onSupplementChange(s.supplementKey, s.supplementName, s.doseValue, e.target.value || null)}
+            disabled={refusedDose(s)}
+            value={!s.doseUnit || units.includes(s.doseUnit) ? s.doseUnit ?? '' : OFF_LIST}
+            onChange={e => { if (e.target.value !== OFF_LIST) onSupplementChange(s.supplementKey, s.supplementName, s.doseValue, e.target.value || null); }}
           >
             <option value="">Unit</option>
-            {(view?.units ?? SUPPLEMENT_DOSE_UNITS).map(unit => <option key={unit} value={unit}>{unit}</option>)}
+            {s.doseUnit && !units.includes(s.doseUnit) && <option value={OFF_LIST}>{s.doseUnit}</option>}
+            {units.map(unit => <option key={unit} value={unit}>{unit}</option>)}
           </select>
           {stop === 'remove' && <button
             type="button"

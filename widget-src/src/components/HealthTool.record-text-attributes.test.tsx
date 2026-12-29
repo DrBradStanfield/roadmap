@@ -25,6 +25,7 @@ import { UPLOAD_ENGINE } from '../testing/upload-engine';
 
 const SENTINEL = {
   supplement: 'Vexbramble',
+  supplementUnit: 'Drindlecup',
   lab: 'Quillmarrow',
   labUnit: 'Glimmerunits',
   documentTitle: 'Tansyloft',
@@ -140,7 +141,7 @@ async function seed() {
     { metricName: SENTINEL.lab, value: 3.9, unit: SENTINEL.labUnit, recordedAt: '2026-04-02T00:00:00.000Z', source: 'manual' },
   ]);
   const custom = customSupplementAdd(SENTINEL.supplement, []);
-  await saveSupplement(custom.supplementKey, custom.supplementName, 5, 'mg', undefined, undefined, getShownErase());
+  await saveSupplement(custom.supplementKey, custom.supplementName, 5, SENTINEL.supplementUnit, undefined, undefined, getShownErase());
   await saveMedication('statin', SENTINEL.medication, 20, 'mg', getShownErase());
   await seedOpenDocuments([{
     documentType: 'clinic_letter', title: SENTINEL.documentTitle, documentDate: '2026-10-01',
@@ -167,6 +168,7 @@ describe('US-09 AC7l: the record\'s own text sits in no attribute on any main sc
     render(<HealthTool />);
     await waitFor(() => expect(document.querySelector('.md-row')).not.toBeNull());
     await waitFor(() => shown(SENTINEL.supplement));
+    shown(SENTINEL.supplementUnit);
     shown(SENTINEL.lab);
     shown(shownSI('weight', 138.64));
     expect(leaks()).toEqual([]);
