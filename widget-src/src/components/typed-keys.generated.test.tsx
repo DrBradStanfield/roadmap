@@ -121,8 +121,9 @@ function type({ form, saved, caret, gap, safari, ops }: Run) {
     else if (what === 'word') { if (asked(text)) put(text, 'insertText'); }
     else if (what === 'paste') { if (fireEvent(box, createEvent.paste(box, { clipboardData: { getData: () => text } }))) put(text, 'insertFromPaste'); }
     else if (what === 'back') {
-      const { text: held, from, to } = read(box), start = from === to ? from - 1 : from;
-      if (fireEvent.keyDown(box, { key: 'Backspace' }) && start >= 0 && held) set(box, held.slice(0, start) + held.slice(to), start, { inputType: 'deleteContentBackward', data: null });
+      const stays = fireEvent.keyDown(box, { key: 'Backspace' }), then = now() ?? box; // the page may have moved the focus back
+      const { text: held, from, to } = read(then), start = from === to ? from - 1 : from;
+      if (stays && start >= 0 && held) set(then, held.slice(0, start) + held.slice(to), start, { inputType: 'deleteContentBackward', data: null });
     } else if (what === 'compose') {
       fireEvent.keyDown(box, { key: 'Unidentified' });
       fireEvent.compositionStart(box);

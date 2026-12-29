@@ -19,25 +19,28 @@ globalThis.document?.addEventListener('keydown', e => {
   if (e.key === late) late = null;
   // Tab pressed to reach the box the focus is already in: "5, Tab, 6" is 5 ft 6, not 5 ft 0. The next Tab leaves.
   if (e.key === 'Tab' && !e.shiftKey && landed && document.activeElement === landed) { e.preventDefault(); landed = null; }
+  // Backspace straight after the move takes back the key before it: "4, Backspace" over 5 ft 10 is not 4 ft 0.
+  if (e.key === 'Backspace' && landed?.value && document.activeElement === landed && landed.selectionEnd! - landed.selectionStart! === landed.value.length) { from?.focus(); from?.setSelectionRange(9, 9); }
 }, true);
 
-let landed: HTMLInputElement | null = null;
+let landed: HTMLInputElement | null = null, from: HTMLInputElement | null = null, passed = '';
 let drops = AFTER.feet;
 
 export function jumpTo(box: HTMLInputElement | null, after: RegExp) {
   const shown = composed;
+  from = document.activeElement as HTMLInputElement | null;
   box?.focus();
   box?.select(); // 6'1 typed over 5 ft 10 in replaces the 10.
-  [landed, drops, late] = [box, after, box && shown];
+  [landed, drops, late, passed] = [box, after, box && shown, ''];
   box?.addEventListener('blur', () => { landed = late = null; }, { once: true });
 }
 
-/** Whether `text`, all the box now holds, is only a key left over from the number before. */
-export function leftover(text: string): boolean {
+/** The keys left over from the number before, when `text`, all the box now holds, is only one more of them. */
+export function leftover(text: string): string {
   if (landed && document.activeElement === landed && drops.test(text)) {
     if (text.trim()) drops = new RegExp(drops.source.replace(']', '.,]'), 'iu'); // The number has ended: "10in.", "178 cm, 80".
-    return true;
+    return (passed += text);
   }
   landed = null;
-  return false;
+  return '';
 }

@@ -598,15 +598,11 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
   };
   it.each([
     ["5'6", '6', '167.64'], ['56', '6', '167.64'], ['5 ft 5', '5', '165.1'], ['511', '11', '180.34'], ["5'10", '10', '177.8'], ['5', '10', '177.8'], ["5'", '', '152.4'], ["6'1", '1', '185.42'],
-  ])('%s typed over a saved 5 ft 10, the feet box selected or only clicked, is the height typed', async (text, inches, cm) => {
-    for (const select of [true, false]) {
-      const view = await over5ft10();
-      await typeOn(FEET[0], text, select);
-      expect([at(FEET[0]).value, at(FEET[1]).value, document.activeElement!.id, messages(FEET)]).toEqual([text[0], inches, 'heightInches', []]);
-      expect(parseFloat((await left()).find(row => row.endsWith(' cm'))!)).toBeCloseTo(+cm, 5);
-      view.unmount();
-      localStorage.clear();
-    }
+  ])('%s typed over a saved 5 ft 10, is the height typed', async (text, inches, cm) => {
+    await over5ft10();
+    await typeOn(FEET[0], text);
+    expect([at(FEET[0]).value, at(FEET[1]).value, document.activeElement!.id, messages(FEET)]).toEqual([text[0], inches, 'heightInches', []]);
+    expect(parseFloat((await left()).find(row => row.endsWith(' cm'))!)).toBeCloseTo(+cm, 5);
   });
 
   it('a 5 pasted over the 5 of 5 ft 10 goes on to the inches too', async () => {
@@ -652,31 +648,48 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
     if (text === '5') expect(JSON.stringify({ ...localStorage }), 'nothing is written').toBe(before);
   });
 
-  it.each(['less than 6', '<6', 'l6', ' 6'])('"%s" typed beside the 5 of a saved 5 ft 10 is refused, and the saved height stays', async (text) => {
+  it.each(['less than 6', '<6', 'l6', ' 6', '6', "5'6"])('"%s" typed beside the 5 of a saved 5 ft 10 is refused, and the saved height stays', async (text) => {
     await seedGuest({ sex: 'male', heightCm: 178, unitSystem: 'conventional' }, [['weight', 80]]);
     render(<HealthTool />);
     await typeOn(FEET[0], text, false);
     expect([at(FEET[0]).value, message(at(FEET[0])), await left()]).toEqual([`5${text}`, 'Enter a number', ['178 cm', '80 active']]);
   });
 
-  it.each([['5 ', '10'], ['5-', '10'], ['5/', '10'], ["5'", '']])('"%s" typed over 179 cm: only a feet mark empties the inches', async (text, inches) => {
+  it.each([['5 ', '10'], ['5-', '10'], ['5/', '10'], ['5f', '10'], ['5e', '10'], ['5o', '10'], ['5t', '10'], ['5 ft', ''], ["5'", '']])('"%s" typed over 179 cm: only a feet mark empties the inches', async (text, inches) => {
     await seedGuest({ sex: 'male', heightCm: 179, unitSystem: 'conventional' }, [['weight', 80]]);
     render(<HealthTool />);
     await typeOn(FEET[0], text);
     expect([at(FEET[1]).value, await left()]).toEqual([inches, [inches ? '179 cm' : '152.4 cm', '80 active'].sort()]);
   });
 
-  it('words deleted again from beside the 5 leave the focus in the feet; "." beside 178 rewrites no 177.8', async () => {
-    const view = await over5ft10();
+  it.each([['178', '178 cm'], ['.', '177.8 cm'], ['178.4~<', '178 cm'], [' ', '177.8 cm']])('"%s" typed in the cm box that shows 177.8 as 178 leaves %s', async (text, cm) => {
+    await seedGuest({ sex: 'male', heightCm: 177.8, unitSystem: 'si' }, [['weight', 80]]);
+    render(<HealthTool />);
+    await typeOn(CM[0], text.replace('~<', ''), text !== '.');
+    if (text.endsWith('<')) fireEvent.input(at(CM[0]), { inputType: 'deleteContentBackward', target: { value: '178' } });
+    expect(await left()).toEqual([cm, '80 active']);
+  });
+
+  it.each(['4', '5', '6', '5 '])('"%s", Backspace over a saved 5 ft 10 is back in the feet: nothing is saved', async (text) => {
+    await over5ft10();
+    await typeOn(FEET[0], text);
+    fireEvent.keyDown(document.activeElement!, { key: 'Backspace' });
+    expect(document.activeElement).toBe(at(FEET[0]));
+    fireEvent.input(at(FEET[0]), { inputType: 'deleteContentBackward', target: { value: '' } });
+    expect([at(FEET[1]).value, message(at(FEET[0])), await left()]).toEqual(['10', 'Enter a number', ['177.8 cm', '80 active']]);
+  });
+
+  it('a space typed over the inches of a saved 5 ft 10 is refused, not read as 0', async () => {
+    await over5ft10();
+    await typeOn(FEET[1], ' ');
+    expect([message(at(FEET[1])), await left()]).toEqual(['Enter a number', ['177.8 cm', '80 active']]);
+  });
+
+  it('words deleted again from beside the 5 leave the focus in the feet', async () => {
+    await over5ft10();
     await typeOn(FEET[0], 'x', false);
     fireEvent.input(at(FEET[0]), { inputType: 'deleteContentBackward', target: { value: '5' } });
     expect([document.activeElement!.id, await left()]).toEqual(['heightFeet', ['177.8 cm', '80 active']]);
-    view.unmount();
-    localStorage.clear();
-    await seedGuest({ sex: 'male', heightCm: 177.8, unitSystem: 'si' }, [['weight', 80]]);
-    render(<HealthTool />);
-    await typeOn(CM[0], '.', false);
-    expect(await left()).toEqual(['177.8 cm', '80 active']);
   });
 
   it('5 ft 12 typed with no height on record saves nothing and stays on the inches', async () => {
