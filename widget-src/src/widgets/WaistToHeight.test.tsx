@@ -128,6 +128,16 @@ describe('US-74 waist-to-height and BMI widget', () => {
     expect([persisted().profile.heightCm, active('waist')]).toEqual([178, [90]]);
   });
 
+  it.each<[string, RegExp, string, string[]]>([['si', /^Height/, '178', ['1789', '178']], ['us', /^Inches/, '10', ['109', '10']]])('US-02 AC4c (%s): digits typed beside %s %s and taken back do not send the focus to the waist', async (units, label, number, values) => {
+    render(<WaistToHeightWidget />);
+    if (units === 'us') { toUS(); type(/^Feet/, '5'); }
+    type(label, number);
+    act(() => box(label).focus());
+    values.forEach((value, i) => fireEvent.input(box(label), { inputType: i ? 'deleteContentBackward' : 'insertText', target: { value } }));
+    await act(() => pause(900));
+    expect(document.activeElement).toBe(box(label));
+  });
+
   it.each<[string, RegExp, string, number, number]>([
     ['si', /^Height/, '178 cm 90', 178, 90], ['si', /^Height/, '178 cm, 90 cm', 178, 90], ['us', /^Feet/, '5\'10" 36', 177.8, 91.44], ['us', /^Feet/, '5 ft 10 in 36 in', 177.8, 91.44],
   ])('US-02 AC4c (%s): %s, "%s" typed straight through: the unit left over never lands in the waist, empty or filled', async (units, label, text, cm, waist) => {

@@ -85,12 +85,12 @@ export interface HeightBoxesProps {
   invalid: boolean;
   cm: string;
   offer?: React.ReactNode;
-  onCm: (text: string) => void;
+  onCm: (text: string, moves: boolean) => void;
   onCmBlur: () => void;
   feet: string;
   inches: string;
   onFeet: (value: string) => void;
-  /** `moves` false: the old inches put back, so the focus stays. */
+  /** `moves` false: digits taken back or put back, so the focus stays. */
   onInches: (value: string, moves?: boolean) => void;
   // Fires only when focus leaves both boxes.
   onPairLeave: () => void;
@@ -99,6 +99,9 @@ export interface HeightBoxesProps {
   // Text that is not whole digits that fit, untrimmed. It stays in the box and is never read as a number.
   onRefused: (part: 'feet' | 'inches', text: string) => void;
 }
+
+/** Digits taken back put nothing in, so the focus stays. */
+const putsIn = (e: React.FormEvent<HTMLInputElement>) => !/^(delete|history)/.test((e.nativeEvent as InputEvent).inputType);
 
 export function HeightBoxes(props: HeightBoxesProps) {
   const { unitSystem, ids = APP_IDS, attention, error, invalid, cm, onCm, onCmBlur, feet, inches, onFeet, onInches, onPairLeave, onKeyDown, pill = true, onRefused } = props;
@@ -110,13 +113,13 @@ export function HeightBoxes(props: HeightBoxesProps) {
     // Arabic-Indic digits count as their ASCII twins, as on the iPhone.
     const val = asciiDigits(text);
     if (partNumber(part, val) === null) { onRefused(part, text); return; }
-    if (part === 'inches') { onInches(val); return; }
+    if (part === 'inches') { onInches(val, putIn); return; }
     onFeet(val);
-    // The one rule for moving on: something was put in, and the box then holds one digit and nothing else.
+    // The one rule for moving on: something was put in (in every box), and the feet then hold one digit and nothing else.
     if (putIn && val.length === 1) jumpToId(ids.inches, AFTER.feet);
   };
   // No maxLength: cut back by the browser, "5less" would be a 5 again. Called from onInput too: the same digit typed again is no change to React.
-  const typeFeet = (e: React.FormEvent<HTMLInputElement>) => enter('feet', e.currentTarget.value, !/^(delete|history)/.test((e.nativeEvent as InputEvent).inputType));
+  const typeFeet = (e: React.FormEvent<HTMLInputElement>) => enter('feet', e.currentTarget.value, putsIn(e));
   const whole = (part: 'feet' | 'inches') => (e: React.ClipboardEvent<HTMLInputElement> | React.DragEvent<HTMLInputElement>) => {
     const input = e.currentTarget, given = ('clipboardData' in e ? e.clipboardData : e.dataTransfer).getData('text');
     const next = lineBreaksAsSpaces(input.value.slice(0, input.selectionStart ?? input.value.length) + given + input.value.slice(input.selectionEnd ?? input.value.length));
@@ -151,7 +154,7 @@ export function HeightBoxes(props: HeightBoxesProps) {
           onKeyDown={onKeyDown}
           onBeforeInput={refuseTypedPast('value')}
           value={cm}
-          onChange={e => onCm(e.target.value)}
+          onChange={e => onCm(e.target.value, putsIn(e))}
           onBlur={onCmBlur}
           placeholder=""
           aria-invalid={!!error || undefined}
@@ -186,10 +189,10 @@ export function HeightBoxes(props: HeightBoxesProps) {
             inputMode="numeric"
             pattern="[0-9]*"
             value={inches}
-            onChange={({ target }) => {
-              const left = leftover(target.value);
+            onChange={(e) => {
+              const { target } = e, left = leftover(target.value);
               // Only 5' or 5 ft is 5 ft 0. After "5 ", "5-" or "5f" the inches stay, selected for the next digit.
-              if (left && !/['‘’′]|ft|feet/i.test(left)) { target.value = inches; target.select(); } else enter('inches', left ? '' : target.value);
+              if (left && !/['‘’′]|ft|feet/i.test(left)) { target.value = inches; target.select(); } else enter('inches', left ? '' : target.value, putsIn(e));
             }}
             placeholder=""
             onPaste={whole('inches')}
@@ -277,13 +280,13 @@ export function HeightField(props: HeightFieldProps) {
         setRawInputs(prev => ({ ...prev, heightCm: offer.cm }));
         enterCm(offer.cm, Number(offer.cm));
       }}>{offer.question}</button>}
-      onCm={(raw) => {
+      onCm={(raw, moves) => {
         setRawInputs(prev => ({ ...prev, heightCm: raw }));
         const { number: heightNum, refused } = read('heightCm', raw);
         if (refused) { takeBack(); return; }
         enterCm(raw, heightNum);
         const heightRange = range('heightCm');
-        if (heightNum !== undefined && /^\d{2,3}$/.test(raw) && heightNum >= heightRange.min && heightNum <= heightRange.max && mayAdvanceToWeight) {
+        if (moves && heightNum !== undefined && /^\d{2,3}$/.test(raw) && heightNum >= heightRange.min && heightNum <= heightRange.max && mayAdvanceToWeight) {
           advanceToWeight({
             ambiguous: /^\d{2}$/.test(raw) && heightNum * 10 <= heightRange.max,
             advance: () => jumpToId('weightKg', AFTER.cm),

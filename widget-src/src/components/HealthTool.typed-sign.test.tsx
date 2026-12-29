@@ -718,6 +718,29 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
     expect(parseFloat((await left()).find(row => row.endsWith(' cm'))!)).toBeCloseTo(cm, 5);
   });
 
+  it.each<['si' | 'conventional', string, string, string[]]>([['si', '178', '#heightCm', ['178195', '17819', '178']], ['conventional', "5'10", FEET[1], ['109', '10']], ['conventional', '5', FEET[0], ['59', '5']]])('%s: digits typed beside the last ones of %s and taken back do not move the focus, so 83 typed on is no weight', async (units, text, box, values) => {
+    await start(units);
+    await typeOn(units === 'si' ? box : FEET[0], text);
+    act(() => at(box).focus());
+    values.forEach((value, i) => fireEvent.input(at(box), { inputType: i > 0 ? 'deleteContentBackward' : 'insertText', target: { value } }));
+    await wait(900);
+    expect(document.activeElement).toBe(at(box));
+    at(box).setSelectionRange(9, 9);
+    for (const k of '83') key(document.activeElement as HTMLInputElement, k);
+    expect((await left()).filter(row => row.endsWith(' active'))).toEqual([]);
+  });
+
+  it('a mark typed beside a saved top number and taken back leaves the focus there, with the bottom one filled', async () => {
+    const view = await shown();
+    BOXES['value page, blood pressure'].open(view);
+    const sys = at(BOXES['value page, blood pressure'].box), dia = sys.closest('form')!.querySelector<HTMLInputElement>('input[aria-label*=iastolic]')!;
+    fireEvent.change(dia, { target: { value: '80' } });
+    act(() => sys.focus());
+    for (const value of ['120', '120.', '120']) fireEvent.input(sys, { target: { value } });
+    await wait(900);
+    expect([document.activeElement, sys.value, dia.value]).toEqual([sys, '120', '80']);
+  });
+
   it('4, undo over a saved 5 ft 10 is left to the browser; 5\', Backspace twice goes back to the feet', async () => {
     const view = await over5ft10();
     await typeOn(FEET[0], '4');
