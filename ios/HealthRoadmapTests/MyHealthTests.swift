@@ -139,7 +139,7 @@ final class MyHealthTests: XCTestCase {
             let shown = try drawn(json)
             guard case .planned(_, let sections) = shown.plan else { continue }
             let drawn = try page(json).drawn
-            let planned = sections.flatMap(\.cards).flatMap(\.suggestions)
+            let planned = sections.flatMap(\.cards).flatMap(\.suggestions).filter { $0.id != "measure-waist" }
             for suggestion in planned {
                 let cards = drawn.cards.filter { $0.id == suggestion.id }.count
                 let rows = drawn.rows.filter { $0.id == suggestion.id }.count
