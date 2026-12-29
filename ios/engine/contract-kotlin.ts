@@ -41,15 +41,15 @@ const pascal = (name: string) => name[0].toUpperCase() + name.slice(1);
 /** `sign-in` and `applyEditJson` as SIGN_IN and APPLY_EDIT_JSON. */
 const constant = (name: string) => name.replace(/-/g, '_').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
 
-function kotlinType(type: WireType): string {
+function kotlinType(type: WireType, hidden: ReadonlySet<string> = new Set()): string {
   switch (type.type) {
     case 'string': return 'String';
     case 'number': return 'Double';
     case 'int': return 'Long'; // a JavaScript safe integer can pass Int's 32 bits
     case 'bool': return 'Boolean';
     case 'unknown': return 'JsonElement';
-    case 'map': return `Map<String, ${kotlinType(type.items!)}>`;
-    case 'array': return `List<${kotlinType(type.items!)}>`;
+    case 'map': return `${hidden.has('Map') ? 'kotlin.collections.Map' : 'Map'}<String, ${kotlinType(type.items!, hidden)}>`;
+    case 'array': return `${hidden.has('List') ? 'kotlin.collections.List' : 'List'}<${kotlinType(type.items!, hidden)}>`;
     case 'ref': return type.ref!;
     case 'bytes': case 'callback': throw new Error(`a ${type.type} is an argument only, never in a wire type`);
   }
@@ -57,13 +57,13 @@ function kotlinType(type: WireType): string {
 
 /** A field as a constructor property. Optional: nullable with a null default, so a field an older
  *  engine leaves out still decodes. Nullable only: the key is always sent, maybe as null. */
-function property(field: WireField): string {
+function property(field: WireField, hidden?: ReadonlySet<string>): string {
   const name = KEYWORDS.has(field.name) ? '`' + field.name + '`' : field.name;
-  if (field.const !== undefined) return `@EncodeDefault val ${name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
-  return `val ${name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
+  if (field.const !== undefined) return `@EncodeDefault val ${name}: ${kotlinType(field, hidden)} = ${JSON.stringify(field.const)}`;
+  return `val ${name}: ${kotlinType(field, hidden)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
 }
 
-const params = (fields: WireField[], indent: string) => fields.map((f, at) => `${indent}${property(f)}${at < fields.length - 1 ? ',' : ''}`);
+const params = (fields: WireField[], indent: string, hidden?: ReadonlySet<string>) => fields.map((f, at) => `${indent}${property(f, hidden)}${at < fields.length - 1 ? ',' : ''}`);
 
 /** EngineContract.kt: the bridge's facts and its wire types. */
 function engineContractKotlin(group: Group): string {
@@ -73,14 +73,18 @@ function engineContractKotlin(group: Group): string {
   const types = Object.entries(schema.types).filter(([name]) => file(name) === group);
   const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
   const lines = [HEADER, '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
-    ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
+    ...(open ? ['import kotlinx.serialization.KSerializer'] : []),
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
+    ...(open ? ['import kotlinx.serialization.descriptors.SerialDescriptor', 'import kotlinx.serialization.descriptors.buildClassSerialDescriptor',
+      'import kotlinx.serialization.encoding.Decoder', 'import kotlinx.serialization.encoding.Encoder'] : []),
     ...(group === 'answers' ? ['import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive',
       'import kotlinx.serialization.json.decodeFromJsonElement'] : []),
     'import kotlinx.serialization.json.JsonClassDiscriminator',
-    ...(open ? ['import kotlinx.serialization.json.JsonContentPolymorphicSerializer'] : []), 'import kotlinx.serialization.json.JsonElement',
-    ...(open ? ['import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
+    ...(open ? ['import kotlinx.serialization.json.JsonDecoder'] : []), 'import kotlinx.serialization.json.JsonElement',
+    ...(open ? ['import kotlinx.serialization.json.JsonEncoder',
+      ...(group === 'answers' ? [] : ['import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive']),
+      'import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
     '// Decode with Json { ignoreUnknownKeys = true }: a later engine may add an optional field.', '',
   ];
   if (group === 'contract') lines.push('object EngineBridge {',
@@ -161,22 +165,39 @@ function kotlinUnion(name: string, union: Extract<Named, { type: 'union' }>): st
     : ['@Serializable', `@JsonClassDiscriminator(${quote(union.discriminator)})`, `sealed interface ${name} {`];
   const caseNames = new Set(union.cases.map((c) => pascal(c.tag)));
   if (union.open && caseNames.has('Unknown')) throw new Error(`${name}: an open union has no case "unknown" of its own`);
+  const hidden = new Set([...caseNames].filter((n) => n === 'List' || n === 'Map'));
   for (const c of union.cases) {
     const refs = c.fields.flatMap((f) => [f.ref, f.items?.ref]).filter((ref) => ref && caseNames.has(ref));
     if (refs.length) throw new Error(`${name}.${c.tag}: a case would hide the type ${refs[0]}`);
     lines.push('', '    @Serializable', `    @SerialName(${quote(c.tag)})`);
-    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(c.fields, '        '), `    ) : ${name}`]
+    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(c.fields, '        ', hidden), `    ) : ${name}`]
       : [`    object ${pascal(c.tag)} : ${name}`]));
   }
   if (!union.open) return [...lines, '}'];
+  const disc = quote(union.discriminator);
   lines.push('', '    /** A case this build does not list (a later engine added it), by its tag. */', '    @Serializable',
     `    data class Unknown(val ${union.discriminator}: String) : ${name}`, '}', '',
-    `/** ${name} read by its ${quote(union.discriminator)}: a tag this build does not list reads as Unknown. */`,
-    `object ${serializer} : JsonContentPolymorphicSerializer<${name}>(${name}::class) {`,
-    `    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<${name}> =`,
-    `        when (element.jsonObject[${quote(union.discriminator)}]?.jsonPrimitive?.contentOrNull) {`,
+    `/** ${name} read and written by its ${disc}: a tag this build does not list reads as Unknown. */`,
+    `object ${serializer} : KSerializer<${name}> {`,
+    `    override val descriptor: SerialDescriptor = buildClassSerialDescriptor(${quote(name)})`,
+    `    override fun deserialize(decoder: Decoder): ${name} {`,
+    '        val input = decoder as JsonDecoder',
+    '        val element = input.decodeJsonElement()',
+    `        val strategy = when (element.jsonObject[${disc}]?.jsonPrimitive?.contentOrNull) {`,
     ...union.cases.map((c) => `            ${quote(c.tag)} -> ${name}.${pascal(c.tag)}.serializer()`),
-    `            else -> ${name}.Unknown.serializer()`, '        }', '}');
+    `            else -> ${name}.Unknown.serializer()`,
+    '        }',
+    '        return input.json.decodeFromJsonElement(strategy, element)',
+    '    }',
+    `    override fun serialize(encoder: Encoder, value: ${name}) {`,
+    '        val output = encoder as JsonEncoder',
+    '        val (tag, body) = when (value) {',
+    ...union.cases.map((c) => `            is ${name}.${pascal(c.tag)} -> ${quote(c.tag)} to output.json.encodeToJsonElement(${name}.${pascal(c.tag)}.serializer(), value)`),
+    `            is ${name}.Unknown -> value.${union.discriminator} to output.json.encodeToJsonElement(${name}.Unknown.serializer(), value)`,
+    '        }',
+    `        output.encodeJsonElement(JsonObject(mapOf(${disc} to JsonPrimitive(tag)) + body.jsonObject))`,
+    '    }',
+    '}');
   return lines;
 }
 

@@ -6,14 +6,21 @@
 
 package com.drstanfield.healthroadmap.bridge
 
-import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.json.JsonContentPolymorphicSerializer
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -95,16 +102,32 @@ sealed interface FormField {
     data class Unknown(val kind: String) : FormField
 }
 
-/** FormField read by its "kind": a tag this build does not list reads as Unknown. */
-object FormFieldSerializer : JsonContentPolymorphicSerializer<FormField>(FormField::class) {
-    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<FormField> =
-        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
+/** FormField read and written by its "kind": a tag this build does not list reads as Unknown. */
+object FormFieldSerializer : KSerializer<FormField> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("FormField")
+    override fun deserialize(decoder: Decoder): FormField {
+        val input = decoder as JsonDecoder
+        val element = input.decodeJsonElement()
+        val strategy = when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
             "choice" -> FormField.Choice.serializer()
             "month" -> FormField.Month.serializer()
             "number" -> FormField.Number.serializer()
             "measurement" -> FormField.Measurement.serializer()
             else -> FormField.Unknown.serializer()
         }
+        return input.json.decodeFromJsonElement(strategy, element)
+    }
+    override fun serialize(encoder: Encoder, value: FormField) {
+        val output = encoder as JsonEncoder
+        val (tag, body) = when (value) {
+            is FormField.Choice -> "choice" to output.json.encodeToJsonElement(FormField.Choice.serializer(), value)
+            is FormField.Month -> "month" to output.json.encodeToJsonElement(FormField.Month.serializer(), value)
+            is FormField.Number -> "number" to output.json.encodeToJsonElement(FormField.Number.serializer(), value)
+            is FormField.Measurement -> "measurement" to output.json.encodeToJsonElement(FormField.Measurement.serializer(), value)
+            is FormField.Unknown -> value.kind to output.json.encodeToJsonElement(FormField.Unknown.serializer(), value)
+        }
+        output.encodeJsonElement(JsonObject(mapOf("kind" to JsonPrimitive(tag)) + body.jsonObject))
+    }
 }
 
 @Serializable
@@ -176,10 +199,13 @@ sealed interface LibraryBlock {
     data class Unknown(val kind: String) : LibraryBlock
 }
 
-/** LibraryBlock read by its "kind": a tag this build does not list reads as Unknown. */
-object LibraryBlockSerializer : JsonContentPolymorphicSerializer<LibraryBlock>(LibraryBlock::class) {
-    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<LibraryBlock> =
-        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
+/** LibraryBlock read and written by its "kind": a tag this build does not list reads as Unknown. */
+object LibraryBlockSerializer : KSerializer<LibraryBlock> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("LibraryBlock")
+    override fun deserialize(decoder: Decoder): LibraryBlock {
+        val input = decoder as JsonDecoder
+        val element = input.decodeJsonElement()
+        val strategy = when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
             "paragraph" -> LibraryBlock.Paragraph.serializer()
             "bullets" -> LibraryBlock.Bullets.serializer()
             "steps" -> LibraryBlock.Steps.serializer()
@@ -187,6 +213,20 @@ object LibraryBlockSerializer : JsonContentPolymorphicSerializer<LibraryBlock>(L
             "note" -> LibraryBlock.Note.serializer()
             else -> LibraryBlock.Unknown.serializer()
         }
+        return input.json.decodeFromJsonElement(strategy, element)
+    }
+    override fun serialize(encoder: Encoder, value: LibraryBlock) {
+        val output = encoder as JsonEncoder
+        val (tag, body) = when (value) {
+            is LibraryBlock.Paragraph -> "paragraph" to output.json.encodeToJsonElement(LibraryBlock.Paragraph.serializer(), value)
+            is LibraryBlock.Bullets -> "bullets" to output.json.encodeToJsonElement(LibraryBlock.Bullets.serializer(), value)
+            is LibraryBlock.Steps -> "steps" to output.json.encodeToJsonElement(LibraryBlock.Steps.serializer(), value)
+            is LibraryBlock.View -> "view" to output.json.encodeToJsonElement(LibraryBlock.View.serializer(), value)
+            is LibraryBlock.Note -> "note" to output.json.encodeToJsonElement(LibraryBlock.Note.serializer(), value)
+            is LibraryBlock.Unknown -> value.kind to output.json.encodeToJsonElement(LibraryBlock.Unknown.serializer(), value)
+        }
+        output.encodeJsonElement(JsonObject(mapOf("kind" to JsonPrimitive(tag)) + body.jsonObject))
+    }
 }
 
 @Serializable
