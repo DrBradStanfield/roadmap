@@ -1,6 +1,6 @@
 // History is append-only. An identical re-save writes none.
 // Advance `meta.updatedAt` or `migrate.ts` would rewind the row just written.
-import { endedFollowup, screeningFieldName } from './file-inputs';
+import { answerAbout, endedFollowup, screeningFieldName } from './file-inputs';
 import { classifyMedicationChange, classifySupplementChange } from './history-change';
 import { screeningRange } from './mappings';
 import { laterStamp } from './merge';
@@ -109,7 +109,8 @@ export function setScreening(file: RoadmapFile, screeningKey: string, value: str
     : !screeningDate(of(`${r.id}_followup_date`)) && screeningKey === r.dateKey && value.length === 7 && held.startsWith(value) && followupStarted(of(followupStatusKey(r)))))) return file;
   // Stamp only this answer or the merge could discard it or overwrite other answers.
   const answer = { ...endedFollowup(file, screeningKey, value), [screeningFieldName(screeningKey)]: parsed } as Partial<FileScreenings>;
-  return stampUpdatedAt({ ...file, screenings: stamp(file.screenings, answer, now) }, now);
+  const screenings = stamp(file.screenings, answer, now, answerAbout(screeningKey, value));
+  return stampUpdatedAt({ ...file, screenings }, laterStamp(now, screenings.updatedAt));
 }
 
 export type ReminderRowFields = Omit<ReminderTokenRow, 'updatedAt' | 'lamport'>;

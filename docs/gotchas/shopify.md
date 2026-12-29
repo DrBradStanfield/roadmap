@@ -22,7 +22,7 @@
 
 ## Missing write_app_proxy caused 404
 
-- **Shopify scopes**: `write_app_proxy` required (else proxy returns 404), `read_customers` for email lookup, `read_orders` + `read_all_orders` for chat order lookups.
+- **Shopify scopes**: `write_app_proxy` required (else proxy returns 404), `read_customers` for email lookup, `read_orders` + `read_all_orders` for chat order lookups. `read_reports` for the trending articles query. Nothing else: `write_customers` and `write_content` went on 2026-12-30, unused. Asking for one again means each store must accept it.
 
 ## Customer account header link
 

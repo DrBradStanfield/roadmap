@@ -94,6 +94,7 @@ const CLOSED = Symbol('closed');
 export class ChatSession {
   // An answer that lands after a device erase must never save these conversations again.
   private readonly erasedIds = new Set<string>();
+  private eraseUnconfirmed = false;
   private readonly device: ReturnType<typeof deviceStore>;
   // Erase marks at question time, held until a write checks the conversation and succeeds.
   private readonly pending = new Map<string, ReadonlySet<string>>();
@@ -138,6 +139,10 @@ export class ChatSession {
   listConversations(): ChatConversationSummary[] {
     this.refreshAfterDeviceErase();
     return liveOf(this.file).map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt }));
+  }
+
+  mayHoldConversations(): boolean {
+    return this.listConversations().length > 0 || this.eraseUnconfirmed;
   }
 
   // Merge after an erase so remote deletions apply and unsaved local tombstones stay.
@@ -268,6 +273,7 @@ export class ChatSession {
   // Bump updatedAt so the blank title wins the merge.
   async eraseAll(): Promise<void> {
     this.refreshAfterDeviceErase();
+    this.eraseUnconfirmed = true;
     const now = new Date(this.host.clock.now()).toISOString();
     if (this.sync) {
       // Tombstone local chats first so the next save sends deletions if the read fails.
@@ -280,6 +286,7 @@ export class ChatSession {
     for (const conv of this.file.conversations) tombstone(conv, now);
     // Every retry must erase conversations another device saved since the last read.
     await this.persist(true, (merged) => { for (const conv of liveOf(merged)) tombstone(conv, now); });
+    this.eraseUnconfirmed = false;
   }
 
   // Never merge pre-erase ids into the missing file. Replace the stale copy.

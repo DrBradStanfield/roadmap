@@ -27,13 +27,21 @@ export function fileProfileToApi(p: RoadmapProfile): ApiProfile {
   };
 }
 
+const testFields = (r: ScreeningRule) => [r.result!.key, r.dateKey!, r.choice.key].map(screeningFieldName);
+
+// The fields of the test that "Not having it" is given for. `stampFields` counts from them.
+export function answerAbout(key: string, value: string): string[] | undefined {
+  const r = value === AGREED_NOT_HAVING ? SCREENING_RULES.find((x) => followupStatusKey(x) === key) : undefined;
+  return r?.result && r.dateKey ? testFields(r) : undefined;
+}
+
 // The answer is about one dated test, so it must be written strictly after that test's result, last date and method.
 // An older app keeps the word beside a newer test. Its write outranks the answer.
-// A write's counter passes every one its copy holds, so an equal or higher one is a test the answer never saw.
+// The answer's counter is one above its own test's, so an equal or higher one is a test it was not given for.
 export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean {
   if (!r.result || !r.dateKey) return false;
   const status = screeningFieldName(followupStatusKey(r));
-  const test = [r.result.key, r.dateKey, r.choice.key].map(screeningFieldName);
+  const test = testFields(r);
   return s[status] === AGREED_NOT_HAVING && !!s[screeningFieldName(r.dateKey)] && savedAfter(s, status, test);
 }
 
@@ -46,7 +54,8 @@ function repeatProven(s: FileScreenings, r: ScreeningRule, history: RoadmapFile[
     && rows.some((t) => !t.correctsId && t.createdAt === s.fieldStamps?.[result]?.updatedAt && t.date === of(last).slice(0, 7) && t.method === of(method));
 }
 
-// Was `field` saved after every one of `others`, by time and by counter? A counter passes every answer its device had read, so it catches a wrong clock.
+// Was `field` saved after every one of `others`, by time and by counter? A counter passes every answer its device had read,
+// or for "Not having it" its own test's, so it catches a wrong clock.
 function savedAfter(s: FileScreenings, field: string, others: readonly string[]): boolean {
   const counter = (f: string) => s.fieldStamps?.[f]?.lamport ?? 0;
   return fieldWrittenAfter(s, field, others) && others.every((f) => counter(f) < counter(field));

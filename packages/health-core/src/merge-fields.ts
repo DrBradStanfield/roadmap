@@ -90,22 +90,27 @@ export function fieldsBehind<T extends FieldStamped>(ours: T, stored: T): string
 }
 
 // Pass only the fields that changed. Every field passed takes the new stamp.
-export function stampFields<T extends FieldStamped>(obj: T, changes: Partial<T>, now: string): T {
+// `about`: the fields an answer was given for. Its counter is one above theirs. It is always later in time than the
+// answer it replaces, by 1 ms on a clock that is behind, so its counter never has to settle a tie with that one.
+export function stampFields<T extends FieldStamped>(obj: T, changes: Partial<T>, now: string, about?: readonly string[]): T {
   const at = fieldClock(obj);
   const kept = fieldNames(obj).flatMap((field): Array<[string, Clock]> => {
     const clock = at(field);
     return clock ? [[field, clock]] : [];
   });
   const clocks = [clockOf(obj), ...kept.map(([, clock]) => clock)];
+  const latest = clocks.reduce((time, clock) => laterStamp(time, clock.updatedAt), now);
   const stamp = {
-    lamport: 1 + Math.max(...clocks.map((clock) => clock.lamport)),
-    updatedAt: clocks.reduce((time, clock) => laterStamp(time, clock.updatedAt), now),
+    lamport: 1 + Math.max(...(about ? about.map((f) => at(f)?.lamport ?? 0) : clocks.map((clock) => clock.lamport))),
+    updatedAt: about && Object.keys(changes).some((f) => timeOf(at(f)?.updatedAt) >= timeOf(latest))
+      ? new Date(timeOf(latest) + 1).toISOString() : latest,
   };
+  const fieldStamps = Object.fromEntries([...kept, ...Object.keys(changes).map((field): [string, Clock] => [field, stamp])]);
   return {
     ...obj,
     ...changes,
-    ...stamp,
-    fieldStamps: Object.fromEntries([...kept, ...Object.keys(changes).map((field): [string, Clock] => [field, stamp])]),
+    ...Object.values(fieldStamps).reduce((a, b) => (cmpClock(a, b) >= 0 ? a : b), stamp),
+    fieldStamps,
   };
 }
 
