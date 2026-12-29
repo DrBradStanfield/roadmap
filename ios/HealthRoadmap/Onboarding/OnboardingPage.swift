@@ -33,8 +33,8 @@ struct OnboardingPage<Content: View, Actions: View>: View {
                     .padding(.bottom, 12)
             }
             GeometryReader { screen in
-                ScrollView {
-                    VStack(spacing: 14) {
+                FadingScroll(minHeight: spread ? screen.size.height : nil) {
+                    VStack(spacing: spread ? 8 : 14) {
                         if spread { Spacer(minLength: 0) }
                         if !controlFirst {
                             Image(systemName: symbol)
@@ -60,11 +60,7 @@ struct OnboardingPage<Content: View, Actions: View>: View {
                         if controlFirst { explanation }
                         if spread { Spacer(minLength: 0) }
                     }
-                    .padding(.bottom, FootFade.height)
-                    .frame(maxWidth: .infinity, minHeight: spread ? screen.size.height : nil)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .modifier(FootFade())
             }
             VStack(spacing: 6) {
                 // The engine's own words for a refused answer.
@@ -83,21 +79,29 @@ struct OnboardingPage<Content: View, Actions: View>: View {
     }
 }
 
-/// Words fade out over the button while some are still below it. The page ends with this much room, so its last line never fades.
-struct FootFade: ViewModifier {
-    static let height: CGFloat = 28
+/// Words fade out over the button while some are still below it. The page ends with the fade's height, so its last line never fades.
+struct FadingScroll<Content: View>: View {
+    var minHeight: CGFloat?
+    @ViewBuilder let content: () -> Content
     @State private var more = false
 
-    func body(content: Content) -> some View {
-        let ground = Color(.systemGroupedBackground)
-        content
-            .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height - $0.visibleRect.maxY > Self.height } action: { more = $1 }
-            .overlay(alignment: .bottom) {
-                LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Self.height)
-                    .allowsHitTesting(false)
-                    .opacity(more ? 1 : 0)
-            }
+    var body: some View {
+        let (fade, ground) = (CGFloat(28), Color(.systemGroupedBackground))
+        ScrollView {
+            content()
+                .padding(.bottom, fade)
+                .frame(maxWidth: .infinity, minHeight: minHeight)
+                .onGeometryChange(for: Bool.self) { page in
+                    page.bounds(of: .scrollView).map { page.size.height - $0.maxY > fade } ?? false
+                } action: { more = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .overlay(alignment: .bottom) {
+            LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom)
+                .frame(height: fade)
+                .allowsHitTesting(false)
+                .opacity(more ? 1 : 0)
+        }
     }
 }
 
