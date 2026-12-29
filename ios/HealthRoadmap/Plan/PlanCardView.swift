@@ -65,7 +65,10 @@ struct CardRows<Item: Identifiable, Row: View>: View {
 
     var body: some View {
         ForEach(items) { item in
-            if item.id != items.first?.id { Divider().padding(.horizontal, 16) }
+            if item.id != items.first?.id {
+                // A Divider is exactly one pixel, which rounds away at some positions.
+                Color(.separator).frame(height: 0.34).padding(.horizontal, 16).accessibilityHidden(true)
+            }
             row(item)
         }
     }
