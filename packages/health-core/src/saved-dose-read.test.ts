@@ -65,7 +65,7 @@ describe('US-67 AC9: the mg number every reader takes from a saved dose', () => 
 
 describe('US-67 AC9: through each reader', () => {
   it.each([
-    ['glp1', 'semaglutide_injection', 0.25, 'mg once weekly', 'Semaglutide injection 0.25 mg'],
+    ['glp1', 'semaglutide_injection', 0.25, 'mg once weekly', 'Semaglutide injection 0.25 mg once weekly'],
     ['glp1', 'semaglutide_injection', 0.25, '  ', 'Semaglutide injection 0.25 mg'],
     ['statin', 'atorvastatin', 10, '  ', 'Atorvastatin 10 mg'],
     ['ezetimibe', 'ezetimibe', 10, '  ', '10 mg'],
@@ -110,6 +110,27 @@ describe('US-67 AC9: through each reader', () => {
     const shown = row(fileWith(med('statin', 'atorvastatin', 10, 'mL')), 'statin');
     expect(shown).toMatchObject({ summary: 'Atorvastatin 10 mL', dose: 10, doseUnit: 'mL' });
     expect(sheetStart(shown).dose).toBeNull();
+  });
+
+  const printed = (key: string, drug: string, value: number, unit: string | null) => {
+    const file = fileWith(med(key, drug, value, unit));
+    const screen = buildRecordScreen(file, NOW, {}, { documentShelf: () => [], idOf: (s) => s.kind });
+    const lines = buildVisitReport(screen, visitExtras(file, new Date(NOW))).sections.flatMap((s) => s.blocks ?? []).flatMap((b) => b.lines);
+    const shown = screen.myData.medicines.find((r) => r.key === key)!;
+    return { row: shown.summary, pdf: lines.flatMap((l) => (typeof l === 'object' && l.label === shown.label ? [l.parts.at(-1)] : [])), dose: shown.dose, sheet: sheetStart(shown).dose };
+  };
+
+  it.each([
+    ['statin', 'rosuvastatin', 5, 'Rosuvastatin'], ['sglt2i', 'empagliflozin', 10, 'Empagliflozin'], ['glp1', 'tirzepatide', 5, 'Tirzepatide'],
+  ])('US-67 AC9: a saved %s %s %s keeps "weekly" on My health and in the visit PDF; its dose and its sheet stay as they were', (key, drug, value, name) => {
+    for (const unit of ['mg weekly', 'mg/week', 'mg once weekly', 'MG Weekly', ' mg weekly ']) {
+      const words = `${name} ${value} ${unit.trim()}`;
+      expect(printed(key, drug, value, unit)).toEqual({ row: words, pdf: [words], dose: value, sheet: { kind: 'listed', mg: value } });
+    }
+  });
+
+  it.each(['mg', 'MG', 'milligrams', 'mg daily', 'mg/day', '', null])('US-67 AC9: a saved rosuvastatin 5 "%s" still prints 5 mg', (unit) => {
+    expect(printed('statin', 'rosuvastatin', 5, unit)).toMatchObject({ row: 'Rosuvastatin 5 mg', pdf: ['Rosuvastatin 5 mg'] });
   });
 
   it.each(['mg/wk', 'mg once a week', 'mg per week', 'mg every week'])('US-67 AC2b: a saved "%s" keeps its words on My health, in the medicine sheet and in the visit PDF', (unit) => {
