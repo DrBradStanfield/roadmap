@@ -122,7 +122,7 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
     expect(core(powder).card!.description).not.toMatch(/cognition|memory/);
     expect(core(powder).card!.references!.map((r) => r.label)).not.toContainEqual(expect.stringMatching(/Vyas/));
     expect(core(powder).note).toMatch(/^COSMOS tested a standard multivitamin \(Centrum Silver\), not MicroVitamin\+\. It is the trial that led Dr Brad to create MicroVitamin\+,/);
-    expect(core(capsules).note).toMatch(/^No vitamin A or E\. A 78-trial review linked vitamin E and beta-carotene to more deaths\. COSMOS tested a standard multivitamin \(Centrum Silver\), not MicroVitamin\. It is the trial that led Dr Brad to create MicroVitamin,/);
+    expect(core(capsules).note).toMatch(/^COSMOS tested a standard multivitamin \(Centrum Silver\), not MicroVitamin\. It is the trial that led Dr Brad to create MicroVitamin,.* No vitamin A or E\. A 78-trial review linked vitamin E and beta-carotene to more deaths\.$/);
     const notes = shownSupplements(menuFor('US'), []).rows.flatMap((r) => r.product!.inside.filter((i) => i.note).map((i) => i.title));
     expect(notes).toEqual(['Multivitamin-mineral core', 'Multivitamin-mineral core', 'TMG, 500 mg', 'CDP-choline, 500 mg']);
     expect(capsules.product!.inside.filter(r => r.sources).map(r => [r.title, r.sources!.map(s => s.url)])).toEqual([
