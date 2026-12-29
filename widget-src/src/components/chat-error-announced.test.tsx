@@ -62,7 +62,7 @@ describe.each(surfaces)('US-15 AC17e: the chat error line is an alert (%s)', (_n
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('synthetic network failure'); }));
     render(element());
     ask('a synthetic question');
-    expect(await errorAlert()).toBe('Network error');
+    expect(await errorAlert()).toBe('Your question may have been sent, but no full answer came back. Please ask it again.');
   });
 
   it('the paste-cut notice is an alert, and an edit within the limit takes it away', async () => {
