@@ -7,10 +7,20 @@
 package com.drstanfield.healthroadmap.bridge
 
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonElement
@@ -189,11 +199,29 @@ object LibraryBlockSerializer : JsonContentPolymorphicSerializer<LibraryBlock>(L
         }
 }
 
-@Serializable
+@Serializable(with = LibrarySectionLenientSerializer::class)
+@KeepGeneratedSerializer
 data class LibrarySection(
     val heading: String,
     val blocks: List<LibraryBlock>
 )
+
+internal object LibrarySectionLenientSerializer : KSerializer<LibrarySection> {
+    private val generated = LibrarySection.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: LibrarySection) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): LibrarySection {
+        val json = decoder as? JsonDecoder ?: return generated.deserialize(decoder)
+        val element = json.decodeJsonElement()
+        val obj = element as? JsonObject ?: return json.json.decodeFromJsonElement(generated, element)
+        val blocks = obj["blocks"] as? JsonArray ?: return json.json.decodeFromJsonElement(generated, obj)
+        val kept = blocks.filter {
+            val read = runCatching { json.json.decodeFromJsonElement(LibraryBlock.serializer(), it) }.getOrNull()
+            read != null && read !is LibraryBlock.Unknown
+        }
+        return json.json.decodeFromJsonElement(generated, JsonObject(obj + ("blocks" to JsonArray(kept))))
+    }
+}
 
 @Serializable
 data class LibrarySource(

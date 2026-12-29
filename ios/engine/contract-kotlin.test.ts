@@ -38,7 +38,8 @@ const SWIFT_ONLY = [/\blet\s/, /\bstruct\s/, /\bfunc\s/, /\bguard\s/, /\bimport 
 const swiftTokens = (text: string) => SWIFT_ONLY.filter((re) => re.test(code(text))).map(String);
 
 const BUILT_IN = new Set(['JsonObject', 'String', 'Double', 'Long', 'Boolean', 'Map', 'List', 'JsonElement', 'DoorKind', 'OptIn', 'ExperimentalSerializationApi',
-  'JsonContentPolymorphicSerializer', 'DeserializationStrategy']);
+  'JsonContentPolymorphicSerializer', 'DeserializationStrategy',
+  'KSerializer', 'SerialDescriptor', 'Encoder', 'Decoder']);
 /** Each type a property, list or supertype names that the file neither declares nor imports. */
 function undeclared(text: string): string[] {
   const body = code(text);
@@ -68,6 +69,20 @@ function block(lines: string[], head: string, end: string, from = 0): { at: numb
 }
 const props = (body: string[]) => body.map((line) => line.trim().replace(/,$/, ''));
 
+const LIBRARY_LENIENCE = new Set(['LibrarySection']);
+
+function librarySerializerProblems(lines: string[], from: number, name: string, problems: string[]): void {
+  const head = 'internal object ' + name + 'LenientSerializer : KSerializer<' + name + '> {';
+  const b = block(lines, head, '}', from);
+  const want = ['private val generated = ' + name + '.generatedSerializer()', 'override val descriptor: SerialDescriptor = generated.descriptor',
+    'override fun serialize(encoder: Encoder, value: ' + name + ') = generated.serialize(encoder, value)',
+    'override fun deserialize(decoder: Decoder): ' + name + ' {'];
+  const got = b ? props(b.body) : [];
+  if (got.slice(0, 4).join('\n') !== want.join('\n') || !got.includes('read != null && read !is LibraryBlock.Unknown')) {
+    problems.push(name + ': lenient serializer ' + JSON.stringify(got));
+  }
+}
+
 /** Every way EngineContract.kt differs from contractSchema()'s types, each type read in its own block. */
 function typeProblems(text: string): string[] {
   const lines = text.split('\n');
@@ -84,7 +99,8 @@ function typeProblems(text: string): string[] {
     if (shape.type === 'object') {
       const b = block(lines, `data class ${name}(`, ')');
       if (!b) { problems.push(`${name}: no data class`); continue; }
-      annotated(b.at, ['@Serializable'], name);
+      annotated(b.at, LIBRARY_LENIENCE.has(name) ? ['@Serializable(with = ' + name + 'LenientSerializer::class)', '@KeepGeneratedSerializer'] : ['@Serializable'], name);
+      if (LIBRARY_LENIENCE.has(name)) librarySerializerProblems(lines, b.at + 1 + b.body.length, name, problems);
       compare(name, props(b.body), shape.fields);
     } else if (shape.type === 'enum') {
       const head = shape.open ? `value class ${name}(val value: String) {` : `enum class ${name} {`;
@@ -152,6 +168,17 @@ function mutate(text: string, after: string, from: string, to: string): string {
 }
 
 describe('US-25 AC54: the generated Kotlin matches the contract', () => {
+  it('US-25 AC64: LibrarySection.blocks drops a block that cannot be read or is of an unknown kind, and keeps the rest', () => {
+    const screen = read('android/bridge/generated/EngineScreen.kt');
+    expect(screen).toContain('@Serializable(with = LibrarySectionLenientSerializer::class)\n@KeepGeneratedSerializer\ndata class LibrarySection(');
+    expect(screen).toContain('internal object LibrarySectionLenientSerializer : KSerializer<LibrarySection> {');
+    expect(screen).toContain('override fun serialize(encoder: Encoder, value: LibrarySection) = generated.serialize(encoder, value)');
+    expect(screen).toContain('val blocks = obj["blocks"] as? JsonArray ?: return json.json.decodeFromJsonElement(generated, obj)');
+    expect(screen).toContain('val read = runCatching { json.json.decodeFromJsonElement(LibraryBlock.serializer(), it) }.getOrNull()');
+    expect(screen).toContain('read != null && read !is LibraryBlock.Unknown');
+    expect(screen).toContain('return json.json.decodeFromJsonElement(generated, JsonObject(obj + ("blocks" to JsonArray(kept))))');
+    expect(screen).toContain('else -> LibraryBlock.Unknown.serializer()');
+  });
   it('every Kotlin file is checked in byte for byte, with its header, and the contract file carries the hash', () => {
     const files = kotlinFiles();
     expect(Object.keys(files).sort()).toEqual([...TYPES, DOORS].sort());
