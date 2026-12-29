@@ -295,13 +295,14 @@ chat, and keep more. Each one reads the copy of your saved record that the widge
 in your browser and sends it as context with every message you type
 (`loadGuestInputs()` in `widget-src/src/lib/storage.ts`, called from
 `widget-src/src/site-chat.tsx` and `widget-src/src/chatbot-embed.tsx`). That context is
-your saved profile (sex, height, birth year and month, and unit system); the latest
+your saved profile (sex, height, birth year and month, and unit system); the unit you
+chose for any single result, such as mmol/L for LDL; the latest
 saved value of each measurement, with its date; the medications on record, with drug
 names and doses; and every screening answer on record. The screening answers include
 methods, results, dates and follow-ups, your smoking history and pack-years, your PSA
 value, your answers on discussing prostate and endometrial screening, and your answer
 about abnormal bleeding. The context holds nothing you typed and did not save. The tool
-page's chat sends all of that, plus up to 24 dated values for each measurement and
+page's chat sends all of that, plus your Lp(a) unit, up to 24 dated values for each measurement and
 anything typed on the page but not saved yet.
 
 Neither bundle is built as a local-first surface, so the server keeps the transcript.
