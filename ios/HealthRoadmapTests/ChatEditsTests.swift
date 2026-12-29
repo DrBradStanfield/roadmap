@@ -389,7 +389,10 @@ final class ChatEditsTests: XCTestCase {
         let (store, edits, _) = try setUpEdits()
         await edits.take(try json(medication), asked: store.mark, today: today)
         let undo = try XCTUnwrap(edits.saved)
+        await edits.take(try json(values), asked: store.mark, today: today)
+        XCTAssertNotNil(edits.review)
         await edits.take(try json(unreadable), asked: store.mark, today: today)
+        XCTAssertNil(edits.review, "an unanswered card never outlives a later reply that could not be read")
         XCTAssertEqual(edits.problem, "These changes could not be shown, so nothing was saved.")
         XCTAssertEqual(edits.saved, undo, "the earlier Undo stays")
     }
@@ -421,6 +424,27 @@ final class ChatEditsTests: XCTestCase {
         guard case .erased = await store.erasePhone(historyJSON: nil, keepChat: { _ in true }) else { return XCTFail("not erased") }
         edits.follow(store.mark)
         XCTAssertNil(edits.problem)
+    }
+
+    func testMedicationPreviewRefusalReplacesUndoAndKeepsReview_US67_AC7() async throws {
+        try await checkMedicationRefusal("refuseMeds")
+    }
+
+    func testMedicationWriteRefusalReplacesUndoAndKeepsReview_US67_AC7() async throws {
+        try await checkMedicationRefusal("failSave")
+    }
+
+    private func checkMedicationRefusal(_ flag: String) async throws {
+        let (store, edits, _) = try setUpEdits()
+        await edits.take(try json(medication), asked: store.mark, today: today)
+        XCTAssertNotNil(edits.saved?.undo)
+        await edits.take(try json(values), asked: store.mark, today: today)
+        let review = try XCTUnwrap(edits.review)
+        let refused = #"[{"kind":"medication","\#(flag)":true}]"#
+        await edits.take(try json(refused), asked: store.mark, today: today)
+        XCTAssertNil(edits.saved)
+        XCTAssertNotNil(edits.problem)
+        XCTAssertEqual(edits.review, review)
     }
 
     func testARefusedMedicationChangeIsNeverApplied_US67_AC3() async throws {

@@ -128,6 +128,13 @@ describe('US-12 AC37a: what is sent is the JSON text\'s own bytes and headers', 
   }
 });
 
+it('US-12 AC37a: a lab read of 20,000 characters is sent as bytes, the same as its text', async () => {
+  await extractOrClassify([{ type: 'text', content: `${ODD}${PAGE.slice(0, 20_000)}` }], { purpose: 'LABS' });
+  expect(blobs).toHaveLength(1);
+  const got = sent.pop()!;
+  expectSame(got, await plain(got.body.toString()));
+});
+
 describe('US-12 AC37a: a retry sends the whole body again', () => {
   const steps503: [string, Step][] = [['a 503', { status: 503, body: '{}' }], ['a dropped connection', 'drop'], ['a connection dropped half-way through sending', 'drop half-way'], ['a 429', { status: 429, body: '{}' }]];
   for (const [name, first] of steps503) {

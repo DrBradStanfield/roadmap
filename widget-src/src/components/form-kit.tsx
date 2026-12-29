@@ -22,7 +22,7 @@ export function errorAria(errorId: string, errors: unknown[], also?: string) {
 }
 
 // Never use the recorded answer's own text as the option key.
-const OFF_LIST = 'recorded-off-list';
+export const OFF_LIST = 'recorded-off-list';
 
 export const selectId = (key: string) => key.replace(/_/g, '-');
 

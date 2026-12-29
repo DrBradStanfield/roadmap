@@ -214,6 +214,8 @@
 /* The chat's banners (top-centre, above the FAB): the medication undo and the
    profile proposal (US-16 AC2) stack in one column, so neither covers the other. */
 .chat-banners {
+  max-height: 45vh;
+  overflow-y: auto;
   position: fixed;
   top: 16px;
   left: 50%;
@@ -229,6 +231,9 @@
   gap: 8px;
 }
 .chat-med-undo {
+  flex: none;
+  box-sizing: border-box;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -239,6 +244,16 @@
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
   font-size: 14px;
   animation: chat-fab-entrance 0.25s ease-out;
+}
+.chat-med-undo-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chat-med-undo button {
+  flex: none;
+  min-height: 44px;
+  white-space: nowrap;
 }
 .chat-med-undo-btn {
   background: var(--color-brand-text);

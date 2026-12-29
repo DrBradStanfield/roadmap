@@ -260,6 +260,8 @@ describe('US-52 AC1/AC2: the gate', () => {
   it('reserves the failure budget before reading: 400 parallel forged requests read at most 200 bodies (US-52 AC4a)', async () => {
     await registered();
     const reqs = Array.from({ length: 400 }, () => signed('/api/app/v1/lab-import', chatBody, { tamper: true }));
+    // The phone states its length.
+    for (const r of reqs) r.headers.set('content-length', String(Buffer.byteLength(JSON.stringify(chatBody))));
     const res = await Promise.all(reqs.map((r) => appLabImport(r, store)));
     expect(reqs.filter((r) => r.bodyUsed).length).toBe(200);
     expect(res.filter((r) => r.status === 401).length).toBe(200);

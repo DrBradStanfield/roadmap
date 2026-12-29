@@ -46,7 +46,9 @@ final class ChatEdits {
         case .taken(let answer): taken = answer
         // The reply may say it saved. The screen must say it did not.
         case .moved: return show(Self.moved, for: generation)
-        case .unreadable: return show("These changes could not be shown, so nothing was saved.", for: generation)
+        case .unreadable:
+            if generation == self.generation { review = nil }
+            return show("These changes could not be shown, so nothing was saved.", for: generation)
         }
         // An erase also removed whatever this turn wrote.
         guard taken.mark.holds(at: store.mark) else { return show(Self.moved, for: generation) }
@@ -61,12 +63,12 @@ final class ChatEdits {
                 problem = nil
                 if taken.changed { send(.chatEditSaved) }
             case .refused(let message, _):
-                show(message, for: generation)
+                refuse(message, for: generation)
                 medicationRefused = true
             }
             shown = true
         } else if let refusal = taken.preview.medications?.refusal {
-            show(refusal, for: generation)
+            refuse(refusal, for: generation)
         }
         if let preview = taken.preview.review, generation == self.generation {
             review = Review(lines: preview.lines, refusal: preview.refusal, edits: edits, today: today, seen: preview.seen, mark: taken.mark)
@@ -100,6 +102,12 @@ final class ChatEdits {
         guard generation == self.generation else { return }
         problem = words
         problemMark = store.mark
+    }
+
+    /// The refused medication change takes the place of the earlier one, its Undo included.
+    private func refuse(_ words: String, for generation: Int) {
+        if generation == self.generation { saved = nil }
+        show(words, for: generation)
     }
 
     /// An erase here or by sync clears earlier banners and problem lines.

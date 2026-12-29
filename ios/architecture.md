@@ -1713,8 +1713,9 @@ nested under it would sit behind admin auth.
 `clientDataHash = SHA256("<METHOD>\n<path>\n<hex SHA256 of the raw body bytes>")`
 (UTF-8). The server, in this order (adversary R2): checks the header shapes, parses the
 assertion's CBOR and its `rpIdHash`, and loads the key (one primary-key read), all before
-it reads a byte of the body. Only then does it read the raw body against the route's cap
-(chat 2 MB; lab 25 MB, one file's pages, not the web batch's 200 MB), hash the bytes as
+it reads a byte of the body. A lab request then waits for its place (US-12 AC17d). Only then
+does it read the raw body against the route's cap
+(chat 2 MB; lab 25 MB, one file's pages, as on the website), hash the bytes as
 received, and verify the ECDSA P-256 signature. The signature is over
 `nonce = SHA256(authenticatorData || clientDataHash)` by a key that hashes its input
 again, so the check is `verify('sha256', nonce, ...)` (pinned, R3). Then one SQL function,
@@ -1897,6 +1898,13 @@ height and sex wait in a banner with Save and Not now (`Chat/ChatEdits.swift`). 
 question asked before an erase, and a banner made before one, write nothing: `RecordStore.Mark`
 (the cloud erase, the eraseEpoch and the phone's erase count) is checked in the write's turn,
 and ChatView drops the banners when it moves (US-16 AC2a).
+
+**The chat never pulls a reader down (2026-12-29, US-52 AC29).** `ChatFollow` (following or
+reading) decides whether a streamed piece scrolls the list. iOS 17 has no scroll phase, so
+`ChatScroll` reads the list's place as a move up, down or none. Any move up means reading; only a
+move down near the end, or being at the end, means following. Growth and the keyboard are no move. The web's 100px band is not copied
+for leaving, because each streamed piece would pull a finger back inside it. The list is not lazy:
+a lazy one guesses heights off screen, and its corrections read as the reader moving up.
 
 **State 2026-10-22.** On the iPhone, chat answers "not available": the education server leaves
 App Attest off until `APP_ATTEST_TEAM_ID` is set (`app/lib/app-attest.server.ts`), so chat and lab
@@ -2637,6 +2645,7 @@ app" (Brad 2026-11-23). Pinned by
   picks a card or its text. The text, who is offered which card (a known minor by birth data, plan or not) and where
   each sits are health-core's (`library/question-cards.ts`, `placeQuestionCards`), carried in the screen answer's
   optional `plan.questions` from the same call; `HealthPage.Questions` only reads it, and none means no question rows (US-77 AC32).
+  A question with a `suggestionId` opens from that suggestion. Older apps keep its separate row.
 - **Library pages (US-77 AC34, AC35):** health-core's `libraryReadingJson` decides how a page reads: sections, word
   groups, drawings, the urgent ground, and (AC35) each list's layout (steps, rows or bullets), whether rows share a label
   column, each item's `whole` and its text with the label's space trimmed, the About link's `label`, and `foldSources`
@@ -2704,6 +2713,7 @@ app" (Brad 2026-11-23). Pinned by
   35 lines per client, is not run by a test. A trim is allowed only on a layer of one path or line: a rect or an
   ellipse has no start the clients agree on. Once a build ships, a new need
   takes the next version.
+- **2026-12-29 (US-77 AC36, AC53).** Suggestion descriptions and steps precede the drawing and legend. All stages loop after a cancellable two-second rest. The drawing handles pause and restart. Reduce Motion keeps step selection only. The engine supplies the optional pauseLabel hint and keeps replayLabel for released clients. My health omits the waist prompt in topic layout and links the guide from the ratio question.
 - **A drawing on a suggestion card (US-77 AC53, 2026-12-26):** a card's drawing, legend and steps come as the optional
   `Suggestion.figure` (health-core `library/figures/cards.ts`). `CardFigureView` draws them with the library's `FigureStage`,
   `NumberedSteps` and playback, and `SuggestionRow` fetches the scene by key through `libraryFigureJson`, so opening the
@@ -2865,10 +2875,10 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
   by the stem of the engine's `image`, decorative) and then its `safety` sentences in `NoteCallout`, the library's note
   style, before anything else. Closed rows carry no mark (US-73 AC25 retired).
 - **Floating Close (US-80 AC20).** Each list row is its own List row, so
-  `ScrollViewReader` can scroll back to it. While an opened card runs past the bottom of the screen, the row draws a
-  Close just above the tab bar: the row measures its window frame against `listVisibleBottom`,
-  which MyDataView reads from the List's window frame less its bottom safe area. Chosen over a pinned
-  section header because the list's rows share one section.
+  `ScrollViewReader` can scroll back to it. While an opened card's title is off the top and its foot is below
+  the screen, `FloatingClose` draws a Close just above the tab bar. `OpenProducts` holds which cards are open and
+  where each one's title and foot are (`SupplementPieces.swift`); MyDataView gives it the list's visible bounds.
+  Chosen over a pinned section header because the list's rows share one section.
 
 ## Phases
 

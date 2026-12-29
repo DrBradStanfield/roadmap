@@ -115,6 +115,7 @@ div.md-row { cursor: default; }
   }
 }
 .md-row-reading {
+  line-height: 1.2;
   display: flex;
   flex-direction: column;
   align-items: flex-end;

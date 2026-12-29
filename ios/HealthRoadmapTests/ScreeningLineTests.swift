@@ -98,7 +98,7 @@ final class ScreeningLineTests: XCTestCase {
         defer { window.isHidden = true }
         window.rootViewController = UIHostingController(rootView: ScreeningSheet(store: store, screeningId: "colorectal", tests: .history(store: store, saved: { $0 }), saved: { $0 }, suggestions: [], openPSA: {}))
         window.makeKeyAndVisible()
-        func menus(_ view: UIView) -> [UIButton] { view.subviews.flatMap(menus) + [view as? UIButton].compactMap(\.self).filter(\.showsMenuAsPrimaryAction) }
+        func menus(_ view: UIView) -> [UIButton] { view.isHidden ? [] : view.subviews.flatMap(menus) + [view as? UIButton].compactMap(\.self).filter(\.showsMenuAsPrimaryAction) }
         func menu(after edit: RecordEdit) async throws -> UIButton {
             await XCTAssertSaved(await store.apply(edit))
             try await Task.sleep(for: .seconds(1))

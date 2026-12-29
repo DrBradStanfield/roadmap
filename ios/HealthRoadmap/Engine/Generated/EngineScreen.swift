@@ -257,6 +257,7 @@ struct QuestionCard: Decodable, Equatable, Sendable {
     let label: String
     let lead: String
     var intro: String?
+    var suggestionId: String?
     let sections: [LibrarySection]
     let sources: [LibrarySource]
     var foldSources: Bool?

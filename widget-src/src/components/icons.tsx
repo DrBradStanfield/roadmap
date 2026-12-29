@@ -7,6 +7,12 @@ type IconName = 'person' | 'heart' | 'drop' | 'artery' | 'pills' | 'stethoscope'
 
 const line = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
+export function Chevron() {
+  return <svg className="mh-chevron" aria-hidden="true" width="13" height="13" viewBox="0 0 13 13">
+    <path {...line} strokeWidth="1.5" d="m4 2 5 4.5L4 11"/>
+  </svg>;
+}
+
 const SHAPES: Record<IconName, ReactNode> = {
   document: <path {...line} d="M5 3h9l5 5v13H5ZM14 3v5h5M9 12h6M9 16h6"/>,
   person: <path fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 4.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm-6 11.3c1.3-2 3.5-3.3 6-3.3s4.7 1.3 6 3.3a8 8 0 0 1-12 0Z"/>,

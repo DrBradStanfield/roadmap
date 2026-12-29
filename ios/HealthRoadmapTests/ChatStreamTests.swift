@@ -56,11 +56,11 @@ final class ChatStreamTests: XCTestCase {
         XCTAssertEqual(transcript.pending?.words, "Running your numbers through the roadmap…")
         transcript.stream(.text("Your LDL"), into: transcript.lines.count - 1)
         XCTAssertEqual(transcript.pending?.words, "Answering…")
-        _ = transcript.stop()
+        _ = transcript.stop(.streaming(turn: 1))
         XCTAssertNil(transcript.pending)
 
         var failed = streamed([.thinking])
-        failed.fail(URLError(.timedOut))
+        failed.fail(URLError(.timedOut), in: .streaming(turn: 1))
         XCTAssertNil(failed.pending)
     }
 }

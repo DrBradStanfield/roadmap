@@ -421,7 +421,7 @@ export function InputPanel({
         vitalsHistory={vitalsHistory} unitSystem={unitSystem} onSaveBloodTestBatch={onSaveBloodTestBatch} onCorrectValue={onCorrectValue}
         unitOverrides={unitOverrides} onToggleFieldUnit={onToggleFieldUnit} startUnitOf={startUnitOf}
         vitalsPrefillRef={vitalsPrefillRef} vitalsFlushRef={vitalsFlushRef} bloodTestHistory={bloodTestHistory} onUnitSwitch={onUnitSwitch}
-        isSavingLongitudinal={isSavingLongitudinal} setShowUploadModal={setShowUploadModal} hasApiResponse={hasApiResponse}
+        isSavingLongitudinal={isSavingLongitudinal} setShowUploadModal={fullForm ? undefined : setShowUploadModal} hasApiResponse={hasApiResponse}
         bloodTestFlushRef={bloodTestFlushRef} bloodTestPrefillRef={bloodTestPrefillRef} labValues={labValues}/>
     ),
     addTest,
