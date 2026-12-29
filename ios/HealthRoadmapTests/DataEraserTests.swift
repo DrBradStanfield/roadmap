@@ -377,7 +377,7 @@ final class DataEraserTests: XCTestCase {
     }
 
     /// Adversary R1/R2: a cloud chat file the app cannot erase never blocks the
-    /// phone's chat erase, and the words say the website's conversations are still there.
+    /// phone's chat erase, and the words say the website's conversations may not have been deleted.
     func testACloudChatTheAppCannotEraseStillErasesThePhoneChatAndSaysSo() async throws {
         dropbox.put(try record(days: ["2026-10-01"]))
         dropbox.chat = ("{not json", 1)
@@ -887,13 +887,13 @@ final class DataEraserTests: XCTestCase {
     func testTheResultNamesTheWebsitesChatInTheCloud() {
         XCTAssertTrue(EraseText.done(provider: .googleDrive, chatErased: true, cloudChat: .erased).contains("website chat history in Google Drive is deleted"))
         let unreachable = EraseText.done(provider: .googleDrive, chatErased: true, cloudChat: .unreachable)
-        XCTAssertTrue(unreachable.contains("website conversations in Google Drive are still there"), unreachable)
+        XCTAssertTrue(unreachable.contains("website conversations in Google Drive may not have been deleted"), unreachable)
         XCTAssertTrue(unreachable.contains("Try again"), unreachable)
         let unreadable = EraseText.done(provider: .googleDrive, chatErased: true, cloudChat: .unreadable)
         XCTAssertTrue(unreadable.contains("The website's chat history in Google Drive could not be read, so it is still there. Delete it on the website, or delete chat-history.json in Google Drive."), unreadable)
         XCTAssertFalse(unreadable.contains("Try again"), "a retry will not mend an unreadable file (M1)")
         XCTAssertTrue(EraseText.notSent(provider: .dropbox, chatErased: true, cloudChat: .erased).contains("website chat history in Dropbox is deleted"))
-        XCTAssertTrue(EraseText.notSent(provider: .dropbox, chatErased: true, cloudChat: .unreachable).contains("website conversations in Dropbox are still there"))
+        XCTAssertTrue(EraseText.notSent(provider: .dropbox, chatErased: true, cloudChat: .unreachable).contains("website conversations in Dropbox may not have been deleted"))
         XCTAssertTrue(EraseText.notSent(provider: .dropbox, chatErased: true, cloudChat: .unreadable).contains("could not be read"))
         XCTAssertFalse(EraseText.done(provider: nil, chatErased: true, cloudChat: nil).contains("website"))
         for text in [unreachable, unreadable, EraseText.confirm(provider: .dropbox, earlier: nil)] {

@@ -395,7 +395,7 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
         let sync = try await eraseNotSent()
         let held = await sync.disconnectOutcome()
         XCTAssertEqual(held, .eraseUnsent)
-        XCTAssertEqual(EraseText.unsent(.dropbox), "Your record is erased on this iPhone, but Dropbox could not take the erase just now. The app sends it when Dropbox answers; until then the copy there is unchanged.")
+        XCTAssertEqual(EraseText.unsent(.dropbox), "Your record is erased on this iPhone, but the erase may not have reached Dropbox yet. The app sends it again when Dropbox answers.")
         guard case .open = sync.connection else { return XCTFail("the Disconnect went ahead: \(sync.connection)") }
         XCTAssertEqual(sync.provider, .dropbox)
         XCTAssertEqual(text("sync-provider"), "dropbox", "the provider file stays")
@@ -437,9 +437,9 @@ final class CloudDisconnectTests: XCTestCase, CloudFixtures {
 
     func testTheNotSentWordsAreUnchanged_US25_AC16i() {
         XCTAssertEqual(EraseText.notSent(provider: .dropbox, chatErased: true, cloudChat: .erased),
-                       "Your record is erased on this iPhone, but Dropbox could not take the erase just now. The app sends it when Dropbox answers; until then the copy there is unchanged. Your chat history and reminders are deleted. Any website chat history in Dropbox is deleted too.")
+                       "Your record is erased on this iPhone, but the erase may not have reached Dropbox yet. The app sends it again when Dropbox answers. Your chat history and reminders are deleted. Any website chat history in Dropbox is deleted too.")
         XCTAssertEqual(EraseText.notSent(provider: .googleDrive, chatErased: false, cloudChat: .unreachable),
-                       "Your record is erased on this iPhone, but Google Drive could not take the erase just now. The app sends it when Google Drive answers; until then the copy there is unchanged. Your reminders are deleted. Your chat history could not be deleted, so it is still on this iPhone. Your website conversations in Google Drive are still there. Try again to delete them.")
+                       "Your record is erased on this iPhone, but the erase may not have reached Google Drive yet. The app sends it again when Google Drive answers. Your reminders are deleted. Your chat history could not be deleted, so it is still on this iPhone. Your website conversations in Google Drive may not have been deleted. Try again to delete them.")
     }
 
 
