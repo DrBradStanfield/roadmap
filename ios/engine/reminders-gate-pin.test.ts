@@ -80,7 +80,7 @@ describe('the reminders door is unchanged by the health-core gate (US-77 AC18)',
     const followupOpen = RECORDS.some(([, f]) => Object.keys(followupKinds(f, at)).length > 0);
     const followupKept = RECORDS.some(([, f]) => {
       const open = Object.keys(followupKinds(f, at));
-      return open.length > 0 && screening(recordReminderSchedule(f, at)).some((c) => c !== 'screening_prostate' && open.includes(c));
+      return open.length > 0 && screening(recordReminderSchedule(f, at)).some((c) => open.includes(c) && !(c === 'screening_prostate' && f.screenings.prostateDiscussion === 'will_screen'));
     });
     const routineKept = RECORDS.some(([, f]) => screening(recordReminderSchedule(f, at)).some((c) => !(c in followupKinds(f, at))));
     const leftOut = RECORDS.some(([, f]) => screening(computeReminderSchedule(f, at)).some((c) => !screening(recordReminderSchedule(f, at)).includes(c)));
