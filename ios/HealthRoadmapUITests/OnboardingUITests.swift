@@ -47,6 +47,8 @@ final class OnboardingUITests: XCTestCase {
         let start = app.buttons["welcome.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 10), "the welcome screen shows on a fresh install (uninstall the app first)")
         XCTAssertTrue(app.buttons["welcome.existing"].exists, "the existing-user way in is offered (AC2)")
+        XCTAssertEqual(app.buttons["welcome.existing"].label, "I already use this", "AC16")
+        XCTAssertTrue(app.staticTexts["Health by Dr Brad"].exists, "AC16")
         snap(app, prefix + "1 welcome")
         press(start, "Get started", reachable)
 

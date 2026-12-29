@@ -26,7 +26,8 @@ const measurements = Array.from({ length: 730 }, (_, i) => ({
   id: 'weight-' + i, recordedAt: new Date(Date.UTC(2026, 9, 20 - i)).toISOString().slice(0, 10),
   metricType: 'weight', value: 70 + i % 5, createdAt: now, source: 'manual', status: 'active', correctsId: null, externalId: null,
 }));
-const long = { ...sample, measurements };
+const long = { ...sample, measurements, profile: { ...sample.profile, birthYear: 1960 },
+  screenings: { ...sample.screenings, colorectalMethod: 'fit_annual', colorectalLastDate: '2023-03', colorectalResult: 'normal' } };
 const stored = readRecord(JSON.stringify(long), now, deviceId);
 const at = (day: string) => day + 'T08:00:00.000Z';
 const kept = { source: 'manual', status: 'active', correctsId: null };

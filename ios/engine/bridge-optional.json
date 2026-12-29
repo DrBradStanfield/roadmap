@@ -250,6 +250,12 @@
       ],
       "returns": "US-06 AC36: the iPhone's add-a-supplement search, health-core supplementSearchOptions, as JSON {state, options}: state is empty, listed (the typed name is a choice's), recorded (a supplement taken now, so no add) or new; options are the rows in the order drawn, each choice whose name holds the typed name ({kind: \"choice\", key, name}, every choice while nothing is typed), then the typed name last when state is new ({kind: \"custom\", key: null, name}, the name an add saves). ask is JSON {search (the box as typed), choices ([{key, name}], the choices offered), taken (takenNames)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet lists nothing, never its own copy of the rule."
     },
+    "medicineSheetSaveJson": {
+      "args": [
+        "ask"
+      ],
+      "returns": "US-79 AC29a: what the iPhone's medicine sheet does on Save, health-core medicineSheetSave, as JSON {kind, answer?}: wait (no answer to save yet), close (the answer is the one the sheet opened with, so nothing is written) or write (answer {key, status, drug, dose} goes to the medicine edit). ask is JSON {row (the medicine row as the screen sent it when the sheet opened), held {status, drug?, dose? ({kind: listed or held, mg}, {kind: typed, text} or {kind: notSure})}}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet saves nothing and shows the generic engine failure, never its own copy of the rule."
+    },
     "inboxStart": {
       "args": [
         "port"

@@ -1,4 +1,4 @@
-import { MIRROR_KEY, AUTH_KEY, UNIT_PREF_KEY, BACKEND_KEY, DOC_KEY_PREFIX, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY, LOG_OFF_ID_KEY } from './browser-keys';
+import { MIRROR_KEY, AUTH_KEY, UNIT_PREF_KEY, BACKEND_KEY, CLEARED_ERASE_KEY, DOC_KEY_PREFIX, BT_TIMELINE_DRAFT_KEY, VITALS_DRAFT_KEY, LPA_CHECK_KEPT_KEY, LOG_OFF_ID_KEY } from './browser-keys';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { type ApiMeasurement, type ApiMedication, type ApiScreening, mergeLongitudinalInputs, PREFILL_FIELDS } from '@roadmap/health-core/mappings';
 import { type ChatContextPayload, chatContextOf, markChecked } from '@roadmap/health-core/chat-context';
@@ -10,8 +10,7 @@ import { sanitizeInputs } from '@roadmap/health-core/validation';
 import { dayOf, localDay } from '@roadmap/health-core/merge';
 import { isComparator } from '@roadmap/health-core/lab-limits';
 import { isClinicalDay } from '@roadmap/health-core/measurement-history';
-import { eraseLater } from '@roadmap/health-core/erase-identity';
-import { clearedEraseFor } from './cleared-erase';
+import { eraseLater, readErase } from '@roadmap/health-core/erase-identity';
 import { randomId } from './random-id';
 import { adoptEntry, clearEntry, restampEntry, type EntryKind } from './stamped-storage';
 
@@ -72,6 +71,23 @@ function chosenStore(): string {
 export function ownsOffFileData(storeId: string): boolean {
   return healthWritesAllowed() && chosenStore() === storeId;
 }
+
+// The last erase that cleared this browser's off-file health data. 'local' is the device record.
+// Only the owner of that data may read or write the erase marker.
+export function clearedEraseFor(storeId: string): string | null {
+  if (!ownsOffFileData(storeId)) return null;
+  try {
+    const kept = JSON.parse(safeGetItem(CLEARED_ERASE_KEY) ?? 'null') as { lineage?: unknown; erase?: unknown } | null;
+    return kept?.lineage === storeId && typeof kept.erase === 'string' && readErase(kept.erase) ? kept.erase : null;
+  } catch {
+    return null;
+  }
+}
+
+export function noteClearedFor(storeId: string, erase: string): void {
+  if (ownsOffFileData(storeId)) safeSetItem(CLEARED_ERASE_KEY, JSON.stringify({ lineage: storeId, erase }));
+}
+
 // A switch of store or a log-off names another record.
 export function chosenRecord(store = chosenStore()): string {
   return JSON.stringify([store, logOffId()]);

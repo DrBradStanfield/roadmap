@@ -1,5 +1,5 @@
 import { bloodTestKeyOf } from './blood-tests';
-import { labNameForUnit } from './lab-catalog-shares';
+import { labNameForUnit } from './lab-catalog';
 import type { MetricType } from './units';
 
 // Import review and the write must agree on each row's slot and outcome.

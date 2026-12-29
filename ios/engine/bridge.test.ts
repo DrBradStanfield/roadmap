@@ -160,6 +160,10 @@ describe('bridge contract (US-25 AC18)', () => {
       shape: { supplied: ['string'], first: 'string', steps: [{ step: 'string', next: 'string?', previous: 'string?' }] },
     },
     supplementDoseSaveJson: { args: ['ask'], call: [JSON.stringify({ text: '5', stored: null, shown: '' })], shape: { dose: 'number?' }, envelope: true }, // US-06 AC35
+    medicineSheetSaveJson: { // US-79 AC29a
+      args: ['ask'], envelope: true, call: [JSON.stringify({ row: { key: 'ezetimibe', topic: 'cholesterol', label: 'Ezetimibe', status: 'taking', drug: 'ezetimibe', dose: 10, choices: [{ value: 'ezetimibe', label: 'Ezetimibe', doses: [10] }], typedDose: false }, held: { status: 'notTaking' } })],
+      shape: { kind: 'string', answer: { key: 'string', status: 'string', drug: 'string?', dose: 'number?' } },
+    },
     supplementSearchJson: { args: ['ask'], call: [JSON.stringify({ search: 'm', choices: [{ key: 'magnesium', name: 'Magnesium' }], taken: [] })], shape: { state: 'string', options: [{ kind: 'string', key: 'string?', name: 'string' }] }, envelope: true }, // US-06 AC36
     documentOriginal: { args: ['id'], call: ['doc-1'], bytes: true, envelope: true },
     cloudOnline: { args: [], call: [], shape: {}, envelope: true }, // US-09 AC30: '{}', nothing to read
