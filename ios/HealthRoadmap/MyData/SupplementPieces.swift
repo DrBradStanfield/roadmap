@@ -209,7 +209,7 @@ struct FloatingClose: View {
             VStack(spacing: 0) {
                 LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom).frame(height: 20).allowsHitTesting(false)
                 Button { close(row.key) } label: {
-                    Text("Close").font(.footnote.weight(.semibold)).foregroundStyle(.white)
+                    Text("Close").font(.footnote.weight(.semibold)).foregroundStyle(Color.onAccent)
                         .padding(.horizontal, 14).padding(.vertical, 7)
                         .background(Color.accentColor, in: Capsule())
                         .shadow(color: .black.opacity(0.2), radius: 3, y: 1)

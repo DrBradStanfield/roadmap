@@ -185,8 +185,11 @@ extension View {
 private struct TourTipAnchor<T: TourTip>: ViewModifier {
     let rowTop: CGFloat
     @Environment(TourGuide.self) private var tour: TourGuide?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
+        // Above a row there is too little height for the card at accessibility sizes.
+        let above = T.side == .top && !typeSize.isAccessibilitySize
         let up = tour?.state == .showing(T.step)
         let running = tour?.isLive ?? false
         content
@@ -196,7 +199,7 @@ private struct TourTipAnchor<T: TourTip>: ViewModifier {
                 return CGRect(x: frame.minX, y: frame.minY - rowTop, width: frame.width, height: frame.height + rowTop)
             } action: { tour?.anchor(T.step, at: $0.isNull ? nil : $0) }
             .onDisappear { tour?.anchor(T.step, at: nil) }
-            .popover(isPresented: Binding(get: { up }, set: { if !$0 { tour?.send(.closed(T.step)) } }), arrowEdge: T.side == .top ? .bottom : .top) {
+            .popover(isPresented: Binding(get: { up }, set: { if !$0 { tour?.send(.closed(T.step)) } }), arrowEdge: above ? .bottom : .top) {
                 TourTipCard(tip: T.self, width: tour?.cardWidth ?? 360) { tour?.send($0) }
                     .onDisappear { tour?.send(.gone(T.step)) }
                     .presentationCompactAdaptation(.popover)

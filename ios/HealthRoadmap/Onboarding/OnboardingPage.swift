@@ -64,7 +64,7 @@ struct OnboardingPage<Content: View, Actions: View>: View {
                     .frame(maxWidth: .infinity, minHeight: spread ? screen.size.height : nil)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .overlay(alignment: .bottom) { FootFade() }
+                .modifier(FootFade())
             }
             VStack(spacing: 6) {
                 // The engine's own words for a refused answer.
@@ -83,15 +83,21 @@ struct OnboardingPage<Content: View, Actions: View>: View {
     }
 }
 
-/// Words fade out over the button, so a page with more to scroll to never looks like it ends mid-sentence.
-struct FootFade: View {
+/// Words fade out over the button while some are still below it. The page ends with this much room, so its last line never fades.
+struct FootFade: ViewModifier {
     static let height: CGFloat = 28
+    @State private var more = false
 
-    var body: some View {
+    func body(content: Content) -> some View {
         let ground = Color(.systemGroupedBackground)
-        LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom)
-            .frame(height: Self.height)
-            .allowsHitTesting(false)
+        content
+            .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height - $0.visibleRect.maxY > Self.height } action: { more = $1 }
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.height)
+                    .allowsHitTesting(false)
+                    .opacity(more ? 1 : 0)
+            }
     }
 }
 
