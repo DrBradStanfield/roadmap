@@ -40,10 +40,19 @@ it('US-79 AC32 opens the shared answer at every card and screening, with none at
       }
     }
     if (name === 'a known minor') await check(view.container.querySelector('.mh-pdf')!);
-    if (name.startsWith('a woman')) await check(view.getByText('Measure your waist circumference').closest('.mh-card')!, aboutPage('waist'));
+    if (name.startsWith('a woman')) {
+      expect(view.queryByText('Measure your waist circumference')).toBeNull();
+      expect(view.queryByText('About Weight and waist')).toBeNull();
+      const waist = screen.myData.vitals.find(row => row.metric === 'waist')!;
+      expect(rowNamed(view, '[data-topic="weight"]', waist.label)?.textContent).toContain('Add');
+      const meds = view.getAllByText('Medications', { selector: '.mh-group-label' });
+      expect(meds).toHaveLength(2);
+      for (const label of meds) expect(label.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    }
     for (const card of screen.plan.questions?.cards ?? []) {
       fireEvent.click(view.getByText(card.label));
       const sheet = view.container.querySelector('dialog.mh-sheet')!;
+      if (card.id === 'weight-sugar') expect(sheet.textContent).toContain('How to measure your waist');
       await check(sheet, guideLink('question', card.id));
       fireEvent.click(sheet.querySelector('.md-back')!);
     }
@@ -78,7 +87,7 @@ it('US-79 AC32 opens the shared answer at every card and screening, with none at
 it.each([
   ['Escape', 'screening sheet', aboutPage('breast')!],
   ['browser Back', 'screening sheet', aboutPage('breast')!],
-  ['browser Back', 'measure-waist card', aboutPage('waist')!],
+  ['browser Back', 'ratio question', guideLink('question', 'weight-sugar')!],
 ] as const)('US-79 AC32 %s returns from the reader to the link in the %s', async (action, place, guide) => {
   vi.stubGlobal('scrollTo', vi.fn());
   const view = await show(RECORDS['a woman of 52 with her screenings answered']);
@@ -86,10 +95,9 @@ it.each([
     const groups = recordScreen(new Date(), {})!.myData.screenings.flatMap(s => s.groups);
     const rows = view.container.querySelectorAll('[data-topic="screening"] .mh-record-row');
     fireEvent.click(rows[groups.findIndex(group => group.id === 'breast')]);
-  }
+  } else fireEvent.click(view.getByText('What is waist-to-height ratio?'));
   const sheet = view.container.querySelector<HTMLDialogElement>('dialog.mh-sheet');
-  const scope = place === 'screening sheet' ? sheet!
-    : view.getByText('Measure your waist circumference').closest('.mh-card')!;
+  const scope = sheet!;
   const link = scope.querySelector<HTMLButtonElement>('.hr-guide')!;
 
   expect(link.textContent).toBe(guide.label);

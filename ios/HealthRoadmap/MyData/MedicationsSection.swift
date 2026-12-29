@@ -7,7 +7,7 @@ struct MedicationsSection: View {
     var body: some View {
         BandCard(rows) { row in
             VStack(alignment: .leading, spacing: 0) {
-                if row.id == rows.first?.id { CardLabel(text: "Medications") }
+                if row.id == rows.first?.id { CardLabel(text: "Medications", symbol: "pills.fill", tint: .teal) }
                 Button { show(row) } label: { MedicineRowView(row: row).padding(.horizontal, 16).padding(.vertical, 14) }
                     .buttonStyle(.plain)
             }

@@ -21,6 +21,7 @@ describe('US-77 AC12 approved question cards', () => {
     const ratio = QUESTION_CARDS.find(c => c.id === 'weight-sugar')!;
     expect(ratio.label).toBe('What is waist-to-height ratio?');
     expect(ratio.lead).toBe(STAT_TILE_ABOUT.whtr);
+    expect(ratio.sections[0].heading).toBe('How to measure your waist');
     expect(ratio.intro).toBe(approved[0].intro);
   });
 

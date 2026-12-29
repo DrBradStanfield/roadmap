@@ -254,6 +254,7 @@
 .suggestion-card--calm > .mh-card:first-child > .suggestion-subsection:first-child { border-top: 0; }
 
 /* Medicines: a plain group under the section's own title (AC20, AC28). */
+.mh-group-label > svg { width: 1.4em; height: 1.4em; vertical-align: -0.35em; margin-inline-end: 6px; color: #008080; }
 .mh-group-label {
   margin: 0 0 6px;
   font-size: 13px;

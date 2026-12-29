@@ -1,33 +1,47 @@
 import SwiftUI
 
 enum FigurePlayback: Equatable, Sendable {
-    /// The opening frame, waiting to play.
+    static let rest: Duration = .seconds(2)
+
     case ready
     case playing(run: Int, segment: Int)
-    /// The finished frame, at once under Reduce Motion.
-    case settled(run: Int)
-    /// The tapped step (0-based), during a play or after it.
+    case resting(run: Int)
+    case paused(run: Int)
+    case away(run: Int)
     case showing(step: Int, run: Int)
 
     enum Event: Equatable, Sendable {
         case appeared(reduceMotion: Bool)
+        case left
         case finished(run: Int, segment: Int)
-        case replay
-        case tapped(step: Int)
+        case rested(run: Int)
+        case pressed
+        case tapped(step: Int, reduceMotion: Bool)
     }
 
     static func transition(_ state: FigurePlayback, _ event: Event, segments: Int) -> FigurePlayback {
-        switch (state, event) {
-        case (.ready, .appeared(let reduceMotion)):
-            reduceMotion ? .settled(run: 1) : .playing(run: 1, segment: 0)
-        case (.playing(let run, let segment), .finished(let done, let finished)) where run == done && segment == finished:
-            segment + 1 < segments ? .playing(run: run, segment: segment + 1) : .settled(run: run)
-        case (.settled(let run), .replay), (.showing(_, let run), .replay):
-            .playing(run: run + 1, segment: 0)
-        case (.playing(let run, _), .tapped(let step)), (.settled(let run), .tapped(let step)):
+        let run = state.run
+        let restart = FigurePlayback.playing(run: run + 1, segment: 0)
+        return switch (state, event) {
+        case (.ready, .appeared(let reduced)):
+            reduced ? .paused(run: run) : .playing(run: 1, segment: 0)
+        case (.away, .appeared(let reduced)):
+            reduced ? .paused(run: run) : restart
+        case (.playing(_, let segment), .finished(let done, let finished)) where run == done && segment == finished:
+            segment + 1 < segments ? .playing(run: run, segment: segment + 1) : .resting(run: run)
+        case (.resting, .rested(let done)) where done == run:
+            restart
+        case (.playing, .left), (.resting, .left):
+            .away(run: run)
+        case (.playing, .pressed), (.resting, .pressed):
+            .paused(run: run)
+        case (.paused, .pressed), (.showing, .pressed):
+            restart
+        case (.showing(let shown, _), .tapped(let step, let reduced)) where shown == step:
+            reduced ? .paused(run: run) : restart
+        case (.playing, .tapped(let step, _)), (.resting, .tapped(let step, _)),
+             (.paused, .tapped(let step, _)), (.showing, .tapped(let step, _)):
             .showing(step: step, run: run)
-        case (.showing(let shown, let run), .tapped(let step)):
-            shown == step ? .settled(run: run) : .showing(step: step, run: run)
         default:
             state
         }
@@ -38,14 +52,14 @@ enum FigurePlayback: Equatable, Sendable {
         switch self {
         case .ready: 0
         case .playing(let run, let segment): Double(run - 1) + ends[min(segment, ends.count - 1)]
-        case .settled(let run), .showing(_, let run): Double(run)
+        case .resting(let run), .paused(let run), .away(let run), .showing(_, let run): Double(run)
         }
     }
 
     var run: Int {
         switch self {
         case .ready: 1
-        case .playing(let run, _), .settled(let run), .showing(_, let run): run
+        case .playing(let run, _), .resting(let run), .paused(let run), .away(let run), .showing(_, let run): run
         }
     }
 
@@ -53,16 +67,16 @@ enum FigurePlayback: Equatable, Sendable {
         switch self {
         case .playing(_, let segment): segment
         case .showing(let step, _): step
-        case .ready, .settled: nil
+        case .ready, .resting, .paused, .away: nil
         }
     }
 
     var shownStep: Int? { if case .showing(let step, _) = self { step } else { nil } }
 
-    var canReplay: Bool {
+    var canPress: Bool {
         switch self {
-        case .settled, .showing: true
-        case .ready, .playing: false
+        case .ready, .away: false
+        default: true
         }
     }
 
@@ -82,40 +96,41 @@ struct FigureStage: View {
     var body: some View {
         let ends = figure.scene.segmentEnds
         let step = playback.shownStep.flatMap { $0 < ends.count ? $0 : nil }
-        ZStack {
-            // Keep the play on stage under a tapped step so replay starts from the settled clock
-            // instead of the first segment's end.
-            Clocked(clock: playback.clock(ends), playback: playback, ends: ends, send: send) { SceneDrawing(art: figure, t: $0) }
-                .animation(.easeInOut(duration: 0.3)) { $0.opacity(step == nil ? 1 : 0) }
-            if let step {
-                SceneDrawing(art: figure, t: ends[step])
-                    .id(step)
-                    .transition(.opacity.animation(.easeInOut(duration: 0.3)))
-            }
+        let canPress = playback.canPress && !reduceMotion
+        Clocked(clock: playback.clock(ends), playback: playback, ends: ends, send: send) { progress in
+            SceneDrawing(art: figure, t: step.map { ends[$0] } ?? progress)
         }
         .aspectRatio(figure.scene.aspect, contentMode: .fit)
         .frame(maxWidth: .infinity)
         .figureGround(figure)
+        .contentShape(Rectangle())
+        .gesture(TapGesture().onEnded { send(.pressed) }, including: canPress ? .all : .none)
         .accessibilityElement(children: .ignore)
         .spoken(figure.label)
-        .overlay(alignment: .bottomTrailing) {
-            if playback.canReplay, !reduceMotion {
-                Button { send(.replay) } label: {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.secondary)
-                        .frame(width: 44, height: 44)
-                        .background(Color(.systemBackground).opacity(0.85), in: Circle().inset(by: 4))
-                        .contentShape(Rectangle())
-                }
-                .spoken(figure.replayLabel)
-                .transition(.opacity)
+        .accessibilityAddTraits(canPress ? .isButton : [])
+        .task(id: playback) {
+            guard case .resting(let run) = playback, !reduceMotion else { return }
+            do { try await Task.sleep(for: FigurePlayback.rest) } catch { return }
+            guard !Task.isCancelled else { return }
+            send(.rested(run: run))
+        }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced {
+                send(.left)
+                send(.appeared(reduceMotion: true))
             }
         }
-        .onGeometryChange(for: Bool.self) { [visibleBottom] in
-            let middle = $0.frame(in: .global).midY
-            return middle > 0 && middle < visibleBottom ?? .infinity
-        } action: { if $0 || reduceMotion { send(.appeared(reduceMotion: reduceMotion)) } }
+        .onDisappear { send(.left) }
+        .onGeometryChange(for: FigurePlayback.Event?.self) { [visibleBottom, playback, reduceMotion] proxy in
+            let middle = proxy.frame(in: .global).midY
+            if reduceMotion || (middle > 0 && middle < (visibleBottom ?? .infinity)) {
+                return .appeared(reduceMotion: reduceMotion)
+            }
+            switch playback {
+            case .playing, .resting: return .left
+            default: return nil
+            }
+        } action: { if let event = $0 { send(event) } }
     }
 }
 
@@ -156,15 +171,10 @@ extension SceneArt {
         case .playing(_, let segment):
             let length = ends[segment] - (segment == 0 ? 0 : ends[segment - 1])
             withAnimation(.linear(duration: scene.duration * length)) { playback.wrappedValue = next }
-        case .settled where now == .ready:
-            playback.wrappedValue = next
-        case .showing where !now.canReplay:
-            // The play stops where it is; a fade would first run on to the finished frame.
+        default:
             var cut = Transaction()
             cut.disablesAnimations = true
             withTransaction(cut) { playback.wrappedValue = next }
-        default:
-            withAnimation(.easeInOut(duration: 0.3)) { playback.wrappedValue = next }
         }
     }
 }

@@ -41,6 +41,8 @@ it('US-77 AC53 the card draws only when open, with its legend, its steps in orde
   fireEvent.click(title());
   expect(await screen.findByRole('img', { name: 'Illustration' })).toBeTruthy();
   const legend = screen.getByRole('list', { name: 'Key' });
+  expect([...view.container.querySelectorAll('.suggestion-desc, ol, .hr-figure, .hr-legend')].map(e => e.tagName))
+    .toEqual(['P', 'OL', 'DIV', legend.tagName]);
   expect([...legend.children].map(li => li.textContent)).toEqual(drawn.legend.map(mark => mark.label));
   expect([...view.container.querySelectorAll('ol li')].map(li => li.textContent)).toEqual(drawn.steps);
   expect(view.container.querySelector('.suggestion-desc')!.textContent).toBe(recordLipidDietCard().description);
@@ -66,7 +68,7 @@ it('US-77 AC53 reduced motion shows the finished drawing and plays nothing', asy
   const still = render(<FigureFrame scene={scenes.get(drawn.figure)!} t={1}/>);
   expect(shown.length).toBeGreaterThan(0);
   expect(shown).toEqual(layers(still.container));
-  expect(screen.queryByRole('button', { name: 'Replay' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Pause the animation' })).toBeNull();
   expect(requestAnimationFrame).not.toHaveBeenCalled();
 });
 
@@ -89,7 +91,7 @@ it('US-77 AC53 while the drawing loads its box and legend row are held above the
   expect(held.getAttribute('aria-hidden')).toBe('true');
   expect(held.querySelector<HTMLElement>('.hr-figure')!.style.aspectRatio).toBe(scenes.get(drawn.figure)!.aspect + ' / 1');
   expect([...held.querySelectorAll('.hr-legend li')].map(li => li.textContent)).toEqual(drawn.legend.map(mark => mark.label));
-  expect(held.nextElementSibling!.matches('ol')).toBe(true);
+  expect(held.previousElementSibling!.matches('ol')).toBe(true);
   await screen.findByRole('img');
   expect(view.container.querySelector('.hr-reserved')).toBeNull();
 });
@@ -105,5 +107,5 @@ it('US-77 AC53 a step tapped during the play shows its frame at once', async () 
   const layers = (root: Element) => [...root.querySelectorAll('[data-layer]')].map(l => [l.getAttribute('data-layer'), l.getAttribute('transform'), l.getAttribute('opacity')]);
   expect(layers(svg)).toEqual(layers(render(<FigureFrame scene={scene} t={scene.segmentEnds[2]}/>).container));
   expect(view.getByRole('button', { pressed: true })).toBe(step);
-  expect(screen.getByRole('button', { name: 'Replay' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Pause the animation' })).toBeTruthy();
 });

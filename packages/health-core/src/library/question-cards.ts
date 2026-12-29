@@ -76,6 +76,18 @@ export const QUESTION_CARDS: readonly QuestionCard[] = [
     intro: "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
     sections: [
       {
+        heading: "How to measure your waist",
+        blocks: [
+          { kind: 'bullets', items: [
+            "Stand up straight and breathe out normally. Don't pull your stomach in.",
+            "Wrap the tape around your bare belly, halfway between your lowest rib and the top of your hip bone.",
+            "Keep the tape level and snug, without pressing into the skin.",
+            "Measure at the same time of day each time.",
+          ] },
+          { kind: 'paragraph', text: "Aim for a waist under half your height." },
+        ],
+      },
+      {
         heading: "Food",
         blocks: [
           { kind: 'bullets', items: [

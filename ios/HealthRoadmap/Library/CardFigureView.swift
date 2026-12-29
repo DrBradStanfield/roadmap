@@ -4,15 +4,16 @@ import SwiftUI
 struct CardFigureView: View {
     let card: CardFigure
     let art: SceneArt?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var playback = FigurePlayback.ready
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            NumberedSteps(items: card.steps, marked: playback.markedStep, tap: art == nil ? nil : { send(.tapped(step: $0, reduceMotion: reduceMotion)) }, font: .subheadline)
             if let art {
-                FigureStage(figure: art, playback: playback, send: send).padding(.bottom, 10)
-                legend(art).padding(.bottom, 18)
+                FigureStage(figure: art, playback: playback, send: send).padding(.top, 18).padding(.bottom, 10)
+                legend(art)
             }
-            NumberedSteps(items: card.steps, marked: playback.markedStep, tap: art == nil ? nil : { send(.tapped(step: $0)) }, font: .subheadline)
         }
         .padding(.bottom, 6)
     }

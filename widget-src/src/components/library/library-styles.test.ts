@@ -47,15 +47,15 @@ it('US-77 AC36 keeps the SVG within the reading column at 375px', () => {
   expect(cascaded(svg, 'height', 375)).toBe('auto');
 });
 
-it('US-77 AC36 gives Replay a 44px target and a keyboard focus ring', () => {
+it('US-77 AC36 gives the whole drawing a minimum 44px target and a keyboard focus ring', () => {
   const stage = nest('health-tool', 'hr-library', 'hr-figure');
-  const replay = stage.appendChild(document.createElement('button'));
-  expect(cascaded(replay, 'min-width', 375)).toBe('44px');
-  expect(cascaded(replay, 'min-height', 375)).toBe('44px');
-  expect(cascaded(replay, 'inset-inline-end', 375)).toBe('0');
-  const keyboard = { width: 375, states: focusOn(replay) };
-  expect(cascaded(replay, 'outline', keyboard)).toBe('2px solid var(--color-brand-text)');
-  expect(cascaded(replay, 'outline-offset', keyboard)).toBe('2px');
+  const drawing = stage.appendChild(document.createElement('button'));
+  expect(cascaded(drawing, 'min-width', 375)).toBe('44px');
+  expect(cascaded(drawing, 'min-height', 375)).toBe('44px');
+  expect(cascaded(drawing, 'width', 375)).toBe('100%');
+  const keyboard = { width: 375, states: focusOn(drawing) };
+  expect(cascaded(drawing, 'outline', keyboard)).toBe('2px solid var(--color-brand-text)');
+  expect(cascaded(drawing, 'outline-offset', keyboard)).toBe('2px');
 });
 
 it('US-77 AC40 keeps step buttons full width with keyboard focus at phone widths', () => {
@@ -77,11 +77,11 @@ it('US-77 AC40 sizes the reader in its own em and keeps the theme\'s button styl
     expect(cascaded(heading, 'font-size', 375)).toMatch(/^[\d.]+em$/);
     expect(cascaded(heading, 'font-weight', 375)).toBe('700');
   }
-  const replay = nest('health-tool', 'hr-library', 'hr-figure').appendChild(document.createElement('button'));
-  expect(cascaded(replay, 'font-size', 375)).toBe('1.125em');
+  const drawing = nest('health-tool', 'hr-library', 'hr-figure').appendChild(document.createElement('button'));
+  expect(cascaded(drawing, 'padding-top', 375)).toBe('0');
   const step = nest('health-tool', 'hr-library', 'hr-steps').appendChild(document.createElement('li'))
     .appendChild(document.createElement('button'));
-  for (const control of [replay, step, reader.appendChild(document.createElement('button'))]) {
+  for (const control of [drawing, step, reader.appendChild(document.createElement('button'))]) {
     expect(cascaded(control, 'text-transform', 375)).toBe('none');
     expect(cascaded(control, 'letter-spacing', 375)).toBe('normal');
     expect(cascaded(control, 'box-shadow', 375)).toBe('none');
@@ -96,15 +96,14 @@ it('US-77 AC40 sizes the reader in its own em and keeps the theme\'s button styl
   }
 });
 
-it('US-77 AC40 sets text on an accent tint in the darker accent ink and gives Replay a pale disc', () => {
+it('US-77 AC40 sets text on an accent tint in the darker accent ink and leaves the drawing unobstructed', () => {
   // The accent text on its 8-10% tint measures 4.38-4.47:1; the darker ink 5.5:1.
   const view = nest('health-tool', 'hr-library', 'hr-urgent');
   const aside = view.parentElement!.appendChild(document.createElement('aside'));
   expect(cascaded(aside.appendChild(document.createElement('strong')), 'color', 375)).toBe('var(--color-brand-text-hover)');
-  const disc = nest('health-tool', 'hr-library', 'hr-figure').appendChild(document.createElement('button'))
-    .appendChild(document.createElement('span'));
-  expect(cascaded(disc, 'background', 375)).toBe('color-mix(in srgb, white 85%, transparent)');
-  expect(cascaded(disc, 'border-radius', 375)).toBe('50%');
+  const drawing = nest('health-tool', 'hr-library', 'hr-figure', 'button|');
+  expect(cascaded(drawing, 'background', 375)).toBe('transparent');
+  expect(cascaded(drawing, 'border-radius', 375)).toBe('12px');
 });
 
 it('US-77 AC40 heads the sources with a quiet semibold row under a hairline, as on the iPhone', () => {

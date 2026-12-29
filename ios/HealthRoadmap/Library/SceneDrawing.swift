@@ -6,9 +6,7 @@ struct SceneArt: Equatable, Sendable {
     let minimumStroke: Double
     /// Non-round strokes use the system default when the scene omits this limit.
     let miterLimit: Double?
-    /// Accessible names for the drawing and Replay. Leave missing names unset.
     let label: String?
-    let replayLabel: String?
     private let colours: [String: Shades]
 
     struct Shades: Equatable, Sendable {
@@ -32,7 +30,6 @@ struct SceneArt: Equatable, Sendable {
         minimumStroke = answer.minimumStroke
         miterLimit = answer.miterLimit
         label = answer.figureLabel
-        replayLabel = answer.replayLabel
     }
 
     func colour(_ name: String, _ scheme: ColorScheme, _ contrast: ColorSchemeContrast) -> Color {

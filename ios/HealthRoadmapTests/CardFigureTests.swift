@@ -21,7 +21,7 @@ final class CardFigureTests: XCTestCase {
         XCTAssertEqual(try suggestion(sent.replacingOccurrences(of: "\"block\"", with: "\"star\"")).figure?.value?.legend.first?.shape, .unknown("star"))
     }
 
-    func testTheBundledSceneTiesFourStepsAndSettlesOnTheLast_US77_AC53() throws {
+    func testTheBundledSceneTiesFourStepsAndRestsOnTheLast_US77_AC53() throws {
         let art = try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.solubleFibre) })
         let ends = art.scene.segmentEnds
         XCTAssertEqual(ends.count, 4)
@@ -30,11 +30,11 @@ final class CardFigureTests: XCTestCase {
             XCTAssertEqual(state.markedStep, segment)
             state = FigurePlayback.transition(state, .finished(run: 1, segment: segment), segments: ends.count)
         }
-        XCTAssertEqual(state, .settled(run: 1))
-        XCTAssertEqual(FigurePlayback.transition(.ready, .appeared(reduceMotion: true), segments: ends.count), .settled(run: 1))
+        XCTAssertEqual(state, .resting(run: 1))
+        XCTAssertEqual(FigurePlayback.transition(.ready, .appeared(reduceMotion: true), segments: ends.count), .paused(run: 1))
     }
 
-    @MainActor func testTheOpenCardDrawsAboveItsAdviceAndKeepsItsStepsWithNoDrawing_US77_AC53() throws {
+    @MainActor func testTheOpenCardDrawsAfterItsAdviceAndKeepsItsStepsWithNoDrawing_US77_AC53() throws {
         let art = try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.solubleFibre) })
         func height(_ figure: String, _ art: SceneArt?) throws -> CGFloat {
             UIHostingController(rootView: SuggestionDetails(suggestion: try suggestion(figure), art: art).frame(width: 311))
@@ -111,7 +111,7 @@ final class CardFigureTests: XCTestCase {
         XCTAssertNotNil(engine.blocking { $0.libraryFigure(.waistHeight) })
     }
 
-    @MainActor func testAStepTappedMidPlayStopsItAndReplayStartsAfresh_US77_AC53() async throws {
+    @MainActor func testAStepTappedMidPlayStopsItAndPressStartsAfresh_US77_AC53() async throws {
         try XCTSkipIf(UIAccessibility.isReduceMotionEnabled, "Reduce Motion plays nothing")
         let art = try XCTUnwrap(HealthEngine().blocking { $0.libraryFigure(.solubleFibre) })
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
@@ -124,10 +124,10 @@ final class CardFigureTests: XCTestCase {
         while card.moves.isEmpty, .now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         let send = try XCTUnwrap(card.send)
         try await Task.sleep(for: .milliseconds(300))
-        send(.tapped(step: 2))
+        send(.tapped(step: 2, reduceMotion: false))
         try await Task.sleep(for: .seconds(2.5))
         XCTAssertEqual(card.moves.map(\.to), [.playing(run: 1, segment: 0), .showing(step: 2, run: 1)], "the play has ended")
-        send(.replay)
+        send(.pressed)
         while card.moves.count < 4, .now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         XCTAssertEqual(card.moves.last?.to, .playing(run: 2, segment: 1))
         guard card.moves.count == 4 else { return }

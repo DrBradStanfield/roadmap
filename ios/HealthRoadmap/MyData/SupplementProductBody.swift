@@ -50,7 +50,7 @@ struct SupplementProductBody: View {
                                           extra: row.note.map { AnyView(Text($0).font(.subheadline).fixedSize(horizontal: false, vertical: true)) })
                         } else {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(row.title).font(.subheadline.weight(.semibold))
+                                SuggestionTitle(title: row.title)
                                 if let note = row.note { Text(note).font(.subheadline).foregroundStyle(.secondary) }
                             }
                             .fixedSize(horizontal: false, vertical: true)

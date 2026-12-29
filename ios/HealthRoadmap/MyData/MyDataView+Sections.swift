@@ -85,7 +85,7 @@ extension MyDataView {
         if !cards.isEmpty {
             if let heading { PartHeading(text: heading).bandRow(.bare, padding: 16) }
             ForEach(PlanCard.grouped(cards), id: \.anchor) { card in
-                let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion), footer: cardFoot(for: card))
+                let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion))
                     .onAppear { planCard(.cardAppeared(card.anchor)) }
                     .onDisappear { planCard(.cardDisappeared(card.anchor)) }
                 // Keep bandRow outside tourTip so the popover cannot hide it.
@@ -93,11 +93,6 @@ extension MyDataView {
                     .bandRow(.whole)
             }
         }
-    }
-
-    private func cardFoot(for card: PlanCard) -> AnyView? {
-        guard card.suggestions.contains(where: { $0.id == Suggestion.measureWaist }) else { return nil }
-        return AnyView(MeasureWaistLink(engine: engine) { libraryPage = $0 })
     }
 
     // When listed is true, the list already holds the supplement cards.

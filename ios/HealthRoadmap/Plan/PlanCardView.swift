@@ -3,7 +3,6 @@ import SwiftUI
 struct PlanCardView: View {
     let card: PlanCard
     var askAboutAlcohol: AlcoholQuestion? = nil
-    var footer: AnyView? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -20,7 +19,6 @@ struct PlanCardView: View {
             CardRows(card.suggestions) { suggestion in
                 SuggestionRow(suggestion: suggestion, dismiss: dismiss(for: suggestion))
             }
-            footer
         }
     }
 
@@ -38,14 +36,19 @@ extension PlanCard {
 /// A quiet label at the top of a card, or of a part of one.
 struct CardLabel: View {
     let text: String
+    var symbol: String? = nil
+    var tint: Color? = nil
 
     var body: some View {
-        Text(text)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color.status(nil))
-            .accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
+        HStack(spacing: 5) {
+            if let symbol { Image(systemName: symbol).foregroundStyle(tint ?? Color.status(nil)).accessibilityHidden(true) }
+            Text(text)
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Color.status(nil))
+        .accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
     }
 }
 
@@ -101,6 +104,18 @@ struct AlcoholQuestion {
     var hint: String { drinks ? "Asks whether you still drink alcohol" : "Asks whether you drink alcohol" }
 }
 
+struct SuggestionTitle: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.headline)
+            .foregroundStyle(.primary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct SuggestionRow: View {
     let title: String
     var line: String?
@@ -147,21 +162,13 @@ struct SuggestionRow: View {
     var body: some View {
         if plain {
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) { titleText; lineText }.accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: 6) { SuggestionTitle(title: title); lineText }.accessibilityElement(children: .combine)
                 if let details { ProductDetails(suggestion: details) }
             }
             .padding(16)
         } else {
             disclosure
         }
-    }
-
-    private var titleText: some View {
-        Text(title)
-            .font(.headline)
-            .foregroundStyle(.primary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -182,7 +189,7 @@ struct SuggestionRow: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            titleText
+                            SuggestionTitle(title: title)
                             if !typeSize.isAccessibilitySize { sourcesMark }
                             Image(systemName: "chevron.down")
                                 .font(.caption.weight(.semibold))
@@ -245,13 +252,13 @@ struct SuggestionDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let figure = suggestion.figure?.value { CardFigureView(card: figure, art: art) }
             if !suggestion.description.isEmpty {
                 Text(suggestion.description)
                     .font(.subheadline)
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let figure = suggestion.figure?.value { CardFigureView(card: figure, art: art) }
             ProductDetails(suggestion: suggestion)
             EvidenceDetails(reason: suggestion.reason, guidelines: suggestion.guidelines ?? [], references: suggestion.references ?? [],
                             heading: PlanCardWords.why)

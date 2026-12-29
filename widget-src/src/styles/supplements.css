@@ -157,7 +157,8 @@
 .supplement-product { font-size: 15px; line-height: 1.5; color: var(--color-text); }
 .supplement-product > * { margin: 0; }
 .supplement-product > * + * { margin-top: 8px; }
-.supplement-product-headline { font-weight: 600; }
+.supplement-product-headline,
+.supplement-product > .supplement-inside-title { font-size: 15px; font-weight: 600; color: var(--color-text); }
 .supplement-product-subline,
 .supplement-product-note,
 .supplement-inside-note { color: var(--color-text-secondary); }
@@ -191,8 +192,8 @@
 .supplement-product-confirm { display: block; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--color-brand-text); border-radius: 22px; background: #fff; color: var(--color-brand-text); font: inherit; font-weight: 600; cursor: pointer; }
 .supplement-product-confirm:focus-visible { outline: 2px solid var(--color-brand-text); outline-offset: 2px; }
 /* What's inside: a nested list on a quiet inset, its rows smaller than the list's own. */
-.supplement-product > .supplement-inside-title { margin-top: 16px; font-size: 14px; font-weight: 600; }
+.supplement-product > .supplement-inside-title { margin-top: 16px; }
 .supplement-product > .supplement-inside { margin-top: 6px; padding: 0 12px; border-radius: 10px; background: var(--bt-ink-50); }
-.supplement-list .supplement-inside .suggestion-title { font-size: 15px; font-weight: 500; }
+.supplement-list .supplement-inside .suggestion-title { font-size: 15px; }
 .supplement-list .supplement-inside > .suggestion-subsection:first-child { border-top: 0; }
-.supplement-list .supplement-inside .supplement-inside-plain { padding: 10px 0; }
+.supplement-list .supplement-inside .supplement-inside-plain { cursor: default; }

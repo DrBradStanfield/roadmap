@@ -1,7 +1,5 @@
 import { plainSuggestion } from '@roadmap/health-core/plan-sections';
-import { aboutPage } from '@roadmap/health-core/library/links';
 import { CardFigureRoute } from './library/LibraryRoute';
-import { ReadingLink } from './library/ReadingLink';
 import React, { createContext, useContext, useState, useId } from 'react';
 import type { Suggestion } from '@roadmap/health-core/types';
 import type { SuggestionEvidence } from '@roadmap/health-core/evidence';
@@ -107,8 +105,8 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
         </button>
       )}</Heading>
       {open && <div className="suggestion-open">
-        {suggestion.figure && <CardFigureRoute card={suggestion.figure}/>}
         {suggestion.description && <p className="suggestion-desc">{suggestion.description}</p>}
+        {suggestion.figure && <CardFigureRoute card={suggestion.figure}/>}
         {suggestion.link && <a className="suggestion-link" href={suggestion.link} target="_blank" rel="noopener noreferrer">View product</a>}
         {suggestion.ingredients && suggestion.ingredients.length > 0 && (
           <ul className="suggestion-ingredients">
@@ -152,7 +150,6 @@ export function PlanCardList({ cards, ids, plan, shown }: {
   return <>{runs.map(run => <div key={run[0].id} className="suggestion-card suggestion-card--calm">
     {run.map(({ card, id }) => <div key={id} id={id} className="mh-card">
       {card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} alcoholQuestion={plan.alcoholQuestion} shown={shown || plainSuggestion(s)}/>)}
-      {card.suggestions.some(s => s.id === 'measure-waist') && <ReadingLink link={aboutPage('waist')}/>}
     </div>)}
   </div>)}</>;
 }

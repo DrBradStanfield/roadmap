@@ -3,13 +3,15 @@ import { LIPID_DIET_ADVICE, recordLipidDietCard } from '../../suggestions-lifest
 import { plainSuggestion, planSections } from '../../plan-sections';
 import { CARD_FIGURE_ASPECT, CARD_FIGURES } from './cards';
 import { palette } from './palette';
-import { tiesSteps } from './playback';
+import { tiesSteps, transition } from './playback';
 import { scenes } from './registry';
 
 it('US-77 AC53 every card figure names a registered scene in the reserved shape, with one step per segment and colours from the palette', () => {
   expect(CARD_FIGURES.size).toBeGreaterThan(0);
   for (const [id, { figure, legend, steps }] of CARD_FIGURES) {
     const scene = scenes.get(figure)!;
+    expect(transition({ kind: 'playing', run: 1, segment: steps.length - 1 },
+      { kind: 'finished', run: 1, segment: steps.length - 1 }, steps.length)).toEqual({ kind: 'resting', run: 1 });
     expect(scene, id).toBeDefined();
     expect(scene.aspect, id).toBe(CARD_FIGURE_ASPECT);
     expect(tiesSteps(scene.segmentEnds, steps.length), id).toBe(true);

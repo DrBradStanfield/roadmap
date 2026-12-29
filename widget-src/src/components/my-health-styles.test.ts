@@ -209,3 +209,20 @@ it('US-62 AC66 separate white cards on a full-width topic band', () => {
     expect(cascaded(heading, 'background', width)).toBeUndefined();
   }
 });
+
+it('US-80 AC8 matches plain and expandable ingredient titles and the two product headings', () => {
+  const product = ['health-tool', 'suggestion-card--calm supplement-list', 'mh-card', 'supplement-product'];
+  const row = [...product, 'supplement-inside', 'suggestion-subsection', 'h6|suggestion-title'];
+  for (const element of ['span|suggestion-head supplement-inside-plain', 'button|suggestion-head']) {
+    const title = nest(...row, element);
+    expect(['font', 'color', 'padding-top', 'padding-left', 'min-height'].map(key => cascaded(title, key, PHONE)))
+      .toEqual(['inherit', 'inherit', '10px', '0', '44px']);
+    expect(['font-size', 'font-weight', 'color'].map(key => cascaded(title.parentElement!, key, PHONE)))
+      .toEqual(['15px', '500', 'var(--color-text)']);
+  }
+  for (const title of [nest(...product, 'supplement-product-head-text', 'p|supplement-product-headline'),
+    nest(...product, 'h5|supplement-inside-title')]) {
+    expect(['font-size', 'font-weight', 'color'].map(key => cascaded(title, key, PHONE)))
+      .toEqual(['15px', '600', 'var(--color-text)']);
+  }
+});
