@@ -110,3 +110,10 @@ describe('US-79 AC29 — the cancer screening card as the shared record screen b
     expect(cancerCard(sex, age, screenings)).toMatchSnapshot();
   });
 });
+
+it('US-77 AC7 and AC48: at 80 the record keeps the choice and omits the flag hint', () => {
+  const text = JSON.stringify(cancerCard('male', 80, { prostate_discussion: 'will_screen' }));
+  expect(text).toContain('PSA');
+  expect(text).toContain('Discussed prostate');
+  expect(text).not.toContain('Flagged from');
+});

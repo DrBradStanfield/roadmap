@@ -36,7 +36,7 @@ export const SCREENING_TEXT = {
   packYearsLabel: 'Pack-years (packs/day × years smoked)',
   packYearsHint: `Screening recommended if ≥${LUNG_PACK_YEARS} pack-years`,
   psaLabel: 'PSA (ng/mL)',
-  psaHint: 'Normal: <4.0 ng/mL',
+  psaHint: 'Flagged from 3.0 ng/mL under 70, 6.5 from 70',
   boneTitle: 'Bone Density',
   boneIntro: 'DEXA scans measure bone mineral density to detect osteoporosis. Discuss screening with your doctor.',
 } as const;
@@ -96,7 +96,7 @@ function dexaEligible(age: number, sex: string | undefined): boolean {
 }
 
 // Use the plan's age.
-export function screeningForm(age: number | undefined, sex: string | undefined, scr: ScreeningInputs): FormSection[] {
+export function screeningForm(age: number | undefined, sex: string | undefined, scr: ScreeningInputs, surface: 'full' | 'record' = 'full'): FormSection[] {
   if (age === undefined) return [];
   const str = (key: string) => readScreening(scr, key);
   const choice = (key: string, label: string, options: FormOption[], value = str(key)): FormField => ({ kind: 'choice', key, label, options, value });
@@ -139,8 +139,9 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
         return fields;
       }
       case 'prostate': {
-        const fields = [choice(r.choice.key, L.prostateDiscussion, selectOf(r.choice.options))];
-        if (str(r.choice.key) === 'will_screen') fields.push({ kind: 'measurement', metric: 'psa', label: X.psaLabel, hint: X.psaHint });
+        const fieldOnly = surface === 'full' && age >= 80;
+        const fields = fieldOnly ? [] : [choice(r.choice.key, L.prostateDiscussion, selectOf(r.choice.options))];
+        if (fieldOnly || str(r.choice.key) === 'will_screen') fields.push({ kind: 'measurement', metric: 'psa', label: X.psaLabel, hint: X.psaHint });
         return fields;
       }
       case 'endometrial': return [

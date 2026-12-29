@@ -13,7 +13,7 @@ import { createEmptyFile, createMeasurement, type RoadmapFile } from './roadmap-
 import type { Comparator } from './lab-limits';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
-const CARRIED = 'An earlier PSA was 4.0 or higher';
+const CARRIED = 'An earlier PSA was raised';
 
 type Row = { value: number; day: string; comparator?: Comparator };
 type Answers = { prostatePsaValue?: string; prostateLastDate?: string; prostateDiscussion?: 'not_yet' | 'elected_not_to' | 'will_screen' };
@@ -86,13 +86,13 @@ describe('an old answer outside the PSA range decides nothing, as an unusable ro
   });
 
   it('low row, answer 10001 (above 10000), then vague: the answer does not start the rule', () => {
-    const file = fileWith([{ value: 3.0, day: '2026-01-10' }, VAGUE], { prostatePsaValue: '10001', prostateLastDate: '2026-03' });
+    const file = fileWith([{ value: 2.9, day: '2026-01-10' }, VAGUE], { prostatePsaValue: '10001', prostateLastDate: '2026-03' });
     expect(cards(file)).toEqual([]);
     expect(reminders(file)).toEqual([]);
     expect(flagSent(file)).toBe(false);
   });
 
-  it('an answer of 0 is in range and below 4.0: it ends the rule', () => {
+  it('an answer of 0 is in range and below 3.0: it ends the rule', () => {
     const file = fileWith([{ value: 4.5, day: '2026-01-10' }, VAGUE], { prostatePsaValue: '0', prostateLastDate: '2026-03' });
     expect(cards(file)).toEqual([]);
     expect(reminders(file)).toEqual([]);
@@ -152,8 +152,8 @@ describe('an out-of-range old answer keeps its date and loses its value: a date-
       holdsFromJuly(value);
     });
 
-  it.each([['"3.0" and 30 spaces', `3.0${' '.repeat(30)}`], ['"3.0" with 30 leading zeros', `${'0'.repeat(30)}3.0`]])(
-    'an in-range answer longer than 32 characters, %s: plan and chat both read 3.0, which ends the rule', (_what, value) => {
+  it.each([['"2.9" and 30 spaces', `2.9${' '.repeat(30)}`], ['"2.9" with 30 leading zeros', `${'0'.repeat(30)}2.9`]])(
+    'an in-range answer longer than 32 characters, %s: plan and chat both read 2.9, which ends the rule', (_what, value) => {
       // Control: the same record with the date alone keeps the rule, in plan and chat.
       const dateOnly = fileWith(RAISED_THEN_VAGUE, { prostateLastDate: '2026-07' });
       expect(cards(dateOnly).map((c) => c.id)).toEqual(['screening-prostate-repeat']);
@@ -194,8 +194,8 @@ describe('an out-of-range old answer keeps its date and loses its value: a date-
     expect(chatPlan(file).map((s) => s.id)).toContain('screening-prostate-elevated');
   });
 
-  // US-06 AC21 (Brad 2026-11-13): a dated answer with no usable value does not show the PSA is below 4.0,
-  // so it never ends the 3-month rule. Only a real value, in range and below 4.0, ends it.
+  // US-06 AC21 (Brad 2026-11-13): a dated answer with no usable value does not show the PSA is below 3.0,
+  // so it never ends the 3-month rule. Only a real value, in range and below 3.0, ends it.
   describe('a dated answer with no usable value, newer than a raised PSA, keeps the 3-month rule (US-06 AC21)', () => {
     const RAISED_ROW: Row[] = [{ value: 4.5, day: '2026-04-10' }];
 
@@ -240,15 +240,15 @@ describe('an out-of-range old answer keeps its date and loses its value: a date-
       expect(cards(file)[1].description.startsWith(CARRIED)).toBe(true);
     });
 
-    it('a PSA below 4.0 before the answer: no rule to keep', () => {
-      const file = fileWith([{ value: 3.0, day: '2026-04-10' }], { prostateLastDate: '2026-07' });
+    it('a PSA below 3.0 before the answer: no rule to keep', () => {
+      const file = fileWith([{ value: 2.9, day: '2026-04-10' }], { prostateLastDate: '2026-07' });
       expect(cards(file)).toEqual([]);
       expect(reminders(file)).toEqual([]);
       expect(chatPlan(file)).toEqual([]);
     });
 
-    it('a real answer of 3.0 dated 2026-07, in range and below 4.0: it ends the rule', () => {
-      const file = fileWith(RAISED_THEN_VAGUE, { prostatePsaValue: '3.0', prostateLastDate: '2026-07' });
+    it('a real answer of 2.9 dated 2026-07, in range and below 3.0: it ends the rule', () => {
+      const file = fileWith(RAISED_THEN_VAGUE, { prostatePsaValue: '2.9', prostateLastDate: '2026-07' });
       expect(cards(file)).toEqual([]);
       expect(reminders(file)).toEqual([]);
       expect(chatPlan(file)).toEqual([]);
@@ -266,12 +266,12 @@ describe('the old answer takes its place in the chronology (US-06 AC14, AC21 ite
     expect(cards(file)).toEqual([]);
   };
 
-  it('raised answer, then a real 3.0, then vague: a value below 4.0 ends the rule', () => {
-    ends(fileWith([{ value: 3.0, day: '2026-04-10' }, VAGUE], LEGACY_RAISED));
+  it('raised answer, then a real 2.9, then vague: a value below 3.0 ends the rule', () => {
+    ends(fileWith([{ value: 2.9, day: '2026-04-10' }, VAGUE], LEGACY_RAISED));
   });
 
-  it('raised answer, then a real 3.0 (newest): ends', () => {
-    ends(fileWith([{ value: 3.0, day: '2026-06-01' }], LEGACY_RAISED));
+  it('raised answer, then a real 2.9 (newest): ends', () => {
+    ends(fileWith([{ value: 2.9, day: '2026-06-01' }], LEGACY_RAISED));
   });
 
   it('raised answer, then a real 4.2, then vague: the newer raised row anchors; holds', () => {
@@ -284,12 +284,12 @@ describe('the old answer takes its place in the chronology (US-06 AC14, AC21 ite
     expect(reminders(file)).toEqual(['2026-09-01']);
   });
 
-  it('an answer below 4.0, then vague: no rule', () => {
-    ends(fileWith([VAGUE], { prostatePsaValue: '3.0', prostateLastDate: '2026-03' }));
+  it('an answer below 3.0, then vague: no rule', () => {
+    ends(fileWith([VAGUE], { prostatePsaValue: '2.9', prostateLastDate: '2026-03' }));
   });
 
-  it('a raised row, then an answer below 4.0, then vague: the answer is the newer deciding result; ends', () => {
-    ends(fileWith([{ value: 4.5, day: '2026-01-10' }, VAGUE], { prostatePsaValue: '3.0', prostateLastDate: '2026-03' }));
+  it('a raised row, then an answer below 3.0, then vague: the answer is the newer deciding result; ends', () => {
+    ends(fileWith([{ value: 4.5, day: '2026-01-10' }, VAGUE], { prostatePsaValue: '2.9', prostateLastDate: '2026-03' }));
   });
 
   it('a raised answer in the vague row\'s own month: the row counts as newer (AC14), so the answer anchors; holds', () => {
@@ -303,8 +303,8 @@ describe('the old answer takes its place in the chronology (US-06 AC14, AC21 ite
   });
 
   it('an answer given as a full day on the same day as a deciding row: the row wins (AC14)', () => {
-    ends(fileWith([{ value: 3.0, day: '2026-04-10' }, VAGUE], { prostatePsaValue: '6.5', prostateLastDate: '2026-04-10' }));
-    holds(fileWith([{ value: 4.5, day: '2026-04-10' }, VAGUE], { prostatePsaValue: '3.0', prostateLastDate: '2026-04-10' }), '2026-09-01');
+    ends(fileWith([{ value: 2.9, day: '2026-04-10' }, VAGUE], { prostatePsaValue: '6.5', prostateLastDate: '2026-04-10' }));
+    holds(fileWith([{ value: 4.5, day: '2026-04-10' }, VAGUE], { prostatePsaValue: '2.9', prostateLastDate: '2026-04-10' }), '2026-09-01');
   });
 
   it('a raised answer with no date gives way to any dated row (AC14) and anchors nothing: no rule, as before', () => {

@@ -53,6 +53,8 @@ describe('screening reminder eligibility (US-06, algorithm doc table)', () => {
     ['screening_lung', 'female', 50, true],
     ['screening_prostate', 'male', 44, false],
     ['screening_prostate', 'male', 45, true],
+    ['screening_prostate', 'male', 79, true],
+    ['screening_prostate', 'male', 80, false],
     ['screening_prostate', 'female', 60, false],
     ['screening_dexa', 'female', 49, false],
     ['screening_dexa', 'female', 50, true],

@@ -166,9 +166,20 @@ describe('the iPhone keeps no result-driven reminder (US-77 AC17)', () => {
     expect(JSON.stringify(phoneReminders(psa(6.0, 'will_screen'), new Date(NOW), undefined, true))).not.toContain('Repeat PSA');
   });
 
-  it('below 4.0 a man who will screen keeps his routine PSA reminder; one who declined has none', () => {
-    expect(item(psa(3.0, 'will_screen'), 'screening_prostate')).toMatchObject({ label: 'PSA test', dueAt: '2027-04-01' });
-    expect(item(psa(3.0, 'elected_not_to'), 'screening_prostate')).toBeUndefined();
+  it('US-06 AC41 and US-77 AC17–18 preserve the phone exclusions', () => {
+    for (const age of [69, 70, 79, 80]) {
+      for (const value of [2.9, 3, 6.4, 6.5]) {
+        const file = psa(value, 'will_screen');
+        Object.assign(file.profile, { birthYear: 2026 - age, birthMonth: 1 });
+        expect(!!item(file, 'screening_prostate')).toBe(age === 69 && value < 3);
+        expect(!!web(file, 'screening_prostate')).toBe(age < 80);
+      }
+    }
+  });
+
+  it('US-06 AC41 below 3.0 a man who will screen keeps his routine PSA reminder; one who declined has none', () => {
+    expect(item(psa(2.9, 'will_screen'), 'screening_prostate')).toMatchObject({ label: 'PSA test', dueAt: '2027-04-01' });
+    expect(item(psa(2.9, 'elected_not_to'), 'screening_prostate')).toBeUndefined();
   });
 
   it('the door answers an empty firstSeen when the app sends its days, so every kept entry clears; none when it sends none', () => {

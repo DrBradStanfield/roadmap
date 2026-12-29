@@ -1,3 +1,4 @@
+import { psaBand } from './psa-band';
 // US-06 AC28 (Brad 2026-12-04, the kept 45-49 card of screening Change 5): for men aged 45 to 49 the
 // "Discuss prostate cancer screening" card names the men the American Cancer Society advises to start at 45.
 // From 50 the card is unchanged, and nothing else about the prostate rules moves.
@@ -39,7 +40,7 @@ describe('US-06 AC28: the prostate start card at 45 to 49', () => {
   });
 
   it('a raised PSA at 47 still shows "Elevated PSA" alone', () => {
-    expect(prostateCards(47, 'male', { prostatePsaValue: 4.0 }).map((c) => c.id)).toEqual(['screening-prostate-elevated']);
+    expect(prostateCards(47, 'male', { prostatePsaValue: 4.0, prostatePsaBand: psaBand({ value: 4.0 }, 47) }).map((c) => c.id)).toEqual(['screening-prostate-elevated']);
   });
 
   it('women and unknown sex get no prostate card at 45 to 49', () => {

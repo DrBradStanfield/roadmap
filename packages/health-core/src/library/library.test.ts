@@ -14,7 +14,7 @@ import { libraryLinks } from './links';
 import { CAPSULES, DRINK, OMEGA3, POWDER, SLEEP } from '../us-product-cards';
 import {
   APOB_THRESHOLDS, BP_THRESHOLDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS, LDL_THRESHOLDS, LIPID_TREATMENT_TARGETS,
-  LPA_THRESHOLDS, PSA_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS, WHTR_TARGET, bpTargetFor, fromCanonicalValue,
+  LPA_THRESHOLDS, PSA_LINES, TRIGLYCERIDES_THRESHOLDS, WHTR_TARGET, bpTargetFor, fromCanonicalValue,
 } from '../units';
 import { BMI_THRESHOLDS, BMI_WEIGHT_MEDICINE_ALONE } from '../bmi-thresholds';
 import { calculateIBW, getProteinRate } from '../calculations';
@@ -179,9 +179,9 @@ describe('library pages: each quoted threshold equals its engine constant', () =
     ['screening-cervical', `an HPV test every ${years(SCREENING_INTERVALS.hpv_every_5yr)} years (preferred), or a Pap smear every ${years(SCREENING_INTERVALS.pap_every_3yr)} years`],
     ['screening-lung', `from ${(ages('lung') as readonly number[]).join(' to ')} for people who smoke or used to smoke and have a smoking history of ${LUNG_PACK_YEARS} pack-years`],
     ['screening-prostate', `from ${(ages('prostate') as readonly number[])[0]} for every man`],
-    ['screening-prostate', `PSA of ${PSA_THRESHOLDS.normal.toFixed(1)} ng/mL or higher`],
+    ['screening-prostate', `PSA of ${PSA_LINES.under70} ng/mL under 70, and from ${PSA_LINES.from70} ng/mL at 70 and over`],
     ['screening-prostate', `below ${PSA_BIENNIAL_BELOW} ng/mL, and every year from ${PSA_BIENNIAL_BELOW}`],
-    ['screening-prostate', `stays at ${PSA_THRESHOLDS.normal.toFixed(1)} or higher, he suggests repeating it every ${PSA_RAISED_MONTHS} months`],
+    ['screening-prostate', `Dr Brad suggests repeating it every ${PSA_RAISED_MONTHS} months`],
     ['screening-bone-density', `all women from ${(ages('dexa') as { female: readonly number[] }).female[0]} and all men from ${(ages('dexa') as { male: readonly number[] }).male[0]}`],
     ['screening-bone-density', `After a normal scan, the plan sets the next one ${years(SCREENING_INTERVALS.dexa_normal)} years later; after osteopenia, ${years(SCREENING_INTERVALS.dexa_osteopenia)} years later`],
     ['screening-bone-density', `next scan ${POST_FOLLOWUP_INTERVALS.dexa_dexa_scan} months later`],

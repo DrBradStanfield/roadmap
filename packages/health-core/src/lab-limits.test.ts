@@ -122,7 +122,7 @@ const CONSTANT_FIELDS: Record<string, LimitField | null | Record<string, LimitFi
   EGFR_THRESHOLDS: 'labEgfr',
   APOB_THRESHOLDS: 'apoB',
   APOB_RISK_ENHANCING: 'apoB',
-  PSA_THRESHOLDS: 'psa',
+  PSA_LINES: { under70: 'psa', from70: 'psa', splitAge: null },
   LPA_THRESHOLDS: 'lpa',
 };
 
@@ -133,7 +133,7 @@ const leaves = (v: unknown, path = ''): Array<[string, number]> => typeof v === 
 const ALL_LINES = (field: LimitField) => [...LIMIT_CUTOFFS[field], ...LIMIT_LABEL_CUTOFFS[field]];
 
 describe('US-12 AC20 — the cutoff set holds every threshold', () => {
-  const exported = Object.keys(units).filter((name) => /_(THRESHOLDS|TARGETS|BANDS|RISK_ENHANCING)$/.test(name));
+  const exported = Object.keys(units).filter((name) => name === 'PSA_LINES' || /_(THRESHOLDS|TARGETS|BANDS|RISK_ENHANCING)$/.test(name));
 
   it('maps every exported threshold constant, so a new one fails here until it joins', () => {
     expect(exported.sort()).toEqual(Object.keys(CONSTANT_FIELDS).sort());
@@ -231,7 +231,7 @@ describe('US-12 AC20 — only when the bound decides', () => {
   it.each([
     ['lpa', '<', 10], ['psa', '<', 0.01], ['hdlC', '>', 1.5],
   ] as const)('%s %s %s decides', (field, comparator, bound) => {
-    const value = limitRepresentative(field, comparator, bound)!;
+    const value = limitRepresentative(field, comparator, bound, field === 'psa' ? 3 : undefined)!;
     expect(value).not.toBeNull();
     expect(comparator === '<' ? value < bound : value > bound).toBe(true);
     expect(field in sanitizeInputs({ [field]: value })).toBe(true);

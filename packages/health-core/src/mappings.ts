@@ -1,8 +1,9 @@
 import type { AlcoholAnswer, HealthInputs } from './types';
 import { decodeSex, decodeUnitSystem, isAlcoholAnswer, isSex } from './profile-codes';
-import { CANONICAL_UNITS, PSA_THRESHOLDS, rangeFault, UNIT_DEFS, type MetricType, type ValidationRange } from './units';
+import { CANONICAL_UNITS, rangeFault, UNIT_DEFS, type MetricType, type ValidationRange } from './units';
 import { birthKept } from './validation';
-import { comparatorOf, limitOf, limitRepresentative, withRowValue } from './lab-limits';
+import { datedPsa, type Birth } from './psa-band';
+import { comparatorOf, limitOf, withRowValue } from './lab-limits';
 import { CORE_BLOOD_UNITS } from './roadmap-file';
 
 // Height is stored on the profile. For unit conversions use FIELD_METRIC_MAP.
@@ -80,13 +81,13 @@ export const LONGITUDINAL_FIELDS: ReadonlyArray<keyof HealthInputs> = [
 // Pass one row per metric in previous, the newest active one.
 export function mergeLongitudinalInputs(
   inputs: Partial<HealthInputs>,
-  previous: ReadonlyArray<Pick<ApiMeasurement, 'metricType' | 'value' | 'comparator'>>,
+  previous: ReadonlyArray<Pick<ApiMeasurement, 'metricType' | 'value' | 'comparator'> & { recordedAt?: string }>,
 ): Partial<HealthInputs> {
   let base = { ...inputs };
   for (const m of previous) {
     const field = METRIC_TO_FIELD[m.metricType];
     if (field && (LONGITUDINAL_FIELDS as readonly string[]).includes(field) && base[field] === undefined && !limitOf(base, field)) {
-      base = withRowValue(base, field, m.value, m.comparator);
+      base = withRowValue(base, field, m.value, m.comparator, field === 'psa' ? datedPsa(m, inputs)?.line : undefined);
     }
   }
   return base;
@@ -185,22 +186,22 @@ export { SCREENING_RANGES, screeningRange, screeningsToInputs, type ApiScreening
 export function withPsaMeasurement(
   screenings: import('./types').ScreeningInputs,
   psa: { value: number; recordedAt: string; comparator?: unknown; raisedBefore?: true } | undefined,
+  birth: Birth,
 ): import('./types').ScreeningInputs {
+  const { prostatePsaValue: value, prostateLastDate: recordedAt } = screenings;
   const day = psa?.recordedAt.slice(0, 10);
-  if (!psa || !day) return screenings;
-  const { comparator } = comparatorOf(psa);
-  // Grade a limit only when it decides against 4.0. Its day still counts.
-  const graded = comparator ? limitRepresentative('psa', comparator, psa.value) : psa.value;
-  const holds = graded === null ? psa.raisedBefore === true : graded >= PSA_THRESHOLDS.normal;
-  // A newer date-only answer carries the 3-month rule forward from that date.
-  // Only a value in range and below 4.0 ends it.
-  if ((screenings.prostateLastDate ?? '') > day) {
-    return holds && screenings.prostatePsaValue === undefined ? { ...screenings, prostatePsaRaisedBefore: true } : screenings;
+  const band = psa && datedPsa(psa, birth);
+  if (!psa || !day || (recordedAt ?? '') > day) {
+    if (value !== undefined) return { ...screenings, prostatePsaBand: datedPsa({ value, recordedAt }, birth) };
+    if (band?.kind === 'raised' || (band?.kind === 'undecided' && band.raisedBefore))
+      return { ...screenings, prostatePsaBand: { kind: 'undecided', line: band.line, raisedBefore: true } };
+    return screenings;
   }
-  const limit = comparator ? { comparator, bound: psa.value } : undefined;
+  const { comparator } = comparatorOf(psa);
   return {
-    ...screenings, prostatePsaValue: graded ?? undefined, prostatePsaLimit: limit, prostateLastDate: day,
-    ...(graded === null && holds && { prostatePsaRaisedBefore: true as const }),
+    ...screenings, prostateLastDate: day, prostatePsaValue: comparator ? undefined : psa.value,
+    prostatePsaLimit: comparator ? { comparator, bound: psa.value } : undefined,
+    prostatePsaBand: band,
   };
 }
 
@@ -224,7 +225,8 @@ export function measurementsToInputs(
   for (const m of measurements) {
     const field = METRIC_TO_FIELD[m.metricType];
     if (!field) continue;
-    if (m.comparator || limitOf(inputs, field)) inputs = withRowValue(inputs, field, m.value, m.comparator);
+    if (m.comparator || limitOf(inputs, field)) inputs = withRowValue(inputs, field, m.value, m.comparator,
+      field === 'psa' ? datedPsa(m, { birthYear: profile?.birthYear ?? undefined, birthMonth: profile?.birthMonth ?? undefined })?.line : undefined);
     else (inputs as Record<string, unknown>)[field] = m.value;
   }
 

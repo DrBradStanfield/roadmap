@@ -34,6 +34,6 @@ export function planFromInputs({ inputs, unitSystem, medications, screenings, ps
   const kept = planInputsFrom(inputs, validation);
   if (!kept) return { validation, kept, results: null, basis: null };
   const results = calculateHealthResults(kept, unitSystem, medications,
-    withPsaMeasurement(screenings, planPsa(psaRows, now, screenings)), unitOverrides, now, { lipidHistory: lipidHistory(psaRows) });
+    withPsaMeasurement(screenings, planPsa(psaRows, now, screenings, kept), kept), unitOverrides, now, { lipidHistory: lipidHistory(psaRows) });
   return { validation, kept, results, basis: planBasisOf(kept, results, now) };
 }

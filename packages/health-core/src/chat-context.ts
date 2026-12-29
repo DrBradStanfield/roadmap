@@ -15,6 +15,7 @@ import {
   isDraftPoint, latestFromHistory, newestExactPoint, newestUsablePsa, HISTORY_CAP_PER_METRIC, ISO_DATE,
   type DatedMeasurement, type MeasurementHistoryMap,
 } from './measurement-history';
+import { datedPsa } from './psa-band';
 import { ageOnDay, calculateAge, calculateHealthResults, isKnownMinor, missingPlanInputs } from './calculations';
 import { lipidReadings } from './lipid-readings';
 import { planMeasures } from './plan-measures';
@@ -69,10 +70,15 @@ function recordOf(payload: unknown, now = new Date()) {
   const { limits, outOfRange } = limitsOf(raw.limits);
   const { limits: _sent, ...sent } = raw;
   let sanitized = sanitizeInputs(sent as Partial<HealthInputs>, schema);
-  for (const [field, limit] of Object.entries(limits)) sanitized = withRowValue(sanitized, field as LimitField, limit.bound, limit.comparator);
+  const { history: measurementHistory } = historyOf(raw.measurementHistory);
+  const psa = measurementHistory.psa?.at(-1);
+  for (const [field, limit] of Object.entries(limits)) {
+    const line = field === 'psa' && psa?.value === limit.bound && psa.comparator === limit.comparator
+      ? datedPsa({ ...psa, recordedAt: psa.date }, sanitized)?.line : undefined;
+    sanitized = withRowValue(sanitized, field as LimitField, limit.bound, limit.comparator, line);
+  }
   // An out-of-range bound rules out the number beside it too.
   for (const field of outOfRange) delete sanitized[field];
-  const { history: measurementHistory } = historyOf(raw.measurementHistory);
   // The snapshot pair is one day's reading. Judge it together.
   const pressure = inputsPressureInverted(sanitized);
   if (pressure) {
@@ -187,11 +193,10 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   // A day's points arrive in plan order. The later point wins a tie.
   const psaPoints = (measurementHistory.psa ?? []).map((p, i) => ({
     id: String(i).padStart(4, '0'), metricType: 'psa', value: p.value, recordedAt: p.date, ...comparatorOf(p),
-    // raisedBefore means an earlier PSA was at least 4.0.
     // Use the full record's flag, never infer it from this trimmed series.
     ...(p.raisedBefore && { raisedBefore: true as const }),
   }));
-  const planScreenings = withPsaMeasurement(screenings, newestUsablePsa(psaPoints, instant));
+  const planScreenings = withPsaMeasurement(screenings, newestUsablePsa(psaPoints, instant), inputs);
   // A left-out pair turns the blood pressure prompt into "check your reading".
   const creatinineDay = statedCreatinineDay ?? creatinineDayOf(inputs.creatinine, r.raw.measurementHistory);
   const planInputs = r.schemaPassed ? {

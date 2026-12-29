@@ -1,5 +1,5 @@
 // US-06 AC21 item 6 (Brad 2026-11-13, option a): one boolean on the newest PSA point,
-// `raisedBefore`, "an earlier PSA was 4.0 or above", worked out once from the full record.
+// `raisedBefore`, "an earlier PSA was 3.0 or above", worked out once from the full record.
 // Every chat surface's rule takes it from the point; none works it out from its own trimmed
 // series, and no earlier PSA value or date leaves the device. Synthetic data only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,23 +15,23 @@ const psa = (i: number, value: number, day: string, comparator?: Comparator): Ro
 const vague = (n: number) => Array.from({ length: n }, (_, i) =>
   psa(i + 1, 5, new Date(Date.UTC(2025, 0, 1 + 7 * i)).toISOString().slice(0, 10), '<'));
 const RAISED = psa(0, 4.5, '2024-06-01');
-const newestPoint = (rows: Row[]) => buildMeasurementHistory(rows, HISTORY_CAP_PER_METRIC, NOW).psa?.at(-1);
+const newestPoint = (rows: Row[]) => buildMeasurementHistory(rows, HISTORY_CAP_PER_METRIC, NOW, undefined, { birthYear: 1962 }).psa?.at(-1);
 
 describe('the fact, by history shape (US-06 AC21 item 6)', () => {
   it.each<[string, Row[], boolean | undefined]>([
     ['raised, then 1 vague', [RAISED, ...vague(1)], true],
     ['raised, then 24 vague', [RAISED, ...vague(24)], true],
     ['raised, then 25 vague (the raised one is past the cap)', [RAISED, ...vague(25)], true],
-    ['raised, then a deciding low', [RAISED, psa(1, 3.0, '2025-02-01')], false],
-    ['raised, then "<= 4.0" (allows exactly 4.0): holds', [RAISED, psa(1, 4.0, '2025-02-01', '<=')], true],
-    ['raised, then "< 4.0": ends', [RAISED, psa(1, 4.0, '2025-02-01', '<')], false],
+    ['raised, then a deciding low', [RAISED, psa(1, 2.9, '2025-02-01')], false],
+    ['raised, then "<= 3.0" (allows exactly 3.0): holds', [RAISED, psa(1, 3.0, '2025-02-01', '<=')], true],
+    ['raised, then "< 3.0": ends', [RAISED, psa(1, 3.0, '2025-02-01', '<')], false],
     ['a newest raised PSA (the rule holds by its value; no flag)', [psa(1, 3.0, '2024-01-01', '<'), RAISED], false],
     ['no PSA', [], undefined],
   ])('%s', (_shape, rows, flag) => {
     const point = newestPoint(rows);
     expect(point === undefined ? undefined : point.raisedBefore === true).toBe(flag);
     // The one rule: the plan's own PSA says the same.
-    expect(planPsa(rows, NOW)?.raisedBefore === true).toBe(flag === true);
+    expect(planPsa(rows, NOW, undefined, { birthYear: 1962 })?.raisedBefore === true).toBe(flag === true);
   });
 });
 
@@ -60,7 +60,7 @@ describe('the chat takes the flag, never works it out (US-06 AC21 item 6)', () =
     expect(json).not.toContain('raisedBefore');
     expect(JSON.parse(json).measurementHistory.psa).toEqual(payload.measurementHistory!.psa.map(({ raisedBefore: _, ...p }) => p));
     expect(JSON.parse(json).currentSuggestions).toContainEqual(expect.objectContaining({
-      id: 'screening-prostate-repeat', description: expect.stringContaining('An earlier PSA was 4.0 or higher'),
+      id: 'screening-prostate-repeat', description: expect.stringContaining('An earlier PSA was raised'),
     }));
   });
 
@@ -93,7 +93,7 @@ describe('the chat takes the flag, never works it out (US-06 AC21 item 6)', () =
     expect(JSON.parse(buildChatContextJson(payload)!).measurementHistory.psa[0]).not.toHaveProperty('raisedBefore');
   });
 
-  it('a flag on a PSA that decides below 4.0 ("< 2") does not hold the rule', () => {
+  it('a flag on a PSA that decides below 3.0 ("< 2") does not hold the rule', () => {
     const { inputs, screenings } = man('elected_not_to');
     const payload = chatContextOf(inputs, 'si', [], screenings as never, [psa(1, 2, '2026-06-01', '<')]);
     payload.measurementHistory!.psa[0].raisedBefore = true;

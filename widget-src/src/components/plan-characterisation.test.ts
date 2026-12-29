@@ -120,6 +120,10 @@ describe('the full plan from stored inputs and computePlan (US-30 AC9)', () => {
     const file = RECORDS[name]();
     const web = await storePlan(file), engine = enginePlan(file);
     const printed = { ...compare(web.parts, engine.parts), webFieldErrors: web.fieldErrors, engineError: engine.error };
+    if (name === 'raisedPsa') {
+      await expect(JSON.stringify(printed, null, 1)).toMatchFileSnapshot('./__snapshots__/plan-characterisation.raisedPsa.json');
+      return;
+    }
     // The original snapshots also contain the retired form sections. Keep every full-plan field.
     const snapshot = readFileSync(join(__dirname, '__snapshots__', 'plan-characterisation.' + name + '.json'), 'utf8');
     const expected = JSON.parse(snapshot, (key, value) => key.startsWith('forms.') ? undefined : value);

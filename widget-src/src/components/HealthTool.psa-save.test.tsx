@@ -417,13 +417,13 @@ describe('"Replaces" shows only while a value is typed (US-06 AC15, Codex R6)', 
   });
 });
 
-describe('a PSA prints on its side of 4.0 (US-06 AC18, Brad 2026-11-03; turned round 2026-11-12)', () => {
-  it('a saved 3.96 reads 3.96 under the field and in "Replaces", not 4.0', async () => {
-    const { view, psa, day, note } = await page([[3.96, '2025-01-14']]);
-    await waitFor(() => expect(note()).toContain('3.96 ng/mL ·'));
+describe('a PSA prints on its side of 6.5 (US-06 AC18, Brad 2026-11-03; turned round 2026-11-12)', () => {
+  it('a saved 6.46 reads 6.46 under the field and in "Replaces", not 6.5', async () => {
+    const { view, psa, day, note } = await page([[6.46, '2025-01-14']]);
+    await waitFor(() => expect(note()).toContain('6.46 ng/mL ·'));
     pick(day, '2025-01-14');
     type(psa(), '3.2');
-    await waitFor(() => expect(note()).toContain('Replaces 3.96 ng/mL'));
+    await waitFor(() => expect(note()).toContain('Replaces 6.46 ng/mL'));
     view.unmount();
   });
 

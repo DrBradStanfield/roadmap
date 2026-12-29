@@ -283,7 +283,7 @@ function computeItemsFromFile(file: RoadmapFile, now: Date): ReminderScheduleIte
 
 function fileScreenings(file: RoadmapFile, now: Date): ScreeningInputs {
   const answers = screeningsToInputs(fileScreeningRows(file.screenings), now);
-  return withPsaMeasurement(answers, planPsa(currentValueRows(file), now, answers));
+  return withPsaMeasurement(answers, planPsa(currentValueRows(file), now, answers, file.profile), file.profile);
 }
 
 /**
@@ -307,7 +307,6 @@ export function followupKinds(file: RoadmapFile, now: Date): Partial<Record<Remi
   }
   const person = ageSexOf(file, now);
   const prostate = ruleOf('prostate');
-  // Use the repeat name only for a newest PSA of 4.0 or above.
   if (person && ruleTakes(prostate, prostate.cardAges, person.age, person.sex) && psaRuleHolds(s) && psaNextDue(s)) kinds.screening_prostate = { kind: 'repeat', name: psaRaised(s) ? PSA_REPEAT_NAME : prostate.reminder!.label };
   return kinds;
 }

@@ -203,7 +203,7 @@ describe('US-77 AC9, AC16: no card id or text is driven by a result value', () =
         [`${id} ${o.value} ${f}`, { ...base, [camel(rule.result!.key)]: o.value, ...(f ? { [camel(`${id}_followup_status`)]: f, [camel(`${id}_followup_date`)]: '2026-08' } : {}) }, 60, 'female']));
     }),
     ...(['normal', 'osteopenia', 'osteoporosis', 'awaiting'] as const).map((r): [string, ScreeningInputs, number, string] => [`dexa ${r}`, { dexaScreening: 'dexa_scan', dexaLastDate: '2026-01', dexaResult: r }, 70, 'female']),
-    ['prostate PSA 9', { prostatePsaValue: 9, prostatePsaRaisedBefore: true }, 55, 'male'],
+    ['prostate PSA 9', { prostatePsaValue: 9, prostatePsaBand: { kind: 'raised', line: 3 } }, 55, 'male'],
     ['prostate PSA 9, will screen', { prostateDiscussion: 'will_screen', prostatePsaValue: 9, prostateLastDate: '2026-01' }, 55, 'male'],
     ['bleeding to report', { endometrialAbnormalBleeding: 'yes_need_to_report' }, 55, 'female'],
   ];
@@ -291,9 +291,22 @@ describe('US-77: the record screening questions', () => {
         const { screenings } = recordScreeningForms(record(age, sex), NOW);
         const web = screeningForm(screeningAge(bornAt(age), NOW), sex, {});
         const fields = (sections: typeof web) => sections.map((s) => s.groups.map((g) => [g.id, g.fields]));
-        expect(fields(screenings), `${age} ${sex}`).toEqual(fields(web));
+        const sameQuestions = age >= 80 && sex === 'male' ? web.map(section => ({
+          ...section, groups: section.groups.map(g => g.id === 'prostate'
+            ? screeningForm(79, sex, {})[0].groups.find(group => group.id === 'prostate')! : g),
+        })) : web;
+        expect(fields(screenings), `${age} ${sex}`).toEqual(fields(sameQuestions));
         expect(screenings.flatMap((s) => s.groups.flatMap((g) => g.notes)).filter((n) => /Dr Brad/.test(n)), `${age} ${sex}`).toEqual([]);
       }
+    }
+  });
+
+  it('US-77 AC48: the record still requires will screen for the PSA field after 79', () => {
+    const file = record(80, 'male');
+    for (const choice of [undefined, 'elected_not_to', 'will_screen'] as const) {
+      file.screenings.prostateDiscussion = choice;
+      const group = recordScreeningForms(file, NOW).screenings[0].groups.find(g => g.id === 'prostate')!;
+      expect(group.fields.map(f => f.kind)).toEqual(choice === 'will_screen' ? ['choice', 'measurement'] : ['choice']);
     }
   });
 

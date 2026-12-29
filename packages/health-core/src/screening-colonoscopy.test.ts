@@ -424,8 +424,8 @@ describe('US-07 AC1j: the evidence, the algorithm doc and the page carry the app
     expect(ALGO.slice(ALGO.indexOf('Colorectal method by age'), ALGO.indexOf('Lung: the plan does not ask'))).toContain(s8);
   });
 
-  it('N1: PSA\'s plan line reads "PSA\'s line is 4.0." with no parenthetical', () => {
-    expect(ALGO).toContain('creatinine has none; PSA\'s line is 4.0. `LIMIT_LABEL_CUTOFFS` holds');
+  it('N1: PSA\'s plan line reads "PSA uses the line for his age on the test day (3.0 under 70, 6.5 at 70+)."', () => {
+    expect(ALGO).toContain('creatinine has none; PSA uses the line for his age on the test day (3.0 under 70, 6.5 at 70+). `LIMIT_LABEL_CUTOFFS` holds');
     expect(ALGO).not.toContain('(lab-limits, Change 3)');
   });
 
