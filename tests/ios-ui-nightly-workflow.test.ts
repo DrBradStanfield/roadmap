@@ -9,7 +9,7 @@ import yaml from "js-yaml";
 import { describe, expect, it } from "vitest";
 
 type Step = { name?: string; uses?: string; run?: string; env?: Record<string, string>; if?: string };
-type Job = { "runs-on": string; needs?: string; if?: string; permissions?: Record<string, string>; "timeout-minutes": number; strategy?: { matrix: { part: number[] } }; steps: Step[] };
+type Job = { "runs-on": string; needs?: string[]; if?: string; permissions?: Record<string, string>; "timeout-minutes": number; strategy?: { matrix: { part: number[] } }; steps: Step[] };
 const text = readFileSync(join(__dirname, "..", ".github", "workflows", "ios-ui-nightly.yml"), "utf8");
 const wf = yaml.load(text) as { on: Record<string, unknown>; permissions: Record<string, string>; jobs: Record<string, Job> };
 const ui = wf.jobs["ui-tests"];
@@ -35,7 +35,7 @@ exit 0
   const step = report.steps[0];
   writeFileSync(join(dir, "step.sh"), step.run!);
   const r = spawnSync("bash", [join(dir, "step.sh")], {
-    env: { PATH: `${bin}:${process.env.PATH}`, LOG: log, ISSUES: JSON.stringify(openIssues), RESULT: "failure", FAILED: failed,
+    env: { PATH: `${bin}:${process.env.PATH}`, LOG: log, ISSUES: JSON.stringify(openIssues), UI: "failure", UNIT: "success", FAILED: failed,
       GH_TOKEN: "x", GITHUB_REPOSITORY: "o/r", GITHUB_SERVER_URL: "https://x", GITHUB_RUN_ID: "5", GITHUB_SHA: "a".repeat(40) },
     encoding: "utf8",
   });
@@ -86,11 +86,11 @@ describe("nightly iOS UI tests (US-64 AC50)", () => {
     expect(readFileSync(summary, "utf8").includes("retrying once")).toBe(!!log?.includes("retrying"));
   });
   it("no job is named test or ios-compile, so no merge gate waits on it", () => {
-    expect(Object.keys(wf.jobs).sort()).toEqual(["report", "ui-tests"]);
+    expect(Object.keys(wf.jobs).sort()).toEqual(["report", "ui-tests", "unit-tests"]);
   });
-  it("the report runs only when the UI job failed, not when a run was cancelled", () => {
-    expect(report.needs).toBe("ui-tests");
-    expect(report.if).toBe("always() && needs.ui-tests.result == 'failure'");
+  it("the report runs only when a test job failed, not when a run was cancelled", () => {
+    expect(report.needs).toEqual(["ui-tests", "unit-tests"]);
+    expect(report.if).toBe("always() && (needs.ui-tests.result == 'failure' || needs.unit-tests.result == 'failure')");
   });
   it("looks only at issues the workflow token opened, as the other watch workflows do", () => {
     const r = runReport([]);
@@ -150,44 +150,38 @@ describe("nightly iOS UI tests (US-64 AC50)", () => {
   });
 });
 
-describe("iOS unit tests (US-64 AC53)", () => {
-  const source = readFileSync(join(__dirname, "..", ".github", "workflows", "ios-unit.yml"), "utf8");
-  const unit = yaml.load(source) as typeof wf & { concurrency: unknown };
-  const job = unit.jobs["ios-unit"];
+describe("nightly iOS unit tests (US-64 AC53)", () => {
+  const unit = wf.jobs["unit-tests"];
+  const step = (name: string) => unit.steps.find((s) => s.name === name)!;
 
-  it("filters before scheduling either check and replaces older runs of that PR", () => {
-    expect(unit.on).toEqual({ pull_request: { paths: ["ios/**", ".github/workflows/ios-unit.yml"] }, workflow_dispatch: null });
-    expect(unit.concurrency).toEqual({ group: "ios-unit-${{ github.event.pull_request.number || github.ref }}", "cancel-in-progress": true });
-    expect(Object.keys(unit.jobs)).toEqual(["ios-unit"]);
-    expect(job.if).toBeUndefined();
-    expect(job).toMatchObject({ name: "ios-unit (${{ matrix.zone }})", "runs-on": "xcode-27", "timeout-minutes": 60 });
-    expect(job.strategy).toEqual({ "fail-fast": false, matrix: { zone: ["UTC", "Pacific/Auckland"] } });
-  });
-
-  it("uses the nightly setup and gives each zone a fresh runner with time to report failures", () => {
-    expect(unit.permissions).toEqual({ contents: "read" });
-    expect(job.permissions).toBeUndefined();
-    expect(source).not.toMatch(/secrets\.|continue-on-error/);
-    expect(job.steps.slice(0, 6)).toEqual(ui.steps.slice(0, 6));
-    expect(job.steps).toHaveLength(8);
-    expect(job.steps[6]).toEqual({
-      name: "Run unit tests", run: "ios/scripts/test.sh",
-      env: { HR_SIM_IGNORE_LOAD: "1", HR_SIM_ALLOW_SECOND: "1", HR_SIM_IDLE_MIN: "0",
-        HR_SIM_RUN_LIMIT_SECONDS: "3000", HR_TEST_ZONES: "${{ matrix.zone }}" },
+  it("runs test.sh once per time zone on the UI job's machine setup, with time to report", () => {
+    expect(unit).toMatchObject({ "runs-on": "xcode-27", "timeout-minutes": 90, strategy: { "fail-fast": false,
+      matrix: { include: [{ zone: "UTC", key: "utc" }, { zone: "Pacific/Auckland", key: "auckland" }] } } });
+    expect(unit.permissions).toBeUndefined();
+    expect(unit.steps.slice(0, 6)).toEqual(ui.steps.slice(0, 6));
+    expect(step("Every unit test in one time zone")).toEqual({
+      name: "Every unit test in one time zone", run: "ios/scripts/test.sh",
+      env: { HR_SIM_IGNORE_LOAD: "1", HR_SIM_ALLOW_SECOND: "1", HR_SIM_IDLE_MIN: "0", HR_SIM_RUN_LIMIT_SECONDS: "4800",
+        HR_TEST_ZONES: "${{ matrix.zone }}", TEST_RUNNER_HR_HOSTED_MAC: "1" },
     });
   });
 
-  it("prints failed XCTest names from the full log", () => {
-    const step = job.steps[7];
-    expect(step.if).toBe("failure()");
+  it.each([
+    ["names each failed test once", "x.swift:1: error: -[A.B testOne] : XCTAssert failed\nx.swift:2: error: -[A.B testOne] : again\nTest Case '-[A.B testTwo]' passed\n", "utc=unit tests in UTC: -[A.B testOne]  "],
+    ["says so when no test was named", null, "utc=unit tests in UTC: none named (the build, the simulator or the time limit failed first) "],
+  ])("a failed zone %s", (_name, log, expected) => {
     const dir = mkdtempSync(join(tmpdir(), "ios-unit-"));
     mkdirSync(join(dir, "ios/build"), { recursive: true });
-    writeFileSync(join(dir, "ios/build/test-output.txt"),
-      "Test Case '-[A testOne]' failed (0.1 seconds)\nTest case 'A.testTwo()' passed\nx.swift:1: error: -[A testThree] : XCTAssert failed\n");
-    const r = spawnSync("bash", ["-ec", step.run!], { cwd: dir, encoding: "utf8" });
+    if (log) writeFileSync(join(dir, "ios/build/test-output.txt"), log);
+    const output = join(dir, "output");
+    const r = spawnSync("bash", ["-e", "-c", step("Name the failed tests").run!], {
+      cwd: dir, env: { PATH: process.env.PATH, ZONE: "UTC", KEY: "utc", GITHUB_OUTPUT: output }, encoding: "utf8" });
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain("testOne");
-    expect(r.stdout).toContain("testThree");
-    expect(r.stdout).not.toContain("testTwo");
+    expect(readFileSync(output, "utf8")).toBe(`${expected}\n`);
+  });
+
+  it("each zone's names reach the report", () => {
+    expect(report.steps[0].env!.FAILED).toContain("needs.unit-tests.outputs.utc }}${{ needs.unit-tests.outputs.auckland");
+    expect(runReport([], "unit tests in UTC: -[A.B testOne] ").all).toContain("Failed tests: unit tests in UTC: -[A.B testOne]");
   });
 });
