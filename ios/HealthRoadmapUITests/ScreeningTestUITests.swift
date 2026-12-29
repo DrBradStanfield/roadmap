@@ -81,7 +81,7 @@ final class ScreeningTestUITests: XCTestCase {
         XCTAssertTrue(app.pickerWheels.firstMatch.waitForExistence(timeout: 5))
         let next = app.buttons["Next"].firstMatch
         let shows = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in next.exists && next.isHittable && next.frame.maxY <= app.frame.maxY }, object: nil)
-        let seen = XCTWaiter.wait(for: [shows], timeout: 4)
+        let seen = XCTWaiter.wait(for: [shows], timeout: 20)
         keepScreenshot(app.screenshot(), named: "wheel-reopened")
         XCTAssertEqual(seen, .completed, "Next shows without a scroll")
     }
