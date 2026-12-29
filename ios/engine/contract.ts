@@ -49,14 +49,17 @@ export const PRESSURE_EDIT = z.object({
   seenIds: z.optional(z.array(z.string())),
 });
 
+const screeningSeen = z.object({ method: z.string(), date: z.string(), result: z.string() }).check(z.meta({ id: 'ScreeningSeen' }));
+
 export const FORM_EDIT = z.discriminatedUnion('kind', [
   // `field` is a key of `medications`.
   z.object({ kind: z.literal('medicationField'), field: z.string(), value: z.string() }),
   // Use a class key and notTaking, taking or notTolerated. Supply the medicine when taking.
   // Dose in mg or null for "not sure".
   z.object({ kind: z.literal('medicine'), key: z.string(), status: z.string(), drug: z.nullable(z.string()), dose: z.nullable(z.number()) }),
-  // An empty string clears the answer.
-  z.object({ kind: z.literal('screening'), key: z.string(), value: z.string() }),
+  // An empty string clears the answer. `seen` is the test drawn beside the question, '' for a part not shown.
+  // Apps before it send none, and the answer is taken as before.
+  z.object({ kind: z.literal('screening'), key: z.string(), value: z.string(), seen: z.optional(screeningSeen) }),
   z.object({ kind: z.literal('customSupplement'), name: z.string() }),
   // `date` is YYYY-MM. `result` is null when none.
   z.object({ kind: z.literal('screeningTest'), screening: z.string(), method: z.string(), date: z.string(), result: z.nullable(z.string()) }),

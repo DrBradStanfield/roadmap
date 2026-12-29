@@ -8,11 +8,11 @@ import { mergeFiles } from './merge';
 import { SchemaTooNewError } from './migrate';
 import { announce, clearOffFile, laterChange, liftMissed, reportSaveFailure, tellSaveStatus, type DeviceMirror, type SaveReportKey, type RecordHost, type RemoteChange, type SaveTold, type SyncStorage } from './record-host';
 import { contentOf, visibleContentOf } from './record-session-content';
-import { deleteAllDataSession, eraseSession, observeEraseRead, replaceUnreadableSession, type EraseResult, type EraseSteps } from './record-session-erase';
+import { deleteAllDataSession, ERASE_BUSY, eraseSession, observeEraseRead, replaceUnreadableSession, type EraseResult, type EraseSteps } from './record-session-erase';
 import { coveredCopySession, deviceCopyHoldsErase, deviceCopyRevision, landedOf, mirrorNowSession, saveRecordInto, releaseErasedCopySession, releaseMarkerSession } from './record-session-mirror';
 import { refreshDue, type RefreshReason } from './refresh-pause';
 import { recordSync, ROADMAP_DOC } from './roadmap-doc';
-import { changesOf, classifySaveFailure, eraseHeld, retryOwed, SAVE_START, saveStatus, transition, unsaved, writePending, writtenNowhere, type SaveEvent, type SaveState, type SaveStatus } from './save-state';
+import { changesOf, classifySaveFailure, eraseHeld, retryHeld, retryOwed, SAVE_START, savePaused, saveStatus, transition, unsaved, writePending, writtenNowhere, type SaveEvent, type SaveState, type SaveStatus } from './save-state';
 import type { HeldCause } from './erase-held';
 import type { RoadmapFile } from './roadmap-file';
 import type { SyncContext, SyncManager } from './sync-manager';
@@ -142,7 +142,10 @@ export class RecordSession {
   /** An unreadable Drive copy blocks a save whose erase is missing from readable copies (US-10 AC23). */
   get eraseHeld(): HeldCause | null { return eraseHeld(this.mode); }
   /** LiveRefresh awaits the entire save. Null means no retry is due. */
-  retry(): Promise<boolean> | null { return this.retryDue ? this.persist() : null; }
+  retry(): Promise<boolean> | null {
+    if (retryHeld(this.mode) && this.host.tier === 'cloud' && !this.host.mirror.writesStopped()) this.dispatch({ type: 'save' });
+    return this.retryDue ? this.persist() : null;
+  }
 
   get seenRevision(): string | null { return this.revisionSeen; }
 
@@ -177,9 +180,9 @@ export class RecordSession {
   /** Includes chat deletion (US-11 AC2). */
   deleteAllData(steps: EraseSteps = {}): Promise<EraseResult & { chatErased: boolean }> { return deleteAllDataSession(this, steps); }
 
-  /** Force-persist any pending changes (call before navigation). */
+  /** Force-persist any pending changes (call before navigation). Rejects at once while an erase holds them (US-11 AC7a). */
   async flush(): Promise<void> {
-    if (!(await this.persist())) throw new Error(SAVE_FAILED);
+    if (!(await this.persist())) throw new Error(savePaused(this.mode) ? ERASE_BUSY : SAVE_FAILED);
   }
 
   /** A stale read could compete with a pending local write. A missing file contributes
@@ -309,7 +312,7 @@ export class RecordSession {
    * flushes and redundant timers must not advance the Lamport clock (US-10 AC5a).
    * A later failure must fail all waiters. Otherwise flush or erase could report
    * success before the write lands.
-   * @returns false on failure already reported to the host.
+   * @returns false on failure already reported to the host, or while an erase holds a change.
    */
   private persist(): Promise<boolean> {
     if (this.running) {
@@ -321,7 +324,7 @@ export class RecordSession {
       const run: Promise<boolean> = this.saveLoop(from, () => this.running === run);
       this.running = run;
     }
-    return this.running ?? Promise.resolve(true);
+    return this.running ?? Promise.resolve(!savePaused(this.mode));
   }
 
   /** adopt() can start a new save. Never release its claim. */
@@ -329,6 +332,7 @@ export class RecordSession {
     // Refresh skips pending writes and cannot rediscover changes already merged here.
     // Announce them or the screen stays stale until reload (US-34 AC1).
     let remoteFolded: RemoteChange | null = null;
+    let paused = false; // an erase holds a change this save did not carry
     try {
       while (pass !== null) {
         // Refuse before reading closed files, but await rejection so running is set first.
@@ -337,6 +341,7 @@ export class RecordSession {
         this.revisionSeen = result.version;
         if (result.warning) this.saveWarning = result.warning;
         const next = this.dispatch({ type: 'passLanded', from: pass });
+        paused = savePaused(this.mode);
         // Release before adopt() or a listener can request a new save.
         if (next === null && owns()) this.running = null;
         if (next === null) this.saveLanded(); // Record success before adopt() or a listener can throw.
@@ -346,13 +351,13 @@ export class RecordSession {
         pass = next;
       }
       announce(this.host, remoteFolded);
-      if (this.host.tier === 'cloud' && !this.mirrorSkipped) releaseMarkerSession(this, this.host.mirror);
-      return true;
+      if (this.host.tier === 'cloud' && !this.mirrorSkipped && !paused) releaseMarkerSession(this, this.host.mirror);
+      return !paused;
     } catch (error) {
       // A post-save exception cannot undo the write. A newer save may already own the state.
       if (!owns()) {
         this.host.report(error, { op: 'after-save', repeat: false });
-        return true;
+        return !paused;
       }
       this.dispatch({ type: 'passFailed', ...classifySaveFailure(error), ...(mayHaveLanded(error) ? { landed: true } : {}) });
       this.running = null;

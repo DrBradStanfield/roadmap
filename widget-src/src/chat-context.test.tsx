@@ -184,7 +184,8 @@ describe('US-15 AC10: the mirror has one meaning and one signal', () => {
 
   it('US-34 AC10, US-15 AC10: the storefront bubble reads only the chosen record at send time', async () => {
     const guest = await import('./lib/storage');
-    const { noteClearedFor, CLEARED_ERASE_KEY } = await import('./lib/cleared-erase');
+    const { noteClearedFor } = guest;
+    const { CLEARED_ERASE_KEY } = await import('./lib/browser-keys');
     const { writeMirror: guestSave, NO_RECORD } = await import('./lib/chat-mirror');
     const { LocalStorageAdapter } = await import('./storage/local-storage-adapter');
     await (await import('./lib/roadmap-data')).initRoadmapStore(new LocalStorageAdapter());

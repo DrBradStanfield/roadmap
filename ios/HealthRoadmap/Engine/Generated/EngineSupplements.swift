@@ -3,6 +3,18 @@
 
 import Foundation
 
+struct MedicineSheetAnswer: Codable, Equatable, Hashable, Sendable {
+    let key: String
+    let status: String
+    let drug: String?
+    let dose: Double?
+}
+
+struct MedicineSheetSave: Codable, Equatable, Hashable, Sendable {
+    let kind: String
+    let answer: MedicineSheetAnswer?
+}
+
 struct SupplementDoseSave: Codable, Equatable, Hashable, Sendable {
     let dose: Double?
 }

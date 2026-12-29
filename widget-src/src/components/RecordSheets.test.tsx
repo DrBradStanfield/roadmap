@@ -3,9 +3,10 @@ import { expect, it } from 'vitest';
 import { screeningForm } from '@roadmap/health-core/input-form';
 import { screeningHistory } from '@roadmap/health-core/screening-history';
 import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
-import { recordMedicineRows, recordMedicineWrite } from '@roadmap/health-core/record-medicine-rows';
+import { recordMedicineRows, recordMedicineWrite, type MedicineAnswer } from '@roadmap/health-core/record-medicine-rows';
 import { render } from '@testing-library/react';
 import fixture from '../../../packages/health-core/src/__fixtures__/medicine-sheet-cases.json';
+import saves from '../../../packages/health-core/src/__fixtures__/medicine-sheet-save-cases.json';
 import { sheetStart, sheetPickMedicine, medicineSheet, type SheetAnswers } from '@roadmap/health-core/record-medicine-sheet';
 
 import { medicineDecision, Screenings, sheetTransition, type Sheet } from './RecordSheets';
@@ -74,22 +75,29 @@ it.each([
   expect(summary).toBe(expected);
 });
 
+it.each(saves.cases)('US-79 AC29a the sheet and Save: $name', ({ key, record, held, kind, answer }) => {
+  const row = { ...recordMedicineRows([]).find(r => r.key === key)!, ...record as Pick<typeof open.row, 'status' | 'drug' | 'dose'> };
+  expect(medicineDecision({ ...open, row, ...held as SheetAnswers }).write)
+    .toEqual(kind === 'close' ? 'unchanged' : answer ? recordMedicineWrite(answer as MedicineAnswer) : null);
+});
+
 it('US-79 AC35 uses the shared layout and Save decision throughout the medicine table', () => {
   const rows = recordMedicineRows([{ medicationKey: 'metformin', drugName: 'xr_1000', doseValue: null }]);
   const rowOf = (key: string) => rows.find(r => r.key === key)!;
-  function check(state: Sheet, answers: SheetAnswers) {
+  // An answer left as the sheet opened with it is not written (AC29a).
+  function check(state: Sheet, answers: SheetAnswers, asOpened = false) {
     if (state.kind !== 'medicine') throw Error('Expected an open medicine sheet');
     expect(state).toMatchObject(answers);
     const sheet = medicineSheet(state.row, answers);
-    const write = sheet.answer && sheet.answer !== 'unchanged' ? recordMedicineWrite(sheet.answer) : sheet.answer;
+    const write = sheet.answer && asOpened ? 'unchanged' : sheet.answer && sheet.answer !== 'unchanged' ? recordMedicineWrite(sheet.answer) : sheet.answer;
     expect(medicineDecision(state)).toEqual({ ...sheet, write });
   }
   for (const { key, held } of fixture.cases) {
-    check({ ...open, row: rowOf(key), ...held as SheetAnswers }, held as SheetAnswers);
+    check({ ...open, row: rowOf(key), ...held as SheetAnswers }, held as SheetAnswers, held.status === 'taking' && held.drug === 'xr_1000');
   }
   for (const { key, record } of fixture.openings) {
     const row = { ...rowOf(key), ...record as Pick<typeof open.row, 'status' | 'drug' | 'dose'> };
-    check(sheetTransition(closed, { ...open, row }), sheetStart(row));
+    check(sheetTransition(closed, { ...open, row }), sheetStart(row), row.status !== null);
   }
   for (const { key, held, drug } of fixture.medicineChanges) {
     const row = rowOf(key);
@@ -101,7 +109,7 @@ it('US-79 AC35 uses the shared layout and Save decision throughout the medicine 
     const row = { ...rowOf(key), status: 'taking' as const, drug, dose, doseUnit };
     let state = sheetTransition(closed, { ...open, row });
     let answers = sheetStart(row);
-    check(state, answers);
+    check(state, answers, true);
     if (entry.change) {
       state = sheetTransition(state, { kind: 'drug', drug: entry.change });
       answers = sheetPickMedicine(row, answers, entry.change);
