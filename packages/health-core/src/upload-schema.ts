@@ -95,7 +95,7 @@ const reviewed = z.optional(z.array(strict({ file: text, ref: text, lab: z.boole
 const reviewedFits = z.optional(z.array(text));
 export const REFUSED_CODE_KEYS: ReadonlySet<string> = new Set<string>([...LAB_CATALOG.map((e) => e.key), ...METRIC_TYPES]);
 const outcome = strict({
-  values: count, documents: count, archived: count, unstored: z.optional(count), skippedValues: z.optional(count), skippedLabValues: z.optional(count), screenings: z.optional(count), labScreenings: z.optional(count),
+  values: count, documents: count, archived: count, unstored: z.optional(count), unconfirmed: z.optional(count), skippedValues: z.optional(count), skippedLabValues: z.optional(count), screenings: z.optional(count), labScreenings: z.optional(count),
   refused: z.optional(z.array(z.union([strict({ label: text, reason: notSavedReason }), strict({ line: text })]))),
   // Closed vocabulary only: reject unknown keys or unit words so no health value can ride in them.
   refusedCodes: z.optional(z.array(z.union([

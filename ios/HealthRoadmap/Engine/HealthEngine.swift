@@ -99,7 +99,7 @@ actor HealthEngine {
         let answer = try doorScreenJson(recordJson: recordJSON, nowIso: now.formatted(Self.iso), deviceId: deviceId, unitsJson: units,
                                      isUS: storefront == AppStoreCountry.us, market: storefront)
         return Drawn(myData: answer.myData, plan: answer.plan.state, topics: answer.plan.topics, movedRecord: answer.movedRecord,
-                     screeningViews: answer.plan.screeningViews ?? [], questions: answer.plan.questions)
+                     screeningViews: answer.plan.screeningViews ?? [], questions: answer.plan.questions, erase: answer.erase)
     }
 
     struct Drawn: Sendable {
@@ -113,6 +113,8 @@ actor HealthEngine {
         var screeningViews: [ScreeningView] = []
         // Nil if missing or unreadable. Show no question row.
         var questions: QuestionCards?
+        // The record's erase identity. Older engines leave it out.
+        var erase: String?
     }
 
     func plan(recordJSON: String, now: Date, deviceId: String, units: String = "{}") throws -> String {

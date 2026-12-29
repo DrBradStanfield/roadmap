@@ -119,13 +119,39 @@ final class MyHealthTests: XCTestCase {
         }
     }
 
+    private func snapshot(_ page: HealthPage) throws -> String? {
+        let drawn = [page.waist, page.weight, page.hba1c].compactMap { $0 }
+        let row = drawn.first { $0.latest != nil } ?? drawn.first
+        return row.map { $0 == page.waist ? MyDataView.firstRow : $0.id }
+    }
+
+    func testTipOnePointsAtTheWeightWhenOnlyItHasAValue_US57_AC4() throws {
+        var record = try sample()
+        record["measurements"] = [Self.measurement("w1", "weight", 82, today)]
+        let page = try page(text(record))
+        XCTAssertNil(page.waist?.latest)
+        XCTAssertEqual(MyDataView.snapshotRow(page), page.weight?.id)
+    }
+
+    func testEachSuggestionIsItsOwnRowAndACardIsReachedByItsFirst_US73_AC3() throws {
+        let page = try page(text(sample()))
+        let cards = HealthTopic.allCases.flatMap { page[$0].cards }
+        for card in cards {
+            XCTAssertEqual(card.suggestions.map { PlanRow(suggestion: $0).id }, card.suggestions.map(\.anchor))
+            XCTAssertEqual(card.anchor, card.suggestions.first?.anchor)
+        }
+        let anchors = cards.flatMap { $0.suggestions.map(\.anchor) }
+        XCTAssertGreaterThan(anchors.count, 3)
+        XCTAssertEqual(Set(anchors).count, anchors.count, "two rows with one id would share their open state")
+    }
+
     func testEveryTourTargetIsAnAnchorThePageDraws_US57_AC2() throws {
         var full = 0
         for (name, json) in try records() {
             let page = try page(json)
             let targets = MyDataView.tourTargets(page)
             XCTAssertEqual(targets[.bloodTests], TourTarget(id: HealthTopic.bloodTests.anchor, atTop: true), "\(name): Blood tests' heading, scrolled to the top")
-            XCTAssertEqual(targets[.snapshot], page.waist == nil ? nil : TourTarget(id: MyDataView.firstRow, atTop: false), "\(name): the first row, when the waist row draws")
+            XCTAssertEqual(targets[.snapshot], try snapshot(page).map { TourTarget(id: $0, atTop: false) }, "\(name): the first weight row with a value, else the first drawn")
             XCTAssertEqual(targets[.foundation]?.id, page[.weight].cards.first?.anchor, "\(name): the first weight card")
             if targets.count == 3 { full += 1 }
         }
@@ -139,7 +165,7 @@ final class MyHealthTests: XCTestCase {
             let shown = try drawn(json)
             guard case .planned(_, let sections) = shown.plan else { continue }
             let drawn = try page(json).drawn
-            let planned = sections.flatMap(\.cards).flatMap(\.suggestions)
+            let planned = sections.flatMap(\.cards).flatMap(\.suggestions).filter { $0.id != "measure-waist" }
             for suggestion in planned {
                 let cards = drawn.cards.filter { $0.id == suggestion.id }.count
                 let rows = drawn.rows.filter { $0.id == suggestion.id }.count

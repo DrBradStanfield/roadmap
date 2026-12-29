@@ -98,3 +98,36 @@ it.each(['before', 'after'])('US-06 AC32a: a dose delivered %s the first refusal
   expect(box.value).toBe('1.000');
   expect(screen.getByRole('alert')).not.toBeNull();
 });
+
+it('US-06 AC32: while the typed dose is refused, the unit cannot be saved onto the older dose', () => {
+  render(<SupplementsSection supplements={[row(25)]} onSupplementChange={vi.fn()} onSupplementDelete={vi.fn()}/>);
+  const unit = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Test dose unit' });
+  const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Test dose' });
+  expect(unit().disabled).toBe(false);
+  fireEvent.change(box, { target: { value: '9999999' } });
+  expect(screen.getByRole('alert')).not.toBeNull();
+  expect(unit().disabled).toBe(true);
+  fireEvent.change(box, { target: { value: '30' } });
+  expect(unit().disabled).toBe(false);
+});
+
+it('US-06 AC32: a recorded unit outside the menu shows, once', () => {
+  const props = { onSupplementChange: vi.fn(), onSupplementDelete: vi.fn() };
+  const view = render(<SupplementsSection supplements={[{ ...row(2), doseUnit: 'drops-test' }]} {...props}/>);
+  const unit = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Test dose unit' });
+  expect(unit().selectedOptions[0].textContent).toBe('drops-test');
+  fireEvent.change(unit(), { target: { value: unit().value } });
+  expect(props.onSupplementChange).not.toHaveBeenCalled();
+  view.rerender(<SupplementsSection supplements={[row(2)]} {...props}/>);
+  expect([...unit().options].filter(o => o.value === 'mg')).toHaveLength(1);
+});
+
+it('US-06 AC32: typing the saved dose back clears a refusal, even for a dose the box would not take afresh', () => {
+  render(<SupplementsSection supplements={[row(0.125)]} onSupplementChange={vi.fn()} onSupplementDelete={vi.fn()}/>);
+  const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Test dose' });
+  fireEvent.change(box, { target: { value: '0.1250' } });
+  expect(screen.getByRole('alert')).not.toBeNull();
+  fireEvent.change(box, { target: { value: '0.125' } });
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Test dose unit' }).disabled).toBe(false);
+});

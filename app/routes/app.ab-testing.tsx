@@ -1,3 +1,4 @@
+import { missingAnswer, unconfirmed, writeAnswer } from '../lib/write-answer.server';
 import type { LoaderFunctionArgs, ActionFunctionArgs } from "react-router";
 import { data, useActionData, useLoaderData, useSubmit, useNavigation } from "react-router";
 import { useEffect, useState } from "react";
@@ -39,7 +40,7 @@ async function getShopId(admin: AdminApiContext): Promise<string> {
 }
 
 async function writeABMetafield(admin: AdminApiContext, shopId: string, tests: ABTest[]): Promise<boolean> {
-  const result = await admin.graphql(`
+  const result = await writeAnswer(admin.graphql(`
     mutation MetafieldsSet($metafields: [MetafieldsSetInput!]!) {
       metafieldsSet(metafields: $metafields) {
         metafields { id }
@@ -60,13 +61,14 @@ async function writeABMetafield(admin: AdminApiContext, shopId: string, tests: A
         }))),
       }],
     },
-  });
-  const body = await result.json();
+  }));
+  if (result.ok === false) return false;
+  const body = await result.json().catch(missingAnswer);
   return !('errors' in body) && body.data?.metafieldsSet?.userErrors?.length === 0;
 }
 
 async function deleteABMetafield(admin: AdminApiContext, shopId: string): Promise<boolean> {
-  const result = await admin.graphql(`
+  const result = await writeAnswer(admin.graphql(`
     mutation metafieldsDelete($metafields: [MetafieldIdentifierInput!]!) {
       metafieldsDelete(metafields: $metafields) {
         deletedMetafields { ownerId namespace key }
@@ -77,8 +79,9 @@ async function deleteABMetafield(admin: AdminApiContext, shopId: string): Promis
     variables: {
       metafields: [{ ownerId: shopId, namespace: "health_roadmap", key: "ab_config" }],
     },
-  });
-  const body = await result.json();
+  }));
+  if (result.ok === false) return false;
+  const body = await result.json().catch(missingAnswer);
   return !('errors' in body) && body.data?.metafieldsDelete?.userErrors?.length === 0;
 }
 
@@ -123,7 +126,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         const msg = e instanceof z.ZodError ? e.issues[0]?.message : 'Invalid test data';
         return data({ success: false, error: msg });
       }
-      const test = await createABTest(parsed.name, parsed.target, parsed.variants).catch(() => null);
+      const test = await createABTest(parsed.name, parsed.target, parsed.variants).catch(e => unconfirmed(e) ? 'unknown' as const : null);
+      if (test === 'unknown') return data({ intent, success: false, error: 'The test may have been created. Check the list before trying again.' });
       return data({ intent, success: !!test, error: test ? null : 'Failed to create test' });
     }
 
@@ -146,7 +150,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         }
       }
 
-      const updated = await updateABTestStatus(testId, status).catch(() => false);
+      const updated = await updateABTestStatus(testId, status).catch(e => unconfirmed(e) ? 'unknown' : false);
+      if (updated === 'unknown') return data({ success: false, error: 'The status may have changed. Check the list before trying again.' });
       if (!updated) return data({ success: false, error: 'Failed to update test status.' });
 
       const metafieldError = 'Status saved. Could not update the storefront.';
@@ -157,7 +162,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           ? await writeABMetafield(admin, shopId, allActive)
           : await deleteABMetafield(admin, shopId);
         if (published) return data({ success: true, error: null });
-      } catch {
+      } catch (error) {
+        if (unconfirmed(error)) return data({ success: false, error: 'Status saved. The storefront may have changed. Check the list before trying again.' });
       }
       return data({ success: false, error: metafieldError });
     }

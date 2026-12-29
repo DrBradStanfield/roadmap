@@ -794,7 +794,7 @@ Three-file sync for this section's 2026-10-14 amendments (the strict missing-mon
 
 ### Missing Measurements First (US-07 AC11)
 
-Brad, 2026-11-02: when the waist is not on record, measuring it is always the first next step; when no blood pressure is on record, measuring it comes next. Both cards are attention, not urgent. They lead the Next Steps section in this order, ahead of every category (screenings included), on the web and the iPhone alike: `planSections` puts these two ids first, then lays out the other cards by category as before. The engine also emits them first, so the chat and agents read them first.
+Brad, 2026-11-02: when the waist is not on record, measuring it is always the first next step; when no blood pressure is on record, measuring it comes next. Both cards are attention, not urgent. They lead the Next Steps section in this order, ahead of every category (screenings included), on the web and the iPhone alike: `planSections` puts these two ids first, then lays out the other cards by category as before. The engine also emits them first, so the chat and agents read them first. On My health the waist card does not show (Brad, 2026-12-29, US-77 AC44 amendment): the empty Waist row offers Add, and the waist-to-height question holds the risk and the goal.
 
 | ID | Category | Condition | Priority | Text |
 |----|----------|-----------|----------|------|

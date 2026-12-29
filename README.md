@@ -180,13 +180,13 @@ network tab recording and use the widget.
   (`loadGuestInputs()` in `widget-src/src/lib/storage.ts`, called from
   `widget-src/src/site-chat.tsx` and `widget-src/src/chatbot-embed.tsx`). That
   context is your saved profile (sex, height, birth year and month, unit
-  system); the latest saved value of each measurement, with its date; the
+  system); the unit you chose for any single result; the latest saved value of each measurement, with its date; the
   medications on record, with drug names and doses; and every screening answer
   on record: methods, results, dates and follow-ups, your smoking history and
   pack-years, your PSA value, your answers on discussing prostate and
   endometrial screening, and your answer about abnormal bleeding. Nothing you
   typed without saving is in it. The widget's own chat sends all of that, plus
-  up to 24 dated values per measurement and whatever is typed on the page but
+  your Lp(a) unit, up to 24 dated values per measurement and whatever is typed on the page but
   not yet saved. Neither bundle sets `VITE_LOCAL_FIRST`, so the server takes
   them for a stored surface: it writes your question and the reply into
   `chat_messages`, and the reply can quote the values you were sent with.

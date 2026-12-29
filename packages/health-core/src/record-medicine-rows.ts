@@ -76,7 +76,7 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   const read = doseUnitOf(savedUnit);
   const inMg = saved === null || (read === 'mcg' ? dose !== null : read !== null);
   const unit = spec.typedDose && inMg ? 'mg' : savedUnit;
-  const shown = dose != null ? `${dose} ${unit}` : saved != null ? `${saved} ${held?.doseUnit?.trim() ?? ''}`.trim() : null;
+  const shown = dose != null ? `${dose} ${/week/i.test(savedUnit) ? savedUnit : unit}` : saved != null ? `${saved} ${held?.doseUnit?.trim() ?? ''}`.trim() : null;
   const summary = [name, shown].filter(Boolean).join(' ') || 'Taking';
   return { ...base, status: 'taking', summary, drug: stored, dose, ...(unit !== 'mg' && { doseUnit: unit }) };
 }

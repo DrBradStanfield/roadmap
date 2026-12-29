@@ -5,7 +5,7 @@ import { latestDayOnEarth } from '../../packages/health-core/src/merge';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
 import { recordSync } from '../../packages/health-core/src/roadmap-doc';
-import { StorageError, type StorageAdapter, type StoredFile } from '../../packages/health-core/src/adapter';
+import { LANDED_HINT, StorageError, type StorageAdapter, type StoredFile } from '../../packages/health-core/src/adapter';
 import { accessRefused, describeStorageFailure, isStorageFailure, untouched } from '../../packages/health-core/src/sync-manager';
 import { mayHaveLanded } from '../../packages/health-core/src/write-refusal';
 import { type GuardRefusal, isToolName, RECORD_FREE_TOOLS, runToolOverSync, type ToolAnswer } from '../../packages/health-core/src/mcp-tools';
@@ -258,8 +258,9 @@ function hostedSurface(token: AccessPayload, now: string, wiring: CallWiring) {
         const answer = library ? callKnowledgeTool(name, args) : await callHostedTool(token, name, args, now, wiring);
         countToolCall(token.clientId, name, answer.isError ? 'refused' : 'ok', answer, stepOf(name, args));
         return { answer };
-      } catch {
+      } catch (error) {
         countToolCall(token.clientId, name, 'error', {}, stepOf(name, args));
+        if (error && typeof error === 'object' && mayHaveLanded(error)) return { errorMessage: LANDED_HINT };
         return { errorMessage: 'That tool failed inside this server. Nothing was written.' };
       }
     },

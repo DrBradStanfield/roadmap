@@ -66,6 +66,12 @@ afterAll(() => {
 });
 afterEach(cleanup);
 
+const frame = () => new Promise(r => setTimeout(r, 30));
+/** The thread is shown and the redraw that its first reading asks for is done. */
+async function opened() {
+  await screen.findByText(/Synthetic turn 7/);
+  await act(frame);
+}
 const distanceFromBottom = (el: Element) => el.scrollHeight - el.scrollTop - el.clientHeight;
 const PASTED = 'Synthetic pasted report line with a value and a unit. '.repeat(12); // ~650 characters
 
@@ -77,7 +83,7 @@ const surfaces = [
 describe.each(surfaces)('US-15 AC55: $name follows the latest message while the reader is there', ({ box: selector, mount }) => {
   async function open() {
     const { container } = mount();
-    await screen.findByText(/Synthetic turn 7/);
+    await opened();
     return { container, box: container.querySelector(selector)! };
   }
   async function send(container: HTMLElement, question: string) {
@@ -115,7 +121,7 @@ describe.each(surfaces)('US-15 AC55: $name follows the latest message while the 
   it('a reader who scrolled up is left where they are, and sees the jump button', async () => {
     const { container, box } = await open();
     scrollTo(box, 0);
-    expect(jumpButton(container)).not.toBeNull();
+    expect(jumpButton(container)).toBe(screen.getByRole('button', { name: 'Jump to latest' }));
     await send(container, 'A short synthetic question?');
     expect(box.scrollTop).toBe(0);
     fireEvent.click(jumpButton(container)!);
@@ -131,7 +137,6 @@ describe.each(surfaces)('US-15 AC55: $name follows the latest message while the 
   });
 });
 
-const frame = () => new Promise(r => setTimeout(r, 30));
 /** A reply streamed in small text deltas, each given time to render. */
 async function streamReply(chunks: number) {
   for (let i = 0; i < chunks; i++) await act(async () => { stream.onDelta!({ type: 'text', text: 'x'.repeat(50) }); await frame(); });
@@ -146,7 +151,7 @@ async function sendShort(container: HTMLElement) {
 describe('US-15 AC55: another conversation in the same list is read afresh', () => {
   async function openPanel() {
     const { container } = render(<ChatEmbed isLoggedIn={false} />);
-    await screen.findByText(/Synthetic turn 7/);
+    await opened();
     const box = container.querySelector('.chat-embed-messages')!;
     return { container, box };
   }
@@ -174,7 +179,7 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
 
   it('the bubble: a reader who scrolled up, then starts a new chat from History, is followed through its streamed reply', async () => {
     const { container } = render(<ChatSection isLoggedIn={false} />);
-    await screen.findByText(/Synthetic turn 7/);
+    await opened();
     scrollTo(container.querySelector('.chat-messages')!, 0);
     await act(async () => { fireEvent.click(screen.getByText('History')); });
     await act(async () => { fireEvent.click(screen.getByText('+ New Chat')); });
@@ -188,7 +193,7 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
 
   it('the bubble: a reader at the bottom when another tab opens a long conversation is not moved by the follow, as before', async () => {
     const { container } = render(<ChatSection isLoggedIn={false} />);
-    await screen.findByText(/Synthetic turn 7/);
+    await opened();
     const box = container.querySelector('.chat-messages')!;
     scrollTo(box, box.scrollHeight);
     const before = box.scrollTop;
@@ -204,7 +209,7 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
 
   it('the bubble: a short conversation, History, then Back, then a pasted report is followed, with no scroll ever made', async () => {
     const { container } = render(<ChatSection isLoggedIn={false} />);
-    await screen.findByText(/Synthetic turn 7/);
+    await opened();
     await act(async () => {
       sync.handler!({ instanceId: 'other-tab', type: 'state', ts: 1, payload: {
         conversations: [], activeConversationId: 'C', messages: [turn('c0', 'user', 'Synthetic short C')], isLoading: false, error: null,
@@ -224,7 +229,7 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
 
   it('the bubble: a long conversation, History, then Back, opens at its top and is not carried down by the next question, as before', async () => {
     const { container } = render(<ChatSection isLoggedIn={false} />);
-    await screen.findByText(/Synthetic turn 7/);
+    await opened();
     await act(async () => { fireEvent.click(screen.getByText('History')); });
     await act(async () => { fireEvent.click(screen.getByText('Back')); });
     const box = container.querySelector('.chat-messages')!;
@@ -246,7 +251,7 @@ describe('US-15 AC55: another conversation in the same list is read afresh', () 
 
   it('the bubble: a pasted report as the first message of a new chat is followed, with no scroll ever made', async () => {
     const { container } = render(<ChatSection isLoggedIn={false} />);
-    await screen.findByText(/Synthetic turn 7/);
+    await opened();
     await act(async () => { fireEvent.click(screen.getByText('History')); });
     await act(async () => { fireEvent.click(screen.getByText('+ New Chat')); });
     if (screen.queryByText('Back')) await act(async () => { fireEvent.click(screen.getByText('Back')); });
@@ -278,7 +283,7 @@ describe('US-15 AC55: the jump button matches the list on screen, with no scroll
 
   it('the bubble: scrolled up in a long chat, History, then a new chat that fits: no button', async () => {
     const { container } = render(<ChatSection isLoggedIn={false} />);
-    await screen.findByText(/Synthetic turn 7/);
+    await opened();
     const long = container.querySelector('.chat-messages')!;
     long.scrollTop = 0;
     fireEvent.scroll(long);
@@ -294,7 +299,7 @@ describe('US-15 AC55: the jump button matches the list on screen, with no scroll
 
   it('the bubble: at the bottom of a long chat, History, then Back: it opens at its top with the button, which works', async () => {
     const { container } = render(<ChatSection isLoggedIn={false} />);
-    await screen.findByText(/Synthetic turn 7/);
+    await opened();
     const long = container.querySelector('.chat-messages')!;
     long.scrollTop = long.scrollHeight;
     fireEvent.scroll(long);
@@ -312,7 +317,7 @@ describe('US-15 AC55: the jump button matches the list on screen, with no scroll
 
   it('the panel: scrolled up in a long chat, then a new chat in the same list: no button', async () => {
     const { container } = render(<ChatEmbed isLoggedIn={false} />);
-    await screen.findByText(/Synthetic turn 7/);
+    await opened();
     const box = container.querySelector('.chat-embed-messages')!;
     box.scrollTop = 0;
     fireEvent.scroll(box);

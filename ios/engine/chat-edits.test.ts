@@ -8,6 +8,7 @@ import { appendPressurePair } from '../../packages/health-core/src/record-edits-
 import { localDay } from '../../packages/health-core/src/merge';
 import type { ChatEditsPreview } from './chat-edits';
 import { chatContextJson } from './app-doors';
+import { buildRecordChatContextJson } from '../../packages/health-core/src/chat-context';
 import { runRoadmap } from '../../packages/health-core/src/run-roadmap';
 import { currentValueRows } from '../../packages/health-core/src/blood-tests';
 import { upsertMedication } from '../../packages/health-core/src/state-edits';
@@ -152,6 +153,22 @@ describe('US-67 AC4: one Save, all or none', () => {
     const held = saved(metric(), 'review', [field('ldlC', 3.1, 'mmol/L')]);
     expect(preview(held, [field('ldlC', 3.1, 'mmol/L')]).review).toBeNull();
     expect(saved(held, 'review', [field('ldlC', 3.1, 'mmol/L')])).toBe(held);
+  });
+
+  // The older app's save has the same rule, so the chat's number itself must be one it knows.
+  const told = (file: RoadmapFile) => { const c = JSON.parse(buildRecordChatContextJson(JSON.parse(chatContextJson(JSON.stringify(file), NOW, 'phone')))!); return field('ldlC', Number(c.latestValues.ldlC), c.units.ldlC); };
+  it.each([['a metric', metric, 1.386], ['a metric', metric, 3.355], ['a US', us, 3.36], ['a US', us, 4.13]])(
+    'US-15 AC111: on %s iPhone (%#), a saved LDL at a limit keeps its exact digits when the chat sends it back', (_, phone, exact) => {
+      const held = saved(phone(), 'review', [field('ldlC', exact, 'mmol/L')]);
+      expect(saved(held, 'review', [told(held)])).toBe(held);
+    });
+
+  it('US-15 AC111: a correction said near a limit still saves: 1.38 or 1.39 over 1.386, and 55 mg/dL over a row that shows 54', () => {
+    const after = (phone: () => RoadmapFile, exact: number, said: number, unit: string) =>
+      active(saved(saved(phone(), 'review', [field('ldlC', exact, 'mmol/L')]), 'review', [field('ldlC', said, unit)]), 'ldl')[0].value;
+    expect([after(metric, 1.386, 1.38, 'mmol/L'), after(metric, 1.386, 1.39, 'mmol/L'), after(us, 1.386, 1.38, 'mmol/L')]).toEqual([1.38, 1.39, 1.38]);
+    expect(after(us, 1.405, 55, 'mg/dL')).toBeCloseTo(55 / 38.67, 9);
+    expect(after(metric, 1.386, 1.4, 'mmol/L')).toBe(1.386); // the row's own number is no change (US-67 AC4a)
   });
 
   it('US-67 AC4: two values for one test and day keep the later', () => {
@@ -312,8 +329,8 @@ describe('US-67 AC1: the app\'s chat context is what run_roadmap reads', () => {
     expect(run.applied).toEqual(['ldlC']);
     expect(run.rejected).toEqual([{ field: 'weightKg', reason: 'older than the saved value' }]);
     const plan = JSON.parse(run.contextJson!);
-    expect(plan.latestValues).toMatchObject({ ldlC: '3.4', weightKg: '80' });
-    expect(plan.profile).toMatchObject({ sex: 'male', heightCm: 178 });
+    expect(plan.latestValues).toMatchObject({ ldlC: '3.4', weight: '80.0' });
+    expect(plan.profile).toMatchObject({ sex: 'male', height: '178 cm' });
   });
 });
 

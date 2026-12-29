@@ -10,7 +10,8 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('../lib/reminder-v2.server', () => ({ unsubscribeByToken: vi.fn() }));
 vi.mock('../lib/product-events.server', () => ({ recordServerEvent: vi.fn() }));
 
-import { loader } from './reminders-v2.unsubscribe';
+import { unsubscribeByToken } from '../lib/reminder-v2.server';
+import { action, loader } from './reminders-v2.unsubscribe';
 
 const confirmPage = async () => {
   const request = new Request('https://health-tool-edu.fly.dev/reminders-v2/unsubscribe?token=abc');
@@ -25,4 +26,12 @@ describe('reminders-v2 unsubscribe confirm page (US-23 AC10)', () => {
     expect(html).not.toContain('cloud storage');
     expect(html).not.toMatch(/—/);
   });
+});
+
+it('US-23 keeps an unconfirmed unsubscribe retryable', async () => {
+  const request = new Request('https://example.invalid/?token=abc', { method: 'POST' });
+  vi.mocked(unsubscribeByToken).mockRejectedValueOnce(new Error('unknown', { cause: 'unconfirmed-write' }));
+  const response = await action({ request } as Parameters<typeof action>[0]);
+  expect(response.status).toBe(503);
+  expect(await response.text()).toContain('We could not confirm that you are unsubscribed. Please try again in a minute.');
 });

@@ -36,6 +36,10 @@ export function transition(state: State, event: Event): State {
   }
 }
 
+export function certainlyRefused(state: State): boolean {
+  return state.kind === 'owed' && state.failure === 'definite' && state.delivery === 'refused';
+}
+
 export function readErase(provider?: Provider): State {
   const marker: { read?: string } = {};
   if (typeof __native !== 'undefined') __native.pending('get', marker);

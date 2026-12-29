@@ -1,3 +1,4 @@
+import { mayHaveLanded } from '@roadmap/health-core/write-refusal';
 import * as Sentry from '@sentry/react';
 import type { SaveChange } from '@roadmap/health-core/chat-save';
 import { hasChatHistoryLayer, type askChatHistory } from './chat-history-access';
@@ -27,7 +28,8 @@ export function saveExchange(opened: ReturnType<typeof askChatHistory>, asked: s
     })
     .catch((error: unknown) => {
       Sentry.captureException(recordFailure(error, 'Chat-history save failed'), { tags: { area: 'chat-history', op: 'save' } });
-      return held();
+      return held().map(change => change.id === exchange.assistantMessageId && change.state === 'held' && error && typeof error === 'object' && mayHaveLanded(error)
+        ? { ...change, state: 'unknown' as const } : change);
     });
 }
 

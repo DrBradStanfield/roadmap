@@ -43,7 +43,7 @@ export interface UploadFile {
 // unstored counts originals missing from the cloud. Skips count reviewed rows another writer took.
 // refused includes review and commit refusals. refusedCodes covers only the commit.
 export interface SaveOutcome {
-  values: number; documents: number; archived: number; unstored?: number; skippedValues?: number; skippedLabValues?: number; screenings?: number; labScreenings?: number; screeningsOffered?: number;
+  values: number; documents: number; archived: number; unstored?: number; unconfirmed?: number; skippedValues?: number; skippedLabValues?: number; screenings?: number; labScreenings?: number; screeningsOffered?: number;
   refused?: Array<{ label: string; reason: NotSavedReason } | { line: string }>;
   refusedCodes?: RefusedCode[];
 }

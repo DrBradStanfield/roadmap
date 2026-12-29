@@ -23,9 +23,9 @@ enum BandRow: Equatable {
     }
 
     /// The card's outline over this row; nil on the bare band.
-    var shape: UnevenRoundedRectangle? {
-        guard self != .bare else { return nil }
-        let radius = RoundedRectangle.cardShape.cornerSize.width
+    var shape: UnevenRoundedRectangle? { self == .bare ? nil : shape(radius: RoundedRectangle.cardShape.cornerSize.width) }
+
+    func shape(radius: CGFloat) -> UnevenRoundedRectangle {
         let (above, below) = (gaps.above > 0 ? radius : 0, gaps.below > 0 ? radius : 0)
         return UnevenRoundedRectangle(topLeadingRadius: above, bottomLeadingRadius: below, bottomTrailingRadius: below, topTrailingRadius: above, style: .continuous)
     }
@@ -37,14 +37,15 @@ enum BandRow: Equatable {
 extension View {
     /// Every row of My health's plain List takes this, so the colour runs edge to edge with no gap.
     /// `padding` insets the content from the card's sides, for a row that does not pad itself.
-    func bandRow(_ part: BandRow, padding: CGFloat = 0) -> some View {
-        modifier(BandRowModifier(part: part, padding: padding))
+    func bandRow(_ part: BandRow, padding: CGFloat = 0, hairline: Bool = true) -> some View {
+        modifier(BandRowModifier(part: part, padding: padding, hairline: hairline && part.hairline))
     }
 }
 
 private struct BandRowModifier: ViewModifier {
     let part: BandRow
     let padding: CGFloat
+    let hairline: Bool
     /// Read here: List does not hand a row's environment to its background.
     @Environment(\.topicBand) private var band
 
@@ -52,7 +53,7 @@ private struct BandRowModifier: ViewModifier {
         content
             .listRowInsets(EdgeInsets(top: part.gaps.above, leading: BandRow.margin + padding, bottom: part.gaps.below, trailing: BandRow.margin + padding))
             .listRowSeparator(.hidden)
-            .listRowBackground(BandGround(part: part, band: band))
+            .listRowBackground(BandGround(part: part, band: band, hairline: hairline))
     }
 }
 
@@ -65,33 +66,36 @@ extension EnvironmentValues {
 private struct BandGround: View {
     let part: BandRow
     let band: Color
+    let hairline: Bool
 
     var body: some View {
         band.overlay {
             if let shape = part.shape {
                 shape.fill(Color(.secondarySystemGroupedBackground))
-                    .overlay(alignment: .bottom) { if part.hairline { Divider().padding(.horizontal, 16) } }
+                    .overlay(alignment: .bottom) { if hairline { Divider().padding(.horizontal, 16) } }
                     .padding(EdgeInsets(top: part.gaps.above, leading: BandRow.margin, bottom: part.gaps.below, trailing: BandRow.margin))
             }
         }
     }
 }
 
-/// One white card with a List row for each item. `above` and `below` count the card's rows the caller adds around them; `padding` is `bandRow`'s.
+/// One white card with a List row for each item. `above` and `below` count the card's rows the caller adds around them; `padding` and `hairline` are `bandRow`'s.
 struct BandCard<Item: Identifiable, Row: View>: View {
     let items: [Item]
     let above: Int
     let below: Int
     let padding: CGFloat
+    let hairline: (Item) -> Bool
     @ViewBuilder let row: (Item) -> Row
 
-    init(_ items: [Item], above: Int = 0, below: Int = 0, padding: CGFloat = 0, @ViewBuilder row: @escaping (Item) -> Row) {
-        (self.items, self.above, self.below, self.padding, self.row) = (items, above, below, padding, row)
+    init(_ items: [Item], above: Int = 0, below: Int = 0, padding: CGFloat = 0, hairline: @escaping (Item) -> Bool = { _ in true },
+         @ViewBuilder row: @escaping (Item) -> Row) {
+        (self.items, self.above, self.below, self.padding, self.hairline, self.row) = (items, above, below, padding, hairline, row)
     }
 
     var body: some View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-            row(item).bandRow(BandRow(above + index, of: above + items.count + below), padding: padding)
+            row(item).bandRow(BandRow(above + index, of: above + items.count + below), padding: padding, hairline: hairline(item))
         }
     }
 }
@@ -113,12 +117,19 @@ struct BandNote<Words: View>: View {
 
 /// A card's last row, which adds to it.
 struct AddRow: View {
+    @ScaledMetric(relativeTo: .title2) private var side: CGFloat = 44
     let title: String
     let add: () -> Void
 
     var body: some View {
-        Button(action: add) { Label(title, systemImage: "plus.circle.fill").labelStyle(BesideIcon()).foregroundStyle(Color.accentColor) }
-            .buttonStyle(CardRowStyle())
+        Button(action: add) {
+            HStack(spacing: 8) {
+                Image(systemName: "plus.circle.fill").font(.title2).frame(width: side - 16, alignment: .leading)
+                Text(title)
+            }
+            .foregroundStyle(Color.accentColor)
+        }
+        .buttonStyle(CardRowStyle())
     }
 }
 

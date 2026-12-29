@@ -33,8 +33,8 @@ export interface ChatMessage {
   createdAt: string;
   // Never reuse a fallback or refusal line.
   isFallback?: boolean;
-  // The history file has not taken this reply. Screen only, never stored or sent.
-  historySave?: 'held' | 'lost';
+  // The history file has not confirmed this reply. Screen only, never stored or sent.
+  historySave?: 'held' | 'lost' | 'unknown';
   // 'left' means the reply arrived after the person left its thread and no edits applied.
   // Keep unknown strings but never display them.
   notSaved?: string;
