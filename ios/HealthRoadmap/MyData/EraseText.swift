@@ -67,6 +67,11 @@ enum EraseText {
         "Your record is erased on this iPhone, but the erase may not have reached \(provider.label) yet. The app sends it again when \(provider.label) answers."
     }
 
+    /// The cloud refused the erase and none of it arrived: a full account, a sign-in taken back.
+    static func unsentRefused(_ provider: CloudProvider) -> String {
+        "Your record is erased on this iPhone, but \(provider.label) could not take the erase just now. The app sends it when \(provider.label) answers; until then the copy there is unchanged."
+    }
+
     /// What Disconnect asks when the provider refused an erase made here and none of
     /// it reached the cloud (US-25 AC35; owner-approved words). Its buttons are Disconnect's own.
     static func notErased(_ provider: CloudProvider) -> String {
@@ -80,8 +85,8 @@ enum EraseText {
     }
 
     /// Erased here, but the cloud has not taken it yet: the app sends it later.
-    static func notSent(provider: CloudProvider, chatErased: Bool, cloudChat: CloudChat) -> String {
-        var text = unsent(provider)
+    static func notSent(provider: CloudProvider, refused: Bool, chatErased: Bool, cloudChat: CloudChat) -> String {
+        var text = refused ? unsentRefused(provider) : unsent(provider)
         text += chatErased ? " Your chat history and reminders are deleted." : " Your reminders are deleted. Your chat history could not be deleted, so it is still on this iPhone."
         text += websiteChat(provider, cloudChat)
         return text

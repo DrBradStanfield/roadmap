@@ -13,7 +13,7 @@ import { eraseChatText } from './app-doors';
 import { movedBloodTests, parseEdit, refused } from './my-data';
 import { guardedEdit, refuse, type EditTarget, type Refusal } from './guarded-edit';
 import { eraseResult, type CloudChatStep } from './erase-result';
-import { eraseFor, readErase } from './owed-erase';
+import { certainlyRefused, eraseFor, readErase } from './owed-erase';
 import type { CloudWord } from './cloud-words';
 import { checkArgs } from './contract';
 import { inboxChanged, closeInbox, dropInboxBefore, inboxAccount } from './inbox-device';
@@ -267,7 +267,8 @@ export async function cloudErase(historyText: string | null, nowIso: string, kee
   }
   // Cancel only opt-ins the erase saw, never live consent. A refused erase cancels nothing.
   const cancel = erased ? toCancel(seen[0], [seen[1], at.session.file.reminderOptIn]).map((row) => row.token) : [];
-  return eraseResult(result, cloudChat, chatHistory, erased ? view(at) : null, phoneChatWritten, cancel);
+  return eraseResult(result, cloudChat, chatHistory, erased ? view(at) : null, phoneChatWritten, cancel,
+    !result.success && erased && certainlyRefused(at.host.erase()));
 }
 
 // If both writes fail, try removing the phone copy again.
