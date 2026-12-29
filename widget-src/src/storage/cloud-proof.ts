@@ -1,4 +1,4 @@
-import { ROADMAP_FILE_NAME } from '@roadmap/health-core/adapter';
+import { ROADMAP_FILE_NAME, type StorageAdapter } from '@roadmap/health-core/adapter';
 import type { ChatSession } from '@roadmap/health-core/chat-session';
 import { eraseIdentityOf, eraseLater } from '@roadmap/health-core/erase-identity';
 import { mergeFiles } from '@roadmap/health-core/merge';
@@ -22,8 +22,8 @@ export interface CloudProof {
   unread(): Unconfirmed;
 }
 
-/** `lastRead`: the record as the cloud last answered it, unchecked. */
-export function cloudProof(session: RecordSession, host: RecordHost, lastRead: () => unknown): CloudProof {
+/** `lastRead`: the record as the cloud last answered it, unchecked. `chatEraseFailed`: this page's last erase left the chat in the cloud. */
+export function cloudProof(session: RecordSession, host: RecordHost, lastRead: () => unknown, chatEraseFailed: () => boolean): CloudProof {
   const ctx = () => contextOf(host);
   const parse = (body: unknown): RoadmapFile => ROADMAP_DOC.migrate(body, ctx());
   const blank = parse(null);
@@ -34,11 +34,14 @@ export function cloudProof(session: RecordSession, host: RecordHost, lastRead: (
   };
   const erasedAfter = (cloud: RoadmapFile) => (file: RoadmapFile) => eraseLater(eraseIdentityOf(file), eraseIdentityOf(cloud));
   const erasing = () => session.refuses(session.eraseIdentity); // only a running erase refuses its own
+  // Another tab chose another cloud, or another account of this one: what this page's cloud holds proves nothing.
+  const moved = () => (host.tier === 'cloud' && host.mirror.stillChosen?.() === false)
+    || (host.store as StorageAdapter & { sameAccount?(): boolean }).sameAccount?.() === false;
 
   const unread = (): Unconfirmed => {
     const readable = <T>(value: () => T, otherwise: T): T => { try { return value(); } catch { return otherwise; } };
     const cloud = readable(() => parse(lastRead()), blank);
-    return { erase: erasing() || readable(copies, [session.file]).some(erasedAfter(cloud)), changes: true };
+    return { erase: erasing() || chatEraseFailed() || readable(copies, [session.file]).some(erasedAfter(cloud)), changes: true };
   };
 
   const compare = (record: unknown, chat: unknown, open?: ChatSession | null): Unconfirmed | null => {
@@ -46,9 +49,10 @@ export function cloudProof(session: RecordSession, host: RecordHost, lastRead: (
     const later = erasedAfter(cloud);
     const holds = contentOf(mergeFiles(cloud, cloud, ctx()));
     const lacking = copies().filter((file) => contentOf(mergeFiles(cloud, file, ctx())) !== holds);
-    const erase = erasing() || lacking.some(later);
+    const chatLacking = open === null || (!!open && !open.heldBy(chat));
+    const erase = erasing() || lacking.some(later) || (chatLacking && chatEraseFailed());
     const changes = lacking.some((file) => !isBlank(file) || (!!file.meta.eraseEpoch && !later(file)))
-      || open === null || (!!open && !open.heldBy(chat) && !(erase && open.listConversations().length === 0))
+      || (chatLacking && !(erase && open?.listConversations().length === 0))
       || holdsAnyOf([NAMED_FILE_PREFIX, DOC_KEY_PREFIX]); // files no save sends to a cloud
     return erase || changes ? { erase, changes } : null;
   };
@@ -58,13 +62,14 @@ export function cloudProof(session: RecordSession, host: RecordHost, lastRead: (
     const held = heldChatHistory();
     const chat = held && (await host.store.read('chat-history.json')).body;
     const { body } = await host.store.read(ROADMAP_FILE_NAME);
-    return compare(body, chat, await held);
+    const lacks = compare(body, chat, await held);
+    return moved() ? unread() : lacks;
   };
 
   return {
     unread,
     async take() {
-      if (host.tier === 'device' || erasing()) return unread(); // a save now could upload what the erase is deleting
+      if (host.tier === 'device' || erasing() || moved()) return unread();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const limit = new Promise<Unconfirmed>((resolve) => { timer = setTimeout(() => resolve(unread()), PROOF_LIMIT_MS); });
       try {
