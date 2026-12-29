@@ -39,7 +39,7 @@ useEffect(() => {
       const stored = doseValue ?? null;
       if (!draft || draft.stored === stored) continue;
       if (next === prev) next = { ...prev };
-      if (draft.save.kind === 'refused') {
+      if (draft.save.kind !== 'send') {
         next[key] = { ...draft, stored, start: stored };
       } else {
         next[key] = draft.save.dose === stored ? { ...draft, stored } : undefined;
@@ -116,7 +116,8 @@ useEffect(() => {
 
   // `row` is the active row index. With stop set to 'row', the list supplies the tick and name.
   const takenRow = (s: ApiSupplement, row: number, stop: 'remove' | 'tick' | 'row') => {
-    const draft = supplementDoseDrafts[s.supplementKey];
+    const kept = supplementDoseDrafts[s.supplementKey];
+    const draft = kept?.save.kind === 'needsUnit' && s.doseUnit ? undefined : kept;
     const typed = draft && (draft.save.kind !== 'send' || draft.save.dose === s.doseValue) ? draft.text : undefined;
     const pending = draft?.save.kind === 'needsUnit' ? draft.save : undefined;
     const refused = draft?.save.kind === 'refused';
@@ -142,12 +143,12 @@ useEffect(() => {
               const number = numberText(raw, written => isDoseUnit(written, s.doseUnit));
               const save = withDoseUnit(supplementDoseSave(number, stored), s.doseUnit, stored, s.doseUnit);
               setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
-              if (save.kind === 'needsUnit') return;
-              if (save.kind === 'refused') {
-                // Roll back our own partial dose for unparseable text or possible thousands grouping.
+              if (save.kind !== 'send') {
+                // Roll back our own partial dose for a missing unit, unparseable text or possible thousands grouping.
                 // An out-of-range number alone keeps the last dose. Never undo an outside change.
                 const mayGroupThousands = /[.,]\d{3}$/.test(asciiDigits(raw).trim());
-                if ((readNumericCell(asciiDigits(raw).trim()) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
+                const rollBack = save.kind === 'needsUnit' || readNumericCell(asciiDigits(raw).trim()) === undefined || mayGroupThousands;
+                if (rollBack && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
                   onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
                 }
                 return;
