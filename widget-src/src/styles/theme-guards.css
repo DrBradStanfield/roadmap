@@ -4,6 +4,7 @@
 /* One typeface and spacing in the tool (Brad 2026-12-29): the themes give headings their own, and microvitamin.com spaces every letter by 0.6px. */
 .health-tool, dialog.hr-modal, .upload-modal,
 :is(.health-tool, .upload-modal, .hr-modal) :is(h1, h2, h3, h4, h5, h6) { font-family: var(--font-family-base); letter-spacing: normal; }
+:is(.upload-modal, .hr-modal) :is(h1, h2, h3) { font-weight: 700; }
 
 /* "Your plan is ready." (US-62 AC31) is an h3 the page focuses by script. microvitamin.com's
    `h1, h2, h3 { font-family: var(--font-heading-family); letter-spacing: … }` and

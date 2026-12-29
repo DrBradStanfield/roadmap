@@ -112,7 +112,7 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
       'https://microvitamin.com/products/potassium-fiber-drink']);
     expect(list.lines).toEqual(['Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale.']);
     expect(list.fdaLine).toBeNull();
-    expect(list.rows.map((r) => r.product!.points.length)).toEqual([0, 0, 0, 0, 0]);
+    expect(list.rows.map((r) => r.product!.points.length)).toEqual([0, 3, 0, 0, 0]);
     for (const point of list.rows.flatMap((r) => r.product!.points)) expect(point.sources.length, point.text).toBeGreaterThan(0);
   });
 

@@ -1,5 +1,6 @@
 // Import only from us-products.ts so the GitHub Pages build never bundles US product copy.
 // Use docs/products.md for product facts. Cite each study beside its finding.
+import type { SuggestionReference } from './types';
 import type { SupplementPoint } from './supplement-list';
 import { BASE_K2, OMEGA3_SAFETY } from './suggestions-supplements';
 
@@ -33,6 +34,11 @@ export interface ProductWords {
   url: string;
   inside: InsideRow[];
 }
+
+const ref = (label: string, url: string): SuggestionReference => ({ label, url });
+const BJELAKOVIC = ref('Bjelakovic et al., Cochrane 2012', 'https://doi.org/10.1002/14651858.CD007176.pub2');
+const WALLACE = ref('Wallace & Fulgoni, Nutrients 2017', 'https://pubmed.ncbi.nlm.nih.gov/28783055/');
+const CHOLEWA = ref('Cholewa et al., J Int Soc Sports Nutr 2013', 'https://doi.org/10.1186/1550-2783-10-39');
 
 const BASE = 'supplement-micronutrient-base';
 
@@ -73,7 +79,11 @@ export const CAPSULES: ProductWords = {
   safety: [BASE_K2],
   headline: 'What the trials support, and what they don\'t',
   subline: '25 ingredients, most at 100% of the Daily Value, with vitamins A and E left out on the evidence.',
-  points: [],
+  points: [
+    { text: 'No vitamin A or E. A 78-trial review linked vitamin E and beta-carotene to more deaths.', sources: [BJELAKOVIC] },
+    { text: 'CDP-choline 500 mg gives about 100 mg of choline. Only 8% of US adults get enough from food.', sources: [WALLACE] },
+    { text: 'TMG 500 mg. The exercise trials TMG is best known for used 2.5 g a day, five times the 500 mg here, so their results don\'t apply to this dose.', sources: [CHOLEWA] },
+  ],
   // Show the same Powder reference to all US adults regardless of ticks.
   lines: ['Creatine, collagen and fiber are not in the capsules. MicroVitamin+ Powder has all three in one scoop. It has the same 25 core ingredients, with more magnesium. Take the Powder or the Capsules, not both.'],
   button: 'See MicroVitamin',
