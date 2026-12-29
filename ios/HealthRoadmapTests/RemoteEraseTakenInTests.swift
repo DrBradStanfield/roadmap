@@ -18,14 +18,17 @@ final class RemoteEraseTakenInTests: XCTestCase {
         UnitChoices().save()
     }
 
-    private func engine() throws -> HealthEngine {
+    private func engine(sendsErase: Bool = true) throws -> HealthEngine {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "health-engine", withExtension: "js"))
         let source = try String(contentsOf: url, encoding: .utf8) + """
 
         globalThis.__screenFails = false;
         HealthEngine = Object.assign({}, HealthEngine, { screenJson: (door => function () {
           if (__screenFails) throw new Error('test: the screen draw fails');
-          return door.apply(this, arguments);
+          const answer = door.apply(this, arguments);
+          if (\(sendsErase) || !answer.ok) return answer;
+          const { erase, ...older } = JSON.parse(answer.value);
+          return Object.assign({}, answer, { value: JSON.stringify(older) });
         })(HealthEngine.screenJson) });
 
         """
@@ -44,8 +47,8 @@ final class RemoteEraseTakenInTests: XCTestCase {
         return json
     }
 
-    private func erased(_ record: String, _ engine: HealthEngine) throws -> String {
-        try engine.blocking { try $0.eraseOnPhone(recordJSON: record, historyJSON: nil, now: .now, deviceId: "web") }.record
+    private func erased(_ record: String, _ engine: HealthEngine, at now: Date = .now) throws -> String {
+        try engine.blocking { try $0.eraseOnPhone(recordJSON: record, historyJSON: nil, now: now, deviceId: "web") }.record
     }
 
     private func store(_ engine: HealthEngine) throws -> RecordStore {
@@ -408,6 +411,112 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertEqual(store.erasures, 1, "counted once")
         XCTAssertFalse(store.predatesErase, "the record shown is the erased one")
         XCTAssertEqual(store.recordJSON, erased)
+    }
+
+    /// A session's record is shown, then the source leaves for the phone's file, which holds `landing`.
+    private func leave(_ store: RecordStore, session: Int, order: Int, showing record: String, for landing: String) async throws {
+        await store.showCloud(try view(record, session: session, order: order)).value
+        try Data(landing.utf8).write(to: folder.appending(path: "health-roadmap.json"))
+        await store.showPhone().value
+        XCTAssertNil(store.source.session, "the phone's file is shown")
+        XCTAssertEqual(store.recordJSON, landing)
+    }
+
+    func testAPhoneLandingCountsTheClosedSessionsEraseOnce_US25_AC16g() async throws {
+        let engine = try engine()
+        let (store, before) = try await phoneShown(engine)
+        let mine = try erased(before, engine)
+        XCTAssertEqual(store.drawn?.erase, "[0,null]")
+        let captured = store.screen
+        try await leave(store, session: 1, order: 1, showing: before, for: mine)
+        XCTAssertEqual(store.erasures, 1, "the phone landing counts the erase")
+
+        await store.showErased(try view(mine, session: 1, order: 2), stillShown: { false }).value
+
+        XCTAssertEqual(store.erasures, 1, "its own result counts nothing more")
+        XCTAssertFalse(store.predatesErase)
+        XCTAssertEqual(store.hold, .readable)
+        XCTAssertNil(store.source.session, "the phone's file stays the source")
+        XCTAssertEqual(store.recordJSON, mine)
+        guard case .refused = await store.apply(.add(metric: "weight", value: 81, day: "2026-10-03"), as: captured) else { return XCTFail("work from before the erase was saved") }
+        await XCTAssertSaved(await store.apply(.add(metric: "weight", value: 82, day: "2026-10-04")))
+
+        await store.showErased(try view(mine, session: 1, order: 3), stillShown: { false }).value
+        XCTAssertEqual(store.erasures, 2, "the landing answers for one result only")
+        XCTAssertTrue(store.predatesErase)
+    }
+
+    func testTwoConsecutiveErasesInvalidateWorkTakenBetweenThem_US25_AC16g() async throws {
+        let engine = try engine()
+        let (store, before) = try await phoneShown(engine)
+        let first = try erased(before, engine), second = try erased(first, engine)
+        try await leave(store, session: 1, order: 1, showing: before, for: first)
+        let between = store.screen, marked = store.mark
+        try await leave(store, session: 2, order: 2, showing: first, for: second)
+        XCTAssertEqual(store.erasures, 2, "each erase is counted as it lands")
+
+        await store.showErased(try view(second, session: 2, order: 4), stillShown: { false }).value
+        await store.showErased(try view(first, session: 1, order: 3), stillShown: { false }).value
+
+        XCTAssertEqual(store.erasures, 2, "neither result counts its erase again")
+        XCTAssertFalse(store.predatesErase)
+        XCTAssertFalse(marked.holds(at: store.mark))
+        guard case .refused = await store.apply(.add(metric: "weight", value: 81, day: "2026-10-03"), as: between) else { return XCTFail("work from between the erases was saved") }
+        XCTAssertEqual(store.recordJSON, second)
+    }
+
+    func testARemoteEraseAtTheSameEpochDoesNotDischargeMyErase_US25_AC16j() async throws {
+        let engine = try engine()
+        let (store, before) = try await phoneShown(engine)
+        let now = Date.now
+        let mine = try erased(before, engine, at: now), theirs = try erased(before, engine, at: now.addingTimeInterval(1))
+        XCTAssertEqual(try identity(mine).epoch, try identity(theirs).epoch)
+        XCTAssertNotEqual(try identity(mine).erase, try identity(theirs).erase)
+        try await leave(store, session: 1, order: 1, showing: before, for: theirs)
+        XCTAssertEqual(store.erasures, 1)
+
+        await store.showErased(try view(mine, session: 1, order: 2), stillShown: { false }).value
+
+        XCTAssertEqual(store.erasures, 2, "only the other device's erase landed, so mine still counts")
+        XCTAssertTrue(store.predatesErase)
+    }
+
+    func testAFailedEraseAfterADifferentPhoneLandingStillHoldsTheRecord_US25_AC16g() async throws {
+        let engine = try engine()
+        let before = try weighed(engine)
+        let landed = try erased(before, engine), later = try erased(landed, engine)
+        let results: [(why: String, view: HealthEngine.CloudView?)] = [
+            ("a later erase", try view(later, session: 1, order: 2)),
+            ("the same identity from another session", try view(landed, session: 2, order: 2)),
+            ("no view", nil),
+        ]
+        for result in results {
+            let (store, before) = try await phoneShown(engine)
+            try await leave(store, session: 1, order: 1, showing: before, for: landed)
+
+            await store.showErased(result.view, stillShown: { false }).value
+
+            XCTAssertEqual(store.erasures, 2, result.why)
+            XCTAssertEqual(store.hold, .predatesErase, result.why)
+            XCTAssertNil(store.readable, result.why)
+            guard case .refused = await store.apply(.add(metric: "weight", value: 81, day: "2026-10-03")) else { return XCTFail("saved: \(result.why)") }
+            await store.showPhone().value
+            XCTAssertEqual(store.hold, .readable, "a record that newly lands ends the hold: \(result.why)")
+        }
+    }
+
+    func testAPhoneLandingFromAnEngineWithoutTheEraseIdentityStillHoldsTheRecord_US25_AC16g() async throws {
+        let engine = try engine(sendsErase: false)
+        let (store, before) = try await phoneShown(engine)
+        let mine = try erased(before, engine)
+        XCTAssertNil(store.drawn?.erase)
+        try await leave(store, session: 1, order: 1, showing: before, for: mine)
+        XCTAssertEqual(store.erasures, 1)
+
+        await store.showErased(try view(mine, session: 1, order: 2), stillShown: { false }).value
+
+        XCTAssertEqual(store.erasures, 2, "nothing says which erase landed")
+        XCTAssertTrue(store.predatesErase)
     }
 
     func testAnEraseWithNoRecordIsStillCountedAndPredatesAfterAPhoneErase_AC16g() async throws {

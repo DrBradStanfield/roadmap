@@ -63,7 +63,8 @@ final class RecordStore {
     @ObservationIgnored private var shownOrder = 0
     // Order of the current cloud record, even when held undrawn. Nil on the phone file.
     @ObservationIgnored private var drawnOrder: Int?
-    @ObservationIgnored private var countedErases: Set<String?> = []
+    @ObservationIgnored private var countedErases: Set<String> = []
+    @ObservationIgnored private var countedOnPhone: Set<LandedErase.OnPhone> = []
 
     // Held means accepted without a drawing. Stale means a newer or equal stamp is current.
     enum DrawResult { case drawn, held, stale, failed }
@@ -131,7 +132,7 @@ final class RecordStore {
 
     @discardableResult
     private func land(_ event: Source.Event, record: String? = nil, drawn: HealthEngine.Drawn? = nil, problem: RecordProblem? = nil, told: Int? = nil) -> Source.Effect {
-        let before = mark
+        let (before, left) = (mark, source)
         let (next, effect) = Source.transition(source, event)
         if next != source { source = next }
         switch effect {
@@ -152,7 +153,10 @@ final class RecordStore {
         }
         if before.erased(by: mark) {
             (erasures, screenErasures) = (erasures + 1, erasures + 1)
-            countedErases.insert(cloudErase)
+            if let cloudErase { countedErases.insert(cloudErase) }
+            if event == .phoneLoaded, case .leaving(let from) = left, let erase = drawn?.erase {
+                countedOnPhone.insert(.init(erase: erase, session: from.session))
+            }
         }
         return effect
     }
@@ -254,7 +258,8 @@ final class RecordStore {
             let counted = self.erasures
             // Count each erase once, even without a view.
             let shown = await self.drawErased(view, stillShown: stillShown())
-            if self.erasures == counted, !(view.map { self.countedErases.contains($0.erase) } ?? false) { self.erasures += 1 }
+            let landed = view.map { self.countedOnPhone.remove(.init(erase: $0.erase, session: $0.session)) != nil || self.countedErases.contains($0.erase) } ?? false
+            if self.erasures == counted, !landed { self.erasures += 1 }
             if shown != .failed { self.screenErasures = self.erasures }
         }
     }
