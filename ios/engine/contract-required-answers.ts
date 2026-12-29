@@ -142,7 +142,7 @@ const plan = z.object({
   sections: maybe(sections), tiles: maybe(z.array(tile)), error: word, planError: maybe(flag),
   usProducts: maybe(sections), topics: maybe(topics), screeningViews: maybe(z.array(view)), questions: maybe(questions),
 }).check(z.meta({ id: 'ScreenPlan' }));
-export const SCREEN = z.object({ myData: data, plan, movedRecord: word }).check(z.meta({ id: 'ScreenAnswer' }));
+export const SCREEN = z.object({ myData: data, plan, movedRecord: word, erase: word }).check(z.meta({ id: 'ScreenAnswer' }));
 
 const historyRow = z.object({
   id: text, value: text, day: text, status: text, current: flag, correction: flag,
@@ -173,7 +173,7 @@ export const REMINDERS = z.object({
 }).check(z.meta({ id: 'PhoneReminders' }));
 
 // The types do not require exact keys below the top level, myData and both plan cases.
-type Screen = import('../../packages/health-core/src/record-screen').RecordScreen<import('./documents').DocumentShelf>;
+type Screen = import('../../packages/health-core/src/record-screen').RecordScreen<import('./documents').DocumentShelf> & { erase: string };
 type Reader = z.infer<typeof SCREEN>;
 type ReadonlyFields<T> = { readonly [K in keyof T]: ReadonlyFields<T[K]> };
 type Fits<Expected, Actual extends Expected> = Actual;

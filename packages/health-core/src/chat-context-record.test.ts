@@ -84,7 +84,7 @@ describe('US-15 AC110: the live chat reads the record, never the plan', () => {
   it('the exact shape: record keys only, and each derived value a bare number or a lab limit as printed', () => {
     const context = JSON.parse(buildRecordChatContextJson(ADULT)!);
     expect(Object.keys(context).sort()).toEqual(['derivedValues', 'latestValues', 'measurementHistory', 'medications', 'profile', 'screenings', 'units']);
-    expect(Object.keys(context.profile).sort()).toEqual(['age', 'heightCm', 'sex', 'unitSystem']);
+    expect(Object.keys(context.profile).sort()).toEqual(['age', 'height', 'sex', 'unitSystem']);
     expect(Object.keys(context.derivedValues).sort()).toEqual(['bmi', 'eGFR', 'nonHdlCholesterol', 'waistToHeightRatio']);
     for (const field of ['bmi', 'nonHdlCholesterol', 'waistToHeightRatio']) expect(typeof context.derivedValues[field]).toBe('number');
     expect(context.derivedValues.eGFR).toBe('> 60');

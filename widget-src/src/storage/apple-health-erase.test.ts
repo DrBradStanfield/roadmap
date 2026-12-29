@@ -56,7 +56,7 @@ it('US-81 AC6 warns after a failed Apple Health write and finishes on the next e
     return other.write(key, body, version);
   });
   expect(await session.deleteAllData()).toMatchObject({
-    success: true, warning: 'Any Apple Health data saved in your cloud folder could not be deleted just now. Delete all your data again to finish.',
+    success: true, warning: 'Any Apple Health data saved in your cloud folder may not have been deleted. Delete all your data again to finish.',
   });
   expect((await store.read(name)).body).toEqual(old);
   const first = session.eraseIdentity;

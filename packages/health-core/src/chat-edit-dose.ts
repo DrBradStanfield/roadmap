@@ -1,5 +1,6 @@
 import { GLP1_DRUGS, SGLT2I_DRUGS, STATIN_DRUGS } from './medication-options';
 import { doseUnitOf } from './units-reported';
+import { isTakingDrug } from './history-change';
 
 /** Listed doses per drug, in mg. */
 const LISTED_DOSES: Record<string, Record<string, { doses: number[] }> | undefined> = {
@@ -15,18 +16,54 @@ function plausibleMg(medicationKey: string, drugName: string, mcg: number): numb
 
 export const DOSE_UNIT_ASK = 'Not saved: this dose is not in mg, or its micrograms do not make a usual dose of this medicine, ' +
   'or it has no unit and is above the highest listed dose of this medicine. ' +
-  'Ask the user for the dose in mg, then propose it again with that dose and unit mg.';
+  'Tell the user it was not saved. If their record already holds a medicine of this kind, say that it stays there with its old dose. ' +
+  'Ask the user for the dose in mg, then propose it again with that dose and unit mg. ' +
+  'For a medicine injected weekly or less often, propose the dose of one injection, in mg.';
+
+export const NOT_DAILY_ASK = 'Not saved: this is not an every-day dose, and this record keeps this medicine as a daily dose. ' +
+  'Tell the user it was not saved. If their record already holds a medicine of this kind, say that it stays there with its old dose. ' +
+  'Ask whether they take it every day, unless they have already answered that question. If they do, propose the dose they take each day, in mg. ' +
+  'If they do not, ask nothing more, do not propose it and do not work out a daily dose: tell them this record keeps only a daily dose of it. Do not say how often they should take it.';
+
+// Known words for every day pass. Any other wording may mean less often, so the chat asks.
+const UNIT = '(?:mg|milli ?gram(?:me)?s?|mcgs?|[uµμ]g|micro ?gram(?:me)?s?|g|grams?|units?|iu|ml|tablets?|pills?|capsules?)?';
+const DAY = '(?:daily|nightly|qd|od|qhs|q ?24 ?h|every-?day|d|(?:(?:per|an?|each|every|at|in the) )?(?:day|night|morning|evening|bedtime|24 ?h(?:ou)?rs?)|7 days (?:a|per) week|mon(?:day)?(?: to | ?- ?)sun(?:day)?)';
+const PLAIN_UNIT = new RegExp(`^${UNIT}[\\s/,-]*$`, 'i');
+const ONCE_A_DAY = new RegExp(`^(${UNIT})[\\s/,-]*(?:once|1 ?x)?[\\s/,-]*${DAY}$`, 'i');
+const EVERY_DAY = new RegExp(`^${UNIT}[\\s/,-]*(?:(?:(?:once|twice|thrice|(?:\\d|one|two|three|four) ?(?:x|times))?[\\s/,-]*${DAY})|bid|bd|tid|tds|qid|q ?(?:6|8|12) ?h|every (?:6|8|12) ?h(?:ou)?rs?)?$`, 'i');
+const cleanUnit = (unit: string) => unit.replace(/[.()]/g, '').trim();
+// Any other GLP-1 is a weekly injection or may be one.
+const DAILY_GLP1 = /^(semaglutide_oral|liraglutide|victoza|saxenda|byetta|lixisenatide|orforglipron)$/i;
+const keptPerDay = (medicationKey: string, drugName: string) =>
+  isTakingDrug(drugName) && (medicationKey === 'glp1' ? DAILY_GLP1.test(drugName) : medicationKey !== 'pcsk9i');
+// Read here, not in doseUnitOf: that also draws saved rows, which must keep these words.
+const ONCE_A_WEEK = /^\s*mg\s*(?:\/\s*wk|(?:once\s*a|per|every)\s*week)\s*$/i;
+const notDaily = (medicationKey: string, drugName: string, doseUnit: string | null) =>
+  doseUnit !== null && !EVERY_DAY.test(cleanUnit(doseUnit)) && keptPerDay(medicationKey, drugName);
+
+/** What the model is told when `chatDose` is null. */
+export const doseAsk = (medicationKey: string, drugName: string, doseUnit: string | null): string =>
+  notDaily(medicationKey, drugName, doseUnit) ? NOT_DAILY_ASK : DOSE_UNIT_ASK;
 
 // Ask before saving if the result is null.
 // `statedDose` is the mg dose read from the drug name when the model gave no number.
 export function chatDose(medicationKey: string, drugName: string, doseValue: number | null, doseUnit: string | null,
   statedDose: number | null = null): { doseValue: number | null; doseUnit: string | null } | null {
+  if (!doseUnit?.trim()) doseUnit = null;
+  // A metformin answer names its daily dose.
+  const hasDose = medicationKey === 'metformin' || doseValue !== null || statedDose !== null;
+  if (hasDose && notDaily(medicationKey, drugName, doseUnit)) return null;
+  if (hasDose && doseUnit !== null && keptPerDay(medicationKey, drugName)) doseUnit = cleanUnit(doseUnit).replace(ONCE_A_DAY, '$1') || null;
+  if (doseUnit !== null && doseUnit.length > 16) return null; // the longest unit an edit may carry
+  if (medicationKey === 'metformin') return { doseValue: null, doseUnit: null };
+  // More than once a day: the number in the name is one dose, not the day's.
+  if (doseValue === null && statedDose !== null && doseUnit !== null && keptPerDay(medicationKey, drugName) && !PLAIN_UNIT.test(doseUnit)) return null;
   if (doseValue === null) return statedDose === null ? { doseValue, doseUnit } : { doseValue: statedDose, doseUnit: 'mg' };
   if (doseUnit === null) {
     const doses = listedDoses(medicationKey, drugName);
     return doses.length > 0 && doseValue > Math.max(...doses) ? null : { doseValue, doseUnit };
   }
-  const unit = doseUnitOf(doseUnit);
+  const unit = medicationKey === 'glp1' && ONCE_A_WEEK.test(doseUnit) ? 'mg/period' : doseUnitOf(doseUnit);
   if (unit === 'mg') return { doseValue, doseUnit };
   if (unit === 'mg/period') return { doseValue, doseUnit: 'mg' };
   if (unit !== 'mcg') return null;

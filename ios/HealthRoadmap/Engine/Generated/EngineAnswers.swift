@@ -91,8 +91,9 @@ struct CloudEraseAnswer: Decodable, Equatable, Sendable {
     var reason: EraseReason?
     var words: String?
     var cancel: [String]?
+    var refused: Bool
 
-    private enum Key: String, CodingKey { case success, error, erased, chatErased, cloudChatErased, cloudChatProblem, warning, view, reason, words, cancel }
+    private enum Key: String, CodingKey { case success, error, erased, chatErased, cloudChatErased, cloudChatProblem, warning, view, reason, words, cancel, refused }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         success = try c.decode(Bool.self, forKey: .success)
@@ -106,6 +107,7 @@ struct CloudEraseAnswer: Decodable, Equatable, Sendable {
         reason = try? c.decode(EraseReason.self, forKey: .reason)
         words = try? c.decode(String.self, forKey: .words)
         cancel = try? c.decode([String].self, forKey: .cancel)
+        refused = (try? c.decode(Bool.self, forKey: .refused)) ?? false
     }
 }
 

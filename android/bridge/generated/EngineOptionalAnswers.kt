@@ -264,6 +264,7 @@ data class UploadSaveOutcome(
     val documents: Long,
     val archived: Long,
     val unstored: Long? = null,
+    val unconfirmed: Long? = null,
     val skippedValues: Long? = null,
     val skippedLabValues: Long? = null,
     val labScreenings: Long? = null,

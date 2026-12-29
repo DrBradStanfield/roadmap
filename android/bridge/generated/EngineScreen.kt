@@ -355,7 +355,8 @@ data class RecordMedicineRow(
 data class ScreenAnswer(
     val myData: MyData,
     val plan: ScreenPlan,
-    val movedRecord: String? = null
+    val movedRecord: String? = null,
+    val erase: String? = null
 )
 
 @Serializable

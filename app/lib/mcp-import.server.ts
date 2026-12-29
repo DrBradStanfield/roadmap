@@ -5,7 +5,7 @@ import { extractOrClassify, ExtractionStopError, isNetworkOrTimeoutError, report
 import { type McpClientLabel } from './mcp-clients.server';
 import { type AccessPayload, chargeWrites, claimImport, connectionKey, importFiles, MAX_REPLACEMENTS, WRITE_COST } from './mcp-grants.server';
 import { audienceFor, hash, type SealAudience, sha256Hex } from './mcp-seal.server';
-import { earlyRefusal, openStep, signStep, UUID } from './mcp-step.server';
+import { SPENT_RECEIPT, earlyRefusal, openStep, signStep, UUID } from './mcp-step.server';
 import { recordServerEvent } from './product-events.server';
 import { machineFiles } from './rate-limiter';
 import { deadlineSignal, StorageError, type StorageAdapter, type StoredFile } from '../../packages/health-core/src/adapter';
@@ -361,7 +361,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
         return async () => (this.released = await claim());
       }
       this.claimFailure = claim === 'spent' ? 'confirm-spent' : 'confirm-unavailable';
-      if (claim === 'spent') return 'That receipt has already been used. Nothing was written. Extract again if the user still wants it.';
+      if (claim === 'spent') return `That receipt has already been used. ${SPENT_RECEIPT}`;
       return 'The confirm could not be checked just now, so nothing was written. Extract again and show the user the fresh candidates.';
     },
 
@@ -432,7 +432,7 @@ export function hostedImporter(options: HostedImporterOptions): ImportSurface & 
         return { refusal: 'The pending import did not read in time. Nothing was written. Try the commit once more.' };
       }
       if (body == null) {
-        return { refusal: 'That receipt names no pending import: it was committed, discarded or mistyped. Nothing was written. Extract again if the user still wants it.' };
+        return { refusal: `That receipt names no pending import: it was committed, discarded or mistyped. ${SPENT_RECEIPT}` };
       }
       const verified = verifiedPayload(body, id, conn, audience, Date.parse(now));
       if ('refusal' in verified) return verified;

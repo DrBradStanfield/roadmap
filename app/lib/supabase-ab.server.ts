@@ -1,3 +1,4 @@
+import { unconfirmed, writeAnswer } from './write-answer.server';
 import { supabaseAdmin } from './supabase-client.server';
 
 export type ABTestStatus = 'draft' | 'active' | 'paused' | 'completed';
@@ -45,11 +46,14 @@ export async function getABTestById(testId: string): Promise<ABTest | null> {
 
 export async function createABTest(name: string, target: ABTestTarget, variants: ABVariant[]): Promise<ABTest | null> {
   if (!supabaseAdmin) return null;
-  const { data, error } = await supabaseAdmin
+  const { data, error } = await writeAnswer(supabaseAdmin
     .from('ab_tests')
     .insert({ name, target, variants })
     .select()
-    .single();
+    .single()).catch(error => {
+      if (unconfirmed(error)) console.error('Failed to create AB test:', 'Write not confirmed');
+      throw error;
+    });
   if (error) {
     console.error('Failed to create AB test:', error.message);
     return null;
@@ -59,10 +63,10 @@ export async function createABTest(name: string, target: ABTestTarget, variants:
 
 export async function updateABTestStatus(testId: string, status: ABTestStatus): Promise<boolean> {
   if (!supabaseAdmin) return false;
-  const { error, count } = await supabaseAdmin
+  const { error, count } = await writeAnswer(supabaseAdmin
     .from('ab_tests')
     .update({ status, updated_at: new Date().toISOString() }, { count: 'exact' })
-    .eq('id', testId);
+    .eq('id', testId));
   return !error && count === 1;
 }
 

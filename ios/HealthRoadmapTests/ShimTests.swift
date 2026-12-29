@@ -59,7 +59,7 @@ final class ShimTests: XCTestCase {
         _ = try await engine.settleScript("c.abort()")
         let answer = try await engine.settleScript("p")
         XCTAssertEqual(answer, "AbortError")
-        try await Task.sleep(for: .milliseconds(50))
+        for _ in 0..<50 where StubHTTP.stopped == 0 { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertEqual(StubHTTP.stopped, 1, "the URLSession task was cancelled")
     }
 

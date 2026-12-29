@@ -328,6 +328,22 @@ describe('chat-api: a thread the server no longer recognizes (US-15 AC6a)', () =
     expect(await deleteConversation('c1')).toBe('elsewhere');
     expect(localStorage.getItem('health_roadmap_guest_session')).toBe('new-tok');
   });
+
+  it('US-15 AC6a: a 502 page, then a 404 to the page\'s own retry: the first try may have deleted the chat', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('<html>edge page</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }));
+    fetchMock.mockResolvedValueOnce(guestNotFound('new-tok'));
+    expect(await deleteConversation('c1')).toBe('failed');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem('health_roadmap_guest_session')).toBe('new-tok');
+  });
+
+  it.each([400, 429, 500])('US-15 AC6a: our own %i is not retried, and a 404 to the next press is a first answer', async (status) => {
+    fetchMock.mockResolvedValueOnce(new Response('{"success":false}', { status, headers: { 'Content-Type': 'application/json' } }));
+    expect(await deleteConversation('c1')).toBe('failed');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(guestNotFound('new-tok'));
+    expect(await deleteConversation('c1')).toBe('elsewhere');
+  });
 });
 
 // US-50 AC14: the site chat sends the blog post it is open on, so the server
