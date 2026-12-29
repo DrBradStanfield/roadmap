@@ -274,13 +274,13 @@ struct QuestionPlacement: Decodable, Equatable, Sendable {
     let last: [String]
 }
 
-struct RecordMedicineChoice: Decodable, Hashable, Sendable {
+struct RecordMedicineChoice: Codable, Hashable, Sendable {
     let value: String
     let label: String
     let doses: [Double]
 }
 
-struct RecordMedicineRow: Decodable, Hashable, Sendable {
+struct RecordMedicineRow: Codable, Hashable, Sendable {
     let key: String
     let topic: String
     let label: String

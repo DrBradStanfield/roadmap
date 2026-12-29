@@ -15,7 +15,11 @@ for (const type of ['input', 'compositionend']) globalThis.document?.addEventLis
 // Leaving a box keeps what it shows. A late commit then puts that key into the next box too: a second 5 for one press.
 // Any other text, a press of that key or leaving the box ends the wait: a 5 after that is a real one.
 globalThis.document?.addEventListener('beforeinput', e => { if (late && e.inputType === 'insertText' && e.data === late) e.preventDefault(); late = null; }, true);
-globalThis.document?.addEventListener('keydown', e => { if (e.key === late) late = null; }, true);
+globalThis.document?.addEventListener('keydown', e => {
+  if (e.key === late) late = null;
+  // Tab pressed to reach the box the focus is already in: "5, Tab, 6" is 5 ft 6, not 5 ft 0. The next Tab leaves.
+  if (e.key === 'Tab' && !e.shiftKey && landed && document.activeElement === landed) { e.preventDefault(); landed = null; }
+}, true);
 
 let landed: HTMLInputElement | null = null;
 let drops = AFTER.feet;

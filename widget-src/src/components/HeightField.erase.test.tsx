@@ -193,3 +193,52 @@ it('US-02 AC4c: a height typed in cm and left is the one words typed later keep'
   set(box(c, 'heightCm'), '175 or less');
   expect([box(c, 'heightCm').value, sent.at(-1)]).toEqual(['175 or less', 175]);
 });
+
+const keys = (input: HTMLInputElement, text: string) => { for (let n = 1; n <= text.length; n++) fireEvent.change(input, { target: { value: text.slice(0, n) } }); };
+
+it('US-02 AC27: 5.10 typed in cm keeps its words through blur, and only the button enters 177.8', () => {
+  const view = render(<Panel start={{}} unitSystem="si"/>);
+  const cm = box(view.container, 'heightCm');
+  keys(cm, '5.10');
+  fireEvent.blur(cm);
+  expect(cm.value).toBe('5.10');
+  expect(sent.every((v) => v === undefined || v < 50), 'nothing in range is entered').toBe(true);
+  fireEvent.click(view.getByRole('button', { name: 'Did you mean 5 feet 10 inches?' }));
+  expect(cm.value).toBe('177.8');
+  expect(document.activeElement).toBe(cm);
+  expect(sent.at(-1)).toBe(177.8);
+  expect(view.queryByText(/Did you mean/)).toBeNull();
+});
+
+it('US-02 AC27, AC4c: 5,9 asks the same question; "5.9 or less" asks nothing and puts the height before back', () => {
+  const view = render(<Panel start={{ heightCm: 178 }} unitSystem="si"/>);
+  keys(box(view.container, 'heightCm'), '5,9');
+  expect(view.queryByRole('button', { name: 'Did you mean 5 feet 9 inches?' })).toBeTruthy();
+  keys(box(view.container, 'heightCm'), '5.9 or less');
+  expect([view.queryByText(/Did you mean/), sent.at(-1)]).toEqual([null, 178]);
+});
+
+it.each<[string, Partial<HealthInputs>, string]>([
+  ['another height arrives', { heightCm: 170 }, '170'],
+  ['the record is erased', {}, ''],
+])('US-02 AC27: the question and its text go when %s', (_, next, shown) => {
+  const view = render(<Panel start={{ heightCm: 178 }} unitSystem="si"/>);
+  const cm = box(view.container, 'heightCm');
+  keys(cm, '5.9');
+  fireEvent.blur(cm);
+  expect(view.queryByText(/Did you mean/)).toBeTruthy();
+  act(() => replaceForm(next));
+  expect(view.queryByText(/Did you mean/)).toBeNull();
+  expect(cm.value).toBe(shown);
+});
+
+it('US-02 AC27: a height entered in feet shows after the switch back to cm, not the old 5.9', () => {
+  const view = render(<Panel start={{}} unitSystem="si"/>);
+  keys(box(view.container, 'heightCm'), '5.9');
+  fireEvent.blur(box(view.container, 'heightCm'));
+  view.rerender(<Panel start={{}} unitSystem="conventional"/>);
+  act(() => replaceForm({ heightCm: 185.42 }));
+  view.rerender(<Panel start={{}} unitSystem="si"/>);
+  expect(view.queryByText(/Did you mean/)).toBeNull();
+  expect(box(view.container, 'heightCm').value).toBe('185');
+});

@@ -51,6 +51,32 @@ enum ReviewMoment: Hashable {
     func asks(on tab: RootView.Tab, scene: ScenePhase) -> Bool { tab == .health && scene == .active && self != .noPlan }
 }
 
+/// Only ReviewAsk can read `moment`: a view that read it would redraw at every card scrolled past, and RootView's redraw is all of My health's.
+@MainActor
+@Observable
+final class PlanCardsOnScreen {
+    fileprivate var moment = ReviewMoment.noPlan
+
+    func send(_ event: ReviewMoment.Event) { moment = ReviewMoment.transition(moment, event) }
+}
+
+struct ReviewAsk: ViewModifier {
+    let cards: PlanCardsOnScreen
+    let tab: RootView.Tab
+    let scene: ScenePhase
+    var pause = Duration.seconds(2)
+    let ask: () -> Void
+
+    func body(content: Content) -> some View {
+        content.task(id: cards.moment.asks(on: tab, scene: scene)) {
+            guard cards.moment.asks(on: tab, scene: scene) else { return }
+            try? await Task.sleep(for: pause)
+            guard !Task.isCancelled, cards.moment.asks(on: tab, scene: scene) else { return }
+            ask()
+        }
+    }
+}
+
 extension Bundle {
     var appVersion: String { object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 }

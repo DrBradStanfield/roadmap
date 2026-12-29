@@ -8,6 +8,7 @@ import { act, createEvent, fireEvent, render, waitFor } from '@testing-library/r
 import { NUMERIC_SYNTAX_GUIDANCE } from '@roadmap/health-core/cell-input';
 import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { PRESSURE_ORDER } from '@roadmap/health-core/validation';
+import { INCHES_OVER } from '../widgets/boxes';
 import { addLabValue, getShownErase, saveScreening, saveSupplement } from '../lib/roadmap-data';
 import { openRecordSheet } from '../testing/record-sheet';
 import { recordOnDisk, seedGuest, showTables, useHealthToolLifecycle, wait } from '../testing/health-tool-harness';
@@ -65,7 +66,9 @@ function key(input: HTMLInputElement, k: string) {
   if (!fireEvent.keyDown(input, { key: k })) return;
   if (!fireEvent.keyPress(input, { key: k, charCode: k.charCodeAt(0), which: k.charCodeAt(0) })) return;
   const [from, to] = [input.selectionStart!, input.selectionEnd!];
-  if (k !== 'Enter') fireEvent.input(input, { inputType: 'insertText', data: k, target: { value: input.value.slice(0, from) + k + input.value.slice(to) } });
+  const next = input.value.slice(0, from) + k + input.value.slice(to);
+  if (k === 'Enter' || (input.maxLength > 0 && next.length > input.maxLength)) return;
+  fireEvent.input(input, { inputType: 'insertText', data: k, target: { value: next } });
 }
 // A browser puts a space between two lines in a text box; jsdom joins them.
 const oneLine = (text: string) => text.replace(/\n/g, ' ');
@@ -332,7 +335,19 @@ describe('US-02 AC4c: feet and inches, typed one key at a time with the save in 
     await typeOver(inches, text);
     expect([feet.value, inches.value, message(inches), await saved()]).toEqual(['5', text, 'Enter a number', ['178 cm', '80 active']]);
   });
-  it.each([['10', '177.8 cm'], ['11', '180.34 cm']])('inches typed slowly as "%s" save', async (text, cm) => {
+  it.each([['12', INCHES_OVER], ['19', INCHES_OVER], ['99', INCHES_OVER], ['11.5', 'Enter a number'], ['12"', 'Enter a number'], ['120', 'Enter a number']])('inches over 11, "%s", stay with a message, typed or pasted, and the saved height stays', async (text, says) => {
+    const [feet, inches] = await open();
+    await typeOver(inches, text);
+    expect([feet.value, inches.value, message(inches), await saved()]).toEqual(['5', text, says, ['178 cm', '80 active']]);
+    inches.select();
+    paste(inches, '7');
+    inches.select();
+    paste(inches, text);
+    act(() => inches.blur());
+    await wait(1500);
+    expect([inches.value, message(inches), await saved()]).toEqual([text, says, ['178 cm', '80 active']]);
+  });
+  it.each([['10', '178 cm'], ['11', '180.34 cm']])('inches typed slowly as "%s" save', async (text, cm) => {
     const [, inches] = await open();
     await typeOver(inches, text);
     expect([inches.value, message(inches), await saved()]).toEqual([text, false, [cm, '80 active']]);
@@ -412,14 +427,13 @@ it('US-02 AC4c: "90 mmHg" typed in the bottom box is 90; the unit alone, pasted,
 describe('US-02 AC4c: what is typed between two numbers, once the focus has moved on by itself', () => {
   const FEET = ['#heightFeet', '#heightInches', '#weightKg'], CM = ['#heightCm', '#weightKg'];
   /** Types from the first box into whichever box has the focus, as a person does; "~" is a pause. */
-  const typeOn = async (first: string, text: string) => {
+  const typeOn = async (first: string, text: string, select = true) => {
     await waitFor(() => expect(at(first)).toBeTruthy());
     act(() => at(first).focus());
-    at(first).select();
+    if (select) at(first).select(); else at(first).setSelectionRange(9, 9);
     for (const k of text) {
       if (k === '~') { await wait(900); continue; }
-      const input = document.activeElement as HTMLInputElement;
-      if (input.id !== 'heightFeet' || input.value === '' || input.selectionEnd !== input.selectionStart) key(input, k); // maxLength 1
+      key(document.activeElement as HTMLInputElement, k);
       await wait(25);
     }
     await wait(900);
@@ -532,6 +546,73 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
       view.unmount();
       localStorage.clear();
     }
+  });
+
+  const over5ft10 = async () => {
+    await seedGuest({ sex: 'male', heightCm: 177.8, unitSystem: 'conventional' }, [['weight', 80]]);
+    return render(<HealthTool />);
+  };
+  it.each([
+    ["5'6", '6', '167.64'], ['56', '6', '167.64'], ['5 ft 5', '5', '165.1'], ['511', '11', '180.34'], ["5'10", '10', '177.8'], ['5', '10', '177.8'], ["5'", '', '152.4'], ["6'1", '1', '185.42'],
+  ])('%s typed over a saved 5 ft 10, the feet box selected or only clicked, is the height typed', async (text, inches, cm) => {
+    for (const select of [true, false]) {
+      const view = await over5ft10();
+      await typeOn(FEET[0], text, select);
+      expect([at(FEET[0]).value, at(FEET[1]).value, document.activeElement!.id, messages(FEET)]).toEqual([text[0], inches, 'heightInches', []]);
+      expect(parseFloat((await left()).find(row => row.endsWith(' cm'))!)).toBeCloseTo(+cm, 5);
+      view.unmount();
+      localStorage.clear();
+    }
+  });
+
+  it('a 5 pasted over the 5 of 5 ft 10 goes on to the inches too', async () => {
+    await over5ft10();
+    await waitFor(() => expect(at(FEET[0])).toBeTruthy());
+    act(() => at(FEET[0]).focus());
+    at(FEET[0]).select();
+    paste(at(FEET[0]), '5');
+    key(document.activeElement as HTMLInputElement, '6');
+    expect(parseFloat((await left()).find(row => row.endsWith(' cm'))!)).toBeCloseTo(167.64, 5);
+  });
+
+  it.each([['6', '185.42'], ['5', '154.94']])('%s, Tab, 1 over a saved 5 ft 10: the first Tab stays on the inches the focus is already in', async (feet, cm) => {
+    await over5ft10();
+    const tab = (shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey }); // false: the page stopped it
+    await typeOn(FEET[0], feet);
+    expect([tab(true), tab(), tab()]).toEqual([true, false, true]);
+    key(document.activeElement as HTMLInputElement, '1');
+    expect(tab()).toBe(true);
+    expect(parseFloat((await left()).find(row => row.endsWith(' cm'))!)).toBeCloseTo(+cm, 5);
+  });
+
+  it('5, Tab, 6 with no height on record is 5 ft 6: the first Tab stays on the empty inches, the next one leaves', async () => {
+    await start('conventional');
+    const tab = () => fireEvent.keyDown(document.activeElement!, { key: 'Tab' }); // false: the page stopped it
+    await typeOn(FEET[0], '5');
+    expect([tab(), tab()]).toEqual([false, true]);
+    key(document.activeElement as HTMLInputElement, '6');
+    expect(parseFloat((await left()).find(row => row.endsWith(' cm'))!)).toBeCloseTo(167.64, 5);
+  });
+
+  it.each([
+    ['5', '10'], ['5 ft pasted', '10'], ["5'10", '10'], ["5'~1~0", '10'], ['6, then back to 5', '10'], ["5'11", '11'],
+  ])('%s over 179 cm, shown as 5 ft 10: the height it shows stays 179, another is saved', async (text, inches) => {
+    await seedGuest({ sex: 'male', heightCm: 179, unitSystem: 'conventional' }, [['weight', 80]]);
+    render(<HealthTool />);
+    await waitFor(() => expect(at(FEET[0])).toBeTruthy());
+    const before = JSON.stringify({ ...localStorage });
+    if (text.endsWith('pasted')) { act(() => at(FEET[0]).focus()); at(FEET[0]).select(); paste(at(FEET[0]), '5 ft'); } else await typeOn(FEET[0], text[0] === '6' ? '6' : text);
+    if (text[0] === '6') { act(() => at(FEET[0]).focus()); at(FEET[0]).select(); key(at(FEET[0]), '5'); }
+    expect([at(FEET[0]).value, at(FEET[1]).value, document.activeElement!.id]).toEqual(['5', inches, 'heightInches']);
+    expect(await left()).toContain(inches === '11' ? '180.34 cm' : '179 cm');
+    if (text === '5') expect(JSON.stringify({ ...localStorage }), 'nothing is written').toBe(before);
+  });
+
+  it('5 ft 12 typed with no height on record saves nothing and stays on the inches', async () => {
+    await start('conventional');
+    await typeOn(FEET[0], "5'12");
+    expect([at(FEET[1]).value, document.activeElement!.id, messages(FEET)]).toEqual(['12', 'heightInches', [INCHES_OVER, INCHES_OVER]]);
+    expect(await left()).not.toContain('182.88 cm');
   });
 
   it('6 alone keeps the saved inches; "6x" is refused and the saved height comes back', async () => {

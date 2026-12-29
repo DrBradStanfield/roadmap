@@ -10,7 +10,7 @@ function normaliseUnit(raw: string): string {
 
 export function doseUnitOf(unit: string): 'mg' | 'mg/period' | 'mcg' | null {
   const u = normaliseUnit(unit);
-  if (['mg/week', 'mg/day', 'mgweekly', 'mgdaily'].includes(u)) return 'mg/period';
+  if (['mg/week', 'mg/day', 'mgweekly', 'mgonceweekly', 'mgdaily'].includes(u)) return 'mg/period';
   return ['mg', 'milligram', 'milligrams'].includes(u) ? 'mg' : ['mcg', 'ug', 'microgram', 'micrograms'].includes(u) ? 'mcg' : null;
 }
 
@@ -51,7 +51,7 @@ export function lookupUnit(metric: MetricType, statedUnit: string): UnitAlias | 
 // How people write these units by hand. Imports keep to the tables above.
 const BY_HAND: Record<string, string> = {
   kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogram: 'kg', kilograms: 'kg', '#': 'lbs',
-  cms: 'cm', centimeters: 'cm', centimetres: 'cm', inch: 'in', inches: 'in', '"': 'in', '″': 'in', '”': 'in',
+  cms: 'cm', centimeter: 'cm', centimetre: 'cm', centimeters: 'cm', centimetres: 'cm', inch: 'in', inches: 'in', '"': 'in', '″': 'in', '”': 'in',
 };
 
 /** Whether `b`, as a person writes it, is the unit `a` of `metric`, on one scale. */

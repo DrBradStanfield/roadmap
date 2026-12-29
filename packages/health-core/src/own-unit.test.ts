@@ -21,7 +21,7 @@ describe('US-02 AC4c: numberText', () => {
     ['weight', 'lbs', ['lb', 'lbs', 'pounds', 'lbs.', '#'], ['kg', 'kgs', 'st']],
     ['weight', 'kg', ['kg', 'kgs', 'kg.', 'kilos', 'Kilograms'], ['lbs', '#', 'g']],
     ['waist', 'in', ['in', 'in.', 'inches', '"', '″', '”'], ['cm', "'", 'ft']],
-    ['waist', 'cm', ['cm', 'cms', 'cm.', 'centimetres'], ['in', '"', "'"]],
+    ['waist', 'cm', ['cm', 'cms', 'cm.', 'centimetre', 'centimeter', 'centimetres', 'centimeters'], ['in', '"', "'"]],
     ['systolic_bp', 'mmHg', ['mmHg', 'mm Hg'], ['kPa']],
     ['ferritin', 'µg/L', ['µg/L', 'ug/L', 'mcg/L', 'ng/mL', 'ng / mL'], ['mg/L', 'pmol/L']],
     ['egfr', 'mL/min/1.73m²', ['mL/min/1.73m²', 'mL/min/1.73 m2', 'ml/min/1.73 m²'], ['mL/s']],

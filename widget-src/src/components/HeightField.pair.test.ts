@@ -53,11 +53,20 @@ describe('US-02 AC11, AC11a, AC11b (H433): the height boxes\' transition', () =>
     expect(transition(empty, si(cm5ft10))).toBe(empty);
   });
 
+  it('shows any height on record, 5 ft 12 saved before included, with inches the box takes', () => {
+    for (const cm of [feetInchesToCm(5, 12), ...Array.from({ length: 20_001 }, (_, i) => 50 + i / 100)]) {
+      const shown = transition(empty, us(cm));
+      if (typedHeightCm(shown.feet, shown.inches) === undefined || Math.abs(typedHeightCm(shown.feet, shown.inches)! - cm) > 1.28) expect([cm, shown]).toBe('a height within half an inch');
+    }
+    expect(transition(empty, us(feetInchesToCm(5, 12)))).toEqual({ shows: 'height', feet: '6', inches: '0' });
+  });
+
   it('writes the height the digits make, none for two empty boxes, and an inch-only entry as inches', () => {
     expect(typedHeightCm('5', '10')).toBe(cm5ft10);
     expect(typedHeightCm('5', '')).toBe(cm5ft);
     expect(typedHeightCm('', '10')).toBe(feetInchesToCm(0, 10));
     expect(typedHeightCm('', '')).toBeUndefined();
+    expect([typedHeightCm('5', '11'), typedHeightCm('5', '12')]).toEqual([feetInchesToCm(5, 11), undefined]);
     expect(cmToFeetInches(cm5ft10)).toEqual({ feet: 5, inches: 10 }); // the round trip the rows rely on
   });
 });

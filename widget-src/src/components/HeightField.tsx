@@ -3,13 +3,14 @@ import { jumpToId, type FormKit } from './form-kit';
 import { AFTER, leftover } from '../lib/after-jump';
 import { lineBreaksAsSpaces, refuseTypedPast } from '../lib/blood-test-cell';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
+import { INCHES_OVER } from '../widgets/boxes';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units-display';
 import { ENTER_A_NUMBER } from '@roadmap/health-core/cell-input';
-import { asciiDigits } from '@roadmap/health-core/parseNumber';
+import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
 import { numberText } from '@roadmap/health-core/typed-number';
-import { typedFeetInches } from '@roadmap/health-core/typed-profile';
+import { heightOffer, typedFeetInches } from '@roadmap/health-core/typed-profile';
 
 export type HeightPairState =
   | { shows: 'height'; feet: string; inches: string }
@@ -20,7 +21,7 @@ export type HeightPairEvent =
   | { type: 'height'; heightCm: number | undefined; unitSystem: UnitSystem; erased?: boolean };
 
 export const typedHeightCm = (feet: string, inches: string): number | undefined => {
-  const typed = typedFeetInches(partNumber('feet', feet) ?? feet, partNumber('inches', inches) ?? inches);
+  const typed = pairRefused(feet, inches) ? null : typedFeetInches(partNumber('feet', feet)!, partNumber('inches', inches)!);
   return typed ? feetInchesToCm(typed.feet, typed.inches) : undefined;
 };
 
@@ -64,7 +65,7 @@ const heightMayFit = (feet: string, inches: string, inFeet: boolean) => {
 export interface HeightIds { cm: string; feet: string; inches: string }
 const APP_IDS: HeightIds = { cm: 'heightCm', feet: 'heightFeet', inches: 'heightInches' };
 
-const FITS = { feet: /^\d?$/, inches: /^\d{0,2}$/ };
+const FITS = { feet: /^\d?$/, inches: /^(?:0?\d|1[01])?$/ };
 const OWN = { feet: /^(?:ft\.?|feet|foot|['’′])$/i, inches: /^(?:in\.?|inch|inches|["”″]|['’′]{2})$/i };
 /** The whole number a feet or inches box's text gives, alone or with its unit (`9"`), or null. */
 const partNumber = (part: 'feet' | 'inches', text: string): string | null => {
@@ -72,6 +73,7 @@ const partNumber = (part: 'feet' | 'inches', text: string): string | null => {
   return FITS[part].test(number) ? number : null;
 };
 const pairRefused = (feet: string, inches: string) => partNumber('feet', feet) === null || partNumber('inches', inches) === null;
+const refusal = (feet: string, inches: string) => (!pairRefused(feet, inches) ? undefined : partNumber('feet', feet) !== null && /^\d\d$/.test(inches) ? INCHES_OVER : ENTER_A_NUMBER);
 
 export interface HeightBoxesProps {
   unitSystem: UnitSystem;
@@ -82,6 +84,7 @@ export interface HeightBoxesProps {
   /** Adds the error class. Widgets pass false and style [aria-invalid] so no class varies with an entry. */
   invalid: boolean;
   cm: string;
+  offer?: React.ReactNode;
   onCm: (text: string) => void;
   onCmBlur: () => void;
   feet: string;
@@ -161,6 +164,10 @@ export function HeightBoxes(props: HeightBoxesProps) {
             pattern="[0-9]*"
             value={feet}
             onChange={(e) => enter('feet', e.target.value)}
+            // The same digit typed again is no change to React, but the person still goes on to the inches.
+            onInput={(e) => { if (feet !== '' && e.currentTarget.value === feet && document.activeElement === e.currentTarget) enter('feet', feet); }}
+            // The box is full: a digit typed beside the old one replaces it.
+            onBeforeInput={(e: React.FormEvent<HTMLInputElement> & { data?: string }) => { if (/^\d$/.test(asciiDigits(e.data ?? ''))) e.currentTarget.select(); }}
             placeholder=""
             maxLength={1}
             onPaste={whole('feet')}
@@ -193,6 +200,7 @@ export function HeightBoxes(props: HeightBoxesProps) {
         </div>
       )}
       {error && <span id={errorId} className="error-message">{error}</span>}
+      {props.offer}
     </div>
   );
 }
@@ -230,19 +238,39 @@ export function HeightField(props: HeightFieldProps) {
     typing.current = null;
     if (height !== inputs.heightCm) updateField('heightCm', height);
   };
+  const enterPair = (feet: string, inches: string, inFeet: boolean) => {
+    typed(feet, inches);
+    if (pairRefused(feet, inches)) return false;
+    rangeWait.typed('heightCm', `${feet}/${inches}`, heightMayFit(feet, inches, inFeet));
+    const cm = typedHeightCm(feet, inches), before = beforeTyping(), shown = before && cmToFeetInches(before);
+    // The height the boxes showed before, typed again, is that exact height: 179 cm shows as 5 ft 10 and stays 179.
+    sendHeight(shown && cm === feetInchesToCm(shown.feet, shown.inches) ? before : cm);
+    return true;
+  };
+  const draft = rawInputs.heightCm;
+  const reading = unitSystem === 'si' && draft ? heightOffer(draft) : null;
+  const offer = reading && inputs.heightCm === toStored('heightCm', parseLocalisedNumber(draft!)) ? reading : null;
+  const enterCm = (raw: string, number: number | undefined) => {
+    typeIn('heightCm', raw);
+    sendHeight(toStored('heightCm', number));
+  };
   return (
     <HeightBoxes
       unitSystem={unitSystem}
       attention={!inputs.heightCm}
-      error={unitSystem === 'si' ? unreadable.heightCm || errors.heightCm : pairRefused(heightFeet, heightInches) ? ENTER_A_NUMBER : errors.heightCm}
+      error={unitSystem === 'si' ? unreadable.heightCm || errors.heightCm : refusal(heightFeet, heightInches) ?? errors.heightCm}
       invalid={!!errors.heightCm}
-      cm={rawInputs['heightCm'] !== undefined ? rawInputs['heightCm'] : toDisplay('heightCm', inputs.heightCm)}
+      cm={draft !== undefined && !(reading && !offer) ? draft : toDisplay('heightCm', inputs.heightCm)}
+      offer={offer && <button type="button" className="md-history-correct" style={{ textAlign: 'left' }} onClick={(e) => {
+        e.currentTarget.parentElement?.querySelector('input')?.focus();
+        setRawInputs(prev => ({ ...prev, heightCm: offer.cm }));
+        enterCm(offer.cm, Number(offer.cm));
+      }}>{offer.question}</button>}
       onCm={(raw) => {
         setRawInputs(prev => ({ ...prev, heightCm: raw }));
         const { number: heightNum, refused } = read('heightCm', raw);
         if (refused) { takeBack(); return; }
-        typeIn('heightCm', raw);
-        sendHeight(toStored('heightCm', heightNum));
+        enterCm(raw, heightNum);
         const heightRange = range('heightCm');
         if (heightNum !== undefined && /^\d{2,3}$/.test(raw) && heightNum >= heightRange.min && heightNum <= heightRange.max && mayAdvanceToWeight) {
           advanceToWeight({
@@ -251,7 +279,7 @@ export function HeightField(props: HeightFieldProps) {
           });
         }
       }}
-      onCmBlur={() => { rangeWait.settle(); typing.current = null; if (!unreadable.heightCm) setRawInputs(prev => { const next = { ...prev }; delete next['heightCm']; return next; }); }}
+      onCmBlur={() => { rangeWait.settle(); typing.current = null; if (!offer && !unreadable.heightCm) setRawInputs(prev => { const next = { ...prev }; delete next['heightCm']; return next; }); }}
       feet={heightFeet}
       inches={heightInches}
       onRefused={(part, text) => {
@@ -259,20 +287,10 @@ export function HeightField(props: HeightFieldProps) {
         advanceToWeight(null);
         takeBack();
       }}
-      onFeet={(val) => {
-        typed(val, heightInches);
-        if (pairRefused(val, heightInches)) return;
-        rangeWait.typed('heightCm', `${val}/${heightInches}`, heightMayFit(val, heightInches, true));
-        sendHeight(typedHeightCm(val, heightInches));
-        advanceToWeight(null);
-      }}
+      onFeet={(val) => { if (enterPair(val, heightInches, true)) advanceToWeight(null); }}
       onInches={(val) => {
-        typed(heightFeet, val);
-        if (pairRefused(heightFeet, val)) return;
-        rangeWait.typed('heightCm', `${heightFeet}/${val}`, heightMayFit(heightFeet, val, false));
-        sendHeight(typedHeightCm(heightFeet, val));
-        const inches = parseInt(val, 10) || 0;
-        advanceToWeight(heightFeet !== '' && val !== '' && inches <= 11 && mayAdvanceToWeight ? {
+        if (!enterPair(heightFeet, val, false)) return;
+        advanceToWeight(heightFeet !== '' && val !== '' && mayAdvanceToWeight ? {
           ambiguous: /^\D*1$/.test(val),
           advance: () => jumpToId('weightKg', AFTER.inches),
         } : null);

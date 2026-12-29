@@ -84,6 +84,7 @@ enum class EngineDoor(
     ONBOARDING_PLAN_JSON("onboardingPlanJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "OnboardingPlanAnswer"),
     SUPPLEMENT_DOSE_SAVE_JSON("supplementDoseSaveJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "SupplementDoseSave"),
     SUPPLEMENT_SEARCH_JSON("supplementSearchJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "SupplementSearch"),
+    MEDICINE_SHEET_SAVE_JSON("medicineSheetSaveJson", DoorKind.SYNC, true, true, false, listOf("ask"), listOf(), "MedicineSheetSave"),
     INBOX_START("inboxStart", DoorKind.SYNC, true, true, false, listOf("port"), listOf(), null),
     INBOX_RUN_JSON("inboxRunJson", DoorKind.PROMISE, true, true, false, listOf("request"), listOf(), "InboxAnswer"),
     PHONE_EDIT("phoneEdit", DoorKind.SYNC, true, true, false, listOf("recordJson", "editJson", "shownEpoch", "shownUnits", "shownLpaUnit", "nowIso", "deviceId", "unitsJson"), listOf(), "EditOutcome");

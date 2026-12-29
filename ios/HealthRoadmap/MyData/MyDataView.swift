@@ -113,7 +113,7 @@ struct MyDataView: View {
                 }
             }
             .sheet(item: shown(.medicine) { if case .medicine(let row) = $0 { row } else { nil } }, onDismiss: { gone(asksOffer: true) }) { row in
-                MedicineSheet(row: row) { edit in saved(await store.apply(.form(edit))) }
+                MedicineSheet(row: row, engine: store.engine) { edit in saved(await store.apply(.form(edit))) }
                     .partSheetDetents([.large])
             }
             .sheet(item: shown(.questionCard) { if case .questionCard(let card) = $0 { card } else { nil } }, onDismiss: { send(.gone) }) { card in
