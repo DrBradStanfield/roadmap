@@ -68,7 +68,8 @@ export async function action({ request }: ActionFunctionArgs) {
     return Response.json({ ok: false, error: 'Cleanup incomplete' }, { status: 503 });
   }
 
-  await recordServerEvent(kind === 'complained' ? 'report_email_complained' : 'report_email_bounced');
+  // Not awaited: Resend sends the event again when the answer is late. It never rejects.
+  void recordServerEvent(kind === 'complained' ? 'report_email_complained' : 'report_email_bounced');
   return Response.json({ ok: true, action: kind, count: emails.length });
 }
 
