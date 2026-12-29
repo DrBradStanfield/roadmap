@@ -614,7 +614,7 @@ describe('US-15 AC10/AC11: latestValues are the values the plan was computed fro
   it('US-15 AC33 (C9): units names the unit of each latestValues field, the person\'s own (AC111)', () => {
     const { context } = contextFor([], [], { unitSystem: 'conventional', ldlC: 3, hba1c: 40, weightKg: 80, apoB: 1.1, measurementHistory: { lpa: [{ date: '2026-08-01', value: 80 }] } });
     expect(Object.keys(context.units).sort()).toEqual(Object.keys(context.latestValues).sort());
-    expect(context.units).toMatchObject({ ldlC: 'mg/dL', hba1c: '%', apoB: 'mg/dL', lpa: 'nmol/L', weight: 'lbs' });
+    expect(context.units).toMatchObject({ ldlC: 'mg/dL', hba1c: '%', apoB: 'mg/dL', lpa: 'mg/dL', weight: 'lbs' });
     expect(context.profile.unitSystem).toBe('conventional');
   });
 

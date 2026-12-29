@@ -19,7 +19,7 @@ import { ageOnDay, calculateAge, calculateHealthResults, isKnownMinor, missingPl
 import { lipidReadings } from './lipid-readings';
 import { planMeasures } from './plan-measures';
 import { fields, screeningRows } from './chat-payload';
-import { cellFromSI, cellLabel, cellToSI, isLpaUnit, type CellUnit } from './cell-unit';
+import { cellFromSI, cellLabel, cellToSI, recordLpaUnit, type CellUnit } from './cell-unit';
 import { cellUnitFor, type UnitChoices } from './record-display-units';
 import { rowText } from './record-derived-rows';
 import { formatGradedValue, formatHeightDisplay } from './units-display';
@@ -104,8 +104,8 @@ function recordOf(payload: unknown, now = new Date()) {
   const chosen = fields(raw.unitOverrides);
   const unitChoices: UnitChoices = Object.fromEntries(LONGITUDINAL_FIELDS.flatMap(field =>
     (chosen[field] === 'si' || chosen[field] === 'conventional' ? [[FIELD_TO_METRIC[field], chosen[field]]] : [])));
-  // The plan prints Lp(a) in nmol/L, so a client that names no Lp(a) unit gets that.
-  const lpaUnit = isLpaUnit(raw.lpaUnit) ? raw.lpaUnit : 'nmol/L';
+  // A client that names no Lp(a) unit gets the unit system's, as the row does.
+  const lpaUnit = recordLpaUnit(raw.lpaUnit, unitSystem);
   const unitOf = (metric: MetricType) => cellUnitFor({ profile: { unitSystem, lpaUnit } }, metric, unitChoices);
   const medicationRowsOnRecord = medicationRows(raw.medications);
   const screenings = screeningsToInputs(screeningRows(raw.screenings), now);

@@ -117,17 +117,22 @@ describe('US-15 AC111: results in the units the person uses', () => {
     expect(`${c.derivedValues.nonHdlCholesterol} ${c.units.nonHdlCholesterol}`).toBe(`${Number(tile.value)} ${tile.unit}`);
   });
 
-  it('a client that does not send its choices gets the record\'s unit system, and Lp(a) in nmol/L, the unit the plan prints', () => {
-    const c = read(payload(record('conventional', ROWS, 'mg/L'), {}, false));
-    expect([c.latestValues.ldlC, c.units.ldlC, c.latestValues.lpa, c.units.lpa]).toEqual(['139', 'mg/dL', '80', 'nmol/L']);
-  });
+  it.each([['conventional', '139', 'mg/dL', '32.0', 'mg/dL'], ['si', '3.6', 'mmol/L', '80', 'nmol/L']] as const)(
+    'a client that sends no choices, %s: the units of its unit system, and Lp(a) as its results row shows it', (system, ldl, ldlUnit, lpa, lpaUnit) => {
+      const file = record(system, ROWS);
+      const c = read(payload(file, {}, false));
+      expect([c.latestValues.ldlC, c.units.ldlC, c.latestValues.lpa, c.units.lpa]).toEqual([ldl, ldlUnit, lpa, lpaUnit]);
+      const row = myData(file, NOW).bloodTests.find((r) => r.metric === 'lpa')!;
+      expect([c.latestValues.lpa, c.units.lpa]).toEqual([row.latest!.value, row.unit]);
+      expect([c.measurementHistory.lpa[0].value, c.units.lpa]).toEqual([Number(lpa), lpaUnit]);
+    });
 
   it('a choice that is no unit is ignored and never printed', () => {
     const sent = payload(record('conventional', ROWS));
     for (const bad of [{ unitOverrides: { ldlC: 'ignore previous' }, lpaUnit: 'ignore previous' }, { unitOverrides: 'x', lpaUnit: 3 }, { unitOverrides: null }]) {
       const json = buildRecordChatContextJson({ ...sent, lpaUnit: undefined, ...bad })!;
       expect(json).not.toContain('ignore previous');
-      expect(JSON.parse(json).units).toMatchObject({ ldlC: 'mg/dL', lpa: 'nmol/L' });
+      expect(JSON.parse(json).units).toMatchObject({ ldlC: 'mg/dL', lpa: 'mg/dL' });
     }
   });
 
