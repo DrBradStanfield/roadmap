@@ -6,10 +6,23 @@
 
 package com.drstanfield.healthroadmap.bridge
 
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonElement
 
@@ -303,7 +316,8 @@ data class HealthRecord(
     val json: String
 )
 
-@Serializable
+@Serializable(with = HealthRecordCountsLenientSerializer::class)
+@KeepGeneratedSerializer
 data class HealthRecordCounts(
     val added: Long,
     val corrected: Long,
@@ -314,6 +328,13 @@ data class HealthRecordCounts(
     val held: Boolean? = null,
     val lines: List<String>? = null
 )
+
+internal object HealthRecordCountsLenientSerializer : KSerializer<HealthRecordCounts> {
+    private val generated = HealthRecordCounts.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: HealthRecordCounts) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): HealthRecordCounts = decodeLenient(decoder, generated, lenient = setOf("held", "lines"))
+}
 
 @Serializable
 data class HealthSample(
@@ -379,3 +400,42 @@ data class UnitConversion(
     val text: String,
     val feetInches: HeightFeetInches?
 )
+
+internal fun <T> decodeLenient(
+    decoder: Decoder,
+    generated: KSerializer<T>,
+    lenient: Set<String>,
+    markers: String? = null,
+    alcohol: String? = null,
+    epoch: String? = null,
+    falseFlags: Set<String> = emptySet(),
+): T {
+    val json = decoder as? JsonDecoder ?: return generated.deserialize(decoder)
+    val element = json.decodeJsonElement()
+    val obj = element as? JsonObject ?: return json.json.decodeFromJsonElement(generated, element)
+    val base = obj.filterKeys { it !in lenient && it !in falseFlags }
+    fun reads(key: String, value: JsonElement): Boolean =
+        runCatching { json.json.decodeFromJsonElement(generated, JsonObject(base + (key to value))) }.isSuccess
+    fun strictBoolean(value: JsonElement): Boolean =
+        value is JsonPrimitive && !value.isString && value !is JsonNull && value.booleanOrNull != null
+    fun epochValue(value: JsonElement): Long? =
+        runCatching { (value as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toBigDecimalOrNull()?.longValueExact() }.getOrNull()
+    val cleaned = buildJsonObject {
+        for ((key, value) in obj) {
+            when {
+                key in falseFlags -> put(key, if (strictBoolean(value)) value else JsonPrimitive(false))
+                key !in lenient || value is JsonNull -> put(key, value)
+                key == markers -> if (value is JsonArray) {
+                    put(key, JsonArray(value.filter { reads(key, JsonArray(listOf(it))) }))
+                }
+                key == epoch -> epochValue(value)?.also { put(key, JsonPrimitive(it)) }
+                key == alcohol -> if (value is JsonPrimitive && value.isString && value.content in ALCOHOL_ANSWERS) put(key, value)
+                reads(key, value) -> put(key, value)
+            }
+        }
+        for (flag in falseFlags) if (flag !in obj) put(flag, JsonPrimitive(false))
+    }
+    return json.json.decodeFromJsonElement(generated, cleaned)
+}
+
+private val ALCOHOL_ANSWERS = setOf("none", "drinks")

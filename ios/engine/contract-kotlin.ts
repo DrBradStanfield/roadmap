@@ -74,10 +74,17 @@ function engineContractKotlin(group: Group): string {
   const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
   const lines = [HEADER, '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
     ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
+    ...(types.some(([name]) => LENIENT[name]) ? ['import kotlinx.serialization.KSerializer',
+      'import kotlinx.serialization.KeepGeneratedSerializer'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
+    ...(types.some(([name]) => LENIENT[name]) ? ['import kotlinx.serialization.descriptors.SerialDescriptor', 'import kotlinx.serialization.encoding.Decoder',
+      'import kotlinx.serialization.encoding.Encoder'] : []),
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
     ...(group === 'answers' ? ['import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive',
       'import kotlinx.serialization.json.decodeFromJsonElement'] : []),
+    ...(group === 'contract' ? ['import kotlinx.serialization.json.JsonArray', 'import kotlinx.serialization.json.JsonDecoder', 'import kotlinx.serialization.json.JsonNull',
+      'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive', 'import kotlinx.serialization.json.booleanOrNull',
+      'import kotlinx.serialization.json.buildJsonObject', 'import kotlinx.serialization.json.decodeFromJsonElement'] : []),
     'import kotlinx.serialization.json.JsonClassDiscriminator',
     ...(open ? ['import kotlinx.serialization.json.JsonContentPolymorphicSerializer'] : []), 'import kotlinx.serialization.json.JsonElement',
     ...(open ? ['import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
@@ -133,12 +140,85 @@ function engineContractKotlin(group: Group): string {
         '    )', '}');
     }
   }
+  if (group === 'contract') lines.push('', ...LENIENT_HELPER);
   return lines.join('\n') + '\n';
 }
 
+const LENIENT_HELPER = [
+  'internal fun <T> decodeLenient(',
+  '    decoder: Decoder,',
+  '    generated: KSerializer<T>,',
+  '    lenient: Set<String>,',
+  '    markers: String? = null,',
+  '    alcohol: String? = null,',
+  '    epoch: String? = null,',
+  '    falseFlags: Set<String> = emptySet(),',
+  '): T {',
+  '    val json = decoder as? JsonDecoder ?: return generated.deserialize(decoder)',
+  '    val element = json.decodeJsonElement()',
+  '    val obj = element as? JsonObject ?: return json.json.decodeFromJsonElement(generated, element)',
+  '    val base = obj.filterKeys { it !in lenient && it !in falseFlags }',
+  '    fun reads(key: String, value: JsonElement): Boolean =',
+  '        runCatching { json.json.decodeFromJsonElement(generated, JsonObject(base + (key to value))) }.isSuccess',
+  '    fun strictBoolean(value: JsonElement): Boolean =',
+  '        value is JsonPrimitive && !value.isString && value !is JsonNull && value.booleanOrNull != null',
+  '    fun epochValue(value: JsonElement): Long? =',
+  '        runCatching { (value as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toBigDecimalOrNull()?.longValueExact() }.getOrNull()',
+  '    val cleaned = buildJsonObject {',
+  '        for ((key, value) in obj) {',
+  '            when {',
+  '                key in falseFlags -> put(key, if (strictBoolean(value)) value else JsonPrimitive(false))',
+  '                key !in lenient || value is JsonNull -> put(key, value)',
+  '                key == markers -> if (value is JsonArray) {',
+  '                    put(key, JsonArray(value.filter { reads(key, JsonArray(listOf(it))) }))',
+  '                }',
+  '                key == epoch -> epochValue(value)?.also { put(key, JsonPrimitive(it)) }',
+  '                key == alcohol -> if (value is JsonPrimitive && value.isString && value.content in ALCOHOL_ANSWERS) put(key, value)',
+  '                reads(key, value) -> put(key, value)',
+  '            }',
+  '        }',
+  '        for (flag in falseFlags) if (flag !in obj) put(flag, JsonPrimitive(false))',
+  '    }',
+  '    return json.json.decodeFromJsonElement(generated, cleaned)',
+  '}',
+  '',
+  'private val ALCOHOL_ANSWERS = setOf("none", "drinks")',
+];
+
+const LENIENT: Record<string, { fields: string[]; markers?: string; alcohol?: string; epoch?: string; falseFlags?: string[] }> = {
+  MyData: { fields: ['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows', 'topicLabels'] },
+  MyDataProfile: { fields: ['alcohol'], alcohol: 'alcohol' },
+  Suggestion: { fields: ['alcoholQuestion', 'figure'] },
+  SupplementsView: { fields: ['layout', 'list'] },
+  PhonePlanRows: { fields: ['egfrOnPage', 'listsPsa', 'offersPsa'] },
+  CloudEraseAnswer: { fields: ['error', 'chatErased', 'cloudChatErased', 'cloudChatProblem', 'warning', 'view', 'reason', 'words', 'cancel'], falseFlags: ['chatErased', 'cloudChatErased'] },
+  FailedEvent: { fields: ['kind', 'eraseEpoch', 'phase', 'eraseHeldWords'], epoch: 'eraseEpoch' },
+  MetricHistory: { fields: ['markers', 'singleReadingLine'], markers: 'markers' },
+  HealthRecordCounts: { fields: ['held', 'lines'] },
+};
+
 function kotlinClass(name: string, fields: WireField[]): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
-  return ['@Serializable', `data class ${name}(`, ...params(fields, '    '), ')'];
+  const plain = ['@Serializable', `data class ${name}(`, ...params(fields, '    '), ')'];
+  const rule = LENIENT[name];
+  if (!rule) return plain;
+  for (const field of rule.fields) {
+    if (!fields.some((f) => f.name === field && f.optional)) throw new Error(`${name}.${field}: a lenient field must be an optional field`);
+  }
+  const serializer = `${name}LenientSerializer`;
+  const strings = (names: string[]) => `setOf(${names.map(quote).join(', ')})`;
+  const args = [`lenient = ${strings(rule.fields)}`,
+    ...(rule.markers ? [`markers = ${quote(rule.markers)}`] : []),
+    ...(rule.alcohol ? [`alcohol = ${quote(rule.alcohol)}`] : []),
+    ...(rule.epoch ? [`epoch = ${quote(rule.epoch)}`] : []),
+    ...(rule.falseFlags ? [`falseFlags = ${strings(rule.falseFlags)}`] : [])];
+  return [`@Serializable(with = ${serializer}::class)`, '@KeepGeneratedSerializer', ...plain.slice(1), '',
+    `internal object ${serializer} : KSerializer<${name}> {`,
+    `    private val generated = ${name}.generatedSerializer()`,
+    '    override val descriptor: SerialDescriptor = generated.descriptor',
+    `    override fun serialize(encoder: Encoder, value: ${name}) = generated.serialize(encoder, value)`,
+    `    override fun deserialize(decoder: Decoder): ${name} = decodeLenient(decoder, generated, ${args.join(', ')})`,
+    '}'];
 }
 
 /** A closed enum as an enum class; an open one as a string value class, so a value a later engine

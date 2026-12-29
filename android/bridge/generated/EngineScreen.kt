@@ -7,8 +7,13 @@
 package com.drstanfield.healthroadmap.bridge
 
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
@@ -210,7 +215,8 @@ data class MetricInputRange(
     val below: String? = null
 )
 
-@Serializable
+@Serializable(with = MyDataLenientSerializer::class)
+@KeepGeneratedSerializer
 data class MyData(
     val unitSystem: String,
     val lpaUnit: String? = null,
@@ -239,7 +245,15 @@ data class MyData(
     val topicLabels: List<TopicLabel>? = null
 )
 
-@Serializable
+internal object MyDataLenientSerializer : KSerializer<MyData> {
+    private val generated = MyData.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: MyData) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): MyData = decodeLenient(decoder, generated, lenient = setOf("vo2Bands", "medicines", "egfr", "screeningHistory", "screeningResults", "screeningResultQuestions", "inputRanges", "documents", "alcoholAnswers", "planRows", "topicLabels"))
+}
+
+@Serializable(with = MyDataProfileLenientSerializer::class)
+@KeepGeneratedSerializer
 data class MyDataProfile(
     val sex: String? = null,
     val birthYear: Long? = null,
@@ -250,6 +264,13 @@ data class MyDataProfile(
     val heightText: String? = null,
     val alcohol: String? = null
 )
+
+internal object MyDataProfileLenientSerializer : KSerializer<MyDataProfile> {
+    private val generated = MyDataProfile.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: MyDataProfile) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): MyDataProfile = decodeLenient(decoder, generated, lenient = setOf("alcohol"), alcohol = "alcohol")
+}
 
 @Serializable
 data class MyDataRow(
@@ -264,7 +285,8 @@ data class MyDataRow(
     val series: String? = null
 )
 
-@Serializable
+@Serializable(with = PhonePlanRowsLenientSerializer::class)
+@KeepGeneratedSerializer
 data class PhonePlanRows(
     val weightTarget: String? = null,
     val cholesterol: List<String>,
@@ -276,6 +298,13 @@ data class PhonePlanRows(
     val listsPsa: Boolean? = null,
     val offersPsa: Boolean? = null
 )
+
+internal object PhonePlanRowsLenientSerializer : KSerializer<PhonePlanRows> {
+    private val generated = PhonePlanRows.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: PhonePlanRows) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): PhonePlanRows = decodeLenient(decoder, generated, lenient = setOf("egfrOnPage", "listsPsa", "offersPsa"))
+}
 
 @Serializable
 data class PlacedSuggestions(
@@ -407,7 +436,8 @@ data class StatTile(
     val about: String
 )
 
-@Serializable
+@Serializable(with = SuggestionLenientSerializer::class)
+@KeepGeneratedSerializer
 data class Suggestion(
     val id: String,
     val category: String,
@@ -425,6 +455,13 @@ data class Suggestion(
     val plain: Boolean? = null,
     val figure: CardFigure? = null
 )
+
+internal object SuggestionLenientSerializer : KSerializer<Suggestion> {
+    private val generated = Suggestion.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: Suggestion) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): Suggestion = decodeLenient(decoder, generated, lenient = setOf("alcoholQuestion", "figure"))
+}
 
 @Serializable
 data class SupplementChoice(
@@ -518,7 +555,8 @@ data class SupplementProductCard(
     val safety: List<String>? = null
 )
 
-@Serializable
+@Serializable(with = SupplementsViewLenientSerializer::class)
+@KeepGeneratedSerializer
 data class SupplementsView(
     val active: List<SupplementEntry>,
     val stopped: List<SupplementEntry>,
@@ -528,6 +566,13 @@ data class SupplementsView(
     val layout: SupplementLayout? = null,
     val list: SupplementList? = null
 )
+
+internal object SupplementsViewLenientSerializer : KSerializer<SupplementsView> {
+    private val generated = SupplementsView.generatedSerializer()
+    override val descriptor: SerialDescriptor = generated.descriptor
+    override fun serialize(encoder: Encoder, value: SupplementsView) = generated.serialize(encoder, value)
+    override fun deserialize(decoder: Decoder): SupplementsView = decodeLenient(decoder, generated, lenient = setOf("layout", "list"))
+}
 
 @Serializable
 data class TileStatus(
