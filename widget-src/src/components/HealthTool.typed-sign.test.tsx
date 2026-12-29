@@ -704,6 +704,20 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
     expect([at(FEET[1]).value, await left()]).toEqual([inches, [cm, '80 active']]);
   });
 
+  it.each<['si' | 'conventional', string, string, number, string, number]>([
+    ['conventional', FEET[0], '6', 1, "5'8", 172.72], ['conventional', FEET[0], "5'7", 1, '8', 172.72], ['si', '#heightCm', '176', 1, '8', 178], ['si', '#heightCm', '176 ', 2, '8', 178], ['conventional', FEET[0], "6'", 2, "5'8", 172.72],
+  ])('%s: a slip taken back behind the move to an empty box (%s "%s", %d times Backspace, "%s")', async (units, first, wrong, times, rest, cm) => {
+    await start(units);
+    await typeOn(first, wrong);
+    for (; times > 0; times--) {
+      fireEvent.keyDown(document.activeElement!, { key: 'Backspace' });
+      const box = document.activeElement as HTMLInputElement;
+      if (box.value) fireEvent.input(box, { target: { value: box.value.slice(0, -1) }, inputType: 'deleteContentBackward' });
+    }
+    for (const k of rest) { key(document.activeElement as HTMLInputElement, k); await wait(25); }
+    expect(parseFloat((await left()).find(row => row.endsWith(' cm'))!)).toBeCloseTo(cm, 5);
+  });
+
   it('4, undo over a saved 5 ft 10 is left to the browser; 5\', Backspace twice goes back to the feet', async () => {
     const view = await over5ft10();
     await typeOn(FEET[0], '4');
@@ -716,13 +730,13 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
     expect(document.activeElement).toBe(at(FEET[0]));
   });
 
-  it("5', Backspace with no weight on record leaves the focus in the inches", async () => {
-    await seedGuest({ sex: 'male', heightCm: 177.8, unitSystem: 'conventional' }, []);
-    render(<HealthTool />);
+  it("5', Backspace with no weight on record: the 1 that comes back does not move the focus on to the weight", async () => {
+    await start('conventional');
+    await typeOn(FEET[0], "5'1");
     await typeOn(FEET[0], "5'");
     fireEvent.keyDown(document.activeElement!, { key: 'Backspace' });
     await wait(900);
-    expect(document.activeElement).toBe(at(FEET[1]));
+    expect([at(FEET[1]).value, document.activeElement]).toEqual(['1', at(FEET[1])]);
   });
 
   it('feet deleted with an inch left and no height on record: the message shows', async () => {

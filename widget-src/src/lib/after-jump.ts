@@ -19,8 +19,11 @@ globalThis.document?.addEventListener('keydown', e => {
   if (e.key === late) late = null;
   // Tab pressed to reach the box the focus is already in: "5, Tab, 6" is 5 ft 6, not 5 ft 0. The next Tab leaves.
   if (e.key === 'Tab' && !e.shiftKey && landed && document.activeElement === landed) { e.preventDefault(); landed = null; }
-  // Backspace straight after the move takes back the key before it: "4, Backspace" over 5 ft 10 is not 4 ft 0.
-  if (e.key === 'Backspace' && landed?.value && document.activeElement === landed && landed.selectionEnd! - landed.selectionStart! === landed.value.length) { from?.focus(); from?.setSelectionRange(9, 9); }
+  // Backspace straight after the move takes back the key before it: "4, Backspace" over 5 ft 10 is not 4 ft 0, and "176, Backspace, 8" is 178.
+  // A separator typed since goes first: "176, space, Backspace, Backspace, 8" is 178 too.
+  if (e.key === 'Backspace' && landed && document.activeElement === landed && landed.selectionEnd! - landed.selectionStart! === landed.value.length) {
+    if (passed && !landed.value) passed = passed.slice(0, -1); else { from?.focus(); from?.setSelectionRange(9, 9); }
+  }
 }, true);
 
 let landed: HTMLInputElement | null = null, from: HTMLInputElement | null = null, passed = '', was = '';
