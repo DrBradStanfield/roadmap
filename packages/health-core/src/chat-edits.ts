@@ -1,7 +1,7 @@
 import * as z from './zod';
 import { type MetricType, type UnitSystem } from './units';
 import { lookupUnit, reportedToCanonical } from './units-reported';
-import { chatDose, DOSE_UNIT_ASK } from './chat-edit-dose';
+import { chatDose, doseAsk } from './chat-edit-dose';
 import { FIELD_TO_METRIC, LONGITUDINAL_FIELDS } from './mappings';
 import { MEDICATION_KEYS, sanitizeInputs } from './validation';
 import { escalationOptions } from './escalation-options';
@@ -156,7 +156,8 @@ export const PROPOSE_MEDICATION_EDIT_TOOL = {
       },
       doseUnit: {
         type: 'string' as const,
-        description: "Dose unit, usually 'mg'. Omit for metformin or when there is no dose.",
+        description: "Dose unit, usually 'mg'. Omit for metformin or when there is no dose. " +
+          "A daily medicine taken less often than daily, metformin too, keeps that frequency here (e.g. 'mg weekly', 'mg every other day'): never reduce it to 'mg'.",
       },
     },
     required: ['medicationKey', 'drugName'],
@@ -348,7 +349,7 @@ export function medicationDoseAsk(toolName: string, rawInput: unknown): string |
   const answer = parsed?.success ? savedAnswer(parsed.data.medicationKey, parsed.data.drugName) : null;
   if (!parsed?.success || answer === null) return null;
   const { medicationKey, doseValue, doseUnit } = parsed.data;
-  return chatDose(medicationKey, answer.drugName, doseValue ?? null, doseUnit ?? null, answer.dose) ? null : DOSE_UNIT_ASK;
+  return chatDose(medicationKey, answer.drugName, doseValue ?? null, doseUnit ?? null, answer.dose) ? null : doseAsk(medicationKey, answer.drugName, doseUnit ?? null);
 }
 
 export function parseProposedEdits(

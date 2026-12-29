@@ -929,10 +929,11 @@ describe('US-67 AC3: the app\'s words for the form tools', () => {
   // brands off): they read "Bempedoic acid (Nexletol)" and "Bempedoic acid with Ezetimibe (Nexlizet)". Any other move is a
   // cache-prefix change to explain. US-15 AC110 (2026-12-18) moved the web's: its live chat lost run_roadmap;
   // CHAT_TOOLS includes run_roadmap for Pages. US-06 AC38: both tool lists specify that the Metformin option includes its dose.
+  // US-67 AC2b (2026-12-29): both lists say a daily medicine taken less often than daily keeps that frequency in doseUnit.
   it('US-67 AC3: the web\'s tools are byte-identical to the pinned ones (prompt cache prefix)', () => {
     const sha = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
-    expect(sha(CHAT_TOOLS)).toBe('342b4e44075d739a2be39ec9b6029598bbf727cbb408b90c29de3559594f5495');
-    expect(sha(chatEditToolsFor())).toBe('bb7b65a0f53fad0d7a41fa03e920a749194a3a18b3901cb6212c7608c9c199e3');
+    expect(sha(CHAT_TOOLS)).toBe('d39162c296b883ee541c1d3efd91ddc0d992005cb5b809edfc36465c2ed06131');
+    expect(sha(chatEditToolsFor())).toBe('ce9dc7efba4a6701730b1bee4982fc52c450690c050cb876cf6a100060da3b89');
     expect(chatEditToolsFor(true, false)).toEqual(CHAT_TOOLS.filter(t => t.name !== 'run_roadmap'));
   });
 

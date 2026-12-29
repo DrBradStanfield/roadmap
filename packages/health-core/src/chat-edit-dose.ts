@@ -15,20 +15,27 @@ function plausibleMg(medicationKey: string, drugName: string, mcg: number): numb
 }
 
 export const DOSE_UNIT_ASK = 'Not saved: this dose is not in mg, or its micrograms do not make a usual dose of this medicine, ' +
-  'or it has no unit and is above the highest listed dose of this medicine, ' +
-  'or it is not an every-day dose of a medicine this record keeps as a daily dose. ' +
+  'or it has no unit and is above the highest listed dose of this medicine. ' +
   'Tell the user it was not saved. If their record already holds a medicine of this kind, say that it stays there with its old dose. ' +
   'Ask the user for the dose in mg, then propose it again with that dose and unit mg. ' +
-  'Exception: a medicine this record keeps as a daily dose that the user takes less often, such as weekly or every other day. ' +
+  'For a medicine injected weekly or less often, propose the dose of one injection, in mg.';
+
+export const NOT_DAILY_ASK = 'Not saved: this is not an every-day dose, and this record keeps this medicine as a daily dose. ' +
+  'Tell the user it was not saved. If their record already holds a medicine of this kind, say that it stays there with its old dose. ' +
   'Ask whether they take it every day, unless they have already answered that question. If they do, propose the dose they take each day, in mg. ' +
-  'If they do not, ask nothing more, do not propose it and do not work out a daily dose: tell them this record keeps only a daily dose of it. Do not say how often they should take it. ' +
-  'A medicine injected weekly or less often is not an exception: propose the dose of one injection, in mg.';
+  'If they do not, ask nothing more, do not propose it and do not work out a daily dose: tell them this record keeps only a daily dose of it. Do not say how often they should take it.';
 
 const NOT_EVERY_DAY = /week|wk|fortnight|month|days|other|(sun|mon|tues|wednes|thurs|fri|satur)day/i;
 // Any other GLP-1 is a weekly injection or may be one.
 const DAILY_GLP1 = /^(semaglutide_oral|liraglutide|victoza|saxenda|byetta|lixisenatide|orforglipron)$/i;
 const keptPerDay = (medicationKey: string, drugName: string) =>
   isTakingDrug(drugName) && (medicationKey === 'glp1' ? DAILY_GLP1.test(drugName) : medicationKey !== 'pcsk9i');
+const notDaily = (medicationKey: string, drugName: string, doseUnit: string | null) =>
+  doseUnit !== null && NOT_EVERY_DAY.test(doseUnit) && keptPerDay(medicationKey, drugName);
+
+/** What the model is told when `chatDose` is null. */
+export const doseAsk = (medicationKey: string, drugName: string, doseUnit: string | null): string =>
+  notDaily(medicationKey, drugName, doseUnit) ? NOT_DAILY_ASK : DOSE_UNIT_ASK;
 
 // Ask before saving if the result is null.
 // `statedDose` is the mg dose read from the drug name when the model gave no number.
@@ -37,7 +44,7 @@ export function chatDose(medicationKey: string, drugName: string, doseValue: num
   if (!doseUnit?.trim()) doseUnit = null;
   // A metformin answer names its daily dose.
   const hasDose = medicationKey === 'metformin' || doseValue !== null || statedDose !== null;
-  if (hasDose && doseUnit !== null && NOT_EVERY_DAY.test(doseUnit) && keptPerDay(medicationKey, drugName)) return null;
+  if (hasDose && notDaily(medicationKey, drugName, doseUnit)) return null;
   if (doseUnit !== null && doseUnit.length > 16) return null; // the longest unit an edit may carry
   if (medicationKey === 'metformin') return { doseValue: null, doseUnit: null };
   if (doseValue === null) return statedDose === null ? { doseValue, doseUnit } : { doseValue: statedDose, doseUnit: 'mg' };

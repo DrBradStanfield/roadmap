@@ -7,7 +7,7 @@
 // to ask the person.
 import { describe, expect, it } from 'vitest';
 import { medicationDoseAsk, parseProposedEdit, parseProposedEdits, PROPOSE_MEDICATION_EDIT_TOOL } from './chat-edits';
-import { DOSE_UNIT_ASK } from './chat-edit-dose';
+import { DOSE_UNIT_ASK, NOT_DAILY_ASK } from './chat-edit-dose';
 import { roadmapToolResults } from './run-roadmap';
 import { medicationsToInputs, rawDose } from './mappings';
 import { weightCascade } from './medication-cascades';
@@ -190,9 +190,9 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
     ['ezetimibe', 'ezetimibe', 10], ['ezetimibe', 'yes', 10], ['statin', 'fluvastatin', 40], ['statin', 'Crestor', 5], ['glp1', 'Rybelsus', 7],
     ...['liraglutide', 'Victoza', 'Saxenda', 'Byetta', 'lixisenatide', 'orforglipron'].map((drug): [string, string, number] => ['glp1', drug, 1]),
   ];
-  const asks = (raw: object) => {
+  const asks = (raw: object, ask = NOT_DAILY_ASK) => {
     expect(parseProposedEdit(MED, raw)).toBeNull();
-    expect(round(raw as ReturnType<typeof input>)).toEqual({ ask: DOSE_UNIT_ASK, saved: [] });
+    expect(round(raw as ReturnType<typeof input>)).toEqual({ ask, saved: [] });
   };
 
   it.each(DAILY)('%s %s %s: a weekly unit saves nothing and the chat asks; a daily one saves', (key, drug, dose) => {
@@ -234,17 +234,27 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
   });
 
   it('a unit too long for an edit asks for a weekly injection too, and never ends in silence', () => {
-    asks(input('glp1', 'tirzepatide', 5, 'mg once every week'));
+    asks(input('glp1', 'tirzepatide', 5, 'mg once every week'), DOSE_UNIT_ASK);
     asks({ medicationKey: 'statin', drugName: 'rosuvastatin', doseUnit: 'mg every other day' });
     expect(round(input('glp1', 'tirzepatide', 5, 'mg'))).toMatchObject({ ask: null, saved: [{ doseValue: 5, doseUnit: 'mg' }] });
   });
 
   it('the words the model gets forbid saving that dose as a daily one, or working one out', () => {
-    expect(DOSE_UNIT_ASK).toContain('do not propose it and do not work out a daily dose');
-    expect(DOSE_UNIT_ASK).toContain('unless they have already answered that question');
+    expect(NOT_DAILY_ASK).toContain('do not propose it and do not work out a daily dose');
+    expect(NOT_DAILY_ASK).toContain('unless they have already answered that question');
+    expect(NOT_DAILY_ASK).toContain('say that it stays there with its old dose');
+    expect(NOT_DAILY_ASK).toContain('If they do not, ask nothing more');
+    expect(NOT_DAILY_ASK).toContain('If they do, propose the dose they take each day, in mg');
+    expect(NOT_DAILY_ASK).toContain('Do not say how often they should take it');
+  });
+
+  it('that answer never says to propose the dose again in mg; the other one does, and says nothing about every day', () => {
+    expect(NOT_DAILY_ASK).not.toContain('propose it again');
+    expect(NOT_DAILY_ASK).not.toContain('micrograms');
+    expect(DOSE_UNIT_ASK).toContain('Ask the user for the dose in mg, then propose it again with that dose and unit mg.');
     expect(DOSE_UNIT_ASK).toContain('say that it stays there with its old dose');
-    expect(DOSE_UNIT_ASK).toContain('If they do not, ask nothing more');
-    expect(DOSE_UNIT_ASK).toContain('Do not say how often they should take it');
+    expect(DOSE_UNIT_ASK).toContain('injected weekly or less often, propose the dose of one injection');
+    expect(DOSE_UNIT_ASK).not.toContain('every day');
   });
 });
 
