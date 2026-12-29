@@ -162,6 +162,7 @@ it('US-35 AC21 spends a receipt even if the pending file stays in the folder', a
   const again = await commit(receipt, []);
   expect(again.refused).toBe(true);
   expect(again.text).toContain('already been used');
+  expect(again.text).toContain('This call wrote nothing, but an earlier one may have. Read the record before you propose it again.'); // US-35
   expectNoCommit();
   expect(record()).toEqual(before);
 });

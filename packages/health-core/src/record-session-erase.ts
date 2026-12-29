@@ -217,6 +217,9 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
       ({ file: s.current, saveWarning: s.saveWarning } = before);
       return failure('not-saved');
     }
+    if (e instanceof Error && 'cause' in e && e.cause === 'unconfirmed-mirrored' && s.retryCanHelp && host.tier === 'cloud' && host.eraseRetryWords) {
+      return failure('failed', host.eraseRetryWords(host.store.label));
+    }
     return failure('failed', message);
   }
 }
@@ -269,4 +272,8 @@ export async function replaceUnreadableSession(s: RecordSession, store: SyncStor
     if (!(error instanceof ConflictError)) throw afterWrite(error);
     await s.flush();
   }
+}
+
+export function browserEraseRetry(cloud: string): string {
+  return `Your record is erased in this browser, but the erase may not have reached ${cloud} yet. It is sent again when ${cloud} answers.`;
 }

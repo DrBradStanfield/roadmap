@@ -1,3 +1,4 @@
+import { mayHaveLanded } from './write-refusal';
 // Commit on the current record after upload to keep edits that landed meanwhile.
 // Save screening dates in the same commit so one erase stamp covers the letter and its date.
 import { LAB_ARCHIVE_ROWS, labRowsByFile, listedRows, writtenLabRows } from './document-rows';
@@ -38,7 +39,7 @@ export type UploadSaveResult =
   | { ok: true; commit(file: RoadmapFile): { file: RoadmapFile; outcome: SavedOutcome } }
   | { ok: false; reason: 'not-saving' | 'not-ready'; message: string };
 
-export type SavedOutcome = Required<Omit<SaveOutcome, 'skippedValues' | 'skippedLabValues' | 'refused' | 'refusedCodes' | 'screenings' | 'labScreenings' | 'screeningsOffered'>> & SaveOutcome;
+export type SavedOutcome = Required<Omit<SaveOutcome, 'unconfirmed' | 'skippedValues' | 'skippedLabValues' | 'refused' | 'refusedCodes' | 'screenings' | 'labScreenings' | 'screeningsOffered'>> & SaveOutcome;
 
 export function refusalCodes(written: Pick<BulkAppendResult, 'refused' | 'measurementRefusals'>): RefusedCode[] {
   return [
@@ -89,13 +90,17 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
     ...plan.labArchives.map((a) => labArchivePayload(a.sourceFileName, a.reportDate, held(a.fileId), { rows: rowsOf.get(bytesOf(a.fileId)), contentHash: hashOf.get(a.fileId) })),
     ...plan.archiveOnly.map((d) => ({ ...d.fields, file: held(d.fileId), contentHash: hashOf.get(d.fileId) })),
   ];
+  const uncertain = new Set<string>();
   const wrote = new Set<string>();
   const docs = await saveDocuments(record, payloads, {
     hash: async (f) => f.hash,
     write: async (ref, f) => {
       const bytes = io.original(f.fileId);
       if (bytes === null) throw new Error('The original could not be read.');
-      await io.write(ref, bytes, f.fileId);
+      try { await io.write(ref, bytes, f.fileId); } catch (error) {
+        if (error && typeof error === 'object' && mayHaveLanded(error)) uncertain.add(f.hash);
+        throw error;
+      }
       wrote.add(ref);
     },
     mimeType: (f) => io.mimeType(f.fileId), stopped: () => io.stopped(), makesFolders: io.makesFolders, onWriteError: io.onWriteError, settled: io.settled, now: io.now, newId: io.newId,
@@ -148,8 +153,9 @@ export async function uploadSave<F>(s: UploadState, record: RoadmapFile, now: st
         refused.push({ line: 'Your screening answers changed during review, so the FIT was not saved.' });
       }
       const stored = storedHashes(out);
-      const unstored = [...nominated].filter((h) => !stored.has(h)).length;
-      return { file: out, outcome: { values, documents, archived, unstored, ...(sv ? { skippedValues: sv } : {}), ...(sl ? { skippedLabValues: sl } : {}), ...(refused.length ? { refused } : {}), ...(codes.length ? { refusedCodes: codes } : {}), ...(screenings ? { screenings } : {}), ...(labScreenings ? { labScreenings } : {}), ...(screeningsOffered && { screeningsOffered }) } };
+      const missing = [...nominated].filter((h) => !stored.has(h));
+      const unconfirmed = missing.filter(h => uncertain.has(h)).length;
+      return { file: out, outcome: { values, documents, archived, unstored: missing.length, ...(unconfirmed && { unconfirmed }), ...(sv ? { skippedValues: sv } : {}), ...(sl ? { skippedLabValues: sl } : {}), ...(refused.length ? { refused } : {}), ...(codes.length ? { refusedCodes: codes } : {}), ...(screenings ? { screenings } : {}), ...(labScreenings ? { labScreenings } : {}), ...(screeningsOffered && { screeningsOffered }) } };
     },
   };
 }

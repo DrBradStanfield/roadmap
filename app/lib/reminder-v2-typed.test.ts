@@ -15,11 +15,15 @@
  *           itself to cancelled.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as Sentry from '@sentry/react-router';
+import { action } from '../routes/reminders-v2.unsubscribe';
+vi.mock('@sentry/react-router', () => ({ captureException: vi.fn() }));
+vi.mock('./product-events.server', () => ({ recordServerEvent: vi.fn() }));
 
 // Chainable Supabase stub: every method returns the query object; awaiting it
 // resolves to whatever the test primed. upsert/update/select terminate via
 // maybeSingle() or by being awaited directly (thenable).
-type Primed = { data?: unknown; error?: { message: string; code?: string } | null };
+type Primed = { status?: number; data?: unknown; error?: { message: string; code?: string } | null };
 const calls: Array<{ method: string; args: unknown[] }> = [];
 let primedResults: Primed[] = [];
 
@@ -201,6 +205,34 @@ describe('cancel — a bare token tombstones; a Google-verified caller deletes (
 });
 
 describe('US-23 AC5/AC8 — unsubscribe is a DURABLE tombstone for every lane', () => {
+  const post = () => action({ request: new Request('https://example.invalid/?token=abc', { method: 'POST' }) } as Parameters<typeof action>[0]);
+
+  it.each(['lookup', 'write'])('US-23 reports a missing %s answer once and offers a retry', async step => {
+    vi.mocked(Sentry.captureException).mockClear();
+    if (step === 'write') primedResults.push({ data: { provider: 'typed', schedule: [VALID_ITEM] } });
+    primedResults.push({ status: 503, error: { message: 'private' } });
+    const response = await post();
+    expect(response.status).toBe(503);
+    expect(await response.text()).toContain('We could not confirm that you are unsubscribed. Please try again in a minute.');
+    expect(Sentry.captureException).toHaveBeenCalledExactlyOnceWith(new Error('Reminder unsubscribe not confirmed'));
+  });
+
+  it.each([null, { schedule: [] }])('US-23 keeps the normal page for an inactive token %j', async data => {
+    primedResults.push({ data });
+    const response = await post();
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("You're unsubscribed");
+  });
+
+  it('US-23 distinguishes a failed lookup and a refused update from an unanswered write', async () => {
+    const error = { message: 'Unavailable' };
+    const row = { data: { provider: 'dropbox', schedule: [VALID_ITEM] } };
+    primedResults = [{ status: 503, error }, row, { status: 403, error }, row, { status: 503, error }];
+    await expect(unsubscribeByToken('tok')).rejects.toThrow('lookup failed');
+    await expect(unsubscribeByToken('tok')).rejects.toThrow('tombstone failed');
+    await expect(unsubscribeByToken('tok')).rejects.toMatchObject({ cause: 'unconfirmed-write' });
+  });
+
   it('tombstones the row (schedule=[], row kept) so a replayed optin is a refresh, not a fresh isNew', async () => {
     primedResults = [
       { data: { provider: 'dropbox', schedule: [VALID_ITEM] }, error: null }, // lookup

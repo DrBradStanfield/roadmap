@@ -43,7 +43,7 @@ import type { EraseSeen } from '../src/lib/roadmap-data';
 import { DropboxAdapter, GitHubAdapter, GoogleDriveAdapter } from '../src/storage';
 import { eraseCancelTransition } from './reminders-erase-cancel';
 import { holdsPush, marked, switchHold } from './reminders-switch-hold';
-import { cancelProofFor, forgetOwedCancels, oweCancel, post, postCancel, retryOwedCancels } from './reminders-post';
+import { reminderSaveError, cancelProofFor, forgetOwedCancels, oweCancel, post, postCancel, retryOwedCancels } from './reminders-post';
 import { cancelReminders, unchangedSince } from './reminders-turn-off';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { addressKey, rowsOf, shownOptIn, toCancel } from '@roadmap/health-core/reminder-rows';
@@ -181,19 +181,22 @@ export async function optInToReminders(
     if (silent) safeSetItem(AUTO_ENROL_BLOCKED_KEY, '1');
     throw new ReminderEmailNeeded();
   }
+  const unknown = (): never => { throw new Error('Reminders may already be on. Please try again.'); };
   const res = await post({
     op: 'optin',
     ...identity,
     schedule,
     marketingEmail, // optional — JSON.stringify drops it when undefined
     ...(silent && tabStorage.get(NEWSLETTER_SHOWN_KEY) === backend && { newsletterShown: true }),
-  });
+  }).catch(unknown);
+  if (res.status >= 500 || res.status === 408) unknown();
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || `Could not set up reminders (${res.status}).`);
   }
   tabStorage.remove(NEWSLETTER_SHOWN_KEY);
-  const reply = (await res.json()) as { token?: string; email: string };
+  const reply = (await res.json().catch(unknown)) as { token?: string; email: string };
+  if (typeof reply?.email !== 'string') unknown();
   forgetOwedCancels(); // the row this Turn on refreshed may be one owed a cancel (US-11 AC20, I3)
   if (!reply.token) return { email: reply.email, refreshed: true };
   // The silent path awaited lookups and posts since it read the file, and an
@@ -225,7 +228,7 @@ export async function optInToReminders(
     const failed = await flushRoadmapStore().then(() => null, (error: unknown) => ({ error }));
     // reminder_optin is counted by the SERVER when the row lands (every lane).
     if (!supersededByErase()) {
-      if (failed) throw failed.error;
+      if (failed) reminderSaveError(failed.error);
       return { email: reply.email, refreshed: false };
     }
   }
