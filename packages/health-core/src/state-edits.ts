@@ -1,13 +1,15 @@
 // History is append-only. An identical re-save writes none.
 // Advance `meta.updatedAt` or `migrate.ts` would rewind the row just written.
-import { answerAbout, screeningFieldName } from './file-inputs';
+import { answerAbout, endedFollowup, screeningFieldName } from './file-inputs';
 import { classifyMedicationChange, classifySupplementChange } from './history-change';
 import { screeningRange } from './mappings';
 import { laterStamp } from './merge';
 import { stampFields } from './merge-fields';
 import { commaQuestion, parseLocalisedNumber } from './parseNumber';
 import { newId, stampUpdatedAt } from './record-edits';
+import { screeningDate } from './screening-inputs';
 import { mergeOptIn, ownRow } from './reminder-rows';
+import { SCREENING_RULES, asksEachResult, followupStarted, followupStatusKey, readScreening } from './screening-rules';
 import type { FileMedication, FileScreenings, FileSupplement, HistoryChangeType, ReminderTokenRow, RoadmapFile, RoadmapProfile } from './roadmap-file';
 
 export interface StateEditResult {
@@ -100,8 +102,13 @@ export function setScreening(file: RoadmapFile, screeningKey: string, value: str
   const parsed = !range ? value : value.trim() === '' ? null : parseLocalisedNumber(value, range);
   const groupedOut = typeof parsed === 'number' && commaQuestion(value) !== null && (parsed < range!.min || parsed > range!.max);
   if (parsed === undefined || groupedOut) return file;
+  // The status blanked a follow-up month in its own write. One more could make an older "Not having it" count. And beside a follow-up with no month,
+  // the test's month saved again is no new test. Every other save of the same month counts: a merge must know which device spoke last.
+  const of = (key: string) => readScreening(file.screenings, key), held = of(screeningKey);
+  if (SCREENING_RULES.some((r) => asksEachResult(r) && (screeningKey === `${r.id}_followup_date` ? !value && !held
+    : !screeningDate(of(`${r.id}_followup_date`)) && screeningKey === r.dateKey && value.length === 7 && held.startsWith(value) && followupStarted(of(followupStatusKey(r)))))) return file;
   // Stamp only this answer or the merge could discard it or overwrite other answers.
-  const answer = { [screeningFieldName(screeningKey)]: parsed } as Partial<FileScreenings>;
+  const answer = { ...endedFollowup(file, screeningKey, value), [screeningFieldName(screeningKey)]: parsed } as Partial<FileScreenings>;
   const screenings = stamp(file.screenings, answer, now, answerAbout(screeningKey, value));
   return stampUpdatedAt({ ...file, screenings }, laterStamp(now, screenings.updatedAt));
 }

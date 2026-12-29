@@ -21,8 +21,7 @@ vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 import { LogOffConfirm } from './backend-picker';
 
 const KEY_LINE = 'This browser will also forget your Anthropic key; you will need to paste it again.';
-const SHOPIFY_TEXT =
-  'Your data stays safe in your Dropbox. This just signs you out and clears your health record from this browser. Sign back in with the same account to restore everything.';
+const SHOPIFY_TEXT = 'This disconnects Dropbox and clears your health data from this browser.';
 
 function subText(): string {
   const { container } = render(

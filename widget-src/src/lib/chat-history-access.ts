@@ -104,6 +104,11 @@ export function getChatHistory(): Promise<ChatHistoryStore | null> {
   return cached(session());
 }
 
+/** The chat this page holds: undefined while none was opened, null when its open failed. Opens nothing. */
+export function heldChatHistory(): Promise<ChatHistoryStore | null> | undefined {
+  return state.phase === 'closed' ? undefined : live()?.pending.catch(() => null) ?? Promise.resolve(null);
+}
+
 // Capture erase marks at question time from a current copy. Never delay the send for a read.
 // A failed read means no saved reply.
 export function askChatHistory(): Promise<{ store: ChatHistoryStore | null; askedMarks?: string[] }> {

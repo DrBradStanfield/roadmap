@@ -73,7 +73,7 @@ If you would rather stop using Drive, click "Use this browser only" instead. You
 
 There are two ways, and they do different things.
 
-Log off this device. Open Settings on a computer, or the Account tab on a phone. Click Google Drive in the line that says where your record lives, then Log off this device. The website asks "Log off this device?". Click Log off. This signs this browser out and clears your record from it. Your record in Drive is not touched. Sign back in with the same account to get everything back. Use this on a shared computer.
+Log off this device. Open Settings on a computer, or the Account tab on a phone. Click Google Drive in the line that says where your record lives, then Log off this device. The website asks "Log off this device?". Click Log off. If the website cannot confirm that your Drive has all your changes, it asks a second question before it logs off. Choose Stay to keep this browser signed in, or Log off anyway. Logging off signs this browser out and clears your record from it. Your record in Drive is not touched. Sign back in with the same account to get everything back. Use this on a shared computer.
 
 Withdraw the tool's access at Google. Go to [myaccount.google.com/connections](https://myaccount.google.com/connections), find the tool in the list, and remove its access. That stops the tool reaching your Drive from any device until you connect again. It also cuts off the ChatGPT or Claude connector, if you use one, because the connector signs in to Google as the same app. Your folder and file stay in your Drive.
 
