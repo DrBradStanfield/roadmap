@@ -228,6 +228,23 @@ it('US-77 AC40 marks each playing segment without pressing the step', () => {
   expect(view.getByRole('button', { current: 'step' })).toBe(buttons[0]);
 });
 
+it('US-77 AC36 a step tapped before the drawing is on screen is marked and waits there; a second tap plays nothing unseen', () => {
+  const { frames, visible } = browser();
+  const view = measuring();
+  const second = view.getByRole('button', { name: /Second/ });
+  fireEvent.click(second);
+  expect(second.getAttribute('aria-pressed')).toBe('true');
+  visible(true);
+  expect(second.getAttribute('aria-pressed')).toBe('true');
+  expect(frames.size).toBe(0);
+  visible(false);
+  fireEvent.click(second);
+  expect(frames.size).toBe(0);
+  expect(view.queryByRole('button', { current: 'step' })).toBeNull();
+  visible(true);
+  expect(view.getByRole('button', { current: 'step' }).textContent).toContain('First');
+});
+
 it('US-77 AC40 reduced motion settles and a step toggles its frame without playing', () => {
   const { frames } = browser();
   vi.stubGlobal('matchMedia', (query: string) => ({

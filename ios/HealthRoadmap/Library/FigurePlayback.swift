@@ -141,6 +141,9 @@ struct FigureStage: View {
         .onChange(of: visible) { _, visible in
             send(visible ? .appeared(reduceMotion: reduceMotion) : .left)
         }
+        .onChange(of: playback) { _, now in
+            if case .playing = now, !visible { send(.left) }
+        }
         .onChange(of: listFrame == .zero) { _, covered in
             if visible { send(covered ? .left : .appeared(reduceMotion: reduceMotion)) }
         }
