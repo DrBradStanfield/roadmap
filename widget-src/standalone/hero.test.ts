@@ -1,10 +1,10 @@
+// @vitest-environment jsdom
 // US-20 AC3: on phones the hero is one compact row (small round photo left of
 // the headline, one short line), and the Shopify block and the Pages page carry
 // the same hero. Measured layout (heights, overflow) is checked in a browser;
 // this pins the markup and the rules that produce it.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { JSDOM } from 'jsdom';
 import { renderAppBlock } from '../shopify-dev/storefront';
 import { describe, expect, it } from 'vitest';
 
@@ -69,7 +69,7 @@ describe('US-20 AC3 — compact phone hero', () => {
 
 it('US-20 AC11 — brand phones show the one existing heading without a photo on first paint and My health only', () => {
   const html = renderAppBlock(liquid, { skipEmailGate: false, country: 'US', entry: '/app.js' });
-  const doc = new JSDOM(html).window.document;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
   expect(doc.querySelectorAll('h1')).toHaveLength(1);
   const css = phone(read('standalone.css'));
   const brand = '.hr-hero:has(+ #health-tool-root[data-surface="brand"])';
