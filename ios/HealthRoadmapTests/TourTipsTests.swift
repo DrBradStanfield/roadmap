@@ -392,6 +392,8 @@ final class TourTipsTests: XCTestCase {
         XCTAssertEqual([SnapshotTip.spokenCounter, FoundationTip.spokenCounter, BloodTestsTip.spokenCounter],
                        ["Tip 1 of 3", "Tip 2 of 3", "Tip 3 of 3"], "what VoiceOver reads")
         XCTAssertEqual([SnapshotTip.nextTitle, FoundationTip.nextTitle, BloodTestsTip.nextTitle], ["Next", "Next", "Done"])
+        XCTAssertEqual([SnapshotTip.skippable, FoundationTip.skippable, BloodTestsTip.skippable], [true, true, false], "nothing is left to skip on the last tip")
+        XCTAssertEqual([SnapshotTip.side, FoundationTip.side, BloodTestsTip.side], [.top, .bottom, .bottom], "tip 1 sits above the numbers it describes")
     }
 
     func testUnitTestsNeverConfigureTipKit() {

@@ -10,8 +10,6 @@ extension Suggestion: Identifiable {
     var hasEvidence: Bool { reason != nil || !(guidelines ?? []).isEmpty || hasSources }
 
     static let reduceAlcohol = "reduce-alcohol"
-
-    static let measureWaist = "measure-waist"
 }
 
 enum PlanState: Sendable {

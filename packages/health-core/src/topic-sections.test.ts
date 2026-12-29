@@ -75,11 +75,11 @@ describe('topicSections (US-73 AC3, AC4)', () => {
   ];
   const layout = topicSections(planSections(plan), forms);
 
-  it('places every suggestion: a card, its medicine question or its screening group; an urgent one also as a card', () => {
+  it('US-77 AC51 omits the waist prompt from My health and places every other suggestion: a card, its medicine question or its screening group; an urgent one also as a card', () => {
     const where = placements(layout);
     expect(Object.fromEntries(where)).toEqual({
       'fiber': ['card:weight'], 'protein-target': ['card:weight'], 'reduce-alcohol': ['card:weight'], 'hba1c-prediabetic': ['card:weight'],
-      'measure-waist': ['card:weight'], 'new-thing': ['card:weight'],
+      'new-thing': ['card:weight'],
       'ldl-high': ['card:cholesterol'], 'lipid-diet': ['card:cholesterol'],
       'med-statin-dose': ['medicine:statin_dose'],
       // No pcsk9i question in this form: a card, never dropped.
@@ -92,7 +92,8 @@ describe('topicSections (US-73 AC3, AC4)', () => {
       'skin-sunscreen': ['card:skin'], 'supplement-omega3': ['card:supplements'],
       'future': ['card:other'],
     });
-    for (const x of plan) expect(where.get(x.id), x.id).toHaveLength(x.priority === 'urgent' && x.id === 'weight-glp1' ? 2 : 1);
+    expect(placements(topicSections(planSections(plan), forms, 'report')).get('measure-waist')).toEqual(['card:weight']);
+    for (const x of plan.filter(x => x.id !== 'measure-waist')) expect(where.get(x.id), x.id).toHaveLength(x.priority === 'urgent' && x.id === 'weight-glp1' ? 2 : 1);
   });
 
   it('lists the topics in the tab\'s order, empty ones left out', () => {
@@ -106,7 +107,6 @@ describe('topicSections (US-73 AC3, AC4)', () => {
     expect(cards(layout).find(([topic]) => topic === 'weight')![1]).toEqual([
       ['weight-glp1'],
       ['hba1c-prediabetic'],
-      ['measure-waist'],
       ['reduce-alcohol'],
       ['protein-target', 'fiber', 'new-thing'],
     ]);
@@ -115,14 +115,14 @@ describe('topicSections (US-73 AC3, AC4)', () => {
 
   it('badges a split card by its own suggestions', () => {
     const weight = layout.sections.find((section) => section.topic === 'weight')!;
-    expect(weight.cards.map((card) => card.priority)).toEqual(['urgent', 'attention', 'attention', 'attention', 'info']);
+    expect(weight.cards.map((card) => card.priority)).toEqual(['urgent', 'attention', 'attention', 'info']);
   });
 
   it('a fibre card of its own moves under the protein target\'s card', () => {
     const own = topicSections(planSections([
       s('protein-target', 'attention', 'nutrition'), s('measure-waist', 'info', 'general'), s('hba1c-normal', 'info', 'bloodwork'), s('fiber', 'info', 'nutrition'),
     ]), forms);
-    expect(cards(own)).toEqual([['weight', [['protein-target'], ['fiber'], ['hba1c-normal'], ['measure-waist']]]]);
+    expect(cards(own)).toEqual([['weight', [['protein-target'], ['fiber'], ['hba1c-normal']]]]);
   });
 
   it('fibre stays where it sorts when there is no protein target', () => {
@@ -135,7 +135,7 @@ describe('topicSections (US-73 AC3, AC4)', () => {
     expect(Object.fromEntries(placements(raised))).toEqual({ 'skin-sunscreen': ['card:skin'], 'supplement-tmg': ['card:supplements'] });
   });
 
-  it('with no questions asked every suggestion is a card', () => {
+  it('with no questions asked every visible suggestion is a card', () => {
     const none = topicSections(planSections(plan), { medications: [], screenings: [] });
     expect(none.medicines).toEqual([]);
     expect(none.screenings).toEqual([]);

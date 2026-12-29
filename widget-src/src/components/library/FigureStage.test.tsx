@@ -19,6 +19,7 @@ import { ReadingBlocks } from './ReadingBlocks';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -212,7 +213,7 @@ it.each([false, 'omitted'] as const)('US-77 AC43 the answer decides: three steps
 it('US-77 AC40 marks each playing segment without pressing the step', () => {
   const { visible, advance } = browser();
   const view = measuring();
-  const buttons = view.getAllByRole('button');
+  const buttons = view.getAllByRole('button', { name: /First|Second|Third/ });
   expect(buttons).toHaveLength(3);
   visible(true);
   for (const [i, frames] of [15, 21, 14].entries()) {
@@ -223,7 +224,7 @@ it('US-77 AC40 marks each playing segment without pressing the step', () => {
   expect(view.queryByRole('button', { current: 'step' })).toBeNull();
   fireEvent.click(buttons[1]);
   expect(view.getByRole('button', { pressed: true })).toBe(buttons[1]);
-  fireEvent.click(view.getByRole('button', { name: 'Replay' }));
+  fireEvent.click(view.getByRole('button', { name: 'Illustration, Pause the animation' }));
   expect(view.getByRole('button', { current: 'step' })).toBe(buttons[0]);
 });
 
@@ -238,7 +239,7 @@ it('US-77 AC40 reduced motion settles and a step toggles its frame without playi
   const expected = render(<FigureFrame scene={waistMeasure} t={1}/>);
   const finished = tape(expected.container);
   expect(tape(svg)).toBe(finished);
-  expect(view.queryByRole('button', { name: 'Replay' })).toBeNull();
+  expect(view.queryByRole('button', { name: 'Illustration, Pause the animation' })).toBeNull();
   const first = view.getByRole('button', { name: 'First' });
   fireEvent.click(first);
   expect(view.getByRole('button', { current: 'step' })).toBe(first);
@@ -260,37 +261,55 @@ it('US-77 AC40 leaves steps without buttons when the counts differ', () => {
   expect(view.getByRole('list').querySelector('button')).toBeNull();
 });
 
-it('waits for visibility, pauses offscreen, settles once, replays and releases the frame', () => {
+it('US-77 AC36 loops only while visible and stops on press', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const { frames, visible, advance, disconnect } = browser();
   const view = render(<SingleFigure/>);
+  const button = view.getByRole('button', { name: 'Illustration, Pause the animation' });
   const band = () => view.container.querySelector('[data-layer="band"]')?.getAttribute('opacity');
+  const finish = () => { for (let i = 0; i < 36; i++) advance(100); };
+  const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
   expect(frames.size).toBe(0);
   visible(true);
   advance(4000);
   expect(Number(band())).toBeLessThan(1);
-  for (let i = 0; i < 16; i++) advance(100);
-  advance(50);
-  expect(band()).toBe('1');
   visible(false);
   expect(frames.size).toBe(0);
-  advance(4000);
-  visible(true);
-  for (let i = 0; i < 8; i++) advance(100);
-  advance(75);
-  expect(Number(band())).toBeGreaterThan(0.5);
-  expect(Number(band())).toBeLessThan(1);
-  for (let i = 0; i < 8; i++) advance(100);
-  advance(75);
   expect(band()).toBe('0.5');
-  expect(frames.size).toBe(0);
-  expect(disconnect).toHaveBeenCalledOnce();
-  fireEvent.click(view.getByRole('button', { name: 'Replay' }));
-  expect(band()).toBe('0');
   visible(true);
-  expect(frames.size).toBe(1);
-  view.unmount();
+  expect(band()).toBe('0');
+  finish();
   expect(frames.size).toBe(0);
-  expect(disconnect).toHaveBeenCalledTimes(2);
+  const hidden = vi.spyOn(document, 'hidden', 'get');
+  hidden.mockReturnValue(true);
+  fireEvent(document, new Event('visibilitychange'));
+  wait(3000);
+  expect(band()).toBe('0.5');
+  hidden.mockReturnValue(false);
+  fireEvent(document, new Event('visibilitychange'));
+  wait(1999);
+  expect(frames.size).toBe(0);
+  wait(1);
+  expect(band()).toBe('0');
+  expect(frames.size).toBe(1);
+  advance(100);
+  expect(band()).not.toBe('0.5');
+  fireEvent.click(button);
+  expect(band()).toBe('0.5');
+  expect(button.getAttribute('aria-pressed')).toBe('true');
+  visible(false);
+  visible(true);
+  wait(3000);
+  expect(frames.size).toBe(0);
+  fireEvent.click(button);
+  expect(band()).toBe('0');
+  finish();
+  visible(false);
+  wait(3000);
+  expect(frames.size).toBe(0);
+  expect(disconnect).not.toHaveBeenCalled();
+  view.unmount();
+  expect(disconnect).toHaveBeenCalledOnce();
 });
 
 it.each(['light', 'strongLight'] as const)('uses the tool’s %s palette on a dark system', mode => {
@@ -320,7 +339,7 @@ it('shows the last frame immediately under reduced motion with increased contras
   expect(frames.size).toBe(0);
 });
 
-it('plays without an observer, pauses while hidden and finishes each segment before Replay', () => {
+it('plays without an observer, pauses while hidden and finishes each segment before resting', () => {
   const { frames, advance } = browser();
   vi.stubGlobal('IntersectionObserver', undefined);
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -340,10 +359,10 @@ it('plays without an observer, pauses while hidden and finishes each segment bef
   advance(5000);
   hide(false);
   advance(50);
-  expect(view.queryByRole('button')).toBeNull();
+  expect(view.getByRole('button', { pressed: false })).toBeTruthy();
   expect(view.container.querySelector('[data-layer="band"]')?.getAttribute('opacity')).toBe('1');
   advance(100);
-  expect(view.getByRole('button').style.color).toBe('rgb(58, 58, 60)');
+  expect(view.container.querySelector('[data-layer="band"]')?.getAttribute('opacity')).toBe('0.5');
   expect(frames.size).toBe(0);
 });
 

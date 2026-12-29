@@ -278,6 +278,7 @@ describe('US-62 AC11: All results as a table', () => {
     expect(tables()[0].querySelector('.bt-timeline')).not.toBeNull();
     fireEvent.click(view.getByRole('button', { name: 'All results as a table' }));
     expect(tables()[0].hidden).toBe(false);
+    expect(within(bloodTests()).getAllByRole('button', { name: 'Upload labs' })).toHaveLength(1);
     expect(bloodTests().querySelector('.md-row')).toBeNull();
     // Every result on every date: the seeded LDL days are both columns.
     expect(view.container.querySelectorAll('.md-table .bt-header-row').length).toBeGreaterThan(0);
@@ -338,6 +339,11 @@ describe('US-62 AC11: All results as a table', () => {
   it('US-62 AC11: the table opened at once after load keeps its landing (91, not the right edge 154)', async () => {
     await seed();
     expect(await openedAt(await renderTool(), 488, 334, true)).toEqual({ vitals: 91, blood: 91 });
+  });
+
+  it('on a narrower phone both grids stop at the last saved column before New', async () => {
+    await seed();
+    expect(await openedAt(await renderTool(), 488, 284)).toEqual({ vitals: 91, blood: 91 });
   });
 
   it('H79: where Trend is sticky (desktop CSS), both grids keep their right edge, so New stays clear of Trend', async () => {
