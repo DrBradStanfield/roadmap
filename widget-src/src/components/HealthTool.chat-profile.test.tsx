@@ -61,6 +61,7 @@ vi.mock('./UploadModal', () => ({ UploadModal: ({ onComplete }: { onComplete: ()
 import { HealthTool } from './HealthTool';
 import { eraseDone, WRITE_REFUSED } from '../lib/erase-copy';
 import { deleteButton } from '../testing/settings';
+import { answerErase } from '../testing/erase-dialog';
 import { seedOpenDocuments, seedOpenLabValues } from '../testing/seed-record';
 import { loadUploadWindow } from '../testing/upload-window';
 
@@ -256,9 +257,8 @@ describe('US-16 AC2: the proposal banner, after review', () => {
     await guestWithoutProfile({ sex: 'female', heightCm: 175 });
     reply({ sex: 'male', height: { value: 178, unit: 'cm' } });
     expect(banner()).not.toBeNull();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', () => {});
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(banner()).toBeNull());
     await wait(1500);
     const profile = (await recordOnDisk()).profile;
@@ -399,9 +399,8 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
 
   it('keeps a proposal made after this tab\'s own erase through an unchanged refresh', async () => {
     await guestWithoutProfile({ sex: 'male', heightCm: 175 });
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', () => {});
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await wait(1500);
     chatProposes({ sex: 'female' });
     expect(banner()).not.toBeNull();
@@ -477,9 +476,8 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
       return read.call(this, fileName, signal);
     });
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(alert).toHaveBeenCalledOnce());
     expect(alert.mock.calls[0][0]).toBe(eraseDone('unread'));
   });
@@ -499,9 +497,8 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     fireEvent.change(view.container.querySelector('#birthYear')!, { target: { value: '1975' } });
     vi.spyOn(MemoryAdapter.prototype, 'read').mockRejectedValueOnce(new Error('cloud did not answer'));
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(alert).toHaveBeenCalledWith(ERASE_UNREACHABLE));
     await wait(100);
     expect(view.container.querySelector<HTMLInputElement>('#heightCm')?.value).toBe('175');
@@ -581,9 +578,8 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
   it('this tab\'s erase clears the supplements on screen', async () => {
     const view = await cloudGuestOnLists(new MemoryCloud());
     expect(supplementsShown(view)).toEqual(['Omega-3']);
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', () => {});
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await wait(1500);
     await startAgain();
     expect(view.container.querySelector('.supplement-add')).not.toBeNull();
@@ -636,9 +632,8 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     expect(mirrorBefore).toContain('atorvastatin');
     vi.spyOn(MemoryAdapter.prototype, 'read').mockRejectedValueOnce(new Error('cloud did not answer'));
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(alert).toHaveBeenCalledWith(ERASE_UNREACHABLE));
     await wait(600);
     expect(JSON.stringify(chat.context!())).toBe(contextBefore);
@@ -658,9 +653,8 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     });
     expect(JSON.stringify(uploadSees())).toContain('Synthetic prior report');
     expect(JSON.stringify(uploadSees())).toContain('Ferritin');
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', () => {});
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await wait(1500);
     expect(uploadSees()).toEqual({ labValues: [], documents: [] });
   });
@@ -715,9 +709,8 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     await cloudGuestOnStatin(adapter);
     const erase = adapter.hold();
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await erase.reached;
     act(() => chat.proposeEdit!([atorvastatin, parseProposedEdit('propose_profile_edit', { sex: 'female' })!]));
     const undo = undoButton();
@@ -742,10 +735,9 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     const view = await cloudGuestOnStatin(adapter);
     const erase = adapter.hold();
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
     fireEvent.change(view.container.querySelector('#heightCm')!, { target: { value: '191' } });
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await erase.reached;
     await wait(800); // the profile timer fires while the erase writes
     erase.release();
@@ -761,9 +753,8 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     const view = await cloudGuestOnStatin(adapter);
     const erase = adapter.hold();
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await erase.reached;
     fireEvent.change(view.container.querySelector('#heightCm')!, { target: { value: '191' } });
     await wait(1500);
@@ -784,9 +775,8 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     const view = await cloudGuestOnStatin(adapter);
     const erase = adapter.hold(true);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await erase.reached;
     erase.release();
     await waitFor(() => expect(alert).toHaveBeenCalled());
@@ -839,9 +829,8 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     expect(localStorage.getItem(BT_TIMELINE_DRAFT_KEY) ?? '').toContain('3.2');
     const erase = adapter.hold(true);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await erase.reached;
     erase.release();
     await waitFor(() => expect(alert).toHaveBeenCalled());
@@ -857,10 +846,9 @@ describe('US-16 AC2a: a pending proposal follows the record\'s erase, not its ro
     await cloudGuestOnStatin(adapter);
     const erase = adapter.hold();
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
     act(() => chat.proposeEdit!([atorvastatin])); // its save waits 300 ms
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await erase.reached;
     await wait(600); // the save's timer fires while the erase is still writing
     erase.release();
@@ -888,9 +876,8 @@ describe('US-11 AC3b / AC8: an erase whose device cleanup fails still clears the
     const embedNotified = vi.fn();
     window.addEventListener(MIRROR_CHANGED_EVENT, embedNotified);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(alert).toHaveBeenCalledOnce());
     window.removeEventListener(MIRROR_CHANGED_EVENT, embedNotified);
     expect(numberPaths(localStorage.getItem(MIRROR_KEY) ?? '', 180)).toEqual([]);
