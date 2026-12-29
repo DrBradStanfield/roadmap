@@ -4,7 +4,7 @@
 // device mirror. Both are built from the natives Swift supplies. Web twins:
 // widget-src/src/storage/dropbox.ts and drive.ts (the cloud) and
 // local-storage-adapter.ts (the mirror). Also: how a cloud failure is named for Swift.
-import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, type ReadResult, type StorageAdapter, type WriteOptions, type WriteResult } from '../../packages/health-core/src/adapter';
+import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, untilAborted, type ReadResult, type StorageAdapter, type WriteOptions, type WriteResult } from '../../packages/health-core/src/adapter';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
 import { eraseHeldWords, heldErase } from '../../packages/health-core/src/erase-held';
@@ -14,7 +14,7 @@ import { mayHaveLanded } from '../../packages/health-core/src/write-refusal';
 import { ROADMAP_DOC } from '../../packages/health-core/src/roadmap-doc';
 import { newerRecord } from './contract-reminder-refusal';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
-import { NativeError, readTokenCause } from './shim';
+import { NativeError, readTokenCause, sessionToken } from './shim';
 import type { CloudWord, FAILURE_KINDS } from './cloud-words';
 import { CloudFailure } from './failure';
 
@@ -154,6 +154,10 @@ export class PhoneCloudAdapter implements StorageAdapter {
   /** Drive's record copies, kept across token refreshes (US-10 AC4a). */
   private readonly recordIds = new Set<string>();
 
+  private readonly life = new AbortController();
+  /** The session has closed: what is under way stops and nothing more is sent. */
+  end(): void { this.life.abort(); }
+
   /** Record writes that reached or may have reached the cloud since the erase began (US-25 AC34). */
   writesOut = 0;
 
@@ -227,14 +231,15 @@ export class PhoneCloudAdapter implements StorageAdapter {
   private async adapter(force: boolean): Promise<StorageAdapter> {
     const claimed = this.refresh.kind === 'owed';
     if (claimed) this.refresh = refreshTransition(this.refresh, { type: 'claimed' });
-    const token = await accessToken(this.provider, force || claimed).catch((error: unknown) => {
+    const token = await untilAborted(this.label, accessToken(this.provider, force || claimed), this.life.signal).catch((error: unknown) => {
       if (claimed) this.refresh = refreshTransition(this.refresh, { type: 'claim-failed' });
       throw error;
     });
     if (this.current?.token !== token) {
       const options = { documents: 'write' } as const;
       // No oldest-first chat lookup: EngineHTTP.swift allows no orderBy (US-10 AC4a).
-      this.current = { token, adapter: this.provider === 'dropbox' ? new DropboxAdapter(token, options) : new DriveAdapter(token, options, false, this.recordIds) };
+      const own = sessionToken(token, this.life.signal);
+      this.current = { token, adapter: this.provider === 'dropbox' ? new DropboxAdapter(own, options) : new DriveAdapter(own, options, false, this.recordIds) };
     }
     return this.current.adapter;
   }

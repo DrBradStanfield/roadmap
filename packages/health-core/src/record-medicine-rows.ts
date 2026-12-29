@@ -3,6 +3,7 @@ import type { RecordDrugKey } from './record-writes';
 import type { MedicationSave } from './state-edits';
 import { MEDICATION_TEXT as T } from './medication-fields';
 import { savedDoseMg } from './chat-edit-dose';
+import { doseUnitOf } from './units-reported';
 import { BEMPEDOIC_ACID_OPTIONS, GLP1_DRUGS, GLP1_NAMES, METFORMIN_OPTIONS, SGLT2I_DRUGS, SGLT2I_NAMES, STATIN_DRUGS, STATIN_NAMES } from './types';
 
 export type MedicineStatus = 'notTaking' | 'taking' | 'notTolerated';
@@ -19,7 +20,7 @@ export interface MedicineRow {
   summary: string | null;
   drug: string | null;
   dose: number | null;
-  /** Defaults to mg. */
+  /** Defaults to mg. With a typed dose, set only when the saved dose does not read as mg. */
   doseUnit?: string;
   choices: MedicineChoice[];
   /** False for a fixed dose or a class with no dose. */
@@ -71,7 +72,10 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   // An implausible microgram dose reads as null in mg but still shows as saved.
   const dose = held ? savedDoseMg(held) : null;
   const name = spec.choices.length > 1 || value === 'other' ? choice.label.replace(/\s*\(.*\)$/, '') : null;
-  const unit = spec.typedDose ? 'mg' : held?.doseUnit || 'mg';
+  const savedUnit = held?.doseUnit?.trim() || 'mg';
+  const read = doseUnitOf(savedUnit);
+  const inMg = saved === null || (read === 'mcg' ? dose !== null : read !== null);
+  const unit = spec.typedDose && inMg ? 'mg' : savedUnit;
   const shown = dose != null ? `${dose} ${unit}` : saved != null ? `${saved} ${held?.doseUnit?.trim() ?? ''}`.trim() : null;
   const summary = [name, shown].filter(Boolean).join(' ') || 'Taking';
   return { ...base, status: 'taking', summary, drug: stored, dose, ...(unit !== 'mg' && { doseUnit: unit }) };

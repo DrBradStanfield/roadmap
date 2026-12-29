@@ -10,7 +10,7 @@ function normaliseUnit(raw: string): string {
 
 export function doseUnitOf(unit: string): 'mg' | 'mg/period' | 'mcg' | null {
   const u = normaliseUnit(unit);
-  if (['mg/week', 'mg/day', 'mgweekly', 'mgdaily'].includes(u)) return 'mg/period';
+  if (['mg/week', 'mg/day', 'mgweekly', 'mgonceweekly', 'mgdaily'].includes(u)) return 'mg/period';
   return ['mg', 'milligram', 'milligrams'].includes(u) ? 'mg' : ['mcg', 'ug', 'microgram', 'micrograms'].includes(u) ? 'mcg' : null;
 }
 

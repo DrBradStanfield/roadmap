@@ -119,6 +119,7 @@ final class RecordEditTests: XCTestCase {
             "screeningTestRetract": .screeningTestRetract(screening: "colorectal", id: "row-1"),
             "medicineNotSure": .form(.medicine(key: "ezetimibe", status: "taking", drug: nil, dose: nil)),
             "screening": .form(.screening(key: "colorectalMethod", value: "")),
+            "screeningSeen": .form(.screening(key: "colorectal_followup_status", value: "scheduled", seen: ScreeningSeen(method: "fit_annual", date: "2025-09", result: "abnormal"))),
             "supplement": .form(.supplement(key: "creatine", name: "Creatine", dose: nil, unit: nil, stopped: false)),
             "supplementStopped": .form(.supplement(key: "creatine", name: "Creatine", dose: 5, unit: "g", stopped: true)),
             "customSupplement": .form(.customSupplement(name: "Magnesium")),

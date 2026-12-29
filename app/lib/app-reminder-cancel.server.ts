@@ -27,11 +27,9 @@ export async function appReminderCancel(request: Request, store?: KeyStore): Pro
   const input = bodySchema.safeParse(parsed);
   if (!input.success) return answer(400, { success: false, error: 'Invalid request' });
   const tokens = [...new Set(input.data.tokens)];
-  try {
-    for (const token of tokens) await cancelByToken(token, null);
-  } catch {
-    // Never echo the store's error.
-    return unavailable();
-  }
+  // Try every token, so one that fails leaves no other on.
+  const results = await Promise.allSettled(tokens.map((token) => cancelByToken(token, null)));
+  // Never echo the store's error.
+  if (results.some((r) => r.status === 'rejected')) return unavailable();
   return answer(200, { success: true, count: tokens.length });
 }

@@ -47,6 +47,7 @@ vi.mock('./ChatSection', () => ({
 }));
 import { HealthTool } from './HealthTool';
 import { closeSettings, deleteButton, openSettings } from '../testing/settings';
+import { answerErase } from '../testing/erase-dialog';
 import { seedOpenDocuments } from '../testing/seed-record';
 
 // Read at assertion time, not module load: a run that crosses local midnight stamps rows with the new day.
@@ -758,12 +759,11 @@ describe('US-62 AC12 (adversary R5, 2026-11-02): About you rows hold a missing a
   });
 
   it('an erase takes About you from rows back to the onboarding boxes', async () => {
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', () => {});
     await completeRecord();
     const view = await rows();
     expect(q(view, '#heightCm')).toBeNull();
-    fireEvent.click(deleteButton());
+    answerErase(deleteButton(), 'Delete');
     await waitFor(() => expect(q(view, '#heightCm')).toBeTruthy());
     expect(q(view, '.about-row')).toBeNull();
     expect(q(view, '#weightKg')).toBeTruthy(); // the box beside the height again

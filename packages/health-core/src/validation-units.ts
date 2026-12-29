@@ -1,6 +1,5 @@
-import { UNIT_DEFS, UnitSystem } from './units';
+import { FIELD_METRIC_MAP, UNIT_DEFS, UnitSystem } from './units';
 import { roundBoundInward } from './units-display';
-import { FIELD_METRIC_MAP } from './mappings';
 
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
