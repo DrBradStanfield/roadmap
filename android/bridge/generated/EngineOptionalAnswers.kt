@@ -74,7 +74,8 @@ data class LibraryFigureArt(
     val minimumStroke: Double,
     val miterLimit: Double? = null,
     val figureLabel: String? = null,
-    val replayLabel: String? = null
+    val replayLabel: String? = null,
+    val pauseLabel: String? = null
 )
 
 @Serializable
@@ -263,6 +264,7 @@ data class UploadSaveOutcome(
     val documents: Long,
     val archived: Long,
     val unstored: Long? = null,
+    val unconfirmed: Long? = null,
     val skippedValues: Long? = null,
     val skippedLabValues: Long? = null,
     val labScreenings: Long? = null,

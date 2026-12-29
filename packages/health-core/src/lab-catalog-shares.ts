@@ -1,9 +1,7 @@
 // A share is a test of its own. Never work it out from a count or store it as one.
-import { canonicalLabValue, resolveLabCatalogEntry, type LabCatalogEntry } from './lab-catalog';
+import type { LabCatalogEntry } from './lab-catalog';
 import type { ValidationRange } from './units';
 
-// The files import each other. Keep functions used at load time hoisted.
-// Do not read the catalogue until a row is filed.
 export function shareEntries(): LabCatalogEntry[] {
   return [
     { key: 'neutrophils_pct', label: 'Neutrophils (%)', group: 'haematology', unit: '%', aliases: ['neutrophils %', 'neutrophil %', 'neut %', 'neutrophils percent'], shareOf: 'neutrophils' },
@@ -23,13 +21,4 @@ export function shareEntries(): LabCatalogEntry[] {
 export function shareRanges(): Record<string, ValidationRange> {
   const ranges: Record<string, ValidationRange> = Object.fromEntries(shareEntries().map((e) => [e.key, { min: 0, max: 100 }]));
   return { ...ranges, nrbc_per_100_wbc: { min: 0, max: 1000 } };
-}
-
-const SHARE_OF_COUNT: ReadonlyMap<string, LabCatalogEntry> = new Map(shareEntries().map((e) => [e.shareOf!, e]));
-
-// Keep the printed name's own factor (BUN) unless the unit identifies a share.
-// File the count and its share in separate slots.
-export function labNameForUnit(name: string, unit: string): string {
-  const share = SHARE_OF_COUNT.get(resolveLabCatalogEntry(name)?.key ?? '');
-  return share && canonicalLabValue(share, 0, unit) !== null ? share.key : name;
 }

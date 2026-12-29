@@ -154,7 +154,7 @@ final class ReminderCancelTests: XCTestCase {
         let (eraser, _) = try await eraser(connected: true)
 
         guard case .erased(let words) = await eraser.eraseAll() else { return XCTFail("the erase was refused") }
-        XCTAssertTrue(words.contains("Any Apple Health data saved in your cloud folder could not be deleted just now."), words)
+        XCTAssertTrue(words.contains("Any Apple Health data saved in your cloud folder may not have been deleted."), words)
     }
 
     func testFailedCancelStillFinishesErase() async throws {

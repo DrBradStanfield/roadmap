@@ -486,7 +486,7 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         dropbox.put(try record(days: ["2026-10-01"], device: "web"))
         let (store, sync, _) = try app()
         await sync.start()
-        let erasures = store.erasures
+        let erasures = store.erasures, captured = store.screen
         let gate = StubHTTP.Gate()
         dropbox.downloadGate = gate
         let read = nextDownload()
@@ -505,6 +505,10 @@ final class CloudConnectionPinsTests: XCTestCase, CloudFixtures {
         _ = await disconnect.value
         XCTAssertEqual(store.erasures, erasures + 1, "counted once")
         XCTAssertNil(store.cloudErase, "the erase never put the cloud record back over the phone's")
+        XCTAssertFalse(store.predatesErase, "the phone's record is the erased one")
+        XCTAssertEqual(store.hold, .readable)
+        XCTAssertEqual(activeDays(try XCTUnwrap(store.readable).json), [])
+        guard case .refused = await store.apply(.add(metric: "weight", value: 80, day: "2026-10-02"), as: captured) else { return XCTFail("work from before the erase was saved") }
     }
 
 

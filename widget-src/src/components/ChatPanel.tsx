@@ -41,6 +41,7 @@ export function ChatMessageList({ chat: { state, actions, refs }, className, emp
       {follow.showScrollBtn && (
         <button
           className="chat-scroll-btn"
+          aria-label="Jump to latest"
           onClick={() => { const el = messagesContainerRef.current; if (el) el.scrollTop = el.scrollHeight; }}
         >↓</button>
       )}

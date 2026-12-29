@@ -19,7 +19,7 @@ import { ERASE_IN_PROGRESS, RECORD_CHANGED_SINCE_ASKED } from '@roadmap/health-c
 import { rowsOf, shownOptIn } from '@roadmap/health-core/reminder-rows';
 import { REMINDER_PROVIDERS, type FileReminderOptIn, type ReminderTokenRow } from '@roadmap/health-core/roadmap-file';
 import { trackProductEvent } from '../src/lib/server-api';
-import { cancelProofFor, postCancel } from './reminders-post';
+import { reminderSaveError, cancelProofFor, postCancel } from './reminders-post';
 
 type Provider = ReminderTokenRow['provider'];
 export type TurnOff =
@@ -121,9 +121,11 @@ export async function cancelReminders({ count = true, keepalive = false } = {}):
   // One at a time, active rows first: the route takes about 20 requests a
   // minute from one address, so the rows that matter land first, and a
   // refused one stays on for the next Turn off (US-17 AC19).
+  const unknown = 'Reminders may still be on. Please try again.';
   const send = (token: string, provider: Provider) => postCancel(token, proofs.get(provider) ?? null, keepalive).then(
-    (res) => (res.ok ? null : `Could not turn reminders off (${res.status}). Please retry.`),
-    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    (res) => (res.ok ? null : res.status >= 500 || res.status === 408 ? unknown : `Could not turn reminders off (${res.status}). Please retry.`),
+    (error: unknown) => error instanceof TypeError || (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name))
+      ? unknown : error instanceof Error ? error.message : String(error),
   );
   // A write that would be refused is refused before its POST, so no row is cancelled under a switch
   // that stays on (US-11 AC4b, lead S59b).
@@ -170,7 +172,7 @@ export async function cancelReminders({ count = true, keepalive = false } = {}):
     const fields = rows.map((row) => ({ ...row, status: 'cancelled' as const }));
     const refused = fields.length > 0 && !setReminderRows(fields, erase) ? refusedWhy(erase) : null;
     state = turnOffTransition(state, { type: 'written', wrote: refused ? [] : rows.map((row) => row.token), refused });
-    if (!refused && fields.length > 0) await flushRoadmapStore();
+    if (!refused && fields.length > 0) await flushRoadmapStore().catch(reminderSaveError);
   }
   if (state.kind !== 'ended') return;
   // The optout:optin ratio is US-17's kill criterion — it only works if BOTH

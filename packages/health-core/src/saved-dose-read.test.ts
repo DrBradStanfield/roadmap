@@ -14,6 +14,8 @@ import { buildChatContextJson, buildRecordChatContextJson } from './chat-context
 import { formsOf } from './record-forms';
 import { assembleRecordScreen, prepareRecordScreen } from './record-screen';
 import { projectRecordDraft, type RecordDraft } from './record-draft';
+import { buildRecordScreen } from './record-screen';
+import { buildVisitReport, visitExtras } from './visit-report';
 import { saveRecordMedication } from './record-writes';
 
 const NOW = '2026-12-21T08:00:00.000Z';
@@ -47,6 +49,7 @@ describe('US-67 AC9: the mg number every reader takes from a saved dose', () => 
     ['statin', 'atorvastatin', 20, 'mg', 20],
     ['statin', 'atorvastatin', 20, 'MG', 20],
     ['glp1', 'semaglutide_injection', 0.25, 'mg/week', 0.25],
+    ['glp1', 'semaglutide_injection', 0.25, 'mg once weekly', 0.25],
     ['statin', 'atorvastatin', 20, null, 20], // no unit: read as saved
     ['statin', 'atorvastatin', 20, 'units', 20], // any other unit: read as saved
     ['statin', 'atorvastatin', null, 'mcg', null],
@@ -61,6 +64,18 @@ describe('US-67 AC9: the mg number every reader takes from a saved dose', () => 
 });
 
 describe('US-67 AC9: through each reader', () => {
+  it.each([
+    ['glp1', 'semaglutide_injection', 0.25, 'mg once weekly', 'Semaglutide injection 0.25 mg once weekly'],
+    ['glp1', 'semaglutide_injection', 0.25, '  ', 'Semaglutide injection 0.25 mg'],
+    ['statin', 'atorvastatin', 10, '  ', 'Atorvastatin 10 mg'],
+    ['ezetimibe', 'ezetimibe', 10, '  ', '10 mg'],
+  ])('%s %s %s with the unit "%s" reads and opens in mg', (key, drug, value, unit, summary) => {
+    const shown = row(fileWith(med(key, drug, value, unit)), key);
+    expect(shown).toMatchObject({ summary, dose: value });
+    expect(shown.doseUnit).toBeUndefined();
+    expect(sheetStart(shown).dose).toEqual({ kind: 'listed', mg: value });
+  });
+
   it('semaglutide 250 mcg reads as 0.25 mg: plan inputs, the plan step, the row, its sheet, the record form and the chat', () => {
     const file = fileWith(med('glp1', 'semaglutide_injection', 250, 'mcg'));
     const { medications: meds, ids } = planOf(file);
@@ -86,9 +101,47 @@ describe('US-67 AC9: through each reader', () => {
     expect(lipid.suggest).toContain('statin-dose');
     const shown = row(file, 'statin');
     expect(shown).toMatchObject({ status: 'taking', summary: 'Atorvastatin 20 mcg', dose: null });
-    expect(sheetStart(shown).dose).toEqual({ kind: 'notSure' });
+    expect(sheetStart(shown).dose).toBeNull(); // US-79 AC29a: any pick is a change
     const sent = chatContextOf({}, 'si', file.medications as never, [], []).medications;
     expect(sent.find((m) => m.medicationKey === 'statin')).toEqual({ medicationKey: 'statin', drugName: 'atorvastatin', doseValue: null });
+  });
+
+  it('US-79 AC29a: atorvastatin 10 mL shows its own unit in the row, and an empty dose in the sheet', () => {
+    const shown = row(fileWith(med('statin', 'atorvastatin', 10, 'mL')), 'statin');
+    expect(shown).toMatchObject({ summary: 'Atorvastatin 10 mL', dose: 10, doseUnit: 'mL' });
+    expect(sheetStart(shown).dose).toBeNull();
+  });
+
+  const printed = (key: string, drug: string, value: number, unit: string | null) => {
+    const file = fileWith(med(key, drug, value, unit));
+    const screen = buildRecordScreen(file, NOW, {}, { documentShelf: () => [], idOf: (s) => s.kind });
+    const lines = buildVisitReport(screen, visitExtras(file, new Date(NOW))).sections.flatMap((s) => s.blocks ?? []).flatMap((b) => b.lines);
+    const shown = screen.myData.medicines.find((r) => r.key === key)!;
+    return { row: shown.summary, pdf: lines.flatMap((l) => (typeof l === 'object' && l.label === shown.label ? [l.parts.at(-1)] : [])), dose: shown.dose, sheet: sheetStart(shown).dose };
+  };
+
+  it.each([
+    ['statin', 'rosuvastatin', 5, 'Rosuvastatin'], ['sglt2i', 'empagliflozin', 10, 'Empagliflozin'], ['glp1', 'tirzepatide', 5, 'Tirzepatide'],
+  ])('US-67 AC9: a saved %s %s %s keeps "weekly" on My health and in the visit PDF; its dose and its sheet stay as they were', (key, drug, value, name) => {
+    for (const unit of ['mg weekly', 'mg/week', 'mg once weekly', 'MG Weekly', ' mg weekly ']) {
+      const words = `${name} ${value} ${unit.trim()}`;
+      expect(printed(key, drug, value, unit)).toEqual({ row: words, pdf: [words], dose: value, sheet: { kind: 'listed', mg: value } });
+    }
+  });
+
+  it.each(['mg', 'MG', 'milligrams', 'mg daily', 'mg/day', '', null])('US-67 AC9: a saved rosuvastatin 5 "%s" still prints 5 mg', (unit) => {
+    expect(printed('statin', 'rosuvastatin', 5, unit)).toMatchObject({ row: 'Rosuvastatin 5 mg', pdf: ['Rosuvastatin 5 mg'] });
+  });
+
+  it.each(['mg/wk', 'mg once a week', 'mg per week', 'mg every week'])('US-67 AC2b: a saved "%s" keeps its words on My health, in the medicine sheet and in the visit PDF', (unit) => {
+    for (const [key, drug, name] of [['statin', 'rosuvastatin', 'Rosuvastatin'], ['glp1', 'tirzepatide', 'Tirzepatide']]) {
+      const file = fileWith(med(key, drug, 5, unit));
+      const screen = buildRecordScreen(file, NOW, {}, { documentShelf: () => [], idOf: (s) => s.kind });
+      const shown = screen.myData.medicines.find((r) => r.key === key)!;
+      expect(shown).toMatchObject({ summary: `${name} 5 ${unit}`, doseUnit: unit });
+      expect(sheetStart(shown).dose).toBeNull(); // not opened as a listed 5 mg
+      expect(JSON.stringify(buildVisitReport(screen, visitExtras(file, new Date(NOW))).sections)).toContain(`"Taking","${name} 5 ${unit}"`);
+    }
   });
 
   it('semaglutide 24 mcg reads as no dose: the full plan asks for the dose', () => {

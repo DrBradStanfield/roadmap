@@ -4,6 +4,7 @@
 // bundle.ts is what the app loads: these doors, those the contract marks `envelope`
 // answering the failure envelope (I-10). The engine's tests call them here, plain.
 import { appAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
+import { eraseIdentityOf } from '../../packages/health-core/src/erase-identity';
 import { mergeFiles } from '../../packages/health-core/src/merge';
 import { buildRecordScreen, recordPlanOf } from '../../packages/health-core/src/record-screen';
 import type { RecordPlan } from '../../packages/health-core/src/record-plan';
@@ -125,6 +126,7 @@ export function newRecordJson(nowIso: string, deviceId: string, locale: string, 
  *  `movedRecord`: the record as text, when reading `recordJson` moved its blood tests into
  *  one table (US-66 AC14); the app writes it to the phone's file once, as it opens it. Left
  *  out when nothing moved, so the written record never gives it again.
+ *  `erase`: the record's erase identity, as a cloud view sends it (US-25 AC16g).
  *  `plan.topics`: the same cards by topic for My health (health-core topicSections, US-73 AC3),
  *  from `sections`, placed against My health's own questions.
  *  `market` (US-80): the App Store storefront code; `myData.supplements.list` is the suggested supplement list,
@@ -134,7 +136,7 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   checkArgs('screenJson', arguments);
   const file = readView(recordJson, nowIso, deviceId);
   const choices = readUnitChoices(unitsJson);
-  return JSON.stringify(buildRecordScreen(file, nowIso, choices, {
+  return JSON.stringify({ erase: eraseIdentityOf(file), ...buildRecordScreen(file, nowIso, choices, {
     idOf, documentShelf,
     // The alcohol card carries its Dismiss question. It mentions every device only
     // while a cloud record is open here (US-60 AC7).
@@ -147,11 +149,11 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
       return () => Date.now() - start;
     },
     movedRecord: () => movedRecord(recordJson, nowIso, deviceId),
-  }));
+  }) });
 }
 
 export { applyEditJson } from './phone-edit';
-export { otherUnitJson, removeValueJson } from './value-doors';
+export { medicineSheetSaveJson, otherUnitJson, removeValueJson } from './value-doors';
 /** The captured sheet on the phone's file (US-25 AC11g). */
 export function phoneEdit(recordJson: string, editJson: string, shownEpoch: number, shownUnits: string, shownLpaUnit: string, nowIso: string, deviceId: string, unitsJson: string): string {
   checkArgs('phoneEdit', arguments);

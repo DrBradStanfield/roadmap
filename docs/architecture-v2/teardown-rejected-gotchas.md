@@ -55,7 +55,7 @@ Part of [Health by Dr Brad — Architecture (v2, local-first)](../architecture-v
 
 > **Danger —** **Build behaviour belongs in the module swap, not component conditionals.** Keep export surfaces identical across the three builds so shared components compile everywhere and the legacy bundle stays byte-stable. The only exception is an inline fetch the shim can't see (e.g. `migrateGuestChat`), which gets a `LOCAL_FIRST`/`SHOPIFY_SURFACE` component gate.
 
-> **Danger —** **The Shopify config drifts.** A bare `shopify app deploy` targets whatever config was last `config use`'d — so with both a production and an education app registered, the risk is shipping to the WRONG app (prod vs edu). Always `shopify app config use shopify.app.toml` first and verify the success banner names the app you intended (prod `health-roadmap-<N>`).
+> **Danger —** **A Shopify publish with no config can go to the WRONG app.** `shopify app deploy` without `--config`, which is also what `npm run deploy` runs, targets the config last set with `config use` in that folder (`shopify.app.toml` if none was), and both a production and an education app are registered. By hand, follow [deploy-runbook.md](../deploy-runbook.md) § Deploy Workflow, steps 0 to 4: each publish names its config. Check that each success banner names the app you intended (`health-roadmap-<N>`, then `health-roadmap-edu-<N>`).
 
 > **Danger —** **Crons self-start on import.** Importing any `*-cron.server.ts` (even to call its `stop*`) starts it. Don't import a cron module from a non-server context.
 

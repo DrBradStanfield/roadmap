@@ -10,9 +10,6 @@ const card = (category: string, ...ids: string[]) => ({ category, suggestions: i
 
 describe('US-77 AC12 approved question cards', () => {
   const content = QUESTION_CARDS.map(({ topic: _topic, ...card }) => card);
-  // US-79 AC6: the committed fixture is the approved reference. The owner's ruling of 2026-12-18 (US-77 AC32) changed
-  // the weight card's entry once, from the entry before it in git history: the label, STAT_TILE_ABOUT.whtr as the
-  // lead, the former lead as the first paragraph, everything else unchanged.
   it('keeps the approved text, block kinds and source order (US-79 AC6)', () => {
     expect(content).toStrictEqual(approved);
   });
@@ -21,6 +18,7 @@ describe('US-77 AC12 approved question cards', () => {
     const ratio = QUESTION_CARDS.find(c => c.id === 'weight-sugar')!;
     expect(ratio.label).toBe('What is waist-to-height ratio?');
     expect(ratio.lead).toBe(STAT_TILE_ABOUT.whtr);
+    expect(ratio.sections[0].heading).toBe('How to measure your waist');
     expect(ratio.intro).toBe(approved[0].intro);
   });
 
@@ -61,8 +59,9 @@ describe('US-77 AC32 where the question cards sit', () => {
       bloodPressure: { underRows: [], amongCards: [], cardsAbove: 0, last: ['blood-pressure'] },
     });
     expect(answer.cards.map(c => c.id)).toEqual(['weight-sugar', 'protein', 'apob', 'blood-pressure']);
-    expect(answer.cards.every(card => card.foldSources === false)).toBe(true);
-    expect(answer.cards[0]).toStrictEqual({ ...approved[0], foldSources: false });
+    expect(answer.cards.every(card => card.foldSources === true)).toBe(true);
+    expect(answer.cards[1].suggestionId).toBe('protein-target');
+    expect(answer.cards[0]).toStrictEqual({ ...approved[0], foldSources: true });
   });
 
   it('offers a known minor protein alone, and sends only that card (US-79 AC7)', () => {
@@ -71,6 +70,7 @@ describe('US-77 AC32 where the question cards sit', () => {
     expect(answer.topics.cholesterol?.last).toEqual([]);
     expect(answer.topics.bloodPressure?.last).toEqual([]);
     expect(answer.cards.map(c => c.id)).toEqual(['protein']);
+    expect(answer.cards[0].suggestionId).toBeUndefined();
   });
 
   it('fails loudly on a card with no place, never landing it last unseen', () => {

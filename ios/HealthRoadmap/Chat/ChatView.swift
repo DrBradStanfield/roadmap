@@ -13,6 +13,7 @@ struct ChatView: View {
     /// The question was cut at ChatLimits.maxChars.
     @State private var draftCut = false
     @State private var chat = ChatTurn.idle(turn: 0)
+    @State private var follow = ChatFollow.following
     /// Kept only so Stop can cancel it. Never read as the mode.
     @State private var request: Task<Void, Never>?
     @State private var showingHistory = false
@@ -47,7 +48,7 @@ struct ChatView: View {
             history.leave()
             draft = ""
             draftCut = false
-            transcript = ChatTranscript()
+            show(ChatTranscript())
             conversationId = UUID().uuidString.lowercased()
             chat = ChatTurn.transition(chat, .erase)
         }
@@ -85,53 +86,50 @@ struct ChatView: View {
         .padding(.top, 8)
     }
 
+    private struct Latest: Equatable {
+        let lines: [ChatLine]
+        let review: ChatEdits.Review?
+        let saved: ChatEdits.Saved?
+    }
+
     private var conversation: some View {
         VStack(spacing: 0) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
-                        if case .failed(let id, _) = history.thread {
-                            // A conversation that could not be read must never look empty.
-                            Text("Couldn't open this conversation.").foregroundStyle(.red).font(.footnote)
-                            HStack {
-                                Button("Try again", systemImage: "arrow.clockwise") { open(id) }
-                                Button("New chat", systemImage: "square.and.pencil") { startNew() }
-                            }
+            ChatScroll(follow: $follow, latest: Latest(lines: transcript.lines, review: edits.review, saved: edits.saved), empty: transcript.lines.isEmpty) {
+                if case .failed(let id, _) = history.thread {
+                    // A conversation that could not be read must never look empty.
+                    Text("Couldn't open this conversation.").foregroundStyle(.red).font(.footnote)
+                    HStack {
+                        Button("Try again", systemImage: "arrow.clockwise") { open(id) }
+                        Button("New chat", systemImage: "square.and.pencil") { startNew() }
+                    }
+                    .font(.footnote)
+                    .buttonStyle(.bordered)
+                } else if transcript.lines.isEmpty {
+                    Text("Ask about your record, a test result, or a guideline. The answer uses your saved values.")
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 24)
+                    starters
+                    // App Review 1.4.1 applies to the welcome screen's education line.
+                    Text(EducationNote.text).font(.footnote).foregroundStyle(.secondary).padding(.top, 8)
+                }
+                ForEach(transcript.shown) { ChatBubble(line: $0) }
+                ChatEditBanners(edits: edits)
+                if let pending = transcript.pending { ChatPendingLine(words: pending.words) }
+                if let error = transcript.error {
+                    Text(error).foregroundStyle(.red).font(.footnote)
+                    #if DEBUG
+                        .accessibilityIdentifier("chat.error")
+                    #endif
+                    if let question = transcript.retryQuestion {
+                        Button("Try again", systemImage: "arrow.clockwise") { ask(question) }
                             .font(.footnote)
                             .buttonStyle(.bordered)
-                        } else if transcript.lines.isEmpty {
-                            Text("Ask about your record, a test result, or a guideline. The answer uses your saved values.")
-                                .foregroundStyle(.secondary)
-                                .padding(.top, 24)
-                            starters
-                            // App Review 1.4.1 applies to the welcome screen's education line.
-                            Text(EducationNote.text).font(.footnote).foregroundStyle(.secondary).padding(.top, 8)
-                        }
-                        ForEach(transcript.shown) { ChatBubble(line: $0) }
-                        ChatEditBanners(edits: edits)
-                        if let pending = transcript.pending { ChatPendingLine(words: pending.words) }
-                        if let error = transcript.error {
-                            Text(error).foregroundStyle(.red).font(.footnote)
-                            #if DEBUG
-                                .accessibilityIdentifier("chat.error")
-                            #endif
-                            if let question = transcript.retryQuestion {
-                                Button("Try again", systemImage: "arrow.clockwise") { ask(question) }
-                                    .font(.footnote)
-                                    .buttonStyle(.bordered)
-                            }
-                        }
-                        Color.clear.frame(height: 1).id("end")
                     }
-                    .padding()
                 }
-                .scrollDismissesKeyboard(.interactively)
-                // Alongside, never instead of, the starters' and bubbles' own taps.
-                .simultaneousGesture(TapGesture().onEnded { asking = false })
-                .onChange(of: transcript.lines) { proxy.scrollTo("end", anchor: .bottom) }
-                .onChange(of: edits.review) { proxy.scrollTo("end", anchor: .bottom) }
-                .onChange(of: edits.saved) { proxy.scrollTo("end", anchor: .bottom) }
             }
+            .scrollDismissesKeyboard(.interactively)
+            // Alongside, never instead of, the starters' and bubbles' own taps.
+            .simultaneousGesture(TapGesture().onEnded { asking = false })
             Divider()
             VStack(spacing: 6) {
             HStack(alignment: .bottom) {
@@ -192,10 +190,15 @@ struct ChatView: View {
     }
 
 
+    private func show(_ conversation: ChatTranscript) {
+        transcript = conversation
+        follow = ChatFollow.transition(follow, .toLatest)
+    }
+
     private func startNew() {
         history.leave()
         conversationId = UUID().uuidString.lowercased()
-        transcript = ChatTranscript()
+        show(ChatTranscript())
         // A banner belongs to the conversation that made it.
         edits.drop()
     }
@@ -214,7 +217,7 @@ struct ChatView: View {
             conversationId = id
             edits.drop()
             // Never show another conversation's turns under a failed read.
-            transcript = ChatTranscript(lines: (messages ?? []).map { ChatLine(role: $0.role == "user" ? .user : .assistant, text: $0.content) })
+            show(ChatTranscript(lines: (messages ?? []).map { ChatLine(role: $0.role == "user" ? .user : .assistant, text: $0.content) }))
         }
     }
 
@@ -226,6 +229,7 @@ struct ChatView: View {
         // A failed turn is never history, so a retried first question is still new.
         let earlier = transcript.history
         let answerIndex = transcript.ask(question)
+        follow = ChatFollow.transition(follow, .toLatest)
         // After an erase, never index into the new lines or save this turn.
         let erasures = store.erasures
         // A reply's edits apply only to the record it was asked on.
@@ -239,8 +243,8 @@ struct ChatView: View {
     private func stop() {
         guard chat.canStop else { return }
         request?.cancel()
+        if let question = transcript.stop(chat), draft.isEmpty { draft = question }
         chat = ChatTurn.transition(chat, .stop)
-        if let question = transcript.stop(), draft.isEmpty { draft = question }
     }
 
     private func send(_ question: String, turn: Int, earlier: [ChatClient.Turn], answerIndex: Int, erasures: Int, asked: RecordStore.Mark) async {
@@ -249,8 +253,7 @@ struct ChatView: View {
         let askedAt = ChatHistoryStore.erasures
         func live() -> Bool { store.erasures == erasures && chat.shows(turn) }
         asking = false
-        var finished = false
-        defer { chat = ChatTurn.transition(chat, finished ? .done(turn: turn) : .failed(turn: turn)) }
+        defer { chat = ChatTurn.transition(chat, chat == .answered(turn: turn) ? .done(turn: turn) : .failed(turn: turn)) }
 
         do {
             guard let json = store.readable?.json else { throw ChatClient.ContextRefused() }
@@ -265,20 +268,20 @@ struct ChatView: View {
                 if case .done(let content, let isFallback, let failure, let proposed) = event {
                     if let failure { throw AppAttestClient.Failure.server(status: 500, message: failure) }
                     let answer = transcript.finish(answerIndex, content: content)
-                    finished = true
                     chat = ChatTurn.transition(chat, .answered(turn: turn))
                     let result = await history.record(ChatExchange(conversationId: conversation, isNew: isNew, userText: question, assistantText: answer, isFallback: isFallback), askedAt: askedAt)
                     guard live() else { return }
                     transcript.lines[answerIndex].settle(result)
                     if let proposed { await edits.take(proposed, asked: asked) }
+                    return
                 }
             }
             // A stream without a `done` line was cut off. Never save it.
             guard live() else { return }
-            if !finished { throw AppAttestClient.Failure.server(status: 0, message: "The answer was cut off. Please try again.") }
+            throw AppAttestClient.Failure.server(status: 0, message: "The answer was cut off. Please try again.")
         } catch {
             guard live() else { return }
-            transcript.fail(error)
+            transcript.fail(error, in: chat)
         }
     }
 }

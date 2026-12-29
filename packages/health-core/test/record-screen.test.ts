@@ -4,6 +4,7 @@ import { knownMinorOf } from '../src/calc-basic';
 import { appAlcoholQuestion } from '../src/alcohol-question-words';
 import { placeQuestionCards } from '../src/library/question-cards';
 import { productSupplementMenu } from '../src/us-products';
+import { eraseIdentityOf } from '../src/erase-identity';
 import { buildRecordScreen, recordPlanOf, RecordPlanError } from '../src/record-screen';
 import { topicSections } from '../src/plan-sections';
 import * as recordPlanModule from '../src/record-plan';
@@ -53,7 +54,7 @@ describe('US-79 AC1: the same screen with the phone adapters', () => {
       expect(direct.plan).not.toHaveProperty('usProducts');
       const phone = JSON.parse(screenJson(json, NOW, DEVICE, units, isUS));
       delete phone.plan.ms;
-      expect(JSON.stringify(direct)).toBe(JSON.stringify(phone));
+      expect(JSON.stringify({ erase: eraseIdentityOf(file), ...direct })).toBe(JSON.stringify(phone));
     }
   });
 });

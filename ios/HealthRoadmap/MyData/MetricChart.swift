@@ -86,6 +86,13 @@ struct MetricChart: View {
         return days.filter { $0 >= scrolledTo && $0 <= end }
     }
 
+    /// Bounds to add so a change under a tenth of the value never fills the chart; nil when it already spans more.
+    nonisolated static func roomy(_ values: [Double]) -> [Double]? {
+        guard let low = values.min(), let high = values.max(), low < high else { return nil }
+        let (middle, half) = ((low + high) / 2, abs(low + high) / 2 * 0.05)
+        return high - low < 2 * half ? [middle - half, middle + half] : nil
+    }
+
     nonisolated static func colors(for metric: String) -> [Color] {
         palette[metric] ?? [.accentColor]
     }
@@ -155,7 +162,9 @@ struct MetricChart: View {
         .chartForegroundStyleScale(range: Self.colors(for: chart.history.metric))
         .chartLineStyleScale(range: Self.lineStyles(for: chart.history.metric))
         .chartLegend(chart.history.metric == MyData.bloodPressure ? .visible : .hidden)
-        .chartYScale(domain: .automatic(includesZero: false))
+        .chartYScale(domain: .automatic(includesZero: false, dataType: Double.self) { domain in
+            if let wider = MetricChart.roomy(domain) { domain += wider }
+        })
         .chartXAxis {
             let (start, length) = (scrolledTo, MetricChart.visibleLength(window: window))
             AxisMarks(preset: .aligned, values: .automatic(desiredCount: textSize.isAccessibilitySize ? 2 : 4)) { value in

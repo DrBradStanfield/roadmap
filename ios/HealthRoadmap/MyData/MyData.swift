@@ -75,7 +75,7 @@ extension Array where Element == ScreeningHistoryEntry {
 }
 
 extension MyData {
-    enum MedicineStatus: String, Decodable, Sendable, CaseIterable {
+    enum MedicineStatus: String, Codable, Sendable, CaseIterable {
         case notTaking, taking, notTolerated
 
         var label: String {

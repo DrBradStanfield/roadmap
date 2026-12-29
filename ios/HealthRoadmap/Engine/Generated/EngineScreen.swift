@@ -257,6 +257,7 @@ struct QuestionCard: Decodable, Equatable, Sendable {
     let label: String
     let lead: String
     var intro: String?
+    var suggestionId: String?
     let sections: [LibrarySection]
     let sources: [LibrarySource]
     var foldSources: Bool?
@@ -274,13 +275,13 @@ struct QuestionPlacement: Decodable, Equatable, Sendable {
     let last: [String]
 }
 
-struct RecordMedicineChoice: Decodable, Hashable, Sendable {
+struct RecordMedicineChoice: Codable, Hashable, Sendable {
     let value: String
     let label: String
     let doses: [Double]
 }
 
-struct RecordMedicineRow: Decodable, Hashable, Sendable {
+struct RecordMedicineRow: Codable, Hashable, Sendable {
     let key: String
     let topic: String
     let label: String
@@ -297,6 +298,7 @@ struct ScreenAnswer: Decodable, Equatable, Sendable {
     let myData: MyData
     let plan: ScreenPlan
     var movedRecord: String?
+    var erase: String?
 }
 
 struct ScreeningHistoryEntry: Decodable, Hashable, Sendable {

@@ -33,8 +33,9 @@ struct MyDataView: View {
     @State private var page: HealthPage?
     @State private var pageBuiltFor: Int?
     @State private var saves = 0
-    /// Visible bottom of the list above the tab bar, for the supplement card's floating Close.
-    @State private var listBottom: CGFloat?
+    /// Visible list above the tab bar.
+    @State private var listFrame: CGRect?
+    @State private var products = OpenProducts()
     @State private var medicines = MedicationPage()
     /// Pickers wait for the save so a quick change back is never lost.
     @State var picking = false
@@ -94,7 +95,7 @@ struct MyDataView: View {
             .sheet(item: screeningShown, onDismiss: { gone(asksOffer: true) }) { shown in
                 ScreeningSheet(store: store, screeningId: shown.id, tests: .history(store: store, saved: saved), saved: saved,
                                suggestions: currentPage.screenings[shown.id] ?? [], openPSA: { if let psa = store.myData?.psa { open(psa) } })
-                    .partSheetDetents([.medium, .large])
+                    .partSheetDetents([.large])
                     .presentationDragIndicator(.visible)
             }
             .sheet(item: shown(.supplement) { if case .supplement(let row) = $0 { row } else { nil } }, onDismiss: { gone(asksOffer: true) }) { row in
@@ -113,7 +114,7 @@ struct MyDataView: View {
                 }
             }
             .sheet(item: shown(.medicine) { if case .medicine(let row) = $0 { row } else { nil } }, onDismiss: { gone(asksOffer: true) }) { row in
-                MedicineSheet(row: row) { edit in saved(await store.apply(.form(edit))) }
+                MedicineSheet(row: row, engine: store.engine) { edit in saved(await store.apply(.form(edit))) }
                     .partSheetDetents([.large])
             }
             .sheet(item: shown(.questionCard) { if case .questionCard(let card) = $0 { card } else { nil } }, onDismiss: { send(.gone) }) { card in
@@ -198,7 +199,7 @@ struct MyDataView: View {
             supplementsTopic(page, parts: parts, listed: list != nil) {
                 if let list {
                     SuggestedSupplementsSection(store: store, supplements: data.supplements, list: list, add: parts.add, saved: saved, show: { send(.show($0)) },
-                                                reveal: { key in withAnimation { proxy.scrollTo(key, anchor: .top) } })
+                                                products: products)
                 } else {
                     SupplementsSection(store: store, supplements: data.supplements, heading: parts.takingHeading, add: parts.add,
                                        saved: saved, show: { send(.show($0)) })
@@ -218,11 +219,24 @@ struct MyDataView: View {
         .scrollContentBackground(.hidden)
         .background(Color(.systemGroupedBackground))
         .contentMargins(.top, 0, for: .scrollContent)
-        .contentMargins(.bottom, 12, for: .scrollContent)
+        .modifier(FootRoom(products: products))
         // The overlay respects the safe area. The list extends under the tab bar
         // and its inset does not give the bar height.
-        .overlay { Color.clear.allowsHitTesting(false).onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { listBottom = $0 } }
-        .environment(\.listVisibleBottom, listBottom)
+        .overlay {
+            Color.clear.allowsHitTesting(false)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { listFrame = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { products.bounds.top = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY + $0.safeAreaInsets.bottom } action: { products.bounds.foot = $0 }
+        }
+        .overlay(alignment: .bottom) {
+            FloatingClose(products: products, list: data.supplements.list?.value) { key in
+                withAnimation(.opening) {
+                    products.set(key, open: false)
+                    proxy.scrollTo(key, anchor: .top)
+                }
+            }
+        }
+        .environment(\.listVisibleFrame, presented.sheetUp ? .zero : listFrame)
         .task(id: Self.pageKey(store)) {
             let key = Self.pageKey(store)
             _ = await store.chart(for: HealthPage.whtrSummary, series: "whtr")
@@ -237,9 +251,16 @@ struct MyDataView: View {
 
     static let firstRow = "tour.firstRow"
 
+    /// Tip 1's row: the first with a number to talk about, else the first drawn.
+    static func snapshotRow(_ page: HealthPage) -> String? {
+        let rows = [page.waist, page.weight, page.hba1c].compactMap { $0 }
+        guard let row = rows.first(where: { $0.latest != nil }) ?? rows.first else { return nil }
+        return row.id == page.waist?.id ? firstRow : row.id
+    }
+
     static func tourTargets(_ page: HealthPage) -> [TourStep: TourTarget] {
         var targets: [TourStep: TourTarget] = [.bloodTests: TourTarget(id: HealthTopic.bloodTests.anchor, atTop: true)]
-        if page.waist != nil { targets[.snapshot] = TourTarget(id: firstRow, atTop: false) }
+        if let row = snapshotRow(page) { targets[.snapshot] = TourTarget(id: row, atTop: false) }
         if let card = page.firstWeightCard { targets[.foundation] = TourTarget(id: card, atTop: false) }
         return targets
     }

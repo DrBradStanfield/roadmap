@@ -30,6 +30,8 @@ const erase = z.object({
   reason: maybe(eraseReason), words: maybe(text),
   // Reminder tokens for the app to cancel on the server; optional for older engines.
   cancel: maybe(z.array(text)),
+  // True when none of a held erase reached the cloud. Absent means unknown.
+  refused: maybe(flag),
 }).check(z.meta({ id: 'CloudEraseAnswer' }));
 
 const write = z.object({

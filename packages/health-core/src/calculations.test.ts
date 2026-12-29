@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   calculateIBW,
   calculateBMI,
@@ -123,25 +123,16 @@ describe('waistToHeightRatio', () => {
 });
 
 describe('calculateAge', () => {
-  it('calculates age when birthday has passed this year', () => {
-    const currentYear = new Date().getFullYear();
-    const currentMonth = new Date().getMonth() + 1;
-
-    // If current month is > 1, use month 1 (January) - birthday has passed
-    if (currentMonth > 1) {
-      const age = calculateAge(currentYear - 30, 1);
-      expect(age).toBe(30);
-    }
-  });
-
-  it('calculates age when birthday has not passed this year', () => {
-    const currentYear = new Date().getFullYear();
-    const currentMonth = new Date().getMonth() + 1;
-
-    // If current month is < 12, use month 12 (December) - birthday hasn't passed
-    if (currentMonth < 12) {
-      const age = calculateAge(currentYear - 30, 12);
-      expect(age).toBe(29);
+  it.each([
+    ['has passed this year', 1, 2000, '2030-12-15T12:00:00Z', 30],
+    ['has not passed this year', 12, 2001, '2031-01-15T12:00:00Z', 29],
+  ])("calculates age on today's date when birthday %s", (_when, birthMonth, birthYear, today, age) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(today));
+      expect(calculateAge(birthYear, birthMonth)).toBe(age);
+    } finally {
+      vi.useRealTimers();
     }
   });
 

@@ -2,13 +2,13 @@
 import * as z from './zod';
 import type { HealthInputs, HealthResults, SuggestionInputs } from './types';
 import { MEDICATION_ANSWERS } from './chat-edits';
-import type { UnitSystem } from './units';
+import { LIPID_TREATMENT_TARGETS, NON_HDL_THRESHOLDS, type LpaUnit, type MetricType, type UnitSystem } from './units';
 import {
   healthInputSchema, healthInputSchemaAt, inRange, inputsPressureInverted, sanitizeInputs, excludedInputFields,
 } from './validation';
 import { MEDICATION_KEYS } from './upsert-schemas';
 import {
-  FIELD_UNITS, LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, screeningsToInputs, withPsaMeasurement,
+  FIELD_TO_METRIC, LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, screeningsToInputs, withPsaMeasurement,
   type ApiMedication, type ApiScreening, rawDose,
 } from './mappings';
 import {
@@ -19,7 +19,11 @@ import { ageOnDay, calculateAge, calculateHealthResults, isKnownMinor, missingPl
 import { lipidReadings } from './lipid-readings';
 import { planMeasures } from './plan-measures';
 import { fields, screeningRows } from './chat-payload';
-import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, limitSIText, withoutLimit, withRowValue, type Comparator, type LimitField } from './lab-limits';
+import { cellFromSI, cellLabel, cellToSI, recordLpaUnit, type CellUnit } from './cell-unit';
+import { cellUnitFor, type UnitChoices } from './record-display-units';
+import { rowText } from './record-derived-rows';
+import { formatGradedValue, formatHeightDisplay } from './units-display';
+import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, withoutLimit, withRowValue, LIMIT_CUTOFFS, LIMIT_LABEL_CUTOFFS, type Comparator, type LimitField } from './lab-limits';
 
 // Send only the fields the builder reads, never a row's id, update time or lamport clock.
 export type ChatContextPayload = Partial<HealthInputs> & {
@@ -28,6 +32,9 @@ export type ChatContextPayload = Partial<HealthInputs> & {
   screenings: Array<Pick<ApiScreening, 'screeningKey' | 'value'>>;
   measurementHistory?: MeasurementHistoryMap;
 };
+
+// The units chosen on this device's rows, by input field. Only the website sends them.
+export type ShownUnits = { unitOverrides?: Record<string, UnitSystem>; lpaUnit?: LpaUnit };
 
 export { chatContextOf, markChecked } from './chat-payload';
 
@@ -94,6 +101,12 @@ function recordOf(payload: unknown, now = new Date()) {
     ...excludedInputFields(raw as Partial<HealthInputs>, schema), ...outOfRange, ...(pressure ? ['systolicBp', 'diastolicBp'] : []),
   ])];
   const unitSystem: UnitSystem = raw.unitSystem === 'conventional' ? 'conventional' : 'si';
+  const chosen = fields(raw.unitOverrides);
+  const unitChoices: UnitChoices = Object.fromEntries(LONGITUDINAL_FIELDS.flatMap(field =>
+    (chosen[field] === 'si' || chosen[field] === 'conventional' ? [[FIELD_TO_METRIC[field], chosen[field]]] : [])));
+  // A client that names no Lp(a) unit gets the unit system's, as the row does.
+  const lpaUnit = recordLpaUnit(raw.lpaUnit, unitSystem);
+  const unitOf = (metric: MetricType) => cellUnitFor({ profile: { unitSystem, lpaUnit } }, metric, unitChoices);
   const medicationRowsOnRecord = medicationRows(raw.medications);
   const screenings = screeningsToInputs(screeningRows(raw.screenings), now);
   // The plan reads unlisted names and doses. This is safe only while no suggestion title carries a drug name.
@@ -108,7 +121,7 @@ function recordOf(payload: unknown, now = new Date()) {
   const empty = !knownMinor && !hasHistory && excludedFields.length === 0
     && [inputs, medications, screenings].every(o => Object.values(o).every(v => v === undefined));
   return {
-    raw, inputs, schemaPassed: parsed.success, pressure, knownMinor, excludedFields, unitSystem,
+    raw, inputs, schemaPassed: parsed.success, pressure, knownMinor, excludedFields, unitSystem, unitChoices, unitOf,
     medicationRowsOnRecord, medications, screenings, measurementHistory, hasHistory, empty,
   };
 }
@@ -117,39 +130,78 @@ type RecordParts = ReturnType<typeof recordOf>;
 
 type DerivedValues = Pick<HealthResults, 'bmi' | 'bmiCategory' | 'waistToHeightRatio' | 'nonHdlCholesterol'> & { eGFR?: number | string };
 
+// The plan judges the exact value. Where the row's rounding would put it on the other side of a line, give the saved
+// value itself, never a shorter one: a save that gets it back must know it as the value it holds (restatesHeld).
+function judgedText(key: string, metric: MetricType, row: { value: number; comparator?: Comparator }, unit: CellUnit): string {
+  const text = rowText(metric, row, unit);
+  const field = METRIC_TO_FIELD[metric];
+  if (comparatorOf(row).comparator || !isLimitField(field)) return text;
+  const nonHdl = key === 'nonHdlCholesterol';
+  const lines = nonHdl ? Object.values(NON_HDL_THRESHOLDS) : [...LIMIT_CUTOFFS[field], ...LIMIT_LABEL_CUTOFFS[field]];
+  const sameSide = (shown: number) => lines.every(line => (cellToSI(metric, shown, unit) >= line) === (row.value >= line));
+  if (sameSide(Number(text))) return text;
+  // An LDL at its target reads as on its card: 1.4 mmol/L is 55 mg/dL there, beside "below 55".
+  const target = LIPID_TREATMENT_TARGETS.ldlMmol;
+  if (metric === 'ldl' && !nonHdl && unit === 'conventional' && row.value >= target) {
+    const card = formatGradedValue(metric, row.value, unit, target);
+    if (card !== text) return card;
+  }
+  const exact = cellFromSI(metric, row.value, unit);
+  const clean = Number(exact.toPrecision(12)); // without a unit round trip's float noise
+  return String(sameSide(clean) ? clean : exact);
+}
+
 function contextJson(r: RecordParts, age: number | undefined, derivedValues: DerivedValues | undefined, plan: {
   missingInputs?: string[]; currentSuggestions?: Array<{ id: string; category: string; priority: string; title: string; description?: string }>;
 } = {}): string {
   const { inputs, unitSystem, knownMinor, excludedFields, measurementHistory, hasHistory } = r;
-  // Clients select the latest value by clinical date. Snapshot values are SI regardless of display units.
+  // The payload is SI. Print each number in the unit of the person's own results row, and name it.
+  const units: Record<string, string> = {};
+  const shown = (key: string, metric: string, row: { value: number; comparator?: Comparator }) => {
+    const unit = r.unitOf(metric as MetricType);
+    units[key] = cellLabel(metric as MetricType, unit);
+    return judgedText(key, metric as MetricType, row, unit);
+  };
+  const shownNumber = (...args: Parameters<typeof shown>) => Number(shown(...args).replace(/^\D+/, ''));
+  // Clients select the latest value by clinical date.
   const latestValues: Record<string, string> = {};
+  const setLatest = (field: string, row: { value: number; comparator?: Comparator }) => {
+    const metric = FIELD_TO_METRIC[field];
+    const key = field === 'weightKg' || field === 'waistCm' ? metric : field; // no key names a unit
+    latestValues[key] ??= shown(key, metric, row);
+  };
   for (const field of LONGITUDINAL_FIELDS) {
     const limit = limitOf(inputs, field);
-    // Show a limit as printed in SI, never as the plan's representative.
-    if (limit) latestValues[field] = limitSIText(field as LimitField, limit);
-    else if (inputs[field] !== undefined && inputs[field] !== null) latestValues[field] = `${inputs[field]}`;
+    // Show a limit as printed, never as the plan's representative.
+    if (limit) setLatest(field, { value: limit.bound, comparator: limit.comparator });
+    else if (typeof inputs[field] === 'number') setLatest(field, { value: inputs[field] });
   }
   // Unsaved snapshot values take precedence over history.
   // Never fill excluded fields or missing BP halves from history.
   for (const [field, value] of Object.entries(latestFromHistory(measurementHistory))) {
     if (excludedFields.includes(field) || field === 'systolicBp' || field === 'diastolicBp') continue;
-    latestValues[field] ??= `${value}`;
+    setLatest(field, { value });
   }
+  const nonHdl = derivedValues?.nonHdlCholesterol;
+  const derived = derivedValues && { ...derivedValues, ...(nonHdl !== undefined && { nonHdlCholesterol: shownNumber('nonHdlCholesterol', 'ldl', { value: nonHdl }) }) };
+  if (derived?.eGFR !== undefined) units.eGFR = 'mL/min/1.73m²';
+  // Chronological per metric. The plan reads raisedBefore, the model never sees it.
+  const history = Object.fromEntries(Object.entries(measurementHistory).map(([metric, points]) =>
+    [metric, points.map(({ raisedBefore: _, ...p }) => ({ ...p, value: shownNumber(metric, metric, p) }))]));
 
   return JSON.stringify({
     profile: {
-      sex: inputs.sex, age, heightCm: inputs.heightCm, unitSystem,
+      sex: inputs.sex, age, height: inputs.heightCm && formatHeightDisplay(inputs.heightCm, unitSystem), unitSystem,
       ...(knownMinor ? { knownMinor: true } : {}),
       ...(inputs.alcohol ? { alcohol: inputs.alcohol === 'none' ? 'does not drink' : 'drinks' } : {}),
     },
     latestValues,
-    units: Object.fromEntries(Object.keys(latestValues).map(field => [field, FIELD_UNITS[field]])),
-    ...(derivedValues ? { derivedValues } : {}),
+    units,
+    ...(derived ? { derivedValues: derived } : {}),
     ...(plan.missingInputs ? { missingInputs: plan.missingInputs } : {}),
     // Field names only, so the model doesn't read an excluded value as never entered.
     ...(excludedFields.length > 0 ? { excludedFields } : {}),
-    // Send history in chronological order per metric, in SI. The plan reads raisedBefore, the model never sees it.
-    ...(hasHistory ? { measurementHistory: { ...measurementHistory, ...(measurementHistory.psa && { psa: measurementHistory.psa.map(({ raisedBefore: _, ...p }) => p) }) } } : {}),
+    ...(hasHistory ? { measurementHistory: history } : {}),
     medications: r.medications,
     screenings: r.screenings,
     ...(plan.currentSuggestions ? { currentSuggestions: plan.currentSuggestions } : {}),
@@ -204,12 +256,12 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   }
   const options = { ...run, lipidHistory };
   const results = planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(r.medicationRowsOnRecord, rawDose), planScreenings, undefined, instant, options)
+    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(r.medicationRowsOnRecord, rawDose), planScreenings, r.unitChoices, instant, options)
     : null;
   if (!results && r.empty) return null;
   // Build descriptions with the prompt's medications so no unlisted name or out-of-range dose reaches the prompt.
   const descriptions = new Map(planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medications, planScreenings, undefined, instant, options).suggestions.map(s => [s.id, s.description])
+    ? calculateHealthResults(planInputs, unitSystem, medications, planScreenings, r.unitChoices, instant, options).suggestions.map(s => [s.id, s.description])
     : []);
   const adult = results?.knownMinor ? undefined : results;
 

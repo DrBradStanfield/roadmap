@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as inputs from '../src/plan-inputs';
+import { eraseIdentityOf } from '../src/erase-identity';
 import { createEmptyFile } from '../src/roadmap-file';
 import { placeQuestionCards } from '../src/library/question-cards';
 import { myData } from '../src/record-rows';
@@ -34,7 +35,7 @@ describe.each(screenCallers(now, device))('$name', ({ name, draw }) => {
         ...(step === 'derivePlanLabs' && { questions: placeQuestionCards(() => [], false) }),
       },
     };
-    expect(draw(json)).toStrictEqual(name === 'screenJson' ? JSON.parse(JSON.stringify(expected)) : expected);
+    expect(draw(json)).toStrictEqual(name === 'screenJson' ? { erase: eraseIdentityOf(file), ...JSON.parse(JSON.stringify(expected)) } : expected);
   });
 
   it('skips labs without usable height', () => {

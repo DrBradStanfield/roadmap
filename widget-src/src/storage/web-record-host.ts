@@ -1,3 +1,4 @@
+import { browserEraseRetry } from '@roadmap/health-core/record-session-erase';
 import { clearInbox, eraseInbox } from './inbox-lifetime';
 /**
  * The web's RecordHost (health-core record-host.ts): localStorage is the
@@ -19,8 +20,7 @@ import {
   stopRoadmapLocalWrites,
 } from './local-storage-adapter';
 import { getDeviceId } from './device-id';
-import { adoptLegacyEntries, BACKEND_KEY, clearOffFileHealthData, dropDraftsOnScreen, healthWritesAllowed, logOffId, noteCloudPage, noteDevicePage, ownsOffFileData, safeGetItem, safeRemoveItem, safeSetItem, type LogOffId } from '../lib/storage';
-import { clearedEraseFor, noteClearedFor } from '../lib/cleared-erase';
+import { adoptLegacyEntries, BACKEND_KEY, clearedEraseFor, clearOffFileHealthData, dropDraftsOnScreen, healthWritesAllowed, logOffId, noteClearedFor, noteCloudPage, noteDevicePage, ownsOffFileData, safeGetItem, safeRemoveItem, safeSetItem, type LogOffId } from '../lib/storage';
 import { eraseAppleHealth } from '@roadmap/health-core/apple-health-erase';
 import { eraseLater } from '@roadmap/health-core/erase-identity';
 import { Sentry } from '../lib/sentry';
@@ -229,7 +229,7 @@ export function webRecordHost(store: StorageAdapter): RecordHost {
   const openedUnder: LogOffId = 'gen' in store ? (store as { gen: LogOffId }).gen : logOffId();
   return {
     ...base,
-    tier: 'cloud',
+    tier: 'cloud', eraseRetryWords: browserEraseRetry,
     account: () => store.id === 'dropbox' && sameSignInAndProvider(store, openedUnder)
       ? (store as StorageAdapter & { account?(): string | null }).account?.() ?? null : null,
     eraseAppleHealth: (identity) => eraseAppleHealth(store, identity),

@@ -17,6 +17,20 @@ import kotlinx.serialization.json.JsonElement
 
 
 @Serializable
+data class MedicineSheetAnswer(
+    val key: String,
+    val status: String,
+    val drug: String?,
+    val dose: Double?
+)
+
+@Serializable
+data class MedicineSheetSave(
+    val kind: String,
+    val answer: MedicineSheetAnswer? = null
+)
+
+@Serializable
 data class SupplementDoseSave(
     val dose: Double?
 )

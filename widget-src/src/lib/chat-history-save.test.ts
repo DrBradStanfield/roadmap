@@ -27,6 +27,9 @@ vi.mock('./byok-anthropic', () => ({
   callAnthropicDirectRaw: async () => { h.onAnswer(); return { text: 'synthetic answer', blocks: [] }; },
 }));
 
+import { StorageError } from '@roadmap/health-core/adapter';
+import { ChatSession } from '@roadmap/health-core/chat-session';
+import { MemoryAdapter } from '@roadmap/health-core/memory-adapter';
 import { sendMessage as sendWebsite } from './chat-api';
 import { sendMessage as sendPages } from './byok-chat';
 
@@ -76,6 +79,15 @@ describe.each([
     const changes: SaveChange[] = [{ id: 'earlier', state: 'saved' }, { id: ID, state: 'saved' }];
     store.recordExchange.mockResolvedValueOnce(changes);
     expect(await (await ask()).saved).toEqual(changes);
+  });
+
+  it('US-15 marks only the unanswered reply uncertain', async () => {
+    store.recordExchange.mockRejectedValueOnce(Object.assign(new Error(), { outcome: 'may-have-landed' }));
+    store.heldChanges.mockReturnValueOnce([{ id: 'before', state: 'saved' }, { id: ID, state: 'held' }, { id: 'later', state: 'held' }]);
+    expect(await (await ask()).saved).toEqual([{ id: 'before', state: 'saved' }, { id: ID, state: 'unknown' }, { id: 'later', state: 'held' }]);
+    store.recordExchange.mockRejectedValueOnce(Object.assign(new Error(), { outcome: 'may-have-landed' }));
+    store.heldChanges.mockReturnValueOnce([{ id: 'gone', state: 'lost' }, { id: 'earlier', state: 'held' }]);
+    expect(await (await ask()).saved, 'its own reply is not among them').toEqual([{ id: 'gone', state: 'lost' }, { id: 'earlier', state: 'held' }]);
   });
 
   it('a failed save: the same error report as before, and the held changes', async () => {
@@ -129,5 +141,30 @@ describe('US-15 AC89: the website chat with a server id', () => {
     await saved;
     expect(store.recordExchange.mock.calls[0][0]).toMatchObject({ assistantMessageId: 'srv-1' });
     expect(result?.messageId).toBe('srv-1');
+  });
+});
+
+describe('US-15 AC89: an earlier reply the file refused, carried again by the next save', () => {
+  const lost = () => new StorageError('Synthetic: no answer', undefined, new TypeError('Failed to fetch'), undefined, undefined, 'may-have-landed');
+  const refused = () => new StorageError('Synthetic: full', undefined, undefined, undefined, 'storage-full', 'refused');
+  const ask = async (id: string) => (await sendWebsite('SYNTHETIC_Q', 'c1', null, [], () => {}, false, id)).saved;
+
+  it.each([
+    ['the file took it and the answer was lost', true, lost, 'unknown'],
+    ['no answer, and the file never got it', false, lost, 'unknown'],
+    ['refused again', false, refused, 'held'],
+  ] as const)('%s', async (_name, lands, error, state) => {
+    const adapter = new MemoryAdapter();
+    h.store = await ChatSession.open({
+      store: adapter, deviceId: () => 'laptop', clock: { now: () => Date.now() }, timers: { set: () => 0, clear: () => {} },
+      remoteChanged: () => {}, failureCause: () => 'other', report: () => {}, clearOffFileData: () => {}, tier: 'cloud',
+    } as never) as never;
+    const write = adapter.write.bind(adapter);
+    const spy = vi.spyOn(adapter, 'write').mockRejectedValueOnce(refused());
+    expect(await ask('r1')).toEqual([{ id: 'r1', state: 'held' }]);
+    spy.mockImplementationOnce(async (...args) => { if (lands) await write(...args); throw error(); });
+    expect(await ask('r2')).toEqual([{ id: 'r1', state }, { id: 'r2', state }]);
+    expect(adapter.cloud.files.get('chat-history.json')?.json.includes('"r1"') ?? false).toBe(lands);
+    expect(await ask('r3')).toEqual(['r1', 'r2', 'r3'].map((id) => ({ id, state: 'saved' })));
   });
 });
