@@ -1,6 +1,6 @@
-// The record plan never shows follow-up cards.
-import { colonoscopyCard, monthLabel } from './colonoscopy-schedule';
-import { getPostFollowupDueDate } from './followup-due';
+// The record plan shows none of these but the card that asks for a month (`followupMonthCard`).
+import { colonoscopyCard, isNewAbnormal, monthLabel } from './colonoscopy-schedule';
+import { followupMonthCard, getPostFollowupDueDate } from './followup-due';
 import { AGREED_NOT_HAVING, opensFollowup, screeningFollowupInfo, type FollowupInfo, type ScreeningRule } from './screening-rules';
 import type { ScreeningInputs, Suggestion } from './types';
 
@@ -16,7 +16,8 @@ const DECLINED_WORDS: Record<string, { title?: string; declined: string }> = {
   lung_annual_ldct: { declined: 'follow-up imaging after your abnormal LDCT result' },
 };
 
-const ADD_DATE: Partial<Record<ScreeningRule['id'], string>> = { cervical: 'colposcopy', lung: 'follow-up scan' };
+// The names on the card for a new abnormal cervical result.
+const CERVICAL_RESULT: Record<string, string> = { hpv_every_5yr: 'HPV', pap_every_3yr: 'Pap' };
 
 // Null means fall through to the routine overdue or up-to-date card.
 export function screeningFollowupCard(
@@ -34,6 +35,15 @@ export function screeningFollowupCard(
   const info: FollowupInfo = FOLLOWUP_INFO[`${type}_${method}`] ?? { followupName: 'follow-up', abnormalMeans: 'abnormal result' };
 
   if (!followupStatus || followupStatus === 'not_organized') {
+    if (isNewAbnormal(r, screenings)) {
+      return {
+        id: `screening-${type}-followup`,
+        category: 'screening',
+        priority: 'attention',
+        title: 'Discuss your new cervical result',
+        description: `You recorded an abnormal ${CERVICAL_RESULT[method] ?? 'cervical screening'} result after your last follow-up. The next step can depend on this result and on your earlier ones, so it may differ from last time. Discuss with your doctor.`,
+      };
+    }
     return {
       id: `screening-${type}-followup`,
       category: 'screening',
@@ -87,12 +97,5 @@ export function screeningFollowupCard(
     };
   }
 
-  const test = ADD_DATE[type];
-  return test === undefined ? null : {
-    id: `screening-${type}-followup`,
-    category: 'screening',
-    priority: 'attention',
-    title: `Add your ${test} date`,
-    description: `You've marked your ${test} as done. Add the month it was done to see when your next screening is due.`,
-  };
+  return followupMonthCard(type, result, followupStatus, followupDate);
 }

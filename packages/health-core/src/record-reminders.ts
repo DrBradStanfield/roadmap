@@ -13,7 +13,7 @@ export function recordReminderSchedule(file: RoadmapFile, now: Date, plan: Recor
   const cards = (plan?.suggestions ?? []).map((s) => s.id);
   const age = screeningAge(birthInBounds(file.profile), now);
   const sex = file.profile.sex ?? undefined;
-  const answers = screeningsToInputs(fileScreeningRows(file.screenings), now);
+  const answers = screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), now);
   return computeReminderSchedule(file, now, (item) => {
     if (!item.category.startsWith('screening_')) return true;
     if (followups[item.category]) return false;
