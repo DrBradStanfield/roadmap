@@ -1,10 +1,12 @@
 import type { ApiProfile, ApiScreening } from './mappings';
-import type { FileScreenings, RoadmapProfile } from './roadmap-file';
+import type { FileScreenings, RoadmapFile, RoadmapProfile } from './roadmap-file';
 import type { ScreeningInputs } from './types';
 import { encodeSex, encodeUnitSystem, isSex } from './profile-codes';
 import { SCREENING_KEYS } from './upsert-schemas';
 import { fieldWrittenAfter } from './merge-fields';
-import { AGREED_NOT_HAVING, SCREENING_RULES, followupStatusKey, type ScreeningRule } from './screening-rules';
+import { timeOf } from './record-time';
+import { followupIsEarlier, screeningDate } from './screening-inputs';
+import { AGREED_NOT_HAVING, SCREENING_RULES, asksEachResult, chainKeys, followupStarted, followupStatusKey, opensFollowup, type ScreeningRule } from './screening-rules';
 
 export function screeningFieldName(key: string): keyof ScreeningInputs {
   return key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs;
@@ -32,18 +34,62 @@ export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean
   if (!r.result || !r.dateKey) return false;
   const status = screeningFieldName(followupStatusKey(r));
   const test = [r.result.key, r.dateKey, r.choice.key].map(screeningFieldName);
-  const counter = (field: string) => s.fieldStamps?.[field]?.lamport ?? 0;
-  return s[status] === AGREED_NOT_HAVING && !!s[screeningFieldName(r.dateKey)] && fieldWrittenAfter(s, status, test) && test.every((f) => counter(f) < counter(status));
+  return s[status] === AGREED_NOT_HAVING && !!s[screeningFieldName(r.dateKey)] && savedAfter(s, status, test);
+}
+
+// The record proves a separate, later test only when the add-a-test sheet, the one way of saving that says "a new test", saved its row and this result
+// at the same moment, nothing was corrected or changed since, and an abnormal test from no later than the completed follow-up still stands (US-07 AC1o).
+function repeatProven(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
+  const [result, status, date, last, method] = [...chainKeys(r).slice(0, 3), r.dateKey!, r.choice.key].map(screeningFieldName), of = (key: typeof result) => String(s[key] ?? '');
+  const rows = history.filter((t) => t.screening === r.id && t.status === 'active' && opensFollowup(r, t.result ?? ''));
+  return of(status) === 'completed' && !!screeningDate(of(date)) && fieldWrittenAfter(s, result, [last, method]) && rows.some((t) => t.date <= of(date).slice(0, 7))
+    && rows.some((t) => !t.correctsId && t.createdAt === s.fieldStamps?.[result]?.updatedAt && t.date === of(last).slice(0, 7) && t.method === of(method));
+}
+
+// Was `field` saved after every one of `others`, by time and by counter? A counter passes every answer its device had read, so it catches a wrong clock.
+function savedAfter(s: FileScreenings, field: string, others: readonly string[]): boolean {
+  const counter = (f: string) => s.fieldStamps?.[f]?.lamport ?? 0;
+  return fieldWrittenAfter(s, field, others) && others.every((f) => counter(f) < counter(field));
+}
+
+// Removing a later test saves the date of the one before it again, so that date looks new. The test is an old one when a later test was removed,
+// and its own row is older than the answer or was logged as the removed one was added.
+function putBack(rows: RoadmapFile['screeningHistory'], month: string, answeredAt: string | undefined): boolean {
+  const removed = rows.filter((t) => t.status !== 'active' && t.date > month);
+  return rows.some((t) => t.status === 'active' && t.date === month && removed.some((o) => o.createdAt === t.createdAt || timeOf(t.createdAt) <= timeOf(answeredAt)));
+}
+
+// Is the stored follow-up an earlier test's? By its month, or with no month when this test's date was saved after it.
+function followupEarlier(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
+  const status = screeningFieldName(followupStatusKey(r)), last = screeningFieldName(r.dateKey!), rows = history.filter((t) => t.screening === r.id);
+  return followupIsEarlier(r, (key) => s[screeningFieldName(key)],
+    () => savedAfter(s, last, [status]) && !putBack(rows, String(s[last]).slice(0, 7), s.fieldStamps?.[status]?.updatedAt));
+}
+
+// Taking an abnormal result back, a follow-up answer that needs no month, or a new follow-up blanks what it ends even when this device holds none,
+// so the blank beats one another device gave before. It takes the answer's own stamp: one more write could make an older "Not having it" count.
+export function endedFollowup({ screenings: s, screeningHistory }: RoadmapFile, key: string, value: string): Partial<FileScreenings> {
+  const r = SCREENING_RULES.find((x) => asksEachResult(x) && chainKeys(x).includes(key));
+  if (!r) return {};
+  const [result, status, date] = chainKeys(r);
+  const ends = key === result ? (opensFollowup(r, String(s[screeningFieldName(result)] ?? '')) && !opensFollowup(r, value) ? [status, date] : [])
+    : key === status && (followupStarted(value) ? !followupStarted(s[screeningFieldName(status)]) || followupEarlier(s, r, screeningHistory) : true) ? [date] : [];
+  return Object.fromEntries(ends.map((k) => [screeningFieldName(k), null]));
 }
 
 // Every reader of raw answers goes through here. An answer that no longer counts reads as blank; the file keeps it.
-export function countedScreenings(s: FileScreenings): FileScreenings {
-  const blank = SCREENING_RULES.filter((r) => s[screeningFieldName(followupStatusKey(r))] === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r));
-  return blank.length === 0 ? s : { ...s, ...Object.fromEntries(blank.map((r) => [screeningFieldName(followupStatusKey(r)), null])) };
+export function countedScreenings(s: FileScreenings, history?: RoadmapFile['screeningHistory']): FileScreenings {
+  const blank = SCREENING_RULES.flatMap((r) => {
+    const status = followupStatusKey(r), value = s[screeningFieldName(status)], earlier = asksEachResult(r) && followupEarlier(s, r, history);
+    // The month left beside no status is what tells the cervical card a proven second test from the rest.
+    const proven = earlier && r.newAbnormalRestarts === 'discuss' && repeatProven(s, r, history), stray = asksEachResult(r) && !followupStarted(value) && !!s[screeningFieldName(`${r.id}_followup_date`)];
+    return [...(earlier || (value === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r)) ? [status] : []), ...((earlier && !proven) || stray ? [`${r.id}_followup_date`] : [])];
+  });
+  return blank.length === 0 ? s : { ...s, ...Object.fromEntries(blank.map((key) => [screeningFieldName(key), null])) };
 }
 
-export function fileScreeningRows(stored: FileScreenings): ApiScreening[] {
-  const s = countedScreenings(stored);
+export function fileScreeningRows(stored: FileScreenings, history?: RoadmapFile['screeningHistory']): ApiScreening[] {
+  const s = countedScreenings(stored, history);
   const rows: ApiScreening[] = [];
   for (const key of SCREENING_KEYS) {
     const v = (s as unknown as Record<string, unknown>)[screeningFieldName(key)];

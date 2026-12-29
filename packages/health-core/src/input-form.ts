@@ -3,7 +3,7 @@ import { followupDateMin, reopenClears, shownColorectalResult } from './colonosc
 import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
-  AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, chainKeys, keepsQuestions, opensFollowup, ruleNotes, ruleOf, ruleTakes,
+  AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, asksEachResult, chainKeys, followupStarted, followupStatusKey, keepsQuestions, opensFollowup, readScreening, ruleNotes, ruleOf, ruleTakes,
   intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, type ScreeningInputs } from './types';
@@ -115,7 +115,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
     // Without a last date the answer would not count. Over a completed follow-up it would clear the date of a test that was done.
     const offersNotHaving = notHavingOffered(str(r.dateKey!), status);
     const fields = [choice(statusKey, `${name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Follow-up'} status`, offersNotHaving ? O.followup_status : O.followup_status.filter((o) => o.value !== AGREED_NOT_HAVING))];
-    if (status === 'scheduled' || status === 'completed') fields.push(month(dateKey, followupDateLabel(name, status), status === 'scheduled' ? 'future' : 'past', followupDateMin(r.id, scr)));
+    if (status === 'scheduled' || status === 'completed') fields.push(month(dateKey, followupDateLabel(name, status), status === 'scheduled' ? 'future' : 'past', followupDateMin(r, scr)));
     return [...fields, ...intervalQuestion(r, status).map((q) => choice(q.key, q.label, q.options))];
   };
   const resultChain = (r: ScreeningRule, method: string): FormField[] =>
@@ -178,10 +178,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
   return sections;
 }
 
-export function readScreening(scr: ScreeningInputs, key: string): string {
-  const value = scr[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];
-  return value === undefined || value === null ? '' : String(value);
-}
+export { readScreening };
 
 // Apply writes in order. An empty string clears a later answer.
 export function screeningWrites(scr: ScreeningInputs, key: string, value: string): Array<[string, string]> {
@@ -197,7 +194,10 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   } else if (byResult) {
     if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
-    clear(...(value === 'not_organized' || value === AGREED_NOT_HAVING || value === '' ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    const r = SCREENING_RULES.find((x) => followupStatusKey(x) === key)!, dateKey = `${r.id}_followup_date`;
+    clear(...(!followupStarted(value) ? [dateKey] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    // A new follow-up never takes over an earlier one's month, which `screeningsToInputs` hides. The page needs this write; in the file the status has blanked it.
+    if (asksEachResult(r) && followupStarted(value) && !followupStarted(readScreening(scr, key))) writes.push([dateKey, '']);
   }
   return [...writes, ...reopenClears(scr, key, value).map((k): [string, string] => [k, ''])];
 }

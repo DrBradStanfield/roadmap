@@ -83,6 +83,10 @@ for (const historyRow of [false, true]) {
     view.rerender(page([79], 'conventional'));
     await wait();
     expect([status(), inCells()]).toEqual([UNIT_CHANGED, [UNIT_CHANGED]]);
+    open(0);
+    fireEvent.keyDown(editor(), { key: 'Escape' });
+    await wait();
+    expect([status(), inCells()]).toEqual([UNIT_CHANGED, []]); // said once, as before
     cleanup();
     onCorrect.mockResolvedValue('changed');
     const other = render(page([80]));

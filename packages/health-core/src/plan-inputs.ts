@@ -33,7 +33,7 @@ export function derivePlanInputs(file: RoadmapFile, readDose: DoseReader, now = 
     ),
     unitSystem: unitSystemOf(file.profile),
     medications: medicationsToInputs(file.medications, readDose),
-    screenings: screeningsToInputs(fileScreeningRows(file.screenings), now),
+    screenings: screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), now),
     currentRows,
   };
 }

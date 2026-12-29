@@ -190,7 +190,7 @@ function appendRow(file: RoadmapFile, test: ScreeningTest, replaced: readonly Fi
   return stampUpdatedAt({ ...flipped, screeningHistory: [...flipped.screeningHistory, row] }, now);
 }
 
-const answersOf = (file: RoadmapFile) => screeningsToInputs(fileScreeningRows(file.screenings), new Date(file.meta.updatedAt));
+const answersOf = (file: RoadmapFile) => screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), new Date(file.meta.updatedAt));
 const cmpDesc = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
 /** Uses `shownColorectalResult` so a stale abnormal colorectal result is not minted onto a newer month. */

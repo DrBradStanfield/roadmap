@@ -81,6 +81,12 @@ describe('GitHub documents (US-09 AC13e)', () => {
     expect(calls).toBe(2);
   });
 
+  it('the second request for a file over 1 MB is bounded: 5 minutes for a document, 30 s for the record (US-09 AC13c)', async () => {
+    provider((url) => (url.includes('/git/blobs/') ? 'stall' : new Response(JSON.stringify({ sha: 's1', size: 1_200_000, content: '', encoding: 'none' }))));
+    await failsAtDeadline(() => github().readDocument(REF), DOCUMENT_MS);
+    await failsAtDeadline(() => github().read('health-roadmap.json'), SMALL_CALL_MS);
+  });
+
   it('a document upload that never answers fails at 5 minutes', async () => {
     provider((url) => (isRepoCheck(url) ? repoIsPrivate() : 'stall'));
     await failsAtDeadline(() => github().writeDocument(REF, new Blob(['synthetic'])), DOCUMENT_MS);
