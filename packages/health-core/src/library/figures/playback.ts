@@ -39,7 +39,6 @@ export function transition(state: FigurePlayback, event: PlaybackEvent, segments
       if (state.kind === 'paused' || state.kind === 'showing') return start(run + 1);
       return state.kind === 'playing' || state.kind === 'resting' ? { kind: 'paused', run } : state;
     case 'tapped':
-      if (state.kind === 'ready' || state.kind === 'away') return state;
       if (state.kind === 'showing' && state.step === event.step)
         return event.reduceMotion ? { kind: 'paused', run } : start(run + 1);
       return { kind: 'showing', step: event.step, run };
