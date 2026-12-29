@@ -273,6 +273,7 @@ struct UploadSaveOutcome: Codable, Equatable, Hashable, Sendable {
     let documents: Int
     let archived: Int
     let unstored: Int?
+    let unconfirmed: Int?
     let skippedValues: Int?
     let skippedLabValues: Int?
     let labScreenings: Int?
