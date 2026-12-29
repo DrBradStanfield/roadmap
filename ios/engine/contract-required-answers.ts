@@ -38,7 +38,7 @@ const suggestion = z.object({
 }).check(z.meta({ id: 'Suggestion' }));
 const suggestions = z.array(suggestion);
 const point = z.object({ text, sources: z.array(reference) }).check(z.meta({ id: 'SupplementPoint' }));
-const inside = z.object({ title: text, card: maybe(suggestion), note: word }).check(z.meta({ id: 'SupplementInsideRow' }));
+const inside = z.object({ title: text, card: maybe(suggestion), note: word, sources: maybe(z.array(reference)) }).check(z.meta({ id: 'SupplementInsideRow' }));
 // `image` is an asset catalog name plus its extension.
 const productCard = z.object({
   product: text, headline: word, subline: word, points: z.array(point), lines: strings, link: maybe(reference), inside: z.array(inside),

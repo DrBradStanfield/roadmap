@@ -449,7 +449,8 @@ data class SupplementEntry(
 data class SupplementInsideRow(
     val title: String,
     val card: Suggestion? = null,
-    val note: String? = null
+    val note: String? = null,
+    val sources: List<PlanReference>? = null
 )
 
 @Serializable

@@ -2878,6 +2878,8 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
 - **Safety text and photos (US-80 AC19, AC22).** An opened product card draws its photo (the asset catalog image named
   by the stem of the engine's `image`, decorative) and then its `safety` sentences in `NoteCallout`, the library's note
   style, before anything else. Closed rows carry no mark (US-73 AC25 retired).
+- **Ingredient sources (US-80 AC8, 2026-12-30).** The app shows optional `sources` below the ingredient note.
+  Older engines omit them and send evidence in `points`. New engines keep that required array empty for older readers.
 - **Floating Close (US-80 AC20).** Each list row is its own List row, so
   `ScrollViewReader` can scroll back to it. While an opened card's title is off the top and its foot is below
   the screen, `FloatingClose` draws a Close just above the tab bar. `OpenProducts` holds which cards are open and

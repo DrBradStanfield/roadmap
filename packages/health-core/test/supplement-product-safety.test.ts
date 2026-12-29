@@ -19,10 +19,10 @@ const products = (market: string, medium: UsProductMedium = 'web') =>
   shownSupplements(productSupplementMenu(CARDS, { results: { age: 56 }, market, posture: 'doctor', medium, drinkWarning: { eGFR: undefined, potassiumMedicine: false } })!, []).rows.filter((r) => r.product);
 
 describe('US-80 AC19: the safety text drawn first in an opened product card', () => {
-  it('is the approved explainers\' own sentences: the warfarin line for Capsules, the AF line for Omega-3, the drink\'s warning; none for Sleep or Powder', () => {
+  it('is the approved explainers\' own sentences: the warfarin line for Powder and Capsules, the AF line for Omega-3, the drink\'s warning; none for Sleep', () => {
     const safety = Object.fromEntries(products('US').map((r) => [r.product!.product, r.product!.safety]));
     expect(safety).toEqual({
-      microvitamin_plus: [], microvitamin_capsules: [BASE_K2], sleep: [], omega3_whc: [OMEGA3_SAFETY], potassium_fiber_drink: [...DRINK.safety],
+      microvitamin_plus: [D3_K2_CLOTTING], microvitamin_capsules: [BASE_K2], sleep: [], omega3_whc: [OMEGA3_SAFETY], potassium_fiber_drink: [...DRINK.safety],
     });
     for (const medium of ['ios', 'web'] as const) {
       const inside = products('US', medium).find(r => r.product!.product === 'microvitamin_plus')!.product!.inside;

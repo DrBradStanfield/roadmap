@@ -97,10 +97,10 @@ describe('omega-3 brand (US-50 AC11)', () => {
   const brand = readFileSync('app/lib/chat-posture-brand.md', 'utf-8');
   const doctor = readFileSync('app/lib/chat-posture-doctor.md', 'utf-8');
   const products = readFileSync('docs/products.md', 'utf-8');
-  const OMEGA_RULE = `On the doctor surfaces, when a user asks which omega-3 Brad takes or which one to buy, also say that the brand he takes himself and recommends is WHC UnoCardio 1000 Fish Oil, with its Amazon link from the PRODUCTS section, and say: "${DISCLOSURE}" On the brand surface, Brad's personal routine is never an endorsement: give the criteria only, with no brand name or link.`;
-  const DOCTOR_EXCEPTION = `- **One exception, omega-3:** Dr Stanfield sells no omega-3, so when a user asks which omega-3 Brad takes or which one to buy, follow the omega-3 rule above: give the EPA/DHA criteria, say he takes and recommends WHC UnoCardio 1000 Fish Oil, give the Amazon link from the PRODUCTS section, and say: "${DISCLOSURE}"`;
+  const OMEGA_RULE = `On the doctor surfaces, when a user asks which omega-3 Brad takes or which one to buy, also say that the brand he takes himself and recommends is WHC UnoCardio X2 Fish Oil, with its Amazon link from the PRODUCTS section, and say: "${DISCLOSURE}" On the brand surface, Brad's personal routine is never an endorsement: give the criteria only, with no brand name or link.`;
+  const DOCTOR_EXCEPTION = `- **One exception, omega-3:** Dr Stanfield sells no omega-3, so when a user asks which omega-3 Brad takes or which one to buy, follow the omega-3 rule above: give the EPA/DHA criteria, say he takes and recommends WHC UnoCardio X2 Fish Oil, give the Amazon link from the PRODUCTS section, and say: "${DISCLOSURE}"`;
 
-  it('the system prompt shares WHC UnoCardio 1000, the link and the disclosure on the doctor surfaces; criteria only on the brand surface', () => {
+  it('the system prompt shares WHC UnoCardio X2, the link and the disclosure on the doctor surfaces; criteria only on the brand surface', () => {
     expect(system).toContain(OMEGA_RULE);
     expect(system).toContain('describe the ingredient criteria (a fish-oil providing meaningful EPA/DHA per serving)');
     expect(system).toContain('Dr. Stanfield does not sell an Omega-3 product.');
@@ -119,7 +119,7 @@ describe('omega-3 brand (US-50 AC11)', () => {
   });
 
   it('products.md scopes the recommendation to the doctor surfaces and the asked-for trigger, with the disclosure', () => {
-    expect(products).toContain('**WHC UnoCardio 1000 Fish Oil**, available on Amazon: https://amzn.to/');
+    expect(products).toContain('**WHC UnoCardio X2 Fish Oil**, available on Amazon: https://amzn.to/');
     expect(products).toContain(`On the doctor surfaces (education site, Health Roadmap app, YouTube, Discord), when a user asks which omega-3 Brad takes or which one to buy, share this recommendation with the link, note that it's the brand Brad takes personally, and say: "${DISCLOSURE}" On the brand surface (microvitamin.com), give the EPA/DHA criteria only, with no brand name or link.`);
     expect(products).not.toContain('When a user asks about omega-3, share this recommendation');
     expect(products).toContain(`- **Omega-3 (DHA/EPA) 1g daily** — on the doctor surfaces only, name the brand and give the link from the Omega-3 section earlier in this file, with the sentence "${DISCLOSURE}" On the brand surface, say omega-3 (EPA/DHA) without a brand or link.`);

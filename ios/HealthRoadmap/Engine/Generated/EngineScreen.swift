@@ -383,6 +383,7 @@ struct SupplementInsideRow: Decodable, Equatable, Sendable {
     let title: String
     var card: Suggestion?
     var note: String?
+    var sources: [PlanReference]?
 }
 
 struct SupplementLayout: Decodable, Equatable, Sendable {

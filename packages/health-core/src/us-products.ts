@@ -66,7 +66,7 @@ function productRow(words: ProductWords, cards: Cards, medium: UsProductMedium):
     product: {
       product: words.product, image: words.image, safety: [...words.safety], headline: words.headline, subline: words.subline, points: words.points, lines: words.lines,
       link: checked({ label: words.button, url: tagged(words.url, medium) }, medium), linkNote: null,
-      inside: words.inside.map(({ title, cardId, note }) => ({ title, card: cardId ? usCard(cards, cardId) : null, note: note ?? null })),
+      inside: words.inside.map(({ cardId, note, ...row }) => ({ ...row, card: cardId ? usCard(cards, cardId) : null, note: note ?? null })),
     },
   };
 }

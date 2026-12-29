@@ -1,6 +1,7 @@
 // Import only from us-products.ts so the GitHub Pages build never bundles US product copy.
 // Use docs/products.md for product facts. Cite each study beside its finding.
 import type { SuggestionReference } from './types';
+import { D3_K2_CLOTTING } from './card-wording-general';
 import type { SupplementPoint } from './supplement-list';
 import { BASE_K2, OMEGA3_SAFETY } from './suggestions-supplements';
 
@@ -13,7 +14,7 @@ type ProductWord = UsProduct | 'potassium_fiber_drink';
 const saveKey = <P extends ProductWord>(product: P) => `product_${product}` as const;
 
 // A null cardId means a label with no explainer.
-export interface InsideRow { title: string; cardId: string | null; note?: string }
+export interface InsideRow { title: string; cardId: string | null; note?: string; sources?: SuggestionReference[] }
 
 export interface ProductWords {
   // Usage events carry product. A tick saves key and name.
@@ -48,7 +49,7 @@ export const POWDER: ProductWords = {
   name: 'MicroVitamin+ Powder',
   line: 'A multivitamin and mineral with creatine, collagen, fiber and taurine, in one scoop.',
   image: 'supplement-powder.png',
-  safety: [],
+  safety: [D3_K2_CLOTTING],
   headline: 'Doses chosen to match the research',
   subline: 'Creatine at the 5 g dose trials use, hyaluronic acid at a trial\'s 200 mg, and 28 more ingredients in one scoop.',
   points: [],
@@ -79,19 +80,15 @@ export const CAPSULES: ProductWords = {
   safety: [BASE_K2],
   headline: 'What the trials support, and what they don\'t',
   subline: '25 ingredients, most at 100% of the Daily Value, with vitamins A and E left out on the evidence.',
-  points: [
-    { text: 'No vitamin A or E. A 78-trial review linked vitamin E and beta-carotene to more deaths.', sources: [BJELAKOVIC] },
-    { text: 'CDP-choline 500 mg gives about 100 mg of choline. Only 8% of US adults get enough from food.', sources: [WALLACE] },
-    { text: 'TMG 500 mg. The exercise trials TMG is best known for used 2.5 g a day, five times the 500 mg here, so their results don\'t apply to this dose.', sources: [CHOLEWA] },
-  ],
+  points: [],
   // Show the same Powder reference to all US adults regardless of ticks.
   lines: ['Creatine, collagen and fiber are not in the capsules. MicroVitamin+ Powder has all three in one scoop. It has the same 25 core ingredients, with more magnesium. Take the Powder or the Capsules, not both.'],
   button: 'See MicroVitamin',
   url: 'https://microvitamin.com/products/microvitamin',
   inside: [
-    { title: 'Multivitamin-mineral core', cardId: BASE, note: 'COSMOS tested a standard multivitamin (Centrum Silver), not MicroVitamin. It is the trial that led Dr Brad to create MicroVitamin, which uses doses close to daily needs rather than megadoses.' },
-    { title: 'TMG, 500 mg', cardId: 'supplement-tmg' },
-    { title: 'CDP-choline, 500 mg', cardId: null },
+    { title: 'Multivitamin-mineral core', cardId: BASE, note: 'COSMOS tested a standard multivitamin (Centrum Silver), not MicroVitamin. It is the trial that led Dr Brad to create MicroVitamin, which uses doses close to daily needs rather than megadoses. No vitamin A or E. A 78-trial review linked vitamin E and beta-carotene to more deaths.', sources: [BJELAKOVIC] },
+    { title: 'TMG, 500 mg', cardId: 'supplement-tmg', note: 'TMG 500 mg. The exercise trials TMG is best known for used 2.5 g a day, five times the 500 mg here, so their results don\'t apply to this dose.', sources: [CHOLEWA] },
+    { title: 'CDP-choline, 500 mg', cardId: null, note: 'CDP-choline 500 mg gives about 100 mg of choline. Only 8% of US adults get enough from food.', sources: [WALLACE] },
     { title: 'Hyaluronic acid, 200 mg', cardId: 'supplement-hyaluronic-acid' },
     { title: 'Magnesium 150 mg, as taurate', cardId: 'supplement-magnesium' },
     { title: 'Lutein 10 mg and zeaxanthin 2 mg', cardId: 'supplement-lutein-zeaxanthin' },
@@ -125,13 +122,13 @@ export const SLEEP: ProductWords = {
 export const OMEGA3 = {
   product: 'omega3_whc',
   key: saveKey('omega3_whc'),
-  name: 'WHC UnoCardio 1000',
-  title: 'Omega-3 (WHC UnoCardio 1000)',
+  name: 'WHC UnoCardio X2',
+  title: 'Omega-3 (WHC UnoCardio X2)',
   line: 'The fish oil Dr Brad takes. He does not sell an omega-3.',
   image: 'supplement-omega3.jpg',
   safety: [OMEGA3_SAFETY],
   // Show this link on the web only.
-  link: { label: 'WHC UnoCardio 1000 on Amazon', url: 'https://amzn.to/3DslHpb' },
+  link: { label: 'WHC UnoCardio X2 on Amazon', url: 'https://amzn.to/3DslHpb' },
   linkNote: 'Brad earns a small commission through this Amazon link.',
 } as const;
 

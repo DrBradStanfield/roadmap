@@ -299,7 +299,7 @@ it('the synthetic records send every declared field at least once', async () => 
   const sent = await sentFields();
   // An older app reads the retired product fields as absent.
   const retired = new Set(['ScreenPlan.usProducts', 'Suggestion.usProduct', 'PlanSection.ownershipLine', 'TopicSection.ownershipLine',
-    'USProduct.name', 'USProduct.line', 'USProduct.url']);
+    'USProduct.name', 'USProduct.line', 'USProduct.url', 'SupplementPoint.text', 'SupplementPoint.sources']);
   expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path) && !retired.has(path))).toEqual([]);
   expect([...retired].filter((path) => sent.has(path)), 'a retired field is sent again: drop it from the list').toEqual([]);
 });
@@ -308,6 +308,13 @@ it('aboutPageFor gives the measure’s link or null', () => {
   const links = rows.map(({ aboutPageFor }) => readerAnswers.aboutPageFor.parse(JSON.parse(aboutPageFor)));
   expect(links[0]).toBeNull();
   expect(links[1]).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB', label: 'About Cholesterol and ApoB' });
+});
+
+it('US-80 AC8 keeps points and sends the three links on Capsules ingredients', () => {
+  const screen = DOORS.screenJson.result.parse(JSON.parse(rows[3].screenJson));
+  const capsules = screen.myData.supplements.list?.rows.find(row => row.key === 'product_microvitamin_capsules')?.product;
+  expect(capsules?.points).toEqual([]);
+  expect(capsules?.inside.flatMap(row => row.sources ?? [])).toHaveLength(3);
 });
 
 it('screenJson keeps My health when the plan needs details', () => {
