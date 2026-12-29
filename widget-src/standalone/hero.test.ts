@@ -4,6 +4,8 @@
 // this pins the markup and the rules that produce it.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { JSDOM } from 'jsdom';
+import { renderAppBlock } from '../shopify-dev/storefront';
 import { describe, expect, it } from 'vitest';
 
 const read = (path: string) => readFileSync(resolve(__dirname, path), 'utf8');
@@ -63,6 +65,26 @@ describe('US-20 AC3 — compact phone hero', () => {
       expect(css).toContain(rule);
     }
   });
+});
+
+it('US-20 AC11 — brand phones show the one existing heading without a photo on first paint and My health only', () => {
+  const html = renderAppBlock(liquid, { skipEmailGate: false, country: 'US', entry: '/app.js' });
+  const doc = new JSDOM(html).window.document;
+  expect(doc.querySelectorAll('h1')).toHaveLength(1);
+  const css = phone(read('standalone.css'));
+  const brand = '.hr-hero:has(+ #health-tool-root[data-surface="brand"])';
+  const show = `html:not([data-hr-tab="chat"], [data-hr-tab="account"]) ${brand}`;
+  expect(css).toContain(`${show} { display: flex !important; }`);
+  expect(css).toContain(`${brand} .hr-hero-img { display: none; }`);
+  expect(css).toContain(`${brand} h1 { font-family: inherit; font-weight: 700; letter-spacing: normal; }`);
+  expect(doc.querySelector(brand)).toBeNull();
+  doc.getElementById('health-tool-root')!.dataset.surface = 'brand';
+  const header = doc.querySelector('.hr-hero')!;
+  expect(header.matches(show)).toBe(true);
+  for (const tab of ['health', 'chat', 'account']) {
+    doc.documentElement.dataset.hrTab = tab;
+    expect(header.matches(show)).toBe(tab === 'health');
+  }
 });
 
 // US-20 AC10: on the Pages page a short My health keeps the tab bar at the screen's foot. The rule
