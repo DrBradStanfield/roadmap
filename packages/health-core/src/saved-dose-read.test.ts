@@ -86,9 +86,15 @@ describe('US-67 AC9: through each reader', () => {
     expect(lipid.suggest).toContain('statin-dose');
     const shown = row(file, 'statin');
     expect(shown).toMatchObject({ status: 'taking', summary: 'Atorvastatin 20 mcg', dose: null });
-    expect(sheetStart(shown).dose).toEqual({ kind: 'notSure' });
+    expect(sheetStart(shown).dose).toBeNull(); // US-79 AC29a: any pick is a change
     const sent = chatContextOf({}, 'si', file.medications as never, [], []).medications;
     expect(sent.find((m) => m.medicationKey === 'statin')).toEqual({ medicationKey: 'statin', drugName: 'atorvastatin', doseValue: null });
+  });
+
+  it('US-79 AC29a: atorvastatin 10 mL shows its own unit in the row, and an empty dose in the sheet', () => {
+    const shown = row(fileWith(med('statin', 'atorvastatin', 10, 'mL')), 'statin');
+    expect(shown).toMatchObject({ summary: 'Atorvastatin 10 mL', dose: 10, doseUnit: 'mL' });
+    expect(sheetStart(shown).dose).toBeNull();
   });
 
   it('semaglutide 24 mcg reads as no dose: the full plan asks for the dose', () => {
