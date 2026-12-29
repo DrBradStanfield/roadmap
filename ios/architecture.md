@@ -1898,6 +1898,12 @@ question asked before an erase, and a banner made before one, write nothing: `Re
 (the cloud erase, the eraseEpoch and the phone's erase count) is checked in the write's turn,
 and ChatView drops the banners when it moves (US-16 AC2a).
 
+**The chat never pulls a reader down (2026-12-29, US-52 AC29).** `ChatFollow` (following or
+reading) decides whether a streamed piece scrolls the list. iOS 17 has no scroll phase, so
+`ChatScroll` reads the list's place: any move up means reading. The web's 100px band is not copied
+for leaving, because each streamed piece would pull a finger back inside it. The list is not lazy:
+a lazy one guesses heights off screen, and its corrections read as the reader moving up.
+
 **State 2026-10-22.** On the iPhone, chat answers "not available": the education server leaves
 App Attest off until `APP_ATTEST_TEAM_ID` is set (`app/lib/app-attest.server.ts`), so chat and lab
 upload wait for that secret and the team it names (Brad's personal team P7LB54J2PM now, DR BRAD,
