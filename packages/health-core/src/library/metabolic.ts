@@ -6,6 +6,9 @@ export const BLOOD_PRESSURE_PAGE: LibraryPage = {
   summary: 'What the two numbers mean, how to measure at home, the ranges guidelines use, and what lowers blood pressure.',
   group: 'Heart and metabolism',
   sections: [
+    { heading: 'A reading of 180/120 or higher', blocks: [
+      p('A systolic of 180 or more, or a diastolic of 120 or more, is dangerously high. With no symptoms, rest and check again after 5 minutes; if it is still that high, call your doctor. With chest, back or belly pain, shortness of breath, numbness or weakness, a change in vision, difficulty speaking or a sudden severe headache, call your local emergency number (111 in NZ, 000 in Australia, 911 in the US, 999 in the UK).'),
+    ] },
     { heading: 'What it is', blocks: [
       p('Blood pressure is written as two numbers in mmHg: systolic, the pressure as the heart beats, over diastolic, the pressure between beats.'),
       p('High blood pressure usually causes no symptoms, so measuring it is the only way to know. Over time it raises the risk of stroke, heart attack, vascular dementia and kidney damage.'),
@@ -46,9 +49,6 @@ export const BLOOD_PRESSURE_PAGE: LibraryPage = {
       p('When lifestyle is not enough, four classes of medicine are first choices: ACE inhibitors, ARBs (angiotensin II receptor blockers), calcium channel blockers and thiazide-type diuretics. ACE inhibitors can cause a cough, and calcium channel blockers can cause ankle swelling. ACE inhibitors and ARBs can harm an unborn baby, and their labels say to stop them as soon as pregnancy is found.'),
       p('Some high blood pressure has a treatable cause, such as sleep apnea, kidney disease, a hormone disorder or another medicine. A doctor can look for one.'),
       note('No doses are given here. Your doctor chooses the medicine and the dose.'),
-    ] },
-    { heading: 'A reading of 180/120 or higher', blocks: [
-      p('A systolic of 180 or more, or a diastolic of 120 or more, is dangerously high. With no symptoms, rest and check again after 5 minutes; if it is still that high, call your doctor. With chest, back or belly pain, shortness of breath, numbness or weakness, a change in vision, difficulty speaking or a sudden severe headache, call your local emergency number (111 in NZ, 000 in Australia, 911 in the US, 999 in the UK).'),
     ] },
   ],
   sources: [
@@ -131,6 +131,13 @@ export const KIDNEY_PAGE: LibraryPage = {
     ] },
     { heading: 'What helps', blocks: [
       p('Blood pressure control, diabetes control, less salt, exercise and not smoking all help. Medicines that protect the kidneys include ACE inhibitors, ARBs and SGLT2 inhibitors. Some painkillers, the NSAIDs such as ibuprofen, can harm damaged kidneys, so ask a doctor or pharmacist before taking them.'),
+    ] },
+    { heading: 'Before your test', blocks: [
+      bullets(
+        'No fasting is usually needed.',
+        'Avoid hard exercise and a large meat meal the day before. Both can raise creatinine for a short time.',
+        'Tell your doctor if you take creatine. It can raise creatinine without harming the kidneys.',
+      ),
     ] },
     { heading: 'Protein and potassium', blocks: [
       p('Kidney guidelines suggest less protein when kidney function is reduced. KDIGO 2024 suggests 0.8 g of protein per kg of body weight a day for adults with chronic kidney disease, stages 3 to 5, who are not on dialysis. NICE advises against low-protein diets below 0.6 to 0.8 g per kg.'),

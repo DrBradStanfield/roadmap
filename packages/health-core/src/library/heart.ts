@@ -10,6 +10,9 @@ export const CHOLESTEROL_PAGE: LibraryPage = {
       p('Cholesterol is a fat the body needs for cell walls and hormones, and every cell can make its own. In the blood it travels inside particles called lipoproteins.'),
       p('LDL, VLDL, remnant particles and Lp(a) each carry one ApoB protein. These particles can enter the artery wall and get stuck there, which starts plaque (atherosclerosis). HDL carries no ApoB. High cholesterol causes no symptoms, and plaque can grow for decades unnoticed.'),
     ] },
+    { heading: 'Lifestyle first', blocks: [
+      p('Diet and exercise come first, and they stay alongside any medicine. Swap saturated fat (butter, fatty meat, coconut oil) for unsaturated fat (olive oil, nuts, seeds, oily fish). Oats, walnuts, almonds, ground flaxseed and edamame lower LDL too. Together these changes may lower LDL by 15 to 25%. For many people that is not enough to reach the target.'),
+    ] },
     { heading: 'The numbers', blocks: [
       p('ApoB counts the particles directly. Non-HDL cholesterol is total cholesterol minus HDL, so it captures the cholesterol in all of them. LDL cholesterol measures only the cholesterol in LDL. Evidence suggests ApoB is the best single marker, then non-HDL cholesterol, then LDL cholesterol. Go by the best one you have on record.'),
       p('Guidelines set goals by heart risk. The 2026 ACC/AHA guideline sets LDL below 100 mg/dL at borderline or intermediate risk, below 70 mg/dL at high risk and below 55 mg/dL at very high risk, with ApoB goals of below 90, 70 and 55 mg/dL. The 2019 European guideline sets ApoB below 65 mg/dL at very high risk.'),
@@ -28,8 +31,11 @@ export const CHOLESTEROL_PAGE: LibraryPage = {
         'Dr Brad uses no risk calculator and no coronary calcium score. He treats each risk factor to its own target.',
       ),
     ] },
-    { heading: 'Lifestyle first', blocks: [
-      p('Diet and exercise come first, and they stay alongside any medicine. Swap saturated fat (butter, fatty meat, coconut oil) for unsaturated fat (olive oil, nuts, seeds, oily fish). Oats, walnuts, almonds, ground flaxseed and edamame lower LDL too. Together these changes may lower LDL by 15 to 25%. For many people that is not enough to reach the target.'),
+    { heading: 'Before your test', blocks: [
+      bullets(
+        'Triglycerides are the cholesterol-panel result most changed by a recent meal.',
+        'Most labs accept a non-fasting sample. If yours is high, your doctor may repeat it after a fast.',
+      ),
     ] },
     { heading: 'Medicines', blocks: [
       p('Guidelines name a statin as the first medicine when cholesterol stays above target. Statins block cholesterol production in the liver, and large trials show they reduce cardiovascular events and deaths.'),

@@ -8,6 +8,9 @@ export const LUNG_PAGE: LibraryPage = {
   summary: 'Low-dose CT for people with a heavy smoking history: who qualifies and what it can find.',
   group: 'Screening',
   sections: [
+    { heading: 'Symptoms are not screening', blocks: [
+      p('See a doctor for a cough that lasts more than 3 weeks or other lung symptoms. Coughing up a small streak of blood needs an urgent appointment.'),
+    ] },
     { heading: 'What it is', blocks: [
       p('A low-dose CT scan of the chest can find lung cancer at an early, treatable stage. In the main US trial of 53,454 heavy smokers, low-dose CT lowered lung cancer deaths by 20%, and deaths from any cause by 6.7%, compared with chest X-ray.'),
       p('It brings false alarms. In that trial, 96.4% of positive scans were false alarms.'),
@@ -22,9 +25,6 @@ export const LUNG_PAGE: LibraryPage = {
       view(
         'The plan follows the American Cancer Society, because it does not ask when someone quit. If a scan finds something that needs follow-up, the plan keeps that follow-up, even past 80, until it is done or you record that you and your doctor decided against it. Follow-up is part of diagnosis, not routine screening.',
       ),
-    ] },
-    { heading: 'Symptoms are not screening', blocks: [
-      p('See a doctor for a cough that lasts more than 3 weeks or other lung symptoms. Coughing up a small streak of blood needs an urgent appointment.'),
     ] },
   ],
   sources: [

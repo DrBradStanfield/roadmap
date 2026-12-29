@@ -26,6 +26,19 @@ export const WEIGHT_PAGE: LibraryPage = {
         'Breathe out normally, then read the tape.',
       ),
     ] },
+    { heading: 'How to measure', blocks: [
+      bullets(
+        'Stand up straight and breathe out normally. Don\'t pull your stomach in.',
+        'Wrap the tape around your bare belly, halfway between your lowest rib and the top of your hip bone.',
+        'Keep the tape level and snug, without pressing into the skin.',
+        'Measure at the same time of day each time.',
+      ),
+      bullets(
+        'Weigh at the same time of day. Morning, after the toilet and before eating, works well.',
+        'Use the same scale, on a hard, flat floor, in light clothing.',
+        'Day-to-day changes are mostly water. Watch the trend over weeks, not single days.',
+      ),
+    ] },
     { heading: 'Ideal body weight', blocks: [
       p('The plan works out an ideal body weight with the Peterson formula (2016), using a target BMI of 24 for men and 22 for women. Large mortality studies found the lowest death rates at a BMI of about 23 to 26 in men and 20 to 23 in women. With no sex on record, the plan shows no ideal body weight.'),
     ] },
