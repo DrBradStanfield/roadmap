@@ -1,8 +1,9 @@
 import { screeningNumberError } from '@roadmap/health-core/screening-inputs';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { CommitTickButton } from './CommitTickButton';
 import { errorAria, screeningField, selectId, type FormKit, type ScreeningDraw } from './form-kit';
-import { refuseTypedNumber, blockBadNumericKeys, blockNonIntegerKeys } from '../lib/blood-test-cell';
+import { refuseTypedNumber, blockBadNumericKeys } from '../lib/blood-test-cell';
+import { getShownErase, stillShown } from '../lib/roadmap-data';
 import { formatShortDate } from '../lib/constants';
 import { screeningsToInputs, type ApiMeasurement, type ApiScreening } from '@roadmap/health-core/mappings';
 import { formatGradedOrLimit } from '@roadmap/health-core/lab-limits';
@@ -26,38 +27,40 @@ interface ScreeningQuestionsProps extends ScreeningDraw {
 const PSA_ROW = 'psa-inline-row';
 // Closing the tab can move focus out of the PSA row and trigger a save.
 export const inPsaRow = (el: Element) => el.closest(`.${PSA_ROW}`) !== null;
+export const inPackYears = (el: Element | null) => el?.id === selectId('lung_pack_years');
 
 const IDS: Record<string, string> = { colorectal_followup_interval_years: 'colorectal-followup-interval', endometrial_abnormal_bleeding: 'endometrial-bleeding' };
 
-function ScreeningNumber({ field, form, onScreeningChange }: Pick<ScreeningQuestionsProps, 'form' | 'onScreeningChange'> & {
+// Saves on leaving: a number half typed (7 on the way to 7.5) is not an answer yet.
+function ScreeningNumber({ field, onScreeningChange }: Pick<ScreeningQuestionsProps, 'onScreeningChange'> & {
   field: Extract<FormField, { kind: 'number' }>;
 }) {
   const id = selectId(field.key);
-  const [draft, setDraft] = useState<{ value: string; message: string } | null>(null);
-  const value = draft?.value ?? field.value;
-  const error = form.unreadable[field.key] ? 'Enter a number' : draft?.message;
+  const [draft, setDraft] = useState<string | null>(null);
+  const error = draft !== null && screeningNumberError(field, draft);
+  const [erase] = useState(getShownErase);
+  const commit = () => {
+    if (draft === null || error || !stillShown(erase)) return;
+    const next = draft === '' ? '' : String(parseLocalisedNumber(draft, field));
+    setDraft(null);
+    if (next !== field.value) onScreeningChange(field.key, next);
+  };
+  // However its sheet closes, the box unmounts, and React hears no blur then.
+  const leave = useRef(commit);
+  leave.current = commit;
+  useEffect(() => () => leave.current(), []);
   return (
     <div className="health-field">
       <label htmlFor={id}>{field.label}</label>
       <input
-        type="number"
+        type="text"
+        inputMode="decimal"
         id={id}
         {...errorAria(`${id}-error`, [error])}
-        onKeyDown={blockNonIntegerKeys}
-        onWheel={form.blurOnWheel}
-        value={value}
-        onChange={(e) => {
-          if (refuseTypedNumber(e, value)) return;
-          const next = e.target.value;
-          const bad = !form.readable(field.key, e);
-          const message = bad ? null : screeningNumberError(field, next);
-          setDraft(message ? { value: next, message } : null);
-          if (!bad && !message) onScreeningChange(field.key, next);
-        }}
-        placeholder=""
-        min={field.min}
-        max={field.max}
-        step="1"
+        onKeyDown={e => { if (e.key === 'Enter') commit(); }}
+        value={draft ?? field.value}
+        onChange={e => setDraft(e.target.value)}
+        onBlur={commit}
       />
       {error && <span className="field-error" id={`${id}-error`}>{error}</span>}
       <span className="field-hint">{field.hint}</span>
@@ -153,7 +156,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
   };
 
   const question = (field: FormField) => field.kind === 'measurement' ? psaField()
-    : field.kind === 'number' ? <ScreeningNumber field={field} form={form} onScreeningChange={onScreeningChange} />
+    : field.kind === 'number' ? <ScreeningNumber field={field} onScreeningChange={onScreeningChange} />
     : screeningField(field, scr, props, { id: IDS[field.key] });
 
   return (

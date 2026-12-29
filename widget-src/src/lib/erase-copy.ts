@@ -1,11 +1,14 @@
 import { eraseOutcomeWords, type EraseChatStep } from '@roadmap/health-core/erase-outcome';
 import { SHOPIFY_SURFACE } from './build-flags';
 
-// Say what the erase cannot reach before the click. Copies stay in the user's cloud folder.
-export const ERASE_CONFIRM =
-  'Delete all your data?\n\n' +
-  'Your health record and your chat history are erased, in this browser and in your connected cloud file. ' +
-  'This cannot be undone. ' +
+export const ERASE_TITLE = 'Delete all your data?';
+export const ERASE_SUMMARY =
+  "This erases your health record and your chats, in this browser and in your connected cloud file. You can't undo it. " +
+  (SHOPIFY_SURFACE
+    ? 'Some things stay: documents in your own cloud folder, and the questions you asked the chat, which our server keeps.'
+    : 'Some things stay: documents in your own cloud folder.');
+
+export const ERASE_STAYS =
   // Erase lists only the rows it can see. The rest survive.
   'A value another device has not saved yet, or saves while the erase runs, is kept and arrives later. ' +
   // A guest erase's higher epoch resets the profile and screenings on later cloud connection.
@@ -34,6 +37,11 @@ export const ERASE_CONFIRM =
   'Cancelling from a Google sign-in deletes that row. ' +
   'If you typed your email for reminders or your PDF plan, they continue until you use the unsubscribe link in one of them.';
 
+export const ERASE_CONFIRM =
+  ERASE_TITLE + '\n\n' +
+  'Your health record and your chat history are erased, in this browser and in your connected cloud file. ' +
+  'This cannot be undone. ' + ERASE_STAYS;
+
 const ERASE_DONE_TAIL =
   '\n\nA value another device had not saved yet, or saved during the erase, is kept and arrives later.' +
   '\n\nStill in your cloud folder: the documents you uploaded, any pending import files, ' +
@@ -54,4 +62,6 @@ export function eraseDone(chat: EraseChatStep, warning?: string): string {
 export const ERASE_FAILED = 'Failed to delete data. Please try again.';
 
 export const CHANGE_NOT_SAVED = 'That change was not saved: your data was just deleted, here or on another device.';
+// The iPhone's words for the same refusal (`RecordStore.recordChanged`).
+export const RECORD_CHANGED = 'Your record changed while this was open, so this was not saved. Close this and enter the value again.';
 export const WRITE_REFUSED = CHANGE_NOT_SAVED + ' The page now shows your record as it is.';

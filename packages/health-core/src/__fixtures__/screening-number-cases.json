@@ -33,11 +33,11 @@
     },
     {
       "value": "12.5",
-      "error": "That is not an answer this question offers."
+      "error": null
     },
     {
       "value": "2.0",
-      "error": "That is not an answer this question offers."
+      "error": null
     },
     {
       "value": "1e2",

@@ -228,8 +228,9 @@ async function readFile(name: string, bytes: Uint8Array, mimeType: SniffedType, 
   if (isAlreadyImported(reading.file, name, contentHash)) return { ...base, status: 'already_imported' };
   const refused = chargeFile(reading.connection);
   if (refused) return { ...base, status: 'failed', ...refused };
-  const content = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
-  const pages: PageContent[] = mimeType === 'application/pdf' ? [{ type: 'pdf', content }] : [{ type: 'image', content, mimeType }];
+  const page = mimeType === 'application/pdf' ? { type: 'pdf' as const } : { type: 'image' as const, mimeType };
+  // The extractor takes the pages.
+  const pages: PageContent[] = [{ ...page, content: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64') }];
   const startedBefore = reading.modelCalls++;
   try {
     // The connector files no letter text, so none is asked for.

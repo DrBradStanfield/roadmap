@@ -149,6 +149,21 @@ describe('US-25 AC16c: the iPhone erase cancels its reminders through App Attest
     expect(logs.join('\n')).not.toContain('test-token');
   });
 
+  it('one token that fails, or is slow, does not keep the others on', async () => {
+    let endSlow!: (e: Error) => void;
+    const done: string[] = [];
+    mocks.cancel.mockImplementation((token: string) => token === 'test-token-slow'
+      ? new Promise<void>((_, reject) => { endSlow = reject; })
+      : Promise.resolve().then(() => { done.push(token); }));
+    const pending = appReminderCancel(signed({ tokens: ['test-token-slow', 'test-token-good', 'test-token-other'] }), store);
+    await vi.waitFor(() => expect(done).toEqual(['test-token-good', 'test-token-other'])); // while the first still waits
+    endSlow(new Error('reminder_optin_v2 tombstone failed: test-token-slow'));
+    const res = await pending;
+    expect(res.status).toBe(503);
+    expect(await res.text()).not.toContain('test-token');
+    expect(logs.join('\n')).not.toContain('test-token');
+  });
+
   it('is off on the brand surface', async () => {
     process.env.CHAT_SURFACE = 'brand';
     const res = await appReminderCancel(signed({ tokens: ['test-token-good'] }), store);

@@ -114,6 +114,7 @@ function drawn(age: number | undefined, sex: Sex, answers: Answers, extra?: Extr
     writes.length = 0;
     const changed = packYears.value !== value;
     fireEvent.change(packYears, { target: { value } });
+    fireEvent.blur(packYears);
     expect(writes).toEqual(changed ? [{ key: 'lung_pack_years', value }] : []);
   }
   cleanup();
@@ -259,7 +260,9 @@ it('US-30 AC17: draws the groups, notes, questions, words, options and order the
   expect([...card.querySelectorAll('.screening-group')].map(g => [...g.children].map(e => e.querySelector('label')?.textContent ?? e.textContent)))
     .toEqual([['Note shown', 'Number label', 'Month label', 'Choice label'], ['Instead of questions']]);
   const box = card.querySelector<HTMLInputElement>('#lung-pack-years')!;
-  expect([box.value, box.min, box.max, box.closest('.health-field')!.querySelector('.field-hint')!.textContent]).toEqual(['7', '1', '9', 'Number hint']);
+  expect([box.value, box.closest('.health-field')!.querySelector('.field-hint')!.textContent]).toEqual(['7', 'Number hint']);
+  fireEvent.change(box, { target: { value: '9.5' } });
+  expect(box.getAttribute('aria-invalid')).toBe('true');
   // The month picker lists from the descriptor's min, in the future.
   const month = card.querySelector<HTMLSelectElement>('#lung_followup_date')!;
   expect([...month.options].slice(1, 2).map(o => o.value)).toEqual(['2027-01']);
