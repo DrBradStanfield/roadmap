@@ -83,8 +83,8 @@ describe.each([
 
   it('US-15 marks only the unanswered reply uncertain', async () => {
     store.recordExchange.mockRejectedValueOnce(Object.assign(new Error(), { outcome: 'may-have-landed' }));
-    store.heldChanges.mockReturnValueOnce([{ id: ID, state: 'held' }, { id: 'later', state: 'held' }]);
-    expect(await (await ask()).saved).toEqual([{ id: ID, state: 'unknown' }, { id: 'later', state: 'held' }]);
+    store.heldChanges.mockReturnValueOnce([{ id: 'before', state: 'saved' }, { id: ID, state: 'held' }, { id: 'later', state: 'held' }]);
+    expect(await (await ask()).saved).toEqual([{ id: 'before', state: 'saved' }, { id: ID, state: 'unknown' }, { id: 'later', state: 'held' }]);
     store.recordExchange.mockRejectedValueOnce(Object.assign(new Error(), { outcome: 'may-have-landed' }));
     store.heldChanges.mockReturnValueOnce([{ id: 'gone', state: 'lost' }, { id: 'earlier', state: 'held' }]);
     expect(await (await ask()).saved, 'its own reply is not among them').toEqual([{ id: 'gone', state: 'lost' }, { id: 'earlier', state: 'held' }]);
