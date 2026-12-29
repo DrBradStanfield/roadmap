@@ -23,16 +23,16 @@ globalThis.document?.addEventListener('keydown', e => {
   if (e.key === 'Backspace' && landed?.value && document.activeElement === landed && landed.selectionEnd! - landed.selectionStart! === landed.value.length) { from?.focus(); from?.setSelectionRange(9, 9); }
 }, true);
 
-let landed: HTMLInputElement | null = null, from: HTMLInputElement | null = null, passed = '';
+let landed: HTMLInputElement | null = null, from: HTMLInputElement | null = null, passed = '', was = '';
 let drops = AFTER.feet;
 
 export function jumpTo(box: HTMLInputElement | null, after: RegExp) {
   const shown = composed;
-  from = document.activeElement as HTMLInputElement | null;
+  if (document.activeElement !== box) from = document.activeElement as HTMLInputElement | null;
   box?.focus();
   box?.select(); // 6'1 typed over 5 ft 10 in replaces the 10.
-  [landed, drops, late, passed] = [box, after, box && shown, ''];
-  box?.addEventListener('blur', () => { landed = late = null; }, { once: true });
+  [landed, drops, late, passed, was] = [box, after, box && shown, '', box?.value ?? ''];
+  box?.addEventListener('blur', () => { landed = late = null; was = ''; }, { once: true });
 }
 
 /** The keys left over from the number before, when `text`, all the box now holds, is only one more of them. */
@@ -44,3 +44,6 @@ export function leftover(text: string): string {
   landed = null;
   return '';
 }
+
+/** What the box in focus held when the focus moved on to it. */
+export const heldBefore = (): string => was;

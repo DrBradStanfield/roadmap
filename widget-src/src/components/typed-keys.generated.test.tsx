@@ -169,10 +169,10 @@ function plain(form: Form, boxes: string[]): Array<number | null | undefined> {
 }
 const near = (a: number | null | undefined, b: number | null | undefined) => a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < .06);
 
-const N = Number(process.env.KEYS_N ?? 135), out = process.env.KEYS_OUT;
+const FROM = Number(process.env.KEYS_FROM ?? 0), N = Number(process.env.KEYS_N ?? 135), out = process.env.KEYS_OUT;
 it.each(['ft', 'cm', 'bp'] as const)('US-02 AC4c: random keys (%s): what saves is what the boxes plainly read, or the value before stays', (form) => {
   const wrong: unknown[] = [];
-  for (let seed = 1; seed <= N; seed++) {
+  for (let seed = FROM + 1; seed <= FROM + N; seed++) {
     const run = make(form, seed), got = type(run), shown = plain(form, got.boxes), before = [run.saved[0] ?? null, run.saved[1] ?? null];
     const same = (i: number) => near(got.after[i], before[i]) || got.kept[i].some(v => near(got.after[i], v));
     // 179 cm is shown as 5 ft 10 and stays 179; a box left shows its number rounded.

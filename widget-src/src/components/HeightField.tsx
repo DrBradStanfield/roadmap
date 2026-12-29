@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { jumpToId, type FormKit } from './form-kit';
-import { AFTER, leftover } from '../lib/after-jump';
+import { AFTER, heldBefore, leftover } from '../lib/after-jump';
 import { lineBreaksAsSpaces, refuseTypedPast } from '../lib/blood-test-cell';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
 import { INCHES_OVER } from '../widgets/boxes';
@@ -90,7 +90,8 @@ export interface HeightBoxesProps {
   feet: string;
   inches: string;
   onFeet: (value: string) => void;
-  onInches: (value: string) => void;
+  /** `moves` false: the old inches put back, so the focus stays. */
+  onInches: (value: string, moves?: boolean) => void;
   // Fires only when focus leaves both boxes.
   onPairLeave: () => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
@@ -194,7 +195,13 @@ export function HeightBoxes(props: HeightBoxesProps) {
             onPaste={whole('inches')}
             onDrop={whole('inches')}
             onBlur={leavePair}
-            onKeyDown={onKeyDown}
+            onKeyDown={(e) => {
+              // Behind 5', Backspace or undo takes back what emptied or replaced the inches: the old ones come back.
+              if (!heldBefore() || heldBefore() === inches || !((e.key === 'Backspace' && inches === '') || (/^z$/i.test(e.key) && (e.metaKey || e.ctrlKey)))) return onKeyDown(e);
+              e.preventDefault();
+              onInches(e.currentTarget.value = heldBefore(), false);
+              jumpToId(ids.inches, AFTER.feet);
+            }}
             aria-invalid={!!error || undefined}
             aria-describedby={described}
             className={className}
@@ -262,7 +269,7 @@ export function HeightField(props: HeightFieldProps) {
     <HeightBoxes
       unitSystem={unitSystem}
       attention={!inputs.heightCm}
-      error={unitSystem === 'si' ? unreadable.heightCm || errors.heightCm : refusal(heightFeet, heightInches) ?? errors.heightCm ?? (heightFeet === '' && inputs.heightCm! >= 30.48 ? ENTER_A_NUMBER : undefined)}
+      error={unitSystem === 'si' ? unreadable.heightCm || errors.heightCm : refusal(heightFeet, heightInches) ?? errors.heightCm ?? (heightFeet === '' && heightInches !== '' && !(inputs.heightCm! < 30.48) ? ENTER_A_NUMBER : undefined)}
       invalid={!!errors.heightCm}
       cm={draft !== undefined && !(reading && !offer) ? draft : toDisplay('heightCm', inputs.heightCm)}
       offer={offer && <button type="button" className="md-history-correct" style={{ textAlign: 'left' }} onClick={(e) => {
@@ -296,7 +303,7 @@ export function HeightField(props: HeightFieldProps) {
         // Inches alone are no height: the one before comes back.
         if (val === '' && heightInches !== '') { typed(val, heightInches); takeBack(); } else enterPair(val, heightInches, true);
       }}
-      onInches={(val) => advanceToWeight(enterPair(heightFeet, val, false) && heightFeet !== '' && val !== '' && mayAdvanceToWeight
+      onInches={(val, moves = true) => advanceToWeight(enterPair(heightFeet, val, false) && moves && heightFeet !== '' && val !== '' && mayAdvanceToWeight
         ? { ambiguous: /^\D*1$/.test(val), advance: () => jumpToId('weightKg', AFTER.inches) } : null)}
       onPairLeave={() => { rangeWait.settle(); typing.current = null; }}
       onKeyDown={settleOnEnter}

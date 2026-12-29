@@ -180,7 +180,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
           feet={boxes.height.text}
           inches={boxes.height.inches}
           onFeet={(v) => { if (!/^\d*$/.test(v)) { refused('feet', v); return; } edit('height', 'text')(v); heightTyped('text', v); }}
-          onInches={(v) => { if (!/^\d*$/.test(v)) { refused('inches', v); return; } edit('height', 'inches')(v); heightTyped('inches', v); }}
+          onInches={(v, moves = true) => { if (!/^\d*$/.test(v)) { refused('inches', v); return; } edit('height', 'inches')(v); if (moves) heightTyped('inches', v); }}
           onPairLeave={leave('height')}
           onKeyDown={enter}
           onRefused={refused}

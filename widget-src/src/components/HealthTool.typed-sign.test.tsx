@@ -679,6 +679,39 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
     expect([at(FEET[1]).value, message(at(FEET[0])), await left()]).toEqual(['10', 'Enter a number', ['177.8 cm', '80 active']]);
   });
 
+  it.each([["5'", '10', '179 cm'], ["6'", '10', '208.28 cm'], ['5 ft', '10', '179 cm'], ["5'<6", '6', '167.64 cm'], ["5'<'", '', '152.4 cm'], ["5'< ", '10', '179 cm'], ["5'1<", '', '152.4 cm']])('%s, then Backspace or undo, over 179 cm shown as 5 ft 10: only a number typed after the mark empties the inches for good', async (text, inches, cm) => {
+    for (const undo of [{ key: 'Backspace' }, { key: 'z', metaKey: true }, { key: 'Z', ctrlKey: true }]) {
+      if (undo.key !== 'Backspace' && text === "5'1<") continue; // the next test
+      await seedGuest({ sex: 'male', heightCm: 179, unitSystem: 'conventional' }, [['weight', 80]]);
+      const view = render(<HealthTool />);
+      const [first, then = ''] = text.split('<');
+      await typeOn(FEET[0], first);
+      const box = document.activeElement as HTMLInputElement;
+      if (fireEvent.keyDown(box, undo) && box.value) fireEvent.input(box, { inputType: 'deleteContentBackward', target: { value: box.value.slice(0, -1) } });
+      expect(document.activeElement).toBe(at(FEET[1]));
+      for (const k of then) key(box, k);
+      expect([at(FEET[0]).value, at(FEET[1]).value, (await left()).map(row => row.replace(/(\.\d\d)\d+/, '$1'))]).toEqual([text[0], inches, [cm, '80 active']]);
+      view.unmount();
+      localStorage.clear();
+    }
+  });
+
+  it.each([["5'6", true, '10', '177.8 cm'], ["5'1", true, '10', '177.8 cm'], ["5'6", false, '', '152.4 cm']])('%s over a saved 5 ft 10, taken back (undo: %s)', async (text, undo, inches, cm) => {
+    await over5ft10();
+    await typeOn(FEET[0], text);
+    const box = document.activeElement as HTMLInputElement;
+    if (fireEvent.keyDown(box, undo ? { key: 'z', ctrlKey: true } : { key: 'Backspace' })) fireEvent.input(box, { inputType: 'deleteContentBackward', target: { value: '' } });
+    expect([at(FEET[1]).value, await left()]).toEqual([inches, [cm, '80 active']]);
+  });
+
+  it('feet deleted with an inch left and no height on record: the message shows', async () => {
+    await start('conventional');
+    await typeOn(FEET[0], "5'1");
+    act(() => at(FEET[0]).focus());
+    fireEvent.input(at(FEET[0]), { inputType: 'deleteContentBackward', target: { value: '' } });
+    expect([at(FEET[1]).value, message(at(FEET[0]))]).toEqual(['1', 'Enter a number']);
+  });
+
   it('a space typed over the inches of a saved 5 ft 10 is refused, not read as 0', async () => {
     await over5ft10();
     await typeOn(FEET[1], ' ');
