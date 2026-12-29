@@ -5,7 +5,7 @@ import { EGFR_THRESHOLDS } from './units';
 
 export interface SupplementPoint { text: string; sources: SuggestionReference[] }
 
-export interface SupplementInsideRow { title: string; card: Suggestion | null; note: string | null }
+export interface SupplementInsideRow { title: string; card: Suggestion | null; note: string | null; sources?: SuggestionReference[] }
 
 // Only the US overlay builds product cards. Keep them out of the engine's plan.
 export interface SupplementProductCard {

@@ -102,18 +102,18 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
     const list = shownSupplements(menuFor('US'), []);
     expect(list.rows.map((r) => [r.title, r.dose])).toEqual([
       ['MicroVitamin+ Powder', false], ['MicroVitamin Capsules', false], ['Sleep', false],
-      ['Omega-3 (WHC UnoCardio 1000)', false], ['Potassium Fiber Drink', false]]);
+      ['Omega-3 (WHC UnoCardio X2)', false], ['Potassium Fiber Drink', false]]);
     expect(list.rows.map((r) => r.product!.link?.url)).toEqual([
       'https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web',
       'https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web',
       'https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web',
-      'https://amzn.to/3DslHpb',
+      'https://link.amazon/B06OUNXbD',
       // AC27: the drink's link is the plain page.
       'https://microvitamin.com/products/potassium-fiber-drink']);
     expect(list.lines).toEqual(['Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale.']);
     expect(list.fdaLine).toBeNull();
-    expect(list.rows.map((r) => r.product!.points.length)).toEqual([0, 3, 0, 0, 0]);
-    for (const point of list.rows.flatMap((r) => r.product!.points)) expect(point.sources.length, point.text).toBeGreaterThan(0);
+    expect(list.rows.map((r) => r.product!.points.length)).toEqual([0, 0, 0, 0, 0]);
+    expect(list.rows[3]).toMatchObject({ key: 'product_omega3_whc', name: 'WHC UnoCardio X2' });
   });
 
   it('AC8, AC9, AC10: inside rows open the US explainers; COSMOS shows only under the multivitamin core, with each product\'s line', () => {
@@ -122,9 +122,14 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
     expect(core(powder).card!.description).not.toMatch(/cognition|memory/);
     expect(core(powder).card!.references!.map((r) => r.label)).not.toContainEqual(expect.stringMatching(/Vyas/));
     expect(core(powder).note).toMatch(/^COSMOS tested a standard multivitamin \(Centrum Silver\), not MicroVitamin\+\. It is the trial that led Dr Brad to create MicroVitamin\+,/);
-    expect(core(capsules).note).toMatch(/^COSMOS tested a standard multivitamin \(Centrum Silver\), not MicroVitamin\. It is the trial that led Dr Brad to create MicroVitamin,/);
+    expect(core(capsules).note).toMatch(/^COSMOS tested a standard multivitamin \(Centrum Silver\), not MicroVitamin\. It is the trial that led Dr Brad to create MicroVitamin,.* No vitamin A or E\. A 78-trial review linked vitamin E and beta-carotene to more deaths\.$/);
     const notes = shownSupplements(menuFor('US'), []).rows.flatMap((r) => r.product!.inside.filter((i) => i.note).map((i) => i.title));
-    expect(notes).toEqual(['Multivitamin-mineral core', 'Multivitamin-mineral core']);
+    expect(notes).toEqual(['Multivitamin-mineral core', 'Multivitamin-mineral core', 'TMG, 500 mg', 'CDP-choline, 500 mg']);
+    expect(capsules.product!.inside.filter(r => r.sources).map(r => [r.title, r.sources!.map(s => s.url)])).toEqual([
+      ['Multivitamin-mineral core', ['https://doi.org/10.1002/14651858.CD007176.pub2']],
+      ['TMG, 500 mg', ['https://doi.org/10.1186/1550-2783-10-39']],
+      ['CDP-choline, 500 mg', ['https://pubmed.ncbi.nlm.nih.gov/28783055/']],
+    ]);
     const tmg = powder.product!.inside.find((r) => r.title === 'TMG, 500 mg')!.card!;
     expect(tmg.description).toBe('Small trials suggest TMG may improve strength and power.');
     for (const title of ['Taurine 2.09 g, from 224 mg of magnesium as taurinate', 'Lycopene, 10 mg']) {
@@ -152,7 +157,7 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
 
   it('AC12: omega-3 on the web carries the Amazon link and its commission line; the iPhone neither; the brand posture neither, and no Dr Brad', () => {
     const omega = (extra: Partial<SupplementListContext>) => shownSupplements(menuFor('US', extra), []).rows[3];
-    expect(omega({}).product!.link).toEqual({ label: 'WHC UnoCardio 1000 on Amazon', url: 'https://amzn.to/3DslHpb' });
+    expect(omega({}).product!.link).toEqual({ label: 'WHC UnoCardio X2 on Amazon', url: 'https://link.amazon/B06OUNXbD' });
     expect(omega({}).product!.linkNote).toBe('Brad earns a small commission through this Amazon link.');
     expect(omega({}).product!.inside[0].card!.references!.map((r) => r.label)).toEqual([expect.stringMatching(/^Gencer 2021/)]);
     const ios = omega({ medium: 'ios' });

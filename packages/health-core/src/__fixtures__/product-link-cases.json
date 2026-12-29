@@ -25,8 +25,18 @@
     "ios": true
   },
   {
-    "url": "https://amzn.to/3DslHpb",
+    "url": "https://link.amazon/B06OUNXbD",
     "web": true,
+    "ios": false
+  },
+  {
+    "url": "https://amzn.to/abc",
+    "web": false,
+    "ios": false
+  },
+  {
+    "url": "https://link.amazon.evil.example/B06OUNXbD",
+    "web": false,
     "ios": false
   },
   {
