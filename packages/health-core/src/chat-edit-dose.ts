@@ -27,8 +27,9 @@ export const NOT_DAILY_ASK = 'Not saved: this is not an every-day dose, and this
 
 // Known words for every day pass. Any other wording may mean less often, so the chat asks.
 const UNIT = '(?:mg|milligram(?:me)?s?|mcgs?|[uµμ]g|microgram(?:me)?s?|g|grams?|units?|iu|ml|tablets?|pills?|capsules?)?';
-const DAY = '(?:daily|nightly|qd|od|qhs|q ?24 ?h|(?:(?:per|an?|each|every|at|in the) )?(?:day|night|morning|evening|bedtime|24 ?h(?:ou)?rs?)|7 days (?:a|per) week|mon(?:day)?(?: to | ?- ?)sun(?:day)?)';
-const ONCE_A_DAY = new RegExp(`[\\s/,-]*(?:once|1 ?x)?[\\s/,-]*${DAY}$`, 'i');
+const DAY = '(?:daily|nightly|qd|od|qhs|q ?24 ?h|every-?day|d|(?:(?:per|an?|each|every|at|in the) )?(?:day|night|morning|evening|bedtime|24 ?h(?:ou)?rs?)|7 days (?:a|per) week|mon(?:day)?(?: to | ?- ?)sun(?:day)?)';
+const PLAIN_UNIT = new RegExp(`^${UNIT}[\\s/,-]*$`, 'i');
+const ONCE_A_DAY = new RegExp(`^(${UNIT})[\\s/,-]*(?:once|1 ?x)?[\\s/,-]*${DAY}$`, 'i');
 const EVERY_DAY = new RegExp(`^${UNIT}[\\s/,-]*(?:(?:(?:once|twice|thrice|(?:\\d|one|two|three|four) ?(?:x|times))?[\\s/,-]*${DAY})|bid|bd|tid|tds|qid|q ?(?:6|8|12) ?h|every (?:6|8|12) ?h(?:ou)?rs?)?$`, 'i');
 const cleanUnit = (unit: string) => unit.replace(/[.()]/g, '').trim();
 // Any other GLP-1 is a weekly injection or may be one.
@@ -50,9 +51,11 @@ export function chatDose(medicationKey: string, drugName: string, doseValue: num
   // A metformin answer names its daily dose.
   const hasDose = medicationKey === 'metformin' || doseValue !== null || statedDose !== null;
   if (hasDose && notDaily(medicationKey, drugName, doseUnit)) return null;
-  if (hasDose && doseUnit !== null && keptPerDay(medicationKey, drugName)) doseUnit = cleanUnit(doseUnit).replace(ONCE_A_DAY, '') || null;
+  if (hasDose && doseUnit !== null && keptPerDay(medicationKey, drugName)) doseUnit = cleanUnit(doseUnit).replace(ONCE_A_DAY, '$1') || null;
   if (doseUnit !== null && doseUnit.length > 16) return null; // the longest unit an edit may carry
   if (medicationKey === 'metformin') return { doseValue: null, doseUnit: null };
+  // More than once a day: the number in the name is one dose, not the day's.
+  if (doseValue === null && statedDose !== null && doseUnit !== null && keptPerDay(medicationKey, drugName) && !PLAIN_UNIT.test(doseUnit)) return null;
   if (doseValue === null) return statedDose === null ? { doseValue, doseUnit } : { doseValue: statedDose, doseUnit: 'mg' };
   if (doseUnit === null) {
     const doses = listedDoses(medicationKey, drugName);

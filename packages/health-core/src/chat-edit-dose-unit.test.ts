@@ -229,11 +229,34 @@ describe('US-67 AC2b (2026-12-27): a dose for less than every day of a medicine 
 
   it.each([
     'mg per day', 'mg a day', 'mg once a day', 'mg once daily', 'mg nightly', 'mg every morning', 'mg every evening', 'mg every day', 'mg each day', 'mg qd', 'mg q.d.', 'mg od',
-    'mg 1x/day', 'mg every 24 hours', 'mg q24h', 'mg at bedtime', 'mg in the morning', 'mg Mon to Sun', 'mg 7 days a week', 'MG (daily)',
+    'mg 1x/day', 'mg every 24 hours', 'mg q24h', 'mg at bedtime', 'mg in the morning', 'mg Mon to Sun', 'mg 7 days a week', 'MG (daily)', 'mg everyday', 'mg every-day', 'mg/d',
   ])('rosuvastatin 5 "%s" is once a day: it saves 5 mg and nothing asks; metformin saves too', (unit) => {
     const { ask, saved } = round(input('statin', 'rosuvastatin', 5, unit));
     expect([ask, saved.map((e) => e.kind === 'medication' && [e.doseValue, e.doseUnit?.toLowerCase()])]).toEqual([null, [[5, 'mg']]]);
     expect(round({ medicationKey: 'metformin', drugName: 'ir_500', doseUnit: unit } as never)).toMatchObject({ ask: null, saved: [{ drugName: 'ir_500' }] });
+  });
+
+  it.each(['mg twice daily', 'mg 2x/day', 'mg 2x/d', 'mg bid', 'mg b.i.d.', 'mg tid', 'mg q12h', 'mg twice everyday', 'mg three times daily', 'mg two times a day', 'mg every 12 hours'])(
+    '"Rosuvastatin 5mg" in the name with "%s": the general answer asks, as with the number in its own field', (doseUnit) => {
+      asks({ medicationKey: 'statin', drugName: 'Rosuvastatin 5mg', doseUnit }, DOSE_UNIT_ASK);
+      asks(input('statin', 'rosuvastatin', 5, doseUnit), DOSE_UNIT_ASK);
+    });
+
+  it.each(['mg', 'MG', 'mg.', 'mcg', 'units', '', 'daily', 'mg daily', 'mg/d', 'mg everyday', 'mg once a day', 'mg every 24 hours'])(
+    '"Rosuvastatin 5mg" in the name with "%s" saves 5 mg and nothing asks', (doseUnit) => {
+      expect(round({ medicationKey: 'statin', drugName: 'Rosuvastatin 5mg', doseUnit } as never)).toMatchObject({ ask: null, saved: [{ doseValue: 5, doseUnit: 'mg' }] });
+    });
+
+  it.each(['mg three times daily', 'mg two times a day'])('metformin 500 "%s" never saves without a question', (doseUnit) => {
+    asks(input('metformin', 'ir_500', 500, doseUnit), DOSE_UNIT_ASK);
+    asks({ medicationKey: 'metformin', drugName: 'ir_500', doseUnit }, DOSE_UNIT_ASK);
+  });
+
+  it('micrograms a day convert as plain micrograms do', () => {
+    for (const unit of ['mcg', 'mcg daily', 'mcg/day', 'µg/day']) {
+      expect(round(input('statin', 'rosuvastatin', 5000, unit))).toMatchObject({ ask: null, saved: [{ doseValue: 5, doseUnit: 'mg' }] });
+      asks(input('statin', 'rosuvastatin', 5, unit), DOSE_UNIT_ASK);
+    }
   });
 
   it.each(['mg twice daily', 'mg 2x/day', 'mg bid', 'mg b.i.d.', 'g', 'units'])('rosuvastatin 5 "%s" is not called less than daily: the general answer asks; metformin saves', (unit) => {
