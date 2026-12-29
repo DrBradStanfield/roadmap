@@ -328,7 +328,7 @@ it('US-02 AC4c: words typed in the feet box stay refused; a digit after them doe
   act(() => at('#heightFeet').focus());
   at('#heightFeet').select();
   for (const k of 'less than 6') key(document.activeElement as HTMLInputElement, k);
-  expect([at('#heightFeet').value, message(at('#heightFeet'))]).toEqual(['l', 'Enter a number']);
+  expect([at('#heightFeet').value, message(at('#heightFeet'))]).toEqual(['less than 6', 'Enter a number']);
   act(() => at('#heightFeet').blur());
   await wait(700);
   expect(await saved()).toEqual(['178 cm', '80 active']);
@@ -652,34 +652,31 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
     if (text === '5') expect(JSON.stringify({ ...localStorage }), 'nothing is written').toBe(before);
   });
 
-  it.each(['less than 6', '<6', 'l6'])('"%s" typed beside the 5 of a saved 5 ft 10 is refused, and the saved height stays', async (text) => {
+  it.each(['less than 6', '<6', 'l6', ' 6'])('"%s" typed beside the 5 of a saved 5 ft 10 is refused, and the saved height stays', async (text) => {
     await seedGuest({ sex: 'male', heightCm: 178, unitSystem: 'conventional' }, [['weight', 80]]);
     render(<HealthTool />);
     await typeOn(FEET[0], text, false);
-    expect([at(FEET[0]).value, message(at(FEET[0])), await left()]).toEqual([text[0], 'Enter a number', ['178 cm', '80 active']]);
+    expect([at(FEET[0]).value, message(at(FEET[0])), await left()]).toEqual([`5${text}`, 'Enter a number', ['178 cm', '80 active']]);
   });
 
-  it.each([['less', ['177.8 cm', '80 active'], 'l'], ['6', ['208.28 cm', '80 active'], '6']])('"%s" composed by a phone keyboard beside the 5 of a saved 5 ft 10 replaces it; it is not cut back to the 5', async (word, saves, shows) => {
-    await over5ft10();
-    await typeOn(FEET[0], '', false);
-    const feet = at(FEET[0]);
-    fireEvent.compositionStart(feet);
-    const next = feet.value.slice(0, feet.selectionStart!) + word + feet.value.slice(feet.selectionEnd!);
-    fireEvent.input(feet, { isComposing: true, target: { value: next } });
-    if (feet.value !== next[0]) fireEvent.input(feet, { target: { value: next[0] } }); // the commit is cut to one character
-    if (word === 'less') key(document.activeElement as HTMLInputElement, '6');
-    expect([feet.value, (await left()).map(row => row.replace(/(\.\d\d)\d+/, '$1'))]).toEqual([shows, saves]);
+  it.each([['5 ', '10'], ['5-', '10'], ['5/', '10'], ["5'", '']])('"%s" typed over 179 cm: only a feet mark empties the inches', async (text, inches) => {
+    await seedGuest({ sex: 'male', heightCm: 179, unitSystem: 'conventional' }, [['weight', 80]]);
+    render(<HealthTool />);
+    await typeOn(FEET[0], text);
+    expect([at(FEET[1]).value, await left()]).toEqual([inches, [inches ? '179 cm' : '152.4 cm', '80 active'].sort()]);
   });
 
-  it('a keyboard that puts "less" in as one word beside the 5 of a saved 5 ft 10: the 6 after it does not become the feet', async () => {
-    await over5ft10();
-    await typeOn(FEET[0], '', false);
-    const feet = at(FEET[0]), press = new KeyboardEvent('keypress', { bubbles: true, cancelable: true });
-    Object.defineProperty(press, 'char', { value: 'less' }); // React's beforeinput here takes a whole word from it
-    fireEvent(feet, press);
-    if (feet.selectionStart !== feet.selectionEnd) fireEvent.input(feet, { target: { value: 'l' } }); // the box holds one character; full, it takes none
-    key(feet, '6');
-    expect([feet.value, message(feet), await left()]).toEqual(['l', 'Enter a number', ['177.8 cm', '80 active']]);
+  it('words deleted again from beside the 5 leave the focus in the feet; "." beside 178 rewrites no 177.8', async () => {
+    const view = await over5ft10();
+    await typeOn(FEET[0], 'x', false);
+    fireEvent.input(at(FEET[0]), { inputType: 'deleteContentBackward', target: { value: '5' } });
+    expect([document.activeElement!.id, await left()]).toEqual(['heightFeet', ['177.8 cm', '80 active']]);
+    view.unmount();
+    localStorage.clear();
+    await seedGuest({ sex: 'male', heightCm: 177.8, unitSystem: 'si' }, [['weight', 80]]);
+    render(<HealthTool />);
+    await typeOn(CM[0], '.', false);
+    expect(await left()).toEqual(['177.8 cm', '80 active']);
   });
 
   it('5 ft 12 typed with no height on record saves nothing and stays on the inches', async () => {

@@ -88,11 +88,11 @@ describe('US-74 waist-to-height and BMI widget', () => {
   const says = (label: RegExp) => document.getElementById(box(label).getAttribute('aria-describedby')?.split(' ')[0] ?? '')?.textContent;
 
   // Brad 2026-12-29: US-02 AC4c holds here too. Before, a key filter dropped the letters and 90 was saved.
-  it.each<[string, RegExp, string, string, string?]>([
+  it.each<[string, RegExp, string, string, string]>([
     ['si', /^Waist/, 'less than 90', NUMERIC_SYNTAX_GUIDANCE, '91'], ['si', /^Waist/, '90 or less', NUMERIC_SYNTAX_GUIDANCE, '91'], ['si', /^Waist/, '<90', NUMERIC_SYNTAX_GUIDANCE, '91'], ['si', /^Waist/, '90 in', NUMERIC_SYNTAX_GUIDANCE, '91'],
     ['si', /^Weight/, 'less than 80', NUMERIC_SYNTAX_GUIDANCE, '80'], ['si', /^Weight/, '80 lbs', NUMERIC_SYNTAX_GUIDANCE, '80'], ['si', /^Weight/, '8-0', NUMERIC_SYNTAX_GUIDANCE, '80'],
     ['si', /^Height/, 'less than 160', 'Enter a number', '180'], ['us', /^Waist/, 'less than 35', NUMERIC_SYNTAX_GUIDANCE, '35'], ['us', /^Waist/, '90 cm', NUMERIC_SYNTAX_GUIDANCE, '35'],
-    ['us', /^Weight/, '180 kg', NUMERIC_SYNTAX_GUIDANCE, '150'], ['us', /^Inches/, 'less than 9', 'Enter a number', '9'], ['us', /^Feet/, 'less than 6', 'Enter a number'],
+    ['us', /^Weight/, '180 kg', NUMERIC_SYNTAX_GUIDANCE, '150'], ['us', /^Inches/, 'less than 9', 'Enter a number', '9'], ['us', /^Feet/, 'less than 6', 'Enter a number', '6'],
   ])('US-02 AC4c (%s): %s takes "%s" as typed, says why, drops the old result and saves nothing; a number then saves', async (units, label, text, words, number) => {
     await data.saveChangedMeasurements({ heightCm: 178 }, {}, data.getShownErase());
     await data.addMeasurement('waist', 88, OLD, data.getShownErase());
@@ -101,7 +101,7 @@ describe('US-74 waist-to-height and BMI widget', () => {
     const { container } = render(<WaistToHeightWidget />);
     if (units === 'us') toUS();
     keys(label, text);
-    expect(box(label).value).toBe(number ? text : 'l'); // the feet box holds one character
+    expect(box(label).value).toBe(text);
     expect(!!screen.queryByText('Waist-to-height ratio')).toBe(label.source === '^Weight');
     expect(!!screen.queryByText('Body mass index (BMI)')).toBe(label.source === '^Waist');
     act(() => (document.activeElement as HTMLElement).blur());
@@ -111,7 +111,6 @@ describe('US-74 waist-to-height and BMI widget', () => {
     const held = () => JSON.stringify([persisted().profile.heightCm, active('waist'), active('weight')]);
     expect(held()).toBe('[178,[88],[82]]');
     expect(container.querySelectorAll('.error-message')).toHaveLength(1);
-    if (!number) return;
     keys(label, number);
     leaveDays();
     await saved();

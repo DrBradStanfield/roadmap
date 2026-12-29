@@ -70,7 +70,7 @@ const OWN = { feet: /^(?:ft\.?|feet|foot|['’′])$/i, inches: /^(?:in\.?|inch|
 /** The whole number a feet or inches box's text gives, alone or with its unit (`9"`), or null. */
 const partNumber = (part: 'feet' | 'inches', text: string): string | null => {
   const number = numberText(text, written => OWN[part].test(written));
-  return FITS[part].test(number) ? number : null;
+  return FITS[part].test(number) && (number || !text) ? number : null;
 };
 const pairRefused = (feet: string, inches: string) => partNumber('feet', feet) === null || partNumber('inches', inches) === null;
 const refusal = (feet: string, inches: string) => (!pairRefused(feet, inches) ? undefined : partNumber('feet', feet) !== null && /^\d\d$/.test(inches) ? INCHES_OVER : ENTER_A_NUMBER);
@@ -105,13 +105,20 @@ export function HeightBoxes(props: HeightBoxesProps) {
   const labelId = `${ids.cm}-label`;
   const className = invalid ? 'error' : '';
   const described = error ? errorId : undefined;
-  const enter = (part: 'feet' | 'inches', text: string) => {
+  const enter = (part: 'feet' | 'inches', text: string, putIn = true) => {
     // Arabic-Indic digits count as their ASCII twins, as on the iPhone.
     const val = asciiDigits(text);
     if (partNumber(part, val) === null) { onRefused(part, text); return; }
     if (part === 'inches') { onInches(val); return; }
     onFeet(val);
-    if (val.length === 1) jumpToId(ids.inches, AFTER.feet);
+    // The one rule for moving on: something was put in, and the box then holds one digit and nothing else.
+    if (putIn && val.length === 1) jumpToId(ids.inches, AFTER.feet);
+  };
+  // No maxLength: cut back by the browser, "5less" would be a 5 again. A digit beside the old one replaces it.
+  // Called from onInput too: the same digit typed again is no change to React.
+  const typeFeet = (e: React.FormEvent<HTMLInputElement>) => {
+    const text = asciiDigits(e.currentTarget.value), { inputType, data } = e.nativeEvent as InputEvent;
+    enter('feet', data?.length === 1 && /^\d\d$/.test(text) ? text.replace(feet, '') : text, !/^(delete|history)/.test(inputType));
   };
   const whole = (part: 'feet' | 'inches') => (e: React.ClipboardEvent<HTMLInputElement> | React.DragEvent<HTMLInputElement>) => {
     const input = e.currentTarget, given = ('clipboardData' in e ? e.clipboardData : e.dataTransfer).getData('text');
@@ -163,15 +170,9 @@ export function HeightBoxes(props: HeightBoxesProps) {
             inputMode="numeric"
             pattern="[0-9]*"
             value={feet}
-            onChange={(e) => enter('feet', e.target.value)}
-            // The same digit typed again is no change to React, but the person still goes on to the inches.
-            onInput={(e) => { if (feet !== '' && e.currentTarget.value === feet && document.activeElement === e.currentTarget) enter('feet', feet); }}
-            // The box is full: a digit, or a letter or word a keyboard puts in, replaces the old one: "less than 6" is not 6.
-            onBeforeInput={(e: React.FormEvent<HTMLInputElement> & { data?: string }) => { if (/^\d(\d|\D*[^\d\s]\D*)$/.test(asciiDigits(e.currentTarget.value + (e.data ?? '')))) e.currentTarget.select(); }}
-            // A composed word would be cut back to the old digit, which then reads as typed again.
-            onCompositionStart={(e) => { if (/^\d$/.test(asciiDigits(e.currentTarget.value))) e.currentTarget.select(); }}
+            onChange={typeFeet}
+            onInput={(e) => { if (feet !== '' && e.currentTarget.value === feet) typeFeet(e); }}
             placeholder=""
-            maxLength={1}
             onPaste={whole('feet')}
             onDrop={whole('feet')}
             onBlur={leavePair}
@@ -188,7 +189,11 @@ export function HeightBoxes(props: HeightBoxesProps) {
             inputMode="numeric"
             pattern="[0-9]*"
             value={inches}
-            onChange={(e) => enter('inches', leftover(e.target.value) ? '' : e.target.value)}
+            onChange={({ target }) => {
+              const left = leftover(target.value);
+              // "5 " or "5-" is not 5 ft 0, as 5' is: the inches stay, selected for the next digit.
+              if (left && /[^\p{L}'‘’′]/u.test(target.value)) { target.value = inches; target.select(); } else enter('inches', left ? '' : target.value);
+            }}
             placeholder=""
             onPaste={whole('inches')}
             onDrop={whole('inches')}
@@ -230,8 +235,10 @@ export function HeightField(props: HeightFieldProps) {
     const t = typing.current;
     return t && t.erase === erase && t.sent === inputs.heightCm ? t.before : inputs.heightCm;
   };
-  const sendHeight = (cm: number | undefined) => {
-    typing.current = { before: beforeTyping(), sent: cm, erase };
+  // The height the boxes showed before, typed again, is that exact height: 179 cm shows as 5 ft 10, and 177.8 as 178.
+  const sendHeight = (typed: number | undefined, shownAgain: (before: number, typed: number | undefined) => boolean) => {
+    const before = beforeTyping(), cm = before !== undefined && shownAgain(before, typed) ? before : typed;
+    typing.current = { before, sent: cm, erase };
     updateField('heightCm', cm);
   };
   // Each number saves as it is typed: "170 or less" takes its 170 back.
@@ -244,9 +251,7 @@ export function HeightField(props: HeightFieldProps) {
     typed(feet, inches);
     if (pairRefused(feet, inches)) return false;
     rangeWait.typed('heightCm', `${feet}/${inches}`, heightMayFit(feet, inches, inFeet));
-    const cm = typedHeightCm(feet, inches), before = beforeTyping(), shown = before && cmToFeetInches(before);
-    // The height the boxes showed before, typed again, is that exact height: 179 cm shows as 5 ft 10 and stays 179.
-    sendHeight(shown && cm === feetInchesToCm(shown.feet, shown.inches) ? before : cm);
+    sendHeight(typedHeightCm(feet, inches), (before, cm) => { const shown = cmToFeetInches(before); return cm === feetInchesToCm(shown.feet, shown.inches); });
     return true;
   };
   const draft = rawInputs.heightCm;
@@ -254,7 +259,7 @@ export function HeightField(props: HeightFieldProps) {
   const offer = reading && inputs.heightCm === toStored('heightCm', parseLocalisedNumber(draft!)) ? reading : null;
   const enterCm = (raw: string, number: number | undefined) => {
     typeIn('heightCm', raw);
-    sendHeight(toStored('heightCm', number));
+    sendHeight(toStored('heightCm', number), before => String(number) === toDisplay('heightCm', before));
   };
   return (
     <HeightBoxes
@@ -290,13 +295,8 @@ export function HeightField(props: HeightFieldProps) {
         takeBack();
       }}
       onFeet={(val) => { if (enterPair(val, heightInches, true)) advanceToWeight(null); }}
-      onInches={(val) => {
-        if (!enterPair(heightFeet, val, false)) return;
-        advanceToWeight(heightFeet !== '' && val !== '' && mayAdvanceToWeight ? {
-          ambiguous: /^\D*1$/.test(val),
-          advance: () => jumpToId('weightKg', AFTER.inches),
-        } : null);
-      }}
+      onInches={(val) => advanceToWeight(enterPair(heightFeet, val, false) && heightFeet !== '' && /\d$/.test(val) && mayAdvanceToWeight
+        ? { ambiguous: /^\D*1$/.test(val), advance: () => jumpToId('weightKg', AFTER.inches) } : null)}
       onPairLeave={() => { rangeWait.settle(); typing.current = null; }}
       onKeyDown={settleOnEnter}
     />

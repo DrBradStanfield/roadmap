@@ -146,7 +146,7 @@ export function InputPanel({
   const read = (field: string, text: string) => {
     const metric = FIELD_METRIC_MAP[field]!;
     const typed = metricNumberText(metric, text, fieldUnit(field)), number = readNumericCell(typed);
-    const refused = typed !== '' && number === undefined;
+    const refused = (field === 'heightCm' ? text : typed) !== '' && number === undefined; // a space does not clear a height
     setUnreadable(prev => ({ ...prev, [field]: refused ? (hasNumericSyntax(typed) && commaQuestion(typed)) || ENTER_A_NUMBER : '' }));
     return { number, refused };
   };
