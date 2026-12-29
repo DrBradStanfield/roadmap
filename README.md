@@ -106,8 +106,7 @@ optional Anthropic key live in `localStorage` for that origin
 (`hr_anthropic_key`, `health_roadmap_dropbox_tokens`, `health_roadmap_gdrive`
 and `health_roadmap_gdrive_tokens`, `health_roadmap_github`, and
 `health_roadmap_selfhost`, which holds a WebDAV username and password), where any script
-running on the origin can read them. `/roadmap/` and `/roadmap/dev/` are the
-same origin, so the staging preview shares that storage with the live page.
+running on the origin can read them.
 
 ## Getting started
 

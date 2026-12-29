@@ -7,6 +7,17 @@
 # A failed zone outranks a later zone's 75 or 76: the script then reports the failure and exits 1.
 #   ios/scripts/test.sh
 set -eu
+# Split the zone list without expanding wildcards into filenames.
+set -f
+set -- ${HR_TEST_ZONES:-UTC Pacific/Auckland}
+set +f
+[ "$#" -gt 0 ] || { echo "HR_TEST_ZONES needs UTC or Pacific/Auckland" >&2; exit 2; }
+for ZONE do
+  case "$ZONE" in
+    UTC|Pacific/Auckland) ;;
+    *) echo "Invalid HR_TEST_ZONES entry '$ZONE': expected UTC or Pacific/Auckland" >&2; exit 2 ;;
+  esac
+done
 cd "$(dirname "$0")/.."
 node scripts/build-engine.mjs
 # DerivedData outside the repo, one folder per checkout and sim-run slot ({slot}, below): a repo in an
@@ -31,7 +42,7 @@ zone_failed() {
   grep -qE '\*\* TEST FAILED \*\*|error: -\[|Executed .* [1-9][0-9]* failures? \(' "$LOG" && return 0
   ! grep -q '\*\* TEST SUCCEEDED \*\*' "$LOG"
 }
-for ZONE in UTC Pacific/Auckland; do
+for ZONE do
   echo "== tests in $ZONE"
   # A failed zone's log is copied here, since the next zone's run overwrites build/test-output.txt.
   ZLOG="build/test-output-$(echo "$ZONE" | tr / -).txt"
@@ -60,4 +71,4 @@ for ZONE in UTC Pacific/Auckland; do
   fi
 done
 report_failed
-echo "All iOS tests passed in UTC and Pacific/Auckland."
+echo "All iOS tests passed in $(printf '%s' "$*" | sed 's/ / and /g')."
