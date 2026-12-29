@@ -1,19 +1,34 @@
 // @vitest-environment jsdom
 import { fireEvent, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enableDialogs } from '../testing/record-sheet';
 import { confirmErase } from './confirm-erase';
 
 describe('US-16 AC2a: delete confirmation', () => {
-  beforeEach(enableDialogs);
+  beforeEach(() => {
+    enableDialogs();
+    vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement) {
+      this.open = false;
+      this.dispatchEvent(new Event('close'));
+    });
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
 
   it('Delete resolves true once and closes the dialog', async () => {
     const answered = vi.fn();
     const result = Promise.resolve(confirmErase()).then(answered);
+    await new Promise(settled => setTimeout(settled));
     expect(answered).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await result;
     expect(answered).toHaveBeenCalledExactlyOnceWith(true);
+    expect(document.querySelector('dialog')).toBeNull();
+  });
+
+  it('Escape resolves false', async () => {
+    const result = confirmErase();
+    fireEvent(screen.getByRole('dialog'), new Event('cancel'));
+    expect(await result).toBe(false);
     expect(document.querySelector('dialog')).toBeNull();
   });
 

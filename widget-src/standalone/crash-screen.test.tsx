@@ -252,7 +252,7 @@ describe('US-11 AC14 and US-16 AC2a: the erase dialog', () => {
     const erase = held<Record<string, unknown>>();
     vi.mocked(deleteUserData).mockImplementationOnce(() => erase.promise as never);
     crashed('dropbox');
-    fireEvent.click(button('Delete all my data'));
+    await act(async () => { fireEvent.click(button('Delete all my data')); });
     expect(screen.queryByText('Deleting...')).toBeNull();
     expect(deleteUserData).not.toHaveBeenCalled();
     const confirm = button('Delete');
@@ -266,7 +266,7 @@ describe('US-11 AC14 and US-16 AC2a: the erase dialog', () => {
 
   it('does not erase a different record after the identity changes', async () => {
     crashed('dropbox');
-    fireEvent.click(button('Delete all my data'));
+    await act(async () => { fireEvent.click(button('Delete all my data')); });
     data.identity = 'e2';
     await act(async () => { fireEvent.click(button('Delete')); });
     expect(button('Delete all my data').disabled).toBe(false);
