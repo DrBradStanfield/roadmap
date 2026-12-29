@@ -112,7 +112,7 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
       'https://microvitamin.com/products/potassium-fiber-drink']);
     expect(list.lines).toEqual(['Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale.']);
     expect(list.fdaLine).toBeNull();
-    expect(list.rows.map((r) => r.product!.points.length)).toEqual([0, 3, 3, 0, 0]);
+    expect(list.rows.map((r) => r.product!.points.length)).toEqual([0, 0, 0, 0, 0]);
     for (const point of list.rows.flatMap((r) => r.product!.points)) expect(point.sources.length, point.text).toBeGreaterThan(0);
   });
 
@@ -142,6 +142,11 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
     // The warfarin line sits in the D3 and K2 explainer.
     const k2 = powder.product!.inside.find((r) => r.title.startsWith('Vitamin D3'))!.card!;
     expect(k2.description).toMatch(/warfarin/);
+    expect(capsules.product!.inside.map(r => r.title)).toEqual([
+      'Multivitamin-mineral core', 'TMG, 500 mg', 'CDP-choline, 500 mg', 'Hyaluronic acid, 200 mg',
+      'Magnesium 150 mg, as taurate', 'Lutein 10 mg and zeaxanthin 2 mg', 'Lycopene, 10 mg', 'Boron, 3 mg',
+      'Vitamin D3 1,000 IU and vitamin K2 90 mcg',
+    ]);
     expect(capsules.product!.lines).toEqual(['Creatine, collagen and fiber are not in the capsules. MicroVitamin+ Powder has all three in one scoop. It has the same 25 core ingredients, with more magnesium. Take the Powder or the Capsules, not both.']);
   });
 

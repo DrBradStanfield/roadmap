@@ -11,6 +11,7 @@
   --leading: 1.55;
   line-height: var(--leading);
 }
+.health-tool :is(.suggestion-subsection, .md-page) .hr-library { margin-inline: 0; }
 .health-tool .hr-library :is(p, li, .hr-guide, summary, a) {
   color: inherit;
   font: inherit;

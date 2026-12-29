@@ -219,7 +219,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
       const part = cards.slice(start, end);
       return <PlanCardList cards={part} question={key => {
         const card = among?.find(q => q?.suggestionId === key);
-        return card && <Questions ids={[card.id]} cards={[card]} send={send}/>;
+        return card && <Questions inline ids={[card.id]} cards={[card]} send={send}/>;
       }} ids={part.map((_, i) => `mh-card-${TOPICS.findIndex(t => t.topic === id)}-${start + i}`)} plan={plan}/>;
     };
     const medicines = data?.medicines.filter(r => r.topic === id) ?? [];

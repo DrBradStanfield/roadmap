@@ -69,10 +69,10 @@ function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
   </dialog>;
 }
 
-export function Questions({ ids, cards, send }: { ids?: string[]; cards?: Question[]; send: Send }) {
+export function Questions({ ids, cards, send, inline }: { inline?: boolean; ids?: string[]; cards?: Question[]; send: Send }) {
   return <>{ids?.map(id => {
     const card = cards?.find(c => c.id === id);
-    return card && <div key={id} className={card.suggestionId ? 'mh-inline-question' : 'section-card mh-rows-card'}><button type="button" className="mh-question-row" aria-haspopup="dialog"
+    return card && <div key={id} className={inline ? 'mh-inline-question' : 'section-card mh-rows-card'}><button type="button" className="mh-question-row" aria-haspopup="dialog"
       onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><Chevron/></button></div>;
   })}</>;
 }

@@ -197,6 +197,11 @@ async function sentFields(): Promise<Set<string>> {
   for (const row of rows) for (const door of ['screenJson', 'historyJson', 'chatEditsJson', 'remindersJson'] as const) {
     walk((schema.doors[door] as { result: WireType }).result, JSON.parse(row[door]));
   }
+  const legacy = DOORS.screenJson.result.parse(JSON.parse(rows[3].screenJson));
+  const capsules = legacy.myData.supplements.list!.rows.find(row => row.product?.product === 'microvitamin_capsules')!.product!;
+  expect(capsules.points).toEqual([]);
+  capsules.points.push({ text: 'Example', sources: [{ label: 'Study', url: 'https://example.org' }] });
+  walk((schema.doors.screenJson as { result: WireType }).result, DOORS.screenJson.result.parse(legacy));
   const check = (name: keyof typeof readerAnswers, json: string) => {
     const value = JSON.parse(json);
     const parsed = readerAnswers[name].parse(value);

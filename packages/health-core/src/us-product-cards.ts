@@ -1,6 +1,5 @@
 // Import only from us-products.ts so the GitHub Pages build never bundles US product copy.
 // Use docs/products.md for product facts. Cite each study beside its finding.
-import type { SuggestionReference } from './types';
 import type { SupplementPoint } from './supplement-list';
 import { BASE_K2, OMEGA3_SAFETY } from './suggestions-supplements';
 
@@ -34,18 +33,6 @@ export interface ProductWords {
   url: string;
   inside: InsideRow[];
 }
-
-const ref = (label: string, url: string): SuggestionReference => ({ label, url });
-const BJELAKOVIC = ref('Bjelakovic et al., Cochrane 2012', 'https://doi.org/10.1002/14651858.CD007176.pub2');
-const WALLACE = ref('Wallace & Fulgoni, Nutrients 2017', 'https://pubmed.ncbi.nlm.nih.gov/28783055/');
-const CHOLEWA = ref('Cholewa et al., J Int Soc Sports Nutr 2013', 'https://doi.org/10.1186/1550-2783-10-39');
-const ZHDANOVA = ref('Zhdanova et al., 2001', 'https://doi.org/10.1210/jcem.86.10.7901');
-const GLYCINE_TRIALS = [
-  ref('Inagawa et al., 2006', 'https://doi.org/10.1111/j.1479-8425.2006.00193.x'),
-  ref('Yamadera et al., 2007', 'https://doi.org/10.1111/j.1479-8425.2007.00262.x'),
-  ref('Bannai et al., 2012', 'https://doi.org/10.3389/fneur.2012.00061'),
-];
-const SCHUSTER = ref('Schuster et al., Nat Sci Sleep 2025', 'https://doi.org/10.2147/NSS.S524348');
 
 const BASE = 'supplement-micronutrient-base';
 
@@ -86,26 +73,21 @@ export const CAPSULES: ProductWords = {
   safety: [BASE_K2],
   headline: 'What the trials support, and what they don\'t',
   subline: '25 ingredients, most at 100% of the Daily Value, with vitamins A and E left out on the evidence.',
-  points: [
-    { text: 'No vitamin A or E. A 78-trial review linked vitamin E and beta-carotene to more deaths.', sources: [BJELAKOVIC] },
-    { text: 'CDP-choline 500 mg gives about 100 mg of choline. Only 8% of US adults get enough from food.', sources: [WALLACE] },
-    { text: 'TMG 500 mg. The exercise trials TMG is best known for used 2.5 g a day, five times the 500 mg here, so their results don\'t apply to this dose.', sources: [CHOLEWA] },
-  ],
+  points: [],
   // Show the same Powder reference to all US adults regardless of ticks.
   lines: ['Creatine, collagen and fiber are not in the capsules. MicroVitamin+ Powder has all three in one scoop. It has the same 25 core ingredients, with more magnesium. Take the Powder or the Capsules, not both.'],
   button: 'See MicroVitamin',
   url: 'https://microvitamin.com/products/microvitamin',
   inside: [
-    { title: 'Hyaluronic acid, 200 mg', cardId: 'supplement-hyaluronic-acid' },
-    { title: 'Lutein 10 mg and zeaxanthin 2 mg', cardId: 'supplement-lutein-zeaxanthin' },
-    { title: 'Vitamin D3 1,000 IU and vitamin K2 90 mcg', cardId: 'supplement-vitamin-d3-k2' },
-    { title: 'CDP-choline, 500 mg', cardId: null },
-    // Keep the approved Capsules note verbatim.
     { title: 'Multivitamin-mineral core', cardId: BASE, note: 'COSMOS tested a standard multivitamin (Centrum Silver), not MicroVitamin. It is the trial that led Dr Brad to create MicroVitamin, which uses doses close to daily needs rather than megadoses.' },
-    { title: 'Magnesium 150 mg, as taurate', cardId: 'supplement-magnesium' },
     { title: 'TMG, 500 mg', cardId: 'supplement-tmg' },
+    { title: 'CDP-choline, 500 mg', cardId: null },
+    { title: 'Hyaluronic acid, 200 mg', cardId: 'supplement-hyaluronic-acid' },
+    { title: 'Magnesium 150 mg, as taurate', cardId: 'supplement-magnesium' },
+    { title: 'Lutein 10 mg and zeaxanthin 2 mg', cardId: 'supplement-lutein-zeaxanthin' },
     { title: 'Lycopene, 10 mg', cardId: 'supplement-lycopene' },
     { title: 'Boron, 3 mg', cardId: null },
+    { title: 'Vitamin D3 1,000 IU and vitamin K2 90 mcg', cardId: 'supplement-vitamin-d3-k2' },
   ],
 };
 
@@ -119,11 +101,7 @@ export const SLEEP: ProductWords = {
   safety: [],
   headline: 'A low melatonin dose, chosen from the studies',
   subline: '0.8 mg of 8-hour sustained-release melatonin, with glycine and magnesium. No morning grogginess, and non-habit-forming.',
-  points: [
-    { text: 'Melatonin 0.8 mg. In adults over 50, 3 mg kept melatonin raised into daylight.', sources: [ZHDANOVA] },
-    { text: 'Glycine 2,400 mg. Three small trials at 3 g: better-rated sleep, less next-day tiredness.', sources: GLYCINE_TRIALS },
-    { text: 'Magnesium 126 mg, as bisglycinate. A trial of 250 mg in 155 adults found a small gain on a sleep questionnaire.', sources: [SCHUSTER] },
-  ],
+  points: [],
   lines: [],
   button: 'See Sleep',
   url: 'https://microvitamin.com/products/sleep',

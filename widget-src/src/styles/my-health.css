@@ -255,8 +255,11 @@
 .suggestion-card--calm > .mh-card:first-child > .suggestion-subsection:first-child { border-top: 0; }
 
 /* Medicines: a plain group under the section's own title (AC20, AC28). */
-.mh-group-label > svg { width: 1.4em; height: 1.4em; vertical-align: -0.35em; margin-inline-end: 6px; color: #008080; }
+.mh-group-label > svg { width: 1.4em; height: 1.4em; color: #008080; }
 .mh-group-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 6px;
   font-size: 13px;
   font-weight: 600;
@@ -394,7 +397,7 @@
   align-items: baseline;
   gap: 10px;
 }
-.mh-sheet h3 { margin: 0; font-size: 20px; line-height: 1.25; }
+.health-tool dialog.mh-sheet h3 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: normal; line-height: 1.25; }
 .mh-sheet .health-field { display: block; margin: 14px 0; }
 .mh-sheet :is(select, input) { display: block; width: 100%; min-width: 0; font-size: 16px; }
 .mh-sheet .section-card { padding: 0 !important; margin: 0; box-shadow: none; }
@@ -432,7 +435,8 @@
 /* The sheet: its title takes the focus quietly; Done or Cancel never breaks and sits on the title's line. */
 .mh-sheet h3:focus { outline: none; }
 .mh-sheet .md-back { flex-shrink: 0; white-space: nowrap; overflow-wrap: normal; }
-.mh-sheet section h4 { margin: 20px 0 6px; font-size: 15px; }
+.health-tool dialog.mh-sheet h4 { font-size: 17px; font-weight: 600; }
+.mh-sheet section h4 { margin: 20px 0 6px; }
 .mh-sheet section p { margin: 0 0 8px; font-size: 15px; line-height: 1.45; color: var(--color-text-secondary); }
 .mh-sheet .suggestion-card--calm { padding: 0; }
 .mh-sheet > div > .md-row-meta { display: block; margin: 6px 0 0; }

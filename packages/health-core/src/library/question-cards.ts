@@ -63,7 +63,7 @@ export function placeQuestionCards(
     topics[topic] = placement;
   }
   return { cards: catalogue.filter(card => shown.has(card.id)).map(({ topic: _topic, ...card }) => ({
-    ...card, foldSources: false, ...(card.id === 'protein' && proteinTarget ? { suggestionId: proteinTarget } : {}),
+    ...card, foldSources: true, ...(card.id === 'protein' && proteinTarget ? { suggestionId: proteinTarget } : {}),
   })), topics };
 }
 
