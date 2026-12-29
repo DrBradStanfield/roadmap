@@ -131,9 +131,16 @@ function writes(onDay: FileMeasurement[]): FileMeasurement[][] {
   };
   // At equal timestamps a correction must follow the row it names.
   const ordered = [...onDay].sort((a, b) => createdAt(a).localeCompare(createdAt(b)) || depth(a) - depth(b) || a.id.localeCompare(b.id));
+  // Correcting one half saves the other again. Correcting both in one save must stay one write.
+  const savedAgain = (row: FileMeasurement) => !!row.correctsId && byId.get(row.correctsId)?.value === row.value;
   const found: FileMeasurement[][] = [];
   for (const row of ordered) {
     const open = found.at(-1);
+    const target = open?.findIndex((r) => r.id === row.correctsId) ?? -1;
+    if (open && target >= 0 && (savedAgain(row) || savedAgain(open[target])) && Date.parse(createdAt(row)) - Date.parse(createdAt(open[0])) <= WRITE_MS) {
+      open[target] = row;
+      continue;
+    }
     const joins = open
       && !open.some((r) => r.metricType === row.metricType)
       && Date.parse(createdAt(row)) - Date.parse(createdAt(open[0])) <= WRITE_MS

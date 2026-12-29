@@ -161,13 +161,18 @@ describe('US-02 AC8: the plan reads an inverted blood pressure as none (review R
     expect(validateHealthInputs({ ...inputs, systolicBp: 120, diastolicBp: 80 }).success).toBe(true);
   });
 
-  it('two devices each correct one half of 120/80; the merged day is inverted, and the plan has no blood pressure', () => {
+  it('two devices on an older app each correct one half of 120/80; the merged day is inverted, and the plan has no blood pressure', () => {
     const base = withRows(['s', 'systolic_bp', 120], ['d', 'diastolic_bp', 80]);
     Object.assign(base.profile, { sex: 'male', birthYear: 1971, heightCm: 178, unitSystem: 'si' });
     const phone = correctValue(base, { id: 's', newValue: 100, now: '2026-10-30T09:01:00Z' });
     const web = correctValue(base, { id: 'd', newValue: 110, now: '2026-10-30T09:02:00Z' });
     if (!phone.ok || !web.ok) throw new Error('each correction alone is right way up');
-    const merged = mergeFiles(phone.file, web.file, { now: NOW, deviceId: 'us02_ac8' });
+    const ctx = { now: NOW, deviceId: 'us02_ac8' };
+    const whole = mergeFiles(phone.file, web.file, ctx).measurements.filter((m) => m.status === 'active').map((m) => m.value).sort();
+    expect(whole).toEqual([110, 120]); // this app saves both numbers, so the later pair is kept whole
+    // An older app saved only the corrected half, and left the other row as it was.
+    const alone = (file: RoadmapFile, id: string): RoadmapFile => ({ ...file, measurements: [...base.measurements.map((m) => (m.id === id ? { ...m, status: 'entered-in-error' as const } : m)), file.measurements.find((m) => m.correctsId === id)!] });
+    const merged = mergeFiles(alone(phone.file, 's'), alone(web.file, 'd'), ctx);
     const active = merged.measurements.filter((m) => m.status === 'active').map((m) => [m.metricType, m.value]).sort();
     expect(active).toEqual([['diastolic_bp', 110], ['systolic_bp', 100]]);
     const plan = computePlan(merged, new Date(NOW));

@@ -11,7 +11,7 @@ import { comparatorOf } from './lab-limits';
 import { formatLabValue, LAB_DAY_REFUSAL, labUnitRefusalLine, savedLabText } from './lab-series';
 import { asText } from './readable-rows';
 import { type MeasurementSource, METRIC_TYPES } from './validation';
-import { PRESSURE_NEEDS_BOTH, pressureAppendFault, pressureFault } from './pressure-halves';
+import { newestCopyOfHalf, PRESSURE_NEEDS_BOTH, pressureAppendFault, pressureFault, saveOtherHalfAgain } from './pressure-halves';
 import { coreUnitRefusal, slotKey, type SlotKind, measurementValueFault, newId, reject, resolveRecordedAt, sameLabQuantity, sameValue, slotOfRow, stampUpdatedAt,
   type EditContext, type EditRejection } from './record-edit-rules';
 
@@ -241,10 +241,12 @@ export function addLabValue(file: RoadmapFile, request: AddLabValueRequest, now:
 }
 
 /** A correction is exact and keeps the original date. Only a blood test move changes the day.
- * Leave other active rows in the slot for merge to reconcile. */
+ * Leave other active rows in the slot for merge to reconcile. One half of a blood pressure saves both. */
 export function correctValue(file: RoadmapFile, request: CorrectValueRequest): EditResult<FileMeasurement | FileLabValue> {
-  const { id, now } = request;
-  const found = file.measurements.find((m) => m.id === id);
+  const { now } = request;
+  const named = file.measurements.find((m) => m.id === request.id);
+  const found = named && newestCopyOfHalf(file.measurements, named);
+  const id = found?.id ?? request.id;
   const lab = found ? undefined : file.labValues.find((l) => l.id === id);
   const measurement = found ?? (lab && isCoreRow(lab) ? { ...lab, metricType: lab.metricName } : undefined);
   const old = measurement ?? lab;
@@ -276,7 +278,7 @@ export function correctValue(file: RoadmapFile, request: CorrectValueRequest): E
       source: request.source ?? 'manual_correction', correctsId: id,
     });
     const rows = file.measurements.map((m) => (m.id === id ? { ...m, status: 'entered-in-error' as const } : m));
-    return { ok: true, file: withRow(file, 'measurements', [...rows, row], now), row };
+    return { ok: true, file: withRow(file, 'measurements', saveOtherHalfAgain([...rows, row], row), now), row };
   }
 
   const labRow = lab as FileLabValue;
