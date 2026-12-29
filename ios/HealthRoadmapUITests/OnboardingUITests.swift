@@ -372,7 +372,7 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
-    func testSkipOnTipThreeEndsTheTour_US57() throws {
+    func testTipThreeHasNoSkipAndDoneEndsTheTour_US57() throws {
         let app = launch(tips: true)
         try answerUpToWeight(app)
         answerWeight(app)
@@ -382,10 +382,11 @@ final class OnboardingUITests: XCTestCase {
         tapNext(app)
         let bloodTests = app.staticTexts[Self.tourLines[2]]
         XCTAssertTrue(bloodTests.waitForExistence(timeout: 10), "tip 3 shows")
-        app.buttons["Skip tour"].tap()
+        XCTAssertFalse(app.buttons["Skip tour"].exists, "nothing is left to skip on the last tip")
+        app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(bloodTests.waitForNonExistence(timeout: 5))
-        XCTAssertFalse(app.navigationBars["Upload labs"].waitForExistence(timeout: 2), "Skip opens nothing")
-        XCTAssertTrue(atTheTop(app), "Skip on tip 3 leaves the page at its top, the waist row on screen (US-57 AC13)")
+        XCTAssertFalse(app.navigationBars["Upload labs"].waitForExistence(timeout: 2), "Done opens nothing")
+        XCTAssertTrue(atTheTop(app), "Done on tip 3 leaves the page at its top, the waist row on screen (US-57 AC13)")
         app.tabBars.buttons["Chat"].tap()
         app.tabBars.buttons["My health"].tap()
         XCTAssertTrue(scrollTo(app.staticTexts["Blood tests"].firstMatch, in: app))

@@ -67,6 +67,7 @@
   margin-top: 8px;
 }
 
+.health-tool .supplement-add input:focus { outline: 2px solid var(--color-brand-text); box-shadow: none; }
 .supplement-add input {
   width: 100%;
   padding: 8px 10px;
@@ -144,10 +145,9 @@
 /* A ticked row's dose starts under its title, past the tick; what a row opens takes the card's full width. */
 .supplement-ticked { padding: 0 0 8px 41px; }
 /* An open row's title row stays at the top of the screen while its card scrolls by, under the theme's sticky header
-   (--supplement-stick, measured as it opens), so its chevron closes the card from anywhere in it. Opaque, a hairline
-   under it while open. A closed row's box is its title alone, so it never sticks; the nested rows never do. */
+   (--supplement-stick, measured as it opens), so its chevron closes the card from anywhere in it. A closed row's box is its title alone, so it never sticks; the nested rows never do. */
 .supplement-row-card > .suggestion-subsection > .suggestion-title { position: sticky; top: var(--supplement-stick, 0px); z-index: 2; background: #fff; }
-.supplement-row-card > .suggestion-subsection > .suggestion-title:has(> .suggestion-head[aria-expanded="true"]) { box-shadow: 0 1px 0 var(--bt-ink-100); margin-bottom: 10px; }
+.supplement-row-card > .suggestion-subsection > .suggestion-title:has(> .suggestion-head[aria-expanded="true"]) { margin-bottom: 10px; }
 .supplement-which { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--color-text-secondary); }
 .health-tool .supplement-which input { padding: 0 10px; }
 /* The "Not in the capsules" group: its label inside the same card, on a hairline, its rows under it (the iPhone too). */
@@ -157,23 +157,18 @@
 .supplement-product { font-size: 15px; line-height: 1.5; color: var(--color-text); }
 .supplement-product > * { margin: 0; }
 .supplement-product > * + * { margin-top: 8px; }
-.supplement-product-headline { font-weight: 600; }
-.supplement-product-subline,
+.supplement-list .supplement-inside .suggestion-title,
+.supplement-product-headline,
+.supplement-product > .supplement-inside-title { font-size: 15px; font-weight: 600; color: var(--color-text); }
+.supplement-product-subline { color: var(--color-text); }
 .supplement-product-note,
 .supplement-inside-note { color: var(--color-text-secondary); }
 .supplement-product-note,
 .supplement-inside-note { font-size: 13px; }
 .supplement-inside-note { margin: 0 0 10px; }
 .supplement-product-points { padding-left: 18px; }
-/* One gap between points whether a citation runs to one line or two: the citation's 44px tap box (tap-targets.css) is
-   all slack under a one-line label, so the list measures from the text and the slack overlaps the next gap. */
 .supplement-product-points li + li { margin-top: 8px; }
 .supplement-product-points .evidence-refs { margin-top: 2px; }
-.supplement-product-points .evidence-refs a { align-items: flex-start; min-height: 0; padding: 2px 0; }
-@media (pointer: coarse) {
-  .supplement-product-points .evidence-refs a { position: relative; }
-  .supplement-product-points .evidence-refs a::after { content: ''; position: absolute; inset: -10px 0; }
-}
 /* The link's 44px box holds its text centred: the parts around it pull in by its slack. */
 .supplement-product-link { display: inline-block; padding: 11px 0; font-weight: 600; color: var(--color-brand-text); text-decoration: none; }
 .supplement-product-link:hover { color: var(--color-brand-text-hover); text-decoration: underline; }
@@ -191,8 +186,7 @@
 .supplement-product-confirm { display: block; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--color-brand-text); border-radius: 22px; background: #fff; color: var(--color-brand-text); font: inherit; font-weight: 600; cursor: pointer; }
 .supplement-product-confirm:focus-visible { outline: 2px solid var(--color-brand-text); outline-offset: 2px; }
 /* What's inside: a nested list on a quiet inset, its rows smaller than the list's own. */
-.supplement-product > .supplement-inside-title { margin-top: 16px; font-size: 14px; font-weight: 600; }
+.supplement-product > .supplement-inside-title { margin-top: 16px; }
 .supplement-product > .supplement-inside { margin-top: 6px; padding: 0 12px; border-radius: 10px; background: var(--bt-ink-50); }
-.supplement-list .supplement-inside .suggestion-title { font-size: 15px; font-weight: 500; }
 .supplement-list .supplement-inside > .suggestion-subsection:first-child { border-top: 0; }
-.supplement-list .supplement-inside .supplement-inside-plain { padding: 10px 0; }
+.supplement-list .supplement-inside .supplement-inside-plain { cursor: default; }

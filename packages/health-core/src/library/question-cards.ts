@@ -48,8 +48,10 @@ export function placeQuestionCards(
 ) {
   const topics: Partial<Record<QuestionCard['topic'], QuestionPlacement>> = {};
   const shown = new Set<string>();
+  let proteinTarget: string | undefined;
   for (const topic of new Set(catalogue.map(card => card.topic))) {
     const cards = topicCards(topic);
+    if (topic === 'weight' && !minor) proteinTarget = cards.flatMap(c => c.suggestions).find(s => s.id === 'protein-target')?.id;
     const placement: QuestionPlacement = { underRows: [], amongCards: [], cardsAbove: cards.length, last: [] };
     for (const card of offered(catalogue, topic, minor)) {
       const slot = (QUESTION_SLOT as Partial<Record<string, keyof typeof placement>>)[card.id];
@@ -60,7 +62,9 @@ export function placeQuestionCards(
     if (placement.amongCards.length > 0) placement.cardsAbove = cardsAboveQuestions(cards);
     topics[topic] = placement;
   }
-  return { cards: catalogue.filter(card => shown.has(card.id)).map(({ topic: _topic, ...card }) => ({ ...card, foldSources: false })), topics };
+  return { cards: catalogue.filter(card => shown.has(card.id)).map(({ topic: _topic, ...card }) => ({
+    ...card, foldSources: true, ...(card.id === 'protein' && proteinTarget ? { suggestionId: proteinTarget } : {}),
+  })), topics };
 }
 
 const fiber = "Fiber: 25 to 35 g a day from whole grains, fruits and vegetables.";
@@ -73,8 +77,19 @@ export const QUESTION_CARDS: readonly QuestionCard[] = [
     topic: 'weight',
     label: "What is waist-to-height ratio?",
     lead: STAT_TILE_ABOUT.whtr,
-    intro: "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%.",
+    intro: "Fat around the middle raises heart and metabolic risk, even at a healthy weight. Aim for a waist under half your height.",
     sections: [
+      {
+        heading: "How to measure your waist",
+        blocks: [
+          { kind: 'bullets', items: [
+            "Stand up straight and breathe out normally. Don't pull your stomach in.",
+            "Wrap the tape around your bare belly, halfway between your lowest rib and the top of your hip bone.",
+            "Keep the tape level and snug, without pressing into the skin.",
+            "Measure at the same time of day each time.",
+          ] },
+        ],
+      },
       {
         heading: "Food",
         blocks: [
@@ -90,6 +105,7 @@ export const QUESTION_CARDS: readonly QuestionCard[] = [
       {
         heading: "Exercise",
         blocks: [
+          { kind: 'paragraph', text: "In a large trial, aiming for 7% weight loss and 150 minutes of activity a week cut new cases of type 2 diabetes by 58%." },
           { kind: 'bullets', items: [
             "At least 150 minutes of moderate cardio a week, or 75 vigorous, or a mix (vigorous minutes count double).",
             "2 to 3 resistance training sessions a week, working all major muscle groups.",
@@ -124,6 +140,7 @@ export const QUESTION_CARDS: readonly QuestionCard[] = [
       },
     ],
     sources: [
+      { label: "Ashwell 2012 – WHtR better than BMI for cardiometabolic risk (Obes Rev)", url: "https://doi.org/10.1111/j.1467-789X.2011.00952.x" },
       { label: "Knowler 2002 – Diabetes Prevention Program: lifestyle or metformin & incidence of type 2 diabetes (NEJM)", url: "https://doi.org/10.1056/NEJMoa012512" },
       { label: "Jäger 2017 – ISSN position stand: protein & exercise", url: "https://doi.org/10.1186/s12970-017-0177-8" },
       { label: "Reynolds 2019 – Carbohydrate quality & human health (Lancet meta-analyses)", url: "https://doi.org/10.1016/S0140-6736(18)31809-9" },

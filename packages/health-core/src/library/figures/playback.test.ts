@@ -4,7 +4,7 @@ import { transition, tiesSteps, markedStep, progress, type FigurePlayback as P, 
 
 const ready = { kind: 'ready' } as const;
 const playing = (run: number, segment: number): P => ({ kind: 'playing', run, segment });
-const settled = { kind: 'settled', run: 1 } as const;
+const resting = { kind: 'resting', run: 1 } as const;
 const showing = (step: number): P => ({ kind: 'showing', run: 1, step });
 
 type Row = { state: P; event: Event; segments: number; expected: P; name: string };
@@ -15,11 +15,11 @@ it.each(rows)('US-77 AC36 $name', ({ state, event, segments, expected }) => {
 
 it('marks segments, seeks steps and resets progress on replay', () => {
   const ends = [0.3, 0.72, 1];
-  expect([playing(1, 1), showing(2), settled, ready].map(markedStep)).toEqual([1, 2, undefined, undefined]);
-  expect([ready, playing(1, 1), playing(1, 2), settled, showing(1), playing(2, 0)].map(s => progress(s, ends)))
+  expect([playing(1, 1), showing(2), resting, ready].map(markedStep)).toEqual([1, 2, undefined, undefined]);
+  expect([ready, playing(1, 1), playing(1, 2), resting, showing(1), playing(2, 0)].map(s => progress(s, ends)))
     .toEqual([0, 0.3, 0.72, 1, 0.72, 0]);
   const still = transition(ready, { kind: 'appeared', reduceMotion: true }, ends.length);
-  expect(progress(transition(still, { kind: 'tapped', step: 0 }, ends.length), ends)).toBe(0.3);
+  expect(progress(transition(still, { kind: 'tapped', step: 0, reduceMotion: true }, ends.length), ends)).toBe(0.3);
 });
 
 it.each([

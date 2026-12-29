@@ -10,5 +10,5 @@ export const LIBRARY_FIGURE = z.nullable(z.object({
   scene: z.unknown(), palette: z.record(z.string(), ink), contrastWeight: number, minimumStroke: number,
   // miterLimit applies to strokes without round set.
   // figureLabel and replayLabel are the drawing's and Replay's accessible names.
-  miterLimit: z.optional(number), figureLabel: z.optional(text), replayLabel: z.optional(text),
+  miterLimit: z.optional(number), figureLabel: z.optional(text), replayLabel: z.optional(text), pauseLabel: z.optional(text),
 }).check(z.meta({ id: 'LibraryFigureArt' })));

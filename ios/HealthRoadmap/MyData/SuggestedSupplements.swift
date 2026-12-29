@@ -8,8 +8,7 @@ struct SuggestedSupplementsSection: View {
     let add: String
     let saved: (RecordStore.ApplyResult) -> RecordStore.ApplyResult
     let show: (MyDataView.Up) -> Void
-    /// Scrolls a row back into view by key after the floating Close.
-    var reveal: (String) -> Void = { _ in }
+    let products: OpenProducts
     @State private var state: SheetSave.State<SheetSave.NoHeld> = .editing(message: nil)
     @State private var renameRefused: String?
 
@@ -44,18 +43,20 @@ struct SuggestedSupplementsSection: View {
 
     private var listRows: some View {
         let group = list.group?.rows ?? []
-        return BandCard(list.rows + group) { row in
+        let pieces = SupplementPiece.pieces(list.rows + group, open: products.open) { dosed($0) != nil }
+        return BandCard(pieces, hairline: \.last) { piece in
             VStack(alignment: .leading, spacing: 0) {
-                if let title = list.group?.title, row.id == group.first?.id {
-                    CardLabel(text: title)
-                }
-                SuggestedSupplementRow(row: row, words: list.words, active: Self.active(row, supplements), busy: state.busy,
-                                       tick: { ticked in save { Self.edit(row, ticked: ticked, supplements: $0) } },
-                                       rename: { name in rename(row, name) }, openDose: { show(.supplement($0)) },
-                                       closed: { reveal(row.key) })
+                if case .head = piece.part, let title = list.group?.title, piece.row.id == group.first?.id { CardLabel(text: title) }
+                SuggestedSupplementRow(piece: piece, words: list.words, products: products, busy: state.busy,
+                                       tick: { ticked in save { Self.edit(piece.row, ticked: ticked, supplements: $0) } },
+                                       dose: dosed(piece.row), rename: { rename(piece.row, $0) }, openDose: { show(.supplement($0)) })
             }
-            .id(row.key)
         }
+    }
+
+    /// The entry whose dose line the row shows.
+    private func dosed(_ row: SupplementListRow) -> SupplementsView.Row? {
+        row.ticked && row.dose ? Self.active(row, supplements) : nil
     }
 
     static let closes = false
@@ -107,88 +108,9 @@ struct SuggestedSupplementsSection: View {
     }
 }
 
-private struct SuggestedSupplementRow: View {
-    let row: SupplementListRow
-    let words: SupplementListWords
-    let active: SupplementsView.Row?
-    let busy: Bool
-    let tick: (Bool) -> Void
-    let rename: (String) -> Void
-    let openDose: (SupplementsView.Row) -> Void
-    let closed: () -> Void
-    @State private var open = false
-    @Environment(\.listVisibleBottom) private var visibleBottom
-    /// The Close's tap height. Its capsule is drawn smaller.
-    @ScaledMetric(relativeTo: .footnote) private var closeHeight: CGFloat = 44
-    @ScaledMetric(relativeTo: .headline) private var titleLine: CGFloat = 22
-    @ScaledMetric(relativeTo: .footnote) private var closeRoom: CGFloat = 68
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SuggestionRow(title: row.title, line: row.line, details: row.card,
-                          extra: row.product.map { product in
-                              AnyView(SupplementProductBody(product: product, words: words,
-                                                            confirm: row.confirmInCard == true && !row.ticked ? { tick(true) } : nil,
-                                                            close: { shut() }))
-                          },
-                          lead: AnyView(SupplementTick(title: row.title, ticked: row.ticked, busy: busy, line: titleLine, action: tapTick)
-                            .padding(.leading, -16).padding(.trailing, 8)),
-                          open: $open)
-                .environment(\.linkRoom, typeSize.isAccessibilitySize ? 0 : closeRoom)
-            if row.ticked, row.dose, let active {
-                VStack(alignment: .leading, spacing: 8) {
-                    Button { openDose(active) } label: { SupplementRow(row: active, named: active.name != row.name).frame(minHeight: 44) }
-                        .buttonStyle(.plain)
-                    WhichOne(words: words, saved: active.name == row.name ? "" : active.name, rename: rename)
-                }
-                .padding(.leading, 52)
-                .padding([.trailing, .bottom], 16)
-            }
-        }
-        .overlay(alignment: .topTrailing) { if open { floatingClose } }
-    }
-
-    /// When confirmation is required, the card's warning must come before the save.
-    private func tapTick() {
-        if !row.ticked, row.confirmInCard == true {
-            withAnimation(.spring(duration: 0.35, bounce: 0.2)) { open = true }
-        } else {
-            tick(!row.ticked)
-        }
-    }
-
-    private func shut() {
-        withAnimation(.spring(duration: 0.35, bounce: 0.2)) { open = false }
-        closed()
-    }
-
-    private var floatingClose: some View {
-        GeometryReader { geometry in
-            let frame = geometry.frame(in: .global)
-            if let bottom = visibleBottom, frame.maxY > bottom + 8, frame.minY < bottom - closeHeight * 3 {
-                Button(action: shut) {
-                    Text("Close").font(.footnote.weight(.semibold)).foregroundStyle(.white)
-                        .padding(.horizontal, 14).padding(.vertical, 7)
-                        .background(Color.accentColor, in: Capsule())
-                        .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
-                        .frame(minWidth: 44, minHeight: closeHeight)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close \(row.title)")
-                .accessibilityIdentifier("supplements.floatingClose")
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, 8)
-                .offset(y: bottom - frame.minY - closeHeight - 4)
-            }
-        }
-    }
-}
-
 extension EnvironmentValues {
-    /// Window y at the top of the tab bar. Nil outside My health.
-    @Entry var listVisibleBottom: CGFloat? = nil
+    /// Visible list in window coordinates. Zero under a sheet, nil outside My health.
+    @Entry var listVisibleFrame: CGRect? = nil
     /// Kept clear at the trailing edge of source links, where a floating Close passes over them.
     @Entry var linkRoom: CGFloat = 0
 }
@@ -223,7 +145,7 @@ struct SupplementTick: View {
     }
 }
 
-private struct WhichOne: View {
+struct WhichOne: View {
     let words: SupplementListWords
     /// The name saved, when it is not the row's own.
     let saved: String

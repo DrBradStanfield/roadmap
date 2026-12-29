@@ -34,6 +34,10 @@ describe('US-62 AC11: a table grid opens on its newest saved column, whole', () 
     }
   });
 
+  it('a narrow view skips empty trailing dates and New', () => {
+    expect(tableLanding(grid(4), 135, COL, 2)).toBe(2 * COL);
+  });
+
   it('no saved column (only New and Trend fit): stays at the start', () => {
     expect(tableLanding(grid(0), VIEW, COL)).toBe(0);
     expect(tableLanding(100, 182, COL)).toBe(0); // no overflow at all

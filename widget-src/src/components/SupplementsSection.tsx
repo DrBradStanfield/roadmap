@@ -224,7 +224,7 @@ useEffect(() => {
           </div>)}
   </>;
 
-  return (
+  return <>
     <div className="section-card">
       <section className="health-section" aria-label={SUPPLEMENT_TEXT.title}>
         <span hidden id={wordId('dose')}>dose</span>
@@ -291,8 +291,8 @@ useEffect(() => {
           </>)}
         </div>
         {list && stoppedRows}
-        {list?.lines.map(line => <p key={line} className="us-ownership no-print">{line}</p>)}
       </section>
     </div>
-  );
+    {list?.lines.map(line => <p key={line} className="us-ownership no-print">{line}</p>)}
+  </>;
 }

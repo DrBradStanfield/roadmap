@@ -7,7 +7,7 @@ import { waistMeasure } from '../../packages/health-core/src/library/figures/wai
 import { apob } from '../../packages/health-core/src/library/figures/apob';
 import { contrastWeight, minimumStroke, miterLimit, palette } from '../../packages/health-core/src/library/figures/palette';
 import { scenes } from '../../packages/health-core/src/library/figures/registry';
-import { figureLabel, replayLabel } from '../../packages/health-core/src/library/figures/playback';
+import { figureLabel, replayLabel, pauseLabel } from '../../packages/health-core/src/library/figures/playback';
 import { validateScene } from '../../packages/health-core/src/library/figures/scene';
 import { libraryFigureJson } from './entry';
 import { sentScenes } from './library';
@@ -18,7 +18,7 @@ const read = (path: string) => readCode(new URL(path, import.meta.url));
 it('US-77 AC37, AC38, AC39 the iPhone draws all four drawings from the shared scenes, served by an optional door, with no Swift copy', () => {
   for (const [id, scene] of [['waistMeasuring', waistMeasure], ['waistHeight', waistHeight], ['bloodPressureCuff', bloodPressure], ['apobParticles', apob]] as const) {
     const answer = JSON.parse(libraryFigureJson(id));
-    expect(answer).toEqual(JSON.parse(JSON.stringify({ scene, palette, contrastWeight, minimumStroke, miterLimit, figureLabel, replayLabel })));
+    expect(answer).toEqual(JSON.parse(JSON.stringify({ scene, palette, contrastWeight, minimumStroke, miterLimit, figureLabel, replayLabel, pauseLabel })));
     expect(validateScene(answer.scene)).toBe(true);
   }
   expect(read('../HealthRoadmap/Library/FigurePlayback.swift')).not.toMatch(/BloodPressure|WaistMeasure|ApoB/);
@@ -45,7 +45,7 @@ it('US-77 AC36, AC39, AC43 the iPhone keeps no colour or miter limit of its own'
 
 // Without the engine's names the drawing and Replay are hidden from VoiceOver.
 it('US-77 AC36, AC43 the figure and Replay carry health-core\'s accessible names, and Swift none of its own', () => {
-  expect(JSON.parse(libraryFigureJson('waistMeasuring'))).toMatchObject({ figureLabel, replayLabel });
+  expect(JSON.parse(libraryFigureJson('waistMeasuring'))).toMatchObject({ figureLabel, replayLabel, pauseLabel });
   const swift = ['FigurePlayback.swift', 'SceneDrawing.swift', 'LibraryBlocks.swift'].map(f => read('../HealthRoadmap/Library/' + f)).join('\n');
-  for (const words of [figureLabel, replayLabel]) expect(swift).not.toContain(JSON.stringify(words));
+  for (const words of [figureLabel, replayLabel, pauseLabel]) expect(swift).not.toContain(JSON.stringify(words));
 });

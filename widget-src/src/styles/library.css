@@ -11,6 +11,7 @@
   --leading: 1.55;
   line-height: var(--leading);
 }
+.health-tool :is(.suggestion-subsection, .md-page) .hr-library { margin-inline: 0; }
 .health-tool .hr-library :is(p, li, .hr-guide, summary, a) {
   color: inherit;
   font: inherit;
@@ -180,6 +181,9 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .health-tool .hr-library .hr-steps li > *::before { transition: background-color .3s, color .3s; }
+}
 .health-tool .hr-library .hr-steps [aria-current="step"]::before {
   background: var(--color-brand-text);
   color: white;
@@ -237,45 +241,26 @@
   background: linear-gradient(var(--figure-groundTop), var(--figure-groundBottom));
 }
 .health-tool .hr-library .hr-figure button {
-  position: absolute;
-  bottom: 0;
-  inset-inline-end: 0;
-  display: grid;
-  place-items: center;
+  display: block;
+  width: 100%;
   padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: 12px;
   background: transparent;
-  color: var(--color-text-secondary);
-  font-family: inherit;
-  font-size: 1.125em;
-  line-height: 1;
   cursor: pointer;
-}
-/* A pale disc under the arrow, so it reads on any part of the drawing (5.5:1 on skin). */
-.health-tool .hr-library .hr-figure button span {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: color-mix(in srgb, white 85%, transparent);
 }
 
 /* A suggestion card's drawing, on the card's own type size. */
 .health-tool .hr-card-figure { container-type: inline-size; margin-bottom: 18px; font-size: 15px; }
-.health-tool .hr-card-figure .hr-figure { margin-block: 4px 10px; }
+.health-tool .hr-card-figure .hr-figure { margin-block: 16px 10px; }
 .health-tool .hr-card-figure .hr-reserved { visibility: hidden; }
 .health-tool .hr-card-figure .hr-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0 0 18px;
+  gap: 4px 16px;
+  margin: 0;
   font-size: .8667em;
   color: var(--color-text-secondary);
-}
-@container (min-width: 20em) {
-  .health-tool .hr-card-figure .hr-legend { justify-content: space-between; }
 }
 .health-tool .hr-card-figure .hr-legend li { display: flex; align-items: center; gap: 6px; margin: 0; }
 .health-tool .hr-card-figure .hr-mark {

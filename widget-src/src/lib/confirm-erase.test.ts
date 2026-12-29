@@ -25,6 +25,19 @@ describe('US-16 AC2a: delete confirmation', () => {
     expect(document.querySelector('dialog')).toBeNull();
   });
 
+  it('only Cancel takes initial focus', async () => {
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
+      this.open = true;
+      (this.querySelector<HTMLElement>('[autofocus]') ?? this.querySelector('summary'))?.focus();
+    });
+    const result = confirmErase();
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect([...document.querySelectorAll('dialog [autofocus]')]).toEqual([cancel]);
+    expect(document.activeElement).toBe(cancel);
+    fireEvent.click(cancel);
+    expect(await result).toBe(false);
+  });
+
   it('Escape resolves false', async () => {
     const result = confirmErase();
     fireEvent(screen.getByRole('dialog'), new Event('cancel'));
