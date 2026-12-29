@@ -2,8 +2,8 @@
 // "178 cm 80") lands in the next box. Until that box takes other text or is left, a key that is a separator or a letter
 // of the unit just left is dropped. A decimal mark after cm or inches is no separator: "182,5" must not leave a 5.
 export const AFTER = {
-  feet: /^[\s\p{Pd}'"‘’′”″/:.,feto]$/iu,
-  inches: /^[\s\p{Pd}'"’”′″/inches]$/iu,
+  feet: /^[\s\p{Pd}'"‘’′“”″/:.,feto]$/iu,
+  inches: /^[\s\p{Pd}'"‘’“”′″/inches]$/iu,
   cm: /^[\s\p{Pd}/cms]$/iu,
   pressure: /^[\s\p{Pd}/\\|:.,mhg]$/iu,
 };

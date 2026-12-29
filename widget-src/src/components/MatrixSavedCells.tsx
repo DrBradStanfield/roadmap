@@ -22,7 +22,7 @@ import {
   trendGeometry,
   validateTypedValue,
 } from '../lib/blood-test-cell';
-import { NumericInputCell } from './NumericInputCell';
+import { cellProblem, NumericInputCell } from './NumericInputCell';
 import { DraftDateCell } from './DraftDateCell';
 import type { MoveHeaders } from './MoveTestPanel';
 
@@ -195,7 +195,7 @@ export function ValueCell({
     const now = machine.current;
     if (!isOpen(now)) return 'unchanged';
     const { typed } = now;
-    if (how === 'leave' && unusable(typed)) return 'unusable';
+    if (how === 'leave' && unusable(typed)) return { refused: (typed.trim() && cellProblem({ ...core, isOwnUnit, value: typed })) || '' };
     if (shownIn.current !== now.unit) return 'unitChanged';
     // An emptied editor writes nothing.
     if (typed.trim() === '' || typed === initialDisplay) return 'unchanged';

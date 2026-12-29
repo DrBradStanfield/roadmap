@@ -3,13 +3,12 @@ import { jumpToId, type FormKit } from './form-kit';
 import { AFTER, heldBefore, leftover } from '../lib/after-jump';
 import { lineBreaksAsSpaces, refuseTypedPast } from '../lib/blood-test-cell';
 import type { useAutoAdvance } from '../lib/useAutoAdvance';
-import { INCHES_OVER } from '../widgets/boxes';
+import { FITS, INCHES_OVER, partNumber } from '../widgets/boxes';
 import { FIELD_METRIC_MAP } from '@roadmap/health-core/mappings';
 import { type UnitSystem } from '@roadmap/health-core/units';
 import { getDisplayRange, cmToFeetInches, feetInchesToCm } from '@roadmap/health-core/units-display';
 import { ENTER_A_NUMBER } from '@roadmap/health-core/cell-input';
 import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
-import { numberText } from '@roadmap/health-core/typed-number';
 import { heightOffer, typedFeetInches } from '@roadmap/health-core/typed-profile';
 
 export type HeightPairState =
@@ -65,13 +64,6 @@ const heightMayFit = (feet: string, inches: string, inFeet: boolean) => {
 export interface HeightIds { cm: string; feet: string; inches: string }
 const APP_IDS: HeightIds = { cm: 'heightCm', feet: 'heightFeet', inches: 'heightInches' };
 
-const FITS = { feet: /^\d?$/, inches: /^(?:0?\d|1[01])?$/ };
-const OWN = { feet: /^(?:ft\.?|feet|foot|['’′])$/i, inches: /^(?:in\.?|inch|inches|["”″]|['’′]{2})$/i };
-/** The whole number a feet or inches box's text gives, alone or with its unit (`9"`), or null. */
-const partNumber = (part: 'feet' | 'inches', text: string): string | null => {
-  const number = numberText(text, written => OWN[part].test(written));
-  return FITS[part].test(number) && (number || !text) ? number : null;
-};
 const pairRefused = (feet: string, inches: string) => partNumber('feet', feet) === null || partNumber('inches', inches) === null;
 const refusal = (feet: string, inches: string) => (!pairRefused(feet, inches) ? undefined : partNumber('feet', feet) !== null && /^\d\d$/.test(inches) ? INCHES_OVER : ENTER_A_NUMBER);
 

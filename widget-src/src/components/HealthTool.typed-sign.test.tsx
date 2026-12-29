@@ -117,6 +117,23 @@ it.each(Object.entries(BOXES))('US-02 AC4b, AC4c: %s keeps signs and words, type
   expect(await saved()).toEqual(before);
 }, 60_000);
 
+it.each<[string, string, string]>([
+  ['table, saved cell', '2.6 H', NUMERIC_SYNTAX_GUIDANCE], ['table, saved cell of another test', '<80', NUMERIC_SYNTAX_GUIDANCE], ['value page, Correct', '2.6 H', NUMERIC_SYNTAX_GUIDANCE],
+  ['other test\'s page, Correct', '1.2.3', 'Enter a number'], ['vitals table, saved cell', '8000', 'Max 300 kg'],
+])('US-02 AC4b: %s left with "%s" closes on its saved value and keeps the message until it is opened again', async (name, text, says) => {
+  const view = await shown(), before = await saved(), { open, box } = BOXES[name];
+  const leave = async (typed: string) => { open(view); focus(at(box)); for (const k of typed) key(at(box), k); act(() => at(box).blur()); await wait(700); };
+  await leave(text);
+  const shownMessage = () => [...document.querySelectorAll('.bt-input-error-text')].map(e => e.textContent);
+  expect([at(box), shownMessage(), await saved()]).toEqual([null, [says], before]);
+  open(view);
+  expect(shownMessage()).toEqual([]);
+  fireEvent.change(at(box), { target: { value: '' } });
+  act(() => at(box).blur());
+  await wait(700);
+  expect([at(box), shownMessage(), await saved()]).toEqual([null, [], before]);
+});
+
 it('US-02 AC4b: a sign typed in the PSA box drops the 5 that waits to save, and a plain number then saves', async () => {
   const view = await shown();
   const before = await saved();
@@ -783,6 +800,18 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
     expect([document.activeElement!.id, await left()]).toEqual(['heightFeet', ['177.8 cm', '80 active']]);
   });
 
+  it.each(['"', '”', '“', '″', "''", '’’', '‘‘', '′′'])('%s behind 9, 1 and 10 typed in the inches is read as inches, and 5 ft 10 with it moves on', async (mark) => {
+    for (const [inches, cm] of [['9', '175.26'], ['1', '154.94'], ['10', '177.8']]) {
+      await seedGuest({ sex: 'male', heightCm: 160, unitSystem: 'conventional' }, [['weight', 80]]);
+      const view = render(<HealthTool />);
+      await typeOn(FEET[0], `5‘${inches}${mark}`);
+      expect(messages(FEET), inches).toEqual([]);
+      expect(parseFloat((await left()).find(row => row.endsWith(' cm'))!)).toBeCloseTo(+cm, 5);
+      view.unmount();
+      localStorage.clear();
+    }
+  });
+
   it('5 ft 12 typed with no height on record saves nothing and stays on the inches', async () => {
     await start('conventional');
     await typeOn(FEET[0], "5'12");
@@ -900,7 +929,7 @@ it.each([
 
 // Spellings and units a box does not take. None may leave its number behind.
 it.each<[box: string, texts: string[]]>([
-  ['supplement dose', ['300 milligrams', '300 milligram', '300 mgs', '300 mcg', '300 g', '0.3 grams', '300mg/day']],
+  ['supplement dose', ['300 milligrams', '300 milligram', '300 mcg', '300 g', '0.3 grams', '300mg/day']],
   ['vitals table, new cell', ['180 lbs', '180#', '180 pounds', '80-kg', '80 kg approx', '80 st']],
   ['value page, weight', ['180 lbs', '180#', '80-kg', '80 kg approx']],
   ['vitals table, empty cell', ['36 in', '36"', "36''", '36 inches', '0.9 m', '900 mm', '90 centi']],

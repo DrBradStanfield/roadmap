@@ -117,6 +117,37 @@ describe('US-74 waist-to-height and BMI widget', () => {
     expect(held()).not.toBe('[178,[88],[82]]');
   });
 
+  it.each(['"', '”', '“', '″', "''", '’’', '′′', ' in', 'in', ' inches', ' inch'])('US-02 AC4c: the inches box reads its own unit, 5 ft 1%s, typed; no digit joins across it', async (mark) => {
+    render(<WaistToHeightWidget />);
+    toUS();
+    for (const foot of mark.length === 1 ? ["'", '’', '‘', '′'] : ["'"]) {
+      keys(/^Feet/, `5${foot}1${mark}`);
+      act(() => (document.activeElement as HTMLElement).blur());
+      expect([says(/^Inches/), box(/^Waist/).value], foot).not.toContain('Enter a number');
+      await saved();
+      expect(persisted().profile.heightCm, foot).toBeCloseTo(154.94, 5);
+    }
+    type(/^Feet/, '');
+    keys(/^Inches/, `1${mark}`);
+    type(/^Inches/, `1${mark}0`);
+    act(() => box(/^Inches/).blur());
+    expect(says(/^Inches/)).toBe('Enter a number');
+    type(/^Feet/, '5');
+    type(/^Inches/, `9${mark}`);
+    await saved();
+    expect(persisted().profile.heightCm).toBeCloseTo(175.26, 5);
+  });
+
+  it('US-74 A1: 5 ft 10" typed over a 179 cm record leaves it exact', async () => {
+    await data.saveChangedMeasurements({ heightCm: 179 }, {}, data.getShownErase());
+    await data.flushRoadmapStore();
+    render(<WaistToHeightWidget />);
+    toUS();
+    type(/^Inches/, '10"');
+    await saved();
+    expect(persisted().profile.heightCm).toBe(179);
+  });
+
   it('US-02 AC4c: a phone keyboard that composes puts the "cm" in with no key press; it is dropped all the same', async () => {
     render(<WaistToHeightWidget />);
     keys(/^Height/, '178');

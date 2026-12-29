@@ -1,5 +1,6 @@
 import { typedRangeError } from '@roadmap/health-core/cell-unit';
 import { commaQuestion, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { numberText } from '@roadmap/health-core/typed-number';
 import { fromCanonicalValue, toCanonicalValue, type UnitSystem } from '@roadmap/health-core/units';
 import { cmToFeetInches, feetInchesToCm, formatDisplayValue } from '@roadmap/health-core/units-display';
 import { getValidationErrors, validateHealthInputs } from '@roadmap/health-core/validation';
@@ -44,6 +45,14 @@ export type Part = 'text' | 'inches';
 const WHOLE = /^\d+$/;
 export const INCHES_OVER = 'Inches must be 0 to 11';
 
+export const FITS = { feet: /^\d?$/, inches: /^(?:0?\d|1[01])?$/ };
+const OWN = { feet: /^(?:ft\.?|feet|foot|['‘’′])$/i, inches: /^(?:in\.?|inch|inches|["“”″]|['‘’′]{2})$/i };
+/** The whole number a feet or inches box's text gives, alone or with its unit (`9"`), or null. */
+export const partNumber = (part: 'feet' | 'inches', text: string): string | null => {
+  const number = numberText(text, written => OWN[part].test(written));
+  return FITS[part].test(number) && (number || !text) ? number : null;
+};
+
 const UNFINISHED = /[.,]$/;
 
 function numberIn(field: Field, text: string, system: UnitSystem): number | undefined {
@@ -64,9 +73,10 @@ function sameAsFilled(field: Field, box: Box, system: UnitSystem): boolean {
 export function readBox(field: Field, box: Box, system: UnitSystem): Reading {
   // Check raw US height syntax before numeric parsing so refused pastes ("010", "8 ") are not accepted.
   if (field === 'height' && system === 'conventional' && (box.unit === undefined || box.unit === system)) {
-    if (!/^\d?$/.test(box.text)) return { kind: 'error', message: 'Enter a number', part: 'text' };
-    if (!/^\d{0,2}$/.test(box.inches)) return { kind: 'error', message: 'Enter a number', part: 'inches' };
-    if (Number(box.inches || 0) > 11) return { kind: 'error', message: INCHES_OVER, part: 'inches' };
+    const [feet, inches] = [box.text, box.inches].map((text, i) => (text === text.trim() ? partNumber(i ? 'inches' : 'feet', text) : null));
+    if (feet === null) return { kind: 'error', message: 'Enter a number', part: 'text' };
+    if (inches === null) return { kind: 'error', message: /^\d\d$/.test(box.inches) ? INCHES_OVER : 'Enter a number', part: 'inches' };
+    box = { ...box, text: feet, inches };
   }
   // Keep the exact canonical value for equivalent spellings of the rounded display.
   if (sameAsFilled(field, box, system)) return { kind: 'value', value: box.base!, entered: box.entered };

@@ -199,6 +199,7 @@ describe('every leave from blurPending judges the text as a leave', () => {
     const type = make('unusable').type;
     it(`${state.kind}(${'wait' in state ? state.wait : ''}) x ${type}: text it cannot save closes the editor, never a half-open form`, () => {
       expect(transition(state, make('unusable'))).toEqual(to(CLOSED));
+      expect(transition(state, make({ refused: 'why' }))).toEqual(closedWith('why'));
     });
     it(`${state.kind}(${'wait' in state ? state.wait : ''}) x ${type}: a unit changed since the open saves nothing and says so`, () => {
       expect(transition(state, make('unitChanged'))).toEqual(closedWith(UNIT_CHANGED));

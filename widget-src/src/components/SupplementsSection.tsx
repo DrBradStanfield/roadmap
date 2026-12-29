@@ -3,7 +3,7 @@ import { formatShortDate } from '../lib/constants';
 import { Fragment, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
-import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
+import { isDoseUnit, SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { supplementLayout, SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
 import { supplementDoseSave, supplementSearchOptions, typedSupplementName, type DoseSave } from '@roadmap/health-core/supplement-sheet';
 import { readNumericCell } from '@roadmap/health-core/cell-input';
@@ -141,7 +141,7 @@ useEffect(() => {
               const draft = supplementDoseDrafts[s.supplementKey];
               const stored = s.doseValue ?? null;
               const start = draft ? draft.start : stored;
-              const save = supplementDoseSave(numberText(raw, written => written.toLowerCase().replace(/\.$/, '') === s.doseUnit?.toLowerCase()), stored);
+              const save = supplementDoseSave(numberText(raw, written => isDoseUnit(written, s.doseUnit)), stored);
               setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
               if (save.kind === 'refused') {
                 // Roll back our own partial dose for unparseable text or possible thousands grouping.
