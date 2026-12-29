@@ -4,7 +4,8 @@ import { trackProductEvent } from '../lib/server-api';
 import { Sentry } from '../lib/sentry';
 import { recordFailure, writesStopped, type OpTag } from '../lib/error-diagnostics';
 import { eraseOutcomeWords } from '@roadmap/health-core/erase-outcome';
-import { ERASE_CONFIRM, ERASE_FAILED, WRITE_REFUSED, eraseDone } from '../lib/erase-copy';
+import { confirmErase } from '../lib/confirm-erase';
+import { ERASE_FAILED, WRITE_REFUSED, eraseDone } from '../lib/erase-copy';
 import { createEraseStore, refusal, type EraseStore } from '../lib/erase-machine';
 import { unreachable, type EraseState } from '@roadmap/health-core/erase-machine';
 import { generateInstanceId, postSync } from '../lib/chat-sync';
@@ -90,8 +91,11 @@ export function useErase(props: EraseDoorProps): Erase {
   }, [store]);
 
   const eraseAll = useCallback<Erase['eraseAll']>(async () => {
-    if (store.getSnapshot().phase === 'erasing' || !window.confirm(ERASE_CONFIRM)) return 'unchanged';
+    if (store.getSnapshot().phase === 'erasing') return 'unchanged';
     const before = getEraseIdentity();
+    const answer = confirmErase();
+    if (!(typeof answer === 'boolean' ? answer : await answer)) return 'unchanged';
+    if (getEraseIdentity() !== before || store.getSnapshot().phase === 'erasing') return 'unchanged';
     store.dispatch({ type: 'own-start' });
     // Catch so the erase still ends, or the lock sticks. Log-off refusals are not failures.
     const result: Awaited<ReturnType<typeof deleteUserData>> = await deleteUserData().catch((error: unknown) => {
