@@ -343,6 +343,7 @@ export async function deleteConversation(conversationId: string): Promise<Delete
 async function deleteServerConversation(conversationId: string): Promise<DeleteOutcome> {
   try {
     const gen = logOffId();
+    let retried = false; // The first try may have deleted it.
     const response = await fetchWithTransientRetry(`${PROXY_PATH}/api/chat`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
@@ -350,9 +351,9 @@ async function deleteServerConversation(conversationId: string): Promise<DeleteO
         conversationId,
         ...chatBodyParts(),
       }),
-    });
+    }, true, () => { retried = true; });
     if (!response.ok) {
-      if (guestThreadGone(response.status, await parseJsonResponse<ChatReply>(response).catch(() => null), gen)) return 'elsewhere';
+      if (guestThreadGone(response.status, await parseJsonResponse<ChatReply>(response).catch(() => null), gen)) return retried ? 'failed' : 'elsewhere';
       Sentry.captureMessage('Chat deleteConversation failed', {
         level: 'warning',
         tags: { feature: 'chat' },

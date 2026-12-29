@@ -28,8 +28,11 @@ export function saveExchange(opened: ReturnType<typeof askChatHistory>, asked: s
     })
     .catch((error: unknown) => {
       Sentry.captureException(recordFailure(error, 'Chat-history save failed'), { tags: { area: 'chat-history', op: 'save' } });
-      return held().map(change => change.id === exchange.assistantMessageId && change.state === 'held' && error && typeof error === 'object' && mayHaveLanded(error)
-        ? { ...change, state: 'unknown' as const } : change);
+      const changes = held();
+      if (!error || typeof error !== 'object' || !mayHaveLanded(error)) return changes;
+      // This write carried the replies held before its own. A later reply has its own write.
+      const own = changes.findIndex(change => change.id === exchange.assistantMessageId);
+      return changes.map((change, i) => i <= own && change.state === 'held' ? { ...change, state: 'unknown' as const } : change);
     });
 }
 
