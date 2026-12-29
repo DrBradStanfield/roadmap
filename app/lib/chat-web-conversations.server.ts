@@ -104,6 +104,19 @@ export async function listConversations(auth: AuthResult): Promise<Response> {
   });
 }
 
+/** Reads this person's own row back once after a write that ended in an error: its write may still have landed.
+ *  1 = there, 0 = not there. Null = not known, so never read it as an answer. */
+export async function countOwnRow(auth: AuthResult, table: 'chat_conversations' | 'chat_messages', id: string): Promise<number | null> {
+  // The count is set only by a real answer from the database. supabase-js gives an empty 404 no error and no rows.
+  const { count } = await auth.client!
+    .from(table)
+    .select('id', { count: 'exact', head: true })
+    .eq('id', id)
+    .eq('user_id', auth.userId)
+    .retry(false);
+  return count;
+}
+
 export async function deleteConversation(auth: AuthResult, conversationId: string): Promise<Response> {
   const parentFailure = await checkConversationParent(auth, conversationId);
   if (parentFailure) return parentFailure;
@@ -113,7 +126,7 @@ export async function deleteConversation(auth: AuthResult, conversationId: strin
     .eq('id', conversationId)
     .eq('user_id', auth.userId);
 
-  if (error) {
+  if (error && (await countOwnRow(auth, 'chat_conversations', conversationId)) !== 0) {
     reportChatError('Chat: Failed to delete conversation');
     return Response.json({ success: false, error: 'Failed to delete' }, { status: 500 });
   }

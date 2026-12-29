@@ -1,4 +1,4 @@
-import type { AuthResult } from './chat-web-conversations.server';
+import { countOwnRow, type AuthResult } from './chat-web-conversations.server';
 import type { Retention } from './chat-retention';
 import { generateTitle } from './chat.server';
 import type { ChatCompletionResult } from './chat-completion-result.server';
@@ -28,16 +28,19 @@ export async function openTurnRows(auth: AuthResult, retention: Retention, conve
 
   // Load an existing conversation's history before inserting this question.
   if (retention === 'transcript') {
+    // Our own id finds this question again. Its text could match an earlier one.
+    const id = crypto.randomUUID();
     const { error: userMsgError } = await auth.client!
       .from('chat_messages')
       .insert({
+        id,
         conversation_id: activeConversationId,
         user_id: auth.userId,
         role: 'user',
         content: message,
       });
 
-    if (userMsgError) {
+    if (userMsgError && (await countOwnRow(auth, 'chat_messages', id)) !== 1) {
       reportChatError('Chat: Failed to save user message');
       return { failure: { status: 500, reply: { success: false, error: 'Failed to save message' } } };
     }
