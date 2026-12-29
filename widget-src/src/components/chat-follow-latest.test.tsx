@@ -115,7 +115,7 @@ describe.each(surfaces)('US-15 AC55: $name follows the latest message while the 
   it('a reader who scrolled up is left where they are, and sees the jump button', async () => {
     const { container, box } = await open();
     scrollTo(box, 0);
-    expect(jumpButton(container)).not.toBeNull();
+    expect(jumpButton(container)).toBe(screen.getByRole('button', { name: 'Jump to latest' }));
     await send(container, 'A short synthetic question?');
     expect(box.scrollTop).toBe(0);
     fireEvent.click(jumpButton(container)!);

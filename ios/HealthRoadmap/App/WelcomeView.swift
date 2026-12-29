@@ -39,7 +39,7 @@ struct WelcomeView: View {
                 Spacer(minLength: 16)
                 disclaimer
             } else {
-                ScrollView {
+                FadingScroll {
                     VStack(spacing: 16) {
                         heading
                         Text(WelcomeStory.summary).font(.body).multilineTextAlignment(.center)
@@ -48,7 +48,6 @@ struct WelcomeView: View {
                     }
                     .padding(.top, 12)
                 }
-                .scrollBounceBehavior(.basedOnSize)
             }
             Button("Get started") { apply(.getStarted) }
             .buttonStyle(.accent)

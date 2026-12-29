@@ -80,13 +80,15 @@ function readExtraction(result: AnthropicResult, mode: DocumentPromptMode): Unif
   }
 }
 
+const LAB_BYTES_FROM = 16 * 1024;
+
 // The body of a lab read's request.
 function extractionBody(pages: PageContent[], documentMode: DocumentPromptMode): string | Blob {
   return requestBody({
     ...modelParams(EXTRACTION_MODEL, documentMode === 'metadata' ? METADATA_MAX_TOKENS : SINGLE_FILE_MAX_TOKENS),
     system: unifiedSystemPrompt(documentMode),
     messages: [{ role: 'user', content: pagesToContentBlocks(pages) }],
-  });
+  }, LAB_BYTES_FROM);
 }
 
 // Takes the pages: `pages` is empty once the request is built. Pass a new array for each read.

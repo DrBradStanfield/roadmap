@@ -15,13 +15,13 @@ if (!key) throw new Error('No ANTHROPIC_API_KEY in .env');
 process.env.ANTHROPIC_API_KEY = key.slice('ANTHROPIC_API_KEY='.length).replace(/^["']|["']$/g, '').trim();
 Object.assign(process.env, { NODE_ENV: 'development', APP_ATTEST_DEV_BYPASS: '1' });
 
-const { appGate } = await import('../../app/lib/app-gate.server');
+const { appGate, readUpTo } = await import('../../app/lib/app-gate.server');
 const { extractOneFile } = await import('../../app/lib/lab-extract-one.server');
 const { labImportRequestSchema } = await import('../../packages/health-core/src/validation');
 
 /** appLabImport (app/lib/app-routes.server.ts) without the machine-wide daily ceiling. */
 async function appLabImport(request: Request): Promise<Response> {
-  const gate = await appGate(request, { kind: 'lab', bodyCap: 25 * 1024 * 1024 });
+  const gate = await appGate(request, { kind: 'lab', read: readUpTo(25 * 1024 * 1024) });
   if (gate instanceof Response) return gate;
   const parsed = labImportRequestSchema.safeParse(JSON.parse(gate.body.toString('utf8')));
   if (!parsed.success) return Response.json({ success: false, error: 'Invalid request' }, { status: 400 });

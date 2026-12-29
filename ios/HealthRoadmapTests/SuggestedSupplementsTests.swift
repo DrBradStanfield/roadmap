@@ -230,8 +230,10 @@ final class SuggestedSupplementsTests: XCTestCase {
         let engine = try HealthEngine()
         let us = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: []), storefront: "USA"))
         let powder = try XCTUnwrap(us.rows.first { $0.key == "product_microvitamin_plus" }?.product)
-        XCTAssertEqual(powder.safety?.count, 1)
-        XCTAssertTrue(powder.safety?.first?.hasPrefix("If you take Warfarin") == true)
+        XCTAssertEqual(powder.safety, [])
+        XCTAssertTrue(powder.points.isEmpty)
+        XCTAssertTrue(powder.inside.first { $0.title.hasPrefix("Vitamin D3") }?.card?.description.contains("blood thinner such as warfarin") == true)
+        XCTAssertTrue(powder.inside.first { $0.title == "Multivitamin-mineral core" }?.card?.description.contains("If you take Warfarin") == true)
         XCTAssertEqual(us.rows.first { $0.key == "product_sleep" }?.product?.safety, [])
         for row in us.rows { XCTAssertNotNil(ProductPhoto.image(row.product?.image), row.key) }
         XCTAssertNil(ProductPhoto.image("not-a-photo.png"))

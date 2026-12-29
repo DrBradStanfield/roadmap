@@ -372,7 +372,7 @@ final class OnboardingUITests: XCTestCase {
     }
 
     @MainActor
-    func testSkipOnTipThreeEndsTheTour_US57() throws {
+    func testTipThreeHasNoSkipAndDoneEndsTheTour_US57() throws {
         let app = launch(tips: true)
         try answerUpToWeight(app)
         answerWeight(app)
@@ -382,10 +382,11 @@ final class OnboardingUITests: XCTestCase {
         tapNext(app)
         let bloodTests = app.staticTexts[Self.tourLines[2]]
         XCTAssertTrue(bloodTests.waitForExistence(timeout: 10), "tip 3 shows")
-        app.buttons["Skip tour"].tap()
+        XCTAssertFalse(app.buttons["Skip tour"].exists, "nothing is left to skip on the last tip")
+        app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(bloodTests.waitForNonExistence(timeout: 5))
-        XCTAssertFalse(app.navigationBars["Upload labs"].waitForExistence(timeout: 2), "Skip opens nothing")
-        XCTAssertTrue(atTheTop(app), "Skip on tip 3 leaves the page at its top, the waist row on screen (US-57 AC13)")
+        XCTAssertFalse(app.navigationBars["Upload labs"].waitForExistence(timeout: 2), "Done opens nothing")
+        XCTAssertTrue(atTheTop(app), "Done on tip 3 leaves the page at its top, the waist row on screen (US-57 AC13)")
         app.tabBars.buttons["Chat"].tap()
         app.tabBars.buttons["My health"].tap()
         XCTAssertTrue(scrollTo(app.staticTexts["Blood tests"].firstMatch, in: app))
@@ -488,7 +489,8 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     private func openSettings(_ app: XCUIApplication) {
         let settings = app.buttons["Settings"].firstMatch
-        for _ in 0..<12 where !settings.isHittable { app.swipeDown() }
+        // A button half under the status bar counts as hittable, but its tap is lost.
+        for _ in 0..<12 where !(settings.isHittable && settings.frame.minY > 60) { app.swipeDown() }
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "the settings sheet")
     }
@@ -697,17 +699,18 @@ final class OnboardingUITests: XCTestCase {
         done.tap()
         XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "the settings sheet closes")
 
-        let open = app.buttons["Open Settings"]
-        XCTAssertTrue(sweepTo(open, in: app), "the row says Open Settings and can be tapped")
         XCTAssertFalse(app.buttons["Reconnect"].exists, "never Reconnect")
         // iOS 18 moved Health under Settings > Apps.
         let apps = (Int(UIDevice.current.systemVersion.split(separator: ".").first ?? "") ?? 0) >= 18 ? "Apps › " : ""
         let heading = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Connect Apple Health",
                                   "See your resting heart rate, VO2 max and steps here, from Apple Health.")
-        XCTAssertTrue(app.descendants(matching: .any).matching(heading).firstMatch.exists, "the card's title and line")
+        XCTAssertTrue(sweepTo(app.descendants(matching: .any).matching(heading).firstMatch, in: app), "the card's title and line")
         let footer = "The Apple Health settings for this app are in Settings › \(apps)Health › Data Access & Devices › Dr Brad."
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", footer)).firstMatch.exists,
                       "where Apple Health's settings are, under the card's button")
+        // Sleep and Fitness each show the card.
+        let open = app.buttons["Open Settings"].firstMatch
+        XCTAssertTrue(sweepTo(open, in: app), "the row says Open Settings and can be tapped")
         snap(app, "us56 open settings row")
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         // Settings can take over a minute to launch under load, and a tap can be lost.
@@ -748,6 +751,7 @@ final class OnboardingUITests: XCTestCase {
         app.buttons["onboarding.female"].tap()
         XCTAssertTrue(app.pickerWheels.element(boundBy: 1).waitForExistence(timeout: 5))
         app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "1980")
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "January")
         app.buttons["onboarding.continue"].tap()
         XCTAssertTrue(app.staticTexts["How tall are you?"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.textFields["onboarding.feet"].exists, us, us ? "US units kept" : "metric kept")

@@ -8,7 +8,7 @@ import type { Comparator } from '@roadmap/health-core/lab-limits';
 import { type UnitSystem, type LpaUnit, type MetricType, toCanonicalValue } from '@roadmap/health-core/units';
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { BT_TIMELINE_DRAFT_KEY } from '../lib/storage';
-import { useMatrixDraft } from '../lib/useMatrixDraft';
+import { useMatrixDraft, type MatrixPrefill } from '../lib/useMatrixDraft';
 import { useBloodDraftUnits, type FieldUnitToggle, type UnitSwitchSource } from '../lib/useBloodDraftUnits';
 import { useSaveOnLeave } from '../lib/useSaveOnLeave';
 import { usePrefillRef } from '../lib/usePrefillRef';
@@ -96,12 +96,7 @@ export interface BloodTestTimelineProps {
 }
 
 /** `value` is in `fromUnit`; `date` null targets the draft column. Returns the filled cell key. */
-export type BloodTestPrefillFn = (
-  metric: MetricType,
-  value: number,
-  fromUnit: UnitSystem,
-  date: string | null,
-) => string | null;
+export type BloodTestPrefillFn = MatrixPrefill;
 
 export const BloodTestTimeline = memo(function BloodTestTimeline({
   bloodTestHistory, unitSystem, unitOverrides, onToggleFieldUnit, startUnitOf, onUnitSwitch,
@@ -115,7 +110,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
   };
   const rowsUnder = (day: string, metric: MetricType) => ({ [metric]: batches.find(b => b.date === day)?.ids[metric] ?? null });
   const {
-    holdsText, draft, savable, backfills, type, setDate: setDraftDate, unitOf, lpaUnitOf, restamp, expected, clashes, taken, settle, refusal,
+    holdsText, draft, savable, backfills, type, prefill, setDate: setDraftDate, unitOf, lpaUnitOf, restamp, expected, clashes, taken, settle, refusal,
   } = useMatrixDraft<MetricType>(BT_TIMELINE_DRAFT_KEY, { onScreen, rowsUnder, legacyUnit: m => (m === 'lpa' ? undefined : startUnitOf?.(METRIC_TO_FIELD[m])) });
   useEffect(() => { onHoldsText?.(holdsText); }, [holdsText]);
   const [activeCell, setActiveCell] = useState<string | null>(null);
@@ -187,7 +182,7 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
   const line = matrixSaveLine(isSaving, ready.length > 0, ready.length < cells.length,
     cells.some(c => refusal([c.column, c.metric])));
 
-  const prefillCell: BloodTestPrefillFn = (metric, value, fromUnit, date) => {
+  const prefillCell: BloodTestPrefillFn = (metric, value, fromUnit, date, source, check) => {
     const row = ROWS.find(r => r.metric === metric);
     if (!row) return null;
     // Keep Lp(a) in its stated unit without pre-rounding into the display unit, which would shift the saved value.
@@ -195,18 +190,10 @@ export const BloodTestTimeline = memo(function BloodTestTimeline({
     // mg/L arrives rescaled to mg/dL, sometimes with floating-point noise.
     const typed = metric === 'lpa' ? String(Number(value.toPrecision(12))) : cellText(metric, toCanonicalValue(metric, value, fromUnit), stated);
 
-    // Chat may fill an empty slot. Corrections to saved values go through ValueCell.
-    const existingBatch = date ? batches.find(b => b.date === date) : undefined;
-    if (date && existingBatch && existingBatch.values[metric] == null) {
-      type([date, metric], typed, stated, false);
-      const cellId = `${date}.${metric}`;
-      setActiveCell(cellId);
-      return cellId;
-    }
-    if (date) setDraftDate(date);
-    type([null, metric], typed, stated, false);
-    const cellId = `draft.${metric}`;
-    setActiveCell(cellId);
+    const column = prefill(metric, typed, stated, date, source, check);
+    if (!column) return null;
+    const cellId = `${column}.${metric}`;
+    if (!check) setActiveCell(cellId);
     return cellId;
   };
 

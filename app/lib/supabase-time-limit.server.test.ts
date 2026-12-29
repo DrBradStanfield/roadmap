@@ -130,13 +130,13 @@ describe('US-09 AC31b: what callers answer at the limit', () => {
     const APP_ID = 'TEAM123456.com.drstanfield.healthroadmap', phone = fakeDevice(APP_ID);
     const key = { public_key: createPublicKey(phone.privateKey).export({ type: 'spki', format: 'pem' }), environment: 'production' };
     replies = [json([key])].slice(0, answers);
-    const { appGate, appLimits } = await import('./app-gate.server');
+    const { appGate, appLimits, readUpTo } = await import('./app-gate.server');
     const [path, body] = ['/api/app/v1/chat', Buffer.from('{}')];
     const left = () => [appLimits.machine.chat.remaining('machine'), appLimits.keyFailures.remaining(phone.keyId as never)];
     const before = left();
     const after = follow(appGate(new Request(`https://app.invalid${path}`, {
       method: 'POST', body, headers: { 'x-app-attest-key': phone.keyId, 'x-app-attest-assertion': phone.assert(requestClientData('POST', path, body), 1, APP_ID) },
-    }), { kind: 'chat', bodyCap: 100 }));
+    }), { kind: 'chat', read: readUpTo(100) }));
     expect(await after(limit - 1, answers + 1)).toBe(WAITING);
     expect(await status(await after(1, answers + 1))).toEqual([503, { success: false, reason: 'unavailable', error: 'This is not available right now. Please try again later.' }]);
     await after(60_000, answers + 1);

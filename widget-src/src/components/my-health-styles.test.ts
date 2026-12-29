@@ -209,3 +209,34 @@ it('US-62 AC66 separate white cards on a full-width topic band', () => {
     expect(cascaded(heading, 'background', width)).toBeUndefined();
   }
 });
+
+it('US-77 keeps the card text, spacing and quiet labels at both widths', () => {
+  for (const width of [PHONE, DESKTOP]) {
+    const desc = nest('health-tool', 'suggestion-card--calm', 'suggestion-open', 'p|suggestion-desc');
+    const figure = desc.parentElement!.appendChild(document.createElement('div'));
+    figure.className = 'hr-card-figure';
+    expect(cascaded(desc, 'color', width)).toBe('var(--color-text)');
+    expect(cascaded(figure, 'margin-top', width)).toBe('16px');
+    for (const mark of [nest('mh-topic-head', 'button|mh-head-text-btn'), nest('suggestion-card--calm', 'suggestion-sources')]) {
+      expect(cascaded(mark, 'font-weight', width)).toBe('400');
+    }
+    expect(cascaded(nest('md-row-reading'), 'line-height', width)).toBe('1.2');
+  }
+});
+
+it('US-80 AC8 matches plain and expandable ingredient titles and the two product headings', () => {
+  const product = ['health-tool', 'suggestion-card--calm supplement-list', 'mh-card', 'supplement-product'];
+  const row = [...product, 'supplement-inside', 'suggestion-subsection', 'h6|suggestion-title'];
+  for (const element of ['span|suggestion-head supplement-inside-plain', 'button|suggestion-head']) {
+    const title = nest(...row, element);
+    expect(['font', 'color', 'padding-top', 'padding-left', 'min-height'].map(key => cascaded(title, key, PHONE)))
+      .toEqual(['inherit', 'inherit', '10px', '0', '44px']);
+    expect(['font-size', 'font-weight', 'color'].map(key => cascaded(title.parentElement!, key, PHONE)))
+      .toEqual(['15px', '600', 'var(--color-text)']);
+  }
+  for (const title of [nest(...product, 'supplement-product-head-text', 'p|supplement-product-headline'),
+    nest(...product, 'h5|supplement-inside-title')]) {
+    expect(['font-size', 'font-weight', 'color'].map(key => cascaded(title, key, PHONE)))
+      .toEqual(['15px', '600', 'var(--color-text)']);
+  }
+});
