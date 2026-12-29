@@ -1,6 +1,6 @@
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import { ReadingLink } from './library/ReadingLink';
-import { Fragment, useId, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode, type Ref } from 'react';
 import { screeningRowLine, screeningRowSummary, screeningTestSummary, type ScreeningRowSummary } from '@roadmap/health-core/screening-row';
 import type { FormSection } from '@roadmap/health-core/input-form';
 import { pieces } from '@roadmap/health-core/library/pieces';
@@ -151,7 +151,7 @@ function summaryText(summary: ScreeningRowSummary) {
   return summary.parts.map(part => part === summary.month ? monthYear(part + '-01') : part).join(' · ');
 }
 
-export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanView; send: Send }) {
+export function Screenings({ screen, plan, send, dueRow }: { dueRow?: Ref<HTMLButtonElement>; screen: Screen; plan: PlanView; send: Send }) {
   const { screeningNote, screenings } = screen.myData;
   if (screeningNote) return <p className="mh-screening-note">{screeningNote}</p>;
   // As the iPhone's rows: the test recorded under the name, the plan's line under that, "Add" alone on the right;
@@ -162,7 +162,7 @@ export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanV
       const line = first && screeningRowLine(first);
       const history = screen.myData.screeningHistory;
       const recorded = summaryText(screeningRowSummary(group, history[group.id as keyof typeof history] ?? [], group.fields));
-      return <button id={`mh-screening-${group.id}`} key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
+      return <button ref={group.id === screen.myData.firstDue?.id ? dueRow : null} key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
         onClick={e => send({ kind: 'screening', id: group.id, opener: e.currentTarget })}>
         <span>{group.title || section.title}
           {group.id === 'prostate' && screen.myData.testDates?.psa && <span className="md-row-meta">{screen.myData.testDates.psa}</span>}

@@ -22,8 +22,8 @@ extension MyDataView {
             .id(TourTarget.top.id)
             if let due = store.myData?.firstDue {
                 Button {
+                    pendingScreening = due.id
                     proxy.scrollTo(due.id, anchor: .center)
-                    screeningFocus = due.id
                 } label: {
                     HStack {
                         Text(due.text)

@@ -478,12 +478,12 @@ it('US-73 AC30 jumps to and focuses the overdue row and US-17 AC20 shows the PSA
     for (const [key, value] of [['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2021-09'],
       ['prostate_discussion', 'will_screen'], ['prostate_last_date', '2021-10']]) await saveScreening(key, value, getShownErase());
   });
-  const target = view.container.querySelector<HTMLElement>('#mh-screening-colorectal')!;
+  const target = view.getByText('Colorectal', { selector: '.mh-record-row span' }).closest('button')!;
   target.scrollIntoView = vi.fn();
-  fireEvent.click(view.getByRole('button', { name: 'Colorectal screening is due' }));
+  fireEvent.click(view.getByRole('button', { name: 'Colorectal screening is due and 1 more' }));
   expect(document.activeElement).toBe(target);
   expect(target.scrollIntoView).toHaveBeenCalled();
-  expect(view.container.querySelector('#mh-screening-prostate')?.textContent).toContain('PSA test · Due now');
+  expect(view.getByText('Prostate', { selector: '.mh-record-row span' }).closest('button')?.textContent).toContain('PSA test · Due now');
 });
 
 it('US-17 AC20 opens the lab value page with the matching blood test reminder', async () => {

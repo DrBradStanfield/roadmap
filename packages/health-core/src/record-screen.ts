@@ -16,7 +16,7 @@ import { recordScreeningForms } from './record-screening-form';
 import { myData, profileRows } from './record-rows';
 import { phonePlanRows } from './record-plan-rows';
 import { screeningResultQuestions, screeningResults } from './screening-test-sheet';
-import { firstDue, testDates } from './record-reminders';
+import { reminderRows } from './record-reminders';
 import { screeningHistories } from './record-screening-history';
 import { recordTiles } from './record-tiles';
 import type { UnitChoices } from './record-display-units';
@@ -148,8 +148,7 @@ export function assembleRecordScreen<Documents>(
   const rows = draft ? draftRows(prepared[state], draft) : prepared[state].rows;
   const data = {
     ...rows, ...fixed,
-    firstDue: firstDue(current?.suggestions ?? [], rows.screenings),
-    testDates: testDates(file, prepared[state].now, current),
+    ...reminderRows(file, prepared[state].now, current, rows.screenings),
     supplements: menu ? { ...rows.supplements, list: shownSupplements(menu, file.supplements) } : rows.supplements,
     planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : [], idOf),
   };

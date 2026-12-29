@@ -181,6 +181,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
   const egfrPage = screen?.myData.planRows.egfrOnPage;
   const rowsOf = useMemo(() => recordRows(screen, series, withoutWeight), [screen, series, withoutWeight]);
   const egfr = rowsOf.bloodTests?.find(row => row.key === 'egfr');
+  const dueRow = useRef<HTMLButtonElement>(null);
   const data = screen?.myData;
   const hasContent = (id: TopicId) => rowsOf[id]?.length || plan.layout?.sections.some(s => s.topic === id);
   const appleTopics = ['sleep', 'fitness'] as const;
@@ -247,7 +248,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
             )}
             {form.table}
           </div>
-        ) : id === 'screening' && screen ? <Screenings screen={screen} plan={plan} send={send}/>
+        ) : id === 'screening' && screen ? <Screenings dueRow={dueRow} screen={screen} plan={plan} send={send}/>
           : id === 'bloodPressure' ? <>
             <RowsCard rows={rows.slice(0, 1)} onOpen={onOpen}/>
             <RowsCard rows={rows.slice(1)} onOpen={onOpen}/>
@@ -319,7 +320,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         {inTab && <>{saveAlert}{syncAlert}</>}
       </div>
       {form.fullForm && data?.firstDue && <button type="button" className="md-back"
-        onClick={() => revealAndFocus(document.getElementById(`mh-screening-${data.firstDue?.id}`), 'center')}>
+        onClick={() => revealAndFocus(dueRow.current, 'center')}>
         {data.firstDue.text} <span aria-hidden="true">›</span>
       </button>}
       {inTab && education}

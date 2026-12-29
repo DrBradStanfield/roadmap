@@ -4,7 +4,8 @@ struct ScreeningsSection: View {
     let data: MyData
     /// The plan's screening suggestions by group id (`HealthPage.screenings`).
     var grouped: [String: [Suggestion]] = [:]
-    let focus: AccessibilityFocusState<String?>.Binding
+    @Binding var pendingScreening: String?
+    @AccessibilityFocusState private var focus: String?
     /// Opens a screening's sheet by screening id.
     let show: (String) -> Void
 
@@ -25,7 +26,12 @@ struct ScreeningsSection: View {
                     }
                     .buttonStyle(CardRowStyle())
                     .id(record.id)
-                    .accessibilityFocused(focus, equals: record.id)
+                    .accessibilityFocused($focus, equals: record.id)
+                    .onChange(of: pendingScreening, initial: true) { _, target in
+                        guard target == record.id else { return }
+                        focus = record.id
+                        pendingScreening = nil
+                    }
                 }
                 BandNote { Text(section.intro) }
             }

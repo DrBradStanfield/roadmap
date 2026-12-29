@@ -27,13 +27,18 @@ export function recordReminderSchedule(file: RoadmapFile, now: Date, plan: Recor
   });
 }
 
-export function firstDue(suggestions: RecordPlan['suggestions'], sections: FormSection[]) {
+function firstDue(suggestions: RecordPlan['suggestions'], sections: FormSection[], schedule: ReminderScheduleItem[], today: string) {
   const shown = new Set(sections.flatMap(s => s.groups.map(g => g.id)));
-  const due = suggestions.flatMap(({ overdueScreening: d }) => d && shown.has(d.id) ? [d] : [])
-    .sort((a, b) => a.date - b.date);
-  const id = due[0]?.id;
+  const due = suggestions.flatMap(({ overdueScreening: d }) => d ? [{ id: d.id, date: localDay(new Date(d.date)) }] : []);
+  for (const { category, dueAt } of schedule) {
+    if ((category === 'screening_prostate' || category === 'screening_dexa') && dueAt <= today) {
+      due.push({ id: category.slice('screening_'.length), date: dueAt });
+    }
+  }
+  const visible = due.filter(d => shown.has(d.id)).sort((a, b) => a.date.localeCompare(b.date));
+  const id = visible[0]?.id;
   const name = SCREENING_RULES.find(r => r.id === id)?.reminder?.label;
-  return name ? { id, text: `${name} is due${due.length > 1 ? ` and ${due.length - 1} more` : ''}` } : undefined;
+  return name ? { id, text: `${name} is due${visible.length > 1 ? ` and ${visible.length - 1} more` : ''}` } : undefined;
 }
 
 export function reminderTiming(dueAt: string, today: string) {
@@ -41,15 +46,16 @@ export function reminderTiming(dueAt: string, today: string) {
   return { overdue, dueText: overdue ? 'Due now' : formatReminderDate(dueAt) };
 }
 
-export function testDates(file: RoadmapFile, now: Date, plan: RecordPlan | null) {
+export function reminderRows(file: RoadmapFile, now: Date, plan: RecordPlan | null, sections: FormSection[]) {
+  const schedule = recordReminderSchedule(file, now, plan);
   const today = localDay(now);
   const dates: Record<string, string> = {};
   const metrics: Record<string, string[]> = {
     screening_prostate: ['psa'], blood_test_lipids: LIPID_METRICS,
     blood_test_hba1c: ['hba1c'], blood_test_creatinine: ['creatinine'],
   };
-  for (const { category, label, dueAt } of recordReminderSchedule(file, now, plan)) {
+  for (const { category, label, dueAt } of schedule) {
     for (const key of metrics[category] ?? []) dates[key] = `${label} · ${reminderTiming(dueAt, today).dueText}`;
   }
-  return dates;
+  return { firstDue: firstDue(plan?.suggestions ?? [], sections, schedule, today), testDates: dates };
 }
