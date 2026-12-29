@@ -2867,10 +2867,10 @@ My health's Supplements topic draws `myData.supplements.list` (health-core `supp
   by the stem of the engine's `image`, decorative) and then its `safety` sentences in `NoteCallout`, the library's note
   style, before anything else. Closed rows carry no mark (US-73 AC25 retired).
 - **Floating Close (US-80 AC20).** Each list row is its own List row, so
-  `ScrollViewReader` can scroll back to it. While an opened card runs past the bottom of the screen, the row draws a
-  Close just above the tab bar: the row measures its window frame against `listVisibleBottom`,
-  which MyDataView reads from the List's window frame less its bottom safe area. Chosen over a pinned
-  section header because the list's rows share one section.
+  `ScrollViewReader` can scroll back to it. While an opened card's title is off the top and its foot is below
+  the screen, `FloatingClose` draws a Close just above the tab bar. `OpenProducts` holds which cards are open and
+  where each one's title and foot are (`SupplementPieces.swift`); MyDataView gives it the list's visible bounds.
+  Chosen over a pinned section header because the list's rows share one section.
 
 ## Phases
 
