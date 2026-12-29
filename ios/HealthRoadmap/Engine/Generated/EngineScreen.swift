@@ -298,6 +298,7 @@ struct ScreenAnswer: Decodable, Equatable, Sendable {
     let myData: MyData
     let plan: ScreenPlan
     var movedRecord: String?
+    var erase: String?
 }
 
 struct ScreeningHistoryEntry: Decodable, Hashable, Sendable {
