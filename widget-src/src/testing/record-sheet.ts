@@ -4,9 +4,13 @@ export function recordButton(view: RenderResult, label: RegExp) {
   return [...view.container.querySelectorAll<HTMLButtonElement>('.mh-record-row')].find(b => label.test(b.textContent ?? ''));
 }
 
-export function openRecordSheet(view: RenderResult, label: RegExp) {
+export function enableDialogs() {
   HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
   HTMLDialogElement.prototype.close ??= function () { this.open = false; };
+}
+
+export function openRecordSheet(view: RenderResult, label: RegExp) {
+  enableDialogs();
   const button = recordButton(view, label);
   if (!button) throw Error('Missing record row');
   fireEvent.click(button);

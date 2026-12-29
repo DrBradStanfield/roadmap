@@ -13,7 +13,7 @@ struct RootView: View {
     @State private var reviewPrompt = ReviewPrompt()
     /// True once a plan card has appeared this session, even after it leaves the screen.
     @State private var planShowing = false
-    @State private var reviewMoment = ReviewMoment.noPlan
+    @State private var planCards = PlanCardsOnScreen()
     @State private var analytics = Analytics()
     @State private var libraryPresence = LibraryPresence()
     @State private var cloudPrompt = CloudPrompt()
@@ -39,7 +39,7 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack { MyDataView(engine: engine, store: store, sync: sync, planCard: { event in
-                reviewMoment = ReviewMoment.transition(reviewMoment, event)
+                planCards.send(event)
                 if case .cardAppeared = event, !planShowing { planShowing = true; analytics.event(.recordPlanShown) }
             }).firmTopEdge() }
                 .tabItem { Label("My health", systemImage: "heart.text.square") }
@@ -124,13 +124,11 @@ struct RootView: View {
             if scenePhase == .active { store.redraw() }
         }
         .onChange(of: reminderTaps.planRequests, initial: true) { if reminderTaps.planRequests > 0 { tab = .health } }
-        .task(id: reviewMoment.asks(on: tab, scene: scenePhase)) {
-            guard reviewMoment.asks(on: tab, scene: scenePhase) else { return }
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled, reviewMoment.asks(on: tab, scene: scenePhase), !offer.up, quiet, !tour.state.isRunning else { return }
+        .modifier(ReviewAsk(cards: planCards, tab: tab, scene: scenePhase) {
             // Never use up the ask while a sheet or tour is up.
+            guard !offer.up, quiet, !tour.state.isRunning else { return }
             if reviewPrompt.planOpened() { requestReview() }
-        }
+        })
     }
 
     @ViewBuilder private var firstRunCover: some View {

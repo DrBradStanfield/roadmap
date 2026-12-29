@@ -37,7 +37,7 @@ Continue button. Both:
 ```mermaid
 flowchart TD
   W[Welcome] -->|Get started| H{Use Apple Health?}
-  W -->|I already use Health Roadmap| C[Connect Dropbox or Google Drive]
+  W -->|I already use this| C[Connect Dropbox or Google Drive]
   C --> P
   H -->|Continue, then Apple's sheet| Q1
   Q1[Sex] --> Q2[Birth month and year]
@@ -118,7 +118,7 @@ Health, and see my plan, without facing the full form.
 - AC1: a new user (no record values, onboarding not done) sees the flow above once.
   "Get started" leads to the Apple Health screen; the existing welcome rules hold
   (education, not advice; where the record lives).
-- AC2: "I already use Health Roadmap" runs Sync's own connect (US-25 AC11). A record
+- AC2: "I already use this" runs Sync's own connect (US-25 AC11). A record
   that already has sex, birth year and height skips the questions and opens My plan.
   One that lacks any of them asks only for those.
 - AC3: Continue on the Apple Health screen asks HealthKit for read access to sex, date of

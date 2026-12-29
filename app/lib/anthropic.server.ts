@@ -14,7 +14,7 @@ import {
   EXTRACTION_MODEL, extractionStopCode, modelParams, type ExtractionStopCode, type RefusalCategory,
 } from '../../packages/health-core/src/models';
 import {
-  ANTHROPIC_TIMEOUT_MS, fetchAnthropicRaw, readJson, toErrorType, toResult, toUsage,
+  ANTHROPIC_TIMEOUT_MS, fetchAnthropicRaw, readJson, requestBody, toErrorType, toResult, toUsage,
   type AnthropicContentBlock, type AnthropicResult, type ReadControl, type TokenUsage,
 } from './anthropic-fetch.server';
 export { isNetworkOrTimeoutError, type AnthropicUsage, type AnthropicResult } from './anthropic-fetch.server';
@@ -80,6 +80,16 @@ function readExtraction(result: AnthropicResult, mode: DocumentPromptMode): Unif
   }
 }
 
+// The body of a lab read's request.
+function extractionBody(pages: PageContent[], documentMode: DocumentPromptMode): string | Blob {
+  return requestBody({
+    ...modelParams(EXTRACTION_MODEL, documentMode === 'metadata' ? METADATA_MAX_TOKENS : SINGLE_FILE_MAX_TOKENS),
+    system: unifiedSystemPrompt(documentMode),
+    messages: [{ role: 'user', content: pagesToContentBlocks(pages) }],
+  });
+}
+
+// Takes the pages: `pages` is empty once the request is built. Pass a new array for each read.
 // Haiku 5.5 rejects a `{` prefill. Resend the same request on a parse failure.
 // `timeoutMs` spans both calls. Use `oneDeadline` to bound HTTP retries too.
 export async function extractOrClassify(
@@ -89,11 +99,8 @@ export async function extractOrClassify(
   const apiKey = anthropicKey(opts.purpose);
 
   const documentMode = opts.documentMode ?? 'full';
-  const body = {
-    ...modelParams(EXTRACTION_MODEL, documentMode === 'metadata' ? METADATA_MAX_TOKENS : SINGLE_FILE_MAX_TOKENS),
-    system: unifiedSystemPrompt(documentMode),
-    messages: [{ role: 'user', content: pagesToContentBlocks(pages) }],
-  };
+  const body = extractionBody(pages, documentMode);
+  pages.length = 0;
   const until = opts.timeoutMs === undefined ? undefined : Date.now() + opts.timeoutMs;
   const rateLimit = opts.retryRateLimit && until !== undefined ? { until, spent: false } : undefined;
   const left = () => {
@@ -232,13 +239,13 @@ async function readEventStream(
 export async function callAnthropicWithUsage(
   body: Record<string, unknown>, purpose: AnthropicPurpose, timeoutMs = ANTHROPIC_TIMEOUT_MS, maxAttempts?: number,
 ): Promise<AnthropicResult> {
-  return fetchAnthropicRaw(anthropicKey(purpose), body, timeoutMs, maxAttempts);
+  return fetchAnthropicRaw(anthropicKey(purpose), requestBody(body), timeoutMs, maxAttempts);
 }
 
 export async function streamAnthropicWithUsage(
   body: Record<string, unknown>, onEvent: (event: AnthropicStreamEvent) => void, purpose: ChatPurpose, timeoutMs = ANTHROPIC_TIMEOUT_MS,
 ): Promise<AnthropicResult> {
-  return fetchAnthropicRaw(anthropicKey(purpose), { ...body, stream: true }, timeoutMs, undefined,
+  return fetchAnthropicRaw(anthropicKey(purpose), requestBody({ ...body, stream: true }), timeoutMs, undefined,
     (response, control) => readEventStream(response, onEvent, control));
 }
 

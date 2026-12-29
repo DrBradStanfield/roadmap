@@ -149,17 +149,24 @@ async function readErrorType(response: Response): Promise<string> {
 // Call began when stream consumption starts to prevent retries.
 export interface ReadControl { began(): void; idle: AbortController }
 
+// Text or bytes: both send the same bytes and headers.
+const BYTES_FROM = 1024 * 1024;
+
+export function requestBody(body: object): string | Blob {
+  const text = JSON.stringify(body);
+  return text.length < BYTES_FROM ? text : new Blob([text]);
+}
+
 // `deadline` is in epoch milliseconds. Share `rateLimit` across the file's requests
 // so they get only one 429 retry.
 export async function fetchAnthropicRaw(
-  apiKey: string, body: Record<string, unknown>, timeoutMs = ANTHROPIC_TIMEOUT_MS, maxAttempts = RETRY_MAX_ATTEMPTS,
+  apiKey: string, payload: string | Blob, timeoutMs = ANTHROPIC_TIMEOUT_MS, maxAttempts = RETRY_MAX_ATTEMPTS,
   read: (response: Response, control: ReadControl) => Promise<AnthropicResult> = readJson, deadline?: number,
   onRetry?: () => void, rateLimit?: { until: number; spent: boolean },
 ): Promise<AnthropicResult> {
   let until = deadline;
   let rateLimitWait: number | undefined;
   const left = () => (until === undefined ? Infinity : until - Date.now());
-  const payload = JSON.stringify(body);
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let began = false;
     const retry = () => attempt < maxAttempts && left() > RETRY_DELAY_MS + 5_000;
@@ -173,6 +180,8 @@ export async function fetchAnthropicRaw(
           'anthropic-version': '2023-06-01',
         },
         body: payload,
+        // The request goes to this address only.
+        redirect: 'error',
         signal: AbortSignal.any([AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, left()))), idle.signal]),
       });
 

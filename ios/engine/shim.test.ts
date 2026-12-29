@@ -50,7 +50,7 @@ function fakeNative() {
 
 async function shimmed() {
   const out = await build({
-    stdin: { contents: "export { installShim } from './shim';", resolveDir: here, loader: 'ts' },
+    stdin: { contents: "export { installShim, sessionToken } from './shim';", resolveDir: here, loader: 'ts' },
     bundle: true, format: 'iife', globalName: 'Shim', target: 'safari17', platform: 'neutral', write: false, logLevel: 'silent',
   });
   // JavaScriptCore has no browser APIs. Keep Node's web globals out of the context.
@@ -75,6 +75,21 @@ describe('the JavaScriptCore shim (US-25 AC11)', () => {
     expect(fake.sent[0].headers).toEqual({ authorization: 'Bearer t', 'dropbox-api-arg': '{"path":"/a"}' });
     fake.answer(fake.sent[0].id, 200, '{"rev":"r2"}', { 'Dropbox-API-Result': '{"rev":"r1"}' });
     expect(await pending).toEqual([true, 200, '{"rev":"r1"}', { rev: 'r2' }]);
+  });
+
+  it('a request sent with a session\'s token goes out with the plain token, stops when the session ends, and none follows (US-25 AC83)', async () => {
+    const { fake, run } = await shimmed();
+    const errors = run<Promise<string[]>>(`
+      const session = new AbortController(), other = new AbortController();
+      const send = (token) => fetch('https://content.dropboxapi.com/2/files/download', { headers: { Authorization: 'Bearer ' + token } }).then(() => 'answered', (e) => e.name);
+      const ended = Shim.sessionToken('t', session.signal), open = Shim.sessionToken('t', other.signal);
+      const first = send(ended), second = send(open);
+      session.abort();
+      Promise.all([first, send(ended), send(open), second])`);
+    expect(fake.sent.map(({ headers }) => headers.authorization)).toEqual(['Bearer t', 'Bearer t', 'Bearer t']);
+    expect(fake.cancelled).toEqual([fake.sent[0].id]);
+    for (const { id } of fake.sent.slice(1)) fake.answer(id, 200, '');
+    expect(await errors).toEqual(['AbortError', 'AbortError', 'answered', 'answered']);
   });
 
   it('a Response can be rebuilt from its own bytes, as fetchOrFail does; a 409 is not ok', async () => {
