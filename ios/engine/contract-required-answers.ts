@@ -135,7 +135,7 @@ const tile = z.object({
 const view = z.object({ screening: text, label: text, paragraphs: strings }).check(z.meta({ id: 'ScreeningView' }));
 const placement = z.object({ underRows: strings, amongCards: strings, cardsAbove: integer, last: strings }).check(z.meta({ id: 'QuestionPlacement' }));
 const questionCard = z.object({
-  id: text, label: text, lead: text, intro: word, sections: z.array(section), sources: z.array(source), foldSources: maybe(flag),
+  id: text, label: text, lead: text, intro: word, suggestionId: word, sections: z.array(section), sources: z.array(source), foldSources: maybe(flag),
 }).check(z.meta({ id: 'QuestionCard' }));
 const questions = z.object({ cards: z.array(questionCard), topics: map(placement) }).check(z.meta({ id: 'QuestionCards' }));
 // A failed plan sends only error, planError and the question cards.
@@ -143,7 +143,7 @@ const plan = z.object({
   sections: maybe(sections), tiles: maybe(z.array(tile)), error: word, planError: maybe(flag),
   usProducts: maybe(sections), topics: maybe(topics), screeningViews: maybe(z.array(view)), questions: maybe(questions),
 }).check(z.meta({ id: 'ScreenPlan' }));
-export const SCREEN = z.object({ myData: data, plan, movedRecord: word }).check(z.meta({ id: 'ScreenAnswer' }));
+export const SCREEN = z.object({ myData: data, plan, movedRecord: word, erase: word }).check(z.meta({ id: 'ScreenAnswer' }));
 
 const historyRow = z.object({
   id: text, value: text, day: text, status: text, current: flag, correction: flag,
@@ -174,7 +174,7 @@ export const REMINDERS = z.object({
 }).check(z.meta({ id: 'PhoneReminders' }));
 
 // The types do not require exact keys below the top level, myData and both plan cases.
-type Screen = import('../../packages/health-core/src/record-screen').RecordScreen<import('./documents').DocumentShelf>;
+type Screen = import('../../packages/health-core/src/record-screen').RecordScreen<import('./documents').DocumentShelf> & { erase: string };
 type Reader = z.infer<typeof SCREEN>;
 type ReadonlyFields<T> = { readonly [K in keyof T]: ReadonlyFields<T[K]> };
 type Fits<Expected, Actual extends Expected> = Actual;

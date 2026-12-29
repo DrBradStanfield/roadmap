@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { MemoryAdapter, MemoryCloud } from '../../packages/health-core/src/memory-adapter';
 import { ROADMAP_FILE_NAME } from '../../packages/health-core/src/adapter';
 import { appAlcoholQuestion } from '../../packages/health-core/src/alcohol-question-words';
+import { eraseIdentityOf } from '../../packages/health-core/src/erase-identity';
 import { movedRecord } from './my-data';
 import { screenJson } from './entry';
 import { RECORDS, NOW, DEVICE, UNITS } from './screen-golden.test-helpers';
@@ -23,6 +24,8 @@ it.each(Object.entries(RECORDS))('matches the phone screen for %s', async (_, re
     expect(phone.movedRecord ?? null).toBe(movedRecord(json, NOW, DEVICE));
     delete phone.plan.ms;
     delete phone.movedRecord;
+    expect(phone.erase).toBe(eraseIdentityOf(store.file));
+    delete phone.erase;
     const { supplementMenu, ...web } = store.recordScreen(new Date(NOW), JSON.parse(units));
     expect(supplementMenu !== undefined).toBe('sections' in web.plan);
     expect(JSON.parse(JSON.stringify(web))).toEqual(phone);

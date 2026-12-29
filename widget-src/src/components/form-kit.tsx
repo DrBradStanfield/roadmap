@@ -1,3 +1,5 @@
+import { jumpTo } from '../lib/after-jump';
+import { flushSync } from 'react-dom';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { describedBy } from '../lib/aria';
 import type { useRangeWait } from '../lib/useRangeWait';
@@ -7,6 +9,11 @@ import type { FormField } from '@roadmap/health-core/input-form';
 import { OFF_LIST_LABEL } from '@roadmap/health-core/medication-fields';
 
 export const focusById = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
+// At once: a frame later, the "c" of "178 cm" can land in the box being left. Draw this key first, so leaving reads it.
+export const jumpToId = (id: string, after: RegExp) => {
+  flushSync(() => {});
+  jumpTo(document.getElementById(id) as HTMLInputElement | null, after);
+};
 
 /** `also` describes the box even when no error is shown. */
 export function errorAria(errorId: string, errors: unknown[], also?: string) {
@@ -15,7 +22,7 @@ export function errorAria(errorId: string, errors: unknown[], also?: string) {
 }
 
 // Never use the recorded answer's own text as the option key.
-const OFF_LIST = 'recorded-off-list';
+export const OFF_LIST = 'recorded-off-list';
 
 export const selectId = (key: string) => key.replace(/_/g, '-');
 
@@ -58,9 +65,10 @@ export interface FormKit {
   errors: Record<string, string>;
   /** `unit` is the unit a weight or waist was typed in. */
   updateField: <K extends keyof HealthInputs>(field: K, value: HealthInputs[K] | undefined, unit?: UnitSystem) => void;
-  /** Records whether the box can be read; false means leave the saved value alone. */
-  readable: (field: string, e: React.ChangeEvent<HTMLInputElement>) => boolean;
-  unreadable: Record<string, boolean>;
+  /** Reads a box's text by the shared rule (`numberText`), in the unit it shows. `refused` text is not a clear. */
+  read: (field: string, text: string) => { number: number | undefined; refused: boolean };
+  /** Why each box's text cannot be read; absent or empty when it can. */
+  unreadable: Record<string, string>;
   /** A field's allowed range, in the unit it shows. */
   range: (field: string) => { min: number; max: number };
   /** Tells the range wait what was typed. */

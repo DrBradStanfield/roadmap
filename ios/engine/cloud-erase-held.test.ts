@@ -6,7 +6,7 @@ import { answerOutcome, ConflictError, StorageError, UNREACHABLE_HINT } from '..
 import { SchemaTooNewError } from '../../packages/health-core/src/migrate';
 import { eraseFailure, nativeOutcome } from './cloud-adapters';
 import { NativeError, type NativeFailure } from './shim';
-import { transition } from './owed-erase';
+import { certainlyRefused, transition } from './owed-erase';
 import { HOLD_MS, holdsStill } from './cloud';
 import { add, FakeDrive, FakeDropbox, NOW, phone, recordWith, relaunch } from './cloud.test-helpers';
 
@@ -26,7 +26,7 @@ async function eraseNotSent(refuse: (dropbox: FakeDropbox) => void) {
   const result = JSON.parse(await parts.engine.cloudErase(null, NOW, () => '')) as Erased;
   expect(result).toMatchObject({ success: false, erased: true });
   expect(parts.dropbox.record.meta.eraseEpoch ?? 0).toBe(0);
-  return { ...parts, shown: result.view!.erase };
+  return { ...parts, shown: result.view!.erase, refused: (result as { refused?: boolean }).refused };
 }
 
 describe('US-25 AC16i: only a verified save covering the owed epoch releases it', () => {
@@ -69,6 +69,16 @@ describe('cloudEraseHeld (S50b, US-25 AC16i)', () => {
     const { engine, state } = await eraseNotSent((dropbox) => { dropbox.full = true; });
     state.signedOut = true;
     expect(await engine.cloudEraseHeld()).toBe('definite');
+  });
+
+  it('the erase answer says refused only when none of it can have arrived', async () => {
+    expect((await eraseNotSent((dropbox) => { dropbox.full = true; })).refused).toBe(true);
+    expect((await eraseNotSent((dropbox) => { dropbox.uploadsWork = false; })).refused).toBeUndefined();
+    const owed = { kind: 'owed', provider: 'dropbox', epoch: 2, since: 100, failure: 'definite', delivery: 'refused' } as const;
+    expect(certainlyRefused(owed)).toBe(true);
+    expect(certainlyRefused({ ...owed, delivery: 'possible' as const })).toBe(false);
+    expect(certainlyRefused({ ...owed, failure: 'unknown' as const })).toBe(false);
+    expect(certainlyRefused({ kind: 'none', failure: 'definite' })).toBe(false);
   });
 
   it('each ask flushes again and reads its own failure, never a stale one', async () => {

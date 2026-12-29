@@ -181,3 +181,31 @@ describe('US-62 AC59: text controls stay at 16px on a phone, including on focus'
     }
   });
 });
+
+describe('US-62 AC70: store headings and focus', () => {
+  it.each(['upload-modal', 'hr-modal'])('%s keeps its own dialog title', modal => {
+    const title = nest(modal, modal === 'hr-modal' ? 'h2|' : 'h3|');
+    title.setAttribute('tabindex', '-1');
+    expect(at(title, 'font-family')).toBe('var(--font-family-base)');
+    expect(at(title, 'letter-spacing')).toBe('normal');
+    expect(at(title, 'box-shadow', [':focus', ':focus-visible'])).toBe('none');
+  });
+
+  it.each(['mh-settings-head', 'hr-library', 'section|', 'inbox-consent'])('sheet headings in %s', parent => {
+    for (const [tag, size, weight] of [['h3', '22px', '700'], ['h4', '17px', '600']]) {
+      const heading = nest('health-tool', 'dialog|mh-sheet', parent, tag + '|');
+      expect(at(heading, 'font-size')).toBe(size);
+      expect(at(heading, 'font-weight')).toBe(weight);
+      expect(at(heading, 'letter-spacing')).toBe('normal');
+    }
+  });
+
+  it('keeps one ring on supplement search and the pill and unit labels together', () => {
+    const input = nest('health-tool', 'supplement-add', 'input|');
+    expect(at(input, 'box-shadow', [':focus', ':focus-visible'])).toBe('none');
+    expect(at(input, 'outline', [':focus'])).toBe('2px solid var(--color-brand-text)');
+    expect(at(nest('health-tool', 'h4|mh-group-label'), 'display')).toBe('flex');
+    expect(at(nest('bt-cell-name', 'bt-unit-segments'), 'flex-wrap')).toBe('nowrap');
+    expect(at(nest('bt-unit-segments', 'button|bt-unit-segment'), 'white-space')).toBe('nowrap');
+  });
+});

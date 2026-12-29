@@ -1,4 +1,5 @@
 import { opensFollowup, postFollowupIntervals, ruleOf, type ScreeningId } from './screening-rules';
+import type { Suggestion } from './types';
 
 // Months after completed follow-up, keyed by "{screeningType}_{method}".
 // Colorectal defaults to 36 months when the report gives no follow-up time.
@@ -19,6 +20,24 @@ export function getPostFollowupDueDate(
   const [year, month] = followupDate.split('-').map(Number);
   if (!year || !month) return null;
   return new Date(year, month - 1 + months);
+}
+
+// What the card calls the follow-up whose month it asks for.
+const MONTH_ASKED: Partial<Record<ScreeningId, string>> = { breast: 'breast follow-up', cervical: 'colposcopy', lung: 'follow-up scan' };
+
+// Dr Brad's rule: a follow-up marked "Completed" with no usable month never reads as up to date. Every plan shows this card instead of a due card.
+export function followupMonthCard(type: ScreeningId, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined): Suggestion | null {
+  const test = MONTH_ASKED[type];
+  return test === undefined || followupStatus !== 'completed' || followupDate || !opensFollowup(ruleOf(type), result) ? null : {
+    id: `screening-${type}-followup`, category: 'screening', priority: 'attention', title: `Add your ${test} date`,
+    description: `You've marked your ${test} as done. Add the month it was done to see when your next screening is due.`,
+  };
+}
+
+// For the reminder: until the month is given, 12 months after the test.
+export function completedFollowupDue(type: ScreeningId, method: string | undefined, result: string | undefined, followupStatus: string | undefined, followupDate: string | undefined, lastDate: string | undefined): Date | null {
+  return followupMonthCard(type, result, followupStatus, followupDate) ? getScreeningNextDueDate(lastDate, 12)
+    : getPostFollowupDueDate(type, method, result, followupStatus, followupDate);
 }
 
 // Screening intervals in months.

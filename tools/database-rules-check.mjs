@@ -1,5 +1,6 @@
 // US-32 AC72a: applies supabase/rls-policies.sql twice to a throwaway Postgres, then runs the refresh rotation
-// checks, the two-session ones included. Needs Docker: node tools/database-rules-check.mjs
+// checks, the two-session ones included, and app_attest_use, which counts the iPhone app's requests (US-52 AC4).
+// Needs Docker: node tools/database-rules-check.mjs
 // It cannot reach Supabase: the database has no network, psql runs inside its container, and this script reads no
 // address, password or environment variable.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -50,6 +51,41 @@ export function twoSessionSteps(text) {
   return steps;
 }
 
+const use = (count, kind = 'chat', cap = 2, key = 'phone') => `SELECT app_attest_use('${key}', ${count}, '${kind}', ${cap});`;
+const COUNTS = "SELECT sign_count, chat_uses, lab_uses FROM app_attest_keys WHERE key_id = 'phone';";
+/** US-52 AC4, AC4b: app_attest_use as the server calls it, by the same two sessions: who, statement, what it shows, answer. */
+export const ATTEST_STEPS = [
+  ['A', "SELECT has_function_privilege(r, 'app_attest_use(text,bigint,text,integer)', 'EXECUTE') FROM unnest(ARRAY['anon','authenticated','service_role']) r;", 'only the server may call it', 'f\nf\nt'],
+  ['A', use(1, 'chat', 2, 'nobody'), 'a key nobody registered', 'unknown'],
+  ['A', 'SELECT count(*) FROM app_attest_keys;', 'and none is made for it', '0'],
+  ['A', "INSERT INTO app_attest_keys (key_id, public_key, environment) VALUES ('phone', 'invented', 'production');"],
+  ['A', 'BEGIN;'], // one transaction has one clock, so the day cannot turn between these
+  ['A', use(5), 'the first request', 'ok'],
+  ['A', use(5), 'the same counter again', 'stale'],
+  ['A', use(4), 'the counter going back', 'stale'],
+  ['A', COUNTS, 'a stale counter changes nothing', '5|1|0'],
+  ['A', use(6, 'chat', 0), 'a cap of 0', 'limit'],
+  ['A', COUNTS, 'a cap of 0 spends the counter and no use', '6|1|0'],
+  ['A', use(7), 'the last use of the day', 'ok'],
+  ['A', use(8), 'one more than the cap', 'limit'],
+  ['A', use(9, 'lab'), 'files have their own count', 'ok'],
+  ['A', COUNTS, 'a request over the cap spends the counter only', '9|2|1'],
+  ['A', "UPDATE app_attest_keys SET use_day = use_day - 1 WHERE key_id = 'phone';"],
+  ['A', use(10), 'the next UTC day', 'ok'],
+  ['A', COUNTS, 'the next day starts both counts again', '10|1|0'],
+  ['A', 'COMMIT;'],
+  ['A', 'BEGIN;'],
+  ['A', use(11, 'lab'), 'two requests at one moment, one counter: the first', 'ok'],
+  ['B', use(11, 'lab'), 'waits, then the second is stale', 'stale'],
+  ['A', 'COMMIT;'],
+  ['A', COUNTS, 'and one use is counted', '11|1|1'],
+  ['A', 'BEGIN;'],
+  ['A', use(12, 'lab'), 'two requests at one moment, one use left: the first', 'ok'],
+  ['B', use(13, 'lab'), 'waits, then the second is over the cap', 'limit'],
+  ['A', 'COMMIT;'],
+  ['A', COUNTS, 'and the cap holds', '13|1|2'],
+].map(([who, sql, note, want]) => ({ who, sql, note, want, pause: 0 }));
+
 const psql = (name, ...flags) => ['exec', '-i', name, 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1', '-U', 'postgres', ...flags];
 const runFile = (name, file, ...flags) => {
   execFileSync('docker', psql(name, '-f', '-', ...flags), { input: read(file), stdio: ['pipe', 'inherit', 'inherit'] });
@@ -80,12 +116,11 @@ async function twoSessions(name) {
   const sessions = { A: session(name), B: session(name) }, watcher = session(name);
   for (const run of Object.values(sessions)) await run("SET statement_timeout = '60s';");
   let firstUse, waiting;
-  const check = ({ who, sql, note }, got) => {
-    const want = EXPECTED[note] === FIRST_USE ? firstUse : EXPECTED[note];
+  const check = ({ who, sql, note, want = EXPECTED[note] === FIRST_USE ? firstUse : EXPECTED[note] }, got) => {
     if (!want || got !== want) throw new Error(`session ${who}: ${sql}\nexpected ${want} (${note}), got ${got}`);
     console.log(`ok   ${who}: ${note}`);
   };
-  for (const step of twoSessionSteps(read(FILES.checks))) {
+  for (const step of [...twoSessionSteps(read(FILES.checks)), ...ATTEST_STEPS]) {
     await sleep(step.pause);
     for (const who of step.who === 'both' ? ['A', 'B'] : [step.who]) {
       const answer = sessions[who](step.sql);

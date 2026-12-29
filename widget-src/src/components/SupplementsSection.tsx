@@ -3,11 +3,12 @@ import { formatShortDate } from '../lib/constants';
 import { Fragment, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SUPPLEMENT_OPTIONS } from '@roadmap/health-core/types';
-import { SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
+import { isDoseUnit, SUPPLEMENT_DOSE_REFUSED } from '@roadmap/health-core/supplement-dose';
 import { supplementLayout, SUPPLEMENT_TEXT, SUPPLEMENT_DOSE_UNITS, customSupplementAdd, supplementNameKey, takenSupplementNames } from '@roadmap/health-core/input-form';
 import { withDoseUnit, supplementDoseSave, supplementSearchOptions, typedSupplementName } from '@roadmap/health-core/supplement-sheet';
-import { asciiDigits, parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
-import { blockBadNumericKeys } from '../lib/blood-test-cell';
+import { readNumericCell } from '@roadmap/health-core/cell-input';
+import { asciiDigits } from '@roadmap/health-core/parseNumber';
+import { numberText } from '@roadmap/health-core/typed-number';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
 import type { ApiSupplement } from '../lib/api-types';
@@ -15,6 +16,7 @@ import { shownSupplements, type SupplementMenu } from '@roadmap/health-core/supp
 import { trackProductEvent } from '../lib/server-api';
 import { eventProduct } from '@roadmap/health-core/us-products';
 import { SuggestedSupplements, SupplementTick, type SuggestedRowActions } from './SuggestedSupplements';
+import { OFF_LIST } from './form-kit';
 
 export function SupplementsSection({ view, menu, supplements, onSupplementChange, onSupplementDelete }: {
   view?: SupplementsView;
@@ -110,6 +112,8 @@ useEffect(() => {
     ? addSupplement(option.choice.key, option.choice.name, option.choice.defaultDose, option.choice.defaultUnit)
     : addCustomSupplement(option.name);
 
+  const units: readonly string[] = view?.units ?? SUPPLEMENT_DOSE_UNITS;
+
   // `row` is the active row index. With stop set to 'row', the list supplies the tick and name.
   const takenRow = (s: ApiSupplement, row: number, stop: 'remove' | 'tick' | 'row') => {
     const draft = supplementDoseDrafts[s.supplementKey];
@@ -128,7 +132,6 @@ useEffect(() => {
             className="supplement-dose"
             aria-labelledby={`${nameId(row)} ${wordId('dose')}`}
             placeholder="Dose"
-            onKeyDown={blockBadNumericKeys}
             value={typed ?? s.doseValue ?? ''}
             aria-invalid={refused || undefined}
             aria-describedby={refused ? doseErrorId(row) : undefined}
@@ -136,14 +139,15 @@ useEffect(() => {
               const raw = e.target.value;
               const stored = s.doseValue ?? null;
               const start = draft ? draft.start : stored;
-              const save = withDoseUnit(supplementDoseSave(raw, null), s.doseUnit, stored, s.doseUnit);
+              const number = numberText(raw, written => isDoseUnit(written, s.doseUnit));
+              const save = withDoseUnit(supplementDoseSave(number, stored), s.doseUnit, stored, s.doseUnit);
               setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored } }));
               if (save.kind === 'needsUnit') return;
               if (save.kind === 'refused') {
                 // Roll back our own partial dose for unparseable text or possible thousands grouping.
                 // An out-of-range number alone keeps the last dose. Never undo an outside change.
                 const mayGroupThousands = /[.,]\d{3}$/.test(asciiDigits(raw).trim());
-                if ((parseLocalisedNumber(raw) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
+                if ((readNumericCell(asciiDigits(raw).trim()) === undefined || mayGroupThousands) && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
                   onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
                 }
                 return;
@@ -158,17 +162,20 @@ useEffect(() => {
           <select
             className="supplement-unit"
             aria-labelledby={`${nameId(row)} ${wordId('unit')}`}
-            value={s.doseUnit ?? ''}
+            disabled={refused}
+            value={!s.doseUnit || units.includes(s.doseUnit) ? s.doseUnit ?? '' : OFF_LIST}
             aria-invalid={pending ? true : undefined}
             aria-describedby={pending ? doseErrorId(row) : undefined}
             onChange={e => {
+              if (e.target.value === OFF_LIST) return;
               const dose = pending?.dose ?? s.doseValue;
               if (pending) setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: undefined }));
               onSupplementChange(s.supplementKey, s.supplementName, dose, e.target.value || null);
             }}
           >
             <option value="" disabled={s.doseValue != null}>Unit</option>
-            {(view?.units ?? SUPPLEMENT_DOSE_UNITS).map(unit => <option key={unit} value={unit}>{unit}</option>)}
+            {s.doseUnit && !units.includes(s.doseUnit) && <option value={OFF_LIST}>{s.doseUnit}</option>}
+            {units.map(unit => <option key={unit} value={unit}>{unit}</option>)}
           </select>
           {stop === 'remove' && <button
             type="button"
@@ -229,7 +236,7 @@ useEffect(() => {
           </div>)}
   </>;
 
-  return (
+  return <>
     <div className="section-card">
       <section className="health-section" aria-label={SUPPLEMENT_TEXT.title}>
         <span hidden id={wordId('dose')}>dose</span>
@@ -296,8 +303,8 @@ useEffect(() => {
           </>)}
         </div>
         {list && stoppedRows}
-        {list?.lines.map(line => <p key={line} className="us-ownership no-print">{line}</p>)}
       </section>
     </div>
-  );
+    {list?.lines.map(line => <p key={line} className="us-ownership no-print">{line}</p>)}
+  </>;
 }

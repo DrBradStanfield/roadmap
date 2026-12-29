@@ -100,6 +100,7 @@ struct LibraryReader: View {
 struct ReadingSectionView: View {
     let section: LibraryReadingSection
     let figure: SceneArt?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var playback = FigurePlayback.ready
 
     private var leads: Bool { section.figurePlace == .leads }
@@ -114,7 +115,7 @@ struct ReadingSectionView: View {
                 .accessibilityAddTraits(.isHeader)
             if let figure, leads { FigureStage(figure: figure, playback: playback, send: send).padding(.bottom, 6) }
             ForEach(Array(section.pieces.enumerated()), id: \.offset) { _, piece in
-                ReadingPieceView(piece: piece, figure: figure, marked: playback.markedStep) { send(.tapped(step: $0)) }
+                ReadingPieceView(piece: piece, figure: figure, marked: playback.markedStep) { send(.tapped(step: $0, reduceMotion: reduceMotion)) }
             }
             if let figure, !leads { FigureStage(figure: figure, playback: playback, send: send).padding(.top, 6) }
         }
@@ -141,41 +142,6 @@ struct AboutLibraryLink: View {
                 Label(link.displayLabel, systemImage: "book.closed")
             }
         }
-    }
-}
-
-struct MeasureWaistLink: View {
-    let engine: HealthEngine
-    let open: (LibraryLink) -> Void
-    @State private var link: LibraryLink?
-
-    var body: some View {
-        Group {
-            if let link {
-                Divider().padding(.leading, 16)
-                Button { open(link) } label: {
-                    HStack(spacing: 12) {
-                        Label(link.displayLabel, systemImage: "book.closed")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.primary)
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                            .accessibilityHidden(true)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 4)
-                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableStyle())
-            } else {
-                // SwiftUI needs a view here for .task to run before the link loads.
-                Color.clear.frame(height: 0).accessibilityHidden(true)
-            }
-        }
-        .task { link = try? await engine.aboutPage(for: "waist") }
     }
 }
 

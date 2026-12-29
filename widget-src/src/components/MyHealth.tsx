@@ -214,10 +214,14 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         </section>
       );
     }
+    const among = placementOf?.amongCards.map(key => questions?.cards.find(q => q.id === key));
     const split = placementOf?.cardsAbove ?? cards.length;
     const draw = (start: number, end: number) => {
       const part = cards.slice(start, end);
-      return <PlanCardList cards={part} ids={part.map((_, i) => `mh-card-${TOPICS.findIndex(t => t.topic === id)}-${start + i}`)} plan={plan}/>;
+      return <PlanCardList cards={part} question={key => {
+        const card = among?.find(q => q?.suggestionId === key);
+        return card && <Questions inline ids={[card.id]} cards={[card]} send={send}/>;
+      }} ids={part.map((_, i) => `mh-card-${TOPICS.findIndex(t => t.topic === id)}-${start + i}`)} plan={plan}/>;
     };
     const medicines = data?.medicines.filter(r => r.topic === id) ?? [];
     const placement = UPLOAD_LABS_PLACEMENTS.find(word => word === id);
@@ -227,7 +231,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
     const planCards = <>
       <Questions ids={placementOf?.underRows} cards={questions?.cards} send={send}/>
       {draw(0, split)}
-      <Questions ids={placementOf?.amongCards} cards={questions?.cards} send={send}/>
+      <Questions ids={among?.flatMap(q => q && !q.suggestionId ? [q.id] : [])} cards={questions?.cards} send={send}/>
       {draw(split, cards.length)}
     </>;
     return (

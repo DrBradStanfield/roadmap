@@ -2,7 +2,7 @@
 import type { ChatHistoryFile } from './chat-history';
 
 export type HeldReply = { conversationId: string };
-export type SaveChange = { id: string; state: 'saved' | 'held' | 'lost' };
+export type SaveChange = { id: string; state: 'saved' | 'held' | 'lost' | 'unknown' };
 
 /** Keyed by reply id. Held includes replies still waiting for their first write. */
 export type HeldReplies = ReadonlyMap<string, HeldReply>;

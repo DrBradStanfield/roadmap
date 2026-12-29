@@ -52,7 +52,7 @@ private struct ScreeningRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(record.title).font(.body)
                     if let summary {
-                        Text(summary).font(.subheadline).foregroundStyle(.secondary)
+                        Text(summary).font(.footnote).foregroundStyle(.secondary)
                     }
                     if let due { Text(due).font(.footnote).foregroundStyle(.secondary) }
                     if let plan { ScreeningPlanLine(suggestion: plan) }
@@ -68,7 +68,7 @@ private struct ScreeningRow: View {
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
         }
-        .frame(minHeight: 44)
+        .padding(.vertical, 2)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)

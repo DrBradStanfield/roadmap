@@ -14,7 +14,7 @@ export type AppleHealthEraseOutcome = Exclude<EraseChatStep, 'unopened'>;
 
 export const APPLE_HEALTH_WARNING: Record<AppleHealthEraseOutcome, string> = {
   erased: '',
-  unreached: 'Any Apple Health data saved in your cloud folder could not be deleted just now. Delete all your data again to finish.',
+  unreached: 'Any Apple Health data saved in your cloud folder may not have been deleted. Delete all your data again to finish.',
   unread: 'Any Apple Health data in your cloud folder could not be read, so it is still there, in apple-health.json. You can delete that file yourself.',
 };
 

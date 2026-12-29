@@ -3,7 +3,7 @@ import { type ChatApproach, type ChatMessage } from '../lib/chat-api';
 import { trackProductEvent } from '../lib/server-api';
 import { renderMarkdown } from '../lib/markdown';
 import { getAssistantName } from '../lib/assistant-config';
-import { REPLY_LEFT_NOT_SAVED, REPLY_NOT_SAVED } from '@roadmap/health-core/chat-turn';
+import { REPLY_LEFT_NOT_SAVED, REPLY_NOT_SAVED, REPLY_UNKNOWN } from '@roadmap/health-core/chat-turn';
 
 /** `approach` holds articles read and the model's summary for this answer, this session only. */
 export const ChatMessageBubble = React.memo(function ChatMessageBubble({ msg, approach }: { msg: ChatMessage; approach?: ChatApproach }) {
@@ -35,7 +35,7 @@ export const ChatMessageBubble = React.memo(function ChatMessageBubble({ msg, ap
       ) : (
         <div className="chat-message-content">{msg.content}</div>
       )}
-      {msg.historySave && <p className="chat-message-unsaved" role="status">{REPLY_NOT_SAVED}</p>}
+      {msg.historySave && <p className="chat-message-unsaved" role="status">{msg.historySave === 'unknown' ? REPLY_UNKNOWN : REPLY_NOT_SAVED}</p>}
       {msg.role === 'assistant' && msg.notSaved === 'left' && <p className="chat-message-unsaved" role="status">{REPLY_LEFT_NOT_SAVED}</p>}
     </div>
   );

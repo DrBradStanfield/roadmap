@@ -318,6 +318,7 @@ data class QuestionCard(
     val label: String,
     val lead: String,
     val intro: String? = null,
+    val suggestionId: String? = null,
     val sections: List<LibrarySection>,
     val sources: List<LibrarySource>,
     val foldSources: Boolean? = null
@@ -362,7 +363,8 @@ data class RecordMedicineRow(
 data class ScreenAnswer(
     val myData: MyData,
     val plan: ScreenPlan,
-    val movedRecord: String? = null
+    val movedRecord: String? = null,
+    val erase: String? = null
 )
 
 @Serializable

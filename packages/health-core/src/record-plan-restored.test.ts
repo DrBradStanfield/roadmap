@@ -98,8 +98,9 @@ const CASES: Array<[string, RoadmapFile]> = [
 ];
 
 describe('US-77 AC15, AC16: the record shows none of the full plan\'s raised cards; the full plan keeps them', () => {
+  // The one exception asks for the month of a completed follow-up (US-07 AC1n).
   it.each(CASES)('%s', (_name, file) => {
-    expect(record(file)).toEqual([]);
+    expect(record(file).filter((card) => !/^Add your (breast follow-up|colposcopy|follow-up scan) date$/.test(card.title))).toEqual([]);
   });
 
   it('the full plan shows every one of them somewhere in the grid, with its reason, so the check is not vacuous', () => {

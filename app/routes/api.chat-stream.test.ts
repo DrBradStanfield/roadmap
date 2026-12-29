@@ -406,7 +406,7 @@ describe('US-15 AC37a — the web turn rows, column for column', () => {
     const asstId = inserts[2].row.id;
     return [
       { table: 'chat_conversations', row: { user_id: id, title: 'Synthetic title' } },
-      { table: 'chat_messages', row: { conversation_id: id, user_id: id, role: 'user', content: 'hello' } },
+      { table: 'chat_messages', row: { id: expect.any(String), conversation_id: id, user_id: id, role: 'user', content: 'hello' } },
       { table: 'chat_messages', row: { id: asstId, conversation_id: id, user_id: id, role: 'assistant', content: 'Synthetic answer',
         input_tokens: 1, output_tokens: 1, model: 'test', is_fallback: false, failure_mode: null, error_detail: null } },
       { table: 'chat_match_events', row: { message_id: asstId, conversation_id: id, user_id: id, message: 'hello',

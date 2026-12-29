@@ -283,6 +283,12 @@ async function sentFields(): Promise<Set<string>> {
   const opted = await phone(optedBox);
   check('cloudOpen', await opted.engine.cloudOpen('dropbox', deviceId, false, false));
   expect(check('cloudErase', await opted.engine.cloudErase(null, now))).toMatchObject({ erased: true, cancel: ['test-token-good'] });
+  const fullBox = new FakeDropbox();
+  fullBox.put(await recordWith(['2026-10-01'], 'web'));
+  fullBox.full = true;
+  const refused = await phone(fullBox);
+  check('cloudOpen', await refused.engine.cloudOpen('dropbox', deviceId, false, false));
+  expect(check('cloudErase', await refused.engine.cloudErase(null, now))).toMatchObject({ success: false, erased: true, refused: true });
   return sent;
 }
 

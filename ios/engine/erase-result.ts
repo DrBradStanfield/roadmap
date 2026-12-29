@@ -12,6 +12,7 @@ export function eraseResult(
   view: string | null,
   phoneChatWritten: boolean,
   cancel: string[] = [],
+  refused = false,
 ): string {
   const erased = view !== null;
   // Name the phone's erased chat only if keepChat was requested and the erased file was written.
@@ -26,5 +27,6 @@ export function eraseResult(
     chatHistory, erased, view: view === null ? null : JSON.parse(view), words,
     // Pass email reminder tokens to stop only when the erase stands.
     ...(cancel.length > 0 ? { cancel } : {}),
+    ...(refused ? { refused } : {}),
   });
 }

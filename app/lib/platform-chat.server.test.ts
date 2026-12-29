@@ -22,6 +22,8 @@ vi.mock('./chat.server', async (orig) => ({
   getChatCompletion: edge.complete,
 }));
 
+import * as Sentry from '@sentry/react-router';
+import { reportChatFallback } from './chat.server';
 import { platformChatCompletion } from './platform-chat.server';
 
 describe('platformChatCompletion on spam (US-15 AC48)', () => {
@@ -45,5 +47,20 @@ describe('platformChatCompletion on spam (US-15 AC48)', () => {
     expect(result.content).toBe('Hello!');
     expect(result.silent).toBeFalsy();
     expect(edge.complete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('platformChatCompletion on a failed answer call (US-15 AC4)', () => {
+  it.each(['timeout', 'http_5xx', 'overloaded_529', 'parse', 'other'] as const)('the Discord alert names the kind %s and carries no message text', async (errorKind) => {
+    vi.mocked(Sentry.captureException).mockClear();
+    const secret = 'SENTINEL <@123456789012345678> my LDL is 4.2';
+    edge.classify.mockResolvedValueOnce({ classification: 'GREETING', routerSkipped: true, latencyMs: 3, cacheHit: true, raw: 'GREETING', usage, error: null });
+    edge.complete.mockResolvedValueOnce({ content: secret, usage, isFallback: true, failureMode: 'api-error', errorDetail: secret, errorKind });
+    const completion = await platformChatCompletion({ message: secret, history: [{ role: 'user', content: secret }], purpose: 'DISCORD' });
+    reportChatFallback({ completion, platform: 'discord', latencyMs: 7, conversationId: secret });
+    expect(vi.mocked(Sentry.captureException).mock.calls).toEqual([[
+      new Error(`Chat: main-LLM API failure (${errorKind})`),
+      { level: 'error', tags: { feature: 'chat', subsystem: 'main-llm', failureMode: 'api-error', platform: 'discord', errorKind }, extra: { latencyMs: 7, conversationId: null } },
+    ]]);
   });
 });

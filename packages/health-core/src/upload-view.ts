@@ -366,7 +366,9 @@ export function uploadView(s: UploadState, record: RoadmapFile, now: string, rev
       ...(s.outcome.archived && !savedValues && !s.outcome.documents
         ? { line: UPLOAD_TEXT.archivedLine(s.outcome.archived), archived: null }
         : { line: UPLOAD_TEXT.savedLine(savedValues, s.outcome.documents), archived: s.outcome.archived ? UPLOAD_TEXT.archivedLine(s.outcome.archived) : null }),
-      unstored: s.outcome.unstored ? (savedValues || s.outcome.documents ? UPLOAD_TEXT.unstoredLine : UPLOAD_TEXT.unstoredAlone) : null,
+      unstored: !s.outcome.unstored ? null : s.outcome.unconfirmed === s.outcome.unstored
+        ? (savedValues || s.outcome.documents ? UPLOAD_TEXT.unconfirmedLine : UPLOAD_TEXT.unconfirmedAlone)
+        : (savedValues || s.outcome.documents ? UPLOAD_TEXT.unstoredLine : UPLOAD_TEXT.unstoredAlone),
       skipped: [
         ...(s.outcome.skippedValues ? [UPLOAD_TEXT.skippedLine(s.outcome.skippedValues, false)] : []),
         ...(s.outcome.skippedLabValues ? [UPLOAD_TEXT.skippedLine(s.outcome.skippedLabValues, true)] : []),

@@ -41,7 +41,7 @@ export function redactRecord(file: RoadmapFile) {
   return {
     ...rest,
     profile: shownProfile,
-    screenings: plain(countedScreenings(screenings)),
+    screenings: plain(countedScreenings(screenings, screeningHistory)),
     screeningHistory: (screeningHistory ?? []).map(plain),
     // Keep row ids for correct_value even though sync fields are private.
     measurements: measurements.map((row, at) => ({ ...plain(row), current: currentMeasurements.has(at) })),

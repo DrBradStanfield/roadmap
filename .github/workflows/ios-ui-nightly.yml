@@ -20,6 +20,8 @@
 # other test reaches no Brad server (the App Store and film tests skip unless their scripts' flags are set);
 # the app may still read the public engine-release list on raw.githubusercontent.com at launch. Fallback if the xcode-27 label will not start:
 # runs-on macos-26 with Xcode 26.6, as ios-compile.yml.
+# The unit tests run here too (US-64 AC53), one job per time zone. On a hosted Mac a zone takes about 50 minutes,
+# too long to hold every pull request that changes ios/.
 name: iOS UI tests nightly
 
 on:
@@ -97,9 +99,53 @@ jobs:
           echo "failed${PART}=${failed}" >> "$GITHUB_OUTPUT"
           printf 'UI tests passed: %s. Failed: %s\n%s\n' "${passed:-0}" "${failed:-none}" "${lost}" >> "$GITHUB_STEP_SUMMARY"
 
+  unit-tests:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # GitHub gives five Macs at once; this leaves one for ios-compile on a pull request.
+      matrix:
+        include:
+          - { zone: UTC, key: utc }
+          - { zone: Pacific/Auckland, key: auckland }
+    outputs:
+      utc: ${{ steps.summary.outputs.utc }}
+      auckland: ${{ steps.summary.outputs.auckland }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - run: xcodebuild -version
+      - run: defaults write -g AppleLocale en_NZ
+      - name: Every unit test in one time zone
+        env:
+          HR_SIM_IGNORE_LOAD: '1'
+          HR_SIM_ALLOW_SECOND: '1'
+          HR_SIM_IDLE_MIN: '0'
+          HR_SIM_RUN_LIMIT_SECONDS: '4800'
+          HR_TEST_ZONES: ${{ matrix.zone }}
+          TEST_RUNNER_HR_HOSTED_MAC: '1'
+        run: ios/scripts/test.sh
+      - name: Name the failed tests
+        id: summary
+        if: failure()
+        env:
+          ZONE: ${{ matrix.zone }}
+          KEY: ${{ matrix.key }}
+        run: |
+          names=$(grep -oE 'error: -\[[A-Za-z0-9_.]+ [A-Za-z0-9_]+\]' ios/build/test-output.txt 2>/dev/null | sed 's/^error: //' | sort -u | head -40 | tr '\n' ' ' || true)
+          echo "${KEY}=unit tests in ${ZONE}: ${names:-none named (the build, the simulator or the time limit failed first)} " | tee -a "$GITHUB_OUTPUT"
+
   report:
-    needs: ui-tests
-    if: always() && needs.ui-tests.result == 'failure'
+    needs: [ui-tests, unit-tests]
+    if: always() && (needs.ui-tests.result == 'failure' || needs.unit-tests.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -108,19 +154,20 @@ jobs:
       - name: Open or update the nightly failure issue
         env:
           GH_TOKEN: ${{ github.token }}
-          RESULT: ${{ needs.ui-tests.result }}
-          FAILED: ${{ needs.ui-tests.outputs.failed0 }}${{ needs.ui-tests.outputs.failed1 }}${{ needs.ui-tests.outputs.failed2 }}
+          UI: ${{ needs.ui-tests.result }}
+          UNIT: ${{ needs.unit-tests.result }}
+          FAILED: ${{ needs.ui-tests.outputs.failed0 }}${{ needs.ui-tests.outputs.failed1 }}${{ needs.ui-tests.outputs.failed2 }}${{ needs.unit-tests.outputs.utc }}${{ needs.unit-tests.outputs.auckland }}
         run: |
           set -euo pipefail
           title="iOS UI tests nightly failed"
           url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           body="$(printf '%s\n' \
-            "@DrBradStanfield, the nightly iOS UI test run on \`${GITHUB_SHA}\` ended ${RESULT}." \
+            "@DrBradStanfield, the nightly iOS test run on \`${GITHUB_SHA}\` ended: UI tests ${UI}, unit tests ${UNIT}." \
             "" \
             "Failed tests: ${FAILED:-none named (the build, the simulator or the time limit failed first)}" \
             "" \
             "Run: ${url}" \
-            "Repeat one locally: ios/scripts/ui-test.sh <Class/test>")"
+            "Repeat locally: ios/scripts/ui-test.sh <Class/test> for a UI test, ios/scripts/test.sh for the unit tests")"
           n=$(gh issue list -R "${GITHUB_REPOSITORY}" --state open --author app/github-actions --search "\"${title}\" in:title" \
             --json number,title --jq "[.[] | select(.title == \"${title}\")][0].number // empty")
           if [ -n "${n}" ]; then

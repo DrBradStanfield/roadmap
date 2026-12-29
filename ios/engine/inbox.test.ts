@@ -84,6 +84,8 @@ describe('US-82 AC13: the Inbox on the iPhone runs the shared rules', () => {
   });
 });
 
+const BUSY = { status: 503, body: '{"success":false,"error":"This is not available right now. Please try again later.","reason":"unavailable"}', contentType: 'application/json' };
+
 describe('US-82 AC6 on the iPhone: how a read ends', () => {
   const plain = { body: null, contentType: null };
   it.each([
@@ -93,6 +95,11 @@ describe('US-82 AC6 on the iPhone: how a read ends', () => {
     ['the stream stopped', { line: null }, false, []],
     ['the Inbox limit', { status: 429, body: '{"code":"inbox_limit"}', contentType: 'application/json' }, false, []],
     ['the server failed', { line: '{"status":500,"body":{}}' }, false, [{ status: 'retry', failures: 1 }]],
+    ['the server is busy', BUSY, false, []],
+    ['the server could not take the sign-in', { status: null, ...plain, local: { kind: 'refused', status: 503, message: 'Registration refused' } }, false, []],
+    ['the server refused the sign-in', { status: null, ...plain, local: { kind: 'refused', status: 401, message: 'Registration refused' } }, false, []],
+    ['the server failed before the read', { status: 500, ...plain }, false, [{ status: 'retry', failures: 1 }]],
+    ['a file too large to send', { status: 413, ...plain }, false, [{ status: 'unreadablePending' }]],
     ['a file it cannot open', { failure: 'unreadable' }, false, [{ status: 'unreadablePending' }]],
     ['an answer it cannot read', { surprise: true }, false, []],
   ] as const)('%s', async (_name, end, hidden, entries) => {
@@ -108,6 +115,35 @@ describe('US-82 AC6 on the iPhone: how a read ends', () => {
     expect(p.port.flags, 'the same extras an upload by hand asks for').toEqual([{ ownDates: true, undatedPrev: false, refusedRows: true }]);
     expect(p.entries()).toMatchObject(entries);
     expect(p.entries()).toHaveLength(entries.length);
+  });
+
+  it('a busy server is asked once a visit, keeps an earlier count and never makes a file unreadable', async () => {
+    const p = await inboxPhone();
+    await p.ask('enable');
+    await p.engine.cloudFlush();
+    const failed = { line: '{"status":500,"body":{}}' }, answered = p.port.end;
+    p.dropbox.add(1);
+    p.port.end = () => failed;
+    await p.ask('open');
+    await p.ask('open');
+    p.dropbox.add(2);
+    p.port.end = () => BUSY;
+    let next = p;
+    for (let visit = 1; visit <= 4; visit++) {
+      next = await inboxPhone(p.dropbox, p.swift);
+      p.dropbox.asked = 1; // File 2, which has no count, goes first.
+      const { view, busy } = await next.ask('auto');
+      expect({ line: view!.line, busy }).toEqual({ line: null, busy: false });
+      expect(p.port.reads).toHaveLength(2 + visit);
+      expect(p.entries()).toMatchObject([{ status: 'retry', failures: 2 }]);
+    }
+    p.dropbox.asked = 1;
+    p.port.end = n => (p.port.reads.at(-1) === 'file 1' ? failed : answered(n));
+    expect((await next.ask('open')).view!.line!.text).toBe("We couldn't read 1.pdf.");
+    expect(p.port.reads.slice(-2)).toEqual(['file 2', 'file 1']);
+    expect((await next.ask('acknowledge')).view!.line!.text).toBe(word(1));
+    await next.ask('open');
+    expect(p.port.reads).toHaveLength(8);
   });
 
   it('AC1 turning it off stops a read, and its late answer changes nothing', async () => {

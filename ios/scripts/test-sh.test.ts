@@ -49,7 +49,7 @@ function run(exitCode: number, utcExitCode = exitCode, extra: Record<string, str
   const log = join(dir, 'zones.log');
   const r = spawnSync('sh', [join(dir, 'ios', 'scripts', 'test.sh')], {
     encoding: 'utf8',
-    env: { ...process.env, FAKE_EXIT: String(exitCode), FAKE_EXIT_UTC: String(utcExitCode), FAKE_LOG: log, HR_DERIVED_DATA: join(dir, 'dd'), ...extra },
+    env: { ...process.env, HR_TEST_ZONES: undefined, FAKE_EXIT: String(exitCode), FAKE_EXIT_UTC: String(utcExitCode), FAKE_LOG: log, HR_DERIVED_DATA: join(dir, 'dd'), ...extra },
   });
   const zones = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [];
   return { status: r.status, out: r.stdout + r.stderr, zones };
@@ -146,8 +146,27 @@ describe('US-71 AC8 test.sh passes a sim-run give-up through', () => {
     expect(r.out).not.toContain('Executed 2 tests');
     expect(r.out.indexOf('Executed 9 tests in UTC')).toBeLessThan(r.out.indexOf('== tests in Pacific/Auckland'));
   });
+});
 
-  it('a pass runs both zones and exits 0', () => {
+describe('US-64 AC53 test.sh selects HR_TEST_ZONES before building', () => {
+  it.each(['UTC', 'Pacific/Auckland'])('runs only %s when requested', (zone) => {
+    const r = run(0, 0, { HR_TEST_ZONES: zone });
+    expect(r.status).toBe(0);
+    expect(r.zones).toEqual([zone]);
+    expect(r.out).toContain(`All iOS tests passed in ${zone}.`);
+  });
+
+  it('rejects an unknown zone even after a valid one, before the engine build', () => {
+    writeFileSync(join(dir, 'ios/scripts/build-engine.mjs'), 'console.log("engine started")');
+    const r = run(0, 0, { HR_TEST_ZONES: 'UTC Pacific/Sydney' });
+    expect(r.status).toBe(2);
+    expect(r.out).toContain('HR_TEST_ZONES');
+    expect(r.out).toContain('Pacific/Sydney');
+    expect(r.out).not.toContain('engine started');
+    expect(r.zones).toEqual([]);
+  });
+
+  it('defaults to both zones in order', () => {
     const r = run(0);
     expect(r.out).toContain('All iOS tests passed in UTC and Pacific/Auckland.');
     expect(r.status).toBe(0);

@@ -36,27 +36,28 @@ export async function parseJsonResponse<T>(response: Response): Promise<T | null
   return response.json() as Promise<T>;
 }
 
-export async function sendFeedback(
-  email: string,
-  message: string,
-): Promise<boolean> {
-  if (!SHOPIFY_SURFACE) return false;
-  return apiCall(
-    async () => {
-      const response = await fetch(`${PROXY_PATH}/api/feedback`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, message }),
-      });
-      if (!response.ok) return false;
-      const result = await parseJsonResponse<{ success: boolean }>(response);
-      return result?.success ?? false;
-    },
-    'Error sending feedback',
-    false,
-  );
+export async function postForm(path: 'measurements' | 'feedback', body: string) {
+  const failed = () => {
+    if (path === 'feedback') {
+      console.warn('Error sending feedback');
+      Sentry.captureException(new Error('Error sending feedback'));
+    }
+    return null;
+  };
+  const response = await fetch(`${PROXY_PATH}/api/${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
+  }).catch(failed);
+  if (!response || response.status >= 500 || response.status === 408) return 'unknown';
+  const answer = await parseJsonResponse<{ success: boolean; error?: string }>(response).catch(failed);
+  if (!response.ok) return { success: false, error: answer?.error ?? 'Network error' };
+  return typeof answer?.success === 'boolean' ? answer : 'unknown';
 }
 
+export async function sendFeedback(email: string, message: string): Promise<boolean | 'unknown'> {
+  if (!SHOPIFY_SURFACE) return false;
+  const answer = await postForm('feedback', JSON.stringify({ email, message }));
+  return answer === 'unknown' ? answer : answer.success;
+}
 
 let cachedVisitorId: string | null = null;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

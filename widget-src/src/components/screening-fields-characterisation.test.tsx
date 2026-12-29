@@ -106,6 +106,8 @@ function drawn(age: number | undefined, sex: Sex, answers: Answers, extra?: Extr
         expected.push({ key: 'colorectal_followup_status', value: '' }, { key: 'colorectal_followup_date', value: '' },
           { key: 'colorectal_followup_interval_years', value: '' });
       }
+      // A new follow-up answer blanks a month an earlier one left (US-07 AC1j).
+      if (/^(breast|cervical|lung)_followup_status$/.test(key) && /^(scheduled|completed)$/.test(value) && !/^(scheduled|completed)$/.test(readScreening(scr, key))) expected.push({ key: key.replace('_status', '_date'), value: '' });
       expect(writes, JSON.stringify({ answers, key, value })).toEqual(value === 'recorded-off-list' ? [] : [{ key, value }, ...expected]);
     }
   }

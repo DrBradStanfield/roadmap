@@ -1,3 +1,4 @@
+import { Chevron, Glyph } from './icons';
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import { ReadingLink } from './library/ReadingLink';
 import { Fragment, useId, type ReactNode, type Ref } from 'react';
@@ -68,18 +69,18 @@ function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
   </dialog>;
 }
 
-export function Questions({ ids, cards, send }: { ids?: string[]; cards?: Question[]; send: Send }) {
+export function Questions({ ids, cards, send, inline }: { inline?: boolean; ids?: string[]; cards?: Question[]; send: Send }) {
   return <>{ids?.map(id => {
     const card = cards?.find(c => c.id === id);
-    return card && <div key={id} className="section-card mh-rows-card"><button type="button" className="mh-question-row" aria-haspopup="dialog"
-      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><span aria-hidden="true" className="mh-chevron"/></button></div>;
+    return card && <div key={id} className={inline ? 'mh-inline-question' : 'section-card mh-rows-card'}><button type="button" className="mh-question-row" aria-haspopup="dialog"
+      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><Chevron/></button></div>;
   })}</>;
 }
 
 export function Medicines({ rows, send }: { rows: MedicineRow[]; send: Send }) {
   if (!rows.length) return null;
   return <div className="section-card mh-rows-card">
-    <h4 className="mh-group-label">Medications</h4>
+    <h4 className="mh-group-label"><Glyph name="pills" size={13}/>Medications</h4>
     {rows.map(row => <button type="button" key={row.key} className="mh-record-row" aria-haspopup="dialog"
       onClick={e => send({ kind: 'medicine', row, opener: e.currentTarget })}>
       <span>{row.label}</span><span className={row.summary ? 'mh-record-value' : 'mh-record-add'}>{row.summary ?? 'Add'}</span>

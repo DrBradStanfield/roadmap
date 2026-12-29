@@ -168,6 +168,7 @@ const isResult = (card: TopicCard) => card.suggestions.some((s) => s.category ==
 export function topicSections<S extends Suggestion>(
   sections: ReadonlyArray<{ key: PlanSectionKey; cards: ReadonlyArray<{ category: Suggestion['category']; suggestions: S[] }> }>,
   forms: { medications: readonly FormSection[]; screenings: readonly FormSection[] },
+  destination: 'health' | 'report' = 'health',
 ): TopicLayout<S> {
   const fieldKey = (f: FormField) => (f.kind === 'measurement' ? f.metric : f.key);
   const asked = new Set(forms.medications.flatMap((section) => section.groups.flatMap((g) => g.fields.map(fieldKey))));
@@ -181,7 +182,7 @@ export function topicSections<S extends Suggestion>(
     for (const { suggestions } of section.cards) {
       const byTopic = new Map<TopicId, S[]>();
       for (const s of suggestions) {
-        if (repeated(s)) continue;
+        if (repeated(s) || (destination === 'health' && s.id === 'measure-waist')) continue;
         const key = s.category === 'medication' ? questionKeys(s.id).find((k) => asked.has(k)) : undefined;
         const group = screeningGroupOf(s);
         if (key) push(medicines, key, s);
