@@ -704,8 +704,29 @@ describe('US-02 AC4c: what is typed between two numbers, once the focus has move
     expect([at(FEET[1]).value, await left()]).toEqual([inches, [cm, '80 active']]);
   });
 
+  it('4, undo over a saved 5 ft 10 is left to the browser; 5\', Backspace twice goes back to the feet', async () => {
+    const view = await over5ft10();
+    await typeOn(FEET[0], '4');
+    expect(fireEvent.keyDown(document.activeElement!, { key: 'z', metaKey: true })).toBe(true);
+    view.unmount();
+    localStorage.clear();
+    await over5ft10();
+    await typeOn(FEET[0], "5'");
+    for (let i = 0; i < 2; i++) fireEvent.keyDown(document.activeElement!, { key: 'Backspace' });
+    expect(document.activeElement).toBe(at(FEET[0]));
+  });
+
+  it("5', Backspace with no weight on record leaves the focus in the inches", async () => {
+    await seedGuest({ sex: 'male', heightCm: 177.8, unitSystem: 'conventional' }, []);
+    render(<HealthTool />);
+    await typeOn(FEET[0], "5'");
+    fireEvent.keyDown(document.activeElement!, { key: 'Backspace' });
+    await wait(900);
+    expect(document.activeElement).toBe(at(FEET[1]));
+  });
+
   it('feet deleted with an inch left and no height on record: the message shows', async () => {
-    await start('conventional');
+    await start('conventional', true); // with a weight, so the focus stays in the pair
     await typeOn(FEET[0], "5'1");
     act(() => at(FEET[0]).focus());
     fireEvent.input(at(FEET[0]), { inputType: 'deleteContentBackward', target: { value: '' } });
