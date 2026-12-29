@@ -503,7 +503,14 @@ export function resolveLabCatalogEntry(reportedName: string): LabCatalogEntry | 
   return ENTRY_BY_NAME.get(foldName(reportedName)) ?? ENTRY_BY_LOOSE_NAME.get(looseFold(reportedName)) ?? undefined;
 }
 
-export { labNameForUnit } from './lab-catalog-shares';
+const SHARE_OF_COUNT: ReadonlyMap<string, LabCatalogEntry> = new Map(shareEntries().map((e) => [e.shareOf!, e]));
+
+// Keep the printed name's own factor (BUN) unless the unit identifies a share.
+// File the count and its share in separate slots.
+export function labNameForUnit(name: string, unit: string): string {
+  const share = SHARE_OF_COUNT.get(resolveLabCatalogEntry(name)?.key ?? '');
+  return share && canonicalLabValue(share, 0, unit) !== null ? share.key : name;
+}
 
 export function labTestLabel(name: string): string {
   return Object.prototype.hasOwnProperty.call(METRIC_LABELS, name) ? METRIC_LABELS[name]
