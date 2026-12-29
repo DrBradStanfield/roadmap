@@ -377,7 +377,7 @@ final class DataEraserTests: XCTestCase {
     }
 
     /// Adversary R1/R2: a cloud chat file the app cannot erase never blocks the
-    /// phone's chat erase, and the words say the website's conversations may not have been deleted.
+    /// phone's chat erase, and the words say the website's conversations are still there.
     func testACloudChatTheAppCannotEraseStillErasesThePhoneChatAndSaysSo() async throws {
         dropbox.put(try record(days: ["2026-10-01"]))
         dropbox.chat = ("{not json", 1)
