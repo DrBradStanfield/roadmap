@@ -12,6 +12,7 @@ import {
 } from './chat-history';
 import { transition as saveTransition, writtenOf, type HeldReplies, type SaveChange, type SaveEvent, type WrittenFile } from './chat-save';
 import { contextOf, type RecordHost, type SyncStorage } from './record-host';
+import { stableStringify } from './roadmap-file';
 import { SyncManager, type DocumentSpec, type SyncContext } from './sync-manager';
 
 export interface ChatConversationSummary {
@@ -124,6 +125,14 @@ export class ChatSession {
     const opts = { now: () => contextOf(host).now };
     const sync = new SyncManager(host.store, ctx.deviceId, CHAT_HISTORY_DOC, opts);
     return new ChatSession(host, sync, (doc) => new SyncManager(host.store, ctx.deviceId, doc, opts), await sync.load(), null);
+  }
+
+  /** `stored`: a fresh read of the store. True once it holds all of this copy (US-09 AC89). */
+  heldBy(stored: unknown): boolean {
+    const ctx = contextOf(this.host);
+    const held = migrateChatHistoryFile(stored, ctx);
+    const conversations = (mine: ChatHistoryFile) => stableStringify(mergeChatHistoryFiles(mine, held, ctx).conversations);
+    return conversations(this.file) === conversations(held);
   }
 
   listConversations(): ChatConversationSummary[] {

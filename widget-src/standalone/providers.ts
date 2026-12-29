@@ -34,7 +34,11 @@ export const PROVIDERS = {
 
 /** Where a record is safe: "in your Dropbox", or "on your own server", never "in your your own server" (US-09 AC49). */
 export function safeWhere(backend: CloudBackend): string {
-  return backend === 'self-host' ? 'on your own server' : `in your ${PROVIDERS[backend].label}`;
+  return `${backend === 'self-host' ? 'on' : 'in'} ${yours(backend)}`;
+}
+/** "your Dropbox", or "your own server". */
+export function yours(backend: CloudBackend): string {
+  return backend === 'self-host' ? PROVIDERS[backend].label : `your ${PROVIDERS[backend].label}`;
 }
 
 /** Said where a switch starts: a switch copies the record down and never touches the old cloud's file

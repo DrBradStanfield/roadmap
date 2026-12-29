@@ -24,6 +24,7 @@ vi.mock('../src/lib/roadmap-data', () => ({
   askedUnder: () => data.shown,
   markEraseShown: (e: string) => { data.shown = e; },
   getBackendKind: () => 'cloud',
+  currentCloudProof: () => null,
   deleteUserData: vi.fn(async () => { data.identity = 'e2'; return data.result; }),
   clearOffFileAfterErase: vi.fn(),
 }));
@@ -179,6 +180,9 @@ describe('US-11 AC14: the crash screen keeps delete and log off within reach', (
     fireEvent.click(button('Log off this device'));
     expect(logOff).not.toHaveBeenCalled();
     fireEvent.click(button('Log off'));
+    await waitFor(() => expect(document.activeElement).toBe(button('Stay')));
+    expect(logOff).not.toHaveBeenCalled();
+    fireEvent.click(button('Log off anyway'));
     await waitFor(() => expect(logOff).toHaveBeenCalledWith('dropbox'));
     expect(button('Logging off…').disabled).toBe(true);
     expect(button('Delete all my data').disabled).toBe(true);
@@ -192,6 +196,7 @@ describe('US-11 AC14: the crash screen keeps delete and log off within reach', (
     crashed('dropbox');
     fireEvent.click(button('Log off this device'));
     fireEvent.click(button('Log off'));
+    await waitFor(() => fireEvent.click(button('Log off anyway')));
     await waitFor(() => expect(screen.getByText('Dropbox could not be reached.')).toBeTruthy());
     expect(button('Log off').disabled).toBe(false);
     expect(button('Delete all my data').disabled).toBe(false);
@@ -212,6 +217,7 @@ describe('US-11 AC14: the crash screen keeps delete and log off within reach', (
     fireEvent.click(button('Log off this device'));
     vi.mocked(storageState).mockReturnValue('reconnect'); // the press's own read sees the ended sign-in
     fireEvent.click(button('Log off'));
+    await waitFor(() => fireEvent.click(button('Log off anyway')));
     await act(async () => {});
     expect(logOff).not.toHaveBeenCalled();
   });
@@ -222,6 +228,7 @@ describe('US-11 AC14: the crash screen keeps delete and log off within reach', (
     fireEvent.click(button('Log off this device'));
     expect(button('Log off')).toBeTruthy();
     fireEvent.click(button('Log off'));
+    await waitFor(() => fireEvent.click(button('Log off anyway')));
     await waitFor(() => expect(button('Log off').disabled).toBe(false));
     expect(logOff).not.toHaveBeenCalled();
   });
