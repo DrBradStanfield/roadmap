@@ -1,3 +1,4 @@
+import { abnormalFollowupCards } from '@roadmap/health-core/abnormal-followup-card';
 import type { LpaUnit } from '@roadmap/health-core/units';
 import type { UnitChoices } from '@roadmap/health-core/record-display-units';
 import { documentShelf } from '@roadmap/health-core/record-documents';
@@ -31,6 +32,8 @@ function readerForSlot(file: RoadmapFile, slot: string, choices: UnitChoices) {
       idOf: subjectKey,
       supplementMenu: (suggestions, results, drinkWarning) => (menu = (SHOPIFY_SURFACE && productSupplementMenu(suggestions, { results, drinkWarning, market, posture, medium: 'web' })) || supplementMenu(suggestions)),
     });
+    // The record plan has no card for a screening while its follow-up is open.
+    if ('topics' in screen.plan && screen.plan.topics) screen.plan.topics.screenings.push(...abnormalFollowupCards(screen.myData.screenings));
     const answer: typeof screen & { supplementMenu?: SupplementMenu } = menu ? { ...screen, supplementMenu: menu } : screen;
     if (import.meta.env.DEV) freeze(answer);
     return answer;
