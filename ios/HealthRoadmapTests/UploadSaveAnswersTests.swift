@@ -3,11 +3,12 @@ import XCTest
 
 /// US-25 AC60. Captured by upload-save-answers.test.ts.
 final class UploadSaveAnswersTests: XCTestCase {
-    static let tableSHA256 = "a03a73fded6870d32e9f7d6b6151d4cbe3f4d123e57517a1bbc231e6385eb89e"
+    static let tableSHA256 = "72201386e1a1f7db111e0dc950172cd2b3c4949941047749e088201db85870a5"
 
     func testCapturedAnswers() throws {
         let rows = try optionalAnswers("upload-save-answers", sha256: Self.tableSHA256, read: HealthEngine.readUploadSaveJson)
-        XCTAssertEqual(rows.keys.sorted(), ["cloud", "fit", "local", "refused"])
+        XCTAssertEqual(rows.keys.sorted(), ["cloud", "fit", "local", "refused", "unsure"])
+        XCTAssertEqual(rows["unsure"]?.outcome?.unconfirmed, 1)
         let local = try XCTUnwrap(rows["local"])
         XCTAssertTrue(local.ok)
         XCTAssertNotNil(local.record)
@@ -34,6 +35,7 @@ final class UploadSaveAnswersTests: XCTestCase {
         let outcome = try XCTUnwrap(HealthEngine.readUploadSaveJson(text).outcome)
         XCTAssertEqual(outcome.values, 1)
         XCTAssertNil(outcome.unstored)
+        XCTAssertNil(outcome.unconfirmed)
         XCTAssertNil(outcome.skippedValues)
         XCTAssertNil(outcome.skippedLabValues)
         XCTAssertThrowsError(try HealthEngine.readUploadSaveJson(#"{"ok":true,"outcome":{}}"#))
