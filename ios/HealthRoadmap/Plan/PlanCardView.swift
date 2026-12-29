@@ -387,8 +387,9 @@ private struct BulletLabelStyle: LabelStyle {
 
 enum PlanCardWords {
     static let why = "Why this suggestion?"
-    static func evidence(reason: String?) -> String { (reason ?? "").isEmpty ? "Sources" : why }
+    static let sources = "Sources"
     static let priority = ["urgent": "Urgent", "attention": "Next step"]
+    static func evidence(reason: String?) -> String { (reason ?? "").isEmpty ? sources : why }
 }
 
 struct PressableStyle: ButtonStyle {

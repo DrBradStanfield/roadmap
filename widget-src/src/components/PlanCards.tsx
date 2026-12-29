@@ -6,7 +6,7 @@ import type { Suggestion } from '@roadmap/health-core/types';
 import type { SuggestionEvidence } from '@roadmap/health-core/evidence';
 import { statTileText, type StatTile } from '@roadmap/health-core/stat-tiles';
 import type { TopicCard } from '@roadmap/health-core/plan-sections';
-import { WHY_THIS_SUGGESTION } from '@roadmap/health-core/plan-card-words';
+import { evidenceHeading } from '@roadmap/health-core/plan-card-words';
 import { trackProductEvent } from '../lib/server-api';
 import { alcoholDismiss, type AlcoholQuestion } from './AlcoholQuestion';
 import type { PlanView } from './ResultsPanel';
@@ -118,7 +118,7 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
           {guidelines.map(g => <span key={g} className="guideline-tag"><span>{g}</span></span>)}
         </div>}
         {(suggestion.reason || references.length > 0) && <div className="evidence-content">
-          <p className="evidence-label">{suggestion.reason ? WHY_THIS_SUGGESTION : 'Sources'}</p>
+          <p className="evidence-label">{evidenceHeading(suggestion.reason)}</p>
           {suggestion.reason && <p className="evidence-reason">{suggestion.reason}</p>}
           {references.length > 0 && <div className="evidence-refs">
             {references.map(ref => <a key={ref.url} href={ref.url} target="_blank" rel="noopener noreferrer">{ref.label}</a>)}
