@@ -35,8 +35,9 @@ struct SupplementProductBody: View {
             if beside != .lines { lines }
             if let link = product.link, ProductLinks.allows(link.url) {
                 Link(destination: link.url) {
-                    Text("\(link.label) ↗").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    Text("\(link.label) ↗").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
+                .tint(Color.accentColor)
                 .accessibilityLabel(link.label)
                 .accessibilityHint("Opens in your browser")
                 .accessibilityIdentifier("supplements.productLink")
@@ -46,11 +47,11 @@ struct SupplementProductBody: View {
                 VStack(alignment: .leading, spacing: 0) {
                     CardRows(product.inside) { row in
                         if let card = row.card {
-                            SuggestionRow(title: row.title, details: card,
+                            SuggestionRow(title: row.title, font: .subheadline.weight(.semibold), details: card,
                                           extra: row.note.map { AnyView(Text($0).font(.subheadline).fixedSize(horizontal: false, vertical: true)) })
                         } else {
                             VStack(alignment: .leading, spacing: 4) {
-                                SuggestionTitle(title: row.title)
+                                SuggestionTitle(title: row.title, font: .subheadline.weight(.semibold))
                                 if let note = row.note { Text(note).font(.subheadline).foregroundStyle(.secondary) }
                             }
                             .fixedSize(horizontal: false, vertical: true)
@@ -82,6 +83,7 @@ struct SupplementProductBody: View {
                     .padding(6)
                     .frame(width: min(photoSide, 112), height: min(photoSide, 112))
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color(.separator), lineWidth: 0.5) }
                     .accessibilityHidden(true)
                 text.frame(maxWidth: .infinity, alignment: .leading)
             }

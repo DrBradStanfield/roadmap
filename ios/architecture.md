@@ -2631,6 +2631,7 @@ app" (Brad 2026-11-23). Pinned by
   picks a card or its text. The text, who is offered which card (a known minor by birth data, plan or not) and where
   each sits are health-core's (`library/question-cards.ts`, `placeQuestionCards`), carried in the screen answer's
   optional `plan.questions` from the same call; `HealthPage.Questions` only reads it, and none means no question rows (US-77 AC32).
+  A question with a `suggestionId` opens from that suggestion. Older apps keep its separate row.
 - **Library pages (US-77 AC34, AC35):** health-core's `libraryReadingJson` decides how a page reads: sections, word
   groups, drawings, the urgent ground, and (AC35) each list's layout (steps, rows or bullets), whether rows share a label
   column, each item's `whole` and its text with the label's space trimmed, the About link's `label`, and `foldSources`
@@ -2698,7 +2699,7 @@ app" (Brad 2026-11-23). Pinned by
   35 lines per client, is not run by a test. A trim is allowed only on a layer of one path or line: a rect or an
   ellipse has no start the clients agree on. Once a build ships, a new need
   takes the next version.
-- **2026-12-29 (US-77 AC36, AC53).** Suggestion descriptions and steps precede the drawing and legend. All stages loop after a cancellable two-second rest. The drawing handles pause and restart. Reduce Motion keeps step selection only. The engine still supplies replayLabel for released clients. My health omits the waist prompt in topic layout and links the guide from the ratio question.
+- **2026-12-29 (US-77 AC36, AC53).** Suggestion descriptions and steps precede the drawing and legend. All stages loop after a cancellable two-second rest. The drawing handles pause and restart. Reduce Motion keeps step selection only. The engine supplies the optional pauseLabel hint and keeps replayLabel for released clients. My health omits the waist prompt in topic layout and links the guide from the ratio question.
 - **A drawing on a suggestion card (US-77 AC53, 2026-12-26):** a card's drawing, legend and steps come as the optional
   `Suggestion.figure` (health-core `library/figures/cards.ts`). `CardFigureView` draws them with the library's `FigureStage`,
   `NumberedSteps` and playback, and `SuggestionRow` fetches the scene by key through `libraryFigureJson`, so opening the

@@ -50,6 +50,7 @@ it('US-79 AC32 opens the shared answer at every card and screening, with none at
       for (const label of meds) expect(label.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     }
     for (const card of screen.plan.questions?.cards ?? []) {
+      if (card.id === 'protein' && name !== 'a known minor') fireEvent.click(view.getByText(/^Daily protein:/));
       fireEvent.click(view.getByText(card.label));
       const sheet = view.container.querySelector('dialog.mh-sheet')!;
       if (card.id === 'weight-sugar') expect(sheet.textContent).toContain('How to measure your waist');
@@ -161,7 +162,10 @@ it('US-62 AC66 puts each guide beside what it explains, on its topic\'s own colo
   const parts = [...topic('weight').children];
   const at = (text: string) => parts.findIndex(part => part.textContent?.includes(text));
   expect(at('What is waist-to-height ratio?')).toBe(parts.findIndex(part => part.matches('.mh-rows-card')) + 1);
-  expect(at('How much protein do I need?')).toBeGreaterThan(parts.findIndex(part => part.matches('.suggestion-card')));
+  const protein = 'How much protein do I need?';
+  expect(at(protein)).toBe(-1);
+  fireEvent.click(view.getByText(/^Daily protein:/));
+  expect(view.getByText(protein).closest('.suggestion-open')).toBeTruthy();
   expect(view.queryByText('Suggestions')).toBeNull();
   expect(topic('sleep').querySelectorAll('.suggestion-desc')).toHaveLength(2);
   expect(topic('weight').style.backgroundColor).toBe('rgb(243, 232, 251)');

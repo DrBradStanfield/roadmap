@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PlanCardView: View {
     let card: PlanCard
+    var question: ((Suggestion) -> AnyView?)?
     var askAboutAlcohol: AlcoholQuestion? = nil
 
     var body: some View {
@@ -17,7 +18,7 @@ struct PlanCardView: View {
                 .padding(.bottom, 4)
             }
             CardRows(card.suggestions) { suggestion in
-                SuggestionRow(suggestion: suggestion, dismiss: dismiss(for: suggestion))
+                SuggestionRow(suggestion: suggestion, dismiss: dismiss(for: suggestion), extra: question?(suggestion))
             }
         }
     }
@@ -106,10 +107,11 @@ struct AlcoholQuestion {
 
 struct SuggestionTitle: View {
     let title: String
+    var font = Font.headline
 
     var body: some View {
         Text(title)
-            .font(.headline)
+            .font(font)
             .foregroundStyle(.primary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -117,6 +119,8 @@ struct SuggestionTitle: View {
 }
 
 struct SuggestionRow: View {
+    var font = Font.headline
+    var detailOverlay: AnyView?
     let title: String
     var line: String?
     let details: Suggestion?
@@ -134,12 +138,15 @@ struct SuggestionRow: View {
     /// A plain tip shows its whole text and opens nothing. One with evidence opens, whatever the engine says.
     private(set) var plain = false
 
-    init(suggestion: Suggestion, dismiss: AlcoholDismiss?) {
+    init(suggestion: Suggestion, dismiss: AlcoholDismiss?, extra: AnyView? = nil) {
+        self.extra = extra
         (title, details, self.dismiss, plain) = (suggestion.title, suggestion, dismiss, suggestion.plain == true && !suggestion.hasEvidence)
         if plain { line = suggestion.description }
     }
 
-    init(title: String, line: String? = nil, details: Suggestion?, extra: AnyView? = nil, lead: AnyView? = nil, open: Binding<Bool>? = nil) {
+    init(title: String, font: Font = .headline, line: String? = nil, details: Suggestion?, extra: AnyView? = nil, lead: AnyView? = nil, open: Binding<Bool>? = nil, detailOverlay: AnyView? = nil) {
+        self.font = font
+        self.detailOverlay = detailOverlay
         (self.title, self.line, self.details, self.extra, self.lead, self.open) = (title, line, details, extra, lead, open)
     }
 
@@ -162,7 +169,7 @@ struct SuggestionRow: View {
     var body: some View {
         if plain {
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) { SuggestionTitle(title: title); lineText }.accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: 6) { SuggestionTitle(title: title, font: font); lineText }.accessibilityElement(children: .combine)
                 if let details { ProductDetails(suggestion: details) }
             }
             .padding(16)
@@ -189,7 +196,7 @@ struct SuggestionRow: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            SuggestionTitle(title: title)
+                            SuggestionTitle(title: title, font: font)
                             if !typeSize.isAccessibilitySize { sourcesMark }
                             Image(systemName: "chevron.down")
                                 .font(.caption.weight(.semibold))
@@ -216,6 +223,7 @@ struct SuggestionRow: View {
                     extra
                     if let dismiss { dismissButton(dismiss) }
                 }
+                .overlay { detailOverlay }
                 .transition(.opacity)
             }
         }
@@ -258,7 +266,7 @@ struct SuggestionDetails: View {
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let figure = suggestion.figure?.value { CardFigureView(card: figure, art: art) }
+            if let figure = suggestion.figure?.value { CardFigureView(card: figure, art: art).padding(.top, 4) }
             ProductDetails(suggestion: suggestion)
             EvidenceDetails(reason: suggestion.reason, guidelines: suggestion.guidelines ?? [], references: suggestion.references ?? [],
                             heading: PlanCardWords.why)
@@ -318,6 +326,7 @@ struct EvidenceDetails: View {
                         }
                     }
                 }
+                .tint(Color.accentColor)
                 .padding(.trailing, linkRoom)
             }
         }

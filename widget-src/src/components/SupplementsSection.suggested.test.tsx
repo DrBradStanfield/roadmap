@@ -239,8 +239,8 @@ describe('US-80 AC19, AC21, AC22: an opened product card\'s photo, safety text a
     expect([inside.tagName, ...[...card.querySelectorAll('.supplement-inside .suggestion-title')].map(t => t.tagName)].every((t, i) => t === (i ? 'H6' : 'H5'))).toBe(true);
     // A row with nothing to open is no button and has no chevron; a row that opens has both.
     const plain = [...card.querySelectorAll('.supplement-inside-plain')];
-    expect(plain.map(p => [p.textContent, p.querySelector('button, .suggestion-chevron')])).toEqual([['Acacia fiber, 5 g', null], ['CDP-choline, 500 mg', null]]);
-    expect(card.querySelector('.supplement-inside .suggestion-head .suggestion-chevron')).not.toBeNull();
+    expect(plain.map(p => [p.textContent, p.querySelector('button, .mh-chevron')])).toEqual([['Acacia fiber, 5 g', null], ['CDP-choline, 500 mg', null]]);
+    expect(card.querySelector('.supplement-inside .suggestion-head .mh-chevron')).not.toBeNull();
   });
 
   it('with no headline the photo sits beside the card\'s lines under the warning (the drink), else beside the safety text (Omega-3)', () => {

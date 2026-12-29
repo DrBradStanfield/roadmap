@@ -200,7 +200,7 @@
   color: var(--color-brand-text);
   font: inherit;
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -233,12 +233,12 @@
   line-height: 1.35;
   margin: 0;
 }
-.suggestion-card--calm .suggestion-sources,
-.suggestion-card--calm .suggestion-chevron { flex-shrink: 0; font-size: 13px; color: var(--color-text-secondary); }
+.suggestion-card--calm .suggestion-sources { font-weight: 400; flex-shrink: 0; font-size: 13px; color: var(--color-text-secondary); }
 .suggestion-card--calm .suggestion-open { padding-bottom: 6px; }
 .suggestion-card--calm .suggestion-open > * + * { margin-top: 10px; }
+.suggestion-card--calm .suggestion-desc + .hr-card-figure { margin-top: 16px; }
 .suggestion-card--calm .suggestion-desc {
-  color: var(--color-text-secondary);
+  color: var(--color-text);
   font-size: 15px;
   line-height: 1.5;
   margin: 0;
@@ -446,11 +446,8 @@
 .mh-topic[data-topic="supplements"] > .section-card { padding-inline: 16px !important; padding-bottom: 4px !important; }
 .mh-topic[data-topic="supplements"] > .section-card > .health-section { padding-bottom: 0; }
 
-.mh-chevron::after { content: "›"; }
-.mh-chevron {
-  flex: none;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--color-text-secondary);
-}
+.mh-inline-question { color: var(--color-brand-text); }
+.mh-chevron { flex: none; color: rgb(60 60 67 / 30%); }
+.suggestion-head .mh-chevron { transform: rotate(90deg); }
+.suggestion-head[aria-expanded="true"] .mh-chevron { transform: rotate(-90deg); }
 .mh-topic .mh-taken-title { font-size: 15px; margin: 0 4px; }

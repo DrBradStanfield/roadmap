@@ -1,4 +1,4 @@
-import { Glyph } from './icons';
+import { Chevron, Glyph } from './icons';
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import { ReadingLink } from './library/ReadingLink';
 import { Fragment, useId, type ReactNode } from 'react';
@@ -72,8 +72,8 @@ function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
 export function Questions({ ids, cards, send }: { ids?: string[]; cards?: Question[]; send: Send }) {
   return <>{ids?.map(id => {
     const card = cards?.find(c => c.id === id);
-    return card && <div key={id} className="section-card mh-rows-card"><button type="button" className="mh-question-row" aria-haspopup="dialog"
-      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><span aria-hidden="true" className="mh-chevron"/></button></div>;
+    return card && <div key={id} className={card.suggestionId ? 'mh-inline-question' : 'section-card mh-rows-card'}><button type="button" className="mh-question-row" aria-haspopup="dialog"
+      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><Chevron/></button></div>;
   })}</>;
 }
 

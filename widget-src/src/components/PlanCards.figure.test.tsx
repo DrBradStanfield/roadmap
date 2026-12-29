@@ -68,7 +68,7 @@ it('US-77 AC53 reduced motion shows the finished drawing and plays nothing', asy
   const still = render(<FigureFrame scene={scenes.get(drawn.figure)!} t={1}/>);
   expect(shown.length).toBeGreaterThan(0);
   expect(shown).toEqual(layers(still.container));
-  expect(screen.queryByRole('button', { name: 'Pause the animation' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Illustration, Pause the animation' })).toBeNull();
   expect(requestAnimationFrame).not.toHaveBeenCalled();
 });
 
@@ -107,5 +107,5 @@ it('US-77 AC53 a step tapped during the play shows its frame at once', async () 
   const layers = (root: Element) => [...root.querySelectorAll('[data-layer]')].map(l => [l.getAttribute('data-layer'), l.getAttribute('transform'), l.getAttribute('opacity')]);
   expect(layers(svg)).toEqual(layers(render(<FigureFrame scene={scene} t={scene.segmentEnds[2]}/>).container));
   expect(view.getByRole('button', { pressed: true })).toBe(step);
-  expect(screen.getByRole('button', { name: 'Pause the animation' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Illustration, Pause the animation' })).toBeTruthy();
 });

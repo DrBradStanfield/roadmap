@@ -180,6 +180,9 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .health-tool .hr-library .hr-steps li > *::before { transition: background-color .3s, color .3s; }
+}
 .health-tool .hr-library .hr-steps [aria-current="step"]::before {
   background: var(--color-brand-text);
   color: white;
@@ -248,7 +251,7 @@
 
 /* A suggestion card's drawing, on the card's own type size. */
 .health-tool .hr-card-figure { container-type: inline-size; margin-bottom: 18px; font-size: 15px; }
-.health-tool .hr-card-figure .hr-figure { margin-block: 18px 10px; }
+.health-tool .hr-card-figure .hr-figure { margin-block: 16px 10px; }
 .health-tool .hr-card-figure .hr-reserved { visibility: hidden; }
 .health-tool .hr-card-figure .hr-legend {
   display: flex;

@@ -1,13 +1,14 @@
 import SwiftUI
 
 struct MedicationsSection: View {
+    @Environment(\.colorScheme) private var scheme
     let rows: [MyData.MedicineRow]
     let show: (MyData.MedicineRow) -> Void
 
     var body: some View {
         BandCard(rows) { row in
             VStack(alignment: .leading, spacing: 0) {
-                if row.id == rows.first?.id { CardLabel(text: "Medications", symbol: "pills.fill", tint: .teal) }
+                if row.id == rows.first?.id { CardLabel(text: "Medications", symbol: "pills.fill", tint: scheme == .dark ? Color(red: 0.3, green: 0.85, blue: 0.85) : Color(red: 0, green: 128/255, blue: 128/255)) }
                 Button { show(row) } label: { MedicineRowView(row: row).padding(.horizontal, 16).padding(.vertical, 14) }
                     .buttonStyle(.plain)
             }

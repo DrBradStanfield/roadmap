@@ -9,9 +9,9 @@ struct CardFigureView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            NumberedSteps(items: card.steps, marked: playback.markedStep, tap: art == nil ? nil : { send(.tapped(step: $0, reduceMotion: reduceMotion)) }, font: .subheadline)
+            NumberedSteps(items: card.steps, marked: playback.markedStep, tap: art == nil ? nil : { send(.tapped(step: $0, reduceMotion: reduceMotion)) }, font: .subheadline, lineSpacing: 0)
             if let art {
-                FigureStage(figure: art, playback: playback, send: send).padding(.top, 18).padding(.bottom, 10)
+                FigureStage(figure: art, playback: playback, send: send).padding(.top, 16).padding(.bottom, 10)
                 legend(art)
             }
         }

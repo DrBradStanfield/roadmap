@@ -91,14 +91,26 @@ struct FigureStage: View {
     let playback: FigurePlayback
     let send: (FigurePlayback.Event) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.listVisibleBottom) private var visibleBottom
+    @Environment(\.listVisibleFrame) private var listFrame
+    @State private var visible = false
+
+    private var windowHeight: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.bounds.height }.first ?? 0
+    }
 
     var body: some View {
+        let bottom = listFrame?.maxY ?? windowHeight
         let ends = figure.scene.segmentEnds
         let step = playback.shownStep.flatMap { $0 < ends.count ? $0 : nil }
         let canPress = playback.canPress && !reduceMotion
         Clocked(clock: playback.clock(ends), playback: playback, ends: ends, send: send) { progress in
             SceneDrawing(art: figure, t: step.map { ends[$0] } ?? progress)
+        }
+        .keyframeAnimator(initialValue: 1.0, trigger: [playback.run, step ?? -1]) { view, opacity in
+            view.opacity(reduceMotion ? 1 : opacity)
+        } keyframes: { _ in
+            MoveKeyframe(0)
+            LinearKeyframe(1, duration: 0.3)
         }
         .aspectRatio(figure.scene.aspect, contentMode: .fit)
         .frame(maxWidth: .infinity)
@@ -107,6 +119,8 @@ struct FigureStage: View {
         .gesture(TapGesture().onEnded { send(.pressed) }, including: canPress ? .all : .none)
         .accessibilityElement(children: .ignore)
         .spoken(figure.label)
+        .accessibilityHint(canPress ? figure.pauseLabel ?? "" : "")
+        .accessibilityValue(playback == .paused(run: playback.run) ? "Paused" : "")
         .accessibilityAddTraits(canPress ? .isButton : [])
         .task(id: playback) {
             guard case .resting(let run) = playback, !reduceMotion else { return }
@@ -120,17 +134,18 @@ struct FigureStage: View {
                 send(.appeared(reduceMotion: true))
             }
         }
-        .onDisappear { send(.left) }
-        .onGeometryChange(for: FigurePlayback.Event?.self) { [visibleBottom, playback, reduceMotion] proxy in
+        .onGeometryChange(for: Bool.self) { proxy in
             let middle = proxy.frame(in: .global).midY
-            if reduceMotion || (middle > 0 && middle < (visibleBottom ?? .infinity)) {
-                return .appeared(reduceMotion: reduceMotion)
-            }
-            switch playback {
-            case .playing, .resting: return .left
-            default: return nil
-            }
-        } action: { if let event = $0 { send(event) } }
+            return middle > 0 && middle < bottom
+        } action: { if bottom > 0 { visible = $0 } }
+        .onChange(of: visible) { _, visible in
+            send(visible ? .appeared(reduceMotion: reduceMotion) : .left)
+        }
+        .onChange(of: listFrame == .zero) { _, covered in
+            if visible { send(covered ? .left : .appeared(reduceMotion: reduceMotion)) }
+        }
+        .onAppear { if visible && bottom > 0 { send(.appeared(reduceMotion: reduceMotion)) } }
+        .onDisappear { send(.left) }
     }
 }
 

@@ -7,6 +7,7 @@ struct SceneArt: Equatable, Sendable {
     /// Non-round strokes use the system default when the scene omits this limit.
     let miterLimit: Double?
     let label: String?
+    let pauseLabel: String?
     private let colours: [String: Shades]
 
     struct Shades: Equatable, Sendable {
@@ -30,6 +31,7 @@ struct SceneArt: Equatable, Sendable {
         minimumStroke = answer.minimumStroke
         miterLimit = answer.miterLimit
         label = answer.figureLabel
+        pauseLabel = answer.pauseLabel
     }
 
     func colour(_ name: String, _ scheme: ColorScheme, _ contrast: ColorSchemeContrast) -> Color {

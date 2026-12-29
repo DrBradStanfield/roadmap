@@ -224,7 +224,7 @@ it('US-77 AC40 marks each playing segment without pressing the step', () => {
   expect(view.queryByRole('button', { current: 'step' })).toBeNull();
   fireEvent.click(buttons[1]);
   expect(view.getByRole('button', { pressed: true })).toBe(buttons[1]);
-  fireEvent.click(view.getByRole('button', { name: 'Pause the animation' }));
+  fireEvent.click(view.getByRole('button', { name: 'Illustration, Pause the animation' }));
   expect(view.getByRole('button', { current: 'step' })).toBe(buttons[0]);
 });
 
@@ -239,7 +239,7 @@ it('US-77 AC40 reduced motion settles and a step toggles its frame without playi
   const expected = render(<FigureFrame scene={waistMeasure} t={1}/>);
   const finished = tape(expected.container);
   expect(tape(svg)).toBe(finished);
-  expect(view.queryByRole('button', { name: 'Pause the animation' })).toBeNull();
+  expect(view.queryByRole('button', { name: 'Illustration, Pause the animation' })).toBeNull();
   const first = view.getByRole('button', { name: 'First' });
   fireEvent.click(first);
   expect(view.getByRole('button', { current: 'step' })).toBe(first);
@@ -265,7 +265,7 @@ it('US-77 AC36 loops only while visible and stops on press', () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const { frames, visible, advance, disconnect } = browser();
   const view = render(<SingleFigure/>);
-  const button = view.getByRole('button', { name: 'Pause the animation' });
+  const button = view.getByRole('button', { name: 'Illustration, Pause the animation' });
   const band = () => view.container.querySelector('[data-layer="band"]')?.getAttribute('opacity');
   const finish = () => { for (let i = 0; i < 36; i++) advance(100); };
   const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
@@ -292,7 +292,10 @@ it('US-77 AC36 loops only while visible and stops on press', () => {
   wait(1);
   expect(band()).toBe('0');
   expect(frames.size).toBe(1);
+  advance(100);
+  const held = band();
   fireEvent.click(button);
+  expect(band()).toBe(held);
   expect(button.getAttribute('aria-pressed')).toBe('true');
   visible(false);
   visible(true);

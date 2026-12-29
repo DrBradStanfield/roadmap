@@ -113,12 +113,19 @@ struct BandNote<Words: View>: View {
 
 /// A card's last row, which adds to it.
 struct AddRow: View {
+    @ScaledMetric(relativeTo: .title2) private var side: CGFloat = 44
     let title: String
     let add: () -> Void
 
     var body: some View {
-        Button(action: add) { Label(title, systemImage: "plus.circle.fill").labelStyle(BesideIcon()).foregroundStyle(Color.accentColor) }
-            .buttonStyle(CardRowStyle())
+        Button(action: add) {
+            HStack(spacing: 8) {
+                Image(systemName: "plus.circle.fill").frame(width: side - 16, alignment: .leading)
+                Text(title)
+            }
+            .foregroundStyle(Color.accentColor)
+        }
+        .buttonStyle(CardRowStyle())
     }
 }
 

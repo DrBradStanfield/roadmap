@@ -117,7 +117,7 @@ private struct SuggestedSupplementRow: View {
     let openDose: (SupplementsView.Row) -> Void
     let closed: () -> Void
     @State private var open = false
-    @Environment(\.listVisibleBottom) private var visibleBottom
+    @Environment(\.listVisibleFrame) private var listFrame
     /// The Close's tap height. Its capsule is drawn smaller.
     @ScaledMetric(relativeTo: .footnote) private var closeHeight: CGFloat = 44
     @ScaledMetric(relativeTo: .headline) private var titleLine: CGFloat = 22
@@ -134,7 +134,7 @@ private struct SuggestedSupplementRow: View {
                           },
                           lead: AnyView(SupplementTick(title: row.title, ticked: row.ticked, busy: busy, line: titleLine, action: tapTick)
                             .padding(.leading, -16).padding(.trailing, 8)),
-                          open: $open)
+                          open: $open, detailOverlay: AnyView(floatingClose))
                 .environment(\.linkRoom, typeSize.isAccessibilitySize ? 0 : closeRoom)
             if row.ticked, row.dose, let active {
                 VStack(alignment: .leading, spacing: 8) {
@@ -146,7 +146,6 @@ private struct SuggestedSupplementRow: View {
                 .padding([.trailing, .bottom], 16)
             }
         }
-        .overlay(alignment: .topTrailing) { if open { floatingClose } }
     }
 
     /// When confirmation is required, the card's warning must come before the save.
@@ -166,7 +165,7 @@ private struct SuggestedSupplementRow: View {
     private var floatingClose: some View {
         GeometryReader { geometry in
             let frame = geometry.frame(in: .global)
-            if let bottom = visibleBottom, frame.maxY > bottom + 8, frame.minY < bottom - closeHeight * 3 {
+            if let listFrame, !listFrame.isEmpty, frame.maxY > listFrame.maxY + 8, frame.minY <= listFrame.minY {
                 Button(action: shut) {
                     Text("Close").font(.footnote.weight(.semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 14).padding(.vertical, 7)
@@ -179,16 +178,15 @@ private struct SuggestedSupplementRow: View {
                 .accessibilityLabel("Close \(row.title)")
                 .accessibilityIdentifier("supplements.floatingClose")
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, 8)
-                .offset(y: bottom - frame.minY - closeHeight - 4)
+                .offset(y: listFrame.maxY - frame.minY - closeHeight - 4)
             }
         }
     }
 }
 
 extension EnvironmentValues {
-    /// Window y at the top of the tab bar. Nil outside My health.
-    @Entry var listVisibleBottom: CGFloat? = nil
+    /// Visible list in window coordinates. Zero under a sheet, nil outside My health.
+    @Entry var listVisibleFrame: CGRect? = nil
     /// Kept clear at the trailing edge of source links, where a floating Close passes over them.
     @Entry var linkRoom: CGFloat = 0
 }

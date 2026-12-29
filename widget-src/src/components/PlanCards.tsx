@@ -1,3 +1,4 @@
+import { Chevron } from './icons';
 import { plainSuggestion } from '@roadmap/health-core/plan-sections';
 import { CardFigureRoute } from './library/LibraryRoute';
 import React, { createContext, useContext, useState, useId } from 'react';
@@ -101,7 +102,7 @@ export function SuggestionCard({ suggestion, alcoholQuestion, shown = false, lin
             <span className="suggestion-line">{line}</span>
           </span> : <span className="suggestion-title-text">{suggestion.title}</span>}
           {references.length > 0 && <span className="suggestion-sources">Sources</span>}
-          <span className="suggestion-chevron" aria-hidden="true">{open ? '▴' : '▾'}</span>
+          <Chevron/>
         </button>
       )}</Heading>
       {open && <div className="suggestion-open">
@@ -137,8 +138,9 @@ export function cardIdAt(ids: readonly string[], i: number): string {
 }
 
 /** Supply one DOM id per card, in the same order. */
-export function PlanCardList({ cards, ids, plan, shown }: {
+export function PlanCardList({ cards, ids, plan, shown, question }: {
   cards: ReadonlyArray<TopicCard>; ids: readonly string[]; plan: PlanView; shown?: boolean;
+  question?: (id: string) => React.ReactNode;
 }) {
   const runs: { card: TopicCard; id: string }[][] = [];
   cards.forEach((card, i) => {
@@ -149,7 +151,7 @@ export function PlanCardList({ cards, ids, plan, shown }: {
   });
   return <>{runs.map(run => <div key={run[0].id} className="suggestion-card suggestion-card--calm">
     {run.map(({ card, id }) => <div key={id} id={id} className="mh-card">
-      {card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} alcoholQuestion={plan.alcoholQuestion} shown={shown || plainSuggestion(s)}/>)}
+      {card.suggestions.map(s => <SuggestionCard key={s.id} suggestion={s} alcoholQuestion={plan.alcoholQuestion} shown={shown || plainSuggestion(s)}>{question?.(s.id)}</SuggestionCard>)}
     </div>)}
   </div>)}</>;
 }

@@ -3,6 +3,14 @@ import XCTest
 @testable import HealthRoadmap
 
 final class CardFigureTests: XCTestCase {
+    func testReturnToVisibleDrawing_US77_AC53() {
+        let appear = FigurePlayback.Event.appeared(reduceMotion: false)
+        let playing = FigurePlayback.transition(.ready, appear, segments: 2)
+        let away = FigurePlayback.transition(playing, .left, segments: 2)
+        XCTAssertEqual(away, .away(run: 1))
+        XCTAssertEqual(FigurePlayback.transition(away, appear, segments: 2), .playing(run: 2, segment: 0))
+    }
+
     private func suggestion(_ figure: String) throws -> Suggestion {
         try JSONDecoder().decode(Suggestion.self, from: Data(#"{"id":"lipid-diet","category":"nutrition","priority":"info","title":"T","description":"All the advice."\#(figure)}"#.utf8))
     }

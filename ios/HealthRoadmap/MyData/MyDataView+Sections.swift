@@ -35,9 +35,9 @@ extension MyDataView {
         return banded(topic, page) {
             rows()
             questionCards(questions.underRows)
-            planCards(above, page: page, heading: cardsHeading)
-            questionCards(questions.amongCards)
-            planCards(below, page: page, heading: above.isEmpty ? cardsHeading : nil)
+            planCards(above, page: page, links: questions.amongCards, heading: cardsHeading)
+            questionCards(questions.amongCards.filter { $0.suggestionId == nil })
+            planCards(below, page: page, links: questions.amongCards, heading: above.isEmpty ? cardsHeading : nil)
             after()
             questionCards(questions.last)
         }
@@ -81,11 +81,16 @@ extension MyDataView {
     }
 
     @ViewBuilder
-    private func planCards(_ cards: [PlanCard], page: HealthPage, heading: String? = nil) -> some View {
+    private func planCards(_ cards: [PlanCard], page: HealthPage, links: [QuestionCard], heading: String? = nil) -> some View {
         if !cards.isEmpty {
             if let heading { PartHeading(text: heading).bandRow(.bare, padding: 16) }
             ForEach(PlanCard.grouped(cards), id: \.anchor) { card in
-                let view = PlanCardView(card: card, askAboutAlcohol: card.asking(alcoholQuestion))
+                let view = PlanCardView(card: card, question: { suggestion in
+                    guard let link = links.first(where: { $0.suggestionId == suggestion.id }) else { return nil }
+                    return AnyView(Button { send(.show(.questionCard(link))) } label: {
+                        Text(link.label).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.buttonStyle(.borderless))
+                }, askAboutAlcohol: card.asking(alcoholQuestion))
                     .onAppear { planCard(.cardAppeared(card.anchor)) }
                     .onDisappear { planCard(.cardDisappeared(card.anchor)) }
                 // Keep bandRow outside tourTip so the popover cannot hide it.

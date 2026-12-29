@@ -13,6 +13,7 @@ struct NumberedSteps: View {
     /// A tap on step `n` (0-based).
     var tap: ((Int) -> Void)?
     var font = Font.body
+    var lineSpacing: CGFloat = 5
     @ScaledMetric(relativeTo: .body) private var badge = 28.0
     @ScaledMetric(relativeTo: .body) private var textDrop = 3.0
 
@@ -42,7 +43,7 @@ struct NumberedSteps: View {
                 .frame(width: badge, height: badge)
                 .background(on ? Color.accentColor : Color.accentColor.opacity(Color.statusFill), in: Circle())
                 .accessibilityLabel("Step \(index + 1)")
-            Prose(item, font: font)
+            Text(item).font(font).lineSpacing(lineSpacing).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, textDrop)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

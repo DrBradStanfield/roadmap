@@ -33,8 +33,8 @@ struct MyDataView: View {
     @State private var page: HealthPage?
     @State private var pageBuiltFor: Int?
     @State private var saves = 0
-    /// Visible bottom of the list above the tab bar, for the supplement card's floating Close.
-    @State private var listBottom: CGFloat?
+    /// Visible list above the tab bar, for the supplement card's floating Close.
+    @State private var listFrame: CGRect?
     @State private var medicines = MedicationPage()
     /// Pickers wait for the save so a quick change back is never lost.
     @State var picking = false
@@ -221,8 +221,8 @@ struct MyDataView: View {
         .contentMargins(.bottom, 12, for: .scrollContent)
         // The overlay respects the safe area. The list extends under the tab bar
         // and its inset does not give the bar height.
-        .overlay { Color.clear.allowsHitTesting(false).onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { listBottom = $0 } }
-        .environment(\.listVisibleBottom, listBottom)
+        .overlay { Color.clear.allowsHitTesting(false).onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { listFrame = $0 } }
+        .environment(\.listVisibleFrame, presented.sheetUp ? .zero : listFrame)
         .task(id: Self.pageKey(store)) {
             let key = Self.pageKey(store)
             _ = await store.chart(for: HealthPage.whtrSummary, series: "whtr")
