@@ -156,8 +156,8 @@ export function typeGroup(schema: Schema) {
   // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
   const documents = reached(['ShelfDocuments', 'TopicLabel'], schema.types);
   const figures = reached(['CardFigure'], schema.types);
-  // US-06 AC36: the supplement sheets' answers in a file of their own, so the optional answers stay under the size cap.
-  const supplements = reached(['SupplementDoseSave', 'SupplementSearch'], schema.types);
+  // US-06 AC36, US-79 AC29a: the supplement and medicine sheets' answers in a file of their own, so the optional answers stay under the size cap.
+  const supplements = reached(['SupplementDoseSave', 'SupplementSearch', 'MedicineSheetSave'], schema.types);
   const inbox = reached(['InboxAnswer'], schema.types);
   const upload = reached(['UploadViewFit'], schema.types);
   return (name: string): Group => {
@@ -230,7 +230,7 @@ function answerStruct(name: string, fields: WireField[]): string[] {
   const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments'].includes(name);
   const hashable = ['LibraryLink', 'LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
     'RecordMedicineRow', 'ScreeningHistoryEntry', 'ScreeningView', 'Vo2MaxBand', 'ShelfNumberedItem'].includes(name);
-  const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem'].includes(name) ? 'Codable' : 'Decodable',
+  const protocols = [custom ? '' : ['HealthWrite', 'FormOption', 'ShelfNumberedItem', 'RecordMedicineChoice', 'RecordMedicineRow'].includes(name) ? 'Codable' : 'Decodable',
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
   const properties = fields.map((field) => {
     // US-73 AC19, AC23, US-77 AC46, AC48, US-80: a later field inside a required shape reads as nil when it does not read, never failing its shape.
