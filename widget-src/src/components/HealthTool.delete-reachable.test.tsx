@@ -18,6 +18,7 @@ import { openSettings } from '../testing/settings';
 import { initRoadmapStore } from '../lib/roadmap-data';
 import { LocalStorageAdapter } from '../storage/local-storage-adapter';
 import { ChatHistoryStore } from '../storage/chat-history-store';
+import { MemoryAdapter, MemoryCloud } from '../../../packages/health-core/src/memory-adapter';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
 vi.mock('../lib/server-api', async original => ({
@@ -154,6 +155,31 @@ it('US-11 AC16: with no record, Delete shows when the chat history could not be 
   openSettings(view.container);
   await settle(20); // the failed read has answered
   expect(deleteButton(view.container)).not.toBeNull();
+});
+
+it('US-11 AC2e: after an erase that could not reach the chat history, the same page offers Delete until an erase lands', async () => {
+  const cloud = new MemoryCloud();
+  const adapter = new MemoryAdapter(cloud);
+  const chat = await ChatHistoryStore.create(adapter);
+  await chat.recordExchange({ conversationId: 'c-cloud', isNew: true, userText: 'Synthetic question', assistantText: 'Synthetic answer.' });
+  const read = vi.spyOn(adapter, 'read').mockRejectedValue(new Error('cloud down'));
+  await expect(chat.eraseAll()).rejects.toThrow('cloud down');
+  read.mockRestore();
+  chatRead.override = () => Promise.resolve(chat);
+  await initRoadmapStore(new LocalStorageAdapter());
+  const view = render(<HealthTool/>);
+  await loaded(view.container);
+  await settle(20);
+  openSettings(view.container);
+  await settle(20);
+  expect(deleteButton(view.container)).not.toBeNull();
+  view.unmount();
+  await chat.eraseAll();
+  const after = render(<HealthTool/>);
+  await loaded(after.container);
+  await settle(20);
+  openSettings(after.container);
+  await waitFor(() => expect(deleteButton(after.container)).toBeNull());
 });
 
 it('US-09 (H114 pin): with a cloud connected, Log off is reachable from the same Settings that hold Delete', async () => {

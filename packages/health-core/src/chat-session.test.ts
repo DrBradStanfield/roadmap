@@ -148,7 +148,6 @@ describe('ChatSession on a cloud', () => {
     });
 
     it('a failed read still leaves this page\'s own tombstones for the next chat save', async () => {
-      // The page then says the history is erased on the next chat (ERASE_DONE_CHAT_PENDING).
       const cloud = new MemoryCloud();
       const store = new ReadFails(cloud);
       const page = await ChatSession.open(cloudHost(store));
@@ -158,6 +157,21 @@ describe('ChatSession on a cloud', () => {
       store.down = false;
       await exchange(page, 'next', 'a new question');
       expect(storedOf(cloud).conversations.find((c) => c.id === 'mine')).toMatchObject({ deleted: true, title: '', messages: [] });
+    });
+
+    it('after an erase that could not reach the cloud, conversations may still be held until an erase lands', async () => {
+      const cloud = new MemoryCloud();
+      const store = new ReadFails(cloud);
+      const page = await ChatSession.open(cloudHost(store));
+      expect(page.mayHoldConversations()).toBe(false);
+      await exchange(page, 'mine', 'words from the phone');
+      store.down = true;
+      await expect(page.eraseAll()).rejects.toThrow('cloud down');
+      expect(page.listConversations()).toEqual([]);
+      expect(page.mayHoldConversations()).toBe(true);
+      store.down = false;
+      await page.eraseAll();
+      expect(page.mayHoldConversations()).toBe(false);
     });
 
     it('erases this page\'s own conversation whose save is still in the air when the erase reads', async () => {

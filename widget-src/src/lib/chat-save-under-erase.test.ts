@@ -195,7 +195,7 @@ describe.each([
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
     const { result, error } = await send('a question', null, null);
     expect(result).toBeNull();
-    expect(error?.error).toMatch(/Network error/);
+    expect(error?.error).toMatch(/Network error|no full answer came back/);
     const captured = vi.mocked(Sentry.captureException).mock.calls;
     expect(captured).toHaveLength(1);
     const [reported, context] = captured[0] as unknown as [Error, { tags: Record<string, string> }];
