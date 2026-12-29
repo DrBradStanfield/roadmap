@@ -142,7 +142,7 @@ describe('US-74 AC2: each box reads and checks as the full app\'s does (review A
     expect(read.entered.has(field)).toBe(true);
   });
 
-  it.each([['5', '10.5'], ['5', '10in'], ['5.5', ''], ['5ft', '10']])('US height %s ft %s in is refused, never truncated', (feet, inches) => {
+  it.each([['5', '10.5'], ['5', '10cm'], ['5.5', ''], ['5cm', '10']])('US height %s ft %s in is refused, never truncated', (feet, inches) => {
     const read = readBoxes(typeInto(boxesFor({}, 'conventional'), { height: feet }, inches), 'conventional');
     expect(read.errors.heightCm).toBe('Enter a number');
     expect(read.values.heightCm).toBeUndefined();

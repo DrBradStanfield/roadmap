@@ -13,7 +13,7 @@ import { refuseTypedPast } from '../lib/blood-test-cell';
 import { HeightBoxes } from '../components/HeightField';
 import { useAutoAdvance } from '../lib/useAutoAdvance';
 import { recordDays, recordMeasured, resultsFor, safeHref, startingUnits } from './body-measures';
-import { FIELDS, INPUT_OF, boxesFor, readBox, readBoxes, switchBoxes, typed, type Boxes, type Field, type Part } from './boxes';
+import { FIELDS, INPUT_OF, boxesFor, partNumber, readBox, readBoxes, switchBoxes, typed, type Boxes, type Field, type Part } from './boxes';
 import { pageView, useWidgetSave } from './useWidgetSave';
 import { FollowErase } from './FollowErase';
 import { ResultsView } from './WidgetResults';
@@ -102,7 +102,7 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
     const height = readBoxes({ ...boxes, height: typed(boxes.height, part, value, system) }, system);
     const valid = height.values.heightCm !== undefined && !height.errors.heightCm;
     const complete = system === 'si' ? /^\d{3}$/.test(value)
-      : part === 'inches' && (/^[02-9]$/.test(value) || (/^\d{2}$/.test(value) && Number(value) <= 11) || value === '1');
+      : part === 'inches' && !!partNumber('inches', value);
     advanceToWaist(moves && complete && valid ? { ambiguous: system === 'conventional' && value === '1', advance: () => jumpTo(document.getElementById(ids.waist) as HTMLInputElement | null, system === 'si' ? AFTER.cm : AFTER.inches) } : null);
   };
   // Keep a refused paste or drop as given. Never read it as a number.
@@ -179,8 +179,8 @@ function WaistToHeightForm({ nextUrl, nextLabel, navigate = (href) => window.loc
           onCmBlur={leave('height')}
           feet={boxes.height.text}
           inches={boxes.height.inches}
-          onFeet={(v) => { if (!/^\d*$/.test(v)) { refused('feet', v); return; } edit('height', 'text')(v); heightTyped('text', v); }}
-          onInches={(v, moves) => { if (!/^\d*$/.test(v)) { refused('inches', v); return; } edit('height', 'inches')(v); heightTyped('inches', v, moves); }}
+          onFeet={(v) => { if (v !== v.trim()) { refused('feet', v); return; } edit('height', 'text')(v); heightTyped('text', v); }}
+          onInches={(v, moves) => { if (v !== v.trim()) { refused('inches', v); return; } edit('height', 'inches')(v); heightTyped('inches', v, moves); }}
           onPairLeave={leave('height')}
           onKeyDown={enter}
           onRefused={refused}

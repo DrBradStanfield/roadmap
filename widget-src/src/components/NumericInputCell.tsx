@@ -67,19 +67,23 @@ export interface NumericInputCellProps {
   comparator?: Comparator;
 }
 
+/** Why a cell's text cannot be saved, or null. */
+export function cellProblem({ metric, display, isOwnUnit = () => false, value }: Pick<NumericInputCellProps, 'metric' | 'display' | 'isOwnUnit' | 'value'>): string | null {
+  const number = metric && display ? metricNumberText(metric, value, display) : numberText(value, isOwnUnit);
+  return value !== '' && !hasNumericSyntax(number) ? NUMERIC_SYNTAX_GUIDANCE
+    : metric && display ? validateTypedValue(metric, value, display).error
+    : commaQuestion(number) ?? (value !== '' && readNumericCell(number) === undefined ? 'Enter a number' : null);
+}
+
 export function NumericInputCell({
-  metric, display, isOwnUnit = () => false, value, onChange,
+  metric, display, isOwnUnit, value, onChange,
   wrapperClass, inputClass = 'bt-input',
   active, autoFocus, disabled, placeholder, id, ariaLabel, ariaLabelledBy, ariaDescribedBy, externalError, validationResult,
   onFocus, onBlur, onKeyDown, inputRef, note, comparator,
 }: NumericInputCellProps) {
   const errorId = useId();
   const limitId = useId();
-  const number = metric && display ? metricNumberText(metric, value, display) : numberText(value, isOwnUnit);
-  const validationError = validationResult !== undefined ? validationResult
-    : value !== '' && !hasNumericSyntax(number) ? NUMERIC_SYNTAX_GUIDANCE
-    : metric && display ? validateTypedValue(metric, value, display).error
-    : commaQuestion(number) ?? (value !== '' && readNumericCell(number) === undefined ? 'Enter a number' : null);
+  const validationError = validationResult !== undefined ? validationResult : cellProblem({ metric, display, isOwnUnit, value });
   const rangeWait = useRangeWait();
   const waits = !!validationError && rangeWait.waits('cell', value);
   const error = externalError ?? (waits ? null : validationError);
