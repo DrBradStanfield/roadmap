@@ -11,8 +11,8 @@ const proposed = (drugName: string, doseValue: number, doseUnit: string) => pars
   type: 'tool_use', name: 'propose_medication_edit', input: { medicationKey: 'glp1', drugName, doseValue, doseUnit },
 }]);
 
-function saved(edits: unknown): RoadmapFile {
-  const outcome = applyEdit(nz(), { kind: 'chatEdits', part: 'medications', edits, today: TODAY }, NOW);
+function saved(edits: unknown, file = nz()): RoadmapFile {
+  const outcome = applyEdit(file, { kind: 'chatEdits', part: 'medications', edits, today: TODAY }, NOW);
   if (!outcome.ok) throw new Error(outcome.message);
   return outcome.file;
 }
@@ -36,6 +36,24 @@ describe('US-67 AC2b: the iPhone engine saves a chat dose in micrograms as mg, o
     const preview = JSON.parse(chatEditsJson(JSON.stringify(nz()), JSON.stringify(edits), NOW, 'phone', TODAY));
     expect(JSON.stringify(preview)).not.toContain('GLP-1');
     expect(saved(edits).medications.find((m) => m.medicationKey === 'glp1')).toBeUndefined();
+  });
+});
+
+describe('US-67 AC2b (2026-12-27): the iPhone chat and a weekly dose of a statin', () => {
+  const statin = (doseUnit: string, doseValue = 5) => parseProposedEdits([{
+    type: 'tool_use', name: 'propose_medication_edit', input: { medicationKey: 'statin', drugName: 'rosuvastatin', doseValue, doseUnit },
+  }]);
+  it('"mg weekly" changes nothing in the record; "mg" and a blank unit save 5', () => {
+    const held = (unit: string) => saved(statin(unit)).medications.find((m) => m.medicationKey === 'statin');
+    expect(held('mg weekly')).toBeUndefined();
+    expect(held('mg')).toMatchObject({ doseValue: 5, doseUnit: 'mg' });
+    expect(held(' ')).toMatchObject({ doseValue: 5, doseUnit: null });
+  });
+
+  it('10 mg on record stays when "5 mg weekly" or "5 mg every other day" is proposed', () => {
+    const before = saved(statin('mg', 10));
+    for (const unit of ['mg weekly', 'mg every other day']) expect(saved(statin(unit), before).medications).toEqual(before.medications);
+    expect(saved(statin('mg'), before).medications.find((m) => m.medicationKey === 'statin')).toMatchObject({ doseValue: 5 });
   });
 });
 
