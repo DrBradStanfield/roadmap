@@ -137,3 +137,48 @@ describe('US-04 AC1 / US-05 AC2: a unit switch while correcting a weight', () =>
     expect(w.onCorrectValue).not.toHaveBeenCalled();
   });
 });
+
+it('US-16 AC1 a chat waist cannot move a pressure pair to another day', () => {
+  const prefillRef: MutableRefObject<VitalsPrefillFn | null> = { current: null };
+  const view = render(<StartingInfoVitals vitalsHistory={[]} unitSystem="si"
+    onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={4} prefillRef={prefillRef}
+    unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
+  act(() => {
+    prefillRef.current!('systolic_bp', 120, 'si', '2025-01-01');
+    prefillRef.current!('diastolic_bp', 80, 'si', '2025-01-01');
+    prefillRef.current!('waist', 90, 'si', '2025-01-02');
+  });
+  expect(view.container.querySelector<HTMLInputElement>('input[type=date]')?.value).toBe('2025-01-01');
+  expect(Array.from(view.container.querySelectorAll<HTMLInputElement>('.bt-cell-draft input')).map(i => i.value).filter(Boolean)).toEqual(['120', '80']);
+});
+
+it('US-16 AC1 a pressure pair stays in one saved cell today after New empties', () => {
+  vi.setSystemTime(new Date('2025-01-01T12:00:00'));
+  const prefillRef: MutableRefObject<VitalsPrefillFn | null> = { current: null };
+  const history: ApiMeasurement[] = [{
+    id: 'w1', metricType: 'weight', value: 82, recordedAt: '2025-01-01T00:00:00.000Z', createdAt: '2025-01-01T00:00:00.000Z', status: 'active',
+  }];
+  const view = render(<StartingInfoVitals vitalsHistory={history} unitSystem="si"
+    onSave={vi.fn()} onCorrectValue={vi.fn()} formStage={4} prefillRef={prefillRef}
+    unitOverrides={{}} onToggleFieldUnit={() => {}}/>);
+  act(() => {
+    expect(prefillRef.current!('waist', 90, 'si', '2024-12-31')).toBe('draft.waist');
+    expect(prefillRef.current!('waist', 91, 'si', '2025-01-01')).toBe('2025-01-01.waist');
+    expect(prefillRef.current!('systolic_bp', 120, 'si', '2025-01-01')).toBe('2025-01-01.bp');
+  });
+  expect(view.container.querySelector<HTMLInputElement>('input[type=date]')?.value).toBe('2024-12-31');
+  expect(view.container.querySelector<HTMLInputElement>('.bt-cell-backfill input')?.value).toBe('91');
+  const waist = Array.from(view.container.querySelectorAll<HTMLInputElement>('.bt-cell-draft input')).find(i => i.value === '90')!;
+  fireEvent.change(waist, { target: { value: '' } });
+  act(() => expect(prefillRef.current!('diastolic_bp', 80, 'si', '2025-01-01')).toBe('2025-01-01.bp'));
+
+  expect(Array.from(view.container.querySelectorAll<HTMLInputElement>('.bt-cell-backfill input'), i => i.value)).toEqual(expect.arrayContaining(['120', '80']));
+  for (const input of view.container.querySelectorAll<HTMLInputElement>('.bt-cell-backfill input')) {
+    if (input.value) fireEvent.change(input, { target: { value: '' } });
+  }
+  fireEvent.change(view.container.querySelector('input[type=date]')!, { target: { value: '2025-01-01' } });
+  const pressure = Array.from(view.container.querySelectorAll<HTMLInputElement>('.bt-cell-draft input')).slice(-2);
+  fireEvent.change(pressure[0], { target: { value: '125' } });
+  act(() => expect(prefillRef.current!('diastolic_bp', 85, 'si', '2025-01-01')).toBe('draft.bp'));
+  expect(pressure.map(i => i.value)).toEqual(['125', '85']);
+});
