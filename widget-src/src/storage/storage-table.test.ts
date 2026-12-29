@@ -43,7 +43,7 @@ const TABLE = {
   'a damaged file': ['open: no-answer, save: no-answer, file untouched',
     { 'google-drive': 'same', dropbox: 'same', github: 'same', 'self-host': 'same', 'self-host with no version tag': 'same', local: 'same' }],
   'a record over 1 MB': ['opened a1, saved, holds a1+a2',
-    { 'google-drive': 'same', dropbox: 'same', github: ['open: no-answer, save: no-answer, file untouched', 'US-09 AC13c'], 'self-host': 'same', 'self-host with no version tag': 'same', local: 'same' }],
+    { 'google-drive': 'same', dropbox: 'same', github: 'same', 'self-host': 'same', 'self-host with no version tag': 'same', local: 'same' }],
   'a place anyone can read': ['no such check',
     { 'google-drive': 'same', dropbox: 'same', github: ['save: refused, holds no file', 'US-09 AC2b'], 'self-host': 'same', 'self-host with no version tag': 'same', local: 'same' }],
   'a refused sign-in': ['open: auth, save: auth, file untouched',
@@ -64,7 +64,7 @@ interface Provider {
   answer(url: string, headers: Record<string, string>, body: string | null, method: string): Answer;
 }
 
-/** GitHub's Contents API: the sha is checked on every PUT, and content over 1 MB is left out of a GET. */
+/** GitHub's Contents API: the sha is checked on every PUT, and content over 1 MB comes only from the blob its sha names. */
 class FakeGitHub implements Provider {
   file: { text: string } | null = null;
   isPrivate = true;
@@ -77,7 +77,8 @@ class FakeGitHub implements Provider {
     if (method === 'GET') {
       if (!this.file) return reply(404, { message: 'Not Found' });
       const size = this.file.text.length;
-      return reply(200, size > 1_000_000 ? { sha, size, content: '', encoding: 'none' } : { sha, size, content: btoa(this.file.text).replace(/.{60}/g, '$&\n'), encoding: 'base64' });
+      const blob = url.endsWith(`/git/blobs/${sha}`);
+      return reply(200, size > 1_000_000 && !blob ? { sha, size, content: '', encoding: 'none' } : { sha, size, content: btoa(this.file.text).replace(/.{60}/g, '$&\n'), encoding: 'base64' });
     }
     const sent = JSON.parse(body!) as { sha?: string; content: string };
     if (sent.sha !== sha) return reply(sent.sha ? 409 : 422, { message: 'sha does not match' });
