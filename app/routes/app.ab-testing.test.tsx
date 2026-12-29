@@ -148,7 +148,10 @@ describe('US-51 AC2 A/B admin', () => {
       rerender(<ABTesting />);
     };
     single.mockResolvedValueOnce({ ...failed, status: 0 });
+    const log = vi.spyOn(console, 'error');
     await save();
+    expect(log).toHaveBeenCalledExactlyOnceWith('Failed to create AB test:', 'Write not confirmed');
+    log.mockRestore();
     expect(screen.getByText(/may.*check the list/i)).toBeTruthy();
     single.mockResolvedValueOnce(failed);
     vi.mocked(useLoaderData).mockReturnValue({ tests: [], resultsMap: {}, error: 'Failed to load A/B tests.' });

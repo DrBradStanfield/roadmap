@@ -37,11 +37,18 @@ export async function parseJsonResponse<T>(response: Response): Promise<T | null
 }
 
 export async function postForm(path: 'measurements' | 'feedback', body: string) {
+  const failed = () => {
+    if (path === 'feedback') {
+      console.warn('Error sending feedback');
+      Sentry.captureException(new Error('Error sending feedback'));
+    }
+    return null;
+  };
   const response = await fetch(`${PROXY_PATH}/api/${path}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
-  }).catch(() => null);
+  }).catch(failed);
   if (!response || response.status >= 500 || response.status === 408) return 'unknown';
-  const answer = await parseJsonResponse<{ success: boolean; error?: string }>(response).catch(() => null);
+  const answer = await parseJsonResponse<{ success: boolean; error?: string }>(response).catch(failed);
   if (!response.ok) return { success: false, error: answer?.error ?? 'Network error' };
   return typeof answer?.success === 'boolean' ? answer : 'unknown';
 }

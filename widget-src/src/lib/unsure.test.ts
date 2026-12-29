@@ -1,5 +1,18 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { sendFeedback } from './server-api';
+import { Sentry } from './sentry';
+vi.mock('./sentry', () => ({ Sentry: { captureException: vi.fn() } }));
+
+it.each(['network', 'parse'])('US-19 reports feedback %s failure once in fixed words', async failure => {
+  vi.mocked(Sentry.captureException).mockClear();
+  vi.stubGlobal('fetch', async () => {
+    if (failure === 'network') throw new Error('private');
+    return new Response('private', { headers: { 'Content-Type': 'application/json' } });
+  });
+  expect(await sendFeedback('test@example.com', 'private')).toBe('unknown');
+  expect(Sentry.captureException).toHaveBeenCalledExactlyOnceWith(new Error('Error sending feedback'));
+});
+
 import { sendGuestReport } from './roadmap-data';
 vi.mock('./build-flags', () => ({ SHOPIFY_SURFACE: true, LOCAL_FIRST: true }));
 afterEach(() => { vi.unstubAllGlobals(); });

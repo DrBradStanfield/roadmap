@@ -6,7 +6,6 @@ import { cutText } from './chat-history';
 export const MAX_CHARS = 8000;
 export const CUT_NOTICE = `Your message was cut at ${MAX_CHARS.toLocaleString('en')} characters.`;
 export const OFFLINE_ERROR = "You're offline. Check your connection and try again.";
-export const QUESTION_UNKNOWN = 'Your question may have been sent. Check History before you ask it again.';
 export const REPLY_UNKNOWN = 'This reply may not be in your chat history yet.';
 export const REPLY_NOT_SAVED = 'This reply was not saved to your chat history.';
 export const REPLY_LEFT_NOT_SAVED = 'Not saved: you opened another conversation before this reply arrived.';
@@ -264,7 +263,7 @@ function historySettled(s: ChatState, changes: SaveChange[]): Step {
   const saves = { ...s.saves };
   for (const c of changes) {
     if (c.state === 'saved') delete saves[c.id];
-    else saves[c.id] = c.state;
+    else if (c.state !== 'held' || saves[c.id] !== 'unknown') saves[c.id] = c.state;
   }
   const next = same({ ...s, saves });
   return changes.some((c) => c.state === 'saved') ? relist(next) : next;

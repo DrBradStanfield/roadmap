@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-router';
 import { unconfirmed } from '../lib/write-answer.server';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 import { unsubscribeByToken } from '../lib/reminder-v2.server';
@@ -45,6 +46,7 @@ export async function action({ request }: ActionFunctionArgs) {
     provider = await unsubscribeByToken(token);
   } catch (error) {
     if (!unconfirmed(error)) throw error;
+    Sentry.captureException(new Error('Reminder unsubscribe not confirmed'));
     return page('Unsubscribe', '<p>We could not confirm that you are unsubscribed. Please try again in a minute.</p>', 503);
   }
   if (provider) await recordServerEvent('reminder_optout', { provider });

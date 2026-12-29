@@ -190,7 +190,7 @@ describe('chat-api streaming (US-15 AC16/AC17)', () => {
     fetchMock.mockResolvedValue(ndjson([{ type: 'text', text: 'x' }]));
     const { result, error } = await sendMessage('q', 'c1', null, [], () => {});
     expect(result).toBeNull();
-    expect(error).toEqual({ error: 'Your question may have been sent. Check History before you ask it again.' }); // US-15
+    expect(error).toEqual({ error: 'Network error' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -201,7 +201,7 @@ describe('chat-api streaming (US-15 AC16/AC17)', () => {
     ));
     const { result, error } = await sendMessage('q', null, null, [], () => {});
     expect(result).toBeNull();
-    expect(error).toEqual({ error: 'Your question may have been sent. Check History before you ask it again.' }); // US-15
+    expect(error).toEqual({ error: 'Network error' });
     const captured = vi.mocked(SentryReact.captureException).mock.calls.flat().map(String).join(' ');
     expect(captured).not.toContain('SECRET-HEALTH-VALUE');
     expect(captured).toContain('Chat stream line was not JSON');
@@ -216,12 +216,12 @@ describe('chat-api streaming (US-15 AC16/AC17)', () => {
     expect(result?.content).toBe('Final answer');
   });
 
-  it('a 200 non-JSON body that is not NDJSON leaves the send uncertain, without a delta', async () => {
+  it('a 200 non-JSON body that is not NDJSON fails as before, without a delta', async () => {
     fetchMock.mockResolvedValue(new Response('<html>edge page</html>', { status: 200, headers: { 'Content-Type': 'text/html' } }));
     const onDelta = vi.fn();
     const { result, error } = await sendMessage('q', null, null, [], onDelta);
     expect(result).toBeNull();
-    expect(error).toEqual({ error: 'Your question may have been sent. Check History before you ask it again.' });
+    expect(error).toEqual({ error: 'Failed to send message' });
     expect(onDelta).not.toHaveBeenCalled();
   });
 

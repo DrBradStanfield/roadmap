@@ -632,6 +632,7 @@ describe('US-36 AC9 — a confirm works once across restarts', () => {
     const refiled = await callToolAt(access, 'report_feedback', { ...report, confirm: filing, approval: APPROVED }, at(32));
     expect(refiled.isError).toBe(true);
     expect(refiled.text).toContain('already been used');
+    expect(refiled.text).toContain('Nothing was written. If the user wants another change, call report_feedback again without confirm.'); // US-36
     expect(github.filed).toBe(1);
   });
 

@@ -1,4 +1,4 @@
-import { writeAnswer } from './write-answer.server';
+import { unconfirmed, writeAnswer } from './write-answer.server';
 import { supabaseAdmin } from './supabase-client.server';
 
 export type ABTestStatus = 'draft' | 'active' | 'paused' | 'completed';
@@ -50,7 +50,10 @@ export async function createABTest(name: string, target: ABTestTarget, variants:
     .from('ab_tests')
     .insert({ name, target, variants })
     .select()
-    .single());
+    .single()).catch(error => {
+      if (unconfirmed(error)) console.error('Failed to create AB test:', 'Write not confirmed');
+      throw error;
+    });
   if (error) {
     console.error('Failed to create AB test:', error.message);
     return null;

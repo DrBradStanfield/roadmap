@@ -3,7 +3,7 @@ import { extractionStopCode, refusalLine, toRefusalCategory, type ExtractionStop
 export type ByokErrorCode = 'unauthorized' | 'rate_limit' | 'bad_request' | 'network' | 'empty' | 'server_error' | ExtractionStopCode;
 
 export class ByokAnthropicError extends Error {
-  constructor(readonly code: ByokErrorCode, message: string, readonly status?: number) {
+  constructor(readonly code: ByokErrorCode, message: string) {
     super(message);
     this.name = 'ByokAnthropicError';
   }
@@ -38,7 +38,6 @@ export async function callAnthropicDirectRaw(
   signal?: AbortSignal,
 ): Promise<{ text: string; blocks: AnthropicContentBlock[]; stopReason?: string }> {
   let response: Response;
-  const payload = JSON.stringify(body);
   try {
     response = await fetch(ANTHROPIC_MESSAGES_URL, {
       signal,
@@ -49,7 +48,7 @@ export async function callAnthropicDirectRaw(
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
       },
-      body: payload,
+      body: JSON.stringify(body),
     });
   } catch {
     throw new ByokAnthropicError('network', 'Network error reaching Anthropic. Check your connection.');
@@ -74,7 +73,7 @@ export async function callAnthropicDirectRaw(
       const detail = (errBody as { error?: { message?: string } })?.error?.message;
       throw new ByokAnthropicError('bad_request', detail ? `Anthropic error: ${detail}` : 'Anthropic rejected the request.');
     }
-    throw new ByokAnthropicError('server_error', `Anthropic error (${response.status}). Try again shortly.`, response.status);
+    throw new ByokAnthropicError('server_error', `Anthropic error (${response.status}). Try again shortly.`);
   }
 
   const data = await response.json();

@@ -1,4 +1,3 @@
-import { QUESTION_UNKNOWN } from '@roadmap/health-core/chat-turn';
 import * as Sentry from '@sentry/react';
 import { MAX_HISTORY_MESSAGES } from '@roadmap/health-core/chat-history';
 import type { ProposedEdit } from '@roadmap/health-core/chat-edits';
@@ -247,20 +246,13 @@ export async function sendMessage(
         }),
       },
       Boolean(conversationId),
-    ).catch(error => sendFailure(error, QUESTION_UNKNOWN));
-    if ('error' in response) return response;
+    );
 
     // A proxy may rewrite the content type. Never retry a cut stream.
     // The server can finish after a disconnect and store the turn twice on retry.
-    let data: ChatReply | null;
-    try {
-      data = response.ok && !(response.headers.get('content-type') ?? '').includes('application/json')
-        ? await readChatStream(response, onDelta)
-        : await parseJsonResponse<ChatReply>(response);
-    } catch (error) {
-      if (response.ok) return sendFailure(error, QUESTION_UNKNOWN);
-      data = null;
-    }
+    const data = response.ok && !(response.headers.get('content-type') ?? '').includes('application/json')
+      ? await readChatStream(response, onDelta)
+      : await parseJsonResponse<ChatReply>(response);
 
     const newToken = tokenOf(data);
     if (newToken) setGuestSessionToken(newToken, gen);
@@ -285,10 +277,10 @@ export async function sendMessage(
           dataError: data?.error ?? null,
         },
       });
-      const refused = response.status === 503 && data?.success === false;
-      const error = !refused && (response.status >= 500 || response.status === 408 || (response.ok && data?.success !== false))
-        ? QUESTION_UNKNOWN : data?.error ?? 'Failed to send message';
-      return { result: null, error: { error } };
+      return {
+        result: null,
+        error: { error: data?.error ?? 'Failed to send message' },
+      };
     }
 
     // Match iPhone handling. Ignore unknown kinds, but a malformed known edit
@@ -323,14 +315,11 @@ export async function sendMessage(
     });
     return { result, error: null, saved };
   } catch (error) {
-    return sendFailure(error, 'Network error');
+    // The error can quote the chat. Use fixed words only.
+    console.warn('Chat send failed');
+    Sentry.captureException(recordFailure(error, error instanceof ChatStreamError ? error.failure : 'Chat send failed'), { tags: { feature: 'chat', kind: 'send' } });
+    return { result: null, error: { error: 'Network error' } };
   }
-}
-
-function sendFailure(error: unknown, message: string) {
-  console.warn('Chat send failed');
-  Sentry.captureException(recordFailure(error, error instanceof ChatStreamError ? error.failure : 'Chat send failed'), { tags: { feature: 'chat', kind: 'send' } });
-  return { result: null, error: { error: message } };
 }
 
 /** `elsewhere`: the server cannot tell that this guest owns the chat, so its text stays until the 30-day purge. */

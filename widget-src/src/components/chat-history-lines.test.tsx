@@ -144,4 +144,11 @@ it('US-15 distinguishes a reply with an unanswered history write', async () => {
   await ask('A question');
   await land({ conversationId: 'N', messageId: 'r1', content: 'An answer' }, Promise.resolve([{ id: 'r1', state: 'unknown' }]));
   expect(screen.getByText('This reply may not be in your chat history yet.')).toBeTruthy();
+  await ask('Second');
+  await land({ conversationId: 'N', messageId: 'r2', content: 'Second answer' }, Promise.resolve([{ id: 'r1', state: 'held' }, { id: 'r2', state: 'held' }]));
+  expect(screen.getByText('This reply may not be in your chat history yet.')).toBeTruthy();
+  expect(screen.getByText('This reply was not saved to your chat history.')).toBeTruthy();
+  await ask('Third');
+  await land({ conversationId: 'N', messageId: 'r3', content: 'Third answer' }, Promise.resolve([{ id: 'r1', state: 'saved' }]));
+  expect(screen.queryByText('This reply may not be in your chat history yet.')).toBeNull();
 });

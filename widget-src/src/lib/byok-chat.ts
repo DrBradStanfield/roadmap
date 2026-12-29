@@ -1,4 +1,3 @@
-import { QUESTION_UNKNOWN } from '@roadmap/health-core/chat-turn';
 // Keep the API key on this device. Never write it to the user's cloud file.
 // Bundling the server prompt and algorithm would publish them.
 import { buildChatContextJson, MINOR_CHAT_RULE, NO_PLAN_CHAT_RULE, NO_SEX_CHAT_RULE, LIMIT_CHAT_RULE } from '@roadmap/health-core/chat-context';
@@ -137,7 +136,6 @@ export async function sendMessage(
         const { text, blocks } = await callAnthropicDirectRaw(apiKey, { ...modelParams(CHAT_MODEL, CHAT_MAX_TOKENS), system, tools: CHAT_TOOLS, ...fields });
         return { text, contentBlocks: blocks };
       } catch (error) {
-        if (error instanceof SyntaxError) throw new ByokAnthropicError('network', QUESTION_UNKNOWN);
         if (fields.tool_choice && error instanceof ByokAnthropicError && error.code === 'empty') return { text: '', contentBlocks: [] };
         throw error;
       }
@@ -150,10 +148,7 @@ export async function sendMessage(
     // The transport allows an empty `max_tokens` reply for uploads. Never save a blank answer.
     if (!content) return { result: null, error: { error: 'Empty response from Anthropic. Try again.' } };
   } catch (error) {
-    if (error instanceof ByokAnthropicError) {
-      const message = error.code === 'network' || error.status === 408 || (error.status ?? 0) >= 500 ? QUESTION_UNKNOWN : error.message;
-      return { result: null, error: { error: message } };
-    }
+    if (error instanceof ByokAnthropicError) return { result: null, error: { error: error.message } };
     // Use fixed words for unexpected errors. The error can quote the chat.
     console.warn('Chat send failed');
     Sentry.captureException(recordFailure(error, 'Chat send failed'), { tags: { feature: 'chat', kind: 'send' } });
