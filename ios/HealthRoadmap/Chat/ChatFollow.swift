@@ -7,8 +7,11 @@ enum ChatFollow: Equatable {
     enum Event: Equatable {
         /// Send, the jump button, or another conversation shown.
         case toLatest
-        case moved(up: Bool, fromEnd: CGFloat)
+        case moved(Move, fromEnd: CGFloat)
     }
+
+    /// `none`: the content or the screen changed size, and the reader stayed put.
+    enum Move: Equatable { case up, down, none }
 
     static let nearEnd: CGFloat = 100
 
@@ -16,7 +19,10 @@ enum ChatFollow: Equatable {
         switch event {
         case .toLatest: .following
         // Each streamed piece scrolls to the end, so a finger seldom gets 100 points away between two. Any move up counts.
-        case .moved(let up, let fromEnd): if fromEnd <= 1 { .following } else if up { .reading } else if fromEnd < nearEnd { .following } else { state }
+        case .moved(_, let fromEnd) where fromEnd <= 1: .following
+        case .moved(.up, _): .reading
+        case .moved(.down, let fromEnd) where fromEnd < nearEnd: .following
+        case .moved: state
         }
     }
 }
@@ -24,10 +30,12 @@ enum ChatFollow: Equatable {
 struct ChatScroll<Latest: Equatable, Content: View>: View {
     @Binding var follow: ChatFollow
     let latest: Latest
+    let empty: Bool
     @ViewBuilder let content: () -> Content
 
     private struct Place: Equatable { let top, fromEnd: CGFloat }
-    @State private var place: Place?
+    /// The top at the last counted move, so steps too small to count still add up.
+    @State private var counted: CGFloat?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -42,13 +50,15 @@ struct ChatScroll<Latest: Equatable, Content: View>: View {
                 .onGeometryChange(for: Place?.self) { list in
                     list.bounds(of: .scrollView).map { Place(top: $0.minY, fromEnd: list.size.height - $0.maxY) }
                 } action: { new in
-                    defer { place = new }
-                    guard let old = place, let new else { return }
-                    follow = ChatFollow.transition(follow, .moved(up: new.top < old.top - 0.5, fromEnd: new.fromEnd))
+                    guard let new else { return }
+                    let moved = new.top - (counted ?? new.top)
+                    let move: ChatFollow.Move = moved < -0.5 ? .up : moved > 0.5 ? .down : .none
+                    if counted == nil || move != .none { counted = new.top }
+                    follow = ChatFollow.transition(follow, .moved(move, fromEnd: new.fromEnd))
                 }
             }
             .overlay(alignment: .bottom) {
-                if follow == .reading {
+                if follow == .reading, !empty {
                     JumpToLatest {
                         follow = ChatFollow.transition(follow, .toLatest)
                         proxy.scrollTo("end", anchor: .bottom)

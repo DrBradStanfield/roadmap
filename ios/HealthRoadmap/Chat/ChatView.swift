@@ -94,7 +94,7 @@ struct ChatView: View {
 
     private var conversation: some View {
         VStack(spacing: 0) {
-            ChatScroll(follow: $follow, latest: Latest(lines: transcript.lines, review: edits.review, saved: edits.saved)) {
+            ChatScroll(follow: $follow, latest: Latest(lines: transcript.lines, review: edits.review, saved: edits.saved), empty: transcript.lines.isEmpty) {
                 if case .failed(let id, _) = history.thread {
                     // A conversation that could not be read must never look empty.
                     Text("Couldn't open this conversation.").foregroundStyle(.red).font(.footnote)
