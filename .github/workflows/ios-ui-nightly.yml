@@ -104,6 +104,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      max-parallel: 1 # GitHub gives five Macs at once; this leaves one for ios-compile on a pull request.
       matrix:
         include:
           - { zone: UTC, key: utc }

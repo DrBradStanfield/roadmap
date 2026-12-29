@@ -155,7 +155,7 @@ describe("nightly iOS unit tests (US-64 AC53)", () => {
   const step = (name: string) => unit.steps.find((s) => s.name === name)!;
 
   it("runs test.sh once per time zone on the UI job's machine setup, with time to report", () => {
-    expect(unit).toMatchObject({ "runs-on": "xcode-27", "timeout-minutes": 90, strategy: { "fail-fast": false,
+    expect(unit).toMatchObject({ "runs-on": "xcode-27", "timeout-minutes": 90, strategy: { "fail-fast": false, "max-parallel": 1,
       matrix: { include: [{ zone: "UTC", key: "utc" }, { zone: "Pacific/Auckland", key: "auckland" }] } } });
     expect(unit.permissions).toBeUndefined();
     expect(unit.steps.slice(0, 6)).toEqual(ui.steps.slice(0, 6));
