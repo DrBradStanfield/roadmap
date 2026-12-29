@@ -74,10 +74,16 @@ function engineContractKotlin(group: Group): string {
   const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
   const lines = [HEADER, '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
     ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
+    ...(group === 'documents' ? ['import kotlinx.serialization.KSerializer', 'import kotlinx.serialization.KeepGeneratedSerializer'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
+    ...(group === 'documents' ? ['import kotlinx.serialization.descriptors.SerialDescriptor', 'import kotlinx.serialization.encoding.Decoder',
+      'import kotlinx.serialization.encoding.Encoder'] : []),
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
     ...(group === 'answers' ? ['import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive',
       'import kotlinx.serialization.json.decodeFromJsonElement'] : []),
+    ...(group === 'documents' ? ['import kotlinx.serialization.json.JsonArray', 'import kotlinx.serialization.json.JsonDecoder', 'import kotlinx.serialization.json.JsonNull',
+      'import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.buildJsonObject', 'import kotlinx.serialization.json.decodeFromJsonElement',
+      'import kotlinx.serialization.json.put'] : []),
     'import kotlinx.serialization.json.JsonClassDiscriminator',
     ...(open ? ['import kotlinx.serialization.json.JsonContentPolymorphicSerializer'] : []), 'import kotlinx.serialization.json.JsonElement',
     ...(open ? ['import kotlinx.serialization.json.contentOrNull', 'import kotlinx.serialization.json.jsonObject', 'import kotlinx.serialization.json.jsonPrimitive'] : []), '',
@@ -100,6 +106,7 @@ function engineContractKotlin(group: Group): string {
   for (const [name, shape] of types) {
     lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open, shape.names) : kotlinUnion(name, shape)));
   }
+  if (group === 'documents') lines.push('', ...DOCUMENT_READERS);
   if (group === 'answers') {
     lines.push('', '// Each reader takes a success envelope: its caller checks ok first.', 'private val answers = Json { ignoreUnknownKeys = true }');
     for (const [name, { settled }] of Object.entries(schema.doors)) {
@@ -136,9 +143,54 @@ function engineContractKotlin(group: Group): string {
   return lines.join('\n') + '\n';
 }
 
+const DOCUMENT_READERS = [
+  'private fun readRows(json: Json, rows: JsonElement?): JsonArray =',
+  '    JsonArray((rows as? JsonArray).orEmpty().filter { runCatching { json.decodeFromJsonElement(ShelfDocument.serializer(), it) }.isSuccess })',
+  '',
+  'private fun readBlocks(json: Json, blocks: JsonElement?): JsonArray? {',
+  '    val rows = blocks as? JsonArray ?: return null',
+  '    val read = rows.map { runCatching { json.decodeFromJsonElement(ShelfBlock.serializer(), it) }.getOrNull() }',
+  '    return if (read.any { it == null || it is ShelfBlock.Unknown }) null else rows',
+  '}',
+];
+
+const DOCUMENT_LENIENCE: Record<string, string[]> = {
+  ShelfDocuments: [
+    '    val json = decoder as? JsonDecoder ?: return generated.deserialize(decoder)',
+    '    val element = json.decodeJsonElement()',
+    '    val obj = element as? JsonObject ?: return json.json.decodeFromJsonElement(generated, element)',
+    '    val rows = buildJsonObject {',
+    '        for (key in listOf("scans", "others")) put(key, readRows(json.json, obj[key]))',
+    '    }',
+    '    return json.json.decodeFromJsonElement(generated, rows)',
+  ],
+  ShelfDocument: [
+    '    val json = decoder as? JsonDecoder ?: return generated.deserialize(decoder)',
+    '    val element = json.decodeJsonElement()',
+    '    val obj = element as? JsonObject ?: return json.json.decodeFromJsonElement(generated, element)',
+    '    val blocks = obj["blocks"]',
+    '    if (blocks == null || blocks is JsonNull) return json.json.decodeFromJsonElement(generated, obj)',
+    '    val kept = readBlocks(json.json, blocks)',
+    '    val cleaned = if (kept == null) JsonObject(obj - "blocks") else JsonObject(obj + ("blocks" to kept))',
+    '    return json.json.decodeFromJsonElement(generated, cleaned)',
+  ],
+};
+
 function kotlinClass(name: string, fields: WireField[]): string[] {
   if (fields.some((field) => field.const !== undefined)) throw new Error(`${name}: a constant field is read only in a union yet`);
-  return ['@Serializable', `data class ${name}(`, ...params(fields, '    '), ')'];
+  const plain = ['@Serializable', `data class ${name}(`, ...params(fields, '    '), ')'];
+  const reader = DOCUMENT_LENIENCE[name];
+  if (!reader) return plain;
+  const serializer = `${name}LenientSerializer`;
+  return [`@Serializable(with = ${serializer}::class)`, '@KeepGeneratedSerializer', ...plain.slice(1), '',
+    `internal object ${serializer} : KSerializer<${name}> {`,
+    `    private val generated = ${name}.generatedSerializer()`,
+    '    override val descriptor: SerialDescriptor = generated.descriptor',
+    `    override fun serialize(encoder: Encoder, value: ${name}) = generated.serialize(encoder, value)`,
+    `    override fun deserialize(decoder: Decoder): ${name} {`,
+    ...reader.map((line) => (line ? '    ' + line : line)),
+    '    }',
+    '}'];
 }
 
 /** A closed enum as an enum class; an open one as a string value class, so a value a later engine
