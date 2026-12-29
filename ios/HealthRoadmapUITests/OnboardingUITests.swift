@@ -121,8 +121,8 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Not now"].exists, "no way past the page without Apple's sheet")
         press(next, "Continue", reachable)
         let sheet = XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService")
-        // Under load Apple's sheet can take over 10 seconds to appear.
-        guard sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 40) else {
+        // Under load Apple's sheet can take over 40 seconds to appear.
+        guard sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 90) else {
             let alerts = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.allElementsBoundByIndex.map(\.label)
             let seen = sheet.state == .notRunning ? "not running" : sheet.descendants(matching: .any).allElementsBoundByIndex.prefix(12)
                 .map { "\($0.elementType.rawValue) \($0.identifier) \($0.label)" }.joined(separator: "; ")
@@ -650,7 +650,7 @@ final class OnboardingUITests: XCTestCase {
         snap(app, "health hint")
         allow.tap()
         let sheet = XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService")
-        XCTAssertTrue(sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 20), "Apple's Health sheet appears")
+        XCTAssertTrue(sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 90), "Apple's Health sheet appears")
         snap(app, "health sheet")
         XCTAssertEqual(readSwitches(sheet), everything, "one sheet: the record's types and the five live ones")
     }
@@ -669,7 +669,7 @@ final class OnboardingUITests: XCTestCase {
         snap(app, "us56 my data connect")
         connect.tap()
         let sheet = XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService")
-        XCTAssertTrue(sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 20), "Apple's Health sheet appears")
+        XCTAssertTrue(sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 90), "Apple's Health sheet appears")
         snap(app, "us56 health sheet")
         XCTAssertEqual(readSwitches(sheet), everything, "the same single request")
     }
@@ -688,7 +688,7 @@ final class OnboardingUITests: XCTestCase {
         // Under load a tap during the last frames of scrolling can be lost.
         for _ in 0..<3 where !all.exists {
             connect.tap()
-            _ = all.waitForExistence(timeout: 40)
+            _ = all.waitForExistence(timeout: 90)
         }
         XCTAssertTrue(all.exists, "Apple's Health sheet appears")
         XCTAssertNil(declineInSheet(sheet, over: app), "Apple's sheet closes after Don't Allow")
