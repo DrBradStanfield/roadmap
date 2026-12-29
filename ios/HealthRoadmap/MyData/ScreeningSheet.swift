@@ -52,7 +52,7 @@ struct ScreeningSheet: View {
                 }
             }
             let history = data.screeningHistory?.value?[screening.id]
-            let (latest, past, others) = screening.sheet(history)
+            let (latest, past, followup, others) = screening.sheet(history)
             if let current = latest {
                 Section(ScreeningText.latest) {
                     if let line = screening.latestLine(history) {
@@ -62,6 +62,7 @@ struct ScreeningSheet: View {
                         plain(screening.dateField, current.date)
                         plain(screening.resultField, current.result)
                     }
+                    questions(followup, of: screening, data: data)
                     Button { route = .edit(current) } label: {
                         Label(ScreeningText.edit, systemImage: "pencil").frame(minHeight: 34, alignment: .leading)
                     }
@@ -69,13 +70,8 @@ struct ScreeningSheet: View {
             }
             if screening.recordsTests {
                 Section {
-                    Button { route = .new } label: {
-                        Label(ScreeningText.recordNew, systemImage: "plus.circle.fill")
-                            .font(.body.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 34)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    Button(ScreeningText.recordNew) { route = .new }
+                        .buttonStyle(.accent)
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
@@ -96,14 +92,7 @@ struct ScreeningSheet: View {
                     ForEach(screening.notes, id: \.self) { note in
                         Label(note, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
                     }
-                    ForEach(others.identified, id: \.id) { _, field in
-                        FormFieldRow(field: field, months: data.months,
-                                     answer: { value in saved(await store.apply(screening.answer(field, value))) },
-                                     // The test's own questions keep their menu when their answer changes the test.
-                                     about: screening.otherFields.contains(field) ? screening.seen : nil,
-                                     measurement: field.key == data.psa.metric ? data.psa : nil,
-                                     openMeasurement: { dismiss(); openPSA() })
-                    }
+                    questions(others, of: screening, data: data)
                 }
             }
             if let link = ScreeningInfo.link(screening.id, about: guide) {
@@ -119,6 +108,17 @@ struct ScreeningSheet: View {
         .listStyle(.insetGrouped)
         .task(id: screening.id) { guide = try? await store.engine.aboutPage(for: screening.id) }
         .navigationTitle(screening.title)
+    }
+
+    private func questions(_ fields: [FormField], of screening: ScreeningRecord, data: MyData) -> some View {
+        ForEach(fields.identified, id: \.id) { _, field in
+            FormFieldRow(field: field, months: data.months,
+                         answer: { value in saved(await store.apply(screening.answer(field, value))) },
+                         // The test's own questions keep their menu when their answer changes the test.
+                         about: screening.followupFields.contains(field) || screening.otherFields.contains(field) ? screening.seen : nil,
+                         measurement: field.key == data.psa.metric ? data.psa : nil,
+                         openMeasurement: { dismiss(); openPSA() })
+        }
     }
 
     @ViewBuilder
