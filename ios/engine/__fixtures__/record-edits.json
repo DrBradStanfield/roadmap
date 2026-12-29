@@ -24,6 +24,7 @@
     "medicine": { "kind": "medicine", "key": "statin", "status": "taking", "drug": "rosuvastatin", "dose": 5 },
     "medicineNotSure": { "kind": "medicine", "key": "ezetimibe", "status": "taking", "drug": null, "dose": null },
     "screening": { "kind": "screening", "key": "colorectalMethod", "value": "" },
+    "screeningSeen": { "kind": "screening", "key": "colorectal_followup_status", "value": "scheduled", "seen": { "method": "fit_annual", "date": "2025-09", "result": "abnormal" } },
     "supplement": { "kind": "supplement", "supplementKey": "creatine", "supplementName": "Creatine", "doseValue": null, "doseUnit": null, "status": "active" },
     "supplementStopped": { "kind": "supplement", "supplementKey": "creatine", "supplementName": "Creatine", "doseValue": 5, "doseUnit": "g", "status": "stopped" },
     "customSupplement": { "kind": "customSupplement", "name": "Magnesium" },

@@ -98,7 +98,9 @@ struct ScreeningSheet: View {
                     }
                     ForEach(others.identified, id: \.id) { _, field in
                         FormFieldRow(field: field, months: data.months,
-                                     answer: { value in saved(await store.apply(.form(.screening(key: field.key, value: value)))) },
+                                     answer: { value in saved(await store.apply(screening.answer(field, value))) },
+                                     // The test's own questions keep their menu when their answer changes the test.
+                                     about: screening.otherFields.contains(field) ? screening.seen : nil,
                                      measurement: field.key == data.psa.metric ? data.psa : nil,
                                      openMeasurement: { dismiss(); openPSA() })
                     }
