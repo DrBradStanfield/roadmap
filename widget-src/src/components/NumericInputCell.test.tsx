@@ -6,12 +6,12 @@ import { NumericInputCell } from './NumericInputCell';
 
 afterEach(cleanup);
 
-// US-02 AC4: strip safe decorations, never join separate numeric tokens.
+// US-02 AC4, AC4c: read past safe decorations and the row's own unit, never join separate numeric tokens.
 describe('NumericInputCell pasted syntax', () => {
   function cell(canonical = false) {
     function Cell() {
       const [value, setValue] = useState('');
-      return <NumericInputCell value={value} onChange={setValue} wrapperClass="test-cell"
+      return <NumericInputCell value={value} onChange={setValue} wrapperClass="test-cell" isOwnUnit={u => u.toLowerCase() === 'mg/dl'}
         validationResult={canonical ? null : undefined} />;
     }
     return render(<Cell />);
@@ -19,7 +19,8 @@ describe('NumericInputCell pasted syntax', () => {
 
   it.each(['-5', '+5', '−5', '1e1', '1E+1', '1\t2', '1 2', '1/2', '<5', '≤5', '≥5', '±5', '1.2.3', '－5', '＋5', '＜5', '＞5', '10³', '⁻5', '1５', '˗5', '˂5', '➖5', '‹5', 'ー5', '~5', '5.2¹',
     // A fraction or superscript standing apart still changes the number: '5 ½' is 5.5, not 5.
-    '5 ½', '½', '5.2 ¹', '(5) ¾', '(5)¾', '5.½', 'kg/m²24', 'kg/m².5', '5 ⅓'])('keeps %j invalid, including free-form lab rows', text => {
+    '5 ½', '½', '5.2 ¹', '(5) ¾', '(5)¾', '5.½', 'kg/m²24', 'kg/m².5', '5 ⅓',
+    'less than 5', '5 or less', 'abc', '5 H', '5.2 mmol/L', '5.2 %', '24 kg/m²', 'm² 24', '5.2 mg/dL H', '5.2 mg/dL¹'])('keeps %j invalid, including free-form lab rows', text => {
     const view = cell();
     const input = view.getByRole('textbox') as HTMLInputElement;
     fireEvent.change(input, { target: { value: text } });
@@ -30,11 +31,10 @@ describe('NumericInputCell pasted syntax', () => {
     expect(input.getAttribute('aria-invalid')).toBe('false');
   });
 
-  it.each([['5,2', '5,2'], [' 5.2 % ', '5.2'], ['5.2 mg/dL', '5.2'], ['(5.2)', '5.2'], ['abc', ''], ['5.2 ↑', '5.2'], ['5.2 mmol/L↓', '5.2'], ['24 kg/m²', '24'], ['5.2 x/mm³', '5.2'], ['m² 24', '24'], ['5.2 mmol/L¹', '5.2'], ['5.2 Ω²', '5.2']])('keeps safe paste %j as %j', (text, expected) => {
+  it.each(['5,2', ' 5.2 ', '5.2 mg/dL', '5.2MG/DL', '(5.2)', '5.2 ↑', '5.2 mg/dL↓'])('keeps %j as it came, with no error', text => {
     const input = cell().getByRole('textbox') as HTMLInputElement;
     fireEvent.change(input, { target: { value: text } });
-    expect(input.value).toBe(expected);
-    expect(input.getAttribute('aria-invalid')).toBe('false');
+    expect([input.value, input.getAttribute('aria-invalid')]).toEqual([text, 'false']);
   });
 
   it('refuses spreadsheet lines before a single-line input can remove the separator', () => {
@@ -94,8 +94,8 @@ describe('NumericInputCell pasted syntax', () => {
     expect(input.value).toBe(text.replace(/\r\n|[\r\n]/g, ' '));
     expect(input.getAttribute('aria-invalid')).toBe('true');
     input.select();
-    fireEvent.drop(input, { dataTransfer: { getData: () => '5,2 %' } });
-    expect(input.value).toBe('5,2');
+    fireEvent.drop(input, { dataTransfer: { getData: () => '5,2 mg/dL' } });
+    expect(input.value).toBe('5,2 mg/dL');
     expect(input.getAttribute('aria-invalid')).toBe('false');
   });
 });

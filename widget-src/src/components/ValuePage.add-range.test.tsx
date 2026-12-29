@@ -7,7 +7,7 @@
  * refusal shows once. Synthetic values.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ApiMeasurement } from '@roadmap/health-core/mappings';
 import type { Refused, SaveTask } from '../lib/matrix-save';
 import { useHealthToolLifecycle } from '../testing/health-tool-harness';
@@ -67,9 +67,8 @@ describe('US-02 AC18: the Add box refuses an out-of-range number as it is typed'
   });
 });
 
-// US-02 AC20: a blood pressure half is a whole mmHg. A change that brings a fraction is refused by the shared pressure
-// rule (pressureBoxText): the box keeps what it had and no words are shown; Add and Save correction then save only what
-// the boxes hold. Before, a pasted "120.5" saved 120.5, shown as 121.
+// US-02 AC20: a blood pressure half is a whole mmHg. A decimal mark stays in the box and is refused with its message
+// (pressureBoxText; Brad 2026-12-29), and Add and Save correction save nothing. Before, a pasted "120.5" saved 120.5, shown as 121.
 describe('US-02 AC20: a fraction in a blood pressure half is refused, never saved', () => {
   const DAY = '2026-11-01';
   const row = (id: string, metricType: string, value: number): ApiMeasurement => ({ id, metricType, value, recordedAt: DAY, createdAt: `${DAY}T08:00:00.000Z` });
@@ -79,25 +78,29 @@ describe('US-02 AC20: a fraction in a blood pressure half is refused, never save
     fireEvent.change(sys(), { target: { value: sysText } });
     fireEvent.change(dia(), { target: { value: diaText } });
   };
-  it.each([['120.5', '80', '', '80'], ['120', '80.5', '120', ''], ['120,5', '80', '', '80']])('Add: %s / %s leaves %j / %j, says nothing, and Add saves nothing', async (sysText, diaText, keptSys, keptDia) => {
+  it.each([['120.5', '80'], ['120', '80.5'], ['120,5', '80'], ['12.8', '80'], ['120.0', '80']])('Add: %s / %s stay, say why, and Add saves nothing', async (sysText, diaText) => {
     const { view, onSave, shown } = page({ kind: 'bp' });
     fill(sysText, diaText);
-    expect([sys().value, dia().value]).toEqual([keptSys, keptDia]);
-    expect(shown()).toEqual([]);
+    expect([sys().value, dia().value]).toEqual([sysText, diaText]);
+    expect(shown()).toEqual(['Enter a number']);
     fireEvent.submit(view.container.querySelector('form.md-add')!);
-    await vi.waitFor(() => expect(screen.queryByRole('alert')?.textContent).toBe('A blood pressure needs both numbers.'));
+    await act(async () => {});
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('Save correction: 130.5 over a saved 120/80 is refused; the saved 120 stays in the box', async () => {
+  it('Save correction: 130.5 over a saved 120/80 stays and is refused; 130 then saves', async () => {
     const { view, onSave } = page({ kind: 'bp' }, [row('s', 'systolic_bp', 120), row('d', 'diastolic_bp', 80)]);
     fireEvent.change(view.container.querySelector('form.md-add input[type="date"]')!, { target: { value: DAY } });
     expect(screen.getByRole('button', { name: 'Save correction' })).toBeTruthy();
     fireEvent.change(sys(), { target: { value: '130.5' } });
-    expect([sys().value, dia().value]).toEqual(['120', '80']);
+    expect([sys().value, dia().value]).toEqual(['130.5', '80']);
+    fireEvent.submit(view.container.querySelector('form.md-add')!);
+    await act(async () => {});
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.change(sys(), { target: { value: '130' } });
     fireEvent.submit(view.container.querySelector('form.md-add')!);
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave.mock.calls[0][0][0].values).toEqual({ systolic_bp: 120, diastolic_bp: 80 });
+    expect(onSave.mock.calls[0][0][0].values).toEqual({ systolic_bp: 130, diastolic_bp: 80 });
   });
 
   it('a whole pair still saves as typed', async () => {
