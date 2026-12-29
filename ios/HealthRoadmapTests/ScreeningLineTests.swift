@@ -118,6 +118,63 @@ final class ScreeningLineTests: XCTestCase {
         XCTAssertFalse(newer === followup, "another test")
     }
 
+    /// `logged` is false for a test known only from the form's answers, which has no row id.
+    func testTheTestFormSavesOnlyIntoTheRecordItOpenedOn_US77_AC10c() async throws {
+        let profile = RecordEdit.profile(sex: "female", birthYear: 1970, birthMonth: 4, height: 165)
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene))
+        defer { window.isHidden = true }
+        for change in ["own save", "sync", "units", "erase"] {
+            for (action, logged) in [("add", true), ("correct", true), ("remove", true), ("correct", false), ("remove", false)] {
+                let why = "\(action) after \(change), \(logged ? "logged" : "answers only")"
+                let place = folder.appending(path: why)
+                try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+                let engine = try HealthEngine()
+                let store = try RecordStore(folder: place, engine: engine, deviceId: "test")
+                await XCTAssertSaved(await store.apply(profile))
+                let months = try XCTUnwrap(store.myData?.months.past)
+                func row(_ screening: String, _ method: String, back: Int) -> RecordEdit { .screeningTest(screening: screening, method: method, date: months[months.count - 1 - back], result: "normal") }
+                let answers = [("method", "fit_annual"), ("last_date", months[months.count - 7]), ("result", "normal")].map { RecordEdit.form(.screening(key: "colorectal_\($0.0)", value: $0.1)) }
+                let held = logged ? [row("colorectal", "fit_annual", back: 6)] : answers
+                for edit in held { await XCTAssertSaved(await store.apply(edit)) }
+                let screening = try XCTUnwrap(ScreeningRecord.find("colorectal", in: store.myData))
+                let old = try XCTUnwrap(store.myData?.screeningHistory?.value?["colorectal"]?.first).test
+                XCTAssertEqual(old.id != nil, logged, why)
+                let new = ScreeningTest(method: "fit_annual", date: months[months.count - 1], result: "normal")
+                let tests = ScreeningTests.history(store: store, saved: { $0 })
+                /// Another device's record lands on this one.
+                func land(_ edits: [RecordEdit], on record: String) async throws {
+                    var next = record
+                    for edit in edits { next = try await engine.apply(edit, to: next, now: .now, deviceId: "web").record ?? next }
+                    try Data(next.utf8).write(to: store.file)
+                    await store.showPhone().value
+                }
+                let form = RecordScreeningTestView(store: store, screeningId: "colorectal", tests: tests, saved: { $0 }, editing: action == "add" ? nil : old)
+                window.rootViewController = UIHostingController(rootView: NavigationStack { form }.environment(store))
+                window.makeKeyAndVisible()
+                try await Task.sleep(for: .milliseconds(500))
+                switch change {
+                case "own save": await XCTAssertSaved(await store.apply(logged ? row("colorectal", "fit_annual", back: 3) : row("breast", "annual", back: 3)), why)
+                case "sync": try await land([row("breast", "annual", back: 3), .add(metric: "weight", value: 80, day: "2026-10-02")], on: store.recordJSON)
+                case "units": try await land([.units("conventional")], on: store.recordJSON)
+                default: try await land([profile] + held, on: try await engine.eraseOnPhone(recordJSON: store.recordJSON, historyJSON: nil, now: .now, deviceId: "web").record)
+                }
+                let before = store.recordJSON
+                let result = switch action {
+                case "add": await tests.record(screening, new)
+                case "correct": await tests.correct(screening, old, new)
+                default: await tests.retract(screening, old)
+                }
+                guard change == "erase" else { XCTAssertEqual(result, .saved(), why); continue }
+                XCTAssertEqual(result, .refused(message: RecordStore.recordChanged, existingId: nil), why)
+                XCTAssertTrue(store.recordJSON == before, "\(why): nothing written")
+                window.rootViewController = UIViewController()
+                try await Task.sleep(for: .milliseconds(500))
+                XCTAssertNil(store.pinned, "\(why): the closed form lets the record go")
+                await XCTAssertSaved(await tests.record(screening, new), "\(why): the next form saves")
+            }
+        }
+    }
+
     func testTheLatestTestKeepsALineWhenTheFormNoLongerAsks_US77_AC10() async throws {
         let year = Calendar(identifier: .gregorian).component(.year, from: .now)
         for (id, method, age) in [("cervical", "hpv_every_5yr", 66), ("colorectal", "fit_annual", 80),

@@ -22,6 +22,8 @@ struct RecordScreeningTestView: View {
                 if step == .month { withAnimation { proxy.scrollTo(ScreeningText.next, anchor: .bottom) } }
             }
         }
+        // Pinned here, not on the screening sheet, which stays open between saves.
+        .pinsRecord()
     }
 
     private var form: some View {
