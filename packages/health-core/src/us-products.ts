@@ -19,7 +19,7 @@ const tagged = (url: string, medium: UsProductMedium) => `${url}?utm_source=heal
 // Clients must recheck links before opening them, even after the engine checks them.
 export const PRODUCT_LINK_HOSTS: Readonly<Record<UsProductMedium, readonly string[]>> = {
   ios: ['microvitamin.com', 'potassiumfiber.com'],
-  web: ['microvitamin.com', 'potassiumfiber.com', 'amzn.to'],
+  web: ['microvitamin.com', 'potassiumfiber.com', 'link.amazon'],
 };
 
 // Reject lookalike hosts. Require HTTPS and an exact host with at most one www. prefix.

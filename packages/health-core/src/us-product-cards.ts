@@ -128,7 +128,7 @@ export const OMEGA3 = {
   image: 'supplement-omega3.jpg',
   safety: [OMEGA3_SAFETY],
   // Show this link on the web only.
-  link: { label: 'WHC UnoCardio X2 on Amazon', url: 'https://amzn.to/3DslHpb' },
+  link: { label: 'WHC UnoCardio X2 on Amazon', url: 'https://link.amazon/B06OUNXbD' },
   linkNote: 'Brad earns a small commission through this Amazon link.',
 } as const;
 

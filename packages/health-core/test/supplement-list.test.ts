@@ -107,7 +107,7 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
       'https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web',
       'https://microvitamin.com/products/microvitamin?utm_source=health-tool&utm_medium=web',
       'https://microvitamin.com/products/sleep?utm_source=health-tool&utm_medium=web',
-      'https://amzn.to/3DslHpb',
+      'https://link.amazon/B06OUNXbD',
       // AC27: the drink's link is the plain page.
       'https://microvitamin.com/products/potassium-fiber-drink']);
     expect(list.lines).toEqual(['Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale.']);
@@ -157,7 +157,7 @@ describe('US-80 AC2 to AC4, AC8, AC11, AC12, AC14: who sees which list', () => {
 
   it('AC12: omega-3 on the web carries the Amazon link and its commission line; the iPhone neither; the brand posture neither, and no Dr Brad', () => {
     const omega = (extra: Partial<SupplementListContext>) => shownSupplements(menuFor('US', extra), []).rows[3];
-    expect(omega({}).product!.link).toEqual({ label: 'WHC UnoCardio X2 on Amazon', url: 'https://amzn.to/3DslHpb' });
+    expect(omega({}).product!.link).toEqual({ label: 'WHC UnoCardio X2 on Amazon', url: 'https://link.amazon/B06OUNXbD' });
     expect(omega({}).product!.linkNote).toBe('Brad earns a small commission through this Amazon link.');
     expect(omega({}).product!.inside[0].card!.references!.map((r) => r.label)).toEqual([expect.stringMatching(/^Gencer 2021/)]);
     const ios = omega({ medium: 'ios' });

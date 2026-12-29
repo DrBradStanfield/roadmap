@@ -212,7 +212,7 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
   it('AC12: omega-3 shows the Amazon link and the commission line on the web; the brand posture shows the criteria and no Dr Brad', () => {
     const { container } = draw(menu('US'));
     open(/^Omega-3 \(WHC UnoCardio X2\)/);
-    expect(screen.getByRole('link', { name: 'WHC UnoCardio X2 on Amazon' }).getAttribute('href')).toBe('https://amzn.to/3DslHpb');
+    expect(screen.getByRole('link', { name: 'WHC UnoCardio X2 on Amazon' }).getAttribute('href')).toBe('https://link.amazon/B06OUNXbD');
     expect(container.textContent).toContain('Brad earns a small commission through this Amazon link.');
     cleanup();
     const brand = draw(menu('US', { posture: 'brand' }));

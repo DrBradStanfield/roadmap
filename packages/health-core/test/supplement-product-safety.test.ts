@@ -46,8 +46,10 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
     // AC27: the drink's plain pages, with no UTM tag.
     ['https://potassiumfiber.com', 'ios', true],
     ['https://microvitamin.com/products/potassium-fiber-drink', 'ios', true],
-    ['https://amzn.to/3DslHpb', 'web', true],
-    ['https://amzn.to/3DslHpb', 'ios', false],
+    ['https://link.amazon/B06OUNXbD', 'web', true],
+    ['https://link.amazon/B06OUNXbD', 'ios', false],
+    ['https://amzn.to/abc', 'web', false],
+    ['https://link.amazon.evil.example/B06OUNXbD', 'web', false],
     ['HTTPS://MicroVitamin.COM/products/microvitamin', 'web', true],
     ['http://microvitamin.com/products/microvitamin', 'web', false],
     ['https://microvitamin.com.evil.example/products', 'web', false],
@@ -93,7 +95,7 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
   });
 
   it('every link the list builds passes, on both clients and in every market', () => {
-    expect(PRODUCT_LINK_HOSTS).toEqual({ ios: ['microvitamin.com', 'potassiumfiber.com'], web: ['microvitamin.com', 'potassiumfiber.com', 'amzn.to'] });
+    expect(PRODUCT_LINK_HOSTS).toEqual({ ios: ['microvitamin.com', 'potassiumfiber.com'], web: ['microvitamin.com', 'potassiumfiber.com', 'link.amazon'] });
     for (const medium of ['web', 'ios'] as const) {
       for (const market of ['US', 'AU', 'GB']) {
         for (const row of products(market, medium)) {

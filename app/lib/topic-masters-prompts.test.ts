@@ -119,7 +119,7 @@ describe('omega-3 brand (US-50 AC11)', () => {
   });
 
   it('products.md scopes the recommendation to the doctor surfaces and the asked-for trigger, with the disclosure', () => {
-    expect(products).toContain('**WHC UnoCardio X2 Fish Oil**, available on Amazon: https://amzn.to/');
+    expect(products).toContain('**WHC UnoCardio X2 Fish Oil**, available on Amazon: https://link.amazon/');
     expect(products).toContain(`On the doctor surfaces (education site, Health Roadmap app, YouTube, Discord), when a user asks which omega-3 Brad takes or which one to buy, share this recommendation with the link, note that it's the brand Brad takes personally, and say: "${DISCLOSURE}" On the brand surface (microvitamin.com), give the EPA/DHA criteria only, with no brand name or link.`);
     expect(products).not.toContain('When a user asks about omega-3, share this recommendation');
     expect(products).toContain(`- **Omega-3 (DHA/EPA) 1g daily** — on the doctor surfaces only, name the brand and give the link from the Omega-3 section earlier in this file, with the sentence "${DISCLOSURE}" On the brand surface, say omega-3 (EPA/DHA) without a brand or link.`);
