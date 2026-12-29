@@ -25,13 +25,21 @@ export function fileProfileToApi(p: RoadmapProfile): ApiProfile {
   };
 }
 
+const testFields = (r: ScreeningRule) => [r.result!.key, r.dateKey!, r.choice.key].map(screeningFieldName);
+
+// The fields of the test that "Not having it" is given for. `stampFields` counts from them.
+export function answerAbout(key: string, value: string): string[] | undefined {
+  const r = value === AGREED_NOT_HAVING ? SCREENING_RULES.find((x) => followupStatusKey(x) === key) : undefined;
+  return r?.result && r.dateKey ? testFields(r) : undefined;
+}
+
 // The answer is about one dated test, so it must be written strictly after that test's result, last date and method.
 // An older app keeps the word beside a newer test. Its write outranks the answer.
-// A write's counter passes every one its copy holds, so an equal or higher one is a test the answer never saw.
+// The answer's counter is one above its own test's, so an equal or higher one is a test it was not given for.
 export function agreedAnswerCounts(s: FileScreenings, r: ScreeningRule): boolean {
   if (!r.result || !r.dateKey) return false;
   const status = screeningFieldName(followupStatusKey(r));
-  const test = [r.result.key, r.dateKey, r.choice.key].map(screeningFieldName);
+  const test = testFields(r);
   const counter = (field: string) => s.fieldStamps?.[field]?.lamport ?? 0;
   return s[status] === AGREED_NOT_HAVING && !!s[screeningFieldName(r.dateKey)] && fieldWrittenAfter(s, status, test) && test.every((f) => counter(f) < counter(status));
 }

@@ -341,22 +341,22 @@ describe('US-07 AC1l: two devices, both merge orders', () => {
   });
 
   it('an answer given before the other device\'s test arrived is blank when its counter is equal or lower, and counts once given again', () => {
-    const last = (f: RoadmapFile) => f.screenings.lamport!;
     for (const id of IDS) {
       const answered = agree(tested(), 100, [id]);
       for (const [key, value] of [[`${id}_result`, abnormal(id)], [`${id}_last_date`, '2026-12'], [METHOD[id][0], METHOD[id][2] ?? METHOD[id][1]]]) {
         const equal = setScreening(tested(), key, value, at(90));
         const higher = setScreening(setScreening(tested(), 'endometrial_discussion', 'discussed', at(80)), key, value, at(90));
-        expect([last(equal) - last(answered), last(higher) - last(answered)]).toEqual([0, 1]);
+        const [answer, one, two] = [answered, equal, higher].map((f, i) => f.screenings.fieldStamps![screeningFieldName(i ? key : `${id}_followup_status`)]!.lamport!);
+        expect([one >= answer, two - one]).toEqual([true, 1]);
         for (const crossed of [equal, higher]) {
           expect(both(answered, crossed, id), `${id} ${key}`).toEqual([undefined, undefined]);
           // Given after the sync, on a phone whose clock runs a minute behind the test it has just received.
           for (const f of [mergeFiles(answered, crossed, OPTS), mergeFiles(crossed, answered, OPTS)]) expect(status(agree(f, 30, [id]), id), `${id} ${key} given again`).toBe(AGREED);
         }
       }
-      // Stated limit (ii): the other device's copy was further behind, so its test has the lower counter.
+      // The answer's counter is one above its own test's.
       const ahead = agree(setScreening(tested(), 'endometrial_discussion', 'discussed', at(95)), 100, [id]);
-      expect(both(ahead, setScreening(tested(), `${id}_result`, abnormal(id), at(90)), id), `${id} lower counter`).toEqual([AGREED, AGREED]);
+      expect(both(ahead, setScreening(tested(), `${id}_result`, abnormal(id), at(90)), id), `${id} counted from its own test`).toEqual([undefined, undefined]);
     }
   });
 
