@@ -1,12 +1,13 @@
 import { type ActionFunctionArgs, type LoaderFunctionArgs } from "react-router";
 import { INBOX_LIMIT, INBOX_LIMIT_TEXT } from '../../packages/health-core/src/upload-failure';
-import { labImportRequestSchema } from '../../packages/health-core/src/validation';
-import { extractOneFile, reportLabImportError } from '../lib/lab-extract-one.server';
+import type { LabImportRequest } from '../../packages/health-core/src/validation';
+import { extractOneFile, parseLabRequest, reportLabImportError } from '../lib/lab-extract-one.server';
 import { IMPORT_LIMITS } from '../../packages/health-core/src/import-hints';
 import { createQuotaCounter, DAY_MS, INBOX_DAILY_LIMIT, machineFiles } from '../lib/rate-limiter';
-import { BODY_TOO_LARGE, parseSimpleRequestJson, verifyAppProxySignature } from '../lib/local-first-route.server';
+import { verifyAppProxySignature } from '../lib/local-first-route.server';
 import { clientKey, type IpKey } from '../lib/ip-key.server';
-import { SMALL_BODY_CAP } from '../lib/capped-body.server';
+import { readBody, SMALL_BODY_CAP } from '../lib/capped-body.server';
+import { LAB_BODY_TIME, readLabBody } from '../lib/lab-read-places.server';
 
 // Require Shopify's proxy signature because an Origin header is forgeable.
 // Never store the extracted text or images here.
@@ -33,9 +34,22 @@ const dailyLimit = (inbox = false) => Response.json(
 );
 
 const daySpent = (ip: IpKey) => ipQuota.remaining(ip) === 0 || machineFiles.remaining('machine') === 0;
-function bodyLimit(ip: IpKey): { cap: number; tooLarge: () => Response } {
-  if (daySpent(ip)) return { cap: SMALL_BODY_CAP, tooLarge: dailyLimit };
-  return { cap: 200 * 1024 * 1024, tooLarge: () => Response.json({ success: false, error: 'Request too large' }, { status: 413 }) };
+
+const refuse = (status: number, error: string, code: object = {}) => Response.json({ success: false, error, ...code }, { status });
+
+// Keep only the parsed request, never the raw body or its text.
+async function readUpload(request: Request, ip: IpKey): Promise<{ data: LabImportRequest | null; release?: () => void } | Response> {
+  if (daySpent(ip)) {
+    // Takes no place, so it answers with the daily limit even when the server is busy.
+    const body = await readBody(request, SMALL_BODY_CAP, LAB_BODY_TIME);
+    return body instanceof Buffer ? { data: parseLabRequest(body) } : dailyLimit();
+  }
+  const got = await readLabBody(request, ip, 'lab-import-v2');
+  if (got === 'busy') return refuse(429, 'Server busy. Please try again later.', { code: 'busy' });
+  // The upload window offers no Try again for too_long, and offers it for a 400.
+  if (got === 'too_large') return refuse(422, 'Not read', { errorCode: 'too_long' });
+  if (!got) return refuse(400, 'The request did not arrive whole. Please try again.');
+  return { data: parseLabRequest(got.body), release: got.release };
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -52,22 +66,23 @@ export async function action({ request }: ActionFunctionArgs) {
     return Response.json({ success: false, error: 'Forbidden' }, { status: 403 });
   }
   const ip = clientKey(request, 'shopify');
-  const limit = bodyLimit(ip);
+  let release: (() => void) | undefined;
 
   try {
-    const body = await parseSimpleRequestJson(request, limit.cap);
-    if (body === BODY_TOO_LARGE) return limit.tooLarge();
-
-    const validation = labImportRequestSchema.safeParse(body);
-    if (!validation.success) {
-      return Response.json({ success: false, error: 'Invalid request' }, { status: 400 });
-    }
-    const inbox = validation.data.inbox === true;
+    const upload = await readUpload(request, ip);
+    if (upload instanceof Response) return upload;
+    release = upload.release;
+    const { data } = upload;
+    if (!data) return refuse(400, 'Invalid request');
+    const inbox = data.inbox === true;
     if (!consumeQuota(ip, inbox)) return dailyLimit(inbox);
 
-    return extractOneFile(validation.data, () => ({ remaining: ipQuota.remaining(ip) }));
+    // Await here: the place is held until the read ends.
+    return await extractOneFile(data, () => ({ remaining: ipQuota.remaining(ip) }));
   } catch (error) {
     reportLabImportError(error);
-    return Response.json({ success: false, error: 'Failed to process request' }, { status: 500 });
+    return refuse(500, 'Failed to process request');
+  } finally {
+    release?.();
   }
 }

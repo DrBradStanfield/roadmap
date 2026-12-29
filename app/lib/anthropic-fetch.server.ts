@@ -152,9 +152,9 @@ export interface ReadControl { began(): void; idle: AbortController }
 // Text or bytes: both send the same bytes and headers.
 const BYTES_FROM = 1024 * 1024;
 
-export function requestBody(body: object): string | Blob {
+export function requestBody(body: object, bytesFrom = BYTES_FROM): string | Blob {
   const text = JSON.stringify(body);
-  return text.length < BYTES_FROM ? text : new Blob([text]);
+  return text.length < bytesFrom ? text : new Blob([text]);
 }
 
 // `deadline` is in epoch milliseconds. Share `rateLimit` across the file's requests

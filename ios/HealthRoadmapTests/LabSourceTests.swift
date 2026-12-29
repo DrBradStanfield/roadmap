@@ -93,7 +93,7 @@ final class LabSourceTests: XCTestCase {
         let body = try LabReadSender.body(pages: read.pages, unitSystem: "si", flags: flags).count
         let redrawn = try LabReadSender.body(pages: try LabFileReader.document(from: scan.data, name: scan.name, rules: .swift).pages, unitSystem: "si", flags: flags).count
         print("US-52 AC10 scan sizes: pdf \(scan.data.count), today's pdf \(today.data.count), body as made \(body), body if drawn again \(redrawn)")
-        XCTAssertLessThan(body, 20 * 1024 * 1024, "well under the server's 25 MB body cap (APP_LAB_BODY_CAP)")
+        XCTAssertLessThan(body, 20 * 1024 * 1024, "well under the server's 25 MB body cap (LAB_BODY_CAP)")
         XCTAssertEqual(read.pages, scan.pages?.pages, "the pages sent are the pages made, as they are")
         XCTAssertLessThan(body, redrawn)
         let file = try await LabFileReader.picked(scan: Array(pages.prefix(2))).data
