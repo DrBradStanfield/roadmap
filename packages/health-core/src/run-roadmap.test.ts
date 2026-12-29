@@ -483,7 +483,8 @@ describe('US-15 AC33: the third review (R1-R4, R8)', () => {
     const r = run({ values: [val('weightKg', 10, 'kg'), val('waistCm', 400, 'cm')] });
     expect(r.rejected).toEqual([{ field: 'weightKg', reason: BODY }, { field: 'waistCm', reason: BODY }]);
     expect(latest(r)).not.toHaveProperty('weight');
-    expect(latest(r)).not.toHaveProperty('waistCm');
+    expect(latest(r)).not.toHaveProperty('waist');
+    expect(latest(run({ values: [] }))).toMatchObject({ weight: expect.any(String), waist: expect.any(String) }); // both are there when nothing is refused
   });
 
   it('R2: a stated height out of range: check the value and unit; the saved height stays, so the plan still runs', () => {
