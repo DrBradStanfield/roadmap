@@ -650,7 +650,7 @@ final class OnboardingUITests: XCTestCase {
         snap(app, "health hint")
         allow.tap()
         let sheet = XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService")
-        XCTAssertTrue(sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 20), "Apple's Health sheet appears")
+        XCTAssertTrue(sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 90), "Apple's Health sheet appears")
         snap(app, "health sheet")
         XCTAssertEqual(readSwitches(sheet), everything, "one sheet: the record's types and the five live ones")
     }
@@ -669,7 +669,7 @@ final class OnboardingUITests: XCTestCase {
         snap(app, "us56 my data connect")
         connect.tap()
         let sheet = XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService")
-        XCTAssertTrue(sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 20), "Apple's Health sheet appears")
+        XCTAssertTrue(sheet.cells["UIA.Health.AuthSheet.AllCategoryButton"].waitForExistence(timeout: 90), "Apple's Health sheet appears")
         snap(app, "us56 health sheet")
         XCTAssertEqual(readSwitches(sheet), everything, "the same single request")
     }

@@ -147,11 +147,18 @@ final class UploadRunnerTests: XCTestCase {
 
     func testTwoQuickFirstPicksTheNewerReplacesTheOlder() async throws {
         serve { _ in Kit.read() }
-        let runner = try runner()
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        let runner = try runner(ask: { files, members in
+            let nth = asked.withLock { $0 += 1; return $0 }
+            // Hold the first pick until the second has arrived.
+            while nth == 1, asked.withLock({ $0 }) < 2, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
+            return await LabFileReader.swiftRules(files, members)
+        })
         async let first = runner.pick(Kit.pictures(1), needsConsent: false)
-        try await until("the first pick arrives first") { await runner.picks == 1 }
+        try await until("the first pick arrives first") { asked.withLock { $0 } == 1 }
         async let second = runner.pick(Kit.pictures(2, from: 5), needsConsent: false)
-        let (_, two) = await (first, second)
+        let (one, two) = await (first, second)
+        XCTAssertFalse(one)
         XCTAssertTrue(two)
         try await until("the newer pick read") { await stages(runner) == ["f5": "read", "f6": "read"] }
         let run = await runner.stateText.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }?["run"] as? Int
