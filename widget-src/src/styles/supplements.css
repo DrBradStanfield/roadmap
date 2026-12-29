@@ -49,6 +49,11 @@
   padding: 4px 8px;
 }
 
+.health-tool .supplement-unit:disabled {
+  color: #767676;
+  opacity: 1;
+}
+
 .supplement-remove {
   background: none;
   border: none;
