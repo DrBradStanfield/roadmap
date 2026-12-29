@@ -258,7 +258,9 @@ final class RecordStore {
             let counted = self.erasures
             // Count each erase once, even without a view.
             let shown = await self.drawErased(view, stillShown: stillShown())
-            let landed = view.map { self.countedOnPhone.remove(.init(erase: $0.erase, session: $0.session)) != nil || self.countedErases.contains($0.erase) } ?? false
+            let onPhone = view.map { self.countedOnPhone.remove(.init(erase: $0.erase, session: $0.session)) != nil } ?? false
+            // The phone landing vouches only for the phone's record, never a cloud record shown since.
+            let landed = onPhone && self.cloudErase == nil || view.map { self.countedErases.contains($0.erase) } ?? false
             if self.erasures == counted, !landed { self.erasures += 1 }
             if shown != .failed { self.screenErasures = self.erasures }
         }

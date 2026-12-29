@@ -465,6 +465,23 @@ final class RemoteEraseTakenInTests: XCTestCase {
         XCTAssertEqual(store.recordJSON, second)
     }
 
+    func testALateEraseResultStillMarksANewerSessionsRecordWithoutThatErase_US25_AC16g() async throws {
+        let engine = try engine()
+        let (store, before) = try await phoneShown(engine)
+        let mine = try erased(before, engine)
+        try await leave(store, session: 1, order: 1, showing: before, for: mine)
+        await store.showCloud(try view(before, session: 2, order: 2)).value
+        XCTAssertEqual(store.recordJSON, before)
+        let counted = store.erasures
+
+        await store.showErased(try view(mine, session: 1, order: 3), stillShown: { false }).value
+
+        XCTAssertEqual(store.erasures, counted + 1, "the record shown does not hold the erase")
+        XCTAssertEqual(store.hold, .predatesErase)
+        XCTAssertEqual(store.source.session, 2, "session 2's record stays")
+        XCTAssertEqual(store.recordJSON, before)
+    }
+
     func testARemoteEraseAtTheSameEpochDoesNotDischargeMyErase_US25_AC16j() async throws {
         let engine = try engine()
         let (store, before) = try await phoneShown(engine)
