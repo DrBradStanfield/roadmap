@@ -149,3 +149,45 @@ describe("nightly iOS UI tests (US-64 AC50)", () => {
     expect(r.calls.some((c) => c.startsWith("issue create"))).toBe(false);
   });
 });
+
+describe("iOS unit tests (US-64 AC53)", () => {
+  const source = readFileSync(join(__dirname, "..", ".github", "workflows", "ios-unit.yml"), "utf8");
+  const unit = yaml.load(source) as typeof wf & { concurrency: unknown };
+  const job = unit.jobs["ios-unit"];
+
+  it("filters before scheduling either check and replaces older runs of that PR", () => {
+    expect(unit.on).toEqual({ pull_request: { paths: ["ios/**", ".github/workflows/ios-unit.yml"] }, workflow_dispatch: null });
+    expect(unit.concurrency).toEqual({ group: "ios-unit-${{ github.event.pull_request.number || github.ref }}", "cancel-in-progress": true });
+    expect(Object.keys(unit.jobs)).toEqual(["ios-unit"]);
+    expect(job.if).toBeUndefined();
+    expect(job).toMatchObject({ name: "ios-unit (${{ matrix.zone }})", "runs-on": "xcode-27", "timeout-minutes": 60 });
+    expect(job.strategy).toEqual({ "fail-fast": false, matrix: { zone: ["UTC", "Pacific/Auckland"] } });
+  });
+
+  it("uses the nightly setup and gives each zone a fresh runner with time to report failures", () => {
+    expect(unit.permissions).toEqual({ contents: "read" });
+    expect(job.permissions).toBeUndefined();
+    expect(source).not.toMatch(/secrets\.|continue-on-error/);
+    expect(job.steps.slice(0, 6)).toEqual(ui.steps.slice(0, 6));
+    expect(job.steps).toHaveLength(8);
+    expect(job.steps[6]).toEqual({
+      name: "Run unit tests", run: "ios/scripts/test.sh",
+      env: { HR_SIM_IGNORE_LOAD: "1", HR_SIM_ALLOW_SECOND: "1", HR_SIM_IDLE_MIN: "0",
+        HR_SIM_RUN_LIMIT_SECONDS: "3000", HR_TEST_ZONES: "${{ matrix.zone }}" },
+    });
+  });
+
+  it("prints failed XCTest names from the full log", () => {
+    const step = job.steps[7];
+    expect(step.if).toBe("failure()");
+    const dir = mkdtempSync(join(tmpdir(), "ios-unit-"));
+    mkdirSync(join(dir, "ios/build"), { recursive: true });
+    writeFileSync(join(dir, "ios/build/test-output.txt"),
+      "Test Case '-[A testOne]' failed (0.1 seconds)\nTest case 'A.testTwo()' passed\nx.swift:1: error: -[A testThree] : XCTAssert failed\n");
+    const r = spawnSync("bash", ["-ec", step.run!], { cwd: dir, encoding: "utf8" });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("testOne");
+    expect(r.stdout).toContain("testThree");
+    expect(r.stdout).not.toContain("testTwo");
+  });
+});
