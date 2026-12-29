@@ -57,7 +57,9 @@ export function reminderTiming(dueAt: string, today: string) {
 export function reminderRows(file: RoadmapFile, now: Date, plan: RecordPlan | null, sections: FormSection[]) {
   // After a raised PSA the full plan asks for a repeat in 3 months, so a yearly date here would contradict it.
   const followups = followupKinds(file, now);
-  const schedule = recordReminderSchedule(file, now, plan).filter(({ category }) => !followups[category]);
+  const { dexaFollowupDate, dexaLastDate } = screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), now);
+  const reviewIsOlder = !!dexaFollowupDate && !!dexaLastDate && dexaFollowupDate < dexaLastDate;
+  const schedule = recordReminderSchedule(file, now, plan).filter(({ category }) => !followups[category] && !(category === 'screening_dexa' && reviewIsOlder));
   const today = localDay(now);
   const dates: Record<string, string> = {};
   const metrics: Record<string, string[]> = {

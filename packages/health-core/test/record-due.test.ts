@@ -25,6 +25,13 @@ describe.each(screenCallers(now, device))('US-73 AC30 $name', ({ draw }) => {
       .toEqual({ id: 'prostate', text: 'PSA test is due and 1 more' });
   });
 
+  it('does not call a DEXA scan due from a treatment review older than the newest scan', () => {
+    const scan = { dexaScreening: 'dexa_scan', dexaLastDate: '2026-11', dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed' };
+    const old = data({ ...scan, dexaFollowupDate: '2024-03' }, 1950);
+    expect([old.firstDue, old.testDates.dexa]).toEqual([undefined, undefined]);
+    expect(data({ ...scan, dexaLastDate: '2024-01', dexaFollowupDate: '2024-03' }, 1950).firstDue).toEqual({ id: 'dexa', text: 'DEXA bone density scan is due' });
+  });
+
   it.each([['2025-10'], ['2026-09']])('US-77 AC17: after a raised PSA in %s My health gives no yearly date', (prostateLastDate) => {
     const raised = data({ ...psa, prostateLastDate, prostatePsaValue: 3.4 });
     expect([raised.testDates.psa, raised.testDates.prostate, raised.firstDue]).toEqual([undefined, undefined, undefined]);
