@@ -1,6 +1,6 @@
 /**
  * US-25 AC13j: the rule for a new Apple Health reading is for the cloud only. A device's own copy, which browser tabs
- * share while a save waits, merges the plain way.
+ * share while a save waits, merges the plain way. What a session has read there starts with its opening read.
  */
 import { expect, it } from 'vitest';
 import { ROADMAP_FILE_NAME, StorageError } from './adapter';
@@ -26,7 +26,7 @@ class Net extends MemoryAdapter {
 function device(cloud: MemoryCloud) {
   const copy = new MemoryAdapter(new MemoryCloud());
   let waits = false;
-  return async (net = new Net(cloud)) => {
+  return async (net = new Net(cloud)) => { // another `net`: the same device on another cloud or account
     const host = {
       tier: 'cloud', store: net, deviceId: () => 'device', clock: { now: () => clock },
       timers: { set: () => 0, clear: () => {} }, remoteChanged: () => {}, failureCause: () => 'other', report: () => {}, clearOffFileData: () => {},
@@ -69,4 +69,54 @@ it('two tabs of one browser whose saves fail at different times never leave the 
   const weights = (JSON.parse(cloud.files.get(ROADMAP_FILE_NAME)!.json) as RoadmapFile).measurements.filter((r) => r.metricType === 'weight');
   expect(weights.map((r) => r.value).sort()).toEqual([82, 85]);
   expect(weights.filter(isActive).map((r) => r.value)).toEqual([85]);
+});
+
+const file = (cloud: MemoryCloud) => JSON.parse(cloud.files.get(ROADMAP_FILE_NAME)!.json) as RoadmapFile;
+const put = async (cloud: MemoryCloud, body: RoadmapFile) => { const at = new MemoryAdapter(cloud); await at.write(ROADMAP_FILE_NAME, body, (await at.read(ROADMAP_FILE_NAME)).version); };
+const weights = (body: RoadmapFile) => [true, false].map((on) => body.measurements.filter((r) => r.metricType === 'weight' && isActive(r) === on).map((r) => r.value));
+const blank = () => createEmptyFile({ deviceId: 'web', now: time('09:00') });
+const waist = () => type('waist', 90, time('12:00'));
+
+/** The iPhone's 85 is in the cloud, and the website typed 82 without reading it. */
+async function sent() {
+  const cloud = new MemoryCloud();
+  await put(cloud, blank());
+  const typed = type('weight', 82, time('10:00'))(file(cloud));
+  const iphone = await device(cloud)();
+  edit(iphone, weigh(85, time('11:00')));
+  await iphone.session.flush();
+  return { cloud, typed };
+}
+
+it.each([['at once', false], ['after a first read that failed', true]])('a second iPhone that saw the reading when it opened, %s, keeps it when a racing write takes it out of the cloud', async (_name, fails) => {
+  const { cloud, typed } = await sent();
+  const open = device(cloud);
+  const net = new Net(cloud);
+  net.online = !fails;
+  if (fails) await expect(open(net)).rejects.toThrow();
+  net.online = true;
+  for (const how of ['re-read', 'save'] as const) {
+    const second = await open(net);
+    expect(weights(second.session.file)).toEqual([[85], []]);
+    const before = file(cloud);
+    await put(cloud, typed);
+    if (how === 're-read') await second.session.refreshFromRemote('pressed');
+    edit(second, waist());
+    await second.session.flush();
+    expect(weights(file(cloud)), how).toEqual([[85], [82]]);
+    await put(cloud, before);
+  }
+});
+
+it('what was read in one account or cloud does not count in the next one', async () => {
+  const { cloud, typed } = await sent();
+  const open = device(cloud);
+  const first = await open();
+  edit(first, waist());
+  first.net.online = false;
+  await expect(first.session.flush()).rejects.toThrow(); // the reading is in the phone's copy, which waits
+  const next = new MemoryCloud();
+  await put(next, typed);
+  await (await open(new Net(next))).session.flush();
+  expect(weights(file(next))).toEqual([[82], [85]]);
 });

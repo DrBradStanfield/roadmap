@@ -156,6 +156,20 @@ describe('US-25 AC13j: every way the phone\'s copy meets the cloud\'s', () => {
     expect([on(drop.record), all(drop.record).filter((v) => v !== 81)]).toEqual([[85], [82, 85]]);
   });
 
+  it('a second iPhone that saw the reading when it opened keeps it too', async () => {
+    const { drop, web, iphone } = await start();
+    edit(web, WEIGHT.typed(82), at('11:00'));
+    const typed = phoneCopy(web);
+    edit(iphone, WEIGHT.read(85, at('19:00')), at('19:05'));
+    expect(await iphone.engine.cloudFlush()).toBe('saved');
+    const second = await device(drop, 'iphone-2');
+    drop.put(typed); // a racing write
+    await second.engine.cloudRefresh();
+    edit(second, JSON.parse(addDay('2026-12-10')) as object, at('19:30'));
+    expect(await second.engine.cloudFlush()).toBe('saved');
+    expect([on(drop.record), all(drop.record).filter((v) => v !== 81)]).toEqual([[85], [82, 85]]);
+  });
+
   it('imported with no session open, the app closed, the next launch opens the pending copy', async () => {
     const { drop, web, iphone } = await typedFirst();
     const file = onPaper(iphone, JSON.stringify(blank()), WEIGHT.read(85, at('19:00')), at('19:05'));

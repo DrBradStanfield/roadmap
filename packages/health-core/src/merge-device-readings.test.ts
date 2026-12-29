@@ -150,6 +150,15 @@ describe('US-25 AC13j: an Apple Health reading the cloud has never held gives wa
     expect(values(meet(take(empty(), pair(150, 98)), apart))).toEqual([72, 122]);
   });
 
+  it('a pressure corrected in one browser and another typed in a second one show one number each, after the new pair gave way (limit)', () => {
+    const one = fix(typedPair(empty(), 122, 72), 'systolic_bp', 124, at('13:00')); // not synced yet
+    const [two, phone] = [typedPair(empty(), 135, 85, at('12:00')), take(empty(), pair(150, 98))];
+    const cloud = meet(phone, two);
+    expect(values(cloud)).toEqual([85, 135]);
+    expect(values(meet(one, cloud))).toEqual([85, 124]);
+    expect(values(mergeFiles(one, mergeFiles(phone, two, ctx), ctx))).toEqual([98, 150]); // the plain merge
+  });
+
   it('corrections that name each other in a hand-edited file do not hang', () => {
     const typed = typedPair(empty(), 122, 72);
     const [a, b] = typed.measurements;

@@ -86,6 +86,7 @@ export class RecordSession {
     session.revisionSeen = host.sync?.revision(ROADMAP_FILE_NAME) ?? null; // Capture both revisions before loading.
     session.deviceCopySeen = deviceCopyRevision(host);
     session.current = session.deviceClosed() ? ROADMAP_DOC.migrate(null, session.ctx()) : await sync.load();
+    for (const row of session.current.measurements) session.heldInCloud.add(row.id); // The opening read counts as read (US-25 AC13j).
     const mirror = host.tier === 'cloud' ? host.mirror : null;
     if (mirror) {
       mirror.opened();
