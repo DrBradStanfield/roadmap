@@ -10,6 +10,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { enableDialogs } from '../src/testing/record-sheet';
+import { answerErase } from '../src/testing/erase-dialog';
 
 // The answer's shape is deleteUserData's (`chat`, PR 2148); `chatErased` until that lands.
 const data = vi.hoisted(() => ({
@@ -240,5 +242,42 @@ describe('US-11 AC14: the crash screen keeps delete and log off within reach', (
     crashed('dropbox');
     expect(screen.getByText('Something went wrong')).toBeTruthy();
     expect(screen.getByText('The health tool encountered an error. Please refresh the page to try again.')).toBeTruthy();
+  });
+});
+
+describe('US-11 AC14 and US-16 AC2a: the erase dialog', () => {
+  beforeEach(enableDialogs);
+
+  it('shows Deleting... only after Delete, and a double press erases once', async () => {
+    const erase = held<Record<string, unknown>>();
+    vi.mocked(deleteUserData).mockImplementationOnce(() => erase.promise as never);
+    crashed('dropbox');
+    fireEvent.click(button('Delete all my data'));
+    expect(screen.queryByText('Deleting...')).toBeNull();
+    expect(deleteUserData).not.toHaveBeenCalled();
+    const confirm = button('Delete');
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(button('Deleting...').disabled).toBe(true));
+    await act(async () => { data.identity = 'e2'; erase.resolve(data.result); });
+    expect(deleteUserData).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not erase a different record after the identity changes', async () => {
+    crashed('dropbox');
+    fireEvent.click(button('Delete all my data'));
+    data.identity = 'e2';
+    await act(async () => { fireEvent.click(button('Delete')); });
+    expect(button('Delete all my data').disabled).toBe(false);
+    expect(deleteUserData).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('Cancel leaves the record alone and unlocks the screen', async () => {
+    crashed('dropbox');
+    await act(async () => { answerErase(button('Delete all my data'), 'Cancel'); });
+    expect(button('Delete all my data').disabled).toBe(false);
+    expect(deleteUserData).not.toHaveBeenCalled();
   });
 });

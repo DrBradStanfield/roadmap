@@ -34,6 +34,7 @@ import { checkLabImportQuota, labImport } from '../lib/upload-api';
 import { WRITE_REFUSED } from '../lib/erase-copy';
 import { openAboutYou, seedGuest, showTables, useHealthToolLifecycle, trackLiveRefresh, stopLiveRefresh, drain } from '../testing/health-tool-harness';
 import { deleteButton } from '../testing/settings';
+import { answerErase } from '../testing/erase-dialog';
 
 vi.mock('../lib/upload-bundle', () => import('../testing/upload-stub'));
 vi.mock('../lib/build-flags', () => ({ LOCAL_FIRST: true, SHOPIFY_SURFACE: true }));
@@ -116,7 +117,6 @@ useHealthToolLifecycle();
 beforeEach(() => {
   alerts = [];
   vi.stubGlobal('alert', (m: string) => { alerts.push(m); });
-  vi.stubGlobal('confirm', () => true);
   // The real live refresh: a storage event from another writer re-reads the record.
   trackLiveRefresh();
   vi.mocked(checkLabImportQuota).mockResolvedValue({ allowed: true, remaining: 60 });
@@ -419,7 +419,7 @@ describe('US-16 AC2a: after this tab\'s own erase, the new record takes saves', 
     const view = render(<HealthTool />);
     await act(async () => { await drain(); });
     const before = getEraseIdentity();
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(alerts).toHaveLength(1), { timeout: 3000 }); // the erase says it is done
     expect(getEraseIdentity()).not.toBe(before);
     expect(getShownErase()).toBe(getEraseIdentity());
