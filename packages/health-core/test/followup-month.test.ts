@@ -89,11 +89,23 @@ describe.each(CASES)('US-07 AC1n: %s on %s %s, a second abnormal result in June 
       for (const { draw } of screenCallers(now, 'd')) {
         const screen = draw(JSON.stringify(file)), topics = 'topics' in screen.plan ? screen.plan.topics?.screenings.find((r) => r.group === id)?.suggestions : undefined;
         expect(own(id, topics ?? [])).toEqual(here);
+        // US-73 AC30: even after the reminder date, a missing month is not overdue screening.
+        expect(screen.myData.firstDue).toBeUndefined();
         said.push(JSON.stringify(buildVisitReport(screen, extras)));
       }
       for (const printed of said) expect([printed.includes(card.slice(12).split(':')[0]), /up to date|overdue/i.test(printed)]).toEqual([onMyHealth, false]);
     }
     expect(phoneDue(id, file)).toEqual(['2027-06-01']);
+  });
+
+  it('US-73 AC30 excludes a new abnormal result awaiting its own follow-up', () => {
+    const file = web(followed(id, key, method, sex, born), 10, second(id));
+    const day = '2029-07-12';
+    expect(full(id, file, day).join()).toMatch(/diagnostic imaging|follow-up|colposcopy/i);
+    expect(mine(id, file, day)).toEqual([]);
+    for (const { draw } of screenCallers(day + 'T12:00:00Z', 'd')) {
+      expect(draw(JSON.stringify(file)).myData.firstDue).toBeUndefined();
+    }
   });
 
   const asked = WAYS['the web form'](followed(id, key, method, sex, born), id, method);

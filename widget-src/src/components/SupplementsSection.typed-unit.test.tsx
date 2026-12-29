@@ -60,3 +60,28 @@ it('60 random entries with a known meaning: that dose is saved, or the old one s
     expect(entered(text, picked, pick([true, false])), `${text} with ${picked}`).toEqual(reads ? [dose, picked, text] : [7, picked, 'refused']);
   }
 });
+
+it.each([
+  [2, 'tablets', 'drops'], [5, 'drops', 'mL'], [10, 'mL', 'billion CFU'], [10, 'billion CFU', 'tablets'],
+] as const)('US-06 AC1b/AC1e reads %i %s only with the matching unit', (dose, unit, other) => {
+  const text = `${dose} ${unit}`;
+  for (const paste of [false, true]) {
+    expect(entered(text, unit, paste)).toEqual([dose, unit, text]);
+    expect(entered(text, other, paste)).toEqual([7, other, 'refused']);
+  }
+});
+
+it('US-06 AC1b/AC1e switches between asking for a unit and refusing text', () => {
+  entered('2', null);
+  const box = screen.getByRole('textbox', { name: 'Test dose' });
+  const picker = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Test dose unit' });
+  expect(screen.getByRole('alert').textContent).toBe('Choose a unit.');
+  fireEvent.input(box, { target: { value: '2 tablets' } });
+  expect(screen.getByRole('alert').textContent).toContain('This dose was not saved.');
+  expect(screen.queryByText('Choose a unit.')).toBeNull();
+  expect(picker.disabled).toBe(true);
+  fireEvent.input(box, { target: { value: '2' } });
+  expect(screen.getByRole('alert').textContent).toBe('Choose a unit.');
+  expect(picker.disabled).toBe(false);
+  expect(held.doseValue).toBe(7);
+});

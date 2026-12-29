@@ -30,6 +30,11 @@ struct EgfrRow: Decodable, Hashable, Sendable {
     let trend: [Double]
 }
 
+struct FirstDue: Decodable, Equatable, Sendable {
+    let id: String
+    let text: String
+}
+
 enum FormField: Codable, Equatable, Hashable, Sendable {
     case choice(key: String, label: String, options: [FormOption], value: String)
     case month(key: String, label: String, value: String, when: String, min: String? = nil)
@@ -180,6 +185,8 @@ struct MyData: Decodable, Equatable, Sendable {
     var screeningHistory: Lenient<[String: [ScreeningHistoryEntry]]>?
     var screeningResults: Lenient<[String: [FormOption]]>?
     var screeningResultQuestions: Lenient<[String: String]>?
+    var firstDue: FirstDue?
+    var testDates: [String: String]?
     let screenings: [FormSection]
     var screeningNote: String?
     let supplements: SupplementsView

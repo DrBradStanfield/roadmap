@@ -41,6 +41,9 @@ struct MetricDetailView: View {
 
     var body: some View {
         List {
+            if row.series == nil, let due = store.myData?.testDates?[row.metric] {
+                Text(due).foregroundStyle(.secondary)
+            }
             switch MetricRead.page(chartRead, revision: store.revision, problem: store.problem, kept: store.shownChart(for: row.metric, series: row.series),
                                    hasReadings: (Self.live(row, in: store) ?? row).latest != nil, screenHasReading: Self.screenHasReading(row, in: store)) {
             case .chart(let chart):

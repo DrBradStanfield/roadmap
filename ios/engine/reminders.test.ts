@@ -41,6 +41,7 @@ describe('phoneReminders (US-25 AC12)', () => {
   it('marks what is already due on the phone\'s own day, so the app compares no dates', () => {
     const out = phoneReminders(record(), new Date(NOW));
     expect(out.upcoming.find((i) => i.category === 'screening_breast')?.overdue).toBe(true);
+    expect(out.upcoming.find((i) => i.category === 'screening_breast')?.dueText).toBe('Due now');
     expect(out.upcoming.find((i) => i.category === 'blood_test_lipids')?.overdue).toBe(false);
   });
 

@@ -38,3 +38,10 @@ describe('supplementDoseSaveJson (US-06 AC35)', () => {
     }
   });
 });
+
+it('US-06 AC1b keeps a legacy dose and asks for a unit only on a new or changed dose', () => {
+  const answer = (text: string, unit: string) => door(JSON.stringify({ text, stored: 2, shown: '2', unit, previousUnit: '' }));
+  expect(answer('3', '')).toMatchObject({ ok: false, message: 'Choose a unit.' });
+  expect(answer('2', '').ok).toBe(true);
+  for (const unit of ['drops', 'mL', 'tablets', 'billion CFU']) expect(answer('3', unit).ok).toBe(true);
+});

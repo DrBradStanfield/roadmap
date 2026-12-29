@@ -52,6 +52,12 @@ data class EgfrRow(
     val trend: List<Double>
 )
 
+@Serializable
+data class FirstDue(
+    val id: String,
+    val text: String
+)
+
 @Serializable(with = FormFieldSerializer::class)
 sealed interface FormField {
 
@@ -227,6 +233,8 @@ data class MyData(
     val screeningHistory: Map<String, List<ScreeningHistoryEntry>>? = null,
     val screeningResults: Map<String, List<FormOption>>? = null,
     val screeningResultQuestions: Map<String, String>? = null,
+    val firstDue: FirstDue? = null,
+    val testDates: Map<String, String>? = null,
     val screenings: List<FormSection>,
     val screeningNote: String? = null,
     val supplements: SupplementsView,

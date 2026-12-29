@@ -18,6 +18,7 @@ interface ScreeningQuestionsProps extends ScreeningDraw {
   onScreeningChange: (screeningKey: string, value: string) => void;
   openPsa: (from: HTMLElement) => void;
   psaDate: string | null;
+  psaDue?: string;
   onPsaDateChange: (day: string) => void;
   onPsaCommit: (now: boolean) => void;
   bloodTestHistory: ApiMeasurement[];
@@ -136,6 +137,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
         </div>
         {(unreadable.psa || errors.psa || psaDayError) && <span className="field-error" id="psa-error">{unreadable.psa || (errors.psa ?? psaDayError)}</span>}
         <div className="field-meta">
+          {props.psaDue && <span className="field-hint">{props.psaDue}</span>}
           <span className="field-hint">{SCREENING_TEXT.psaHint}</span>
         </div>
         {psaPreviousLabel && (
