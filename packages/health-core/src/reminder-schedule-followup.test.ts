@@ -82,6 +82,15 @@ describe('US-17 AC15: follow-up reminders follow the follow-up card', () => {
     }
   });
 
+  it.each([
+    ['a review from before the newest scan', '2024-03', '2028-09-01'],
+    ['a review in the month of the scan', '2026-09', '2027-09-01'],
+    ['a review after the scan', '2026-11', '2027-11-01'],
+  ])('bone density counts 24 months from the newest scan when the completed review is older, else 12 months from the review: %s', (_, review, due) => {
+    const scan: ScreeningInputs = { dexaScreening: 'dexa_scan', dexaLastDate: '2026-09', dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed', dexaFollowupDate: review };
+    expect(dueOf('female', 60, scan, 'screening_dexa')).toBe(due);
+  });
+
   it('a completed follow-up with no date: the routine date, except colorectal, which has none until dated (US-07 AC1j)', () => {
     const s: ScreeningInputs = { colorectalMethod: 'colonoscopy_10yr', colorectalLastDate: '2026-09', colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed' };
     expect(dueOf('male', 60, s, 'screening_colorectal')).toBeUndefined();

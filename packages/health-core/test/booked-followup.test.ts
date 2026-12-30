@@ -128,7 +128,7 @@ describe.each(ROWS)('US-07 AC1j (xi): a booked follow-up, %s on %s %s', (id, key
   });
   if (id === 'dexa') it('"Completed" after a booking that no longer counts keeps the stored month', () => {
     const f = say(WAYS['the web form'](book(tested(), 2, '2026-03'), 5), 6, ['followup_status', 'completed']);
-    expect([field(f, 'followup_status'), field(f, 'followup_date'), due(f)]).toEqual(['completed', '2026-03', ['2027-03-01']]);
+    expect([field(f, 'followup_status'), field(f, 'followup_date'), due(f)]).toEqual(['completed', '2026-03', ['2028-12-01']]);
   });
   it('"Scheduled" picked for a newer test after a "Completed" is shown at once', () => {
     for (const way of ['the web form', 'the phone form', 'the phone\'s add-a-test sheet']) for (const month of ['2026-03', '']) {
