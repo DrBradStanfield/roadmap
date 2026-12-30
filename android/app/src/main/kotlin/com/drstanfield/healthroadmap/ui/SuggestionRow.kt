@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,11 +51,13 @@ fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (Questio
 
 /**
  * A row that opens in place. `closed` shows only while it is shut and `under` always; `marked` says it cites sources;
- * `ticked` that the person takes it.
+ * `ticked` that the person takes it; `aside` stands beside the title.
  */
 @Composable
 fun Opening(
     title: String,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    aside: String? = null,
     marked: Boolean = false,
     ticked: Boolean = false,
     closed: String? = null,
@@ -79,7 +82,8 @@ fun Opening(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (ticked) Symbol(R.drawable.check_circle, MaterialTheme.colorScheme.primary, 22.dp)
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(title, Modifier.weight(1f), style = style)
+                aside?.let { Quiet(it) }
                 if (marked && !largeText()) SourcesMark()
                 Symbol(R.drawable.chevron_down, MaterialTheme.colorScheme.onSurfaceVariant, 20.dp, Modifier.rotate(turn))
             }

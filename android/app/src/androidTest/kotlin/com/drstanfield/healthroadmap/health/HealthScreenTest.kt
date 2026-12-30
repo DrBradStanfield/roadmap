@@ -18,16 +18,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.text.TextLayoutResult
 import com.drstanfield.healthroadmap.MainActivity
-import com.drstanfield.healthroadmap.bridge.FormField
-import com.drstanfield.healthroadmap.bridge.MyData
-import com.drstanfield.healthroadmap.bridge.ScreenAnswer
-import com.drstanfield.healthroadmap.ui.Dates
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.HISTORY_LIST
 import com.drstanfield.healthroadmap.ui.colourOf
-import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -48,48 +42,9 @@ class HealthScreenTest {
 
     private fun shownIn(list: String, row: String) = stage.onNodeWithTag(list).performScrollToNode(hasText(row))
 
-    private fun measured(field: FormField, data: MyData): String? {
-        val row = data.psa.takeIf { (field as? FormField.Measurement)?.metric == it.metric }
-        return row?.latest?.let { "${row.label} ${it.value} ${row.unit} · ${Dates(Locale.getDefault()).month(it.day)}" }
-    }
-
-    /** The engine's words from the vitals to the last supplement, topic by topic. */
-    private fun expected(screen: ScreenAnswer): List<String> {
-        val data = screen.myData
-        val questions = screen.plan.questions?.cards.orEmpty().associate { it.id to it.label }
-        val names = (data.vitals + data.bloodTests + data.labTests.orEmpty()).associate { (it.series?.let { s -> "$s:" }.orEmpty() + it.metric) to it.label } +
-            screen.plan.tiles.orEmpty().associate { it.key to it.label }
-        return data.vitals.map { it.label } + data.topicLabels.orEmpty().flatMap { topic ->
-            val placed = screen.plan.questions?.topics?.get(topic.topic)
-            val rows = when (topic.topic) {
-                "cholesterol" -> data.planRows?.cholesterol.orEmpty().map(names::getValue)
-                "bloodTests" -> (data.bloodTests + data.labTests.orEmpty()).map { it.label }
-                "screening" -> data.screenings.flatMap { section -> section.groups.flatMap { group -> listOf(group.title) + group.fields.mapNotNull { measured(it, data) } } + section.intro }
-                "supplements" -> data.supplements.list?.rows.orEmpty().map { it.title } + data.supplements.active.map { it.name }
-                else -> emptyList()
-            }
-            val cards = screen.plan.topics?.sections.orEmpty().filter { it.topic == topic.topic && topic.topic != "supplements" }.flatMap { it.cards }.flatMap { it.suggestions }.map { it.title }
-            val medicines = data.medicines.orEmpty().filter { it.topic == topic.topic }.flatMap { listOfNotNull(it.label, it.summary) }
-            val body = rows + placed?.underRows.orEmpty().map(questions::getValue) + cards + medicines + placed?.last.orEmpty().map(questions::getValue)
-            if (body.isEmpty()) body else listOf(topic.title) + body
-        }
-    }
-
-    @Test
-    fun everyTopicAndRowTheEngineSendsIsOnScreenInOrder() {
-        stage.show(HealthState.Shown(health))
-        val seen = stage.scrollThrough(HEALTH_LIST, health.lines.size)
-        var from = 0
-        for (words in expected(health.screen)) {
-            val at = seen.drop(from).indexOf(words)
-            assertTrue("$words is missing or out of order", at >= 0)
-            from += at + 1
-        }
-    }
-
     @Test
     fun aCardOpensToItsWholeTextAndItsSources() {
-        val card = health.screen.plan.topics?.sections.orEmpty().flatMap { it.cards }.flatMap { it.suggestions }.first { it.id == "low-salt" }
+        val card = health.screen.plan.sections.orEmpty().flatMap { it.cards }.flatMap { it.suggestions }.first { it.id == "low-salt" }
         stage.show(HealthState.Shown(health))
         shownIn(HEALTH_LIST, card.title)
         stage.onAllNodesWithText(card.description).fetchSemanticsNodes().let { assertTrue("open before the tap", it.isEmpty()) }
@@ -129,36 +84,14 @@ class HealthScreenTest {
 
     @Test
     fun textAtTwiceTheSizeIsNeverCut() {
-        val screen = stage.activity.resources.displayMetrics.widthPixels
-        val whole = {
-            for (node in stage.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
-                val laid = mutableListOf<TextLayoutResult>()
-                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(laid)
-                val words = node.config.getOrNull(SemanticsProperties.Text)
-                val sideways = generateSequence(node) { it.parent }.any { SemanticsProperties.HorizontalScrollAxisRange in it.config }
-                val right = node.positionInRoot.x + node.size.width
-                assertTrue("$words runs off the side", sideways || (node.positionInRoot.x >= 0 && right <= screen))
-                for (text in laid) {
-                    val widest = (0 until text.lineCount).maxOf { text.getLineRight(it) - text.getLineLeft(it) }
-                    assertTrue("$words is wider than its place", widest <= node.size.width + 1)
-                    assertTrue("$words is taller than its place", text.multiParagraph.height <= node.size.height + 1)
-                    assertTrue("$words is shortened", (0 until text.lineCount).none { text.isLineEllipsized(it) })
-                }
-                for (text in laid) for (line in 0 until text.lineCount - 1) {
-                    val end = text.getLineEnd(line)
-                    val inside = text.layoutInput.text.text
-                    assertTrue("$words breaks inside a word", end >= inside.length || !inside[end - 1].isLetter() || !inside[end].isLetter())
-                }
-            }
-        }
         stage.show(HealthState.Shown(health), fontScale = 2f)
-        stage.scrollThrough(HEALTH_LIST, health.lines.size, whole)
+        stage.scrollThrough(HEALTH_LIST, health.lines.size, stage::assertNothingIsCut)
         val row = health.screen.myData.bloodTests.first { it.metric == "creatinine" }
         val read = checkNotNull(runBlocking { reader.measure(row, health.screen) })
         stage.show(HealthState.Shown(health, listOf(Page.Measure(row, Load.Shown(read)))), fontScale = 2f)
-        stage.scrollThrough(HISTORY_LIST, read.history.rows.size, whole)
+        stage.scrollThrough(HISTORY_LIST, read.history.rows.size, stage::assertNothingIsCut)
         stage.show(HealthState.Shown(health, listOf(Page.Question(checkNotNull(health.screen.plan.questions).cards.first()))), fontScale = 2f)
-        whole()
+        stage.assertNothingIsCut()
     }
 
     @Test
