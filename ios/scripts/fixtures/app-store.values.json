@@ -1,0 +1,15 @@
+{
+  "about": "Fictional measurements for the App Store pictures (app-store-sim.sh); they belong to nobody. [metric, value, day], metric units.",
+  "measurements": [
+    ["weight", 65.6, "2026-07-06"], ["weight", 64.7, "2026-08-10"], ["weight", 64.1, "2026-09-07"],
+    ["weight", 63.2, "2026-10-12"], ["weight", 62.9, "2026-11-09"], ["weight", 62.3, "2026-12-14"],
+    ["waist", 77, "2026-08-10"], ["waist", 75, "2026-12-14"],
+    ["systolic_bp", 118, "2026-08-10"], ["diastolic_bp", 77, "2026-08-10"],
+    ["systolic_bp", 115, "2026-12-14"], ["diastolic_bp", 74, "2026-12-14"],
+    ["hba1c", 35, "2025-11-20"], ["ldl", 2.5, "2025-11-20"], ["hdl", 1.4, "2025-11-20"],
+    ["total_cholesterol", 4.5, "2025-11-20"], ["triglycerides", 1.2, "2025-11-20"], ["apob", 0.78, "2025-11-20"],
+    ["hba1c", 36, "2026-05-12"], ["ldl", 2.4, "2026-05-12"], ["hdl", 1.5, "2026-05-12"],
+    ["total_cholesterol", 4.4, "2026-05-12"], ["triglycerides", 1.1, "2026-05-12"], ["apob", 0.76, "2026-05-12"],
+    ["creatinine", 71, "2026-05-12"], ["lpa", 38, "2026-05-12"]
+  ]
+}
