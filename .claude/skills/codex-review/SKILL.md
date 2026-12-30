@@ -9,8 +9,8 @@ description: Cross-model adversarial review of a change, run as a plain command 
 save/merge/FHIR, security, privacy and agent-contract changes, and at
 checkpoints; tooling gets the `adversary` alone (US-40 AC23), but hooks,
 guards and merge or ship tooling count as agent contract (docs/git-workflow.md
-§ Reviews). Always before
-committing a change to clinical logic, merge or FHIR semantics, a security
+§ Reviews). Always, on the pushed sha, before
+merging a change to clinical logic, merge or FHIR semantics, a security
 surface, or an agent-facing contract, whatever its size. Skip it only outside those classes:
 doc and blog sweeps, one-line fixes. Neon and Astra run only on Brad's Mac,
 on his subscriptions, never an API key. Loops, cloud sessions and CI never
