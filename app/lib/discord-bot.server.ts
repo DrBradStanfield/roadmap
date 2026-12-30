@@ -322,24 +322,14 @@ async function handleMessage(message: GuildMessage): Promise<void> {
     // Store only the text sent. Mark partial replies so dedup never re-serves them.
     stage = 'store';
     persistConversation({
+      ...result,
       conversationId,
       authorId,
       userMessage: truncatedInput,
       userDiscordMessageId: message.id,
       assistantContent: sent.kind === 'partial' ? sentText(result.content, sent.sent) : result.content,
-      silent: result.silent === true,
       assistantDiscordMessageIds: sent.sent.map(c => c.id),
-      usage: result.usage,
-      isFallback: result.isFallback,
       failureMode: sent.kind === 'partial' ? 'partial' : result.failureMode,
-      errorDetail: result.errorDetail,
-      routerResult: result.routerResult,
-      replaced: result.replaced,
-      reduced: result.reduced,
-      classifier: {
-        classification: result.classifier.classification,
-        routerSkipped: result.classifier.routerSkipped,
-      },
       contextFirst: result.turn.first,
       contextRecent: result.turn.recent,
     }).catch((err) => {
