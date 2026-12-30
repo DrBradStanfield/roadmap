@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.engine
 
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -59,7 +60,7 @@ internal class EngineNatives(
             is TokenAnswer.Failed -> return failed("Not signed in.", json("kind" to "no-token", "cause" to answer.cause.wireName))
         }
         val sent = HttpRequest(method, url, allowed.headers + ("Authorization" to "Bearer $token"), allowed.body)
-        return when (val reply = sender.send(sent)) {
+        return when (val reply = sender.answer(sent)) {
             is HttpReply.Answered -> listOf(reply.status, reply.statusText, Json.encodeToString(reply.headers), reply.body, null, null)
             is HttpReply.Unreached -> failed(reply.message, json("kind" to "network", "code" to reply.code))
         }
@@ -67,8 +68,23 @@ internal class EngineNatives(
 
     private fun failed(message: String, why: String): List<Any?> = listOf(0, "", "{}", null, message, why)
 
-    private suspend fun token(provider: String, force: Boolean): TokenAnswer =
+    private suspend fun HttpSender.answer(request: HttpRequest): HttpReply = try {
+        send(request)
+    } catch (stopped: CancellationException) {
+        throw stopped
+    } catch (thrown: Exception) {
+        HttpReply.Unreached(0, thrown.words())
+    }
+
+    private suspend fun token(provider: String, force: Boolean): TokenAnswer = try {
         ports.cloud?.accessToken(provider, force) ?: TokenAnswer.Failed("Not connected.", TokenCause.SIGN_IN)
+    } catch (stopped: CancellationException) {
+        throw stopped
+    } catch (thrown: Exception) {
+        TokenAnswer.Failed(thrown.words(), TokenCause.OTHER)
+    }
+
+    private fun Throwable.words(): String = message.orEmpty().ifEmpty { toString() }
 
     private suspend fun accessToken(provider: String, force: Boolean): List<Any?> = when (val answer = token(provider, force)) {
         is TokenAnswer.Token -> listOf(EngineHttp.SENTINEL + provider, null, false)
@@ -77,13 +93,13 @@ internal class EngineNatives(
 
     private fun phoneRead(): String = runCatching { ports.phone?.read() }.fold(
         onSuccess = { json("text" to it) },
-        onFailure = { json("error" to it.message.orEmpty()) },
+        onFailure = { json("error" to it.words()) },
     )
 
     /** "" means the write landed. */
     private fun phoneWrite(text: String): String {
         val phone = ports.phone ?: return "Not connected."
-        return runCatching { phone.write(text) }.fold(onSuccess = { "" }, onFailure = { it.message ?: it.toString() })
+        return runCatching { phone.write(text) }.fold(onSuccess = { "" }, onFailure = { it.words() })
     }
 
     private fun json(vararg fields: Pair<String, Any?>): String = JsonObject(

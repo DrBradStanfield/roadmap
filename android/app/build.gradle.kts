@@ -1,5 +1,4 @@
 import javax.inject.Inject
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.android.application)
@@ -38,30 +37,6 @@ android {
     sourceSets.named("test") {
         resources.directories += repo.resolve("packages/health-core/src/__fixtures__").path
     }
-}
-
-// Two generated files have a case named List, which hides Kotlin's own List, so they are compiled from a mended copy.
-// All of this goes once ios/engine/contract-kotlin.ts writes kotlin.collections.List.
-val hidingList = listOf("EngineLibraryReading.kt", "EngineOptionalAnswers.kt")
-tasks.withType<KotlinCompile>().configureEach {
-    exclude(hidingList)
-}
-
-abstract class MendBridge : DefaultTask() {
-    @get:InputFiles
-    abstract val sources: ConfigurableFileCollection
-
-    @get:OutputDirectory
-    abstract val folder: DirectoryProperty
-
-    @TaskAction
-    fun mend() = sources.forEach {
-        folder.file("Mended${it.name}").get().asFile.writeText(it.readText().replace(Regex("""(?<=[ <])List<"""), "kotlin.collections.List<"))
-    }
-}
-
-val mendedBridge = tasks.register<MendBridge>("mendedBridge") {
-    sources.from(hidingList.map { rootDir.resolve("bridge/generated/$it") })
 }
 
 abstract class CopyAsset @Inject constructor(private val files: FileSystemOperations) : DefaultTask() {
@@ -149,7 +124,6 @@ val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
 
 androidComponents {
     onVariants { variant ->
-        variant.sources.kotlin?.addGeneratedSourceDirectory(mendedBridge, MendBridge::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
         if (variant.buildType == "debug") variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, SampleRecord::folder)

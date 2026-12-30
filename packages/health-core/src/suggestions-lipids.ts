@@ -344,7 +344,7 @@ function lipidMedicineCards({ medications, lipidMarker, us }: SuggestionContext)
       + (statinDoses ? ` ${onStatinPregnancy}` : '');
     const pregnancy = { onStatin: onStatinPregnancy, unstudied: pregnancyUnstudied };
     for (const step of lipidCascade(medications).suggest) {
-      const [title, text] = lipidStepCard(step, statinDrug, switchesAtTop, pregnancy);
+      const [title, text] = lipidStepCard(step, statinDrug, switchesAtTop, !!medications.dosesAsSaved?.statin, pregnancy);
       suggestions.push({ id: `med-${step}`, category: 'medication', priority: 'attention', title, description: `${lipidReason} ${text}` });
     }
   }

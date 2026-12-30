@@ -25,6 +25,7 @@
         "packages/health-core/src/parseNumber.ts",
         "packages/health-core/src/profile-codes.ts",
         "packages/health-core/src/psa-band.ts",
+        "packages/health-core/src/english.ts",
         "packages/health-core/src/record-time.ts",
         "packages/health-core/src/reminder-rows.ts",
         "packages/health-core/src/roadmap-file.ts",

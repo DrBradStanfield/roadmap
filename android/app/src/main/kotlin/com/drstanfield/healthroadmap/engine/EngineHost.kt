@@ -2,13 +2,13 @@ package com.drstanfield.healthroadmap.engine
 
 import android.content.res.AssetManager
 import com.dokar.quickjs.QuickJs
-import com.dokar.quickjs.QuickJsException
 import com.dokar.quickjs.binding.define
 import com.drstanfield.healthroadmap.bridge.DoorKind
 import com.drstanfield.healthroadmap.bridge.EngineBridge
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -93,14 +93,16 @@ class EngineHost private constructor(private val executor: ScheduledExecutorServ
         waiting.remove(id)?.complete(result)
     }
 
-    /** What JavaScript threw past engine-host.js, such as running out of memory. */
+    /** What was thrown past engine-host.js. The library rethrows a native's exception as its own class. */
     private suspend fun enter(entrance: String, args: List<Any?>): String? {
         val id = ++lastId
         arguments[id] = args
         return try {
             quickJs.evaluate<Any?>("__host.$entrance($id)")
             null
-        } catch (thrown: QuickJsException) {
+        } catch (stopped: CancellationException) {
+            throw stopped
+        } catch (thrown: Exception) {
             thrown.message.orEmpty()
         } finally {
             arguments.remove(id)

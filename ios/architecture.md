@@ -2166,7 +2166,7 @@ accent buttons carry black text (`OnAccent`, dimmed when disabled). Controls car
   Tested by `scripts/release-engine.test.ts`, `scripts/signing-key-guard.test.ts` and
   `engine/bridge.test.ts`.
 - `scripts/ui-test.sh`: the UI tests, one at a time, each on a fresh install (US-54).
-- `scripts/app-store-shots.sh`: the App Store screenshots (US-25 AC10, app-store.md step 6).
+- `scripts/app-store-shots.sh` and `scripts/app-store-video.sh`: the App Store screenshots, preview and header (US-25 AC10, app-store.md step 6).
 - `scripts/sim-run.sh`: the one door to the simulator (US-71 AC7, 2026-11-11). Every session takes turns on
   one device, "HR Shared iPhone" (iPhone 18 Pro, newest iOS runtime), under a kernel lock: `lockf` on a
   file descriptor the wrapper opens in `~/Library/Caches/health-roadmap-sim`. The kernel frees it when the

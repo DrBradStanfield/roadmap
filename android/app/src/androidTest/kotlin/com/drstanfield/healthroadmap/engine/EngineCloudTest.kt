@@ -3,6 +3,7 @@ package com.drstanfield.healthroadmap.engine
 import com.drstanfield.healthroadmap.bridge.CloudReason
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineFailure
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -70,5 +71,25 @@ class EngineCloudTest {
         }
         assertTrue(sent.all { it.headers["Authorization"] == "Bearer made-up-token" })
         assertTrue(phone.record.orEmpty().contains("\"d1\""))
+    }
+
+    @Test
+    fun aPortThatThrowsIsAFailureAndTheEngineGoesOn() = runBlocking {
+        val offline = HttpSender { throw IOException("offline") }
+        val lockedOut = object : CloudPort by SignedIn {
+            override suspend fun accessToken(provider: String, force: Boolean): TokenAnswer = throw IllegalStateException("locked")
+        }
+        val fullPhone = object : PhoneFiles by MemoryPhone() {
+            override fun write(text: String) = throw IOException("")
+            override fun pending(op: String): Int = throw IllegalStateException("unreadable")
+        }
+        for (ports in listOf(EnginePorts(offline, SignedIn), EnginePorts(offline, lockedOut), EnginePorts(offline, SignedIn, fullPhone))) {
+            EngineHost.open(instrumentation.targetContext.assets, ports).use { host ->
+                val opened = host.call(EngineDoor.CLOUD_OPEN, listOf("dropbox", "parity", false, false))
+                assertTrue(opened.toString(), opened !is EngineResult.Answer)
+                val after = host.call(EngineDoor.DOCUMENT_ORIGINAL, listOf("d1"))
+                assertTrue(after.toString(), after is EngineResult.Failure)
+            }
+        }
     }
 }

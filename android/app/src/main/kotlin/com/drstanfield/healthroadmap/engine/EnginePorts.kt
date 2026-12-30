@@ -7,6 +7,7 @@ data class EnginePorts(
     val phone: PhoneFiles? = null,
 )
 
+/** Follow no redirect, keep no cookie and no cache. */
 fun interface HttpSender {
     suspend fun send(request: HttpRequest): HttpReply
 }

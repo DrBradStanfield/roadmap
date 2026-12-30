@@ -8,7 +8,7 @@ import {
 } from './validation';
 import { MEDICATION_KEYS } from './upsert-schemas';
 import {
-  FIELD_TO_METRIC, LONGITUDINAL_FIELDS, METRIC_TO_FIELD, medicationsToInputs, screeningsToInputs, withPsaMeasurement,
+  FIELD_TO_METRIC, LONGITUDINAL_FIELDS, METRIC_TO_FIELD, screeningsToInputs, withPsaMeasurement,
   type ApiMedication, type ApiScreening, rawDose,
 } from './mappings';
 import {
@@ -20,7 +20,7 @@ import { ageOnDay, calculateAge, calculateHealthResults, isKnownMinor, missingPl
 import { lipidReadings } from './lipid-readings';
 import { planMeasures } from './plan-measures';
 import { fields, screeningRows } from './chat-payload';
-import { withSavedDoses } from './chat-edit-dose';
+import { planMedications } from './chat-edit-dose';
 import { cellFromSI, cellLabel, cellToSI, recordLpaUnit, type CellUnit } from './cell-unit';
 import { cellUnitFor, type UnitChoices } from './record-display-units';
 import { rowText } from './record-derived-rows';
@@ -118,7 +118,7 @@ function recordOf(payload: unknown, now = new Date()) {
   const screenings = screeningsToInputs(screeningRows(raw.screenings), now);
   // The plan reads unlisted names and doses. This is safe only while no suggestion title carries a drug name.
   // An empty name means unanswered. The client already sends doses in mg.
-  const medications = medicationsToInputs(medicationRowsOnRecord.flatMap(r => (r.drugName === '' ? [] : [
+  const medications = planMedications(medicationRowsOnRecord.flatMap(r => (r.drugName === '' ? [] : [
     { ...r, drugName: r.listed ? r.drugName : UNLISTED },
   ])), rawDose);
   for (const m of [medications.statin, medications.glp1, medications.sglt2i]) {
@@ -209,7 +209,7 @@ function contextJson(r: RecordParts, age: number | undefined, derivedValues: Der
     // Field names only, so the model doesn't read an excluded value as never entered.
     ...(excludedFields.length > 0 ? { excludedFields } : {}),
     ...(hasHistory ? { measurementHistory: history } : {}),
-    medications: withSavedDoses(r.medications, r.medicationRowsOnRecord),
+    medications: r.medications,
     screenings: r.screenings,
     ...(plan.currentSuggestions ? { currentSuggestions: plan.currentSuggestions } : {}),
   }, null, 2);
@@ -262,7 +262,7 @@ export function buildChatContextJson(payload: unknown, statedCreatinineDay?: str
   }
   const options = { ...run, lipidHistory };
   const results = planInputs
-    ? calculateHealthResults(planInputs, unitSystem, medicationsToInputs(r.medicationRowsOnRecord, rawDose), planScreenings, r.unitChoices, instant, options)
+    ? calculateHealthResults(planInputs, unitSystem, planMedications(r.medicationRowsOnRecord, rawDose), planScreenings, r.unitChoices, instant, options)
     : null;
   if (!results && r.empty) return null;
   // Build descriptions with the prompt's medications so no unlisted name or out-of-range dose reaches the prompt.
