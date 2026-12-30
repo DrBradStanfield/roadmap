@@ -21,7 +21,7 @@ import { computeRecordPlan } from './record-plan';
 import { saveRecordScreening } from './record-writes';
 import { createEmptyFile, type FileScreeningTest, type RoadmapFile, type ScreeningTestId } from './roadmap-file';
 import { screeningsToInputs } from './screening-inputs';
-import { chainKeys, ruleOf } from './screening-rules';
+import { chainKeys, opensFollowup, ruleOf } from './screening-rules';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest, type ScreeningTest } from './screening-history';
 import { setScreening } from './state-edits';
 
@@ -112,8 +112,10 @@ function expected(before: RoadmapFile, s: ScreeningTestId, op: 'record' | 'corre
   if (!offered) return { kind: 'refused' };
   if (named.method === t.method && named.date === t.date && named.result === (t.result || null)) return c ? { kind: 'stays' } : { kind: 'newest' };
   if (named.isCur) return { kind: 'edit', t };
-  // A non-current row moved onto the current test's slot: judged against that row as shown.
-  if (sameSlot(t, c)) return { kind: 'edit', t, shown: { method: named.method, date: named.date, result: named.result } };
+  // A non-current row moved onto the current test's slot: judged against that row as shown, unless it brings a result
+  // that opens a follow-up and the current test shows another. Then judged against the current test, so it is written.
+  const finding = opensFollowup(ruleOf(s), t.result ?? '') && t.result !== c?.result;
+  if (sameSlot(t, c)) return { kind: 'edit', t, shown: finding ? c! : { method: named.method, date: named.date, result: named.result } };
   if (!c) return { kind: 'newest' };
   return later(t, c) ? { kind: 'new', t } : { kind: 'stays' };
 }
