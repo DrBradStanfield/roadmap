@@ -1,7 +1,7 @@
 import type { ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
 import { recordReminderSchedule, reminderTiming } from '../../packages/health-core/src/record-reminders';
 import { GROUP_COOLDOWNS } from '../../packages/health-core/src/reminders';
-import { localDay } from '../../packages/health-core/src/merge';
+import { cmpStr, localDay } from '../../packages/health-core/src/merge';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
 /** iOS keeps at most 64 pending notifications per app. */
@@ -45,7 +45,7 @@ export function phoneReminders(
 ): PhoneReminders {
   const today = localDay(now);
   const upcoming = schedule(file, now)
-    .sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.category.localeCompare(b.category))
+    .sort((a, b) => cmpStr(a.dueAt, b.dueAt) || cmpStr(a.category, b.category))
     .map((item) => ({ ...item, ...reminderTiming(item.dueAt, today) }));
   const horizon = addDays(today, HORIZON_DAYS);
   const byDay = new Map<string, PhoneNotification>();
@@ -59,7 +59,7 @@ export function phoneReminders(
       byDay.set(day, notification);
     }
   }
-  const notifications = [...byDay.values()].sort((a, b) => a.fireDay.localeCompare(b.fireDay));
+  const notifications = [...byDay.values()].sort((a, b) => cmpStr(a.fireDay, b.fireDay));
   for (const n of notifications) n.categories.sort();
   return {
     eraseEpoch: file.meta.eraseEpoch ?? 0,

@@ -38,7 +38,7 @@ data class SupplementDoseSave(
 @Serializable
 data class SupplementSearch(
     val state: String,
-    val options: List<SupplementSearchOption>
+    val options: kotlin.collections.List<SupplementSearchOption>
 )
 
 @Serializable

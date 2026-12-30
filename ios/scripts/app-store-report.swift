@@ -1,6 +1,16 @@
 import AppKit
 
-let out = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "report.png")
+struct Reading: Decodable { let metric: String; let displayValue: Double; let displayUnit: String }
+struct Report: Decodable { let reportDate: String; let values: [Reading] }
+let report = try! JSONDecoder().decode(Report.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+let out = URL(fileURLWithPath: CommandLine.arguments[2])
+let names = ["ldl": "LDL cholesterol", "hdl": "HDL cholesterol", "total_cholesterol": "Total cholesterol",
+             "triglycerides": "Triglycerides", "apob": "Apolipoprotein B", "hba1c": "HbA1c"]
+let parser = ISO8601DateFormatter()
+parser.formatOptions = [.withFullDate]
+let day = DateFormatter()
+day.dateFormat = "d MMMM yyyy"
+day.timeZone = TimeZone(identifier: "UTC")
 let width = 1240, height = 1754 // A4 at 150 dpi
 let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                     space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
@@ -32,41 +42,24 @@ text("Example report  ·  fictional patient", 90, 98, size: 24, color: NSColor(w
 
 text("Patient", 90, 200, size: 24, color: grey); text("Sample Patient", 300, 200, size: 26, weight: .semibold, color: ink)
 text("Sex", 90, 245, size: 24, color: grey); text("Female", 300, 245, size: 26, color: ink)
-text("Collected", 700, 200, size: 24, color: grey); text("12 May 2026", 880, 200, size: 26, weight: .semibold, color: ink)
-text("Reported", 700, 245, size: 24, color: grey); text("13 May 2026", 880, 245, size: 26, color: ink)
+text("Collected", 700, 200, size: 24, color: grey); text(day.string(from: parser.date(from: report.reportDate)!), 880, 200, size: 26, weight: .semibold, color: ink)
+
 line(310, ink, 3)
 
 text("Test", 90, 340, size: 24, weight: .semibold, color: grey)
-text("Result", 520, 340, size: 24, weight: .semibold, color: grey)
-text("Units", 680, 340, size: 24, weight: .semibold, color: grey)
-text("Reference", 960, 340, size: 24, weight: .semibold, color: grey)
+text("Result", 640, 340, size: 24, weight: .semibold, color: grey)
+text("Units", 880, 340, size: 24, weight: .semibold, color: grey)
 line(385)
 
-// Keep these invented values on the sample's test day so the record
-// matches the screenshots and the Chat clip.
-let sections: [(String, [(String, String, String, String, Bool)])] = [
-    ("LIPIDS", [("Total cholesterol", "5.6", "mmol/L", "< 5.5", true),
-                ("Triglycerides", "1.2", "mmol/L", "< 1.7", false),
-                ("Apolipoprotein B", "1.02", "g/L", "0.55 – 1.05", false),
-                ("Lipoprotein(a)", "38", "nmol/L", "< 75", false)]),
-    ("KIDNEY", [("Creatinine", "71", "µmol/L", "45 – 90", false)]),
-]
-var y: CGFloat = 410
-for (title, rows) in sections {
-    text(title, 90, y, size: 22, weight: .bold, color: band)
-    y += 48
-    for (name, value, unit, ref, flag) in rows {
-        text(name, 90, y, size: 30, color: ink)
-        text(value + (flag ? "  H" : ""), 520, y, size: 30, weight: flag ? .bold : .regular, color: ink)
-        text(unit, 680, y, size: 26, color: grey)
-        text(ref, 960, y + 2, size: 26, color: grey)
-        y += 60
-    }
-    y += 22
+var y: CGFloat = 420
+for reading in report.values {
+    text(names[reading.metric]!, 90, y, size: 32, color: ink)
+    text(String(reading.displayValue.formatted()), 640, y, size: 32, weight: .semibold, color: ink)
+    text(reading.displayUnit, 880, y + 2, size: 28, color: grey)
+    y += 78
+    line(y - 18, NSColor(white: 0.9, alpha: 1))
 }
-line(y)
-text("H = above the reference interval.", 90, y + 30, size: 22, color: grey)
-text("This report is an example made for a product video. The patient and the results are invented.",
+text("This report is an example made for the App Store. The patient and the results are invented.",
      90, CGFloat(height) - 110, size: 22, color: grey)
 
 NSGraphicsContext.current = nil

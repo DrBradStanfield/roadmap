@@ -40,7 +40,7 @@ data class UploadViewFitResult(
     val label: String,
     val value: String,
     val hint: String? = null,
-    val options: List<UploadViewFitOption>
+    val options: kotlin.collections.List<UploadViewFitOption>
 )
 
 @Serializable

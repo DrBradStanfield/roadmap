@@ -1,0 +1,14 @@
+{
+  "classification": "lab_report",
+  "reportDate": "2026-12-02",
+  "values": [
+    {"metric": "ldl", "valueSI": 2.3, "displayValue": 2.3, "displayUnit": "mmol/L", "displaySystem": "si", "confidence": "high"},
+    {"metric": "hdl", "valueSI": 1.5, "displayValue": 1.5, "displayUnit": "mmol/L", "displaySystem": "si", "confidence": "high"},
+    {"metric": "total_cholesterol", "valueSI": 4.3, "displayValue": 4.3, "displayUnit": "mmol/L", "displaySystem": "si", "confidence": "high"},
+    {"metric": "triglycerides", "valueSI": 1.1, "displayValue": 1.1, "displayUnit": "mmol/L", "displaySystem": "si", "confidence": "high"},
+    {"metric": "apob", "valueSI": 0.74, "displayValue": 0.74, "displayUnit": "g/L", "displaySystem": "si", "confidence": "high"},
+    {"metric": "hba1c", "valueSI": 36, "displayValue": 36, "displayUnit": "mmol/mol", "displaySystem": "si", "confidence": "high"}
+  ],
+  "additionalValues": [],
+  "document": null
+}

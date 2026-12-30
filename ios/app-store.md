@@ -192,23 +192,14 @@ declares the three rows below; declare them as written.
 5. Deploy the server routes for chat and lab upload and run their SQL migration (see
    ios/architecture.md D8).
 6. Screenshots: App Store Connect's iPhone slot (2026-10-26) takes 6.3-inch, 1206 × 2622 (it refused 6.9-inch), at least three. `ios/scripts/app-store-shots.sh`
-   captures the simulator screens from the fictional sample record (with a few extra
-   fictional values) and frames six captioned screenshots into
-   `ios/build/app-store-assets/screenshots/` (`app-store-compose.swift`). Slot 5 (Chat)
-   and slot 2 (check each value) are drop-ins (`app-store-drop-in.swift`): Chat from an
-   iPhone recording in the DEBUG `--demo-record` mode, slot 2 from the video's simulator
-   footage. The Chat recording predates My health (US-73), so the drop-in and the video
-   take the simulator's current tab bar from `5 chat tab bar.png`. Before filming, install a Debug build and seed the demo record: write the
-   screenshots' record (the sample plus the extra values in `app-store-shots.sh`) to a
-   file, then `xcrun devicectl device copy to --device <id> --domain-type appDataContainer
-   --domain-identifier com.drstanfield.healthroadmap --source <file> --destination
-   "Library/Application Support/Demo/health-roadmap.json"`, and check My health shows
-   weight 68.5 kg and ApoB 1.02 before you record. Without a seed the demo starts empty.
-   Launch the iPhone demo with `--ui-testing` too, so analytics stay off:
-   `xcrun devicectl device process launch --device <id> --terminate-existing com.drstanfield.healthroadmap --demo-record --ui-testing`.
-   `ios/scripts/app-store-video.sh` records and edits the app video and the
-   product-page header (`app-store-video-compose.swift`); its lab read goes through a
-   local reader (`app-store-video-lab-server.mts`). Rerun both after a UI change.
+   frames five captioned screenshots into `ios/build/app-store-assets/screenshots/`. Then
+   `ios/scripts/app-store-video.sh` records and edits the app preview and the product page
+   header (still, video, universal and search stills) into `ios/build/app-store-assets/video/`.
+   Both take their screens from the fictional values in `ios/scripts/fixtures/app-store.values.json`,
+   and the lab read is answered on this Mac with `app-store.lab.json` beside it: nothing is sent.
+   `ios/scripts/app-store-compose/` draws them all, so captions and phone frames match. Rerun both
+   after a UI change. Apple's sizes and art safe areas:
+   https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications
 7. **Read the review screenshots before each submission** (Brad 2026-11-21). Run
    `ios/scripts/review-shots.sh [output folder]` (default `ios/build/review-shots`). It
    builds the app, installs it fresh on the shared simulator under its lock, seeds the
