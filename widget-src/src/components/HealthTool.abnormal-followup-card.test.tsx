@@ -48,4 +48,14 @@ it.each([
   expect(container.textContent).toContain(title);
   await answer('scheduled');
   expect(container.textContent).not.toContain('Add what happened after');
+  // AC1j (xi): a newer test asks again, and a booking given for it counts.
+  const month = container.querySelector<HTMLSelectElement>(`dialog select#${id}_last_date, dialog select#${id}-last-date`)!;
+  fireEvent.change(month, { target: { value: '2025-03' } });
+  await wait(1200);
+  await act(async () => { await flushRoadmapStore(); });
+  expect([month.value, status()!.value]).toEqual(['2025-03', '']);
+  expect(container.textContent).toContain(title);
+  await answer('scheduled');
+  expect(status()!.value).toBe('scheduled');
+  expect(container.textContent).not.toContain('Add what happened after');
 });
