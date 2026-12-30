@@ -163,13 +163,11 @@ function screeningSchedule(
   ) {
     let due: Date | null;
     if (opensFollowup(DEXA, s.dexaResult)) {
-      const hasCompletedFollowup = s.dexaFollowupStatus === 'completed' && s.dexaFollowupDate;
-      due = hasCompletedFollowup
-        ? getPostFollowupDueDate('dexa', 'dexa_scan', s.dexaResult, s.dexaFollowupStatus, s.dexaFollowupDate)
-        : earliest(
-          getScreeningNextDueDate(s.dexaLastDate, 'dexa_scan'),
-          followupDueDate(DEXA, s.dexaResult, s.dexaFollowupStatus, s.dexaLastDate),
-        );
+      const reviewed = getPostFollowupDueDate('dexa', 'dexa_scan', s.dexaResult, s.dexaFollowupStatus, s.dexaFollowupDate);
+      const fromScan = getScreeningNextDueDate(s.dexaLastDate, 'dexa_scan');
+      const reviewIsOlder = !!reviewed && s.dexaFollowupDate!.slice(0, 7) < s.dexaLastDate.slice(0, 7);
+      due = reviewed ? (reviewIsOlder ? fromScan : reviewed)
+        : earliest(fromScan, followupDueDate(DEXA, s.dexaResult, s.dexaFollowupStatus, s.dexaLastDate));
     } else {
       due = getScreeningNextDueDate(s.dexaLastDate, s.dexaResult === 'osteopenia' ? 'dexa_osteopenia' : 'dexa_normal');
     }

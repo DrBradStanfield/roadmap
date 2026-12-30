@@ -1,7 +1,6 @@
 import { addMonths, computeReminderSchedule, followupKinds, type ReminderScheduleItem } from './reminder-schedule';
 import { birthInBounds } from './calc-basic';
 import { fileScreeningRows } from './file-inputs';
-import { getPostFollowupDueDate, getScreeningNextDueDate } from './followup-due';
 import { computeRecordPlan, type RecordPlan } from './record-plan';
 import { RECORD_SCREENING_ROWS, recordScreeningApplies } from './record-screening';
 import { screeningsToInputs } from './screening-inputs';
@@ -58,11 +57,7 @@ export function reminderTiming(dueAt: string, today: string) {
 export function reminderRows(file: RoadmapFile, now: Date, plan: RecordPlan | null, sections: FormSection[]) {
   // After a raised PSA the full plan asks for a repeat in 3 months, so a yearly date here would contradict it.
   const followups = followupKinds(file, now);
-  const { dexaResult, dexaFollowupStatus, dexaFollowupDate, dexaLastDate } = screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), now);
-  const reviewed = getPostFollowupDueDate('dexa', 'dexa_scan', dexaResult, dexaFollowupStatus, dexaFollowupDate);
-  const nextScan = reviewed && dexaLastDate && dexaFollowupDate!.slice(0, 7) < dexaLastDate.slice(0, 7) ? getScreeningNextDueDate(dexaLastDate, 'dexa_scan') : null;
-  const schedule = recordReminderSchedule(file, now, plan).filter(({ category }) => !followups[category])
-    .map((item) => (item.category === 'screening_dexa' && nextScan ? { ...item, dueAt: localDay(nextScan) } : item));
+  const schedule = recordReminderSchedule(file, now, plan).filter(({ category }) => !followups[category]);
   const today = localDay(now);
   const dates: Record<string, string> = {};
   const metrics: Record<string, string[]> = {
