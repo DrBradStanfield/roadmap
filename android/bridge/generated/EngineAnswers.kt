@@ -36,14 +36,14 @@ data class ChatEditLine(
 
 @Serializable
 data class ChatEditMedications(
-    val lines: List<ChatEditLine>,
+    val lines: kotlin.collections.List<ChatEditLine>,
     val undo: JsonElement? = null,
     val refusal: String? = null
 )
 
 @Serializable
 data class ChatEditReview(
-    val lines: List<ChatEditLine>,
+    val lines: kotlin.collections.List<ChatEditLine>,
     val refusal: String? = null,
     val seen: JsonElement? = null
 )
@@ -77,7 +77,7 @@ value class CloudCloseAnswer(val value: String) {
         val CLOSED = CloudCloseAnswer("closed")
         val COPIED = CloudCloseAnswer("copied")
         val UNREACHABLE = CloudCloseAnswer("unreachable")
-        val KNOWN: List<CloudCloseAnswer> = listOf(NOT_OPEN, CLOSED, COPIED, UNREACHABLE)
+        val KNOWN: kotlin.collections.List<CloudCloseAnswer> = listOf(NOT_OPEN, CLOSED, COPIED, UNREACHABLE)
     }
 }
 
@@ -93,7 +93,7 @@ data class CloudEraseAnswer(
     val view: CloudRecordView? = null,
     val reason: EraseReason? = null,
     val words: String? = null,
-    val cancel: List<String>? = null,
+    val cancel: kotlin.collections.List<String>? = null,
     val refused: Boolean? = null
 )
 
@@ -103,7 +103,7 @@ value class CloudFlushAnswer(val value: String) {
     companion object {
         val SAVED = CloudFlushAnswer("saved")
         val FAILED = CloudFlushAnswer("failed")
-        val KNOWN: List<CloudFlushAnswer> = listOf(SAVED, FAILED)
+        val KNOWN: kotlin.collections.List<CloudFlushAnswer> = listOf(SAVED, FAILED)
     }
 }
 
@@ -121,7 +121,7 @@ value class CloudRefreshAnswer(val value: String) {
     companion object {
         val CHANGED = CloudRefreshAnswer("changed")
         val SAME = CloudRefreshAnswer("same")
-        val KNOWN: List<CloudRefreshAnswer> = listOf(CHANGED, SAME)
+        val KNOWN: kotlin.collections.List<CloudRefreshAnswer> = listOf(CHANGED, SAME)
     }
 }
 
@@ -143,7 +143,7 @@ value class EraseReason(val value: String) {
         val UNREACHABLE = EraseReason("unreachable")
         val NOT_SAVED = EraseReason("not-saved")
         val FAILED = EraseReason("failed")
-        val KNOWN: List<EraseReason> = listOf(UNREACHABLE, NOT_SAVED, FAILED)
+        val KNOWN: kotlin.collections.List<EraseReason> = listOf(UNREACHABLE, NOT_SAVED, FAILED)
     }
 }
 
@@ -160,7 +160,7 @@ data class HealthWrite(
     val syncId: String,
     val version: Long,
     val day: String,
-    val values: Map<String, Double>
+    val values: kotlin.collections.Map<String, Double>
 )
 
 @Serializable
@@ -173,12 +173,12 @@ data class HistoryMarker(
 @Serializable
 data class LibraryGroup(
     val title: String,
-    val pages: List<LibrarySummary>
+    val pages: kotlin.collections.List<LibrarySummary>
 )
 
 @Serializable
 data class LibraryIndex(
-    val groups: List<LibraryGroup>
+    val groups: kotlin.collections.List<LibraryGroup>
 )
 
 @Serializable
@@ -194,8 +194,8 @@ data class LibraryPage(
     val title: String,
     val summary: String,
     val group: String,
-    val sections: List<LibrarySection>,
-    val sources: List<LibrarySource>
+    val sections: kotlin.collections.List<LibrarySection>,
+    val sources: kotlin.collections.List<LibrarySource>
 )
 
 @Serializable
@@ -210,11 +210,11 @@ data class MetricHistory(
     val metric: String,
     val label: String,
     val unit: String,
-    val rows: List<MetricHistoryRow>,
+    val rows: kotlin.collections.List<MetricHistoryRow>,
     val unitsNote: String? = null,
-    val trend: List<Double>? = null,
+    val trend: kotlin.collections.List<Double>? = null,
     val excluded: Boolean,
-    val markers: List<HistoryMarker>? = null,
+    val markers: kotlin.collections.List<HistoryMarker>? = null,
     val singleReadingLine: String? = null
 )
 
@@ -232,7 +232,7 @@ data class MetricHistoryRow(
     val diastolicLimit: String? = null,
     val systolicValue: Double? = null,
     val diastolicValue: Double? = null,
-    val pairIds: List<String>? = null,
+    val pairIds: kotlin.collections.List<String>? = null,
     val bound: Double? = null,
     val unit: String? = null,
     val number: Double? = null
@@ -247,9 +247,9 @@ data class PhoneEraseAnswer(
 @Serializable
 data class PhoneReminders(
     val eraseEpoch: Long,
-    val upcoming: List<ReminderItem>,
-    val notifications: List<ReminderNotification>,
-    val firstSeen: Map<String, String>? = null
+    val upcoming: kotlin.collections.List<ReminderItem>,
+    val notifications: kotlin.collections.List<ReminderNotification>,
+    val firstSeen: kotlin.collections.Map<String, String>? = null
 )
 
 @Serializable
@@ -272,7 +272,7 @@ data class ReminderItem(
 data class ReminderNotification(
     val id: String,
     val fireDay: String,
-    val categories: List<String>,
+    val categories: kotlin.collections.List<String>,
     val hour: Long? = null
 )
 
@@ -287,7 +287,7 @@ value class SyncedEvent(val value: String) {
     companion object {
         val NO_READ = SyncedEvent("")
         val READ = SyncedEvent("read")
-        val KNOWN: List<SyncedEvent> = listOf(NO_READ, READ)
+        val KNOWN: kotlin.collections.List<SyncedEvent> = listOf(NO_READ, READ)
     }
 }
 
@@ -299,7 +299,7 @@ value class SyncFailureKind(val value: String) {
         val TOO_NEW = SyncFailureKind("too-new")
         val STORAGE_FULL = SyncFailureKind("storage-full")
         val UNREACHABLE = SyncFailureKind("unreachable")
-        val KNOWN: List<SyncFailureKind> = listOf(SIGN_IN, TOO_NEW, STORAGE_FULL, UNREACHABLE)
+        val KNOWN: kotlin.collections.List<SyncFailureKind> = listOf(SIGN_IN, TOO_NEW, STORAGE_FULL, UNREACHABLE)
     }
 }
 
@@ -309,10 +309,10 @@ private val answers = Json { ignoreUnknownKeys = true }
 fun readChatDeleteJson(success: JsonObject): String =
     answers.decodeFromJsonElement(success.getValue("value"))
 
-fun readChatListJson(success: JsonObject): List<ChatConversation> =
+fun readChatListJson(success: JsonObject): kotlin.collections.List<ChatConversation> =
     answers.decodeFromJsonElement(success.getValue("value"))
 
-fun readChatMessagesJson(success: JsonObject): List<ChatMessage> =
+fun readChatMessagesJson(success: JsonObject): kotlin.collections.List<ChatMessage> =
     answers.decodeFromJsonElement(success.getValue("value"))
 
 fun readChatRecordExchangeJson(success: JsonObject): ChatRecorded =

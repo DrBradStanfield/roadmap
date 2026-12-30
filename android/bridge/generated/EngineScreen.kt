@@ -24,7 +24,7 @@ import kotlinx.serialization.json.jsonPrimitive
 @Serializable
 data class AlcoholAnswers(
     val unanswered: String,
-    val options: List<FormOption>
+    val options: kotlin.collections.List<FormOption>
 )
 
 @Serializable
@@ -38,7 +38,7 @@ data class AlcoholWords(
     val title: String,
     val message: String,
     val stillDrinks: String,
-    val choices: List<AlcoholChoice>? = null,
+    val choices: kotlin.collections.List<AlcoholChoice>? = null,
     val dismiss: String? = null
 )
 
@@ -49,7 +49,7 @@ data class EgfrRow(
     val day: String,
     val source: String,
     val previous: String? = null,
-    val trend: List<Double>
+    val trend: kotlin.collections.List<Double>
 )
 
 @Serializable
@@ -66,7 +66,7 @@ sealed interface FormField {
     data class Choice(
         val key: String,
         val label: String,
-        val options: List<FormOption>,
+        val options: kotlin.collections.List<FormOption>,
         val value: String
     ) : FormField
 
@@ -117,8 +117,8 @@ object FormFieldSerializer : JsonContentPolymorphicSerializer<FormField>(FormFie
 data class FormGroup(
     val id: String,
     val title: String,
-    val notes: List<String>,
-    val fields: List<FormField>
+    val notes: kotlin.collections.List<String>,
+    val fields: kotlin.collections.List<FormField>
 )
 
 @Serializable
@@ -133,7 +133,7 @@ data class FormSection(
     val id: String,
     val title: String,
     val intro: String,
-    val groups: List<FormGroup>
+    val groups: kotlin.collections.List<FormGroup>
 )
 
 @Serializable
@@ -155,20 +155,20 @@ sealed interface LibraryBlock {
     @Serializable
     @SerialName("bullets")
     data class Bullets(
-        val items: List<String>
+        val items: kotlin.collections.List<String>
     ) : LibraryBlock
 
     @Serializable
     @SerialName("steps")
     data class Steps(
-        val items: List<String>
+        val items: kotlin.collections.List<String>
     ) : LibraryBlock
 
     @Serializable
     @SerialName("view")
     data class View(
         val label: String,
-        val paragraphs: List<String>
+        val paragraphs: kotlin.collections.List<String>
     ) : LibraryBlock
 
     @Serializable
@@ -198,7 +198,7 @@ object LibraryBlockSerializer : JsonContentPolymorphicSerializer<LibraryBlock>(L
 @Serializable
 data class LibrarySection(
     val heading: String,
-    val blocks: List<LibraryBlock>
+    val blocks: kotlin.collections.List<LibraryBlock>
 )
 
 @Serializable
@@ -223,28 +223,28 @@ data class MyData(
     val eraseEpoch: Long? = null,
     val unreadableNote: String? = null,
     val profile: MyDataProfile,
-    val vitals: List<MyDataRow>,
-    val bloodTests: List<MyDataRow>,
+    val vitals: kotlin.collections.List<MyDataRow>,
+    val bloodTests: kotlin.collections.List<MyDataRow>,
     val psa: MyDataRow,
-    val labTests: List<MyDataRow>? = null,
-    val medications: List<FormSection>,
-    val medicines: List<RecordMedicineRow>? = null,
+    val labTests: kotlin.collections.List<MyDataRow>? = null,
+    val medications: kotlin.collections.List<FormSection>,
+    val medicines: kotlin.collections.List<RecordMedicineRow>? = null,
     val egfr: EgfrRow? = null,
-    val screeningHistory: Map<String, List<ScreeningHistoryEntry>>? = null,
-    val screeningResults: Map<String, List<FormOption>>? = null,
-    val screeningResultQuestions: Map<String, String>? = null,
+    val screeningHistory: kotlin.collections.Map<String, kotlin.collections.List<ScreeningHistoryEntry>>? = null,
+    val screeningResults: kotlin.collections.Map<String, kotlin.collections.List<FormOption>>? = null,
+    val screeningResultQuestions: kotlin.collections.Map<String, String>? = null,
     val firstDue: FirstDue? = null,
-    val testDates: Map<String, String>? = null,
-    val screenings: List<FormSection>,
+    val testDates: kotlin.collections.Map<String, String>? = null,
+    val screenings: kotlin.collections.List<FormSection>,
     val screeningNote: String? = null,
     val supplements: SupplementsView,
     val months: ScreeningMonths,
     val vo2Bands: Vo2MaxBands? = null,
-    val inputRanges: Map<String, Map<String, MetricInputRange>>? = null,
+    val inputRanges: kotlin.collections.Map<String, kotlin.collections.Map<String, MetricInputRange>>? = null,
     val documents: ShelfDocuments? = null,
     val alcoholAnswers: AlcoholAnswers? = null,
     val planRows: PhonePlanRows? = null,
-    val topicLabels: List<TopicLabel>? = null
+    val topicLabels: kotlin.collections.List<TopicLabel>? = null
 )
 
 @Serializable
@@ -265,7 +265,7 @@ data class MyDataRow(
     val label: String,
     val unit: String,
     val latest: LatestValue? = null,
-    val trend: List<Double>? = null,
+    val trend: kotlin.collections.List<Double>? = null,
     val switchable: Boolean? = null,
     val target: String? = null,
     val previous: String? = null,
@@ -275,12 +275,12 @@ data class MyDataRow(
 @Serializable
 data class PhonePlanRows(
     val weightTarget: String? = null,
-    val cholesterol: List<String>,
+    val cholesterol: kotlin.collections.List<String>,
     val nonHdlOpens: String? = null,
     val egfrOpens: String? = null,
     val egfrHides: String? = null,
     val egfrOnPage: String? = null,
-    val tilePages: Map<String, List<String>>,
+    val tilePages: kotlin.collections.Map<String, kotlin.collections.List<String>>,
     val listsPsa: Boolean? = null,
     val offersPsa: Boolean? = null
 )
@@ -288,14 +288,14 @@ data class PhonePlanRows(
 @Serializable
 data class PlacedSuggestions(
     val group: String? = null,
-    val suggestions: List<Suggestion>
+    val suggestions: kotlin.collections.List<Suggestion>
 )
 
 @Serializable
 data class PlanCard(
     val category: String,
     val priority: String,
-    val suggestions: List<Suggestion>
+    val suggestions: kotlin.collections.List<Suggestion>
 )
 
 @Serializable
@@ -308,7 +308,7 @@ data class PlanReference(
 data class PlanSection(
     val key: String,
     val title: String,
-    val cards: List<PlanCard>,
+    val cards: kotlin.collections.List<PlanCard>,
     val ownershipLine: String? = null
 )
 
@@ -319,30 +319,30 @@ data class QuestionCard(
     val lead: String,
     val intro: String? = null,
     val suggestionId: String? = null,
-    val sections: List<LibrarySection>,
-    val sources: List<LibrarySource>,
+    val sections: kotlin.collections.List<LibrarySection>,
+    val sources: kotlin.collections.List<LibrarySource>,
     val foldSources: Boolean? = null
 )
 
 @Serializable
 data class QuestionCards(
-    val cards: List<QuestionCard>,
-    val topics: Map<String, QuestionPlacement>
+    val cards: kotlin.collections.List<QuestionCard>,
+    val topics: kotlin.collections.Map<String, QuestionPlacement>
 )
 
 @Serializable
 data class QuestionPlacement(
-    val underRows: List<String>,
-    val amongCards: List<String>,
+    val underRows: kotlin.collections.List<String>,
+    val amongCards: kotlin.collections.List<String>,
     val cardsAbove: Long,
-    val last: List<String>
+    val last: kotlin.collections.List<String>
 )
 
 @Serializable
 data class RecordMedicineChoice(
     val value: String,
     val label: String,
-    val doses: List<Double>
+    val doses: kotlin.collections.List<Double>
 )
 
 @Serializable
@@ -355,7 +355,7 @@ data class RecordMedicineRow(
     val drug: String? = null,
     val dose: Double? = null,
     val doseUnit: String? = null,
-    val choices: List<RecordMedicineChoice>,
+    val choices: kotlin.collections.List<RecordMedicineChoice>,
     val typedDose: Boolean
 )
 
@@ -382,26 +382,26 @@ data class ScreeningHistoryEntry(
 
 @Serializable
 data class ScreeningMonths(
-    val past: List<String>,
-    val future: List<String>
+    val past: kotlin.collections.List<String>,
+    val future: kotlin.collections.List<String>
 )
 
 @Serializable
 data class ScreeningView(
     val screening: String,
     val label: String,
-    val paragraphs: List<String>
+    val paragraphs: kotlin.collections.List<String>
 )
 
 @Serializable
 data class ScreenPlan(
-    val sections: List<PlanSection>? = null,
-    val tiles: List<StatTile>? = null,
+    val sections: kotlin.collections.List<PlanSection>? = null,
+    val tiles: kotlin.collections.List<StatTile>? = null,
     val error: String? = null,
     val planError: Boolean? = null,
-    val usProducts: List<PlanSection>? = null,
+    val usProducts: kotlin.collections.List<PlanSection>? = null,
     val topics: TopicLayout? = null,
-    val screeningViews: List<ScreeningView>? = null,
+    val screeningViews: kotlin.collections.List<ScreeningView>? = null,
     val questions: QuestionCards? = null
 )
 
@@ -424,9 +424,9 @@ data class Suggestion(
     val description: String,
     val link: String? = null,
     val reason: String? = null,
-    val guidelines: List<String>? = null,
-    val references: List<PlanReference>? = null,
-    val ingredients: List<String>? = null,
+    val guidelines: kotlin.collections.List<String>? = null,
+    val references: kotlin.collections.List<PlanReference>? = null,
+    val ingredients: kotlin.collections.List<String>? = null,
     val usProduct: USProduct? = null,
     val alcoholQuestion: AlcoholWords? = null,
     val authority: String? = null,
@@ -458,12 +458,12 @@ data class SupplementInsideRow(
     val title: String,
     val card: Suggestion? = null,
     val note: String? = null,
-    val sources: List<PlanReference>? = null
+    val sources: kotlin.collections.List<PlanReference>? = null
 )
 
 @Serializable
 data class SupplementLayout(
-    val order: List<String>,
+    val order: kotlin.collections.List<String>,
     val taking: String,
     val cards: String,
     val add: String
@@ -472,17 +472,17 @@ data class SupplementLayout(
 @Serializable
 data class SupplementList(
     val words: SupplementListWords,
-    val rows: List<SupplementListRow>,
+    val rows: kotlin.collections.List<SupplementListRow>,
     val group: SupplementListGroup? = null,
-    val others: List<String>,
-    val lines: List<String>,
+    val others: kotlin.collections.List<String>,
+    val lines: kotlin.collections.List<String>,
     val fdaLine: String? = null
 )
 
 @Serializable
 data class SupplementListGroup(
     val title: String,
-    val rows: List<SupplementListRow>
+    val rows: kotlin.collections.List<SupplementListRow>
 )
 
 @Serializable
@@ -511,7 +511,7 @@ data class SupplementListWords(
 @Serializable
 data class SupplementPoint(
     val text: String,
-    val sources: List<PlanReference>
+    val sources: kotlin.collections.List<PlanReference>
 )
 
 @Serializable
@@ -519,21 +519,21 @@ data class SupplementProductCard(
     val product: String,
     val headline: String? = null,
     val subline: String? = null,
-    val points: List<SupplementPoint>,
-    val lines: List<String>,
+    val points: kotlin.collections.List<SupplementPoint>,
+    val lines: kotlin.collections.List<String>,
     val link: PlanReference? = null,
-    val inside: List<SupplementInsideRow>,
+    val inside: kotlin.collections.List<SupplementInsideRow>,
     val image: String? = null,
-    val safety: List<String>? = null
+    val safety: kotlin.collections.List<String>? = null
 )
 
 @Serializable
 data class SupplementsView(
-    val active: List<SupplementEntry>,
-    val stopped: List<SupplementEntry>,
-    val choices: List<SupplementChoice>,
-    val units: List<String>,
-    val takenNames: List<String>? = null,
+    val active: kotlin.collections.List<SupplementEntry>,
+    val stopped: kotlin.collections.List<SupplementEntry>,
+    val choices: kotlin.collections.List<SupplementChoice>,
+    val units: kotlin.collections.List<String>,
+    val takenNames: kotlin.collections.List<String>? = null,
     val layout: SupplementLayout? = null,
     val list: SupplementList? = null
 )
@@ -545,14 +545,14 @@ data class TileStatus(
 
 @Serializable
 data class TopicLayout(
-    val sections: List<TopicSection>,
-    val screenings: List<PlacedSuggestions>
+    val sections: kotlin.collections.List<TopicSection>,
+    val screenings: kotlin.collections.List<PlacedSuggestions>
 )
 
 @Serializable
 data class TopicSection(
     val topic: String,
-    val cards: List<PlanCard>,
+    val cards: kotlin.collections.List<PlanCard>,
     val ownershipLine: String? = null
 )
 
@@ -576,6 +576,6 @@ data class Vo2MaxBands(
     val sex: String,
     val fromAge: Long,
     val toAge: Long,
-    val bands: List<Vo2MaxBand>,
+    val bands: kotlin.collections.List<Vo2MaxBand>,
     val note: String
 )

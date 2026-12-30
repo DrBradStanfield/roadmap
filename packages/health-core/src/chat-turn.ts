@@ -1,10 +1,11 @@
+import { groupedNumber } from './english';
 import type { ChatEditRefusal } from './chat-edit-refusals';
 import type { ProposedEdit } from './chat-edits';
 import type { SaveChange } from './chat-save';
 import { cutText } from './chat-history';
 
 export const MAX_CHARS = 8000;
-export const CUT_NOTICE = `Your message was cut at ${MAX_CHARS.toLocaleString('en')} characters.`;
+export const CUT_NOTICE = `Your message was cut at ${groupedNumber(MAX_CHARS)} characters.`;
 export const OFFLINE_ERROR = "You're offline. Check your connection and try again.";
 export const REPLY_UNKNOWN = 'This reply may not be in your chat history yet.';
 export const REPLY_NOT_SAVED = 'This reply was not saved to your chat history.';

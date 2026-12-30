@@ -28,7 +28,7 @@ value class BpAdvance(val value: String) {
         val ADVANCE = BpAdvance("advance")
         val DEFER = BpAdvance("defer")
         val STAY = BpAdvance("stay")
-        val KNOWN: List<BpAdvance> = listOf(ADVANCE, DEFER, STAY)
+        val KNOWN: kotlin.collections.List<BpAdvance> = listOf(ADVANCE, DEFER, STAY)
     }
 }
 
@@ -46,7 +46,7 @@ value class EraseHeldAnswer(val value: String) {
         val DEFINITE = EraseHeldAnswer("definite")
         val DELIVERY_UNKNOWN = EraseHeldAnswer("unknown")
         val EXPIRED = EraseHeldAnswer("expired")
-        val KNOWN: List<EraseHeldAnswer> = listOf(NOT_HELD, TRANSIENT, DEFINITE, DELIVERY_UNKNOWN, EXPIRED)
+        val KNOWN: kotlin.collections.List<EraseHeldAnswer> = listOf(NOT_HELD, TRANSIENT, DEFINITE, DELIVERY_UNKNOWN, EXPIRED)
     }
 }
 
@@ -63,13 +63,13 @@ data class LabSearchMatch(
     val name: String,
     val key: String,
     val kind: String,
-    val units: List<String>
+    val units: kotlin.collections.List<String>
 )
 
 @Serializable
 data class LibraryFigureArt(
     val scene: JsonElement,
-    val palette: Map<String, FigureInkValues>,
+    val palette: kotlin.collections.Map<String, FigureInkValues>,
     val contrastWeight: Double,
     val minimumStroke: Double,
     val miterLimit: Double? = null,
@@ -126,9 +126,9 @@ data class MedicationReviewResult(
 
 @Serializable
 data class OnboardingPlanAnswer(
-    val supplied: List<OnboardingPlanPage>,
+    val supplied: kotlin.collections.List<OnboardingPlanPage>,
     val first: OnboardingPlanPage,
-    val steps: List<OnboardingPlanStep>
+    val steps: kotlin.collections.List<OnboardingPlanStep>
 )
 
 @Serializable
@@ -184,13 +184,13 @@ sealed interface UploadEffect {
     @Serializable
     @SerialName("abort")
     data class Abort(
-        val ids: List<String>
+        val ids: kotlin.collections.List<String>
     ) : UploadEffect
 
     @Serializable
     @SerialName("forget")
     data class Forget(
-        val ids: List<String>
+        val ids: kotlin.collections.List<String>
     ) : UploadEffect
 
     @Serializable
@@ -222,7 +222,7 @@ object UploadEffectSerializer : JsonContentPolymorphicSerializer<UploadEffect>(U
 
 @Serializable
 data class UploadEffects(
-    val effects: List<UploadEffect>
+    val effects: kotlin.collections.List<UploadEffect>
 )
 
 @Serializable
@@ -268,12 +268,12 @@ data class UploadSaveOutcome(
     val skippedValues: Long? = null,
     val skippedLabValues: Long? = null,
     val labScreenings: Long? = null,
-    val refused: List<Map<String, String>>? = null
+    val refused: kotlin.collections.List<kotlin.collections.Map<String, String>>? = null
 )
 
 @Serializable
 data class UploadSavePlan(
-    val documents: List<UploadLetter>
+    val documents: kotlin.collections.List<UploadLetter>
 )
 
 @Serializable
@@ -303,20 +303,20 @@ enum class UploadVerdict {
 @Serializable
 data class UploadVerdicts(
     val limits: UploadLimits,
-    val files: List<UploadVerdict>,
-    val zipMembers: List<UploadVerdict>,
-    val fileTypes: Map<String, String>? = null
+    val files: kotlin.collections.List<UploadVerdict>,
+    val zipMembers: kotlin.collections.List<UploadVerdict>,
+    val fileTypes: kotlin.collections.Map<String, String>? = null
 )
 
 @Serializable
 data class UploadView(
     val progress: UploadViewProgress? = null,
     val summary: String,
-    val sections: List<UploadViewSection>,
+    val sections: kotlin.collections.List<UploadViewSection>,
     val sure: UploadViewSure? = null,
     val documents: UploadViewDocuments? = null,
     val files: UploadViewFiles,
-    val notices: List<UploadViewFileLine>,
+    val notices: kotlin.collections.List<UploadViewFileLine>,
     val save: UploadViewSave,
     val stop: UploadViewStop? = null,
     val done: UploadViewDone? = null,
@@ -327,8 +327,8 @@ data class UploadView(
     val doneLabel: String? = null,
     val engineError: String? = null,
     val editable: Boolean? = null,
-    val reviewed: List<UploadViewReviewed>? = null,
-    val fits: List<UploadViewFit>? = null
+    val reviewed: kotlin.collections.List<UploadViewReviewed>? = null,
+    val fits: kotlin.collections.List<UploadViewFit>? = null
 )
 
 @Serializable
@@ -345,8 +345,8 @@ data class UploadViewDocument(
 @Serializable
 data class UploadViewDocuments(
     val line: String,
-    val rows: List<UploadViewDocument>,
-    val kinds: List<UploadViewKind>? = null,
+    val rows: kotlin.collections.List<UploadViewDocument>,
+    val kinds: kotlin.collections.List<UploadViewKind>? = null,
     val setDate: String? = null,
     val removeDate: String? = null
 )
@@ -356,8 +356,8 @@ data class UploadViewDone(
     val line: String,
     val archived: String? = null,
     val unstored: String? = null,
-    val skipped: List<String>? = null,
-    val notSaved: List<String>? = null
+    val skipped: kotlin.collections.List<String>? = null,
+    val notSaved: kotlin.collections.List<String>? = null
 )
 
 @Serializable
@@ -377,7 +377,7 @@ data class UploadViewFileRow(
 @Serializable
 data class UploadViewFiles(
     val row: String,
-    val rows: List<UploadViewFileRow>
+    val rows: kotlin.collections.List<UploadViewFileRow>
 )
 
 @Serializable
@@ -428,14 +428,14 @@ sealed interface UploadViewSection {
     data class Unsure(
         val title: String,
         val footer: String,
-        val rows: List<UploadViewValueRow>
+        val rows: kotlin.collections.List<UploadViewValueRow>
     ) : UploadViewSection
 
     @Serializable
     @SerialName("failed")
     data class Failed(
         val title: String,
-        val rows: List<UploadViewFileLine>,
+        val rows: kotlin.collections.List<UploadViewFileLine>,
         val retry: String? = null
     ) : UploadViewSection
 
@@ -443,7 +443,7 @@ sealed interface UploadViewSection {
     @SerialName("notSaved")
     data class NotSaved(
         val title: String,
-        val lines: List<String>,
+        val lines: kotlin.collections.List<String>,
         val footer: String
     ) : UploadViewSection
 
@@ -473,7 +473,7 @@ data class UploadViewStop(
 data class UploadViewSure(
     val line: String,
     val showAll: String,
-    val rows: List<UploadViewValueRow>,
+    val rows: kotlin.collections.List<UploadViewValueRow>,
     val hide: String? = null
 )
 

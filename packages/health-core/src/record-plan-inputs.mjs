@@ -17,6 +17,7 @@ export const RECORD_PLAN_INPUTS = [
   'colonoscopy-schedule.ts',
   'core-rows.ts',
   'day-readings.ts',
+  'english.ts',
   'evidence-general.ts',
   'file-inputs.ts',
   'followup-due.ts',

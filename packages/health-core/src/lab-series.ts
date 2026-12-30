@@ -1,3 +1,4 @@
+import { compareLabels, groupedNumber } from './english';
 import { LAB_GROUPS, LAB_PLAUSIBLE_RANGES, labSlotKey, labUnitRefusalNote, labUnitTaken, resolveLabCatalogEntry, displayLabUnit, type CountFault, type LabGroup, type LabGroupId } from './lab-catalog';
 import { trendWindow } from './recent-trend';
 import { printedRange } from './printed-range';
@@ -53,7 +54,7 @@ export function formatLabValue(v: number): string {
 }
 
 export function labNumberText(v: number): string {
-  return Number(formatLabValue(v)).toLocaleString('en-US', { maximumFractionDigits: 20 });
+  return groupedNumber(Number(formatLabValue(v)));
 }
 
 export function savedLabText(v: number, comparator?: Comparator): string {
@@ -136,7 +137,7 @@ export function groupLabValues(rows: LabValueRow[]): LabValueGroup[] {
         points,
       };
     });
-    series.sort((a, b) => a.label.localeCompare(b.label));
+    series.sort((a, b) => compareLabels(a.label, b.label));
     result.push({ id: def.id, label: def.label, icon: def.icon, series });
   }
   return result;

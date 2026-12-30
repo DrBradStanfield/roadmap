@@ -51,8 +51,8 @@ function undeclared(text: string): string[] {
 
 function kotlin(type: WireType): string {
   const plain: Record<string, string> = { string: 'String', number: 'Double', int: 'Long', bool: 'Boolean', unknown: 'JsonElement' };
-  if (type.type === 'map') return `Map<String, ${kotlin(type.items!)}>`;
-  return type.type === 'array' ? `List<${kotlin(type.items!)}>` : type.type === 'ref' ? type.ref! : plain[type.type];
+  if (type.type === 'map') return `kotlin.collections.Map<String, ${kotlin(type.items!)}>`;
+  return type.type === 'array' ? `kotlin.collections.List<${kotlin(type.items!)}>` : type.type === 'ref' ? type.ref! : plain[type.type];
 }
 const expectedProperty = (f: WireField) => (f.const !== undefined ? `@EncodeDefault val ${f.name}: ${kotlin(f)} = ${JSON.stringify(f.const)}`
   : `val ${f.name === 'when' ? '`when`' : f.name}: ${kotlin(f)}${f.optional || f.nullable ? '?' : ''}${f.optional ? ' = null' : ''}`);
@@ -94,7 +94,7 @@ function typeProblems(text: string): string[] {
       // US-25 AC70: a declared case name replaces the value's own.
       const member = (v: string) => constant(shape.names?.[v] ?? v);
       const want = shape.open ? ['companion object {', ...shape.values.map((v) => `val ${member(v)} = ${name}(${JSON.stringify(v)})`),
-        `val KNOWN: List<${name}> = listOf(${shape.values.map(member).join(', ')})`, '}']
+        `val KNOWN: kotlin.collections.List<${name}> = listOf(${shape.values.map(member).join(', ')})`, '}']
         : shape.values.map((v) => `@SerialName(${JSON.stringify(v)}) ${member(v)}`);
       if (props(b.body).join('\n') !== want.join('\n')) problems.push(`${name}: values ${JSON.stringify(props(b.body))}`);
     } else {
@@ -123,7 +123,7 @@ function typeProblems(text: string): string[] {
   return problems;
 }
 
-const ROW = /^ {4}([A-Z_]+)\("(\w+)", DoorKind\.(\w+), (true|false), (true|false), (true|false), listOf\(([^)]*)\), listOf\(([^)]*)\), (null|"[\w<>?]+")\)[,;]$/;
+const ROW = /^ {4}([A-Z_]+)\("(\w+)", DoorKind\.(\w+), (true|false), (true|false), (true|false), listOf\(([^)]*)\), listOf\(([^)]*)\), (null|"[\w.<>?]+")\)[,;]$/;
 const names = (fields?: WireField[]) => (fields ?? []).map((f) => JSON.stringify(f.name)).join(', ');
 
 /** Every way EngineDoors.kt differs from contractSchema()'s doors: each door once, each column its own. */
@@ -152,6 +152,12 @@ function mutate(text: string, after: string, from: string, to: string): string {
 }
 
 describe('US-25 AC54: the generated Kotlin matches the contract', () => {
+  it('union cases cannot hide unqualified built-in types', () => {
+    const cases = [...allTypes.matchAll(/^    (?:data class|object) (\w+)/gm)].map(m => m[1]);
+    expect(cases.filter(name => BUILT_IN.has(name) && !['List', 'Map'].includes(name))).toEqual([]);
+    expect(allTypes).not.toMatch(/(?<!kotlin\.collections\.)\b(?:List|Map)</);
+  });
+
   it('every Kotlin file is checked in byte for byte, with its header, and the contract file carries the hash', () => {
     const files = kotlinFiles();
     expect(Object.keys(files).sort()).toEqual([...TYPES, DOORS].sort());
@@ -175,7 +181,7 @@ describe('US-25 AC54: the generated Kotlin matches the contract', () => {
 
   it('US-25 AC72 names and reads the settled value, the whole envelope when saved travels beside it', () => {
     for (const [name, type] of Object.entries({
-      ErasePhoneJson: 'PhoneEraseAnswer', ChatListJson: 'List<ChatConversation>', ChatMessagesJson: 'List<ChatMessage>', ChatDeleteJson: 'String', ChatRecordExchangeJson: 'ChatRecorded',
+      ErasePhoneJson: 'PhoneEraseAnswer', ChatListJson: 'kotlin.collections.List<ChatConversation>', ChatMessagesJson: 'kotlin.collections.List<ChatMessage>', ChatDeleteJson: 'String', ChatRecordExchangeJson: 'ChatRecorded',
     })) {
       const source = name === 'ChatRecordExchangeJson' ? 'success' : 'success.getValue("value")';
       expect(allTypes).toContain(`fun read${name}(success: JsonObject): ${type} =\n    answers.decodeFromJsonElement(${source})`);
