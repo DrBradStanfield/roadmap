@@ -59,7 +59,7 @@ function kotlinType(type: WireType): string {
  *  engine leaves out still decodes. Nullable only: the key is always sent, maybe as null. */
 function property(field: WireField): string {
   const name = KEYWORDS.has(field.name) ? '`' + field.name + '`' : field.name;
-  if (field.const !== undefined) return `@EncodeDefault val ${name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
+  if (field.const !== undefined) return `@Required @EncodeDefault val ${name}: ${kotlinType(field)} = ${JSON.stringify(field.const)}`;
   return `val ${name}: ${kotlinType(field)}${field.optional || field.nullable ? '?' : ''}${field.optional ? ' = null' : ''}`;
 }
 
@@ -72,9 +72,11 @@ function engineContractKotlin(group: Group): string {
   const file = typeGroup(schema);
   const types = Object.entries(schema.types).filter(([name]) => file(name) === group);
   const open = types.some(([, shape]) => shape.type === 'union' && shape.open);
+  const holdsConstant = types.some(([, shape]) => shape.type === 'union' && shape.cases.some((c) => c.fields.some((f) => f.const !== undefined)));
   const lines = [HEADER, '@file:OptIn(ExperimentalSerializationApi::class)', '', `package ${PACKAGE}`, '',
     ...(open ? ['import kotlinx.serialization.DeserializationStrategy'] : []),
     'import kotlinx.serialization.EncodeDefault', 'import kotlinx.serialization.ExperimentalSerializationApi',
+    ...(holdsConstant ? ['import kotlinx.serialization.Required'] : []),
     'import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable',
     ...(group === 'answers' ? ['import kotlinx.serialization.json.Json', 'import kotlinx.serialization.json.JsonObject', 'import kotlinx.serialization.json.JsonPrimitive',
       'import kotlinx.serialization.json.decodeFromJsonElement'] : []),
@@ -165,7 +167,11 @@ function kotlinUnion(name: string, union: Extract<Named, { type: 'union' }>): st
     const refs = c.fields.flatMap((f) => [f.ref, f.items?.ref]).filter((ref) => ref && caseNames.has(ref));
     if (refs.length) throw new Error(`${name}.${c.tag}: a case would hide the type ${refs[0]}`);
     lines.push('', '    @Serializable', `    @SerialName(${quote(c.tag)})`);
-    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(c.fields, '        '), `    ) : ${name}`]
+    const constants = c.fields.filter((f) => f.const !== undefined);
+    lines.push(...(c.fields.length ? [`    data class ${pascal(c.tag)}(`, ...params(c.fields, '        '),
+      ...(constants.length ? [`    ) : ${name} {`, '        init {',
+        ...constants.map((f) => `            require(${f.const === false ? '!' : ''}${f.name}) { ${quote(`${name}: ${f.name} is not ${JSON.stringify(f.const)}`)} }`),
+        '        }', '    }'] : [`    ) : ${name}`])]
       : [`    object ${pascal(c.tag)} : ${name}`]));
   }
   if (!union.open) return [...lines, '}'];

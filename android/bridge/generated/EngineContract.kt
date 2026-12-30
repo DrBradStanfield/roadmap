@@ -8,6 +8,7 @@ package com.drstanfield.healthroadmap.bridge
 
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Required
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
@@ -262,27 +263,39 @@ sealed interface EngineFailure {
     @Serializable
     @SerialName("refused")
     data class Refused(
-        @EncodeDefault val ok: Boolean = false,
+        @Required @EncodeDefault val ok: Boolean = false,
         val reason: RefusalReason,
         val message: String,
         val existingId: String? = null
-    ) : EngineFailure
+    ) : EngineFailure {
+        init {
+            require(!ok) { "EngineFailure: ok is not false" }
+        }
+    }
 
     @Serializable
     @SerialName("cloud")
     data class Cloud(
-        @EncodeDefault val ok: Boolean = false,
+        @Required @EncodeDefault val ok: Boolean = false,
         val reason: CloudReason,
         val message: String
-    ) : EngineFailure
+    ) : EngineFailure {
+        init {
+            require(!ok) { "EngineFailure: ok is not false" }
+        }
+    }
 
     @Serializable
     @SerialName("failed")
     data class Failed(
-        @EncodeDefault val ok: Boolean = false,
+        @Required @EncodeDefault val ok: Boolean = false,
         val reason: FailedReason,
         val message: String
-    ) : EngineFailure
+    ) : EngineFailure {
+        init {
+            require(!ok) { "EngineFailure: ok is not false" }
+        }
+    }
 }
 
 @Serializable
