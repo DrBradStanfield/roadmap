@@ -98,6 +98,9 @@ describe('US-06 AC1b: supplement dose autosave', () => {
     const view = await page();
     fireEvent.change(dose(view.container), { target: { value: String(value) } });
     await settle();
+    expect(view.queryByText('Choose a unit.')).toBeNull();
+    fireEvent.blur(dose(view.container));
+    await settle();
     expect(view.getByText('Choose a unit.')).toBeTruthy();
     expect((await persisted()).supplements[0].doseValue).toBeNull();
     const units = view.container.querySelector<HTMLSelectElement>('.supplement-unit')!;
@@ -118,6 +121,8 @@ describe('US-06 AC1b: supplement dose autosave', () => {
     expect(dose(view.container).value).toBe('25');
     expect(view.queryByText('Choose a unit.')).toBeNull();
     fireEvent.change(dose(view.container), { target: { value: '26' } });
+    fireEvent.blur(dose(view.container));
+    await settle();
     expect(view.getByText('Choose a unit.')).toBeTruthy();
     fireEvent.click(view.container.querySelector('.supplement-row .supplement-tick')!);
     await settle();
@@ -164,6 +169,22 @@ describe('US-06 AC1b: supplement dose autosave', () => {
     await settle();
     expect((await persisted()).supplements[0].doseValue).toBe(99999);
     expect(view.queryByRole('alert')).toBeNull();
+  });
+
+  it.each(['5 g', '400 mg', '400'])('US-06 AC1f: the page closed with "%s" still in the box keeps the old dose and no unit; left first, a unit typed with it is saved too', async text => {
+    for (const leave of [false, true]) {
+      const view = await page(25);
+      const box = dose(view.container);
+      act(() => box.focus());
+      for (let i = 1; i <= text.length; i++) { fireEvent.change(box, { target: { value: text.slice(0, i) } }); await settle(); }
+      if (leave) act(() => box.blur());
+      fireEvent(window, new Event('pagehide'));
+      await act(async () => { await flushRoadmapStore(); });
+      view.unmount();
+      await initRoadmapStore(new LocalStorageAdapter());
+      expect((await persisted()).supplements[0]).toMatchObject(leave && text !== '400' ? { doseValue: parseInt(text), doseUnit: text.split(' ')[1] } : { doseValue: 25, doseUnit: null });
+      localStorage.clear();
+    }
   });
 
   it('clears a rejected draft deliberately without removing its supplement', async () => {
@@ -340,6 +361,8 @@ describe('US-11: supplement dose draft erase lifecycle', () => {
     it('stops asking for a unit once another device has saved a dose with one', async () => {
       const { adapter, store, view } = await cloudPage();
       fireEvent.change(dose(view.container), { target: { value: '30' } });
+      fireEvent.blur(dose(view.container));
+      await wait(100);
       expect(view.getByText('Choose a unit.')).toBeTruthy();
       await remoteDose(adapter, 40);
       await act(async () => { expect(await store.refreshFromRemote()).toBe(true); });

@@ -42350,15 +42350,15 @@
   "B m60 colonoscopy:fit_annual,last=2026-04,abnormal,fu=scheduled@2023-06,newer-last": {
    "age": 60,
    "cards": [
-    "C037",
+    "C007",
     "C020",
     "C025"
    ],
    "due": [
-    "screening_colorectal (screening) Colorectal screening 2026-07-01"
+    "screening_colorectal (screening) Colorectal screening 2026-04-01"
    ],
    "followups": [
-    "screening_colorectal checkin colonoscopy"
+    "screening_colorectal organize colonoscopy"
    ],
    "form": "F563"
   },
