@@ -102,7 +102,8 @@ function drawn(age: number | undefined, sex: Sex, answers: Answers, extra?: Extr
       const extra = expectedPick(key, value, answers);
       const expected = Object.entries(extra).filter(([k]) => readScreening(scr, k)).map(([key, value]) => ({ key, value }));
       // The earlier follow-up in this fixture reopens the chain, including a blank interval. An earlier booking reads as blank instead (US-07 AC1j (xi)).
-      if (key === 'colorectal_result' && value === 'abnormal' && answers.colorectal_followup_date === '2023-01' && answers.colorectal_followup_status !== 'scheduled') {
+      if (key === 'colorectal_result' && value === 'abnormal' && answers.colorectal_followup_date === '2023-01'
+        && !(answers.colorectal_result === 'abnormal' && answers.colorectal_followup_status === 'scheduled')) {
         expected.push({ key: 'colorectal_followup_status', value: '' }, { key: 'colorectal_followup_date', value: '' },
           { key: 'colorectal_followup_interval_years', value: '' });
       }
