@@ -29,9 +29,9 @@ export function fileProfileToApi(p: RoadmapProfile): ApiProfile {
 
 const testFields = (r: ScreeningRule) => [r.result!.key, r.dateKey!, r.choice.key].map(screeningFieldName);
 
-// The fields of the test that "Not having it" is given for. `stampFields` counts from them.
+// The fields of the test that "Not having it" or "Scheduled" is given for. `stampFields` counts from them.
 export function answerAbout(key: string, value: string): string[] | undefined {
-  const r = value === AGREED_NOT_HAVING ? SCREENING_RULES.find((x) => followupStatusKey(x) === key) : undefined;
+  const r = value === AGREED_NOT_HAVING || value === 'scheduled' ? SCREENING_RULES.find((x) => followupStatusKey(x) === key) : undefined;
   return r?.result && r.dateKey ? testFields(r) : undefined;
 }
 
@@ -55,7 +55,7 @@ function repeatProven(s: FileScreenings, r: ScreeningRule, history: RoadmapFile[
 }
 
 // Was `field` saved after every one of `others`, by time and by counter? A counter passes every answer its device had read,
-// or for "Not having it" its own test's, so it catches a wrong clock.
+// or for "Not having it" and "Scheduled" its own test's, so it catches a wrong clock.
 function savedAfter(s: FileScreenings, field: string, others: readonly string[]): boolean {
   const counter = (f: string) => s.fieldStamps?.[f]?.lamport ?? 0;
   return fieldWrittenAfter(s, field, others) && others.every((f) => counter(f) < counter(field));
@@ -69,27 +69,31 @@ function putBack(rows: RoadmapFile['screeningHistory'], month: string, answeredA
 }
 
 // Is the stored follow-up an earlier test's? By its month, or with no month when this test's date was saved after it.
+// A booking's counter is one above its own test's, so a date with an equal or higher one, not saved with it, is another test's.
 function followupEarlier(s: FileScreenings, r: ScreeningRule, history: RoadmapFile['screeningHistory'] = []): boolean {
-  const status = screeningFieldName(followupStatusKey(r)), last = screeningFieldName(r.dateKey!), rows = history.filter((t) => t.screening === r.id);
+  if (!r.result || !r.dateKey) return false;
+  const status = screeningFieldName(followupStatusKey(r)), last = screeningFieldName(r.dateKey), rows = history.filter((t) => t.screening === r.id);
+  const stamp = (f: string) => s.fieldStamps?.[f], [booked, dated] = [status, last].map((f) => stamp(f)?.lamport ?? 0);
+  const other = s[status] === 'scheduled' && booked > 0 && (dated > booked || (dated === booked && stamp(last)?.updatedAt !== stamp(status)?.updatedAt));
   return followupIsEarlier(r, (key) => s[screeningFieldName(key)],
-    () => savedAfter(s, last, [status]) && !putBack(rows, String(s[last]).slice(0, 7), s.fieldStamps?.[status]?.updatedAt));
+    () => (other || savedAfter(s, last, [status])) && !putBack(rows, String(s[last]).slice(0, 7), s.fieldStamps?.[status]?.updatedAt));
 }
 
 // Taking an abnormal result back, a follow-up answer that needs no month, or a new follow-up blanks what it ends even when this device holds none,
 // so the blank beats one another device gave before. It takes the answer's own stamp: one more write could make an older "Not having it" count.
 export function endedFollowup({ screenings: s, screeningHistory }: RoadmapFile, key: string, value: string): Partial<FileScreenings> {
-  const r = SCREENING_RULES.find((x) => asksEachResult(x) && chainKeys(x).includes(key));
-  if (!r) return {};
+  const r = SCREENING_RULES.find((x) => chainKeys(x).includes(key)), earlier = !!r && followupEarlier(s, r, screeningHistory);
+  if (!r || !(earlier || asksEachResult(r))) return {};
   const [result, status, date] = chainKeys(r);
   const ends = key === result ? (opensFollowup(r, String(s[screeningFieldName(result)] ?? '')) && !opensFollowup(r, value) ? [status, date] : [])
-    : key === status && (followupStarted(value) ? !followupStarted(s[screeningFieldName(status)]) || followupEarlier(s, r, screeningHistory) : true) ? [date] : [];
+    : key === status && (followupStarted(value) ? !followupStarted(s[screeningFieldName(status)]) || earlier : true) ? [date] : [];
   return Object.fromEntries(ends.map((k) => [screeningFieldName(k), null]));
 }
 
 // Every reader of raw answers goes through here. An answer that no longer counts reads as blank; the file keeps it.
 export function countedScreenings(s: FileScreenings, history?: RoadmapFile['screeningHistory']): FileScreenings {
   const blank = SCREENING_RULES.flatMap((r) => {
-    const status = followupStatusKey(r), value = s[screeningFieldName(status)], earlier = asksEachResult(r) && followupEarlier(s, r, history);
+    const status = followupStatusKey(r), value = s[screeningFieldName(status)], earlier = followupEarlier(s, r, history);
     // The month left beside no status is what tells the cervical card a proven second test from the rest.
     const proven = earlier && r.newAbnormalRestarts === 'discuss' && repeatProven(s, r, history), stray = asksEachResult(r) && !followupStarted(value) && !!s[screeningFieldName(`${r.id}_followup_date`)];
     return [...(earlier || (value === AGREED_NOT_HAVING && !agreedAnswerCounts(s, r)) ? [status] : []), ...((earlier && !proven) || stray ? [`${r.id}_followup_date`] : [])];
