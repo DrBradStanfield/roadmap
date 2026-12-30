@@ -38,7 +38,7 @@ When Dropbox is connected, the website makes an Inbox folder in it and checks th
 
 ## The chat on the tool page
 
-Each message you send goes to our server with the earlier turns of the conversation and your plan: your profile, your values with their dates, your medications (with how often you take one that is not daily) and your screening answers. That includes values you have typed but not yet saved. Our server passes all of it to Anthropic's API to write the answer, under the same Anthropic policy as uploads.
+Each message you send goes to our server with the earlier turns of the conversation and your plan: your profile, your values with their dates, your medications (with how often you take one that is not daily, and any other words saved beside a dose) and your screening answers. That includes values you have typed but not yet saved. Our server passes all of it to Anthropic's API to write the answer, under the same Anthropic policy as uploads.
 
 Your conversations are saved in your own cloud folder, as `chat-history.json`, or in this browser.
 
