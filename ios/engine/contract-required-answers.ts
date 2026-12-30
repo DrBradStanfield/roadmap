@@ -119,7 +119,7 @@ const data = z.object({
   months: z.object({ past: strings, future: strings }).check(z.meta({ id: 'ScreeningMonths' })),
   vo2Bands: maybe(bands), inputRanges: maybe(map(map(range))), documents: maybe(documents),
   alcoholAnswers: maybe(z.object({ unanswered: text, options: z.array(option) }).check(z.meta({ id: 'AlcoholAnswers' }))),
-  planRows: maybe(planRows), topicLabels: maybe(z.array(topicLabel)),
+  planRows: maybe(planRows), topicLabels: maybe(z.array(topicLabel)), whtr: maybe(row),
 }).check(z.meta({ id: 'MyData' }));
 
 const cards = z.array(z.object({ category: text, priority: text, suggestions }).check(z.meta({ id: 'PlanCard' })));
@@ -143,7 +143,25 @@ const plan = z.object({
   sections: maybe(sections), tiles: maybe(z.array(tile)), error: word, planError: maybe(flag),
   usProducts: maybe(sections), topics: maybe(topics), screeningViews: maybe(z.array(view)), questions: maybe(questions),
 }).check(z.meta({ id: 'ScreenPlan' }));
-export const SCREEN = z.object({ myData: data, plan, movedRecord: word, erase: word }).check(z.meta({ id: 'ScreenAnswer' }));
+const healthLine = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('row'), id: text, target: word }),
+  z.object({ kind: z.literal('derived'), id: text, opens: text, label: word, target: word }),
+  z.object({ kind: z.literal('suggestion'), id: text, question: word }),
+  z.object({ kind: z.literal('screening'), id: text, title: text, summary: word, due: word, line: word, suggestions: strings, row: word, add: word }),
+  z.object({ kind: z.literal('question'), id: text }),
+  z.object({ kind: z.literal('medicine'), id: text, add: word }),
+  z.object({ kind: z.literal('supplement'), id: text, source: text, heading: word, day: word, addDose: word }),
+  z.object({ kind: z.literal('stopped'), id: text, heading: word, day: text, action: text, addDose: word }),
+  z.object({ kind: z.literal('action'), id: text, label: text }),
+  z.object({ kind: z.literal('slot'), id: text }),
+]).check(z.meta({ id: 'HealthLayoutLine', open: true }));
+const healthGroup = z.object({ heading: word, badge: word, lines: z.array(healthLine), foot: word }).check(z.meta({ id: 'HealthLayoutGroup' }));
+const healthTopic = z.object({ id: text, groups: z.array(healthGroup) }).check(z.meta({ id: 'HealthLayoutTopic' }));
+const notice = z.object({ title: text, text, action: word }).check(z.meta({ id: 'HealthLayoutNotice' }));
+const layout = z.object({
+  topics: z.array(healthTopic), shortcuts: strings, notice: maybe(notice), disclaimer: text, fdaLine: word,
+}).check(z.meta({ id: 'HealthLayout' }));
+export const SCREEN = z.object({ myData: data, plan, movedRecord: word, erase: word, layout: maybe(layout) }).check(z.meta({ id: 'ScreenAnswer' }));
 
 const historyRow = z.object({
   id: text, value: text, day: text, status: text, current: flag, correction: flag,
