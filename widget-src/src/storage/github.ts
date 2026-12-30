@@ -52,7 +52,7 @@ export class GitHubAdapter implements SignInAdapter {
     return { token: this.config?.token || null, grant: 'pat' };
   }
 
-  /** Read verified email locally so the repository write token never leaves the browser for enrolment (US-17 AC7). Ask for an address if permission is missing.
+  /** Read verified email locally so the repository write token never leaves the browser for enrolment (US-17 AC7). Null when a fine-grained token lacks the account permission "Email addresses: read-only"; the control then asks for the address.
    * Throw after 10 s or on transient failure so enrolment retries next visit without indefinitely blocking the schedule push (US-17 AC12). */
   async accountEmail(): Promise<string | null> {
     if (!this.config?.token) throw new StorageError('GitHub is not connected.', undefined, undefined, undefined, undefined, 'refused');

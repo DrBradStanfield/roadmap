@@ -179,7 +179,7 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
   } catch (e) {
     const message = (e as Error).message;
     if (erased) return { success: true, warning: message };
-    // Roll back only if no copy took the erase and the write cannot have landed. Otherwise reloading could restore data we claimed to erase.
+    // No copy took the erase and the write cannot have landed, so go back to the record: a reload would bring back data the page said was erased.
     // Keep the pending marker for the pre-erase mirror. Device-only writes have no mirror, but a thrown replace may still have landed.
     if (s.writtenNowhere && !mayHaveLanded(e)) {
       ({ file: s.current, saveWarning: s.saveWarning } = before);

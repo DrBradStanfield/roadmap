@@ -230,7 +230,9 @@ final class CloudSync: CloudPort {
     }
 
     /// Merge before removing the local provider file that controls relaunch. Only then clear tokens and retry leftover cleanup at launch. Leave the cloud file intact.
-    /// After erase acknowledgement (US-25 AC35, AC36), a switch must stop on an unreachable open session and otherwise connect without an intervening await (AC11n).
+    /// `acknowledging`: the person said yes to `eraseRefused`'s question (US-25 AC35, AC36).
+    /// `forSwitch` (AC11n): an unreachable copy-down, or an engine throw, stops the switch still connected.
+    /// With no session open (`notOpen`) there is nothing to copy, so the switch goes on. The caller's connect follows with no await between them.
     func disconnectOutcome(forSwitch: Bool = false, acknowledging: Bool = false) async -> DisconnectOutcome {
         guard provider != nil else { return .done(copied: true) }
         guard !eraseRunning() else { return .refused }

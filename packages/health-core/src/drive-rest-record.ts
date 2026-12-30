@@ -54,7 +54,7 @@ const refused = (message: string, error: StorageError): StorageError =>
 const createFailed = (message: string, error: unknown): StorageError =>
   error instanceof StorageError && error.outcome === 'refused' ? refused(message, error) : uncertain(message, error);
 
-/** Only these PATCH refusals rule out a write. A 401 after a refresh retry or a missing response may still mean the write landed. */
+/** Only these PATCH refusals rule out a write. After any other answer, a 401 included, or none, it may have landed. */
 const PATCH_REFUSED: ReadonlySet<number> = new Set([400, 403, 404]);
 
 /** A failure of the record's update PATCH: refused only for PATCH_REFUSED. */
