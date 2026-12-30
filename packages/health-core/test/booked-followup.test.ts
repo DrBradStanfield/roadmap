@@ -129,6 +129,16 @@ describe.each(ROWS)('US-07 AC1j (xi): a booked follow-up, %s on %s %s', (id, key
       counts(book(edited, 7), '', month === '2026-10' ? '2027-01-01' : '2027-02-01');
     }
   });
+  // AC1j (viii) reads "Completed" for these three. Bowel and bone density read it as stored.
+  if (!['colorectal', 'dexa'].includes(id)) it('a later test moved to an earlier month by Edit asks after a "Completed" with no month given before it, and its own "Completed" counts', () => {
+    for (const way of ['the web form', 'the phone\'s add-a-test sheet']) for (const month of ['2026-10', '2026-11']) {
+      const f = WAYS[way](say(tested(), 2, ['followup_status', 'completed']), 5), edited = correctScreeningTest(f, screeningHistory(f, id).find((e) => e.current)!.id, { screening: id, method, date: month, result: bad }, at(6));
+      asks(edited, month);
+      const own = say(edited, 7, ['followup_status', 'completed']);
+      expect([asked(own), read(own)]).toEqual([[['result', bad], ['followup_status', 'completed'], ['followup_date', '']], 'completed']);
+      expect(card(own)).not.toContain(organize);
+    }
+  });
   it('a new test that is normal ends the booking', () => {
     for (const month of ['', '2026-03', '2027-02']) {
       const f = recordScreeningTest(book(tested(), 2, month), { screening: id, method, date: '2026-12', result: 'normal' }, at(5));
