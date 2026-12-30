@@ -1,3 +1,4 @@
+import { compareLabels } from './english';
 import { rawDose } from './mappings';
 import type { RecordScreen } from './record-screen';
 import type { MyDataRow } from './record-rows';
@@ -87,7 +88,7 @@ function readings({ myData: data, plan }: Screen, { mixed }: Extras) {
   const vital = new Set(data.vitals.map(r => r.metric));
   const remaining = new Map([...data.vitals, ...data.bloodTests, data.psa].map(r => [r.metric, r]));
   const labs = data.labTests.filter(r => !data.planRows.egfrHides || r.metric !== LAB_EGFR)
-    .sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }));
+    .sort((a, b) => compareLabels(a.label, b.label, true));
   const measurements: Group[] = [];
   const blood: Group[] = [];
   const line = (r: MyDataRow): Row[] => r.latest ? [{

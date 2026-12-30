@@ -1,3 +1,4 @@
+import { compareStored } from '../../packages/health-core/src/record-time';
 import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { computeRecordPlan, type RecordPlan } from '../../packages/health-core/src/record-plan';
@@ -133,7 +134,7 @@ export function labPage(file: RoadmapFile, seriesKey: string) {
 }
 
 function newestFirst(a: { recordedAt: string; createdAt?: string | null; status?: string }, b: { recordedAt: string; createdAt?: string | null; status?: string }): number {
-  return b.recordedAt.slice(0, 10).localeCompare(a.recordedAt.slice(0, 10)) || String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? ''))
+  return compareStored(b.recordedAt.slice(0, 10), a.recordedAt.slice(0, 10)) || compareStored(String(b.createdAt ?? ''), String(a.createdAt ?? ''))
     || Number(isActive(b)) - Number(isActive(a));
 }
 

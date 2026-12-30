@@ -1,3 +1,4 @@
+import { compareStored } from './record-time';
 // Write blobs first so interrupted saves never leave a dangling ref.
 // Documents are immutable under merge. Tombstone replaced rows.
 import { busyWait } from './adapter';
@@ -33,7 +34,7 @@ export type ExistingDoc = Pick<DocumentView, 'documentType' | 'title' | 'content
 // Pass only live rows. The review card starts from the newest match.
 export function pendingRowsFor<T extends ExistingDoc>(existing: readonly T[], hash: string | null | undefined, lab: boolean): T[] {
   return existing.filter((d) => !!hash && d.contentHash === hash && !d.fileRef && isLabArchiveDocument(d) === lab)
-    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+    .sort((a, b) => compareStored(b.createdAt ?? '', a.createdAt ?? ''));
 }
 
 // Dropbox creates parent folders. Concurrent first writes can create duplicate folders on Drive.

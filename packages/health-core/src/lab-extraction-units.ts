@@ -1,3 +1,4 @@
+import { compareLabels } from './english';
 import { LPA_UNITS, rangeFault, toCanonicalValue, type MetricType, type UnitSystem } from './units';
 import { getDisplayLabel, getDisplayRange } from './units-display';
 import { reportedToCanonical } from './units-reported';
@@ -99,7 +100,7 @@ export function labSearch(text: string, limit = 20): LabSearchMatch[] {
   return SEARCHABLE
     .map(({ names, folded, ...test }) => ({ test, rank: test.key === exactKey ? -1 : Math.min(...names.map(rank)), label: rank(folded) }))
     .filter((m) => m.rank < 4)
-    .sort((a, b) => a.rank - b.rank || a.label - b.label || a.test.name.length - b.test.name.length || a.test.name.localeCompare(b.test.name))
+    .sort((a, b) => a.rank - b.rank || a.label - b.label || a.test.name.length - b.test.name.length || compareLabels(a.test.name, b.test.name))
     .slice(0, limit)
     .map(({ test }) => test);
 }
