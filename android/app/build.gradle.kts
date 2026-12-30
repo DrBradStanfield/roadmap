@@ -1,0 +1,150 @@
+import javax.inject.Inject
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+val repo: File = rootDir.parentFile
+
+android {
+    namespace = "com.drstanfield.healthroadmap"
+    compileSdk = 37
+    buildToolsVersion = "37.0.0"
+
+    defaultConfig {
+        applicationId = "com.drstanfield.healthroadmap"
+        minSdk = 28
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    sourceSets.named("main") {
+        kotlin.directories += rootDir.resolve("bridge/generated").path
+    }
+    sourceSets.named("test") {
+        resources.directories += repo.resolve("packages/health-core/src/__fixtures__").path
+    }
+}
+
+// Two generated files have a case named List, which hides Kotlin's own List, so they are compiled from a mended copy.
+// All of this goes once ios/engine/contract-kotlin.ts writes kotlin.collections.List.
+val hidingList = listOf("EngineLibraryReading.kt", "EngineOptionalAnswers.kt")
+tasks.withType<KotlinCompile>().configureEach {
+    exclude(hidingList)
+}
+
+abstract class MendBridge : DefaultTask() {
+    @get:InputFiles
+    abstract val sources: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val folder: DirectoryProperty
+
+    @TaskAction
+    fun mend() = sources.forEach {
+        folder.file("Mended${it.name}").get().asFile.writeText(it.readText().replace(Regex("""(?<=[ <])List<"""), "kotlin.collections.List<"))
+    }
+}
+
+val mendedBridge = tasks.register<MendBridge>("mendedBridge") {
+    sources.from(hidingList.map { rootDir.resolve("bridge/generated/$it") })
+}
+
+abstract class CopyAsset @Inject constructor(private val files: FileSystemOperations) : DefaultTask() {
+    @get:InputFile
+    abstract val source: RegularFileProperty
+
+    @get:Input
+    abstract val asset: Property<String>
+
+    @get:OutputDirectory
+    abstract val folder: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        files.sync {
+            from(source) { rename { asset.get() } }
+            into(folder)
+        }
+    }
+}
+
+/** What Node answers for the engine being packed, over every golden record. */
+abstract class EngineAnswers @Inject constructor(private val processes: ExecOperations) : DefaultTask() {
+    @get:InputFiles
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val repo: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val folder: DirectoryProperty
+
+    @TaskAction
+    fun answer() {
+        processes.exec {
+            workingDir(repo)
+            commandLine("node_modules/.bin/tsx", "android/scripts/engine-answers.ts", folder.get().asFile.path)
+        }
+    }
+}
+
+val engine = repo.resolve("ios/HealthRoadmap/Engine/health-engine.js")
+val sample = repo.resolve("docs/examples/health-roadmap.sample.json")
+if (!engine.exists()) logger.warn("The engine is not built. Run: node ios/scripts/build-engine.mjs")
+
+val engineAsset = tasks.register<CopyAsset>("engineAsset") {
+    source = engine
+    asset = "health-engine.js"
+}
+val sampleAsset = tasks.register<CopyAsset>("sampleAsset") {
+    source = sample
+    asset = "sample-record.json"
+}
+val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
+    repo = rootDir.parentFile
+    sources.from(
+        engine,
+        sample,
+        rootDir.resolve("scripts"),
+        file("src/androidTest/assets/pins.js"),
+        rootDir.resolve("../ios/engine/fixtures.mjs"),
+        rootDir.resolve("../ios/engine/screen-golden.test-helpers.ts"),
+    )
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.kotlin?.addGeneratedSourceDirectory(mendedBridge, MendBridge::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
+        if (variant.buildType == "debug") variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, CopyAsset::folder)
+        variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(engineAnswers, EngineAnswers::folder)
+    }
+}
+
+dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.activity.compose)
+    implementation(libs.compose.material3)
+    implementation(libs.coroutines.android)
+    implementation(libs.quickjs)
+    implementation(libs.serialization.json)
+
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.runner)
+}
