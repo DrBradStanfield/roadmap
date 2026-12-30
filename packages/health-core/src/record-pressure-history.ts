@@ -1,3 +1,4 @@
+import { compareStored } from './record-time';
 import type { FileMeasurement, RoadmapFile } from './roadmap-file';
 import { slotKey } from './record-edit-rules';
 import { slotKeeps } from './merge-rows';
@@ -130,7 +131,7 @@ function writes(onDay: FileMeasurement[]): FileMeasurement[][] {
     return target && seen < onDay.length ? 1 + depth(target, seen + 1) : 0;
   };
   // At equal timestamps a correction must follow the row it names.
-  const ordered = [...onDay].sort((a, b) => createdAt(a).localeCompare(createdAt(b)) || depth(a) - depth(b) || a.id.localeCompare(b.id));
+  const ordered = [...onDay].sort((a, b) => compareStored(createdAt(a), createdAt(b)) || depth(a) - depth(b) || compareStored(a.id, b.id));
   const found: FileMeasurement[][] = [];
   for (const row of ordered) {
     const open = found.at(-1);

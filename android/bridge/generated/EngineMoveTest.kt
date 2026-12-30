@@ -27,7 +27,7 @@ sealed interface MoveTestAnswer {
     @Serializable
     @SerialName("eligible")
     data class Eligible(
-        val rowIds: List<String>,
+        val rowIds: kotlin.collections.List<String>,
         val title: String
     ) : MoveTestAnswer
 
@@ -37,9 +37,9 @@ sealed interface MoveTestAnswer {
         val from: String,
         val to: String,
         val question: String,
-        val rows: List<MoveTestRow>,
+        val rows: kotlin.collections.List<MoveTestRow>,
         val report: String? = null,
-        val clashes: List<MoveTestClash>,
+        val clashes: kotlin.collections.List<MoveTestClash>,
         val success: String
     ) : MoveTestAnswer
 
@@ -105,7 +105,7 @@ data class OtherUnitOffer(
 @Serializable
 data class RemovableValue(
     val rowId: String,
-    val ids: List<String>,
+    val ids: kotlin.collections.List<String>,
     val body: String
 )
 
@@ -115,7 +115,7 @@ sealed interface RemoveValueAnswer {
     @Serializable
     @SerialName("offer")
     data class Offer(
-        val values: List<RemovableValue>,
+        val values: kotlin.collections.List<RemovableValue>,
         val action: String,
         val title: String,
         val remove: String,

@@ -7,7 +7,7 @@ import { screeningsToInputs } from './screening-inputs';
 import { PSA_RAISED_MONTHS } from './psa-schedule';
 import { SCREENING_RULES, screeningAge } from './screening-rules';
 import { formatReminderDate, LIPID_METRICS } from './reminders';
-import { localDay } from './merge';
+import { cmpStr, localDay } from './merge';
 import type { FormSection } from './input-form';
 import type { RoadmapFile } from './roadmap-file';
 
@@ -43,7 +43,7 @@ function firstDue(suggestions: RecordPlan['suggestions'], sections: FormSection[
     const id = scheduledRow(category);
     if (id && dueAt <= today) due.push({ id, date: dueAt });
   }
-  const visible = due.filter(d => shown.has(d.id)).sort((a, b) => a.date.localeCompare(b.date));
+  const visible = due.filter(d => shown.has(d.id)).sort((a, b) => cmpStr(a.date, b.date));
   const id = visible[0]?.id;
   const name = SCREENING_RULES.find(r => r.id === id)?.reminder?.label;
   return name ? { id, text: `${name} is due${visible.length > 1 ? ` and ${visible.length - 1} more` : ''}` } : undefined;

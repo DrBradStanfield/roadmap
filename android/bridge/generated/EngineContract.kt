@@ -21,7 +21,7 @@ object EngineBridge {
     /** The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json. */
     const val CONTRACT_HASH = "c9297717029b5f03"
     /** Every door the engine must have (the contract's doors). */
-    val DOORS: List<String> = listOf(
+    val DOORS: kotlin.collections.List<String> = listOf(
         "aboutPageFor", "applyEditJson", "chatContextJson", "chatDeleteJson", "chatEditsJson", "chatListJson",
         "chatMessagesJson", "chatRecordExchangeJson", "cloudClose", "cloudEdit", "cloudErase", "cloudFlush",
         "cloudHidden", "cloudOpen", "cloudRefresh", "cloudVisible", "convertJson", "documentSave",
@@ -30,16 +30,16 @@ object EngineBridge {
         "sectionsJson", "settledJson"
     )
     /** The natives the host supplies to the engine. */
-    val NATIVES: List<String> = listOf(
+    val NATIVES: kotlin.collections.List<String> = listOf(
         "http", "cancelHttp", "setTimer", "clearTimer", "utf8Encode", "utf8Decode",
         "accessToken", "phoneRead", "phoneWrite", "phoneRemove", "pending", "notify"
     )
     /** The events the engine sends the host. */
-    val EVENTS: List<String> = listOf(
+    val EVENTS: kotlin.collections.List<String> = listOf(
         "changed", "failed", "saved", "saving", "synced"
     )
     /** The values the engine publishes (its version, the record schema it writes). */
-    val VALUES: List<String> = listOf(
+    val VALUES: kotlin.collections.List<String> = listOf(
         "engineVersion", "schemaVersion"
     )
 }
@@ -62,7 +62,7 @@ value class CloudReason(val value: String) {
         val UNREACHABLE = CloudReason("unreachable")
         val NOT_OPEN = CloudReason("not-open")
         val NO_ORIGINAL = CloudReason("no-original")
-        val KNOWN: List<CloudReason> = listOf(SIGN_IN, TOO_NEW, STORAGE_FULL, UNREACHABLE, NOT_OPEN, NO_ORIGINAL)
+        val KNOWN: kotlin.collections.List<CloudReason> = listOf(SIGN_IN, TOO_NEW, STORAGE_FULL, UNREACHABLE, NOT_OPEN, NO_ORIGINAL)
     }
 }
 
@@ -96,7 +96,7 @@ sealed interface EngineEdit {
         val diastolic: Double,
         val day: String,
         val replace: Boolean? = null,
-        val seenIds: List<String>? = null
+        val seenIds: kotlin.collections.List<String>? = null
     ) : EngineEdit
 
     @Serializable
@@ -155,13 +155,13 @@ sealed interface EngineEdit {
     @Serializable
     @SerialName("appleHealth")
     data class AppleHealth(
-        val samples: List<HealthSample>
+        val samples: kotlin.collections.List<HealthSample>
     ) : EngineEdit
 
     @Serializable
     @SerialName("healthRecords")
     data class HealthRecords(
-        val records: List<HealthRecord>
+        val records: kotlin.collections.List<HealthRecord>
     ) : EngineEdit
 
     @Serializable
@@ -250,8 +250,8 @@ sealed interface EngineEdit {
     @Serializable
     @SerialName("chatUndo")
     data class ChatUndo(
-        val medications: List<ChatMedicationRow>,
-        val written: List<ChatMedicationRow>? = null
+        val medications: kotlin.collections.List<ChatMedicationRow>,
+        val written: kotlin.collections.List<ChatMedicationRow>? = null
     ) : EngineEdit
 }
 
@@ -291,7 +291,7 @@ value class FailedReason(val value: String) {
     companion object {
         val ENGINE_ERROR = FailedReason("engine-error")
         val INVALID_RECORD = FailedReason("invalid-record")
-        val KNOWN: List<FailedReason> = listOf(ENGINE_ERROR, INVALID_RECORD)
+        val KNOWN: kotlin.collections.List<FailedReason> = listOf(ENGINE_ERROR, INVALID_RECORD)
     }
 }
 
@@ -312,7 +312,7 @@ data class HealthRecordCounts(
     val notRead: Long,
     val undated: Long? = null,
     val held: Boolean? = null,
-    val lines: List<String>? = null
+    val lines: kotlin.collections.List<String>? = null
 )
 
 @Serializable
@@ -362,7 +362,7 @@ value class RefusalReason(val value: String) {
         val INVALID_ORIGINALS = RefusalReason("invalid-originals")
         val NOT_SAVING = RefusalReason("not-saving")
         val NOT_READY = RefusalReason("not-ready")
-        val KNOWN: List<RefusalReason> = listOf(INVALID_EDIT, INVALID_VALUE, OUT_OF_RANGE, SLOT_OCCUPIED, RECORD_CHANGED, CHAT_REFUSED, UNITS_CHANGED, NOT_OPEN, ERASED, PHONE_WRITE, NOT_FOUND, INVALID_DATE, CORE_NAME, UNKNOWN_METRIC, CORE_METRIC, UNKNOWN_UNIT, FUTURE_DATE, NOT_ACTIVE, VALUE_CHANGED, INVALID_PLATFORM, INVALID_STATE, INVALID_EVENT, INVALID_RECORD, RECORD_TOO_NEW, ENGINE_ERROR, INVALID_ORIGINALS, NOT_SAVING, NOT_READY)
+        val KNOWN: kotlin.collections.List<RefusalReason> = listOf(INVALID_EDIT, INVALID_VALUE, OUT_OF_RANGE, SLOT_OCCUPIED, RECORD_CHANGED, CHAT_REFUSED, UNITS_CHANGED, NOT_OPEN, ERASED, PHONE_WRITE, NOT_FOUND, INVALID_DATE, CORE_NAME, UNKNOWN_METRIC, CORE_METRIC, UNKNOWN_UNIT, FUTURE_DATE, NOT_ACTIVE, VALUE_CHANGED, INVALID_PLATFORM, INVALID_STATE, INVALID_EVENT, INVALID_RECORD, RECORD_TOO_NEW, ENGINE_ERROR, INVALID_ORIGINALS, NOT_SAVING, NOT_READY)
     }
 }
 

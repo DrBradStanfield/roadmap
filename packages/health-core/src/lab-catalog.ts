@@ -2,7 +2,7 @@
  * Always resolve reported names to catalogue keys before deduping or matching.
  * Uncatalogued tests, including printed non-HDL cholesterol, keep their reported unit.
  */
-
+import { groupedNumber } from './english';
 import { METRIC_LABELS } from './mappings';
 import { rangeFault, UNIT_DEFS, type ValidationRange } from './units';
 import { shareEntries, shareRanges } from './lab-catalog-shares';
@@ -350,7 +350,7 @@ export function labUnitRefusalNote(entry: LabCatalogEntry | undefined, unit: str
 
 /** Names the catalogue ceiling only, never the row's value. */
 function ceilingNote(entry: LabCatalogEntry, unit: string): string {
-  return `${entry.label} above ${entry.ceiling?.toLocaleString('en-US')} ${entry.unit} is not a measured value, so the printed unit is probably wrong (${normalizeLabUnit(unit)} vs ${entry.unit})`;
+  return `${entry.label} above ${entry.ceiling === undefined ? undefined : groupedNumber(entry.ceiling)} ${entry.unit} is not a measured value, so the printed unit is probably wrong (${normalizeLabUnit(unit)} vs ${entry.unit})`;
 }
 
 export function labUnitTaken(entry: LabCatalogEntry | undefined, unit: string): boolean {

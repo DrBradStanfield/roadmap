@@ -20,8 +20,8 @@ import kotlinx.serialization.json.JsonElement
 data class CardFigure(
     val figure: LibraryFigureKey,
     val legendLabel: String,
-    val legend: List<CardFigureMark>,
-    val steps: List<String>
+    val legend: kotlin.collections.List<CardFigureMark>,
+    val steps: kotlin.collections.List<String>
 )
 
 @Serializable
@@ -44,7 +44,7 @@ value class CardFigureShape(val value: String) {
     companion object {
         val DOT = CardFigureShape("dot")
         val BLOCK = CardFigureShape("block")
-        val KNOWN: List<CardFigureShape> = listOf(DOT, BLOCK)
+        val KNOWN: kotlin.collections.List<CardFigureShape> = listOf(DOT, BLOCK)
     }
 }
 
@@ -61,7 +61,7 @@ value class LibraryFigureKey(val value: String) {
         val COLON_FIBER = LibraryFigureKey("colonFiber")
         val WEEKLY_CARDIO = LibraryFigureKey("weeklyCardio")
         val CHAIR_STAND = LibraryFigureKey("chairStand")
-        val KNOWN: List<LibraryFigureKey> = listOf(WAIST_MEASURING, WAIST_HEIGHT, BLOOD_PRESSURE_CUFF, APOB_PARTICLES, SOLUBLE_FIBRE, MUSCLE_PROTEIN, COLON_FIBER, WEEKLY_CARDIO, CHAIR_STAND)
+        val KNOWN: kotlin.collections.List<LibraryFigureKey> = listOf(WAIST_MEASURING, WAIST_HEIGHT, BLOOD_PRESSURE_CUFF, APOB_PARTICLES, SOLUBLE_FIBRE, MUSCLE_PROTEIN, COLON_FIBER, WEEKLY_CARDIO, CHAIR_STAND)
     }
 }
 
@@ -71,7 +71,7 @@ value class LibraryFigurePlace(val value: String) {
     companion object {
         val LEADS = LibraryFigurePlace("leads")
         val AFTER = LibraryFigurePlace("after")
-        val KNOWN: List<LibraryFigurePlace> = listOf(LEADS, AFTER)
+        val KNOWN: kotlin.collections.List<LibraryFigurePlace> = listOf(LEADS, AFTER)
     }
 }
 
@@ -82,13 +82,13 @@ value class LibraryListLayout(val value: String) {
         val STEPS = LibraryListLayout("steps")
         val ROWS = LibraryListLayout("rows")
         val BULLETS = LibraryListLayout("bullets")
-        val KNOWN: List<LibraryListLayout> = listOf(STEPS, ROWS, BULLETS)
+        val KNOWN: kotlin.collections.List<LibraryListLayout> = listOf(STEPS, ROWS, BULLETS)
     }
 }
 
 @Serializable
 data class LibraryReading(
-    val sections: List<LibraryReadingSection>,
+    val sections: kotlin.collections.List<LibraryReadingSection>,
     val foldSources: Boolean? = null
 )
 
@@ -106,7 +106,7 @@ sealed interface LibraryReadingPiece {
     @Serializable
     @SerialName("prose")
     data class Prose(
-        val runs: List<String>
+        val runs: kotlin.collections.List<String>
     ) : LibraryReadingPiece
 
     @Serializable
@@ -114,7 +114,7 @@ sealed interface LibraryReadingPiece {
     data class List(
         val lead: String? = null,
         val ordered: Boolean,
-        val items: List<LibraryReadingItem>,
+        val items: kotlin.collections.List<LibraryReadingItem>,
         val layout: LibraryListLayout? = null,
         val labelColumn: Boolean? = null,
         val tiesFigure: Boolean? = null
@@ -130,7 +130,7 @@ sealed interface LibraryReadingPiece {
     @SerialName("view")
     data class View(
         val label: String,
-        val paragraphs: List<String>
+        val paragraphs: kotlin.collections.List<String>
     ) : LibraryReadingPiece
 
     @Serializable
@@ -143,7 +143,7 @@ sealed interface LibraryReadingPiece {
 @Serializable
 data class LibraryReadingSection(
     val heading: String,
-    val pieces: List<LibraryReadingPiece>,
+    val pieces: kotlin.collections.List<LibraryReadingPiece>,
     val figure: LibraryFigureKey? = null,
     val figurePlace: LibraryFigurePlace? = null,
     val urgent: Boolean? = null

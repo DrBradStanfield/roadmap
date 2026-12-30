@@ -26,7 +26,7 @@ data class InboxAnswer(
 @Serializable
 data class InboxConsent(
     val title: String,
-    val paragraphs: List<String>,
+    val paragraphs: kotlin.collections.List<String>,
     val accept: String,
     val cancel: String
 )

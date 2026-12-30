@@ -3,7 +3,7 @@ import type { StoolTest } from './lab-extraction-parse';
 import type { DocumentFix } from './upload-choices';
 import { fileScreeningRows } from './file-inputs';
 import { SCREENING_LABELS, screeningForm, screeningMonths, selectOf, type FormOption } from './input-form';
-import { clockOf, cmpClock } from './record-time';
+import { cmpStr, clockOf, cmpClock } from './record-time';
 import { fillFields, mergeFields, stampFields } from './merge-fields';
 import { validDay } from './record-edits';
 import { screeningDate, screeningsToInputs } from './screening-inputs';
@@ -137,7 +137,7 @@ export function writeScreeningDates(file: RoadmapFile, boxes: Iterable<Omit<Scre
     const alone = !!rule?.result && dateOnly(file, rule, box.scan, box.date, now), result = alone ? '' : box.result ?? '', named = NAMED_TESTS[rule?.id ?? ''];
     if (!rule?.result || !box.ticked || box.date === null || (!alone && !(resultGiven(result) && rule.result.options.some((o) => o.value === result)))) return [];
     return [{ ...box, date: box.date, result, rule, finding: opensFollowup(rule, result), sets: box.scan === FIT ? 'fit_annual' : !alone && named?.scan === box.scan ? named?.sets : undefined }];
-  }).sort((a, b) => Number(b.finding) - Number(a.finding) || Number(!!b.sets) - Number(!!a.sets) || (asDay(b.date) ?? '').localeCompare(asDay(a.date) ?? '')
+  }).sort((a, b) => Number(b.finding) - Number(a.finding) || Number(!!b.sets) - Number(!!a.sets) || cmpStr(asDay(b.date) ?? '', asDay(a.date) ?? '')
     || Number(a.result === 'normal') - Number(b.result === 'normal'));
   let out = file;
   const written = new Set<string>();
