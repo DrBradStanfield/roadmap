@@ -75,7 +75,7 @@
     "@types/react-dom": "^18.2.14",
     "@vitejs/plugin-react": "^4.2.0",
     "esbuild": "^0.28.2",
-    "js-yaml": "^4.3.2",
+    "js-yaml": "^4.3.3",
     "jsdom": "^29.1.1",
     "pg": "^8.23.1",
     "playwright": "^1.66.0",
