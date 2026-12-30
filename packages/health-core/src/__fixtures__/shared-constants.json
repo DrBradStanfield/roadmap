@@ -1,5 +1,5 @@
 {
-  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts",
+  "reference": "packages/health-core/src/validation.ts, units.ts, units-display.ts, bp-advance.ts, metric-tint.ts, plan-sections.ts, upload-events.ts, upload-rules.ts, erase.ts, erase-outcome.ts, sync-words.ts, chat-turn.ts, chat-history.ts, device-import.ts",
   "birthYearMin": 1900,
   "latestBirthMonth": [
     {
@@ -134,6 +134,7 @@
   "recordChangedSinceAsked": "Not saved: your record changed since you asked.",
   "chatDeleted": "Your chat history was deleted.",
   "pressureOrder": "The top number (systolic) must be higher than the bottom number (diastolic).",
+  "typedValueKept": "A value you typed is kept, unless Apple Health has a very high blood pressure for that day.",
   "chat": {
     "questionChars": 8000,
     "historyMessages": 20,

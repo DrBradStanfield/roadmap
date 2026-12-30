@@ -33,7 +33,7 @@ struct AppleHealthSection: View {
                     if health.owedFooter { Text(EraseText.healthOwed) }
                     // Seen once it was drawn and the person leaves (US-72 AC18).
                     if health.undatedFooter { Text(Self.undated).onDisappear { health.undatedSeen() } }
-                    Text("Weight, height, waist and blood pressure come in from Apple Health. Values you type here go to Apple Health. A value you typed is never replaced by Apple Health, and deleting a reading in Apple Health leaves it here.")
+                    Text("Weight, height, waist and blood pressure come in from Apple Health. Values you type here go to Apple Health. \(Self.typedKept) Deleting a reading in Apple Health leaves it here.")
                     if live?.available == true { Text(cardsLine) }
                 }
             }
@@ -76,6 +76,9 @@ struct AppleHealthSection: View {
         }
         .accessibilityIdentifier("settings.healthRecords")
     }
+
+    /// TYPED_VALUE_KEPT in health-core.
+    static let typedKept = "A value you typed is kept, unless Apple Health has a very high blood pressure for that day."
 
     /// A lab result was skipped for a bad date (US-72 AC18, the owner's words).
     static let undated = "Some results could not be read."

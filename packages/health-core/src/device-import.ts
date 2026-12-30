@@ -25,6 +25,9 @@ export interface DeviceSample {
   pairId?: string;
 }
 
+// The iPhone's Settings say this rule (US-25 AC13j).
+export const TYPED_VALUE_KEPT = 'A value you typed is kept, unless Apple Health has a very high blood pressure for that day.';
+
 export interface DeviceImportResult {
   /** The record with the readings in; the SAME object when nothing changed. */
   file: RoadmapFile;

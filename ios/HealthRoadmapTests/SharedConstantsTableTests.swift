@@ -7,7 +7,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     // Must match shared-constants.test.ts in CI.
     // Check each changed value against the native copies before updating.
-    static let tableSHA256 = "6c1064134840c86a7777a4bad68d15cdaf22e640f7d0d521257cb7a99d46ad32"
+    static let tableSHA256 = "97d6939415fefa3788e1170fe27d7c19995d83d029912ae4b77636b5897776c6"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -105,6 +105,10 @@ final class SharedConstantsTableTests: XCTestCase {
 
     func testThePressureOrderWordsAreHealthCores_US03_AC14() throws {
         XCTAssertEqual(BloodPressureSheet.pressureOrder, try XCTUnwrap(try table()["pressureOrder"] as? String), "PRESSURE_ORDER")
+    }
+
+    func testTheTypedValueLineIsHealthCores_US25_AC13j() throws {
+        XCTAssertEqual(AppleHealthSection.typedKept, try XCTUnwrap(try table()["typedValueKept"] as? String), "TYPED_VALUE_KEPT")
     }
 
     func testTheChatLimitsAreHealthCores_US52_AC28() throws {
