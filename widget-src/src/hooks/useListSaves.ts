@@ -1,5 +1,5 @@
 import { ESCALATION_KEY_OF } from '@roadmap/health-core/upsert-schemas';
-import { AGREED_NOT_HAVING, SCREENING_RULES, chainKeys, followupStatusKey } from '@roadmap/health-core/screening-rules';
+import { AGREED_NOT_HAVING, SCREENING_RULES, chainKeys, followupStarted, followupStatusKey } from '@roadmap/health-core/screening-rules';
 import { notHavingOffered } from '@roadmap/health-core/input-form';
 import type { ApiScreening } from '@roadmap/health-core/mappings';
 import { useCallback, useEffect, useRef } from 'react';
@@ -112,9 +112,9 @@ export function useListSaves(record: RecordPatches, writeRefused: (erase?: strin
       // The page clears the month it shows. A month it does not show yet goes too.
       for (const key of about.rest) if (valueOf(held, key) && !valueOf(shown.current, key)) handleScreeningChange(key, '', erase);
     }
-    // Save at once a change to the test, or around an agreed answer. The record decides whether the follow-up still counts, and the page then shows
+    // Save at once a change to the test, a follow-up booked or done, or around an agreed answer. The record decides whether the follow-up still counts, and the page then shows
     // what the record holds of it, except an answer that still waits to save.
-    const settles = about && (agreeing || about.test.includes(screeningKey) || valueOf(shown.current, about.status) === AGREED_NOT_HAVING) ? [about.status, ...about.rest] : [];
+    const settles = about && (agreeing || about.test.includes(screeningKey) || (about.status === screeningKey && followupStarted(value)) || valueOf(shown.current, about.status) === AGREED_NOT_HAVING) ? [about.status, ...about.rest] : [];
     show(screeningKey, value);
     listSaves.debounceSave(screeningSaves.current, screeningKey, (stamp) => void saveScreening(screeningKey, value, stamp).then(saved => {
       afterListSave(saved, stamp);

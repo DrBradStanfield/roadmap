@@ -177,6 +177,6 @@ export function screeningsToInputs(
         break;
     }
   }
-  for (const r of SCREENING_RULES) if (followupIsEarlier(r, (key) => readScreening(inputs, key))) Object.assign(inputs, { [`${r.id}FollowupStatus`]: undefined, [`${r.id}FollowupDate`]: undefined });
+  for (const r of SCREENING_RULES) if (followupIsEarlier(r, (key) => readScreening(inputs, key))) Object.assign(inputs, { [`${r.id}FollowupStatus`]: undefined, ...(r.id === 'colorectal' ? {} : { [`${r.id}FollowupDate`]: undefined }) });
   return inputs;
 }
