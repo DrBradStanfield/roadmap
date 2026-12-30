@@ -751,3 +751,12 @@ describe('US-30 AC7 — a plan from numbers, with no record file', () => {
     rmSync(cwd, { recursive: true, force: true });
   }, 30000);
 });
+
+it('US-06 AC42: the printed plan for a statin not saved as every-day', () => {
+  const file = fixture();
+  Object.assign(file.medications.find((m) => m.medicationKey === 'statin')!, { doseValue: 80, doseUnit: 'mg weekly' });
+  file.medications.find((m) => m.medicationKey === 'ezetimibe')!.drugName = 'yes';
+  const text = renderText(computePlan(file, NOW)).replace(/\s+/g, ' ');
+  expect(text).toContain('Consider discussing your statin dose with your doctor');
+  expect(text).toContain("Your statin isn't recorded as a daily dose, so this plan can't tell which step comes next. Consider discussing it with your doctor.");
+});

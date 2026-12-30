@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyEdit } from './my-data';
 import { chatContextJson, chatEditsJson, screenJson } from './entry';
-import { buildRecordChatContextJson } from '../../packages/health-core/src/chat-context';
+import { buildChatContextJson, buildRecordChatContextJson } from '../../packages/health-core/src/chat-context';
 import { parseProposedEdits } from '../../packages/health-core/src/chat-edits';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { localDay } from '../../packages/health-core/src/merge';
@@ -95,5 +95,15 @@ describe('US-67 AC11: the iPhone chat reads a weekly dose with its saved words',
     const context = JSON.parse(chatContextJson(JSON.stringify(file), NOW, 'phone'));
     expect(JSON.stringify(context)).not.toContain('Zoe');
     expect(JSON.parse(buildRecordChatContextJson(context)!).medications.dosesAsSaved).toEqual(words);
+  });
+});
+
+describe('US-06 AC42: the plan in the iPhone chat for a statin not saved as every-day', () => {
+  it.each(['mg weekly', 'mg every other day', 'mg with food'])('rosuvastatin 40 "%s"', (doseUnit) => {
+    const med = (medicationKey: string, drugName: string, doseValue: number | null, unit: string | null) => ({ id: medicationKey, medicationKey, drugName, doseValue, doseUnit: unit, updatedAt: NOW, lamport: 1 });
+    const file: RoadmapFile = { ...nz(), medications: [med('statin', 'rosuvastatin', 40, doseUnit), med('ezetimibe', 'yes', null, null)] };
+    const context = { ...JSON.parse(chatContextJson(JSON.stringify(file), NOW, 'phone')), heightCm: 175, birthYear: 1970, birthMonth: 1, ldlC: 3 };
+    const cards = JSON.parse(buildChatContextJson(context, undefined, { now: new Date(NOW) })!).currentSuggestions.filter((s: { id: string }) => s.id.startsWith('med-'));
+    expect(cards.map((s: { id: string; title: string }) => [s.id, s.title])).toEqual([['med-statin-dose', 'Consider discussing your statin dose with your doctor']]);
   });
 });
