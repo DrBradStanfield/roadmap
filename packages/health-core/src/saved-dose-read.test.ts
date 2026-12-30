@@ -44,6 +44,17 @@ describe('US-67 AC9: the mg number every reader takes from a saved dose', () => 
     ['glp1', 'semaglutide_injection', 24, 'mcg', null], // below a tenth of the lowest listed dose
     ['statin', 'atorvastatin', 20, 'mcg', null],
     ['glp1', 'liraglutide', 1200, 'mcg', null], // no listed dose: unknown
+    // Micrograms with words for every day read as micrograms, as "mg daily" reads as mg.
+    ...['mcg daily', 'MCG Daily', 'mcg/day', '\u00b5g daily', '\u03bcg/day', 'ug nightly', 'micrograms per day', 'microgram, once a day', 'micro grams daily', '(mcg) daily',
+      'mcg every morning', '\u00b5 g', 'mcgs', 'microgrammes'].map((unit) => ['statin', 'atorvastatin', 20000, unit, 20] as [string, string, number, string, number]),
+    ['sglt2i', 'empagliflozin', 10000, 'mcg daily', 10],
+    ['statin', 'atorvastatin', 20, 'mcg daily', null], // below a tenth of the lowest listed dose
+    // Once a week, for an injection.
+    ...['mcg weekly', 'mcg/week', 'MCG once weekly', '\u00b5g per week', 'mcg/wk'].map((unit) => ['glp1', 'semaglutide_injection', 250, unit, 0.25] as [string, string, number, string, number]),
+    ['pcsk9i', 'yes', 140, 'mcg weekly', 140],
+    ['glp1', 'semaglutide_injection', 0.25, `mcg${' '.repeat(64)}weekly`, 0.25], // over 64 characters: not a known wording
+    // Other units keep the number.
+    ...['mg daily', 'mg weekly'].map((unit) => ['statin', 'atorvastatin', 20, unit, 20] as [string, string, number, string, number]),
     ['ezetimibe', 'ezetimibe', 10000, 'mcg', 10000], // a class with no dose table keeps its dose as saved
     ['pcsk9i', 'pcsk9i', 140, 'mcg', 140],
     ['statin', 'atorvastatin', 20, 'mg', 20],
@@ -90,6 +101,32 @@ describe('US-67 AC9: through each reader', () => {
     expect(glp1Dose).toMatchObject({ value: '0.25' });
     const sent = chatContextOf({}, 'si', file.medications as never, [], []).medications;
     expect(sent).toEqual([{ medicationKey: 'glp1', drugName: 'semaglutide_injection', doseValue: 0.25 }]);
+  });
+
+  it.each([
+    ['statin', 'atorvastatin', 20000, 'mcg daily', 20, 'Atorvastatin', undefined, undefined],
+    ['statin', 'atorvastatin', 20000, '\u00b5g/day', 20, 'Atorvastatin', undefined, undefined],
+    ['glp1', 'semaglutide_injection', 250, 'mcg weekly', 0.25, 'Semaglutide injection', '250 mcg weekly', '0.25 mg weekly'],
+    ['glp1', 'semaglutide_injection', 250, 'mcg/wk', 0.25, 'Semaglutide injection', '250 mcg/wk', '0.25 mg/wk'],
+  ] as const)('%s %s %s "%s" reads as %s mg in the plan, the record form and both chats; My health prints the saved words', (key, drug, value, unit, mg, name, planWords, chatWords) => {
+    const file = fileWith(med(key, drug, value, unit));
+    const reads = (medications: unknown, words?: string) => expect(medications).toEqual({ [key]: { drug, dose: mg }, ...(words && { dosesAsSaved: { [key]: words } }) });
+    reads(planOf(file).medications, planWords);
+    const payload = chatContextOf({}, 'si', file.medications as never, [], []);
+    for (const json of [buildChatContextJson(payload), buildRecordChatContextJson(payload)]) reads(JSON.parse(json!).medications, chatWords);
+    const box = formsOf(file, NOW).medications.flatMap((s) => s.groups).flatMap((g) => g.fields).find((f) => 'key' in f && f.key === `${key}_dose`);
+    expect(box).toMatchObject({ value: String(mg) });
+    expect(row(file, key)).toMatchObject({ summary: `${name} ${value} ${unit}`, dose: value, doseUnit: unit });
+    expect(sheetStart(row(file, key)).dose).toBeNull();
+  });
+
+  it.each([
+    ['statin', 'atorvastatin', 5000, 'mcg weekly'], ['statin', 'atorvastatin', 20000, 'mcg twice daily'], ['glp1', 'semaglutide_injection', 250, 'mcg twice daily'],
+  ] as const)('%s %s %s "%s" has no known dose in the plan and both chats, which get its saved words', (key, drug, value, unit) => {
+    const file = fileWith(med(key, drug, value, unit));
+    const payload = chatContextOf({}, 'si', file.medications as never, [], []);
+    for (const medications of [planOf(file).medications, ...[buildChatContextJson(payload), buildRecordChatContextJson(payload)].map((json) => JSON.parse(json!).medications)])
+      expect(medications).toEqual({ [key]: { drug, dose: null }, dosesAsSaved: { [key]: `${value} ${unit}` } });
   });
 
   it('atorvastatin 20 mcg reads as no dose: the plan asks for the dose, the row shows 20 mcg as saved', () => {

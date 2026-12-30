@@ -69,11 +69,11 @@ function rowOf(spec: Spec, held: MedicineFields | undefined): MedicineRow {
   if (!choice) return nothing;
   if (spec.key === 'metformin') return { ...base, status: 'taking', summary: choice.label, drug: doseFrequency(held?.doseUnit) === 'multiple' ? null : stored, dose: null };
   const saved = held?.doseValue ?? null;
-  // An implausible microgram dose reads as null in mg but still shows as saved.
-  const dose = held ? savedDoseMg(held) : null;
   const name = spec.choices.length > 1 || value === 'other' ? choice.label.replace(/\s*\(.*\)$/, '') : null;
   const savedUnit = held?.doseUnit?.trim() || 'mg';
   const read = doseUnitOf(savedUnit);
+  // The number must be in the unit it is shown with. An implausible microgram dose reads as null in mg but still shows as saved.
+  const dose = held && read !== null ? savedDoseMg(held) : saved;
   const inMg = saved === null || (read === 'mcg' ? dose !== null : read !== null);
   const unit = spec.typedDose && inMg ? 'mg' : savedUnit;
   const shown = dose != null ? `${dose} ${/week/i.test(savedUnit) ? savedUnit : unit}` : saved != null ? `${saved} ${held?.doseUnit?.trim() ?? ''}`.trim() : null;
