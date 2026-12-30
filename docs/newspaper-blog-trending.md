@@ -114,7 +114,6 @@ Sessions count *unique visits that landed on a URL*, not page views. A user navi
 |---|---|---|
 | API version | `ApiVersion.October25` (2025-10) in [app/shopify.server.ts](../app/shopify.server.ts) | `shopifyqlQuery` field launched in 2025-10. It does NOT exist in 2025-01 (the error message "Field 'shopifyqlQuery' doesn't exist on type 'QueryRoot'" is misleading — Shopify uses the same response for missing-field and missing-scope) |
 | Scopes | `read_reports` | Without this, `shopifyqlQuery` is hidden by Shopify's scope-gating. Returns the same "field doesn't exist" error |
-| Scopes | `write_content` | Was added during Phase B for the dev-time `pageCreate` action. The route was deleted, but the scope is left in place to avoid prompting the merchant to re-accept; safe to drop on the next scope change |
 | Custom data | Shop metafield `health_roadmap.trending_articles` (JSON, auto-created on first cron write) | Where the cron writes ranked output |
 
 ## Theme files

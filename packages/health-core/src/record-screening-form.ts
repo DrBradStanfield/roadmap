@@ -22,13 +22,13 @@ export interface RecordScreeningForms {
 export function recordScreeningForms(file: RoadmapFile, now: Date, derived: PlanInputs = derivePlanInputs(file, rawDose, now)): RecordScreeningForms {
   const { inputs, screenings } = derived;
   const age = screeningAge(birthInBounds(inputs, now), now);
-  const sections = screeningForm(age, inputs.sex, screenings).map((section) => ({
+  const sections = screeningForm(age, inputs.sex, screenings, 'record').map((section) => ({
     ...section,
     ...(section.id === 'cancer-screening' ? { intro: RECORD_SCREENING_INTRO } : {}),
-    // Dr Brad's rule is to show the recorded PSA with no cutoff.
     groups: section.groups.map((g) => ({
       ...g,
-      notes: g.notes.filter((n) => !AGE_PICKED_VIEW.has(n)),
+      // US-77 AC48: keep the stop note from 80, omit the age-based view at 70 to 79.
+      notes: g.id === 'prostate' && age !== undefined && age >= 70 && age < 80 ? [] : g.notes.filter((n) => !AGE_PICKED_VIEW.has(n)),
       fields: g.fields.map((f) => (f.kind === 'measurement' ? { ...f, hint: undefined } : f)),
     })),
   }));

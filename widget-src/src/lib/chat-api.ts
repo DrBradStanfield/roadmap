@@ -108,6 +108,7 @@ export interface ChatGate {
   clearKey(): void;
 }
 
+export const CHAT_NO_ANSWER_MESSAGE = 'Your question may have been sent, but no full answer came back. Please ask it again.';
 export const CHAT_LIMIT_MESSAGE = 'Chat limit reached. Please try again later.';
 
 export function getChatGate(): ChatGate | null {
@@ -322,7 +323,7 @@ export async function sendMessage(
       // The error can quote the chat. Use fixed words only.
       console.warn('Chat send failed');
       Sentry.captureException(recordFailure(error, error instanceof ChatStreamError ? error.failure : 'Chat send failed'), { tags: { feature: 'chat', kind: 'send' } });
-      return { result: null, error: { error: 'Network error' } };
+      return { result: null, error: { error: CHAT_NO_ANSWER_MESSAGE } };
     }
   };
   return send({ conversationId, history, sessionToken: askedToken });

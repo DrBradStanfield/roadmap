@@ -47,7 +47,7 @@ import { uploadSaveRun, type OriginalReader } from './upload-save-door';
 import { onboardingSteps } from '../../packages/health-core/src/onboarding-steps';
 import { ONBOARDING_PLAN_ASK } from './contract-onboarding-plan';
 import { SUPPLEMENT_DOSE_ASK, SUPPLEMENT_SEARCH_ASK } from './contract-supplement-dose';
-import { supplementDoseSave, supplementSearchOptions } from '../../packages/health-core/src/supplement-sheet';
+import { withDoseUnit, supplementDoseSave, supplementSearchOptions } from '../../packages/health-core/src/supplement-sheet';
 import { SUPPLEMENT_DOSE_REFUSED } from '../../packages/health-core/src/supplement-dose';
 
 // Swift supplies the cloud adapters’ web APIs (shim.ts). Node runs the parity goldens without them.
@@ -270,9 +270,10 @@ export function onboardingPlanJson(ask: string): string {
  *  rule does not allow is refused in health-core's words. Optional, like labSearchJson. */
 export function supplementDoseSaveJson(ask: string): string {
   checkArgs('supplementDoseSaveJson', arguments);
-  const { text, stored, shown } = SUPPLEMENT_DOSE_ASK.parse(JSON.parse(ask));
-  const save = supplementDoseSave(text, stored, shown);
+  const { text, stored, shown, unit, previousUnit } = SUPPLEMENT_DOSE_ASK.parse(JSON.parse(ask));
+  const save = withDoseUnit(supplementDoseSave(text, stored, shown), unit, stored, previousUnit);
   if (save.kind === 'refused') throw new Refusal('invalid-value', SUPPLEMENT_DOSE_REFUSED);
+  if (save.kind === 'needsUnit') throw new Refusal('invalid-value', save.message);
   return JSON.stringify({ dose: save.dose });
 }
 

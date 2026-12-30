@@ -383,10 +383,7 @@ export function bpTargetFor(age: number | undefined): number {
   return age !== undefined && age >= 65 ? 130 : 120;
 }
 
-/** ng/mL. Dr Brad's rule: raised at 4.0 or above. */
-export const PSA_THRESHOLDS = {
-  normal: 4.0,
-} as const;
+export const PSA_LINES = { under70: 3.0, from70: 6.5, splitAge: 70 } as const;
 
 // For mg/L, use 0.25 nmol/L per mg/L. The mg/dL factor would store readings 10× high.
 export const LPA_UNITS = ['nmol/L', 'mg/dL', 'mg/L'] as const;

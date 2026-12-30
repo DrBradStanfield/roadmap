@@ -26,7 +26,7 @@ describe.each(screenCallers(now, device))('$name', ({ name, draw }) => {
     const rows = myData(file, now, {});
     const expected = {
       myData: {
-        ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file),
+        ...rows, firstDue: undefined, testDates: {}, documents: documentShelf(file), screeningHistory: screeningHistories(file),
         screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(), topicLabels: TOPICS,
         planRows: phonePlanRows(rows, [], idOf),
       },

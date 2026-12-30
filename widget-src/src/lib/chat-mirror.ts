@@ -28,7 +28,7 @@ export function mirrorOf(saved: MirrorSources, now: Date) {
     medications: saved.medications,
     screenings: saved.screenings,
     labEgfr: labEgfrOf(saved.labRows),
-    psa: planPsa(saved.history, now, screeningsToInputs(saved.screenings)) ?? null,
+    psa: planPsa(saved.history, now, screeningsToInputs(saved.screenings), saved.profile) ?? null,
   };
 }
 

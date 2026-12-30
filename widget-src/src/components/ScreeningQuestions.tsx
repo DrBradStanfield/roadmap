@@ -18,6 +18,7 @@ interface ScreeningQuestionsProps extends ScreeningDraw {
   onScreeningChange: (screeningKey: string, value: string) => void;
   openPsa: (from: HTMLElement) => void;
   psaDate: string | null;
+  psaDue?: string;
   onPsaDateChange: (day: string) => void;
   onPsaCommit: (now: boolean) => void;
   bloodTestHistory: ApiMeasurement[];
@@ -78,7 +79,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
     : text === SCREENING_TEXT.colorectalEarly ? <div key={text} className="screening-notice">{text}</div>
     : <p key={text} className="screening-age-message">{text}</p>;
 
-  const psaField = () => {
+  const psaField = (hint?: string) => {
     const today = localDay(new Date());
     const value = rawInputs.psa ?? (inputs.psa !== undefined ? String(inputs.psa) : '');
     const psaDay = psaDate ?? today;
@@ -135,9 +136,10 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
           )}
         </div>
         {(unreadable.psa || errors.psa || psaDayError) && <span className="field-error" id="psa-error">{unreadable.psa || (errors.psa ?? psaDayError)}</span>}
-        <div className="field-meta">
-          <span className="field-hint">{SCREENING_TEXT.psaHint}</span>
-        </div>
+        {(props.psaDue || hint) && <div className="field-meta">
+          {props.psaDue && <span className="field-hint">{props.psaDue}</span>}
+          {hint && <span className="field-hint">{hint}</span>}
+        </div>}
         {psaPreviousLabel && (
           <button type="button" className="previous-value" onClick={e => props.openPsa(e.currentTarget)}>
             {psaPreviousLabel}
@@ -147,7 +149,7 @@ export function ScreeningQuestions(props: ScreeningQuestionsProps) {
     );
   };
 
-  const question = (field: FormField) => field.kind === 'measurement' ? psaField()
+  const question = (field: FormField) => field.kind === 'measurement' ? psaField(field.hint)
     : field.kind === 'number' ? <ScreeningNumber field={field} onScreeningChange={onScreeningChange} />
     : screeningField(field, scr, props, { id: IDS[field.key] });
 

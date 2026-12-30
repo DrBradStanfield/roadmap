@@ -190,7 +190,7 @@ describe('chat-api streaming (US-15 AC16/AC17)', () => {
     fetchMock.mockResolvedValue(ndjson([{ type: 'text', text: 'x' }]));
     const { result, error } = await sendMessage('q', 'c1', null, [], () => {});
     expect(result).toBeNull();
-    expect(error).toEqual({ error: 'Network error' });
+    expect(error).toEqual({ error: 'Your question may have been sent, but no full answer came back. Please ask it again.' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -201,7 +201,7 @@ describe('chat-api streaming (US-15 AC16/AC17)', () => {
     ));
     const { result, error } = await sendMessage('q', null, null, [], () => {});
     expect(result).toBeNull();
-    expect(error).toEqual({ error: 'Network error' });
+    expect(error).toEqual({ error: 'Your question may have been sent, but no full answer came back. Please ask it again.' });
     const captured = vi.mocked(SentryReact.captureException).mock.calls.flat().map(String).join(' ');
     expect(captured).not.toContain('SECRET-HEALTH-VALUE');
     expect(captured).toContain('Chat stream line was not JSON');

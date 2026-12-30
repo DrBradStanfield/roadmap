@@ -22,7 +22,7 @@ api_version = "2026-04"
   uri = "/webhooks/app/uninstalled"
 
 [access_scopes]
-scopes = "write_app_proxy,read_customers,write_customers,read_orders,read_all_orders,read_reports,write_content"
+scopes = "write_app_proxy,read_customers,read_orders,read_all_orders,read_reports"
 
 [auth]
 redirect_urls = [ "https://health-tool-edu.fly.dev/api/auth" ]

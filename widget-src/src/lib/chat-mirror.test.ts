@@ -35,7 +35,7 @@ describe('mirrorOf: the whole mirror from saved values (US-34 AC11)', () => {
   it.each<[string, Partial<MirrorSources>, { psa: unknown; raised: boolean; labEgfr: unknown }]>([
     ['nothing on record', {}, { psa: null, raised: false, labEgfr: null }],
     ['a "< 5" PSA, no old answer: no flag', { history: [VAGUE] }, { psa: 'vague', raised: false, labEgfr: null }],
-    ['a "< 5" PSA after an old raised answer: flagged', { history: [VAGUE], screenings: RAISED_ANSWERS }, { psa: 'vague', raised: true, labEgfr: null }],
+    ['a "< 5" PSA after an old raised answer: flagged', { history: [VAGUE], screenings: RAISED_ANSWERS, profile: { birthYear: 1962 } }, { psa: 'vague', raised: true, labEgfr: null }],
     ['the same lists without the history: no PSA', { screenings: RAISED_ANSWERS }, { psa: null, raised: false, labEgfr: null }],
     ['a lab eGFR', { labRows: [egfr(40, '2026-10-01'), egfr(55, '2026-11-01')] }, { psa: null, raised: false, labEgfr: { labEgfr: 55, labEgfrDate: '2026-11-01' } }],
   ])('%s', (_name, over, want) => {

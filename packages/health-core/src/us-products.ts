@@ -19,7 +19,7 @@ const tagged = (url: string, medium: UsProductMedium) => `${url}?utm_source=heal
 // Clients must recheck links before opening them, even after the engine checks them.
 export const PRODUCT_LINK_HOSTS: Readonly<Record<UsProductMedium, readonly string[]>> = {
   ios: ['microvitamin.com', 'potassiumfiber.com'],
-  web: ['microvitamin.com', 'potassiumfiber.com', 'amzn.to'],
+  web: ['microvitamin.com', 'potassiumfiber.com', 'link.amazon'],
 };
 
 // Reject lookalike hosts. Require HTTPS and an exact host with at most one www. prefix.
@@ -66,7 +66,7 @@ function productRow(words: ProductWords, cards: Cards, medium: UsProductMedium):
     product: {
       product: words.product, image: words.image, safety: [...words.safety], headline: words.headline, subline: words.subline, points: words.points, lines: words.lines,
       link: checked({ label: words.button, url: tagged(words.url, medium) }, medium), linkNote: null,
-      inside: words.inside.map(({ title, cardId, note }) => ({ title, card: cardId ? usCard(cards, cardId) : null, note: note ?? null })),
+      inside: words.inside.map(({ cardId, note, ...row }) => ({ ...row, card: cardId ? usCard(cards, cardId) : null, note: note ?? null })),
     },
   };
 }

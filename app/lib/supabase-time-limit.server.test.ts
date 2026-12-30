@@ -143,12 +143,15 @@ describe('US-09 AC31b: what callers answer at the limit', () => {
     expect(left()).toEqual(before);
   });
 
-  it('a chat delete with no answer is never a success', async () => {
+  it('a chat delete with no answer, and none to its one read-back, is never a success', async () => {
     replies = [json([{ id: ID }])];
     const { deleteConversation } = await import('./chat-web-conversations.server');
     const after = follow(deleteConversation({ client: (await load()).createUserClient(ID), userId: ID, customerId: null, admin: null, isGuest: true }, ID));
     expect(await after(24_999, 2)).toBe(WAITING);
-    expect(await status(await after(1, 2))).toEqual([500, { success: false, error: 'Failed to delete' }]);
+    expect(await after(1, 2)).toBe(WAITING);
+    expect(await after(9_999, 3)).toBe(WAITING);
+    expect(asked[2]).toBe('HEAD /rest/v1/chat_conversations');
+    expect(await status(await after(1, 3))).toEqual([500, { success: false, error: 'Failed to delete' }]);
   });
 });
 

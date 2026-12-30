@@ -23,7 +23,7 @@ struct RemindersSection: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(item.label)
                     Spacer()
-                    Text(item.overdue ? "Due now" : item.dueText)
+                    Text(item.dueText)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }

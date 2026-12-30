@@ -39,7 +39,7 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
   const handleSysChange = (raw: string) => {
     if (leftover(raw)) return;
     // "90/" ends a number that was waiting for a third digit. "95.67" is not 95/67: that mark stays.
-    if (bpSysAdvance(sys, dia) === 'defer' && raw.startsWith(sys) && !/[.,]/.test(raw) && AFTER.pressure.test(raw.slice(sys.length))) {
+    if (bpSysAdvance(sys, dia) === 'defer' && raw.startsWith(sys) && AFTER.pressure.test(raw.slice(sys.length))) {
       advanceToDia({ ambiguous: false, advance: toDia });
       return;
     }
@@ -59,7 +59,7 @@ export function useBpPair({ sys, dia, clash, onSysChange, onDiaChange, onEnter, 
     typedHalf('dia', v);
     onDiaChange(v);
     const box = next?.();
-    if (next) advanceToNext(box && box.value === '' && bpDiaAdvance(v) === 'advance' ? { ambiguous: false, advance: () => jumpTo(box, AFTER.pressure) } : null);
+    if (next) advanceToNext(box && box.value === '' && bpDiaAdvance(v) === 'advance' ? { ambiguous: false, advance: () => jumpTo(box, AFTER.reading) } : null);
   };
   const inverted = !sysWaits && !diaWaits && pressureInverted(read('sys'), read('dia'));
   const pairError = clash ?? (inverted ? PRESSURE_ORDER : undefined);

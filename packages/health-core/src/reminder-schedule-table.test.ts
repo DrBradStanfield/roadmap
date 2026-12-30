@@ -27,7 +27,7 @@ const GATES: Array<{ category: ReminderCategory; female?: [number, number?]; mal
   { category: 'screening_breast', female: [40] },
   { category: 'screening_cervical', female: [25, 65] },
   { category: 'screening_lung', female: [50, 80], male: [50, 80], none: [50, 80] },
-  { category: 'screening_prostate', male: [45] },
+  { category: 'screening_prostate', male: [45, 79] },
   { category: 'screening_dexa', female: [50], male: [60] }, // men from 60: US-07 AC22
 ];
 
