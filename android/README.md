@@ -13,8 +13,7 @@ android/scripts/shot.sh /tmp/android.png
 
 It needs Java 21 in `JAVA_HOME`, the Android SDK's path in `android/local.properties` (`sdk.dir=...`), and `npm install`.
 The tests are `connectedDebugAndroidTest`, through `emu-run.sh`, and `testDebugUnitTest`. `EngineParityTest` holds every
-door to the answer Node gives for the same bundle (`android/scripts/engine-answers.ts`). It fails wherever the engine
-asks for `Intl`, which QuickJS does not have, and that is the list of what the engine must change.
+door to the answer Node gives for the same bundle (`android/scripts/engine-answers.ts`).
 
 ## How it runs
 
@@ -42,8 +41,7 @@ Decode answers with `Json { ignoreUnknownKeys = true }`. An optional field is nu
 default, so an older engine that leaves it out still decodes; an open list of reasons is a string
 value class, so a reason a later engine adds still decodes.
 
-CI does not compile this Kotlin; its test checks structure only. Two files have a case named `List` that hides Kotlin's
-own, so `app/build.gradle.kts` compiles a mended copy of them until the generator writes `kotlin.collections.List`.
+CI does not compile this Kotlin; its test checks structure only.
 The contract types 39 of 52 door answers (25 of 32 required and 14 of 20 optional).
 The client reads the other 13 as JSON text.
 
