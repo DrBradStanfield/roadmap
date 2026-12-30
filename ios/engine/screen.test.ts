@@ -9,6 +9,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as recordPlanModule from '../../packages/health-core/src/record-plan';
 import { planSections, TOPICS, topicSections } from '../../packages/health-core/src/plan-sections';
 import { idOf, readRecord } from './my-data';
+import { reminderRows } from '../../packages/health-core/src/record-reminders';
+import { eraseIdentityOf } from '../../packages/health-core/src/erase-identity';
+import { buildErasedFile } from '../../packages/health-core/src/erase';
 import { myData } from '../../packages/health-core/src/record-rows';
 import { screenJson } from './entry';
 import { documentShelf } from './documents';
@@ -57,7 +60,9 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const rows = myData(file, NOW, choices);
     const sections = planSections(withAppAlcoholQuestion(plan.suggestions, appAlcoholQuestion(file.profile.alcohol ?? undefined, false)));
     const list = shownSupplements(supplementMenu(sections.flatMap((s) => s.cards.flatMap((c) => c.suggestions))), file.supplements);
-    const data = { ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(), topicLabels: TOPICS, supplements: { ...rows.supplements, list }, planRows: phonePlanRows(rows, tiles, idOf) };
+    const data = { ...rows,
+      ...reminderRows(file, new Date(NOW), plan, rows.screenings),
+      documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(), topicLabels: TOPICS, supplements: { ...rows.supplements, list }, planRows: phonePlanRows(rows, tiles, idOf) };
     const sent = JSON.parse(screenJson(record, NOW, 'phone', units));
     // Dr Brad's rule: leave out the general alcohol card only after "I don't drink".
     const ids = sent.plan.sections.flatMap((s: { cards: { suggestions: { id: string }[] }[] }) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
@@ -74,6 +79,7 @@ describe('screenJson (US-25 AC2, AC22)', () => {
       },
       // The sample is an old-shape record. The app writes it back once.
       movedRecord: JSON.stringify(file),
+      erase: '[0,null]',
     });
   });
 
@@ -88,6 +94,16 @@ describe('screenJson (US-25 AC2, AC22)', () => {
       now.mockRestore();
     }
   });
+});
+
+it('US-25 AC16g sends the erase identity a cloud view sends: two erases at one epoch differ by time', () => {
+  const file = readRecord(sample, NOW, 'phone');
+  const later = new Date(Date.parse(NOW) + 1).toISOString();
+  const [mine, theirs] = [NOW, later].map((at) => buildErasedFile({ stored: file, own: file, device: null, ctx: { deviceId: 'phone', now: at } }));
+  const sent = [mine, theirs].map((f) => JSON.parse(screenJson(JSON.stringify(f), later, 'phone')).erase);
+  expect(sent.map((erase) => JSON.parse(erase)[0])).toEqual([1, 1]);
+  expect(sent[0]).not.toBe(sent[1]);
+  expect(sent).toEqual([eraseIdentityOf(mine), eraseIdentityOf(theirs)]);
 });
 
 it('US-73 AC26 marks the two bedroom tips plain on the phone', () => {

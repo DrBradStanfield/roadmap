@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
  * US-25 AC39 (lead M21): the web's text number boxes take as typed what the iPhone's take, by
- * health-core's one rule (acceptsTyped, typed-number.ts): one decimal mark, a measurement or
- * blood test 5 whole digits and 3 decimals, blood pressure 3 whole digits. A keystroke past it
- * is not inserted; a loaded value past it can still be edited. Text boxes hear a keystroke as
+ * health-core's one rule (acceptsTyped, typed-number.ts): a measurement or
+ * blood test 5 whole digits and 3 decimals, blood pressure 3 whole digits. A digit past it
+ * is not inserted; a second decimal mark stays and the text is refused (US-02 AC4c: "1.2.3" cut to 1.23 is another number); a loaded value past it can still be edited. Text boxes hear a keystroke as
  * React's beforeinput (a keypress here, where jsdom has no TextEvent).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -59,12 +59,18 @@ describe('US-25 AC39: the matrix and vitals cells (NumericInputCell)', () => {
   it.each([
     ['123456', '12345'],
     ['5.12345', '5.123'],
-    ['1.2.3', '1.23'],
-    ['1,234.5', '1,234'],
     ['99999.999', '99999.999'],
   ])('typing %j keeps %j', (typed, kept) => {
     const input = render(<Cell />).getByRole('textbox') as HTMLInputElement;
     expect(typeText(input, typed)).toBe(kept);
+  });
+
+  it.each(['1.2.3', '1,234.5', '5.2.'])('US-02 AC4c: %j typed stays whole and is refused, never cut to another number', (typed) => {
+    const view = render(<Cell />);
+    const input = view.getByRole('textbox') as HTMLInputElement;
+    expect(typeText(input, typed)).toBe(typed);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(view.getByText('Enter a number')).toBeTruthy();
   });
 
   it('a loaded value past the widths can still be edited', () => {
@@ -132,11 +138,15 @@ describe('US-25 AC39: the value page\'s Add form', () => {
     return [...view.container.querySelectorAll('form.md-add input[type="text"]')] as HTMLInputElement[];
   };
 
-  it('a value takes a measurement\'s widths and one decimal mark', () => {
+  it('a value takes a measurement\'s widths; a second decimal mark stays and is refused (US-02 AC4c)', () => {
     const [value] = page({ kind: 'core', metric: 'waist' });
     expect(typeText(value, '123456')).toBe('12345');
     fireEvent.change(value, { target: { value: '' } });
-    expect(typeText(value, '9.1.2345')).toBe('9.123');
+    expect(typeText(value, '9.1234')).toBe('9.123');
+    fireEvent.change(value, { target: { value: '' } });
+    expect(typeText(value, '9.1.2')).toBe('9.1.2');
+    fireEvent.blur(value);
+    expect(value.getAttribute('aria-invalid')).toBe('true');
   });
 
   // The diastolic first: with it typed, a three-digit systolic does not move on, so a fourth key stays in the box.

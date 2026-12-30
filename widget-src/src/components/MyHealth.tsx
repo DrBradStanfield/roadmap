@@ -49,7 +49,7 @@ export interface FormSlots {
   send: Send;
   pageOpen: boolean;
   reading: { reader: ReactNode; back: () => void } | null;
-  renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>, egfrPage?: { page: string; row: RowModel }) => ReactNode;
+  renderPage: (tiles: StatTile[], tilePages: Record<string, string[]>, egfrPage?: { page: string; row: RowModel }, testDates?: Record<string, string>) => ReactNode;
   applePage?: { key: AppleHealthCard['key']; close: () => void; drop: () => void } | null;
   rows: { open: (s: PageSubject, from?: Element) => void; withoutWeight: boolean };
   vitalsCue: ReactNode;
@@ -60,7 +60,7 @@ export interface FormSlots {
   table: ReactNode;
   addTest: ReactNode;
   saveMedicine: (answer: RecordMedicationSave) => void;
-  screening: (section: FormSection) => ReactNode;
+  screening: (section: FormSection, psaDue?: string) => ReactNode;
   supplements: (view?: NonNullable<MyHealthProps['screen']>['myData']['supplements'], menu?: SupplementMenu) => ReactNode;
 }
 
@@ -181,6 +181,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
   const egfrPage = screen?.myData.planRows.egfrOnPage;
   const rowsOf = useMemo(() => recordRows(screen, series, withoutWeight), [screen, series, withoutWeight]);
   const egfr = rowsOf.bloodTests?.find(row => row.key === 'egfr');
+  const dueRow = useRef<HTMLButtonElement>(null);
   const data = screen?.myData;
   const hasContent = (id: TopicId) => rowsOf[id]?.length || plan.layout?.sections.some(s => s.topic === id);
   const appleTopics = ['sleep', 'fitness'] as const;
@@ -213,10 +214,14 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         </section>
       );
     }
+    const among = placementOf?.amongCards.map(key => questions?.cards.find(q => q.id === key));
     const split = placementOf?.cardsAbove ?? cards.length;
     const draw = (start: number, end: number) => {
       const part = cards.slice(start, end);
-      return <PlanCardList cards={part} ids={part.map((_, i) => `mh-card-${TOPICS.findIndex(t => t.topic === id)}-${start + i}`)} plan={plan}/>;
+      return <PlanCardList cards={part} question={key => {
+        const card = among?.find(q => q?.suggestionId === key);
+        return card && <Questions inline ids={[card.id]} cards={[card]} send={send}/>;
+      }} ids={part.map((_, i) => `mh-card-${TOPICS.findIndex(t => t.topic === id)}-${start + i}`)} plan={plan}/>;
     };
     const medicines = data?.medicines.filter(r => r.topic === id) ?? [];
     const placement = UPLOAD_LABS_PLACEMENTS.find(word => word === id);
@@ -226,7 +231,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
     const planCards = <>
       <Questions ids={placementOf?.underRows} cards={questions?.cards} send={send}/>
       {draw(0, split)}
-      <Questions ids={placementOf?.amongCards} cards={questions?.cards} send={send}/>
+      <Questions ids={among?.flatMap(q => q && !q.suggestionId ? [q.id] : [])} cards={questions?.cards} send={send}/>
       {draw(split, cards.length)}
     </>;
     return (
@@ -247,7 +252,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
             )}
             {form.table}
           </div>
-        ) : id === 'screening' && screen ? <Screenings screen={screen} plan={plan} send={send}/>
+        ) : id === 'screening' && screen ? <Screenings dueRow={dueRow} screen={screen} plan={plan} send={send}/>
           : id === 'bloodPressure' ? <>
             <RowsCard rows={rows.slice(0, 1)} onOpen={onOpen}/>
             <RowsCard rows={rows.slice(1)} onOpen={onOpen}/>
@@ -280,8 +285,8 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
     if (!settingsOpen || recordHeld) return;
     const read = Symbol('chat-held read');
     sendChatHeld({ type: 'read-began', read });
-    const answer = hasChatHistoryLayer() ? getChatHistory().then(chat => chat?.listConversations().length ?? null) : Promise.resolve(0);
-    void answer.then(conversations => sendChatHeld({ type: 'read-answered', read, conversations }));
+    const answer = hasChatHistoryLayer() ? getChatHistory().then(chat => chat?.mayHoldConversations() ?? null) : Promise.resolve(false);
+    void answer.then(held => sendChatHeld({ type: 'read-answered', read, held }));
     return () => sendChatHeld({ type: 'read-ended' }); // read again at each open: no answer from before an erase
   }, [settingsOpen, recordHeld]);
   // Where the record lives (US-09), while Settings show (one card, one picker). A phone's true
@@ -318,6 +323,10 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         {!inTab && (personButton || storageBar) && <div className="mh-header-actions">{storageBar}{personButton}</div>}
         {inTab && <>{saveAlert}{syncAlert}</>}
       </div>
+      {form.fullForm && data?.firstDue && <button type="button" className="md-back"
+        onClick={() => revealAndFocus(dueRow.current, 'center')}>
+        {data.firstDue.text} <span aria-hidden="true">›</span>
+      </button>}
       {inTab && education}
       {!settingsOpen && !chatOpen && !form.pageOpen && !pageReader && sheet.kind === 'closed' && <InboxSlot place="plan" units={inboxUnits}/>}
       {inTab
@@ -325,7 +334,7 @@ export function MyHealth({ form, inboxUnits, plan, tiles, series, screen, storag
         : settingsOpen && <SettingsSheet onClose={onSettingsClose}>{settingsParts}</SettingsSheet>}
       {/* Settings cover an open value page; it stays mounted, so its typing waits (US-62 AC10). */}
       <div className="mh-page-host" hidden={settingsOpen}>
-        {form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {}, egfrPage && egfr ? { page: egfrPage, row: egfr } : undefined)}
+        {form.renderPage(tiles, screen?.myData.planRows.tilePages ?? {}, egfrPage && egfr ? { page: egfrPage, row: egfr } : undefined, data?.testDates)}
         {form.applePage && appleCard && <AppleHistory card={appleCard} close={form.applePage.close}/>}
         {pageReader}
       </div>

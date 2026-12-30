@@ -1,7 +1,8 @@
 // US-77 AC18, US-25 AC12: the reminders door gives the same answer through health-core's recordReminderSchedule as
 // through the engine's own gate it replaced, for every fixture record, with and without first-seen days. The old gate
 // is kept below as it stood in ios/engine/reminders.ts (recordSchedule), as the reference, but for US-77 AC17: an open
-// follow-up or a raised PSA's repeat is left out, no longer kept.
+// follow-up or a raised PSA's repeat is left out, no longer kept. A man who will screen gets, after a raised PSA, the
+// reminder the same record gives with a PSA of 2.9 (Brad 2026-12-30).
 import { describe, expect, it } from 'vitest';
 import { phoneReminders } from './reminders';
 import { newRecord } from './my-data';
@@ -18,7 +19,9 @@ import { screeningsToInputs } from '../../packages/health-core/src/screening-inp
 import { screeningAge } from '../../packages/health-core/src/screening-rules';
 
 /** The engine's gate before it moved to health-core, verbatim but for US-77 AC17's follow-up line. */
-function oldSchedule(file: RoadmapFile, now: Date): ReminderScheduleItem[] {
+function oldSchedule(record: RoadmapFile, now: Date): ReminderScheduleItem[] {
+  const file = record.screenings.prostateDiscussion !== 'will_screen' ? record
+    : { ...record, measurements: record.measurements.map((m) => (m.metricType === 'psa' && m.value >= 3 ? { ...m, value: 2.9 } : m)) };
   const followups = followupKinds(file, now);
   const cards = (computeRecordPlan(file, now)?.suggestions ?? []).map((s) => s.id);
   const age = screeningAge(birthInBounds(file.profile), now);
@@ -77,7 +80,7 @@ describe('the reminders door is unchanged by the health-core gate (US-77 AC18)',
     const followupOpen = RECORDS.some(([, f]) => Object.keys(followupKinds(f, at)).length > 0);
     const followupKept = RECORDS.some(([, f]) => {
       const open = Object.keys(followupKinds(f, at));
-      return open.length > 0 && screening(recordReminderSchedule(f, at)).some((c) => open.includes(c));
+      return open.length > 0 && screening(recordReminderSchedule(f, at)).some((c) => open.includes(c) && !(c === 'screening_prostate' && f.screenings.prostateDiscussion === 'will_screen'));
     });
     const routineKept = RECORDS.some(([, f]) => screening(recordReminderSchedule(f, at)).some((c) => !(c in followupKinds(f, at))));
     const leftOut = RECORDS.some(([, f]) => screening(computeReminderSchedule(f, at)).some((c) => !screening(recordReminderSchedule(f, at)).includes(c)));

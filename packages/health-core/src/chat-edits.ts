@@ -1,7 +1,7 @@
 import * as z from './zod';
 import { type MetricType, type UnitSystem } from './units';
 import { lookupUnit, reportedToCanonical } from './units-reported';
-import { chatDose, DOSE_UNIT_ASK } from './chat-edit-dose';
+import { chatDose, doseAsk } from './chat-edit-dose';
 import { FIELD_TO_METRIC, LONGITUDINAL_FIELDS } from './mappings';
 import { MEDICATION_KEYS, sanitizeInputs } from './validation';
 import { escalationOptions } from './escalation-options';
@@ -156,7 +156,8 @@ export const PROPOSE_MEDICATION_EDIT_TOOL = {
       },
       doseUnit: {
         type: 'string' as const,
-        description: "Dose unit, usually 'mg'. Omit for metformin or when there is no dose.",
+        description: "Dose unit, usually 'mg'. Omit for metformin or when there is no dose. " +
+          "A daily medicine taken less often than daily, metformin too, keeps that frequency here (e.g. 'mg weekly', 'mg every other day'): never reduce it to 'mg'.",
       },
     },
     required: ['medicationKey', 'drugName'],
@@ -284,7 +285,7 @@ const rawMedicationEditSchema = z.object({
   medicationKey: z.enum(MEDICATION_KEYS),
   drugName: z.string().check(z.maxLength(64)),
   doseValue: z.nullable(z.optional(z.number().check(z.positive()))),
-  doseUnit: z.nullable(z.optional(z.string().check(z.maxLength(16)))),
+  doseUnit: z.nullable(z.optional(z.string().check(z.maxLength(64)))),
 });
 
 // The model may send null for an absent field.
@@ -314,9 +315,6 @@ export function parseProposedEdit(toolName: string, rawInput: unknown): Proposed
     const { medicationKey, doseValue, doseUnit } = parsed.data;
     const answer = savedAnswer(medicationKey, parsed.data.drugName);
     if (answer === null) return null;
-    if (medicationKey === 'metformin') {
-      return { kind: 'medication', medicationKey, drugName: answer.drugName, doseValue: null, doseUnit: null };
-    }
     // A trailing dose is in mg unless the model gave a separate dose.
     // Never save a doubtful unit. Ask the user.
     const dose = chatDose(medicationKey, answer.drugName, doseValue ?? null, doseUnit ?? null, doseValue == null ? answer.dose : null);
@@ -349,8 +347,9 @@ export function medicationAnswerMisfit(toolName: string, rawInput: unknown): str
 export function medicationDoseAsk(toolName: string, rawInput: unknown): string | null {
   const parsed = toolName === PROPOSE_MEDICATION_EDIT_TOOL.name ? rawMedicationEditSchema.safeParse(rawInput) : null;
   const answer = parsed?.success ? savedAnswer(parsed.data.medicationKey, parsed.data.drugName) : null;
-  if (!parsed?.success || answer === null || parsed.data.medicationKey === 'metformin') return null;
-  return chatDose(parsed.data.medicationKey, answer.drugName, parsed.data.doseValue ?? null, parsed.data.doseUnit ?? null) ? null : DOSE_UNIT_ASK;
+  if (!parsed?.success || answer === null) return null;
+  const { medicationKey, doseValue, doseUnit } = parsed.data;
+  return chatDose(medicationKey, answer.drugName, doseValue ?? null, doseUnit ?? null, answer.dose) ? null : doseAsk(medicationKey, answer.drugName, doseUnit ?? null);
 }
 
 export function parseProposedEdits(

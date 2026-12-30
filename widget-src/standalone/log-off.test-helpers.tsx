@@ -17,7 +17,7 @@ const NOW = '2026-12-01T10:00:00.000Z';
 
 export const server = {
   files: new Map<string, { text: string; v: number }>(),
-  mode: 'ok' as 'ok' | 'offline' | 'full' | 'silent' | 'refused',
+  mode: 'ok' as 'ok' | 'offline' | 'full' | 'chat full' | 'silent' | 'refused',
   tagged: true,
   put(name: string, text: string) { server.files.set(name, { text, v: (server.files.get(name)?.v ?? 0) + 1 }); return server.files.get(name)!; },
 };
@@ -33,18 +33,18 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
   if (server.mode === 'refused') return json({ error: 'invalid_grant' }, url.includes('token') ? 400 : 401);
   const headers = new Headers(init.headers);
   const body = () => new Response(init.body as BodyInit).text();
-  const full = server.mode === 'full';
+  const full = (name: string) => server.mode === 'full' || (server.mode === 'chat full' && name === 'chat-history.json');
   if (at.hostname.endsWith('dropboxapi.com')) {
     if (url.includes('list_folder')) return json({ cursor: 'c', entries: [...server.files.keys()].map((name) => ({ '.tag': 'file', id: name, name })), has_more: false });
     const name = JSON.parse(headers.get('Dropbox-API-Arg')!).path.slice(1) as string;
-    if (url.endsWith('/upload')) return full ? json({ error_summary: 'path/insufficient_space/' }, 409) : json({ rev: `r${server.put(name, await body()).v}` });
+    if (url.endsWith('/upload')) return full(name) ? json({ error_summary: 'path/insufficient_space/' }, 409) : json({ rev: `r${server.put(name, await body()).v}` });
     const file = server.files.get(name);
     return file ? new Response(file.text, { headers: { 'Dropbox-API-Result': JSON.stringify({ rev: `r${file.v}` }) } }) : json({ error_summary: 'path/not_found/' }, 409);
   }
   if (at.hostname === 'api.github.com') {
     if (!url.includes('/contents/')) return json({ private: true });
     const name = at.pathname.split('/contents/')[1];
-    if (method === 'PUT') return full ? json({}, 507) : json({ content: { sha: `s${server.put(name, atob(JSON.parse(await body()).content)).v}` } });
+    if (method === 'PUT') return full(name) ? json({}, 507) : json({ content: { sha: `s${server.put(name, atob(JSON.parse(await body()).content)).v}` } });
     const file = server.files.get(name);
     return file ? json({ content: btoa(file.text), sha: `s${file.v}`, encoding: 'base64', size: file.text.length }) : json({}, 404);
   }
@@ -53,10 +53,10 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
     if (at.pathname.endsWith('/changes')) return json({ changes: [], newStartPageToken: 't' });
     if (q.includes('mimeType=')) return json({ files: [{ id: 'folder' }] });
     if (at.pathname === '/drive/v3/files' && method === 'GET') { const name = /name='([^']+)'/.exec(q)![1]; return json({ files: server.files.has(name) ? [{ id: name, createdTime: NOW }] : [] }); }
-    if (full && method !== 'GET') return json({ error: { errors: [{ reason: 'storageQuotaExceeded' }] } }, 403);
-    if (method === 'POST') { const [meta, text] = (await body()).split('\r\n\r\n').slice(1).map((part) => part.split('\r\n--')[0]); const { name } = JSON.parse(meta) as { name: string }; return json({ id: name, version: `${server.put(name, text).v}` }); }
+    const quota = () => json({ error: { errors: [{ reason: 'storageQuotaExceeded' }] } }, 403);
+    if (method === 'POST') { const [meta, text] = (await body()).split('\r\n\r\n').slice(1).map((part) => part.split('\r\n--')[0]); const { name } = JSON.parse(meta) as { name: string }; return full(name) ? quota() : json({ id: name, version: `${server.put(name, text).v}` }); }
     const name = at.pathname.split('/').pop()!;
-    if (method === 'PATCH') return json({ id: name, version: `${server.put(name, await body()).v}` });
+    if (method === 'PATCH') return full(name) ? quota() : json({ id: name, version: `${server.put(name, await body()).v}` });
     if (name === 'folder') return json({ id: 'folder', trashed: false });
     const file = server.files.get(name);
     if (!file) return json({}, 404);
@@ -65,9 +65,17 @@ async function fakeFetch(input: RequestInfo | URL, init: RequestInit = {}): Prom
   if (at.hostname !== 'dav.invalid') throw new Error(`unexpected request ${method} ${url}`);
   const name = at.pathname.split('/').pop()!;
   const etag = () => (server.tagged ? { etag: `"${server.files.get(name)!.v}"` } : undefined);
-  if (method === 'PUT') { if (full) return new Response(null, { status: 507 }); server.put(name, await body()); return new Response(null, { status: 201, headers: etag() }); }
+  if (method === 'PUT') { if (full(name)) return new Response(null, { status: 507 }); server.put(name, await body()); return new Response(null, { status: 201, headers: etag() }); }
   return server.files.has(name) ? new Response(method === 'HEAD' ? null : server.files.get(name)!.text, { headers: etag() }) : new Response(null, { status: 404 });
 }
+
+/** What this browser stores once another tab has signed in to another account of the same cloud. */
+const OTHER_TOKENS = JSON.stringify({ accessToken: 'test-token-other', refreshToken: 'test-token-other', expiresAt: Date.now() + 9e6 });
+export const ANOTHER_ACCOUNT: Record<CloudBackend, Record<string, string>> = {
+  'google-drive': { [DRIVE_TOKENS_KEY]: OTHER_TOKENS }, dropbox: { [DROPBOX_TOKEN_KEY]: OTHER_TOKENS },
+  github: { [GITHUB_CONFIG_KEY]: JSON.stringify({ token: 'test-token-good', owner: 'synthetic-other', repo: 'record' }) },
+  'self-host': { [WEBDAV_CONFIG_KEY]: JSON.stringify({ url: 'https://dav.invalid/x', username: 'synthetic-other', password: 'test-token-good' }) },
+};
 
 export const weights = (text: string | null | undefined) => (text ? (JSON.parse(text) as RoadmapFile).measurements.filter((m) => m.status === 'active').map((m) => m.value).sort().join('+') : '');
 export const inCloud = () => { try { return weights(server.files.get(RECORD)?.text); } catch { return 'unreadable'; } };

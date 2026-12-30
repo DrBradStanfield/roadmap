@@ -30,6 +30,11 @@ struct EgfrRow: Decodable, Hashable, Sendable {
     let trend: [Double]
 }
 
+struct FirstDue: Decodable, Equatable, Sendable {
+    let id: String
+    let text: String
+}
+
 enum FormField: Codable, Equatable, Hashable, Sendable {
     case choice(key: String, label: String, options: [FormOption], value: String)
     case month(key: String, label: String, value: String, when: String, min: String? = nil)
@@ -180,6 +185,8 @@ struct MyData: Decodable, Equatable, Sendable {
     var screeningHistory: Lenient<[String: [ScreeningHistoryEntry]]>?
     var screeningResults: Lenient<[String: [FormOption]]>?
     var screeningResultQuestions: Lenient<[String: String]>?
+    var firstDue: FirstDue?
+    var testDates: [String: String]?
     let screenings: [FormSection]
     var screeningNote: String?
     let supplements: SupplementsView
@@ -257,6 +264,7 @@ struct QuestionCard: Decodable, Equatable, Sendable {
     let label: String
     let lead: String
     var intro: String?
+    var suggestionId: String?
     let sections: [LibrarySection]
     let sources: [LibrarySource]
     var foldSources: Bool?
@@ -274,13 +282,13 @@ struct QuestionPlacement: Decodable, Equatable, Sendable {
     let last: [String]
 }
 
-struct RecordMedicineChoice: Decodable, Hashable, Sendable {
+struct RecordMedicineChoice: Codable, Hashable, Sendable {
     let value: String
     let label: String
     let doses: [Double]
 }
 
-struct RecordMedicineRow: Decodable, Hashable, Sendable {
+struct RecordMedicineRow: Codable, Hashable, Sendable {
     let key: String
     let topic: String
     let label: String
@@ -297,6 +305,7 @@ struct ScreenAnswer: Decodable, Equatable, Sendable {
     let myData: MyData
     let plan: ScreenPlan
     var movedRecord: String?
+    var erase: String?
 }
 
 struct ScreeningHistoryEntry: Decodable, Hashable, Sendable {
@@ -381,6 +390,7 @@ struct SupplementInsideRow: Decodable, Equatable, Sendable {
     let title: String
     var card: Suggestion?
     var note: String?
+    var sources: [PlanReference]?
 }
 
 struct SupplementLayout: Decodable, Equatable, Sendable {

@@ -18,8 +18,7 @@ vi.mock('./roadmap-data', () => ({
 }));
 
 import { mirrorRecord } from '../hooks/useRecordReads';
-import { noteClearedFor } from './cleared-erase';
-import { noteDevicePage, loadGuestInputs, MIRROR_KEY } from './storage';
+import { noteClearedFor, noteDevicePage, loadGuestInputs, MIRROR_KEY } from './storage';
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 const row = (id: string, value: number, day: string, comparator?: '<'): ApiMeasurement =>
@@ -67,21 +66,21 @@ describe('the mirror carries the flag (US-06 AC21 item 6)', () => {
   });
 
   it('no raised PSA before the "< 5": no flag, as before', async () => {
-    const got = await chat('elected_not_to', [row('low', 3.0, '2026-04-10'), VAGUE]);
+    const got = await chat('elected_not_to', [row('low', 2.9, '2026-04-10'), VAGUE]);
     expect(got.cards).toEqual([]);
     expect(got.psa[0]).not.toHaveProperty('raisedBefore');
   });
 
-  it('the old answers take their place in the flag (US-06 AC14): raised answer then "< 5" holds; a newer answer below 4.0 ends it', async () => {
+  it('the old answers take their place in the flag (US-06 AC14): raised answer then "< 5" holds; a newer answer below 3.0 ends it', async () => {
     const holds = await chat('elected_not_to', [VAGUE], { prostate_psa_value: '6.5', prostate_last_date: '2026-03' });
     expect(holds.cards.map(c => c.id)).toEqual(['screening-prostate-repeat']);
-    const ends = await chat('elected_not_to', [row('raised', 4.5, '2026-01-10'), VAGUE], { prostate_psa_value: '3.0', prostate_last_date: '2026-03' });
+    const ends = await chat('elected_not_to', [row('raised', 4.5, '2026-01-10'), VAGUE], { prostate_psa_value: '2.9', prostate_last_date: '2026-03' });
     expect(ends.cards).toEqual([]);
     expect(ends.sent[0]).not.toHaveProperty('raisedBefore');
   });
 
-  it('the mirror\'s flag is final, never re-derived from its one-row slice: raised answer, real 3.0, then "< 5" gives no repeat (adversary F1)', async () => {
-    const got = await chat('elected_not_to', [row('low', 3.0, '2026-04-10'), VAGUE], { prostate_psa_value: '6.5', prostate_last_date: '2026-03' });
+  it('the mirror\'s flag is final, never re-derived from its one-row slice: raised answer, real 2.9, then "< 5" gives no repeat (adversary F1)', async () => {
+    const got = await chat('elected_not_to', [row('low', 2.9, '2026-04-10'), VAGUE], { prostate_psa_value: '6.5', prostate_last_date: '2026-03' });
     expect(got.cards).toEqual([]);
     expect(got.sent[0]).not.toHaveProperty('raisedBefore');
   });

@@ -4,8 +4,8 @@ import { BP_TIER_LABEL, bpTier, isBpRaised } from './bp-tier';
 import { bpCrisisCard } from './bp-crisis';
 import { BMI_THRESHOLDS, BMI_WEIGHT_MEDICINE_ALONE } from './bmi-thresholds';
 import { weightCascade, type WeightStep } from './medication-cascades';
-import { GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, HBA1C_DIABETES_REASON, HBA1C_PREDIABETES_REASON, bpStage1Goal,
-  doseCardText, glp1CardText, sglt2iText } from './card-wording';
+import { GLP1_DOSE_TITLE, GLP1_INCREASE_TEXT, GLP1_SWITCH_TEXT, HBA1C_DIABETES_REASON, HBA1C_PREDIABETES_REASON, bpStage1Goal,
+  doseCardText, glp1CardText, notDailyDoseText, sglt2iText } from './card-wording';
 import {
   HBA1C_THRESHOLDS, LDL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS, NON_HDL_THRESHOLDS, APOB_RISK_ENHANCING, isWaistToHeightElevated,
 } from './units';
@@ -65,8 +65,10 @@ function weightAndHba1cCards({ inputs, results, medications, weightMeds, shown }
     } else {
       const stepCards: Record<WeightStep, [priority: Suggestion['priority'], title: string, text: string]> = {
         glp1: ['attention', 'Consider discussing a GLP-1 medication with your doctor', glp1Text],
-        'glp1-dose': ['attention', 'Add your GLP-1 dose', doseCardText('GLP-1', medications.glp1?.drug === MAX_GLP1_DRUG ? null : 'Tirzepatide')],
-        'glp1-increase': ['attention', 'Consider discussing your GLP-1 dose with your doctor', GLP1_INCREASE_TEXT],
+        'glp1-dose': medications.glp1?.drug === 'semaglutide_oral' && medications.dosesAsSaved?.glp1
+          ? ['attention', GLP1_DOSE_TITLE, notDailyDoseText('oral semaglutide')]
+          : ['attention', 'Add your GLP-1 dose', doseCardText('GLP-1', medications.glp1?.drug === MAX_GLP1_DRUG ? null : 'Tirzepatide')],
+        'glp1-increase': ['attention', GLP1_DOSE_TITLE, GLP1_INCREASE_TEXT],
         'glp1-switch': ['attention', 'Consider discussing Tirzepatide with your doctor', GLP1_SWITCH_TEXT],
         sglt2i: ['attention', 'Consider discussing an SGLT2 inhibitor with your doctor', sglt2iText(weightMeds.reasons)],
       };

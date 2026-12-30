@@ -246,7 +246,7 @@ final class DataEraser {
         let chatErased = if let asked { asked } else { await chat.removeForErase() }
         let outcome: Outcome = result.success
             ? .erased(EraseText.done(provider: provider, chatErased: chatErased, cloudChat: result.cloudChat, warning: result.warning))
-            : .notSent(EraseText.notSent(provider: provider, chatErased: chatErased, cloudChat: result.cloudChat))
+            : .notSent(EraseText.notSent(provider: provider, refused: result.refused, chatErased: chatErased, cloudChat: result.cloudChat))
         // A held erase names its tokens too: its erased copy stands, as the web's does (US-25 AC16c).
         return (.finished(outcome), result.view?.eraseEpoch, result.cancel ?? [])
     }

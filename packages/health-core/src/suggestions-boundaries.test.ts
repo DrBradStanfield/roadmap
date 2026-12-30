@@ -1,3 +1,4 @@
+import { psaBand } from './psa-band';
 /**
  * Exact cut-offs in generateSuggestions, taken from health_roadmap_algorithm.md
  * (mutation-testing trial, 2026-10-30). Each threshold is tested AT the line
@@ -336,11 +337,11 @@ describe('US-07 AC1a: the elevated Lp(a) checklist grades each factor at its tar
   });
 });
 
-describe('US-07 AC1i: PSA is elevated at 4.0 ng/mL or above (doc §8: "PSA >= 4.0", Brad 2026-11-12)', () => {
-  const psa = (v: number) => ids(plan({}, { age: 55 }, undefined, { prostateDiscussion: 'will_screen', prostatePsaValue: v }));
-  it('3.99 is not elevated; 4.0 is', () => {
-    expect(psa(3.99)).not.toContain('screening-prostate-elevated');
-    expect(psa(4.0)).toContain('screening-prostate-elevated');
+describe('US-07 AC1i: US-06 AC41 flags PSA at 3.0 ng/mL under 70', () => {
+  const psa = (v: number) => ids(plan({}, { age: 55 }, undefined, { prostateDiscussion: 'will_screen', prostatePsaValue: v, prostatePsaBand: psaBand({ value: v }, 55) }));
+  it('2.99 is not elevated; 3.0 is', () => {
+    expect(psa(2.99)).not.toContain('screening-prostate-elevated');
+    expect(psa(3.0)).toContain('screening-prostate-elevated');
   });
 });
 
@@ -479,13 +480,14 @@ describe('US-06, US-07 AC1: overdue only AFTER the due instant (doc §8: overdue
     expect(over?.title).toBe('Breast screening overdue');
   });
 
-  it('a scheduled follow-up names its screening; a completed one with no date falls back to the normal interval', () => {
+  it('a scheduled follow-up names its screening; a completed one with no date asks for it (US-07 AC1n)', () => {
     at(2026, 9);
     const scheduled = byId(screening('female', 50, { breastFrequency: 'annual', breastLastDate: '2026-06', breastResult: 'abnormal', breastFollowupStatus: 'scheduled' }), 'screening-breast-followup');
     expect(scheduled?.title).toBe('Breast follow-up scheduled');
     expect(scheduled?.priority).toBe('info');
     const noDate = screening('female', 50, { breastFrequency: 'annual', breastLastDate: '2026-06', breastResult: 'abnormal', breastFollowupStatus: 'completed' });
-    expect(family(noDate, 'screening-breast')).toEqual(['screening-breast-upcoming']);
+    expect(family(noDate, 'screening-breast')).toEqual(['screening-breast-followup']);
+    expect(byId(noDate, 'screening-breast-followup')?.title).toBe('Add your breast follow-up date');
   });
 
   it('DEXA: osteopenia repeats at 2 years, normal at 5; awaiting a result asks for nothing', () => {

@@ -3,7 +3,7 @@ import { followupDateMin, reopenClears, shownColorectalResult } from './colonosc
 import { SCREENING_RANGES } from './screening-inputs';
 import { stampInstant } from './merge';
 import {
-  AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, chainKeys, keepsQuestions, opensFollowup, ruleNotes, ruleOf, ruleTakes,
+  AGREED_NOT_HAVING, SCREENING_REFS, SCREENING_RULES, asksEachResult, chainKeys, followupStarted, followupStatusKey, keepsQuestions, opensFollowup, readScreening, ruleNotes, ruleOf, ruleTakes,
   intervalClosedBy, intervalQuestion, screeningFollowupInfo, type ScreeningId, type ScreeningRule,
 } from './screening-rules';
 import { LUNG_PACK_YEARS, type ScreeningInputs } from './types';
@@ -36,7 +36,7 @@ export const SCREENING_TEXT = {
   packYearsLabel: 'Pack-years (packs/day × years smoked)',
   packYearsHint: `Screening recommended if ≥${LUNG_PACK_YEARS} pack-years`,
   psaLabel: 'PSA (ng/mL)',
-  psaHint: 'Normal: <4.0 ng/mL',
+  psaHint: 'Flagged from 3.0 ng/mL under 70, 6.5 from 70',
   boneTitle: 'Bone Density',
   boneIntro: 'DEXA scans measure bone mineral density to detect osteoporosis. Discuss screening with your doctor.',
 } as const;
@@ -95,8 +95,11 @@ function dexaEligible(age: number, sex: string | undefined): boolean {
   return ruleTakes(DEXA, DEXA.groupAges, age, sex);
 }
 
+// Also asked when the answer is saved: the record can move on behind the form.
+export const notHavingOffered = (lastDate: string, status: string): boolean => !!lastDate && status !== 'completed';
+
 // Use the plan's age.
-export function screeningForm(age: number | undefined, sex: string | undefined, scr: ScreeningInputs): FormSection[] {
+export function screeningForm(age: number | undefined, sex: string | undefined, scr: ScreeningInputs, surface: 'full' | 'record' = 'full'): FormSection[] {
   if (age === undefined) return [];
   const str = (key: string) => readScreening(scr, key);
   const choice = (key: string, label: string, options: FormOption[], value = str(key)): FormField => ({ kind: 'choice', key, label, options, value });
@@ -110,9 +113,9 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
     const name = followupName(r.id, method);
     const status = str(statusKey);
     // Without a last date the answer would not count. Over a completed follow-up it would clear the date of a test that was done.
-    const offersNotHaving = !!str(r.dateKey!) && status !== 'completed';
+    const offersNotHaving = notHavingOffered(str(r.dateKey!), status);
     const fields = [choice(statusKey, `${name ? name.charAt(0).toUpperCase() + name.slice(1) : 'Follow-up'} status`, offersNotHaving ? O.followup_status : O.followup_status.filter((o) => o.value !== AGREED_NOT_HAVING))];
-    if (status === 'scheduled' || status === 'completed') fields.push(month(dateKey, followupDateLabel(name, status), status === 'scheduled' ? 'future' : 'past', followupDateMin(r.id, scr)));
+    if (status === 'scheduled' || status === 'completed') fields.push(month(dateKey, followupDateLabel(name, status), status === 'scheduled' ? 'future' : 'past', followupDateMin(r, scr)));
     return [...fields, ...intervalQuestion(r, status).map((q) => choice(q.key, q.label, q.options))];
   };
   const resultChain = (r: ScreeningRule, method: string): FormField[] =>
@@ -139,8 +142,9 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
         return fields;
       }
       case 'prostate': {
-        const fields = [choice(r.choice.key, L.prostateDiscussion, selectOf(r.choice.options))];
-        if (str(r.choice.key) === 'will_screen') fields.push({ kind: 'measurement', metric: 'psa', label: X.psaLabel, hint: X.psaHint });
+        const fieldOnly = surface === 'full' && age >= 80;
+        const fields = fieldOnly ? [] : [choice(r.choice.key, L.prostateDiscussion, selectOf(r.choice.options))];
+        if (fieldOnly || str(r.choice.key) === 'will_screen') fields.push({ kind: 'measurement', metric: 'psa', label: X.psaLabel, hint: X.psaHint });
         return fields;
       }
       case 'endometrial': return [
@@ -175,10 +179,7 @@ export function screeningForm(age: number | undefined, sex: string | undefined, 
   return sections;
 }
 
-export function readScreening(scr: ScreeningInputs, key: string): string {
-  const value = scr[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];
-  return value === undefined || value === null ? '' : String(value);
-}
+export { readScreening };
 
 // Apply writes in order. An empty string clears a later answer.
 export function screeningWrites(scr: ScreeningInputs, key: string, value: string): Array<[string, string]> {
@@ -194,7 +195,10 @@ export function screeningWrites(scr: ScreeningInputs, key: string, value: string
   } else if (byResult) {
     if (!opensFollowup(byResult, value)) clear(...chainKeys(byResult).slice(1));
   } else if (key.endsWith('_followup_status')) {
-    clear(...(value === 'not_organized' || value === AGREED_NOT_HAVING || value === '' ? [`${key.split('_')[0]}_followup_date`] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    const r = SCREENING_RULES.find((x) => followupStatusKey(x) === key)!, dateKey = `${r.id}_followup_date`;
+    clear(...(!followupStarted(value) ? [dateKey] : []), ...intervalClosedBy(key, value, readScreening(scr, key)));
+    // A new follow-up never takes over an earlier one's month, which `screeningsToInputs` hides. The page needs this write; in the file the status has blanked it.
+    if (asksEachResult(r) && followupStarted(value) && !followupStarted(readScreening(scr, key))) writes.push([dateKey, '']);
   }
   return [...writes, ...reopenClears(scr, key, value).map((k): [string, string] => [k, ''])];
 }
@@ -244,7 +248,7 @@ export function supplementLayout(takingCount: number): SupplementLayout {
   };
 }
 
-export const SUPPLEMENT_DOSE_UNITS = ['mg', 'mcg', 'g', 'IU', 'capsules', 'scoop'] as const;
+export const SUPPLEMENT_DOSE_UNITS = ['mg', 'mcg', 'g', 'IU', 'capsules', 'scoop', 'tablets', 'drops', 'mL', 'billion CFU'] as const;
 
 // Count code points as the iPhone does (`unicodeScalars`).
 // Never split a code point or drop an accent from its letter.

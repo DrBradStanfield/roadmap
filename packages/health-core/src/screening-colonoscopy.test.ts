@@ -161,13 +161,13 @@ describe('US-07 AC1j: the trigger table, row by row, on every colorectal method 
 });
 
 describe('US-07 AC1j: colorectal only; the other screenings\' follow-ups do not move', () => {
-  it('completed with no date: breast falls back to its routine card, cervical asks for the date (US-07 AC1n)', () => {
+  it('completed with no date: breast and cervical ask for their own date (US-07 AC1n)', () => {
     const results: HealthResults = { heightCm: 165, idealBodyWeight: 60, proteinTarget: 80, age: 50, suggestions: [] };
     const cards = generateSuggestions({ heightCm: 165, sex: 'female' }, results, 'si', {}, {
       breastFrequency: 'annual', breastLastDate: '2026-03', breastResult: 'abnormal', breastFollowupStatus: 'completed',
       cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2024-03', cervicalResult: 'abnormal', cervicalFollowupStatus: 'completed',
     }, undefined, NOW).filter((s) => /^screening-(breast|cervical)/.test(s.id)).map((s) => `${s.id} ${s.title}`);
-    expect(cards).toEqual(['screening-breast-upcoming Mammogram up to date', 'screening-cervical-followup Add your colposcopy date']);
+    expect(cards).toEqual(['screening-breast-followup Add your breast follow-up date', 'screening-cervical-followup Add your colposcopy date']);
   });
 
   it('a completed, dated breast follow-up keeps its own words and interval', () => {
@@ -418,14 +418,14 @@ describe('US-07 AC1j: the evidence, the algorithm doc and the page carry the app
     const logic = ITEM('- Follow-up Logic, a new item:')[0];
     const section = ALGO.slice(ALGO.indexOf('### Follow-up Logic'), ALGO.indexOf('### Overdue Calculation'));
     expect(section).toContain(logic);
-    const [anchor, tail] = ITEM('- Reminders (:1311)');
-    expect(ALGO).toContain(`${anchor}${tail}`);
+    const [, tail] = ITEM('- Reminders (:1311)'); // The sentence before it changed with US-07 AC1n.
+    expect(ALGO).toContain(`the routine date for bone density.${tail}`);
     const s8 = ITEM('- The colorectal paragraph')[0];
     expect(ALGO.slice(ALGO.indexOf('Colorectal method by age'), ALGO.indexOf('Lung: the plan does not ask'))).toContain(s8);
   });
 
-  it('N1: PSA\'s plan line reads "PSA\'s line is 4.0." with no parenthetical', () => {
-    expect(ALGO).toContain('creatinine has none; PSA\'s line is 4.0. `LIMIT_LABEL_CUTOFFS` holds');
+  it('N1: PSA\'s plan line reads "PSA uses the line for his age on the test day (3.0 under 70, 6.5 at 70+)."', () => {
+    expect(ALGO).toContain('creatinine has none; PSA uses the line for his age on the test day (3.0 under 70, 6.5 at 70+). `LIMIT_LABEL_CUTOFFS` holds');
     expect(ALGO).not.toContain('(lab-limits, Change 3)');
   });
 

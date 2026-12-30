@@ -16,7 +16,7 @@ import { GOLDEN_NOW, screeningGolden } from './screening-rules.fixtures';
 
 const PATH = `${__dirname}/screening-rules.golden.json`;
 
-describe('US-06, US-07, US-17: A2-1 golden pin of the screening rules', () => {
+describe('US-06 AC41, US-07, US-17: A2-1 golden pin of the screening rules', () => {
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: GOLDEN_NOW });
   });

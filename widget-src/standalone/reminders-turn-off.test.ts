@@ -132,7 +132,7 @@ describe('US-17 AC19: Turn off cancels every token, in one edit', () => {
   it('partial failure: the landed rows are written, the failed one stays on, the Turn off says why', async () => {
     file.reminderOptIn = optIn(row('token-a', 'active', 2), row('token-b', 'active', 1));
     server((token) => (token === 'token-b' ? 500 : 200));
-    await expect(cancelReminders()).rejects.toThrow('Could not turn reminders off (500). Please retry.');
+    await expect(cancelReminders()).rejects.toThrow('Reminders may still be on. Please try again.');
     expect(statusOf()).toEqual({ 'token-a': 'cancelled', 'token-b': 'active' });
     expect(shownOptIn(file)?.token).toBe('token-b');
     // A partial failure counts both: the reach of the Turn off, and the opt-out it wrote.
@@ -282,4 +282,10 @@ describe('US-17 AC19: Turn off cancels every token, in one edit', () => {
     expect(posts).toEqual([]);
     expect(edits).toBe(0);
   });
+});
+
+it('US-17 reports a dropped cancel separately from an unsent one', async () => {
+  file.reminderOptIn = optIn(row('token-a', 'active', 1));
+  server(() => Promise.reject(new TypeError('connection lost')));
+  await expect(cancelReminders()).rejects.toThrow('Reminders may still be on. Please try again.');
 });

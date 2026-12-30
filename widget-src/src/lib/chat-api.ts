@@ -33,8 +33,8 @@ export interface ChatMessage {
   createdAt: string;
   // Never reuse a fallback or refusal line.
   isFallback?: boolean;
-  // The history file has not taken this reply. Screen only, never stored or sent.
-  historySave?: 'held' | 'lost';
+  // The history file has not confirmed this reply. Screen only, never stored or sent.
+  historySave?: 'held' | 'lost' | 'unknown';
   // 'left' means the reply arrived after the person left its thread and no edits applied.
   // Keep unknown strings but never display them.
   notSaved?: string;
@@ -108,6 +108,7 @@ export interface ChatGate {
   clearKey(): void;
 }
 
+export const CHAT_NO_ANSWER_MESSAGE = 'Your question may have been sent, but no full answer came back. Please ask it again.';
 export const CHAT_LIMIT_MESSAGE = 'Chat limit reached. Please try again later.';
 
 export function getChatGate(): ChatGate | null {
@@ -214,13 +215,13 @@ export async function sendMessage(
   markReply: ReplyMark = () => undefined,
   // Only site chat passes the open blog post.
   articleHandle: string | null = null,
-  // Read the log-off ID before the token.
-  gen = logOffId(),
-  sessionToken = getGuestSessionToken(),
-  asked = chatAskedUnder(), 
-  // Save the reply only under the erase marks taken when the question was asked.
-  opened: ReturnType<typeof askChatHistory> = LOCAL_FIRST ? askChatHistory() : Promise.resolve({ store: null }),
 ): Promise<ChatSent> {
+  // Read once, when the question is asked. Read the log-off ID before the token.
+  const gen = logOffId();
+  const askedToken = getGuestSessionToken();
+  // Save the reply only under the erase marks taken when the question was asked.
+  const asked = chatAskedUnder();
+  const opened: ReturnType<typeof askChatHistory> = LOCAL_FIRST ? askChatHistory() : Promise.resolve({ store: null });
   if (LOCAL_FIRST && conversationId) {
     const [prevUser, prevAssistant] = history.slice(-2);
     if (prevUser?.role === 'user' && prevUser.content === message && prevAssistant?.role === 'assistant'
@@ -228,98 +229,104 @@ export async function sendMessage(
       return { result: { conversationId, messageId: null, content: prevAssistant.content }, error: null };
     }
   }
-  try {
-    const response = await fetchWithTransientRetry(
-      `${PROXY_PATH}/api/chat`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message,
-          conversationId: conversationId || undefined,
-          ...(guestInputs ? { guestInputs } : {}),
-          ...(LOCAL_FIRST ? { history: history.slice(-MAX_HISTORY_MESSAGES).map(({ role, content }) => ({ role, content })) } : {}),
-          ...chatBodyParts(sessionToken),
-          ...(articleHandle ? { articleHandle } : {}),
-          stream: true,
-          ...(canApplyEdits ? { canApplyEdits: true, canApplyProfileEdits: true } : {}),
-        }),
-      },
-      Boolean(conversationId),
-    );
-
-    // A proxy may rewrite the content type. Never retry a cut stream.
-    // The server can finish after a disconnect and store the turn twice on retry.
-    const data = response.ok && !(response.headers.get('content-type') ?? '').includes('application/json')
-      ? await readChatStream(response, onDelta)
-      : await parseJsonResponse<ChatReply>(response);
-
-    const newToken = tokenOf(data);
-    if (newToken) setGuestSessionToken(newToken, gen);
-
-    // A guest's token and IP determine thread ownership. A new IP loses access.
-    // Pass the new session directly in case storage refused the save.
-    if (conversationId && guestThreadGone(response.status, data, gen)) {
-      return sendMessage(message, null, guestInputs, [], onDelta, canApplyEdits, replyId, markReply, articleHandle, gen, newToken ?? sessionToken, asked, opened);
-    }
-
-    if (response.status === 429) return { result: null, error: { error: CHAT_LIMIT_MESSAGE } };
-
-    if (!response.ok || !data?.success) {
-      // 409 is the server's busy response, not a failure to report.
-      if (response.status !== 409) Sentry.captureMessage('Chat sendMessage failed', {
-        level: 'error',
-        tags: { feature: 'chat' },
-        extra: {
-          status: response.status,
-          contentType: response.headers.get('content-type'),
-          dataNull: data === null,
-          dataError: data?.error ?? null,
+  // A resend names only what differs. It keeps every other value of the question.
+  const send = async ({ conversationId, history, sessionToken }: {
+    conversationId?: string | null; history: ChatMessage[]; sessionToken: string | null;
+  }): Promise<ChatSent> => {
+    try {
+      const response = await fetchWithTransientRetry(
+        `${PROXY_PATH}/api/chat`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message,
+            conversationId: conversationId || undefined,
+            ...(guestInputs ? { guestInputs } : {}),
+            ...(LOCAL_FIRST ? { history: history.slice(-MAX_HISTORY_MESSAGES).map(({ role, content }) => ({ role, content })) } : {}),
+            ...chatBodyParts(sessionToken),
+            ...(articleHandle ? { articleHandle } : {}),
+            stream: true,
+            ...(canApplyEdits ? { canApplyEdits: true, canApplyProfileEdits: true } : {}),
+          }),
         },
-      });
-      return {
-        result: null,
-        error: { error: data?.error ?? 'Failed to send message' },
-      };
-    }
+        Boolean(conversationId),
+      );
 
-    // Match iPhone handling. Ignore unknown kinds, but a malformed known edit
-    // refuses every edit of its part.
-    const read = Array.isArray(data.proposedEdits) ? readProposedEdits(data.proposedEdits) : { edits: [], invalid: [] };
-    // Report invalid kinds only. Never send values or reply text to telemetry.
-    if (read.invalid.length > 0) {
-      Sentry.captureMessage('Chat edits unreadable', { level: 'warning', tags: { feature: 'chat-edits', invalid: [...new Set(read.invalid)].join(',') } });
+      // A proxy may rewrite the content type. Never retry a cut stream.
+      // The server can finish after a disconnect and store the turn twice on retry.
+      const data = response.ok && !(response.headers.get('content-type') ?? '').includes('application/json')
+        ? await readChatStream(response, onDelta)
+        : await parseJsonResponse<ChatReply>(response);
+
+      const newToken = tokenOf(data);
+      if (newToken) setGuestSessionToken(newToken, gen);
+
+      // A guest's token and IP determine thread ownership. A new IP loses access.
+      // Pass the new session directly in case storage refused the save.
+      if (conversationId && guestThreadGone(response.status, data, gen)) {
+        return send({ conversationId: null, history: [], sessionToken: newToken ?? sessionToken });
+      }
+
+      if (response.status === 429) return { result: null, error: { error: CHAT_LIMIT_MESSAGE } };
+
+      if (!response.ok || !data?.success) {
+        // 409 is the server's busy response, not a failure to report.
+        if (response.status !== 409) Sentry.captureMessage('Chat sendMessage failed', {
+          level: 'error',
+          tags: { feature: 'chat' },
+          extra: {
+            status: response.status,
+            contentType: response.headers.get('content-type'),
+            dataNull: data === null,
+            dataError: data?.error ?? null,
+          },
+        });
+        return {
+          result: null,
+          error: { error: data?.error ?? 'Failed to send message' },
+        };
+      }
+
+      // Match iPhone handling. Ignore unknown kinds, but a malformed known edit
+      // refuses every edit of its part.
+      const read = Array.isArray(data.proposedEdits) ? readProposedEdits(data.proposedEdits) : { edits: [], invalid: [] };
+      // Report invalid kinds only. Never send values or reply text to telemetry.
+      if (read.invalid.length > 0) {
+        Sentry.captureMessage('Chat edits unreadable', { level: 'warning', tags: { feature: 'chat-edits', invalid: [...new Set(read.invalid)].join(',') } });
+      }
+      const { edits, refusals } = refuseUnreadableEdits(read);
+      const messageId = data.messageId ?? replyId;
+      const result: SendMessageResult = {
+        conversationId: data.conversationId,
+        messageId,
+        content: data.content,
+        sessionToken: newToken,
+        isGuest: data.isGuest,
+        ...(data.isFallback === true ? { isFallback: true } : {}),
+        ...(edits.length > 0 ? { proposedEdits: edits } : {}),
+        ...(refusals.length > 0 ? { editRefusals: refusals } : {}),
+        ...(readSubscriptionCard(data.subscriptionCard) ? { subscriptionCard: readSubscriptionCard(data.subscriptionCard)! } : {}),
+      };
+      const notSaved = askReplyMark(markReply, result);
+      const saved = saveExchange(opened, asked, {
+        conversationId: data.conversationId,
+        isNew: !conversationId,
+        userText: message,
+        assistantText: data.content,
+        assistantMessageId: messageId,
+        ...(data.isFallback === true ? { isFallback: true } : {}),
+        ...(notSaved ? { notSaved } : {}),
+      });
+      return { result, error: null, saved };
+    } catch (error) {
+      // The error can quote the chat. Use fixed words only.
+      console.warn('Chat send failed');
+      Sentry.captureException(recordFailure(error, error instanceof ChatStreamError ? error.failure : 'Chat send failed'), { tags: { feature: 'chat', kind: 'send' } });
+      return { result: null, error: { error: CHAT_NO_ANSWER_MESSAGE } };
     }
-    const { edits, refusals } = refuseUnreadableEdits(read);
-    const messageId = data.messageId ?? replyId;
-    const result: SendMessageResult = {
-      conversationId: data.conversationId,
-      messageId,
-      content: data.content,
-      sessionToken: newToken,
-      isGuest: data.isGuest,
-      ...(data.isFallback === true ? { isFallback: true } : {}),
-      ...(edits.length > 0 ? { proposedEdits: edits } : {}),
-      ...(refusals.length > 0 ? { editRefusals: refusals } : {}),
-      ...(readSubscriptionCard(data.subscriptionCard) ? { subscriptionCard: readSubscriptionCard(data.subscriptionCard)! } : {}),
-    };
-    const notSaved = askReplyMark(markReply, result);
-    const saved = saveExchange(opened, asked, {
-      conversationId: data.conversationId,
-      isNew: !conversationId,
-      userText: message,
-      assistantText: data.content,
-      assistantMessageId: messageId,
-      ...(data.isFallback === true ? { isFallback: true } : {}),
-      ...(notSaved ? { notSaved } : {}),
-    });
-    return { result, error: null, saved };
-  } catch (error) {
-    // The error can quote the chat. Use fixed words only.
-    console.warn('Chat send failed');
-    Sentry.captureException(recordFailure(error, error instanceof ChatStreamError ? error.failure : 'Chat send failed'), { tags: { feature: 'chat', kind: 'send' } });
-    return { result: null, error: { error: 'Network error' } };
-  }
+  };
+  return send({ conversationId, history, sessionToken: askedToken });
 }
 
 /** `elsewhere`: the server cannot tell that this guest owns the chat, so its text stays until the 30-day purge. */
@@ -343,6 +350,7 @@ export async function deleteConversation(conversationId: string): Promise<Delete
 async function deleteServerConversation(conversationId: string): Promise<DeleteOutcome> {
   try {
     const gen = logOffId();
+    let retried = false; // The first try may have deleted it.
     const response = await fetchWithTransientRetry(`${PROXY_PATH}/api/chat`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
@@ -350,9 +358,9 @@ async function deleteServerConversation(conversationId: string): Promise<DeleteO
         conversationId,
         ...chatBodyParts(),
       }),
-    });
+    }, true, () => { retried = true; });
     if (!response.ok) {
-      if (guestThreadGone(response.status, await parseJsonResponse<ChatReply>(response).catch(() => null), gen)) return 'elsewhere';
+      if (guestThreadGone(response.status, await parseJsonResponse<ChatReply>(response).catch(() => null), gen)) return retried ? 'failed' : 'elsewhere';
       Sentry.captureMessage('Chat deleteConversation failed', {
         level: 'warning',
         tags: { feature: 'chat' },

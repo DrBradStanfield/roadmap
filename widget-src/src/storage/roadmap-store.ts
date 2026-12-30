@@ -62,13 +62,14 @@ export class RoadmapStore {
     let read: unknown = null;
     const session = await RecordSession.open({ ...host, store: tapReads(host.store, (body) => { stored = body; }, (body) => { read = body; }) }, { cloudUnreachable });
     const store = new RoadmapStore(session, host);
-    store.cloudProof = cloudProof(session, host, () => read);
+    store.cloudProof = cloudProof(session, host, () => read, () => store.chatEraseFailed);
     store.bloodTablesUnified = store.writeMovedRecord(stored);
     return store;
   }
 
   /** Asked before a log-off (US-09 AC89). */
   cloudProof!: CloudProof;
+  private chatEraseFailed = false; // this page's last erase; in memory only
 
   /** Resolves after the blood-test migration save. Null if nothing moved or the write failed. */
   bloodTablesUnified: Promise<BloodTableReport | null> = Promise.resolve(null);
@@ -138,7 +139,7 @@ export class RoadmapStore {
       history: measurements,
       previousMeasurements: planCurrentRows(measurements),
       medications: this.view.medications as ApiMedication[],
-      screenings: fileScreeningRows(this.view.screenings),
+      screenings: fileScreeningRows(this.view.screenings, this.view.screeningHistory),
       supplements: this.view.supplements as ApiSupplement[],
       reminderPreferences: this.view.reminderPreferences.map((p) => ({
         reminderCategory: p.category,
@@ -359,8 +360,12 @@ export class RoadmapStore {
 
   // Read the stored record before server teardown and chat tombstones. Erase the record last.
   // A refused erase must run neither teardown nor chat deletion.
-  deleteAllData(steps: EraseSteps = {}): Promise<EraseResult & { chatErased: boolean }> {
-    return this.session.deleteAllData(steps);
+  async deleteAllData(steps: EraseSteps = {}): Promise<EraseResult & { chatErased: boolean }> {
+    let asked = false; // an erase refused first never reaches the chat
+    const { chat } = steps;
+    const result = await this.session.deleteAllData({ ...steps, chat: chat && (() => { asked = true; return chat(); }) });
+    if (asked) this.chatEraseFailed = !result.chatErased;
+    return result;
   }
 
   /** Flush pending changes before navigation. */

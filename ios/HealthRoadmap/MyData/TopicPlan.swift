@@ -75,6 +75,7 @@ struct HealthPage {
     // Weight & diabetes: waist-to-height (or waist), weight with its BMI, HbA1c.
     private(set) var whtr: DerivedRow?
     private(set) var waist: MyData.Row?
+    private(set) var waistLine: String?
     private(set) var weight: MyData.Row?
     private(set) var hba1c: MyData.Row?
     /// The line under weight: its BMI, as a plain number ("BMI 26.3").
@@ -152,6 +153,7 @@ struct HealthPage {
 
         whtr = DerivedRow(whtrHistory)
         waist = data.vitals.first { $0.metric == "waist" }
+        if let latest = waist?.latest, let unit = waist?.unit, latest.day == whtr?.latest.day { waistLine = "\(latest.value) \(unit)" }
         weight = data.vitals.first { $0.metric == "weight" }
         hba1c = data.bloodTests.first { $0.metric == "hba1c" }
         weightTarget = given?.weightTarget
@@ -246,10 +248,14 @@ extension MyData {
     func tileKeys(for id: String) -> [String] { planRows?.value?.tilePages[id] ?? [] }
 }
 
+extension Suggestion {
+    /// The row's scroll id and its ForEach id: List does not scroll by a `.id` on a ForEach row.
+    var anchor: String { "card.\(id)" }
+}
+
 extension PlanCard {
-    /// The card's scroll id and its ForEach id: List does not scroll by a `.id` on a ForEach row. By its first
-    /// suggestion, so a run of cards drawn as one (`grouped`) keeps its first card's, tour tip 2's.
-    var anchor: String { "card.\(suggestions.first?.id ?? "")" }
+    /// Its first row's, so a run of cards drawn as one (`grouped`) keeps its first card's, tour tip 2's.
+    var anchor: String { suggestions.first?.anchor ?? "" }
 
     /// The reduce-alcohol card's question (US-60) goes only to the card holding it; the rest get nil.
     func asking(_ question: AlcoholQuestion) -> AlcoholQuestion? {

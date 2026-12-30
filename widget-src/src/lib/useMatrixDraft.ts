@@ -3,12 +3,28 @@ import { isLpaUnit } from '@roadmap/health-core/cell-unit';
 import { localDay } from '@roadmap/health-core/merge';
 import { DAY_NOT_HAPPENED } from '@roadmap/health-core/lab-series';
 import { isCalendarDay } from '@roadmap/health-core/measurement-history';
-import type { LpaUnit, UnitSystem } from '@roadmap/health-core/units';
+import type { ProposedFieldEdit } from '@roadmap/health-core/chat-edits';
+import type { LpaUnit, MetricType, UnitSystem } from '@roadmap/health-core/units';
 import type { CellUnit } from './blood-test-cell';
 import { chosenRecord, DRAFTS_CLEARED_EVENT, ownLogOffHasBegun, pageOnChosenRecord, safeGetItem, safeRemoveItem, safeSetItem } from './storage';
 import type { SaveTask } from './matrix-save';
 import { draftShownUnder, laterDraft } from './stamped-storage';
 import { getShownErase } from './roadmap-data';
+
+export type Offer = ProposedFieldEdit & { date: string };
+type ChatSource = { edit: Offer; reply?: Offer[] };
+export type MatrixPrefill = (metric: MetricType, value: number, fromUnit: UnitSystem, date: string | null,
+  source?: ChatSource, check?: boolean) => string | null;
+
+// Compare the stated values before display conversion or rounding. Keep dates named together distinct.
+export function correctsDate(old: Offer, prior: Offer[], reply: Offer[]) {
+  const pressure = (e: Offer) => e.field === 'systolicBp' || e.field === 'diastolicBp';
+  const sameCell = (e: Offer) => e.field === old.field || (pressure(old) && pressure(e));
+  if (reply.some(e => sameCell(e) && e.date === old.date)) return false;
+  const cell = prior.filter(e => sameCell(e) && e.date === old.date);
+  return reply.some(e => e.field === old.field && cell.every(half => reply.some(f =>
+    f.date === e.date && f.field === half.field && f.displayValue === half.displayValue && f.unitSystem === half.unitSystem)));
+}
 
 type Typed<K extends string> = Partial<Record<K, string>>;
 type Expected = SaveTask['expected'];
@@ -16,9 +32,12 @@ type Expected = SaveTask['expected'];
 /** Per-page-load token so restamp only reinterprets cells typed by hand in this load. */
 const PAGE = Math.random().toString(36).slice(2);
 
+// Original chat units and values belong to this page only. JSON omits symbol keys.
+const CHAT = Symbol();
+
 // Keep the rows shown when typing began until the cell empties or its day changes.
 // Further typing clears the refusal without accepting a different row.
-interface CellMeta { unit?: CellUnit; expected?: Expected; byHand?: string; refused?: string }
+interface CellMeta { unit?: CellUnit; expected?: Expected; byHand?: string; [CHAT]?: Offer[]; refused?: string }
 
 export interface MatrixDraft<K extends string> {
   /** Stored only when explicitly picked; omitted means today on every load. */
@@ -133,16 +152,55 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
   const set = (s: MatrixDraft<K>, cell: CellRef<K>, typed: string, meta: (was: CellMeta | undefined) => CellMeta) =>
     withCell(s, cell, typed, idOf(cell), (k) => cellOf(k) === cellOf(cell[1]), meta);
 
+  let proposed = state;
   return {
+    prefill: (key: K, typed: string, unit: CellUnit | undefined, offered: string | null,
+      source?: ChatSource, check = false) => {
+      const today = localDay(new Date());
+      const day = offered ?? today;
+      if (!isCalendarDay(day)) return null;
+      let next = proposed;
+      if (source?.reply) {
+        for (const column of [null, ...Object.keys(next.backfills)]) {
+          const cells = column === null ? next.draft.values : next.backfills[column];
+          for (const k of Object.keys(cells) as K[]) {
+            const chat = next.meta[idOf([column, k])]?.[CHAT];
+            if (chat?.length && correctsDate(chat[0], chat, source.reply)) {
+              next = set(next, [column, k], '', was => was ?? {});
+            }
+          }
+        }
+      }
+      const contains = (cells?: Typed<K>) => (Object.keys(cells ?? {}) as K[]).some(k => cellOf(k) === cellOf(key));
+      const sameDay = dayOf(next) === day;
+      const occupied = !sameDay && holdsAny(next.draft.values);
+      const saved = onScreen(day, key) && (occupied || contains(next.backfills[day]) || day !== today);
+      const column = saved && !(sameDay && contains(next.draft.values)) ? day : null;
+      const current = column === null ? next.draft.values : next.backfills[column];
+      const meta = next.meta[idOf([column, key])];
+      const liveEntry = column === null && day === today && (!source || source.reply);
+      const blocked = (column === null && occupied) || (!liveEntry && contains(current) && !meta?.[CHAT]);
+      if (!check) {
+        if (!blocked) {
+          if (column === null) next = { ...next, draft: { ...next.draft, date: day } };
+          next = set(next, [column, key], typed, was => ({
+            unit, expected: was?.expected ?? rowsUnder(day, key),
+            [CHAT]: source ? [...(was?.[CHAT] ?? []).filter(f => f.field !== source.edit.field), source.edit] : [],
+          }));
+        }
+        proposed = next;
+        setState(next);
+      }
+      return blocked ? null : column ?? 'draft';
+    },
     draft: { date, values },
     // Never save the New column past the device's current day.
     savable: savable(date, values),
     backfills: state.backfills,
     // Includes invalid, restored and displaced text.
     holdsText: holdsText(state),
-    /** Pass byHand = false for chat prefills so unit switches do not reinterpret them. */
-    type: (cell: CellRef<K>, typed: string, unit?: CellUnit, byHand = true) => setState((s) => set(s, cell, typed, (was) => ({
-      unit, expected: was?.expected ?? rowsUnder(cell[0] ?? dayOf(s), cell[1]), byHand: byHand ? PAGE : undefined,
+    type: (cell: CellRef<K>, typed: string, unit?: CellUnit) => setState((s) => set(s, cell, typed, (was) => ({
+      unit, expected: was?.expected ?? rowsUnder(cell[0] ?? dayOf(s), cell[1]), byHand: PAGE,
     }))),
     // iOS Reset sends an empty string. Keep the current day.
     setDate: (day: string) => {
@@ -150,7 +208,7 @@ export function useMatrixDraft<K extends string>(storageKey: string, record: {
       setState((s) => {
         const meta = { ...s.meta };
         if (day !== dayOf(s)) {
-          for (const key of Object.keys(s.draft.values) as K[]) meta[idOf([null, key])] = { ...meta[idOf([null, key])], expected: rowsUnder(day, key) };
+          for (const key of Object.keys(s.draft.values) as K[]) meta[idOf([null, key])] = { ...meta[idOf([null, key])], [CHAT]: undefined, expected: rowsUnder(day, key) };
         }
         return { ...s, draft: { ...s.draft, date: day }, meta };
       });

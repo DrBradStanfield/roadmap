@@ -1,5 +1,11 @@
 #!/usr/bin/env tsx
 // Dry run by default, --execute writes: npx tsx --env-file=.env tools/repair-trigger-first-links.ts
+//
+// To separate an account by hand, or before erasing one, clear the proof first: set the auth user's
+// app_metadata.shopify_customer_id to null (an update that leaves the key out keeps it) and read it back.
+// Then empty profiles.shopify_customer_id. With the proof in place, this script or the customer's next visit can
+// link the account again (US-09 AC27c). A running server can keep a link in memory for up to 15 minutes.
+// These steps only end the link. The email, names, user_metadata and chats stay; erase them after that wait.
 import { pathToFileURL } from 'url';
 import { createClient } from '@supabase/supabase-js';
 import { requireMergedCode } from './write-gate.mjs';

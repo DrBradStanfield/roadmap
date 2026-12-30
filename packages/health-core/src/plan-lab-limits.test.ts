@@ -81,7 +81,7 @@ describe('US-12 AC20: the common cases', () => {
     expect(payload.currentValues.find((v) => v.metric === 'lpa')).toMatchObject({ value: '< 10', comparator: '<' });
   });
 
-  it('PSA "< 0.01" decides, and prints its bound at the places it needs', () => {
+  it('US-06 AC41 PSA "< 0.01" decides, and prints its bound at the places it needs', () => {
     const plan = computePlan(record([{ metricType: 'psa', value: 0.01, comparator: '<' }]), NOW);
     expect(plan.inputs.limits?.psa?.graded).toBe(true);
     expect(planPayload(plan).currentValues.find((v) => v.metric === 'psa')?.value).toBe('< 0.01');

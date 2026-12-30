@@ -40,6 +40,9 @@ export interface DocumentSpec<T extends SyncedFile> {
   /** Returns what `expected` lost in the re-read file, or null if intact.
    *  Catches overwritten edits that add no row (erases, profile edits). */
   lostWrite?(expected: T, parsed: T, ctx: SyncContext): string | null;
+  /** True when the file, as read back, holds all of `given`, the copy the save was handed. Never pass the merged copy:
+   *  a retry starts from the given one and would drop what only an earlier read had. `written` is what this save wrote. */
+  holds?(parsed: T, given: T, written: T, ctx: SyncContext): boolean;
   /** Default true. Set false to skip verify-after-write only for best-effort documents. */
   verify?: boolean;
 }
@@ -88,6 +91,8 @@ export class SyncManager<T extends SyncedFile> {
     const writeOptions: WriteOptions | undefined = opts.everyCopy ? { everyCopy: true } : undefined;
     const { observe: watch } = opts;
     const observe = watch && ((read: T) => watch(read, local));
+    // An edit made while this save runs can change `local` in place, and belongs to the next save.
+    const given = JSON.stringify(local);
     let lastError: unknown;
     let mayHaveWritten = false;
     let landedWarning: string | undefined;
@@ -102,7 +107,7 @@ export class SyncManager<T extends SyncedFile> {
           mayHaveWritten = true;
           landedWarning = warning;
           const file = written ? this.doc.migrate(written, this.ctx()) : merged;
-          const verified = this.doc.verify !== false ? await this.verifyAfterWrite(file, signal, observe) : undefined;
+          const verified = this.doc.verify !== false ? await this.verifyAfterWrite(file, given, signal, observe) : undefined;
           return { file, version: newVersion, attempts: attempt, ...(warning ? { warning } : {}), ...(verified ? { verified } : {}) };
         } catch (error) {
           lastError = error;
@@ -150,7 +155,7 @@ export class SyncManager<T extends SyncedFile> {
     throw storm;
   }
 
-  private async verifyAfterWrite(expected: T, signal?: AbortSignal, observe?: (file: T) => void): Promise<T> {
+  private async verifyAfterWrite(expected: T, given: string, signal?: AbortSignal, observe?: (file: T) => void): Promise<T> {
     const { body } = await this.adapter.read(this.doc.fileName, signal);
     if (body == null) {
       throw new StorageError(
@@ -170,6 +175,10 @@ export class SyncManager<T extends SyncedFile> {
     }
     observe?.(parsed);
     verifyPersistedFile(this.doc, expected, parsed, this.ctx());
+    // A file that reads back as written holds it, so only another writer's file is compared.
+    if (JSON.stringify(body) !== JSON.stringify(expected) && this.doc.holds?.(parsed, JSON.parse(given) as T, expected, this.ctx()) === false) {
+      throw new LostUpdateError('Verify-after-write failed: a change this save was given is not in the file');
+    }
     return parsed;
   }
 }

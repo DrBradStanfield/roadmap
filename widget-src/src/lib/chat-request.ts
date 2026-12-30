@@ -27,7 +27,7 @@ const TRANSIENT_RETRY_DELAY_MS = 1000;
 
 // For stored chats, disable retries on the first send. Deduplication needs a conversationId.
 // A retry can create a second thread and model call.
-export async function fetchWithTransientRetry(input: string, init?: RequestInit, retryable = true): Promise<Response> {
+export async function fetchWithTransientRetry(input: string, init?: RequestInit, retryable = true, onRetry = () => {}): Promise<Response> {
   const first = await fetch(input, init);
   if (!retryable || first.status < 500) return first;
   // Shopify or Fly can return non-JSON 5xx on restart. Our handler returns JSON.
@@ -39,6 +39,7 @@ export async function fetchWithTransientRetry(input: string, init?: RequestInit,
     tags: { feature: 'chat' },
     extra: { status: first.status, contentType: contentType || null },
   });
+  onRetry();
   await new Promise((resolve) => setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS));
   return fetch(input, init);
 }

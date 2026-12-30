@@ -10,7 +10,7 @@ import { timeOf } from './record-time';
 import { saveRecordScreening } from './record-writes';
 import type { FileScreeningTest, RoadmapFile, ScreeningTestId } from './roadmap-file';
 import { screeningsToInputs } from './screening-inputs';
-import { ruleOf } from './screening-rules';
+import { opensFollowup, ruleOf } from './screening-rules';
 
 export interface ScreeningTest {
   screening: ScreeningTestId;
@@ -62,7 +62,7 @@ export function correctScreeningTest(file: RoadmapFile, id: string | null, test:
   const replaced = taken && taken.id !== old.id ? [old, taken] : [old];
   const cur = currentRow(adopted, test.screening);
   if (cur && old.id === cur.id) return editCurrent(adopted, test, replaced, now);
-  if (cur && taken?.id === cur.id) return editCurrent(adopted, test, replaced, now, old);
+  if (cur && taken?.id === cur.id) return editCurrent(adopted, test, replaced, now, opensFollowup(ruleOf(test.screening), test.result ?? '') && shownResult(adopted, test.screening) !== test.result ? undefined : old);
   const written = appendRow(adopted, test, replaced, now);
   return follow(adopted, written, test.screening, lastRow(written), now);
 }
@@ -190,7 +190,7 @@ function appendRow(file: RoadmapFile, test: ScreeningTest, replaced: readonly Fi
   return stampUpdatedAt({ ...flipped, screeningHistory: [...flipped.screeningHistory, row] }, now);
 }
 
-const answersOf = (file: RoadmapFile) => screeningsToInputs(fileScreeningRows(file.screenings), new Date(file.meta.updatedAt));
+const answersOf = (file: RoadmapFile) => screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), new Date(file.meta.updatedAt));
 const cmpDesc = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
 /** Uses `shownColorectalResult` so a stale abnormal colorectal result is not minted onto a newer month. */

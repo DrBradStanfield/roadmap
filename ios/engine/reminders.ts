@@ -1,7 +1,7 @@
 import type { ReminderScheduleItem } from '../../packages/health-core/src/reminder-schedule';
-import { recordReminderSchedule } from '../../packages/health-core/src/record-reminders';
-import { GROUP_COOLDOWNS, formatReminderDate } from '../../packages/health-core/src/reminders';
-import { localDay } from '../../packages/health-core/src/merge';
+import { recordReminderSchedule, reminderTiming } from '../../packages/health-core/src/record-reminders';
+import { GROUP_COOLDOWNS } from '../../packages/health-core/src/reminders';
+import { cmpStr, localDay } from '../../packages/health-core/src/merge';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 
 /** iOS keeps at most 64 pending notifications per app. */
@@ -27,7 +27,7 @@ export interface PhoneReminders {
   /** When this changes after an erase, the phone must drop every reminder. */
   eraseEpoch: number;
   /** Keep labels and due dates inside the app.
-   * `overdue` includes today on the phone's calendar. `dueText` is month and year. */
+   * `overdue` includes today on the phone's calendar. `dueText` is "Due now" or month and year. */
   upcoming: Array<ReminderScheduleItem & { overdue: boolean; dueText: string }>;
   notifications: PhoneNotification[];
   /** Present and empty when `firstSeenSent` is true, to clear entries the app kept. */
@@ -45,8 +45,8 @@ export function phoneReminders(
 ): PhoneReminders {
   const today = localDay(now);
   const upcoming = schedule(file, now)
-    .sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.category.localeCompare(b.category))
-    .map((item) => ({ ...item, overdue: item.dueAt <= today, dueText: formatReminderDate(item.dueAt) }));
+    .sort((a, b) => cmpStr(a.dueAt, b.dueAt) || cmpStr(a.category, b.category))
+    .map((item) => ({ ...item, ...reminderTiming(item.dueAt, today) }));
   const horizon = addDays(today, HORIZON_DAYS);
   const byDay = new Map<string, PhoneNotification>();
   for (const item of upcoming) {
@@ -59,7 +59,7 @@ export function phoneReminders(
       byDay.set(day, notification);
     }
   }
-  const notifications = [...byDay.values()].sort((a, b) => a.fireDay.localeCompare(b.fireDay));
+  const notifications = [...byDay.values()].sort((a, b) => cmpStr(a.fireDay, b.fireDay));
   for (const n of notifications) n.categories.sort();
   return {
     eraseEpoch: file.meta.eraseEpoch ?? 0,

@@ -52,10 +52,11 @@ describe('US-25 AC39: the widgets\' number boxes', () => {
     expect(typeText(reading.getByLabelText(/^Systolic/) as HTMLInputElement, '1234')).toBe('123');
   });
 
-  it('weight and waist take a measurement\'s widths and one decimal mark', () => {
+  it('weight and waist take a measurement\'s widths; a second decimal mark stays, to be refused', () => {
     render(<WaistToHeightWidget />);
     const box = (label: RegExp) => screen.getByLabelText(label, { selector: 'input' }) as HTMLInputElement;
     expect(typeText(box(/^Weight/), '123456')).toBe('12345');
-    expect(typeText(box(/^Waist/), '9.1.2345')).toBe('9.123');
+    expect(typeText(box(/^Waist/), '9.1234')).toBe('9.123');
+    expect(typeText(box(/^Height/), '9.1.2')).toBe('9.1.2'); // US-02 AC4c: never 9.12
   });
 });

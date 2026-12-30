@@ -1,13 +1,17 @@
+import { Chevron, Glyph } from './icons';
 import { aboutPage, guideLink } from '@roadmap/health-core/library/links';
 import { ReadingLink } from './library/ReadingLink';
-import { Fragment, useId, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode, type Ref } from 'react';
 import { screeningRowLine, screeningRowSummary, screeningTestSummary, type ScreeningRowSummary } from '@roadmap/health-core/screening-row';
 import type { FormSection } from '@roadmap/health-core/input-form';
 import { pieces } from '@roadmap/health-core/library/pieces';
+import { typedTextError } from '@roadmap/health-core/cell-input';
+import { parseLocalisedNumber } from '@roadmap/health-core/parseNumber';
+import { describedBy } from '../lib/aria';
 import { monthYear } from '../lib/my-data-rows';
-import { recordMedicineWrite, type MedicineRow, type MedicineStatus } from '@roadmap/health-core/record-medicine-rows';
+import { MEDICINE_ANSWER_REFUSED, recordMedicineWrite, type MedicineRow, type MedicineStatus } from '@roadmap/health-core/record-medicine-rows';
 import type { RecordMedicationSave } from '@roadmap/health-core/record-medication-form';
-import { medicineSheet, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
+import { medicineSheet, medicineSheetSave, sheetStart, sheetPickMedicine, type SheetAnswers, type SheetDose } from '@roadmap/health-core/record-medicine-sheet';
 import { useModalDialog } from '../lib/use-dialog';
 import type { recordScreen } from '../lib/roadmap-data';
 import { LibrarySources } from './library/LibrarySources';
@@ -65,18 +69,18 @@ function Dialog({ pageOpen, reading, title, opener, send, children, actions }: {
   </dialog>;
 }
 
-export function Questions({ ids, cards, send }: { ids?: string[]; cards?: Question[]; send: Send }) {
+export function Questions({ ids, cards, send, inline }: { inline?: boolean; ids?: string[]; cards?: Question[]; send: Send }) {
   return <>{ids?.map(id => {
     const card = cards?.find(c => c.id === id);
-    return card && <div key={id} className="section-card mh-rows-card"><button type="button" className="mh-question-row" aria-haspopup="dialog"
-      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><span aria-hidden="true" className="mh-chevron"/></button></div>;
+    return card && <div key={id} className={inline ? 'mh-inline-question' : 'section-card mh-rows-card'}><button type="button" className="mh-question-row" aria-haspopup="dialog"
+      onClick={e => send({ kind: 'question', id, opener: e.currentTarget })}><span>{card.label}</span><Chevron/></button></div>;
   })}</>;
 }
 
 export function Medicines({ rows, send }: { rows: MedicineRow[]; send: Send }) {
   if (!rows.length) return null;
   return <div className="section-card mh-rows-card">
-    <h4 className="mh-group-label">Medications</h4>
+    <h4 className="mh-group-label"><Glyph name="pills" size={13}/>Medications</h4>
     {rows.map(row => <button type="button" key={row.key} className="mh-record-row" aria-haspopup="dialog"
       onClick={e => send({ kind: 'medicine', row, opener: e.currentTarget })}>
       <span>{row.label}</span><span className={row.summary ? 'mh-record-value' : 'mh-record-add'}>{row.summary ?? 'Add'}</span>
@@ -88,13 +92,22 @@ const statuses = { taking: 'Taking', notTaking: 'Not taking', notTolerated: 'Not
 
 export function medicineDecision(state: Medicine) {
   const sheet = medicineSheet(state.row, state);
-  const { answer } = sheet;
-  return { ...sheet, write: answer && answer !== 'unchanged' ? recordMedicineWrite(answer) : answer };
+  const next = medicineSheetSave(state.row, state);
+  return { ...sheet, write: next.kind === 'close' ? 'unchanged' as const : next.kind === 'write' ? recordMedicineWrite(next.answer) : null };
+}
+
+/** Why Save waits on a typed dose. A negative number gets the words about signs. */
+function typedDoseError({ dose }: Medicine, write: unknown): string | null {
+  if (write || dose?.kind !== 'typed' || !dose.text.trim()) return null;
+  const mg = parseLocalisedNumber(dose.text);
+  return mg === undefined || mg < 0 ? typedTextError(dose.text) : MEDICINE_ANSWER_REFUSED;
 }
 
 function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; save: (answer: RecordMedicationSave) => void }) {
   const { row, drug, dose, status, opener } = state;
   const { layout, choice, write } = medicineDecision(state);
+  const errorId = useId();
+  const error = typedDoseError(state, write);
   const actions = <button type="button" className="mh-ready-btn" disabled={!write} onClick={() => {
     if (write && write !== 'unchanged') save(write);
     send({ kind: 'closed' });
@@ -126,8 +139,10 @@ function MedicineSheet({ state, send, save }: { state: Medicine; send: Send; sav
       </select>
     </label>}
     {layout.dose && dose?.kind === 'typed' && <label className="health-field">Dose <span>mg</span>
-      <input inputMode="decimal" value={dose.text} onChange={e => send({ kind: 'dose', dose: { kind: 'typed', text: e.target.value } })}/>
+      <input inputMode="decimal" value={dose.text} aria-invalid={!!error || undefined} aria-describedby={describedBy(error && errorId)}
+        onChange={e => send({ kind: 'dose', dose: { kind: 'typed', text: e.target.value } })}/>
     </label>}
+    {error && <span className="error-message" id={errorId} role="alert">{error}</span>}
   </Dialog>;
 }
 
@@ -137,7 +152,7 @@ function summaryText(summary: ScreeningRowSummary) {
   return summary.parts.map(part => part === summary.month ? monthYear(part + '-01') : part).join(' · ');
 }
 
-export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanView; send: Send }) {
+export function Screenings({ screen, plan, send, dueRow }: { dueRow?: Ref<HTMLButtonElement>; screen: Screen; plan: PlanView; send: Send }) {
   const { screeningNote, screenings } = screen.myData;
   if (screeningNote) return <p className="mh-screening-note">{screeningNote}</p>;
   // As the iPhone's rows: the test recorded under the name, the plan's line under that, "Add" alone on the right;
@@ -146,11 +161,13 @@ export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanV
     {section.groups.map(group => {
       const first = plan.layout?.screenings.find(g => g.group === group.id)?.suggestions[0];
       const line = first && screeningRowLine(first);
+      const due = screen.myData.testDates?.[group.id];
       const history = screen.myData.screeningHistory;
       const recorded = summaryText(screeningRowSummary(group, history[group.id as keyof typeof history] ?? [], group.fields));
-      return <button key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
+      return <button ref={group.id === screen.myData.firstDue?.id ? dueRow : null} key={group.id} type="button" className="mh-record-row" aria-haspopup="dialog"
         onClick={e => send({ kind: 'screening', id: group.id, opener: e.currentTarget })}>
         <span>{group.title || section.title}
+          {due && <span className="md-row-meta">{due}</span>}
           {recorded && <span className="mh-record-summary">{recorded}</span>}
           {line && <span className="md-row-meta">{[line.text, line.authority].filter(Boolean).join(' · ')}</span>}
         </span>
@@ -162,7 +179,7 @@ export function Screenings({ screen, plan, send }: { screen: Screen; plan: PlanV
 
 export function RecordSheet({ reading, state, send, screen, plan, save, fields }: Pick<FormSlots, 'reading'> & {
   state: Sheet; send: Send; screen: Screen; plan: PlanView; save: (answer: RecordMedicationSave) => void;
-  fields: (section: FormSection) => ReactNode;
+  fields: (section: FormSection, psaDue?: string) => ReactNode;
 }) {
   if (state.kind === 'closed') return null;
   if (state.kind === 'medicine') return <MedicineSheet state={state} send={send} save={save}/>;
@@ -186,7 +203,7 @@ export function RecordSheet({ reading, state, send, screen, plan, save, fields }
   const view = 'sections' in screen.plan && screen.plan.screeningViews.find(v => v.screening === id);
   const past = Object.entries(screen.myData.screeningHistory).find(([key]) => key === id)?.[1].filter(entry => !entry.current);
   return <Dialog pageOpen={state.kind === 'released'} reading={reading} title={group.title || section.title} opener={opener} send={send}>
-    {fields({ ...section, groups: [group] })}
+    {fields({ ...section, groups: [group] }, screen.myData.testDates?.psa)}
     <PlanCardList cards={suggestions.map(s => ({ ...s, suggestions: [s] }))} ids={suggestions.map((_, i) => 'mh-test-' + i)} plan={plan} shown/>
     {suggestions.map(s => {
       const { authority } = screeningRowLine(s);

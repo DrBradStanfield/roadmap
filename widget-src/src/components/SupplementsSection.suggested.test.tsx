@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { D3_K2_CLOTTING } from '@roadmap/health-core/card-wording-general';
 import { calculateHealthResults } from '@roadmap/health-core/calculations';
 import { supplementMenu, type SupplementMenu } from '@roadmap/health-core/supplement-list';
 import { productSupplementMenu, type SupplementListContext } from '@roadmap/health-core/us-products';
@@ -102,7 +103,7 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
   it('AC3: a US adult sees the five products, closed to their titles, with no "Read before starting" (owner 2026-12-21)', () => {
     const { container } = draw(menu('US'));
     const titles = [...container.querySelectorAll('.supplement-list > .supplement-row-card .suggestion-title-text')].map(t => t.textContent);
-    expect(titles).toEqual(['MicroVitamin+ Powder', 'MicroVitamin Capsules', 'Sleep', 'Omega-3 (WHC UnoCardio 1000)', 'Potassium Fiber Drink']);
+    expect(titles).toEqual(['MicroVitamin+ Powder', 'MicroVitamin Capsules', 'Sleep', 'Omega-3 (WHC UnoCardio X2)', 'Potassium Fiber Drink']);
     expect(container.textContent).not.toContain('Read before starting');
     expect(container.querySelector('.supplement-product')).toBeNull();
   });
@@ -165,7 +166,8 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
     const card = container.querySelector('.supplement-product')!;
     expect(card.classList.contains('no-print')).toBe(true);
     expect(card.textContent).toContain('Doses chosen to match the research');
-    expect(within(card as HTMLElement).getByRole('link', { name: /Kreider 2017/ }).getAttribute('href')).toBe('https://doi.org/10.1186/s12970-017-0173-z');
+    expect(card.querySelector('.supplement-safety')?.textContent).toBe(D3_K2_CLOTTING);
+    expect(card.textContent?.match(/warfarin/gi)).toHaveLength(1);
     expect(card.querySelector('.supplement-inside-title')!.textContent).toBe('What\'s inside, and why');
     // An ingredient with no explainer is a row of the same list, a heading with nothing to open.
     const plain = within(card as HTMLElement).getByRole('heading', { name: 'Acacia fiber, 5 g' });
@@ -175,6 +177,9 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
     fireEvent.click(within(card as HTMLElement).getByRole('button', { name: /^Multivitamin-mineral core/ }));
     expect(card.textContent).toContain('COSMOS tested a standard multivitamin (Centrum Silver), not MicroVitamin+.');
     expect(card.textContent).not.toContain('global cognition');
+    expect(card.textContent).toContain('If you take Warfarin (Coumadin, Marevan)');
+    fireEvent.click(within(card as HTMLElement).getByRole('button', { name: /^Vitamin D3/ }));
+    expect(card.textContent).toContain('Vitamin K2 can affect blood clotting');
     const link = within(card as HTMLElement).getByRole('link', { name: 'See MicroVitamin+' });
     expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['https://microvitamin.com/products/microvitamin-plus?utm_source=health-tool&utm_medium=web', '_blank']);
     vi.mocked(trackProductEvent).mockClear();
@@ -182,10 +187,32 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
     expect(vi.mocked(trackProductEvent).mock.calls).toEqual([['us_product_link_clicked', { product: 'microvitamin_plus' }]]);
   });
 
+  it('AC8: Capsules links each fact under its ingredient note', () => {
+    const { container } = draw(menu('US'));
+    open(/^MicroVitamin Capsules/);
+    expect(container.querySelector('.supplement-product-points')).toBeNull();
+    for (const [title, fact, source] of [
+      ['', 'CDP-choline 500 mg gives', 'Wallace & Fulgoni'],
+      ['Multivitamin-mineral core', 'No vitamin A or E.', 'Bjelakovic'],
+      ['TMG, 500 mg', 'The exercise trials', 'Cholewa'],
+    ]) {
+      if (title) open(new RegExp('^' + title));
+      const note = screen.getByText(new RegExp(fact)).closest('.supplement-inside-note')!;
+      expect(note.nextElementSibling?.querySelector('a')?.textContent).toContain(source);
+    }
+  });
+
+  it('AC3: the former WHC name stays ticked without a typed brand', () => {
+    const { container } = draw(menu('US'), [row('product_omega3_whc', 'WHC UnoCardio 1000')]);
+    expect(tick('Omega-3 (WHC UnoCardio X2)')).toHaveProperty('checked', true);
+    expect(container.textContent).not.toContain('UnoCardio 1000');
+    expect(screen.queryByRole('textbox', { name: /Which one/ })).toBeNull();
+  });
+
   it('AC12: omega-3 shows the Amazon link and the commission line on the web; the brand posture shows the criteria and no Dr Brad', () => {
     const { container } = draw(menu('US'));
-    open(/^Omega-3 \(WHC UnoCardio 1000\)/);
-    expect(screen.getByRole('link', { name: 'WHC UnoCardio 1000 on Amazon' }).getAttribute('href')).toBe('https://amzn.to/3DslHpb');
+    open(/^Omega-3 \(WHC UnoCardio X2\)/);
+    expect(screen.getByRole('link', { name: 'WHC UnoCardio X2 on Amazon' }).getAttribute('href')).toBe('https://link.amazon/B06OUNXbD');
     expect(container.textContent).toContain('Brad earns a small commission through this Amazon link.');
     cleanup();
     const brand = draw(menu('US', { posture: 'brand' }));
@@ -219,24 +246,24 @@ describe('US-80 AC2 to AC4, AC6 to AC8, AC11, AC12, AC14: who sees what', () => 
 });
 
 describe('US-80 AC19, AC21, AC22: an opened product card\'s photo, safety text and link', () => {
-  it('AC22, AC19 as amended 2026-12-21: the photo sits left of the headline and sub-line, decorative; the safety text follows', () => {
+  it('AC22, AC19 as amended 2026-12-30: the photo sits left of the headline and sub-line, decorative; Powder shows its caution below it', () => {
     const { container } = draw(menu('US'));
     open(/^MicroVitamin\+ Powder/);
     const card = container.querySelector('.supplement-product')!;
-    const [head, second] = [...card.children];
+    const [head] = [...card.children];
     expect([...head.children].map(c => c.className)).toEqual(['supplement-product-photo', 'supplement-product-head-text']);
     const img = head.querySelector('img')!;
     expect([img.getAttribute('alt'), img.getAttribute('width'), img.getAttribute('height')]).toEqual(['', '104', '104']);
     expect(img.getAttribute('src')).toMatch(/\/supplement-powder\.png$/);
     expect(head.querySelector('.supplement-product-head-text')!.textContent).toMatch(/^Doses chosen to match the research/);
-    expect([second.className, second.textContent]).toEqual(['supplement-safety', expect.stringMatching(/^If you take Warfarin \(Coumadin, Marevan\)/)]);
+    expect(card.querySelector('.supplement-safety')?.textContent).toBe(D3_K2_CLOTTING);
     // "What's inside, and why" heads its rows: h5 over h6 rows, under the h4 product title.
     const inside = card.querySelector('.supplement-inside-title')!;
     expect([inside.tagName, ...[...card.querySelectorAll('.supplement-inside .suggestion-title')].map(t => t.tagName)].every((t, i) => t === (i ? 'H6' : 'H5'))).toBe(true);
     // A row with nothing to open is no button and has no chevron; a row that opens has both.
     const plain = [...card.querySelectorAll('.supplement-inside-plain')];
-    expect(plain.map(p => [p.textContent, p.querySelector('button, .suggestion-chevron')])).toEqual([['CDP-choline, 500 mg', null], ['Acacia fiber, 5 g', null]]);
-    expect(card.querySelector('.supplement-inside .suggestion-head .suggestion-chevron')).not.toBeNull();
+    expect(plain.map(p => [p.textContent, p.querySelector('button, .mh-chevron')])).toEqual([['Acacia fiber, 5 g', null], ['CDP-choline, 500 mg', null]]);
+    expect(card.querySelector('.supplement-inside .suggestion-head .mh-chevron')).not.toBeNull();
   });
 
   it('with no headline the photo sits beside the card\'s lines under the warning (the drink), else beside the safety text (Omega-3)', () => {

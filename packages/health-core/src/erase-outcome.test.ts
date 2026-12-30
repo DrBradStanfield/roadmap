@@ -10,7 +10,7 @@ const REASON = 'Your cloud storage could not be reached, so nothing was deleted.
 
 const TABLE: Array<[EraseOutcome, string]> = [
   [{ record: 'erased', chat: 'erased' }, 'Your health record and chat history are deleted.'],
-  [{ record: 'erased', chat: 'unreached' }, 'Your health record is deleted. Your chat history could not be reached just now; it is erased on your next chat.'],
+  [{ record: 'erased', chat: 'unreached' }, 'Your health record is deleted. Your chat history could not be reached, so it may still be in your cloud folder. Delete all your data again to finish.'],
   [{ record: 'erased', chat: 'unread' }, 'Your health record is deleted. Your chat history could not be read, so any chats you saved are still in your cloud folder, in chat-history.json.'],
   [{ record: 'not-saved', chat: 'erased' }, 'Your health record was not deleted: the erase could not be saved. Your chat history was deleted. Try again.'],
   [{ record: 'not-saved', chat: 'unreached' }, 'Your health record was not deleted: the erase could not be saved. Your chat history could not be reached just now. Try again.'],

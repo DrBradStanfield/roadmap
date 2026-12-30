@@ -219,7 +219,7 @@ describe('screeningForm', () => {
     }
   });
 
-  it('US-07 AC1j: the colorectal follow-up date never goes before the last screening: its field carries min = that month', () => {
+  it('US-07 AC1j: the colorectal, breast and cervical follow-up date never goes before the last screening: its field carries min = that month', () => {
     const done = { colorectalMethod: 'fit_annual', colorectalLastDate: '2025-11', colorectalResult: 'abnormal', colorectalFollowupStatus: 'completed', colorectalFollowupDate: '2026-02' } as ScreeningInputs;
     const date = (scr: ScreeningInputs) => field(screeningForm(60, 'male', scr), 'colorectal_followup_date') as { min?: string };
     expect(date(done).min).toBe('2025-11');
@@ -227,12 +227,12 @@ describe('screeningForm', () => {
     expect(date({ ...done, colorectalFollowupStatus: 'scheduled', colorectalFollowupDate: '2027-01' }).min).toBe('2025-11');
     // No last date: no result question, so no follow-up date and no bound.
     expect(date({ ...done, colorectalLastDate: undefined })).toBeUndefined();
-    // Every other date field: no min.
-    const female = { breastFrequency: 'annual', breastLastDate: '2026-03', breastResult: 'abnormal', breastFollowupStatus: 'completed', breastFollowupDate: '2024-01',
-      cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2026-03', cervicalResult: 'abnormal', cervicalFollowupStatus: 'completed', cervicalFollowupDate: '2024-01',
+    // Breast and cervical too; bone density and every last-date field: no min.
+    const female = { breastFrequency: 'annual', breastLastDate: '2023-11', breastResult: 'abnormal', breastFollowupStatus: 'completed', breastFollowupDate: '2024-01',
+      cervicalMethod: 'hpv_every_5yr', cervicalLastDate: '2023-11', cervicalResult: 'abnormal', cervicalFollowupStatus: 'completed', cervicalFollowupDate: '2024-01',
       dexaScreening: 'dexa_scan', dexaLastDate: '2025-01', dexaResult: 'osteoporosis', dexaFollowupStatus: 'completed', dexaFollowupDate: '2025-02' } as ScreeningInputs;
     const months = [...screeningForm(60, 'female', female), ...screeningForm(60, 'male', done)].flatMap((s) => s.groups.flatMap((g) => g.fields)).filter((f) => f.kind === 'month');
-    expect(months.filter((f) => 'min' in f).map((f) => f.key)).toEqual(['colorectal_followup_date']);
+    expect(months.flatMap((f) => ('min' in f ? [[f.key, f.min]] : []))).toEqual([['breast_followup_date', '2023-11'], ['cervical_followup_date', '2023-11'], ['colorectal_followup_date', '2025-11']]);
     expect(months.map((f) => f.key)).toEqual(expect.arrayContaining(['breast_followup_date', 'cervical_followup_date', 'dexa_followup_date', 'colorectal_last_date']));
   });
 

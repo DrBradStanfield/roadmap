@@ -16,7 +16,8 @@ export type SaveBase =
   | { mode: 'saving'; changes: number; saved: number; from: number; armed: boolean }
   // Only `mirrored` confirms the device write. The pending marker is set before it lands.
   | ({ mode: 'failed'; changes: number; saved: number; mirrored: boolean } & SaveFailure);
-export type SaveState = SaveBase | { mode: 'erasing'; phase: 'reading' | 'writing'; under: SaveBase };
+// `asked` means a failed save was asked for again while the erase read.
+export type SaveState = SaveBase | { mode: 'erasing'; phase: 'reading' | 'writing'; under: SaveBase; asked?: true };
 
 export type SaveEvent =
   | { type: 'edited' }
@@ -59,9 +60,19 @@ export function writePending(s: SaveState): boolean {
   return s.mode === 'saving' || s.mode === 'waiting';
 }
 
+// While an erase reads, no new pass carries an unsaved change (US-11 AC7a).
+export function savePaused(s: SaveState): boolean {
+  return s.mode === 'erasing' && s.phase === 'reading' && unsaved(s.under);
+}
+
 // A refused grant needs a new sign-in. Only promise an upload when retryCanHelp is set.
 export function retryOwed(s: SaveState): boolean {
   return s.mode === 'failed' && s.cause === 'other';
+}
+
+// A retry that comes due while an erase reads waits for it to stop short (US-11 AC7a).
+export function retryHeld(s: SaveState): boolean {
+  return s.mode === 'erasing' && s.phase === 'reading' && retryOwed(s.under);
 }
 
 export function classifySaveFailure(error: unknown): SaveFailure {
@@ -146,6 +157,7 @@ function swapped(s: SaveBase): SaveBase {
 }
 
 // Refuse edits and a second erase throughout. Abort only before the swap.
+// While reading, no pass starts: a running one ends as it would, and an abort arms one save for what waits or was asked for (US-11 AC7a).
 // After the swap, dispatch eraseEnded even if the write fails.
 export function transition(s: SaveState, e: SaveEvent): SaveStep {
   if (s.mode !== 'erasing') {
@@ -162,12 +174,17 @@ export function transition(s: SaveState, e: SaveEvent): SaveStep {
       return { state: reading ? { mode: 'erasing', phase: 'writing', under: swapped(s.under) } : s, effects: [] };
     case 'eraseAborted':
       if (!reading) return { state: s, effects: [] };
+      if (s.asked && s.under.mode === 'failed') return { state: { mode: 'waiting', changes: s.under.changes, saved: s.under.saved }, effects: [{ type: 'arm' }] };
       return { state: s.under, effects: debounceArmed(s.under) ? [{ type: 'arm' }] : [] };
     case 'eraseEnded':
       return { state: s.under, effects: [] };
     default: {
+      if (reading && e.type === 'save') return { state: s.under.mode === 'failed' ? { ...s, asked: true } : s, effects: [] };
       // A pass started before the swap never carried the erase, so strip `landed`.
       const step = base(s.under, e.type === 'passFailed' && e.landed && s.under.mode === 'saving' && s.under.from < s.under.changes ? { type: 'passFailed', cause: e.cause, ...(e.retryCanHelp ? { retryCanHelp: true } : {}) } : e);
+      if (reading && step.state.mode === 'saving' && step.effects.some(({ type }) => type === 'pass')) {
+        return { state: { ...s, under: { mode: 'waiting', changes: step.state.changes, saved: step.state.saved } }, effects: [] };
+      }
       return { state: { ...s, under: step.state }, effects: step.effects };
     }
   }

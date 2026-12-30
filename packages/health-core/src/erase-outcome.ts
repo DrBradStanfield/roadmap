@@ -14,7 +14,7 @@ export type AppleHealthEraseOutcome = Exclude<EraseChatStep, 'unopened'>;
 
 export const APPLE_HEALTH_WARNING: Record<AppleHealthEraseOutcome, string> = {
   erased: '',
-  unreached: 'Any Apple Health data saved in your cloud folder could not be deleted just now. Delete all your data again to finish.',
+  unreached: 'Any Apple Health data saved in your cloud folder may not have been deleted. Delete all your data again to finish.',
   unread: 'Any Apple Health data in your cloud folder could not be read, so it is still there, in apple-health.json. You can delete that file yourself.',
 };
 
@@ -32,9 +32,7 @@ const CHAT_UNREAD = 'Your chat history could not be read, so any chats you saved
 /** The chat step beside an erased record. */
 const CHAT_AFTER_ERASE: Record<EraseChatStep, string> = {
   erased: 'Your health record and chat history are deleted.',
-  // The chat step is best-effort: an unreachable cloud must never trap the record. The page's copy is
-  // tombstoned before the read that failed, so its next chat save sends them (ChatSession.eraseAll).
-  unreached: 'Your health record is deleted. Your chat history could not be reached just now; it is erased on your next chat.',
+  unreached: 'Your health record is deleted. Your chat history could not be reached, so it may still be in your cloud folder. Delete all your data again to finish.',
   // The stored file still holds its conversations, and the failure may last (a newer schema, an
   // unreadable file): say where it still is (US-11 AC2c).
   unread: `Your health record is deleted. ${CHAT_UNREAD}`,

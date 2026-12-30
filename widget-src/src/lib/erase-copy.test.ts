@@ -217,8 +217,20 @@ describe('erase confirm copy (US-11)', () => {
   it('has a variant for the erase that could not reach the chat history', () => {
     expect(eraseDone('unreached')).toMatch(/health record is deleted/i);
     expect(eraseDone('unreached')).toMatch(/chat history could not be reached/i);
-    expect(eraseDone('unreached')).toMatch(/erased on your next chat/i);
+    expect(eraseDone('unreached')).toMatch(/may still be in your cloud folder\. Delete all your data again to finish\./i);
     expect(eraseDone('unreached')).not.toMatch(/chat history (?:and|are|is) deleted/i);
     expect(eraseDone('unreached')).not.toMatch(/—/);
   });
+});
+
+it('US-11 AC5 shows the approved summary and retains all caveats for each host', async () => {
+  for (const shopify of [true, false]) {
+    const copy = await eraseCopyOn(shopify);
+    expect(copy.ERASE_SUMMARY).toBe(
+      "This erases your health record and your chats, in this browser and in your connected cloud file. You can't undo it. " +
+      (shopify ? 'Some things stay: documents in your own cloud folder, and the questions you asked the chat, which our server keeps.'
+        : 'Some things stay: documents in your own cloud folder.'),
+    );
+    expect(copy.ERASE_STAYS).toBe(copy.ERASE_CONFIRM.slice(copy.ERASE_CONFIRM.indexOf('A value another device')));
+  }
 });

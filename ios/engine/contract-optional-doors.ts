@@ -18,6 +18,7 @@ import { libraryLink } from './contract-library';
 import { ONBOARDING_PLAN } from './contract-onboarding-plan';
 import { SUPPLEMENT_DOSE_SAVE, SUPPLEMENT_SEARCH } from './contract-supplement-dose';
 import { INBOX_ANSWER } from './contract-inbox';
+import { MEDICINE_SHEET_SAVE } from './contract-medicine-sheet';
 import { OTHER_UNIT, REMOVE_VALUE_ANSWER } from './contract-value-doors';
 
 export const OPTIONAL_DOORS = {
@@ -210,7 +211,7 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['id', text]],
     result: LIBRARY_FIGURE,
-    returns: "US-77 AC37: a library drawing as data, health-core's shared scene for the figure id (libraryReadingJson's figure), as JSON {scene, palette, contrastWeight, minimumStroke, miterLimit?, figureLabel?, replayLabel?}, or null for a figure with no shared scene. scene is the internal figure format, version 1 (health-core library/figures/scene.ts), checked before it is sent; palette maps each colour name the scene uses to its light, dark, strongLight and strongDark hex; line widths are multiplied by contrastWeight under Increase Contrast and never drawn under minimumStroke points. miterLimit (optional, US-77 AC43) is the miter limit for a stroke without round set; an engine before it leaves it out and the app uses the system default (US-25 AC74). figureLabel and replayLabel (optional, AC43) are the drawing's and Replay's accessible names; an engine before them leaves them out and the app hides the element from accessibility, with no words of its own. An engine before it has no such door: optionalCall answers nil, and the app draws no drawing for that figure; every word of the page stays.",
+    returns: "US-77 AC37: a library drawing as data, health-core's shared scene for the figure id (libraryReadingJson's figure), as JSON {scene, palette, contrastWeight, minimumStroke, miterLimit?, figureLabel?, replayLabel?, pauseLabel?}, or null for a figure with no shared scene. scene is the internal figure format, version 1 (health-core library/figures/scene.ts), checked before it is sent; palette maps each colour name the scene uses to its light, dark, strongLight and strongDark hex; line widths are multiplied by contrastWeight under Increase Contrast and never drawn under minimumStroke points. miterLimit (optional, US-77 AC43) is the miter limit for a stroke without round set; an engine before it leaves it out and the app uses the system default (US-25 AC74). pauseLabel is the optional pause hint. figureLabel and replayLabel (optional, AC43) are the drawing's and Replay's accessible names; an engine before them leaves them out and the app hides the element from accessibility, with no words of its own. An engine before it has no such door: optionalCall answers nil, and the app draws no drawing for that figure; every word of the page stays.",
   },
   guideLinkFor: {
     kind: 'sync',
@@ -241,7 +242,7 @@ export const OPTIONAL_DOORS = {
     optionalDoor: true,
     args: [['ask', text]],
     result: SUPPLEMENT_DOSE_SAVE,
-    returns: "US-06 AC35: what the iPhone's supplement sheet sends on Save, health-core supplementDoseSave, as JSON {dose} (a number, or null for no dose): the stored dose as stored when the box still shows the text it was filled with, else the typed dose read. A typed dose the rule does not allow is refused (reason invalid-value) with health-core's words, SUPPLEMENT_DOSE_REFUSED. ask is JSON {text (the box as typed), stored (the stored dose or null), shown (the text the box was filled with)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet saves nothing and shows the generic engine failure, never its own copy of the rule.",
+    returns: "US-06 AC35: what the iPhone's supplement sheet sends on Save, health-core supplementDoseSave, as JSON {dose} (a number, or null for no dose): the stored dose as stored when the box still shows the text it was filled with, else the typed dose read. A typed dose the rule does not allow is refused (reason invalid-value) with health-core's words, SUPPLEMENT_DOSE_REFUSED. ask is JSON {text (the box as typed), stored (the stored dose or null), shown (the text the box was filled with), optional unit and previousUnit (empty for none, US-06 AC1b, a new or changed number requires a unit)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet saves nothing and shows the generic engine failure, never its own copy of the rule.",
   },
   supplementSearchJson: {
     kind: 'sync',
@@ -250,6 +251,14 @@ export const OPTIONAL_DOORS = {
     args: [['ask', text]],
     result: SUPPLEMENT_SEARCH,
     returns: "US-06 AC36: the iPhone's add-a-supplement search, health-core supplementSearchOptions, as JSON {state, options}: state is empty, listed (the typed name is a choice's), recorded (a supplement taken now, so no add) or new; options are the rows in the order drawn, each choice whose name holds the typed name ({kind: \"choice\", key, name}, every choice while nothing is typed), then the typed name last when state is new ({kind: \"custom\", key: null, name}, the name an add saves). ask is JSON {search (the box as typed), choices ([{key, name}], the choices offered), taken (takenNames)}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet lists nothing, never its own copy of the rule.",
+  },
+  medicineSheetSaveJson: {
+    kind: 'sync',
+    envelope: true,
+    optionalDoor: true,
+    args: [['ask', text]],
+    result: MEDICINE_SHEET_SAVE,
+    returns: "US-79 AC29a: what the iPhone's medicine sheet does on Save, health-core medicineSheetSave, as JSON {kind, answer?}: wait (no answer to save yet), close (the answer is the one the sheet opened with, so nothing is written) or write (answer {key, status, drug, dose} goes to the medicine edit). ask is JSON {row (the medicine row as the screen sent it when the sheet opened), held {status, drug?, dose? ({kind: listed or held, mg}, {kind: typed, text} or {kind: notSure})}}, strict: an ask that does not read is refused as engine-error. An engine before it has no such door: optionalCall answers nil, and the sheet saves nothing and shows the generic engine failure, never its own copy of the rule.",
   },
   inboxStart: {
     kind: 'sync',

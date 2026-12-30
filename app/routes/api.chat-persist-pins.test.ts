@@ -13,7 +13,7 @@ type Write =
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(), auth: vi.fn(), getChatCompletion: vi.fn(),
-  writes: [] as Write[], fail: new Set<string>(),
+  writes: [] as Write[], fail: new Set<string>(), landed: false,
 }));
 vi.mock('../lib/route-helpers.server', async (original) => ({
   ...await original<typeof import('../lib/route-helpers.server')>(),
@@ -46,6 +46,7 @@ vi.mock('../lib/chat-classifier.server', () => ({
 import { action } from './api.chat';
 import { matchEventRow, answerRow } from '../lib/chat-persist.server';
 import { redactForWidget } from '../lib/chat-router.server';
+import { webChatTurns } from '../lib/rate-limiter';
 
 const id = '12345678-1234-4234-8234-123456789abc';
 const guest = '87654321-4321-4321-8321-cba987654321';
@@ -53,15 +54,17 @@ const guest = '87654321-4321-4321-8321-cba987654321';
 beforeEach(() => {
   mocks.writes = [];
   mocks.fail = new Set();
+  mocks.landed = false;
   mocks.getChatCompletion.mockReset().mockResolvedValue({
     content: 'Synthetic answer', usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 },
     isFallback: false, stopReason: 'end_turn',
   });
   mocks.auth.mockResolvedValue({ client: { from: mocks.from }, userId: id, customerId: null, admin: null });
   mocks.from.mockReset().mockImplementation((table: string) => {
-    let res: { data: unknown; error: unknown } = { data: table === 'chat_conversations' ? { id } : [], error: null };
+    let res: { data: unknown; error: unknown; count?: number } = { data: table === 'chat_conversations' ? { id } : [], error: null };
     const query: Record<string, unknown> = {};
-    for (const m of ['select', 'order', 'limit', 'single', 'delete']) query[m] = () => query;
+    for (const m of ['order', 'limit', 'single', 'delete', 'retry']) query[m] = () => query;
+    query.select = (_columns: string, o?: { head?: boolean }) => { if (o?.head) res = { data: null, error: null, count: mocks.landed ? 1 : 0 }; return query; };
     query.insert = (row: Record<string, unknown>) => {
       mocks.writes.push({ op: 'insert', table, row });
       if (mocks.fail.has(table) || mocks.fail.has(`${table}:${String(row.role ?? '')}`)) res = { data: null, error: { message: 'boom' } };
@@ -96,7 +99,7 @@ const NOT_RUN = {
   router_cache_read_tokens: null, router_output_tokens: null, router_raw: null, router_error: null,
 };
 const conv = { op: 'insert', table: 'chat_conversations', row: { user_id: id, title: 'Synthetic title' } };
-const user = { op: 'insert', table: 'chat_messages', row: { conversation_id: id, user_id: id, role: 'user', content: 'hello' } };
+const user = { op: 'insert', table: 'chat_messages', row: { id: expect.any(String), conversation_id: id, user_id: id, role: 'user', content: 'hello' } };
 const asstId = () => (mocks.writes.find((w) => w.op === 'insert' && w.row.role === 'assistant') as { row: { id: unknown } }).row.id;
 const asst = () => ({ op: 'insert', table: 'chat_messages', row: { id: asstId(), conversation_id: id, user_id: id, role: 'assistant',
   content: 'Synthetic answer', input_tokens: 1, output_tokens: 1, model: 'test', is_fallback: false, failure_mode: null, error_detail: null } });
@@ -106,7 +109,9 @@ const touch = { op: 'update', table: 'chat_conversations', patch: { updated_at: 
 
 // The answer, the timestamp and the event are fire-and-forget, so their order
 // among themselves is not pinned; the event after the answer row it names is.
-const sorted = (ws: unknown[]) => [...ws].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+// A row's own random id takes no part in the order.
+const place = (w: unknown) => JSON.stringify(w, (key, value: unknown) => (key === 'id' ? undefined : value));
+const sorted = (ws: unknown[]) => [...ws].sort((a, b) => place(a).localeCompare(place(b)));
 
 describe('US-15 AC70: every write a web chat turn makes', () => {
   it('a stored-surface turn: conversation, question, answer, event and timestamp', async () => {
@@ -137,6 +142,16 @@ describe('US-15 AC70: every write a web chat turn makes', () => {
     expect((await post({ message: 'hello' })).status).toBe(500);
     expect(mocks.getChatCompletion).not.toHaveBeenCalled();
     expect(mocks.writes).toEqual([conv, user]);
+  });
+
+  it('AC70a: the question insert ends in an error but the question is stored: the turn answers, writes what an ordinary turn writes and counts once', async () => {
+    mocks.fail = new Set(['chat_messages:user']);
+    mocks.landed = true;
+    const left = webChatTurns.machine.remaining('machine');
+    expect((await post({ message: 'hello' })).status).toBe(200);
+    expect(mocks.getChatCompletion).toHaveBeenCalledTimes(1);
+    expect(sorted(mocks.writes)).toEqual(sorted([conv, user, asst(), event(), touch]));
+    expect(webChatTurns.machine.remaining('machine')).toBe(left - 1);
   });
 
   it('the answer insert fails: no event; the timestamp still moves', async () => {

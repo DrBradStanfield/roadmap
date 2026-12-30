@@ -2,7 +2,8 @@ import { currentValueRows, isActive, isCoreRow } from './blood-tests';
 import { ageOnDay, isKnownMinorOnDay, knownMinorOf } from './calc-basic';
 import { calculateEGFR } from './kidney';
 import { comparatorOf } from './lab-limits';
-import { dayOf } from './merge';
+import { dayOf } from './record-time';
+import { compareStored } from './english';
 import { isLabEgfrRow } from './plan-inputs';
 import type { RoadmapFile } from './roadmap-file';
 import { sanitizeInputs } from './validation';
@@ -34,5 +35,5 @@ export function egfrSeries(file: Pick<RoadmapFile, 'measurements' | 'labValues' 
       ? { id: row.id, day, value: Math.round(calculateEGFR(creatinine, ageOnDay(birthYear, birthMonth, day), sex)), source: 'calculated' }
       : null);
   }
-  return [...days.values()].filter((p): p is EgfrPoint => p !== null).sort((a, b) => b.day.localeCompare(a.day));
+  return [...days.values()].filter((p): p is EgfrPoint => p !== null).sort((a, b) => compareStored(b.day, a.day));
 }

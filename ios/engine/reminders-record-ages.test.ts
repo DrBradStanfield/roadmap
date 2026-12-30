@@ -53,7 +53,7 @@ describe('routine screening reminders follow the record\'s ages (US-77)', () => 
 
   it.each([
     ['a man of 40 with an abnormal FIT, follow-up not organized', person('male', 1986, { colorectalMethod: 'fit_annual', colorectalLastDate: '2026-09', colorectalResult: 'abnormal', colorectalFollowupStatus: 'not_organized' }), 'screening_colorectal'],
-    ['a man of 72 with a raised PSA', person('male', 1954, { prostateDiscussion: 'will_screen' }, { value: 6, day: '2026-04-10' }), 'screening_prostate'],
+    ['a man of 72 with a raised PSA', person('male', 1954, { prostateDiscussion: 'will_screen' }, { value: 6.5, day: '2026-04-10' }), 'screening_prostate'],
     ['a woman of 55 with osteoporosis, follow-up scheduled', person('female', 1971, { dexaScreening: 'dexa_scan', dexaLastDate: '2026-03', dexaResult: 'osteoporosis', dexaFollowupStatus: 'scheduled' }), 'screening_dexa'],
   ])('US-77 AC17: follow-up reminders are left out on the iPhone; the web keeps them: %s', (_name, file, category) => {
     expect(web(file).find((i) => i.category === category)).toBeDefined();
@@ -122,4 +122,12 @@ describe('the iPhone\'s screening reminders against the record plan\'s own cards
       if (!carded && !inAges) expect(phone.has(item.category), `${item.category}: no card, outside the ages`).toBe(false);
     }
   });
+});
+
+it('US-06 AC41: at 80 the iPhone schedules no prostate notification or upcoming item', () => {
+  for (const value of [2.9, 6.5]) {
+    const result = door(person('male', 1946, { prostateDiscussion: 'will_screen' }, { value, day: '2026-04-10' }));
+    expect(result.notifications.flatMap(n => n.categories)).not.toContain('screening_prostate');
+    expect(categories(result.upcoming)).not.toContain('screening_prostate');
+  }
 });

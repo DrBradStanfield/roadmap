@@ -23,7 +23,8 @@ import { saveRecordScreening } from './record-writes';
 import { computeReminderSchedule, followupKinds } from './reminder-schedule';
 import { createEmptyFile, type FileScreenings, type RoadmapFile } from './roadmap-file';
 import { correctScreeningTest, recordScreeningTest, retractScreeningTest } from './screening-history';
-import { ruleOf } from './screening-rules';
+import { asksEachResult, ruleOf } from './screening-rules';
+import { stampFields } from './merge-fields';
 import { setScreening } from './state-edits';
 import { screeningSchema } from './upsert-schemas';
 import { buildVisitReport, visitExtras } from './visit-report';
@@ -213,7 +214,8 @@ describe('US-07 AC1l: any write to the result, last date or method asks again', 
 
   it('normal, then abnormal in the same month, asks again: urgent card, follow-up reminder, no reader sees the word', () => {
     for (const id of IDS) {
-      const file = setScreening(setScreening(agree(tested(), 100, [id]), `${id}_result`, 'normal', at(200)), `${id}_result`, abnormal(id), at(201));
+      const before = agree(tested(), 100, [id]), older = (f: RoadmapFile, value: string, n: number) => ({ ...f, screenings: stampFields(f.screenings, { [`${id}Result`]: value }, at(n)) });
+      const file = older(older(before, 'normal', 200), abnormal(id), 201);
       expect(raw(file, id)).toBe(AGREED); // an older app leaves the word in the file
       const out = read(file, id);
       expect(out.cards[0], id).toMatch(/^\[urgent\] Organize /);
@@ -341,22 +343,35 @@ describe('US-07 AC1l: two devices, both merge orders', () => {
   });
 
   it('an answer given before the other device\'s test arrived is blank when its counter is equal or lower, and counts once given again', () => {
-    const last = (f: RoadmapFile) => f.screenings.lamport!;
     for (const id of IDS) {
       const answered = agree(tested(), 100, [id]);
       for (const [key, value] of [[`${id}_result`, abnormal(id)], [`${id}_last_date`, '2026-12'], [METHOD[id][0], METHOD[id][2] ?? METHOD[id][1]]]) {
         const equal = setScreening(tested(), key, value, at(90));
         const higher = setScreening(setScreening(tested(), 'endometrial_discussion', 'discussed', at(80)), key, value, at(90));
-        expect([last(equal) - last(answered), last(higher) - last(answered)]).toEqual([0, 1]);
+        const [answer, one, two] = [answered, equal, higher].map((f, i) => f.screenings.fieldStamps![screeningFieldName(i ? key : `${id}_followup_status`)]!.lamport!);
+        expect([one >= answer, two - one]).toEqual([true, 1]);
         for (const crossed of [equal, higher]) {
           expect(both(answered, crossed, id), `${id} ${key}`).toEqual([undefined, undefined]);
           // Given after the sync, on a phone whose clock runs a minute behind the test it has just received.
           for (const f of [mergeFiles(answered, crossed, OPTS), mergeFiles(crossed, answered, OPTS)]) expect(status(agree(f, 30, [id]), id), `${id} ${key} given again`).toBe(AGREED);
         }
       }
-      // Stated limit (ii): the other device's copy was further behind, so its test has the lower counter.
+      // The answer's counter is one above its own test's.
       const ahead = agree(setScreening(tested(), 'endometrial_discussion', 'discussed', at(95)), 100, [id]);
-      expect(both(ahead, setScreening(tested(), `${id}_result`, abnormal(id), at(90)), id), `${id} lower counter`).toEqual([AGREED, AGREED]);
+      expect(both(ahead, setScreening(tested(), `${id}_result`, abnormal(id), at(90)), id), `${id} counted from its own test`).toEqual([undefined, undefined]);
+    }
+  });
+
+  it('the follow-up is completed on the other device: the later of the two stands, and a month this device never held stays, but for breast, cervical and lung goes with the answer (AC1j)', () => {
+    for (const id of IDS) for (const booked of [false, true]) {
+      const set = (f: RoadmapFile, part: string, value: string, when: number) => saveRecordScreening(f, `${id}_followup_${part}`, value, at(when));
+      const base = booked ? set(set(tested(), 'status', 'scheduled', 60), 'date', '2027-03', 61) : tested();
+      const ends = (answered: number, done: number) => {
+        const [a, b] = [set(base, 'status', AGREED, answered), set(set(base, 'status', 'completed', done), 'date', '2026-11', done + 1)];
+        return [mergeFiles(a, b, OPTS), mergeFiles(b, a, OPTS)].map((f) => [status(f, id), f.screenings[screeningFieldName(`${id}_followup_date`)] ?? '', read(f, id).cards.some((c) => c.includes('decided with your doctor'))]);
+      };
+      expect(ends(100, 200), `${id} answered first`).toEqual(Array(2).fill(['completed', '2026-11', false]));
+      expect(ends(200, 100), `${id} completed first, not seen`).toEqual(Array(2).fill([AGREED, booked || asksEachResult(ruleOf(id)!) ? '' : '2026-11', true]));
     }
   });
 

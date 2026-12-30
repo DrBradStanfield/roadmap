@@ -17,6 +17,7 @@ export const RECORD_PLAN_INPUTS = [
   'colonoscopy-schedule.ts',
   'core-rows.ts',
   'day-readings.ts',
+  'english.ts',
   'evidence-general.ts',
   'file-inputs.ts',
   'followup-due.ts',
@@ -38,6 +39,7 @@ export const RECORD_PLAN_INPUTS = [
   'plan-inputs.ts',
   'plan-measures.ts',
   'profile-codes.ts',
+  'psa-band.ts',
   'recent-trend.ts',
   'record-edit-rules.ts',
   'record-plan.ts',
@@ -81,7 +83,7 @@ export const EXCLUDED_TEXT = [
   '"weight-glp1"', '"med-statin"',
   'Mildly to Moderately Decreased', 'Moderately to Severely Decreased', '"Severely Decreased"', 'Kidney Failure', 'Low Normal',
   'Prediabetic', 'Above optimal', 'Obese (Class',
-  'familial hypercholesterolemia', 'Levels like this carry a much higher heart risk.',
+  'Levels this high can be inherited', 'Levels like this carry a much higher heart risk.',
 ];
 
 /** The record plan's text check: the shared text, plus medication-options.ts's drug names (that file has left the

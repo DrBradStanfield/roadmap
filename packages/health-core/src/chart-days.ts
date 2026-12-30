@@ -1,15 +1,20 @@
 // Record days are YYYY-MM-DD, never shifted by a time zone.
-import { localDay } from './record-time';
+import { localDay, SHORT_MONTHS } from './record-time';
 import { ISO_DATE } from './validation';
 
-/** Making a formatter costs far more than using one, so each named language keeps its own.
- *  With no language named, every call asks for the reader's, which can change while the app is open. */
 function dayText(options: Intl.DateTimeFormatOptions) {
   const formats = new Map<string, Intl.DateTimeFormat>();
   return (day: string, locale?: string): string => {
     if (!ISO_DATE.test(day)) return day;
     const date = new Date(`${day}T00:00:00Z`);
-    // `format` throws on a day that cannot be read, such as month 13. This prints "Invalid Date".
+    if (typeof Intl === 'undefined' && (locale === 'en-GB' || locale === 'en-US' || locale === 'en-NZ')) {
+      if (Number.isNaN(date.getTime())) return 'Invalid Date';
+      const month = locale !== 'en-US' && date.getUTCMonth() === 8 ? 'Sept' : SHORT_MONTHS[date.getUTCMonth()];
+      const year = date.getUTCFullYear() || 1;
+      if (!options.day) return `${month} ${year}`;
+      const d = date.getUTCDate();
+      return locale === 'en-US' ? `${month} ${d}, ${year}` : `${d} ${month} ${year}`;
+    }
     if (!locale || Number.isNaN(date.getTime())) return date.toLocaleDateString(locale, options);
     let format = formats.get(locale);
     if (!format) formats.set(locale, format = new Intl.DateTimeFormat(locale, options));

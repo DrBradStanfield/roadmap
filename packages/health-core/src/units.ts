@@ -14,6 +14,25 @@ export type MetricType =
   | 'psa'
   | 'lpa';
 
+// Height is stored on the profile. For unit conversions use FIELD_METRIC_MAP.
+export const MEASURED_FIELD_METRIC: Record<string, MetricType> = {
+  weightKg: 'weight',
+  waistCm: 'waist',
+  hba1c: 'hba1c',
+  ldlC: 'ldl',
+  totalCholesterol: 'total_cholesterol',
+  hdlC: 'hdl',
+  triglycerides: 'triglycerides',
+  systolicBp: 'systolic_bp',
+  diastolicBp: 'diastolic_bp',
+  apoB: 'apob',
+  creatinine: 'creatinine',
+  psa: 'psa',
+  lpa: 'lpa',
+};
+
+export const FIELD_METRIC_MAP: Record<string, MetricType> = { heightCm: 'height', ...MEASURED_FIELD_METRIC };
+
 /** SI = metric + mmol/L (NZ, UK, AU, EU). Conventional = imperial + mg/dL (US). */
 export const UNIT_SYSTEMS = ['si', 'conventional'] as const;
 export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
@@ -364,10 +383,7 @@ export function bpTargetFor(age: number | undefined): number {
   return age !== undefined && age >= 65 ? 130 : 120;
 }
 
-/** ng/mL. Dr Brad's rule: raised at 4.0 or above. */
-export const PSA_THRESHOLDS = {
-  normal: 4.0,
-} as const;
+export const PSA_LINES = { under70: 3.0, from70: 6.5, splitAge: 70 } as const;
 
 // For mg/L, use 0.25 nmol/L per mg/L. The mg/dL factor would store readings 10× high.
 export const LPA_UNITS = ['nmol/L', 'mg/dL', 'mg/L'] as const;

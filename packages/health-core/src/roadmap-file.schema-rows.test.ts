@@ -11,6 +11,9 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020';
+import { redactRecord } from './mcp-read-tools';
+import { supplementSchema } from './upsert-schemas';
+import { SUPPLEMENT_DOSE_UNITS } from './input-form';
 import { migrateFile } from './migrate';
 import { createEmptyFile, type RoadmapFile } from './roadmap-file';
 
@@ -122,4 +125,15 @@ describe('US-29 AC5: the schema states the id and day rules the reader applies',
     expect(before({ ...fileWith('measurements', { ...GOOD.measurements, id: '' }), schemaVersion: version })).toBe(true);
     expect(before({ ...fileWith('measurements', { ...GOOD.measurements, recordedAt: '2026-13-01' }), schemaVersion: version })).toBe(true);
   });
+});
+
+it.each(['tablets', 'drops', 'mL', 'billion CFU'])('US-06 AC1b preserves %s in the file and connector', doseUnit => {
+  expect(SUPPLEMENT_DOSE_UNITS).toContain(doseUnit);
+  for (const key of ['supplements', 'supplementHistory'] as const) {
+    const row = { ...GOOD[key], doseUnit, doseValue: 1 };
+    expect(supplementSchema.parse(row).doseUnit).toBe(doseUnit);
+    const file = fileWith(key, row);
+    expect(validate(file)).toBe(true);
+    expect(redactRecord(read(file))[key][0].doseUnit).toBe(doseUnit);
+  }
 });

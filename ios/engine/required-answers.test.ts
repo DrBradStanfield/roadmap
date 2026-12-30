@@ -26,7 +26,8 @@ const measurements = Array.from({ length: 730 }, (_, i) => ({
   id: 'weight-' + i, recordedAt: new Date(Date.UTC(2026, 9, 20 - i)).toISOString().slice(0, 10),
   metricType: 'weight', value: 70 + i % 5, createdAt: now, source: 'manual', status: 'active', correctsId: null, externalId: null,
 }));
-const long = { ...sample, measurements };
+const long = { ...sample, measurements, profile: { ...sample.profile, birthYear: 1960 },
+  screenings: { ...sample.screenings, colorectalMethod: 'fit_annual', colorectalLastDate: '2023-03', colorectalResult: 'normal' } };
 const stored = readRecord(JSON.stringify(long), now, deviceId);
 const at = (day: string) => day + 'T08:00:00.000Z';
 const kept = { source: 'manual', status: 'active', correctsId: null };
@@ -282,6 +283,12 @@ async function sentFields(): Promise<Set<string>> {
   const opted = await phone(optedBox);
   check('cloudOpen', await opted.engine.cloudOpen('dropbox', deviceId, false, false));
   expect(check('cloudErase', await opted.engine.cloudErase(null, now))).toMatchObject({ erased: true, cancel: ['test-token-good'] });
+  const fullBox = new FakeDropbox();
+  fullBox.put(await recordWith(['2026-10-01'], 'web'));
+  fullBox.full = true;
+  const refused = await phone(fullBox);
+  check('cloudOpen', await refused.engine.cloudOpen('dropbox', deviceId, false, false));
+  expect(check('cloudErase', await refused.engine.cloudErase(null, now))).toMatchObject({ success: false, erased: true, refused: true });
   return sent;
 }
 
@@ -293,7 +300,7 @@ it('the synthetic records send every declared field at least once', async () => 
   const sent = await sentFields();
   // An older app reads the retired product fields as absent.
   const retired = new Set(['ScreenPlan.usProducts', 'Suggestion.usProduct', 'PlanSection.ownershipLine', 'TopicSection.ownershipLine',
-    'USProduct.name', 'USProduct.line', 'USProduct.url']);
+    'USProduct.name', 'USProduct.line', 'USProduct.url', 'SupplementPoint.text', 'SupplementPoint.sources']);
   expect(declared.filter((path) => reached.has(path.split('.')[0]) && !sent.has(path) && !retired.has(path))).toEqual([]);
   expect([...retired].filter((path) => sent.has(path)), 'a retired field is sent again: drop it from the list').toEqual([]);
 });
@@ -302,6 +309,13 @@ it('aboutPageFor gives the measure’s link or null', () => {
   const links = rows.map(({ aboutPageFor }) => readerAnswers.aboutPageFor.parse(JSON.parse(aboutPageFor)));
   expect(links[0]).toBeNull();
   expect(links[1]).toEqual({ id: 'cholesterol-apob', title: 'Cholesterol and ApoB', label: 'About Cholesterol and ApoB' });
+});
+
+it('US-80 AC8 keeps points and sends the three links on Capsules ingredients', () => {
+  const screen = DOORS.screenJson.result.parse(JSON.parse(rows[3].screenJson));
+  const capsules = screen.myData.supplements.list?.rows.find(row => row.key === 'product_microvitamin_capsules')?.product;
+  expect(capsules?.points).toEqual([]);
+  expect(capsules?.inside.flatMap(row => row.sources ?? [])).toHaveLength(3);
 });
 
 it('screenJson keeps My health when the plan needs details', () => {

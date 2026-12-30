@@ -4,6 +4,7 @@
  */
 import type { ScreeningInputs } from './types';
 import { getPostFollowupDueDate, getScreeningNextDueDate, isSex, SCREENING_FOLLOWUP_INFO } from './types';
+import { completedFollowupDue } from './followup-due';
 import { AGREED_NOT_HAVING, SCREENING_REFS, followupRuns, opensFollowup, ruleOf, ruleTakes, screeningAge, screeningScheduleLabels, type ScreeningId, type ScreeningRule } from './screening-rules';
 import type {
   MeasurementDates,
@@ -57,7 +58,7 @@ export const SCHEDULE_LABELS: Record<ReminderCategory, readonly string[]> = {
  * Date-only strings parse at UTC midnight. Local getters lose a day west of Greenwich.
  * setUTCMonth rolls excess days into the next month.
  */
-function addMonths(day: string, months: number): string {
+export function addMonths(day: string, months: number): string {
   const date = new Date(day);
   date.setUTCMonth(date.getUTCMonth() + months);
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -125,7 +126,7 @@ function screeningSchedule(
   if (takes(BREAST) && s.breastFrequency && s.breastFrequency !== 'not_yet_started') {
     push(BREAST, s.breastFrequency, earliest(
       getScreeningNextDueDate(s.breastLastDate, s.breastFrequency),
-      getPostFollowupDueDate('breast', s.breastFrequency, s.breastResult, s.breastFollowupStatus, s.breastFollowupDate),
+      completedFollowupDue('breast', s.breastFrequency, s.breastResult, s.breastFollowupStatus, s.breastFollowupDate, s.breastLastDate),
       followupDueDate(BREAST, s.breastResult, s.breastFollowupStatus, s.breastLastDate),
     ));
   }
@@ -133,7 +134,7 @@ function screeningSchedule(
   if ((takes(CERVICAL) || followupKeeps(CERVICAL, s.cervicalFollowupStatus, s.cervicalMethod, s.cervicalLastDate, s.cervicalResult))
     && s.cervicalMethod && s.cervicalMethod !== 'not_yet_started') {
     push(CERVICAL, s.cervicalMethod, followupDue(takes(CERVICAL),
-      getPostFollowupDueDate('cervical', s.cervicalMethod, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate),
+      completedFollowupDue('cervical', s.cervicalMethod, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalFollowupDate, s.cervicalLastDate),
       getScreeningNextDueDate(s.cervicalLastDate, s.cervicalMethod),
       followupDueDate(CERVICAL, s.cervicalResult, s.cervicalFollowupStatus, s.cervicalLastDate),
     ));
@@ -147,7 +148,7 @@ function screeningSchedule(
     s.lungScreening && s.lungScreening !== 'not_yet_started'
   ) {
     push(LUNG, s.lungScreening, followupDue(lungRoutine,
-      getPostFollowupDueDate('lung', s.lungScreening, s.lungResult, s.lungFollowupStatus, s.lungFollowupDate),
+      completedFollowupDue('lung', s.lungScreening, s.lungResult, s.lungFollowupStatus, s.lungFollowupDate, s.lungLastDate),
       getScreeningNextDueDate(s.lungLastDate, s.lungScreening),
       followupDueDate(LUNG, s.lungResult, s.lungFollowupStatus, s.lungLastDate),
     ));
@@ -162,13 +163,11 @@ function screeningSchedule(
   ) {
     let due: Date | null;
     if (opensFollowup(DEXA, s.dexaResult)) {
-      const hasCompletedFollowup = s.dexaFollowupStatus === 'completed' && s.dexaFollowupDate;
-      due = hasCompletedFollowup
-        ? getPostFollowupDueDate('dexa', 'dexa_scan', s.dexaResult, s.dexaFollowupStatus, s.dexaFollowupDate)
-        : earliest(
-          getScreeningNextDueDate(s.dexaLastDate, 'dexa_scan'),
-          followupDueDate(DEXA, s.dexaResult, s.dexaFollowupStatus, s.dexaLastDate),
-        );
+      const reviewed = getPostFollowupDueDate('dexa', 'dexa_scan', s.dexaResult, s.dexaFollowupStatus, s.dexaFollowupDate);
+      const fromScan = getScreeningNextDueDate(s.dexaLastDate, 'dexa_scan');
+      const reviewIsOlder = !!reviewed && s.dexaFollowupDate!.slice(0, 7) < s.dexaLastDate.slice(0, 7);
+      due = reviewed ? (reviewIsOlder ? fromScan : reviewed)
+        : earliest(fromScan, followupDueDate(DEXA, s.dexaResult, s.dexaFollowupStatus, s.dexaLastDate));
     } else {
       due = getScreeningNextDueDate(s.dexaLastDate, s.dexaResult === 'osteopenia' ? 'dexa_osteopenia' : 'dexa_normal');
     }
@@ -282,8 +281,8 @@ function computeItemsFromFile(file: RoadmapFile, now: Date): ReminderScheduleIte
 }
 
 function fileScreenings(file: RoadmapFile, now: Date): ScreeningInputs {
-  const answers = screeningsToInputs(fileScreeningRows(file.screenings), now);
-  return withPsaMeasurement(answers, planPsa(currentValueRows(file), now, answers));
+  const answers = screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), now);
+  return withPsaMeasurement(answers, planPsa(currentValueRows(file), now, answers, file.profile), file.profile, now);
 }
 
 /**
@@ -307,7 +306,6 @@ export function followupKinds(file: RoadmapFile, now: Date): Partial<Record<Remi
   }
   const person = ageSexOf(file, now);
   const prostate = ruleOf('prostate');
-  // Use the repeat name only for a newest PSA of 4.0 or above.
   if (person && ruleTakes(prostate, prostate.cardAges, person.age, person.sex) && psaRuleHolds(s) && psaNextDue(s)) kinds.screening_prostate = { kind: 'repeat', name: psaRaised(s) ? PSA_REPEAT_NAME : prostate.reminder!.label };
   return kinds;
 }

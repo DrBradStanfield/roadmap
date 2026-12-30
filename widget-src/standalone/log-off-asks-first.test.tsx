@@ -2,7 +2,7 @@
 /** US-09 AC89: "Log off" asks unless a fresh read of the cloud shows it holds everything this browser holds. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
-import { backendOf, button, click, CLOUDS, freshBrowser, inCloud, NAME, openPage, putAway, record, reload, says, server, settle, type Cloud } from './log-off.test-helpers';
+import { ANOTHER_ACCOUNT, backendOf, button, click, CLOUDS, freshBrowser, inCloud, NAME, openPage, putAway, record, reload, says, server, settle, type Cloud } from './log-off.test-helpers';
 
 vi.mock('../src/lib/sentry', () => ({ Sentry: { captureException: vi.fn(), captureMessage: vi.fn() }, initSentry: vi.fn() }));
 vi.mock('../src/lib/server-api', async (original) => ({ ...(await original<object>()), trackProductEvent: vi.fn() }));
@@ -18,9 +18,9 @@ const erase = (cloud: Cloud) => `We couldn't confirm that your erase reached ${N
 type Page = Awaited<ReturnType<typeof openPage>>;
 const otherTab = (file: object) => { localStorage.setItem(RECORD_KEY, JSON.stringify(file)); localStorage.setItem(`${RECORD_KEY}_rev`, '1-other'); };
 const erasing = async (page: Page) => { await act(async () => { await page.data.deleteUserData(); }); page.data.markEraseShown(page.data.getEraseIdentity()); };
-const chatting = async (page: Page, assistantMessageId: string) => {
+const chatting = async (page: Page, assistantMessageId: string, conversationId = 'c1') => {
   const history = await page.access.getChatHistory();
-  await history!.recordExchange({ conversationId: 'c1', isNew: true, userText: 'q', assistantText: 'a', assistantMessageId }).catch(() => undefined);
+  await history!.recordExchange({ conversationId, isNew: true, userText: 'q', assistantText: 'a', assistantMessageId }).catch(() => undefined);
 };
 const stamped = (lamport: number) => ({ ...record(80), profile: { heightCm: 170, fieldStamps: { heightCm: { lamport, updatedAt: '2026-12-01T10:00:00.000Z' } }, updatedAt: '2026-12-01T10:00:00.000Z', lamport } });
 
@@ -44,6 +44,10 @@ const ASKS: Array<[name: string, before: (page: Page) => Promise<unknown> | void
   ['a file kept only in this browser', () => localStorage.setItem('health_roadmap_doc_v2:d1', '"x"'), [changes]],
   ['a later stamp here on a value the cloud holds', () => { server.put('health-roadmap.json', JSON.stringify(stamped(1))); otherTab(stamped(2)); }, [changes]],
   ['a chat that could not be opened', async (page) => { server.mode = 'offline'; await page.access.getChatHistory().catch(() => null); server.mode = 'ok'; }, [changes]],
+  ['the record is erased and the chat is not', async (page) => { await chatting(page, 'a1'); server.mode = 'chat full'; await erasing(page); }, [erase]],
+  ['the record is erased and the chat is not, then a reply is refused', async (page) => { await chatting(page, 'a1'); server.mode = 'chat full'; await erasing(page); await chatting(page, 'a2', 'c2'); }, [erase, changes]],
+  ['the record is erased and the chat is not, then offline', async (page) => { await chatting(page, 'a1'); server.mode = 'chat full'; await erasing(page); server.mode = 'offline'; }, [erase, changes]],
+  ['one chat was deleted and the cloud refused it', async (page) => { await chatting(page, 'a1'); server.mode = 'chat full'; await (await page.access.getChatHistory())!.deleteConversation('c1').catch(() => undefined); }, [changes]],
   ['a second reply in a saved chat is refused', async (page) => { await chatting(page, 'a1'); server.mode = 'full'; await chatting(page, 'a2'); }, [changes]],
 ];
 
@@ -89,6 +93,33 @@ describe.each(CLOUDS)('US-09 AC89 on %s', (cloud) => {
     expect(reload).toHaveBeenCalledTimes(1);
     expect(inCloud()).toBe('91+93+94');
     expect(localStorage.getItem(RECORD_KEY)).toBeNull();
+  });
+});
+
+const BACKENDS = CLOUDS.slice(0, 4);
+describe.each(BACKENDS)('US-09 AC89: this page is on %s, and another tab has moved this browser', (cloud) => {
+  const moves = BACKENDS.flatMap((to) => [[to, 'before the press'], [to, 'during the read']] as const);
+  it.each(moves)('to %s %s: asks (the same cloud: another account of it)', async (to, when) => {
+    const page = await openPage(cloud);
+    const move = () => Object.assign(localStorage, to === cloud ? ANOTHER_ACCOUNT[backendOf(cloud)] : { health_roadmap_backend: to });
+    const [real, asked] = [fetch, [] as string[]];
+    let moved = false;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      if (!/longpoll|list_folder|\/changes/.test(String(args[0]))) asked.push(String(args[0])); // not the page's own watch for changes
+      const answer = await real(...args);
+      if (when === 'during the read' && !moved) { moved = true; move(); }
+      return answer;
+    });
+    if (when === 'before the press') { await page.type(91); move(); } // the edit still waits on its save timer
+    await page.logOff();
+    await settle();
+    expect(says()).toEqual([changes(cloud)]);
+    expect(reload).not.toHaveBeenCalled();
+    if (when === 'before the press') expect([asked, inCloud()]).toEqual([[], '80']); // nothing is saved or read
+    else expect(moved).toBe(true);
+    await click('Log off anyway');
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('health_roadmap_backend')).toBeNull();
   });
 });
 

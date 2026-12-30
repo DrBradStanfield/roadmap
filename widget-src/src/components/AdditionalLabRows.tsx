@@ -1,6 +1,7 @@
 import { longDate } from '@roadmap/health-core/upload-text';
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { groupLabValues, type LabRowsIcon, type LabValueGroup } from '@roadmap/health-core/lab-series';
+import { isOwnUnit } from '@roadmap/health-core/own-unit';
 import { countLabValuePoints, labGroupMatrix } from '../lib/lab-rows';
 import { UnitChip } from './UnitChip';
 import { BatchDateCell, ValueCell, useLiveRegion } from './MatrixSavedCells';
@@ -112,7 +113,7 @@ const LabGroupMatrix = memo(function LabGroupMatrix({ group, onCorrect, move }: 
                     return <div key={d} className={`bt-cell-value bt-cell-empty${pinned ? ' bt-cell-pinned' : ''}`}>{' '}</div>;
                   }
                   return (
-                    <ValueCell key={d} value={p.value} comparator={p.comparator} unit={s.mixedUnits ? p.unit : undefined}
+                    <ValueCell key={d} value={p.value} comparator={p.comparator} unit={s.mixedUnits ? p.unit : undefined} isOwnUnit={written => isOwnUnit(s.seriesKey, p.unit, written)}
                                labelledBy={`${gridId}test${idx}`} name={longDate(d) ?? undefined} unitId={s.mixedUnits || !s.unit ? undefined : `${gridId}unit${idx}`}
                                rowId={p.id} pinned={pinned} onCorrect={onCorrect} say={say}
                                onActivate={() => move?.onHeld(d, true)} onDeactivate={() => move?.onHeld(d, false)}/>

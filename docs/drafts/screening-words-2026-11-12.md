@@ -600,3 +600,5 @@ And under Prostate-Specific: "The next PSA follows the newest usable PSA (Brad 2
 - New changelog entry, 26th November 2026 (the day it goes live; the 13 November entry stays as it is), first in the list: "Prostate screening: following the American Cancer Society's November 2026 guideline, the page no longer suggests a rectal exam as a screening test. The page, the tool's note for men under 50 and its evidence text now say that the Society recommends Black men and men with a close relative who has had prostate cancer start PSA screening at 45. The age band now reads 45-49 (was 45-50). The tool's suggestions and intervals are unchanged."
 
 **Golden.** Two note lines move (men 45 and 49) in `screening-rules.golden.json`, the `screening-prostate` reason in `blood-table.golden.json`, and the web form snapshot. No card, date or reminder moves.
+
+PSA amendments (2026-12-29). For Changes 3 and 4, the age limits, flag lines and corresponding words in [the prostate design](prostate-stop-age-and-flag-line-design.md#8-sentences-decided-2026-11-26) supersede the earlier ones.

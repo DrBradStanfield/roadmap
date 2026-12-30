@@ -65,8 +65,9 @@ interface RuleBase {
   readonly followupInterval?: { readonly key: string; readonly label: string; readonly notGiven: string; readonly maxYears: number };
   readonly reminder?: { readonly category: ReminderCategory; readonly label: string };
   readonly evidenceKey: string;
-  // An abnormal result for a later month than the follow-up's starts the follow-up again (Dr Brad's rule).
-  readonly newAbnormalRestarts?: true;
+  // A follow-up from a month before the abnormal test does not count for it (Dr Brad's rule).
+  // 'discuss': for a proven separate, later test the card asks the person to discuss it. Any other restart is urgent.
+  readonly newAbnormalRestarts?: true | 'discuss';
   readonly notes: readonly Note[];
   readonly cards: {
     readonly start: CardText | { readonly ref: 'breastStart' | 'colorectalStart' | 'prostateStart' | 'dexaStart' };
@@ -163,6 +164,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
     followupIgnoresUpperAge: true,
     reminder: { category: 'screening_cervical', label: 'Cervical screening' },
     evidenceKey: 'screening-cervical',
+    newAbnormalRestarts: 'discuss',
     notes: [{ above: 65, text: 'Routine cervical screening typically stops at age 65 if you have no history of abnormal results. Discuss with your doctor.' }],
     cards: {
       start: { title: 'Start cervical cancer screening', description: 'HPV testing every 5 years (preferred) or Pap test every 3 years is recommended. Discuss with your doctor.' },
@@ -194,7 +196,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
   },
   {
     id: 'prostate', section: 'cancer-screening', followupBy: 'choice', title: 'Prostate', sex: 'male',
-    cardAges: [45], askAges: [45], groupAges: [45], uploadMinAge: 45, uploadSex: 'male',
+    cardAges: [45, 79], askAges: [45], groupAges: [45], uploadMinAge: 45, uploadSex: 'male',
     choice: { key: 'prostate_discussion', options: [
       { value: 'not_yet', label: 'Not yet' },
       { value: 'elected_not_to', label: "Yes, and I've elected not to screen" },
@@ -274,7 +276,9 @@ export const SCREENING_REFS: { readonly [K in GateName]: (s: ScreeningInputs) =>
     : age < BREAST_ANNUAL_OR_BIENNIAL_FROM
       ? 'Annual mammograms are recommended at your age (45–54).'
       : 'Annual or biennial mammograms are recommended at your age (55+).',
-  prostateByAge: (age) => age < 50 ? 'Screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
+  prostateByAge: (age) => age >= 80 ? 'Routine PSA screening stops at 80, as the American Cancer Society advises, and the plan no longer follows up a raised PSA. If your last PSA was raised, Dr Brad suggests following it up with your doctor.'
+    : age >= 70 ? 'From 70, the benefit of PSA screening is less clear. Dr Brad suggests healthy men may continue to 79, after talking with their doctor. The American Cancer Society does not recommend screening from 75, though very healthy men of 75 to 79 may continue after that talk. The tool does not ask about your health.'
+    : age < 50 ? 'Screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
     : 'PSA testing is an option after an informed discussion with your doctor.',
   prostateStart: (age) => ({ title: 'Discuss prostate cancer screening', description: age < 50 ? 'Prostate screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
     : 'PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual.' }),
@@ -371,6 +375,20 @@ export function intervalClosedBy(key: string, value: string, before = ''): strin
   const r = SCREENING_RULES.find((x) => x.choice.key === key || `${x.id}_followup_status` === key);
   if (!r?.followupInterval) return [];
   return (key === r.choice.key ? value !== before : value !== 'completed' || before !== 'completed') ? [r.followupInterval.key] : [];
+}
+
+/** A follow-up of this result is booked or done. */
+export const followupStarted = (status: unknown): boolean => status === 'scheduled' || status === 'completed';
+
+/** Breast, cervical and lung. After a completed follow-up colorectal asks the result again instead. */
+export const asksEachResult = (r: ScreeningRule): boolean => !!r.newAbnormalRestarts && r.id !== 'colorectal';
+
+/** Is this follow-up answer about one test, so that a later test asks again? A booking is, for all five screenings (Dr Brad's rule). */
+export const followupPerTest = (r: ScreeningRule, status: unknown): boolean => status === 'scheduled' || (status === 'completed' && asksEachResult(r));
+
+export function readScreening(scr: ScreeningInputs, key: string): string {
+  const value = scr[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];
+  return value === undefined || value === null ? '' : String(value);
 }
 
 function followups(r: ScreeningRule): Array<readonly [string, { readonly postMonths: number; readonly followup: Followup }]> {

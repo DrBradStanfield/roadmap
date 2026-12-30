@@ -231,7 +231,17 @@ final class SuggestedSupplementsTests: XCTestCase {
         let us = try XCTUnwrap(try list(engine, try record(engine, minor: false, ticked: []), storefront: "USA"))
         let powder = try XCTUnwrap(us.rows.first { $0.key == "product_microvitamin_plus" }?.product)
         XCTAssertEqual(powder.safety?.count, 1)
-        XCTAssertTrue(powder.safety?.first?.hasPrefix("If you take Warfarin") == true)
+        XCTAssertTrue(powder.safety?.first?.contains("blood thinner such as warfarin") == true)
+        let capsules = try XCTUnwrap(us.rows.first { $0.key == "product_microvitamin_capsules" }?.product)
+        XCTAssertTrue(capsules.points.isEmpty)
+        XCTAssertEqual(capsules.inside.compactMap { $0.sources?.first?.label },
+                       ["Bjelakovic et al., Cochrane 2012", "Cholewa et al., J Int Soc Sports Nutr 2013", "Wallace & Fulgoni, Nutrients 2017"])
+        let old = try JSONDecoder().decode(SupplementInsideRow.self, from: Data(#"{"title":"TMG, 500 mg"}"#.utf8))
+        XCTAssertNil(old.sources)
+        XCTAssertEqual(us.rows.first { $0.key == "product_omega3_whc" }?.name, "WHC UnoCardio X2")
+        XCTAssertTrue(powder.points.isEmpty)
+        XCTAssertTrue(powder.inside.first { $0.title.hasPrefix("Vitamin D3") }?.card?.description.contains("blood thinner such as warfarin") == true)
+        XCTAssertTrue(powder.inside.first { $0.title == "Multivitamin-mineral core" }?.card?.description.contains("If you take Warfarin") == true)
         XCTAssertEqual(us.rows.first { $0.key == "product_sleep" }?.product?.safety, [])
         for row in us.rows { XCTAssertNotNil(ProductPhoto.image(row.product?.image), row.key) }
         XCTAssertNil(ProductPhoto.image("not-a-photo.png"))

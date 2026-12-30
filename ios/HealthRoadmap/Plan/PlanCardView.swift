@@ -1,26 +1,33 @@
 import SwiftUI
 
+/// A card of suggestions: one List row for each, so opening one never resizes the others.
 struct PlanCardView: View {
     let card: PlanCard
+    /// The row the tour's second tip points at.
+    var tipRow: String? = nil
+    var question: ((Suggestion) -> AnyView?)?
     var askAboutAlcohol: AlcoholQuestion? = nil
-    var footer: AnyView? = nil
+    var seen: (ReviewMoment.Event) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let badge = card.badge {
-                HStack(spacing: 12) {
-                    Text(card.category.replacingOccurrences(of: "_", with: " ").capitalized).font(.headline)
-                    Spacer()
-                    StatusCapsule(label: badge, tone: card.priority)
-                }
-                .accessibilityAddTraits(.isHeader)
-                .padding([.horizontal, .top], 16)
-                .padding(.bottom, 4)
+        let above = card.badge == nil ? 0 : 1
+        if let badge = card.badge {
+            HStack(spacing: 12) {
+                Text(card.category.replacingOccurrences(of: "_", with: " ").capitalized).font(.headline)
+                Spacer()
+                StatusCapsule(label: badge, tone: card.priority)
             }
-            CardRows(card.suggestions) { suggestion in
-                SuggestionRow(suggestion: suggestion, dismiss: dismiss(for: suggestion))
-            }
-            footer
+            .accessibilityAddTraits(.isHeader)
+            .padding([.horizontal, .top], 16)
+            .padding(.bottom, 4)
+            .bandRow(.top, hairline: false)
+        }
+        BandCard(card.suggestions.map(PlanRow.init), above: above) { row in
+            let view = SuggestionRow(suggestion: row.suggestion, dismiss: dismiss(for: row.suggestion), extra: question?(row.suggestion))
+                .onAppear { seen(.cardAppeared(row.id)) }
+                .onDisappear { seen(.cardDisappeared(row.id)) }
+            // Keep bandRow outside tourTip so the popover cannot hide it.
+            if row.id == tipRow { view.tourTip(FoundationTip()) } else { view }
         }
     }
 
@@ -28,6 +35,12 @@ struct PlanCardView: View {
         guard suggestion.id == Suggestion.reduceAlcohol, let askAboutAlcohol, let words = suggestion.alcoholQuestion?.value else { return nil }
         return AlcoholDismiss(question: askAboutAlcohol, words: words)
     }
+}
+
+/// A suggestion under its scroll id.
+struct PlanRow: Identifiable {
+    let suggestion: Suggestion
+    var id: String { suggestion.anchor }
 }
 
 extension PlanCard {
@@ -38,14 +51,19 @@ extension PlanCard {
 /// A quiet label at the top of a card, or of a part of one.
 struct CardLabel: View {
     let text: String
+    var symbol: String? = nil
+    var tint: Color? = nil
 
     var body: some View {
-        Text(text)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color.status(nil))
-            .accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
+        HStack(spacing: 5) {
+            if let symbol { Image(systemName: symbol).foregroundStyle(tint ?? Color.status(nil)).accessibilityHidden(true) }
+            Text(text)
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(Color.status(nil))
+        .accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
     }
 }
 
@@ -54,6 +72,7 @@ extension RoundedRectangle {
 }
 
 struct CardRows<Item: Identifiable, Row: View>: View {
+    @Environment(\.pixelLength) private var pixel
     let items: [Item]
     @ViewBuilder let row: (Item) -> Row
 
@@ -61,7 +80,10 @@ struct CardRows<Item: Identifiable, Row: View>: View {
 
     var body: some View {
         ForEach(items) { item in
-            if item.id != items.first?.id { Divider().padding(.horizontal, 16) }
+            if item.id != items.first?.id {
+                // Rows can start on a half pixel, where a line's two edges round to none or two; the offset keeps it at one.
+                Color(.separator).frame(height: pixel).offset(y: pixel * 0.2).padding(.horizontal, 16).accessibilityHidden(true)
+            }
             row(item)
         }
     }
@@ -101,7 +123,22 @@ struct AlcoholQuestion {
     var hint: String { drinks ? "Asks whether you still drink alcohol" : "Asks whether you drink alcohol" }
 }
 
+struct SuggestionTitle: View {
+    let title: String
+    var font = Font.headline
+
+    var body: some View {
+        Text(title)
+            .font(font)
+            .foregroundStyle(.primary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct SuggestionRow: View {
+    var font = Font.headline
+    var detailOverlay: AnyView?
     let title: String
     var line: String?
     let details: Suggestion?
@@ -119,12 +156,15 @@ struct SuggestionRow: View {
     /// A plain tip shows its whole text and opens nothing. One with evidence opens, whatever the engine says.
     private(set) var plain = false
 
-    init(suggestion: Suggestion, dismiss: AlcoholDismiss?) {
+    init(suggestion: Suggestion, dismiss: AlcoholDismiss?, extra: AnyView? = nil) {
+        self.extra = extra
         (title, details, self.dismiss, plain) = (suggestion.title, suggestion, dismiss, suggestion.plain == true && !suggestion.hasEvidence)
         if plain { line = suggestion.description }
     }
 
-    init(title: String, line: String? = nil, details: Suggestion?, extra: AnyView? = nil, lead: AnyView? = nil, open: Binding<Bool>? = nil) {
+    init(title: String, font: Font = .headline, line: String? = nil, details: Suggestion?, extra: AnyView? = nil, lead: AnyView? = nil, open: Binding<Bool>? = nil, detailOverlay: AnyView? = nil) {
+        self.font = font
+        self.detailOverlay = detailOverlay
         (self.title, self.line, self.details, self.extra, self.lead, self.open) = (title, line, details, extra, lead, open)
     }
 
@@ -147,21 +187,13 @@ struct SuggestionRow: View {
     var body: some View {
         if plain {
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) { titleText; lineText }.accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: 6) { SuggestionTitle(title: title, font: font); lineText }.accessibilityElement(children: .combine)
                 if let details { ProductDetails(suggestion: details) }
             }
             .padding(16)
         } else {
             disclosure
         }
-    }
-
-    private var titleText: some View {
-        Text(title)
-            .font(.headline)
-            .foregroundStyle(.primary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -176,13 +208,13 @@ struct SuggestionRow: View {
             HStack(alignment: .top, spacing: 0) {
                 lead
                 Button {
-                    withAnimation(.spring(duration: 0.35, bounce: 0.2)) {
+                    withAnimation(.opening) {
                         if let open { open.wrappedValue.toggle() } else { ownExpanded.toggle() }
                     }
                 } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            titleText
+                            SuggestionTitle(title: title, font: font)
                             if !typeSize.isAccessibilitySize { sourcesMark }
                             Image(systemName: "chevron.down")
                                 .font(.caption.weight(.semibold))
@@ -209,9 +241,12 @@ struct SuggestionRow: View {
                     extra
                     if let dismiss { dismissButton(dismiss) }
                 }
+                .overlay { detailOverlay }
                 .transition(.opacity)
             }
         }
+        // A List row lays out at its old height while it opens, which crushed the drawing.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(16)
         .clipped()
         .task(id: details?.figure?.value?.figure) {
@@ -245,16 +280,16 @@ struct SuggestionDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let figure = suggestion.figure?.value { CardFigureView(card: figure, art: art) }
             if !suggestion.description.isEmpty {
                 Text(suggestion.description)
                     .font(.subheadline)
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let figure = suggestion.figure?.value { CardFigureView(card: figure, art: art).padding(.top, 4) }
             ProductDetails(suggestion: suggestion)
             EvidenceDetails(reason: suggestion.reason, guidelines: suggestion.guidelines ?? [], references: suggestion.references ?? [],
-                            heading: PlanCardWords.why)
+                            heading: PlanCardWords.evidence(reason: suggestion.reason))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -292,10 +327,10 @@ struct EvidenceDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !guidelines.isEmpty { FlowTags(tags: guidelines) }
-            if let reason {
+            if reason != nil || (heading != nil && !references.isEmpty) {
                 VStack(alignment: .leading, spacing: 4) {
                     if let heading { Text(heading).font(.subheadline.weight(.semibold)) }
-                    Text(reason).font(.subheadline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                    if let reason { Text(reason).font(.subheadline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true) }
                 }
             }
             if !references.isEmpty {
@@ -304,6 +339,7 @@ struct EvidenceDetails: View {
                         Link(destination: reference.url) {
                             Label(reference.label, systemImage: "arrow.up.right.square")
                                 .font(.footnote)
+                                .foregroundStyle(Color.accentColor)
                                 .multilineTextAlignment(.leading)
                                 .padding(.vertical, 4)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -311,6 +347,7 @@ struct EvidenceDetails: View {
                         }
                     }
                 }
+                .tint(Color.accentColor)
                 .padding(.trailing, linkRoom)
             }
         }
@@ -350,7 +387,9 @@ private struct BulletLabelStyle: LabelStyle {
 
 enum PlanCardWords {
     static let why = "Why this suggestion?"
+    static let sources = "Sources"
     static let priority = ["urgent": "Urgent", "attention": "Next step"]
+    static func evidence(reason: String?) -> String { (reason ?? "").isEmpty ? sources : why }
 }
 
 struct PressableStyle: ButtonStyle {

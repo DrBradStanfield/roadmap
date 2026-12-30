@@ -38,7 +38,7 @@ const suggestion = z.object({
 }).check(z.meta({ id: 'Suggestion' }));
 const suggestions = z.array(suggestion);
 const point = z.object({ text, sources: z.array(reference) }).check(z.meta({ id: 'SupplementPoint' }));
-const inside = z.object({ title: text, card: maybe(suggestion), note: word }).check(z.meta({ id: 'SupplementInsideRow' }));
+const inside = z.object({ title: text, card: maybe(suggestion), note: word, sources: maybe(z.array(reference)) }).check(z.meta({ id: 'SupplementInsideRow' }));
 // `image` is an asset catalog name plus its extension.
 const productCard = z.object({
   product: text, headline: word, subline: word, points: z.array(point), lines: strings, link: maybe(reference), inside: z.array(inside),
@@ -64,7 +64,7 @@ const supplements = z.object({
   list: maybe(supplementList),
 }).check(z.meta({ id: 'SupplementsView' }));
 const medicineChoice = z.object({ value: text, label: text, doses: numbers }).check(z.meta({ id: 'RecordMedicineChoice' }));
-const medicine = z.object({
+export const medicine = z.object({
   key: text, topic: text, label: text, status: word, summary: word, drug: word, dose: maybe(number), doseUnit: word,
   choices: z.array(medicineChoice), typedDose: flag,
 }).check(z.meta({ id: 'RecordMedicineRow' }));
@@ -114,6 +114,7 @@ const data = z.object({
   vitals: z.array(row), bloodTests: z.array(row), psa: row, labTests: maybe(z.array(row)),
   medications: forms, medicines: maybe(z.array(medicine)), egfr: maybe(egfr),
   screeningHistory: maybe(map(z.array(screening))), screeningResults: maybe(map(z.array(option))), screeningResultQuestions: maybe(map(text)),
+  firstDue: maybe(z.object({ id: text, text }).check(z.meta({ id: 'FirstDue' }))), testDates: maybe(map(text)),
   screenings: forms, screeningNote: word, supplements,
   months: z.object({ past: strings, future: strings }).check(z.meta({ id: 'ScreeningMonths' })),
   vo2Bands: maybe(bands), inputRanges: maybe(map(map(range))), documents: maybe(documents),
@@ -134,7 +135,7 @@ const tile = z.object({
 const view = z.object({ screening: text, label: text, paragraphs: strings }).check(z.meta({ id: 'ScreeningView' }));
 const placement = z.object({ underRows: strings, amongCards: strings, cardsAbove: integer, last: strings }).check(z.meta({ id: 'QuestionPlacement' }));
 const questionCard = z.object({
-  id: text, label: text, lead: text, intro: word, sections: z.array(section), sources: z.array(source), foldSources: maybe(flag),
+  id: text, label: text, lead: text, intro: word, suggestionId: word, sections: z.array(section), sources: z.array(source), foldSources: maybe(flag),
 }).check(z.meta({ id: 'QuestionCard' }));
 const questions = z.object({ cards: z.array(questionCard), topics: map(placement) }).check(z.meta({ id: 'QuestionCards' }));
 // A failed plan sends only error, planError and the question cards.
@@ -142,7 +143,7 @@ const plan = z.object({
   sections: maybe(sections), tiles: maybe(z.array(tile)), error: word, planError: maybe(flag),
   usProducts: maybe(sections), topics: maybe(topics), screeningViews: maybe(z.array(view)), questions: maybe(questions),
 }).check(z.meta({ id: 'ScreenPlan' }));
-export const SCREEN = z.object({ myData: data, plan, movedRecord: word }).check(z.meta({ id: 'ScreenAnswer' }));
+export const SCREEN = z.object({ myData: data, plan, movedRecord: word, erase: word }).check(z.meta({ id: 'ScreenAnswer' }));
 
 const historyRow = z.object({
   id: text, value: text, day: text, status: text, current: flag, correction: flag,
@@ -173,7 +174,7 @@ export const REMINDERS = z.object({
 }).check(z.meta({ id: 'PhoneReminders' }));
 
 // The types do not require exact keys below the top level, myData and both plan cases.
-type Screen = import('../../packages/health-core/src/record-screen').RecordScreen<import('./documents').DocumentShelf>;
+type Screen = import('../../packages/health-core/src/record-screen').RecordScreen<import('./documents').DocumentShelf> & { erase: string };
 type Reader = z.infer<typeof SCREEN>;
 type ReadonlyFields<T> = { readonly [K in keyof T]: ReadonlyFields<T[K]> };
 type Fits<Expected, Actual extends Expected> = Actual;

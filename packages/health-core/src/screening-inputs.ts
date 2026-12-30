@@ -1,6 +1,7 @@
 import { rangeFault, UNIT_DEFS } from './units';
 import { parseLocalisedNumber } from './parseNumber';
 import { followupIntervalYears } from './colonoscopy-schedule';
+import { SCREENING_RULES, followupPerTest, followupStatusKey, opensFollowup, readScreening, type ScreeningRule } from './screening-rules';
 
 export interface ApiScreening {
   id: string;
@@ -24,6 +25,13 @@ export function screeningDate(value: string, lastDoneBy?: Date): string | undefi
   if (days === undefined || day < 1 || day > days) return undefined;
   const now = lastDoneBy && new Date(lastDoneBy.getTime() + 14 * 3600_000);
   return now && year * 12 + month > now.getUTCFullYear() * 12 + now.getUTCMonth() + 1 ? undefined : value;
+}
+
+/** Dr Brad's rule: a follow-up from a month before the stored abnormal test is an earlier test's, so no screen reads it as this one's.
+ *  So is one with no usable month when this test's date was saved after it (`savedAfter`). A read rule: nothing is written. */
+export function followupIsEarlier(r: ScreeningRule, value: (key: string) => unknown, savedAfter = () => false): boolean {
+  const month = (key: string) => (screeningDate(String(value(key) ?? '')) ?? '').slice(0, 7), done = month(`${r.id}_followup_date`);
+  return !!r.result && opensFollowup(r, String(value(r.result.key) ?? '')) && followupPerTest(r, value(followupStatusKey(r))) && (done ? done < month(r.dateKey!) : savedAfter());
 }
 
 const COLORECTAL_METHODS = ['fit_annual', 'colonoscopy_10yr', 'other', 'not_yet_started'] as const;
@@ -169,5 +177,6 @@ export function screeningsToInputs(
         break;
     }
   }
+  for (const r of SCREENING_RULES) if (followupIsEarlier(r, (key) => readScreening(inputs, key))) Object.assign(inputs, { [`${r.id}FollowupStatus`]: undefined, ...(r.id === 'colorectal' ? {} : { [`${r.id}FollowupDate`]: undefined }) });
   return inputs;
 }

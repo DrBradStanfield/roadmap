@@ -20,7 +20,6 @@ struct ChatTranscript {
     mutating func ask(_ question: String) -> Int {
         lines.removeAll(where: \.failed)
         error = nil
-        finished = false
         pending = .thinking
         lines.append(ChatLine(role: .user, text: question))
         lines.append(ChatLine(role: .assistant, text: ""))
@@ -57,27 +56,22 @@ struct ChatTranscript {
         }
     }
 
-    /// The answer is in. Stop is too late.
-    private(set) var finished = false
-
     mutating func finish(_ index: Int, content: String?) -> String {
         lines[index].text = content ?? lines[index].text
-        finished = true
         return lines[index].text
     }
 
-    mutating func fail(_ error: Error) {
+    mutating func fail(_ error: Error, in chat: ChatTurn) {
         pending = nil
-        guard !finished else { return }
-        guard let start = lines.lastIndex(where: { $0.role == .user }) else { return }
+        guard chat.canStop, let start = lines.lastIndex(where: { $0.role == .user }) else { return }
         if lines.last?.role == .assistant, lines.last?.text.isEmpty == true { lines.removeLast() }
         for index in start..<lines.count { lines[index].failed = true }
         self.error = Self.words(for: error)
     }
 
-    mutating func stop() -> String? {
+    mutating func stop(_ chat: ChatTurn) -> String? {
         pending = nil
-        guard !finished, let start = lines.lastIndex(where: { $0.role == .user }) else { return nil }
+        guard chat.canStop, let start = lines.lastIndex(where: { $0.role == .user }) else { return nil }
         let question = lines[start].text
         lines.removeSubrange(start...)
         error = nil

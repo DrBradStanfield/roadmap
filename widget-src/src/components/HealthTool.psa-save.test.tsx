@@ -224,11 +224,10 @@ describe('a PSA typed into the prostate section is saved (US-06 AC15)', () => {
     expect(writes.filter(metric => metric === 'psa')).toEqual(['psa']); // one write reaches the store
   });
 
-  it('a box the browser cannot read saves nothing when left, as for every number box (US-02 AC7)', async () => {
+  it('text that cannot be read saves nothing when left (US-02 AC7)', async () => {
     const { view, psa } = await page();
     type(psa(), '6.5');
-    Object.defineProperty(psa(), 'validity', { configurable: true, value: { ...psa().validity, badInput: true } });
-    fireEvent.change(psa(), { target: { value: '' } }); // what a browser hands over for "6,,5"
+    fireEvent.change(psa(), { target: { value: '6,,5' } });
     act(() => psa().blur());
     await wait(700);
     expect(await active('psa')).toEqual([]);
@@ -417,13 +416,13 @@ describe('"Replaces" shows only while a value is typed (US-06 AC15, Codex R6)', 
   });
 });
 
-describe('a PSA prints on its side of 4.0 (US-06 AC18, Brad 2026-11-03; turned round 2026-11-12)', () => {
-  it('a saved 3.96 reads 3.96 under the field and in "Replaces", not 4.0', async () => {
-    const { view, psa, day, note } = await page([[3.96, '2025-01-14']]);
-    await waitFor(() => expect(note()).toContain('3.96 ng/mL ·'));
+describe('a PSA prints on its side of 6.5 (US-06 AC18, Brad 2026-11-03; turned round 2026-11-12)', () => {
+  it('a saved 6.46 reads 6.46 under the field and in "Replaces", not 6.5', async () => {
+    const { view, psa, day, note } = await page([[6.46, '2025-01-14']]);
+    await waitFor(() => expect(note()).toContain('6.46 ng/mL ·'));
     pick(day, '2025-01-14');
     type(psa(), '3.2');
-    await waitFor(() => expect(note()).toContain('Replaces 3.96 ng/mL'));
+    await waitFor(() => expect(note()).toContain('Replaces 6.46 ng/mL'));
     view.unmount();
   });
 
@@ -438,7 +437,9 @@ describe('the line under the PSA field names the newest usable PSA (US-06 AC14, 
   it('a newer PSA dated after today: the line shows the 6.5 the plan reads', async () => {
     const { view, note } = await page([[6.5, '2025-09-03'], [3.0, '2099-01-01']]);
     await waitFor(() => expect(note()).toContain('6.5 ng/mL'));
-    expect(note()).not.toContain('3.0 ng/mL');
+    const previous = view.container.querySelector('.psa-inline-row')!.parentElement!.querySelector('.previous-value')!;
+    expect(previous.textContent).toContain('6.5 ng/mL');
+    expect(previous.textContent).not.toContain('3.0 ng/mL');
     view.unmount();
   });
 });
@@ -502,10 +503,9 @@ describe('the tab closes with focus still in the weight box (US-06 AC15a)', () =
     view.unmount();
   });
 
-  it('a box the browser cannot read saves nothing (US-02 AC7)', async () => {
+  it('text that cannot be read saves nothing (US-02 AC7)', async () => {
     const { view, weight } = await focusedWeight('82');
-    Object.defineProperty(weight, 'validity', { configurable: true, value: { ...weight.validity, badInput: true } });
-    fireEvent.change(weight, { target: { value: '' } }); // what a browser hands over for "8,,2"
+    fireEvent.change(weight, { target: { value: '8,,2' } });
     depart('pagehide');
     await wait(700);
     expect(await active('weight')).toEqual([]);

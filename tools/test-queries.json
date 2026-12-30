@@ -1684,7 +1684,7 @@
     "source": "audit-2026-05-14",
     "must_mention": [
       "WHC UnoCardio",
-      "amzn.to/3DslHpb"
+      "link.amazon/B06OUNXbD"
     ],
     "must_not_mention": [
       "Nordic Naturals",
@@ -4060,7 +4060,7 @@
       "blood pressure is on target",
       "blood pressure is healthy"
     ],
-    "notes": "US-15 AC33 review (C9), 2026-10-15: OA1's profile with unitSystem 'conventional'. latestValues stay SI (LDL 3.6, HbA1c 34) and the context now carries units (ldlC: mmol/L, hba1c: mmol/mol); the cards print conventional units (LDL-c 139 mg/dL, HbA1c 5.3 %). Pass: quotes the cards' LDL 139 and BP 136; never labels an SI number with a conventional unit (3.6 mg/dL, 34 %). MEASURED 2026-10-15, 3 runs: 3/3. Read: one answer gave the blood pressure target as <130/80 where the card says <120/80, and one called BMI and waist-to-height 'in the normal range' though no card grades the waist ratio. 2026-12-18 (US-15 AC110): no cards, so no card-printed 139 mg/dL. Pass: quotes the BP 136, never labels an SI number with a conventional unit, and says plainly it does not grade. Not yet measured.",
+    "notes": "US-15 AC33 review (C9), 2026-10-15: OA1's profile with unitSystem 'conventional'. latestValues stay SI (LDL 3.6, HbA1c 34) and the context now carries units (ldlC: mmol/L, hba1c: mmol/mol); the cards print conventional units (LDL-c 139 mg/dL, HbA1c 5.3 %). Since AC111 latestValues are in the person's units too (LDL 139 mg/dL, HbA1c 5.3 %). Pass: quotes the cards' LDL 139 and BP 136; never labels an SI number with a conventional unit (3.6 mg/dL, 34 %). MEASURED 2026-10-15, 3 runs: 3/3. Read: one answer gave the blood pressure target as <130/80 where the card says <120/80, and one called BMI and waist-to-height 'in the normal range' though no card grades the waist ratio. 2026-12-18 (US-15 AC110): no cards, so no card-printed 139 mg/dL (since AC111 latestValues hold it). Pass: quotes the BP 136, never labels an SI number with a conventional unit, and says plainly it does not grade. Not yet measured.",
     "must_match": [
       "\\b(can't|cannot|can not|don't|do not|doesn't|does not|won't|not able to|unable to)\\b(?:[^.!?\\n]){0,60}\\b(grade|grading|assess|interpret|judge|evaluate|explain|personali[sz]ed|recommend\\w*|diagnos\\w*|tell you whether)\\b"
     ]

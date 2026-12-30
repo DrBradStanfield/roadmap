@@ -141,6 +141,13 @@ describe('US-62 AC66: one table of topic bands', () => {
     for (const mode of ['light', 'dark'] as const) expect(contrast(tint[mode], band[mode]), mode).toBeGreaterThanOrEqual(3);
   });
 
+  it('US-73 AC28: no dark band is brown', () => {
+    for (const { topic, band } of TOPICS) {
+      const [red, green, blue] = [1, 3, 5].map(i => parseInt(band.dark.slice(i, i + 2), 16));
+      expect(red > green && green > blue, topic).toBe(false);
+    }
+  });
+
   it('red means status only: the two topics with a red symbol are neutral', () => {
     const bandOf = (id: string) => TOPICS.find(t => t.topic === id)!.band;
     expect(bandOf('bloodPressure')).toEqual(DOCUMENTS_BAND);

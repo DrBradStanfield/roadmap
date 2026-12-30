@@ -26,7 +26,7 @@ import { HealthTool } from './HealthTool';
 
 async function page(initial: number | null) {
   await seedGuest({ sex: 'male', heightCm: 178, birthYear: 1980, birthMonth: 1 }, [['weight', 80]]);
-  await saveSupplement('custom_test_supplement', 'Test supplement', initial, null, undefined, undefined, getShownErase());
+  await saveSupplement('custom_test_supplement', 'Test supplement', initial, 'g', undefined, undefined, getShownErase());
   await flushRoadmapStore();
   const view = render(<HealthTool />);
   await waitFor(() => expect(view.container.querySelector('.supplement-dose')).not.toBeNull());

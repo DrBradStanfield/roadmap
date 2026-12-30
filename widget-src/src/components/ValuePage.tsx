@@ -9,6 +9,7 @@ import type { FieldUnitToggle } from '../lib/useBloodDraftUnits';
 import { cellDecimalPlaces, cellFromSI, cellLabel, cellText, cellToSI } from '@roadmap/health-core/cell-unit';
 import type { MetricType } from '@roadmap/health-core/units';
 import { type StatTile } from '@roadmap/health-core/stat-tiles';
+import { isOwnUnit } from '@roadmap/health-core/own-unit';
 import { sameAsTyped, typedText } from '@roadmap/health-core/typed-number';
 import { localDay } from '@roadmap/health-core/merge';
 import { groupLabValues, savedLabText } from '@roadmap/health-core/lab-series';
@@ -16,7 +17,7 @@ import { limitText } from '@roadmap/health-core/lab-limits';
 import { printedRange } from '@roadmap/health-core/printed-range';
 import { creatinineLinkShows } from '@roadmap/health-core/egfr-links';
 import { LAB_EGFR, type ValueSubject } from '@roadmap/health-core/plan-rows';
-import { blockBadNumericKeys, mayStillFit, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
+import { mayStillFit, readTypedValue, refuseTypedPast, sameAsSaved, savedCellText, validateTypedValue } from '../lib/blood-test-cell';
 import { activeRowIndex, slotOf, type CorrectFn, type Refused, type SaveTask } from '../lib/matrix-save';
 import type { DayReading } from '@roadmap/health-core/day-readings';
 import { chartTimestamp, formatShortDate } from '../lib/constants';
@@ -53,6 +54,7 @@ interface ValuePageProps {
   ctx: RowContext;
   tiles: StatTile[];
   egfrPage?: { page: string; row: RowModel };
+  testDates?: Record<string, string>;
   tilePages?: Record<string, string[]>;
   onSave: (tasks: SaveTask[], erase?: string) => Promise<Refused>;
   onCorrect?: CorrectFn;
@@ -65,7 +67,7 @@ interface ValuePageProps {
   lpaCheck?: (waiting: boolean) => ReactNode;
 }
 
-export function ValuePage({ subject, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onToggleFieldUnit, onWeightAnswered, lpaCheck }: ValuePageProps) {
+export function ValuePage({ subject, testDates, history, medicationHistory, labValues, ctx, tiles, tilePages = {}, egfrPage, onSave, onCorrect, onLabAdded, onClose, onOpen, dirtyRef, onToggleFieldUnit, onWeightAnswered, lpaCheck }: ValuePageProps) {
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -144,6 +146,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
     <section className="md-page" aria-labelledby={titleId} ref={pageRef}>
       <button type="button" className="md-back" onClick={onClose}>‹ Back</button>
       <h3 data-initial-focus id={titleId} ref={titleRef} tabIndex={-1} className="health-section-title md-page-title">{label}</h3>
+      {metric && testDates?.[metric] && <p className="md-page-hint">{testDates[metric]}</p>}
       {latest && (
         <p className="md-page-latest">
           <span className="md-page-latest-value">{shownText(latest)}</span> <span className="md-page-latest-unit">{shownUnit(latest)}</span>
@@ -205,7 +208,7 @@ export function ValuePage({ subject, history, medicationHistory, labValues, ctx,
                 <ValueCell historyRow metric={metric} display={unit} unit={cellLabel(metric, unit)} value={r.value} comparator={r.comparator} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}
                            onActivate={() => setEditors(n => n + 1)} onDeactivate={() => setEditors(n => n - 1)} labelledBy={`${titleId} ${titleId}day${i}`}/>
               ) : (
-                <ValueCell historyRow value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)}
+                <ValueCell historyRow value={r.value} comparator={r.comparator} unit={unitOfPoint(r.id)} isOwnUnit={written => isOwnUnit(lab?.seriesKey ?? '', labPoints.get(r.id)?.unit ?? '', written)}
                            labelledBy={`${titleId} ${titleId}day${i}`} rowId={r.id} pinned={false} onCorrect={onCorrect} say={say}/>
               )}
               {onCorrect && <RemoveValue dayId={`${titleId}day${i}`} ids={r.dia ? [r.id, r.dia.id] : [r.id]} label={label} day={r.day}
@@ -363,7 +366,7 @@ function AddValue({ metric, history, unit, draft, send: sendDraft, onSave, say, 
         <label className="md-add-field">
           <span>Value</span>
           <span className="md-add-input">
-            <input ref={firstRef} type="text" inputMode="decimal" value={text} readOnly={saving} onKeyDown={blockBadNumericKeys} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)} {...box(valueError)}/>
+            <input ref={firstRef} type="text" inputMode="decimal" value={text} readOnly={saving} onBeforeInput={refuseTypedPast('value')} onChange={e => typed('text', e.target.value)} {...box(valueError)}/>
             <span className="md-add-unit">{cellLabel(metric, unit)}</span>
           </span>
         </label>

@@ -337,7 +337,7 @@ describe('US-16 AC2a: this tab\'s erase', () => {
     }
     expect(alerts.map(a => a.split('\n')[0])).toEqual([
       'Your health record and chat history are deleted.',
-      'Your health record is deleted. Your chat history could not be reached just now; it is erased on your next chat.',
+      'Your health record is deleted. Your chat history could not be reached, so it may still be in your cloud folder. Delete all your data again to finish.',
       'Your health record is deleted. Your chat history could not be read, so any chats you saved are still in your cloud folder, in chat-history.json.',
     ]);
   });
@@ -409,4 +409,37 @@ it('US-11 AC21 — only a landed erase tells other tabs, even without a mounted 
   expect(postSync).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     type: 'draft-erased', payload: { erase: 'e2' },
   }));
+});
+
+it('US-11 AC5 opens the retention disclosure before deletion and cancels safely', async () => {
+  const proto = HTMLDialogElement.prototype;
+  const close = Object.getOwnPropertyDescriptor(proto, 'close');
+  proto.close = function () { this.open = false; };
+  const original = Object.getOwnPropertyDescriptor(proto, 'showModal');
+  proto.showModal = function () { this.open = true; };
+  try {
+    const { result } = setup();
+    store.next = vi.fn();
+    const pending = result.current.eraseAll();
+    const box = document.querySelector('dialog[open]')!;
+    expect(box).toBeTruthy();
+    expect(box.querySelector('h2')?.textContent).toBe('Delete all your data?');
+    expect(box.querySelector('p')?.textContent).toContain("This erases your health record and your chats, in this browser and in your connected cloud file. You can't undo it.");
+    const details = box.querySelector('details')!;
+    const summary = details.querySelector('summary')!;
+    expect(summary.textContent).toBe('See what stays');
+    expect(details.open).toBe(false);
+    summary.click();
+    expect(details.open).toBe(true);
+    expect(details.textContent).toContain('imports/pending-*.json');
+    box.dispatchEvent(new Event('cancel'));
+    expect(await pending).toBe('unchanged');
+    expect(store.next).not.toHaveBeenCalled();
+    expect(box.isConnected).toBe(false);
+  } finally {
+    if (close) Object.defineProperty(proto, 'close', close);
+    else Reflect.deleteProperty(proto, 'close');
+    if (original) Object.defineProperty(proto, 'showModal', original);
+    else Reflect.deleteProperty(proto, 'showModal');
+  }
 });

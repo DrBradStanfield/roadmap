@@ -6,8 +6,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
+import type { MyHealthProps } from './MyHealth';
 import { InputPanel } from './InputPanel';
 import { withForms } from '../testing/panel-forms';
+import { buildRecordScreen } from '@roadmap/health-core/record-screen';
+import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
+import { subjectKey } from '../lib/my-data-rows';
 import { myHealth } from '../testing/my-health-props';
 import type { DocumentView } from '@roadmap/health-core/document-save';
 
@@ -22,18 +26,33 @@ const doc = (id: string, documentType: string, documentDate: string | null, crea
   fileRef: null, contentHash: null, mimeType: null,
 });
 
-function titles(documents: DocumentView[]) {
+function panel(documents: DocumentView[], screen?: MyHealthProps['screen']) {
   const inputs = { sex: 'female' as const, heightCm: 165, birthYear: 1970, birthMonth: 1 };
+  const stage = screen ? 3 : 4;
   const props = {
-    ...myHealth({ healthDocuments: documents }),
+    ...myHealth({ healthDocuments: documents, ...(screen && { screen }) }),
     inputs, onChange: vi.fn(), errors: {}, unitSystem: 'si',
     unitOverrides: {}, onToggleFieldUnit: vi.fn(), previousMeasurements: [], bloodTestHistory: [], vitalsHistory: [],
     labValues: [], onSaveBloodTestBatch: vi.fn(async () => new Map()), medications: [],
     onMedicationChange: vi.fn(), screenings: [], onScreeningChange: vi.fn(), supplements: [], onSupplementChange: vi.fn(), onSupplementDelete: vi.fn(),
     scheduleLongitudinalSave: vi.fn(), flushLongitudinalSave: vi.fn(), isSavingLongitudinal: false,
-    hasApiResponse: false, onboarding: { stage: 4 as const, reached: 4 as const, fullForm: true, aboutYouLow: true }, planBasis: { age: 56, screeningAge: 56 },
+    hasApiResponse: false, onboarding: { stage, reached: stage, fullForm: !screen, aboutYouLow: true }, planBasis: { age: 56, screeningAge: 56 },
   };
-  const { container } = render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
+  return render(<InputPanel {...(withForms(props) as unknown as Parameters<typeof InputPanel>[0])} />);
+}
+
+it('US-77 AC44: protein has its own card during the form even with a target', () => {
+  const now = new Date().toISOString();
+  const file = createEmptyFile({ deviceId: 'fixture', now });
+  Object.assign(file.profile, { sex: 'female', heightCm: 165 });
+  const screen = buildRecordScreen(file, now, {}, { idOf: subjectKey, documentShelf: () => ({ scans: [], others: [] }) });
+  const protein = screen.plan.questions!.cards.find(c => c.id === 'protein')!;
+  expect(protein.suggestionId).toBe('protein-target');
+  expect(panel([], screen).getByText(protein.label).closest('.section-card.mh-rows-card')).toBeTruthy();
+});
+
+function titles(documents: DocumentView[]) {
+  const { container } = panel(documents);
   for (const row of container.querySelectorAll('.health-record-item')) {
     expect(row.closest('.mh-topic')?.querySelector('.mh-topic-head .section-icon'), 'US-62 AC63').toBeTruthy();
     expect(row.firstElementChild?.className, 'US-62 AC63').toBe('health-record-title');

@@ -3,7 +3,7 @@ import { missingPlanInputs } from './calculations';
 import { FIELD_UNITS, METRIC_LABELS, METRIC_TO_FIELD, type ApiMeasurement } from './mappings';
 import { cmpStr, localDay } from './merge';
 import { planFromInputs } from './plan-from-inputs';
-import { savedDoseMg } from './chat-edit-dose';
+import { planMedications, savedDoseMg } from './chat-edit-dose';
 import { derivePlanInputs, derivePlanLabs, excludedFields, type PlanInputs, type PlanLab } from './plan-inputs';
 import type { PlanBasis } from './plan-basis';
 import { refLineFor } from './reference-hints';
@@ -66,7 +66,7 @@ export function computePlan(file: RoadmapFile, now = new Date(), unitOverrides?:
 
 /** The basis stays out of the Plan JSON the bridge reads. */
 export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?: Partial<Record<MetricType, UnitSystem>>): { plan: Plan; basis: PlanBasis } {
-  const derived = derivePlanInputs(file, savedDoseMg, now);
+  const derived = { ...derivePlanInputs(file, savedDoseMg, now), medications: planMedications(file.medications, savedDoseMg) };
   // Prostate cards read the newest usable saved PSA. Keep the record’s answers in `screenings`.
   const plan = planFromInputs({
     inputs: derived.inputs, unitSystem: derived.unitSystem, medications: derived.medications, screenings: derived.screenings,

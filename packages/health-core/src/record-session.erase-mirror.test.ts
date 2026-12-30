@@ -1,3 +1,4 @@
+import { browserEraseRetry } from './record-session-erase';
 /**
  * Lead S57 (US-11 AC3b, AC7; US-16 AC2a; US-09 AC4): an erase whose cloud
  * write fails keeps the erased copy only when the failure mirror holds it on
@@ -53,7 +54,7 @@ function setup() {
   const pending = { value: false };
   const calls: string[] = [];
   const host: RecordHost = {
-    tier: 'cloud',
+    tier: 'cloud', eraseRetryWords: browserEraseRetry,
     store: cloud,
     clearOffFileData: () => { calls.push('clearOffFileData'); },
     deviceId: () => 'phone',
@@ -458,4 +459,37 @@ describe('S69, US-11 AC4c: an erase the device tier refused outright is put back
     expect(result.success).toBe(false);
     expect(session.eraseIdentity).not.toBe(before);
   });
+});
+
+it('US-11 only promises a retry for an uncertain mirrored erase and actually sends it', async () => {
+  const { host, cloud } = setup();
+  const s = await RecordSession.open(host);
+  add(s, 'before');
+  await s.flush();
+  cloud.failWrites = true;
+  cloud.failure = () => new StorageError('timeout', undefined, undefined, 504, undefined, 'may-have-landed');
+  expect((await s.erase()).error).toBe(`Your record is erased in this browser, but the erase may not have reached ${cloud.label} yet. It is sent again when ${cloud.label} answers.`);
+  cloud.failWrites = false;
+  expect(await s.retry()).toBe(true);
+  expect(ids(stored(cloud))).toEqual([]);
+});
+
+it('US-17 distinguishes an unanswered mirrored save from a refusal', async () => {
+  const { host, cloud } = setup();
+  const s = await RecordSession.open(host);
+  cloud.failWrites = true;
+  add(s, 'edit');
+  await expect(s.flush()).rejects.toThrow('Cloud sync failed');
+  cloud.failure = () => new StorageError('timeout', undefined, undefined, 504, undefined, 'may-have-landed');
+  await expect(s.flush()).rejects.toMatchObject({ cause: 'unconfirmed-mirrored' });
+});
+
+it.each(['refused', 'no mirror', 'reconnect'])('US-11 no retry promise for %s', async reason => {
+  const { host, cloud, device } = setup();
+  const session = await RecordSession.open(host);
+  cloud.failWrites = true;
+  device.failWrites = reason === 'no mirror';
+  if (reason !== 'refused') cloud.failure = () => new StorageError('offline', undefined, undefined, 503,
+    reason === 'reconnect' ? 'reconnect' : undefined, 'may-have-landed');
+  expect((await session.erase()).error).toBe('Cloud sync failed — your latest changes are still on this device.');
 });

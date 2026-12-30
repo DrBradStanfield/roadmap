@@ -105,7 +105,7 @@ file for a time, under their own settings.
 The chat is optional and asks your permission before the first question. Each question
 sends three things to our server: your question, the earlier messages in that conversation,
 and a summary of your record. The summary holds your profile, your latest values and their
-history, the medications you have saved to your plan, and your screening answers, including any values that came from
+history, the medications you have saved to your plan, with how often you take one that is not daily, and any other words saved beside a dose, and your screening answers, including any values that came from
 Apple Health. Our server passes them to Anthropic's API, from the company that makes Claude,
 to write the answer.
 

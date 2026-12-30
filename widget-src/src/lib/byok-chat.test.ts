@@ -84,7 +84,7 @@ describe('BYOK chat context — per-field sanitizing', () => {
     expect(context!.latestValues.ldlC).toBeUndefined();
     expect(context!.latestValues.hdlC).toBe('1.2');
     expect(context!.latestValues.systolicBp).toBe('138');
-    expect(context!.profile).toMatchObject({ sex: 'male', heightCm: 178 });
+    expect(context!.profile).toMatchObject({ sex: 'male', height: '178 cm' });
   });
 
   it('sends the full context when every field is valid', async () => {
@@ -154,7 +154,7 @@ describe('BYOK chat context — per-field sanitizing', () => {
     expect(system.slice(system.indexOf('User data:\n') + 'User data:\n'.length)).toBe(buildChatContextJson(typed));
     const context = JSON.parse(system.slice(system.indexOf('User data:\n') + 'User data:\n'.length));
     expect(context.latestValues.ldlC).toBe('3.4');
-    expect(context.latestValues.weightKg).toBe('88');
+    expect(context.latestValues.weight).toBe('88.0');
   });
 });
 

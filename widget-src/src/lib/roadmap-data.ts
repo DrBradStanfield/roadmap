@@ -21,9 +21,9 @@ import { setAppleHealthSource } from '../storage/apple-health-reader';
 import { ChatHistoryStore } from '../storage/chat-history-store';
 import { openChatHistory, setChatHistoryFactory } from './chat-history-access';
 import { eraseBegan, setChatEraseReader } from './chat-erase';
-import { PROXY_PATH, parseJsonResponse, trackProductEvent } from './server-api';
+import { postForm, trackProductEvent } from './server-api';
 import { countRefusedSpellings } from './refused-spellings';
-import { clearLocalStorage, ownLogOffHasBegun } from './storage';
+import { clearLocalStorage } from './storage';
 import { readShownEraseFrom } from './stamped-storage';
 import { setInboxSource } from '../storage/inbox-lifetime';
 import { SHOPIFY_SURFACE } from './build-flags';
@@ -81,8 +81,6 @@ export function currentCloudProof(): CloudProof | null {
 
 /** Synchronous last-ditch flush for tab-close / visibilitychange (mobile-safe). */
 export function flushRoadmapStoreSync(): void {
-  // Log off during an erase closes the page: a save now could upload what the erase is deleting (US-09 AC89).
-  if (store && ownLogOffHasBegun() && store.refuses(store.eraseIdentity)) return; // only a running erase refuses its own stamp
   store?.flushSync();
 }
 
@@ -459,18 +457,11 @@ export async function sendGuestReport(
   // hit this wall, not a 404 that posts an email address into the void.
   if (!SHOPIFY_SURFACE) return { success: false, error: 'Not available in this version.' };
   try {
-    const response = await fetch(`${PROXY_PATH}/api/measurements`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        klaviyoCapture: { email, schedule: computeCurrentReminderSchedule() },
-      }),
-    });
-    // reminder_optin for the typed lane is counted SERVER-side (the only party
-    // that knows the enrolment landed, and the response deliberately carries
-    // no enrolment state — it would be a membership oracle for typed emails).
-    const result = await parseJsonResponse<{ success: boolean; error?: string }>(response);
-    return result ?? { success: false, error: 'Network error' };
+    // The response omits enrolment state to prevent email lookups. Only the server counts reminder_optin.
+    const result = await postForm('measurements', JSON.stringify({
+      klaviyoCapture: { email, schedule: computeCurrentReminderSchedule() },
+    }));
+    return result === 'unknown' ? { success: false, error: 'We may not have received your email. Please try again.' } : result;
   } catch {
     return { success: false, error: 'Network error' };
   }

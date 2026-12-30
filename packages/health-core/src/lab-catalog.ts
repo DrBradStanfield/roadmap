@@ -2,7 +2,7 @@
  * Always resolve reported names to catalogue keys before deduping or matching.
  * Uncatalogued tests, including printed non-HDL cholesterol, keep their reported unit.
  */
-
+import { groupedNumber } from './english';
 import { METRIC_LABELS } from './mappings';
 import { rangeFault, UNIT_DEFS, type ValidationRange } from './units';
 import { shareEntries, shareRanges } from './lab-catalog-shares';
@@ -350,7 +350,7 @@ export function labUnitRefusalNote(entry: LabCatalogEntry | undefined, unit: str
 
 /** Names the catalogue ceiling only, never the row's value. */
 function ceilingNote(entry: LabCatalogEntry, unit: string): string {
-  return `${entry.label} above ${entry.ceiling?.toLocaleString('en-US')} ${entry.unit} is not a measured value, so the printed unit is probably wrong (${normalizeLabUnit(unit)} vs ${entry.unit})`;
+  return `${entry.label} above ${entry.ceiling === undefined ? undefined : groupedNumber(entry.ceiling)} ${entry.unit} is not a measured value, so the printed unit is probably wrong (${normalizeLabUnit(unit)} vs ${entry.unit})`;
 }
 
 export function labUnitTaken(entry: LabCatalogEntry | undefined, unit: string): boolean {
@@ -503,7 +503,14 @@ export function resolveLabCatalogEntry(reportedName: string): LabCatalogEntry | 
   return ENTRY_BY_NAME.get(foldName(reportedName)) ?? ENTRY_BY_LOOSE_NAME.get(looseFold(reportedName)) ?? undefined;
 }
 
-export { labNameForUnit } from './lab-catalog-shares';
+const SHARE_OF_COUNT: ReadonlyMap<string, LabCatalogEntry> = new Map(shareEntries().map((e) => [e.shareOf!, e]));
+
+// Keep the printed name's own factor (BUN) unless the unit identifies a share.
+// File the count and its share in separate slots.
+export function labNameForUnit(name: string, unit: string): string {
+  const share = SHARE_OF_COUNT.get(resolveLabCatalogEntry(name)?.key ?? '');
+  return share && canonicalLabValue(share, 0, unit) !== null ? share.key : name;
+}
 
 export function labTestLabel(name: string): string {
   return Object.prototype.hasOwnProperty.call(METRIC_LABELS, name) ? METRIC_LABELS[name]

@@ -47,19 +47,19 @@ sealed interface ShelfBlock {
     @Serializable
     @SerialName("bullets")
     data class Bullets(
-        val items: List<String>
+        val items: kotlin.collections.List<String>
     ) : ShelfBlock
 
     @Serializable
     @SerialName("numbered")
     data class Numbered(
-        val items: List<ShelfNumberedItem>
+        val items: kotlin.collections.List<ShelfNumberedItem>
     ) : ShelfBlock
 
     @Serializable
     @SerialName("table")
     data class Table(
-        val rows: List<List<String>>
+        val rows: kotlin.collections.List<kotlin.collections.List<String>>
     ) : ShelfBlock
 
     /** A case this build does not list (a later engine added it), by its tag. */
@@ -87,15 +87,15 @@ data class ShelfDocument(
     val typeLabel: String,
     val day: String? = null,
     val content: String,
-    val blocks: List<ShelfBlock>? = null,
+    val blocks: kotlin.collections.List<ShelfBlock>? = null,
     val sourceFileName: String? = null,
     val original: DocumentFile? = null
 )
 
 @Serializable
 data class ShelfDocuments(
-    val scans: List<ShelfDocument>,
-    val others: List<ShelfDocument>
+    val scans: kotlin.collections.List<ShelfDocument>,
+    val others: kotlin.collections.List<ShelfDocument>
 )
 
 @Serializable

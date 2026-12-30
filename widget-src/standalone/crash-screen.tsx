@@ -60,7 +60,7 @@ function CrashScreen({ backend }: { backend: Backend }) {
   const trigger = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => { if (state.kind === 'idle' && state.focusTrigger) trigger.current?.focus(); }, [state]);
   // The page is gone, so its doors are: only the device's copy of the old record is forgotten.
-  const { eraseAll } = useErase({ clearDrafts: NOOP, forget: clearOffFileAfterErase, reread: NOOP, shows: NOOP, spend: NOOP });
+  const { eraseAll, erasing } = useErase({ clearDrafts: NOOP, forget: clearOffFileAfterErase, reread: NOOP, shows: NOOP, spend: NOOP });
 
   // An erase that stands loads the page again, now on the erased record; one that did not leaves this screen.
   const erase = async (): Promise<void> => {
@@ -85,7 +85,7 @@ function CrashScreen({ backend }: { backend: Backend }) {
       </p>
       <div className="delete-data-section">
         <button className="delete-data-link" onClick={() => void erase()} disabled={busy}>
-          {state.kind === 'erasing' ? 'Deleting...' : 'Delete all my data'}
+          {erasing ? 'Deleting...' : 'Delete all my data'}
         </button>
       </div>
       {cloud && (state.kind === 'confirmingLogOff' || state.kind === 'loggingOff'

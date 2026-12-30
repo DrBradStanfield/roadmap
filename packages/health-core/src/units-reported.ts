@@ -10,7 +10,7 @@ function normaliseUnit(raw: string): string {
 
 export function doseUnitOf(unit: string): 'mg' | 'mg/period' | 'mcg' | null {
   const u = normaliseUnit(unit);
-  if (['mg/week', 'mg/day', 'mgweekly', 'mgdaily'].includes(u)) return 'mg/period';
+  if (['mg/week', 'mg/day', 'mgweekly', 'mgonceweekly', 'mgdaily'].includes(u)) return 'mg/period';
   return ['mg', 'milligram', 'milligrams'].includes(u) ? 'mg' : ['mcg', 'ug', 'microgram', 'micrograms'].includes(u) ? 'mcg' : null;
 }
 
@@ -46,6 +46,19 @@ export function lookupUnit(metric: MetricType, statedUnit: string): UnitAlias | 
   const aliases = UNIT_ALIASES[metric];
   // Own keys only: "__proto__" or "constructor" must not read as a unit.
   return aliases && Object.prototype.hasOwnProperty.call(aliases, wanted) ? aliases[wanted] : null;
+}
+
+// How people write these units by hand. Imports keep to the tables above.
+const BY_HAND: Record<string, string> = {
+  kgs: 'kg', kilo: 'kg', kilos: 'kg', kilogram: 'kg', kilograms: 'kg', '#': 'lbs',
+  cms: 'cm', centimeter: 'cm', centimetre: 'cm', centimeters: 'cm', centimetres: 'cm', inch: 'in', inches: 'in', '"': 'in', '″': 'in', '”': 'in',
+};
+
+/** Whether `b`, as a person writes it, is the unit `a` of `metric`, on one scale. */
+export function sameMetricUnit(metric: MetricType, a: string, b: string): boolean {
+  const written = normaliseUnit(b).replace(/\.$/, '');
+  const [own, other] = [lookupUnit(metric, a), lookupUnit(metric, Object.prototype.hasOwnProperty.call(BY_HAND, written) ? BY_HAND[written] : written)];
+  return !!own && own.system === other?.system && (own.scale ?? 1) === (other.scale ?? 1);
 }
 
 export function reportedToCanonical(metric: MetricType, value: number, statedUnit: string): { valueSI: number; system: UnitSystem } | null {

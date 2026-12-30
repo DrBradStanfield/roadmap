@@ -151,6 +151,18 @@ describe('upload view: section 4 screens', () => {
     expect(drawn(done(0, 0, 0, 1))).toEqual(['Saved 0 values.', bare]);
   });
 
+  it.each([
+    ['refused only', 2, undefined, "couldn't be stored"],
+    ['unanswered only', 2, 2, 'may not have been stored'],
+    ['one refused, one unanswered', 2, 1, "couldn't be stored"],
+  ])('US-14 AC12: two originals, %s', (_name, unstored, unconfirmed, words) => {
+    for (const [values, documents, saved] of [[0, 0, '.'], [1, 0, '; its details are saved.'], [0, 1, '; its details are saved.']] as const) {
+      const outcome = { values, documents, archived: 0, unstored, ...(unconfirmed && { unconfirmed }) };
+      const done: UploadState = { phase: 'done', platform: 'web', run: 1, files: [], started: NOW, firstRead: null, outcome };
+      expect(viewOf(done, EMPTY, NOW).done!.unstored).toBe(`The original file ${words}${saved}`);
+    }
+  });
+
   // Brad 2026-11-23 ("this", option 2): a lab report saved with nothing ticked saves no details, so its failed original
   // is said alone; a Save that wrote a value or a shown document keeps the full sentence, whatever the count.
   it('US-14 AC12: a Save that saved no details says only that the original could not be stored', () => {

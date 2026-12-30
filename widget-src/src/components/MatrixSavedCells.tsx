@@ -1,6 +1,7 @@
 
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { type Comparator } from '@roadmap/health-core/lab-limits';
+import { numberText } from '@roadmap/health-core/typed-number';
 import type { MetricType } from '@roadmap/health-core/units';
 import { formatLabValue, savedLabText } from '@roadmap/health-core/lab-series';
 import { headerDay, MOVE_TITLE } from '@roadmap/health-core/move-test-view';
@@ -13,7 +14,6 @@ import { focusDropped } from '../lib/dropped-focus';
 import { CLOSED, WAIT_MS, type ValueCellEvent, type ValueCellState, type Verdict, isOpen, messageOf, transition } from '../lib/value-cell-state';
 import {
   type CellUnit,
-  blockBadNumericKeys,
   cellText,
   cellToSI,
   readTypedValue,
@@ -23,7 +23,7 @@ import {
   trendGeometry,
   validateTypedValue,
 } from '../lib/blood-test-cell';
-import { NumericInputCell } from './NumericInputCell';
+import { cellProblem, NumericInputCell } from './NumericInputCell';
 import { DraftDateCell } from './DraftDateCell';
 import type { MoveHeaders } from './MoveTestPanel';
 
@@ -57,12 +57,13 @@ interface ValueCellProps {
   comparator?: Comparator;
   // Shown when reports in a series used more than one unit.
   unit?: string;
+  isOwnUnit?: (written: string) => boolean;
   rowId?: string;
   pinned: boolean;
   onActivate?: () => void;
   onDeactivate?: () => void;
   onCorrect?: CorrectFn;
-  say?: (message: string) => void;
+  say?: (message: string) => () => void;
   // Spoken before the value, and as the editor's name. `name` is an attribute, so never a value or a lab
   // test's name: `labelledBy` points at that text on the page, and `unitId` at the row's unit.
   name?: string;
@@ -72,14 +73,16 @@ interface ValueCellProps {
 
 // Mount before the first message. Clear and set a task later so repeats are announced.
 // A non-breaking space keeps storefront themes from hiding the empty region.
-export function useLiveRegion(className: string, placeholder = '\u00a0'): [(message: string) => void, ReactElement] {
+export function useLiveRegion(className: string, placeholder = '\u00a0'): [(message: string) => () => void, ReactElement] {
   const [said, setSaid] = useState('');
   const timer = useRef<number>();
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const say = useCallback((message: string) => {
     window.clearTimeout(timer.current);
     setSaid('');
-    timer.current = window.setTimeout(() => setSaid(message), 0);
+    const mine = timer.current = window.setTimeout(() => setSaid(message), 0);
+    // Takes this message back, unless another was said since.
+    return () => { if (timer.current === mine) { window.clearTimeout(mine); setSaid(''); } };
   }, []);
   // The Lp(a) check moves focus here when its notice goes.
   return [say, <p className={className} role="status" tabIndex={-1}>{said || placeholder}</p>];
@@ -91,7 +94,7 @@ export { SAVE_ERRORS, saveErrorText } from '../lib/value-cell-state';
 
 // A FHIR correction must never edit the saved row.
 export function ValueCell({
-  historyRow, metric, display, value, comparator, unit, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
+  historyRow, metric, display, value, comparator, unit, isOwnUnit = () => false, rowId, pinned, onActivate, onDeactivate, onCorrect, say, name, labelledBy, unitId,
 }: ValueCellProps) {
   const id = useId();
   const context = describedBy(labelledBy, name && id);
@@ -183,22 +186,28 @@ export function ValueCell({
     if (state.kind === 'editing' && state.refocus) { inputRef.current?.focus(); send({ type: 'refocused' }); }
   }, [state]);
   const message = messageOf(state);
-  useEffect(() => { if (message) say?.(message); }, [message]);
+  useEffect(() => {
+    const takeBack = message ? say?.(message) : undefined;
+    // A refusal goes with its cell's message. The others are said once and stay.
+    return state.kind === 'closed' && state.refused ? takeBack : undefined;
+  }, [message]);
+  useEffect(() => send({ type: 'shownChanged' }), [value, display]);
 
+  const readLab = (text: string) => readNumericCell(numberText(text, isOwnUnit));
   const unusable = (text: string) => text === initialDisplay ? false : core
     ? !!validateTypedValue(core.metric, text, core.display).error
-    : readNumericCell(text) === undefined;
+    : readLab(text) === undefined;
 
   const verdict = (how: 'enter' | 'leave'): Verdict => {
     const now = machine.current;
     if (!isOpen(now)) return 'unchanged';
     const { typed } = now;
-    if (how === 'leave' && unusable(typed)) return 'unusable';
+    if (how === 'leave' && unusable(typed)) return { refused: (typed.trim() && cellProblem({ ...core, isOwnUnit, value: typed })) || '' };
     if (shownIn.current !== now.unit) return 'unitChanged';
     // An emptied editor writes nothing.
     if (typed.trim() === '' || typed === initialDisplay) return 'unchanged';
     if (unusable(typed)) return 'unusable';
-    const parsed = (core ? readTypedValue(core.metric, typed, core.display) : readNumericCell(typed))!;
+    const parsed = (core ? readTypedValue(core.metric, typed, core.display) : readLab(typed))!;
     const newValue = core ? cellToSI(core.metric, parsed, core.display) : parsed;
     return sameAsSaved(parsed, initialDisplay, newValue, value) ? 'unchanged' : { save: newValue };
   };
@@ -210,6 +219,7 @@ export function ValueCell({
       <NumericInputCell
         metric={core?.metric}
         display={core?.display}
+        isOwnUnit={isOwnUnit}
         value={state.typed}
         validationResult={state.typed === initialDisplay ? null : undefined}
         onChange={text => send({ type: 'typed', text })}
@@ -223,7 +233,6 @@ export function ValueCell({
         ariaLabel={name}
         ariaLabelledBy={labelledBy && context}
         onKeyDown={e => {
-          blockBadNumericKeys(e);
           if (e.key === 'Enter') { e.preventDefault(); submit(); }
           if (e.key === 'Escape') { e.preventDefault(); send({ type: 'escape' }); }
         }}

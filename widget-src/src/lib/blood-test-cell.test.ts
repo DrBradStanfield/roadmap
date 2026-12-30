@@ -98,10 +98,8 @@ describe('validateTypedValue — weight bounds evaluated in the active unit', ()
   });
 });
 
-// US-02 AC4/AC6 (2026-08-07): numeric-only keystroke filtering + systolic
-// auto-advance. blockBadNumericKeys previously blocked ONLY -,+,e,E — letters
-// sailed through on text-type inputs (and Safari's type="number").
-import { blockBadNumericKeys, blockNonIntegerKeys, bpDiaAdvance, bpSysAdvance } from './blood-test-cell';
+// US-02 AC6: systolic auto-advance; the birth year's integer keys.
+import { blockNonIntegerKeys, bpDiaAdvance, bpSysAdvance } from './blood-test-cell';
 
 function key(k: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) {
   return {
@@ -111,32 +109,7 @@ function key(k: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altK
   } as unknown as React.KeyboardEvent<HTMLInputElement> & { preventDefault: ReturnType<typeof vi.fn> };
 }
 
-describe('blockBadNumericKeys — decimal fields (US-02 AC4)', () => {
-  it.each(['a', 'z', 'B', ' ', '/', '-', '+', 'e', 'E', '%'])('blocks %j', (k) => {
-    const e = key(k);
-    blockBadNumericKeys(e);
-    expect(e.preventDefault).toHaveBeenCalled();
-  });
-  it.each(['0', '9', '.', ','])('allows %j', (k) => {
-    const e = key(k);
-    blockBadNumericKeys(e);
-    expect(e.preventDefault).not.toHaveBeenCalled();
-  });
-  it.each(['Backspace', 'Tab', 'ArrowLeft', 'Enter', 'Delete', 'Home'])('allows control key %j', (k) => {
-    const e = key(k);
-    blockBadNumericKeys(e);
-    expect(e.preventDefault).not.toHaveBeenCalled();
-  });
-  it('allows shortcuts (cmd/ctrl+a, ctrl+v)', () => {
-    for (const mods of [{ metaKey: true }, { ctrlKey: true }]) {
-      const e = key('a', mods);
-      blockBadNumericKeys(e);
-      expect(e.preventDefault).not.toHaveBeenCalled();
-    }
-  });
-});
-
-describe('blockNonIntegerKeys — integer fields like BP (US-02 AC4)', () => {
+describe('blockNonIntegerKeys, the birth year', () => {
   it.each(['a', '.', ',', '-', 'e', ' '])('blocks %j', (k) => {
     const e = key(k);
     blockNonIntegerKeys(e);

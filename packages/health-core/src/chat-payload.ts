@@ -4,7 +4,7 @@ import type { CreatinineDay, HealthInputs } from './types';
 import type { UnitSystem } from './units';
 import { AGREED_NOT_HAVING } from './screening-rules';
 import { SCREENING_KEYS } from './upsert-schemas';
-import { savedDoseMg } from './chat-edit-dose';
+import { savedDoseMg, savedUnitWords } from './chat-edit-dose';
 import { screeningRange, screeningsToInputs, type ApiMedication, type ApiScreening } from './mappings';
 import { buildMeasurementHistory, newestExactPoint, HISTORY_CAP_PER_METRIC, type MeasurementHistoryMap } from './measurement-history';
 import type { Comparator } from './lab-limits';
@@ -22,7 +22,7 @@ export function chatContextOf(
   dated: Array<{ metricType: string; value: number; recordedAt?: string | null; comparator?: Comparator; id?: string; createdAt?: string; raisedBefore?: boolean }>,
 ): ChatContextPayload {
   const screeningRowsSent = markChecked(screenings.flatMap(r => (r && typeof r === 'object' ? [{ screeningKey: r.screeningKey, value: r.value }] : [])));
-  const measurementHistory = withCreatinineDraft(buildMeasurementHistory(dated, HISTORY_CAP_PER_METRIC, new Date(), screeningsToInputs(screeningRows(screeningRowsSent))), inputs);
+  const measurementHistory = withCreatinineDraft(buildMeasurementHistory(dated, HISTORY_CAP_PER_METRIC, new Date(), screeningsToInputs(screeningRows(screeningRowsSent)), inputs), inputs);
   // Send limits alone. A client that strips `limits` could pass off the
   // representative value as exact.
   const sent: Record<string, unknown> = { ...inputs };
@@ -32,9 +32,9 @@ export function chatContextOf(
   return {
     ...(sent as Partial<HealthInputs>),
     unitSystem,
-    // Rows from localStorage may be anything. The dose goes in mg.
+    // Rows from localStorage may be anything. The dose goes in mg, and no unlisted word of its unit leaves the device.
     medications: medications.flatMap(m => (m && typeof m === 'object'
-      ? [{ medicationKey: m.medicationKey, drugName: m.drugName, doseValue: savedDoseMg(m) }] : [])),
+      ? [{ medicationKey: m.medicationKey, drugName: m.drugName, doseValue: savedDoseMg(m), ...(savedUnitWords(m) && { doseUnit: savedUnitWords(m) }) }] : [])),
     screenings: screeningRowsSent,
     ...(Object.keys(measurementHistory).length > 0 ? { measurementHistory } : {}),
   };

@@ -62,6 +62,7 @@ vi.mock('./UploadModal', () => ({ UploadModal: () => null }));
 import { HealthTool } from './HealthTool';
 import { openAboutYou } from '../testing/health-tool-harness';
 import { deleteButton } from '../testing/settings';
+import { answerErase } from '../testing/erase-dialog';
 
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
@@ -177,9 +178,8 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     const view = await userOnStatin(new HeldCloud(cloud));
     await ask(view);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(alert).toHaveBeenCalled());
     await wait(1500);
     await replyLands();
@@ -197,9 +197,8 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await ask(view);
     const erase = adapter.hold();
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await erase.reached;
     await replyLands();
     expect(bodyText()).toContain(RECORD_CHANGED_SINCE_ASKED);
@@ -222,9 +221,8 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await ask(view);
     const read = adapter.holdRead();
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await read.reached;
     await replyLands();
     expect(bodyText()).not.toContain('Medication updated from chat.');
@@ -248,9 +246,8 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await ask(view);
     const read = adapter.holdRead(true);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await read.reached;
     await replyLands();
     expect(bodyText()).toContain(ERASE_IN_PROGRESS);
@@ -266,9 +263,8 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     const view = await userOnStatin(new HeldCloud(new MemoryCloud()));
     await ask(view);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(alert).toHaveBeenCalled());
     await wait(1500);
     await replyLands();
@@ -281,9 +277,8 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
   async function noticeShown(view: RenderResult) {
     await ask(view);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(alert).toHaveBeenCalled());
     await wait(1500);
     await replyLands();
@@ -300,6 +295,22 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await act(async () => { fireEvent.click(row); });
     await wait(100);
   }
+
+  it.each(['new', 'open'])('US-16 AC2e leaving drops both actions (%s)', async action => {
+    const view = await userOnStatin(new HeldCloud(new MemoryCloud()));
+    await ask(view);
+    await replyLands();
+    expect(undoButton()).toBeTruthy();
+    expect(profileBanner()?.textContent).toContain('Save');
+    if (action === 'open') await openSavedChat(view);
+    else {
+      fireEvent.click(chatPanel(view).querySelector('[aria-label="Show conversations"]')!);
+      fireEvent.click(chatPanel(view).querySelector('.chat-new-btn')!);
+      await wait(100);
+    }
+    expect(undoButton()).toBeUndefined();
+    expect(profileBanner()).toBeNull();
+  });
 
   it('the notice goes at New chat', async () => {
     const view = await userOnStatin(new HeldCloud(new MemoryCloud()));
@@ -331,9 +342,8 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await ask(view);
     await openSavedChat(view);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(alert).toHaveBeenCalled());
     await wait(1500);
     await replyLands();
@@ -354,9 +364,8 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     await ask(view, 'Please update my statin to atorvastatin 20 mg');
     const erase = words === ERASE_IN_PROGRESS ? adapter.holdRead() : adapter.hold();
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await erase.reached;
     await replyLands();
     const shown = { notice: bodyText().includes(words), profile: !!profileBanner(), undo: !!undoButton(), medLine: bodyText().includes('Medication updated from chat.') };
@@ -372,9 +381,8 @@ describe('US-16 AC2a: a chat reply asked before an erase applies none of its edi
     const cloud = new MemoryCloud();
     const view = await userOnStatin(new HeldCloud(cloud));
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await waitFor(() => expect(alert).toHaveBeenCalled());
     await wait(1500);
     await ask(view);
@@ -421,9 +429,8 @@ describe('US-16 AC2a (A6 R1): a profile save refused while this tab\'s erase rea
     vi.spyOn(RoadmapStore.prototype, 'loadLatestMeasurements');
     const read = adapter.holdRead(true);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
-    fireEvent.click(await waitFor(() => deleteButton()));
+    answerErase(await waitFor(() => deleteButton()), 'Delete');
     await read.reached;
     await wait(800); // the profile save comes due while the erase reads, and is refused
     read.release();
@@ -449,10 +456,9 @@ describe('US-16 AC2a (A6 Codex R1): a dose changed just before "Delete all my da
     vi.spyOn(RoadmapStore.prototype, 'loadLatestMeasurements');
     const read = adapter.holdRead(true);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
     changeDose(view, /^Statin/i, '20'); // saves in 300 ms
-    fireEvent.click(deleteButton()!); // before that save comes due
+    answerErase(deleteButton()!, 'Delete'); // before that save comes due
     await read.reached;
     read.release(); // the erase's read fails at once: it stops short, the dose save still waiting
     await waitFor(() => expect(alert).toHaveBeenCalledWith(ERASE_UNREACHABLE));
@@ -480,10 +486,9 @@ describe('US-16 AC5, AC2a (A6, H107): a dose save refused while this tab\'s eras
     await waitFor(() => expect(dose()).toBeTruthy());
     const read = adapter.holdRead(true);
     const alert = vi.fn();
-    vi.stubGlobal('confirm', () => true);
     vi.stubGlobal('alert', alert);
     changeDose(view, /^Statin/i, '20'); // saves in 300 ms
-    fireEvent.click(deleteButton()!);
+    answerErase(deleteButton()!, 'Delete');
     await read.reached;
     await wait(400); // the dose save comes due while the erase reads, and is refused
     if (later) changeDose(view, /^Statin/i, later); // waiting on its timer at the stop

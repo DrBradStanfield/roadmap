@@ -21,7 +21,7 @@ final class RequiredAnswersTests: XCTestCase {
     }
 
     private func captures() throws -> [Capture] {
-        let data = try fixture("required-answers", hash: "fb1e885c1ce90eecc7aa37f27a29aa2ba09b606322ff69d904a059f870c231f7")
+        let data = try fixture("required-answers", hash: "6621b89bb14555b494b37c28d9d110472dd92d8514afd983ba90c811c32c1525")
         let rows = try JSONDecoder().decode([Capture].self, from: data)
         XCTAssertEqual(rows.map(\.name), ["empty", "typical", "long", "conventional", "erased", "full", "pressure", "labs", "waist"])
         return rows
@@ -123,6 +123,8 @@ final class RequiredAnswersTests: XCTestCase {
             case .failed: XCTFail(row.name)
             }
         }
+        let erased = try read(ScreenAnswer.self, try XCTUnwrap(captures().first { $0.name == "erased" }).screenJson)
+        XCTAssertEqual(erased.erase?.hasPrefix("[1,\""), true, "the erase identity: its epoch and its time")
         let full = try read(ScreenAnswer.self, try XCTUnwrap(captures().first { $0.name == "full" }).screenJson).myData
         XCTAssertEqual(full.profile.alcohol?.value, .drinks)
         XCTAssertNotNil(full.egfr?.value?.previous)

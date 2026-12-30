@@ -8005,6 +8005,46 @@
    "whole:object threw supplementSearchJson: ask is not the contract's type"
   ]
  },
+ "checkArgs.medicineSheetSaveJson": {
+  "edges": [
+   "[\"0/:own-__proto__\",{\"0\":\"2026-01-15\",\"__proto__\":\"abc\"}]",
+   "[\"0/:own-constructor\",{\"0\":\"2026-01-15\",\"constructor\":\"abc\"}]"
+  ],
+  "edgeResults": [
+   "0/:own-__proto__ returned \"accepted\"",
+   "0/:own-constructor returned \"accepted\""
+  ],
+  "seeds": [
+   "{\"0\":\"2026-01-15\"}"
+  ],
+  "results": [
+   "0/ returned \"accepted\"",
+   "0/:extra returned \"accepted\"",
+   "0/0:delete threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:null threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:undefined threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:empty returned \"accepted\"",
+   "0/0:word returned \"accepted\"",
+   "0/0:digits returned \"accepted\"",
+   "0/0:zero threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:minus threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:half threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:huge threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:nan threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:inf threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:true threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:array threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:object threw medicineSheetSaveJson: ask is not the contract's type",
+   "0/0:long returned \"accepted\"",
+   "0/0:padded returned \"accepted\"",
+   "whole:undefined threw medicineSheetSaveJson: ask is not the contract's type",
+   "whole:null threw medicineSheetSaveJson: ask is not the contract's type",
+   "whole:string threw medicineSheetSaveJson: ask is not the contract's type",
+   "whole:number threw medicineSheetSaveJson: ask is not the contract's type",
+   "whole:array threw medicineSheetSaveJson: ask is not the contract's type",
+   "whole:object threw medicineSheetSaveJson: ask is not the contract's type"
+  ]
+ },
  "checkArgs.inboxStart": {
   "edges": [
    "[\"0/:own-__proto__\",{\"0\":{\"$golden\":\"function\"},\"__proto__\":\"abc\"}]",

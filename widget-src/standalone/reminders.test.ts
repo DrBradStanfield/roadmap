@@ -1180,7 +1180,7 @@ describe('US-17 AC17 — a Turn off acts only on the opt-in it read', () => {
     ['7 already cancelled: no post, no write, no count [H18g]', { asked: { ...T1, status: 'cancelled' }, posts: false, writes: false, counts: false }],
     ['8 an erased file (cancelled, token \'\'): no post, so no 400 [H18g]', { asked: ERASED, posts: false, writes: false, counts: false }],
     ['9 nothing enrolled: no post', { asked: undefined, posts: false, writes: false, counts: false }],
-    ['10 the server answers 500: throws, no write, no count', { asked: T1, now: T1, status: 500, posts: true, writes: false, counts: false, throws: 'Could not turn reminders off (500). Please retry.' }],
+    ['10 the server answers 500: throws, no write, no count', { asked: T1, now: T1, status: 500, posts: true, writes: false, counts: false, throws: 'Reminders may still be on. Please try again.' }],
   ];
   it.each(rows)('%s', async (_name, row) => {
     // Read at the Turn off and again just before its POST (US-17 AC19, review R1); `now` is the record once the cancel answers.
@@ -1295,4 +1295,15 @@ describe('US-07 AC6 — a known minor is never enrolled and their schedule is ne
     expect(f).toHaveBeenCalledTimes(1);
     expect(postedBody(f).op).toBe('update');
   });
+});
+
+it('US-17 only calls an unanswered enrolment uncertain', async () => {
+  const { optInToReminders } = await loadReminders();
+  const f = mockFetchOk();
+  f.mockResolvedValueOnce(Response.json({ error: 'Denied' }, { status: 403 }));
+  await expect(optInToReminders('github')).rejects.toThrow('Denied');
+  f.mockRejectedValueOnce(new TypeError());
+  await expect(optInToReminders('github')).rejects.toThrow('Reminders may already be on. Please try again.');
+  flushRoadmapStore.mockRejectedValueOnce(Object.assign(new Error('sync'), { cause: 'unconfirmed-mirrored' }));
+  await expect(optInToReminders('github')).rejects.toThrow('Not synced yet. Your changes are on this browser.');
 });
