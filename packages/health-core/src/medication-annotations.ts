@@ -3,6 +3,7 @@ import { medicineClassLabel } from './record-medicine-rows';
 import { isTakingDrug } from './history-change';
 import { isEscalationKey } from './upsert-schemas';
 import { stampInstant } from './merge';
+import { compareStored } from './english';
 import { compareRecordedAt } from './measurement-history';
 
 const MED_CHART_MAP: Record<string, string[]> = {
@@ -44,7 +45,7 @@ export function medicationChanges(rows: FileMedication[]): MedicationChange[] {
       doseValue: h.doseValue, doseUnit: h.doseUnit,
       changeType: h.changeType!, recordedAt: h.updatedAt,
     }))
-    .sort((a, b) => compareRecordedAt(a.recordedAt, b.recordedAt) || a.id.localeCompare(b.id));
+    .sort((a, b) => compareRecordedAt(a.recordedAt, b.recordedAt) || compareStored(a.id, b.id));
 }
 
 export interface ChartAnnotation {

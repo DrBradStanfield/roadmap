@@ -1,7 +1,8 @@
 import type { DocumentType } from './validation';
 import { isCalendarDay } from './measurement-history';
 import { localDay } from './merge';
-import { compareStored, timeOf } from './record-time';
+import { timeOf } from './record-time';
+import { compareStored } from './english';
 
 /** Matched by `isLabArchiveDocument` to hide archived lab PDF rows from the Documents list. */
 export const LAB_ARCHIVE_TITLE = 'Blood test results';

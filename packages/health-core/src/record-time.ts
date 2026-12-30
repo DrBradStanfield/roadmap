@@ -32,11 +32,6 @@ export function cmpStr(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-// QuickJS compares ASCII by code unit. Preserve the host's tie-break on saved rows.
-export function compareStored(a: string, b: string): number {
-  return typeof Intl === 'undefined' && /^[ -~]*$/.test(a) && /^[ -~]*$/.test(b) ? cmpStr(a, b) : a.localeCompare(b);
-}
-
 export type Clock = Required<SyncStamp>;
 
 export function clockOf(stamp: SyncStamp): Clock {
