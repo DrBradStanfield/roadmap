@@ -33,7 +33,20 @@ const DAY = '(?:daily|nightly|qd|od|qhs|q ?24 ?h|every-?day|d|(?:(?:per|an?|each
 const PLAIN_UNIT = new RegExp(`^${UNIT}[\\s/,-]*$`, 'i');
 const ONCE_A_DAY = new RegExp(`^(${UNIT})[\\s/,-]*(?:once|1 ?x)?[\\s/,-]*${DAY}$`, 'i');
 const EVERY_DAY = new RegExp(`^${UNIT}[\\s/,-]*(?:(?:(?:once|twice|thrice|(?:\\d|one|two|three|four) ?(?:x|times))?[\\s/,-]*${DAY})|bid|bd|tid|tds|qid|q ?(?:6|8|12) ?h|every (?:6|8|12) ?h(?:ou)?rs?)?$`, 'i');
-const cleanUnit = (unit: string) => unit.replace(/[.()]/g, '').trim();
+// Route and form words say nothing about how often. "2x tablets" is a count, so a form word goes only right after mg or at the end.
+// mg only, the unit of the listed doses. Without a unit, "2 po daily" may count tablets.
+const MG = 'm(?:g|illi ?gram(?:me)?s?)';
+const FORM = '(?:tablet|tab|capsule|cap)'; // not the plurals: they may mean more than one
+const ROUTE_WORDS = /\b(?:by\s+mouth|po|oral(?:ly)?)\b/gi;
+const FORM_WORDS = new RegExp(`^(${MG})[\\s,]+${FORM}\\b|[\\s,]+${FORM}$`, 'gi');
+const STARTS_MG = new RegExp(`^${MG}\\b`, 'i');
+const trimUnit = (unit: string) => unit.replace(/[\s,]+$/, '').trim();
+function cleanUnit(unit: string): string {
+  const clean = unit.replace(/[.()]/g, '').trim();
+  const bare = trimUnit(trimUnit(clean.replace(ROUTE_WORDS, ' ')).replace(FORM_WORDS, '$1'));
+  // "mg po" does not say every day. "mg po bid" stays as it is: only once a day counts here.
+  return STARTS_MG.test(bare) && ONCE_A_DAY.test(bare) ? bare : clean;
+}
 // Any other GLP-1 is a weekly injection or may be one.
 const DAILY_GLP1 = /^(semaglutide_oral|liraglutide|victoza|saxenda|byetta|lixisenatide|orforglipron)$/i;
 const keptPerDay = (medicationKey: string, drugName: string) =>
