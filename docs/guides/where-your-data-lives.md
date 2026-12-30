@@ -2,7 +2,7 @@
 title: "Where your health data lives"
 description: "What the Health by Dr Brad tool keeps, where it keeps it and for how long, including everything that passes through our server or another company."
 slug: "where-your-data-lives"
-updated: "2026-12-24"
+updated: "2026-12-30"
 stories: ["US-09", "US-11", "US-12", "US-15", "US-17", "US-23", "US-32", "US-82"]
 ---
 
@@ -38,7 +38,7 @@ When Dropbox is connected, the website makes an Inbox folder in it and checks th
 
 ## The chat on the tool page
 
-Each message you send goes to our server with the earlier turns of the conversation and your plan: your profile, your values with their dates, your medications and your screening answers. That includes values you have typed but not yet saved. Our server passes all of it to Anthropic's API to write the answer, under the same Anthropic policy as uploads.
+Each message you send goes to our server with the earlier turns of the conversation and your plan: your profile, your values with their dates, your medications (with how often you take one that is not daily, and any other words saved beside a dose) and your screening answers. That includes values you have typed but not yet saved. Our server passes all of it to Anthropic's API to write the answer, under the same Anthropic policy as uploads.
 
 Your conversations are saved in your own cloud folder, as `chat-history.json`, or in this browser.
 
