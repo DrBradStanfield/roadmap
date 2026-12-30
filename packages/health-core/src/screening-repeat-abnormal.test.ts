@@ -179,11 +179,11 @@ describe.each(ROWS)('US-07 AC1j (g): %s on %s %s', (id, key, method, sex, born, 
       open(next, '2026-11');
       counts(say(next, 7, ['followup_status', status]));
     });
-    it('a time in the future: an answer from a clock ahead stays on the answer\'s side for a device that had not read it, and is never "up to date"', () => {
+    it('a time in the future: "Completed" from a clock ahead stays on the answer\'s side for a device that had not read it, a booking goes by its counter, and neither is "up to date"', () => {
       const first1 = say(saveRecordScreening(person(), key, method, at(1)), 1, ['last_date', '2026-01'], ['result', 'abnormal']), ahead = saveRecordScreening(first1, `${id}_followup_status`, status, '2027-06-01T00:00:00.000Z');
       const busy = [2, 3, 4].reduce((f, n) => saveRecordScreening(f, 'prostate_discussion', 'not_yet', at(n)), first1); // Its counter is higher, its time is not.
       for (const f of [first1, busy].flatMap((g) => [join(ahead, second(g)), join(second(g), ahead)])) {
-        counts(f);
+        if (status === 'scheduled') open(f); else counts(f); // AC1j (xi)
         expect([...full(f), ...mine(f)].join()).not.toMatch(/up to date/);
         open(say(f, 9, ['last_date', '2026-11'], ['result', 'abnormal']), '2026-11'); // Once read, any new test is after it.
       }

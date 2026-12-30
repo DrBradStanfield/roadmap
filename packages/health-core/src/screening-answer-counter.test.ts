@@ -43,11 +43,11 @@ describe.each(IDS)('US-07 AC1l: the stamp of the answer, %s', (id) => {
     const answered = agree(other(tested(), 50), id);
     expect(stampOf(answered, statusKey(id))).toEqual({ lamport: 1 + Math.max(...testStamps(answered, id)), updatedAt: at(100) });
     expect(status(answered, id)).toBe(AGREED);
-    for (const [key, value] of [['endometrial_discussion', 'not_yet'], [statusKey(id), 'scheduled']]) {
+    for (const [key, value] of [['endometrial_discussion', 'not_yet'], [statusKey(id), 'not_organized']]) {
       const next = setScreening(answered, key, value, at(110));
       const held = Object.values(answered.screenings.fieldStamps!).map((s) => s!.lamport ?? 0);
       expect(stampOf(next, key).lamport, key).toBe(1 + Math.max(...held));
-      expect(status(next, id)).toBe(key === statusKey(id) ? 'scheduled' : AGREED);
+      expect(status(next, id)).toBe(key === statusKey(id) ? 'not_organized' : AGREED);
     }
   });
 
