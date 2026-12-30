@@ -1,7 +1,26 @@
 # android/
 
-There is no Android app yet. This folder holds only what a later Android client will need from
-the engine's bridge, generated so it never drifts from the iPhone's.
+The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and one
+plain screen that shows it working on the made-up sample record. It saves nothing and sends nothing.
+
+## Run it
+
+```bash
+node ios/scripts/build-engine.mjs                                      # the engine both phones run
+android/scripts/emu-run.sh -- android/gradlew -p android installDebug  # boots the shared emulator if it is off
+android/scripts/shot.sh /tmp/android.png
+```
+
+It needs Java 21 in `JAVA_HOME`, the Android SDK's path in `android/local.properties` (`sdk.dir=...`), and `npm install`.
+The tests are `connectedDebugAndroidTest`, through `emu-run.sh`, and `testDebugUnitTest`. `EngineParityTest` holds every
+door to the answer Node gives for the same bundle (`android/scripts/engine-answers.ts`).
+
+## How it runs
+
+`EngineHost` owns one thread and one QuickJS context. `engine-host.js` loads first: it keeps JavaScript's callbacks under
+an id, because the library cannot pass a function to Kotlin, and turns bytes into the arrays it can pass. `EngineNatives`
+answers the bridge's natives, `EngineHttp` is the iPhone's list of allowed requests, and `EngineClient` types the doors.
+With no `HttpSender` given, as in the app today, every request is refused.
 
 ## What is generated
 
@@ -22,8 +41,7 @@ Decode answers with `Json { ignoreUnknownKeys = true }`. An optional field is nu
 default, so an older engine that leaves it out still decodes; an open list of reasons is a string
 value class, so a reason a later engine adds still decodes.
 
-No Kotlin compiler runs in this repo. The output keeps to plain kotlinx.serialization, and the test
-checks its structure (balanced brackets, no Swift left in it, every type declared), not a compile.
+CI does not compile this Kotlin; its test checks structure only.
 The contract types 39 of 52 door answers (25 of 32 required and 14 of 20 optional).
 The client reads the other 13 as JSON text.
 
@@ -40,5 +58,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs beyond this folder: a JavaScript host for the engine (there is no
-JavaScriptCore), the natives over it, and a reader for each untyped door answer.
+What Android still needs: the record's file, a reader for each untyped door answer, and the screens.
