@@ -78,7 +78,9 @@ it('US-07 AC1m: for any result, follow-up and dates, no other card for that scre
       expect(undated.join()).not.toContain('Add your colonoscopy date');
       for (const last of ['2026-04', '2010-04']) expect(cards(last).join()).not.toContain('Add the date of your last');
       // A month the plan cannot use reads as no date.
-      for (const last of ['2026-11', '2026']) expect(cards(last)).toEqual(undated);
+      // A bone scan's review booked for a month before it is not that scan's (AC1j (xi)), a month after today included.
+      const earlier = id === 'dexa' && result === 'osteoporosis' && status === 'scheduled' && !!followup && show === full;
+      for (const last of ['2026-11', '2026']) expect(cards(last)).toEqual(earlier && last === '2026-11' ? [expect.stringContaining('[urgent] Organize treatment review')] : undated);
       shown += Number(asks);
     }
   }
