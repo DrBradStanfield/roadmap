@@ -72,13 +72,14 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
   const current = new Set(reading ? [reading.sys.id, reading.dia.id] : []);
   const byDay = new Map<string, FileMeasurement[]>();
   const kept = new Map<string, FileMeasurement>();
+  const keeps = slotKeeps(rows);
   for (const row of rows) {
     const day = row.recordedAt.slice(0, 10);
     const onDay = byDay.get(day);
     if (onDay) onDay.push(row);
     else byDay.set(day, [row]);
     const slot = slotKey('measurement', row.metricType, row.recordedAt);
-    if (isActive(row)) kept.set(slot, slotKeeps(kept.get(slot), row));
+    if (isActive(row)) kept.set(slot, keeps(kept.get(slot), row));
   }
   const pairs: HistoryRow[] = [];
   for (const day of [...byDay.keys()].sort().reverse()) {

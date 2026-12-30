@@ -984,7 +984,8 @@ exact list matched to `types.ts` in the spike).
   `externalId` (the field exists, roadmap-file.ts). Dedup checks ALL rows, entered-in-error
   included, so a sample is never imported twice.
 - The importer only fills an empty (metric, day) slot or corrects a slot whose active row
-  came from Apple Health. It never supersedes a value a person typed or corrected.
+  came from Apple Health. It never supersedes a value a person typed or corrected,
+  except a blood pressure in the crisis range (US-25 AC13j).
   Otherwise a scale re-sync would undo a user's correction every time.
 - **A sample deleted in the Health app is ignored.** The row stays. The record is
   append-only. The app never removes a value by itself. A person can mark one as entered in error (US-04 AC12).
@@ -1016,11 +1017,13 @@ Decisions made building it (agent, 2026-10-21; Brad to confirm):
   First built as wall-clock time labelled Z; the adversary review found the web showed it
   on the wrong day, so it fell before any real data (2026-10-21).
 - **A blood pressure lands whole or not at all.** Its halves carry the correlation's id
-  (`pairId`); a pair with a half refused (out of range, a typed half, a later reading) or
+  (`pairId`); a pair with a half refused (out of range, a typed half unless US-25 AC13j lets the
+  pair stand, a later reading) or
   missing (Health shows only the half the person allowed) lands neither.
-- **Single device only.** These rules hold on one phone. Across devices the merge keeps the
-  newest-written row of a slot, so a phone import written after a web-typed value for the
-  same day can win the merge, and a later-written earlier reading can stay active. The write
+- **Across devices** the merge follows the same order as the import (US-25 AC13j, 2026-12-30),
+  whatever was written first: an imported blood pressure in the crisis range that nobody corrected,
+  then a typed value, then any other reading. Between two readings it keeps the newest-written, so a
+  later-written earlier reading can stay active. The write
   version (below) has the same limit: when a merge picks another device's correction with a
   shorter chain, its version does not rise, so Health keeps the old value. Fixing these is
   merge-class work for the cloud-sync slice (adversary plus Codex); a version of (chain

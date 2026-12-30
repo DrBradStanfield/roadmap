@@ -70,7 +70,10 @@ document has `fileRef: ""`.
      the plan does not read. Records written before US-66 held core tests in `measurements`;
      the app moves them on load, and moves any you write there too.
    - Within a slot, at most one row has `status: "active"`. That is the slot's value.
-     If several are active, the newest `createdAt` wins (larger `id` breaks a tie). A
+     If several are active, a `measurements` row whose `source` is neither `apple_health` nor
+     `fitbit` wins over one whose is, except an imported blood pressure with systolic 180 or more or
+     diastolic 120 or more that no such row corrects; otherwise the newest `createdAt` wins (larger
+     `id` breaks a tie). A
      metric's current value is its active row with the latest `recordedAt`, by the same
      tie-break.
    - Through `read_record` rows carry no `createdAt` (US-32 AC41). Each `measurements` and

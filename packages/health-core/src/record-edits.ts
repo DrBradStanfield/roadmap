@@ -92,7 +92,7 @@ function withRow(file: RoadmapFile, key: 'measurements' | 'labValues', rows: Arr
 
 export function findActiveInSlot(file: RoadmapFile, kind: SlotKind, metric: string, day: string): FileMeasurement | FileLabValue | undefined {
   const key = slotKey(kind, metric, day);
-  return [...file.measurements, ...file.labValues].filter((row) => isActive(row) && slotOfRow(row) === key).reduce<FileMeasurement | FileLabValue | undefined>(slotKeeps, undefined);
+  return [...file.measurements, ...file.labValues].filter((row) => isActive(row) && slotOfRow(row) === key).reduce<FileMeasurement | FileLabValue | undefined>(slotKeeps(file.measurements), undefined);
 }
 
 export function appendMeasurement(file: RoadmapFile, request: AppendMeasurementRequest): EditResult<FileMeasurement | FileLabValue> {
