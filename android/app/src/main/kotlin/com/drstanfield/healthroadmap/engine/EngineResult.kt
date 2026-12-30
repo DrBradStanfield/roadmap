@@ -18,6 +18,8 @@ sealed interface EngineResult<out T> {
     data class Broken(val reason: String) : EngineResult<Nothing>
 }
 
+fun <T> EngineResult<T>.valueOrNull(): T? = (this as? EngineResult.Answer)?.value
+
 sealed interface DoorAnswer {
     data class Text(val text: String) : DoorAnswer
     class Bytes(val bytes: ByteArray) : DoorAnswer

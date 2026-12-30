@@ -83,6 +83,23 @@ abstract class CopyAsset @Inject constructor(private val files: FileSystemOperat
     }
 }
 
+/** The iPhone's own made-up record (its `--demo-sample`), so both phones can be compared on the same rows. */
+abstract class SampleRecord : DefaultTask() {
+    @get:InputFile
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val folder: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val quote = "\"\"\""
+        val record = source.get().asFile.readText().substringAfter("#$quote", "").substringBefore("$quote#")
+        check(record.trimStart().startsWith("{")) { "DemoSample.swift holds no record" }
+        folder.file("sample-record.json").get().asFile.writeText(record)
+    }
+}
+
 /** What Node answers for the engine being packed, over every golden record. */
 abstract class EngineAnswers @Inject constructor(private val processes: ExecOperations) : DefaultTask() {
     @get:InputFiles
@@ -111,9 +128,12 @@ val engineAsset = tasks.register<CopyAsset>("engineAsset") {
     source = engine
     asset = "health-engine.js"
 }
-val sampleAsset = tasks.register<CopyAsset>("sampleAsset") {
-    source = sample
-    asset = "sample-record.json"
+val sampleAsset = tasks.register<SampleRecord>("sampleAsset") {
+    source = repo.resolve("ios/HealthRoadmap/App/DemoSample.swift")
+}
+val sharedConstants = tasks.register<CopyAsset>("sharedConstants") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/shared-constants.json")
+    asset = "shared-constants.json"
 }
 val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
     repo = rootDir.parentFile
@@ -131,7 +151,8 @@ androidComponents {
     onVariants { variant ->
         variant.sources.kotlin?.addGeneratedSourceDirectory(mendedBridge, MendBridge::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
-        if (variant.buildType == "debug") variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
+        if (variant.buildType == "debug") variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, SampleRecord::folder)
         variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(engineAnswers, EngineAnswers::folder)
     }
 }
@@ -147,4 +168,7 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.runner)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test)
+    constraints { androidTestImplementation(libs.espresso) { because("the one Compose asks for calls a method Android 17 lacks") } }
 }

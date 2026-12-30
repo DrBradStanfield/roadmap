@@ -17,13 +17,14 @@ START=$(date +%s)
 ADB="$ANDROID_HOME/platform-tools/adb"
 mkdir -p "$HOME_DIR"
 
+# Any call can start the adb daemon, which would then hold the lock.
+adb() { "$ADB" "$@" 9>&-; }
 die() { echo "emu-run: $1" >&2; exit "${2:-1}"; }
 left() { echo $(( WAIT_SECONDS - $(date +%s) + START )); }
-running() { "$ADB" devices 2>/dev/null | grep -q "^$SERIAL"; }
-booted() { [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+running() { adb devices 2>/dev/null | grep -q "^$SERIAL"; }
+booted() { [ "$(adb -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
 
 lock() {
-  "$ADB" start-server >/dev/null 2>&1 # before the lock opens, or its daemon would hold it
   exec 9>>"$HOME_DIR/lock"
   lockf -s -t 0 9 && return
   echo "emu-run: waiting for $(cat "$HOME_DIR/holder" 2>/dev/null)" >&2
@@ -44,7 +45,7 @@ wait_for_load() {
 
 shut_down() {
   running || return 0
-  "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1
+  adb -s "$SERIAL" emu kill >/dev/null 2>&1
   for _ in $(seq 30); do running || return 0; sleep 1; done
   die "the emulator did not shut down"
 }
