@@ -40,8 +40,10 @@ export interface DocumentSpec<T extends SyncedFile> {
   /** Returns what `expected` lost in the re-read file, or null if intact.
    *  Catches overwritten edits that add no row (erases, profile edits). */
   lostWrite?(expected: T, parsed: T, ctx: SyncContext): string | null;
-  /** True when the file, as read back, holds all of `given`, the copy the save was handed. Never pass the merged copy:
-   *  a retry starts from the given one and would drop what only an earlier read had. `written` is what this save wrote. */
+  /**
+   * Verify the original `given` against the reread file. A retry starts from that original and may omit
+   * rows seen only on an earlier read. `written` is what this save wrote.
+   */
   holds?(parsed: T, given: T, written: T, ctx: SyncContext): boolean;
   /** Default true. Set false to skip verify-after-write only for best-effort documents. */
   verify?: boolean;
@@ -51,9 +53,7 @@ export interface SaveResult<T> {
   /** The file actually written. Use it as the new source of truth on this device. */
   file: T;
   version: string;
-  /** How many conflict retries happened (0 = clean first write). */
   attempts: number;
-  /** The adapter’s note on the write that landed. */
   warning?: string;
   /** The verification read may include changes made after the write. */
   verified?: T;

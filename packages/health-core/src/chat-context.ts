@@ -137,8 +137,7 @@ type RecordParts = ReturnType<typeof recordOf>;
 
 type DerivedValues = Pick<HealthResults, 'bmi' | 'bmiCategory' | 'waistToHeightRatio' | 'nonHdlCholesterol'> & { eGFR?: number | string };
 
-// The plan judges the exact value. Where the row's rounding would put it on the other side of a line, give the saved
-// value itself, never a shorter one: a save that gets it back must know it as the value it holds (restatesHeld).
+// When rounding crosses a grade threshold, restatesHeld needs the exact value to recognize a repeat.
 function judgedText(key: string, metric: MetricType, row: { value: number; comparator?: Comparator }, unit: CellUnit): string {
   const text = rowText(metric, row, unit);
   const field = METRIC_TO_FIELD[metric];
@@ -170,7 +169,6 @@ function contextJson(r: RecordParts, age: number | undefined, derivedValues: Der
     return judgedText(key, metric as MetricType, row, unit);
   };
   const shownNumber = (...args: Parameters<typeof shown>) => Number(shown(...args).replace(/^\D+/, ''));
-  // Clients select the latest value by clinical date.
   const latestValues: Record<string, string> = {};
   const setLatest = (field: string, row: { value: number; comparator?: Comparator }) => {
     const metric = FIELD_TO_METRIC[field];

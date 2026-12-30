@@ -241,7 +241,6 @@ export const appleHealthSpec: DocumentSpec<AppleHealthFile> = {
   fileName: APPLE_HEALTH_FILE_NAME, verify: true, migrate, merge, lostWrite,
 };
 
-/** Every change goes through one of these, so each save attempt applies it to what the cloud holds now. */
 function stepSpec(step: (file: AppleHealthFile) => AppleHealthFile): DocumentSpec<AppleHealthFile> {
   return { ...appleHealthSpec, merge: (local, base, ctx) => step(merge(local, base, ctx)) };
 }

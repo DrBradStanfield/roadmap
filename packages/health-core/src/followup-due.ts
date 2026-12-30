@@ -22,7 +22,6 @@ export function getPostFollowupDueDate(
   return new Date(year, month - 1 + months);
 }
 
-// What the card calls the follow-up whose month it asks for.
 const MONTH_ASKED: Partial<Record<ScreeningId, string>> = { breast: 'breast follow-up', cervical: 'colposcopy', lung: 'follow-up scan' };
 
 // Dr Brad's rule: a follow-up marked "Completed" with no usable month never reads as up to date. Every plan shows this card instead of a due card.
@@ -44,8 +43,8 @@ export function completedFollowupDue(type: ScreeningId, method: string | undefin
 export const SCREENING_INTERVALS: Record<string, number> = {
   fit_annual: 12,
   colonoscopy_10yr: 120,
-  annual: 12, // Breast
-  biennial: 24, // Breast
+  annual: 12,
+  biennial: 24,
   hpv_every_5yr: 60,
   pap_every_3yr: 36,
   annual_ldct: 12,

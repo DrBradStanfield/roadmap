@@ -73,7 +73,6 @@ export function readRecord(file: RoadmapFile, request: z.infer<typeof readRecord
     ...record,
     measurements: record.measurements.filter((m) => (!metric || matchesMetric(m.metricType, metric) || halfOfPressure(m.metricType)) && keep(m)),
     labValues: record.labValues.filter((l) => (!metric || matchesMetric(l.metricName, metric)) && keep(l)),
-    // A single-metric lookup does not need the user’s documents.
     documents: metric ? [] : record.documents,
     units: CANONICAL_UNITS,
   };

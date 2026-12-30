@@ -1,8 +1,4 @@
-/**
- * Adapters must access only the app's Health Roadmap folder or repository.
- * Never touch other cloud data. The widget accesses storage through SyncManager.
- * Treat named files as opaque JSON. DocumentSpec owns migration, merge and validation.
- */
+// Access only the app's Health Roadmap folder or repository. DocumentSpec handles the JSON.
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from './transfer-deadline';
 
 export const APPLE_HEALTH_FILE_NAME = 'apple-health.json';
@@ -13,8 +9,8 @@ export type StorageBackendId =
   | 'dropbox'
   | 'github'
   | 'self-host'
-  | 'file' // one local file on disk, edited by the CLI and the stdio MCP server
-  | 'local' // Single-device guest storage in localStorage.
+  | 'file' // Shared by the CLI and stdio MCP server.
+  | 'local'
   | 'memory'; // test/demo only
 
 /** On a version conflict, SyncManager must read, merge and retry. */
@@ -25,9 +21,7 @@ export class ConflictError extends Error {
   }
 }
 
-/** Verification found rows missing after a successful write. A concurrent writer
- * overwrote them. Drive lacks conditional writes, so verification must catch
- * this conflict. Distinguish it from a refusal because the write landed. */
+// Drive lacks conditional writes. Verification can catch a concurrent overwrite after a successful save.
 export class LostUpdateError extends ConflictError {
   constructor(message: string) {
     super(message);
@@ -36,33 +30,21 @@ export class LostUpdateError extends ConflictError {
 }
 
 /**
- * describeStorageFailure shows hint as the next action on the second line.
- * Use the provider's HTTP status and reason without parsing message text.
- * A revoked grant requires sign-in. Never retry reconnect failures (US-09 AC30).
- * Rate limits can pass and are retried, including some 403s. Override the default forbidden reason.
- * Log-off can stop device writes. Do not report writes-stopped (US-09 AC2c).
- *
- * Set outcome at the failure site. Never infer it from error names, text or
- * status alone (US-10 AC16, AC17). A refusal guarantees nothing was stored.
- * A sent write may have landed. Reserve no-answer for calls that sent no write.
+ * Use provider status and reason for recovery. Revoked grants need sign-in, but some 403s are temporary
+ * rate limits. Log-off can stop device writes without a reportable error.
+ * Set outcome at the failure site. Only a guaranteed rejection counts as refused. Reserve no-answer for
+ * calls that sent no write.
  */
 export type StorageFailureReason = 'storage-full' | 'not-found' | 'reconnect' | 'auth' | 'forbidden' | 'rate-limited' | 'writes-stopped';
 export type StorageOutcome = 'refused' | 'may-have-landed' | 'no-answer';
 
 /**
- * Apply these statuses only to the upload itself or a call that sent no write.
- * A failed Drive verification after upload must still report may-have-landed.
- * 400 rejects malformed requests. 401 and 403 reject credentials or access.
- * GitHub also refuses unprocessed requests with 403 for secondary rate limits.
- * 404 means a missing target. Dropbox uses 409 for every UploadError, GitHub
- * for SHA conflicts and WebDAV for missing parent collections.
- * 412 fails a WebDAV precondition. 413 rejects an oversized body.
- * GitHub uses 422 for SHA mismatches or creation over an existing file.
- *
- * A proxy can return 408 after forwarding the body. No provider guarantee here
- * rules out a write on 429. A 5xx, including 507, can follow partial processing
- * or a gateway timeout. Treat all these uploads as possibly stored.
- * Google Drive has its own rules for its record's PATCH (drive-rest-record.ts).
+ * These statuses establish refusal only on the upload itself. Failed Drive verification still means the
+ * upload may have landed.
+ * GitHub can refuse rate-limited requests with 403 and SHA conflicts with 409 or 422. Dropbox uses 409 for
+ * UploadError and WebDAV for missing parents.
+ * A proxy can forward the body before a 408. Neither 429 nor 5xx (including 507) rules out a write. Drive
+ * record PATCH has separate rules in drive-rest-record.ts.
  */
 const REFUSED_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404, 409, 412, 413, 422]);
 
@@ -73,7 +55,7 @@ export function answerOutcome(status: number, upload = false): StorageOutcome {
 export class StorageError extends Error {
   readonly reason?: StorageFailureReason;
   readonly outcome: StorageOutcome;
-  /** Show the hint unchanged. It describes the earlier successful write (US-31 AC8a). */
+  /** Show the hint unchanged. It describes the earlier successful write. */
   earlierLanded?: true;
   /** SyncManager marks write failures after the same save's read succeeded. */
   afterRead?: true;
@@ -85,7 +67,7 @@ export class StorageError extends Error {
   }
 }
 
-/** Use only these status tags. Never include the response body (US-09 AC6c). */
+/** Use only these status tags. Never include the response body. */
 export const HTTP_STATUS_TAGS = ['401', '403', '404', '409', '429', '4xx', '5xx', 'none'];
 export function httpStatusTag(error: unknown): string {
   const status = error instanceof StorageError ? error.status : undefined;
@@ -97,7 +79,7 @@ export function httpStatusTag(error: unknown): string {
 }
 
 /** Retry Dropbox folder locks or excessive requests after retryAfterMs milliseconds
- * (zero if unspecified). A 409 refused the upload. A 429 may have landed (US-14 AC5). */
+ * (zero if unspecified). A 409 refused the upload. A 429 may have landed. */
 export class BusyError extends StorageError {
   constructor(message: string, readonly retryAfterMs: number, status: number) {
     super(message, undefined, undefined, status, undefined, answerOutcome(status, true));
@@ -111,27 +93,21 @@ export function busyWait(error: unknown): number | null {
   return typeof wait === 'number' ? wait : null;
 }
 
-/** Share recovery wording with describeStorageFailure so user instructions stay consistent. */
 export const UNREACHABLE_HINT = 'Try once more; if it keeps failing, check that the record is reachable.';
-/** An unanswered write may still have landed (US-09 AC13d). */
+/** An unanswered write may still have landed. */
 export const LANDED_HINT = 'The change may have landed. Read the record again before trying it a second time.';
 function unansweredHint(mayHaveWritten?: boolean): string {
   return mayHaveWritten ? LANDED_HINT : UNREACHABLE_HINT;
 }
 
-/** Network failures surface as bare TypeErrors. Normalize them here so callers
- * never mistake application bugs for outages the user can fix. All REST adapters
- * must use this path with the provider's display name. */
+// Fetch rejects network failures with a bare TypeError. Wrap it here to distinguish outages from app bugs.
 export async function fetchOrFail(
   provider: string,
   url: string | URL,
   init?: RequestInit & { timeoutMs?: number; mayHaveWritten?: boolean },
 ): Promise<Response> {
-  // A silent socket can stall a save or hosted call until the platform kills it.
-  // Preserve caller cancellation. The widget ships untranspiled to Safari 14/15,
-  // which lack AbortSignal.timeout, and 16 through 17.3, which lack AbortSignal.any.
-  // Unguarded calls would break every read and save. Use a timer without timeout
-  // and let a supplied caller signal stand alone without any (US-09 AC13g).
+  // Safari 14/15 lack AbortSignal.timeout and versions through 17.3 lack AbortSignal.any.
+  // Preserve caller cancellation on browsers that cannot combine signals.
   const { timeoutMs, mayHaveWritten, signal: callerSignal, ...rest } = init ?? {};
   const timeout = timeoutDeadline(timeoutMs ?? TRANSFER_DEADLINE_MS.call);
   const signal = callerSignal && typeof AbortSignal.any === 'function'
@@ -152,7 +128,7 @@ export async function fetchOrFail(
 }
 
 /** Abort only this caller's wait. Other callers share Drive's cached folder lookup,
- * which runs under its own request limits (US-09 AC53). */
+ * which runs under its own request limits. */
 export function untilAborted<T>(provider: string, work: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return work;
   return new Promise<T>((resolve, reject) => {
@@ -179,14 +155,13 @@ export interface ReadResult {
 }
 
 /** Only the erase save sets everyCopy. Never infer it. Write the erase to every
- * readable duplicate on providers such as Drive (US-10 AC4a). */
+ * readable duplicate on providers such as Drive. */
 export interface WriteOptions { everyCopy?: boolean }
 
 export interface WriteResult {
   version: string;
-  /** The uploaded body when the adapter changed it before writing (US-10 AC24). */
+  /** The uploaded body when the adapter changed it before writing. */
   written?: object;
-  /** User-facing warning after a successful write. */
   warning?: string;
 }
 
@@ -210,10 +185,8 @@ export interface StorageAdapter {
   readonly label: string;
 
   /**
-   * Missing files return {body:null, version:null}.
-   * Across methods, signal carries a caller deadline such as the hosted import's
-   * 40 seconds (US-35 AC5). REST adapters must abort fetch. Local adapters must
-   * refuse to start after cancellation. Otherwise use the adapter's own deadline.
+   * Missing files return {body:null, version:null}. A caller deadline overrides the adapter's. Abort REST
+   * requests and never start local work after cancellation.
    */
   read(fileName: string, signal?: AbortSignal): Promise<ReadResult>;
 
@@ -223,7 +196,7 @@ export interface StorageAdapter {
    */
   write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult>;
 
-  /** contentHash is the document row's. Drive needs it to find the file by name (US-10 AC4e); path stores ignore it. */
+  /** contentHash is the document row's. Drive needs it to find the file by name; path stores ignore it. */
   readDocument(ref: string, signal?: AbortSignal, contentHash?: string | null): Promise<Blob>;
 
   /** Write the blob before its documents[] reference. The JSON write commits
@@ -231,29 +204,25 @@ export interface StorageAdapter {
   writeDocument(ref: string, bytes: Blob): Promise<void>;
 
   /**
-   * Connector imports list direct children ('' for root) and remove
-   * imports/pending-<id>.json on commit (US-35). Never remove records or
-   * documents here. Bump eraseEpoch for records and tombstone documents.
-   * Stop paging at limit. Providers without pages may ignore it (US-37 AC1).
+   * List direct children ('' for root) up to limit where paging is supported. Only remove
+   * imports/pending-<id>.json on commit. Erase records by epoch and tombstone documents.
    */
   list?(folder: string, signal?: AbortSignal, limit?: number): Promise<StoredFile[]>;
   remove?(fileName: string, signal?: AbortSignal): Promise<void>;
 
   /**
-   * onChange signals a possible change only (US-34). Re-read normally.
-   * False signals cost one read. Focus or visibility catches missed signals.
-   * Handle errors and backoff internally. Never reject. Only abort ends the
-   * loop and must stop every request. Omit watch to use slow polling.
-   * The localStorage storage event reaches only other same-origin tabs (US-34 AC6).
+   * Treat onChange as a hint to reread. Focus or visibility catches missed events. localStorage only
+   * notifies other same-origin tabs.
+   * Handle errors and backoff internally. Only abort ends the loop and must stop all requests. Omit watch
+   * for slow polling.
    */
   watch?(fileName: string, onChange: () => void, signal: AbortSignal): void;
 }
 
-/** Browser adapters keep sign-in on device. Engine adapters receive a token or path (US-09 AC74). */
+/** Browser adapters keep sign-in on device. Engine adapters receive a token or path. */
 export interface SignInAdapter extends StorageAdapter {
   /** Establish folder/repo-scoped access (OAuth/PKCE or a pasted token). */
   connect(): Promise<void>;
-  /** A stored sign-in exists. */
   isConnected(): boolean;
   /** Remove local credentials only. Never touch the cloud file. */
   disconnect(): Promise<void>;
@@ -273,8 +242,7 @@ export function sleepUntilAborted(ms: number, signal: AbortSignal): Promise<void
   });
 }
 
-/** A fresh cursor starts now and misses changes during an outage.
- * Request one catch-up read after recovery (US-34 AC1a). */
+/** A fresh cursor misses changes during an outage. Request one catch-up read after recovery. */
 export function catchUpAfterFailure(retryMs: number, signal: AbortSignal, onChange: () => void): void {
   if (retryMs > 0 && !signal.aborted) onChange();
 }

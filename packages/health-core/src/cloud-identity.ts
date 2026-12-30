@@ -22,7 +22,6 @@ export type CopyBucket = (typeof COPY_BUCKETS)[number];
 export const COPIES_OUTCOMES = ['ok', 'refused', 'unreachable', 'incomplete'] as const;
 export type CopiesOutcome = (typeof COPIES_OUTCOMES)[number];
 
-/** Whether the Dropbox token reply at sign-in carried an account_id. */
 export const TOKEN_REPLY_WORDS = ['had_id', 'no_id'] as const;
 export type TokenReplyWord = (typeof TOKEN_REPLY_WORDS)[number];
 
@@ -36,7 +35,6 @@ export interface CopiesCount {
 
 const id = z.string().check(z.minLength(1));
 const IDENTITY_BODIES: Record<IdentityProvider, z.ZodMiniType> = {
-  // Request user(permissionId) in Drive’s about fields.
   'google-drive': z.object({ user: z.object({ permissionId: id }) }),
   dropbox: z.object({ account_id: id }),
   github: z.object({ id: z.number().check(z.int(), z.positive()) }),

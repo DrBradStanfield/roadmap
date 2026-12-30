@@ -20,12 +20,12 @@ export interface ValueEntryDraft {
 
 // Pass the event day's rows and current erase value; frozen values are kept.
 export type DraftEvent =
-  | { type: 'opened'; reading: DayReading; rows: Array<ApiMeasurement | null>; erase: string } // Correct from history
+  | { type: 'opened'; reading: DayReading; rows: Array<ApiMeasurement | null>; erase: string }
   | { type: 'dayPicked'; day: string; rows: Array<ApiMeasurement | null>; erase: string }
   | { type: 'typed'; box: 'text' | 'dia'; value: string; rows: Array<ApiMeasurement | null>; erase: string; unit: CellUnit }
   | { type: 'unitConfirmed'; unit: CellUnit }
   | { type: 'unitChanged'; unit: CellUnit }
-  | { type: 'refused'; form: number; rows: Array<ApiMeasurement | null>; erase: string } // Save returned `changed`.
+  | { type: 'refused'; form: number; rows: Array<ApiMeasurement | null>; erase: string }
   | { type: 'saved'; form: number; today: string };
 
 export const draftOn = (day: string): ValueEntryDraft => ({ opened: null, form: 0, entry: { phase: 'blank', day } });
