@@ -72,8 +72,9 @@ document has `fileRef: ""`.
    - Within a slot, at most one row has `status: "active"`. That is the slot's value.
      If several are active, a `measurements` row whose `source` is neither `apple_health` nor
      `fitbit` wins over one whose is, except an imported blood pressure with systolic 180 or more or
-     diastolic 120 or more that no such row corrects; otherwise the newest `createdAt` wins (larger
-     `id` breaks a tie). A
+     diastolic 120 or more that no such row corrects. It counts only as a pair: both halves with the
+     same `source`, the same `createdAt` and the same `recordedAt`. Otherwise the newest `createdAt`
+     wins (larger `id` breaks a tie). A
      metric's current value is its active row with the latest `recordedAt`, by the same
      tie-break.
    - Through `read_record` rows carry no `createdAt` (US-32 AC41). Each `measurements` and

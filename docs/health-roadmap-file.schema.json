@@ -255,7 +255,7 @@
           "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])",
           "description": "ISO 8601. Only the calendar day matters: (metricType, day) is the slot key, and at most one active row exists per slot. Both 'YYYY-MM-DD' and a full timestamp occur in real files."
         },
-        "createdAt": { "type": "string", "description": "ISO 8601 write time. Within a slot, a row whose source is neither apple_health nor fitbit wins over one whose is, except an imported blood pressure with systolic 180 or more or diastolic 120 or more that no such row corrects; otherwise the newest createdAt is the active row (id breaks ties)." },
+        "createdAt": { "type": "string", "description": "ISO 8601 write time. Within a slot, a row whose source is neither apple_health nor fitbit wins over one whose is, except an imported blood pressure with systolic 180 or more or diastolic 120 or more that no such row corrects (a pair: both halves with one source, one createdAt and one recordedAt); otherwise the newest createdAt is the active row (id breaks ties)." },
         "source": { "$ref": "#/$defs/MeasurementSource" },
         "status": { "$ref": "#/$defs/MeasurementStatus" },
         "correctsId": {
