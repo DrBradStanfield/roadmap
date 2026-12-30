@@ -2033,12 +2033,13 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
   refuse it, as a single value's stale correction is refused.
 - **The history replays the day** (orchestrator, 2026-10-22, after a re-check found
   the window-based struck pairs dropping and duplicating values). All the day's rows, in
-  stamp order (`createdAt`, a correction after the row it names, then id), grouped into
+  order of their instants (`createdAt` in any form, a correction after the row it names, then id), grouped into
   writes, and the writes then put in order: one a slow clock stamped no later than the write it
   corrects comes after that write. A write has one row per half, within 5 s of the write's first row, never a correction of a
-  row in the same write unless one of the two only saves an unchanged half again and the
-  row it names is itself a correction (the web, CLI and MCP stamp each half with its own clock). Each
-  write sets its halves and leaves a snapshot; the pair now is active, the rest struck.
+  row in the same write unless that row is itself a manual correction less than a second old (the web
+  corrects both halves one after the other without a wait, and each correction saves both). Each
+  write sets its halves and leaves a snapshot; the newest write with an active row is the pair now,
+  the rest are struck.
   One choice beyond the brief: a row merge set aside shows over the pair as it stood but
   does not change it, or a lost write would leak into every later snapshot and into the
   active pair. Ids are per snapshot, so the active and a struck pair never share one.

@@ -7,6 +7,7 @@ import { isActive } from './blood-tests';
 import { formatDisplayValue } from './units-display';
 import { formatValue } from './lab-limits';
 import { comparatorOf } from './lab-limits';
+import { cmpStr, timeOf } from './record-time';
 
 export interface HistoryRow {
   id: string;
@@ -62,6 +63,8 @@ export const HALVES = ['systolic_bp', 'diastolic_bp'] as const;
 export const UNIT = 'mmHg';
 // The web stamps each half separately. This window groups halves of one write.
 const WRITE_MS = 5_000;
+// The two corrections of one save run without a wait between them. No person saves twice this fast.
+const SAVE_MS = 1_000;
 
 export function pressureHistory(file: RoadmapFile, excludedFields: readonly string[]): Omit<MetricHistory, 'markers'> {
   const rows = file.measurements.filter((row) => (HALVES as readonly string[]).includes(row.metricType));
@@ -92,10 +95,8 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
       if (same && write.every((row) => !isActive(row))) continue;
       snapshots.push({ id: write.map((row) => row.id).join('+'), sys: afterWrite.systolic_bp, dia: afterWrite.diastolic_bp, rows: write });
       // A write lost entirely in merge must never feed a later pair.
-      if (!write.every(lost)) {
-        state = afterWrite;
-        stateAt = snapshots.length - 1;
-      }
+      if (!write.every(lost)) state = afterWrite;
+      if (write.some(isActive)) stateAt = snapshots.length - 1;
     }
     const held = HALVES.flatMap((metric) => kept.get(slotKey('measurement', metric, day)) ?? []);
     const shownRow = (index: number): HistoryRow => {
@@ -122,6 +123,7 @@ export function pressureHistory(file: RoadmapFile, excludedFields: readonly stri
 }
 
 const createdAt = (row: FileMeasurement) => String(row.createdAt ?? '');
+const instant = (row: FileMeasurement) => timeOf(createdAt(row));
 
 function writes(onDay: FileMeasurement[]): FileMeasurement[][] {
   const byId = new Map(onDay.map((row) => [row.id, row]));
@@ -130,30 +132,28 @@ function writes(onDay: FileMeasurement[]): FileMeasurement[][] {
   // One import can stamp several readings of a day alike: each comes right after the one it replaced.
   const placedAt = (row: FileMeasurement, seen = 0): number => {
     const target = namedBy(row);
-    const own = Date.parse(createdAt(row)) || 0;
+    const own = instant(row);
     const before = target && seen < onDay.length ? placedAt(target, seen + 1) : -Infinity;
-    return own > before ? own : before + (target?.createdAt === row.createdAt ? 0.01 : WRITE_MS);
+    return own > before ? own : before + (target && instant(target) === own ? 0.01 : WRITE_MS);
   };
   const places = new Map(onDay.map((row) => [row.id, placedAt(row)]));
   // The rows of one save share a clock, so group them by their own stamps first and order whole saves after.
-  const ordered = [...onDay].sort((a, b) => createdAt(a).localeCompare(createdAt(b)) || places.get(a.id)! - places.get(b.id)! || a.id.localeCompare(b.id));
-  // Correcting one half saves the other again. Correcting both in one save must stay one write,
-  // though the web stamps them a moment apart. A first entry is never part of a later correction.
-  const savedAgain = (row: FileMeasurement) => {
-    const old = namedBy(row);
-    return !!old && old.value === row.value && comparatorOf(old).comparator === comparatorOf(row).comparator;
-  };
+  const ordered = [...onDay].sort((a, b) => instant(a) - instant(b) || places.get(a.id)! - places.get(b.id)! || cmpStr(createdAt(a), createdAt(b)) || cmpStr(a.id, b.id));
   const found: FileMeasurement[][] = [];
   for (const row of ordered) {
     const open = found.at(-1);
+    const gap = open ? instant(row) - instant(open[0]) : NaN;
+    const near = gap >= 0 && gap <= WRITE_MS;
     const target = open?.findIndex((r) => r.id === row.correctsId) ?? -1;
-    if (open && target >= 0 && open[target].correctsId && (savedAgain(row) || savedAgain(open[target])) && Date.parse(createdAt(row)) - Date.parse(createdAt(open[0])) <= WRITE_MS) {
-      open[target] = row;
+    const replaced = target >= 0 ? open![target] : undefined;
+    // The web corrects both halves a moment apart, and each correction saves both. So a row that corrects a
+    // manual correction less than a second old belongs to the same save.
+    if (gap < SAVE_MS && replaced?.source === 'manual_correction') {
+      open![target] = row;
       continue;
     }
-    const joins = open
+    const joins = open && near
       && !open.some((r) => r.metricType === row.metricType)
-      && Date.parse(createdAt(row)) - Date.parse(createdAt(open[0])) <= WRITE_MS
       && !open.some((r) => r.id === row.correctsId);
     if (joins) open.push(row);
     else found.push([row]);

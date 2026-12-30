@@ -17,7 +17,7 @@ import { removeValues } from './record-remove';
 import { createEmptyFile, createMeasurement, type FileMeasurement, type RoadmapFile } from './roadmap-file';
 
 const DAY = '2026-12-20';
-const at = (time: string) => `${DAY}T${time.length === 5 ? `${time}:00` : time}.000Z`;
+const at = (time: string) => `${DAY}T${time.length === 5 ? `${time}:00` : time}${time.includes('.') ? '' : '.000'}Z`;
 const ctx = { deviceId: 'phone', now: '2026-12-27T12:00:00.000Z' };
 const empty = () => createEmptyFile({ deviceId: 'web', now: '2026-12-01T00:00:00.000Z' });
 const ok = (result: { ok: boolean; file?: RoadmapFile }) => { if (!result.ok) throw new Error(JSON.stringify(result)); return result.file!; };
@@ -152,7 +152,7 @@ describe('the history shows what the person did', () => {
     return ok(correctValue(one, { id: dia.id, newValue: 85, now: at(second) }));
   };
 
-  it.each([['the iPhone, one stamp', '11:00:00', '11:00:00'], ['the website, a moment apart', '11:00:00', '11:00:01']])('both numbers corrected in one save is one line: %s', (_name, first, second) => {
+  it.each([['the iPhone, one stamp', '11:00:00', '11:00:00'], ['the website, a moment apart', '11:00:00', '11:00:00.030']])('both numbers corrected in one save is one line: %s', (_name, first, second) => {
     const file = correctBoth(first, second);
     expect(lines(file)).toEqual(['130/85 active', '145/95 entered-in-error']);
     expect(new Set(file.measurements.filter(isActive).map((r) => r.createdAt)).size).toBe(1);
@@ -164,11 +164,11 @@ describe('the history shows what the person did', () => {
 
   const marks = (file: RoadmapFile) => pressureHistory(file, []).rows.map((r) => `${r.value} ${r.status}${r.correction ? ', a correction' : ''}`);
 
-  it.each([['one stamp', '06:55:00', '06:55:00'], ['a moment apart', '06:55:00', '06:55:01'], ['two seconds behind', '06:59:58', '06:59:59']])('on a device whose clock is behind, both numbers corrected in one save is one line and the first reading stays: %s', (_name, first, second) => {
+  it.each([['one stamp', '06:55:00', '06:55:00'], ['a moment apart', '06:55:00', '06:55:00.030'], ['two seconds behind', '06:59:58', '06:59:58.030']])('on a device whose clock is behind, both numbers corrected in one save is one line and the first reading stays: %s', (_name, first, second) => {
     expect(marks(correctBoth(first, second))).toEqual(['130/85 active, a correction', '145/95 entered-in-error']);
   });
 
-  it.each([['two seconds behind', '06:59:58', '06:59:59'], ['five minutes behind', '06:55:00', '06:55:01']])('a first entry the website stamped a moment apart stays one line: %s', (_name, first, second) => {
+  it.each([['two seconds behind', '06:59:58', '06:59:58.030'], ['five minutes behind', '06:55:00', '06:55:00.030']])('a first entry the website stamped a moment apart stays one line: %s', (_name, first, second) => {
     const file = start();
     file.measurements[1] = { ...file.measurements[1], createdAt: new Date(Date.parse(file.measurements[1].createdAt) + 1).toISOString() };
     expect(marks(fix(fix(file, 'systolic_bp', 130, first), 'diastolic_bp', 85, second))).toEqual(['130/85 active, a correction', '145/95 entered-in-error']);
@@ -183,8 +183,8 @@ describe('the history shows what the person did', () => {
       const file = start();
       const dia = file.measurements[1];
       file.measurements[1] = { ...dia, createdAt: new Date(Date.parse(dia.createdAt) + gap).toISOString() };
-      const one = fix(fix(file, 'systolic_bp', 130, '06:10:00'), 'diastolic_bp', 85, '06:10:01');
-      const two = fix(fix(file, 'systolic_bp', 128, '06:30:00'), 'diastolic_bp', 82, '06:30:01');
+      const one = fix(fix(file, 'systolic_bp', 130, '06:10:00'), 'diastolic_bp', 85, '06:10:00.030');
+      const two = fix(fix(file, 'systolic_bp', 128, '06:30:00'), 'diastolic_bp', 82, '06:30:00.030');
       expect(marks(mergeFiles(one, two, ctx))).toEqual(['128/82 active, a correction', '130/85 entered-in-error, a correction', '145/95 entered-in-error']);
     }
   });
@@ -210,7 +210,7 @@ describe('the history shows what the person did', () => {
   it('a correction within seconds of the first entry never marks that entry as a correction', () => {
     for (let i = 0; i < 16; i++) { // the ids decide the order of rows with one stamp
       expect(marks(fix(start(), 'systolic_bp', 130, '07:00:02'))).toEqual(['130/95 active, a correction', '145/95 entered-in-error']);
-      expect(marks(correctBoth('07:00:02', '07:00:03'))).toEqual(['130/85 active, a correction', '145/95 entered-in-error']);
+      expect(marks(correctBoth('07:00:02', '07:00:02.030'))).toEqual(['130/85 active, a correction', '145/95 entered-in-error']);
     }
   });
 
@@ -218,8 +218,15 @@ describe('the history shows what the person did', () => {
     for (let i = 0; i < 16; i++) {
       const file = start();
       file.measurements[1] = { ...file.measurements[1], comparator: '<' };
-      const both = fix(fix(file, 'systolic_bp', 130, '11:00:00'), 'diastolic_bp', 95, '11:00:01');
+      const both = fix(fix(file, 'systolic_bp', 130, '11:00:00'), 'diastolic_bp', 95, '11:00:00.030');
       expect(lines(fix(both, 'diastolic_bp', 90, '11:00:03'))).toEqual(['130/90 active', '130/95 entered-in-error', '145/< 95 entered-in-error']);
+    }
+  });
+
+  it('two saves within seconds are two lines, also after both numbers were corrected in one save', () => {
+    for (let i = 0; i < 16; i++) { // the ids decide the order of rows with one stamp
+      expect(lines(correctBoth('11:00:00', '11:00:04'))).toEqual(['130/85 active', '130/95 entered-in-error', '145/95 entered-in-error']);
+      expect(lines(fix(correctBoth('11:00:00', '11:00:00.030'), 'systolic_bp', 125, '11:00:04'))).toEqual(['125/85 active', '130/85 entered-in-error', '145/95 entered-in-error']);
     }
   });
 
