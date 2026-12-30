@@ -380,8 +380,11 @@ export function intervalClosedBy(key: string, value: string, before = ''): strin
 /** A follow-up of this result is booked or done. */
 export const followupStarted = (status: unknown): boolean => status === 'scheduled' || status === 'completed';
 
-/** Breast, cervical and lung. Colorectal asks the result again instead. */
+/** Breast, cervical and lung. After a completed follow-up colorectal asks the result again instead. */
 export const asksEachResult = (r: ScreeningRule): boolean => !!r.newAbnormalRestarts && r.id !== 'colorectal';
+
+/** Is this follow-up answer about one test, so that a later test asks again? A booking is, for all five screenings (Dr Brad's rule). */
+export const followupPerTest = (r: ScreeningRule, status: unknown): boolean => status === 'scheduled' || (status === 'completed' && asksEachResult(r));
 
 export function readScreening(scr: ScreeningInputs, key: string): string {
   const value = scr[key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase()) as keyof ScreeningInputs];

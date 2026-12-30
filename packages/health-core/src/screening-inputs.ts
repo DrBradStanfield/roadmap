@@ -1,7 +1,7 @@
 import { rangeFault, UNIT_DEFS } from './units';
 import { parseLocalisedNumber } from './parseNumber';
 import { followupIntervalYears } from './colonoscopy-schedule';
-import { SCREENING_RULES, asksEachResult, followupStarted, followupStatusKey, opensFollowup, readScreening, type ScreeningRule } from './screening-rules';
+import { SCREENING_RULES, followupPerTest, followupStatusKey, opensFollowup, readScreening, type ScreeningRule } from './screening-rules';
 
 export interface ApiScreening {
   id: string;
@@ -31,7 +31,7 @@ export function screeningDate(value: string, lastDoneBy?: Date): string | undefi
  *  So is one with no usable month when this test's date was saved after it (`savedAfter`). A read rule: nothing is written. */
 export function followupIsEarlier(r: ScreeningRule, value: (key: string) => unknown, savedAfter = () => false): boolean {
   const month = (key: string) => (screeningDate(String(value(key) ?? '')) ?? '').slice(0, 7), done = month(`${r.id}_followup_date`);
-  return asksEachResult(r) && opensFollowup(r, String(value(r.result!.key) ?? '')) && followupStarted(value(followupStatusKey(r))) && (done ? done < month(r.dateKey!) : savedAfter());
+  return !!r.result && opensFollowup(r, String(value(r.result.key) ?? '')) && followupPerTest(r, value(followupStatusKey(r))) && (done ? done < month(r.dateKey!) : savedAfter());
 }
 
 const COLORECTAL_METHODS = ['fit_annual', 'colonoscopy_10yr', 'other', 'not_yet_started'] as const;
@@ -177,6 +177,6 @@ export function screeningsToInputs(
         break;
     }
   }
-  for (const r of SCREENING_RULES) if (followupIsEarlier(r, (key) => readScreening(inputs, key))) Object.assign(inputs, { [`${r.id}FollowupStatus`]: undefined, [`${r.id}FollowupDate`]: undefined });
+  for (const r of SCREENING_RULES) if (followupIsEarlier(r, (key) => readScreening(inputs, key))) Object.assign(inputs, { [`${r.id}FollowupStatus`]: undefined, ...(r.id === 'colorectal' ? {} : { [`${r.id}FollowupDate`]: undefined }) });
   return inputs;
 }

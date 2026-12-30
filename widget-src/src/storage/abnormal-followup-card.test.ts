@@ -79,13 +79,14 @@ describe.each(TESTS)('US-07 AC1p: %s, %s %s', (...test) => {
   });
 });
 
-it.each(TESTS.filter(([id]) => id !== 'dexa'))('US-07 AC1p: %s, %s %s: an answer that does not count for a newer abnormal test shows the card', (...test) => {
-  const [id, , , , title] = test;
-  // Bowel asks the result again instead, and only after a dated "Completed".
-  for (const [value, month] of id === 'colorectal' ? [['completed', '2026-08']] : [['completed', '2026-08'], ['completed', ''], ['scheduled', '2026-08'], ['scheduled', '']]) {
+it.each(TESTS)('US-07 AC1p: %s, %s %s: an answer that does not count for a newer abnormal test shows the card', (...test) => {
+  const [id, , , result, title] = test, booked = [['scheduled', '2026-08'], ['scheduled', '']];
+  // After "Completed", bowel asks the result again instead, and only with a month. Bone density keeps it.
+  for (const [value, month] of [...booked, ...(id === 'dexa' ? [] : [['completed', '2026-08']]), ...(id === 'dexa' || id === 'colorectal' ? [] : [['completed', '']])]) {
     const before = answer(abnormal(test), 20, [[`${id}_followup_status`, value], ...(month ? [[`${id}_followup_date`, month]] as const : [])]);
     expect(titles(id, before)).not.toContain(title);
-    expect(titles(id, answer(before, 30, [[`${id}_last_date`, '2026-11'], [`${id}_result`, 'abnormal']])), `${value} ${month}`).toEqual([title]);
+    expect(titles(id, answer(before, 30, [[`${id}_last_date`, '2026-11'], [`${id}_result`, result]])), `${value} ${month}`).toEqual([title]);
+    if (value === 'scheduled') expect(titles(id, answer(before, 30, [[`${id}_followup_date`, '2026-11'], [`${id}_last_date`, '2026-11'], [`${id}_result`, result]])), 'booked in the test\'s own month').not.toContain(title);
   }
 });
 

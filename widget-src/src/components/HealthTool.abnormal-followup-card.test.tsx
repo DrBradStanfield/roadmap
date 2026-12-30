@@ -2,7 +2,7 @@
 /** US-07 AC1p on the page: the card sits on the screening's own row, and a tap opens the sheet that asks for the follow-up. */
 import { expect, it, vi } from 'vitest';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
-import { flushRoadmapStore, getShownErase, saveScreening } from '../lib/roadmap-data';
+import { flushRoadmapStore, getShownErase, loadLatestMeasurementsSync, saveScreening } from '../lib/roadmap-data';
 import { seedGuest, useHealthToolLifecycle, wait } from '../testing/health-tool-harness';
 
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
@@ -48,4 +48,55 @@ it.each([
   expect(container.textContent).toContain(title);
   await answer('scheduled');
   expect(container.textContent).not.toContain('Add what happened after');
+  // AC1j (xi): a newer test asks again, and a booking given for it counts.
+  const month = container.querySelector<HTMLSelectElement>(`dialog select#${id}_last_date, dialog select#${id}-last-date`)!;
+  fireEvent.change(month, { target: { value: '2025-03' } });
+  await wait(1200);
+  await act(async () => { await flushRoadmapStore(); });
+  expect([month.value, status()!.value]).toEqual(['2025-03', '']);
+  expect(container.textContent).toContain(title);
+  await answer('scheduled');
+  expect(status()!.value).toBe('scheduled');
+  expect(container.textContent).not.toContain('Add what happened after');
+});
+
+it('US-07 AC1j (xi), bone density: the page shows the follow-up as the record holds it, after "Completed" and after "Scheduled"', async () => {
+  await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1960, birthMonth: 1 }, [['weight', 70]]);
+  for (const [key, answer] of [['dexa_screening', 'dexa_scan'], ['dexa_last_date', '2025-01'], ['dexa_result', 'osteoporosis'], ['dexa_followup_status', 'scheduled'], ['dexa_followup_date', '2025-02']]) await saveScreening(key, answer, getShownErase());
+  await flushRoadmapStore();
+  const { container, findByRole } = render(<HealthTool />);
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  fireEvent.click(await findByRole('button', { name: /bone density/i }));
+  const list = (name: string) => container.querySelector<HTMLSelectElement>(`dialog select#dexa_${name}, dialog select#dexa-${name.replace(/_/g, '-')}`);
+  await waitFor(() => expect(list('last_date')).not.toBeNull());
+  for (const [name, value, status, month] of [['last_date', '2025-03', '', undefined], ['followup_status', 'completed', 'completed', '2025-02'], ['followup_status', 'scheduled', 'scheduled', '']]) {
+    fireEvent.change(list(name!)!, { target: { value } });
+    await wait(1200);
+    await act(async () => { await flushRoadmapStore(); });
+    expect([list('followup_status')!.value, list('followup_date')?.value]).toEqual([status, month]);
+  }
+});
+
+it('US-07 AC1j (xi), bowel: after a newer test the page asks the result again, and the answer ends a booking from an earlier month', async () => {
+  await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1960, birthMonth: 1 }, [['weight', 70]]);
+  for (const [key, answer] of [['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2025-01'], ['colorectal_result', 'abnormal'], ['colorectal_followup_status', 'scheduled'], ['colorectal_followup_date', '2025-02']]) await saveScreening(key, answer, getShownErase());
+  await flushRoadmapStore();
+  const { container, findByRole } = render(<HealthTool />);
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  fireEvent.click(await findByRole('button', { name: /colorectal/i }));
+  const list = (name: string) => container.querySelector<HTMLSelectElement>(`dialog select#colorectal_${name}, dialog select#colorectal-${name.replace('_', '-')}`)!;
+  const pick = async (name: string, value: string) => {
+    if (list(name).value === value) return; // A browser sends no change event for the option already shown.
+    fireEvent.change(list(name), { target: { value } });
+    await wait(1200);
+    await act(async () => { await flushRoadmapStore(); });
+  };
+  await waitFor(() => expect(list('result')).not.toBeNull());
+  await pick('last_date', '2025-03');
+  await pick('result', 'abnormal');
+  expect(list('followup_status').value).toBe('');
+  // With the test's month put back, a booking still in the file would show again.
+  await pick('last_date', '2025-01');
+  expect(list('followup_status').value).toBe('');
+  expect(loadLatestMeasurementsSync()!.screenings.filter((s) => /followup/.test(s.screeningKey))).toEqual([]);
 });
