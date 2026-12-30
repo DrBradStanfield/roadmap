@@ -20,6 +20,7 @@ import { ageOnDay, calculateAge, calculateHealthResults, isKnownMinor, missingPl
 import { lipidReadings } from './lipid-readings';
 import { planMeasures } from './plan-measures';
 import { fields, screeningRows } from './chat-payload';
+import { withSavedDoses } from './chat-edit-dose';
 import { cellFromSI, cellLabel, cellToSI, recordLpaUnit, type CellUnit } from './cell-unit';
 import { cellUnitFor, type UnitChoices } from './record-display-units';
 import { rowText } from './record-derived-rows';
@@ -29,7 +30,7 @@ import { comparatorOf, egfrAsPrinted, isComparator, isLimitField, limitOf, witho
 // Send only the fields the builder reads, never a row's id, update time or lamport clock.
 export type ChatContextPayload = Partial<HealthInputs> & {
   unitSystem: UnitSystem;
-  medications: Array<Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseValue'>>;
+  medications: Array<Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseValue'> & { doseUnit?: string | null }>;
   screenings: Array<Pick<ApiScreening, 'screeningKey' | 'value'>>;
   measurementHistory?: MeasurementHistoryMap;
 };
@@ -208,7 +209,7 @@ function contextJson(r: RecordParts, age: number | undefined, derivedValues: Der
     // Field names only, so the model doesn't read an excluded value as never entered.
     ...(excludedFields.length > 0 ? { excludedFields } : {}),
     ...(hasHistory ? { measurementHistory: history } : {}),
-    medications: r.medications,
+    medications: withSavedDoses(r.medications, r.medicationRowsOnRecord),
     screenings: r.screenings,
     ...(plan.currentSuggestions ? { currentSuggestions: plan.currentSuggestions } : {}),
   }, null, 2);
@@ -304,19 +305,19 @@ const UNLISTED_NAME = /^[A-Za-z0-9 .\/-]{0,40}$/;
 // Keep this token out of all option lists. "other" is the listed GLP-1 answer that suggests a switch.
 const UNLISTED = 'unlisted';
 
-type MedicationRow = Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseValue'> & { listed: boolean };
+type MedicationRow = Pick<ApiMedication, 'medicationKey' | 'drugName' | 'doseValue'> & { doseUnit: string | null; listed: boolean };
 
 function medicationRows(raw: unknown): MedicationRow[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((row) => {
-    const { medicationKey, drugName, doseValue } = fields(row);
+    const { medicationKey, drugName, doseValue, doseUnit } = fields(row);
     const names = typeof medicationKey === 'string' ? DRUG_NAMES.get(medicationKey) : undefined;
     if (typeof medicationKey !== 'string' || !names) return [];
     if (typeof drugName !== 'string') return [];
     const listed = names.has(drugName);
     const bounded = UNLISTED_NAME.test(drugName);
     const dose = typeof doseValue === 'number' && Number.isFinite(doseValue) ? doseValue : null;
-    return [{ medicationKey, drugName: listed || bounded ? drugName : UNLISTED, doseValue: dose, listed }];
+    return [{ medicationKey, drugName: listed || bounded ? drugName : UNLISTED, doseValue: dose, doseUnit: typeof doseUnit === 'string' ? doseUnit : null, listed }];
   });
 }
 

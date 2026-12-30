@@ -180,7 +180,7 @@ network tab recording and use the widget.
   `widget-src/src/site-chat.tsx` and `widget-src/src/chatbot-embed.tsx`). That
   context is your saved profile (sex, height, birth year and month, unit
   system); the unit you chose for any single result; the latest saved value of each measurement, with its date; the
-  medications on record, with drug names and doses; and every screening answer
+  medications on record, with drug names and doses, and how often you take one that is not daily; and every screening answer
   on record: methods, results, dates and follow-ups, your smoking history and
   pack-years, your PSA value, your answers on discussing prostate and
   endometrial screening, and your answer about abnormal bleeding. Nothing you
