@@ -180,4 +180,6 @@ export interface MedicationInputs {
   glp1Escalation?: 'not_yet' | 'not_tolerated';
   sglt2i?: Sglt2iInput;
   metformin?: MetforminValue;
+  /** By medicationKey: a dose saved in words that are not a known every-day dose ("80 mg weekly"). */
+  dosesAsSaved?: Record<string, string>;
 }

@@ -46,7 +46,7 @@ describe('US-67 AC11: the saved words', () => {
 
   it('two medicines: only the one that is not daily has words', () => {
     for (const medications of readers(['statin', 'atorvastatin', 80, 'mg weekly'], EZETIMIBE))
-      expect(medications).toEqual({ statin: { drug: 'atorvastatin', dose: 80 }, ezetimibe: 'yes', dosesAsSaved: { statin: '80 mg weekly' } });
+      expect(medications).toEqual({ statin: { drug: 'atorvastatin', dose: null }, ezetimibe: 'yes', dosesAsSaved: { statin: '80 mg weekly' } });
   });
 
   it.each(['mg', 'MG', 'mg daily', 'mg/day', 'mg nightly', 'mg every day', 'mg twice daily', 'mg bid', 'mcg', '  ', null])('a dose saved as "%s" sends and reads as before', (unit) => {
