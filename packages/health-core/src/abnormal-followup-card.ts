@@ -3,8 +3,8 @@ import type { FormSection } from './input-form';
 import type { TopicLayout } from './plan-sections';
 import { followupStatusKey, ruleOf, type ScreeningId } from './screening-rules';
 
-// Dr Brad's rule shows this card only for an abnormal result with no booking. The form treats invalid
-// follow-up answers as blank.
+// The form asks for a follow-up only after an abnormal result, and an answer that does not count reads as blank there.
+// This card shows where that question is asked and is blank or "Not yet organized": nothing is booked yet (Dr Brad's rule).
 export function abnormalFollowupCards(screenings: readonly FormSection[]): TopicLayout['screenings'] {
   return screenings.flatMap((section) => section.groups).flatMap(({ id, fields }) => {
     const rule = ruleOf(id as ScreeningId);

@@ -127,6 +127,7 @@ export const OMEGA3 = {
   line: 'The fish oil Dr Brad takes. He does not sell an omega-3.',
   image: 'supplement-omega3.jpg',
   safety: [OMEGA3_SAFETY],
+  // Show this link on the web only.
   link: { label: 'WHC UnoCardio X2 on Amazon', url: 'https://link.amazon/B06OUNXbD' },
   linkNote: 'Brad earns a small commission through this Amazon link.',
 } as const;
@@ -157,7 +158,7 @@ export const DRINK = {
   url: 'https://potassiumfiber.com',
 } as const;
 
-// Never name a product here.
+// Show these rows only while Capsules is ticked. Never name a product here.
 export const NOT_IN_CAPSULES = { title: 'Not in the capsules', keys: [['creatine', 'supplement-creatine'], ['collagen', 'supplement-collagen'], ['fiber', 'fiber']] } as const;
 
 export const US_LIST_OWNERSHIP_LINE = 'Brad Stanfield founded and owns the company that sells MicroVitamin+, MicroVitamin, Sleep and the Potassium Fiber Drink, and profits from their sale.';

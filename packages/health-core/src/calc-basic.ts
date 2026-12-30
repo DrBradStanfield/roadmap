@@ -34,6 +34,7 @@ export function ageOnDay(birthYear: number, birthMonth: number | undefined, day:
   return ageInMonth(birthYear, birthMonth ?? 1, year, month);
 }
 
+// Read the UTC fields of this instant for the calendar at UTC-12.
 export const minorGateDate = (now: Date) => new Date(now.getTime() - 12 * 3_600_000);
 
 // Use UTC-12 so no one anywhere counts as 18 early.
@@ -54,7 +55,7 @@ export function isKnownMinorOnDay(birthYear: number | undefined, birthMonth: num
 export const birthInBounds = (birth: { birthYear?: number; birthMonth?: number }, now?: Date) =>
   ({ birthYear: validateInputValue('birthYear', birth.birthYear, now), birthMonth: validateInputValue('birthMonth', birth.birthMonth) });
 
-// All surfaces must agree on minor status even when the plan lacks an age.
+// Every surface asks this gate, so none calls someone a minor while the plan says unknown age.
 export function knownMinorOf(birth: { birthYear?: number; birthMonth?: number }, now = new Date()): boolean {
   const { birthYear, birthMonth } = birthInBounds(birth);
   return isKnownMinor(birthYear, birthMonth, now);

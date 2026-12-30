@@ -1,18 +1,42 @@
 /**
- * Only this machine counts remote erases. Never relay them. Use the identity in REMOTE_CHANGED rather than
- * sampling the store again.
- * Dispatch own-start at the initial read. After deleteUserData resolves, check identity and dispatch
- * without another await. Any change means own-end, even on failure.
- * Check identity across awaits. Show and dispatch read together only on a match or saves may fail.
- * On first load, show a changed snapshot without dispatching read and retry the arrival at loaded.
- * Dispatch loaded with the last page write or first-read failure. A failed first read allows Delete and
- * remote reads but saves require reload.
- * Only epochs order erases. Within one epoch, merge can select an earlier erasedAt when one erase lists the
- * other. Follow the latest report.
- * React batches reads. Dispatch committed in the layout effect that updates the store mark so only visible
- * remote identities count.
- * A failed remote read leaves stale data in memory. Keep it hidden even during Delete. While idle, retry on
- * each refused save. Later refusals for the same erase can lose edits without another alert.
+ * Keep transitions pure so native ports can use __fixtures__/erase-machine-cases.json.
+ * Only this machine handles and counts remote erases. Never relay them.
+ *
+ * Dispatch own-start when eraseAll reads the initial identity. After deleteUserData
+ * resolves, read the identity and dispatch without another await. Any change
+ * means own-end regardless of success. Only an unchanged identity means own-failed.
+ * Take arrived from REMOTE_CHANGED detail. Never sample the store again.
+ *
+ * Capture the identity before the first await. Show the record and dispatch read
+ * in the same turn only if the identity still matches after the last await.
+ * Otherwise drop both. A stale read can roll back shown within an epoch and
+ * cause every save to fail. The first load must still show something. If its
+ * identity moved, show it without dispatching read and retry the arrival at loaded
+ * (US-34 AC4). Dispatch loaded with the last page write or on first-read failure.
+ * idle means this tab has no erase in progress. erasing lasts from own-start
+ * until own-end or own-failed.
+ * read is pending until the first load finishes, shown if the record was
+ * displayed and failed if the first read failed. Saves stay off until shown.
+ * Failure still allows Delete and remote reads, but saves need a reload.
+ *
+ * shows reads memory within the requesting turn. Cloud polling runs separately.
+ * If shows ever uses the network, decide how to handle a stalled read or timeout.
+ *
+ * Only epochs order erases. Within an epoch, merge can choose an earlier
+ * erasedAt when one erase lists the other. Follow the latest report.
+ * A lower epoch never replaces a higher one; a malformed identity is epoch -1.
+ *
+ * React can batch several reads into one commit. Count remote_change_applied
+ * once per remote identity that reaches the screen. Dispatch committed in the
+ * layout effect that updates the store mark (US-16 AC2d).
+ *
+ * A failed read of a heard erase leaves the old record in memory. Saves
+ * against it fail. After the first record is shown, `unreachable` hides it
+ * while the latest remote read has failed, even during Delete. A failed
+ * first read has its own notice.
+ * While idle, every refused save with a heard erase retries the read.
+ * Only the first refusal per erase alerts with WRITE_REFUSED. Another
+ * refusal can lose the typed value without another alert.
  */
 
 import { epochOf } from './erase-identity';
@@ -29,8 +53,11 @@ interface EraseCommon {
   shown: EraseIdentity;
   /** Track origin separately. An already counted remote erase leaves pending null. */
   shownBy: 'own' | 'remote';
-  /** Only an arrival proves another writer. A read can see our own erase before flush. */
+  /** Only an arrival proves another writer. A read can see our own erase before flush.
+   * A completed read clears heard while idle after first load. own-end clears it
+   * unless the heard epoch is higher than the ending epoch. */
   heard: null | { identity: EraseIdentity; reach: Reach };
+  /** Last issued read id. */
   reads: number;
   said: ReadonlySet<EraseIdentity>;
   counted: ReadonlySet<EraseIdentity>;
@@ -57,6 +84,7 @@ export type EraseEffect =
   | { type: 'clear-drafts' }
   /** Forget the old record on the device and on screen. */
   | { type: 'forget' }
+  /** Return this id on read-failed. */
   | { type: 'read'; id: number }
   /** Use the page's refused-save recovery when an erase stops short. */
   | { type: 'reread-refused' }
@@ -78,7 +106,7 @@ const COUNT: EraseEffect = { type: 'count-remote-change' };
 const say = (message: string): EraseEffect => ({ type: 'say-outcome', message });
 const ended = ({ refused: _refused, ...common }: Erasing): EraseState => ({ ...common, phase: 'idle' });
 const settled = (state: EraseState): boolean => state.phase === 'idle' && state.read !== 'pending';
-/** Keep the record hidden through Delete. A failed first read has its own notice. */
+/** Keep the record hidden through Delete. A failed first read has its own notice (US-16 AC7). */
 export const unreachable = (state: EraseState): boolean => state.read === 'shown' && state.heard?.reach.kind === 'failed';
 function asked(state: EraseState): { state: EraseState; read: EraseEffect } {
   const id = state.reads + 1;
@@ -86,13 +114,12 @@ function asked(state: EraseState): { state: EraseState; read: EraseEffect } {
   return { state: { ...state, reads: id, heard }, read: { type: 'read', id } };
 }
 
-/**
- * Announce a winning remote erase before erase() resolves. Echoing the local identity would trigger a
- * needless read and a false remote count.
- */
+/** An erase that wins during flush is announced before erase() resolves (erase-overtaken.test.ts).
+ * The session holds its own identity before flush and must never announce it.
+ * An echo would cause an extra read and a false remote count. */
 function ownEnd(state: Erasing, identity: EraseIdentity, message: string): Step {
   const theirs = state.heard?.identity === identity;
-  // A higher remote epoch wins during the local erase. Count it when its read finishes.
+  // A heard erase above the end outranks it (a late reader): kept, and read; that read counts it.
   const above = state.heard !== null && epochOf(state.heard.identity) > epochOf(identity);
   const shows = replaces(identity, state.shown);
   const counts = theirs && shows && !state.counted.has(identity);
@@ -172,7 +199,7 @@ export function transition(state: EraseState, event: EraseEvent): Step {
       return { state: { ...next, said: add(state.said, event.askedUnder) }, effects: [{ type: 'alert-refused' }, ...reread] };
     }
     case 'read-failed': {
-      // Identity alone cannot distinguish stale failures when X, Y, X arrive at one epoch.
+      // Identity alone cannot distinguish stale failures when X, Y, X arrive at one epoch (US-16 AC2g).
       const reach = state.heard?.reach;
       if (state.heard === null || reach?.kind !== 'reading' || reach.read !== event.id) return same;
       return { state: { ...state, heard: { identity: state.heard.identity, reach: { kind: 'failed' } } }, effects: [] };
