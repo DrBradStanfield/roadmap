@@ -1,0 +1,92 @@
+package com.drstanfield.healthroadmap.engine
+
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/** The bridge's natives. JavaScript never holds a token: it gets a sentinel, and only an allowed request swaps it. */
+internal class EngineNatives(
+    private val ports: EnginePorts,
+    private val scope: CoroutineScope,
+    private val callBack: suspend (id: Long, args: List<Any?>) -> Unit,
+) {
+    private val waiting = mutableMapOf<Long, Job>()
+
+    /** A JavaScript callback arrives as the id engine-host.js keeps it under, which is also the request's or timer's id. */
+    fun call(name: String, args: List<Any?>): Any? = when (name) {
+        "http" -> later(args[4]) { request(args[0] as String, args[1] as String, args[2] as String, args[3] as ByteArray?) }
+        "setTimer" -> later(args[1]) {
+            delay((args[0] as Number).toLong())
+            emptyList()
+        }
+        "cancelHttp", "clearTimer" -> waiting.remove(idOf(args[0]))?.cancel()
+        "utf8Encode" -> (args[0] as String).encodeToByteArray()
+        "utf8Decode" -> (args[0] as ByteArray).decodeToString()
+        "accessToken" -> later(args[2]) { accessToken(args[0] as String, args[1] as Boolean) }
+        "phoneRead" -> phoneRead()
+        "phoneWrite" -> phoneWrite(args[0] as String)
+        "phoneRemove" -> ports.phone?.remove()
+        "pending" -> ports.phone?.pending(args[0] as String) ?: 0
+        "pendingErase" -> ports.phone?.pendingErase(args[0] as String?, args[1] as String?)
+        "notify" -> ports.cloud?.notify(args[0] as String, args[1] as String, (args[2] as Number).toInt())
+        "randomUUID" -> UUID.randomUUID().toString()
+        else -> error("Unknown native: $name")
+    }.takeUnless { it == Unit }
+
+    private fun idOf(value: Any?): Long = (value as Number).toLong()
+
+    private fun later(callback: Any?, work: suspend () -> List<Any?>): Long {
+        val id = idOf(callback)
+        waiting[id] = scope.launch {
+            val answer = work()
+            waiting.remove(id)
+            callBack(id, answer)
+        }
+        return id
+    }
+
+    private suspend fun request(method: String, url: String, headers: String, body: ByteArray?): List<Any?> {
+        val allowed = EngineHttp.check(method, url, Json.decodeFromString<Map<String, String>>(headers), body)
+        val sender = ports.http
+        if (allowed == null || sender == null) return failed("This app does not send that request.", json("kind" to "refused"))
+        val token = when (val answer = token(allowed.provider, force = false)) {
+            is TokenAnswer.Token -> answer.value
+            is TokenAnswer.Failed -> return failed("Not signed in.", json("kind" to "no-token", "cause" to answer.cause.wireName))
+        }
+        val sent = HttpRequest(method, url, allowed.headers + ("Authorization" to "Bearer $token"), allowed.body)
+        return when (val reply = sender.send(sent)) {
+            is HttpReply.Answered -> listOf(reply.status, reply.statusText, Json.encodeToString(reply.headers), reply.body, null, null)
+            is HttpReply.Unreached -> failed(reply.message, json("kind" to "network", "code" to reply.code))
+        }
+    }
+
+    private fun failed(message: String, why: String): List<Any?> = listOf(0, "", "{}", null, message, why)
+
+    private suspend fun token(provider: String, force: Boolean): TokenAnswer =
+        ports.cloud?.accessToken(provider, force) ?: TokenAnswer.Failed("Not connected.", TokenCause.SIGN_IN)
+
+    private suspend fun accessToken(provider: String, force: Boolean): List<Any?> = when (val answer = token(provider, force)) {
+        is TokenAnswer.Token -> listOf(EngineHttp.SENTINEL + provider, null, false)
+        is TokenAnswer.Failed -> listOf(null, answer.message, answer.cause == TokenCause.SIGN_IN, answer.cause.wireName)
+    }
+
+    private fun phoneRead(): String = runCatching { ports.phone?.read() }.fold(
+        onSuccess = { json("text" to it) },
+        onFailure = { json("error" to it.message.orEmpty()) },
+    )
+
+    /** "" means the write landed. */
+    private fun phoneWrite(text: String): String {
+        val phone = ports.phone ?: return "Not connected."
+        return runCatching { phone.write(text) }.fold(onSuccess = { "" }, onFailure = { it.message ?: it.toString() })
+    }
+
+    private fun json(vararg fields: Pair<String, Any?>): String = JsonObject(
+        fields.associate { (name, value) -> name to if (value is Number) JsonPrimitive(value) else JsonPrimitive(value as String?) },
+    ).toString()
+}
