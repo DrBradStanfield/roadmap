@@ -352,6 +352,23 @@ it.each([['12.8', 'type'], ['12,8', 'type'], ['.8', 'type'], ['12.8', 'paste'], 
   }
 }, 30_000);
 
+it.each(['128.67', '120,80'])('US-02 AC20: "%s" typed straight through saves nothing at any key, and says why in the bottom box; 120/80 on record stays', async (text) => {
+  for (const name of ['value page, blood pressure', 'vitals table, blood pressure']) {
+    const view = await shown();
+    BOXES[name].open(view);
+    const pair = () => { const sys = at(BOXES[name].box); return [sys, sys.closest('form, .bt-cell-draft')!.querySelector<HTMLInputElement>('input[aria-label*=iastolic]')!]; };
+    const enter = () => { if (at('form.md-add')) fireEvent.submit(at('form.md-add')); else key(document.activeElement as HTMLInputElement, 'Enter'); };
+    const before = await saved();
+    focus(pair()[0]);
+    for (const k of text) { key(document.activeElement as HTMLInputElement, k); await wait(20); expect(await saved(), k).toEqual(before); }
+    enter();
+    await wait(700);
+    expect([pair()[0].value, pair()[1].value, message(pair()[1]), await saved()]).toEqual([text.slice(0, 3), text.slice(3), 'Enter a number', before]);
+    view.unmount();
+    localStorage.clear();
+  }
+});
+
 it('US-02 AC4c: words typed in the feet box stay refused; a digit after them does not become the feet', async () => {
   await seedGuest({ sex: 'male', heightCm: 178, unitSystem: 'conventional' }, [['weight', 80]]);
   render(<HealthTool />);

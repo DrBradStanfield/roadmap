@@ -30,4 +30,24 @@ final class JumpPillUITests: XCTestCase {
         XCTAssertTrue(sheet.exists, "the sheet is still up")
         keepScreenshot(app.screenshot(), named: "screening-sheet-after-jump")
     }
+
+    @MainActor
+    func testTheDueLineBringsItsScreeningRowIntoView_US73_AC30() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--demo-record", "--demo-sample", "--ui-testing"]
+        app.launch()
+
+        let line = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " screening is due")).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 20), "the due line")
+        keepScreenshot(app.screenshot(), named: "due-line")
+        let name = try XCTUnwrap(line.label.components(separatedBy: " ").first)
+        line.tap()
+
+        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH[c] %@ AND NOT label CONTAINS %@", name, "is due")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the \(name) row")
+        for _ in 0..<20 where !row.isHittable { RunLoop.current.run(until: .now + 0.25) }
+        XCTAssertTrue(row.isHittable, "the \(name) row is on screen")
+        keepScreenshot(app.screenshot(), named: "due-line-row")
+    }
 }

@@ -76,7 +76,7 @@ struct SupplementSheet: View {
         let (typed, unit) = (dose, unit.isEmpty ? nil : unit)
         SheetSave.submit($state, dismiss: { dismiss() }) {
             do {
-                let value = try await engine.supplementDose(typed: typed, stored: row.dose, shown: row.dose.map(Self.doseText) ?? "")
+                let value = try await engine.supplementDose(typed: typed, stored: row.dose, shown: row.dose.map(Self.doseText) ?? "", unit: unit ?? "", previousUnit: row.unit ?? "")
                 return await save(.supplement(key: row.key, name: row.name, dose: value, unit: unit, stopped: false))
             } catch {
                 return RecordStore.ApplyResult(refusal: error)
@@ -96,24 +96,26 @@ struct SupplementSheet: View {
 
 extension HealthEngine {
     // Pass the original dose text as shown so an unchanged box keeps the stored dose.
-    func supplementDose(typed: String, stored: Double?, shown: String) throws -> Double? {
-        let ask = String(decoding: try JSONEncoder().encode(DoseAsk(text: typed, stored: stored, shown: shown)), as: UTF8.self)
+    func supplementDose(typed: String, stored: Double?, shown: String, unit: String? = nil, previousUnit: String? = nil) throws -> Double? {
+        let ask = String(decoding: try JSONEncoder().encode(DoseAsk(text: typed, stored: stored, shown: shown, unit: unit, previousUnit: previousUnit)), as: UTF8.self)
         guard let json = try doorSupplementDoseSaveJson(ask: ask) else { throw EngineError.callFailed("no supplementDoseSaveJson") }
         return try Self.readSupplementDoseSaveJson(json).dose
     }
 
     /// Encodes nil `stored` as null rather than omitting the key.
     private struct DoseAsk: Encodable {
-        let text: String, stored: Double?, shown: String
+        let text: String, stored: Double?, shown: String, unit: String?, previousUnit: String?
 
         func encode(to encoder: Encoder) throws {
             var fields = encoder.container(keyedBy: CodingKeys.self)
             try fields.encode(text, forKey: .text)
             try fields.encode(stored, forKey: .stored)
             try fields.encode(shown, forKey: .shown)
+            try fields.encodeIfPresent(unit, forKey: .unit)
+            try fields.encodeIfPresent(previousUnit, forKey: .previousUnit)
         }
 
-        private enum CodingKeys: String, CodingKey { case text, stored, shown }
+        private enum CodingKeys: String, CodingKey { case text, stored, shown, unit, previousUnit }
     }
 
     func supplementSearch(search: String, choices: [SupplementsView.Choice], taken: [String]) throws -> SupplementSearch? {

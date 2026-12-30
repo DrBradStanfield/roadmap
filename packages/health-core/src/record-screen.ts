@@ -16,6 +16,7 @@ import { recordScreeningForms } from './record-screening-form';
 import { myData, profileRows } from './record-rows';
 import { phonePlanRows } from './record-plan-rows';
 import { screeningResultQuestions, screeningResults } from './screening-test-sheet';
+import { reminderRows } from './record-reminders';
 import { screeningHistories } from './record-screening-history';
 import { recordTiles } from './record-tiles';
 import type { UnitChoices } from './record-display-units';
@@ -121,12 +122,14 @@ export function assembleRecordScreen<Documents>(
   const { file, nowIso, choices, saved, inputMs, fixed } = prepared[state];
   const derived = draft ? { ...draft.derived, labs: saved?.labs } : saved;
   let view: { sections: PlanSection[]; tiles: StatTile[]; topics?: TopicLayout; screeningViews: RecordPlan['screeningViews']; ms?: number } | { error: string; planError: boolean };
+  let current: RecordPlan | null = null;
   let menu: SupplementMenu | undefined;
   try {
     if (!derived) throw prepared[state].failure;
     const elapsed = startTimer?.();
     // Validate height before deriving labs, then cache labs on saved for drafts.
     const { plan, eGFR } = recordPlanParts(file, nowIso, choices, derived);
+    current = plan;
     if (saved) saved.labs = plan.labs;
     let tiles: StatTile[] = [];
     try {
@@ -145,6 +148,7 @@ export function assembleRecordScreen<Documents>(
   const rows = draft ? draftRows(prepared[state], draft) : prepared[state].rows;
   const data = {
     ...rows, ...fixed,
+    ...reminderRows(file, prepared[state].now, current, rows.screenings),
     supplements: menu ? { ...rows.supplements, list: shownSupplements(menu, file.supplements) } : rows.supplements,
     planRows: phonePlanRows(rows, 'sections' in view ? view.tiles : [], idOf),
   };

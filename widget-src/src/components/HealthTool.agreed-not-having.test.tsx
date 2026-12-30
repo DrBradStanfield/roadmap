@@ -55,7 +55,7 @@ async function open(id: Id, extra: Array<[string, string]> = [], birthYear = 196
   await flushRoadmapStore();
   const { container, findByRole } = render(<HealthTool />);
   HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
-  fireEvent.click(await findByRole('button', { name: button }));
+  fireEvent.click(await findByRole('button', { name: (name) => button.test(name) && !/ is due( and \d+ more)?$/.test(name) }));
   const field = (key: string) => container.querySelector<HTMLSelectElement>(`select#${`${id}_${key}`}, select#${`${id}-${key}`.replace(/_/g, '-')}`);
   await waitFor(() => expect(field('followup_status')).not.toBeNull());
   const pick = (key: string, value: string) => fireEvent.change(field(key)!, { target: { value } });
@@ -290,10 +290,12 @@ it.each([
   const rows = [...container.querySelectorAll('.mh-topic[data-topic="screening"] .mh-record-row')].filter((row) => SCREENINGS[id].button.test(row.textContent!));
   expect(rows.map((row) => row.closest('.section-card')?.nextElementSibling?.textContent)).toEqual([expect.stringMatching(id === 'dexa' ? /^DEXA scans/ : /^Schedules follow/)]);
   const cards = () => [...container.querySelectorAll('.suggestion-title-text')].map((el) => el.textContent);
+  const asks = (title: string | null) => title!.startsWith('Add what happened after your ');
   const before = cards();
-  expect(before.length).toBeGreaterThan(0);
+  expect(before.filter(asks)).toHaveLength(1); // AC1p's card, until the answer
+  expect(before.length).toBeGreaterThan(1);
   pick('followup_status', AGREED);
   await record();
   expect(shown()).toBe(AGREED);
-  expect(cards()).toEqual(before);
+  expect(cards()).toEqual(before.filter((title) => !asks(title)));
 });

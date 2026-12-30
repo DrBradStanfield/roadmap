@@ -196,7 +196,7 @@ export const SCREENING_RULES: readonly ScreeningRule[] = [
   },
   {
     id: 'prostate', section: 'cancer-screening', followupBy: 'choice', title: 'Prostate', sex: 'male',
-    cardAges: [45], askAges: [45], groupAges: [45], uploadMinAge: 45, uploadSex: 'male',
+    cardAges: [45, 79], askAges: [45], groupAges: [45], uploadMinAge: 45, uploadSex: 'male',
     choice: { key: 'prostate_discussion', options: [
       { value: 'not_yet', label: 'Not yet' },
       { value: 'elected_not_to', label: "Yes, and I've elected not to screen" },
@@ -276,7 +276,9 @@ export const SCREENING_REFS: { readonly [K in GateName]: (s: ScreeningInputs) =>
     : age < BREAST_ANNUAL_OR_BIENNIAL_FROM
       ? 'Annual mammograms are recommended at your age (45–54).'
       : 'Annual or biennial mammograms are recommended at your age (55+).',
-  prostateByAge: (age) => age < 50 ? 'Screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
+  prostateByAge: (age) => age >= 80 ? 'Routine PSA screening stops at 80, as the American Cancer Society advises, and the plan no longer follows up a raised PSA. If your last PSA was raised, Dr Brad suggests following it up with your doctor.'
+    : age >= 70 ? 'From 70, the benefit of PSA screening is less clear. Dr Brad suggests healthy men may continue to 79, after talking with their doctor. The American Cancer Society does not recommend screening from 75, though very healthy men of 75 to 79 may continue after that talk. The tool does not ask about your health.'
+    : age < 50 ? 'Screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
     : 'PSA testing is an option after an informed discussion with your doctor.',
   prostateStart: (age) => ({ title: 'Discuss prostate cancer screening', description: age < 50 ? 'Prostate screening usually starts at 50. The American Cancer Society recommends starting at 45 for Black men and for men whose father, brother or son has had prostate cancer. Discuss with your doctor.'
     : 'PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual.' }),

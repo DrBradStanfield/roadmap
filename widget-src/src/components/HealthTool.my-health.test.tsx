@@ -3,7 +3,7 @@ import * as inputForm from '@roadmap/health-core/input-form';
 import { DAY, RECORDS, show, topics, rowNamed } from './HealthTool.my-health.test-helpers';
 import { describe, it, expect, vi } from 'vitest';
 import { act, waitFor, fireEvent, within, type RenderResult } from '@testing-library/react';
-import { recordScreen, deleteSupplementApi, getShownErase } from '../lib/roadmap-data';
+import { saveScreening, recordScreen, deleteSupplementApi, getShownErase } from '../lib/roadmap-data';
 import { seedGuest } from '../testing/health-tool-harness';
 import { openSettings } from '../testing/settings';
 import { trackProductEvent } from '../lib/server-api';
@@ -475,4 +475,37 @@ describe('US-62 AC22, AC23: Blood tests and Supplements', () => {
     expect(document.activeElement).toBe(row());
     expect([...supplements.querySelectorAll('.supplement-name')].map(n => n.textContent)).toContain(name);
   });
+});
+
+it('US-73 AC30 jumps to and focuses the overdue row and US-17 AC20 shows the PSA date', async () => {
+  const view = await show(async () => {
+    await seedGuest({ sex: 'male', heightCm: 180, birthYear: new Date().getFullYear() - 55, birthMonth: 1 }, [['weight', 80]], [], DAY);
+    for (const [key, value] of [['colorectal_method', 'fit_annual'], ['colorectal_last_date', '2021-09'],
+      ['prostate_discussion', 'will_screen'], ['prostate_last_date', '2021-10']]) await saveScreening(key, value, getShownErase());
+  });
+  const target = view.getByText('Colorectal', { selector: '.mh-record-row span' }).closest('button')!;
+  target.scrollIntoView = vi.fn();
+  fireEvent.click(view.getByRole('button', { name: 'Colorectal screening is due and 1 more' }));
+  expect(document.activeElement).toBe(target);
+  expect(target.scrollIntoView).toHaveBeenCalled();
+  expect(view.getByText('Prostate', { selector: '.mh-record-row span' }).closest('button')?.textContent).toContain('PSA test · Due now');
+});
+
+it('US-17 AC20 opens the lab value page with the matching blood test reminder', async () => {
+  const view = await show(() => seedGuest({ sex: 'male', heightCm: 180, birthYear: 1970 }, [['weight', 80], ['ldl', 3]], [], '2021-10-01'));
+  fireEvent.click(rowNamed(view, '[data-topic="cholesterol"]', 'LDL cholesterol')!);
+  expect(view.container.querySelector('.md-page')?.textContent).toContain('Lipid panel blood test · Due now');
+});
+
+it('US-73 AC30 / US-17 AC20 jumps to the DEXA row with the matching reminder', async () => {
+  const view = await show(async () => {
+    await seedGuest({ sex: 'female', heightCm: 165, birthYear: 1955, birthMonth: 1 }, [['weight', 70]], [], DAY);
+    for (const [key, value] of [['dexa_screening', 'dexa_scan'], ['dexa_last_date', '2015-06'],
+      ['dexa_result', 'normal']]) await saveScreening(key, value, getShownErase());
+  });
+  const target = view.getByText('DEXA bone density scan · Due now', { selector: '.mh-record-row span' }).closest('button')!;
+  target.scrollIntoView = vi.fn();
+  fireEvent.click(view.getByRole('button', { name: 'DEXA bone density scan is due' }));
+  expect(document.activeElement).toBe(target);
+  expect(target.scrollIntoView).toHaveBeenCalled();
 });

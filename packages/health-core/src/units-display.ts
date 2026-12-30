@@ -1,5 +1,5 @@
 import {
-  UNIT_DEFS, CM_PER_INCH, HBA1C_THRESHOLDS, HDL_THRESHOLDS, LPA_THRESHOLDS, PSA_THRESHOLDS,
+  UNIT_DEFS, CM_PER_INCH, HBA1C_THRESHOLDS, HDL_THRESHOLDS, LPA_THRESHOLDS, PSA_LINES,
   toCanonicalValue, fromCanonicalValue, type MetricType, type UnitSystem, type ValidationRange,
 } from './units';
 
@@ -96,7 +96,7 @@ export function getDisplayRange(
 export function formatGradedReading(metric: MetricType, canonical: number, system: UnitSystem, sex?: 'male' | 'female'): string {
   // Grade lines must be far enough apart that at most one changes the printed value.
   const lines = metric === 'hba1c' ? Object.values(HBA1C_THRESHOLDS)
-    : metric === 'lpa' ? Object.values(LPA_THRESHOLDS) : metric === 'psa' ? Object.values(PSA_THRESHOLDS)
+    : metric === 'lpa' ? Object.values(LPA_THRESHOLDS) : metric === 'psa' ? [PSA_LINES.under70, PSA_LINES.from70]
     : metric === 'hdl' && sex ? [sex === 'male' ? HDL_THRESHOLDS.lowMale : HDL_THRESHOLDS.lowFemale].filter((line) => canonical < line) : [];
   const shown = formatDisplayValue(metric, canonical, system);
   for (const line of lines) {

@@ -149,8 +149,8 @@ describe('US-70 AC1 static: condition guides (guide-shape)', () => {
   it('passes the sound fixture', () => {
     expect(items(SOUND)).toEqual([]);
   });
-  it('fails a guide over 35,000 characters', () => {
-    expect(items(SOUND.replace('Text.', 'x'.repeat(35_000)))).toEqual([expect.stringMatching(/^guide-shape: runs \d+ characters \(at most 35000\)$/)]);
+  it('fails a guide over 36,000 characters', () => {
+    expect(items(SOUND.replace('Text.', 'x'.repeat(36_000)))).toEqual([expect.stringMatching(/^guide-shape: runs \d+ characters \(at most 36000\)$/)]);
   });
   it('fails a missing section, a repeated one and one out of order', () => {
     expect(items(SOUND.replace('## Medicines\n', ''))).toEqual(['guide-shape: needs one "## Medicines" section (found 0)']);

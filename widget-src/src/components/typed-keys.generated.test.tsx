@@ -174,3 +174,12 @@ it.each(['ft', 'cm', 'bp'] as const)('US-02 AC4c: entries with a known meaning (
   }
   expect(wrong).toEqual([]);
 }, 900_000);
+
+it('US-02 AC20: 40 averages typed with their decimals, empty and over a saved pair: nothing is saved, and a message says so', () => {
+  for (let seed = FROM + 1; seed <= FROM + 40; seed++) {
+    const r = random(seed), pick = <X,>(l: readonly X[]): X => l[Math.floor(r() * l.length)];
+    const text = pick(['100', '118', '120', '128', '142', '90~', '95', '99~']) + pick(['', '', ' ']) + pick(['.', ',']) + pick(['5', '67', '80', '33', '6~7']), saved = pick([[], [120, 80]]);
+    const got = type({ form: 'bp', saved, caret: pick([true, false]), gap: pick([5, 60, 300]), safari: pick([true, false]), ops: ops(text, pick([true, false, false])) });
+    expect([got.after, got.says], `${text} over ${saved}`).toEqual([[saved[0] ?? null, saved[1] ?? null], true]);
+  }
+});

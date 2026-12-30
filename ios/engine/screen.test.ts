@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as recordPlanModule from '../../packages/health-core/src/record-plan';
 import { planSections, TOPICS, topicSections } from '../../packages/health-core/src/plan-sections';
 import { idOf, readRecord } from './my-data';
+import { reminderRows } from '../../packages/health-core/src/record-reminders';
 import { eraseIdentityOf } from '../../packages/health-core/src/erase-identity';
 import { buildErasedFile } from '../../packages/health-core/src/erase';
 import { myData } from '../../packages/health-core/src/record-rows';
@@ -59,7 +60,9 @@ describe('screenJson (US-25 AC2, AC22)', () => {
     const rows = myData(file, NOW, choices);
     const sections = planSections(withAppAlcoholQuestion(plan.suggestions, appAlcoholQuestion(file.profile.alcohol ?? undefined, false)));
     const list = shownSupplements(supplementMenu(sections.flatMap((s) => s.cards.flatMap((c) => c.suggestions))), file.supplements);
-    const data = { ...rows, documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(), topicLabels: TOPICS, supplements: { ...rows.supplements, list }, planRows: phonePlanRows(rows, tiles, idOf) };
+    const data = { ...rows,
+      ...reminderRows(file, new Date(NOW), plan, rows.screenings),
+      documents: documentShelf(file), screeningHistory: screeningHistories(file), screeningResults: screeningResults(), screeningResultQuestions: screeningResultQuestions(), topicLabels: TOPICS, supplements: { ...rows.supplements, list }, planRows: phonePlanRows(rows, tiles, idOf) };
     const sent = JSON.parse(screenJson(record, NOW, 'phone', units));
     // Dr Brad's rule: leave out the general alcohol card only after "I don't drink".
     const ids = sent.plan.sections.flatMap((s: { cards: { suggestions: { id: string }[] }[] }) => s.cards.flatMap((c) => c.suggestions.map((x) => x.id)));
