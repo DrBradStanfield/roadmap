@@ -255,6 +255,15 @@ The form is the onboarding (US-62 AC13). `computeFormStage(inputs, saved)` in `m
 
 Pulsing `.field-attention` CSS class highlights the next field to fill. Once open on a record the whole form stays open while an answer is retyped; an erase starts the onboarding again.
 
+## Adding New Screening Types (silent-data-loss checklist)
+
+1 `types.ts` ScreeningInputs (the file's `FileScreenings` is built from it) · 2 `upsert-schemas.ts` SCREENING_KEYS
+and `screening-inputs.ts` screeningsToInputs · 3 the published `docs/health-roadmap-file.schema.json` FileScreenings key
+· 4 its row in `screening-rules.ts` and `suggestions-screening.ts` logic · 5 questions: that row plus `input-form.ts`
+(screeningForm gates, screeningWrites clears) build them once; the web (`ScreeningQuestions.tsx`, `BoneDensity.tsx`)
+and the iPhone engine draw what they are given, so only a new field kind touches UI code · 6 `mappings.test.ts`
+round-trip test. Miss a step = the value silently fails to round-trip.
+
 ## API Endpoints
 
 **There are NO health-data CRUD endpoints in v2.** Measurements, profile, medications and supplements read and write the user's local file via `RoadmapStore`, never the server. Auth per route is also in the routes table above.
