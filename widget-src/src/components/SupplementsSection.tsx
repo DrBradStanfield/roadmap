@@ -10,6 +10,7 @@ import { readNumericCell } from '@roadmap/health-core/cell-input';
 import { asciiDigits } from '@roadmap/health-core/parseNumber';
 import { numberText } from '@roadmap/health-core/typed-number';
 import { DRAFTS_CLEARED_EVENT } from '../lib/storage';
+import { doseTransition, type DoseDraft, type DoseDraftEvent } from '../lib/supplement-dose-draft';
 import { CLOSED, transition, type SupplementAddEvent } from '../lib/supplement-add';
 import type { ApiSupplement } from '../lib/api-types';
 import { shownSupplements, type SupplementMenu } from '@roadmap/health-core/supplement-list';
@@ -26,29 +27,22 @@ export function SupplementsSection({ view, menu, supplements, onSupplementChange
   onSupplementDelete: (key: string) => void;
 }) {
 
-// `named` is the unit typed with the number while none is picked. `asked` shows the question for a unit.
-type DoseDraft = { text: string; save: ReturnType<typeof withDoseUnit>; start: number | null; stored: number | null; named?: string; asked?: boolean };
-const [supplementDoseDrafts, setSupplementDoseDrafts] = useState<Record<string, DoseDraft | undefined>>({});
+const [doseDrafts, setDoseDrafts] = useState<Record<string, DoseDraft | undefined>>({});
+const sendDose = (key: string, event: DoseDraftEvent) => setDoseDrafts(prev => ({ ...prev, [key]: doseTransition(prev[key], event) }));
+const sendEveryDose = (event: (key: string) => DoseDraftEvent) => setDoseDrafts(prev =>
+  Object.fromEntries(Object.entries(prev).map(([key, draft]) => [key, doseTransition(draft, event(key))])));
 
-// Keep refused text across syncs. Roll back to the newest outside dose.
-// Our own partial saves must leave the edit’s start intact.
+useEffect(() => sendEveryDose(key => {
+  const s = supplements.find(s => s.supplementKey === key && s.status === 'active');
+  return s ? { type: 'synced', stored: s.doseValue ?? null, unit: s.doseUnit } : { type: 'removed' };
+}), [supplements]);
+
+const asking = Object.values(doseDrafts).some(draft => draft?.kind === 'asking');
 useEffect(() => {
-  setSupplementDoseDrafts(prev => {
-    let next = prev;
-    for (const { supplementKey: key, doseValue } of supplements) {
-      const draft = prev[key];
-      const stored = doseValue ?? null;
-      if (!draft || draft.stored === stored) continue;
-      if (next === prev) next = { ...prev };
-      if (draft.save.kind !== 'send') {
-        next[key] = { ...draft, stored, start: stored };
-      } else {
-        next[key] = draft.save.dose === stored ? { ...draft, stored } : undefined;
-      }
-    }
-    return next;
-  });
-}, [supplements]);
+  if (!asking) return;
+  const timer = setInterval(() => { if (!document.querySelector(':active')) sendEveryDose(() => ({ type: 'pressOver' })); }, 50);
+  return () => clearInterval(timer);
+}, [asking]);
 
 // Use row index for element ids, never the supplement key.
 const idPrefix = useId();
@@ -72,7 +66,7 @@ const closeSupplementAdd = (event: Extract<SupplementAddEvent, { type: 'escaped'
 
 // Clear off-file drafts on erase so a reused key cannot resurface old text.
 useEffect(() => {
-  const drop = () => setSupplementDoseDrafts({});
+  const drop = () => sendEveryDose(() => ({ type: 'cleared' }));
   window.addEventListener(DRAFTS_CLEARED_EVENT, drop);
   return () => window.removeEventListener(DRAFTS_CLEARED_EVENT, drop);
 }, []);
@@ -101,7 +95,7 @@ useEffect(() => {
   const { options } = supplementSearchOptions(supplementSearch, allOptions, takenSupplementNames(supplements));
   const shownOptions = options.filter((o, i) => o.kind === 'custom' || i < 8);
   const addSupplement = (key: string, name: string, defaultDose?: number, defaultUnit?: string) => {
-    setSupplementDoseDrafts(prev => ({ ...prev, [key]: undefined }));
+    sendDose(key, { type: 'cleared' });
     onSupplementChange(key, name, defaultDose ?? null, defaultUnit ?? null);
     closeSupplementAdd({ type: 'added' });
   };
@@ -117,23 +111,17 @@ useEffect(() => {
 
   // `row` is the active row index. With stop set to 'row', the list supplies the tick and name.
   const takenRow = (s: ApiSupplement, row: number, stop: 'remove' | 'tick' | 'row') => {
-    const kept = supplementDoseDrafts[s.supplementKey];
-    const draft = kept?.save.kind === 'needsUnit' && s.doseUnit ? undefined : kept;
-    const typed = draft && (draft.save.kind !== 'send' || draft.save.dose === s.doseValue) ? draft.text : undefined;
-    const pending = draft?.save.kind === 'needsUnit' ? draft.save : undefined;
-    const refused = draft?.save.kind === 'refused';
-    const asked = !!pending && !!draft?.asked;
-    const pick = (unit: string | null) => {
-      if (!refused) setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: undefined }));
-      onSupplementChange(s.supplementKey, s.supplementName, pending?.dose ?? s.doseValue, unit);
-    };
-    // Wait until no press is under way: the question moves the list, and the click would be lost.
-    const ask = () => setTimeout(() => {
-      if (document.querySelector(':active')) ask();
-      else setSupplementDoseDrafts(prev => prev[s.supplementKey]?.save === pending ? { ...prev, [s.supplementKey]: { ...prev[s.supplementKey]!, asked: true } } : prev);
-    }, 50);
+    const draft = doseDrafts[s.supplementKey];
+    const typed = draft && (draft.kind !== 'sent' || draft.dose === s.doseValue) ? draft.text : undefined;
+    const refused = draft?.kind === 'refused';
+    const asked = draft?.kind === 'asked';
+    const saveUnit = (unit: string | null) => onSupplementChange(s.supplementKey, s.supplementName, draft && 'needs' in draft ? draft.needs.dose : s.doseValue, unit);
+    const pick = (unit: string | null) => { sendDose(s.supplementKey, { type: 'picked' }); saveUnit(unit); };
     // Only when the entry is finished: "5 g" is on the way to "5 gummies".
-    const finish = () => { if (pending) { if (draft!.named) pick(draft!.named); else ask(); } };
+    const finish = () => {
+      sendDose(s.supplementKey, { type: 'finished' });
+      if (draft?.kind === 'held' && draft.named) saveUnit(draft.named);
+    };
     return <Fragment key={s.supplementKey}>
       <div className="supplement-row">
         {stop === 'tick' && <SupplementTick checked labelledBy={nameId(row)} onChange={(_, box) => stopOwn(s.supplementKey, box)}/>}
@@ -156,13 +144,13 @@ useEffect(() => {
               let named: string | undefined;
               const number = numberText(raw, written => isDoseUnit(written, s.doseUnit) || (!s.doseUnit && !!(named = units.find(unit => isDoseUnit(written, unit)))));
               const save = withDoseUnit(supplementDoseSave(number, stored), s.doseUnit, stored, s.doseUnit || named);
-              setSupplementDoseDrafts(prev => ({ ...prev, [s.supplementKey]: { text: raw, save, start, stored, named } }));
+              sendDose(s.supplementKey, { type: 'typed', text: raw, read: save, named, stored });
               if (save.kind !== 'send') {
                 // Roll back our own partial dose for a missing unit, unparseable text or possible thousands grouping.
                 // An out-of-range number alone keeps the last dose. Never undo an outside change.
                 const mayGroupThousands = /[.,]\d{3}$/.test(asciiDigits(raw).trim());
                 const rollBack = save.kind === 'needsUnit' || readNumericCell(asciiDigits(raw).trim()) === undefined || mayGroupThousands;
-                if (rollBack && draft?.save.kind === 'send' && draft.save.dose === stored && stored !== start) {
+                if (rollBack && draft?.kind === 'sent' && draft.dose === stored && stored !== start) {
                   onSupplementChange(s.supplementKey, s.supplementName, start, s.doseUnit);
                 }
                 return;
@@ -171,10 +159,7 @@ useEffect(() => {
             }}
             onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) finish(); }}
             onBlur={e => {
-              setSupplementDoseDrafts(prev => {
-                const draft = prev[s.supplementKey];
-                return draft ? { ...prev, [s.supplementKey]: { ...draft, start: s.doseValue ?? null } } : prev;
-              });
+              sendDose(s.supplementKey, { type: 'blurred', stored: s.doseValue ?? null });
               // A tab switched blurs the box too, but keeps the cursor in it.
               if (document.activeElement !== e.currentTarget) finish();
             }}
@@ -205,7 +190,7 @@ useEffect(() => {
       </div>
       {started.has(s.supplementKey) && <span className="md-row-meta">Since {formatShortDate(started.get(s.supplementKey)!)}</span>}
       {(asked || refused) && <span className="error-message" id={doseErrorId(row)} role="alert">
-        {pending?.message ?? SUPPLEMENT_DOSE_REFUSED}
+        {asked ? draft.needs.message : SUPPLEMENT_DOSE_REFUSED}
       </span>}
     </Fragment>;
   };
@@ -222,7 +207,7 @@ useEffect(() => {
     tick: row => {
       const before = view?.stopped.find(s => s.key === row.key);
       const preset = row.dose ? SUPPLEMENT_OPTIONS.find(o => o.key === row.key) : undefined;
-      setSupplementDoseDrafts(prev => ({ ...prev, [row.key]: undefined }));
+      sendDose(row.key, { type: 'cleared' });
       if (before) onSupplementChange(row.key, before.name, before.dose, before.unit);
       else onSupplementChange(row.key, row.name, preset?.defaultDose ?? null, preset?.defaultUnit ?? null);
       // Never send a tick event for the drink. Its visibility depends on the health record.

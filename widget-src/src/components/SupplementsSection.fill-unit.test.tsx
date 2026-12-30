@@ -159,9 +159,47 @@ it('the unit menu pressed while "400 mg" stands shows mg, and another unit can t
   expect(now()).toEqual([400, 'mcg', '400']);
 });
 
-it('a unit picked on another device meanwhile is not replaced', () => {
+it.each(['mg', 'mcg'])('%s picked on another device while "400 mg" is held: the text stays, refused, and nothing is sent; typed again it is read with that unit', unit => {
   type('400 mg');
-  elsewhere({ doseUnit: 'mcg' });
+  elsewhere({ doseUnit: unit });
+  expect([now(), box().value]).toEqual([[7, unit, 'refused'], '400 mg']);
   ENDS.leave();
-  expect(now()).toEqual([7, 'mcg', '7']);
+  expect([now(), box().value, sent]).toEqual([[7, unit, 'refused'], '400 mg', []]);
+  act(() => box().focus());
+  for (const text of ['400 m', '400 mg']) fireEvent.input(box(), { target: { value: text } });
+  expect(now()).toEqual(unit === 'mg' ? [400, 'mg', '400 mg'] : [7, 'mcg', 'refused']);
+});
+
+it('a unit picked on another device while "400" is held or asked about: the saved dose shows with it', () => {
+  for (const leave of [false, true]) {
+    type('400');
+    if (leave) ENDS.leave();
+    elsewhere({ doseUnit: 'mcg' });
+    expect([now(), sent]).toEqual([[7, 'mcg', '7'], []]);
+  }
+});
+
+it('a dose changed on another device while "400 mg" is held: the text stays, and leaving saves it', () => {
+  type('400 mg');
+  elsewhere({ doseValue: 9 });
+  expect(now()).toEqual([9, null, '400 mg']);
+  ENDS.leave();
+  expect([now(), sent]).toEqual([[400, 'mg', '400'], [[400, 'mg']]]);
+  type('400 mg');
+  elsewhere({ doseValue: 9, doseUnit: 'g' });
+  ENDS.leave();
+  expect([now(), box().value, sent]).toEqual([[9, 'g', 'refused'], '400 mg', []]);
+});
+
+it.each(['the page closed', 'the row gone'])('%s during a press ends the wait for it', how => {
+  type('400');
+  const find = document.querySelector.bind(document);
+  let asked = 0;
+  vi.spyOn(document, 'querySelector').mockImplementation((q: string) => { if (q !== ':active') return find(q); asked++; return document.body; });
+  ENDS.leave();
+  expect(asked).toBeGreaterThan(0);
+  if (how === 'the row gone') elsewhere({ status: 'stopped' }); else cleanup();
+  asked = 0;
+  wait();
+  expect(asked).toBe(0);
 });
