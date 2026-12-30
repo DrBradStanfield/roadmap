@@ -170,7 +170,6 @@ export interface PipelineOutcome {
   reduced?: string[];
   replyText?: string;
   routerResult?: RouterResult | null;
-  routerSkipped?: boolean;
   // Main model result before shortening, including SKIP_NO_REPLY or fallback text.
   completion?: ChatCompletionResult;
   isFallback?: boolean;
@@ -243,13 +242,11 @@ export async function runPipeline(
       classification,
       routerHandles: [],
       routerResult: null,
-      routerSkipped: true,
     };
   }
 
   const routed = await routeTurn(turn, classifierResult, thread.text, 'YOUTUBE', countTickRouterFailure, { keep: [entry.handle], model: YOUTUBE_MODEL });
   const { routerResult, matched } = routed;
-  const routerSkipped = routerResult === null;
   const routerHandles = routerResult?.handles ?? [];
   const blogArticles = matched?.content ?? null;
   // Skip only masters that actually loaded. The cap can leave some out.
@@ -269,7 +266,6 @@ export async function runPipeline(
     replaced: routed.replaced,
     reduced: matched?.reduced,
     routerResult,
-    routerSkipped,
     completion,
     ...answered,
     ...capped,

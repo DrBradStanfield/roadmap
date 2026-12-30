@@ -262,7 +262,7 @@ describe('US-15 AC37b: router and classifier name a timeout the same way', () =>
     vi.mocked(callAnthropicWithUsage).mockRejectedValueOnce(err);
     const classified = await classifyMessage('hello', undefined, undefined, 'CHAT');
     expect(routed.error).toBe(stored);
-    expect(classified).toMatchObject({ classification: 'ERROR', routerSkipped: false, error: stored });
+    expect(classified).toMatchObject({ classification: 'ERROR', error: stored });
     expect(isNetworkOrTimeoutError(err)).toBe(networkOrTimeout);
   });
 });

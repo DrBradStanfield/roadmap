@@ -24,10 +24,7 @@ interface PersistParams {
   /** Router picks replaced by their masters, and masters loaded reduced. */
   replaced?: string[];
   reduced?: string[];
-  classifier: {
-    classification: string;
-    routerSkipped: boolean;
-  };
+  classifier: { classification: string };
   contextFirst?: string;
   contextRecent: string[];
 }
@@ -115,7 +112,6 @@ export async function persistConversation(p: PersistParams): Promise<void> {
       reduced: p.reduced,
       routerResult: p.routerResult,
       classification: p.classifier.classification,
-      routerSkipped: p.classifier.routerSkipped,
       isFallback: p.isFallback,
       failureMode: p.failureMode,
     }));
