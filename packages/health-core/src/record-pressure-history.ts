@@ -1,4 +1,4 @@
-import { compareStored } from './record-time';
+import { compareStored } from './english';
 import type { FileMeasurement, RoadmapFile } from './roadmap-file';
 import { slotKey } from './record-edit-rules';
 import { slotKeeps } from './merge-rows';

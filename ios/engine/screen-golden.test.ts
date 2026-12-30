@@ -82,7 +82,7 @@ describe('US-25 AC58: the screen door answers byte for byte as before', () => {
   });
 });
 
-it('US-25: screen and plan goldens without locale data', () => {
+it('US-83 AC1: screen and plan goldens without locale data', () => {
   const code = buildSync({ entryPoints: ['ios/engine/entry.ts'], bundle: true, write: false, format: 'iife',
     globalName: 'doors', define: { __ENGINE_VERSION__: '1' } }).outputFiles[0].text;
   const calls: string[] = [];

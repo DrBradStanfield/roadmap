@@ -6,7 +6,6 @@ const ALLOWED = {
   'packages/health-core/src/chart-days.ts': 2,
   'packages/health-core/src/english.ts': 2,
   'packages/health-core/src/library/pieces.ts': 1,
-  'packages/health-core/src/record-time.ts': 1,
   'packages/health-core/src/units-locale.ts': 1,
   'packages/health-core/src/validation.ts': 1,
 };

@@ -1,4 +1,4 @@
-import { compareStored } from '../../packages/health-core/src/record-time';
+import { compareStored } from '../../packages/health-core/src/english';
 import { CORE_BLOOD_UNITS, type RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { isActive, isCoreRow } from '../../packages/health-core/src/blood-tests';
 import { computeRecordPlan, type RecordPlan } from '../../packages/health-core/src/record-plan';

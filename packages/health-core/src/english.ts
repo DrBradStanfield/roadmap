@@ -40,3 +40,10 @@ export function compareLabels(a: string, b: string, numeric = false): number {
   const left = labelKey(a, numeric), right = labelKey(b, numeric);
   return cmpStr(left[0], right[0]) || cmpStr(left[1], right[1]) || cmpStr(left[2], right[2]);
 }
+
+const PLAIN_TIME = /^(\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d(\.\d+)?Z)?)?$/;
+
+/** Orders saved times and ids. The pattern only spares plain times the slower comparison. */
+export function compareStored(a: string, b: string): number {
+  return typeof Intl === 'undefined' && PLAIN_TIME.test(a) && PLAIN_TIME.test(b) ? cmpStr(a, b) : compareLabels(a, b);
+}

@@ -1,4 +1,4 @@
-import { compareStored } from './record-time';
+import { compareStored } from './english';
 import type { RoadmapFile } from './roadmap-file';
 import type { PlanInputs } from './plan-inputs';
 import { recordMedicationForm } from './record-medication-form';

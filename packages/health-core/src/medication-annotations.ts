@@ -3,7 +3,7 @@ import { medicineClassLabel } from './record-medicine-rows';
 import { isTakingDrug } from './history-change';
 import { isEscalationKey } from './upsert-schemas';
 import { stampInstant } from './merge';
-import { compareStored } from './record-time';
+import { compareStored } from './english';
 import { compareRecordedAt } from './measurement-history';
 
 const MED_CHART_MAP: Record<string, string[]> = {

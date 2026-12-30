@@ -1,4 +1,4 @@
-import { compareStored } from './record-time';
+import { compareStored } from './english';
 // Write blobs first so interrupted saves never leave a dangling ref.
 // Documents are immutable under merge. Tombstone replaced rows.
 import { busyWait } from './adapter';
