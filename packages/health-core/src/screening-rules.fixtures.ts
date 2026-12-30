@@ -108,7 +108,7 @@ function prostateFixtures(): Fixture[] {
   const out: Fixture[] = [];
   for (const d of [undefined, 'not_yet', 'elected_not_to', 'will_screen'] as const) {
     for (const last of [undefined, RECENT]) {
-      for (const psa of [undefined, 2.4, 2.5, 3.9, 4.0, 4.1]) {
+      for (const psa of [undefined, 2.4, 2.5, 2.9, 3.0, 3.9, 4.0, 4.1, 6.4, 6.5]) {
         const s: ScreeningInputs = {};
         if (d) s.prostateDiscussion = d;
         if (last) s.prostateLastDate = last;
@@ -118,7 +118,7 @@ function prostateFixtures(): Fixture[] {
     }
   }
   // The newest saved PSA measurement overrides the answers (US-06 AC14).
-  for (const psa of [2.4, 2.5, 3.9, 4.0, 4.1]) {
+  for (const psa of [2.4, 2.5, 2.9, 3.0, 3.9, 4.0, 4.1, 6.4, 6.5]) {
     out.push(fx(`prostate:will_screen,psa-row=${psa}@2026-04-10`, { prostateDiscussion: 'will_screen' }, psa));
     out.push(fx(`prostate:no-discussion,psa-row=${psa}@2026-04-10`, {}, psa));
   }
@@ -198,7 +198,7 @@ export const FIXTURES: Record<string, Fixture[]> = {
 /** Where each type's fixtures run in section B: ages where it applies, and past its edge where that matters. */
 const B_PROFILES: Record<string, string[]> = {
   colorectal: ['m50'], breast: ['f50'], cervical: ['f30'], lung: ['m60', 'm81'],
-  prostate: ['m55'], endometrial: ['f50'], dexa: ['f60', 'm70'], colonoscopy: ['m60'],
+  prostate: ['m55', 'm69', 'm70', 'm72', 'm79', 'm80', 'm85'], endometrial: ['f50'], dexa: ['f60', 'm70'], colonoscopy: ['m60'],
 };
 
 const byName = (name: string): Fixture => {
@@ -273,8 +273,8 @@ function boundaryCases(): Array<[string, string, Fixture]> {
     const [profile, make] = post[key];
     for (const n of around(interval)) out.push([`C post-followup ${key}=${interval}mo ${profile} fu=${monthsAgo(n)} (${n}mo ago)`, profile, fx(key, make(monthsAgo(n)))]);
   }
-  // The next PSA by level (US-06 AC21): 24 months below 2.5, 12 from 2.5, 3 at 4.0 or above whatever the answer.
-  for (const [psa, interval] of [[2.4, 24], [2.5, 12], [3.9, 12]] as const) {
+  // The next PSA by level (US-06 AC21): 24 months below 2.5, 12 from 2.5, 3 at his line or above whatever the answer.
+  for (const [psa, interval] of [[2.4, 24], [2.5, 12], [2.9, 12], [3.9, 3]] as const) {
     for (const n of around(interval)) out.push([`C interval will_screen psa=${psa} ${interval}mo m55 last=${monthsAgo(n)} (${n}mo ago)`, 'm55',
       fx('psa band', { prostateDiscussion: 'will_screen', prostateLastDate: monthsAgo(n), prostatePsaValue: psa })]);
   }
@@ -412,7 +412,7 @@ export function screeningGolden(setNow: (d: Date) => void) {
     add(`D m50 fit_annual last=${monthsAgo(n)} (${n}mo ago)`, profileOf('m50'), fx('future', { colorectalMethod: 'fit_annual', colorectalLastDate: monthsAgo(n) }));
   }
   // E. Two dated PSA rows: a raised one, then a newer limit (US-06 AC21 item 6, Brad 2026-11-13). A limit that does
-  // not show the PSA below 4.0 ("< 5", "<= 4.0") keeps the 3-month rule from the newest test; one that does ("< 3") ends it.
+  // not show the PSA below 3.0 ("< 5", "<= 4.0") keeps the 3-month rule from the newest test; one that does ("< 3") ends it.
   const RAISED: PsaRow = [4.5, '2026-03-10'];
   const history: Array<[string, ScreeningInputs, PsaRow]> = [
     ['will_screen', { prostateDiscussion: 'will_screen' }, [5, '2026-06-10', '<']],

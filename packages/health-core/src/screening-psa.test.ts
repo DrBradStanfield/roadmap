@@ -1,6 +1,7 @@
+import { withPsaMeasurement } from './mappings';
 // US-07 AC1i, US-06 AC14, AC17, AC18 (screening Change 3, D14 and D19, Brad 2026-11-12):
-// a PSA of 4.0 ng/mL or above is raised, and "Elevated PSA" then shows alone; the
-// "Discuss prostate cancer screening" card returns once a newer PSA below 4.0 is saved.
+// a PSA of 3.0 ng/mL or above is raised, and "Elevated PSA" then shows alone; the
+// "Discuss prostate cancer screening" card returns once a newer PSA below 3.0 is saved.
 //
 // The expected words are read from the approved spec, docs/drafts/screening-words-2026-11-12.md,
 // section "## Change 3" (lines 86-112). A mismatch goes back to Brad; the words are never reworded here.
@@ -18,6 +19,8 @@ import type { HealthResults, ScreeningInputs } from './types';
 
 const ROOT = join(__dirname, '../../..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
+const design = read('docs/drafts/prostate-stop-age-and-flag-line-design.md').split('\n');
+const approved = (id: string) => design.find(l => l.startsWith(`| ${id} |`))!.split('2026-11-26').at(-1)!.split('"')[1].replace(/\{line\}/g, '3.0');
 const SPEC = read('docs/drafts/screening-words-2026-11-12.md');
 const SECTION = SPEC.slice(SPEC.indexOf('## Change 3 '), SPEC.indexOf('## Change 4 ')).split('\n');
 const HTML = read('roadmap_text.html');
@@ -31,22 +34,15 @@ function specLine(header: string, prefix: string): string {
   return line;
 }
 const quotes = (line: string) => [...line.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
-const afterQuotes = (line: string) => quotes(line.slice(line.indexOf('After:')));
-
-// Spec line 94. "(The 3-month sentence ships with Change 4.)": Change 4 (US-06 AC21) shipped it,
-// so the card is the After text in full.
-const CHANGE_4_SENTENCE = ' Dr Brad suggests repeating the test every 3 months while it stays at 4.0 or higher.';
-const CARD_SPEC = afterQuotes(specLine('**Elevated PSA card**', '- After:'))[0];
-const CARD = CARD_SPEC;
+const CHANGE_4_SENTENCE = ' Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher.';
+const CARD = approved('S3');
 const card = (shown: string) => CARD.replace('{value} ng/mL', shown);
-// Spec line 105.
-const REASON = afterQuotes(specLine('**evidence.ts `screening-prostate-elevated`**', '- After:'))[0];
-
+const REASON = approved('S5');
 const NOW = new Date('2026-11-12T12:00:00Z');
 
 function plan(scr: ScreeningInputs, age = 60) {
   const results: HealthResults = { heightCm: 175, idealBodyWeight: 73.8, proteinTarget: 89, age, suggestions: [] };
-  return generateSuggestions({ heightCm: 175, sex: 'male' }, results, 'si', undefined, scr)
+  return generateSuggestions({ heightCm: 175, sex: 'male' }, results, 'si', undefined, withPsaMeasurement({ prostateLastDate: '2026-10', ...scr }, undefined, { birthYear: 1966 }, NOW))
     .filter((s) => s.id.startsWith('screening-prostate'));
 }
 const ids = (scr: ScreeningInputs) => plan(scr).map((s) => s.id);
@@ -68,10 +64,10 @@ const filePlan = (file: RoadmapFile) =>
   computePlan(file, NOW).results.suggestions.filter((s) => s.id.startsWith('screening-prostate'));
 const fileIds = (file: RoadmapFile) => filePlan(file).map((s) => s.id);
 
-describe('US-07 AC1i: a PSA of 4.0 or above is raised (spec line 90)', () => {
-  it('3.99 is not raised; 4.0 and 4.01 are', () => {
+describe('US-07 AC1i: US-06 AC41 raises a PSA from 3.0 under 70', () => {
+  it('2.99 is not raised; 3.0 and 3.01 are', () => {
     const elevated = (v: number) => ids({ prostateDiscussion: 'will_screen', prostatePsaValue: v }).includes('screening-prostate-elevated');
-    expect([3.99, 4.0, 4.01].map(elevated)).toEqual([false, true, true]);
+    expect([2.99, 3.0, 3.01].map(elevated)).toEqual([false, true, true]);
   });
 
   it('while raised, "Discuss prostate cancer screening" never shows: "Elevated PSA" shows alone', () => {
@@ -83,19 +79,19 @@ describe('US-07 AC1i: a PSA of 4.0 or above is raised (spec line 90)', () => {
     expect(fileIds(fileWith([{ value: 4.0, day: '2026-10-01' }], 'will_screen'))).toEqual(['screening-prostate-elevated']);
   });
 
-  it('below 4.0, with no discussion recorded, "Discuss" shows and "Elevated PSA" does not', () => {
-    expect(ids({ prostatePsaValue: 3.99 })).toEqual(['screening-prostate']);
-    expect(ids({ prostateDiscussion: 'not_yet', prostatePsaValue: 3.99 })).toEqual(['screening-prostate']);
+  it('below 3.0, with no discussion recorded, "Discuss" shows and "Elevated PSA" does not', () => {
+    expect(ids({ prostatePsaValue: 2.99 })).toEqual(['screening-prostate']);
+    expect(ids({ prostateDiscussion: 'not_yet', prostatePsaValue: 2.99 })).toEqual(['screening-prostate']);
   });
 
-  it('a newer PSA below 4.0, no discussion recorded: "Discuss" returns', () => {
+  it('a newer PSA below 3.0, no discussion recorded: "Discuss" returns', () => {
     const raised = fileWith([{ value: 6.5, day: '2026-03-01' }]);
     // 3 months on, "Repeat PSA test" joins it (US-06 AC21); "Discuss" still does not.
     expect(fileIds(raised)).toEqual(['screening-prostate-repeat', 'screening-prostate-elevated']);
-    expect(fileIds(fileWith([{ value: 6.5, day: '2026-03-01' }, { value: 3.2, day: '2026-09-01' }]))).toEqual(['screening-prostate']);
-    expect(fileIds(fileWith([{ value: 6.5, day: '2026-03-01' }, { value: 3.2, day: '2026-09-01' }], 'not_yet'))).toEqual(['screening-prostate']);
-    // An older PSA below 4.0 does not bring it back: the newest decides.
-    expect(fileIds(fileWith([{ value: 3.2, day: '2026-03-01' }, { value: 4.0, day: '2026-09-01' }]))).toEqual(['screening-prostate-elevated']);
+    expect(fileIds(fileWith([{ value: 6.5, day: '2026-03-01' }, { value: 2.8, day: '2026-09-01' }]))).toEqual(['screening-prostate']);
+    expect(fileIds(fileWith([{ value: 6.5, day: '2026-03-01' }, { value: 2.8, day: '2026-09-01' }], 'not_yet'))).toEqual(['screening-prostate']);
+    // An older PSA below 3.0 does not bring it back: the newest decides.
+    expect(fileIds(fileWith([{ value: 2.8, day: '2026-03-01' }, { value: 3.0, day: '2026-09-01' }]))).toEqual(['screening-prostate-elevated']);
   });
 });
 
@@ -114,7 +110,7 @@ describe('US-07 AC1i: the Elevated PSA card and its reason (spec lines 92-106)',
 
   it('the reason is the approved text, on the card too', () => {
     // Change 4 (US-06 AC21) appends its 3-month sentences: screening-psa-interval.test.ts pins them.
-    expect(SUGGESTION_EVIDENCE['screening-prostate-elevated'].reason.slice(0, REASON.length + 1)).toBe(`${REASON} `);
+    expect(SUGGESTION_EVIDENCE['screening-prostate-elevated'].reason).toBe(REASON);
     expect(plan({ prostatePsaValue: 4.0 })[0].reason).toBe(SUGGESTION_EVIDENCE['screening-prostate-elevated'].reason);
     // The page the reason's claims were checked against (spec line 106; Brad 2026-11-12, PR 1358 R2).
     expect(SUGGESTION_EVIDENCE['screening-prostate-elevated'].references.map((r) => r.url))
@@ -127,14 +123,14 @@ describe('US-06 AC14: a PSA printed as a limit (spec line 96)', () => {
     expect(fileIds(fileWith([{ value: 4.0, day: '2026-10-01', comparator: '>=' }]))).toEqual(['screening-prostate-elevated']);
     expect(fileIds(fileWith([{ value: 4.0, day: '2026-10-01', comparator: '<=' }]))).toEqual(['screening-prostate']);
     expect(fileIds(fileWith([{ value: 5, day: '2026-10-01', comparator: '<' }]))).toEqual(['screening-prostate']);
-    expect(limitRepresentative('psa', '>=', 4.0)).not.toBeNull();
-    expect(limitRepresentative('psa', '>=', 3.9)).toBeNull();
-    expect(limitRepresentative('psa', '<=', 4.0)).toBeNull();
-    expect(limitRepresentative('psa', '<', 5)).toBeNull();
+    expect(limitRepresentative('psa', '>=', 4.0, 3)).not.toBeNull();
+    expect(limitRepresentative('psa', '>=', 2.9, 3)).toBeNull();
+    expect(limitRepresentative('psa', '<=', 4.0, 3)).toBeNull();
+    expect(limitRepresentative('psa', '<', 5, 3)).toBeNull();
   });
 
   it('the full plan can interpret a PSA limit of >= 4.0', () => {
-    expect(limitLabelValue('psa', '>=', 4.0)).not.toBeNull();
+    expect(limitLabelValue('psa', '>=', 4.0, 3)).not.toBeNull();
   });
 
   it('only PSA changes: any other field\'s ">=" at its line stays undecided', () => {
@@ -144,15 +140,15 @@ describe('US-06 AC14: a PSA printed as a limit (spec line 96)', () => {
   });
 });
 
-describe('US-06 AC18: a PSA below 4.0 never prints as 4.0 (spec line 96)', () => {
-  it('3.96 prints 3.96; below the line rounds down, never to 4.0', () => {
-    expect(formatGradedReading('psa', 3.96, 'si')).toBe('3.96');
-    expect(formatGradedReading('psa', 3.95, 'si')).toBe('3.95');
-    expect(formatGradedReading('psa', 3.999, 'si')).toBe('3.99');
-    expect(formatGradedReading('psa', 3.9999999999, 'si')).toBe('3.99');
+describe('US-06 AC18: a PSA below 3.0 never prints as 3.0 (spec line 96)', () => {
+  it('2.96 prints 2.96; below the line rounds down, never to 3.0', () => {
+    expect(formatGradedReading('psa', 2.96, 'si')).toBe('2.96');
+    expect(formatGradedReading('psa', 2.95, 'si')).toBe('2.95');
+    expect(formatGradedReading('psa', 2.999, 'si')).toBe('2.99');
+    expect(formatGradedReading('psa', 2.9999999999, 'si')).toBe('2.99');
   });
 
-  it('every other PSA prints to one decimal: 4.0 and above, and below 3.95', () => {
+  it('one decimal away from the two flag lines', () => {
     expect(formatGradedReading('psa', 4.0, 'si')).toBe('4.0');
     expect(formatGradedReading('psa', 4.04, 'si')).toBe('4.0');
     expect(formatGradedReading('psa', 6.53, 'si')).toBe('6.5');
@@ -160,28 +156,28 @@ describe('US-06 AC18: a PSA below 4.0 never prints as 4.0 (spec line 96)', () =>
     expect(formatGradedReading('psa', 1.23, 'si')).toBe('1.2');
   });
 
-  it("get_plan's currentValues prints 3.96", () => {
-    const value = planPayload(computePlan(fileWith([{ value: 3.96, day: '2026-10-01' }], 'will_screen'), NOW))
+  it("get_plan's currentValues prints 2.96", () => {
+    const value = planPayload(computePlan(fileWith([{ value: 2.96, day: '2026-10-01' }], 'will_screen'), NOW))
       .currentValues.find((v) => v.metric === 'psa')?.value;
-    expect(value).toBe('3.96');
+    expect(value).toBe('2.96');
   });
 });
 
 describe('US-07 AC1i: the algorithm doc (spec lines 98-101)', () => {
   it('section 609 and the prostate rule have the approved words', () => {
-    const [before609, after609] = quotes(specLine('**Algorithm doc**', '- `:609`'));
-    expect(ALGO).toContain(`\n${after609}\n`);
+    const [before609] = quotes(specLine('**Algorithm doc**', '- `:609`'));
+    expect(ALGO).toContain(`\n${approved('S11b')}\n`);
     expect(ALGO).not.toContain(before609);
     const [before1172, after1172] = quotes(specLine('**Algorithm doc**', '- `:1172`'));
-    expect(ALGO).toContain(`\n- ${after1172}\n`);
+    expect(ALGO).toContain(`\n- ${after1172.replace('4.0 ng/mL', approved('S11d'))}\n`);
     expect(ALGO).not.toContain(before1172);
   });
 
   it('the prostate rules never say raised means above 4.0', () => {
     const prostate = ALGO.slice(ALGO.indexOf('### Prostate-Specific'), ALGO.indexOf('### DEXA-Specific'));
     expect(prostate).not.toMatch(/above 4\.0|> 4\.0|>= 4\.0" leave/);
-    expect(prostate).toContain('"> 100" and ">= 4.0" are elevated');
-    expect(prostate).toContain('3.96 reads 3.96');
+    expect(prostate).toContain('"> 100" and ">= 6.5" are elevated');
+    expect(prostate).toContain('A PSA below 3.0 never prints as 3.0, and one below 6.5 never as 6.5, at any age.');
   });
 });
 
@@ -190,13 +186,13 @@ describe('US-07 AC1i: roadmap_text.html (spec lines 108-109)', () => {
   const REF_LIST = HTML.slice(refsAt, HTML.indexOf('<h2 id="changelog">')).match(/^<li>.*$/gm) ?? [];
   const strip = (h: string) => h.replace(/<[^>]+>/g, '');
   const prostate = HTML.slice(HTML.indexOf('<strong data-mce-fragment="1">Prostate Cancer:</strong>'), HTML.indexOf('Endometrial Cancer:</strong>'));
-  const age50 = prostate.slice(prostate.indexOf('Age 50 and above:'));
+  const age50 = prostate.slice(prostate.indexOf('Age 50 to 69:'), prostate.indexOf('Age 70 to 79:'));
   const bullets = [...age50.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => strip(m[1]));
 
-  it('"Age 50 and above" gains the approved bullet, last', () => {
-    const bullet = quotes(specLine('**Page**', '**Page**'))[1];
+  it('"Age 50 to 69" gains the approved bullet, last', () => {
+    expect(prostate).toContain(approved('S10c'));
     expect(bullets).toHaveLength(3);
-    expect(bullets[2]).toBe(bullet);
+    expect(bullets[2]).toBe(approved('S10d'));
   });
 
   it('the Changelog has the approved line, dated 12 November 2026', () => {

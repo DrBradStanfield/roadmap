@@ -28,6 +28,7 @@ struct MyDataView: View {
     /// Never ask for a backup offer after Sync. A Disconnect may have just run.
     @Environment(\.sheetClosed) var sheetClosed
     @Environment(DataEraser.self) private var eraser
+    @State var pendingScreening: String?
     @State var presented = Presented()
     @State private var detail: MyData.Row?
     @State private var page: HealthPage?
@@ -189,7 +190,7 @@ struct MyDataView: View {
             })
             if page.showsScreening {
                 topicSection(.screening, page, rows: {
-                    ScreeningsSection(data: data, grouped: page.screenings) { send(.show(.screening($0))) }
+                    ScreeningsSection(data: data, grouped: page.screenings, pendingScreening: $pendingScreening) { send(.show(.screening($0))) }
                 })
             }
             if !page[.skin].isEmpty { topicSection(.skin, page) }

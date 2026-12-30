@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** US-06 AC1e: the dose box reads its own unit, singular or plural. Synthetic supplements. */
 import { useState } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SupplementsSection } from './SupplementsSection';
 import type { ApiSupplement } from '../lib/api-types';
@@ -16,7 +16,7 @@ function Section({ start }: { start: ApiSupplement }) {
     onSupplementChange={(_key, _name, doseValue, doseUnit) => setS(prev => ({ ...prev, doseValue, doseUnit }))}/>;
 }
 /** Types `text` key by key, or pastes it, over a saved 7 of `unit`, then ends the entry. */
-function entered(text: string, unit: string, paste = false) {
+function entered(text: string, unit: string | null, paste = false) {
   cleanup();
   render(<Section start={{ id: 's-test', supplementKey: 'custom_test', supplementName: 'Test', doseValue: 7, doseUnit: unit, status: 'active', startedAt: null, updatedAt: '2026-01-02T00:00:00.000Z' }}/>);
   const box = screen.getByRole<HTMLInputElement>('textbox', { name: 'Test dose' });
@@ -61,4 +61,34 @@ it('60 random entries with a known meaning: that dose is saved, or the old one s
     const reads = meant === picked && !Number.isNaN(dose) && (after === '' || after === '.');
     expect(entered(text, picked, pick([true, false])), `${text} with ${picked}`).toEqual(reads ? [dose, picked, text] : [7, picked, 'refused']);
   }
+});
+
+it.each([
+  [2, 'tablets', 'drops'], [5, 'drops', 'mL'], [10, 'mL', 'billion CFU'], [10, 'billion CFU', 'tablets'],
+] as const)('US-06 AC1b/AC1e reads %i %s only with the matching unit', (dose, unit, other) => {
+  const text = `${dose} ${unit}`;
+  for (const paste of [false, true]) {
+    expect(entered(text, unit, paste)).toEqual([dose, unit, text]);
+    expect(entered(text, other, paste)).toEqual([7, other, 'refused']);
+  }
+});
+
+it('US-06 AC1b/AC1e switches between asking for a unit and refusing text', () => {
+  vi.useFakeTimers();
+  const leave = () => { fireEvent.blur(box); act(() => { vi.advanceTimersByTime(100); }); };
+  entered('2', null);
+  const box = screen.getByRole('textbox', { name: 'Test dose' });
+  leave();
+  const picker = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Test dose unit' });
+  expect(screen.getByRole('alert').textContent).toBe('Choose a unit.');
+  fireEvent.input(box, { target: { value: '2 pills' } });
+  expect(screen.getByRole('alert').textContent).toContain('This dose was not saved.');
+  expect(screen.queryByText('Choose a unit.')).toBeNull();
+  expect(picker.disabled).toBe(true);
+  fireEvent.input(box, { target: { value: '2' } });
+  leave();
+  expect(screen.getByRole('alert').textContent).toBe('Choose a unit.');
+  expect(picker.disabled).toBe(false);
+  expect(held.doseValue).toBe(7);
+  vi.useRealTimers();
 });

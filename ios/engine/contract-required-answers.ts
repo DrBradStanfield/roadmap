@@ -38,7 +38,7 @@ const suggestion = z.object({
 }).check(z.meta({ id: 'Suggestion' }));
 const suggestions = z.array(suggestion);
 const point = z.object({ text, sources: z.array(reference) }).check(z.meta({ id: 'SupplementPoint' }));
-const inside = z.object({ title: text, card: maybe(suggestion), note: word }).check(z.meta({ id: 'SupplementInsideRow' }));
+const inside = z.object({ title: text, card: maybe(suggestion), note: word, sources: maybe(z.array(reference)) }).check(z.meta({ id: 'SupplementInsideRow' }));
 // `image` is an asset catalog name plus its extension.
 const productCard = z.object({
   product: text, headline: word, subline: word, points: z.array(point), lines: strings, link: maybe(reference), inside: z.array(inside),
@@ -114,6 +114,7 @@ const data = z.object({
   vitals: z.array(row), bloodTests: z.array(row), psa: row, labTests: maybe(z.array(row)),
   medications: forms, medicines: maybe(z.array(medicine)), egfr: maybe(egfr),
   screeningHistory: maybe(map(z.array(screening))), screeningResults: maybe(map(z.array(option))), screeningResultQuestions: maybe(map(text)),
+  firstDue: maybe(z.object({ id: text, text }).check(z.meta({ id: 'FirstDue' }))), testDates: maybe(map(text)),
   screenings: forms, screeningNote: word, supplements,
   months: z.object({ past: strings, future: strings }).check(z.meta({ id: 'ScreeningMonths' })),
   vo2Bands: maybe(bands), inputRanges: maybe(map(map(range))), documents: maybe(documents),

@@ -1,3 +1,4 @@
+import { psaBand } from './psa-band';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -1627,16 +1628,16 @@ describe('generateSuggestions', () => {
       expect(suggestions.find(s => s.id === 'screening-prostate')).toBeUndefined();
     });
 
-    it('warns about elevated PSA >= 4.0', () => {
+    it('warns about elevated PSA >= 3.0', () => {
       const { inputs, results } = createTestData({ sex: 'male', birthYear: 1970, birthMonth: 1 }, { age: 56 });
-      const scr: ScreeningInputs = { prostateDiscussion: 'will_screen', prostatePsaValue: 5.2 };
+      const scr: ScreeningInputs = { prostateDiscussion: 'will_screen', prostatePsaValue: 5.2, prostatePsaBand: psaBand({ value: 5.2 }, 55) };
       const suggestions = generateSuggestions(inputs, results, 'si', undefined, scr);
       expect(suggestions.find(s => s.id === 'screening-prostate-elevated')).toBeDefined();
     });
 
-    it('no elevated PSA warning when PSA < 4.0', () => {
+    it('no elevated PSA warning when PSA < 3.0', () => {
       const { inputs, results } = createTestData({ sex: 'male', birthYear: 1970, birthMonth: 1 }, { age: 56 });
-      const scr: ScreeningInputs = { prostateDiscussion: 'will_screen', prostatePsaValue: 2.1 };
+      const scr: ScreeningInputs = { prostateDiscussion: 'will_screen', prostatePsaValue: 2.1, prostatePsaBand: psaBand({ value: 2.1 }, 55) };
       const suggestions = generateSuggestions(inputs, results, 'si', undefined, scr);
       expect(suggestions.find(s => s.id === 'screening-prostate-elevated')).toBeUndefined();
     });
@@ -1940,7 +1941,7 @@ describe('generateSuggestions', () => {
     // --- No follow-up for screening types without result tracking ---
     it('does not interfere with prostate suggestions', () => {
       const { inputs, results } = createTestData({ sex: 'male', birthYear: 1970, birthMonth: 1 }, { age: 56 });
-      const scr: ScreeningInputs = { prostateDiscussion: 'will_screen', prostatePsaValue: 5.2 };
+      const scr: ScreeningInputs = { prostateDiscussion: 'will_screen', prostatePsaValue: 5.2, prostatePsaBand: psaBand({ value: 5.2 }, 55) };
       const suggestions = generateSuggestions(inputs, results, 'si', undefined, scr);
       expect(suggestions.find(s => s.id === 'screening-prostate-elevated')).toBeDefined();
     });

@@ -61,6 +61,10 @@ describe.each([['neutral', NEUTRAL], ['iphone', IPHONE]] as const)('US-77 AC2: t
     expect(others.filter((path) => !/node_modules\/zod\//.test(path))).toEqual([]);
   }, 60_000);
 
+  it('US-06 AC41 keeps raised PSA cards outside the record bundle', async () => {
+    expect((await record).inputs).not.toContain('psa-schedule.ts');
+  });
+
   it('reaches no excluded file', async () => {
     expect((await record).inputs.filter((path) => EXCLUDED.includes(path))).toEqual([]);
   }, 60_000);

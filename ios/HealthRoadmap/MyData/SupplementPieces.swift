@@ -173,15 +173,24 @@ private struct SupplementInside: View {
     let row: SupplementInsideRow
     let place: BandRow
 
+    private func note(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            if let references = row.sources, !references.isEmpty {
+                EvidenceDetails(reason: nil, guidelines: [], references: references)
+            }
+        }
+    }
+
     var body: some View {
         Group {
             if let card = row.card {
                 SuggestionRow(title: row.title, font: .subheadline.weight(.semibold), details: card,
-                              extra: row.note.map { AnyView(Text($0).font(.subheadline).fixedSize(horizontal: false, vertical: true)) })
+                              extra: row.note.map { AnyView(note($0)) })
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     SuggestionTitle(title: row.title, font: .subheadline.weight(.semibold))
-                    if let note = row.note { Text(note).font(.subheadline).foregroundStyle(.secondary) }
+                    if let text = row.note { note(text).foregroundStyle(.secondary) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(16)

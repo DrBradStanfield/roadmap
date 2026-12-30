@@ -38,6 +38,7 @@ export const RECORD_PLAN_INPUTS = [
   'plan-inputs.ts',
   'plan-measures.ts',
   'profile-codes.ts',
+  'psa-band.ts',
   'recent-trend.ts',
   'record-edit-rules.ts',
   'record-plan.ts',

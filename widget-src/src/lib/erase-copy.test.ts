@@ -217,7 +217,7 @@ describe('erase confirm copy (US-11)', () => {
   it('has a variant for the erase that could not reach the chat history', () => {
     expect(eraseDone('unreached')).toMatch(/health record is deleted/i);
     expect(eraseDone('unreached')).toMatch(/chat history could not be reached/i);
-    expect(eraseDone('unreached')).toMatch(/erased on your next chat/i);
+    expect(eraseDone('unreached')).toMatch(/may still be in your cloud folder\. Delete all your data again to finish\./i);
     expect(eraseDone('unreached')).not.toMatch(/chat history (?:and|are|is) deleted/i);
     expect(eraseDone('unreached')).not.toMatch(/—/);
   });

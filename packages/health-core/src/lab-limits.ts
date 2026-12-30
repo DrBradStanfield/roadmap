@@ -4,7 +4,7 @@ import type { HealthInputs } from './types';
 import {
   UNIT_DEFS, fromCanonicalValue, type MetricType, type UnitSystem, APOB_RISK_ENHANCING, APOB_THRESHOLDS, BP_THRESHOLDS,
   CREATININE_GRID_BANDS, EGFR_THRESHOLDS, HBA1C_THRESHOLDS, HDL_GRID_BANDS, HDL_THRESHOLDS, LDL_THRESHOLDS,
-  LIPID_TREATMENT_TARGETS, LPA_THRESHOLDS, PSA_THRESHOLDS, TOTAL_CHOLESTEROL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS,
+  LIPID_TREATMENT_TARGETS, LPA_THRESHOLDS, PSA_LINES, TOTAL_CHOLESTEROL_THRESHOLDS, TRIGLYCERIDES_THRESHOLDS,
   bpTargetFor,
 } from './units';
 import { formatDisplayValue, formatGradedReading } from './units-display';
@@ -109,7 +109,7 @@ export const LIMIT_CUTOFFS: Readonly<Record<LimitField, readonly number[]>> = {
   triglycerides: [TRIGLYCERIDES_THRESHOLDS.borderline, TRIGLYCERIDES_THRESHOLDS.veryHigh],
   apoB: [...values(APOB_THRESHOLDS), LIPID_TREATMENT_TARGETS.apobGl, APOB_RISK_ENHANCING],
   creatinine: [],
-  psa: [PSA_THRESHOLDS.normal],
+  psa: [PSA_LINES.under70, PSA_LINES.from70],
   lpa: values(LPA_THRESHOLDS),
   systolicBp: [BP_THRESHOLDS.stage1Sys, BP_THRESHOLDS.stage2Sys, BP_THRESHOLDS.crisisSys, bpTargetFor(undefined), bpTargetFor(65)],
   diastolicBp: [BP_THRESHOLDS.stage1Dia, BP_THRESHOLDS.stage2Dia, BP_THRESHOLDS.crisisDia],
@@ -125,7 +125,7 @@ export const LIMIT_LABEL_CUTOFFS: Readonly<Record<LimitField, readonly number[]>
   triglycerides: [TRIGLYCERIDES_THRESHOLDS.borderline, TRIGLYCERIDES_THRESHOLDS.high],
   apoB: values(APOB_THRESHOLDS),
   creatinine: values(CREATININE_GRID_BANDS),
-  psa: values(PSA_THRESHOLDS),
+  psa: [PSA_LINES.under70, PSA_LINES.from70],
   lpa: values(LPA_THRESHOLDS),
   systolicBp: [BP_THRESHOLDS.elevatedSys, bpTargetFor(undefined), bpTargetFor(65)],
   diastolicBp: [BP_THRESHOLDS.stage1Dia],
@@ -152,15 +152,10 @@ export function egfrAsPrinted(inputs: Pick<Partial<HealthInputs>, 'limits'>, adu
   return limit ? (adult ? limitSIText('labEgfr', limit) : undefined) : adult?.eGFR;
 }
 
-export function limitLabelValue(field: LimitField, comparator: Comparator, bound: number): number | null {
-  const value = limitRepresentative(field, comparator, bound);
-  return value !== null && decides(field, LIMIT_LABEL_CUTOFFS[field], comparator, bound) ? value : null;
+export function limitLabelValue(field: LimitField, comparator: Comparator, bound: number, line?: number): number | null {
+  const value = limitRepresentative(field, comparator, bound, line);
+  return field === 'psa' || (value !== null && bandDecides(LIMIT_LABEL_CUTOFFS[field], comparator, bound)) ? value : null;
 }
-
-// Dr Brad’s threshold for raised PSA is 4.0 or above.
-// Only PSA can be graded at ">=" on a cutoff.
-const decides = (field: LimitField, cutoffs: readonly number[], comparator: Comparator, bound: number) =>
-  bandDecides(cutoffs, comparator, bound) || (field === 'psa' && comparator === '>=' && cutoffs.every((c) => c <= bound));
 
 export function bandDecides(cutoffs: readonly number[], comparator: Comparator, bound: number): boolean {
   switch (comparator) {
@@ -189,8 +184,11 @@ export function referenceGradeValue(limit: Pick<InputLimit, 'comparator' | 'boun
 }
 
 // Stay strictly inside the band so rounding cannot move the grade across the bound.
-export function limitRepresentative(field: LimitField, comparator: Comparator, bound: number): number | null {
-  if (!Number.isFinite(bound) || !decides(field, LIMIT_CUTOFFS[field], comparator, bound)) return null;
+export function limitRepresentative(field: LimitField, comparator: Comparator, bound: number, line?: number): number | null {
+  if (!Number.isFinite(bound)) return null;
+  if (field === 'psa') {
+    if (line === undefined || !(comparator === '>=' ? bound >= line : bandDecides([line], comparator, bound))) return null;
+  } else if (!bandDecides(LIMIT_CUTOFFS[field], comparator, bound)) return null;
   const { min, max } = fieldBounds(field)!;
   const below = comparator === '<' || comparator === '<=';
   const value = below ? (min + bound) / 2 : (bound + max) / 2;
@@ -209,11 +207,11 @@ export interface InputLimit {
 export type InputLimits = Partial<Record<LimitField, InputLimit>>;
 
 // Clear the old limit so a typed value is never marked as a limit.
-export function withRowValue<T extends Partial<HealthInputs>>(inputs: T, field: keyof HealthInputs, value: number, comparator?: Comparator | null): T {
+export function withRowValue<T extends Partial<HealthInputs>>(inputs: T, field: keyof HealthInputs, value: number, comparator?: Comparator | null, psaLine?: number): T {
   const { limits, [field]: _f, ...others } = inputs as Record<string, unknown>;
   const rest = withoutLimit(limits as InputLimits | undefined, field);
   if (!comparator || !isLimitField(field)) return { ...others, ...rest, [field]: value } as T;
-  const representative = limitRepresentative(field, comparator, value);
+  const representative = limitRepresentative(field, comparator, value, psaLine);
   return {
     ...others,
     ...(representative === null ? {} : { [field]: representative }),
@@ -244,6 +242,7 @@ export const LIMIT_NOT_GRADED = 'Printed as a limit, so the plan cannot grade it
 export function uploadLimitUngraded(value: { comparator?: Comparator; field?: string; valueSI?: number; value?: number; referenceLow?: number | null; referenceHigh?: number | null }): boolean {
   if (!value.comparator) return false;
   const bound = value.valueSI ?? value.value ?? NaN;
+  if (value.field === 'psa') return [PSA_LINES.under70, PSA_LINES.from70].some((line) => limitRepresentative('psa', value.comparator!, bound, line) === null);
   if (value.field && isLimitField(value.field)) return limitRepresentative(value.field, value.comparator, bound) === null;
   return referenceGradeValue({ comparator: value.comparator, bound }, value.referenceLow, value.referenceHigh) === null;
 }

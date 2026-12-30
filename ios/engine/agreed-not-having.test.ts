@@ -190,6 +190,8 @@ describe('US-07 AC1l: a signed engine that does not know the word never makes a 
       const unseen = old(before, `${id}_result`, abnormal(id));
       const early = agree(before, [id]);
       expect([merged(unseen, early), merged(early, unseen)].map((f) => status(f, id)), `${id}: an answer that never saw the old phone's test`).toEqual([undefined, undefined]);
+      const later = agree(apply(before, answer('endometrial_discussion', 'discussed'), answer('endometrial_discussion', 'not_yet')), [id]);
+      expect([merged(unseen, later), merged(later, unseen)].map((f) => status(f, id)), `${id}: counted from its own test`).toEqual([undefined, undefined]);
       expect([merged(before, file), merged(file, before)].map((f) => status(f, id)), `${id}: an older copy`).toEqual([AGREED, AGREED]);
     }
   });

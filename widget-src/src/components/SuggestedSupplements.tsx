@@ -1,7 +1,7 @@
 import { useContext, useEffect, useId, useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { tickStep, type ShownSupplementRow, type ShownSupplements, type SupplementProductCard } from '@roadmap/health-core/supplement-list';
-import type { Suggestion } from '@roadmap/health-core/types';
+import type { Suggestion, SuggestionReference } from '@roadmap/health-core/types';
 import { typedSupplementName } from '@roadmap/health-core/supplement-sheet';
 import { OpenEvidenceContext, SuggestionCard } from './PlanCards';
 import { trackProductEvent } from '../lib/server-api';
@@ -17,6 +17,12 @@ function trackClicked(product: string) {
 /** Plain asset filename only (no path or external URL), served beside the bundle on Shopify. */
 export function productPhotoUrl(name: string | null): string | null {
   return name && /^[a-z0-9-]+\.(png|jpg)$/.test(name) ? new URL(name, import.meta.url).href : null;
+}
+
+function Sources({ sources }: { sources?: SuggestionReference[] }) {
+  return sources?.length ? <span className="evidence-refs">
+    {sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>)}
+  </span> : null;
 }
 
 // Show product links only for listed hosts. Keep safety text before the points.
@@ -45,9 +51,7 @@ function ProductBody({ product, words, confirm }: { product: SupplementProductCa
       {product.points.length > 0 && <ul className="supplement-product-points">
         {product.points.map(point => <li key={point.text}>
           {point.text}
-          {point.sources.length > 0 && <span className="evidence-refs">
-            {point.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>)}
-          </span>}
+          <Sources sources={point.sources}/>
         </li>)}
       </ul>}
       {beside !== 'lines' && lines}
@@ -62,10 +66,12 @@ function ProductBody({ product, words, confirm }: { product: SupplementProductCa
           {product.inside.map((row, i) => row.card
             ? <SuggestionCard key={row.title} level={6} suggestion={{ ...row.card, title: row.title }} openKey={`${product.product}:${i}`}>
               {row.note && <p className="supplement-inside-note">{row.note}</p>}
+              <Sources sources={row.sources}/>
             </SuggestionCard>
             : <div key={row.title} className="suggestion-subsection">
               <h6 className="suggestion-title"><span className="suggestion-head supplement-inside-plain">{row.title}</span></h6>
               {row.note && <p className="supplement-inside-note">{row.note}</p>}
+              <Sources sources={row.sources}/>
             </div>)}
         </div>
       </>}

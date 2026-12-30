@@ -235,3 +235,32 @@ it('separates fresh sessions with equal revision and erase identity', async () =
   session = next;
   expect(read(now, {})).not.toBe(first);
 });
+
+it('US-73 AC30 skips starts and upcoming answers and names a single overdue screening', async () => {
+  const file = sample();
+  Object.assign(file.screenings, { colorectalMethod: 'fit_annual', colorectalLastDate: '2026-09' });
+  expect((await open(file)).recordScreen(now, {}).myData.firstDue).toBeUndefined();
+  file.screenings.colorectalLastDate = '2025-09';
+  expect((await open(file)).recordScreen(now, {}).myData.firstDue).toEqual({ id: 'colorectal', text: 'Colorectal screening is due' });
+});
+
+it('US-73 AC30 sends the oldest row and remaining count to the phone', async () => {
+  const file = sample();
+  file.profile.sex = 'female';
+  Object.assign(file.screenings, { colorectalMethod: 'fit_annual', colorectalLastDate: '2025-09',
+    breastFrequency: 'annual', breastLastDate: '2023-04', cervicalMethod: 'pap_every_3yr', cervicalLastDate: '2022-05' });
+  expect((await open(file)).recordScreen(now, {}).myData.firstDue).toEqual({ id: 'breast', text: 'Mammogram is due and 2 more' });
+});
+
+it('US-17 AC20 shows only matching Settings reminders on value pages', async () => {
+  const file = sample();
+  for (const [metricName, recordedAt] of [['ldl', '2026-09-01'], ['hba1c', '2024-10-01']]) {
+    file.labValues.push({ id: metricName, metricName, recordedAt, createdAt: now.toISOString(), value: 4, core: true,
+      unit: metricName === 'hba1c' ? 'mmol/mol' : 'mmol/L', status: 'active', source: 'manual', correctsId: null, referenceLow: null, referenceHigh: null });
+  }
+  const { testDates } = (await open(file)).recordScreen(now, {}).myData;
+  expect(testDates.ldl).toBe('Lipid panel blood test · Sep 2027');
+  expect(testDates.hba1c).toBe('HbA1c blood test · Due now');
+  expect(testDates.creatinine).toBeUndefined();
+  expect(testDates.psa).toBeUndefined();
+});

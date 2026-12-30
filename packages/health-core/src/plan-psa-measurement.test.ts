@@ -48,7 +48,7 @@ function prostate(file: RoadmapFile) {
 // above, 24 below 2.5, 12 between (screening-psa-interval.test.ts). A 6.5 from 3 Sep 2025 is due Dec 2025.
 const OVERDUE_DEC_2025 = 'PSA test overdue: Your next PSA test was due Dec 2025. Please schedule your test.';
 const ELEVATED = (v: string) =>
-  `Elevated PSA: Your PSA of ${v} ng/mL is 4.0 or higher, the level many doctors use to decide on further tests. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 4.0 or higher. Discuss with your doctor.`;
+  `Elevated PSA: Your PSA of ${v} ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.`;
 
 describe('the plan reads the saved PSA measurement (US-06 AC14)', () => {
   // Since US-06 AC17 (Brad 2026-11-03) no "PSA test up to date" shows beside "Elevated PSA"; the due list and the reminder still carry the day.
@@ -114,7 +114,7 @@ describe('a saved PSA and the old answers: the newer by date wins (US-06 AC14)',
   });
 
   it('an old value with no date gives way to a dated row', () => {
-    const p = prostate(record([[3.0, '2025-09-03']], { prostatePsaValue: '6.5' }));
+    const p = prostate(record([[2.9, '2025-09-03']], { prostatePsaValue: '6.5' }));
     expect(p.cards).toEqual(['PSA test up to date: Next PSA test due Sep 2026.']);
     expect(p.pushed).toEqual(['2026-09-01']);
   });
@@ -163,8 +163,8 @@ describe('Brad 2026-11-03: a high PSA shows whatever the screening answer (US-06
     expect(p.pushed).toEqual(['2025-12-01']);
   });
 
-  it('control: chose not to screen and a PSA of 3.0, no prostate card at all', () => {
-    const p = prostate(record([[3.0, '2025-09-03']], { prostateDiscussion: 'elected_not_to' }));
+  it('control: chose not to screen and a PSA of 2.9, no prostate card at all', () => {
+    const p = prostate(record([[2.9, '2025-09-03']], { prostateDiscussion: 'elected_not_to' }));
     expect(p.cards).toEqual([]);
     expect(p.pushed).toEqual([]);
   });
@@ -175,7 +175,7 @@ describe('a PSA printed as a limit is graded only when the limit decides against
   it('"> 100" shows "Elevated PSA" with the limit as printed, never a number the lab did not print', () => {
     const p = prostate(record([[100, '2025-09-03', 'active', '>']]));
     expect(p.cards).toEqual([OVERDUE_DEC_2025,
-      'Elevated PSA: Your PSA of > 100.0 ng/mL is 4.0 or higher, the level many doctors use to decide on further tests. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 4.0 or higher. Discuss with your doctor.']);
+      'Elevated PSA: Your PSA of > 100.0 ng/mL is 3.0 or higher. The American Cancer Society recommends further tests from 3.0 ng/mL under 70, and from 6.5 ng/mL at 70 and over. A raised PSA can have several causes, including an enlarged prostate, infection or prostate cancer. Dr Brad suggests repeating the test every 3 months while it stays at 3.0 or higher. Discuss with your doctor.']);
     expect(p.pushed).toEqual(['2025-12-01']);
   });
 

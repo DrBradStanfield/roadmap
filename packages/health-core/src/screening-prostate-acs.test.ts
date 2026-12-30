@@ -41,10 +41,10 @@ describe('US-06 AC23: the form note under 50 names the ACS 2026 groups', () => {
     expect(after).not.toBe(before);
   });
   // From 50 the start card keeps its text; 45 to 49 has its own since US-06 AC28 (screening-prostate-start.test.ts).
-  it('the start card keeps its text from 50, and the rule keeps its ages (no logic change)', () => {
+  it('the start card keeps its text from 50, and US-06 AC41 ends it after 79', () => {
     const rule = SCREENING_RULES.find((r) => r.id === 'prostate')!;
     expect(SCREENING_REFS.prostateStart(50)).toHaveProperty('description', 'PSA testing is an option after an informed discussion with your doctor. Benefits and risks vary by individual.');
-    expect(rule.cardAges).toEqual([45]);
+    expect(rule.cardAges).toEqual([45, 79]);
   });
 });
 
@@ -62,7 +62,7 @@ describe('US-06 AC23: the evidence and algorithm files follow the amendment', ()
     const [after] = quotes(specLine('**Algorithm doc**', '- After:'));
     expect(ALGO).not.toContain(`\n${before}\n`);
     // US-06 AC28 (Brad 2026-12-04): the start card at 45 to 49 names the men too.
-    expect(ALGO).toContain(`\n${after.replace('the 45-49 note names', 'the 45-49 note and start card name')}\n`);
+    expect(ALGO).toContain(`\n${after.replace('45+', '45-79').replace('the 45-49 note names', 'the 45-49 note and start card name').replace('question |', `question; 70-79 note; through 79 is Dr Brad's suggestion (ACS: not from 75, very healthy 75-79 may continue); the raised-PSA follow-up also ends at 80 |`)}\n`);
   });
 });
 
@@ -79,7 +79,7 @@ describe('US-06 AC23: roadmap_text.html, the prostate section', () => {
   it('no rectal exam as a screening test: the PSA bullet\'s new first sentence', () => {
     const [before, after] = quotes(specLine('**Page, the PSA bullet**', '- First sentence.'));
     expect(prostate).not.toContain(before);
-    expect(bulletsAfter('Age 50 and above:')[1].startsWith(`${after} How often you're tested`)).toBe(true);
+    expect(bulletsAfter('Age 50 to 69:')[1].startsWith(`${after} How often you're tested`)).toBe(true);
   });
   it('the prostate section cites no reference number, so none can dangle', () => {
     expect(strip(prostate)).not.toMatch(/\[\d+\]/);

@@ -8,7 +8,6 @@ import { comparatorOf, formatGradedOrLimit, type Comparator } from './lab-limits
 import { resolveLabCatalogEntry } from './lab-catalog';
 import type { MetricHistory } from './record-pressure-history';
 
-// A PSA must print on its side of 4.0.
 export function rowText(metric: MetricType, row: { value: number; comparator?: Comparator }, unit: CellUnit): string {
   const { comparator } = comparatorOf(row);
   return metric === 'psa' ? formatGradedOrLimit('psa', row.value, 'si', comparator) : limitCellText(metric, row.value, unit, comparator);

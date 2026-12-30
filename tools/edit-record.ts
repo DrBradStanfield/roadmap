@@ -131,7 +131,7 @@ function shownValue(row: Row, file: RoadmapFile, raw = false): string {
   const comparator = 'metricType' in row ? effectiveComparator(file.measurements, row) : effectiveComparator(file.labValues, row);
   const metric = coreMetricOf(row);
   if (raw || !metric || !UNIT_DEFS[metric]) return withComparator(String(row.value), comparator);
-  // A PSA prints on its side of 4.0.
+  // A PSA below 3.0 never prints as 3.0, and one below 6.5 never as 6.5, at any age.
   return (metric === 'psa' ? formatGradedOrLimit : formatValue)(metric, row.value, 'si', comparator);
 }
 

@@ -19,10 +19,10 @@ const products = (market: string, medium: UsProductMedium = 'web') =>
   shownSupplements(productSupplementMenu(CARDS, { results: { age: 56 }, market, posture: 'doctor', medium, drinkWarning: { eGFR: undefined, potassiumMedicine: false } })!, []).rows.filter((r) => r.product);
 
 describe('US-80 AC19: the safety text drawn first in an opened product card', () => {
-  it('is the approved explainers\' own sentences: the warfarin line for Capsules, the AF line for Omega-3, the drink\'s warning; none for Sleep or Powder', () => {
+  it('is the approved explainers\' own sentences: the warfarin line for Powder and Capsules, the AF line for Omega-3, the drink\'s warning; none for Sleep', () => {
     const safety = Object.fromEntries(products('US').map((r) => [r.product!.product, r.product!.safety]));
     expect(safety).toEqual({
-      microvitamin_plus: [], microvitamin_capsules: [BASE_K2], sleep: [], omega3_whc: [OMEGA3_SAFETY], potassium_fiber_drink: [...DRINK.safety],
+      microvitamin_plus: [D3_K2_CLOTTING], microvitamin_capsules: [BASE_K2], sleep: [], omega3_whc: [OMEGA3_SAFETY], potassium_fiber_drink: [...DRINK.safety],
     });
     for (const medium of ['ios', 'web'] as const) {
       const inside = products('US', medium).find(r => r.product!.product === 'microvitamin_plus')!.product!.inside;
@@ -46,8 +46,10 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
     // AC27: the drink's plain pages, with no UTM tag.
     ['https://potassiumfiber.com', 'ios', true],
     ['https://microvitamin.com/products/potassium-fiber-drink', 'ios', true],
-    ['https://amzn.to/3DslHpb', 'web', true],
-    ['https://amzn.to/3DslHpb', 'ios', false],
+    ['https://link.amazon/B06OUNXbD', 'web', true],
+    ['https://link.amazon/B06OUNXbD', 'ios', false],
+    ['https://amzn.to/abc', 'web', false],
+    ['https://link.amazon.evil.example/B06OUNXbD', 'web', false],
     ['HTTPS://MicroVitamin.COM/products/microvitamin', 'web', true],
     ['http://microvitamin.com/products/microvitamin', 'web', false],
     ['https://microvitamin.com.evil.example/products', 'web', false],
@@ -93,7 +95,7 @@ describe('US-80 AC21: a product link opens only on a listed host', () => {
   });
 
   it('every link the list builds passes, on both clients and in every market', () => {
-    expect(PRODUCT_LINK_HOSTS).toEqual({ ios: ['microvitamin.com', 'potassiumfiber.com'], web: ['microvitamin.com', 'potassiumfiber.com', 'amzn.to'] });
+    expect(PRODUCT_LINK_HOSTS).toEqual({ ios: ['microvitamin.com', 'potassiumfiber.com'], web: ['microvitamin.com', 'potassiumfiber.com', 'link.amazon'] });
     for (const medium of ['web', 'ios'] as const) {
       for (const market of ['US', 'AU', 'GB']) {
         for (const row of products(market, medium)) {

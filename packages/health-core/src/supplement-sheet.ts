@@ -13,6 +13,13 @@ export function supplementDoseSave(text: string, stored: number | null, shown = 
   return { kind: 'send', dose: parseLocalisedNumber(text) ?? null };
 }
 
+export function withDoseUnit(save: DoseSave, unit: string | null | undefined, stored: number | null, previousUnit?: string | null) {
+  if (save.kind === 'send' && save.dose !== null && unit !== undefined && !unit && (save.dose !== stored || previousUnit)) {
+    return { kind: 'needsUnit', dose: save.dose, message: 'Choose a unit.' } as const;
+  }
+  return save;
+}
+
 export function typedSupplementName(search: string): string {
   return supplementNameCut(search.trim()).trim();
 }
