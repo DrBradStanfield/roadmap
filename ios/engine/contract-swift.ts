@@ -154,7 +154,7 @@ export function typeGroup(schema: Schema) {
   // US-77 AC34: how a library page reads, in a file of its own so the optional answers stay under the size cap.
   const library = reached(['LibraryReading'], schema.types);
   // US-73 AC19: the screen's documents in a file of their own, so the screen's answers stay under the size cap.
-  const documents = reached(['ShelfDocuments', 'TopicLabel'], schema.types);
+  const documents = reached(['ShelfDocuments', 'TopicLabel', 'PhonePlanRows', 'HealthLayout'], schema.types);
   const figures = reached(['CardFigure'], schema.types);
   // US-06 AC36, US-79 AC29a: the supplement and medicine sheets' answers in a file of their own, so the optional answers stay under the size cap.
   const supplements = reached(['SupplementDoseSave', 'SupplementSearch', 'MedicineSheetSave'], schema.types);
@@ -225,7 +225,7 @@ const native: Record<string, string> = {
   // US-72 AC22: a later field of a save's answer reads as nil when it does not read, never failing the save.
   'HealthRecordCounts.held': 'Lenient<Bool>', 'HealthRecordCounts.lines': 'Lenient<[String]>',
 };
-const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows', 'topicLabels']);
+const tolerant = new Set(['vo2Bands', 'medicines', 'egfr', 'screeningHistory', 'screeningResults', 'screeningResultQuestions', 'inputRanges', 'documents', 'alcoholAnswers', 'planRows', 'topicLabels', 'whtr']);
 function answerStruct(name: string, fields: WireField[]): string[] {
   const custom = ['LibrarySection', 'ScreenPlan', 'ShelfDocuments'].includes(name);
   const hashable = ['LibraryLink', 'LibrarySummary', 'LibrarySource', 'MyDataRow', 'LatestValue', 'DocumentFile', 'ShelfDocument', 'EgfrRow', 'FormOption', 'RecordMedicineChoice',
@@ -234,7 +234,7 @@ function answerStruct(name: string, fields: WireField[]): string[] {
     hashable ? 'Hashable' : 'Equatable', 'Sendable'];
   const properties = fields.map((field) => {
     // US-73 AC19, AC23, US-77 AC46, AC48, US-80: a later field inside a required shape reads as nil when it does not read, never failing its shape.
-    const lenient = name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && ['alcoholQuestion', 'figure'].includes(field.name)
+    const lenient = name === 'ScreenAnswer' && field.name === 'layout' || name === 'MyData' && tolerant.has(field.name) || name === 'Suggestion' && ['alcoholQuestion', 'figure'].includes(field.name)
       || name === 'SupplementsView' && ['layout', 'list'].includes(field.name) || name === 'PhonePlanRows' && ['egfrOnPage', 'listsPsa', 'offersPsa'].includes(field.name);
     const type = native[`${name}.${field.name}`] ?? (lenient ? `Lenient<${swiftType(field)}>` : swiftType(field));
     const fallback = name === 'CloudEraseAnswer' && field.type === 'bool';
