@@ -35,7 +35,9 @@ describe('US-12 AC26: the upload adapter holds no mode beside the shared state',
 
   // Adversary R2: a mode hidden in a field of a ref object is still a mode beside the state.
   it('the data the refs hold has only bytes, pages, per-file words and the pick\'s counts: no run outcome, no failure, no flag', () => {
-    expect(fieldsOf('Held')).toEqual(['run', 'leftOut', 'docx', 'known', 'files']);
+    expect(fieldsOf('Held')).toEqual(['run', 'leftOut', 'docx', 'known', 'files', 'finish']);
+    // Whether an Inbox review is open is the state's `inbox` alone. The window keeps only its two calls.
+    expect(readCode(join(__dirname, '../lib/inbox-review.ts')).match(/^  \w+(?=\?:)/gm)).toEqual(['  open', '  discard']);
     expect(fieldsOf('HeldFile')).toEqual(['file', 'entry', 'pages', 'note']);
     // One run's preparation: promises of the bundle, its one PDF reader load, and the call that ends its
     // listing wait, which the state decides (`listingEnded`); no flag (US-12 AC36).
