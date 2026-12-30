@@ -13,7 +13,7 @@ import { computeRecordPlan } from './record-plan';
 import { setScreening } from './state-edits';
 import { screeningFieldName } from './file-inputs';
 import { followupTrigger, ruleOf } from './screening-rules';
-import { correctScreeningTest, recordScreeningTest, screeningHistory, type ScreeningTest } from './screening-history';
+import { correctScreeningTest, recordScreeningTest, retractScreeningTest, screeningHistory, type ScreeningTest } from './screening-history';
 
 const ctx = { deviceId: 'd', now: '2026-01-01T00:00:00.000Z' };
 const T = (n: number) => new Date(Date.UTC(2026, 1, n, 10)).toISOString();
@@ -240,4 +240,78 @@ describe('a non-current row moved onto the current test\'s slot is judged agains
     const after = recordScreeningTest(before, { screening: 'breast', method: 'annual', date: '2023-09', result: 'normal' }, T(3));
     asForm(after, form(before, [['breast_frequency', 'annual'], ['breast_result', 'normal']], T(3)));
   });
+});
+
+describe.each(SCREENINGS)('%s: a past test moved onto the current test\'s month and method (US-77 AC10)', (s) => {
+  const [method] = methodsOf(s);
+  const resultKey = ruleOf(s).result!.key;
+  const test = (date: string, result: string): ScreeningTest => ({ screening: s, method, date, result });
+  const two = (older: string, current: string) => recordScreeningTest(recordScreeningTest(woman(), test('2025-03', older), T(1)), test('2025-09', current), T(2));
+  const idAt = (f: RoadmapFile, date: string) => active(f, s).find((r) => r.date === date)!.id;
+  const held = (f: RoadmapFile) => screeningHistory(f, s).map((e) => [e.date, e.result, e.current]);
+  const urgent = (f: RoadmapFile) => plans(f).full.some((card) => card.id.includes(s) && card.priority === 'urgent');
+
+  it('a result that opens the follow-up is written as the form writes it', () => {
+    const f = two(opening(s), plain(s));
+    const after = correctScreeningTest(f, idAt(f, '2025-03'), test('2025-09', opening(s)), T(3));
+    asForm(after, saveRecordScreening(f, resultKey, opening(s), T(3)));
+    expect(held(after)).toEqual([['2025-09', opening(s), true]]);
+    expect(urgent(after)).toBe(true);
+  });
+
+  it.each([
+    ['no follow-up answer', []],
+    ['scheduled', [['status', 'scheduled'], ['date', '2026-08']]],
+    ['completed', [['status', 'completed'], ['date', '2025-11']]],
+    ['agreed not to have it', [['status', 'agreed_not_having']]],
+  ])('a normal result keeps the current result that opens it, every answer, stamp and card: %s', (_name, answers) => {
+    const f = form(two(plain(s), opening(s)), answers.map(([k, v]) => [`${s}_followup_${k}`, v]), T(3));
+    const after = correctScreeningTest(f, idAt(f, '2025-03'), test('2025-09', plain(s)), T(4));
+    expect(after.screenings).toEqual(f.screenings);
+    expect(plans(after)).toEqual(plans(f));
+    expect(held(after)).toEqual([['2025-09', opening(s), true]]);
+  });
+
+  describe('the moved test is then edited again', () => {
+    const before = two(opening(s), plain(s));
+    const moved = correctScreeningTest(before, idAt(before, '2025-03'), test('2025-09', opening(s)), T(3));
+    const id = idAt(moved, '2025-09');
+
+    it('to a normal result: written as the form writes it', () => {
+      const after = correctScreeningTest(moved, id, test('2025-09', plain(s)), T(4));
+      asForm(after, saveRecordScreening(moved, resultKey, plain(s), T(4)));
+      expect(held(after)).toEqual([['2025-09', plain(s), true]]);
+      expect(urgent(after)).toBe(false);
+    });
+
+    it('to its first month: it keeps its result, stays current and is the only test', () => {
+      const after = correctScreeningTest(moved, id, test('2025-03', opening(s)), T(4));
+      asForm(after, saveRecordScreening(moved, ruleOf(s).dateKey!, '2025-03', T(4)));
+      expect(held(after)).toEqual([['2025-03', opening(s), true]]);
+      expect(urgent(after)).toBe(true);
+    });
+
+    it('saved unchanged: nothing is written', () => {
+      expect(correctScreeningTest(moved, id, test('2025-09', opening(s)), T(4))).toBe(moved);
+    });
+
+    it('removed: no test is left', () => {
+      const after = retractScreeningTest(moved, s, id, T(4));
+      expect(held(after)).toEqual([]);
+      expect(after.screenings[screeningFieldName(resultKey)] || null).toBeNull();
+    });
+  });
+});
+
+it('colorectal: where the form asks the current result again after a completed follow-up, a result that opens the follow-up starts it again (US-77 AC10)', () => {
+  let f = recordScreeningTest(woman(), fit('2023-01', 'abnormal'), T(1));
+  f = recordScreeningTest(f, fit('2024-01', 'abnormal'), T(2));
+  f = form(f, [['colorectal_followup_status', 'completed'], ['colorectal_followup_date', '2024-03'], ['colorectal_last_date', '2025-10']], T(3));
+  expect(screeningHistory(f, 'colorectal')[0]).toMatchObject({ date: '2025-10', result: null, current: true });
+  const row = active(f, 'colorectal').find((r) => r.date === '2023-01')!;
+  const after = correctScreeningTest(f, row.id, fit('2025-10', 'abnormal'), T(4));
+  asForm(after, saveRecordScreening(f, 'colorectal_result', 'abnormal', T(4)));
+  expect(screeningHistory(after, 'colorectal')[0]).toMatchObject({ date: '2025-10', result: 'abnormal', current: true });
+  expect([after.screenings.colorectalFollowupStatus || null, after.screenings.colorectalFollowupDate || null]).toEqual([null, null]);
+  expect(plans(after).full.some((card) => card.id.includes('colorectal') && card.priority === 'urgent')).toBe(true);
 });
