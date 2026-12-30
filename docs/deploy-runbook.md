@@ -145,10 +145,9 @@ inrel && fly deploy -c fly.edu.toml --strategy canary \
 # 8. Verify both apps are healthy (fly's own deploy health-checks gate success; confirm with):
 fly status -c fly.toml
 fly status -c fly.edu.toml
-#    (Each app has a *.fly.dev hostname — health-tool-app.fly.dev / health-tool-edu.fly.dev —
-#     but in production the chatbot is reached through the Shopify app proxy, and a public
-#     healthz may not be exposed, so prefer `fly status` / `fly logs`. End-to-end sanity check:
-#     ask the live chatbot a question on microvitamin.com and on drstanfield.com.)
+#    (Each app also answers at /healthz on its own host, health-tool-app.fly.dev and health-tool-edu.fly.dev.
+#     People reach the chatbot through the Shopify app proxy, so end with a question to the live chatbot on
+#     microvitamin.com and on drstanfield.com.)
 ```
 
 ### Roll back a bad deploy
@@ -233,11 +232,8 @@ extension to both stores. The Fly server does not use these files.
 
 **LEGACY BUNDLE RETIRED (2026-06-15):** the old Supabase-backed `health-tool.js`
 IIFE bundle, its entry (`widget-src/src/index.tsx`), and its vite config
-(`widget-src/vite.config.ts`) are all DELETED. There is no longer a JS rollback
-bundle. Its rollback value was illusory anyway: its `api.ts` fetch functions
-hit endpoints + Supabase tables that the v2 teardown deleted/purged, so it would
-have loaded a non-functional, data-less zombie. To roll back now, `git revert`
-the teardown commits and rebuild the legacy entry from source.
+(`widget-src/vite.config.ts`) are all DELETED, and so are the endpoints and tables
+it read. It is not a way back: see "Roll back a bad deploy" above.
 
 | Build | Command | `VITE_LOCAL_FIRST` | `VITE_SHOPIFY_SURFACE` | Module swaps |
 |---|---|---|---|---|
@@ -427,6 +423,23 @@ Moved out of CLAUDE.md 2026-09-24 (entropy pass). `.env` has all of them.
   SHOPIFY_CLI_PARTNERS_TOKEN_PROD. `engine-signing` environment
   (engine-release.yml): ENGINE_SIGNING_KEY. A tamper response rotates all of
   them.
+
+**When the deploy keys run out.** Dates are from the registry in
+[loop-master-architecture-explanation.md](loops/loop-master-architecture-explanation.md) (Decision 6). After renewing one, change
+the month in both places. `--env production` matters: without it the new key is saved for the whole repo, and Deploy keeps using the old one.
+
+| Key | Runs out | How to renew |
+|---|---|---|
+| `FLY_DEPLOY_TOKEN_PROD` | February 2027 | `fly tokens create deploy -a health-tool-app -x 4320h \| gh secret set FLY_DEPLOY_TOKEN_PROD --env production` |
+| `FLY_DEPLOY_TOKEN_EDU` | February 2027 | `fly tokens create deploy -a health-tool-edu -x 4320h \| gh secret set FLY_DEPLOY_TOKEN_EDU --env production` |
+| `SHOPIFY_CLI_PARTNERS_TOKEN_PROD` | February 2027 at the latest | Shopify's Dev Dashboard: the microvitamin app, Settings, "App CLI automation token", Manage, open the account that holds the token, Rotate. Then `gh secret set SHOPIFY_CLI_PARTNERS_TOKEN_PROD --env production`. In `.env` it is `SHOPIFY_CLI_PARTNERS_TOKEN_PROD_MICROVITAMIN` |
+| `SHOPIFY_CLI_PARTNERS_TOKEN_EDU` | February 2027 at the latest | The same for the app in org 222927919, with `gh secret set SHOPIFY_CLI_PARTNERS_TOKEN_EDU --env production`. In `.env` it is `SHOPIFY_CLI_PARTNERS_TOKEN_PROD_EDU` |
+| `SENTRY_AUTH_TOKEN` | No date | Only on suspicion: new token in Sentry, then `gh secret set SENTRY_AUTH_TOKEN --env production`, and the copy in `.env` |
+
+**Renew the Shopify keys some weeks early.** Shopify now calls them [service account tokens](https://shopify.dev/docs/apps/build/dev-dashboard/app-automation-tokens)
+and asks for Shopify CLI 5.0.0 or later; `deploy.yml` pins 4.9.4, and a renewed token has not been tried with it. The old token works until its
+own date. So after `gh secret set`, run `gh workflow run deploy.yml -f surfaces=shopify-only`. If it passes, change `.env` and revoke the old token.
+If Shopify refuses the new one, put the old one back from `.env` and update the CLI in `deploy.yml` first.
 
 ## Hosted MCP (health-tool-edu)
 

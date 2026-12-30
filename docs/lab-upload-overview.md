@@ -17,7 +17,7 @@ Users drag a lab PDF/image/ZIP into the widget. Claude Haiku calls extract targe
 
 > **Read this first · v2 local-first is now live**
 >
-> Since the **2026-06-12 production cutover**, `/pages/roadmap` serves the v2 **local-first** build (`health-roadmap-727`); the Supabase widget is kept only as a rollback asset. §§1 and 7–10 describe the live v2 behaviour. Anything still naming a Supabase table, an RPC, or an HTTP status code — the appendix trace, parts of §11 — is **historical v1** and labelled as such.
+> Since the **2026-06-12 production cutover**, `/pages/roadmap` serves the v2 **local-first** build (`health-roadmap-727`); the Supabase widget is deleted. §§1 and 7–10 describe the live v2 behaviour. Anything still naming a Supabase table, an RPC, or an HTTP status code — the appendix trace, parts of §11 — is **historical v1** and labelled as such.
 >
 > **What changed (the extraction/review/FHIR-correction pipeline itself is unchanged):**
 >
