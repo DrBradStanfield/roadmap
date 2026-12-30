@@ -229,7 +229,7 @@ function main() {
   const capped = capProblems(net.filter((e) => !/^0+$/.test(e.mode)).map((e) => e.path),
     (p) => git(['cat-file', 'blob', `${sha}:${p}`], 'buffer'));
   if (capped.length) {
-    refuse(`over a line cap (CLAUDE.md "File budgets", docs/loops/LOOP.md): ${capped.join(', ')}. `
+    refuse(`over a line cap (DOC_CAPS in tools/loop-push.mjs, docs/loops/LOOP.md): ${capped.join(', ')}. `
       + 'Split or trim it, commit, then run node tools/loop-push.mjs again.');
   }
 

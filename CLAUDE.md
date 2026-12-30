@@ -55,8 +55,8 @@ means they connected a cloud. Brad's Fly server runs only the chatbot, lab impor
   reason. A new dependency needs a one-line reason in the commit. Fake secrets in tests look like nothing real (`'test-token-good'`), or gitleaks stops CI.
 - This repo is public. An unfixed weakness goes in a draft private security advisory, never in a PR, commit, issue or doc. Keep out personal, tester and
   customer details, health values, and anything from claude_business that is private.
-- `.github/workflows/**` and the Guardrails in `docs/loops/LOOP.md` change only with Brad's yes on that exact change: you may prepare the PR, he
-  approves it. Loops never touch either. If you are unsure of a security implication, stop and ask.
+- Only Brad edits the Guardrails in `docs/loops/LOOP.md`. `.github/workflows/**` changes only with his yes on that exact change: a main session may prepare
+  the PR, a loop never does. If you are unsure of a security implication, stop and ask.
 
 ## Development Pathway
 

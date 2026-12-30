@@ -118,7 +118,7 @@ against main, or a file path. A verdict for any other content is void. A timeout
 malformed output is an INCOMPLETE review, not a pass. So is any check the
 change's correctness, security, privacy, or data integrity depends on that
 could not be verified. Only a bookkeeping check that could not be verified
-(the LOC declaration on uncommitted work) becomes a low finding instead.
+becomes a low finding instead.
 
 The contract and CLAUDE.md the reviewer obeys are the BASE revision's. A
 change that edits them is reviewed like any other diff; the edited text is

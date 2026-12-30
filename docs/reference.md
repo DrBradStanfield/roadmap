@@ -296,6 +296,8 @@ round-trip test. Miss a step = the value silently fails to round-trip.
 
 **Reminder emails (v2)**: The browser computes the user's reminder schedule from their local file and opts in via `POST api/reminders-v2`, which stores `{ email, provider, token, schedule, last_sent }` in `reminder_optin_v2`. A daily cron (`reminder-v2-cron.server.ts`, batches of 50, health-tool-app only: `RUN_SHARED_CRONS`) reads due items and sends consolidated reminders; the server is a "dumb scheduler" (no health data, no per-category preference table). Unsubscribe is the token link. (The v1 `reminder_preferences`/`reminder_log` tables + their cron are deleted.)
 
+**Clarity**: read it through its MCP server, at most 10 calls a day.
+
 **Audit logging**: Operational writes logged to `audit_logs` via `logAudit()` (anonymized; no health values).
 
 **Account/data deletion**: **Client-side, no server endpoint.** `RoadmapStore.deleteUserData()` bumps `eraseEpoch`, stamps `erasedAt` and flushes an empty file; `mergeFiles()` then makes the erased file the winner on every device, keeping from a losing copy only the measurements, lab values and documents it created at or after `erasedAt` (US-09 AC20). The registered pre-erase hook reads the reminder capability inside the erase, before the file loses it, and sends the cancellation only once the erase stands (US-11 AC4c); failure is reported but does not block local erasure.
