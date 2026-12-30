@@ -11,8 +11,8 @@ import com.drstanfield.healthroadmap.bridge.ScreeningHistoryEntry
 
 /** The questions the person has answered, each over its answer. */
 @Composable
-fun Answers(fields: List<FormField>, dates: Dates) {
-    fields.mapNotNull { it.answered(dates) }.forEach { (question, answer) ->
+fun Answers(answers: List<Pair<String, String>>) {
+    answers.forEach { (question, answer) ->
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(question, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(answer, style = MaterialTheme.typography.bodyMedium)
@@ -20,7 +20,7 @@ fun Answers(fields: List<FormField>, dates: Dates) {
     }
 }
 
-private fun FormField.answered(dates: Dates): Pair<String, String>? = when (this) {
+fun FormField.answered(dates: Dates): Pair<String, String>? = when (this) {
     is FormField.Choice -> options.find { it.value == value }?.takeIf { value.isNotEmpty() }?.let { label to it.label }
     is FormField.Month -> value.takeIf { it.isNotEmpty() }?.let { label to dates.month("$it-01") }
     is FormField.Number -> value.takeIf { it.isNotEmpty() }?.let { label to it }

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.health.SharedWords
 
@@ -34,6 +35,9 @@ data class Reading(
     val previous: String?,
     val trend: List<Double>,
 ) {
+    /** Everything but the trend and the previous value, on one line. */
+    val short: String get() = listOfNotNull(listOfNotNull(label, value, unit).joinToString(" ").trim(), under).joinToString(" · ")
+
     /** The row as one sentence for TalkBack. */
     val spoken: String get() = listOfNotNull(
         label,
@@ -44,13 +48,13 @@ data class Reading(
 }
 
 @Composable
-fun ValueRow(reading: Reading, tint: Color, open: () -> Unit) {
+fun ValueRow(reading: Reading, tint: Color, inset: Dp = 16.dp, open: () -> Unit) {
     val row = Modifier
         .fillMaxWidth()
         .clickable(onClick = open)
         .semantics(mergeDescendants = true) { contentDescription = reading.spoken }
         .heightIn(min = 60.dp)
-        .padding(horizontal = 16.dp, vertical = 11.dp)
+        .padding(horizontal = inset, vertical = 11.dp)
     if (largeText()) {
         Column(row, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Name(reading, Modifier)

@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.health
 
+import com.drstanfield.healthroadmap.bridge.FormField
 import com.drstanfield.healthroadmap.bridge.MyData
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.PlanCard
@@ -30,6 +31,7 @@ private class HealthLines(screen: ScreenAnswer) {
         bare(null, Content.Title)
         data.firstDue?.let { bare(null, Content.Due(it.id, it.text)) }
         bare(null, Content.Shortcuts(topics.map { (label, _) -> label }))
+        data.unreadableNote?.let { card(null, listOf(Content.Note("unreadable", it))) }
         plan.error?.let { card(null, listOf(Content.Note("plan", it))) }
         card(null, values(VITALS, data.vitals))
         for ((label, cards) in topics) {
@@ -109,6 +111,7 @@ private class HealthLines(screen: ScreenAnswer) {
                     tests = data.screeningHistory?.get(group.id).orEmpty(),
                     due = data.testDates?.get(group.id),
                     suggestions = placed[group.id].orEmpty().flatten(),
+                    measures = group.fields.filterIsInstance<FormField.Measurement>().mapNotNull { rows[it.metric] }.filter { it.latest != null },
                 )
             }) + Line(Content.Note(section.id, section.intro), label, Part.BARE)
         }

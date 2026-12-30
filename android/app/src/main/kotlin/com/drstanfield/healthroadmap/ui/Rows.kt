@@ -133,10 +133,21 @@ fun Beside(name: String, answer: String?, under: String? = null) {
 }
 
 @Composable
-fun ScreeningRow(screening: Content.Screening) {
+fun ScreeningRow(screening: Content.Screening, readings: List<Reading>, measures: @Composable () -> Unit) {
     val dates = LocalDates.current
+    val answers = screening.group.fields.mapNotNull { it.answered(dates) }
+    val past = screening.tests.filter { it.current != true }
+    if (screening.suggestions.isEmpty() && past.isEmpty() && screening.group.notes.isEmpty() && answers.isEmpty() && readings.isEmpty()) {
+        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(16.dp), Arrangement.spacedBy(6.dp)) {
+            Text(screening.title, style = MaterialTheme.typography.titleMedium)
+            screening.tests.forEach { Quiet(it.line()) }
+            screening.due?.let { Quiet(it) }
+        }
+        return
+    }
     Opening(
         screening.title,
+        closed = readings.joinToString("\n") { it.short }.ifEmpty { null },
         marked = screening.suggestions.any { !it.references.isNullOrEmpty() },
         under = {
             val current = screening.tests.find { it.current == true }
@@ -146,8 +157,9 @@ fun ScreeningRow(screening: Content.Screening) {
         },
     ) {
         screening.suggestions.forEach { SuggestionDetails(it) }
-        screening.tests.filter { it.current != true }.forEach { Text(it.line(), style = MaterialTheme.typography.bodyMedium) }
+        past.forEach { Text(it.line(), style = MaterialTheme.typography.bodyMedium) }
         screening.group.notes.forEach { Quiet(it) }
-        Answers(screening.group.fields, dates)
+        Answers(answers)
+        measures()
     }
 }

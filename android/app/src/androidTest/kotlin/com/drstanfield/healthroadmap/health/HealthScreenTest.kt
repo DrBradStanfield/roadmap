@@ -20,10 +20,14 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
 import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.bridge.FormField
+import com.drstanfield.healthroadmap.bridge.MyData
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
+import com.drstanfield.healthroadmap.ui.Dates
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.HISTORY_LIST
 import com.drstanfield.healthroadmap.ui.colourOf
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,6 +48,11 @@ class HealthScreenTest {
 
     private fun shownIn(list: String, row: String) = stage.onNodeWithTag(list).performScrollToNode(hasText(row))
 
+    private fun measured(field: FormField, data: MyData): String? {
+        val row = data.psa.takeIf { (field as? FormField.Measurement)?.metric == it.metric }
+        return row?.latest?.let { "${row.label} ${it.value} ${row.unit} · ${Dates(Locale.getDefault()).month(it.day)}" }
+    }
+
     /** The engine's words from the vitals to the last supplement, topic by topic. */
     private fun expected(screen: ScreenAnswer): List<String> {
         val data = screen.myData
@@ -55,7 +64,7 @@ class HealthScreenTest {
             val rows = when (topic.topic) {
                 "cholesterol" -> data.planRows?.cholesterol.orEmpty().map(names::getValue)
                 "bloodTests" -> (data.bloodTests + data.labTests.orEmpty()).map { it.label }
-                "screening" -> data.screenings.flatMap { section -> section.groups.map { it.title } + section.intro }
+                "screening" -> data.screenings.flatMap { section -> section.groups.flatMap { group -> listOf(group.title) + group.fields.mapNotNull { measured(it, data) } } + section.intro }
                 "supplements" -> data.supplements.list?.rows.orEmpty().map { it.title } + data.supplements.active.map { it.name }
                 else -> emptyList()
             }

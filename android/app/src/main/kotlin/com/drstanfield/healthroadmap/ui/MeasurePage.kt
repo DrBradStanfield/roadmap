@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -33,7 +32,9 @@ import com.drstanfield.healthroadmap.health.MeasureRead
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.Part
 import com.drstanfield.healthroadmap.health.RowTints
-import com.drstanfield.healthroadmap.health.isActive
+import com.drstanfield.healthroadmap.health.counts
+import com.drstanfield.healthroadmap.health.latest
+import com.drstanfield.healthroadmap.health.struck
 import com.drstanfield.healthroadmap.health.words
 
 /** The chart, what the engine works out from the measure, its guides, then every value. */
@@ -46,7 +47,7 @@ fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, open: (Page)
         items(read.tiles, { "tile.${it.key}" }) { BandRow(Part.WHOLE) { TileCard(it) } }
         items(read.guides, { "guide.${it.id}" }) { BandRow(Part.WHOLE) { OpensPage(it.words) { open(Page.Guide(it)) } } }
         itemsIndexed(rows, { _, value -> "value.${value.id}" }, { _, _ -> "value" }) { index, value ->
-            BandRow(Part.of(index, rows.size)) { HistoryRow(value, value.unit ?: read.history.unit) }
+            BandRow(Part.of(index, rows.size)) { HistoryRow(value, value.unit ?: read.history.unit, counts = read.history.counts(value)) }
         }
     }
 }
@@ -58,7 +59,7 @@ private fun ChartCard(read: MeasureRead, tints: List<Color>) {
     val history = read.history
     val dates = LocalDates.current
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-        history.rows.find { it.isActive }?.let { Latest(it, it.unit ?: history.unit) }
+        history.latest?.let { Latest(it, it.unit ?: history.unit, counts = history.counts(it)) }
         listOfNotNull(history.unitsNote, history.singleReadingLine).forEach { Quiet(it) }
         read.chart?.let { Chart(it, tints) }
         history.markers.orEmpty().forEach { Text("${dates.day(it.day)}: ${it.label}", style = MaterialTheme.typography.bodySmall) }
@@ -66,11 +67,17 @@ private fun ChartCard(read: MeasureRead, tints: List<Color>) {
 }
 
 @Composable
-private fun Latest(row: MetricHistoryRow, unit: String) {
+private fun Latest(row: MetricHistoryRow, unit: String, counts: Boolean) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.semantics(mergeDescendants = true) {}) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(row.value, Modifier.alignByBaseline(), style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold))
-            Text(unit, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                row.value,
+                Modifier.alignByBaseline(),
+                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = if (counts) FontWeight.SemiBold else FontWeight.Normal),
+                color = if (counts) MaterialTheme.colorScheme.onSurface else quiet,
+            )
+            Text(unit, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = quiet)
         }
         Quiet(LocalDates.current.day(row.day))
     }
@@ -84,14 +91,14 @@ private fun TileCard(tile: StatTile) {
     }
 }
 
-/** A row the record keeps as a mistake is struck through, and TalkBack reads its status. */
+/** A row the record keeps as a mistake is struck through. A value that does not count is quiet. */
 @Composable
-private fun HistoryRow(row: MetricHistoryRow, unit: String) {
+private fun HistoryRow(row: MetricHistoryRow, unit: String, counts: Boolean) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) { if (!row.isActive) stateDescription = row.status }
+            .semantics(mergeDescendants = true) {}
             .padding(horizontal = 16.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -102,9 +109,9 @@ private fun HistoryRow(row: MetricHistoryRow, unit: String) {
             Modifier.weight(1f),
             textAlign = TextAlign.End,
             style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (row.isActive) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (row.isActive) MaterialTheme.colorScheme.onSurface else quiet,
-            textDecoration = if (row.isActive) null else TextDecoration.LineThrough,
+            fontWeight = if (counts) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (counts) MaterialTheme.colorScheme.onSurface else quiet,
+            textDecoration = if (row.struck) TextDecoration.LineThrough else null,
         )
     }
 }

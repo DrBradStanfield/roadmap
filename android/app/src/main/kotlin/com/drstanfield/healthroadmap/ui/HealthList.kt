@@ -60,7 +60,9 @@ private fun ContentRow(content: Content, tints: RowTints, goTo: (String) -> Unit
     ) { open(Page.Measure(content.opens)) }
     is Content.Card -> SuggestionRow(content.suggestion, content.question) { open(Page.Question(it)) }
     is Content.Question -> OpensPage(content.card.label) { open(Page.Question(content.card)) }
-    is Content.Screening -> ScreeningRow(content)
+    is Content.Screening -> ScreeningRow(content, content.measures.map { it.reading(it.target) }) {
+        content.measures.forEach { row -> ValueRow(row.reading(row.target), tintOf(tints, row), inset = 0.dp) { open(Page.Measure(row)) } }
+    }
     is Content.Medicine -> MedicineRow(content.row)
     is Content.Supplement -> SupplementRow(content)
     is Content.OtherSupplement -> OtherSupplementRow(content.entry)

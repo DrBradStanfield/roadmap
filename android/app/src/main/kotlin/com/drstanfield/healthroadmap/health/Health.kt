@@ -82,6 +82,7 @@ sealed interface Content {
         val tests: List<ScreeningHistoryEntry>,
         val due: String?,
         val suggestions: List<Suggestion>,
+        val measures: List<MyDataRow>,
     ) : Content {
         override val key get() = screeningKey(group.id)
     }

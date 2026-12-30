@@ -19,7 +19,7 @@ class ChartData(val lines: List<List<ChartPoint>>, val markers: List<HistoryMark
         /** Null where there is nothing to draw, or the engine says why not. */
         fun of(history: MetricHistory): ChartData? {
             if (history.unitsNote != null || history.singleReadingLine != null) return null
-            val rows = history.rows.filter { it.isActive }.asReversed()
+            val rows = history.rows.filter(history::counts).asReversed()
             val pressure = rows.any { it.systolic != null || it.diastolic != null }
             val lines = if (pressure) {
                 listOf(
@@ -44,4 +44,11 @@ class ChartData(val lines: List<List<ChartPoint>>, val markers: List<HistoryMark
 
 fun epochDay(day: String): Long? = runCatching { LocalDate.parse(day).toEpochDay() }.getOrNull()
 
-val MetricHistoryRow.isActive: Boolean get() = status == "active"
+private val MetricHistoryRow.isActive: Boolean get() = status == "active"
+
+/** False for a row kept as a mistake, and for the latest value when the plan does not use it. */
+fun MetricHistory.counts(row: MetricHistoryRow): Boolean = row.isActive && !(row.current && excluded)
+
+val MetricHistory.latest: MetricHistoryRow? get() = rows.find { it.isActive }
+
+val MetricHistoryRow.struck: Boolean get() = !isActive

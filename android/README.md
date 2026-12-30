@@ -31,7 +31,8 @@ changes. The debug build takes its record from `ios/HealthRoadmap/App/DemoSample
 and says so.
 
 Kotlin holds one rule, one check and four words of health-core's: the trend's range, which addresses are links, and
-`SharedWords`. `SharedRulesTest` holds each to health-core. Chart colours are read from the packed
+`SharedWords`. `SharedRulesTest` holds each to health-core. `strings.xml` holds the app's own words: its name, the
+title My health, Loading, and the sentence for when nothing can be shown. Chart colours are read from the packed
 `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery is our own.
 
 `HealthSpeedTest` logs its times under `HealthSpeed`.

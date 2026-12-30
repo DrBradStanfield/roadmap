@@ -1,6 +1,6 @@
 package com.drstanfield.healthroadmap.health
 
-/** health-core's own words that no door sends. `SharedWordsTest` holds each to its source. */
+/** health-core's own words that no door sends. `SharedRulesTest` holds each to its source. */
 object SharedWords {
     const val WHY = "Why this suggestion?"
     const val SOURCES = "Sources"
