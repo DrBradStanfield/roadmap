@@ -170,7 +170,7 @@ it('leaves a follow-up before the current test off the summary', () => {
   expect(phoneScreeningSummary(group, [...history].reverse())).toBe('FIT test (annual) · May 2026 · Abnormal');
 });
 
-it('keeps every card in Other without topic placement and carries engine failures verbatim', () => {
+it('US-83 AC7 keeps unplaced cards in Other and shows the iPhone failure notice', () => {
   const screen = read(cases.full);
   if (!('sections' in screen.plan)) throw new Error('Expected a plan');
   delete screen.plan.topics;
@@ -179,7 +179,7 @@ it('keeps every card in Other without topic placement and carries engine failure
   expect(other.groups.flatMap(g => g.lines.map(l => l.id))).toEqual(
     screen.plan.sections.flatMap(s => s.cards.flatMap(c => c.suggestions.map(s => s.id))));
   const failed = healthLayout({ ...screen, plan: { error: 'Example', planError: false } }, cases.full, NOW, idOf);
-  expect(failed.layout.notice).toEqual({ title: 'Some of My health could not be shown', text: 'Example' });
+  expect(failed.layout.notice).toEqual({ title: 'Some of My health could not be shown', text: 'Something went wrong inside the app.' });
 });
 
 it('the generated readers can skip a later line by kind', () => {

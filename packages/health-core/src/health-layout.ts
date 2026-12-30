@@ -152,7 +152,7 @@ export function healthLayout<Documents>(screen: AssembledScreen<Documents>, file
   if (list?.fdaLine) layout.fdaLine = list.fdaLine;
   if ('error' in plan) layout.notice = plan.planError
     ? { title: 'Your record needs a few details', text: 'Add your sex and height in Settings, and your cards appear here.', action: 'Add your details' }
-    : { title: 'Some of My health could not be shown', text: plan.error };
+    : { title: 'Some of My health could not be shown', text: 'Something went wrong inside the app.' };
   const placed = new Map<TopicId, PlanCard[]>();
   if ('sections' in plan) {
     if (!plan.topics) placed.set('other', plan.sections.flatMap(s => s.cards));

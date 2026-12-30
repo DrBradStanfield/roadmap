@@ -383,7 +383,14 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
   const body: string[] = [];
   let args = fixed;
   if (door.optionalArgs?.length) {
-    body.push(`        var arguments: [Any] = ${fixed}`, ...door.optionalArgs.map((a) => `        if let ${a.name} { arguments.append(${value({ ...a, nullable: undefined })}) }`));
+    body.push(`        var arguments: [Any] = ${fixed}`);
+    door.optionalArgs.forEach((a, index) => {
+      const append = `arguments.append(${value({ ...a, nullable: undefined })})`;
+      if (!index) body.push(`        if let ${a.name} { ${append} }`);
+      else body.push(`        if let ${a.name} {`,
+        `            while arguments.count < ${door.args.length + index} { arguments.append(undefinedArgument) }`,
+        `            ${append}`, '        }');
+    });
     args = 'arguments';
   }
   // One expression is its own answer; after the argument lines, Swift needs `return` (review R1).

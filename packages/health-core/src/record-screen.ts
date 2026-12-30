@@ -168,7 +168,14 @@ export function buildRecordScreen<Documents>(
   file: RoadmapFile, nowIso: string, choices: UnitChoices, options: RecordScreenOptions<Documents> & { includeLayout?: boolean },
 ): RecordScreen<Documents> {
   const screen = assembleRecordScreen(prepareRecordScreen(file, nowIso, choices, options), undefined, options);
-  return options.includeLayout === true ? { ...screen, ...healthLayout(screen, file, nowIso, options.idOf) } : screen;
+  if (options.includeLayout === true) {
+    try {
+      return { ...screen, ...healthLayout(screen, file, nowIso, options.idOf) };
+    } catch {
+      // The client can still draw the original screen.
+    }
+  }
+  return screen;
 }
 
 export type AssembledScreen<Documents> = ReturnType<typeof assembleRecordScreen<Documents>>;
