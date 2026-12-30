@@ -1,6 +1,5 @@
 import { stableStringify, type FileMeasurement, type FileMedicationRecord, type FileDocument, type RecommendationSnapshot } from './roadmap-file';
 import type { MeasurementStatus } from './validation';
-import { isActive } from './blood-tests';
 import { v2FormOf } from './core-rows';
 import { baseIdOf } from './merge-fields';
 import { cmpStr, dayOf, latestStamp } from './record-time';
@@ -17,6 +16,8 @@ export function rowIsNewer(a: Pick<SlottableRow, 'id' | 'createdAt'>, b: Pick<Sl
   if (a.createdAt !== b.createdAt) return a.createdAt > b.createdAt;
   return a.id > b.id;
 }
+
+export const isActive = (row: { status?: string }) => row.status === undefined || row.status === 'active';
 
 // A phone or watch wrote these with no person choosing the number. Lab rows have no `metricType`.
 export function isImported(row: object): boolean {
