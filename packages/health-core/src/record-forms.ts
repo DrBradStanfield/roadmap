@@ -1,3 +1,4 @@
+import { compareStored } from './english';
 import type { RoadmapFile } from './roadmap-file';
 import type { PlanInputs } from './plan-inputs';
 import { recordMedicationForm } from './record-medication-form';
@@ -105,7 +106,7 @@ function buildForms(file: RoadmapFile, now: string, meds: MedicationInputs, deri
     supplements: {
       intro: SUPPLEMENT_TEXT.intro,
       active: active.map((s) => supplementRow(s, file.supplementHistory)),
-      stopped: listable(file, 'stopped').sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? ''))).map((s) => supplementRow(s, file.supplementHistory)),
+      stopped: listable(file, 'stopped').sort((a, b) => compareStored(String(b.updatedAt ?? ''), String(a.updatedAt ?? ''))).map((s) => supplementRow(s, file.supplementHistory)),
       choices: featuredFirst.filter((o) => !taking.has(o.key)).map((o) => ({
         key: o.key, name: o.name, featured: o.category === 'featured', dose: o.defaultDose ?? null, unit: o.defaultUnit ?? null,
       })),

@@ -2,6 +2,7 @@ import type { DocumentType } from './validation';
 import { isCalendarDay } from './measurement-history';
 import { localDay } from './merge';
 import { timeOf } from './record-time';
+import { compareStored } from './english';
 
 /** Matched by `isLabArchiveDocument` to hide archived lab PDF rows from the Documents list. */
 export const LAB_ARCHIVE_TITLE = 'Blood test results';
@@ -33,7 +34,7 @@ export function byNewestDocument(
   if (dayA !== dayB) {
     if (dayA === null) return 1;
     if (dayB === null) return -1;
-    return dayB.localeCompare(dayA);
+    return compareStored(dayB, dayA);
   }
   const [filedA, filedB] = [timeOf(a.createdAt), timeOf(b.createdAt)];
   return filedA === filedB ? 0 : filedB > filedA ? 1 : -1;

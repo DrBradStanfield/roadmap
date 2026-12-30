@@ -3,7 +3,12 @@ import { DEVICE, NOW, RECORDS, UNITS } from './screen-golden.test-helpers';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import * as planInputsModule from '../../packages/health-core/src/plan-inputs';
-import { applyEditJson, historyJson, planJson, screenJson } from './entry';
+import * as entry from './entry';
+import { buildSync } from 'esbuild';
+import vm from 'node:vm';
+import { LIBRARY_PAGES } from '../../packages/health-core/src/library';
+import { read, sample } from '../../packages/health-core/src/medication-provider.fixtures';
+import { parityFixtures } from './fixtures.mjs';
 
 vi.mock('../../packages/health-core/src/plan-inputs', async (original) => {
   const real = await original<typeof planInputsModule>();
@@ -15,7 +20,7 @@ const derivePlanInputs = vi.mocked(planInputsModule.derivePlanInputs);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const digest = (text: string) => createHash('sha256').update(text.replace(/"ms":\d+/g, '"ms":0').replace(UUID, 'uuid')).digest('hex');
 
-function answers(): Record<string, string> {
+function answers({ applyEditJson, historyJson, planJson, screenJson } = entry): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [name, record] of Object.entries(RECORDS)) {
     const text = JSON.stringify(record);
@@ -70,9 +75,55 @@ describe('US-25 AC58: the screen door answers byte for byte as before', () => {
 
   it('a screen draw derives the plan inputs once', () => {
     const text = JSON.stringify(RECORDS.typical);
-    screenJson(text, NOW, DEVICE);
+    entry.screenJson(text, NOW, DEVICE);
     derivePlanInputs.mockClear();
-    screenJson(text, NOW, DEVICE);
+    entry.screenJson(text, NOW, DEVICE);
     expect(derivePlanInputs).toHaveBeenCalledTimes(1);
   });
+});
+
+it('US-83 AC1: screen and plan goldens without locale data', () => {
+  const code = buildSync({ entryPoints: ['ios/engine/entry.ts'], bundle: true, write: false, format: 'iife',
+    globalName: 'doors', define: { __ENGINE_VERSION__: '1' } }).outputFiles[0].text;
+  const calls: string[] = [];
+  const ctx = vm.createContext({ Intl: undefined, calls, crypto });
+  vm.runInContext(`
+    for (const [type, names] of [[String, ['localeCompare']], [Number, ['toLocaleString']],
+      [Date, ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']]]) {
+      for (const name of names) type.prototype[name] = () => { calls.push(name); throw Error(name); };
+    }
+  `, ctx);
+  vm.runInContext(code, ctx);
+  expect(answers(ctx.doors)).toEqual(PINNED);
+  function parity(doors: typeof entry, record: unknown) {
+    try {
+      const plan = doors.planJson(JSON.stringify(record), '2026-10-21T12:30:00.000Z', 'ios-parity');
+      return [digest(plan), digest(doors.sectionsJson(plan))];
+    } catch (error) { return String(error); }
+  }
+  for (const record of Object.values(parityFixtures(RECORDS.typical))) {
+    expect(parity(ctx.doors, record)).toEqual(parity(entry, record));
+  }
+  const doors: typeof entry = ctx.doors;
+  const provider = JSON.stringify(read(sample('Lipitor', { authoredOn: '2026-09-03' })));
+  const list = doors.medicationListJson(provider, NOW, DEVICE);
+  expect(list).toContain('3 Sept 2026');
+  expect(list).toBe(entry.medicationListJson(provider, NOW, DEVICE));
+  expect(doors.medicationReviewJson(provider, DEVICE, false, NOW, DEVICE))
+    .toBe(entry.medicationReviewJson(provider, DEVICE, false, NOW, DEVICE));
+  const observation = { resourceType: 'Observation', id: 'test', status: 'final', effectiveDateTime: '2026-09-03',
+    code: { coding: [{ system: 'http://loinc.org', code: '13457-7' }] },
+    valueQuantity: { value: 2.6, unit: 'mmol/L', system: 'http://unitsofmeasure.org', code: 'mmol/L' } };
+  const edit = JSON.stringify({ kind: 'healthRecords', records: [
+    { sourceId: 'fiction', resourceType: 'Observation', fhirVersion: '4.0.1', json: JSON.stringify(observation) },
+  ] });
+  const text = JSON.stringify(RECORDS.empty);
+  const imported = doors.applyEditJson(text, edit, NOW, DEVICE);
+  expect(imported).toContain('3 Sept 2026');
+  expect(digest(imported)).toBe(digest(entry.applyEditJson(text, edit, NOW, DEVICE)));
+  for (const { id } of LIBRARY_PAGES) expect(doors.libraryReadingJson(id)).toBe(entry.libraryReadingJson(id));
+  expect(JSON.parse(doors.libraryFigureJson('muscleProtein')).scene.layers[27].transform.translate.frames[12].value[1]).toBe(0.405312);
+  expect(doors.labSearchJson('a')).toBe(entry.labSearchJson('a'));
+  expect(doors.remindersJson(provider, NOW, DEVICE)).toBe(entry.remindersJson(provider, NOW, DEVICE));
+  expect(calls).toEqual([]);
 });

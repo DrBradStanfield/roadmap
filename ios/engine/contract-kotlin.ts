@@ -48,8 +48,8 @@ function kotlinType(type: WireType): string {
     case 'int': return 'Long'; // a JavaScript safe integer can pass Int's 32 bits
     case 'bool': return 'Boolean';
     case 'unknown': return 'JsonElement';
-    case 'map': return `Map<String, ${kotlinType(type.items!)}>`;
-    case 'array': return `List<${kotlinType(type.items!)}>`;
+    case 'map': return `kotlin.collections.Map<String, ${kotlinType(type.items!)}>`;
+    case 'array': return `kotlin.collections.List<${kotlinType(type.items!)}>`;
     case 'ref': return type.ref!;
     case 'bytes': case 'callback': throw new Error(`a ${type.type} is an argument only, never in a wire type`);
   }
@@ -89,13 +89,13 @@ function engineContractKotlin(group: Group): string {
     '    /** The first 16 hex digits of the SHA-256 of ios/engine/contract.schema.json. */',
     `    const val CONTRACT_HASH = ${quote(contractHash())}`,
     '    /** Every door the engine must have (the contract\'s doors). */',
-    '    val DOORS: List<String> = listOf(', ...list(requiredDoors(schema)), '    )',
+    '    val DOORS: kotlin.collections.List<String> = listOf(', ...list(requiredDoors(schema)), '    )',
     '    /** The natives the host supplies to the engine. */',
-    '    val NATIVES: List<String> = listOf(', ...list(schema.natives), '    )',
+    '    val NATIVES: kotlin.collections.List<String> = listOf(', ...list(schema.natives), '    )',
     '    /** The events the engine sends the host. */',
-    '    val EVENTS: List<String> = listOf(', ...list(schema.events), '    )',
+    '    val EVENTS: kotlin.collections.List<String> = listOf(', ...list(schema.events), '    )',
     '    /** The values the engine publishes (its version, the record schema it writes). */',
-    '    val VALUES: List<String> = listOf(', ...list(schema.values), '    )',
+    '    val VALUES: kotlin.collections.List<String> = listOf(', ...list(schema.values), '    )',
     '}');
   for (const [name, shape] of types) {
     lines.push('', ...(shape.type === 'object' ? kotlinClass(name, shape.fields) : shape.type === 'enum' ? kotlinEnum(name, shape.values, shape.open, shape.names) : kotlinUnion(name, shape)));
@@ -149,7 +149,7 @@ function kotlinEnum(name: string, values: string[], open?: true, names?: Record<
   if (!open) return ['@Serializable', `enum class ${name} {`, ...values.map((v, at) => `    @SerialName(${quote(v)}) ${member(v)}${at < values.length - 1 ? ',' : ''}`), '}'];
   return ['@Serializable', '@JvmInline', `value class ${name}(val value: String) {`, '    companion object {',
     ...values.map((v) => `        val ${member(v)} = ${name}(${quote(v)})`),
-    `        val KNOWN: List<${name}> = listOf(${values.map(member).join(', ')})`, '    }', '}'];
+    `        val KNOWN: kotlin.collections.List<${name}> = listOf(${values.map(member).join(', ')})`, '    }', '}'];
 }
 
 /** A discriminated union as a sealed interface, each case a class nested in it under its tag. An open
@@ -201,6 +201,6 @@ export function engineDoorsKotlin(): string {
     ' */',
     'enum class EngineDoor(',
     '    val wireName: String,', '    val kind: DoorKind,', '    val optional: Boolean,', '    val envelope: Boolean,',
-    '    val bytes: Boolean,', '    val args: List<String>,', '    val optionalArgs: List<String>,', '    val result: String?',
+    '    val bytes: Boolean,', '    val args: kotlin.collections.List<String>,', '    val optionalArgs: kotlin.collections.List<String>,', '    val result: String?',
     ') {', ...rows, '}'].join('\n') + '\n';
 }
