@@ -34,7 +34,7 @@ const sendEveryDose = (event: (key: string) => DoseDraftEvent) => setDoseDrafts(
 
 useEffect(() => sendEveryDose(key => {
   const s = supplements.find(s => s.supplementKey === key && s.status === 'active');
-  return s ? { type: 'synced', stored: s.doseValue ?? null, unit: s.doseUnit } : { type: 'removed' };
+  return s ? { type: 'synced', stored: s.doseValue ?? null, unit: s.doseUnit } : { type: 'cleared' };
 }), [supplements]);
 
 const asking = Object.values(doseDrafts).some(draft => draft?.kind === 'asking');
@@ -119,6 +119,7 @@ useEffect(() => {
     const pick = (unit: string | null) => { sendDose(s.supplementKey, { type: 'picked' }); saveUnit(unit); };
     // Only when the entry is finished: "5 g" is on the way to "5 gummies".
     const finish = () => {
+      if (s.doseUnit) return; // Never over a unit already there, whatever the draft still says.
       sendDose(s.supplementKey, { type: 'finished' });
       if (draft?.kind === 'held' && draft.named) saveUnit(draft.named);
     };

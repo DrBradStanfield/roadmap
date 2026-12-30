@@ -29,8 +29,7 @@ const TABLE: Array<[string, DoseDraftEvent, Record<Name, Next>]> = [
   ['a dose from elsewhere', { type: 'synced', stored: 9, unit: null }, { none: 'none', sent: 'none', refused: { start: 9, stored: 9 }, held: { start: 9, stored: 9 }, named: { start: 9, stored: 9 }, asking: { start: 9, stored: 9 }, asked: { start: 9, stored: 9 } }],
   ['a unit from elsewhere', { type: 'synced', stored: 7, unit: 'mg' }, { none: 'none', sent: 'none', refused: 'same', held: 'none', named: { kind: 'refused', needs: undefined, named: undefined }, asking: 'none', asked: 'none' }],
   ['a dose and unit from elsewhere', { type: 'synced', stored: 9, unit: 'g' }, { none: 'none', sent: 'none', refused: { start: 9, stored: 9 }, held: 'none', named: { kind: 'refused', needs: undefined, named: undefined, start: 9, stored: 9 }, asking: 'none', asked: 'none' }],
-  ['row removed', { type: 'removed' }, { none: 'none', sent: 'same', refused: 'same', held: 'same', named: 'same', asking: 'asked', asked: 'same' }],
-  ['erased or added again', { type: 'cleared' }, { none: 'none', sent: 'none', refused: 'none', held: 'none', named: 'none', asking: 'none', asked: 'none' }],
+  ['erased, gone or added again', { type: 'cleared' }, { none: 'none', sent: 'none', refused: 'none', held: 'none', named: 'none', asking: 'none', asked: 'none' }],
 ];
 
 describe.each(TABLE)('%s', (_name, event, row) => {

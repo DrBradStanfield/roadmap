@@ -19,8 +19,7 @@ export type DoseDraftEvent =
   | { type: 'pressOver' }
   | { type: 'picked' } // A unit, in this row's menu. The caller saves it.
   | { type: 'synced'; stored: number | null; unit: string | null } // The saved row, after any change here or elsewhere.
-  | { type: 'removed' }
-  | { type: 'cleared' }; // Erased, or the supplement added again.
+  | { type: 'cleared' }; // Erased, the row gone, or the supplement added again.
 
 export function doseTransition(draft: DoseDraft | undefined, event: DoseDraftEvent): DoseDraft | undefined {
   if (event.type === 'typed') {
@@ -36,8 +35,7 @@ export function doseTransition(draft: DoseDraft | undefined, event: DoseDraftEve
     case 'finished':
       if (draft.kind !== 'held') return draft;
       return draft.named ? undefined : { text, start, stored, kind: 'asking', needs: draft.needs };
-    case 'pressOver':
-    case 'removed': return draft.kind === 'asking' ? { ...draft, kind: 'asked' } : draft;
+    case 'pressOver': return draft.kind === 'asking' ? { ...draft, kind: 'asked' } : draft;
     case 'picked': return draft.kind === 'refused' ? draft : undefined;
     case 'synced': {
       const now = { start: event.stored, stored: event.stored };
