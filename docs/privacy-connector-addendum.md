@@ -298,7 +298,7 @@ in your browser and sends it as context with every message you type
 your saved profile (sex, height, birth year and month, and unit system); the unit you
 chose for any single result, such as mmol/L for LDL; the latest
 saved value of each measurement, with its date; the medications on record, with drug
-names and doses; and every screening answer on record. The screening answers include
+names and doses, with how often you take one that is not daily, and any other words saved beside a dose; and every screening answer on record. The screening answers include
 methods, results, dates and follow-ups, your smoking history and pack-years, your PSA
 value, your answers on discussing prostate and endometrial screening, and your answer
 about abnormal bleeding. The context holds nothing you typed and did not save. The tool

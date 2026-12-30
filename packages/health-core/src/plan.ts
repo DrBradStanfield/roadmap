@@ -3,7 +3,7 @@ import { missingPlanInputs } from './calculations';
 import { FIELD_UNITS, METRIC_LABELS, METRIC_TO_FIELD, type ApiMeasurement } from './mappings';
 import { cmpStr, localDay } from './merge';
 import { planFromInputs } from './plan-from-inputs';
-import { savedDoseMg } from './chat-edit-dose';
+import { savedDoseMg, withSavedDoses } from './chat-edit-dose';
 import { derivePlanInputs, derivePlanLabs, excludedFields, type PlanInputs, type PlanLab } from './plan-inputs';
 import type { PlanBasis } from './plan-basis';
 import { refLineFor } from './reference-hints';
@@ -83,6 +83,7 @@ export function planAndBasis(file: RoadmapFile, now = new Date(), unitOverrides?
   const { pressureOrder, ...inputs } = plan.kept;
   return { basis: plan.basis, plan: {
     ...derived,
+    medications: withSavedDoses(derived.medications, file.medications),
     inputs,
     excluded: excludedFields(validation),
     ...(pressureOrder ? { pressureOrder } : {}),

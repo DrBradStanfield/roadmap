@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyEdit } from './my-data';
-import { chatEditsJson, screenJson } from './entry';
+import { chatContextJson, chatEditsJson, screenJson } from './entry';
+import { buildRecordChatContextJson } from '../../packages/health-core/src/chat-context';
 import { parseProposedEdits } from '../../packages/health-core/src/chat-edits';
 import type { RoadmapFile } from '../../packages/health-core/src/roadmap-file';
 import { localDay } from '../../packages/health-core/src/merge';
@@ -85,5 +86,14 @@ describe('US-67 AC9: the iPhone engine reads a saved microgram dose in mg, or as
     expect(medicine('statin')).toMatchObject({ status: 'taking', summary: 'Atorvastatin 20 mcg', dose: null });
     expect(field('statin_dose')).toMatchObject({ value: '' });
     expect(screen.movedRecord ?? null).toBeNull();
+  });
+});
+
+describe('US-67 AC11: the iPhone chat reads a weekly dose with its saved words', () => {
+  it.each([['mg weekly', { statin: '80 mg weekly' }], ["mg weekly with Zoe's tea", { statin: '80 (unit not listed)' }], ['mg', undefined]])('atorvastatin 80 "%s"', (doseUnit, words) => {
+    const file: RoadmapFile = { ...nz(), medications: [{ id: 'm', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 80, doseUnit, updatedAt: NOW, lamport: 1 }] };
+    const context = JSON.parse(chatContextJson(JSON.stringify(file), NOW, 'phone'));
+    expect(JSON.stringify(context)).not.toContain('Zoe');
+    expect(JSON.parse(buildRecordChatContextJson(context)!).medications.dosesAsSaved).toEqual(words);
   });
 });
