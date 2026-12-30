@@ -115,8 +115,8 @@ struct MetricChart: View {
         "height": [Color(light: 0x8E8E93, dark: 0x828284)],
         "resting_heart_rate": [Color(light: 0xA8323E, dark: 0xC98C93)],
         "sleep": [Color(light: 0x0E8A86, dark: 0x5EC2BC)],
-        "vo2_max": [Color(light: 0xB35C00, dark: 0xE0A46A)],
-        "steps": [Color(light: 0xD9480F, dark: 0xF0985E)],
+        "vo2_max": [Color(light: 0xB35C00, dark: 0x5FCF9E)],
+        "steps": [Color(light: 0xD9480F, dark: 0x9AD98A)],
     ]
 
     nonisolated static func lineStyles(for metric: String) -> [StrokeStyle] {
