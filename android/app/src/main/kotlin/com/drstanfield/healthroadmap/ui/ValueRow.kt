@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.health.SharedWords
 
-/** A measure as My health lists it, in the engine's words. */
 data class Reading(
     val label: String,
     val under: String?,
@@ -35,7 +34,6 @@ data class Reading(
     val previous: String?,
     val trend: List<Double>,
 ) {
-    /** Everything but the trend and the previous value, on one line. */
     val short: String get() = listOfNotNull(listOfNotNull(label, value, unit).joinToString(" ").trim(), under).joinToString(" · ")
 
     /** The row as one sentence for TalkBack. */

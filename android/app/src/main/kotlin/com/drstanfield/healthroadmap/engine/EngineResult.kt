@@ -8,7 +8,6 @@ import kotlinx.serialization.json.Json
 sealed interface EngineResult<out T> {
     data class Answer<T>(val value: T) : EngineResult<T>
 
-    /** The engine's own failure envelope. */
     data class Failure(val failure: EngineFailure) : EngineResult<Nothing>
 
     /** An optional door this engine does not have. */

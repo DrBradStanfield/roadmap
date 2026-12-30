@@ -18,7 +18,6 @@ class Health(val screen: ScreenAnswer, val lines: List<Line>) {
     fun lineOf(key: String): Int = lines.indexOfFirst { it.key == key }
 }
 
-/** One row of the list: its words, the topic whose colour is behind it, and its place in a white card. */
 data class Line(val content: Content, val topic: TopicLabel?, val part: Part) {
     val key: String get() = content.key
 }

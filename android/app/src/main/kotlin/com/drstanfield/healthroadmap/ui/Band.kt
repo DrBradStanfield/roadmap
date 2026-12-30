@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.health.Part
 
-/** One row on its topic's colour, edge to edge: bare, or as one part of a white card. */
 @Composable
 fun BandRow(part: Part, band: Color = MaterialTheme.colorScheme.background, content: @Composable () -> Unit) {
     val above = if (part.opens) GAP else 0.dp

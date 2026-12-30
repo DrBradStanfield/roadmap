@@ -40,7 +40,6 @@ fun SourceLink(label: String, url: String) {
     }
 }
 
-/** A row of a card that opens a page. */
 @Composable
 fun OpensPage(label: String, style: TextStyle = MaterialTheme.typography.bodyLarge, inset: Dp = 16.dp, open: () -> Unit) {
     Row(

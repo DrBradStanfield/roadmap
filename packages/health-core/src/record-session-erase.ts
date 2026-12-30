@@ -1,9 +1,4 @@
-/**
- * The record erase, moved whole out of record-session.ts (file budget):
- * erase, "delete all my data" and the unreadable-record replace, each a free
- * function on the session, which keeps a one-line method for each.
- * No DOM and no Node: engine-portability.test.ts checks.
- */
+/** Keep erase portable across hosts. engine-portability.test.ts excludes DOM and Node dependencies. */
 import { ConflictError, ROADMAP_FILE_NAME } from './adapter';
 import { APPLE_HEALTH_WARNING } from './erase-outcome';
 import { buildErasedFile, cancelledMarker } from './erase';
@@ -72,12 +67,7 @@ export function observeEraseRead(s: RecordSession, file: RoadmapFile, writing: b
   for (const target of marker ? new Set([local, s.current]) : []) target.reminderOptIn ??= marker;
 }
 
-/**
- * Erase the record. `beforeErase` runs once the stored record has been read,
- * and only then: it is the irreversible part the caller owns (the reminders
- * teardown on Brad's server, the chat-history tombstones), so an erase
- * refused here has changed nothing anywhere (US-09 AC23).
- */
+/** Read storage before running irreversible steps such as chat deletion. A refused read must leave everything intact (US-09 AC23). */
 export async function eraseSession(s: RecordSession, beforeErase?: () => Promise<void>, { reminders, landed }: Pick<EraseSteps, 'reminders'> & { landed?(identity: string): void } = {}): Promise<EraseResult> {
   // Refused before anything moves: a session on-device because the cloud could not be read, as an erase
   // lists the rows it removes from the record it reads (a reload would not help it); a tab off the record
@@ -99,18 +89,14 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
   // replaced only at it, so another tab's repair is never written over (AC9).
   const revision = host.sync?.revision(ROADMAP_FILE_NAME) ?? null;
   let readError: unknown = null;
-  // What a write that lands nowhere puts back (lead S57).
+  // What a write that lands nowhere puts back.
   const before = { file: s.current, saveWarning: s.saveWarning };
   // From the confirm on every write is refused, or it would answer "saved"
-  // for a change the erase removes (lead A6). The debounce is put aside.
+  // for a change the erase removes. The debounce is put aside.
   s.dispatch({ type: 'eraseBegan' });
   try {
-    // The WHOLE stored record, read now: another tab or device may have erased
-    // and started again since this copy was read, and an erase at an equal
-    // epoch unions with that record instead of beating it (US-11 AC7). On a
-    // cloud an unreadable record refuses the erase. On this device an
-    // unreadable record leaves this copy's epoch, as before: there is no
-    // other copy to list.
+    // Read the whole record because equal-epoch erases merge and another device may have started over (US-11 AC7).
+    // Unreadable cloud data blocks erase. On device the current epoch is enough because there is no other copy.
     const stored = await s.sync.load().catch((error) => { readError = error; return null; });
     // A newer app's record is never written over, whatever else fails in it:
     // update first (US-11 AC9).
@@ -126,12 +112,8 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
         .then(({ body }) => (body == null ? null : ROADMAP_DOC.migrate(body, s.ctx())))
         .catch(() => null);
     seen.optIn = [stored, device].reduce((acc, file) => mergeOptIn(acc, file?.reminderOptIn), seen.optIn);
-    // The caller's step reads the opt-in from this copy, to cancel its server row. Another device,
-    // or another tab whose save failed, may have opted in since this copy was read: when the merge
-    // of every copy read (epoch first, then the newer stamp) keeps any ACTIVE row, give it to this
-    // copy, so that row is the one cancelled (US-11 AC4). Never anything less: an erase this copy
-    // missed may hold no opt-in at all, and this copy's own active row must still be cancelled and
-    // turned off. No save is scheduled; the erase replaces this copy.
+    // Cancel the active opt-in from the merged observations, including changes on another device (US-11 AC4).
+    // If none survives the merge, still cancel this copy’s active row. The erase replaces it without another save.
     let optIn: RoadmapFile['reminderOptIn'];
     try {
       optIn = [stored, device].reduce<RoadmapFile>(
@@ -177,14 +159,8 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
       reminders?.(seen.optIn, copy && copy.epoch >= (s.current.meta.eraseEpoch ?? 0) ? copy.optIn : undefined);
     }
     erased = true;
-    // The erase reached the cloud — wipe the on-device residue too (failure
-    // mirror + marker + named files/documents), so no pre-erase copy outlives
-    // the erase on this device (US-11). On a failed flush we keep the mirror
-    // instead: it now holds the ERASED file, whose bumped eraseEpoch wins the
-    // merge and carries the erase to the cloud next session.
-    // Document blobs and the unsaved drafts sit outside the record file. They go in every mode (a device-tier
-    // user gets no wipe below), except the originals of documents the erase did not remove (another tab's, saved
-    // meanwhile). A clear that fails is reported on its own: the cleanup below still runs, the next load clears.
+    // A confirmed cloud erase clears the local mirror. Keep an unflushed erase so its higher epoch propagates next session (US-11).
+    // Clear off-file data in every mode except originals still referenced by surviving documents. Report failures separately and retry on load.
     s.tryClear();
     if (host.tier === 'device') {
       // The other record files (chat history): their contents are already
@@ -203,16 +179,8 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
   } catch (e) {
     const message = (e as Error).message;
     if (erased) return { success: true, warning: message };
-    // Neither the cloud nor the device copy took the erase: the cloud refused
-    // the write outright (write-refusal.ts) and the failure mirror did not
-    // land. It would live only in memory, and a reload would bring every
-    // value back. Put this copy back as it was, so the page says the record
-    // was not erased and keeps showing it (lead S57). A write that may have
-    // landed keeps the erased copy, as before. The pending marker stays: it
-    // lifts only the pre-erase copy, into a pre-erase cloud.
-    // On this device too (S69): its page has no mirror, so writtenNowhere is
-    // the write alone. The thrown failure must not be one that may have stored:
-    // an unreadable record's replace throws the adapter's own error.
+    // No copy took the erase and the write cannot have landed, so go back to the record: a reload would bring back data the page said was erased.
+    // Keep the pending marker for the pre-erase mirror. Device-only writes have no mirror, but a thrown replace may still have landed.
     if (s.writtenNowhere && !mayHaveLanded(e)) {
       ({ file: s.current, saveWarning: s.saveWarning } = before);
       return failure('not-saved');
@@ -224,15 +192,7 @@ export async function eraseSession(s: RecordSession, beforeErase?: () => Promise
   }
 }
 
-/**
- * "Delete all my data": the stored record is read first (erase()), then, in
- * this order and only then, the caller's server teardown and the chat
- * history's tombstones, then the record erase itself (US-09 AC23, US-11 AC2).
- * Both steps are best-effort: an unreachable server or a chat cloud that
- * will not answer must never trap the user's data, so each failure is
- * reported and the erase goes on. `chatErased` says whether the chat step
- * landed, so the page never claims a deletion that did not happen.
- */
+/** Read storage before teardown preparation and chat deletion. Report failures independently so an unreachable service cannot block the record erase (US-09 AC23, US-11 AC2). */
 export async function deleteAllDataSession(s: RecordSession, steps: EraseSteps = {}): Promise<EraseResult & { chatErased: boolean }> {
   let chatErased = false;
   let identity: string | undefined;

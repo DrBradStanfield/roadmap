@@ -79,7 +79,6 @@ private fun DrawScope.series(points: List<ChartPoint>, plot: Plot, tint: Color, 
 
 private const val CROWDED = 120
 
-/** Where a day and a value fall on the canvas. */
 private class Plot(chart: ChartData, axis: Axis, width: Float, height: Float, private val edge: Float, gap: Float) {
     val right = width - axis.values.maxOf { it.second.size.width } - gap
     val foot = height - axis.days.maxOf { it.second.size.height } - gap

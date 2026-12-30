@@ -53,7 +53,6 @@ fun DueLine(text: String, open: () -> Unit) {
     }
 }
 
-/** One pill a topic, each scrolling the list to its heading. */
 @Composable
 fun Shortcuts(topics: List<TopicLabel>, jump: (TopicLabel) -> Unit) {
     val accent = MaterialTheme.colorScheme.primary

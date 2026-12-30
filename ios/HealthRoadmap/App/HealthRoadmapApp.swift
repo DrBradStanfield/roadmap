@@ -52,7 +52,6 @@ final class Launch {
     private(set) var state = LaunchState<AppParts>.building
     /// The build now running or last run: a Health delivery awaits it.
     @ObservationIgnored private var building: Task<AppParts, Error>?
-    /// What builds the parts: `AppParts.build` in the app, a stand-in in tests.
     private let build: @MainActor () async throws -> AppParts
 
     init(build: @escaping @MainActor () async throws -> AppParts) {
@@ -81,10 +80,8 @@ final class Launch {
         let health = HealthKitClient()
         #endif
         self.init { try await AppParts.build(reminderTaps: reminderTaps, health: health) }
-        // Now, in the app's init, which runs as the process starts: Apple wants Health's
-        // observer queries in place before launch finishes, or a background wake for new
-        // Health data can be missed. The parts are still being built, so a delivery
-        // awaits them, or their retry, before it refreshes (adversary R1).
+        // Apple requires observer queries before launch finishes or a background wake can be missed.
+        // A delivery waits for the app parts to finish building, including a retry.
         AppleHealthSync.observeAtLaunch(client: health) { [self] in try? await building?.value.health }
     }
 
@@ -129,7 +126,6 @@ enum LaunchState<Parts> {
         case foreground
     }
 
-    /// The next state, and whether it starts a build.
     static func transition(_ state: LaunchState, _ event: Event) -> (LaunchState, build: Bool) {
         switch (state, event) {
         case (.building, .built(let parts)): return (LaunchState.ready(parts), build: false)
@@ -140,12 +136,8 @@ enum LaunchState<Parts> {
     }
 }
 
-/// Cloud sync follows the app on and off the screen (US-25 AC11c): it re-reads on
-/// return, and saves what waits before iOS suspends the app, asking iOS for the
-/// few seconds that save needs. Coming on screen (launch included, so the app is
-/// caught up if it became active while its parts were built) also reads what is new
-/// in Apple Health and looks for a newer engine, at most once in 6 hours (US-25 AC18),
-/// and asks StoreKit for the storefront, which changes only in Settings (US-61).
+/// An app can become active during startup, so catch up on launch as well as return (US-25 AC11c). Ask iOS for background time to save before suspension.
+/// Check for engine updates at most once in 6 hours (US-25 AC18) and refresh the storefront after Settings changes (US-61).
 @MainActor
 private func follow(_ phase: ScenePhase, _ parts: AppParts) {
     switch phase {
@@ -171,7 +163,7 @@ private func follow(_ phase: ScenePhase, _ parts: AppParts) {
 /// iOS's few seconds to finish a save after the app leaves the screen. If they run
 /// out first, iOS calls the expiration handler, which must end the task or iOS
 /// kills the app. Nothing is lost then: the edit is on the phone, marked pending,
-/// and the next open sends it (review A7). The erase's reminders cancel uses it too (US-25 AC16c).
+/// and the next open sends it. The erase's reminders cancel uses it too (US-25 AC16c).
 @MainActor
 final class BackgroundTask {
     private var id = UIBackgroundTaskIdentifier.invalid
@@ -201,9 +193,8 @@ struct AppParts {
     /// Apple Health in and out (ios/architecture.md D6). Started at launch, so its
     /// observers are in place when iOS wakes the app for new Health data.
     let health: AppleHealthSync
-    /// US-56: heart rate, resting heart rate, sleep, VO2 max and steps, read from Health, the cards'
-    /// last readings kept on this iPhone so they draw at launch (AC2, AC15).
-    /// One calendar, following the phone's zone, for the store's day anchor and the app's days (adversary R2).
+    /// Cache the latest readings for launch (US-56 AC2, AC15).
+    /// Use the same autoupdating calendar for the store’s day anchor and the app’s days.
     let live: LiveHealth = {
         let calendar = Calendar.autoupdatingCurrent
         #if DEBUG
@@ -267,7 +258,7 @@ struct AppParts {
     }
 }
 
-/// No record to read reminders from (lead S52): a failed read, so ReminderScheduler schedules none.
+/// No record to read reminders from: a failed read, so ReminderScheduler schedules none.
 private struct NoRecord: Error {}
 
 /// The launch's file reads, off the main thread: the bundled engine's source, the
@@ -295,9 +286,7 @@ private struct LaunchFiles: Sendable {
     }
 }
 
-/// What shows while the parts are built (about 100 ms on an iPhone 15 Pro Max): My health's
-/// plain background, also the system launch screen's colour (`LaunchBackground`), so
-/// nothing changes on screen until My health appears (US-25 AC21b, Brad 2026-10-26).
+/// Match the launch screen and My health backgrounds to avoid a flash during startup (US-25 AC21b).
 struct LaunchView: View {
     var body: some View {
         Color(.systemGroupedBackground)

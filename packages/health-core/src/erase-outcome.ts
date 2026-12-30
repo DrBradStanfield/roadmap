@@ -1,10 +1,4 @@
-/**
- * What "Delete all my data" says once it ends, keyed by which of its steps
- * finished: the record erase, and the chat history's before it (US-11 AC5).
- * One table, so the web and the iPhone say the same words. Each sentence says
- * only what its step did: the record erase follows chat, so the chat step
- * may have finished when the record erase did not.
- */
+/** Use the same wording on web and iPhone. Chat can be erased before the record erase fails, so describe each outcome independently (US-11 AC5). */
 
 /** The chat step, once it ran: deleted; not reached; reached in the cloud and not read; or, on this
  *  device, a file that could not be opened (a newer schema, unreadable bytes), so nothing in it was erased. */
@@ -19,17 +13,15 @@ export const APPLE_HEALTH_WARNING: Record<AppleHealthEraseOutcome, string> = {
 };
 
 export type EraseOutcome =
-  /** The record is erased. */
   | { record: 'erased'; chat: EraseChatStep }
-  /** The erase landed nowhere, after the chat step: the record is as it was (lead S57). `chat` is null
-   *  on the iPhone when it could not write its own chat file, so nothing is said of it (lead S58a). */
+  /** The erase landed nowhere, after the chat step: the record is as it was. `chat` is null
+   *  on the iPhone when it could not write its own chat file, so nothing is said of it. */
   | { record: 'not-saved'; chat: EraseChatStep | null }
   /** The record erase stopped with words of its own; `chat` is null when it stopped before the chat step ran. */
   | { record: 'failed'; reason: string; chat: EraseChatStep | null };
 
 const CHAT_UNREAD = 'Your chat history could not be read, so any chats you saved are still in your cloud folder, in chat-history.json.';
 
-/** The chat step beside an erased record. */
 const CHAT_AFTER_ERASE: Record<EraseChatStep, string> = {
   erased: 'Your health record and chat history are deleted.',
   unreached: 'Your health record is deleted. Your chat history could not be reached, so it may still be in your cloud folder. Delete all your data again to finish.',
@@ -40,7 +32,6 @@ const CHAT_AFTER_ERASE: Record<EraseChatStep, string> = {
   unopened: 'Your health record and chat history are deleted.',
 };
 
-/** The chat step beside a record that was not erased. */
 const CHAT_AFTER_FAILURE: Record<EraseChatStep, string> = {
   erased: 'Your chat history was deleted.',
   unreached: 'Your chat history could not be reached just now.',
