@@ -90,9 +90,10 @@ describe('US-67 AC9: the iPhone engine reads a saved microgram dose in mg, or as
 });
 
 describe('US-67 AC11: the iPhone chat reads a weekly dose with its saved words', () => {
-  it.each([['mg weekly', { statin: '80 mg weekly' }], ['mg', undefined]])('atorvastatin 80 "%s"', (doseUnit, words) => {
+  it.each([['mg weekly', { statin: '80 mg weekly' }], ["mg weekly with Zoe's tea", { statin: '80 (unit not listed)' }], ['mg', undefined]])('atorvastatin 80 "%s"', (doseUnit, words) => {
     const file: RoadmapFile = { ...nz(), medications: [{ id: 'm', medicationKey: 'statin', drugName: 'atorvastatin', doseValue: 80, doseUnit, updatedAt: NOW, lamport: 1 }] };
     const context = JSON.parse(chatContextJson(JSON.stringify(file), NOW, 'phone'));
+    expect(JSON.stringify(context)).not.toContain('Zoe');
     expect(JSON.parse(buildRecordChatContextJson(context)!).medications.dosesAsSaved).toEqual(words);
   });
 });

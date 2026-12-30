@@ -82,21 +82,28 @@ export function savedDoseMg(row: { medicationKey: string; drugName: string; dose
 
 type DoseRow = { medicationKey: string; drugName: unknown; doseValue: unknown; doseUnit?: unknown };
 // Besides the single words EVERY_DAY knows, only these pass, so no other text from a saved unit reaches a prompt (US-15 AC11, as for drug names).
-const DOSE_WORD = new RegExp('^(?:mgs|milli|micro|tabs?|caps?|pens?|injections?|doses?|sc|subq|subcutaneous(?:ly)?|' +
+const DOSE_WORD = new RegExp('^(?:mc?g)?(?:mgs|by|mouth|po|oral(?:ly)?|milli|micro|tabs?|caps?|pens?|injections?|doses?|sc|subq|subcutaneous(?:ly)?|' +
   'once|twice|thrice|one|two|three|four|five|six|seven|eight|nine|ten|twelve|\\d{1,3}|st|nd|rd|th|x|times?|' +
   'an?|per|each|every|other|alternat(?:e|ing)|second|third|fourth|at|on|off|in|of|and|or|to|the|only|not|except|as|when|needed|required|with|after|before|food|meals?|' +
   'h|hrs?|hours?|days|nights|mornings|evenings|w|x?wks?|x?weeks?|x?weekly|(?:bi|semi)(?:weekly)?|weekdays?|weekends?|fortnight(?:ly)?|months?|monthly|q|qwk?|[qe]o[dw]|[bt]iw|prn|' +
   'm|f|mwf|(?:mon|tues?|wed(?:s|nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?)$', 'i');
+const UNIT_NOT_LISTED = '(unit not listed)';
 const isDoseWord = (word: string) => EVERY_DAY.test(word) || DOSE_WORD.test(word);
 
-/** The dose as saved when its unit is not a known every-day one ("80 mg weekly"), else null. For readers outside the app. */
-export function savedDoseWords({ drugName, doseValue, doseUnit }: DoseRow): string | null {
+/** The unit as saved when it is not a known every-day one ("mg weekly"), else null. A chat client sends only this form of it; read twice, it stays the same. */
+export function savedUnitWords({ drugName, doseValue, doseUnit }: DoseRow): string | null {
   if (typeof doseValue !== 'number' || !(doseValue > 0) || typeof doseUnit !== 'string' || typeof drugName !== 'string' || !isTakingDrug(drugName)) return null;
-  if (doseUnit.length > 40) return `${doseValue} (unit not listed)`;
-  const unit = doseUnit.trim();
+  if (doseUnit.length > 40) return UNIT_NOT_LISTED;
+  const unit = doseUnit.trim().replace(/\s+/g, ' ');
   if (EVERY_DAY.test(cleanUnit(unit))) return null;
   const words = unit.replace(/\./g, '').replace(/\d+/g, ' $& ').split(/[\s,()/&+×–-]+/);
-  return `${doseValue} ${words.every(isDoseWord) ? unit.replace(/\s+/g, ' ') : '(unit not listed)'}`;
+  return words.every(isDoseWord) ? unit : UNIT_NOT_LISTED;
+}
+
+/** The dose with those words ("80 mg weekly"), else null. */
+export function savedDoseWords(row: DoseRow): string | null {
+  const unit = savedUnitWords(row);
+  return unit && `${row.doseValue} ${unit}`;
 }
 
 /** Adds `dosesAsSaved` beside the plan's medicines. With only daily doses the object is returned as it is. */

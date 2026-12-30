@@ -4,7 +4,7 @@ import type { CreatinineDay, HealthInputs } from './types';
 import type { UnitSystem } from './units';
 import { AGREED_NOT_HAVING } from './screening-rules';
 import { SCREENING_KEYS } from './upsert-schemas';
-import { savedDoseMg, savedDoseWords } from './chat-edit-dose';
+import { savedDoseMg, savedUnitWords } from './chat-edit-dose';
 import { screeningRange, screeningsToInputs, type ApiMedication, type ApiScreening } from './mappings';
 import { buildMeasurementHistory, newestExactPoint, HISTORY_CAP_PER_METRIC, type MeasurementHistoryMap } from './measurement-history';
 import type { Comparator } from './lab-limits';
@@ -32,9 +32,9 @@ export function chatContextOf(
   return {
     ...(sent as Partial<HealthInputs>),
     unitSystem,
-    // Rows from localStorage may be anything. The dose goes in mg.
+    // Rows from localStorage may be anything. The dose goes in mg, and no unlisted word of its unit leaves the device.
     medications: medications.flatMap(m => (m && typeof m === 'object'
-      ? [{ medicationKey: m.medicationKey, drugName: m.drugName, doseValue: savedDoseMg(m), ...(savedDoseWords(m) && { doseUnit: m.doseUnit }) }] : [])),
+      ? [{ medicationKey: m.medicationKey, drugName: m.drugName, doseValue: savedDoseMg(m), ...(savedUnitWords(m) && { doseUnit: savedUnitWords(m) }) }] : [])),
     screenings: screeningRowsSent,
     ...(Object.keys(measurementHistory).length > 0 ? { measurementHistory } : {}),
   };
