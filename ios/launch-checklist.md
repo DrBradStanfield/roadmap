@@ -123,6 +123,7 @@ by the orchestrator, not a fresh reviewer.
    - **Store pictures.** App Store Connect locks them while a version waits for review, so replace them with each new version
      that looks different: `ios/scripts/app-store-shots.sh`, then `ios/scripts/app-store-video.sh` (ios/app-store.md step 6).
      Look at every picture before upload. `ios/build/` is gitignored.
+     The October header, header video and search card in the Asset Library draft show the old app: discard them.
 8. **Regulatory advice** on whether the app counts as a medical device in your markets.
 9. **Clinical call:** should the value pages show target bands (blood pressure goal,
    healthy waist, ideal weight)? The targets live only in the website's code today;
