@@ -4,10 +4,11 @@ import { preferMasters } from '../app/lib/router-view';
 import { scoreAnswer } from './harness-answers';
 import { postMessages as postMessagesOf } from './anthropic-messages';
 import { routerUserText } from './chatbot-surfaces';
+import { repairHandle } from '../app/lib/chat-router.server';
 import { parseRouterReply, routerParams } from '../app/lib/router-reply';
 import {
   ANSWER_MODEL, FULL_INDEX, ROUTER_INDEX_BLOCK, ROUTER_MODEL, ROUTER_PROMPT, VALID_HANDLES, answerCheckRuns, answerRequest,
-  answerStats, apiKey, callStats, concurrency, hasAnswerCheck, repairHandle, runs, suite, thinkingOff, YOUTUBE_VIDEOS, type TestQuery,
+  answerStats, apiKey, callStats, concurrency, hasAnswerCheck, runs, suite, thinkingOff, YOUTUBE_VIDEOS, type TestQuery,
 } from './test-chatbot-matching-setup';
 import { SHORTEN_INSTRUCTION, shortenEvent, startReplyLength, transition } from '../app/lib/youtube-reply-length';
 export let apiErrorCount = 0;
@@ -71,7 +72,7 @@ export async function routeQuery(currentMessage: string, history: TestQuery['his
     if (!Array.isArray(parsed?.handles)) throw new Error('reply has no handles list');
     const handles = parsed.handles
       .filter((h): h is string => typeof h === 'string' && /^[a-z0-9-]+$/.test(h) && h.length <= 120)
-      .map(repairHandle)
+      .map(h => repairHandle(h, VALID_HANDLES))
       .filter(h => VALID_HANDLES.has(h))
       .slice(0, 3);
     return { handles, rateLimited: false };

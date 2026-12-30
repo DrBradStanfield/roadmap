@@ -83,18 +83,6 @@ export const VALID_HANDLES = new Set(BLOG_INDEX.map(e => e.handle));
 
 const SUMMARY_CAP = args.includes('--summary-cap') ? parseInt(getArg('--summary-cap', String(ROUTER_SUMMARY_MAX_CHARS)), 10) : ROUTER_SUMMARY_MAX_CHARS;
 
-// Keep in sync with repairHandle() in app/lib/chat-router.server.ts. tsx cannot import it.
-export function repairHandle(h: string): string {
-  if (VALID_HANDLES.has(h)) return h;
-  for (const t of ['guideline', 'reference', 'article']) {
-    if (h.startsWith(`${t}-`)) {
-      const stripped = h.slice(t.length + 1);
-      if (VALID_HANDLES.has(stripped)) return stripped;
-    }
-  }
-  return h;
-}
-
 export const ROUTER_INDEX_BLOCK = routerIndexBlock(BLOG_INDEX, SUMMARY_CAP);
 
 // Must mirror {{ENTRY_COUNT}} substitution in app/lib/chat-system-prompt.server.ts.
