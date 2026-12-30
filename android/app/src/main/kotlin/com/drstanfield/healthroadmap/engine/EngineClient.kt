@@ -16,7 +16,6 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
 
-/** The engine's doors over the generated types. A screen adds the door it needs here. */
 class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     suspend fun screen(record: String, now: Instant, units: String = NO_UNITS, market: String? = null): EngineResult<ScreenAnswer> =

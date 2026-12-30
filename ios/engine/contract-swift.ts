@@ -50,7 +50,6 @@ export const contractSchemaJson = () => groupedJson(contractSchema());
 export const contractHash = () => createHash('sha256').update(contractSchemaJson()).digest('hex').slice(0, 16);
 export const bridgeId = () => createHash('sha256').update(bridgeContractJson()).digest('hex').slice(0, 16);
 
-// --- Swift -----------------------------------------------------------------------------------
 
 const HEADER = `// Generated from ios/engine/contract.ts by \`npx tsx ios/scripts/gen-contract.ts\`. Never edit it:
 // ios/engine/contract-drift.test.ts fails when it differs from what the contract generates.
@@ -386,7 +385,7 @@ function swiftDoor(name: string, door: DoorSchema): string[] {
     body.push(`        var arguments: [Any] = ${fixed}`, ...door.optionalArgs.map((a) => `        if let ${a.name} { arguments.append(${value({ ...a, nullable: undefined })}) }`));
     args = 'arguments';
   }
-  // One expression is its own answer; after the argument lines, Swift needs `return` (review R1).
+  // One expression is its own answer; after the argument lines, Swift needs `return`.
   const ret = body.length ? 'return ' : '';
   const call = door.optionalDoor ? 'optionalCall' : door.kind === 'promise' ? 'callAsync' : 'call';
   const answer = door.optionalDoor ? '?' : '';

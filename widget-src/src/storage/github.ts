@@ -1,19 +1,5 @@
-/**
- * GitHub storage adapter — the developer / privacy backend (implementation plan
- * §4.1). GitHub's OAuth token endpoints are NOT CORS-enabled and require a
- * client secret, so a browser PKCE flow is impossible. Instead the user pastes a
- * **fine-grained personal access token** scoped to ONE repository with Contents
- * read+write and Metadata read (implicit on every fine-grained PAT, and what
- * the repo-visibility guard reads) — repo-scoped by construction. This is an
- * advanced, dev-audience tier, not the grandma flow.
- *
- * Storage: record files (`health-roadmap.json`, `chat-history.json`, …) live on
- * the repo's default branch; each file's `sha` is its optimistic-concurrency
- * version token. Uploaded documents live under `documents/`.
- *
- * LIMIT: the Contents API leaves out the content of a file over 1 MB, so
- * `fileContent` fetches it from the blobs address, which stops at 100 MB.
- */
+/** GitHub OAuth requires a secret and lacks browser CORS. Scope the token to one private repo with Contents read/write and Metadata read for visibility checks.
+ * Use the default branch and file SHA for concurrency. Above 1 MB the Contents API omits bytes, so use blobs up to 100 MB. */
 import { GITHUB_CONFIG_KEY as CONFIG_KEY } from '../lib/browser-keys';
 import { answerOutcome, ConflictError, StorageError, fetchOrFail, jsonBody, type ReadResult, type SignInAdapter, type WriteResult } from '@roadmap/health-core/adapter';
 import { TRANSFER_DEADLINE_MS, timeoutDeadline } from '@roadmap/health-core/transfer-deadline';
@@ -66,16 +52,8 @@ export class GitHubAdapter implements SignInAdapter {
     return { token: this.config?.token || null, grant: 'pat' };
   }
 
-  /**
-   * The account's primary verified email, read HERE in the browser for the
-   * reminders opt-in (US-17 AC7): only the address crosses to Brad's server,
-   * never the PAT (which holds write access to the repo the health data lives
-   * in). Null when the fine-grained token lacks the account permission "Email
-   * addresses: read-only" — the control then asks for the address once.
-   * Throws on a transient failure (the caller retries next visit), including
-   * a read that takes over 10 s: app load holds the schedule push until the
-   * enrolment that waits on it settles (US-17 AC12).
-   */
+  /** Read verified email locally so the repository write token never leaves the browser for enrolment (US-17 AC7). Ask for an address if permission is missing.
+   * Throw after 10 s or on transient failure so enrolment retries next visit without indefinitely blocking the schedule push (US-17 AC12). */
   async accountEmail(): Promise<string | null> {
     if (!this.config?.token) throw new StorageError('GitHub is not connected.', undefined, undefined, undefined, undefined, 'refused');
     const deadline = timeoutDeadline(TRANSFER_DEADLINE_MS.accountEmail);
@@ -115,7 +93,6 @@ export class GitHubAdapter implements SignInAdapter {
     safeRemoveItem(CONFIG_KEY);
   }
 
-  // --- file ops -------------------------------------------------------------
 
   async read(fileName: string): Promise<ReadResult> {
     // GitHub lets a browser reuse this answer for 60 s. A reused one carries an old sha (US-09 AC13i).
@@ -199,7 +176,6 @@ export class GitHubAdapter implements SignInAdapter {
     if (!res.ok) throw new StorageError(`GitHub document write failed (${res.status}).`, undefined, undefined, res.status, undefined, answerOutcome(res.status, true));
   }
 
-  // --- helpers --------------------------------------------------------------
 
   /**
    * The file's base64: '' when it is empty, null when GitHub did not hand it
@@ -243,14 +219,7 @@ export class GitHubAdapter implements SignInAdapter {
     }
   }
 
-  /**
-   * Once per adapter instance, before the first write — a saved connection
-   * resumes with a bare `new GitHubAdapter()` and never calls connect(), so
-   * the connect-time check alone would miss a repo connected before the guard
-   * existed, or flipped public since. The PROMISE is memoised, so concurrent
-   * first writes share one GET; a rejection clears it so a transient failure
-   * re-checks next time. Reads stay ungated.
-   */
+  /** Resumed sessions skip connect and a private repository can become public. Share the privacy check across concurrent first writes and retry after failure. */
   private ensurePrivate(): Promise<void> {
     if (!this.privacyCheck) {
       this.privacyCheck = this.assertPrivate().catch((error: unknown) => {

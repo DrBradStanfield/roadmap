@@ -1,8 +1,4 @@
-/**
- * The health record on Google Drive (US-10 AC4a): every copy discovered, read
- * and merged. Ordinary saves update one copy. Erases update each readable copy.
- * Both adapters import these functions through drive-rest.ts.
- */
+/** Erases must reach every readable copy, even though ordinary saves update only one (US-10 AC4a). */
 import {
   ConflictError,
   LostUpdateError,
@@ -32,11 +28,8 @@ import { ROADMAP_DOC } from './roadmap-doc';
 import { CURRENT_SCHEMA_VERSION, type RoadmapFile } from './roadmap-file';
 import { isRecordRefusal, verifyPersistedFile } from './sync-manager';
 
-// --- The health record (US-10 AC4a) -------------------------------------------
-// Drive allows two files with one name, and two first saves can race to make
-// them. Reads merge every copy in memory; ordinary saves go to one fixed copy (oldest
-// `createdTime`, then id) and leave the others in place. Drive has no CAS:
-// enumeration and version checks narrow races, they do not close them.
+// Drive permits duplicate names and lacks CAS. Merge every copy on read and save ordinary edits to the oldest copy, breaking ties by id (US-10 AC4a).
+// Enumeration and version checks narrow races but cannot close them.
 
 interface RecordCopy { id: string; createdTime?: string }
 const recordContext = () => ({ deviceId: 'drive-record-discovery', now: new Date().toISOString() });
@@ -57,16 +50,11 @@ const unusable = (message: string): StorageError => new StorageError(message, un
 const refused = (message: string, error: StorageError): StorageError =>
   new StorageError(message, UNREACHABLE_HINT, error, error.status, error.reason, 'refused');
 
-/** A failure of the record's create POST (lead S62b). Drive's answer raised
- *  refused stored nothing, so it stays a refusal; anything else (a 5xx, a 408
- *  or 429, a timeout, no answer) may have landed. */
+/** Only an explicit Drive refusal rules out a create. Timeouts, 408, 429 and 5xx may follow a successful write. */
 const createFailed = (message: string, error: unknown): StorageError =>
   error instanceof StorageError && error.outcome === 'refused' ? refused(message, error) : uncertain(message, error);
 
-/** The PATCH statuses that stored nothing (owner, 2026-11-25): a malformed
- *  request, access refused (not a limit), a file id that is not there. A 401
- *  may have landed (its retry after a token refresh is lead S57c), and so may
- *  any other answer or none. */
+/** Only these PATCH refusals rule out a write. A 401 after a refresh retry or a missing response may still mean the write landed. */
 const PATCH_REFUSED: ReadonlySet<number> = new Set([400, 403, 404]);
 
 /** A failure of the record's update PATCH: refused only for PATCH_REFUSED. */
