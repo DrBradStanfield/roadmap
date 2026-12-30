@@ -1,7 +1,7 @@
 # android/
 
-The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and one
-plain screen that shows it working on the made-up sample record. It saves nothing and sends nothing.
+The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
+health, read only, over the iPhone's made-up `--demo-sample` record. It saves nothing and sends nothing.
 
 ## Run it
 
@@ -9,6 +9,7 @@ plain screen that shows it working on the made-up sample record. It saves nothin
 node ios/scripts/build-engine.mjs                                      # the engine both phones run
 android/scripts/emu-run.sh -- android/gradlew -p android installDebug  # boots the shared emulator if it is off
 android/scripts/shot.sh /tmp/android.png
+HR_SHOT_NIGHT=yes android/scripts/shot.sh /tmp/scrolled.png "input swipe 540 1900 540 900 600"
 ```
 
 It needs Java 21 in `JAVA_HOME`, the Android SDK's path in `android/local.properties` (`sdk.dir=...`), and `npm install`.
@@ -21,6 +22,20 @@ door to the answer Node gives for the same bundle (`android/scripts/engine-answe
 an id, because the library cannot pass a function to Kotlin, and turns bytes into the arrays it can pass. `EngineNatives`
 answers the bridge's natives, `EngineHttp` is the iPhone's list of allowed requests, and `EngineClient` types the doors.
 With no `HttpSender` given, as in the app today, every request is refused.
+
+## The screens
+
+`health/` holds what is on screen and `ui/` draws it. `RecordReader` asks the engine off the main thread. `HealthLines`
+lays the answer out as one flat list in the engine's order, and `HealthState.on(event)` is the only place the screen
+changes. The debug build takes its record from `ios/HealthRoadmap/App/DemoSample.swift`; a release build has none yet
+and says so.
+
+Kotlin holds one rule, one check and four words of health-core's: the trend's range, which addresses are links, and
+`SharedWords`. `SharedRulesTest` holds each to health-core. `strings.xml` holds the app's own words: its name, the
+title My health, Loading, and the sentence for when nothing can be shown. Chart colours are read from the packed
+`shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery is our own.
+
+`HealthSpeedTest` logs its times under `HealthSpeed`.
 
 ## What is generated
 
@@ -58,4 +73,5 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: the record's file, a reader for each untyped door answer, and the screens.
+What Android still needs: the record's file, a reader for each untyped door answer, the guides' drawings, and every
+screen that writes.

@@ -1,0 +1,65 @@
+package com.drstanfield.healthroadmap.ui
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.drstanfield.healthroadmap.bridge.TopicBand
+
+/** The iPhone app's own colours: its accent, and the system's grouped page and card. */
+private val light = lightColorScheme(
+    primary = Color(0xFF0B7A55), onPrimary = Color.White, secondaryContainer = Color(0xFFE1EFEA), onSecondaryContainer = Color(0xFF0B7A55),
+    background = Color(0xFFF2F2F7), onBackground = Color.Black, surface = Color.White, onSurface = Color.Black,
+    surfaceVariant = Color(0xFFF2F2F7), onSurfaceVariant = Color(0xFF636366), outlineVariant = Color(0xFFD1D1D6), error = Color(0xFFB91C1C),
+)
+private val dark = darkColorScheme(
+    primary = Color(0xFF33D18F), onPrimary = Color.Black, secondaryContainer = Color(0xFF1F3A2F), onSecondaryContainer = Color(0xFF33D18F),
+    background = Color.Black, onBackground = Color.White, surface = Color(0xFF1C1C1E), onSurface = Color.White,
+    surfaceVariant = Color(0xFF2C2C2E), onSurfaceVariant = Color(0xFFAEAEB2), outlineVariant = Color(0xFF38383A), error = Color(0xFFF87171),
+)
+
+private fun words(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+
+private val sizes = Typography(
+    headlineLarge = words(34, 41, FontWeight.Bold),
+    headlineMedium = words(28, 34, FontWeight.Bold),
+    titleLarge = words(20, 25, FontWeight.SemiBold),
+    titleMedium = words(17, 22, FontWeight.SemiBold),
+    titleSmall = words(15, 20, FontWeight.SemiBold),
+    bodyLarge = words(17, 23),
+    bodyMedium = words(15, 21),
+    bodySmall = words(13, 18),
+    labelSmall = words(12, 16),
+)
+
+val LocalDark = compositionLocalOf { false }
+
+@Composable
+fun RoadmapTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    CompositionLocalProvider(LocalDark provides dark, LocalDates provides remember(locale) { Dates(locale) }) {
+        MaterialTheme(colorScheme = colours(dark), typography = sizes, content = content)
+    }
+}
+
+fun colours(isDark: Boolean): ColorScheme = if (isDark) dark else light
+
+/** Null unless the engine sent "#RRGGBB". */
+fun colourOf(hex: String?): Color? =
+    hex?.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }?.let { Color(0xFF000000 or it.drop(1).toLong(16)) }
+
+@Composable
+@ReadOnlyComposable
+fun TopicBand?.colour(): Color? = colourOf(if (LocalDark.current) this?.dark else this?.light)
