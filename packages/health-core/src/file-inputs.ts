@@ -62,10 +62,10 @@ function savedAfter(s: FileScreenings, field: string, others: readonly string[])
 }
 
 // Removing a later test saves the date of the one before it again, so that date looks new. The test is an old one when a later test was removed,
-// and its own row is older than the answer or was logged as the removed one was added.
+// and its own row is older than the answer or was logged as the removed one was added. A row that corrects the removed one is the same test, edited.
 function putBack(rows: RoadmapFile['screeningHistory'], month: string, answeredAt: string | undefined): boolean {
   const removed = rows.filter((t) => t.status !== 'active' && t.date > month);
-  return rows.some((t) => t.status === 'active' && t.date === month && removed.some((o) => o.createdAt === t.createdAt || timeOf(t.createdAt) <= timeOf(answeredAt)));
+  return rows.some((t) => t.status === 'active' && t.date === month && removed.some((o) => (o.createdAt === t.createdAt && t.correctsId !== o.id) || timeOf(t.createdAt) <= timeOf(answeredAt)));
 }
 
 // Is the stored follow-up an earlier test's? By its month, or with no month when this test's date was saved after it.
