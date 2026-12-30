@@ -345,6 +345,7 @@ describe('US-52 AC7e: an unexpected throw reaches Sentry', () => {
 describe('US-12 AC17c: the machine\'s last lab file of the day', () => {
   it('the iPhone read that spends it is reported once, with no key or address', async () => {
     await registered();
+    await lines(await appLabRead(signed(NEW, body), store, places)); // Spends the once-per-process warning about a body with no stated length.
     machineFiles.take('machine', machineFiles.remaining('machine') - 1);
     vi.mocked(Sentry.captureMessage).mockClear();
     expect((await appLabImport(signed(OLD, body), store)).status).toBe(200);
