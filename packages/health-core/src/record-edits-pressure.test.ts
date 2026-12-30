@@ -58,7 +58,7 @@ describe('US-02 AC8: one half against the other half held that day', () => {
     expect(appendMeasurement(file, { metricType: 'diastolic_bp', value: 120, recordedAt: DAY, now: NOW })).toMatchObject({ message: PRESSURE_NEEDS_BOTH });
   });
 
-  it('refuses a correction of one half that would invert the pair (D11: only the changed half is corrected)', () => {
+  it('refuses a correction of one half that would invert the pair (judged beside the other half as held)', () => {
     const file = withRows(['s', 'systolic_bp', 120], ['d', 'diastolic_bp', 80]);
     expect(correctValue(file, { id: 's', newValue: 80, now: NOW })).toEqual(refused);
     expect(correctValue(file, { id: 'd', newValue: 125, now: NOW })).toEqual(refused);

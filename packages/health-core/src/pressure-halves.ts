@@ -38,7 +38,7 @@ export function saveOtherHalfAgain(rows: FileMeasurement[], corrected: FileMeasu
   const other = OTHER_HALF.get(corrected.metricType);
   const held = other && activeHalfRow(rows, other, corrected.recordedAt);
   if (!held || !isReadableRow('measurements', held) || held.createdAt === corrected.createdAt) return rows;
-  const again: FileMeasurement = { ...held, id: newId(), createdAt: corrected.createdAt, source: 'manual_correction', correctsId: held.id, externalId: null };
+  const again: FileMeasurement = { ...held, id: newId(), createdAt: corrected.createdAt, status: 'active', source: 'manual_correction', correctsId: held.id, externalId: null };
   return [...rows.map((row) => (row === held ? { ...row, status: 'entered-in-error' as const } : row)), again];
 }
 

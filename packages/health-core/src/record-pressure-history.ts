@@ -125,19 +125,29 @@ const createdAt = (row: FileMeasurement) => String(row.createdAt ?? '');
 
 function writes(onDay: FileMeasurement[]): FileMeasurement[][] {
   const byId = new Map(onDay.map((row) => [row.id, row]));
-  const depth = (row: FileMeasurement, seen = 0): number => {
-    const target = row.correctsId ? byId.get(row.correctsId) : undefined;
-    return target && seen < onDay.length ? 1 + depth(target, seen + 1) : 0;
+  const namedBy = (row: FileMeasurement) => (row.correctsId ? byId.get(row.correctsId) : undefined);
+  // A correction must follow the row it names. If a slow clock stamped it earlier, it goes after that row's whole write.
+  // One import can stamp several readings of a day alike: each comes right after the one it replaced.
+  const placedAt = (row: FileMeasurement, seen = 0): number => {
+    const target = namedBy(row);
+    const own = Date.parse(createdAt(row)) || 0;
+    const before = target && seen < onDay.length ? placedAt(target, seen + 1) : -Infinity;
+    return own > before ? own : before + (target?.createdAt === row.createdAt ? 0.01 : WRITE_MS);
   };
-  // At equal timestamps a correction must follow the row it names.
-  const ordered = [...onDay].sort((a, b) => createdAt(a).localeCompare(createdAt(b)) || depth(a) - depth(b) || a.id.localeCompare(b.id));
-  // Correcting one half saves the other again. Correcting both in one save must stay one write.
-  const savedAgain = (row: FileMeasurement) => !!row.correctsId && byId.get(row.correctsId)?.value === row.value;
+  const places = new Map(onDay.map((row) => [row.id, placedAt(row)]));
+  // The rows of one save share a clock, so group them by their own stamps first and order whole saves after.
+  const ordered = [...onDay].sort((a, b) => createdAt(a).localeCompare(createdAt(b)) || places.get(a.id)! - places.get(b.id)! || a.id.localeCompare(b.id));
+  // Correcting one half saves the other again. Correcting both in one save must stay one write,
+  // though the web stamps them a moment apart. A first entry is never part of a later correction.
+  const savedAgain = (row: FileMeasurement) => {
+    const old = namedBy(row);
+    return !!old && old.value === row.value && comparatorOf(old).comparator === comparatorOf(row).comparator;
+  };
   const found: FileMeasurement[][] = [];
   for (const row of ordered) {
     const open = found.at(-1);
     const target = open?.findIndex((r) => r.id === row.correctsId) ?? -1;
-    if (open && target >= 0 && (savedAgain(row) || savedAgain(open[target])) && Date.parse(createdAt(row)) - Date.parse(createdAt(open[0])) <= WRITE_MS) {
+    if (open && target >= 0 && open[target].correctsId && (savedAgain(row) || savedAgain(open[target])) && Date.parse(createdAt(row)) - Date.parse(createdAt(open[0])) <= WRITE_MS) {
       open[target] = row;
       continue;
     }
@@ -148,7 +158,8 @@ function writes(onDay: FileMeasurement[]): FileMeasurement[][] {
     if (joins) open.push(row);
     else found.push([row]);
   }
-  return found;
+  const place = (write: FileMeasurement[]) => Math.max(...write.map((row) => places.get(row.id)!));
+  return found.sort((a, b) => place(a) - place(b));
 }
 
 function pair(sys: FileMeasurement | undefined, dia: FileMeasurement | undefined, status: HistoryRow['status'], isCurrent: boolean):
