@@ -126,7 +126,7 @@ export class GitHubAdapter implements SignInAdapter {
     // Never read a file GitHub would not hand over as "no record": the next save would overwrite it (US-09 AC13c).
     const content = await this.fileContent('GitHub read', json);
     if (content === null) {
-      throw new StorageError('GitHub read failed: the file is larger than the 1 MB the Contents API returns inline.', undefined, undefined, undefined, undefined, 'no-answer');
+      throw new StorageError('GitHub read failed: the answer did not hold the file.', undefined, undefined, undefined, undefined, 'no-answer');
     }
     let body: unknown = null;
     if (content) {
@@ -173,7 +173,7 @@ export class GitHubAdapter implements SignInAdapter {
     const file = (await res.json()) as ContentsAnswer;
     const content = await this.fileContent('GitHub document read', file, TRANSFER_DEADLINE_MS.document);
     const bytes = content && base64ToBytes(content);
-    if (!bytes || (file.size && bytes.length !== file.size)) throw new StorageError(`GitHub document empty or too large (>1 MB).`, undefined, undefined, undefined, undefined, 'no-answer');
+    if (!bytes || (file.size && bytes.length !== file.size)) throw new StorageError('GitHub document read failed: the file is empty or did not arrive whole.', undefined, undefined, undefined, undefined, 'no-answer');
     return new Blob([bytes]);
   }
 
