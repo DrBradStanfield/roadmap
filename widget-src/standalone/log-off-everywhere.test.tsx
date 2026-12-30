@@ -116,6 +116,23 @@ describe.each(CLOUDS)('US-09 AC89a: a page that could not read %s', (cloud) => {
   });
 });
 
+it.each(CLOUDS)('US-09 AC89a: on %s, a form filled in and saved logs off with no question', async (cloud) => {
+  server.put('health-roadmap.json', JSON.stringify(record()));
+  const page = await openPage(cloud, wholePage);
+  await settle();
+  for (const [id, value] of [['heightCm', '171'], ['weightKg', '91']]) {
+    const box = document.getElementById(id)!;
+    fireEvent.change(box, { target: { value } });
+    fireEvent.blur(box);
+  }
+  await settle(2_000);
+  await page.logOff();
+  await settle();
+  expect(says()).toEqual([]);
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect([heights(), inCloud()]).toEqual([171, '91']);
+});
+
 describe('US-09 AC89a: the panel of a cloud this page cannot use has its own log off', () => {
   const inPanel = () => [...document.querySelectorAll<HTMLButtonElement>('.hr-sync-more button')].find((b) => b.textContent === 'Log off this device')!;
   const stepShown = () => document.querySelector('dialog h2')?.textContent;

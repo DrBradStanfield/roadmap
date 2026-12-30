@@ -89,6 +89,7 @@ html[data-hr-tab="account"] .hr-hero { display: none; }
 .hr-sync-btn:disabled { opacity: 0.5; cursor: default; }
 .hr-sync-more { flex-basis: 100%; margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .hr-sync-more .hr-sync-link { margin-left: 0; }
+@media (max-width: 768px) { .hr-sync-more .hr-sync-link { min-height: 44px; } }
 .hr-sync-form { display: flex; flex-direction: column; gap: 7px; }
 .hr-sync-form input {
   padding: 8px 10px; border: 1px solid #cdd9dd; border-radius: 7px; font-size: 13px;
