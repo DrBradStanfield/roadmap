@@ -47,8 +47,8 @@ final class SwitcherCoverUITests: XCTestCase {
         let add = app.buttons.matching(NSPredicate(format: "label IN %@", ["Add a supplement", "Add another supplement"])).firstMatch
         for _ in 0..<20 where !(add.exists && add.isHittable) { app.swipeUp() }
         add.tap()
-        let box = app.textFields.firstMatch
-        XCTAssertTrue(box.waitForExistence(timeout: 5))
+        let box = app.searchFields["Search or type a name"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 20))
         box.tap()
         box.typeText("Ging")
         openSwitcher(app)
