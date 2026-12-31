@@ -1,7 +1,7 @@
 
 import {
-  EMAIL_RE, FINAL_PASSES, METRIC_THEN_VALUE_RE, REDACTED, SENSITIVE_EXACT_KEYS, SENSITIVE_SUBSTRINGS,
-  SPACED_UNIT_VALUE_RE, UNIT_VALUE_RE, VALUE_THEN_METRIC_RE,
+  asValue, EMAIL_RE, FINAL_PASSES, METRIC_THEN_VALUE_RE, REDACTED, SENSITIVE_EXACT_KEYS, SENSITIVE_SUBSTRINGS,
+  SPACED_UNIT_VALUE_RE, TAKEN_UNIT_VALUE_RE, UNIT_VALUE_RE, VALUE_THEN_METRIC_RE,
 } from './scrub-vocabulary';
 import { asciiDigits } from './parseNumber';
 
@@ -116,7 +116,9 @@ export function finalPasses(scrubbed: unknown, maxDepth = 10, currentDepth = 0):
   if (typeof scrubbed === 'string') {
     const asWritten = runPasses(scrubbed);
     const ascii = asciiDigits(asWritten);
-    return ascii === asWritten ? asWritten : runPasses(scrubText(ascii)).padEnd(asWritten.length);
+    const read = ascii === asWritten ? asWritten : runPasses(scrubText(ascii)).padEnd(asWritten.length);
+    // After both readings, so that no rule sees what this writes.
+    return read.includes('[value]') ? read.replace(TAKEN_UNIT_VALUE_RE, (_, number, unit) => asValue(number) + unit) : read;
   }
   if (scrubbed === null || typeof scrubbed !== 'object' || currentDepth >= maxDepth) return scrubbed;
   if (Array.isArray(scrubbed)) return scrubbed.map(v => finalPasses(v, maxDepth, currentDepth + 1));
