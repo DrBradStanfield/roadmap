@@ -153,6 +153,24 @@ class RecordFileTest {
     }
 
     @Test
+    fun theFirstRunIsOverOnlyOnceTheFolderIsSyncedWithoutItsMark() {
+        val disk = disk(OLD)
+        assertFalse(disk.file().firstRunUnderWay())
+        assertTrue(disk.file().beginFirstRun())
+        disk.failing["read first-run"] = 1
+        assertTrue("a mark that cannot be read", disk.file().firstRunUnderWay())
+        for (step in listOf("lock", "remove first-run")) {
+            disk.failing[step] = 1
+            assertFalse(step, disk.file().endFirstRun())
+            assertTrue(step, disk.file().firstRunUnderWay())
+        }
+        disk.failing["sync Record"] = 2
+        assertFalse(disk.file().endFirstRun())
+        assertTrue(disk.file().endFirstRun())
+        assertFalse(disk.file().firstRunUnderWay())
+    }
+
+    @Test
     fun aTextThatIsNotWholeUnicodeIsRefused() {
         val disk = disk(OLD)
         assertEquals("not saved: $OLD", words(disk.file().replace("half a pair \uD83D", over = OLD)))
@@ -202,13 +220,13 @@ class RecordFileTest {
     fun cleanUpRemovesOnlyItsOwnTemporaryFilesUnderTheLockUnread() {
         val disk = disk(OLD)
         val kept = listOf("someone-elses.tmp", ".other.json.tmp", RECORD, "device-id")
-        (kept + listOf(TEMPORARY, ".device-id.tmp", ".unit-choices.json.tmp")).forEach { disk.files.getOrPut(it) { ByteArray(1) } }
+        (kept + listOf(TEMPORARY, ".device-id.tmp", ".unit-choices.json.tmp", ".first-run.tmp")).forEach { disk.files.getOrPut(it) { ByteArray(1) } }
         disk.failing["remove $TEMPORARY"] = 1
         disk.file().cleanUp()
         assertEquals((kept + TEMPORARY).toSet(), disk.files.keys)
         disk.file().cleanUp()
         assertEquals(kept.toSet(), disk.files.keys)
-        assertEquals(listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "remove .unit-choices.json.tmp", "unlock"), disk.log.takeLast(5))
+        assertEquals(listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "remove .unit-choices.json.tmp", "remove .first-run.tmp", "unlock"), disk.log.takeLast(6))
         assertFalse(disk.log.any { it.startsWith("read") })
     }
 

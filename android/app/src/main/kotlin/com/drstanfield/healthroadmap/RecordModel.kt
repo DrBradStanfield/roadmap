@@ -7,6 +7,7 @@ import com.drstanfield.healthroadmap.health.HealthEvent
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.Page
+import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.on
 import com.drstanfield.healthroadmap.health.pages
@@ -21,7 +22,9 @@ import kotlinx.coroutines.launch
 class RecordModel(application: Application, internal val store: RecordStore) : ViewModel() {
     private val shown = MutableStateFlow<HealthState>(HealthState.Loading)
     val state: StateFlow<HealthState> = shown.asStateFlow()
-    val tints: RowTints = RowTints.read(application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() })
+    private val shared = application.assets.open("shared-constants.json").use { it.readBytes().decodeToString() }
+    val tints: RowTints = RowTints.read(shared)
+    val words: QuestionWords = QuestionWords.read(shared)
 
     /** Scroll and open cards for the activity's next life. They stay in memory: Android's own saved state goes outside the app. */
     var kept: Map<String, List<Any?>> = emptyMap()
@@ -55,6 +58,7 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
                 is Page.Measure -> page.copy(read = Load.of(reader.measure(page.row)))
                 is Page.Guide -> page.copy(read = Load.of(reader.guide(page.link)))
                 is Page.Question -> page.copy(guide = reader.guideFor(page.card))
+                Page.AboutYou -> page
             }
             send(HealthEvent.PageRead(read, record.health))
         }

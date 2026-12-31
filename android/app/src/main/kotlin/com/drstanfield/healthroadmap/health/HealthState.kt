@@ -42,6 +42,10 @@ sealed interface Page {
         override val key get() = "question.${card.id}"
     }
 
+    data object AboutYou : Page {
+        override val key = "aboutYou"
+    }
+
     data class Guide(val link: LibraryLink, val read: Load<GuideRead> = Load.Loading) : Page {
         override val key get() = "guide.${link.id}"
     }
@@ -89,5 +93,5 @@ private fun HealthState.pages(change: HealthState.Shown.(List<Page>) -> List<Pag
 private fun Page.on(health: Health): Page? = when (this) {
     is Page.Measure -> health.screen.myData.rows.find { it.id == row.id }?.let { copy(row = it) }
     is Page.Question -> health.screen.plan.questions?.cards.orEmpty().find { it.id == card.id }?.let { copy(card = it) }
-    is Page.Guide -> this
+    is Page.Guide, Page.AboutYou -> this
 }

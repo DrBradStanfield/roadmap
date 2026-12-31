@@ -23,11 +23,13 @@ private val light = lightColorScheme(
     primary = Color(0xFF0B7A55), onPrimary = Color.White, secondaryContainer = Color(0xFFE1EFEA), onSecondaryContainer = Color(0xFF0B7A55),
     background = Color(0xFFF2F2F7), onBackground = Color.Black, surface = Color.White, onSurface = Color.Black,
     surfaceVariant = Color(0xFFF2F2F7), onSurfaceVariant = Color(0xFF636366), outlineVariant = Color(0xFFD1D1D6), error = Color(0xFFB91C1C),
+    surfaceContainer = Color.White, surfaceContainerHigh = Color.White,
 )
 private val dark = darkColorScheme(
     primary = Color(0xFF33D18F), onPrimary = Color.Black, secondaryContainer = Color(0xFF1F3A2F), onSecondaryContainer = Color(0xFF33D18F),
     background = Color.Black, onBackground = Color.White, surface = Color(0xFF1C1C1E), onSurface = Color.White,
     surfaceVariant = Color(0xFF2C2C2E), onSurfaceVariant = Color(0xFFAEAEB2), outlineVariant = Color(0xFF38383A), error = Color(0xFFF87171),
+    surfaceContainer = Color(0xFF2C2C2E), surfaceContainerHigh = Color(0xFF2C2C2E),
 )
 
 private fun words(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)

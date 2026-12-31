@@ -10,6 +10,7 @@ import com.drstanfield.healthroadmap.engine.EngineResult
 import com.drstanfield.healthroadmap.engine.valueOrNull
 import com.drstanfield.healthroadmap.health.RecordReader
 import com.drstanfield.healthroadmap.health.healthOf
+import com.drstanfield.healthroadmap.onboarding.QuestionEngine
 import com.drstanfield.healthroadmap.record.StoreEvent.CannotOpen
 import com.drstanfield.healthroadmap.record.StoreEvent.CreateBegan
 import com.drstanfield.healthroadmap.record.StoreEvent.FoundNone
@@ -50,6 +51,8 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
     }
 
     fun reader(record: OpenRecord) = RecordReader(engine, record)
+
+    val questions get() = QuestionEngine(engine)
 
     /** `seen` is what the sheet showed as it opened. */
     suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = change { record ->
@@ -108,6 +111,13 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         return SaveResult.NotSaved()
     }
 
+    /** Answered after every save asked for before it. */
+    suspend fun firstRunUnderWay(): Boolean = turn(file::firstRunUnderWay)
+
+    suspend fun beginFirstRun(): Boolean = turn(file::beginFirstRun)
+
+    suspend fun endFirstRun(): Boolean = turn(file::endFirstRun)
+
     /** The app is back in front: the day may have changed, and a record that did not load may load now. */
     suspend fun resume() {
         when (state.value) {
@@ -143,9 +153,12 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
     }
 
     /** A throw may come before the write or after it, so the file then says which record is open. */
-    private suspend fun inTurn(work: suspend () -> SaveResult): SaveResult {
-        val answer = CompletableDeferred<SaveResult>()
-        turns.trySend { answer.complete(attempt(work) ?: SaveResult.NotSaved().also { showWhatIsOnDisk() }) }
+    private suspend fun inTurn(work: suspend () -> SaveResult): SaveResult = turn { attempt(work) ?: SaveResult.NotSaved().also { showWhatIsOnDisk() } }
+
+    /** `work` must not throw: that would end every later turn. */
+    private suspend fun <T> turn(work: suspend () -> T): T {
+        val answer = CompletableDeferred<T>()
+        turns.trySend { answer.complete(work()) }
         return answer.await()
     }
 
