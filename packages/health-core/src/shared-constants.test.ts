@@ -322,7 +322,7 @@ it('US-84: the shared chat table matches the phone request and refusal words', (
   const unsigned = /const unauthorized = .*?refuse\(401, reason, '([^']+)'/.exec(gate)![1];
   expect(table.words.NewKeyNextTap).toBe(unsigned + ' Please try again.');
   const phone = ['ChatClient', 'ChatModels', 'ChatView', 'AppAttestClient'].map(file =>
-    swiftSource('Chat/' + file + '.swift')).join('\n').replaceAll('\\(subject)', 'The chat');
+    swiftSource('Chat/' + file + '.swift')).join('\n').replace(/\\\(subject\)/g, 'The chat');
   for (const [key, sentence] of Object.entries(table.words)) {
     if (key !== 'CannotProvePhone' && key !== 'NewKeyNextTap') expect(gate + phone).toContain(sentence);
   }
