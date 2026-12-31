@@ -84,7 +84,7 @@ describe('chat failure telemetry', () => {
     });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)));
     // US-15 AC74, AC83: through the stage every surface runs, with Discord's per-turn report.
-    const classified = { classification: 'ROUTE' as const, routerSkipped: false, latencyMs: 0, cacheHit: false, raw: 'ROUTE', usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 }, error: null };
+    const classified = { classification: 'ROUTE' as const, latencyMs: 0, cacheHit: false, raw: 'ROUTE', usage: { inputTokens: 0, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 }, error: null };
     const { routerResult } = await routeTurn({ current: secret, first: undefined, recent: [] }, classified, secret, 'DISCORD', (r) => reportRouterFailure(r, 'discord'));
     expect(routerResult?.error).toBeTruthy();
     await Sentry.flush();
