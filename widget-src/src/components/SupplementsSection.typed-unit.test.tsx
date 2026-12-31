@@ -28,14 +28,14 @@ function entered(text: string, unit: string | null, paste = false) {
 
 it.each([
   ['capsules', ['1 capsule', '1 capsules', '1 cap', '1 caps', '1 CAPSULE', '1capsule', '1 cap.']], ['scoop', ['1 scoop', '1 scoops', '1 Scoops']], ['mg', ['1 mg', '1 mgs', '1 MG', '1mg.']],
-  ['mcg', ['1 mcg', '1 mcgs']], ['g', ['1 g', '1 G']], ['IU', ['1 iu', '1 IUs', '1IU']], ['serving', ['1 serving', '1 servings']],
+  ['mcg', ['1 mcg', '1 mcgs', '1 \u00b5g', '1 \u03bcg', '1 ug', '1\u00b5g', '1 UG.']], ['\u00b5g', ['1 \u00b5g', '1 mcg', '1 ug']], ['g', ['1 g', '1 G']], ['IU', ['1 iu', '1 IUs', '1IU']], ['serving', ['1 serving', '1 servings']],
 ])('with %s picked, its singular and plural are read, typed or pasted', (unit, texts) => {
   for (const text of texts) for (const paste of [false, true]) expect(entered(text, unit, paste), text).toEqual([1, unit, text]);
 });
 
 it.each<[string, string[]]>([
-  ['mg', ['400mcg', '400 g', '1,000 mg', '1.000 mg', '1 000 mg', '400 mg/day', '400 mg a day', '2 x 400 mg', '2x400mg', '400-500 mg', '1 capsule', '1 s', '400 mg 2', '<400 mg', '0 mg', '100000 mg']],
-  ['capsules', ['1 tablet', '2 capsules a day', '1 c', '1 capsul', '400 mg', '1-2 capsules', '1/2 capsule', '1 scoop']], ['g', ['5 gummies', '5 mg', '5 kg', '5 ss']], ['mcg', ['5 mg', '5 cg']],
+  ['mg', ['400mcg', '400 \u00b5g', '400 \u03bcg', '400 ug', '400 \u039cg', '400 g', '1,000 mg', '1.000 mg', '1 000 mg', '400 mg/day', '400 mg a day', '2 x 400 mg', '2x400mg', '400-500 mg', '1 capsule', '1 s', '400 mg 2', '<400 mg', '0 mg', '100000 mg']],
+  ['capsules', ['1 tablet', '2 capsules a day', '1 c', '1 capsul', '400 mg', '1-2 capsules', '1/2 capsule', '1 scoop']], ['g', ['5 gummies', '5 mg', '5 kg', '5 ss']], ['mcg', ['5 mg', '5 cg', '5 \u039cg', '5 u', '5 \u00b5g/day']], // \u039c, the Greek capital, looks like the M of mg
 ])('with %s picked, any other text keeps the old dose and unit', (unit, texts) => {
   for (const text of texts) for (const paste of [false, true]) {
     const [dose, held, shows] = entered(text, unit, paste);

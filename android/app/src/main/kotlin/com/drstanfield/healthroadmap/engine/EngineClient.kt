@@ -8,6 +8,7 @@ import com.drstanfield.healthroadmap.bridge.LibraryPage
 import com.drstanfield.healthroadmap.bridge.LibraryReading
 import com.drstanfield.healthroadmap.bridge.MetricHistory
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
+import com.drstanfield.healthroadmap.record.Seen
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -19,22 +20,36 @@ import kotlinx.serialization.json.Json
 class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     /** Asked with My health's layout. */
-    suspend fun screen(record: String, now: Instant, units: String = NO_UNITS, market: String? = null): EngineResult<ScreenAnswer> =
+    suspend fun screen(record: String, now: Instant, choices: Map<String, String> = emptyMap(), market: String? = null): EngineResult<ScreenAnswer> =
         host.call(
             EngineDoor.SCREEN_JSON,
-            listOf(record, now.wire(), deviceId, units, market == US, market.orEmpty(), true),
+            listOf(record, now.wire(), deviceId, Json.encodeToString(choices), market == US, market.orEmpty(), true),
         ).read(ScreenAnswer.serializer())
 
-    suspend fun edit(record: String, edit: EngineEdit, now: Instant, units: String = NO_UNITS): EngineResult<EditOutcome> =
+    /** The answer keeps `record`'s own bytes when the edit changes nothing. */
+    suspend fun edit(record: String, edit: EngineEdit, seen: Seen, now: Instant, epoch: Long = seen.epoch): EngineResult<EditOutcome> =
         host.call(
-            EngineDoor.APPLY_EDIT_JSON,
-            listOf(record, Json.encodeToString(EngineEdit.serializer(), edit), now.wire(), deviceId, units),
+            EngineDoor.PHONE_EDIT,
+            listOf(
+                record, Json.encodeToString(EngineEdit.serializer(), edit), epoch, seen.units, seen.lpaUnit,
+                now.wire(), deviceId, Json.encodeToString(seen.choices),
+            ),
         ).read(EditOutcome.serializer())
 
-    suspend fun history(record: String, metric: String, series: String?, now: Instant, units: String = NO_UNITS): EngineResult<MetricHistory> =
+    suspend fun newRecord(now: Instant, locale: Locale, zone: String): String? =
+        text(EngineDoor.NEW_RECORD_JSON, now.wire(), deviceId, locale.toLanguageTag(), zone)
+
+    /** "si" or "conventional". */
+    suspend fun phoneUnitSystem(locale: Locale, zone: String): String? =
+        text(EngineDoor.PHONE_UNIT_SYSTEM, locale.toLanguageTag(), zone, locale.measurement(), locale.regionMeasurement())
+
+    private suspend fun text(door: EngineDoor, vararg args: String): String? =
+        (host.call(door, args.toList()).valueOrNull() as? DoorAnswer.Text)?.text
+
+    suspend fun history(record: String, metric: String, series: String?, now: Instant, choices: Map<String, String> = emptyMap()): EngineResult<MetricHistory> =
         host.call(
             EngineDoor.HISTORY_JSON,
-            listOf(record, metric, now.wire(), deviceId, units) + listOfNotNull(series),
+            listOf(record, metric, now.wire(), deviceId, Json.encodeToString(choices)) + listOfNotNull(series),
         ).read(MetricHistory.serializer())
 
     suspend fun aboutPage(metric: String): LibraryLink? = optional(EngineDoor.ABOUT_PAGE_FOR, listOf(metric), LibraryLink.serializer())
@@ -49,7 +64,6 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
         host.call(door, args).read(type.nullable).valueOrNull()
 
     companion object {
-        private const val NO_UNITS = "{}"
         private const val US = "US"
         private val iso = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).withZone(ZoneOffset.UTC)
 

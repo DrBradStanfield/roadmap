@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { SubscriptionChangeCard } from './SubscriptionChangeCard';
+import { fakeClock, realClock, SILENT, SILENT_CASES } from '../testing/silent-server';
 import { readSubscriptionCard, confirmSubscriptionChange, resultText, SUBSCRIPTION_HELP_LINE, type SubscriptionCard } from '../lib/subscription-card';
 
 const skip: SubscriptionCard = { token: 'tok-skip-S1-xxxxxxxxxxxxxxxx', action: 'skip', product: 'MicroVitamin', every: '3 months', nextDate: '6 January 2027', newDate: '6 April 2027', reason: null, paused: false };
@@ -70,6 +71,30 @@ describe('US-59 AC8 — subscription-card helpers', () => {
     expect(JSON.parse(init.body)).toEqual({ token: cancel.token, reason: 'too_expensive' });
     fetchMock.mockRejectedValue(new Error('offline'));
     expect(await confirmSubscriptionChange(cancel)).toEqual({ status: 'unconfirmed' });
+  });
+});
+
+describe('US-59 AC8a: a silent server ends as unconfirmed', () => {
+  afterEach(realClock);
+  it.each(SILENT_CASES)('$kind, AbortSignal.timeout $hasTimeout: still waiting just before 45 s, then the unconfirmed words', async ({ kind, hasTimeout }) => {
+    fakeClock(hasTimeout);
+    const fetchMock = vi.fn((_url: string, init: RequestInit) => SILENT[kind](init));
+    vi.stubGlobal('fetch', fetchMock);
+    let said: string | null = null;
+    void confirmSubscriptionChange(cancel).then((r) => { said = resultText(cancel, r); });
+    await vi.advanceTimersByTimeAsync(44_999);
+    expect(said).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(said).toBe(`We couldn't confirm the change. Please check your account in a few minutes. ${SUBSCRIPTION_HELP_LINE}`);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('an answer after 44 s is the answer shown', async () => {
+    fakeClock(true);
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => setTimeout(() => resolve(Response.json({ status: 'done' })), 44_000))));
+    const result = confirmSubscriptionChange(cancel);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await result).toEqual({ status: 'done' });
   });
 });
 

@@ -42,7 +42,7 @@ class OddRecordTest {
 
     private fun openPage(metric: String): MeasureRead {
         val row = health.screen.myData.rows.first { it.metric == metric }
-        val read = checkNotNull(runBlocking { reader.measure(row, health.screen) })
+        val read = checkNotNull(runBlocking { reader.measure(row) })
         stage.show(HealthState.Shown(health, listOf(Page.Measure(row, Load.Shown(read)))))
         return read
     }

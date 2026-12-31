@@ -1,0 +1,217 @@
+package com.drstanfield.healthroadmap.record
+
+import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.bridge.EngineFailure
+import com.drstanfield.healthroadmap.bridge.FailedReason
+import com.drstanfield.healthroadmap.bridge.RefusalReason
+import com.drstanfield.healthroadmap.engine.EngineClient
+import com.drstanfield.healthroadmap.engine.EngineHost
+import com.drstanfield.healthroadmap.engine.EngineResult
+import com.drstanfield.healthroadmap.engine.valueOrNull
+import com.drstanfield.healthroadmap.health.RecordReader
+import com.drstanfield.healthroadmap.health.healthOf
+import com.drstanfield.healthroadmap.record.StoreEvent.CannotOpen
+import com.drstanfield.healthroadmap.record.StoreEvent.CreateBegan
+import com.drstanfield.healthroadmap.record.StoreEvent.FoundNone
+import com.drstanfield.healthroadmap.record.StoreEvent.Landed
+import com.drstanfield.healthroadmap.record.StoreEvent.RetryBegan
+import com.drstanfield.healthroadmap.record.StoreEvent.SaveBegan
+import com.drstanfield.healthroadmap.record.StoreState.Closed
+import com.drstanfield.healthroadmap.record.StoreState.Why
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+
+/**
+ * Holds the record, and changes it one turn at a time in the order asked.
+ * Its scope is its own: a caller that goes away stops waiting, and its save still finishes.
+ */
+class RecordStore(private val file: RecordFile, private val openEngine: suspend () -> EngineHost) {
+    private val shown = MutableStateFlow<StoreState>(StoreState.Opening)
+    val state: StateFlow<StoreState> = shown.asStateFlow()
+    private val turns = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    private lateinit var engine: EngineClient
+
+    init {
+        CoroutineScope(Dispatchers.IO).launch {
+            open()
+            for (turn in turns) turn()
+        }
+    }
+
+    fun reader(record: OpenRecord) = RecordReader(engine, record)
+
+    /** `seen` is what the sheet showed as it opened. */
+    suspend fun save(edit: EngineEdit, seen: Seen): SaveResult = change { record ->
+        val first = put(edit, seen, record)
+        val others = (shown.value as? StoreState.Ready)?.record
+        // Another writer changed the file first, so the edit is worked out once more on what it wrote.
+        if (first is SaveResult.NotSaved && others != null && others !== record) {
+            send(SaveBegan)
+            put(edit, seen, others)
+        } else {
+            first
+        }
+    }
+
+    private suspend fun put(edit: EngineEdit, seen: Seen, record: OpenRecord): SaveResult {
+        // The engine compares epochs only. No record is at -1, so it refuses another erase identity in its own words.
+        val epoch = if (seen.erase == record.seen.erase) seen.epoch else -1
+        val next = when (val made = engine.edit(record.text, edit, seen, Instant.now(), epoch)) {
+            is EngineResult.Answer -> made.value.record
+            is EngineResult.Failure -> (made.failure as? EngineFailure.Refused)?.let { return SaveResult.Refused(it.message, it.existingId) }
+            else -> null
+        }
+        if (next == record.text) return SaveResult.Saved
+        val switching = edit is EngineEdit.Units
+        val drawn = next?.let { draw(it, if (switching) emptyMap() else record.choices) } as? Landed ?: return SaveResult.NotSaved()
+        return written(file.replace(next, over = record.text), drawn.record, record).also {
+            if (switching && it !is SaveResult.NotSaved) file.keepUnitChoices("{}")
+        }
+    }
+
+    /** Shows one test in `system` on this phone only. Null goes back to the record's units. */
+    suspend fun chooseUnits(metric: String, system: String?): SaveResult = change { record ->
+        val choices = if (system == null) record.choices - metric else record.choices + (metric to system)
+        val drawn = draw(record.text, choices)
+        if (drawn !is Landed || !file.keepUnitChoices(Json.encodeToString(choices))) return@change SaveResult.NotSaved()
+        send(drawn)
+        SaveResult.Saved
+    }
+
+    /** Makes this phone's first record, in the phone's own units. Writes nothing where there is one, and answers Saved. */
+    suspend fun create(): SaveResult = inTurn {
+        send(CreateBegan)
+        val made = when (val now = shown.value) {
+            StoreState.Opening -> createInTurn()
+            is Closed -> SaveResult.Refused(now.words, null)
+            else -> SaveResult.NotSaved()
+        }
+        if (made is SaveResult.NotSaved && shown.value is StoreState.Open) SaveResult.Saved else made
+    }
+
+    private suspend fun createInTurn(): SaveResult {
+        val text = newRecord()
+        val drawn = text?.let { draw(it, emptyMap()) }
+        if (drawn is Landed) return written(file.create(text), drawn.record, null)
+        send(FoundNone)
+        return SaveResult.NotSaved()
+    }
+
+    /** The app is back in front: the day may have changed, and a record that did not load may load now. */
+    suspend fun resume() {
+        when (state.value) {
+            is Closed -> inTurn {
+                send(RetryBegan)
+                if (shown.value == StoreState.Opening) open()
+                SaveResult.Saved
+            }
+            is StoreState.Open -> change { record ->
+                (draw(record.text, record.choices) as? Landed)?.let(::send)
+                SaveResult.Saved
+            }
+            else -> Unit
+        }
+    }
+
+    private suspend fun open() {
+        file.cleanUp()
+        val id = file.deviceId() ?: return send(DID_NOT_LOAD)
+        if (!::engine.isInitialized) engine = EngineClient(attempt(openEngine) ?: return send(DID_NOT_LOAD), id)
+        showWhatIsOnDisk()
+    }
+
+    private suspend fun showWhatIsOnDisk() = send(attempt { found(file.read(), (shown.value as? StoreState.Open)?.record) } ?: DID_NOT_LOAD)
+
+    /** Null when `work` threw. */
+    private suspend fun <T : Any> attempt(work: suspend () -> T): T? = try {
+        work()
+    } catch (stopped: CancellationException) {
+        throw stopped
+    } catch (_: Exception) {
+        null
+    }
+
+    /** A throw may come before the write or after it, so the file then says which record is open. */
+    private suspend fun inTurn(work: suspend () -> SaveResult): SaveResult {
+        val answer = CompletableDeferred<SaveResult>()
+        turns.trySend { answer.complete(attempt(work) ?: SaveResult.NotSaved().also { showWhatIsOnDisk() }) }
+        return answer.await()
+    }
+
+    /** `work` sends what it saved. When it sends nothing, the record it had is Ready again. */
+    private suspend fun change(work: suspend (OpenRecord) -> SaveResult): SaveResult = inTurn {
+        send(SaveBegan)
+        when (val now = shown.value) {
+            is StoreState.Saving -> work(now.record).also { (shown.value as? StoreState.Saving)?.let { send(Landed(it.record)) } }
+            is Closed -> SaveResult.Refused(now.words, null)
+            else -> SaveResult.NotSaved()
+        }
+    }
+
+    private suspend fun written(result: RecordResult, next: OpenRecord, before: OpenRecord?): SaveResult {
+        send(if (result is RecordResult.NotSaved) found(result.onDisk, before) else Landed(next))
+        return when (result) {
+            is RecordResult.NotSaved -> SaveResult.NotSaved(result.reason)
+            RecordResult.WrittenNotConfirmed -> SaveResult.NotConfirmed
+            else -> SaveResult.Saved
+        }
+    }
+
+    private suspend fun found(onDisk: RecordResult.OnDisk, known: OpenRecord?): StoreEvent = when (onDisk) {
+        RecordResult.Absent -> FoundNone
+        RecordResult.Damaged -> CannotOpen(Closed(Why.Damaged))
+        RecordResult.DidNotLoad -> DID_NOT_LOAD
+        is RecordResult.Record -> if (onDisk.text == known?.text) Landed(known) else read(onDisk.text)
+    }
+
+    private suspend fun read(text: String): StoreEvent {
+        val choices = file.unitChoices()?.let { runCatching { Json.decodeFromString<Map<String, String>>(it) }.getOrNull() }.orEmpty()
+        val drawn = draw(text, choices)
+        val moved = (drawn as? Landed)?.record?.health?.screen?.movedRecord ?: return drawn
+        return if (file.replace(moved, over = text) is RecordResult.NotSaved) drawn else Landed(OpenRecord(moved, drawn.record.health, choices))
+    }
+
+    private suspend fun draw(text: String, choices: Map<String, String>): StoreEvent {
+        val answer = engine.screen(text, Instant.now(), choices)
+        val health = answer.valueOrNull()?.let(::healthOf) ?: return CannotOpen(closed(answer))
+        return Landed(OpenRecord(text, health, choices))
+    }
+
+    private fun closed(answer: EngineResult<*>): Closed {
+        val failure = (answer as? EngineResult.Failure)?.failure
+        return when {
+            failure is EngineFailure.Refused && failure.reason == RefusalReason.RECORD_TOO_NEW -> Closed(Why.Newer, failure.message)
+            failure is EngineFailure.Refused -> Closed(Why.Damaged, failure.message)
+            failure is EngineFailure.Failed && failure.reason == FailedReason.INVALID_RECORD -> Closed(Why.Damaged)
+            else -> Closed(Why.DidNotLoad)
+        }
+    }
+
+    private suspend fun newRecord(): String? {
+        val now = Instant.now()
+        val locale = Locale.getDefault()
+        val zone = ZoneId.systemDefault().id
+        val made = engine.newRecord(now, locale, zone) ?: return null
+        val units = engine.phoneUnitSystem(locale, zone) ?: return made
+        return engine.edit(made, EngineEdit.Units(units), Seen("", 0, units, "", emptyMap()), now).valueOrNull()?.record
+    }
+
+    private fun send(event: StoreEvent) {
+        shown.value = transition(shown.value, event)
+    }
+
+    private companion object {
+        val DID_NOT_LOAD = CannotOpen(Closed(Why.DidNotLoad))
+    }
+}

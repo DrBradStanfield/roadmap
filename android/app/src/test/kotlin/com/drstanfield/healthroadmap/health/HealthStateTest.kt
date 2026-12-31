@@ -1,50 +1,65 @@
 package com.drstanfield.healthroadmap.health
 
 import com.drstanfield.healthroadmap.bridge.LibraryLink
-import com.drstanfield.healthroadmap.bridge.MyDataRow
-import com.drstanfield.healthroadmap.bridge.ScreenAnswer
 import com.drstanfield.healthroadmap.health.HealthEvent.Back
-import com.drstanfield.healthroadmap.health.HealthEvent.Drawn
-import com.drstanfield.healthroadmap.health.HealthEvent.NotDrawn
 import com.drstanfield.healthroadmap.health.HealthEvent.Opened
 import com.drstanfield.healthroadmap.health.HealthEvent.PageRead
-import com.drstanfield.healthroadmap.health.HealthState.Failed
+import com.drstanfield.healthroadmap.health.HealthEvent.Stored
+import com.drstanfield.healthroadmap.health.HealthState.Closed
 import com.drstanfield.healthroadmap.health.HealthState.Loading
 import com.drstanfield.healthroadmap.health.HealthState.Shown
-import kotlinx.serialization.json.Json
+import com.drstanfield.healthroadmap.health.HealthState.Start
+import com.drstanfield.healthroadmap.record.OpenRecord
+import com.drstanfield.healthroadmap.record.StoreState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HealthStateTest {
-    private val empty = Health(Json.decodeFromString<ScreenAnswer>(EMPTY), emptyList())
-    private val home = Shown(empty)
-    private val weight = Page.Measure(MyDataRow("weight", "Weight", "kg"))
+    private val old = emptyHealth("weight")
+    private val new = emptyHealth("weight")
+    private val none = emptyHealth()
+    private val home = Shown(old)
+    private val weight = Page.Measure(old.screen.myData.vitals.single())
     private val unread = weight.copy(read = Load.Failed)
     private val guide = Page.Guide(LibraryLink("weight-waist", "Weight and waist"))
+    private val closed = StoreState.Closed(StoreState.Why.Damaged)
+
+    private fun ready(health: Health) = Stored(StoreState.Ready(record(health)))
+    private fun saving(health: Health) = Stored(StoreState.Saving(record(health)))
+    private fun record(health: Health) = OpenRecord("{}", health, emptyMap())
 
     @Test
     fun everyStateAnswersEveryEvent() {
         val table = listOf(
-            Triple(Loading, Drawn(empty), home),
-            Triple(Loading, NotDrawn, Failed),
+            Triple(Loading, ready(old), home),
+            Triple(Loading, Stored(StoreState.Opening), Loading),
+            Triple(Loading, Stored(StoreState.NoRecord), Start),
+            Triple(Loading, Stored(closed), Closed(closed)),
             Triple(Loading, Opened(weight), Loading),
             Triple(Loading, Back, Loading),
-            Triple(Failed, Opened(weight), Failed),
-            Triple(Failed, Back, Failed),
-            Triple(home, Opened(weight), Shown(empty, listOf(weight))),
+            Triple(Start, Stored(StoreState.Opening), Loading),
+            Triple(Start, Opened(weight), Start),
+            Triple(Closed(closed), Opened(weight), Closed(closed)),
+            Triple(Closed(closed), Back, Closed(closed)),
+            Triple(home, Opened(weight), Shown(old, listOf(weight))),
             Triple(home, Back, home),
-            Triple(home, PageRead(unread), home),
-            Triple(Shown(empty, listOf(weight)), Opened(weight), Shown(empty, listOf(weight))),
-            Triple(Shown(empty, listOf(weight)), Opened(guide), Shown(empty, listOf(weight, guide))),
-            Triple(Shown(empty, listOf(weight, guide)), PageRead(unread), Shown(empty, listOf(unread, guide))),
-            Triple(Shown(empty, listOf(weight, guide)), Back, Shown(empty, listOf(weight))),
+            Triple(home, PageRead(unread, old), home),
+            Triple(Shown(old, listOf(weight)), Opened(weight), Shown(old, listOf(weight))),
+            Triple(Shown(old, listOf(weight)), Opened(guide), Shown(old, listOf(weight, guide))),
+            Triple(Shown(old, listOf(weight, guide)), PageRead(unread, old), Shown(old, listOf(unread, guide))),
+            Triple(Shown(old, listOf(weight, guide)), Back, Shown(old, listOf(weight))),
+            Triple(Shown(old, listOf(unread)), saving(old), Shown(old, listOf(unread))),
+            Triple(Shown(old, listOf(unread, guide)), ready(new), Shown(new, listOf(unread, guide))),
+            Triple(Shown(old, listOf(unread, guide)), ready(none), Shown(none, listOf(guide))),
+            Triple(Shown(old, listOf(weight)), Stored(closed), Closed(closed)),
         )
         for ((state, event, next) in table) assertEquals("$state on $event", next, state.on(event))
     }
 
-    private companion object {
-        const val EMPTY = """{"plan":{},"myData":{"unitSystem":"si","profile":{"heightUnit":"cm"},"vitals":[],"bloodTests":[],
-            "psa":{"metric":"psa","label":"PSA","unit":"ng/mL"},"medications":[],"screenings":[],"months":{"past":[],"future":[]},
-            "supplements":{"active":[],"stopped":[],"choices":[],"units":[]}}}"""
+    @Test
+    fun aLateAnswerNeverFillsAPageOverANewerRecord() {
+        val newer = Shown(old, listOf(weight)).on(ready(new))
+        assertEquals(newer, newer.on(PageRead(unread, old)))
+        assertEquals(Shown(new, listOf(unread)), newer.on(PageRead(unread, new)))
     }
 }

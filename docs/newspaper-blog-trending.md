@@ -147,7 +147,7 @@ Storing only `handle` + `score` in the metafield (no titles or images) — Liqui
 |---|---|
 | [app/lib/trending-cron.server.ts](../app/lib/trending-cron.server.ts) | Cron module. Auto-starts via `startTrendingCron()` on module import (skipped in dev/test). Exports `computeTrending` (pure) for unit testing |
 | [app/lib/blog-index.server.ts](../app/lib/blog-index.server.ts) | Shared `loadBlogIndex()` helper. Reads `docs/blog/index.json` once, cached for process lifetime. Used by trending-cron + chat.server.ts + chat-router.server.ts |
-| [app/entry.server.tsx](../app/entry.server.tsx) | Imports `stopTrendingCron` for SIGTERM graceful shutdown |
+| [app/entry.server.tsx](../app/entry.server.tsx) | Imports `stopTrendingCron` and runs it at the first SIGINT or SIGTERM |
 | [app/lib/supabase-cron-lock.server.ts](../app/lib/supabase-cron-lock.server.ts) (re-exported by `supabase.server.ts`) | Exports `CronLockName` union type. `tryAcquireCronLock(machineId, today, lockName, clock)` requires `lockName: CronLockName` and returns `'won' \| 'closed' \| 'busy'` (US-28 AC9); `endCronLock` records the run's end, keyed by the locked_at its acquire wrote; `stillHoldsLock` is the reminder pass's fence before each send (US-23 AC15) |
 | [supabase/rls-policies.sql](../supabase/rls-policies.sql) | Seeds `cron_lock` row for `'trending_cron'` (idempotent INSERT) |
 

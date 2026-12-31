@@ -985,7 +985,8 @@ exact list matched to `types.ts` in the spike).
   `externalId` (the field exists, roadmap-file.ts). Dedup checks ALL rows, entered-in-error
   included, so a sample is never imported twice.
 - The importer only fills an empty (metric, day) slot or corrects a slot whose active row
-  came from Apple Health. It never supersedes a value a person typed or corrected.
+  came from Apple Health. It never supersedes a value a person typed or corrected,
+  except a blood pressure in the crisis range (US-25 AC13j).
   Otherwise a scale re-sync would undo a user's correction every time.
 - **A sample deleted in the Health app is ignored.** The row stays. The record is
   append-only. The app never removes a value by itself. A person can mark one as entered in error (US-04 AC12).
@@ -1017,11 +1018,13 @@ Decisions made building it (agent, 2026-10-21; Brad to confirm):
   First built as wall-clock time labelled Z; the adversary review found the web showed it
   on the wrong day, so it fell before any real data (2026-10-21).
 - **A blood pressure lands whole or not at all.** Its halves carry the correlation's id
-  (`pairId`); a pair with a half refused (out of range, a typed half, a later reading) or
+  (`pairId`); a pair with a half refused (out of range, a typed half unless US-25 AC13j lets the
+  pair stand, a later reading) or
   missing (Health shows only the half the person allowed) lands neither.
-- **Single device only.** These rules hold on one phone. Across devices the merge keeps the
-  newest-written row of a slot, so a phone import written after a web-typed value for the
-  same day can win the merge, and a later-written earlier reading can stay active. The write
+- **Across devices** the merge follows the same order as the import (US-25 AC13j, 2026-12-30),
+  whatever was written first: an imported blood pressure in the crisis range that nobody corrected,
+  then a typed value, then any other reading. Between two readings it keeps the newest-written, so a
+  later-written earlier reading can stay active. The write
   version (below) has the same limit: when a merge picks another device's correction with a
   shorter chain, its version does not rise, so Health keeps the old value. Fixing these is
   merge-class work for the cloud-sync slice (adversary plus Codex); a version of (chain
@@ -2024,18 +2027,23 @@ updates, and the published agent contract (`schemaVersion` 2, docs/agent-access.
   runs health-core's `appendMeasurement` or `correctValue` for each half on one record and
   returns the first refusal, so both rows land or neither. Two Swift calls in a row would
   save a lone systolic when the diastolic is refused. The record keeps two rows per day,
-  as the web pairs them; no new row shape. Replacing corrects only the half that changed:
-  re-correcting the unchanged half joins merge's last-writer-wins and can silently undo
-  another device's fix of it (review 2026-10-22, reproduced with `mergeFiles`). The exact
+  as the web pairs them; no new row shape. Replacing corrects the half that changed,
+  and health-core saves the other again with the same stamp (US-03 AC13, Brad 2026-12-29), so the
+  merge takes or leaves the pair whole. The cost, accepted: another device's fix of the other half
+  of the same reading stays in the history only (superseded, 2026-10-22: the unchanged half kept
+  its row for that reason). The exact
   same pair writes nothing. A held day is asked about before any half is written, and a
   replace carries the active row ids the user saw (`seenIds`); other ids at save time
   refuse it, as a single value's stale correction is refused.
 - **The history replays the day** (orchestrator, 2026-10-22, after a re-check found
   the window-based struck pairs dropping and duplicating values). All the day's rows, in
-  write order (`createdAt`, a correction after the row it names, then id), grouped into
-  writes: one row per half, within 5 s of the write's first row, never a correction of a
-  row in the same write (the web, CLI and MCP stamp each half with its own clock). Each
-  write sets its halves and leaves a snapshot; the pair now is active, the rest struck.
+  order of their instants (`createdAt` in any form, a correction after the row it names, then id), grouped into
+  writes, and the writes then put in order: one a slow clock stamped no later than the write it
+  corrects comes after that write. A write has one row per half, within 5 s of the write's first row, never a correction of a
+  row in the same write unless that row is itself a manual correction less than a second old (the web
+  corrects both halves one after the other without a wait, and each correction saves both). Each
+  write sets its halves and leaves a snapshot; the newest write with an active row is the pair now,
+  the rest are struck.
   One choice beyond the brief: a row merge set aside shows over the pair as it stood but
   does not change it, or a lost write would leak into every later snapshot and into the
   active pair. Ids are per snapshot, so the active and a struck pair never share one.

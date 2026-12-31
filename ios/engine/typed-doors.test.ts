@@ -84,7 +84,9 @@ describe('US-83 AC5 typedEntryJson', () => {
     const correct = (diastolic: string) => pressure({ systolic: '128', diastolic, replace }).editJson;
     expect(save(record, correct('82')).record).toBe(record);
     const next = save(record, correct('80')).record;
-    expect(JSON.parse(next).measurements[0]).toMatchObject({ value: 128.4, status: 'active' });
+    // Both numbers are saved again (US-03 AC13), and the untouched one keeps its exact value.
+    const active = JSON.parse(next).measurements.filter((row: { status: string }) => row.status === 'active');
+    expect(active.map((row: { metricType: string; value: number }) => [row.metricType, row.value]).sort()).toEqual([['diastolic_bp', 80], ['systolic_bp', 128.4]]);
     expect(save(next, correct('79'))).toMatchObject({ ok: false, reason: 'record-changed' });
   });
 

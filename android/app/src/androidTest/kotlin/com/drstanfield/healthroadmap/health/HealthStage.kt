@@ -1,5 +1,6 @@
 package com.drstanfield.healthroadmap.health
 
+import android.content.Intent
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -20,16 +21,41 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.bridge.MyDataRow
+import com.drstanfield.healthroadmap.engine.EngineClient
+import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
+import com.drstanfield.healthroadmap.engine.valueOrNull
+import com.drstanfield.healthroadmap.record.OpenRecord
 import com.drstanfield.healthroadmap.ui.HEALTH_LIST
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
+import java.time.Instant
 import org.junit.Assert.assertTrue
 
 internal typealias Stage = AndroidComposeTestRule<ActivityScenarioRule<MainActivity>, MainActivity>
 
-internal suspend fun openSample(record: String = appText("sample-record.json")) = RecordReader.open(instrumentation.targetContext.assets, record)
+internal suspend fun openSample(record: String = appText("sample-record.json")) = Sample(EngineHost.open(instrumentation.targetContext.assets), record)
+
+/** A record and an engine of the test's own. Ask for `health` first. */
+internal class Sample(host: EngineHost, private val text: String) : AutoCloseable by host {
+    private val engine = EngineClient(host, "test")
+    private lateinit var reader: RecordReader
+
+    suspend fun health(): Health? = engine.screen(text, Instant.now()).valueOrNull()?.let(::healthOf)?.also { reader = RecordReader(engine, OpenRecord(text, it, emptyMap())) }
+
+    suspend fun measure(row: MyDataRow): MeasureRead? = reader.measure(row)
+}
+
+/** The app itself, launched over the made-up record. */
+internal val sampleIntent get() = Intent(instrumentation.targetContext, MainActivity::class.java).putExtra(MainActivity.SAMPLE, true)
+
+internal fun activityOf(rule: ActivityScenarioRule<MainActivity>): MainActivity {
+    lateinit var found: MainActivity
+    rule.scenario.onActivity { found = it }
+    return found
+}
 
 internal val tints get() = RowTints.read(appText("shared-constants.json"))
 
