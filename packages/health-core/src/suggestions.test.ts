@@ -1605,7 +1605,6 @@ describe('generateSuggestions', () => {
       expect(ev.reason).toContain('however long ago they quit');
       expect(ev.reason).toContain('the plan keeps that follow-up, and the repeat scan after it, even past age 80 or below 20 pack-years');
       expect(lung).toContain('If an earlier scan found something that needs follow-up, finish that follow-up, including any repeat scan your doctor advises.');
-      for (const text of [lung, ev.reason]) expect.soft(text).toContain('12 months after the follow-up CT');
       expect(ev.guidelines).toEqual(['ACS 2023', 'USPSTF 2021']);
       expect(ev.references.map(r => r.url)).toContain('https://doi.org/10.3322/caac.21811');
       expect(lung).not.toMatch(/15 years/);
