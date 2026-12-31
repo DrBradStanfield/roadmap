@@ -68,6 +68,7 @@ internal class PhoneDelivery(private val app: Application) : Delivery {
     override fun post() {
         if (permission() != Permission.Allowed) return
         val tap = Intent(app, MainActivity::class.java).setAction(OPEN_HEALTH)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val notice = Notification.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.calendar)
             .setContentTitle(words.sender)

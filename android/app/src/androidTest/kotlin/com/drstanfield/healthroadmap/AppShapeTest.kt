@@ -1,7 +1,6 @@
 package com.drstanfield.healthroadmap
 
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
@@ -53,7 +52,6 @@ class AppShapeTest {
             val intent = Intent(action).setPackage(context.packageName)
             assertEquals(action, receiver, context.packageManager.queryBroadcastReceivers(intent, 0).map { it.activityInfo.name })
         }
-        assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, app.activities.orEmpty().single { it.exported }.launchMode)
     }
 
     @Test
