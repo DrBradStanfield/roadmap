@@ -139,8 +139,8 @@ export function screenJson(recordJson: string, nowIso: string, deviceId: string,
   return JSON.stringify({ erase: eraseIdentityOf(file), ...buildRecordScreen(file, nowIso, choices, {
     idOf, documentShelf, includeLayout,
     // The alcohol card carries its Dismiss question. It mentions every device only
-    // while a cloud record is open here (US-60 AC7).
-    alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null),
+    // while a cloud record is open here (US-60 AC7). An app drawn from the layout has no Settings (US-83 AC5).
+    alcoholQuestion: appAlcoholQuestion(file.profile.alcohol ?? undefined, open !== null, includeLayout === true),
     supplementMenu: (suggestions, results, drinkWarning) => productSupplementMenu(suggestions, {
       results, drinkWarning, market: typeof market === 'string' ? market : isUS === true ? 'US' : null, posture: 'doctor', medium: 'ios',
     }),

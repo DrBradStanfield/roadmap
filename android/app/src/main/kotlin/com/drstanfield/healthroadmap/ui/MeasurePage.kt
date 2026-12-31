@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,7 +83,7 @@ fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, values: Valu
         }
         if (rows.isNotEmpty()) item("how") { BandRow(Part.BARE) { Note(ValueWords.HOW_TO_CORRECT + if (read.removals.isEmpty()) "" else ValueWords.HOW_TO_REMOVE) } }
     }
-    (values.state as? Values.Idle)?.takeIf { it.row == row.id }?.words?.let { NotSaved(it) { values.send(ValuesEvent.WordsRead) } }
+    (values.state as? Values.Idle)?.takeIf { it.row == row.id }?.words?.let { MessageDialog(it, notSaved = true) { values.send(ValuesEvent.WordsRead) } }
 }
 
 @Composable
@@ -95,14 +94,6 @@ private fun NoValues(ready: Boolean, add: () -> Unit) = Column(Modifier.padding(
         Text(ValueWords.ADD_FIRST, style = MaterialTheme.typography.bodyLarge)
     }
 }
-
-@Composable
-private fun NotSaved(words: String, read: () -> Unit) = AlertDialog(
-    onDismissRequest = read,
-    confirmButton = { TextButton(read) { Text(ValueWords.OK) } },
-    title = { Text(ValueWords.NOT_SAVED) },
-    text = { DialogText(words) },
-)
 
 const val HISTORY_LIST = "history.list"
 

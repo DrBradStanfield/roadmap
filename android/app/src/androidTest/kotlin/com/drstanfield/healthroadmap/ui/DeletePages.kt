@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -40,7 +41,7 @@ internal const val NOT_SAVED = "Your health record was not deleted: the erase co
 internal const val NOT_READ = "Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone."
 internal const val DAMAGED = "This app can't read your record. Deleting it from this phone can't be undone."
 
-/** "Delete all my data" over a record of the test's own, in the app's own window. */
+/** The app's screens over a record of the test's own, in the app's own window. */
 abstract class DeletePages {
     @get:Rule
     val stage = AndroidComposeTestRule(ActivityScenarioRule<MainActivity>(sampleIntent), ::activityOf)
@@ -83,6 +84,15 @@ abstract class DeletePages {
     protected fun waitFor(words: String) = stage.waitUntil(20_000) { count(hasText(words)) > 0 }
     protected fun tap(words: String) = stage.onNode(hasText(words) and hasClickAction()).performScrollTo().performClick()
     protected fun tapInDialog(words: String) = stage.onNode(hasText(words) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+
+    /** From the menu that is open. The row that opened it can hold the same words, and comes first. */
+    protected fun pick(words: String) {
+        val choices = stage.onAllNodes(hasText(words) and hasClickAction())
+        stage.waitUntil(20_000) { count(isPopup()) > 0 && choices.fetchSemanticsNodes().isNotEmpty() }
+        choices[choices.fetchSemanticsNodes().size - 1].performClick()
+        stage.waitForIdle()
+    }
+
     protected fun goBack() = stage.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
     protected fun openDelete() {

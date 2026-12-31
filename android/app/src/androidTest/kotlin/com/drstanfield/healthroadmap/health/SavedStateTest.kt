@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,6 +40,8 @@ class SavedStateTest {
         stage.activityRule.scenario.onActivity { instrumentation.callActivityOnSaveInstanceState(it, bundle) }
         // Saving by hand leaves the activity stopped, and Compose draws nothing until it resumes.
         stage.activityRule.scenario.moveToState(Lifecycle.State.CREATED).moveToState(Lifecycle.State.RESUMED)
+        // A dialog's window keeps a random id of its own.
+        assertEquals("what Compose hands Android", emptyList<String>(), composeKeeps(bundle).filterNot { Regex("\\[[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}]$") in it })
         return bytesOf(bundle)
     }
 
@@ -62,6 +65,29 @@ class SavedStateTest {
         assertNotSame(before, stage.activity)
         stage.onNodeWithText(card.title).assertIsDisplayed()
         waitFor(card.description)
+    }
+
+    @Test
+    fun theAlcoholQuestionIsKeptInMemoryOnly() {
+        fun waitFor(words: String) = stage.waitUntil(20_000) { stage.onAllNodesWithText(words).fetchSemanticsNodes().isNotEmpty() }
+        waitFor("My health")
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("Reduce alcohol intake"))
+        stage.onNodeWithText("Reduce alcohol intake").performClick()
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("Dismiss"))
+        stage.onNodeWithText("Dismiss").performClick()
+        waitFor("I drink")
+        val words = listOf("lcohol", "drink", "Dismiss")
+        assertEquals(emptyList<String>(), saved().let { text -> words.filter { it in text } })
+        stage.activityRule.scenario.recreate()
+        waitFor("I drink")
+        stage.onNodeWithText("Cancel").performClick()
+
+        stage.onNodeWithTag(HEALTH_LIST).performScrollToNode(hasText("My health"))
+        stage.onNodeWithContentDescription("About you").performClick()
+        waitFor("Alcohol")
+        stage.onNodeWithText("Alcohol").performClick()
+        waitFor("I drink")
+        assertEquals(emptyList<String>(), saved().let { text -> words.filter { it in text } })
     }
 
     @Test

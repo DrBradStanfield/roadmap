@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,14 +29,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
+import com.drstanfield.healthroadmap.bridge.AlcoholWords
 import com.drstanfield.healthroadmap.bridge.QuestionCard
 import com.drstanfield.healthroadmap.bridge.Suggestion
 import com.drstanfield.healthroadmap.health.SharedWords
 import com.drstanfield.healthroadmap.health.hasEvidence
+import com.drstanfield.healthroadmap.onboarding.opensWith
 
-/** A suggestion: its title, and all its text and sources once opened. A plain tip shows its line and opens nothing. */
+/** A suggestion: its title, and all its text and sources once opened, with Dismiss where the engine has a question to ask. A plain tip shows its line and opens nothing. */
 @Composable
-fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (QuestionCard) -> Unit) {
+fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (QuestionCard) -> Unit, dismiss: (AlcoholWords) -> Unit) {
     if (suggestion.plain == true && !suggestion.hasEvidence) {
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(16.dp), Arrangement.spacedBy(6.dp)) {
             Text(suggestion.title, style = MaterialTheme.typography.titleMedium)
@@ -45,6 +48,9 @@ fun SuggestionRow(suggestion: Suggestion, question: QuestionCard?, ask: (Questio
         Opening(suggestion.title, marked = !suggestion.references.isNullOrEmpty()) {
             SuggestionDetails(suggestion)
             question?.let { OpensPage(it.label, MaterialTheme.typography.titleSmall, inset = 0.dp) { ask(it) } }
+            suggestion.alcoholQuestion?.let { words ->
+                words.opensWith?.let { label -> OutlinedButton({ dismiss(words) }) { Text(label, style = MaterialTheme.typography.bodyMedium) } }
+            }
         }
     }
 }

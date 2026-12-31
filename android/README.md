@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health over the record on this phone. The first run makes that record, About you and a test's page change it, and "Delete all my data" empties it. The app sends nothing.
+health over the record on this phone. The first run makes that record, About you, a test's page and the alcohol suggestion change it, and "Delete all my data" empties it. The app sends nothing.
 
 ## Run it
 
@@ -61,7 +61,8 @@ second number, saved as one edit. `Place` says which box the person is in, and w
 The engine offers what a page can remove, in its own words, and removes it (`removeValueJson`). The sheet is drawn over the pages, in the app's own window.
 
 `onboarding/` holds the first run and About you. A `Question` is one page's draft (`onboardingAnswerJson`), changed only by its
-`on`. `FirstRun` and `AboutYou` each hold one, and each has its own `transition`. The engine plans the steps (`onboardingPlanJson`).
+`on`. `FirstRun` and `AboutYou` each hold one, and each has its own `transition`. `AboutYou` also holds the alcohol suggestion's question, which `AlcoholOver` draws over My health,
+so every pick, the record's units too, takes one path to the record. The engine plans the steps (`onboardingPlanJson`).
 A file named `first-run` beside the record says the questions are under way. It is written before the record and removed
 after the last answer, and at launch the saved answers decide what is left to ask.
 
@@ -72,8 +73,8 @@ sends My health's layout (`health-layout.ts`): its topics, cards, lines and thei
 line names and decides nothing about place. With no layout it can read, the app says it cannot show the record.
 `HealthState.on(event)` is the only place the screen changes. Controls that cannot act yet are drawn grey and off.
 
-Kotlin holds three rules, two checks and some words that health-core or the iPhone owns: the trend's range, the digits a number box takes, the latest month a birth can have,
-which addresses are links, and which rows are blood pressure and Lp(a). `ValueWords` holds the iPhone's words on a test's
+Kotlin holds three rules, three checks and some words that health-core or the iPhone owns: the trend's range, the digits a number box takes, the latest month a birth can have,
+which addresses are links, which rows are blood pressure and Lp(a), and which alcohol answers it can save. `ValueWords` holds the iPhone's words on a test's
 page. `SharedWords` holds four of health-core's, and the iPhone's for a record that will not open, the
 welcome and About you. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
 title My health, Loading, and the sentence for when nothing can be shown. Chart colours, the words of the questions and those of Delete

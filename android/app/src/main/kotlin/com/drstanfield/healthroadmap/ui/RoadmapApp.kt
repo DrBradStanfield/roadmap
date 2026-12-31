@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
+import com.drstanfield.healthroadmap.bridge.AlcoholWords
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
@@ -55,6 +56,7 @@ fun RoadmapApp(
     open: (Page) -> Unit,
     kept: SaveableStateRegistry? = null,
     aboutYou: @Composable (Health) -> Unit = {},
+    dismiss: (AlcoholWords) -> Unit = {},
     cover: (@Composable () -> Unit)? = null,
     back: () -> Unit,
 ) {
@@ -72,7 +74,7 @@ fun RoadmapApp(
                     }
                 }
                 cover != null && !state.deleting -> cover()
-                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, open, aboutYou, back) }
+                state is HealthState.Shown -> key(state.health.erase) { Pages(state, tints, values, erase, open, aboutYou, dismiss, back) }
                 else -> Waiting()
             }
         }
@@ -81,7 +83,7 @@ fun RoadmapApp(
 }
 
 @Composable
-private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, back: () -> Unit) {
+private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: (AlcoholWords) -> Unit, back: () -> Unit) {
     val kept = rememberSaveableStateHolder()
     val leave = {
         state.pages.lastOrNull()?.let { kept.removeState(it.key) }
@@ -97,15 +99,15 @@ private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueContro
     ) { over ->
         if (over != null) return@AnimatedContent ValueSheetPage(over.sheet, values.words, values.send)
         AnimatedContent(state.pages.lastOrNull(), contentKey = { it?.key ?: MY_HEALTH }, label = "page") { page ->
-            kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, open, aboutYou, leave) }
+            kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, erase, open, aboutYou, dismiss, leave) }
         }
     }
     (values.state as? Values.Removing)?.let { RemoveDialog(it.removal, values.send) }
 }
 
 @Composable
-private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, leave: () -> Unit) = when (page) {
-    null -> HealthList(state.health, tints, open)
+private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, erase: EraseControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, dismiss: (AlcoholWords) -> Unit, leave: () -> Unit) = when (page) {
+    null -> HealthList(state.health, tints, open, dismiss)
     is Page.Measure -> PageFrame(page.row.label, leave, { AddValue((page.read as? Load.Shown)?.value, values) }) {
         page.read.Shown { MeasurePage(page.row, it, tints, values, open) }
     }

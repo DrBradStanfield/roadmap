@@ -30,11 +30,14 @@ import com.drstanfield.healthroadmap.onboarding.AboutYou
 import com.drstanfield.healthroadmap.onboarding.AboutYouEvent
 import com.drstanfield.healthroadmap.onboarding.AboutYouModel
 import com.drstanfield.healthroadmap.onboarding.Question
+import com.drstanfield.healthroadmap.onboarding.offered
+import com.drstanfield.healthroadmap.values.SYSTEMS
 import java.time.Instant
 
 @Composable
 fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, delete: () -> Unit) {
-    val profile = health.screen.myData.profile
+    val data = health.screen.myData
+    val profile = data.profile
     val state = model.state
     val ready = state is AboutYou.Showing
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(16.dp)) {
@@ -53,7 +56,13 @@ fun AboutYouPage(health: Health, model: AboutYouModel, words: QuestionWords, del
                         },
                     )
                 }
-                Box(Modifier.clickable(ready, onClick = model::openHeight)) { Beside(words.questionWords.height, profile.heightText) }
+                Column {
+                    Box(Modifier.clickable(ready, onClick = model::openHeight)) { Beside(words.questionWords.height, profile.heightText) }
+                    data.alcoholAnswers?.offered?.let { offered ->
+                        MenuRow(SharedWords.ALCOHOL, offered[profile.alcohol], offered, profile.alcohol, ready) { model.send(AboutYouEvent.Picked(EngineEdit.Alcohol(it))) }
+                    }
+                    MenuRow(words.questionWords.units, SYSTEMS[data.unitSystem], SYSTEMS, data.unitSystem, ready) { model.send(AboutYouEvent.Picked(EngineEdit.Units(it))) }
+                }
             }
         }
         Problem((state as? AboutYou.Showing)?.words)
@@ -67,9 +76,9 @@ private fun HeightDialog(question: Question, profile: MyDataProfile, words: Ques
     val ask = { event: EntryEvent -> send(AboutYouEvent.Asked(event)) }
     val problem = question.entry.problem()
     AlertDialog(
-        onDismissRequest = { send(AboutYouEvent.HeightClosed) },
+        onDismissRequest = { send(AboutYouEvent.Closed) },
         confirmButton = { TextButton({ ask(EntryEvent.Continued(question.revision)) }, enabled = question.canContinue) { Text(words.entryWords.save) } },
-        dismissButton = { TextButton({ send(AboutYouEvent.HeightClosed) }, enabled = !question.busy) { Text(words.entryWords.cancel) } },
+        dismissButton = { TextButton({ send(AboutYouEvent.Closed) }, enabled = !question.busy) { Text(words.entryWords.cancel) } },
         title = { Text(words.questionWords.height) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {

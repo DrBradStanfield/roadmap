@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.drstanfield.healthroadmap.bridge.AlcoholWords
 import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage
 import com.drstanfield.healthroadmap.entry.EntryEvent
@@ -48,6 +49,11 @@ class AboutYouModel(private val store: RecordStore, private val judge: Judge = {
         }
     }
 
+    /** The alcohol suggestion's Dismiss. */
+    fun askAboutAlcohol(words: AlcoholWords) {
+        store.open?.let { send(AboutYouEvent.DismissTapped(words, it.seen)) }
+    }
+
     private suspend fun carryOut(effect: AboutYouEffect, question: Question?) {
         when (effect) {
             is AboutYouEffect.Ask -> {
@@ -55,8 +61,8 @@ class AboutYouModel(private val store: RecordStore, private val judge: Judge = {
                 send(if (came is EntryEvent.Saved) AboutYouEvent.Saved else AboutYouEvent.Asked(came))
             }
             is AboutYouEffect.Save -> {
-                val record = store.open ?: return send(AboutYouEvent.NotSaved(SharedWords.NOT_SAVED))
-                val problem = store.save(effect.edit, record.seen).problem
+                val seen = effect.seen ?: store.open?.seen ?: return send(AboutYouEvent.NotSaved(SharedWords.NOT_SAVED))
+                val problem = store.save(effect.edit, seen).problem
                 send(if (problem == null) AboutYouEvent.Saved else AboutYouEvent.NotSaved(problem))
             }
         }
