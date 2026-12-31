@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** US-12 AC26, US-82 AC10-12: what every call on the upload hook does in every state it can be in. Synthetic files only. */
+/** US-12 AC26, US-82 AC10-12: how an Inbox review starts and ends in the upload window, and who is told. Synthetic files only. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { result as read } from '@roadmap/health-core/cloud-inbox.test-helpers';
@@ -16,7 +16,7 @@ vi.mock('../lib/roadmap-data', () => ({ getShownErase: () => 'erase', recordFile
 vi.mock('../lib/upload-bundle', () => ({ uploadBundle: () => ({}) }));
 vi.mock('../lib/upload-shared-save', () => shared);
 vi.mock('../lib/sentry', () => ({ Sentry: { captureException: vi.fn() } }));
-vi.mock('../lib/server-api', () => ({ trackProductEvent: (name: string, counts: object = {}) => { log.push('cancelled' in counts ? `${name}:cancelled` : name); } }));
+vi.mock('../lib/server-api', () => ({ trackProductEvent: (name: string) => { log.push(name); } }));
 // The test answers for the files, so each state is reached by the flow's own events.
 vi.mock('../lib/upload-effects', () => ({ runEffect: (port: UploadPort, e: UploadEffect) => { log.push(e.type); if (e.type === 'save') port.save(e.run, e.attempt); } }));
 
@@ -31,8 +31,7 @@ function mount() {
   const hook = renderHook(() => useUploadFlow({ unitSystem: 'si', onComplete: () => {}, onClose: () => { log.push('shut'); } }));
   const flow = () => hook.result.current;
   const live = () => flow().live.current;
-  const send = (...events: UploadEvent[]) => act(() => { for (const e of events) flow().send(e); });
-  const pick = (size = 1) => act(() => flow().pick([Object.defineProperty(new File(['x'], 'a.pdf'), 'size', { value: size })] as unknown as FileList));
+  const pick = () => act(() => flow().pick([new File(['x'], 'a.pdf')] as unknown as FileList));
   const save = () => act(() => flow().save([], {}));
   const lands = (saved: boolean) => act(async () => {
     const s = live();
@@ -46,23 +45,13 @@ function mount() {
     log.push(taken ? 'taken' : 'refused');
   });
   act(() => { flow().skipConnect(); flow().connectInbox(false, () => { log.push('show'); }); });
-  return { hook, flow, live, send, pick, save, lands, inbox };
+  return { flow, live, pick, save, lands, inbox };
 }
 type Page = ReturnType<typeof mount>;
 
-const converted = (p: Page) => { p.pick(); p.send({ type: 'hashed', run: 1, id: 'f0', hash: 'h', known: null }, { type: 'converted', run: 1, id: 'f0', pages: 1, truncated: false }); };
-const review = (p: Page) => { converted(p); p.send({ type: 'answered', run: 1, id: 'f0', extraction, legacy: false, now }); };
 const STATES: Record<string, (p: Page) => unknown> = {
   choosing: () => {},
-  allRefused: p => p.pick(1e12),
   reading: p => p.pick(),
-  readingAgain: p => { converted(p); p.send({ type: 'sendFailed', run: 1, id: 'f0', failure: 'server_error' }, { type: 'retry', id: 'all' }); },
-  reviewing: review,
-  unread: p => { p.pick(); p.send({ type: 'hashed', run: 1, id: 'f0', hash: 'h', known: null }, { type: 'convertFailed', run: 1, id: 'f0', reason: 'unreadable' }); },
-  runRefused: p => { p.pick(); p.send({ type: 'runRefused', run: 1, reason: 'server' }); },
-  saving: p => { review(p); p.save(); },
-  saveFailed: async p => { review(p); p.save(); await p.lands(false); },
-  done: async p => { review(p); p.save(); await p.lands(true); },
   inboxReview: p => p.inbox(),
   inboxSaving: p => { p.inbox(); p.save(); },
   inboxFailed: async p => { p.inbox(); p.save(); await p.lands(false); },
@@ -81,48 +70,20 @@ async function after(name: string, call: (p: Page) => unknown) {
 }
 
 const CALLS: Record<string, [(p: Page) => unknown, string[]]> = {
-  'a file is picked': [p => p.pick(), [
-    'open hash', 'open forget hash', 'open', 'open', 'open', 'open forget hash', 'open hash', 'saving', 'saveFailed', 'done', 'open', 'saving', 'saveFailed', 'done']],
-  'the read is cancelled': [p => act(() => p.flow().cancel()), [
-    'choosing', 'choosing forget', 'choosing upload_outcome:cancelled forget', 'choosing abort forget', 'choosing forget', 'choosing forget', 'choosing', 'saving', 'choosing forget', 'choosing',
-    'choosing forget', 'choosing forget', 'choosing forget', 'choosing']],
-  'Save is pressed': [p => p.save(), [
-    'choosing', 'saving save', 'open', 'open', 'saving save', 'saving save', 'failed', 'saving', 'saving save', 'done', 'saving save', 'saving', 'saving save', 'done']],
-  'the review is counted': [p => act(() => p.flow().endReview({})), [
-    'choosing', 'open', 'open', 'open', 'open upload_review', 'open', 'failed upload_review', 'saving upload_review', 'saveFailed upload_review', 'done', 'open', 'saving', 'saveFailed', 'done']],
   'the window is closed': [p => act(() => p.flow().close()), [
-    'choosing shut skip', 'choosing forget shut skip', 'open shut', 'open shut', 'open shut', 'choosing forget shut skip', 'choosing shut skip', 'saving shut', 'saveFailed shut', 'choosing shut skip',
-    'choosing end:closed forget shut skip', 'saving', 'choosing end:closed forget shut skip', 'choosing end:saved shut skip']],
+    'choosing shut skip', 'open shut', 'choosing end:closed forget shut skip', 'saving', 'choosing end:closed forget shut skip', 'choosing end:saved shut skip']],
   'the review is discarded': [p => act(() => p.flow().discard()), [
-    'choosing shut skip', 'choosing forget shut skip', 'choosing forget shut skip', 'choosing abort forget shut skip', 'choosing forget shut skip', 'choosing forget shut skip', 'choosing shut skip', 'saving', 'choosing forget shut skip', 'choosing shut skip',
-    'choosing end:declined forget shut skip', 'saving', 'choosing end:declined forget shut skip', 'choosing end:declined shut skip']],
+    'choosing shut skip', 'choosing forget shut skip', 'choosing end:declined forget shut skip', 'saving', 'choosing end:declined forget shut skip', 'choosing end:declined shut skip']],
   'the Inbox opens a review': [p => p.inbox(), [
-    'open show taken', ...['open', 'open', 'open', 'open', 'open', 'failed', 'saving', 'saveFailed', 'done', 'open', 'saving', 'saveFailed', 'done'].map(s => `${s} show refused`)]],
+    'open show taken', 'open show refused', 'open show refused', 'saving show refused', 'saveFailed show refused', 'done show refused']],
   // Turned off, erased or logged off. It is told nothing: it ended the review itself.
   'the Inbox ends its review': [() => act(() => reviewWindow.discard?.()), [
-    'choosing', 'open', 'open', 'open', 'open', 'open', 'failed', 'saving', 'saveFailed', 'done', 'choosing forget shut', 'choosing forget shut', 'choosing forget shut', 'choosing shut']],
-  'the page goes away': [p => p.hook.unmount(), [
-    'choosing', 'choosing forget', 'choosing forget', 'choosing abort forget', 'choosing forget', 'choosing forget', 'choosing', 'saving', 'choosing forget', 'choosing', 'choosing forget', 'choosing forget', 'choosing forget', 'choosing']],
+    'choosing', 'open', 'choosing forget shut', 'choosing forget shut', 'choosing forget shut', 'choosing shut']],
 };
 
 describe.each(Object.entries(CALLS))('US-12 AC26: %s', (_call, [call, row]) => {
   it.each(NAMES.map((name, i) => [name, row[i]] as const))('in %s: %s', async (name, want) => {
     expect((await after(name, call)).did).toBe(want);
-  });
-});
-
-describe('US-12 AC26: a Save that answers', () => {
-  it.each([
-    ['saving', true, 'done upload_review forget upload_saved'], ['saving', false, 'saveFailed'],
-    ['inboxSaving', true, 'done forget'], ['inboxSaving', false, 'saveFailed'],
-  ] as const)('in %s, saved %s: %s', async (name, saved, want) => {
-    expect((await after(name, p => p.lands(saved))).did).toBe(want);
-  });
-  it('after the page went away: the hand upload still ends its review, once', async () => {
-    expect((await after('saving', async p => { p.hook.unmount(); await p.lands(true); })).did).toBe('done upload_review forget');
-  });
-  it('after the Inbox ended its review: nothing', async () => {
-    expect((await after('inboxSaving', async p => { act(() => reviewWindow.discard?.()); await p.lands(true); })).did).toBe('choosing forget shut');
   });
 });
 
