@@ -183,6 +183,27 @@ describe('what the exception does not reach', () => {
   });
 });
 
+// Brad, 2026-12-31: a later normal recheck takes the day.
+describe('one phone: 147/70 typed, 189/100 imported, then a recheck of 135/78', () => {
+  const morning = typed([147, 70], '08:00');
+  const sample = (pair: Pair, id: string, time: string) => HALVES.map((metricType, i) => ({ externalId: `${metricType}-${id}`, metricType, value: pair[i], measuredAt: at(time), pairId: id }));
+  const [high, recheck] = [sample([189, 100], 'high', '12:00'), sample([135, 78], 'recheck', '13:00')];
+  const take = (file: RoadmapFile, samples: typeof high, now: string) => importDeviceSamples(file, samples, { now: at(now), source: 'apple_health' }).file;
+
+  it('one import after the other: the recheck shows and the crisis card goes', () => {
+    const first = take(morning, high, '12:05');
+    const second = take(first, recheck, '13:05');
+    expect([day(first), crisisCard(first), day(second), crisisCard(second)]).toEqual(['189/100', true, '135/78', false]);
+    expect(both(second, first)).toBe('135/78');
+  });
+
+  it.each([['oldest first', [...high, ...recheck]], ['newest first', [...recheck, ...high]]])('both in one import, %s: the recheck shows', (_name, samples) => {
+    const file = take(morning, samples, '13:05');
+    expect([day(file), crisisCard(file)]).toEqual(['135/78', false]);
+    expect(both(file, morning)).toBe('135/78');
+  });
+});
+
 it('every writer reads a day with two active pairs as the merge keeps it', () => {
   const rows = [...typed(NORMAL).measurements, ...cuff(empty(), HIGH, 'k').measurements];
   for (const measurements of [rows, [...rows].reverse()]) {
