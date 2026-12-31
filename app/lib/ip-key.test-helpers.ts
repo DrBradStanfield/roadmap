@@ -31,8 +31,14 @@ export function ipKeyedLimitCases({ limit, v6Limit = limit, windowMs, allowed, v
       ['an IPv6 /64', `${v6}:4::1`, v6Limit],
       ['a value that is not an address', 'not-an-address-0', limit],
     ])('%s gets its own number, then refuses the next', async (_, ip, n) => {
-      await spend(ip, n);
-      expect(await allowed(ip)).toBe(false);
+      // The last case below spends the same unreadable-address budget, so start in the next window.
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + windowMs });
+      try {
+        await spend(ip, n);
+        expect(await allowed(ip)).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   }
 

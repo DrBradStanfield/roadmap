@@ -167,7 +167,7 @@ describe('US-15 AC70: every write a YouTube turn makes', () => {
     op: 'insert', table: 'chat_match_events', row: {
       message_id: messageId, conversation_id: c, user_id: 'bot-profile', message: 'Is ApoB better than LDL?',
       router_context: { platform: 'youtube', videoId: 'v1', commentId: 'c1', followUpCommentId: o.followUp ?? null, postedYoutubeId: o.postedId ?? null, posted: o.posted, skipReason: o.skipReason },
-      ...NOT_RUN, classification: o.classification, router_skipped: o.classification === 'GREETING', is_fallback: false, failure_mode: null,
+      ...NOT_RUN, classification: o.classification, router_skipped: true, is_fallback: false, failure_mode: null,
     },
   });
   const posted = { posted: true, skipReason: null, classification: 'GREETING', postedId: 'yt-9' };

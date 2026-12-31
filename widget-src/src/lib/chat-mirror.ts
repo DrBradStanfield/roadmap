@@ -1,6 +1,6 @@
 import type { HealthInputs } from '@roadmap/health-core/types';
 import { screeningsToInputs, type ApiMeasurement, type ApiMedication, type ApiScreening } from '@roadmap/health-core/mappings';
-import { labEgfrOf } from '@roadmap/health-core/plan';
+import { highPotassiumOf, labEgfrOf } from '@roadmap/health-core/plan';
 import { planPsa } from '@roadmap/health-core/measurement-history';
 import type { ApiLabValue } from './api-types';
 import { getEraseIdentity, loadAllHistorySync, loadLabValuesSync, loadLatestMeasurementsSync } from './roadmap-data';
@@ -28,6 +28,7 @@ export function mirrorOf(saved: MirrorSources, now: Date) {
     medications: saved.medications,
     screenings: saved.screenings,
     labEgfr: labEgfrOf(saved.labRows),
+    ...highPotassiumOf(saved.labRows),
     psa: planPsa(saved.history, now, screeningsToInputs(saved.screenings), saved.profile) ?? null,
   };
 }

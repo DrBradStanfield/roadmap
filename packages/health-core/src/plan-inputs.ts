@@ -9,7 +9,7 @@ import { latestActivePerMetric } from './measurement-history';
 import { cmpStr, dayOf, localDay } from './merge';
 import type { FileLabValue, RoadmapFile } from './roadmap-file';
 import type { CreatinineDay, HealthInputs, MedicationInputs, ScreeningInputs, SuggestionInputs } from './types';
-import { unitSystemOf, type UnitSystem } from './units';
+import { HIGH_POTASSIUM, unitSystemOf, type UnitSystem } from './units';
 import { PRESSURE_ORDER, sanitizeInputs, type validateHealthInputs } from './validation';
 
 
@@ -28,7 +28,7 @@ export function derivePlanInputs(file: RoadmapFile, readDose: DoseReader, now = 
   const creatinine = currentRows.find((r) => r.metricType === 'creatinine');
   return {
     inputs: withLabEgfr(
-      measurementsToInputs(currentRows, fileProfileToApi(file.profile)),
+      { ...measurementsToInputs(currentRows, fileProfileToApi(file.profile)), ...highPotassiumOf(file.labValues) },
       creatinine ? dayOf(creatinine.recordedAt) : null, labEgfrOf(file.labValues), localDay(now),
     ),
     unitSystem: unitSystemOf(file.profile),
@@ -52,6 +52,21 @@ export function labEgfrOf(labValues: readonly LabRowLike[]): LabEgfr | null {
 // Creatinine eGFR only, never cystatin C or combined.
 export function isLabEgfrRow(l: LabRowLike): boolean {
   return labSlotKey(l.metricName) === 'egfr' && l.unit === resolveLabCatalogEntry(l.metricName)?.unit && 'labEgfr' in sanitizeInputs({ labEgfr: l.value });
+}
+
+// No urine potassium. The catalogue does not know the serum and plasma names.
+const POTASSIUM_WORDS = new Set(['potassium', 'k', 'serum', 'plasma', 'blood', 'whole', 'level', 's', 'p']);
+function isBloodPotassium(name: string): boolean {
+  const words = name.toLowerCase().match(/[\p{L}\p{M}]+/gu) ?? [];
+  return words.every((w) => POTASSIUM_WORDS.has(w)) && words.some((w) => w === 'potassium' || w === 'k');
+}
+
+// "> 5.5" is high and "< 5.5" is not.
+export function highPotassiumOf(labValues: readonly LabRowLike[]): Pick<HealthInputs, 'highPotassium'> {
+  const entry = resolveLabCatalogEntry('potassium')!;
+  const rows = labValues.filter((l) => isBloodPotassium(l.metricName) && displayLabUnit(l.unit, entry) === entry.unit);
+  const newest = latestActivePerMetric(rows.map((l) => ({ ...l, metricType: 'potassium' })))[0];
+  return newest && newest.value >= HIGH_POTASSIUM && !newest.comparator?.startsWith('<') ? { highPotassium: true } : {};
 }
 
 export function labEgfrFrom(value: number, labEgfrDate: string, comparator?: Comparator): LabEgfr {

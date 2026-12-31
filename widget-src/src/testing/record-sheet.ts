@@ -9,6 +9,12 @@ export function enableDialogs() {
   HTMLDialogElement.prototype.close ??= function () { this.open = false; };
 }
 
+/** jsdom's own state: no dialog can open, and the erase asks through window.confirm. */
+export function disableDialogs() {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+}
+
 export function openRecordSheet(view: RenderResult, label: RegExp) {
   enableDialogs();
   const button = recordButton(view, label);

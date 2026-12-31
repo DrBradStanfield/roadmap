@@ -13,7 +13,8 @@ export const REPLY_LEFT_NOT_SAVED = 'Not saved: you opened another conversation 
 
 // 'left' means the reply was stored but its edits applied nowhere.
 export interface Msg { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; isFallback?: boolean; notSaved?: string }
-export interface Conv { id: string; title: string; updatedAt?: string; createdAt?: string }
+// `started`: a reply on this page made it. A list asked for earlier may lack it.
+export interface Conv { id: string; title: string; updatedAt?: string; createdAt?: string; started?: true }
 export interface Approach { thinking: string; sources: string[] }
 export interface Pending extends Approach { text: string; status: string }
 export type Delta = { type: 'thinking' | 'text' | 'status'; text: string } | { type: 'sources'; titles: string[] };
@@ -194,7 +195,7 @@ function done(s: ChatState, t: Extract<Turn, { phase: 'sending' | 'streaming' }>
   const restarted = t.convId !== null && r.conversationId !== t.convId;
   const saved = t.convId === null || restarted;
   const conversations = saved
-    ? [{ id: r.conversationId, title: cutText(t.question.content, 80) }, ...s.conversations.filter((c) => c.id !== t.convId && c.id !== r.conversationId)]
+    ? [{ id: r.conversationId, title: cutText(t.question.content, 80), started: true as const }, ...s.conversations.filter((c) => c.id !== t.convId && c.id !== r.conversationId)]
     : s.conversations;
   if (leftItsThread(s, t)) {
     return relist({ state: { ...idle, conversations }, effects: [...takeEdits(r, t.asked.erase, false), ...ended] });
@@ -251,7 +252,8 @@ function eraseShown(s: ChatState, e: Extract<ChatEvent, { type: 'erase-shown' }>
 function listLanded(s: ChatState, e: Extract<ChatEvent, { type: 'list-landed' }>): Step {
   if (s.list.phase !== 'reading' || s.list.read !== e.read) return same(s);
   if (!e.conversations) return same({ ...s, list: { phase: 'failed' } });
-  const next: ChatState = { ...s, list: { phase: 'read' }, conversations: e.conversations };
+  const listed = new Set(e.conversations.map((c) => c.id));
+  const next: ChatState = { ...s, list: { phase: 'read' }, conversations: [...s.conversations.filter((c) => c.started && !listed.has(c.id)), ...e.conversations] };
   const latest = e.conversations[0];
   if (!s.list.autoOpen || !latest) return same(next);
   const opened = openThread(next, latest.id);

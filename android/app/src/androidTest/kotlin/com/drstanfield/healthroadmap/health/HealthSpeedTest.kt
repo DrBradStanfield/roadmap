@@ -32,7 +32,7 @@ class HealthSpeedTest {
             log("My health scroll: ${scroll()}")
 
             val row = health.screen.myData.vitals.first { it.metric == "weight" }
-            val (read, history) = measureTimedValue { checkNotNull(reader.measure(row, health.screen)) }
+            val (read, history) = measureTimedValue { checkNotNull(reader.measure(row)) }
             assertEquals(3_003, read.history.rows.size)
             val page = measureTime { stage.show(HealthState.Shown(health, listOf(Page.Measure(row, Load.Shown(read))))) }
             log("history ${history.inWholeMilliseconds} ms, page draw ${page.inWholeMilliseconds} ms, scroll: ${scroll()}")

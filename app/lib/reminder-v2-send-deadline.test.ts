@@ -101,6 +101,7 @@ describe('US-23 AC16: a send that never settles', () => {
     // Six people: the hung one in the first chunk of five, reader6 in the second.
     const people = [optin(1, HUNG), optin(2), optin(3), optin(4), optin(5), optin(6)];
     vi.mocked(getOptinsBatch).mockReset().mockResolvedValueOnce(people as never).mockResolvedValue([] as never);
+    vi.mocked(recordSent).mockClear();
     fetchStub.mockClear();
 
     // 08:30 tick: the pass starts; the first chunk's four good sends go out.

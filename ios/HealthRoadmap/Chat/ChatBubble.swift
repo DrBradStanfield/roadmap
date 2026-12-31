@@ -5,7 +5,7 @@ struct ChatBubble: View {
 
     var body: some View {
         VStack(alignment: line.role == .user ? .trailing : .leading, spacing: 6) {
-            Text(markdown)
+            Text(line.shownText)
                 .padding(10)
                 .background(line.role == .user ? Color.accentColor.opacity(0.15) : Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
                 .textSelection(.enabled)
@@ -19,10 +19,6 @@ struct ChatBubble: View {
             if let notice = line.save.notice { Text(notice).foregroundStyle(.secondary).font(.footnote) }
         }
         .frame(maxWidth: .infinity, alignment: line.role == .user ? .trailing : .leading)
-    }
-
-    private var markdown: AttributedString {
-        (try? AttributedString(markdown: line.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(line.text)
     }
 }
 

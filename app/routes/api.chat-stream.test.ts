@@ -121,6 +121,21 @@ describe('US-15 AC16/AC17 — streamed answers', () => {
     expect(done).toEqual({ success: true, conversationId: done.conversationId, messageId: null, content: 'Synthetic answer', isFallback: false, sessionToken: 'tok', isGuest: true });
   });
 
+  // US-15 AC16a: Apple's `bytes.lines` ends a line at each of these, inside a JSON string too.
+  it('an answer with a rare line break is still one line for the iPhone, and reads the same', async () => {
+    const text = 'LDL\u2028first\u2029then\u0085ApoB\u2028\u2028again\nlast';
+    mocks.completion.content = text;
+    mocks.getChatCompletion.mockImplementation(async (_s: unknown, _m: unknown, _c: boolean, onEvent?: (e: unknown) => void) => {
+      onEvent?.({ type: 'text', text });
+      return mocks.completion;
+    });
+    const sent = await (await post({ message: 'hello', localFirst: true, stream: true })).text();
+    const onPhone = sent.split(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/).filter(Boolean).map((l) => JSON.parse(l));
+    expect(onPhone).toEqual(sent.trimEnd().split('\n').map((l) => JSON.parse(l)));
+    expect(onPhone.find((l) => l.type === 'text')).toEqual({ type: 'text', text });
+    expect(onPhone.at(-1)).toMatchObject({ type: 'done', success: true, content: text });
+  });
+
   it('a refusal: done carries the refusal line, isRefusal and isFallback (the client never re-serves it)', async () => {
     const line = "I can't help with that here. Please raise it with your doctor or pharmacist.";
     Object.assign(mocks.completion, { content: line, isRefusal: true, refusalCategory: 'bio', stopReason: 'refusal', failureMode: 'refusal' });
@@ -411,7 +426,7 @@ describe('US-15 AC37a — the web turn rows, column for column', () => {
         input_tokens: 1, output_tokens: 1, model: 'test', is_fallback: false, failure_mode: null, error_detail: null } },
       { table: 'chat_match_events', row: { message_id: asstId, conversation_id: id, user_id: id, message: 'hello',
         router_context: { platform: 'shopify', first: null, recent: [] }, ...router,
-        classification: 'SKIP', router_skipped: true, is_fallback: false, failure_mode: null } },
+        classification: 'SKIP', router_skipped: router === notRun, is_fallback: false, failure_mode: null } },
     ];
   };
 
@@ -430,7 +445,7 @@ describe('US-15 AC37a — the web turn rows, column for column', () => {
     expect(inserts).toEqual([{ table: 'chat_match_events', row: {
       // localFirst forces the guest path, so the row carries the guest session id.
       message_id: null, conversation_id: expect.any(String), user_id: '87654321-4321-4321-8321-cba987654321', message: 'hello',
-      router_context: { platform: 'widget' }, ...ran, classification: 'SKIP', router_skipped: true, is_fallback: false, failure_mode: null,
+      router_context: { platform: 'widget' }, ...ran, classification: 'SKIP', router_skipped: false, is_fallback: false, failure_mode: null,
     } }]);
   });
 });

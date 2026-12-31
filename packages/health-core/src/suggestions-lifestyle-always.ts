@@ -1,4 +1,4 @@
-import type { Suggestion } from './types';
+import type { HealthInputs, Suggestion } from './types';
 import type { SuggestionEvidence } from './evidence';
 import { BP_MEASURE_EVIDENCE, exerciseReason, GUIDELINES_BP, REFS_BP_LIFESTYLE, REFS_STRENGTH, SCOPE_AND_LIFESTYLE_EVIDENCE } from './evidence-general';
 import { getProteinKidneyStatus } from './kidney';
@@ -78,9 +78,12 @@ export const HIGH_POTASSIUM_TEXT = 'Aim for 3,500–5,000mg of potassium daily f
 export const LIPID_DIET_ADVICE = 'Specific foods can lower LDL cholesterol: oats, walnuts, almonds, ground flaxseed, edamame, and replacing butter with extra-virgin olive oil. If you don\'t have IBS or IBD, beans, lentils, chickpeas, and mixed vegetables are also great options. Psyllium husk is a soluble fiber that is well-tolerated even with IBS or IBD; discuss with your doctor whether it fits your routine.';
 
 export const recordLowSaltCard = (): Suggestion => ({ id: 'low-salt', category: 'nutrition', priority: 'info', title: 'Reduce sodium intake', description: LOW_SALT_TEXT });
-// Keep the same safety gate as the full plan. Potassium advice needs a current eGFR of 45 or more.
-export const recordPotassiumCards = (eGFR: number | undefined, labEgfrOutdated: boolean | undefined): Suggestion[] =>
-  eGFR !== undefined && eGFR >= EGFR_THRESHOLDS.mildlyDecreased && !labEgfrOutdated
+// Potassium advice and salt substitutes need a current eGFR of 45 or more, because damaged kidneys may not clear the
+// extra potassium, and no high potassium on record.
+export const potassiumAdviceSafe = (eGFR: number | undefined, inputs: Pick<HealthInputs, 'labEgfrOutdated' | 'highPotassium'>): boolean =>
+  eGFR !== undefined && eGFR >= EGFR_THRESHOLDS.mildlyDecreased && !inputs.labEgfrOutdated && !inputs.highPotassium;
+export const recordPotassiumCards = (eGFR: number | undefined, inputs: Pick<HealthInputs, 'labEgfrOutdated' | 'highPotassium'>): Suggestion[] =>
+  potassiumAdviceSafe(eGFR, inputs)
     ? [{ id: 'high-potassium', category: 'nutrition', priority: 'info', title: 'Increase potassium-rich foods', description: HIGH_POTASSIUM_TEXT }]
     : [];
 export const recordLipidDietCard = (): Suggestion => ({ id: 'lipid-diet', category: 'nutrition', priority: 'info', title: 'Foods that lower cholesterol', description: LIPID_DIET_ADVICE });

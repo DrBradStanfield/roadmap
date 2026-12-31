@@ -129,7 +129,7 @@ export function assembleRecordScreen<Documents>(
     if (!derived) throw prepared[state].failure;
     const elapsed = startTimer?.();
     // Validate height before deriving labs, then cache labs on saved for drafts.
-    const { plan, eGFR } = recordPlanParts(file, nowIso, choices, derived);
+    const { plan, eGFR, highPotassium } = recordPlanParts(file, nowIso, choices, derived);
     current = plan;
     if (saved) saved.labs = plan.labs;
     let tiles: StatTile[] = [];
@@ -141,7 +141,7 @@ export function assembleRecordScreen<Documents>(
       ? plan.suggestions
       : withAppAlcoholQuestion(plan.suggestions, alcoholQuestion));
     const suggestions = sections.flatMap((section) => section.cards.flatMap((card) => card.suggestions));
-    menu = productMenu?.(suggestions, plan.measures, { eGFR, potassiumMedicine: potassiumRaisingMedicineRecorded(file, nowIso) }) ?? supplementMenu(suggestions);
+    menu = productMenu?.(suggestions, plan.measures, { eGFR, highPotassium, potassiumMedicine: potassiumRaisingMedicineRecorded(file, nowIso) }) ?? supplementMenu(suggestions);
     view = { sections, tiles, screeningViews: plan.screeningViews, ...(elapsed && { ms: inputMs + elapsed() }) };
   } catch (error) {
     view = { error: String(error), planError: error instanceof RecordPlanError };

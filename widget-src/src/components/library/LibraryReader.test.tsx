@@ -19,7 +19,7 @@ function words(block: LibraryBlock): string {
   }
 }
 
-it('US-79 AC19: all fifteen pages keep the exact ordered words, layout and folded sources', () => {
+it('US-79 AC19: all fourteen pages keep the exact ordered words, layout and folded sources', () => {
   expect(LIBRARY_PAGES).toHaveLength(14);
   for (const page of LIBRARY_PAGES) {
     const { sections } = libraryReading(page.id)!;

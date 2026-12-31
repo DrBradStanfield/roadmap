@@ -29,7 +29,7 @@ describe('runPipeline on spam (US-15 AC41)', () => {
     const thread = { topLevelCommentId: 'c1', videoId: 'vid1', authorDisplayName: 'V', authorChannelId: null, text: 'VendorX is the only vendor I trust.', publishedAt: '2026-10-21T00:00:00Z' };
     const entry = { title: 'A video', handle: 'a-video', url: 'u', tags: [], publishedAt: '2025-03-12T00:00:00Z' };
     const outcome = await runPipeline(thread, entry, 'The video body.');
-    expect(outcome).toMatchObject({ posted: false, classification: 'SPAM', skipReason: 'classifier=SPAM', routerSkipped: true });
+    expect(outcome).toMatchObject({ posted: false, classification: 'SPAM', skipReason: 'classifier=SPAM', routerResult: null });
     expect(routeQuery).not.toHaveBeenCalled();
     expect(getChatCompletion).not.toHaveBeenCalled();
   });
@@ -50,7 +50,7 @@ describe('runPipeline on an unreadable classifier answer (US-15 AC48)', () => {
   ])('US-15 AC48: skips error %s silently, keeping the claim', async (error, skipReason) => {
     vi.mocked(classifyMessage).mockResolvedValueOnce({ classification: 'ERROR', routerSkipped: false, latencyMs: 1, cacheHit: false, raw: '', usage, error });
     const outcome = await runPipeline(thread, entry, 'The video body.');
-    expect(outcome).toMatchObject({ posted: false, classification: 'ERROR', skipReason, routerSkipped: true });
+    expect(outcome).toMatchObject({ posted: false, classification: 'ERROR', skipReason, routerResult: null });
     expect(shouldUnclaim(outcome)).toBe(false);
     expect(routeQuery).not.toHaveBeenCalled();
     expect(getChatCompletion).not.toHaveBeenCalled();
@@ -63,7 +63,7 @@ describe('runPipeline on an unreadable classifier answer (US-15 AC48)', () => {
     const outcome = await runPipeline(thread, entry, 'The video body.');
     expect(routeQuery).toHaveBeenCalledTimes(1);
     expect(getChatCompletion).toHaveBeenCalledTimes(1);
-    expect(outcome).toMatchObject({ posted: false, classification: 'ERROR', routerSkipped: false, isFallback: true });
+    expect(outcome).toMatchObject({ posted: false, classification: 'ERROR', routerResult: { handles: [] }, isFallback: true });
     expect(shouldUnclaim(outcome)).toBe(true);
   });
 });
