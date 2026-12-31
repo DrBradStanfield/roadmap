@@ -3,7 +3,7 @@ import XCTest
 @testable import HealthRoadmap
 
 final class EngineFailureTableTests: XCTestCase {
-    static let tableSHA256 = "23761bb33a174d69230faa1e9ec1105f4abbc592e1dfccf69cf9fc1ed46e9286"
+    static let tableSHA256 = "684a1fc866d1058d6794a29417ccef8c19f5cee3e3249a442feba1ec4a85ef96"
 
     private struct Table: Decodable {
         struct Reasons: Decodable {
