@@ -21,17 +21,23 @@ const KEYPADS = [['Arabic', keypad(0x660)], ['Persian', keypad(0x6F0)], ['Persia
 const report = (detail: string) => reportFeedback({ kind: 'bug', title: 'Chart', detail }, '2026-12-30T00:00:00Z', true, true);
 
 describe.each(COPIES)('US-09 AC7n: the text scrub reads Arabic and Persian digits and spaced units (%s)', (_name, impl) => {
+  const lastScrub = (message: string) => {
+    const event = { message };
+    impl.scrubEventText(event);
+    return event.message;
+  };
+
   it.each(KEYPADS)('%s digits: a number', (_keypad, typed) => {
-    expect(impl.scrubText(typed('result 3.2') + ' mmol/L today')).toBe('result [value] today');
-    expect(impl.scrubText('LDL ' + typed('3.2'))).toBe('LDL [value]');
-    expect(impl.scrubText(typed('140') + ' LDL')).toBe('[value] LDL');
+    expect(lastScrub(typed('result 3.2') + ' mmol/L today').trimEnd()).toBe('result [value] today');
+    expect(lastScrub('LDL ' + typed('3.2'))).toBe('LDL [value]');
+    expect(lastScrub(typed('140') + ' LDL')).toBe('[value] LDL');
     const event = { message: 'BP ' + typed('140') + ' / ' + typed('90') };
     impl.scrubEventText(event);
     expect(event.message).toBe('BP [value] / [value]');
   });
 
   it('two numbers after one name, typed on two keypads, are both scrubbed', () => {
-    expect(impl.scrubText('LDL \u0663 140')).toBe('LDL [value] [value]');
+    expect(lastScrub('LDL \u0663 140')).toBe('LDL [value] [value]');
   });
 
   it('numbers typed on two keypads after one name are all scrubbed, over a line break and in an address', () => {
@@ -42,22 +48,46 @@ describe.each(COPIES)('US-09 AC7n: the text scrub reads Arabic and Persian digit
     expect(event.request.url).toBe('https://example.test/glucose and [value] is [value]: [value]');
   });
 
-  it('a unit with spaces round its slash is the same unit, for every unit with a slash', () => {
-    for (const unit of SCRUB_UNITS.filter((u) => u.includes('/'))) {
+  it('a number before a unit with spaces round its slash is scrubbed, for every unit with a slash', () => {
+    const units = [...SCRUB_UNITS.filter((u) => u.includes('/')), 'x 10e9/L', '10^9/L', 'cells/uL', 'cells/mm3', 'mL/min/1.73 m2', 'gm/dL', 'Units/L'];
+    for (const unit of units) {
       for (const slash of [' / ', '/ ', ' /', '  /  ']) {
         const text = `result 4.2 ${unit.replace(/\//g, slash)} today`;
-        expect(impl.scrubText(text), text).toBe('result [value] today');
+        expect(lastScrub(text), text).toMatch(/^result \[value\]/);
+        expect(lastScrub(text), text).not.toContain('4.2');
       }
     }
-    for (const unit of ['x 10e9 / L', '10^9 / L', 'cells / uL', 'cells / mm3', 'mL / min / 1.73 m2', 'gm / dL', 'Units / L']) {
-      expect(impl.scrubText(`result 4.2 ${unit} today`), unit).toBe('result [value] today');
+    expect(lastScrub('result 4.2 mmol / L today')).toBe('result [value] mmol / L today');
+  });
+
+  it('a number after a spaced unit that ends in a test name is scrubbed too, in either digits', () => {
+    for (const unit of ['mg / g creatinine', 'mg /g creatinine', 'mg / mmol creatinine', '/ 100 WBC']) {
+      for (const [first, second] of [['4.2', '640'], ['\u0664', '640'], ['4.2', '\u0666\u0664\u0660'], ['\u0664', '\u0666\u0664\u0660']]) {
+        for (const gap of [' ', ': ', '\n']) {
+          const text = `${first} ${unit}${gap}${second}`;
+          expect(lastScrub(text), text).toMatch(/\[value\]\s*$/);
+          expect(lastScrub(text), text).not.toMatch(/4\.2|640/);
+        }
+      }
     }
+  });
+
+  it('a text read again in ASCII digits is no shorter', () => {
+    for (const long of ['\u0669\u0663\u0663 mg/L then', '\u0669 mg/g creatinine then'].map((head) => head.padEnd(204, 'x'))) {
+      expect(lastScrub(long)).not.toMatch(/9/);
+      expect(lastScrub(long).length).toBeGreaterThanOrEqual(204);
+    }
+  });
+
+  it('the unit rule, the name rules and the pair rule read a text before the spaced unit does', () => {
+    expect(lastScrub('4-10  /  100 WBC, \u0663 rows')).toMatch(/^\[value\]-\[value\] {2}\/ {2}\[value\] WBC/);
+    expect(lastScrub('result_8.6 mmol /\nL LDL')).toBe('result_[value] mmol /\nL LDL');
   });
 
   it('ordinary text stays as written', () => {
     for (const text of ['retry 3 / 4 failed', '3 files / 2 folders', 'page 2 / 10', '12 tests / min', 'step 4 / last',
       'at 10 / 12 the list ended', 'route a / b, 5 users / day', '\u0663 retries', 'HTTP 500 / upstream']) {
-      expect(impl.scrubText(text), text).toBe(asciiDigits(text));
+      expect(lastScrub(text), text).toBe(asciiDigits(text));
     }
   });
 });

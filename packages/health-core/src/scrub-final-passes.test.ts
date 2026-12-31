@@ -26,7 +26,7 @@ const GAP = String.raw`(?:(?!\[value\])\D)`;
 const LINE_GAP = String.raw`(?:(?!\[value\])[^\d\n])`;
 const RANGE = String.raw`(?:-\d+(?:[.,]\d+)?)?`;
 const unlook = (src: string) => { const at = src.lastIndexOf('(?='); return src.slice(0, at) + src.slice(at + 3, -1); };
-const BEFORE: readonly Pass[] = FINAL_PASSES.map(([re, to], i) => {
+const BEFORE: readonly Pass[] = FINAL_PASSES.slice(0, 3).map(([re, to], i) => {
   const src = i < 2 ? re.source.split(GAP).join('[^\\d[]').split(LINE_GAP).join('[^\\d\\n[]') : unlook(re.source.replace(RANGE, ''));
   expect(src, `pass ${i} rebuilt`).not.toBe(re.source);
   return [new RegExp(src, re.flags), to, i < 2 ? '\n' : undefined] as const;

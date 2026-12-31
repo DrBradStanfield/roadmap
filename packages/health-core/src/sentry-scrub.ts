@@ -1,7 +1,7 @@
 
 import {
-  EMAIL_RE, FINAL_PASSES, METRIC_THEN_VALUE_RE, REDACTED, SENSITIVE_EXACT_KEYS, SENSITIVE_SUBSTRINGS, UNIT_VALUE_RE,
-  VALUE_THEN_METRIC_RE,
+  EMAIL_RE, FINAL_PASSES, METRIC_THEN_VALUE_RE, REDACTED, SENSITIVE_EXACT_KEYS, SENSITIVE_SUBSTRINGS,
+  SPACED_UNIT_VALUE_RE, UNIT_VALUE_RE, VALUE_THEN_METRIC_RE,
 } from './scrub-vocabulary';
 import { asciiDigits } from './parseNumber';
 
@@ -49,7 +49,7 @@ export function scrubUrl(url: string): string {
   try {
     const parsed = new URL(url, 'https://placeholder.invalid');
     // A percent-encoded path hides spacing ("ldl%203.2") and filenames.
-    const path = scrubAscii(decodePath(parsed.pathname));
+    const path = scrubText(decodePath(parsed.pathname));
     return url.startsWith('http') ? parsed.origin + path : path;
   } catch {
     return REDACTED;
@@ -76,13 +76,7 @@ export function scrubBreadcrumbData(
 }
 
 
-// Run every rule on the text as written first: folding a digit early can end a match before a later number.
 export function scrubText(text: string): string {
-  const asWritten = scrubAscii(text);
-  return asciiDigits(asWritten) === asWritten ? asWritten : scrubAscii(asciiDigits(finalPasses(asWritten) as string));
-}
-
-function scrubAscii(text: string): string {
   return text
     .replace(EMAIL_RE, '[email]')
     .replace(UNIT_VALUE_RE, '[value]')
@@ -93,7 +87,7 @@ function scrubAscii(text: string): string {
 // The feedback guard refuses what this finds so a filed report omits those health values.
 export function firstScrubbedValue(text: string): string | null {
   const unemailed = text.replace(EMAIL_RE, '[email]');
-  for (const rule of [UNIT_VALUE_RE, METRIC_THEN_VALUE_RE, VALUE_THEN_METRIC_RE]) {
+  for (const rule of [UNIT_VALUE_RE, METRIC_THEN_VALUE_RE, VALUE_THEN_METRIC_RE, SPACED_UNIT_VALUE_RE]) {
     const first = unemailed.matchAll(rule).next();
     if (!first.done) return first.value[0];
   }
@@ -113,10 +107,16 @@ export function scrubStrings(input: unknown, maxDepth = 10, currentDepth = 0): u
   return out;
 }
 
+const runPasses = (scrubbed: string): string =>
+  FINAL_PASSES.reduce((text, [re, to, needs]) => (needs && !text.includes(needs) ? text : text.replace(re, to)), scrubbed);
+
 // Run on already scrubbed strings. Never shorten text or a field could show more.
+// Fold digits only after every rule has read the text as written: folding one early can end a match before a later number.
 export function finalPasses(scrubbed: unknown, maxDepth = 10, currentDepth = 0): unknown {
   if (typeof scrubbed === 'string') {
-    return FINAL_PASSES.reduce((text, [re, to, needs]) => (needs && !text.includes(needs) ? text : text.replace(re, to)), scrubbed);
+    const asWritten = runPasses(scrubbed);
+    const ascii = asciiDigits(asWritten);
+    return ascii === asWritten ? asWritten : runPasses(scrubText(ascii)).padEnd(asWritten.length);
   }
   if (scrubbed === null || typeof scrubbed !== 'object' || currentDepth >= maxDepth) return scrubbed;
   if (Array.isArray(scrubbed)) return scrubbed.map(v => finalPasses(v, maxDepth, currentDepth + 1));
