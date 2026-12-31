@@ -9,17 +9,21 @@ const code = (file: string) => readCode(join(APP, file)) as string;
 const swift = (readdirSync(APP, { recursive: true }) as string[]).filter(file => file.endsWith('.swift'));
 
 /** An atomic save by any of Foundation's names (`createFile` is one on iOS), or a call of the app's own `write(_, to:)`. */
-const STAGES = /\.atomic\b|\batomically: |\breplaceItem(?:At)?\(|\bcreateFile\(|\bwrite\(.*, to: /;
+const STAGES = /\.atomic(?:Write)?\b|\batomically:(?!\s*false\b)|\breplaceItem(?:At)?\(|\bcreateFile\(|\bwrite\(.*, to: /;
 
 it.each([
   ['try data.write(to: file, options: .atomic)', true],
   ['try text.write(toFile: path, atomically: true, encoding: .utf8)', true],
   ['try text.write(to: file, atomically: true, encoding: .utf8)', true],
+  ['try text.write(to: file, atomically:true, encoding: .utf8)', true],
+  ['try data.write(to: file, options: .atomicWrite)', true],
   ['_ = try FileManager.default.replaceItemAt(file, withItemAt: other)', true],
   ['try FileManager.default.replaceItem(at: file, withItemAt: other, backupItemName: nil, resultingItemURL: nil)', true],
   ['FileManager.default.createFile(atPath: path, contents: data)', true],
   ['try RecordStore.write(text, to: file)', true],
   ['try data.write(to: file, options: .completeFileProtection)', false],
+  ['try text.write(to: file, atomically: false, encoding: .utf8)', false],
+  ['try text.write(toFile: path, atomically:false, encoding: .utf8)', false],
 ])('US-25 AC69b %s: staged by iOS, %s', (line, staged) => {
   expect(STAGES.test(line)).toBe(staged);
 });
@@ -65,4 +69,8 @@ it('US-25 AC69b the sweep is the first step of a launch', () => {
 
 it('US-73 AC12 the copy for Quick Look keeps its file protection', () => {
   expect(code('MyData/DocumentPage.swift').match(/\bdata\.write\([^\n]*/g)).toEqual(['data.write(to: url, options: .completeFileProtection)']);
+});
+
+it('US-73 AC12 each launch clears the copies for Quick Look', () => {
+  expect(/\n {4}convenience init\(\) \{\n([\s\S]*?)\n {4}\}/.exec(code('App/HealthRoadmapApp.swift'))?.[1]).toMatch(/^ {8}DocumentPage\.sweep\(\)$/m);
 });
