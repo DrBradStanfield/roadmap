@@ -4417,6 +4417,25 @@ describe('US-65 AC3 — write tools never echo a hidden value', () => {
   });
 });
 
+// US-65 AC3d: correct_value refuses a measurement whose metric this build does not know.
+describe('US-65 AC3d: correct_value on a metric this version does not know', () => {
+  it.each<[string, unknown, string | undefined]>([
+    ['a newer app\'s metric', 'synthetic_future_metric', undefined],
+    ['a newer app\'s metric, sent with a unit', 'synthetic_future_metric', 'kg'],
+    ['a metric named like an object\'s own key, sent with a unit', 'constructor', 'kg'],
+    ['a metric that is a number', 42, undefined],
+  ])('%s: refused in words, and the record stays as it was', async (_label, metricType, unit) => {
+    const file = createEmptyFile(CTX) as unknown as { measurements: unknown[] };
+    file.measurements.push({ id: 'x1', metricType, value: 5, recordedAt: '2026-07-14', createdAt: '2026-07-14T08:00:00Z', source: 'manual', status: 'active', correctsId: null });
+    const json = JSON.stringify(file);
+    const cloud = new MemoryCloud();
+    cloud.files.set(ROADMAP_FILE_NAME, { json, version: 1 });
+    const answer = await runToolOverSync(recordSync(new MemoryAdapter(cloud), 'test', NOW), 'correct_value', { id: 'x1', newValue: 6, ...(unit ? { unit } : null) }, NOW);
+    expect(answer).toMatchObject({ isError: true, reason: 'unknown-metric', text: 'Unknown core metric. Nothing was written.' });
+    expect(cloud.files.get(ROADMAP_FILE_NAME)!.json).toBe(json);
+  });
+});
+
 // US-65 AC3b: correct_value corrects a hidden lab row whose name or unit is not text, as the CLI does (AC3a).
 describe('US-65 AC3b: correct_value on a lab row whose name or unit is not text', () => {
   const ajv = new Ajv2020({ allErrors: true, validateFormats: false });
