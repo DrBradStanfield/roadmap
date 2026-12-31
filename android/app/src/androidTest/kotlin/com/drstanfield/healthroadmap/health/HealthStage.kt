@@ -1,6 +1,8 @@
 package com.drstanfield.healthroadmap.health
 
 import android.content.Intent
+import android.os.Bundle
+import android.os.Parcel
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -122,5 +124,17 @@ internal fun Stage.assertNothingIsCut() {
                 assertTrue("$words breaks inside a word", end >= inside.length || !inside[end - 1].isLetter() || !inside[end].isLetter())
             }
         }
+    }
+}
+
+/** What Android would keep of a screen, as text to search. */
+internal fun bytesOf(bundle: Bundle): String {
+    val parcel = Parcel.obtain()
+    try {
+        bundle.writeToParcel(parcel, 0)
+        // Two-byte text can start on either byte.
+        return parcel.marshall().run { decodeToString() + String(this, Charsets.UTF_16LE) + String(drop(1).toByteArray(), Charsets.UTF_16LE) }
+    } finally {
+        parcel.recycle()
     }
 }

@@ -48,6 +48,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
     private val record = File(folder, "health-roadmap.json")
     private val device = File(folder, "device-id")
     private val choices = File(folder, "unit-choices.json")
+    private val firstRun = File(folder, "first-run")
 
     fun read(): OnDisk = read(record)
 
@@ -82,15 +83,30 @@ class RecordFile internal constructor(private val folder: File, private val disk
     /** The units each test is shown in on this phone, as JSON. They are no part of the record. */
     fun unitChoices(): String? = (read(choices) as? Record)?.text
 
-    fun keepUnitChoices(json: String): Boolean = synchronized(saving) {
-        runCatching { disk.lock(lockFile()).use { put(choices, json) } !is NotSaved }.getOrDefault(false)
+    fun keepUnitChoices(json: String): Boolean = keep(choices, json)
+
+    /** A mark beside the record says its first questions are not all answered. One that cannot be read counts as there. */
+    fun firstRunUnderWay(): Boolean = read(firstRun) != Absent
+
+    fun beginFirstRun(): Boolean = keep(firstRun, "")
+
+    /** True once the folder is synced without the mark, which confirms every save before it too. */
+    fun endFirstRun(): Boolean = synchronized(saving) {
+        runCatching {
+            disk.lock(lockFile()).use { if (firstRunUnderWay()) disk.remove(firstRun) }
+            synced() || synced()
+        }.getOrDefault(false)
+    }
+
+    private fun keep(file: File, text: String): Boolean = synchronized(saving) {
+        runCatching { disk.lock(lockFile()).use { put(file, text) } !is NotSaved }.getOrDefault(false)
     }
 
     /** Removes what a stopped save left behind. */
     fun cleanUp() {
         synchronized(saving) {
             runCatching {
-                disk.lock(lockFile()).use { listOf(record, device, choices).forEach { runCatching { disk.remove(temporary(it)) } } }
+                disk.lock(lockFile()).use { listOf(record, device, choices, firstRun).forEach { runCatching { disk.remove(temporary(it)) } } }
             }
         }
     }
