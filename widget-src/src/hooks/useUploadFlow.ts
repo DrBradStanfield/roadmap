@@ -20,6 +20,7 @@ import { isDocx, isZip } from '../lib/file-kinds';
 import { runEffect, type UploadPort } from '../lib/upload-effects';
 import { emptyHeld, hasResults, heldNotices, MAX_FILES, NO_FILES_TEXT, phaseOf, pickedFiles, pickNotices, progressOf, readErrorOf, readOutcome, refusedForKey, type Held } from '../lib/upload-read';
 import { sharedSave } from '../lib/upload-shared-save';
+import { useUnfinished } from '../lib/unfinished';
 import { createEmptyFile } from '@roadmap/health-core/roadmap-file';
 import { fitRows } from '@roadmap/health-core/upload-plan';
 import { getShownErase, recordFileSync } from '../lib/roadmap-data';
@@ -218,6 +219,7 @@ export function useUploadFlow({ unitSystem, onComplete, onStart, onClose, person
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `files` and the pick's held data are what change them
   const { notices } = useMemo(() => (reading ? NO_READ : readOutcome(upload, pickHeld)), [files, pickHeld, reading]);
   const phase = phaseOf(upload);
+  useUnfinished(() => !['picking', 'readFailed', 'done'].includes(phaseOf(live.current)));
 
   const cancel = useCallback(() => {
     const s = live.current;

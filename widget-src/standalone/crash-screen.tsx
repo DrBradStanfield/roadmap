@@ -4,15 +4,17 @@
  * crashed: the erase is the page's own entry point (useErase: its confirm,
  * its words, its report), run over the store; the log-off is the picker's
  * own step (LogOffConfirm) and move (runMove, logOff), offered where the
- * picker offers it: a cloud whose sign-in is still held.
+ * picker offers it: wherever a cloud is chosen (US-09 AC89a).
  */
-import React, { useLayoutEffect, useReducer, useRef } from 'react';
+import React, { useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { useErase } from '../src/hooks/useErase';
 import { clearOffFileAfterErase } from '../src/lib/roadmap-data';
 import { LogOffConfirm } from './backend-picker';
-import { logOff, storageState, type Backend } from './connect';
-import { getSwitchFlow, runMove } from './switch-flow';
+import { logOff, rememberedBackend, type Backend } from './connect';
+import { providerOf } from './providers';
+import { lostSignIn } from '../src/storage/sign-in-state';
+import { dispatch as dispatchFlow, getSwitchFlow, runMove, useSwitchFlow } from './switch-flow';
 import { useSignIn } from './sync-control';
 
 /** The screen's one mode: the erase and the log-off each lock the other out while it runs. */
@@ -52,9 +54,8 @@ const NOOP = (): void => {};
 const IDLE: CrashState = { kind: 'idle', focusTrigger: false };
 
 function CrashScreen({ backend }: { backend: Backend }) {
-  // The picker's rule, followed live: a sign-in that ends while the confirm is open takes the log-off away.
-  const signIn = useSignIn();
-  const cloud = backend !== 'local' && storageState(backend, signIn) === 'cloud' ? backend : null;
+  const lost = lostSignIn(useSignIn());
+  const cloud = lost?.provider ?? (backend === 'local' ? null : backend);
   const [state, dispatch] = useReducer(transition, IDLE);
   const trigger = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => { if (state.kind === 'idle' && state.focusTrigger) trigger.current?.focus(); }, [state]);
@@ -68,8 +69,6 @@ function CrashScreen({ backend }: { backend: Backend }) {
     else dispatch({ type: 'erase-ended' });
   };
   const logOffHere = async (cloudBackend: Exclude<Backend, 'local'>): Promise<void> => {
-    // Read again at the press: once the sign-in has ended, edits kept only on this device would go with a log-off.
-    if (storageState(cloudBackend) !== 'cloud') return void dispatch({ type: 'back' });
     dispatch({ type: 'log-off-began' });
     await runMove({ type: 'logOff' }, () => logOff(cloudBackend));
     const flow = getSwitchFlow(); // a log-off that worked is reloading the page
@@ -115,6 +114,21 @@ function CrashScreen({ backend }: { backend: Backend }) {
       </p>
     </div>
   );
+}
+
+/** Under a record that did not load: the log-off for the cloud this browser chose (US-09 AC89a). */
+export function LoadFailureLogOff() {
+  const [step, setStep] = useState<'unopened' | 'open' | 'left'>('unopened');
+  const flow = useSwitchFlow();
+  const [cloud] = useState(rememberedBackend); // a refused log-off forgets the choice, and its retry stays
+  if (!cloud || cloud === 'local' || !providerOf(cloud)) return null;
+  const busy = flow.kind !== 'idle';
+  return step === 'open' ? (
+    <>
+      <LogOffConfirm current={cloud} busy={busy} disabled={busy} onBack={() => setStep('left')} onLogOff={() => void runMove({ type: 'logOff' }, () => logOff(cloud))} />
+      {flow.kind === 'idle' && flow.error && <span className="hr-sync-error">{flow.error}</span>}
+    </>
+  ) : <div className="hr-modal-logoff"><button type="button" className="hr-sync-link" autoFocus={step === 'left'} onClick={() => { dispatchFlow({ type: 'clearError' }); setStep('open'); }}>Log off this device</button></div>;
 }
 
 /** The whole app's boundary: a crash shows CrashScreen, and a throw inside CrashScreen shows the static message. */
