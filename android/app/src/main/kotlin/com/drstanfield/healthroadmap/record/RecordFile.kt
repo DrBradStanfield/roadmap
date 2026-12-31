@@ -12,7 +12,11 @@ import com.drstanfield.healthroadmap.record.RecordResult.Saved
 import com.drstanfield.healthroadmap.record.RecordResult.WrittenNotConfirmed
 import java.io.File
 import java.nio.charset.CharacterCodingException
+import java.security.MessageDigest
 import java.util.UUID
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonObject
 
 /** Never a data class: its text would print the record. */
 sealed interface RecordResult {
@@ -49,6 +53,64 @@ class RecordFile internal constructor(private val folder: File, private val disk
     private val device = File(folder, "device-id")
     private val choices = File(folder, "unit-choices.json")
     private val firstRun = File(folder, "first-run")
+
+    private val chat = File(folder, "chat-history.json")
+    private val pending = File(folder, "chat-erase")
+
+    internal fun chatOnDisk() = read(chat)
+
+    internal fun history(): String? {
+        check(read(pending) == Absent)
+        return when (val stored = chatOnDisk()) {
+            Absent -> null
+            is Record -> stored.text.also { check(Json.parseToJsonElement(it).jsonObject["conversations"] is JsonArray) }
+            else -> error("Unreadable history")
+        }
+    }
+
+    internal fun keepHistory(previous: String?, next: String, eraser: Eraser, at: Long) = synchronized(saving) {
+        disk.lock(lockFile()).use {
+            history() == previous && put(chat, next) { rename ->
+                synchronized(eraser) {
+                    check(eraser.accepts(at))
+                    rename()
+                }
+            } == Saved
+        }
+    }
+
+    // A kill before the record rename leaves both originals. After it, only the
+    // engine's tombstones (or an instruction to remove the file) may be installed.
+    private fun fingerprint(bytes: ByteArray) = java.util.Base64.getEncoder()
+        .encodeToString(MessageDigest.getInstance("SHA-256").digest(bytes))
+
+    internal fun replaceForErase(text: String, over: ByteArray, tombstones: String?) =
+        save(text, over) {
+            // Never replace a previous retry with one that a kill before this rename could discard.
+            when (read(pending)) {
+                Absent -> chatOnDisk() == Absent || put(pending, fingerprint(over) + "\n" + tombstones.orEmpty()) == Saved
+                is Record -> true
+                else -> false
+            }
+        }
+
+    internal fun finishChatErase(): Boolean = synchronized(saving) {
+        runCatching {
+            disk.lock(lockFile()).use {
+                val mark = disk.read(pending)?.decodeToString(throwOnInvalidSequence = true) ?: return true
+                check('\n' in mark)
+                if (fingerprint(checkNotNull(disk.read(record))) != mark.substringBefore('\n')) {
+                    val next = mark.substringAfter('\n')
+                    if (next.isEmpty()) {
+                        if (chatOnDisk() != Absent) disk.remove(chat)
+                        check(synced())
+                    } else check(put(chat, next) == Saved)
+                }
+                disk.remove(pending)
+                synced()
+            }
+        }.getOrDefault(false)
+    }
 
     fun read(): OnDisk = read(record)
 
@@ -112,7 +174,7 @@ class RecordFile internal constructor(private val folder: File, private val disk
     fun cleanUp() {
         synchronized(saving) {
             runCatching {
-                disk.lock(lockFile()).use { listOf(record, device, choices, firstRun).forEach { runCatching { disk.remove(temporary(it)) } } }
+                disk.lock(lockFile()).use { listOf(record, device, choices, firstRun, chat, pending).forEach { runCatching { disk.remove(temporary(it)) } } }
             }
         }
     }
@@ -129,12 +191,12 @@ class RecordFile internal constructor(private val folder: File, private val disk
         Damaged
     }
 
-    private fun save(text: String, over: ByteArray?): RecordResult = synchronized(saving) {
+    private fun save(text: String, over: ByteArray?, prepare: () -> Boolean = { true }): RecordResult = synchronized(saving) {
         try {
             if (over == null) makeFolder()
             disk.lock(lockFile()).use {
                 val there = try { disk.read(record) } catch (_: Exception) { return NotSaved(DidNotLoad) }
-                if (if (over == null) there == null else over.contentEquals(there)) put(record, text) else NotSaved(onDisk(there))
+                if ((if (over == null) there == null else over.contentEquals(there)) && prepare()) put(record, text) else NotSaved(onDisk(there))
             }
         } catch (error: Exception) {
             NotSaved(read(record), reason(error))
@@ -149,11 +211,11 @@ class RecordFile internal constructor(private val folder: File, private val disk
         sync(checkNotNull(parent.parentFile))
     }
 
-    private fun put(file: File, text: String): RecordResult {
+    private fun put(file: File, text: String, commit: (() -> Unit) -> Unit = { it() }): RecordResult {
         val temporary = temporary(file)
         try {
             write(temporary, text.encodeToByteArray(throwOnInvalidSequence = true))
-            disk.rename(temporary, file)
+            commit { disk.rename(temporary, file) }
         } catch (error: Exception) {
             runCatching { disk.remove(temporary) }
             val there = read(file)

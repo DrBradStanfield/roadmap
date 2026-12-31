@@ -158,4 +158,5 @@ Chat is not offered yet. `chat/` holds the turn, conversation read and follow ru
 No screen calls `ChatLine`. Its only network entry is an agreed question. `ChatFiles` keeps consent and the signing counter
 in the no-backup folder. The process shares one queue, including registration. OkHttp provides cancellable, one-shot
 POSTs with retries and redirects disabled. The shared chat table beside `shared-constants.json` holds the request
-limits, allowed fields and words. Only a returned `ChatReply.Done` can finish an exchange. Nothing saves one yet.
+limits, allowed fields and words. Only a returned `ChatReply.Done` can finish an exchange. `ChatModel` holds the draft and transcript in memory.
+`StoredChats` queues history turns with record writes. A pending chat erase blocks history until `RecordFile` finishes it on restart or retry.

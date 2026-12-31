@@ -13,11 +13,10 @@ import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.on
 import com.drstanfield.healthroadmap.health.pages
-import com.drstanfield.healthroadmap.record.Erase
-import com.drstanfield.healthroadmap.record.EraseOutcome
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreState
 import com.drstanfield.healthroadmap.record.erasures
+import com.drstanfield.healthroadmap.record.recordDeleted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,7 +50,7 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
                 kept = emptyMap()
             }
         }
-        viewModelScope.launch { store.eraser.state.collect { if (it == Erase.Finished(EraseOutcome.Deleted)) send(HealthEvent.Deleted) } }
+        viewModelScope.launch { store.eraser.state.collect { if (it.recordDeleted) send(HealthEvent.Deleted) } }
     }
 
     fun send(event: HealthEvent) = shown.update { it.on(event) }

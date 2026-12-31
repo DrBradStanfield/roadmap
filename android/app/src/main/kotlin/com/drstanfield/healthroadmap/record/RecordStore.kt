@@ -5,6 +5,7 @@ import com.drstanfield.healthroadmap.bridge.EngineFailure
 import com.drstanfield.healthroadmap.bridge.FailedReason
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
+import com.drstanfield.healthroadmap.chat.ChatHistory
 import com.drstanfield.healthroadmap.engine.EngineClient
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.EngineResult
@@ -59,6 +60,12 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
             for (turn in turns) turn()
         }
     }
+
+    internal suspend fun <T : Any> history(at: Long, work: suspend ChatHistory.() -> T?): T? = turn {
+        if (!eraser.accepts(at) || open == null) null else attempt {
+            checkNotNull(ChatHistory(file, eraser, engine::chat).work())
+        }
+    }?.takeIf { eraser.accepts(at) }
 
     fun reader(record: OpenRecord) = RecordReader(engine, record)
 
@@ -175,7 +182,7 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
             EraseTurn(file, engine, { (draw(it, emptyMap()) as? Landed)?.record }, ::newRecord).run(ask, before?.seen?.units ?: phoneUnits())
         } ?: Erased(EraseOutcome.NotSaved)
         when {
-            erased.record != null -> send(StoreEvent.Erased(erased.record, confirmed = erased.answer == EraseEvent.Ended(EraseOutcome.Deleted)))
+            erased.record != null -> send(StoreEvent.Erased(erased.record, confirmed = (erased.answer as? EraseEvent.Ended)?.outcome in setOf(EraseOutcome.Deleted, EraseOutcome.ChatPending)))
             before != null -> send(erased.onDisk?.let { attempt { found(it, before) } ?: DID_NOT_LOAD } ?: Landed(before))
         }
         erased.answer
@@ -208,6 +215,7 @@ class RecordStore(private val file: RecordFile, private val openEngine: suspend 
         file.cleanUp()
         val id = file.deviceId() ?: return send(DID_NOT_LOAD)
         if (!::engine.isInitialized) engine = EngineClient(openedEngine() ?: return send(DID_NOT_LOAD), id)
+        file.finishChatErase()
         showWhatIsOnDisk()
     }
 
