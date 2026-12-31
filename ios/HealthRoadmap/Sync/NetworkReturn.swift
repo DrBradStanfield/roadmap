@@ -20,6 +20,8 @@ final class NetworkReturn {
 
     deinit { monitor.cancel() }
 
+    nonisolated func stop() { monitor.cancel() }
+
     private func report(_ now: Bool) {
         let back = Self.isReturn(previous: satisfied, now: now)
         satisfied = now

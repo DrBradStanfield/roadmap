@@ -39,6 +39,7 @@ final class PartsGate: Sendable {
     private struct State {
         var life = PartsLife.open
         var running: Set<Ticket> = []
+        var stops: [@Sendable () -> Void] = []
 
         func passes(_ held: Ticket?) -> Bool {
             life == .open || (life == .frozen && held.map(running.contains) == true)
@@ -56,7 +57,20 @@ final class PartsGate: Sendable {
     func lift() { send(.lift) }
 
     /// False, and nothing changes, unless frozen with no admitted work running. Only `HealthEngine.retire` calls it.
-    func retire() -> Bool { send(.retire) == .retired }
+    func retire() -> Bool {
+        guard send(.retire) == .retired else { return false }
+        let stops = state.withLock { state in
+            defer { state.stops = [] }
+            return state.stops
+        }
+        for stop in stops { stop() }
+        return true
+    }
+
+    /// What listens to iOS stops then: a notification observer or the network monitor. Runs on the engine's queue.
+    func atRetirement(_ stop: @escaping @Sendable () -> Void) {
+        state.withLock { $0.stops.append(stop) }
+    }
 
     @discardableResult
     private func send(_ event: PartsLife.Event) -> PartsLife {

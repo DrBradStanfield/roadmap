@@ -139,17 +139,89 @@ final class ReminderSchedulerTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appending(path: "reminders-opt-in").path(percentEncoded: false)))
     }
 
-    func testAnUnreadableRecordCancelsEverythingButKeepsTheOptIn() async {
+    func testAnUnreadableRecordLeavesPendingRemindersAndTheOptIn_US25_AC91() async {
         let scheduler = scheduler()
         _ = await scheduler.optIn()
         engineFails = true
         await scheduler.refresh()
-        XCTAssertEqual(center.pending.count, 0)
+        XCTAssertEqual(center.pending.map(\.identifier), ["reminder.2027-01-15", "reminder.2027-03-01"], "a failed read removes nothing")
         XCTAssertNil(scheduler.reminders)
         XCTAssertTrue(scheduler.optedIn, "a failed read is not an erase")
         engineFails = false
+        engineOutput = reminders(epoch: 0, days: ["2027-06-01"])
         await scheduler.refresh()
+        XCTAssertEqual(center.pending.map(\.identifier), ["reminder.2027-06-01"], "the next good read replaces them")
+    }
+
+    func testANewLaunchThatCannotReadTheRecordLeavesPendingReminders_US25_AC91() async {
+        _ = await scheduler().optIn()
+        engineFails = true
+        let relaunched = scheduler()
+        await relaunched.refresh()
         XCTAssertEqual(center.pending.count, 2)
+        XCTAssertTrue(relaunched.optedIn)
+    }
+
+    func testTurningRemindersOffRemovesThemWhenTheRecordCannotBeRead_US25_AC91() async {
+        let scheduler = scheduler()
+        _ = await scheduler.optIn()
+        engineFails = true
+        await scheduler.optOut()
+        XCTAssertEqual(center.pending.count, 0)
+    }
+
+    func testAnOptInFileThePhoneCannotReadIsKept_US25_AC91() async throws {
+        _ = await scheduler().optIn()
+        let file = folder.appending(path: "reminders-opt-in")
+        let path = file.path(percentEncoded: false)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+        engineFails = true
+        let locked = scheduler()
+        await locked.refresh()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: path), "not an answer of off")
+        XCTAssertEqual(center.pending.count, 2)
+
+        engineFails = false
+        await locked.refresh()
+        XCTAssertEqual(center.pending.count, 2, "a readable record does not say reminders are off")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+        await locked.refresh()
+        XCTAssertTrue(locked.optedIn, "read at the next refresh, with no relaunch")
+        XCTAssertEqual(center.pending.count, 2)
+    }
+
+    func testAnEraseOrTurningOffEndsRemindersWhoseOptInCannotBeRead_US25_AC91() async throws {
+        let path = folder.appending(path: "reminders-opt-in").path(percentEncoded: false)
+        for erase in [true, false] {
+            _ = await scheduler().optIn()
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+            engineFails = true
+            let locked = scheduler()
+            if erase { erasureCount += 1; await locked.refresh() } else { await locked.optOut() }
+            XCTAssertEqual(center.pending.count, 0, "erase \(erase)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: path), "erase \(erase)")
+            engineFails = false
+        }
+    }
+
+    func testAnUnreadOptInChangesOnlyByAnAnswerOrAnErase_US25_AC91() {
+        let rows: [(ReminderEvent, SavedReminders, ReminderEffect?)] = [
+            (.tappedOff, .known(.off), .refresh),
+            (.tappedOn(attempt: 1), .known(.asking(attempt: 1)), .resnapshotAndAsk(attempt: 1)),
+            (.erased, .known(.off), nil),
+            (.read(epoch: 3), .unread, nil),
+            (.read(epoch: nil), .unread, nil),
+            (.compatible, .unread, nil),
+            (.incompatible(epoch: nil), .unread, nil),
+            (.asked(attempt: 1, granted: true, epoch: 0, askedAt: 0, lastRead: 0), .unread, nil),
+        ]
+        for (event, next, effect) in rows {
+            let answer = SavedReminders.transition(.unread, event)
+            XCTAssertEqual(answer.0, next, "\(event)")
+            XCTAssertEqual(answer.1, effect, "\(event)")
+        }
+        XCTAssertEqual(SavedReminders.transition(.known(.on(epoch: 1)), .read(epoch: 2)).0, .known(.off), "a known mode moves as before")
     }
 
     func testAGrantWithAnUnreadableRecordIsNotReportedAsARefusal() async {
@@ -754,7 +826,7 @@ final class ReminderSchedulerTests: XCTestCase {
         XCTAssertEqual(center.pending.map(\.identifier), ["reminder.2027-06-01"], "Dropbox's days are gone")
         engineFails = true
         await scheduler.refresh()
-        XCTAssertEqual(center.pending.count, 0, "a failed read schedules nothing")
+        XCTAssertEqual(center.pending.map(\.identifier), ["reminder.2027-06-01"], "a failed read schedules nothing and removes nothing")
     }
 
     func testARefreshInFlightAcrossASwitchNeverBecomesTheFallback_US25_AC12b() async {

@@ -106,6 +106,7 @@ final class CloudSync: CloudPort {
         engine.enqueue { [phone] in $0.attach(self, phone: phone) }
         store.onEdit = { [weak self] in _ = self?.send(.edited) }
         network = NetworkReturn { [weak self] in Task { await self?.online() } }
+        engine.gate.atRetirement { [weak network] in network?.stop() }
     }
 
     // Each way in asks the gate first (PartsGate): one that starts finishes, and a refused one changes nothing.

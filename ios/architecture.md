@@ -353,6 +353,9 @@ A signature means "the key holder approved this bundle", nothing more.
   ticket ended. The engine asks the gate at each way in (`callValue`, `evaluate`, `perform`, `optionalCall`), and
   `EngineNatives.answering` is the one way back in from a timer, a request or the main thread. So a part needs no flag of
   its own. `.serving` work is let in while frozen, because closing a cloud session needs a token and hands the record over.
+  The parts that write with no door (chat history, Apple Health, its cards and days, reminders, the Inbox) ask the same
+  gate (AC90); `atRetirement` stops what listens to iOS. Health deliveries go through `HealthDeliveries`, which `Launch`
+  owns, because an erase drops the launch observers and the reconnect registers them again from one instance.
   Nothing calls `freeze` or `retire` yet.
 - **The bridge is a hash (R7).** `bridge` is the first 16 hex digits of the SHA-256 of
   `ios/engine/bridge-contract.json`: the natives, the doors with their arguments, the
@@ -1589,6 +1592,9 @@ due") is visible to anyone holding the phone: the wording is a decision for the 
   entry fires once more, never in a loop; a kept day in the future heals. Never sent anywhere.
   Since version 0.5 (build 18, US-77 AC17) the record build has no follow-up reminder: the engine answers
   `firstSeen: {}` when the app sends its days, so every kept entry clears; the door keeps its shape.
+- **A failed read removes nothing (2027-01-01, US-25 AC91).** Only a schedule from a readable record replaces the pending
+  reminders; turning them off, an erase or a pause removes them. A reminder that may be out of date beats none.
+  `SavedReminders` wraps the mode Android shares (`ReminderMode`): an opt-in file that cannot be read is `unread`, not off.
 - **Rebuilt from scratch** on launch, on return to the foreground and on every record
   change: remove our pending ones (ids start `reminder.`), add the soonest 64. One
   notification a day, however many things fall due on it (the words are generic, so two

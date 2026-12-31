@@ -97,7 +97,7 @@ final class UnreadableRecordTests: XCTestCase {
         XCTAssertTrue(health.saved.isEmpty, "the cloud record's weight is not written: \(health.saved.map(\.values))")
     }
 
-    func testRemindersPauseOnAFailedReadAndResumeOnAGoodOne_US25_AC11p() async throws {
+    func testRemindersStayAfterAFailedReadAndAreReplacedOnAGoodOne_US25_AC91() async throws {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
         let center = FakeNotificationCenter()
@@ -108,13 +108,14 @@ final class UnreadableRecordTests: XCTestCase {
         await store.showCloud(HealthEngine.CloudView(record: cloud, erase: "e-1", session: 7)).value
         let on = await reminders.optIn()
         XCTAssertTrue(on)
-        XCTAssertFalse(center.pending.isEmpty, "the cloud record's reminders are scheduled")
+        let scheduled = center.pending.map(\.identifier)
+        XCTAssertFalse(scheduled.isEmpty, "the cloud record's reminders are scheduled")
 
         try FileManager.default.removeItem(at: folder)
         await store.showPhone().value
         XCTAssertNotNil(store.problem)
         await reminders.refresh()
-        XCTAssertEqual(center.pending.map(\.identifier), [], "paused: nothing pending from the cloud record")
+        XCTAssertEqual(center.pending.map(\.identifier), scheduled, "a failed read removes nothing")
         XCTAssertTrue(reminders.optedIn, "the opt-in is kept")
         XCTAssertTrue(FileManager.default.fileExists(atPath: remindersFolder.appending(path: "reminders-opt-in").path(percentEncoded: false)))
 
@@ -122,7 +123,7 @@ final class UnreadableRecordTests: XCTestCase {
         await store.showPhone().value
         XCTAssertNil(store.problem)
         await reminders.refresh()
-        XCTAssertFalse(center.pending.isEmpty, "resumed on the good read")
+        XCTAssertFalse(center.pending.isEmpty)
         XCTAssertTrue(reminders.optedIn)
     }
 

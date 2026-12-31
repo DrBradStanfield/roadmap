@@ -79,10 +79,12 @@ final class Launch {
         #else
         let health = HealthKitClient()
         #endif
-        self.init { try await AppParts.build(reminderTaps: reminderTaps, health: health) }
+        let deliveries = HealthDeliveries()
+        self.init { try await AppParts.build(reminderTaps: reminderTaps, health: health, deliveries: deliveries) }
+        deliveries.current = { [self] in try? await building?.value.health }
         // Apple requires observer queries before launch finishes or a background wake can be missed.
         // A delivery waits for the app parts to finish building, including a retry.
-        AppleHealthSync.observeAtLaunch(client: health) { [self] in try? await building?.value.health }
+        AppleHealthSync.observeAtLaunch(client: health) { await deliveries.current?() }
     }
 
     /// The app came to the foreground: after a failed build, build again.
@@ -195,13 +197,7 @@ struct AppParts {
     let health: AppleHealthSync
     /// Cache the latest readings for launch (US-56 AC2, AC15).
     /// Use the same autoupdating calendar for the store’s day anchor and the app’s days.
-    let live: LiveHealth = {
-        let calendar = Calendar.autoupdatingCurrent
-        #if DEBUG
-        if DemoRecord.isOn, !DemoRecord.keepsLiveHealth { return LiveHealth(store: NoLiveHealth(), calendar: calendar) }
-        #endif
-        return LiveHealth(store: LiveHealthKitStore(calendar: calendar), calendar: calendar, kept: try? LiveHealth.keptFile())
-    }()
+    let live: LiveHealth
     /// US-81: the live readings' days, saved to the person's own cloud once they say yes.
     let days: AppleHealthDays
     let inbox: Inbox
@@ -213,7 +209,7 @@ struct AppParts {
 
     /// What takes time runs off the main thread, in this order: the files, the engine (its
     /// checks and load), then the phone's record, read and drawn once (US-25 AC21).
-    static func build(reminderTaps: ReminderTaps, health: HealthStoreClient) async throws -> AppParts {
+    static func build(reminderTaps: ReminderTaps, health: HealthStoreClient, deliveries: HealthDeliveries = HealthDeliveries()) async throws -> AppParts {
         // A background launch (a Health delivery) never tries a new engine.
         let foreground = UIApplication.shared.applicationState != .background
         let files = try await LaunchFiles.read()
@@ -222,13 +218,22 @@ struct AppParts {
         // The last storefront StoreKit gave (US-61), so the first draw never waits on it.
         await engine.useStorefront(AppStoreCountry.saved())
         let store = try await RecordStore.open(folder: files.record, engine: engine, deviceId: files.deviceId)
-        return AppParts(engine: engine, store: store, files: files, reminderTaps: reminderTaps, health: health)
+        return AppParts(engine: engine, store: store, files: files, reminderTaps: reminderTaps, health: health, deliveries: deliveries)
     }
 
-    private init(engine: HealthEngine, store: RecordStore, files: LaunchFiles, reminderTaps: ReminderTaps, health client: HealthStoreClient) {
+    private static func readings(_ gate: PartsGate) -> LiveHealth {
+        let calendar = Calendar.autoupdatingCurrent
+        #if DEBUG
+        if DemoRecord.isOn, !DemoRecord.keepsLiveHealth { return LiveHealth(store: NoLiveHealth(), calendar: calendar) }
+        #endif
+        return LiveHealth(store: LiveHealthKitStore(calendar: calendar), calendar: calendar, kept: try? LiveHealth.keptFile(), gate: gate)
+    }
+
+    private init(engine: HealthEngine, store: RecordStore, files: LaunchFiles, reminderTaps: ReminderTaps, health client: HealthStoreClient, deliveries: HealthDeliveries) {
         self.engine = engine
         self.store = store
         self.reminderTaps = reminderTaps
+        live = Self.readings(engine.gate)
         updater = files.engineFolder.map { EngineUpdater(folder: $0, bundled: files.bundled.facts) }
         let folder = files.record
         #if DEBUG
@@ -240,7 +245,7 @@ struct AppParts {
         let sender = LabReadSender()
         #endif
         let (engine, store) = (engine, store)
-        reminders = ReminderScheduler(center: center, folder: folder, erasures: { store.erasures }) { firstSeen in
+        reminders = ReminderScheduler(center: center, folder: folder, erasures: { store.erasures }, gate: engine.gate) { firstSeen in
             guard let json = store.readable?.json else { throw NoRecord() }
             return try await engine.reminders(recordJSON: json, now: .now, deviceId: store.deviceId, firstSeen: firstSeen)
         }
@@ -248,7 +253,7 @@ struct AppParts {
         let sync = self.sync
         // Before the first cloud open, which CloudSync's start asks for.
         inbox = Inbox(engine: engine, store: store, sender: sender)
-        health = AppleHealthSync(store: store, engine: engine, client: client, live: live) { await sync.syncNow() }
+        health = AppleHealthSync(store: store, engine: engine, client: client, live: live, deliveries: deliveries) { await sync.syncNow() }
         let days = AppleHealthDays(store: store, sync: sync, live: live, door: engine)
         self.days = days
         health.afterDelivery = { await days.save() }
