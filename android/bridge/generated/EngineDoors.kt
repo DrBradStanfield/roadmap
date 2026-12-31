@@ -35,7 +35,7 @@ enum class EngineDoor(
     CLOUD_ERASE("cloudErase", DoorKind.PROMISE, false, true, false, listOf("historyText", "nowIso", "keepChat"), listOf(), "CloudEraseAnswer"),
     CLOUD_FLUSH("cloudFlush", DoorKind.PROMISE, false, true, false, listOf(), listOf(), "CloudFlushAnswer"),
     CLOUD_HIDDEN("cloudHidden", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
-    CLOUD_OPEN("cloudOpen", DoorKind.PROMISE, false, true, false, listOf("provider", "deviceId", "firstConnect", "mergePhone"), listOf(), "CloudRecordView"),
+    CLOUD_OPEN("cloudOpen", DoorKind.PROMISE, false, true, false, listOf("provider", "deviceId", "firstConnect", "mergePhone"), listOf("sameRecordOnly"), "CloudRecordView"),
     CLOUD_REFRESH("cloudRefresh", DoorKind.PROMISE, false, true, false, listOf(), listOf(), "CloudRefreshAnswer"),
     CLOUD_VISIBLE("cloudVisible", DoorKind.SYNC, false, true, false, listOf(), listOf(), null),
     DOCUMENT_SAVE("documentSave", DoorKind.PROMISE, false, true, false, listOf("recordJson", "extractionJson", "choiceJson", "original", "erase", "nowIso", "deviceId"), listOf(), "DocumentSaveAnswer"),

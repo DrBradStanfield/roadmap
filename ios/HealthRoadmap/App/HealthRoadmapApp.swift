@@ -282,6 +282,7 @@ private struct LaunchFiles: Sendable {
         let record = try RecordStore.appFolder()
         let engineFolder = try? EngineFolder.live()
         #endif
+        RecordStore.sweepStaged(in: record)
         return LaunchFiles(bundled: try BundledEngine(), engineFolder: engineFolder, record: record, deviceId: try RecordStore.deviceId(in: record))
     }
 }

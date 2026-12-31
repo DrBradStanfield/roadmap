@@ -365,7 +365,7 @@ describe('US-63 AC6: nothing private is posted', () => {
     }
     await refusedClean('q=fixture+secret+99', 'SPACE_KEY', 'fixture secret 99');
   });
-  it('US-63 X5: a `key: value` line counts only in YAML, never in a .env comment', async () => {
+  it('US-63 X5: a `key: value` line never counts in a .env comment', async () => {
     writeFileSync(join(root, '.env'), `${readFileSync(join(root, '.env'), 'utf8')}# Note: rotate this every month\n`);
     expect((await go(['post', 'please rotate this every month'])).code).toBe(0);
   });
@@ -377,6 +377,53 @@ describe('US-63 AC6: nothing private is posted', () => {
   it('US-63 X8: a multi-line double-quoted .env value is refused', async () => {
     writeFileSync(join(root, '.env.local'), 'MULTI="first-line-abc\nsecond-line-xyz"\n');
     await refusedClean('it is first-line-abc second-line-xyz', 'MULTI', 'second-line-xyz');
+  });
+  const made = ['fixture', 'value', '4711'].join('-');
+  const NO_KEY = 'a line without KEY= in ';
+  it.each([
+    ['JSON', `{"api_key": "${made}", "list": [1]}`, NO_KEY],
+    ['JSON over several lines', `{\n  "outer": {\n    "api_key": "${made}"\n  }\n}\n`, NO_KEY],
+    ['JSON with a trailing comma', `{\n  "api_key": "${made}",\n}\n`, NO_KEY],
+    ['pairs in braces', `{user: x, db_password: ${made}}`, NO_KEY],
+    ['pairs in braces with no space', `{user:x,db_password:${made}}`, NO_KEY],
+    ['a `key: value` line', `SERVICE_KEY: ${made}   # note`, NO_KEY],
+    ['a quoted `key: value` line', `SERVICE_KEY: "${made}"`, NO_KEY],
+    ['the value alone', made, NO_KEY],
+    ['JSON whose key is no name', `{"${made}+": "${made}"}`, NO_KEY],
+    ['a list item', `- ${made}`, NO_KEY],
+    ['an array item with a trailing comma', `[\n  "${made}",\n]`, NO_KEY],
+  ])('US-63 AC6a: %s in an env file counts, and the refusal shows no value', async (_form, text, reason) => {
+    writeFileSync(join(root, '.env.local'), `${text}\n`);
+    await refusedClean(`see ${made} ok`, reason, made);
+  });
+  it.each(['', 'https://', 'SERVICE: see https://', 'one,'])('US-63 AC6a: outside KEY=value the refusal names the file and no part of the line (%s)', async (before) => {
+    const name = ['fixture', 'name', '77'].join('');
+    writeFileSync(join(root, '.env.local'), `${before}${name}:${made}\n`);
+    await refusedClean(`see ${name}:${made} ok`, `${NO_KEY}${join(root, '.env.local')}`, name);
+  });
+  it('US-63 AC6a: a url-safe base64 line counts with its padding', async () => {
+    const line = `${['Fixture', 'bytes', '17'].join('-')}_c=`;
+    writeFileSync(join(root, '.env.local'), `${line}\n`);
+    await refusedClean(`see ${line} ok`, NO_KEY, line);
+  });
+  it('US-63 AC6a: a value of several words after `key:` counts whole', async () => {
+    const words = ['plain', 'fixture', 'words'].join(' ');
+    writeFileSync(join(root, '.env.local'), `PASS_PHRASE: ${words}\n`);
+    await refusedClean(`see ${words} ok`, NO_KEY, words);
+  });
+  it('US-63 AC6a: a base64 line counts with its padding, one `=` or two', async () => {
+    for (const bytes of ['fixture-bytes-17c', 'fixture-bytes-16']) {
+      const line = Buffer.from(bytes).toString('base64').replace(/[+/]/g, 'x');
+      expect(line).toMatch(/[^=]={1,2}$/);
+      writeFileSync(join(root, '.env.local'), `${line}\n`);
+      await refusedClean(`see ${line} ok`, NO_KEY, line);
+    }
+  });
+  it('US-63 AC6a: an empty KEY=, a comment and a ruled line hold no value', async () => {
+    writeFileSync(join(root, '.env.example'), 'DISCORD_AGENT_BOT_TOKEN=\n# key: rotate this monthly\n================\n');
+    for (const text of ['set DISCORD_AGENT_BOT_TOKEN= there', 'please rotate this monthly', '================']) {
+      expect((await go(['post', text])).code, text).toBe(0);
+    }
   });
 });
 

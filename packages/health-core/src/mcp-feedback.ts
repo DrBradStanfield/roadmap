@@ -2,6 +2,7 @@ import { cutText } from './chat-history';
 import { dayOf } from './merge';
 import { foldLpa } from './lab-catalog';
 import { MAX_NAME_LENGTH } from './lab-extraction';
+import { asciiDigits } from './parseNumber';
 import { oneLine, printable, REPO_PUBLIC } from './plan';
 import { UNIT_DEFS } from './units';
 import { type McpRefusalReason } from './product-events';
@@ -125,9 +126,9 @@ function foldFullWidth(text: string): string {
   return text.replace(FULL_WIDTH, (c) => (c === '\u3000' ? ' ' : String.fromCharCode(c.charCodeAt(0) - 0xfee0)));
 }
 
-// Check the original first to preserve refusal wording. Fold full-width digits like ３ for screening only.
+// Check the original first to preserve refusal wording. Fold full-width and Arabic or Persian digits for screening only.
 function unsafeFeedback(text: string): { reason: McpRefusalReason; text: string } | null {
-  const folded = foldFullWidth(text);
+  const folded = asciiDigits(foldFullWidth(text));
   return unsafeAsRead(text) ?? (folded === text ? null : unsafeAsRead(folded));
 }
 

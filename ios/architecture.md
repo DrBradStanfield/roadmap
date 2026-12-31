@@ -732,7 +732,8 @@ medicine edits through `saveRecordMedication`.
   sign-in. The account a sign-in belongs to is kept (`sync-account`); signing in again as
   another account is refused, because merging would put one person's record into
   another's: the user disconnects first, then connects the other account (a fresh connect
-  then lifts the phone's record, as any first connect does). Connecting a different cloud
+  then lifts the phone's record, as any first connect does; once a connection has finished here,
+  only into the same record, US-25 AC87, below). Connecting a different cloud
   while an open is in flight is refused once the sign-in returns, before any token or file
   is kept (US-25 AC11j, review of PR 1281, 2026-11-11): the open is single-flight, so the
   connect would join the other cloud's open and leave the cloud on file naming one cloud
@@ -803,6 +804,12 @@ medicine edits through `saveRecordMedication`.
   cloud (round 2). A sign-in voided by a
   Disconnect is dropped before any refusal is worded (C3). A failed copy-down never stops
   Disconnect (owner): nothing is lost and the existing words show.
+  The same record (2026-12-31, US-25 AC87): with `sync-history` on file, a first connect passes
+  `sameRecordOnly`, and `liftDeviceCopy` checks inside the merge, so a retry after a conflict checks
+  the copy it read. With the flag a lift that fails stops the open, since the session's own open
+  would merge a pending phone copy unchecked. A refusal is a cloud reason (`different-record`), not a
+  new state: `CloudSync.open` removes the provider file, then sends `keepFailed`, whose row ends at
+  phone. `run` hands the refusal back so `connect` throws it into the alerts already there.
   PR 2 (2026-11-12, US-25 AC16e): "an erase is running" has one source, `DataEraser.phase`.
   CloudSync's own `erasing` flag is gone; it was set only during the cloud erase's engine call,
   so a phone-only erase left Connect live (a first connect could lift a half-erased record) and a

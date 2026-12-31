@@ -32,7 +32,7 @@ vi.mock('../lib/supabase-identity.server', async (o) => ({ ...await o<object>(),
 vi.mock('../lib/supabase-guest.server', async (o) => ({ ...await o<object>(), getOrCreateGuestSession: supa.getOrCreateGuestSession, GuestRateLimitError: supa.GuestRateLimitError }));
 vi.mock('../lib/supabase-client.server', () => ({ supabaseAdmin: null, createUserClient: supa.createUserClient }));
 vi.mock('../lib/chat-classifier.server', () => ({
-  classifyMessage: async () => ({ classification: 'SKIP', routerSkipped: true, latencyMs: 0, error: null }),
+  classifyMessage: async () => ({ classification: 'SKIP', latencyMs: 0, error: null }),
   shouldFireRouter: () => false,
   isUnreadableAnswer: () => false,
 }));
