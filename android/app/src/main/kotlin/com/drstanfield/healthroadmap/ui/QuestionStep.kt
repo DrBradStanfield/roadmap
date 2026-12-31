@@ -13,16 +13,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,17 +27,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanPage
+import com.drstanfield.healthroadmap.entry.Entry
+import com.drstanfield.healthroadmap.entry.EntryEvent
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.latestBirthMonth
-import com.drstanfield.healthroadmap.onboarding.Entry
 import com.drstanfield.healthroadmap.onboarding.Question
 import com.drstanfield.healthroadmap.onboarding.QuestionEvent
 import java.time.Instant
 
 @Composable
-fun QuestionStep(question: Question, words: QuestionWords, back: (() -> Unit)?, send: (QuestionEvent) -> Unit) {
+fun QuestionStep(question: Question, words: QuestionWords, back: (() -> Unit)?, send: (EntryEvent) -> Unit) {
     val w = words.questionWords
-    val problem = question.problem()
+    val problem = question.entry.problem()
     val page = @Composable { face: Face, title: String, detail: String, answer: @Composable () -> Unit ->
         StepPage(question, words, face, title, detail, problem, back, send, answer)
     }
@@ -65,22 +63,8 @@ fun QuestionStep(question: Question, words: QuestionWords, back: (() -> Unit)?, 
         OnboardingPlanPage.HEALTH, OnboardingPlanPage.REVIEW -> Unavailable()
     }
     (question.entry as? Entry.Occupied)?.let {
-        AlertDialog(
-            onDismissRequest = { send(QuestionEvent.Declined) },
-            confirmButton = { TextButton({ send(QuestionEvent.Replaced) }) { Text(words.entryWords.replace) } },
-            dismissButton = { TextButton({ send(QuestionEvent.Declined) }) { Text(words.entryWords.cancel) } },
-            title = { Text(w.weightOccupied) },
-            text = { Text(w.replaceWeight, Modifier.verticalScroll(rememberScrollState())) },
-        )
+        ReplaceDialog(w.weightOccupied, w.replaceWeight, words.entryWords, send)
     }
-}
-
-/** The engine's words, or the app's own when the engine gave no answer. */
-@Composable
-fun Question.problem(): String? = when (val entry = entry) {
-    is Entry.Waiting -> entry.words
-    is Entry.Judged -> entry.words ?: if (entry.answer == null) stringResource(R.string.failed) else entry.answer.message
-    Entry.Saving, is Entry.Occupied -> null
 }
 
 private class Face(@DrawableRes val drawing: Int, val light: Color, val dark: Color)
@@ -94,7 +78,7 @@ private fun StepPage(
     detail: String,
     problem: String?,
     back: (() -> Unit)?,
-    send: (QuestionEvent) -> Unit,
+    send: (EntryEvent) -> Unit,
     answer: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(bottom = 12.dp)) {
@@ -119,7 +103,7 @@ private fun StepPage(
         Box(Modifier.padding(horizontal = 24.dp)) {
             Foot(problem) {
                 if (question.step != OnboardingPlanPage.SEX) {
-                    MainButton(words.questionWords.`continue`, question.canContinue) { send(QuestionEvent.Continued(question.revision)) }
+                    MainButton(words.questionWords.`continue`, question.canContinue) { send(EntryEvent.Continued(question.revision)) }
                 }
             }
         }

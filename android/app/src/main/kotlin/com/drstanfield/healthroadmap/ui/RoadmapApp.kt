@@ -2,6 +2,10 @@ package com.drstanfield.healthroadmap.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,12 +39,14 @@ import com.drstanfield.healthroadmap.health.Load
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.SharedWords
+import com.drstanfield.healthroadmap.values.Values
 
 /** `cover` stands over everything but a record that will not open. */
 @Composable
 fun RoadmapApp(
     state: HealthState,
     tints: RowTints,
+    values: ValueControls,
     open: (Page) -> Unit,
     kept: SaveableStateRegistry? = null,
     aboutYou: @Composable (Health) -> Unit = {},
@@ -53,7 +59,7 @@ fun RoadmapApp(
             when {
                 state is HealthState.Closed -> Message(state.record.heading, state.record.words)
                 cover != null -> cover()
-                state is HealthState.Shown -> Pages(state, tints, open, aboutYou, back)
+                state is HealthState.Shown -> Pages(state, tints, values, open, aboutYou, back)
                 else -> Waiting()
             }
         }
@@ -61,30 +67,42 @@ fun RoadmapApp(
 }
 
 @Composable
-private fun Pages(state: HealthState.Shown, tints: RowTints, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, back: () -> Unit) {
+private fun Pages(state: HealthState.Shown, tints: RowTints, values: ValueControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, back: () -> Unit) {
     val kept = rememberSaveableStateHolder()
     val leave = {
         state.pages.lastOrNull()?.let { kept.removeState(it.key) }
         back()
     }
     BackHandler(state.pages.isNotEmpty(), leave)
-    AnimatedContent(state.pages.lastOrNull(), contentKey = { it?.key ?: MY_HEALTH }, label = "page") { page ->
-        kept.SaveableStateProvider(page?.key ?: MY_HEALTH) {
-            when (page) {
-                null -> HealthList(state.health, tints, open)
-                is Page.Measure -> PageFrame(page.row.label, leave) { page.read.Shown { MeasurePage(page.row, it, tints, open) } }
-                is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
-                Page.AboutYou -> PageFrame(SharedWords.ABOUT_YOU, leave) { aboutYou(state.health) }
-                is Page.Guide -> PageFrame(page.link.title, leave) { page.read.Shown { GuidePage(it) } }
-            }
+    // A sheet that closes goes at once: what is left of it on screen would take taps meant for the page.
+    AnimatedContent(
+        values.state as? Values.Open,
+        transitionSpec = { if (targetState == null) EnterTransition.None togetherWith ExitTransition.None else slideInVertically { it } togetherWith ExitTransition.KeepUntilTransitionsFinished },
+        contentKey = { it != null },
+        label = "sheet",
+    ) { over ->
+        if (over != null) return@AnimatedContent ValueSheetPage(over.sheet, values.words, values.send)
+        AnimatedContent(state.pages.lastOrNull(), contentKey = { it?.key ?: MY_HEALTH }, label = "page") { page ->
+            kept.SaveableStateProvider(page?.key ?: MY_HEALTH) { PageShown(page, state, tints, values, open, aboutYou, leave) }
         }
     }
 }
 
 @Composable
-private fun PageFrame(title: String?, back: () -> Unit, content: @Composable () -> Unit) {
+private fun PageShown(page: Page?, state: HealthState.Shown, tints: RowTints, values: ValueControls, open: (Page) -> Unit, aboutYou: @Composable (Health) -> Unit, leave: () -> Unit) = when (page) {
+    null -> HealthList(state.health, tints, open)
+    is Page.Measure -> PageFrame(page.row.label, leave, { AddValue((page.read as? Load.Shown)?.value, values) }) {
+        page.read.Shown { MeasurePage(page.row, it, tints, values, open) }
+    }
+    is Page.Question -> PageFrame(null, leave) { QuestionPage(page.card, page.guide, open) }
+    Page.AboutYou -> PageFrame(SharedWords.ABOUT_YOU, leave) { aboutYou(state.health) }
+    is Page.Guide -> PageFrame(page.link.title, leave) { page.read.Shown { GuidePage(it) } }
+}
+
+@Composable
+private fun PageFrame(title: String?, back: () -> Unit, action: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        PageBar(title, back)
+        PageBar(title, back, action)
         content()
     }
 }

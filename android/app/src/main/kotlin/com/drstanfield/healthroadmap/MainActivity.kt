@@ -18,6 +18,8 @@ import com.drstanfield.healthroadmap.ui.AboutYouPage
 import com.drstanfield.healthroadmap.ui.FirstRunPages
 import com.drstanfield.healthroadmap.ui.RoadmapApp
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
+import com.drstanfield.healthroadmap.ui.ValueControls
+import com.drstanfield.healthroadmap.values.ValuesModel
 
 class MainActivity : ComponentActivity() {
     internal val model: RecordModel by viewModels {
@@ -26,6 +28,8 @@ class MainActivity : ComponentActivity() {
 
     internal val firstRun: FirstRunModel by viewModels { viewModelFactory { initializer { FirstRunModel(model.store) } } }
     internal val aboutYou: AboutYouModel by viewModels { viewModelFactory { initializer { AboutYouModel(model.store) } } }
+
+    internal val values: ValuesModel by viewModels { viewModelFactory { initializer { ValuesModel(model.store) } } }
 
     private lateinit var kept: SaveableStateRegistry
 
@@ -37,7 +41,7 @@ class MainActivity : ComponentActivity() {
             val state by model.state.collectAsState()
             RoadmapTheme {
                 RoadmapApp(
-                    state, model.tints, model::open, kept,
+                    state, model.tints, ValueControls(values.state, model.words, values::send), model::open, kept,
                     aboutYou = { AboutYouPage(it, aboutYou, model.words) },
                     cover = if (firstRun.state == FirstRun.Done) null else { { FirstRunPages(firstRun.state, model.words, firstRun::send) } },
                 ) { model.send(HealthEvent.Back) }
