@@ -84,9 +84,10 @@ final class UnreadableRecordTests: XCTestCase {
         let engine = try HealthEngine()
         let store = try RecordStore(folder: folder, engine: engine, deviceId: "ios-test")
         let health = FakeHealthStore()
-        let sync = AppleHealthSync(store: store, engine: engine, client: health, memory: HealthSyncMemory(defaults: defaults))
-        await sync.connect()
-        XCTAssertTrue(health.saved.isEmpty, "the phone's new record has no typed value")
+        let memory = HealthSyncMemory(defaults: defaults)
+        // Connected but not started: a started sync may write the cloud's weight while the cloud is shown, which is right.
+        memory.connected = true
+        let sync = AppleHealthSync(store: store, engine: engine, client: health, memory: memory)
         let cloud = try cloudRecord(from: store.recordJSON, engine: engine)
         await store.showCloud(HealthEngine.CloudView(record: cloud, erase: "e-1", session: 7)).value
         try FileManager.default.removeItem(at: folder)

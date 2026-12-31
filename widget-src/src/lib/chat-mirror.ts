@@ -29,7 +29,7 @@ export function mirrorOf(saved: MirrorSources, now: Date) {
     screenings: saved.screenings,
     labEgfr: labEgfrOf(saved.labRows),
     ...highPotassiumOf(saved.labRows),
-    psa: planPsa(saved.history, now, screeningsToInputs(saved.screenings), saved.profile) ?? null,
+    psa: planPsa(saved.history, now, screeningsToInputs(saved.screenings, now), saved.profile) ?? null,
   };
 }
 

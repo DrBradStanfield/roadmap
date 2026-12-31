@@ -66,7 +66,7 @@ abstract class ValuePages(name: String) {
                 val erase by run.store.eraser.state.collectAsState()
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     RoadmapTheme(dark) {
-                        RoadmapApp(state, model.tints, ValueControls(run.model.state, model.words, run.model::pick, run.model::send), EraseControls(erase, model.words, run.store.eraser::send), ScreeningControls(Screenings.Idle(), model.words) {}, SupplementControls(Supplements.Idle(), model.words, null), MedicineControls(Medicines.Idle, model.words, null), model::open, SaveableStateRegistry(emptyMap()) { true }) { model.send(HealthEvent.Back) }
+                        RoadmapApp(state, model.tints, ValueControls(run.model.state, model.words, run.model::pick, run.model::send), EraseControls(erase, model.words, run.store.eraser::send), ScreeningControls(Screenings.Idle(), model.words) {}, SupplementControls(Supplements.Idle(), model.words, null), MedicineControls(Medicines.Idle, model.words, null), model::figure, model::open, SaveableStateRegistry(emptyMap()) { true }) { model.send(HealthEvent.Back) }
                     }
                 }
             }

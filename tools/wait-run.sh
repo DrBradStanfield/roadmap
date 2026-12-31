@@ -189,7 +189,7 @@ pr_state() {
   s=$(gh pr view "$id" --json statusCheckRollup,mergeable,mergeStateStatus,headRefOid,state --jq 'def fin: IN("SUCCESS", "SKIPPED", "NEUTRAL", "ERROR", "FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "CANCELLED"); def ok: IN("SUCCESS", "SKIPPED", "NEUTRAL");
     "head=\(.headRefOid // "")\nstate=\(.state) mergeable=\(.mergeable) mergeState=\(.mergeStateStatus)" as $view
     | (.mergeable == "CONFLICTING" or .mergeStateStatus == "DIRTY") as $c
-    | '"$iosreq"' as $req | [.statusCheckRollup // [] | .[] | select($req or (.name // .context) != "ios-compile")] | [group_by(.context // "\(.name)/\(.workflowName)") | .[] | max_by(.startedAt)]
+    | '"$iosreq"' as $req | [.statusCheckRollup // [] | .[] | select((.name // .context) as $n | ($n != "android-compile") and ($req or $n != "ios-compile"))] | [group_by(.context // "\(.name)/\(.workflowName)") | .[] | max_by(.startedAt)]
     | ($req and all(.[]; (.name // .context) != "ios-compile")) as $miss
     | [.[] | select((.state // "") == "" and .status != "COMPLETED")] as $open
     | [$open[] | select((.conclusion // "") | fin) | (.detailsUrl // "") | split("/actions/runs/") | select(length > 1) | .[1] | split("/")[0] | select(test("^[0-9]+$"))] as $runs
@@ -255,11 +255,11 @@ while :; do
   case "$state" in nochecks|"runs "*) break ;; esac
   # ios-compile is advisory (exact name, Brad 2026-11-13; tools/merge-gated.sh lists it too): never waited on,
   # never a failure; pending or red, it gets one note line after the others. With $iosreq (AC43) it counts like
-  # any check, and its absence counts as one pending.
+  # any check, and its absence counts as one pending. android-compile is always advisory (US-64 AC55).
   checks=$(gh pr checks "$id" --json name,bucket --jq "$iosreq"' as $req |
-    [.[] | select(($req | not) and .name == "ios-compile" and .bucket != "pass" and .bucket != "skipping")
-      | "note: advisory check ios-compile is \(.bucket); not counted"] as $notes
-    | (if $req and all(.[]; .name != "ios-compile") then 1 else 0 end) as $miss | [.[] | select($req or .name != "ios-compile")] |
+    [.[] | select((.name == "android-compile" or (($req | not) and .name == "ios-compile")) and .bucket != "pass" and .bucket != "skipping")
+      | "note: advisory check \(.name) is \(.bucket); not counted"] as $notes
+    | (if $req and all(.[]; .name != "ios-compile") then 1 else 0 end) as $miss | [.[] | select(.name != "android-compile" and ($req or .name != "ios-compile"))] |
     "pass=\([.[] | select(.bucket == "pass")] | length) fail=\([.[] | select(.bucket == "fail" or .bucket == "cancel")] | length) skipped=\([.[] | select(.bucket == "skipping")] | length) tested=\(if any(.[]; .name == "test" and .bucket == "pass") then "yes" elif any(.[]; .name == "test") then "no" else "absent" end) pending=\([.[] | select(.bucket == "pending")] | length + $miss)",
     (.[] | select(.bucket == "fail" or .bucket == "cancel") | "failed: \(.name | gsub("[[:cntrl:]]"; " "))"), $notes[]' 2>/dev/null)
   # Verdicts come only from line 1, the fixed-format summary. A check name (outside text) cannot forge it: the

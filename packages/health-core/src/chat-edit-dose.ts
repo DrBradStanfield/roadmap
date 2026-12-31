@@ -118,13 +118,31 @@ function microgramsAsMg(unit: string): string | null {
   return mg !== clean && (EVERY_DAY.test(clean) || ONCE_A_WEEK.test(mg) || doseUnitOf(mg) !== null) ? mg : null;
 }
 
+const PERIOD = /^(?:once )?(?:weekly|fortnightly|monthly|(?:a|per|each|every) (?:week|month)|every (?:[1-9]\d? (?:days|weeks|months)|(?:mon|tues|wednes|thurs|fri|satur|sun)day))$/i;
+const INJECTION_WORD = /^(?:injection|sc|subq|subcutaneous(?:ly)?)$/i;
+const DAILY_WORDS = new RegExp(`^(?:(?:once|1 ?x|one time) )?${DAY}$`, 'i');
+const frequencyOnly = (unit: string) => DAILY_WORDS.test(unit) || PERIOD.test(unit);
+
+function savedMilligrams(clean: string): boolean {
+  if (!/^(?:mgs?|milligrams?)(?: |$)/i.test(clean)) return false;
+  const schedule = clean.split(' ').slice(1).filter(word => !INJECTION_WORD.test(word)).join(' ');
+  return !schedule || frequencyOnly(schedule);
+}
+
 // Without a dose table (ezetimibe, PCSK9), doseValue is a taken flag.
 // Reading must leave the saved number and unit unchanged.
 export function savedDoseMg(row: { medicationKey: string; drugName: string; doseValue: number | null; doseUnit?: string | null }): number | null {
   const { doseValue, doseUnit } = row;
-  if (typeof doseValue !== 'number' || typeof doseUnit !== 'string' || microgramsAsMg(doseUnit) === null) return doseValue;
-  if (doseUnitOf(doseUnit) !== 'mcg' && keptPerDay(row.medicationKey, row.drugName) && doseFrequency(doseUnit) !== 'daily') return doseValue; // its dose is not known (US-06 AC42), and the chat gets its saved words
+  if (typeof doseValue !== 'number' || typeof doseUnit !== 'string' || !doseUnit.trim()) return doseValue;
   if (!Object.prototype.hasOwnProperty.call(LISTED_DOSES, row.medicationKey)) return doseValue; // not Object.hasOwn: older WebKit
+  if (doseUnit.length > 64) return null;
+  if (microgramsAsMg(doseUnit) === null) {
+    if (doseFrequency(doseUnit) === 'multiple') return doseValue; // AC9: the form keeps the number, planMedications withholds it.
+    const clean = cleanUnit(doseUnit.trim().replace(/\s+/g, ' '));
+    return doseUnitOf(doseUnit) || ONCE_A_WEEK.test(clean) || frequencyOnly(clean) || savedMilligrams(clean)
+      || (STARTS_MG.test(clean) && EVERY_DAY.test(clean)) ? doseValue : null;
+  }
+  if (doseUnitOf(doseUnit) !== 'mcg' && keptPerDay(row.medicationKey, row.drugName) && doseFrequency(doseUnit) !== 'daily') return doseValue; // its dose is not known (US-06 AC42), and the chat gets its saved words
   return plausibleMg(row.medicationKey, row.drugName, doseValue);
 }
 
@@ -147,7 +165,7 @@ export function savedUnitWords({ drugName, doseValue, doseUnit }: DoseRow): stri
   if (typeof doseValue !== 'number' || !(doseValue > 0)) return multiple ? MULTIPLE : null;
   const fallback = multiple ? MULTIPLE : UNIT_NOT_LISTED;
   if (doseUnit.length > 40) return fallback;
-  if (frequency === 'daily') return null;
+  if (frequency === 'daily' || /^mgs$/i.test(unit) || DAILY_WORDS.test(unit)) return null;
   const words = unit.replace(/\./g, '').replace(/\d+/g, ' $& ').split(/[\s,()/&+×–-]+/);
   return words.every(isDoseWord) ? unit : fallback;
 }
@@ -156,9 +174,10 @@ export function savedUnitWords({ drugName, doseValue, doseUnit }: DoseRow): stri
 export function sentDose(row: Parameters<typeof savedDoseMg>[0]): { doseValue: number | null; doseUnit?: string } {
   const doseValue = savedDoseMg(row);
   const words = savedUnitWords(row);
-  if (!words || doseValue === row.doseValue) return { doseValue, ...(words && { doseUnit: words }) };
+  if (!words) return { doseValue };
+  if (doseValue === null || doseValue === row.doseValue) return { doseValue: row.doseValue, doseUnit: words };
   const unit = row.doseUnit!; // converted, so it holds known words only
-  const mg = doseValue !== null && doseFrequency(unit) !== 'daily' && microgramsAsMg(unit);
+  const mg = doseFrequency(unit) !== 'daily' && microgramsAsMg(unit);
   return mg ? { doseValue, doseUnit: mg.replace(/\s+/g, ' ') } : { doseValue: row.doseValue, doseUnit: unit };
 }
 

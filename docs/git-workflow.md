@@ -47,7 +47,8 @@ Follow the linked procedures whenever they apply. [History and reasons](git-work
    - CI green on the exact head sha. `ios-compile` is required when the PR changes what it builds (any Swift file
      under `ios/`, the Xcode project, the app and test folders, the Info.plist or entitlements; the one rule is
      `tools/ios-compile-paths.sh`, US-64 AC43) and advisory otherwise, to both `tools/merge-gated.sh` and
-     `tools/wait-run.sh`. Even advisory, a red one is a real compile error: fix it before asking for a merge word;
+     `tools/wait-run.sh`. `android-compile` is always advisory (US-64 AC55).
+     Even advisory, a red one is a real compile error: fix it before asking for a merge word;
    - one review where the class needs one (§ Reviews below), and clinical citation numbering checked;
    - the owner thread's word on that sha. A conditional word counts ("merge if the prod diff is exactly X and CI
      is green").

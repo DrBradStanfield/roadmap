@@ -6,6 +6,7 @@ import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.EditOutcome
 import com.drstanfield.healthroadmap.bridge.EngineDoor
 import com.drstanfield.healthroadmap.bridge.EngineEdit
+import com.drstanfield.healthroadmap.bridge.LibraryFigureArt
 import com.drstanfield.healthroadmap.bridge.LibraryLink
 import com.drstanfield.healthroadmap.bridge.LibraryPage
 import com.drstanfield.healthroadmap.bridge.LibraryReading
@@ -77,6 +78,8 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
     suspend fun libraryPage(id: String): LibraryPage? = optional(EngineDoor.LIBRARY_PAGE_JSON, listOf(id), LibraryPage.serializer())
 
     suspend fun libraryReading(id: String): LibraryReading? = optional(EngineDoor.LIBRARY_READING_JSON, listOf(id), LibraryReading.serializer())
+
+    suspend fun libraryFigure(id: String): LibraryFigureArt? = optional(EngineDoor.LIBRARY_FIGURE_JSON, listOf(id), LibraryFigureArt.serializer())
 
     /** The asks are `contract-onboarding-plan.ts`'s and `contract-typed.ts`'s, as JSON. */
     suspend fun onboardingPlan(ask: String): OnboardingPlanAnswer? = optional(EngineDoor.ONBOARDING_PLAN_JSON, listOf(ask), OnboardingPlanAnswer.serializer())

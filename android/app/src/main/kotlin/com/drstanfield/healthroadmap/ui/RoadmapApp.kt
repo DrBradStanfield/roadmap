@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -37,6 +38,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.bridge.AlcoholWords
+import com.drstanfield.healthroadmap.bridge.LibraryFigureKey
+import com.drstanfield.healthroadmap.figures.Figure
 import com.drstanfield.healthroadmap.health.Health
 import com.drstanfield.healthroadmap.health.HealthState
 import com.drstanfield.healthroadmap.health.Load
@@ -60,6 +63,7 @@ fun RoadmapApp(
     screenings: ScreeningControls,
     supplements: SupplementControls,
     medicines: MedicineControls,
+    figure: suspend (LibraryFigureKey) -> Figure?,
     open: (Page) -> Unit,
     kept: SaveableStateRegistry? = null,
     aboutYou: @Composable (Health) -> Unit = {},
@@ -67,8 +71,9 @@ fun RoadmapApp(
     cover: (@Composable () -> Unit)? = null,
     back: () -> Unit,
 ) {
+    val figures = remember(figure) { Figures(values.words.figureWords, figure) }
     // Never Compose's own registry: Android keeps that one outside the app, and it would name each open test and guide.
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalSaveableStateRegistry provides kept) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalSaveableStateRegistry provides kept, LocalFigures provides figures) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
             when {
                 state is HealthState.Closed -> if (state.deleting) {

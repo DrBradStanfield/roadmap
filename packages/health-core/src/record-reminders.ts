@@ -15,7 +15,7 @@ import type { RoadmapFile } from './roadmap-file';
 export function recordReminderSchedule(file: RoadmapFile, now: Date, plan: RecordPlan | null = computeRecordPlan(file, now)): ReminderScheduleItem[] {
   const followups = followupKinds(file, now);
   const cards = (plan?.suggestions ?? []).map((s) => s.id);
-  const age = screeningAge(birthInBounds(file.profile), now);
+  const age = screeningAge(birthInBounds(file.profile, now), now);
   const sex = file.profile.sex ?? undefined;
   const answers = screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), now);
   // Dr Brad's rule: a raised PSA keeps the ordinary yearly reminder of a man who chose screening.

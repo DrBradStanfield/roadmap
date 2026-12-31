@@ -14,7 +14,8 @@ import { computeReminderSchedule } from './reminder-schedule';
 import { AGREED_NOT_HAVING, chainKeys, opensFollowup, readScreening, SCREENING_RULES, type ScreeningRule } from './screening-rules';
 import { setScreening } from './state-edits';
 import { longDate } from './upload-text';
-import { getPostFollowupDueDate, getScreeningNextDueDate, isScreeningEligible } from './types';
+import { followupCardDue, getScreeningNextDueDate } from './followup-due';
+import { isScreeningEligible } from './types';
 import { SCREENING_KEYS } from './upsert-schemas';
 
 const LAST_DATE_KEYS: ReadonlySet<string> = new Set(SCREENING_KEYS.filter((k) => k.endsWith('_last_date')));
@@ -89,9 +90,13 @@ const answerIn = (file: RoadmapFile, key: string): string => fileScreeningRows(f
 function nextTestDone(file: RoadmapFile, r: ScreeningRule, date: string | null, now: string): boolean {
   const [method, result, status, done] = [r.choice.key, ...chainKeys(r)].map((key) => readScreening(file.screenings, key));
   if (r.followupInterval || status !== 'completed' || !date || (screeningDate(done) ?? '9').slice(0, 7) < (screeningDate(answerIn(file, r.dateKey!)) ?? '').slice(0, 7)) return false;
-  const reminder = computeReminderSchedule({ ...file, reminderPreferences: [] }, new Date(now)).find((i) => i.category === r.reminder?.category);
-  const after = getPostFollowupDueDate(r.id, method, result, status, screeningDate(done)) ?? getScreeningNextDueDate(screeningDate(answerIn(file, r.dateKey!)), method);
-  return !!reminder && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7);
+  const at = new Date(now);
+  const reminder = computeReminderSchedule({ ...file, reminderPreferences: [] }, at).find((i) => i.category === r.reminder?.category);
+  const s = screeningsToInputs(fileScreeningRows(file.screenings, file.screeningHistory), at);
+  const after = followupCardDue(r.id, method, result, status, screeningDate(done), s)
+    ?? getScreeningNextDueDate(screeningDate(answerIn(file, r.dateKey!)), method);
+  // The follow-up's own report is not the next screening, even when that is already due.
+  return !!reminder && !!after && date.slice(0, 7) >= localDay(after).slice(0, 7) && date.slice(0, 7) > (screeningDate(done) ?? '').slice(0, 7);
 }
 
 // While a completed follow-up has no month, a letter that is not abnormal could be that follow-up's own report, so it changes nothing.
@@ -226,7 +231,7 @@ export function fitReview(rows: StoolTest[], fix: DocumentFix, person: Screening
   if (read.kind === 'unclear') return { title, line: `${normalStepText} ${newerAbnormal}` };
   const day = validDay(read.day, { now });
   const date = fix.date === undefined ? day : validDay(fix.date, { now });
-  const ticked = fix.screening ?? (age >= 45 && !!day && !read.symptoms);
+  const ticked = fix.screening ?? (!!day && !read.symptoms);
   const answer = fix.result ?? (read.symptoms ? '' : read.result);
   const box = screeningBox({ screeningType: 'colorectal', scanType: FIT, printedResult: read.result, picked: !!fix.date }, { title, day, month: null }, date, ticked, person, record, now, answer);
   if (!box || 'line' in box) return box && { title, printed: read.printed, line: box.line };
