@@ -342,6 +342,7 @@ it('spends the limited counter across midnight and isolates shared limits', asyn
   limits.ip.reset();
   limits.machine.take('machine',439);
   await turn(signed(64),429);
+  expect(limits.ip.remaining(ip)).toBe(200);
   expect(last).toBe(64);
   expect(uses.chat).toBe(1);
   expect(before()).toEqual(baseline);
@@ -369,7 +370,7 @@ it('pins the database contract without executing it', () => {
     'IF r.use_day IS DISTINCT FROM today THEN', 'r.chat_uses := 0;', 'r.lab_uses := 0;',
     "chat_uses = r.chat_uses + CASE WHEN p_kind = 'chat' AND used < p_cap THEN 1 ELSE 0 END",
     "lab_uses = r.lab_uses + CASE WHEN p_kind = 'lab' AND used < p_cap THEN 1 ELSE 0 END",
-    "p_kind text DEFAULT 'chat'", 'android_attest_use(text, bigint, integer, text) TO service_role', "WHEN used < p_cap THEN 'ok' ELSE 'limit'",
+    'DROP FUNCTION IF EXISTS android_attest_use(text, bigint, integer);', "p_kind text DEFAULT 'chat'", 'android_attest_use(text, bigint, integer, text) TO service_role', "WHEN used < p_cap THEN 'ok' ELSE 'limit'",
     'android_attest_use(text, bigint, integer, text) FROM PUBLIC, anon, authenticated']) expect(sql).toContain(fragment);
 });
 

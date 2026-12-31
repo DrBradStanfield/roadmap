@@ -901,6 +901,7 @@ ALTER TABLE android_attest_keys ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON android_attest_keys FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON android_attest_keys TO service_role;
 
+DROP FUNCTION IF EXISTS android_attest_use(text, bigint, integer);
 CREATE OR REPLACE FUNCTION android_attest_use(p_key_id text, p_count bigint, p_cap integer, p_kind text DEFAULT 'chat')
 RETURNS text
 LANGUAGE plpgsql
