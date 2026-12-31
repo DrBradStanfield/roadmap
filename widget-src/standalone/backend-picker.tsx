@@ -123,7 +123,7 @@ const OPTIONS: Option[] = [
 /** US-09 AC30: what a guest who tapped "Sign in" expects to hear first. A
  *  connected or reconnecting record is not "in this browser", so guests only. */
 export const PICKER_GUEST_LEAD =
-  'Saved your record to Dropbox, Google Drive or GitHub before? Open it here. If not, it is in this browser, and you can choose a home for it now.';
+  'Saved your record to Dropbox, Google Drive or GitHub before? Open it here. If not, it is in this browser, and you can choose a home for it now. Safari can clear it after a week without a visit.';
 
 /** "Log off this device?", its Back and its button: the picker's step, and the crash screen's (US-11 AC14).
  *  Each caller runs the move (one at a time, AC45) and says when it is its own (`busy`). */
