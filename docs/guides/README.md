@@ -5,7 +5,7 @@ Public how-to guides, published at drstanfield.com/blogs/guides. One `.md` file 
 ## The contract
 
 - **The `.md` file is the master.** The blog HTML is generated from it. Never hand-edit the published HTML.
-  Publish with `node scripts/publish-guides.mjs --publish` (dry run without the flag; needs the
+  Publish with `node scripts/publish-guides.mjs --publish` (dry run without the flag; name one or more files to publish only those; needs the
   Dr Brad store's `SHOPIFY_EDU_SHOP` and `SHOPIFY_EDU_ACCESS_TOKEN` in the environment). It
   writes `body_html`, `title` and `summary_html` (`<p>` + the `description`), only the fields that
   differ, and never creates an article.

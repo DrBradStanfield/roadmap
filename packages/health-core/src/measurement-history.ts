@@ -7,7 +7,6 @@ import { UNIT_DEFS } from './units';
 import { ISO_DATE } from './validation';
 
 export interface DatedMeasurement {
-  /** YYYY-MM-DD */
   date: string;
   /** SI value, same units as the corresponding HealthInputs field. */
   value: number;

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Dr Brad</string>
+    <string name="my_health">My health</string>
+    <string name="loading">Loading</string>
+    <string name="failed">Something went wrong. Close the app and open it again.</string>
 </resources>

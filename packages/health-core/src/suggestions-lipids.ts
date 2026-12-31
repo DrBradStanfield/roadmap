@@ -21,7 +21,6 @@ export interface LipidMarker {
   kind: 'apoB' | 'nonHdl' | 'ldl';
   label: string;
   value: number;
-  // The on-treatment target.
   target: number;
   // Dr Brad counts the target itself as elevated.
   elevated: boolean;

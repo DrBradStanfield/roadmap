@@ -22,9 +22,7 @@ export interface UploadSaveIO<F> {
   holds(fileId: string): boolean;
   // Read bytes only as the original is written. Return null if unreadable.
   original(fileId: string): F | null;
-  /** The original's MIME type by file id, '' when unknown. */
   mimeType(fileId: string): string;
-  // Reject on failure.
   write(ref: string, bytes: F, fileId: string): Promise<void>;
   stopped: DocumentSaveIO<F>['stopped'];
   makesFolders?: DocumentSaveIO<F>['makesFolders'];

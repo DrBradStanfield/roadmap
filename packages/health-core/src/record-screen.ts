@@ -1,3 +1,4 @@
+import { healthLayout, type HealthLayout } from './health-layout';
 import { rawDose } from './mappings';
 import { recordPlanWithKidney, type RecordPlan } from './record-plan';
 import type { RoadmapFile } from './roadmap-file';
@@ -164,9 +165,21 @@ export function assembleRecordScreen<Documents>(
 }
 
 export function buildRecordScreen<Documents>(
-  file: RoadmapFile, nowIso: string, choices: UnitChoices, options: RecordScreenOptions<Documents>,
-) {
-  return assembleRecordScreen(prepareRecordScreen(file, nowIso, choices, options), undefined, options);
+  file: RoadmapFile, nowIso: string, choices: UnitChoices, options: RecordScreenOptions<Documents> & { includeLayout?: boolean },
+): RecordScreen<Documents> {
+  const screen = assembleRecordScreen(prepareRecordScreen(file, nowIso, choices, options), undefined, options);
+  if (options.includeLayout === true) {
+    try {
+      return { ...screen, ...healthLayout(screen, file, nowIso, options.idOf) };
+    } catch {
+      // The client can still draw the original screen.
+    }
+  }
+  return screen;
 }
 
-export type RecordScreen<Documents> = ReturnType<typeof buildRecordScreen<Documents>>;
+export type AssembledScreen<Documents> = ReturnType<typeof assembleRecordScreen<Documents>>;
+export type RecordScreen<Documents> = AssembledScreen<Documents> & {
+  layout?: HealthLayout;
+  myData: { whtr?: import('./record-rows').MyDataRow };
+};

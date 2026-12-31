@@ -15,7 +15,6 @@ import { opensFollowup, ruleOf } from './screening-rules';
 export interface ScreeningTest {
   screening: ScreeningTestId;
   method: string; // Choice option value with a repeat interval.
-  /** YYYY-MM. */
   date: string;
   /** Result option value, null or '' when none was given. */
   result: string | null;
@@ -216,7 +215,6 @@ function currentTest(file: RoadmapFile, screening: ScreeningTestId): { method: s
 }
 
 export interface ScreeningHistoryEntry {
-  /** null when `derived` is true (scalar test with no row). */
   id: string | null;
   method: string;
   methodLabel: string;
@@ -224,9 +222,7 @@ export interface ScreeningHistoryEntry {
   dateLabel: string;
   result: string | null;
   resultLabel: string | null;
-  /** True for a scalar-only entry not yet written as a row. */
   derived: boolean;
-  /** True for the scalars' test used by the plan; at most one entry. */
   current: boolean;
 }
 

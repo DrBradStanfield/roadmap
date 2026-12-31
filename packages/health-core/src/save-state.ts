@@ -60,7 +60,7 @@ export function writePending(s: SaveState): boolean {
   return s.mode === 'saving' || s.mode === 'waiting';
 }
 
-// While an erase reads, no new pass carries an unsaved change (US-11 AC7a).
+// While an erase reads, no new pass carries an unsaved change.
 export function savePaused(s: SaveState): boolean {
   return s.mode === 'erasing' && s.phase === 'reading' && unsaved(s.under);
 }
@@ -70,7 +70,7 @@ export function retryOwed(s: SaveState): boolean {
   return s.mode === 'failed' && s.cause === 'other';
 }
 
-// A retry that comes due while an erase reads waits for it to stop short (US-11 AC7a).
+// A retry that comes due while an erase reads waits for it to stop short.
 export function retryHeld(s: SaveState): boolean {
   return s.mode === 'erasing' && s.phase === 'reading' && retryOwed(s.under);
 }
@@ -157,7 +157,7 @@ function swapped(s: SaveBase): SaveBase {
 }
 
 // Refuse edits and a second erase throughout. Abort only before the swap.
-// While reading, no pass starts: a running one ends as it would, and an abort arms one save for what waits or was asked for (US-11 AC7a).
+// While reading, no pass starts: a running one ends as it would, and an abort arms one save for what waits or was asked for.
 // After the swap, dispatch eraseEnded even if the write fails.
 export function transition(s: SaveState, e: SaveEvent): SaveStep {
   if (s.mode !== 'erasing') {

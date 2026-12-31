@@ -1,29 +1,5 @@
-/**
- * Google Drive storage adapter — the consumer cloud backend (impl plan §4.1,
- * decision record §14).
- *
- * AUTH (hybrid — Brad's call, 2026-06-10):
- *  - PRIMARY: authorization-code flow via a full-page redirect (same UX as
- *    Dropbox). The code/refresh exchange happens on Brad's STATELESS endpoint
- *    (api.google-token.ts) because Google only grants refresh tokens when the
- *    client secret is presented — and a secret can never ship in browser JS.
- *    The endpoint stores nothing; the refresh token lives HERE, in the user's
- *    browser (same posture as Dropbox's). Result: connect once, stay connected.
- *  - FALLBACK: if the endpoint is unreachable (server down / gone dark), a GIS
- *    popup on a user gesture mints a ~1 h access token and sync continues
- *    serverless (acquireViaPopup, used by the Reconnect button).
- *
- * SCOPING: drive.file — the app sees ONLY files it created (including raw lab
- * documents later), never the rest of the user's Drive. The record lives as a
- * Drive files discovered by name (`health-roadmap.json`, `chat-history.json`, …).
- *
- * CONCURRENCY: Drive v3 has no conditional write (no ETag/sha/rev). This
- * adapter does what the hosted `DriveAdapter` does (mcp-architecture.md §7):
- * read `version` before the bytes, re-read it just before the upload, and
- * refuse with ConflictError if it moved so the SyncManager re-merges. The
- * check-to-upload gap of one PATCH round trip remains; verify-after-write
- * catches a writer who lands inside it.
- */
+/** Google requires a client secret for refresh grants, so the stateless endpoint exchanges codes and the browser holds the refresh token. A user gesture can open GIS if the endpoint is down.
+ * Keep drive.file scope. Drive lacks conditional writes, so check versions before upload and verify afterward to detect races. */
 import { APPLE_HEALTH_FILE_NAME, answerOutcome, ConflictError, fetchOrFail, ROADMAP_FILE_NAME, StorageError, jsonBody, type ReadResult, type SignInAdapter, type WriteOptions, type WriteResult } from '@roadmap/health-core/adapter';
 import { driveCreateFile, driveDownloadDocument, driveDownloadJson, driveFileIsLive, driveFileVersion, driveFindFileId, driveUpdateIfVersion, driveUploadDocument, readDriveRecord, writeDriveRecord } from '@roadmap/health-core/drive-rest';
 import { discoverCopies } from '@roadmap/health-core/drive-rest-record';
@@ -80,11 +56,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
   /** That token, else null, and whether it can be refreshed; read only (US-09 AC67, token-flight.ts). */
   heldToken(): ReturnType<typeof heldGrant> { return heldGrant(this.tokens); }
 
-  /**
-   * PRIMARY connect: full-page redirect to Google (PKCE). Never resolves in
-   * this page load — the flow completes via `completeRedirect()` on return.
-   * access_type=offline + prompt=consent ⇒ Google issues a refresh token.
-   */
+  /** The redirect completes on a new page, so this promise never resolves here. Google needs offline access and consent to issue a refresh token. */
   async connect(): Promise<void> {
     const verifier = generateCodeVerifier();
     const challenge = await deriveCodeChallenge(verifier);
@@ -115,11 +87,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
     return claimRedirectCancel(PKCE_KEY);
   }
 
-  /**
-   * Call once on page load. If the URL carries an OAuth code from OUR flow
-   * (matched via this adapter's own PKCE session entry), exchanges it on the
-   * stateless endpoint and returns a connected adapter; otherwise null.
-   */
+  /** Run once on return. Only exchange a code matched to this adapter’s PKCE session. */
   static async completeRedirect(config: GoogleDriveConfig): Promise<GoogleDriveAdapter | null> {
     const claimed = claimRedirectCode(PKCE_KEY); // null when the ?code isn't ours
     if (!claimed) return null;
@@ -162,16 +130,8 @@ export class GoogleDriveAdapter implements SignInAdapter {
     return (await this.refresh()) === 'ok';
   }
 
-  /**
-   * The refresh with its failure mode kept: 'none' = there is no refresh token
-   * to use (never had one, or it was revoked), or the endpoint refused it with
-   * a 400/401 (kept unless Google said invalid_grant), which will not change on its
-   * own; 'transient' = the endpoint was unreachable or errored, so the next
-   * attempt may succeed. The reminders identity needs the difference — a
-   * transient failure must not block auto-enrolment forever (review 2026-09-10).
-   * A refusal, or an expired popup grant, ends this page's sign-in; a grant it
-   * knows is dead is not posted again (US-09 AC48).
-   */
+  /** Distinguish transient outages so reminder enrolment can retry. Keep refused grants unless Google returns invalid_grant.
+   * A refusal or expired popup ends this page’s sign-in. Never repost a known dead grant (US-09 AC48). */
   private async refresh(): Promise<'ok' | 'none' | 'transient'> {
     const startedFrom = this.tokens?.refreshToken;
     if (!startedFrom) {
@@ -202,14 +162,8 @@ export class GoogleDriveAdapter implements SignInAdapter {
     return 'ok';
   }
 
-  /**
-   * Disconnect and a sign-in elsewhere run on other adapters, so the stored
-   * grant is the only shared truth. Read after a refresh's last await: if it is
-   * no longer the grant the refresh started from, this adapter keeps nothing
-   * and leaves storage alone. A replaced grant may be another account, so it
-   * is never adopted (US-09 AC2f). A grant gone while the account stays is
-   * another tab's invalid_grant: this page's sign-in ended too (US-09 AC48).
-   */
+  /** Recheck storage after the last await because other tabs can disconnect or switch accounts. Never adopt or overwrite a replaced grant (US-09 AC2f).
+   * A missing grant with the account still present means another tab invalidated this sign-in (US-09 AC48). */
   private grantMoved(startedFrom: string): boolean {
     const stored = getSignIn<DriveTokens>(TOKENS_KEY);
     if (stored?.refreshToken === startedFrom) return false;
@@ -223,17 +177,8 @@ export class GoogleDriveAdapter implements SignInAdapter {
     this.clearTokens();
   }
 
-  /**
-   * A fresh signed ID token for the reminders opt-in (US-17 AC7) — the one
-   * credential the server still accepts, because it grants nothing. Reuses the
-   * one token-refresh implementation (incl. its revoked-token handling); the
-   * refresh grant returns a fresh ID token when the original grant included
-   * openid. Null when there is none: the popup path that used to send a Drive
-   * ACCESS token as fallback is gone — the caller falls back to the address
-   * (accountEmail) or asks for one. Never opens a popup. THROWS when the
-   * refresh failed transiently: that is "try again next visit", not "no token
-   * to give", and the caller must not remember it as the latter.
-   */
+  /** Only send a signed ID token for reminders because it grants no Drive access (US-17 AC7). Refresh requires the original openid scope.
+   * Without a token use email, never a popup. Throw on temporary failure so the next visit retries. */
   async getReminderIdToken(): Promise<string | null> {
     const outcome = await this.refresh();
     if (outcome === 'transient') throw new StorageError('Google token refresh unavailable — retry later.', undefined, undefined, undefined, undefined, 'no-answer');
@@ -245,7 +190,6 @@ export class GoogleDriveAdapter implements SignInAdapter {
     return this.stored?.accountEmail ?? null;
   }
 
-  // --- file ops -------------------------------------------------------------
 
   async appleHealthCopies() {
     const cached = this.cachedFileId(APPLE_HEALTH_FILE_NAME);
@@ -341,15 +285,8 @@ export class GoogleDriveAdapter implements SignInAdapter {
     return folder ? this.ensureSubfolderId(folder) : this.ensureFolderId();
   }
 
-  // --- change signal (US-34) -------------------------------------------------
 
-  /**
-   * Tell the store when OUR file moved, by walking Drive's changes feed. The
-   * `drive.file` scope keeps the feed to files this app created, so it is
-   * small — but a second app-created file (chat history) must not re-read the
-   * record, hence the file-id test. An unknown id means the record has not
-   * been created yet, and then any change is worth a look.
-   */
+  /** Filter the drive.file feed by id so chat writes cannot trigger record reads. Without a known id, check every change. */
   watch(fileName: string, onChange: () => void, signal: AbortSignal): void {
     void driveWatchLoop({
       recordIds: this.recordIds,
@@ -359,7 +296,6 @@ export class GoogleDriveAdapter implements SignInAdapter {
     }, fileName, onChange, signal);
   }
 
-  // --- helpers --------------------------------------------------------------
 
   /** Drive refused the access token (an API 401): it is spent here and in a stored popup grant (spentGrant), so the next call refreshes and the refresh decides (US-09 AC48, AC73). Rethrows: the 401 still fails this call. */
   private readonly refused = (error: unknown): never => {
@@ -410,7 +346,6 @@ export class GoogleDriveAdapter implements SignInAdapter {
     this.entry.keep({ fileIds: { ...this.stored?.fileIds, [fileName]: fileId } });
   }
 
-  // --- app folder (drive-folder.ts) ----------------------------------------
 
   /** The folder functions' view of this adapter: live reads and writes of its
    *  state, its token calls and the two ensures they call back into. */
@@ -439,7 +374,7 @@ export class GoogleDriveAdapter implements SignInAdapter {
     return { Authorization: `Bearer ${await this.getToken()}` };
   }
 
-  /** Valid cached token → server refresh → otherwise interaction is needed. Signed out, only a valid popup grant passes: a raise names one only once expired, so it is the reconnect's (US-09 AC48, Codex R2). */
+  /** Valid cached token → server refresh → otherwise interaction is needed. Signed out, only a valid popup grant passes: a raise names one only once expired, so it is the reconnect's (US-09 AC48). */
   private async getToken(): Promise<string> {
     const refreshed = this.hasValidToken() && !(isSignedOut(this.id) && this.tokens!.refreshToken) ? 'ok' : await this.refresh();
     if (refreshed === 'ok') return this.tokens!.accessToken;

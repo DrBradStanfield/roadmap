@@ -700,9 +700,9 @@ describe('loop-push: line caps (US-64 AC48)', () => {
     expectRefused(run(work), sha, /docs\/loops\/x\/notes\/big\.md: 599 lines \(cap 500\)/);
   });
 
-  it('CLAUDE.md: 270 lines pass (250 is the target), 271 are over', () => {
-    expect(at('CLAUDE.md', 270)).toEqual([]);
-    expect(at('CLAUDE.md', 271)).toEqual(['CLAUDE.md: 271 lines (cap 270)']);
+  it('CLAUDE.md: 160 lines pass, 161 are over', () => {
+    expect(at('CLAUDE.md', 160)).toEqual([]);
+    expect(at('CLAUDE.md', 161)).toEqual(['CLAUDE.md: 161 lines (cap 160)']);
   });
 
   it('ios/CLAUDE.md: 100 lines pass, 101 are over', () => {

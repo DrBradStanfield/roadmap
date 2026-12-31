@@ -2,11 +2,8 @@ import Foundation
 import Observation
 import UIKit
 
-/// US-56's state: whether to show the Turn On row or the cards, and the cards' latest
-/// readings. The cards' last readings are kept in one file on this iPhone, so they draw in
-/// the first frame at launch (AC2, AC15; Brad 2026-10-27): never a record row, UserDefaults
-/// or a page's days. HealthKit is read off the main thread; only the results land here.
-/// Nothing is logged. One per app, in the environment (HealthRoadmapApp).
+/// Keep the last cards in a separate local file for the first frame (US-56 AC2, AC15). Never use record rows, UserDefaults or page history for this cache.
+/// One instance per app. Read HealthKit off the main thread and log nothing.
 @MainActor
 @Observable
 final class LiveHealth {
@@ -15,10 +12,9 @@ final class LiveHealth {
     /// Whether the sheet is due, access granted, or the cards read (AC4, AC5, AC5d); changed
     /// only through `LiveAccess.transition`.
     private(set) var access: LiveAccess = .unknown
-    /// Each metric's latest reading; a metric with none is left out (AC6). Kept while the views
-    /// read it; lead S15 removes it once they switch on `access`.
+    /// Omit metrics without readings (AC6).
     var cards: [LiveMetric: LiveCard] { access.cards }
-    /// Counts returns to the app and unlocks: an open page reads again on each (Codex R1).
+    /// Counts returns to the app and unlocks: an open page reads again on each.
     private(set) var wakes = 0
     /// A metric page is on screen, for Clarity's fixed screen name "Apple Health metric" (usage signal).
     var pagesOpen = 0
@@ -28,23 +24,21 @@ final class LiveHealth {
 
     @ObservationIgnored let store: any LiveHealthStore
     @ObservationIgnored let now: @Sendable () -> Date
-    /// One calendar for the days, nights and labels, following the phone's zone (adversary R2).
+    /// One calendar for the days, nights and labels, following the phone's zone.
     @ObservationIgnored let calendar: Calendar
     /// When the running read began; nil when none runs.
     @ObservationIgnored private var started: ContinuousClock.Instant?
-    /// The refresh asked for during the running one, with the ticket it was asked under (Codex C-R2).
+    /// The refresh asked for during the running one, with the ticket it was asked under.
     @ObservationIgnored private var queued: Ticket?
     @ObservationIgnored private var lastWake: ContinuousClock.Instant?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     /// The cards' last readings (AC2); nil keeps none.
     @ObservationIgnored private let kept: URL?
-    /// Bumped by `forget()`: a read begun before it lands nowhere (Codex R1, adversary R4).
+    /// Bumped by `forget()`: a read begun before it lands nowhere.
     @ObservationIgnored private var generation = 0
-    /// Each page's history, kept beside the cards (AC7a, Brad 2026-11-03); read and written off
-    /// the main thread.
+    /// Read and write cached page history off the main thread (AC7a).
     @ObservationIgnored let history: LiveHistory
-    /// Counts each metric's history removals: an open page clears what it shows and reads again,
-    /// and a read it began before is dropped (Codex R2).
+    /// Removing history must invalidate outstanding reads and make any open page reload.
     private(set) var removals: [LiveMetric: Int] = [:]
 
     init(store: any LiveHealthStore, now: @escaping @Sendable () -> Date = { .now }, calendar: Calendar = .autoupdatingCurrent, kept: URL? = nil) {
@@ -75,9 +69,7 @@ final class LiveHealth {
         }
     }
 
-    /// Back in the app, or unlocked: the cards and an open page read again (AC2, AC13,
-    /// Codex R1). An unlock and a return land together, so a second one within about 2 s
-    /// is the same wake (E1).
+    /// Unlock and foreground events often arrive together. Treat wakes within about 2 s as one refresh (AC2, AC13, E1).
     func wake() {
         guard available else { return }
         let clock = ContinuousClock.now
@@ -87,12 +79,8 @@ final class LiveHealth {
         Task { await refresh() }
     }
 
-    /// Checks whether the sheet is still due, then reads the cards, each time My health shows
-    /// (AC2). A refresh asked for during one runs once more after it, unless the running
-    /// read began under about 2 s before: its answer is as fresh (E1). `force` always runs it
-    /// once more (after Apple's sheet, N2). A cancelled read writes nothing (N1). The one asked
-    /// for during it keeps its own ticket: it runs if that still holds, so a request from
-    /// before an erase is dropped and one made after a reconnect is not (Codex C-R2).
+    /// Coalesce refreshes within about 2 s unless forced after the sheet (AC2, E1, N2). Cancelled reads write nothing (N1).
+    /// Keep the queued request’s own ticket so an erase invalidates earlier requests but spares a later reconnect.
     func refresh(force: Bool = false) async {
         guard available, let asked = ticket() else { return }
         if let started {
@@ -115,9 +103,9 @@ final class LiveHealth {
     /// One refresh under `begun`; it stops, keeping nothing, once that no longer holds.
     private func readOnce(_ begun: Ticket) async {
         let store = reader(begun)
-        // A check that fails keeps what was known, so the Turn On row never flashes (adversary R4).
+        // A check that fails keeps what was known, so the Turn On row never flashes.
         let due = try? await store.needsRequest()
-        // Erased or disconnected meanwhile: this refresh keeps nothing (Codex R1).
+        // Erased or disconnected meanwhile: this refresh keeps nothing.
         guard holds(begun) else { return }
         send(.checked(due))
         // Access reset: the sheet is due again, so the kept readings and histories go (AC2).
@@ -134,12 +122,12 @@ final class LiveHealth {
             let (read, absent) = try await Self.readCardsNoting(store, now: now(), calendar: calendar)
             guard holds(begun) else { return }
             // Unchanged readings are not written, so nothing redraws (E5). An empty read always
-            // removes the file, even one the launch could not read (adversary R3).
+            // removes the file, even one the launch could not read.
             if cards != read || read.isEmpty { keep(read) }
             // Drawn before the history awaits below, so an erase during them clears it.
             send(.cardsRead(read))
             // Health answered that it holds none of a metric (its access off in Settings, or
-            // emptied): that metric's history goes. A read that failed removes nothing (adversary R3, R10).
+            // emptied): that metric's history goes. A read that failed removes nothing.
             for metric in absent {
                 await history.remove(metric)
                 removed([metric])
@@ -211,7 +199,7 @@ final class LiveHealth {
 
     /// The kept readings' file: its own folder in Application Support, made the record's way
     /// and left out of iCloud and computer backups, but apart from the record, so no sync,
-    /// export or chat summary can reach it (AC2, Brad 2026-10-27).
+    /// export or chat summary can reach it (AC2).
     nonisolated static func keptFile(in base: URL = .applicationSupportDirectory) throws -> URL {
         try RecordStore.appFolder(in: base, named: "Apple Health").appending(path: "last-readings.json")
     }
@@ -227,17 +215,13 @@ final class LiveHealth {
             self.cards = Dictionary(uniqueKeysWithValues: cards.map { ($0.key.rawValue, $0.value) })
         }
 
-        /// The metrics the app shows.
         var shown: [LiveMetric: LiveCard] {
             Dictionary(uniqueKeysWithValues: cards.compactMap { key, card in LiveMetric(rawValue: key).map { ($0, card) } })
         }
     }
 
-    /// The cards' readings, off the main thread, each metric on its own: its newest sample
-    /// however old, then the 30 days ending on that sample's day for the value and trend. A
-    /// fixed window back from today lost a VO2 max from six weeks ago (Codex R2). A trend of
-    /// fewer than seven reads further back, for the last seven readings however old (AC14).
-    /// It returns them with the metrics Health answered that it holds none of (not a failed read).
+    /// Anchor the 30 days to each metric’s latest sample, however old. Extend sparse trends to seven readings (AC14).
+    /// Report confirmed empty reads separately from failures so a failed read cannot clear history.
     @concurrent
     nonisolated static func readCardsNoting(_ store: any LiveHealthStore, now: Date, calendar: Calendar) async throws -> (cards: [LiveMetric: LiveCard], absent: Set<LiveMetric>) {
         try await withThrowingTaskGroup(of: (LiveMetric, LiveCard?, Bool).self) { group in
@@ -276,11 +260,8 @@ final class LiveHealth {
             let card = LiveMaths.card(nights: nights, today: today, calendar: calendar)
             let held = nights.filter { $0.hasSleep && $0.day <= today }.map(\.day)
             if let card, !LiveMaths.readsBack(held, today: now, calendar: calendar) { return card }
-            // The trend needs older nights (AC14), or the newest sample was a nap after 6 pm,
-            // dated tomorrow, and the last real night is older than the 30 days (Codex R2,
-            // 2026-10-26): look back as far as a sleep page does, and at least as far as the
-            // first read. A read-back that fails or finds nothing more keeps the first card
-            // (Codex R2, 2026-10-26).
+            // A nap after 6 pm can date to tomorrow and the last night can fall outside 30 days (AC14).
+            // Cover at least the first read and the page window. Keep the first card if the extra read fails or adds nothing.
             guard !segments.isEmpty else { return nil }
             let back = LiveHealth.pageStart(reaching: from, back: 200, now: now, calendar: calendar)
             let older = LiveMaths.nights(try await optional { try await store.sleep(from: back, to: now) } ?? [], calendar: calendar)
@@ -293,7 +274,7 @@ final class LiveHealth {
         let held = days.filter { $0.value != nil }
         guard let card, LiveMaths.readsBack(held.map(\.start), today: now, calendar: calendar) else { return card }
         // The last seven, however old, may be further back (AC14). A read-back that fails or
-        // finds nothing more keeps the first card (Codex R2, 2026-10-26).
+        // finds nothing more keeps the first card.
         let back = calendar.date(byAdding: .day, value: -400, to: from) ?? from
         let older = try await self.days(store, metric, from: back, to: now)
         guard older.filter({ $0.value != nil }).count > held.count else { return card }
@@ -301,7 +282,7 @@ final class LiveHealth {
     }
 
     /// The first instant a page reads: `back` days before today, or the day of the card's
-    /// reading when that is older, so a page always holds its card's reading (Codex R2).
+    /// reading when that is older, so a page always holds its card's reading.
     nonisolated static func pageStart(reaching reading: Date?, back: Int, now: Date, calendar: Calendar) -> Date {
         let start = calendar.date(byAdding: .day, value: -back, to: calendar.startOfDay(for: now)) ?? now
         return reading.map { min(start, calendar.startOfDay(for: $0)) } ?? start

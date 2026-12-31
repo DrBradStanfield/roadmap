@@ -11,7 +11,7 @@ import { answered } from './bundle.test-helpers';
 
 const file = (name: string) => readFileSync(join(__dirname, name), 'utf8');
 
-const source = ['entry.ts', 'phone-edit.ts', 'cloud.ts', 'cloud-documents.ts', 'app-doors.ts', 'erase.ts', 'library.ts', 'inbox.ts', 'value-doors.ts'].map(name => readCode(join(__dirname, name))).join('\n');
+const source = ['entry.ts', 'phone-edit.ts', 'cloud.ts', 'cloud-documents.ts', 'app-doors.ts', 'erase.ts', 'library.ts', 'inbox.ts', 'value-doors.ts', 'typed-doors.ts'].map(name => readCode(join(__dirname, name))).join('\n');
 
 describe('bridge contract source (I-2, US-25 AC18, AC18c)', () => {
   it('generates bridge-contract.json byte for byte, so the bridge id is unchanged', () => {
@@ -79,6 +79,8 @@ describe('US-25 AC18c: doors parse their arguments (I-2 step 2)', () => {
   it('an optional argument may be left out; a contract one may not', () => {
     expect(() => checkArgs('screenJson', ['{}', 'now', 'phone'])).not.toThrow();
     expect(() => checkArgs('screenJson', ['{}', 'now', 'phone', '{}', true])).not.toThrow();
+    expect(() => checkArgs('screenJson', ['{}', 'now', 'phone', '{}', false, 'NZ', true])).not.toThrow();
+    expect(() => checkArgs('screenJson', ['{}', 'now', 'phone', '{}', false, 'NZ', 'yes'])).toThrow('includeLayout');
     expect(() => checkArgs('screenJson', ['{}', 'now'])).toThrow('screenJson: deviceId');
     expect(() => checkArgs('documentSave', ['{}', '{}', '{}', null, 'e', 'now', 'phone'])).not.toThrow();
     expect(() => checkArgs('documentSave', ['{}', '{}', '{}', new ArrayBuffer(1), 'e', 'now', 'phone'])).not.toThrow();

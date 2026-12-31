@@ -5,9 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.drstanfield.healthroadmap.health.HealthEvent
+import com.drstanfield.healthroadmap.ui.RoadmapApp
+import com.drstanfield.healthroadmap.ui.RoadmapTheme
 
 class MainActivity : ComponentActivity() {
     private val model: RecordModel by viewModels()
@@ -17,7 +19,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val state by model.state.collectAsState()
-            MaterialTheme { RecordScreen(state) }
+            RoadmapTheme { RoadmapApp(state, model.tints, model::open) { model.send(HealthEvent.Back) } }
         }
     }
 }

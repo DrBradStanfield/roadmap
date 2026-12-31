@@ -73,7 +73,6 @@ struct InboxCard: View {
     }
 }
 
-/// The line above the plan.
 struct InboxNotice: View {
     let line: InboxLine
     let busy: Bool
