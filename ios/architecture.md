@@ -274,6 +274,9 @@ three forms; a later Android app follows the same three:
   changed case, then update the pin. A disagreement is reported, never settled by marking cases
   expected to differ. First use:
   `ChatThreadRead` against chat-turn.ts (`chat-thread-read-cases.json`). No new engine door.
+  `CloudConnection` differs in one way (US-25 AC11m, 2026-12-31): its reference, health-core's `cloud-connection.ts`,
+  is not run by the web, whose connection is rebuilt from storage on each load. `cloud-connection.test.ts` holds the
+  reference to the rows of `CloudConnectionTests.swift`. Change a hand-written row in both.
 - **Native constants pinned by fixture.** Limits and words both clients hold are read from one
   committed fixture (`upload-decisions.json`, UploadDecisionPinsTests; the number boxes' typing
   widths in `typed-number-cases.json`, TypedNumberTableTests). The supplement dose rule and its
