@@ -15,7 +15,7 @@ export interface DayRow {
 }
 
 export interface DayReading {
-  day: string; // yyyy-mm-dd
+  day: string;
   id: string;
   value: number; // SI for a core metric, systolic for blood pressure.
   dia?: { id: string; value: number; comparator?: Comparator };

@@ -29,7 +29,7 @@ Part of [Health by Dr Brad — Architecture (v2, local-first)](../architecture-v
 <a id="crons"></a>
 ## Crons
 
-Each worker **auto-starts on module import** at the bottom of its own file; [entry.server.tsx](../../app/entry.server.tsx) imports the `stop*` functions (which triggers the start) and wires them to SIGTERM. There is no central registry.
+Each worker **auto-starts on module import** at the bottom of its own file; [entry.server.tsx](../../app/entry.server.tsx) imports the `stop*` functions (which triggers the start) and runs them once, at the first SIGINT or SIGTERM (US-28 AC11). There is no central registry.
 
 - [reminder-v2-cron.server.ts](../../app/lib/reminder-v2-cron.server.ts) — daily; emails due reminders from `reminder_optin_v2`. health-tool-app only (`RUN_SHARED_CRONS = 'true'` in fly.toml; US-23 AC14)
 - [chat-purge-cron.server.ts](../../app/lib/chat-purge-cron.server.ts) — daily; blanks chat text past 30 days. health-tool-app only, same flag (US-28 AC8)

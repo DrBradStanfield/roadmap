@@ -1,12 +1,6 @@
 import { browserEraseRetry } from '@roadmap/health-core/record-session-erase';
 import { clearInbox, eraseInbox } from './inbox-lifetime';
-/**
- * The web's RecordHost (health-core record-host.ts): localStorage is the
- * device tier, and on a cloud it holds the mirror of a save the cloud
- * refused. The marker functions live here because the host is what owns
- * them; roadmap-store.ts re-exports them for the modules that import them
- * from there.
- */
+/** In cloud mode localStorage mirrors refused saves. */
 import { PENDING_MIRROR_KEY, LIFTED_REVISION_KEY } from '../lib/browser-keys';
 import { ROADMAP_FILE_NAME, type StorageAdapter } from '@roadmap/health-core/adapter';
 import type { RecordFailureOp, RecordHost, RemoteChange } from '@roadmap/health-core/record-host';
@@ -28,14 +22,8 @@ import { trackProductEvent } from '../lib/server-api';
 import type { SaveRetry } from '@roadmap/health-core/save-retry-words';
 import { failureTags, recordFailure, storageCauseClass, storageFailureClass, type OpTag } from '../lib/error-diagnostics';
 
-/**
- * Set while the on-device copy may hold changes a cloud backend hasn't seen
- * (US-09 AC4): a failed cloud persist mirrors the working copy locally under
- * this marker; a failed connect-time lift and an on-device fallback session
- * (standalone/connect.ts) mark the existing local file the same way. Cleared by the next successful cloud
- * save, after create() has merged the on-device copy back in. ONLY the
- * functions below write it — the key is exported for tests alone.
- */
+/** Mark the device copy pending on refused saves, failed lifts and offline fallback. Clear only after merging it and saving to the cloud (US-09 AC4).
+ * Only this module owns marker writes. The key is exported for tests. */
 export { PENDING_MIRROR_KEY } from '../lib/browser-keys';
 
 /** The device copy's revision a connect's lift uploaded (DeviceMirror.lifted). */
@@ -51,17 +39,8 @@ export const SYNC_PENDING_EVENT = 'hr:sync-pending-changed';
  *  with it as the detail; the storage line listens. */
 export const SAVE_STATUS_EVENT = 'hr:save-status-changed';
 
-/**
- * Fired when a re-read brought something new into the working copy — another
- * device, or an AI connector writing to the same file (US-34). HealthTool
- * listens and re-runs its own load path, so an open page shows the change
- * without a reload. The counting is HealthTool's: it fires
- * `remote_change_applied` when it has actually re-rendered. Its detail is the
- * engine's RemoteChange: `{ erase }`, the erase identity a merge moved the
- * record to, or null for any other change (US-16 AC2a). The store cannot
- * import the API layer — the v2 builds alias `lib/api` to `lib/roadmap-data`,
- * which imports the store, and the cycle would be real.
- */
+/** Count remote changes only after rendering. The event carries the merged erase identity or null (US-34, US-16 AC2a).
+ * Importing the API here would create a cycle through the roadmap-data alias. */
 export const REMOTE_CHANGED_EVENT = 'hr:remote-changed';
 
 export function notify(name: string, detail?: unknown): void {
@@ -107,15 +86,8 @@ function storageReachable(): boolean {
   try { return Boolean(localStorage); } catch { return false; }
 }
 
-/**
- * The record host's `stillChosen` on the web. The cloud page's device copy is
- * still its mirror only while ALL hold (US-09 AC2, AC2c): this page may write
- * health data here at all (healthWritesAllowed); the same sign-in, so no
- * log-off on this device since `openedUnder`, heard or not; and the same
- * provider, still named by this browser. Both the sign-in half and the
- * provider half must stay: after a log-off and a new sign-in to the same
- * provider the name alone matches again, and after a switch the id alone does.
- */
+/** Require write permission, the same sign-in and the same provider (US-09 AC2, AC2c).
+ * A fresh login can reuse the provider name and a provider switch can keep the sign-in id. */
 function sameSignInAndProvider(store: StorageAdapter, openedUnder: LogOffId): boolean {
   return healthWritesAllowed() && logOffId() === openedUnder && safeGetItem(BACKEND_KEY) === store.id;
 }

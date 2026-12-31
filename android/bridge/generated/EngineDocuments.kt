@@ -28,6 +28,157 @@ data class DocumentFile(
     val previewName: String? = null
 )
 
+@Serializable
+data class HealthLayout(
+    val topics: kotlin.collections.List<HealthLayoutTopic>,
+    val shortcuts: kotlin.collections.List<String>,
+    val notice: HealthLayoutNotice? = null,
+    val disclaimer: String,
+    val fdaLine: String? = null
+)
+
+@Serializable
+data class HealthLayoutGroup(
+    val heading: String? = null,
+    val badge: String? = null,
+    val lines: kotlin.collections.List<HealthLayoutLine>,
+    val foot: String? = null
+)
+
+@Serializable(with = HealthLayoutLineSerializer::class)
+sealed interface HealthLayoutLine {
+
+    @Serializable
+    @SerialName("row")
+    data class Row(
+        val id: String,
+        val target: String? = null
+    ) : HealthLayoutLine
+
+    @Serializable
+    @SerialName("derived")
+    data class Derived(
+        val id: String,
+        val opens: String,
+        val label: String? = null,
+        val target: String? = null
+    ) : HealthLayoutLine
+
+    @Serializable
+    @SerialName("suggestion")
+    data class Suggestion(
+        val id: String,
+        val question: String? = null
+    ) : HealthLayoutLine
+
+    @Serializable
+    @SerialName("screening")
+    data class Screening(
+        val id: String,
+        val title: String,
+        val summary: String? = null,
+        val due: String? = null,
+        val line: String? = null,
+        val suggestions: kotlin.collections.List<String>,
+        val row: String? = null,
+        val add: String? = null
+    ) : HealthLayoutLine
+
+    @Serializable
+    @SerialName("question")
+    data class Question(
+        val id: String
+    ) : HealthLayoutLine
+
+    @Serializable
+    @SerialName("medicine")
+    data class Medicine(
+        val id: String,
+        val add: String? = null
+    ) : HealthLayoutLine
+
+    @Serializable
+    @SerialName("supplement")
+    data class Supplement(
+        val id: String,
+        val source: String,
+        val heading: String? = null,
+        val day: String? = null,
+        val addDose: String? = null
+    ) : HealthLayoutLine
+
+    @Serializable
+    @SerialName("stopped")
+    data class Stopped(
+        val id: String,
+        val heading: String? = null,
+        val day: String,
+        val action: String,
+        val addDose: String? = null
+    ) : HealthLayoutLine
+
+    @Serializable
+    @SerialName("action")
+    data class Action(
+        val id: String,
+        val label: String
+    ) : HealthLayoutLine
+
+    @Serializable
+    @SerialName("slot")
+    data class Slot(
+        val id: String
+    ) : HealthLayoutLine
+
+    /** A case this build does not list (a later engine added it), by its tag. */
+    @Serializable
+    data class Unknown(val kind: String) : HealthLayoutLine
+}
+
+/** HealthLayoutLine read by its "kind": a tag this build does not list reads as Unknown. */
+object HealthLayoutLineSerializer : JsonContentPolymorphicSerializer<HealthLayoutLine>(HealthLayoutLine::class) {
+    override fun selectDeserializer(element: JsonElement): DeserializationStrategy<HealthLayoutLine> =
+        when (element.jsonObject["kind"]?.jsonPrimitive?.contentOrNull) {
+            "row" -> HealthLayoutLine.Row.serializer()
+            "derived" -> HealthLayoutLine.Derived.serializer()
+            "suggestion" -> HealthLayoutLine.Suggestion.serializer()
+            "screening" -> HealthLayoutLine.Screening.serializer()
+            "question" -> HealthLayoutLine.Question.serializer()
+            "medicine" -> HealthLayoutLine.Medicine.serializer()
+            "supplement" -> HealthLayoutLine.Supplement.serializer()
+            "stopped" -> HealthLayoutLine.Stopped.serializer()
+            "action" -> HealthLayoutLine.Action.serializer()
+            "slot" -> HealthLayoutLine.Slot.serializer()
+            else -> HealthLayoutLine.Unknown.serializer()
+        }
+}
+
+@Serializable
+data class HealthLayoutNotice(
+    val title: String,
+    val text: String,
+    val action: String? = null
+)
+
+@Serializable
+data class HealthLayoutTopic(
+    val id: String,
+    val groups: kotlin.collections.List<HealthLayoutGroup>
+)
+
+@Serializable
+data class PhonePlanRows(
+    val weightTarget: String? = null,
+    val cholesterol: kotlin.collections.List<String>,
+    val nonHdlOpens: String? = null,
+    val egfrOpens: String? = null,
+    val egfrHides: String? = null,
+    val egfrOnPage: String? = null,
+    val tilePages: kotlin.collections.Map<String, kotlin.collections.List<String>>,
+    val listsPsa: Boolean? = null,
+    val offersPsa: Boolean? = null
+)
+
 @Serializable(with = ShelfBlockSerializer::class)
 sealed interface ShelfBlock {
 

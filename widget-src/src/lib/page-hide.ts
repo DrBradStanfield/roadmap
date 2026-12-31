@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { recordFailure } from './error-diagnostics';
 import { flushRoadmapStoreSync } from './roadmap-data';
 import { Sentry } from './sentry';
+import { ownLogOffHasBegun } from './storage';
 
 /** `closing` means beforeunload or pagehide. */
 export type HideStage = (closing: boolean) => void;
@@ -13,7 +14,8 @@ const afters = new Set<{ after: () => void }>();
 
 function run(closing: boolean): void {
   // Stage all waiting saves before the flush. One failure must not stop the others.
-  for (const { stage } of [...stages]) {
+  // After this page's own log-off nothing in its forms may reach the record (US-09 AC89a).
+  for (const { stage } of ownLogOffHasBegun() ? [] : [...stages]) {
     try { stage(closing); }
     catch (error) { Sentry.captureException(recordFailure(error, 'Page-hide save failed'), { tags: { area: 'page-hide' } }); }
   }

@@ -96,6 +96,51 @@ describe('WebDavAdapter concurrency (US-10 AC4)', () => {
     expect(headers.has('if-none-match')).toBe(false);
   });
 
+  describe('a version tag marked weak (W/)', () => {
+    /** A server over one file. `sent` is the tag a person's browser gets, `own` the tag the server compares.
+     *  With `strong` it compares as RFC 9110 says, and as Apache does it reads the list only up to a weak tag. */
+    function serve(own: (n: number) => string, strong: boolean) {
+      const file = { text: JSON.stringify(createEmptyFile({ deviceId: 'seed', now: NOW })), saves: 1, refused: 0 };
+      vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+        const tag = () => ({ ETag: `W/"${file.saves}"` });
+        if (init?.method !== 'PUT') return new Response(file.text, { headers: tag() });
+        const listed = (new Headers(init.headers).get('if-match') ?? '').split(',').map((one) => one.trim());
+        const weak = listed.findIndex((one) => one.startsWith('W/'));
+        if (!(strong && weak >= 0 ? listed.slice(0, weak) : listed).includes(own(file.saves))) {
+          file.refused++;
+          return new Response('', { status: 412 });
+        }
+        Object.assign(file, { text: String(init.body), saves: file.saves + 1 });
+        return new Response(null, { status: 204, headers: tag() });
+      }));
+      return file;
+    }
+    const rows = (text: string) => (JSON.parse(text) as RoadmapFile).measurements.map((m) => m.id).sort();
+    const save = (id: string, metric: string, value: number) => new SyncManager(new WebDavAdapter(CONFIG), id, ROADMAP_DOC, { now: () => NOW }).save(copy(id, metric, value));
+
+    it.each([
+      ['by a proxy, over a server with a strong tag', (n: number) => `"${n}"`, true],
+      ['by a server that compares tags as text', (n: number) => `W/"${n}"`, false],
+    ])('%s: a save lands, and one from an older read is refused', async (_name, own, strong) => {
+      const file = serve(own, strong);
+      const adapter = new WebDavAdapter(CONFIG);
+      const older = await adapter.read(ROADMAP_FILE_NAME);
+      expect((await save('A', 'weight', 80)).attempts).toBe(0);
+      await expect(adapter.write(ROADMAP_FILE_NAME, {}, older.version)).rejects.toBeInstanceOf(ConflictError);
+      expect(rows(file.text)).toEqual(['A']);
+      expect((await save('B', 'ldl', 3)).attempts).toBe(0);
+      expect(rows(file.text)).toEqual(['A', 'B']);
+      expect(file.refused).toBe(1);
+    });
+
+    it('by a server whose own tag is weak and which compares as the standard says: refused, and the file is as it was', async () => {
+      const file = serve((n) => `W/"${n}"`, true);
+      const before = file.text;
+      await expect(save('A', 'weight', 80)).rejects.toThrow('sync conflict storm');
+      expect(file.text).toBe(before);
+    });
+  });
+
   it('a stale update returning 412 remains a retryable conflict', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 412 })));
     await expect(new WebDavAdapter(CONFIG).write(ROADMAP_FILE_NAME, {}, '"1"')).rejects.toBeInstanceOf(ConflictError);

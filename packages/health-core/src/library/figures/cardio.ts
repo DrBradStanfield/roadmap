@@ -25,7 +25,6 @@ function stride(x: number, run: boolean, frame: number) {
     const ankle: Point = [x + dx, 0.564 - clearance - Math.max(0, sole[1])];
     const toe: Point = [ankle[0] + sole[0], ankle[1] + sole[1]];
 
-    // Solve the forward knee from the hip and ankle with fixed bone lengths.
     const dy = ankle[1] - y;
     const length = Math.hypot(dx, dy);
     const along = (length ** 2 + 0.121 ** 2 - 0.12 ** 2) / (2 * length);

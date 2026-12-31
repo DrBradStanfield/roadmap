@@ -13,7 +13,6 @@ export const MONTHS_FULL = [
   { value: '12', label: 'December' },
 ] as const;
 
-/** "November 2026" for 2026-11, "15 March 2024" for 2024-03-15; anything else as it is. */
 export function monthLabel(value: string): string {
   const m = /^(\d{4})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/.exec(value);
   if (!m) return value;

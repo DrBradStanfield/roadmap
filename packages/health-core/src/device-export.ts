@@ -9,7 +9,6 @@ export interface DeviceWrite {
   /** HealthKit replaces a sample only when its version rises. Clocks can go back.
    *  Use chain length, summing both for blood pressure so either correction counts. */
   version: number;
-  /** YYYY-MM-DD. */
   day: string;
   /** SI canonical values for one metric or both halves of a blood pressure reading. */
   values: Record<string, number>;

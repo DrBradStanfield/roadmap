@@ -23,7 +23,6 @@ import { RUN_ROADMAP_MAX_VALUES, RUN_ROADMAP_TOOL } from './run-roadmap-tool';
 
 export interface RoadmapRun {
   contextJson: string | null;
-  /** Field names used from the message. */
   applied: string[];
   /** Use known field names or 'values' / 'unknown' with fixed reasons. Never echo user values. */
   rejected: Array<{ field: string; reason: string }>;
@@ -215,7 +214,9 @@ export function runRoadmap(guestInputs: unknown, rawInput: unknown, now = new Da
     } else {
       delete payload.labEgfr;
       delete payload.labEgfrDate;
-      delete payload.labEgfrOutdated;
+      // Without a saved creatinine newer than the lab eGFR, the mark came from a high potassium, so it stays.
+      const savedDays = Array.isArray(history.creatinine) ? history.creatinine.map((p) => String(obj(p).date ?? '')) : [];
+      if (base.labEgfrDate !== undefined && savedDays.some((day) => day > String(base.labEgfrDate))) delete payload.labEgfrOutdated;
       // Drop the limit too, or buildChatContextJson restores labEgfr.
       dropLimits(payload, ['labEgfr']);
     }
@@ -262,7 +263,6 @@ export interface ToolResultBlock { type: 'tool_result'; tool_use_id: string | un
 export interface ChatTurnMessage { role: 'user' | 'assistant'; content: string | ReadonlyArray<ChatContentBlock | ToolResultBlock> }
 /** Usage signals must contain counts only, never user values. */
 export interface RoadmapRoundCounts { applied: number; rejected: number }
-/** Return undefined for unhandled tools. */
 export type ToolResultFor = (b: ChatContentBlock, blocks: readonly ChatContentBlock[]) => string | undefined;
 
 const NOT_RUN = 'Not run: one run_roadmap per turn; use the first result.';

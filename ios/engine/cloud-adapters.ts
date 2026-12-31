@@ -1,9 +1,4 @@
-// The two stores a phone cloud session stands on (US-25 AC11, US-09 AC4;
-// ios/architecture.md D5): the user's Dropbox or Google Drive, through
-// health-core's own REST adapters, and the phone's own record file as the
-// device mirror. Both are built from the natives Swift supplies. Web twins:
-// widget-src/src/storage/dropbox.ts and drive.ts (the cloud) and
-// local-storage-adapter.ts (the mirror). Also: how a cloud failure is named for Swift.
+// The phone’s record file mirrors refused cloud saves for both providers (US-25 AC11, US-09 AC4).
 import { ROADMAP_FILE_NAME, StorageError, ConflictError, LostUpdateError, UNREACHABLE_HINT, untilAborted, type ReadResult, type StorageAdapter, type WriteOptions, type WriteResult } from '../../packages/health-core/src/adapter';
 import { DropboxAdapter } from '../../packages/health-core/src/dropbox-rest';
 import { DriveAdapter } from '../../packages/health-core/src/drive-rest';
@@ -85,7 +80,7 @@ const LEGACY_REFUSALS: readonly string[] = ['This app does not send that request
 
 /** URLError codes of a network failure known to pass: no connection, a lost or timed-out one,
  *  a host not found or not reached, mobile data off or roaming barred for the app, and TLS or
- *  certificate failures (a Wi-Fi login page, a clock far wrong; owner, 2026-12-02). */
+ *  certificate failures (a Wi-Fi login page, a clock far wrong). */
 const PASSING_NETWORK_CODES: ReadonlySet<number> = new Set([
   -1009, -1005, -1001, -1004, -1003, -1006, // notConnectedToInternet, networkConnectionLost, timedOut, cannotConnectToHost, cannotFindHost, dnsLookupFailed
   -1020, -1018, // dataNotAllowed, internationalRoamingOff
@@ -137,15 +132,8 @@ function refreshSkipped(error: unknown): boolean {
   return false;
 }
 
-/**
- * The user's cloud, through health-core's own REST adapter, with a fresh
- * access token for each call (the phone refreshes with PKCE, in Swift). A
- * call the provider refuses with 401 runs once more on a forced refresh.
- * The adapters are the phone's own, so they file documents
- * (`{ documents: 'write' }`, US-52 AC13d); the record calls are unchanged.
- * A document ref is a folder path ('Letters/2026-01-01 Clinic letter.pdf')
- * for both providers, as `saveDocuments` builds it.
- */
+/** Swift supplies a token for each call and forces one refresh on 401.
+ * Both providers accept saveDocuments folder paths for originals on the phone (US-52 AC13d). */
 export class PhoneCloudAdapter implements StorageAdapter {
   readonly id: Provider;
   readonly label: string;
@@ -182,7 +170,7 @@ export class PhoneCloudAdapter implements StorageAdapter {
   }
 
   async write(fileName: string, body: object, expectedVersion: string | null, signal?: AbortSignal, options?: WriteOptions): Promise<WriteResult> {
-    // Sync status is the record's: the chat file's writes say nothing (adversary R3).
+    // Sync status is the record's: the chat file's writes say nothing.
     const record = fileName === ROADMAP_FILE_NAME;
     if (record) __native.notify('saving', '', this.session);
     const written = await this.run((cloud) => cloud.write(fileName, body, expectedVersion, signal, options)).catch((error: unknown) => {
@@ -252,12 +240,8 @@ function fingerprint(text: string): string {
   return `${text.length}-${(hash >>> 0).toString(16)}`;
 }
 
-/**
- * The phone's own record file, as the device mirror: where a save the cloud
- * refused waits (US-09 AC4), and the copy the app opens with when the cloud
- * cannot be reached. Swift writes it atomically; JavaScriptCore runs on one
- * queue, so nothing writes it between a read here and the write after it.
- */
+/** The phone file holds refused saves and opens offline (US-09 AC4).
+ * Swift writes atomically and JavaScriptCore’s single queue prevents intervening writes. */
 export class PhoneFileAdapter implements StorageAdapter {
   readonly id = 'file' as const;
   readonly label = 'This iPhone';
@@ -340,16 +324,8 @@ function failureKind(error: unknown): FailureKind {
   return 'unreachable';
 }
 
-/**
- * How a failed save of an erase failed, for cloudEraseHeld (S50b, US-25 AC16i). 'transient' only
- * for a failure known to pass: a network call with no answer (fetch never answered, a timeout,
- * an abort), 408, 429, a 5xx, or Google's rate or daily limit. 'definite': the provider refused
- * (sign in, storage full, a newer schema, any other status) and nothing was written. 'unknown':
- * anything else, a 401 whose refresh was skipped included, and any refusal met after a write that
- * may have landed (a later step's, or an upload's answer outside the refusals: US-25 AC34). Only 'transient' holds a Disconnect,
- * so a failure nobody recognised never traps the person. Not the error's outcome, which says
- * whether a write certainly did not land (write-refusal.ts).
- */
+/** Only transient failures should hold Disconnect (US-25 AC16i). An unclassified failure must not trap the user.
+ * A skipped refresh or a refusal after a possible write leaves the result unknown (US-25 AC34). */
 export function eraseFailure(error: unknown): 'transient' | 'definite' | 'unknown' {
   const refused = mayHaveLanded(error) ? 'unknown' : 'definite';
   if (failureKind(error) !== 'unreachable' || (error instanceof StorageError && error.reason === 'reconnect')) return refused;
@@ -376,7 +352,6 @@ function noAnswer(error: unknown): boolean {
   return false;
 }
 
-/** The messages of `error` and the errors it wraps, joined. */
 function messages(error: unknown): string {
   const said: string[] = [];
   for (let e = error, depth = 0; e instanceof Error && depth < 8; e = e.cause, depth++) said.push(e.message);

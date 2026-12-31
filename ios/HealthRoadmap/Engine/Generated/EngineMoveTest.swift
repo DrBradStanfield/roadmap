@@ -79,6 +79,12 @@ struct MoveTestRow: Codable, Equatable, Hashable, Sendable {
     let text: String
 }
 
+struct OnboardingAnswerResult: Codable, Equatable, Hashable, Sendable {
+    let message: String?
+    let editJson: String?
+    let canContinue: Bool
+}
+
 struct OtherUnitOffer: Codable, Equatable, Hashable, Sendable {
     let unit: String
     let question: String
@@ -137,5 +143,34 @@ enum RemoveValueAnswer: Codable, Equatable, Hashable, Sendable {
         case .unknown(let tag):
             try json.encode(tag, forKey: .kind)
         }
+    }
+}
+
+struct TypedEntryResult: Codable, Equatable, Hashable, Sendable {
+    let message: String?
+    let editJson: String?
+    let canSave: Bool
+}
+
+extension HealthEngine {
+
+    /// `typedEntryJson`: answers at once; nil from an engine without it.
+    func doorTypedEntryJson(ask: String) throws -> String? {
+        try optionalCall("typedEntryJson", [ask])
+    }
+
+    /// `typedEntryJson`'s answer read as TypedEntryResult: a field this build does not know is ignored, an optional one left out is nil.
+    static func readTypedEntryJson(_ text: String) throws -> TypedEntryResult {
+        try JSONDecoder().decode(TypedEntryResult.self, from: Data(text.utf8))
+    }
+
+    /// `onboardingAnswerJson`: answers at once; nil from an engine without it.
+    func doorOnboardingAnswerJson(ask: String) throws -> String? {
+        try optionalCall("onboardingAnswerJson", [ask])
+    }
+
+    /// `onboardingAnswerJson`'s answer read as OnboardingAnswerResult: a field this build does not know is ignored, an optional one left out is nil.
+    static func readOnboardingAnswerJson(_ text: String) throws -> OnboardingAnswerResult {
+        try JSONDecoder().decode(OnboardingAnswerResult.self, from: Data(text.utf8))
     }
 }

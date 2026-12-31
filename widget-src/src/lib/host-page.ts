@@ -20,6 +20,10 @@ export const HOST_ATTR = {
   nextLabel: 'data-next-label',
 } as const;
 
+// Our own screens on a page that also holds the shop theme's. A portal leaves the root, so it carries the
+// Clarity mask (clarity-masking.test.tsx), and the theme blocks write the mask too.
+export const OWN_SCREEN = `#${HOST_ROOT.tool}, [data-clarity-mask="true"]`;
+
 export function claimRoot(id: string): HTMLElement | null {
   const root = document.getElementById(id);
   if (!root || root.dataset.chatMounted) return null;
