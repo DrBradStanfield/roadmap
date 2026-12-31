@@ -106,12 +106,24 @@ val engineAsset = tasks.register<CopyAsset>("engineAsset") {
     source = engine
     asset = "health-engine.js"
 }
+val engineFacts = tasks.register<CopyAsset>("engineFacts") {
+    source = engine.resolveSibling("health-engine.json")
+    asset = "health-engine.json"
+}
+val enginePins = tasks.register<CopyAsset>("enginePins") {
+    source = repo.resolve("ios/engine/signing-keys.json")
+    asset = "engine-pins.json"
+}
 val sampleAsset = tasks.register<SampleRecord>("sampleAsset") {
     source = repo.resolve("ios/HealthRoadmap/App/DemoSample.swift")
 }
 val sharedConstants = tasks.register<CopyAsset>("sharedConstants") {
     source = repo.resolve("packages/health-core/src/__fixtures__/shared-constants.json")
     asset = "shared-constants.json"
+}
+val chatConstants = tasks.register<CopyAsset>("chatConstants") {
+    source = repo.resolve("packages/health-core/src/__fixtures__/shared-chat.json")
+    asset = "shared-chat.json"
 }
 val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
     repo = rootDir.parentFile
@@ -128,7 +140,10 @@ val engineAnswers = tasks.register<EngineAnswers>("engineAnswers") {
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(engineFacts, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(enginePins, CopyAsset::folder)
         variant.sources.assets?.addGeneratedSourceDirectory(sharedConstants, CopyAsset::folder)
+        variant.sources.assets?.addGeneratedSourceDirectory(chatConstants, CopyAsset::folder)
         if (variant.buildType == "debug") variant.sources.assets?.addGeneratedSourceDirectory(sampleAsset, SampleRecord::folder)
         variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(engineAnswers, EngineAnswers::folder)
     }
@@ -139,7 +154,10 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation(libs.quickjs)
+    implementation("com.google.crypto.tink:tink:1.7.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation(libs.serialization.json)
 
     testImplementation(libs.junit)

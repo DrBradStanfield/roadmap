@@ -63,15 +63,26 @@ export const PHONE_WORDS = {
   notConfirmed: 'This phone could not confirm that this was saved. Check it before you try again.',
 };
 
-/** "Delete all my data" on Android, where nothing but the record is kept. `EraseText.swift` says "iPhone" for "phone". */
+export const REMINDER_WORDS = {
+  title: 'Reminders',
+  unused: 'Android may switch reminders off if you don’t open this app for a few months. You can turn this off in Settings.',
+  openSettings: 'Open Settings',
+  toggle: 'Remind me when something is due',
+  settings: 'Notifications are off in Android Settings. Turn them on',
+  detail: 'Worked out on this phone from your record, with nothing sent anywhere. The lock screen says only that a check-up is due, never which one.',
+  sender: 'Dr Brad',
+  body: 'A check-up is due. Open the app to see which.',
+};
+
+/** "Delete all my data" on Android covers the record and reminders on this phone. */
 export const ERASE_WORDS = {
   title: 'Delete all my data',
-  detail: 'This deletes your health record on this phone.',
+  detail: 'This deletes your health record and reminders on this phone.',
   confirmTitle: 'Delete everything?',
   confirmDetail: 'This cannot be undone.',
   confirm: 'Delete everything',
   damaged: "This app can't read your record. Deleting it from this phone can't be undone.",
-  deleted: 'Your health record is deleted.',
+  deleted: 'Your health record and reminders are deleted.',
   notConfirmed: 'Your record looks empty, but the app could not confirm the deletion. Try again.',
   notRead: 'Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone.',
   notSaved: eraseOutcomeWords({ record: 'not-saved', chat: null }),

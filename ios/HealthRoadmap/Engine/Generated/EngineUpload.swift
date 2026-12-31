@@ -37,9 +37,13 @@ struct UploadViewFitTick: Codable, Equatable, Hashable, Sendable {
 extension HealthEngine {
 
     /// `uploadStepJson`: answers at once; nil from an engine without it.
-    func doorUploadStepJson(stateJson: String, eventJson: String, recordJson: String, deviceId: String, fits: Bool? = nil) throws -> String? {
+    func doorUploadStepJson(stateJson: String, eventJson: String, recordJson: String, deviceId: String, fits: Bool? = nil, letters: Bool? = nil) throws -> String? {
         var arguments: [Any] = [stateJson, eventJson, recordJson, deviceId]
         if let fits { arguments.append(fits) }
+        if let letters {
+            while arguments.count < 5 { arguments.append(undefinedArgument) }
+            arguments.append(letters)
+        }
         return try optionalCall("uploadStepJson", arguments)
     }
 
@@ -49,9 +53,13 @@ extension HealthEngine {
     }
 
     /// `uploadViewJson`: answers at once; nil from an engine without it.
-    func doorUploadViewJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String, fits: Bool? = nil) throws -> String? {
+    func doorUploadViewJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String, fits: Bool? = nil, letters: Bool? = nil) throws -> String? {
         var arguments: [Any] = [stateJson, recordJson, nowIso, cloudConnected, deviceId]
         if let fits { arguments.append(fits) }
+        if let letters {
+            while arguments.count < 6 { arguments.append(undefinedArgument) }
+            arguments.append(letters)
+        }
         return try optionalCall("uploadViewJson", arguments)
     }
 
@@ -61,9 +69,13 @@ extension HealthEngine {
     }
 
     /// `uploadSavePlanJson`: answers at once; nil from an engine without it.
-    func doorUploadSavePlanJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String, fits: Bool? = nil) throws -> String? {
+    func doorUploadSavePlanJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String, fits: Bool? = nil, letters: Bool? = nil) throws -> String? {
         var arguments: [Any] = [stateJson, recordJson, nowIso, cloudConnected, deviceId]
         if let fits { arguments.append(fits) }
+        if let letters {
+            while arguments.count < 6 { arguments.append(undefinedArgument) }
+            arguments.append(letters)
+        }
         return try optionalCall("uploadSavePlanJson", arguments)
     }
 
@@ -73,16 +85,24 @@ extension HealthEngine {
     }
 
     /// `uploadSaveJson`: answers a Promise; nil from an engine without it.
-    func doorUploadSaveJson(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject, fits: Bool? = nil) async throws -> String? {
+    func doorUploadSaveJson(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject, fits: Bool? = nil, letters: Bool? = nil) async throws -> String? {
         var arguments: [Any] = [stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal]
         if let fits { arguments.append(fits) }
+        if let letters {
+            while arguments.count < 8 { arguments.append(undefinedArgument) }
+            arguments.append(letters)
+        }
         return try await optionalCall("uploadSaveJson", arguments, read: HealthEngine.text)
     }
 
     /// `uploadSaveJson`, its settled value read by `read` on the engine's queue.
-    func doorUploadSaveJson<T: Sendable>(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject, fits: Bool? = nil, read: @escaping (JSValue) throws -> T) async throws -> T? {
+    func doorUploadSaveJson<T: Sendable>(stateJson: String, recordJson: String, erase: String, nowIso: String, deviceId: String, originalsJson: String, readOriginal: AnyObject, fits: Bool? = nil, letters: Bool? = nil, read: @escaping (JSValue) throws -> T) async throws -> T? {
         var arguments: [Any] = [stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal]
         if let fits { arguments.append(fits) }
+        if let letters {
+            while arguments.count < 8 { arguments.append(undefinedArgument) }
+            arguments.append(letters)
+        }
         return try await optionalCall("uploadSaveJson", arguments, read: read)
     }
 

@@ -113,7 +113,7 @@ final class UploadSession {
                     return
                 }
                 self.tellUsage { [analytics = self.analytics] in analytics?.event(page.files.rows.count >= 2 ? .labSaveAll : .labSaveOne) }
-                let number = await runner.queue(UploadAction.saveEvent(promised: page.reviewed, fits: page.fits))
+                let number = await runner.queue(UploadAction.saveEvent(promised: page.reviewed, fits: page.fits, letters: page.letters))
                 self.claim = .queued(number)
                 await runner.drain()
             }
@@ -205,7 +205,7 @@ final class UploadSession {
 extension HealthEngine {
     func uploadLetters(state: String, record: String, cloudConnected: Bool, deviceId: String) throws -> [String: String]? {
         guard case .answered(let plan)? = try UploadDoors.answer({
-            try doorUploadSavePlanJson(stateJson: state, recordJson: record, nowIso: Date.now.formatted(Self.iso), cloudConnected: cloudConnected, deviceId: deviceId, fits: true)
+            try doorUploadSavePlanJson(stateJson: state, recordJson: record, nowIso: Date.now.formatted(Self.iso), cloudConnected: cloudConnected, deviceId: deviceId, fits: true, letters: true)
         }) else { return nil }
         let documents = try Self.readUploadSavePlanJson(plan).documents
         return Dictionary(documents.map { ($0.fileId, $0.fields.contentMd) }, uniquingKeysWith: { first, _ in first })

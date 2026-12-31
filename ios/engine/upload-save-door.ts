@@ -21,20 +21,20 @@ export type OriginalReader = (fileId: string) => unknown;
 /** Runs in the same queue as documentSave so each Save plans its refs against the last committed record. */
 export function uploadSaveRun(
   stateJson: string, recordJson: string, erase: string, nowIso: string, deviceId: string,
-  originalsJson: string, readOriginal: OriginalReader, fits?: boolean,
+  originalsJson: string, readOriginal: OriginalReader, fits?: boolean, letters?: boolean,
 ): Promise<string> {
   // Capture the open session before queueing so a Save never writes to a later session, even at the same erase.
   const asked = erase ? open : null;
-  return oneDocumentSaveAtATime(() => save(asked, stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal, fits)
+  return oneDocumentSaveAtATime(() => save(asked, stateJson, recordJson, erase, nowIso, deviceId, originalsJson, readOriginal, fits, letters)
     .catch((error) => refusal(error instanceof Refused ? error.reason : 'engine-error'))
     .then((answer) => (answer.ok ? JSON.stringify(answer) : refused(answer))));
 }
 
 async function save(
   at: typeof open, stateJson: string, recordJson: string, erase: string, nowIso: string, deviceId: string,
-  originalsJson: string, readOriginal: OriginalReader, fits?: boolean,
+  originalsJson: string, readOriginal: OriginalReader, fits?: boolean, letters?: boolean,
 ): Promise<{ ok: true; record: string; erase?: string; outcome: object } | Refusal> {
-  const state = readState(stateJson, fits);
+  const state = readState(stateJson, fits, letters);
   let mimeTypes: Record<string, string>;
   try { mimeTypes = ORIGINALS.parse(JSON.parse(originalsJson)); } catch { return refusal('invalid-originals'); }
   const inbox = 'inbox' in state ? state.inbox : undefined;
@@ -58,14 +58,14 @@ async function save(
   };
   if (!at) {
     const phone = readUploadRecord(recordJson, nowIso, deviceId);
-    const out = await uploadSave(state, phone, nowIso, false, io, personOf(phone, nowIso, fits));
+    const out = await uploadSave(state, phone, nowIso, false, io, personOf(phone, nowIso, fits, letters));
     if (!out.ok) return out;
     const { file, outcome } = out.commit(phone);
     return { ok: true, record: JSON.stringify(file), outcome };
   }
   const refusedBefore = gone();
   if (refusedBefore) return refusedBefore;
-  const out = await uploadSave(state, at.session.file, nowIso, true, io, personOf(at.session.file, nowIso, fits));
+  const out = await uploadSave(state, at.session.file, nowIso, true, io, personOf(at.session.file, nowIso, fits, letters));
   if (!out.ok) return out;
   const refusedAfter = gone();
   if (refusedAfter) return refusedAfter;

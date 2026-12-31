@@ -16,6 +16,7 @@ import com.drstanfield.healthroadmap.bridge.OnboardingAnswerResult
 import com.drstanfield.healthroadmap.bridge.OnboardingPlanAnswer
 import com.drstanfield.healthroadmap.bridge.OtherUnitOffer
 import com.drstanfield.healthroadmap.bridge.PhoneEraseAnswer
+import com.drstanfield.healthroadmap.bridge.PhoneReminders
 import com.drstanfield.healthroadmap.bridge.RemoveValueAnswer
 import com.drstanfield.healthroadmap.bridge.ScreenAnswer
 import com.drstanfield.healthroadmap.bridge.SupplementDoseSave
@@ -38,6 +39,9 @@ import kotlinx.serialization.json.put
 
 class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
+    suspend fun reminders(record: String, now: Instant): EngineResult<PhoneReminders> =
+        host.call(EngineDoor.REMINDERS_JSON, listOf(record, now.wire(), deviceId)).read(PhoneReminders.serializer())
+
     /** Asked with My health's layout. */
     suspend fun screen(record: String, now: Instant, choices: Map<String, String> = emptyMap(), market: String? = null): EngineResult<ScreenAnswer> =
         host.call(
@@ -57,6 +61,9 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
 
     suspend fun newRecord(now: Instant, locale: Locale, zone: String): String? =
         text(EngineDoor.NEW_RECORD_JSON, now.wire(), deviceId, locale.toLanguageTag(), zone)
+
+    internal suspend fun chatContext(record: String, now: Instant): String? =
+        text(EngineDoor.CHAT_CONTEXT_JSON, record, now.wire(), deviceId)
 
     /** "si" or "conventional". */
     suspend fun phoneUnitSystem(locale: Locale, zone: String): String? =

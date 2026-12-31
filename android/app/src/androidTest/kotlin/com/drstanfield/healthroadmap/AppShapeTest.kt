@@ -1,10 +1,13 @@
 package com.drstanfield.healthroadmap
 
+import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.ComponentInfo
 import android.content.pm.PackageManager
 import androidx.test.platform.app.InstrumentationRegistry
 import com.drstanfield.healthroadmap.cloud.SignInReturnActivity
+import com.drstanfield.healthroadmap.reminders.ReminderReceiver
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -23,9 +26,16 @@ class AppShapeTest {
     }
 
     @Test
-    fun internetIsTheOnlyPermissionAskedOfThePhone() {
+    fun onlyInternetAndLocalReminders() {
         val asked = app.requestedPermissions.orEmpty().filterNot { it.startsWith(context.packageName) }
-        assertEquals(listOf("android.permission.INTERNET"), asked)
+        assertEquals(setOf("android.permission.INTERNET", "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"), asked.toSet())
+        val receiver = listOf(ReminderReceiver::class.java.name)
+        assertEquals(receiver, app.receivers.orEmpty().map { it.name })
+        for (action in listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MY_PACKAGE_REPLACED)) {
+            val intent = Intent(action).setPackage(context.packageName)
+            assertEquals(action, receiver, context.packageManager.queryBroadcastReceivers(intent, 0).map { it.activityInfo.name })
+        }
+        assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, app.activities.orEmpty().single { it.exported }.launchMode)
     }
 
     @Test

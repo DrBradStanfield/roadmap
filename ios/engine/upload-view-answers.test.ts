@@ -67,7 +67,7 @@ describe('US-25 AC59: uploadViewJson answers a typed UploadView, the bridge id u
 
   it('Swift: the door keeps its text and gains a reader; an open union reads an unknown case; nested unions decode', () => {
     const doors = generatedFiles()['HealthRoadmap/Engine/Generated/EngineUpload.swift'];
-    expect(doors).toContain('func doorUploadViewJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String, fits: Bool? = nil) throws -> String? {');
+    expect(doors).toContain('func doorUploadViewJson(stateJson: String, recordJson: String, nowIso: String, cloudConnected: Bool, deviceId: String, fits: Bool? = nil, letters: Bool? = nil) throws -> String? {');
     expect(doors).toContain('static func readUploadViewJson(_ text: String) throws -> UploadView {\n        try JSONDecoder().decode(UploadView.self, from: Data(text.utf8))');
     const contract = engineContractSwift();
     const answers = engineOptionalAnswersSwift();

@@ -6,6 +6,8 @@ import com.drstanfield.healthroadmap.cloud.Dropbox
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
+import com.drstanfield.healthroadmap.reminders.PhoneDelivery
+import com.drstanfield.healthroadmap.reminders.Reminders
 import java.io.File
 
 private val stores = mutableMapOf<Boolean, RecordStore>()
@@ -15,7 +17,7 @@ fun recordStore(app: Application, sample: Boolean): RecordStore = synchronized(s
     val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     stores.getOrPut(sample && debug) {
         val file = if (sample && debug) sampleFile(app) else RecordFile(app)
-        RecordStore(file) { EngineHost.open(app.assets) }
+        RecordStore(file, if (sample && debug) null else Reminders(PhoneDelivery(app))) { EngineHost.open(app.assets) }
     }
 }
 

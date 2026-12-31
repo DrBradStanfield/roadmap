@@ -61,7 +61,7 @@ export type UploadState =
   | (Pick & { phase: 'open' })                                      // Reading and review at once.
   // reviewed is what the page would write when Save was pressed.
   // Inbox keeps the erase shown at review. Other web uploads use the Save press. The phone uses its session's stamp.
-  | (Pick & { phase: 'saving'; attempt: number; reviewed?: ReviewedValue[]; reviewedFits?: string[]; erase?: string })
+  | (Pick & { phase: 'saving'; attempt: number; reviewed?: ReviewedValue[]; reviewedFits?: string[]; reviewedLetters?: string[]; erase?: string })
   | (Pick & { phase: 'saveFailed'; attempt: number; message: string })
   | (Pick & { phase: 'done'; outcome: SaveOutcome })
   | (Pick & { phase: 'failed'; refused: RunRefusal | null });      // null means only unreadable or empty ZIPs.
@@ -88,7 +88,7 @@ export type UploadEvent =
   | { type: 'stop' }
   | { type: 'chose'; id: string; change: ChoiceChange; now: string }
   | { type: 'replacesLost'; lost: Array<{ id: string; ref: string }> }
-  | { type: 'saveStarted'; reviewed?: ReviewedValue[]; reviewedFits?: string[]; erase?: string }
+  | { type: 'saveStarted'; reviewed?: ReviewedValue[]; reviewedFits?: string[]; reviewedLetters?: string[]; erase?: string }
   | { type: 'saved'; run: number; attempt: number; outcome: SaveOutcome }
   | { type: 'saveFailed'; run: number; attempt: number; message: string }
   | { type: 'close' }    // leaves only when nothing read would be lost

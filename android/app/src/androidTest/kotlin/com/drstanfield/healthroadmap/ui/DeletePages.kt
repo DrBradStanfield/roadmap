@@ -27,9 +27,11 @@ import com.drstanfield.healthroadmap.onboarding.onMain
 import com.drstanfield.healthroadmap.onboarding.question
 import com.drstanfield.healthroadmap.onboarding.rests
 import com.drstanfield.healthroadmap.onboarding.waitUntil
+import com.drstanfield.healthroadmap.record.RecordFile
 import com.drstanfield.healthroadmap.record.RecordStore
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.settled
+import com.drstanfield.healthroadmap.reminders.Reminders
 import com.drstanfield.healthroadmap.screenings.ScreeningsModel
 import com.drstanfield.healthroadmap.supplements.SupplementsModel
 import com.drstanfield.healthroadmap.values.ValuesModel
@@ -39,7 +41,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 
 internal const val MAYBE_SAVED = "This phone could not confirm that this was saved. Check it before you try again."
-internal const val DELETED = "Your health record is deleted."
+internal const val DELETED = "Your health record and reminders are deleted."
 internal const val NOT_CONFIRMED = "Your record looks empty, but the app could not confirm the deletion. Try again."
 internal const val NOT_SAVED = "Your health record was not deleted: the erase could not be saved. Try again."
 internal const val NOT_READ = "Your record on this phone could not be read, so nothing was deleted. Deleting the app removes everything it keeps on this phone."
@@ -70,9 +72,9 @@ abstract class DeletePages {
         files.clear()
     }
 
-    protected fun show(record: ByteArray = StoreStage.sample.encodeToByteArray(), dark: Boolean = false) {
+    protected fun show(record: ByteArray = StoreStage.sample.encodeToByteArray(), dark: Boolean = false, reminders: Reminders? = null) {
         files.record.writeBytes(record)
-        store = files.store()
+        store = RecordStore(RecordFile(files.folder, files.disk), reminders) { StoreStage.engine }
         runBlocking { store.settled() }
         held = onMain { Held() }
         draw(dark)
@@ -107,7 +109,7 @@ abstract class DeletePages {
         stage.onNodeWithContentDescription("About you").performClick()
         waitFor("Birth year")
         tap("Delete all my data")
-        waitFor("This deletes your health record on this phone.")
+        waitFor("This deletes your health record and reminders on this phone.")
     }
 
     protected fun askTwice() {

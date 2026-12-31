@@ -18,19 +18,19 @@ class NextReminderTest {
         val late = today.atTime(23, 59).atZone(zone)
 
         fun check(days: List<LocalDate>, now: ZonedDateTime, last: LocalDate?, post: Boolean, next: LocalDate?) {
-            assertEquals("$days at $now after $last", NextReminder(post, next?.atTime(9, 0)?.atZone(zone)), nextReminder(days, now, last))
+            assertEquals("$days at $now after $last", NextReminder(post, next?.atTime(9, 0)?.atZone(zone)), nextReminder(days.map { it.atTime(9, 0) }, now, last))
         }
 
         check(emptyList(), late, null, false, null)
-        check(listOf(yesterday), late, null, false, null)
-        check(listOf(yesterday, tomorrow, later), late, null, false, tomorrow)
+        check(listOf(yesterday), late, null, true, null)
+        check(listOf(yesterday, tomorrow, later), late, null, true, tomorrow)
         check(listOf(today, tomorrow), morning, yesterday, false, today)
         check(listOf(today, tomorrow, later), nine, null, true, tomorrow)
         check(listOf(today), late, yesterday, true, null)
         check(listOf(today, today, tomorrow), late, null, true, tomorrow)
         check(listOf(today, tomorrow), late, today, false, tomorrow)
         check(listOf(today, tomorrow), morning, today, false, tomorrow)
-        check(listOf(today, tomorrow, later), late, tomorrow, false, later)
+        check(listOf(today, tomorrow, later), late, tomorrow, true, tomorrow)
     }
 
     @Test fun localMorningAcrossGaps() {
@@ -43,9 +43,9 @@ class NextReminderTest {
             val tomorrow = now.toLocalDate().plusDays(1)
             val days = listOf(tomorrow, tomorrow.plusDays(1))
             if (now.zone.id == "Pacific/Apia") {
-                assertEquals(NextReminder(false, null), nextReminder(listOf(tomorrow), now, null))
+                assertEquals(NextReminder(false, null), nextReminder(listOf(tomorrow.atTime(9, 0)), now, null))
             }
-            assertEquals(NextReminder(false, ZonedDateTime.parse(expected)), nextReminder(days, now, null))
+            assertEquals(NextReminder(false, ZonedDateTime.parse(expected)), nextReminder(days.map { it.atTime(9, 0) }, now, null))
         }
     }
 }

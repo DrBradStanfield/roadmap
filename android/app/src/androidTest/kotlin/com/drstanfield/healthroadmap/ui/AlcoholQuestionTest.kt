@@ -217,7 +217,7 @@ class AlcoholQuestionTest : DeletePages() {
         ask()
         assertEquals(Erase.Finished(EraseOutcome.Deleted), runBlocking { store.erases() })
         waitUntil("the question goes") { held.aboutYou.state == AboutYou.Showing() }
-        waitFor("Your health record is deleted.")
+        waitFor("Your health record and reminders are deleted.")
         assertEquals(0, count(hasText(ASKS)))
         val after = files.record.readText()
         onMain { held.aboutYou.send(AboutYouEvent.Chosen(AlcoholChoice("", "drinks"))) }
