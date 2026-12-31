@@ -332,16 +332,3 @@
 .bt-cell-low-confidence .bt-input {
   border-color: var(--color-warning);
 }
-
-/* New-column header reuses .bt-cell-draft-date. When the LLM didn't extract
-   a day we show "— Mon 'YY" and flag it so the user knows to pick. */
-.bt-cell-draft-date-incomplete {
-  border-color: var(--color-warning, #f5b400);
-  background: #fff8e1;
-}
-.bt-cell-draft-date-incomplete .bt-date-day,
-.bt-cell-draft-date-incomplete .bt-date-year {
-  color: var(--color-warning, #b27300);
-}
-
-
