@@ -43,7 +43,7 @@ class RecordFileTest {
     @Test
     fun aSaveSyncsTheBytesThenRenamesThenSyncsTheFolder() {
         val disk = disk(OLD)
-        assertEquals(Saved, disk.file().replace(NEW))
+        assertEquals(Saved, disk.file().replace(NEW, over = OLD))
         assertEquals(swap, disk.log.distinctRuns())
         assertTrue("one write took every byte", disk.log.count { it == "write" } > 1)
         assertEquals(NEW, disk.text())
@@ -60,7 +60,7 @@ class RecordFileTest {
     @Test
     fun aFailureAtAnyStepAnswersWhatIsOnDisk() {
         for (old in listOf(OLD, null)) for (lasting in listOf(false, true)) {
-            val save = { disk: FakeDisk -> if (old == null) disk.file().create(NEW) else disk.file().replace(NEW) }
+            val save = { disk: FakeDisk -> if (old == null) disk.file().create(NEW) else disk.file().replace(NEW, over = OLD) }
             val steps = disk(old).also { save(it) }.log.count { it != "unlock" }
             for (step in 0 until steps) {
                 val disk = disk(old).apply { fails = { if (lasting) it >= step else it == step } }
@@ -86,7 +86,7 @@ class RecordFileTest {
     @Test
     fun aWriteThatTakesNoBytesIsNotSaved() {
         val disk = disk(OLD).apply { mostAtOnce = 0 }
-        assertEquals("not saved: $OLD", words(disk.file().replace(NEW)))
+        assertEquals("not saved: $OLD", words(disk.file().replace(NEW, over = OLD)))
         assertEquals(setOf(RECORD), disk.files.keys)
     }
 
@@ -104,7 +104,7 @@ class RecordFileTest {
     fun aFolderSyncThatFailsOnceIsTriedAgainAndTwiceIsNotConfirmed() {
         for ((failures, answer) in listOf(1 to Saved, 2 to WrittenNotConfirmed)) {
             val disk = disk(OLD).apply { failing["sync Record"] = failures }
-            assertEquals(answer, disk.file().replace(NEW))
+            assertEquals(answer, disk.file().replace(NEW, over = OLD))
             assertEquals(2, disk.log.count { it == "open Record" })
             assertEquals(NEW, disk.text())
         }
@@ -113,7 +113,7 @@ class RecordFileTest {
     @Test
     fun aRenameThatLandsAndStillFailsIsSaved() {
         val disk = disk(OLD).apply { renameThrowsAfter = true }
-        assertEquals(Saved, disk.file().replace(NEW))
+        assertEquals(Saved, disk.file().replace(NEW, over = OLD))
         assertEquals("sync Record", disk.log.last { it.startsWith("sync") })
     }
 
@@ -124,19 +124,38 @@ class RecordFileTest {
         assertEquals(OLD, there.text())
 
         val nothing = disk()
-        assertEquals("not saved: Absent", words(nothing.file().replace(NEW)))
+        assertEquals("not saved: Absent", words(nothing.file().replace(NEW, over = OLD)))
         assertNull(nothing.text())
 
         val bad = disk().apply { files[RECORD] = byteArrayOf(0x7b, 0xff.toByte()) }
-        assertEquals("not saved: DidNotLoad", words(bad.file().replace(NEW)))
+        assertEquals("not saved: DidNotLoad", words(bad.file().replace(NEW, over = OLD)))
         assertEquals("not saved: DidNotLoad", words(bad.file().create(NEW)))
         assertEquals(listOf(0x7b, 0xff.toByte()), bad.files[RECORD]!!.toList())
     }
 
     @Test
+    fun aSaveMadeFromAnOlderTextIsNotSaved() {
+        val disk = disk("another writer's")
+        assertEquals("not saved: another writer's", words(disk.file().replace(NEW, over = OLD)))
+        assertEquals("another writer's", disk.text())
+    }
+
+    @Test
+    fun theUnitChoicesAreKeptBesideTheRecord() {
+        val disk = disk(OLD)
+        assertNull(disk.file().unitChoices())
+        assertTrue(disk.file().keepUnitChoices("{}"))
+        assertEquals("{}", disk.file().unitChoices())
+        disk.failing["rename .unit-choices.json.tmp unit-choices.json"] = 1
+        assertFalse(disk.file().keepUnitChoices("[]"))
+        assertEquals("{}", disk.file().unitChoices())
+        assertEquals(OLD, disk.text())
+    }
+
+    @Test
     fun aTextThatIsNotWholeUnicodeIsRefused() {
         val disk = disk(OLD)
-        assertEquals("not saved: $OLD", words(disk.file().replace("half a pair \uD83D")))
+        assertEquals("not saved: $OLD", words(disk.file().replace("half a pair \uD83D", over = OLD)))
         assertEquals(OLD, disk.text())
     }
 
@@ -183,13 +202,13 @@ class RecordFileTest {
     fun cleanUpRemovesOnlyItsOwnTemporaryFilesUnderTheLockUnread() {
         val disk = disk(OLD)
         val kept = listOf("someone-elses.tmp", ".other.json.tmp", RECORD, "device-id")
-        (kept + listOf(TEMPORARY, ".device-id.tmp")).forEach { disk.files.getOrPut(it) { ByteArray(1) } }
+        (kept + listOf(TEMPORARY, ".device-id.tmp", ".unit-choices.json.tmp")).forEach { disk.files.getOrPut(it) { ByteArray(1) } }
         disk.failing["remove $TEMPORARY"] = 1
         disk.file().cleanUp()
         assertEquals((kept + TEMPORARY).toSet(), disk.files.keys)
         disk.file().cleanUp()
         assertEquals(kept.toSet(), disk.files.keys)
-        assertEquals(listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "unlock"), disk.log.takeLast(4))
+        assertEquals(listOf("lock", "remove $TEMPORARY", "remove .device-id.tmp", "remove .unit-choices.json.tmp", "unlock"), disk.log.takeLast(5))
         assertFalse(disk.log.any { it.startsWith("read") })
     }
 

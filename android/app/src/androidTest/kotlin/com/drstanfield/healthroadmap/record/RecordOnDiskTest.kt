@@ -43,7 +43,7 @@ class RecordOnDiskTest {
     fun aRecordIsMadeReadAndReplaced() {
         assertEquals(Absent, file.read())
         assertEquals(Saved, file.create("""{"é":1}"""))
-        assertEquals(Saved, file.replace("""{"心":2}"""))
+        assertEquals(Saved, file.replace("""{"心":2}""", over = """{"é":1}"""))
         assertEquals("""{"心":2}""", (RecordFile(folder).read() as Record).text)
         assertEquals(setOf(".lock", record.name), folder.list()!!.toSet())
     }
@@ -52,7 +52,7 @@ class RecordOnDiskTest {
     fun aLongerFileLeftByAStoppedSaveAddsNothingToTheNext() {
         assertEquals(Saved, file.create("{}"))
         File(folder, ".health-roadmap.json.tmp").writeText("x".repeat(10_000))
-        assertEquals(Saved, file.replace("""{"short":1}"""))
+        assertEquals(Saved, file.replace("""{"short":1}""", over = "{}"))
         assertEquals("""{"short":1}""", record.readText())
     }
 
@@ -134,7 +134,7 @@ class RecordOnDiskTest {
     private fun refusesToSave() {
         assertEquals(DidNotLoad, file.read())
         assertEquals(DidNotLoad, (file.create("{}") as NotSaved).onDisk)
-        assertEquals(DidNotLoad, (file.replace("{}") as NotSaved).onDisk)
+        assertEquals(DidNotLoad, (file.replace("{}", over = "{}") as NotSaved).onDisk)
         file.cleanUp()
     }
 }

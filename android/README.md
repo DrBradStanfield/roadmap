@@ -1,7 +1,7 @@
 # android/
 
 The start of the Android app: a thin Kotlin host that runs the iPhone's own `health-engine.js` in QuickJS, and My
-health, read only, over the iPhone's made-up `--demo-sample` record. It saves nothing and sends nothing.
+health over the record on this phone. No screen makes or changes a record yet, and the app sends nothing.
 
 ## Run it
 
@@ -11,6 +11,10 @@ android/scripts/emu-run.sh -- android/gradlew -p android installDebug  # boots t
 android/scripts/shot.sh /tmp/android.png
 HR_SHOT_NIGHT=yes android/scripts/shot.sh /tmp/scrolled.png "input swipe 540 1900 540 900 600"
 ```
+
+The app opens the person's record, and with none shows only its name. For the iPhone's made-up `--demo-sample` record, in a
+folder of its own and made fresh each time the app starts, launch a debug build with
+`adb shell am start -n com.drstanfield.healthroadmap/.MainActivity --ez sample true`, as `shot.sh` does. A release build ignores the flag.
 
 It needs Java 21 in `JAVA_HOME`, the Android SDK's path in `android/local.properties` (`sdk.dir=...`), and `npm install`.
 The tests are `connectedDebugAndroidTest`, through `emu-run.sh`, and `testDebugUnitTest`. `EngineParityTest` holds every
@@ -23,16 +27,25 @@ an id, because the library cannot pass a function to Kotlin, and turns bytes int
 answers the bridge's natives, `EngineHttp` is the iPhone's list of allowed requests, and `EngineClient` types the doors.
 With no `HttpSender` given, as in the app today, every request is refused.
 
+## The record
+
+`recordStore()` gives every screen the app's one `RecordStore`, which holds the one engine and the record's state
+(`StoreState`, changed only by `transition`). Its turns run one at a time in the order asked, in the store's own scope.
+A sheet keeps `OpenRecord.seen` from when it opened and hands it to `save` with its edit; the answer goes to that caller.
+`RecordFile.replace` takes the text the new one was made from and refuses when the file holds another, so any other
+writer, such as a cloud session, can share the file without a save being lost. A record that will not open is `Closed`:
+no event leaves that state. Compose's saved state is off for the whole app (`RoadmapApp`), because Android would keep it,
+with the names of open tests and guides, outside the app; anything that must outlive a screen goes in a ViewModel.
+
 ## The screens
 
-`health/` holds what is on screen and `ui/` draws it. `RecordReader` asks the engine off the main thread. The engine
+`health/` holds what is on screen and `ui/` draws it. `RecordReader` reads one record's pages off the main thread. The engine
 sends My health's layout (`health-layout.ts`): its topics, cards, lines and their words. `HealthLines` finds what each
 line names and decides nothing about place. With no layout it can read, the app says it cannot show the record.
-`HealthState.on(event)` is the only place the screen changes. Controls that write are drawn grey and off. The debug build takes its record from `ios/HealthRoadmap/App/DemoSample.swift`; a release build has none yet
-and says so.
+`HealthState.on(event)` is the only place the screen changes. Controls that write are drawn grey and off.
 
 Kotlin holds one rule, one check and four words of health-core's: the trend's range, which addresses are links, and
-`SharedWords`. `SharedRulesTest` holds each to health-core. `strings.xml` holds the app's own words: its name, the
+`SharedWords`, which also holds the iPhone's words for a record that will not open. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
 title My health, Loading, and the sentence for when nothing can be shown. Chart colours are read from the packed
 `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery is our own.
 
@@ -74,5 +87,4 @@ forms, and an Android client follows the same three:
 3. **Native constants pinned by fixture.** Limits and words both clients hold are read from one
    committed fixture, never typed twice.
 
-What Android still needs: a store that saves through `record/RecordFile`, which nothing calls yet, a reader for each untyped door answer, the guides' drawings, and every
-screen that writes.
+What Android still needs: a reader for each untyped door answer, the guides' drawings, and every screen that writes.

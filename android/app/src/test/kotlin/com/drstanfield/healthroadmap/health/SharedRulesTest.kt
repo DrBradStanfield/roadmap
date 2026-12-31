@@ -46,4 +46,12 @@ class SharedRulesTest {
         assertTrue(source("library/labels.ts").contains("back: '${SharedWords.BACK}'"))
         assertTrue(source("report-labels.ts").contains("previous: '${SharedWords.PREVIOUS}'"))
     }
+
+    @Test
+    fun theWordsForARecordThatWillNotOpenAreTheIPhones() {
+        val phone = File("../../ios/HealthRoadmap/MyData/RecordFile.swift").readText()
+        assertTrue(phone.contains("refused ? \"${SharedWords.NOT_OPENED}\" : \"${SharedWords.DID_NOT_LOAD}\""))
+        assertTrue(phone.contains("\"${SharedWords.NOT_OPENED_DETAIL} \\(reason)\""))
+        assertTrue(phone.replace(" \\(reason)", "").contains("\"${SharedWords.DID_NOT_LOAD_DETAIL}\""))
+    }
 }

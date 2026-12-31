@@ -4,6 +4,7 @@ import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.bridge.EngineFailure
 import com.drstanfield.healthroadmap.bridge.RefusalReason
 import com.drstanfield.healthroadmap.engine.EngineClient.Companion.wire
+import com.drstanfield.healthroadmap.record.Seen
 import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
@@ -21,6 +22,7 @@ class EngineClientTest {
     private val client = EngineClient(host, "parity")
     private val now = Instant.parse("2026-10-21T12:30:00Z")
     private val sample = testText("records/sample.json")
+    private val seen = Seen(0, "si", "nmol/L", emptyMap())
     private val spoken = Locale.getDefault()
 
     @After
@@ -33,11 +35,11 @@ class EngineClientTest {
     @Test
     fun aSavedWeightShowsInTheNextScreen() = runBlocking {
         val weight = EngineEdit.Add(metric = "weight", value = 81.5, day = "2026-10-20")
-        val saved = checkNotNull((client.edit(sample, weight, now) as EngineResult.Answer).value.record)
+        val saved = checkNotNull((client.edit(sample, weight, seen, now) as EngineResult.Answer).value.record)
         val screen = (client.screen(saved, now, market = "NZ") as EngineResult.Answer).value
         assertEquals("81.5", screen.myData.vitals.first { it.metric == "weight" }.latest?.value)
 
-        val again = client.edit(saved, weight.copy(value = 82.0), now) as EngineResult.Failure
+        val again = client.edit(saved, weight.copy(value = 82.0), seen, now) as EngineResult.Failure
         assertEquals(RefusalReason.SLOT_OCCUPIED, (again.failure as EngineFailure.Refused).reason)
     }
 
@@ -45,11 +47,20 @@ class EngineClientTest {
     fun anOpenEngineFollowsThePhoneToANewZone() = runBlocking {
         val days = listOf("Pacific/Auckland", "America/New_York").map { zone ->
             Place(zone, zone, "en-US").moveIn()
-            val saved = checkNotNull((client.edit(sample, EngineEdit.Add("weight", 81.5), now) as EngineResult.Answer).value.record)
+            val saved = checkNotNull((client.edit(sample, EngineEdit.Add("weight", 81.5), seen, now) as EngineResult.Answer).value.record)
             val rows = Json.parseToJsonElement(saved).jsonObject.getValue("measurements").jsonArray
             rows.last().jsonObject.getValue("recordedAt").jsonPrimitive.content.take(10)
         }
         assertEquals(listOf("2026-10-22", "2026-10-21"), days)
+    }
+
+    @Test
+    fun aNewRecordsUnitsAreThePhonesOwn() {
+        val systems = mapOf(
+            "en-US" to ("ussystem" to "ussystem"), "en-GB" to ("uksystem" to "uksystem"), "en-NZ" to ("metric" to "metric"),
+            "en-US-u-ms-metric" to ("metric" to "ussystem"), "en-NZ-u-ms-ussystem" to ("ussystem" to "metric"),
+        )
+        for ((tag, systemAndRegion) in systems) Locale.forLanguageTag(tag).run { assertEquals(tag, systemAndRegion, measurement() to regionMeasurement()) }
     }
 
     @Test

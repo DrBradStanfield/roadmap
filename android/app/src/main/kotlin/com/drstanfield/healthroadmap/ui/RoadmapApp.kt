@@ -3,23 +3,29 @@ package com.drstanfield.healthroadmap.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.health.HealthState
@@ -29,11 +35,13 @@ import com.drstanfield.healthroadmap.health.RowTints
 
 @Composable
 fun RoadmapApp(state: HealthState, tints: RowTints, open: (Page) -> Unit, back: () -> Unit) {
-    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+    // Android keeps a screen's saved state outside the app, and Compose would name each open test and guide in it.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalSaveableStateRegistry provides null) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
             when (state) {
                 HealthState.Loading -> Waiting()
-                HealthState.Failed -> Unavailable()
+                HealthState.Start -> Message(stringResource(R.string.app_name))
+                is HealthState.Closed -> Message(state.record.heading, state.record.words)
                 is HealthState.Shown -> Pages(state, tints, open, back)
             }
         }
@@ -82,8 +90,14 @@ private fun Waiting() {
 }
 
 @Composable
-private fun Unavailable() {
-    Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) { Text(stringResource(R.string.failed), style = MaterialTheme.typography.bodyLarge) }
+private fun Unavailable() = Message(null, stringResource(R.string.failed))
+
+@Composable
+private fun Message(heading: String?, words: String? = null) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        heading?.let { Text(it, Modifier.semantics { heading() }, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall) }
+        words?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+    }
 }
 
 private const val MY_HEALTH = "myHealth"
