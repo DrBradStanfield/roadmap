@@ -79,7 +79,9 @@ class EngineClient(private val host: EngineHost, private val deviceId: String) {
         return made
     }
 
-    internal suspend fun cloudClose() = host.call(EngineDoor.CLOUD_CLOSE, listOf(false))
+    internal suspend fun cloudClose(copyDown: Boolean = false) = host.call(EngineDoor.CLOUD_CLOSE, listOf(copyDown))
+
+    internal suspend fun eraseHeld() = (host.call(EngineDoor.CLOUD_ERASE_HELD, emptyList()).valueOrNull() as? DoorAnswer.Text)?.text
 
     internal suspend fun cloudVisible() = host.call(EngineDoor.CLOUD_VISIBLE, emptyList())
 

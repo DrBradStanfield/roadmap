@@ -1,8 +1,10 @@
 package com.drstanfield.healthroadmap.ui
 
+import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunEvent
 import com.drstanfield.healthroadmap.onboarding.transition as firstRun
+import com.drstanfield.healthroadmap.record.Disconnect
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -10,8 +12,22 @@ import org.junit.Test
 class SyncSheetTest {
     @Test
     fun steps() {
+        val ask = Disconnect.Question(1, CloudStep.Leave("state", "confirm"))
+        val question = SyncSheet.Question(ask)
+        val working = SyncSheet.Disconnecting
         val refused = SyncSheet.Refused("refused")
         for ((before, event, after) in listOf(
+            Triple(SyncSheet.Page, SyncEvent.Leave, working),
+            Triple(working, SyncEvent.Leave, working),
+            Triple(working, SyncEvent.Close, working),
+            Triple(working, SyncEvent.Answer(ask), question),
+            Triple(question, SyncEvent.Open, SyncSheet.Page),
+            Triple(question, SyncEvent.Leave, question),
+            Triple(question, SyncEvent.Confirm(ask), working),
+            Triple(SyncSheet.Page, SyncEvent.Confirm(ask), SyncSheet.Page),
+            Triple(working, SyncEvent.Answer(Disconnect.Failed), SyncSheet.DisconnectFailed),
+            Triple(working, SyncEvent.Answer(Disconnect.Done), SyncSheet.Page),
+            Triple(SyncSheet.Closed, SyncEvent.Answer(ask), SyncSheet.Closed),
             Triple(SyncSheet.Closed, SyncEvent.Open, SyncSheet.Page),
             Triple(SyncSheet.Closed, SyncEvent.Existing, SyncSheet.Connect),
             Triple(SyncSheet.Connect, SyncEvent.Opened, SyncSheet.Closed),

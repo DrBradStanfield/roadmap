@@ -5,11 +5,14 @@ import com.drstanfield.healthroadmap.bridge.EngineEdit
 import com.drstanfield.healthroadmap.engine.EngineHost
 import com.drstanfield.healthroadmap.engine.HttpReply
 import com.drstanfield.healthroadmap.engine.HttpSender
+import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.engine.instrumentation
 import com.drstanfield.healthroadmap.onboarding.FirstRun
 import com.drstanfield.healthroadmap.onboarding.FirstRunModel
 import com.drstanfield.healthroadmap.onboarding.onMain
 import com.drstanfield.healthroadmap.onboarding.waitUntil
+import com.drstanfield.healthroadmap.record.CountingDisk
+import com.drstanfield.healthroadmap.record.Disconnect
 import com.drstanfield.healthroadmap.record.Erase
 import com.drstanfield.healthroadmap.record.EraseEvent
 import com.drstanfield.healthroadmap.record.EraseOutcome
@@ -25,6 +28,7 @@ import com.drstanfield.healthroadmap.record.units
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -44,7 +48,8 @@ class DropboxStoreTest {
     private inner class Phone {
         private val alias = "DropboxStoreTest-${phones.size}"
         private val stage = SignInStage(alias)
-        private val file = RecordFile(stage.folder)
+        val disk = CountingDisk()
+        private val file = RecordFile(stage.folder, disk)
         private val http = HttpSender { if (it.url.endsWith("/oauth2/token")) stage.send(it) else remote.send(it) }
         lateinit var host: EngineHost
         lateinit var box: Dropbox
@@ -56,10 +61,14 @@ class DropboxStoreTest {
             launch()
         }
 
-        fun launch() {
+        fun launch(extra: String = "") {
             if (::host.isInitialized) host.close()
             box = Dropbox(file, http, alias)
-            store = RecordStore(box) { EngineHost.open(instrumentation.targetContext.assets, it).also { opened -> host = opened } }
+            store = RecordStore(box) { ports ->
+                host = if (extra.isEmpty()) EngineHost.open(instrumentation.targetContext.assets, ports)
+                else EngineHost.open(appText("engine-host.js"), appText("health-engine.js") + extra, ports)
+                host
+            }
         }
 
         fun leave() {
@@ -109,6 +118,138 @@ class DropboxStoreTest {
 
     @After
     fun leave() = phones.forEach { it.leave() }
+
+    private suspend fun Phone.disconnect(): Disconnect {
+        val question = store.disconnect() as Disconnect.Question
+        return store.disconnect(question)
+    }
+
+    @Test
+    fun aReturnFromADifferentConnectionCannotReplaceTheGrant() = runBlocking {
+        val phone = Phone().apply { connect() }
+        val before = phone.store.opened().session
+        val address = phone.box.signIn.begin(17)!!
+        assertTrue(phone.box.signIn.returned(back(address, "code=late")))
+        withTimeout(30_000) { phone.box.signIn.state.first { it == SignInState.None } }
+        phone.store.firstRunUnderWay()
+        assertEquals(before, phone.store.opened().session)
+        assertEquals("synced", withTimeout(30_000) { phone.store.syncStatus.first() }.status)
+    }
+
+    @Test
+    fun aStopDuringCopyDownReopensDropbox() = runBlocking {
+        withTimeout(60_000) {
+            val phone = Phone().apply { connect() }
+            val asked = CompletableDeferred<Unit>()
+            remote.before = { asked.complete(Unit); awaitCancellation() }
+            val question = phone.store.disconnect() as Disconnect.Question
+            val old = phone.store
+            val closing = launch { old.disconnect(question) }
+            asked.await()
+            assertTrue(phone.box.files.link() is Link.Connected)
+            closing.cancel()
+            remote.before = { null }
+            phone.launch()
+            phone.status("synced")
+            assertTrue(phone.box.files.link() is Link.Connected)
+        }
+    }
+
+    @Test
+    fun aFullPhoneCannotDisconnect() = runBlocking {
+        val phone = Phone().apply { connect() }
+        val other = Phone().apply { connect() }
+        other.switch()
+        other.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        phone.disk.isFull = true
+        assertEquals(Disconnect.Failed, phone.disconnect())
+        assertTrue(phone.box.files.link() is Link.Connected)
+        phone.disk.isFull = false
+        phone.status("synced")
+        assertEquals(Disconnect.Done, phone.disconnect())
+    }
+
+    @Test
+    fun disconnectCopiesDownTheOtherPhonesEditBeforeLeaving() = runBlocking {
+        val first = Phone().apply { connect() }
+        val second = Phone().apply { connect() }
+        val expected = first.switch()
+        first.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+        val before = remote.record
+        assertEquals(Disconnect.Done, second.disconnect())
+        assertTrue(remote.record == before && before != null)
+        assertEquals(Link.None, second.box.files.link())
+        assertEquals(expected, second.store.opened().seen.units)
+        assertEquals(null, second.store.opened().session)
+        second.launch()
+        second.status("onPhone")
+        assertEquals(expected, units(second.text))
+        second.signIn(GRANT.replace(ACCOUNT, "other"))
+        withTimeout(30_000) { second.box.signIn.state.first { it is SignInState.Failed } }
+        assertEquals(Link.None, second.box.files.link())
+    }
+
+    @Test
+    fun anOfflineOrMissingCopyKeepsTheConnection() = runBlocking {
+        val phone = Phone().apply { connect() }
+        remote.before = { HttpReply.Unreached(-1009) }
+        assertEquals(Disconnect.Failed, phone.disconnect())
+        phone.problem("unreachable")
+        assertTrue(phone.box.files.link() is Link.Connected)
+        remote.before = { null }
+        phone.store.resume()
+        phone.status("synced")
+        remote.files.clear()
+        assertEquals(Disconnect.Failed, phone.disconnect())
+        assertTrue(phone.box.files.link() is Link.Connected)
+    }
+
+    @Test
+    fun aLaunchDraftSavesIntoTheReopenedSession() = runBlocking {
+        withTimeout(60_000) {
+            val phone = Phone().apply { connect() }
+            val asked = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            remote.before = { asked.complete(Unit); release.await(); null }
+            phone.launch()
+            asked.await()
+            val draft = phone.store.opened().seen
+            assertEquals(null, draft.session)
+            release.complete(Unit)
+            phone.status("synced")
+            assertEquals(SaveResult.Saved, phone.store.confirm(draft))
+            assertEquals(SaveResult.Saved, phone.store.save(EngineEdit.LpaUnit("mg/L"), draft))
+            phone.host.call(EngineDoor.CLOUD_FLUSH, emptyList())
+            assertTrue("mg/L" in remote.record!!)
+        }
+    }
+
+    @Test
+    fun anUndrawableCloudOpenGetsANewSessionOnResume() = runBlocking {
+        withTimeout(60_000) {
+            val phone = Phone().apply { connect() }
+            phone.launch("""
+                ;(() => {
+                  const screen = HealthEngine.screenJson;
+                  let calls = 0;
+                  HealthEngine.screenJson = (...args) => {
+                    if (++calls === 2) throw Error();
+                    return screen(...args);
+                  };
+                })();
+            """)
+            phone.store.state.first { it is StoreState.Closed }
+            val asked = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            remote.before = { asked.complete(Unit); release.await(); null }
+            phone.store.resume()
+            asked.await()
+            assertEquals(null, phone.store.opened().session)
+            release.complete(Unit)
+            phone.status("synced")
+            assertTrue(phone.store.opened().session != null)
+        }
+    }
 
     @Test
     fun welcomeOpensTheOtherPhonesRecordWithoutStartingANewOne() = runBlocking {

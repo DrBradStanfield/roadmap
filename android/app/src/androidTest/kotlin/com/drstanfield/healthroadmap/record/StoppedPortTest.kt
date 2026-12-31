@@ -37,6 +37,24 @@ class StoppedPortTest {
     }
 
     @Test
+    fun aStoppedDisconnectKeepsTheLinkOrTheCheckedCopy() {
+        stopAtEveryStep(StoppedSave.DISCONNECT) { at, file ->
+            val port = CloudFiles(file)
+            file.cleanUp()
+            port.clearLeftovers()
+            if (port.link() == Link.None) {
+                assertEquals(at, StoppedSave.record("new", large = false), port.read())
+                assertEquals(at, Kept.OTHER_ACCOUNT, port.connect("dropbox", "another", true) { true })
+                true
+            } else {
+                assertEquals(at, "made-up", (port.link() as Link.Connected).account)
+                assertTrue(at, file.read(SyncFile.TOKENS) is RecordResult.Record)
+                false
+            }
+        }
+    }
+
+    @Test
     fun aStoppedConnectIsNoneOrAWholeFirstConnect() {
         stopAtEveryStep(StoppedSave.CONNECT) { at, file ->
             val port = CloudFiles(file)

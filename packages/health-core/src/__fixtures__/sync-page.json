@@ -36,6 +36,13 @@
   "privacy": "The website and your other devices use this same file. Dr Brad's server never sees it.",
   "now": "Sync now",
   "reads": "The app reads Dropbox when it opens, when you come back to it, and every minute while it is on screen. Changes made on the website appear here on their own.",
+  "disconnect": "Disconnect from Dropbox",
+  "question": "Disconnect from Dropbox?",
+  "stays": "Your record stays in Dropbox. This phone keeps a copy and saves only here from now on.",
+  "yes": "Disconnect",
+  "cancel": "Cancel",
+  "disconnectFailed": "Couldn't disconnect from Dropbox. Try again.",
+  "notErased": "Your record in Dropbox was not erased. Disconnect anyway?",
   "last": "Last synced ",
   "kept": "Saved in your Dropbox, the file the website uses, and on this phone, left out of its backups."
 }

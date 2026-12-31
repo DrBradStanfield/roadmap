@@ -38,7 +38,11 @@ class RecordModel(application: Application, internal val store: RecordStore) : V
         private set
 
     internal fun sync(event: SyncEvent) {
-        sheet = transition(sheet, event)
+        val before = sheet
+        sheet = transition(before, event)
+        if (before != SyncSheet.Disconnecting && sheet == SyncSheet.Disconnecting) {
+            viewModelScope.launch { sync(SyncEvent.Answer(store.disconnect((before as? SyncSheet.Question)?.prompt))) }
+        }
     }
 
     internal val export = RecordExport(application)

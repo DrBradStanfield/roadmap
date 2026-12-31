@@ -50,6 +50,7 @@ internal enum class SyncFile(val fileName: String) {
     PROVIDER("sync-provider"),
     ACCOUNT("sync-account"),
     HISTORY("sync-history"),
+    PIN("sync-pin"),
 
     /** The provider's id until its first open lands. */
     FIRST_CONNECT("sync-first-connect"),
@@ -242,6 +243,20 @@ class RecordFile internal constructor(private val folder: File, private val disk
 
     /** True once the folder is synced without the mark, which confirms every save before it too. */
     fun endFirstRun(): Boolean = drop(firstRun)
+
+    internal fun unlink(checked: String, provider: String, account: String): Boolean = holding {
+        runCatching {
+            disk.lock(lockFile()).use {
+                if ((read() as? Record)?.text != checked || read(SyncFile.PENDING) != Absent ||
+                    (read(SyncFile.PROVIDER) as? Record)?.text != provider || (read(SyncFile.ACCOUNT) as? Record)?.text != account
+                ) return@runCatching false
+                if (put(SyncFile.PIN.file, account) != Saved) return@runCatching false
+                disk.remove(SyncFile.PROVIDER.file)
+                if (!synced()) synced()
+                true
+            }
+        }.getOrElse { read(SyncFile.PROVIDER) == Absent }
+    }
 
     private fun drop(file: File): Boolean = synchronized(saving) {
         runCatching {

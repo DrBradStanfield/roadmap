@@ -14,12 +14,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.drstanfield.healthroadmap.MainActivity
+import com.drstanfield.healthroadmap.bridge.CloudStep
 import com.drstanfield.healthroadmap.bridge.CloudStep.Status
 import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.engine.appText
 import com.drstanfield.healthroadmap.health.activityOf
 import com.drstanfield.healthroadmap.health.assertNothingIsCut
 import com.drstanfield.healthroadmap.health.sampleIntent
+import com.drstanfield.healthroadmap.record.Disconnect
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -39,11 +41,12 @@ class SyncPageTest {
         val sheet = mutableStateOf<SyncSheet>(SyncSheet.Connect)
         var connects = 0
         var presses = 0
+        val events = mutableListOf<SyncEvent>()
         stage.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                     RoadmapTheme {
-                        val sync = SyncControls(words, status.value, SignInState.None) {}
+                        val sync = SyncControls(words, status.value, SignInState.None) { events += it }
                         SyncPage(sync, sheet.value, { presses++ }) { connects++ }
                     }
                 }
@@ -70,6 +73,20 @@ class SyncPageTest {
             if (reason == "sign-in") row("again").assertIsEnabled()
             stage.assertNothingIsCut()
         }
+        status.value = Status("synced")
+        row("disconnect").performScrollTo().performClick()
+        assertEquals(SyncEvent.Leave, events.single())
+        val prompt = Disconnect.Question(1, CloudStep.Leave("state", "confirm"))
+        sheet.value = SyncSheet.Question(prompt)
+        row("question").assertExists()
+        row("stays").assertExists()
+        row("cancel").performScrollTo().performClick()
+        assertEquals(SyncEvent.Open, events.last())
+        row("yes").performScrollTo().performClick()
+        assertEquals(SyncEvent.Confirm(prompt), events.last())
+        stage.assertNothingIsCut()
+        sheet.value = SyncSheet.DisconnectFailed
+        row("disconnectFailed").assertExists()
         status.value = Status("onPhone")
         sheet.value = SyncSheet.Refused("different-record")
         stage.onNodeWithText("different-record").assertExists()

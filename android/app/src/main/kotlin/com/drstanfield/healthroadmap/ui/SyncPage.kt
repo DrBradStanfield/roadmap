@@ -46,6 +46,7 @@ import com.drstanfield.healthroadmap.bridge.CloudStep.Status
 import com.drstanfield.healthroadmap.cloud.SignInState
 import com.drstanfield.healthroadmap.cloud.signInTab
 import com.drstanfield.healthroadmap.onboarding.FirstRun
+import com.drstanfield.healthroadmap.record.Disconnect
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -55,6 +56,9 @@ internal sealed interface SyncSheet {
     data object Closed : SyncSheet
     data object Page : SyncSheet
     data object Connect : SyncSheet
+    data object Disconnecting : SyncSheet
+    data object DisconnectFailed : SyncSheet
+    data class Question(val prompt: Disconnect.Question) : SyncSheet
     data class Refused(val words: String) : SyncSheet
 }
 
@@ -63,13 +67,26 @@ internal sealed interface SyncEvent {
     data object Existing : SyncEvent
     data object Close : SyncEvent
     data object Opened : SyncEvent
+    data object Leave : SyncEvent
+    data class Confirm(val prompt: Disconnect.Question) : SyncEvent
+    data class Answer(val result: Disconnect) : SyncEvent
     data class Failure(val words: String) : SyncEvent
 }
 
 internal fun transition(state: SyncSheet, event: SyncEvent): SyncSheet = when (event) {
     SyncEvent.Open -> SyncSheet.Page
     SyncEvent.Existing -> SyncSheet.Connect
-    SyncEvent.Close -> SyncSheet.Closed
+    SyncEvent.Close -> if (state == SyncSheet.Disconnecting) state else SyncSheet.Closed
+    SyncEvent.Leave -> when (state) {
+        SyncSheet.Page, SyncSheet.DisconnectFailed, is SyncSheet.Refused -> SyncSheet.Disconnecting
+        else -> state
+    }
+    is SyncEvent.Confirm -> if (state is SyncSheet.Question && state.prompt === event.prompt) SyncSheet.Disconnecting else state
+    is SyncEvent.Answer -> if (state != SyncSheet.Disconnecting) state else when (val result = event.result) {
+        is Disconnect.Question -> SyncSheet.Question(result)
+        Disconnect.Done -> SyncSheet.Page
+        Disconnect.Failed -> SyncSheet.DisconnectFailed
+    }
     SyncEvent.Opened -> if (state == SyncSheet.Connect) SyncSheet.Closed else state
     is SyncEvent.Failure -> SyncSheet.Refused(event.words)
 }
@@ -129,19 +146,28 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
     val existing = sheet == SyncSheet.Connect
     val status = sync.status
     val kind = status.field("kind")
+    val working = sheet == SyncSheet.Disconnecting
+    val ready = !working && status.status !in listOf("connecting", "saving", "disconnecting")
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding()) {
             PageBar(words.getValue(if (existing) "record" else "title"), back)
             Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(16.dp)) {
                 if (existing) Diagram(words)
                 StatusCard(sync, sheet, kind)
-                if (status.status == "onPhone") {
+                if (sheet is SyncSheet.Question && status.status != "onPhone") {
+                    if (sheet.prompt.ask.step == "notErased") Text(words.getValue("notErased")) else {
+                        Text(words.getValue("question"))
+                        Quiet(words.getValue("stays"))
+                    }
+                    MainButton(words.getValue("yes"), ready) { sync.send(SyncEvent.Confirm(sheet.prompt)) }
+                    TextButton({ sync.send(SyncEvent.Open) }) { Text(words.getValue("cancel")) }
+                } else if (status.status == "onPhone") {
                     if (!existing) {
                         Text(words.getValue("about"), style = MaterialTheme.typography.titleMedium)
                         Diagram(words)
                         Text(words.getValue("explanation"))
                     }
-                    MainButton(words.getValue("connect"), sync.canStart, connect)
+                    MainButton(words.getValue("connect"), sync.canStart && !working, connect)
                     if (!existing) Quiet(words.getValue("saves"))
                     Quiet(words.getValue(if (existing) "choose" else "consent"))
                 } else {
@@ -150,11 +176,14 @@ internal fun SyncPage(sync: SyncControls, sheet: SyncSheet, now: () -> Unit, con
                         Beside(words.getValue("location"), words.getValue("folder"))
                         Quiet(words.getValue("privacy"))
                     }
-                    if (kind == "sign-in") MainButton(words.getValue("again"), sync.canStart, connect)
+                    if (kind == "sign-in") MainButton(words.getValue("again"), sync.canStart && !working, connect)
                     if (!existing || status.status == "problem") {
-                        MainButton(words.getValue(if (existing) "retry" else "now"), status.status !in listOf("connecting", "saving", "disconnecting"), now)
+                        MainButton(words.getValue(if (existing) "retry" else "now"), ready, now)
                     }
-                    if (!existing) Quiet(words.getValue("reads"))
+                    if (!existing) {
+                        Quiet(words.getValue("reads"))
+                        TextButton({ sync.send(SyncEvent.Leave) }, enabled = ready && sync.canStart) { Text(words.getValue("disconnect")) }
+                    }
                 }
             }
         }
@@ -183,7 +212,8 @@ private fun StatusCard(sync: SyncControls, sheet: SyncSheet, kind: String?) {
             Text(words[status.status] ?: words.getValue("problem"), style = MaterialTheme.typography.titleLarge)
             status.at?.let { Quiet(words.getValue("last") + DateUtils.getRelativeTimeSpanString(it.toLong())) }
         } else if (status.status == "connecting") Text(words.getValue("opening"))
-        if (sheet is SyncSheet.Refused) Text(sheet.words)
+        if (sheet == SyncSheet.DisconnectFailed) Text(words.getValue("disconnectFailed"))
+        else if (sheet is SyncSheet.Refused) Text(sheet.words)
         else if (detail != null && (!existing || status.status == "problem")) Text(detail)
         if (sheet !is SyncSheet.Refused && sync.signIn is SignInState.Failed) Text(words.getValue("failed"))
     }

@@ -407,6 +407,9 @@ it('US-83 AC6: the Dropbox page uses the iPhone’s words', async () => {
     phone: diagram('This iPhone'), website: diagram('The website'), cloud: diagram('Your cloud'),
     picture: diagram('Your record moves'), connected: page('Connected to'), provider, folder, location: page('Folder'),
     privacy: page('The website and'), now: page('Sync now'), reads: page('The app reads'),
+    disconnect: page('Disconnect from').replace(/\?$/, ''), question: page('Disconnect from'),
+    stays: page('Your record stays'), yes: page('Disconnect from').split(' ')[0], cancel: page('Cancel'),
+    disconnectFailed: status("Couldn't disconnect"), notErased: line('MyData/EraseText.swift', 'Your record in \\(provider.label) was not erased. Disconnect'),
     last: page('Last synced').split('\\(')[0], kept: status('Saved in your'),
   };
   expect(JSON.stringify(words)).not.toMatch(/Google|iPhone|\\\(/);

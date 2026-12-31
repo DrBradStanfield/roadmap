@@ -34,12 +34,27 @@ class StoppedSaveService : Service() {
         if (message.arg1 == StoppedSave.OFFLINE) offline(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.ERASE) erase(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.CONNECT) connect(place, StoppingDisk(message.what))
+        if (message.arg1 == StoppedSave.DISCONNECT) disconnect(place, StoppingDisk(message.what, counting = false))
         if (message.arg1 == StoppedSave.PORT) port(place, StoppingDisk(message.what))
         if (message.arg1 == StoppedSave.SIGN_IN) signIn(place, StoppingDisk(message.what))
         val file = RecordFile(place.folder, StoppingDisk(message.what))
         val next = StoppedSave.record("new", large = message.arg2 == 1)
         val result = if (message.arg1 == 1) file.create(next) else file.replace(next, over = StoppedSave.record("old", large = message.arg2 == 1))
         if (result == RecordResult.Saved) place.finished.writeText("saved")
+        die()
+    }
+
+    private fun disconnect(place: StoppedSave, disk: StoppingDisk): Nothing = runBlocking {
+        val file = RecordFile(place.folder, disk)
+        val port = CloudFiles(file)
+        check(port.connect("dropbox", "made-up", false) { file.keep(SyncFile.TOKENS, "test-token-good") } == Kept.YES)
+        disk.counting = true
+        val text = StoppedSave.record("new", large = false)
+        val copied = port.copyDown {
+            port.read()
+            port.write(text) == null && port.read() == text
+        }
+        if (copied != null && port.disconnect(copied)) place.finished.writeText("disconnected")
         die()
     }
 
@@ -116,6 +131,7 @@ internal class StoppedSave(context: Context) {
         const val PORT = 4
         const val SIGN_IN = 5
         const val OFFLINE = 6
+        const val DISCONNECT = 7
 
         fun record(mark: String, large: Boolean): String =
             List(if (large) 80_000 else 3) { """{"id":"$mark-$it","name":"Invented é 心"}""" }.joinToString(",", """{"$mark":[""", "]}")

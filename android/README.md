@@ -60,7 +60,9 @@ comes back in front. Android's saved state goes outside the app, so Compose's is
 With `DROPBOX_SYNC` on, My health and About you open Sync. The welcome opens Connect before making a record.
 `SyncSheet` changes through its transition in `SyncPage.kt`. The page reads `sync-page.json`, generated alongside the shared constants from the iPhone and health-core.
 With the flag off the app ignores browser returns and refuses to open a linked file. The store steps `CloudConnection` in its queue. An open runs outside the queue and hands back its answer in a turn.
-A draft keeps the session it saw. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through
+A draft keeps the session it saw. A phone draft can enter the session reopened at launch with the same erase identity.
+Disconnect asks through the engine. The store holds its turn through the copy down and checks the saved file before removing the provider.
+The account stays pinned in sync-pin. A launch without a provider finishes removing tokens. While a linked record is closed, the store marks each phone edit under the file lock. An open session takes edits through
 the engine and sends changes still waiting when the app comes back. `syncStatus` carries the engine’s latest status. Erase leaves the browser attempt and
 refuses a connected cloud.
 
