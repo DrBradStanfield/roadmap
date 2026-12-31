@@ -1,0 +1,331 @@
+{
+  "reference": "packages/health-core/src/chart-view.ts",
+  "days": [
+    20820,
+    20819,
+    20814,
+    20813,
+    20810,
+    20810,
+    20454,
+    20453
+  ],
+  "lengths": [
+    {
+      "window": 6,
+      "length": 7
+    },
+    {
+      "window": 28,
+      "length": 29
+    },
+    {
+      "window": 30,
+      "length": 31
+    },
+    {
+      "window": 31,
+      "length": 32.03333333333333
+    },
+    {
+      "window": 181,
+      "length": 187.03333333333333
+    },
+    {
+      "window": 184,
+      "length": 190.13333333333333
+    },
+    {
+      "window": 365,
+      "length": 377.1666666666667
+    },
+    {
+      "window": 366,
+      "length": 378.2
+    }
+  ],
+  "held": [
+    {
+      "at": 20816.4,
+      "start": 20814,
+      "window": 6,
+      "day": 20814
+    },
+    {
+      "at": 20817,
+      "start": 20814,
+      "window": 6,
+      "day": 20819
+    },
+    {
+      "at": 20819.9,
+      "start": 20814,
+      "window": 6,
+      "day": 20819
+    },
+    {
+      "at": 20820.1,
+      "start": 20814,
+      "window": 6,
+      "day": 20820
+    },
+    {
+      "at": 20813,
+      "start": 20814,
+      "window": 6,
+      "day": 20814
+    },
+    {
+      "at": 20830,
+      "start": 20814,
+      "window": 6,
+      "day": 20820
+    },
+    {
+      "at": 20814,
+      "start": 20814.01,
+      "window": 6,
+      "day": 20819
+    },
+    {
+      "at": 20821,
+      "start": 20812.99,
+      "window": 6,
+      "day": 20819
+    },
+    {
+      "at": 20821,
+      "start": 20813,
+      "window": 6,
+      "day": 20820
+    },
+    {
+      "at": 20813,
+      "start": 20813,
+      "window": 6,
+      "day": 20813
+    },
+    {
+      "at": 20811.5,
+      "start": 20790,
+      "window": 30,
+      "day": 20810
+    },
+    {
+      "at": 20453.5,
+      "start": 20450,
+      "window": 6,
+      "day": 20453
+    },
+    {
+      "at": 20454.1,
+      "start": 20450,
+      "window": 6,
+      "day": 20454
+    },
+    {
+      "at": 20600,
+      "start": 20600,
+      "window": 6,
+      "day": null
+    },
+    {
+      "at": 20600,
+      "start": 20455,
+      "window": 365,
+      "day": 20810
+    }
+  ],
+  "labels": [
+    {
+      "day": 20443,
+      "start": 20450,
+      "length": 7,
+      "shown": false
+    },
+    {
+      "day": 20450,
+      "start": 20450,
+      "length": 7,
+      "shown": false
+    },
+    {
+      "day": 20450.413,
+      "start": 20450,
+      "length": 7,
+      "shown": false
+    },
+    {
+      "day": 20450.427,
+      "start": 20450,
+      "length": 7,
+      "shown": true
+    },
+    {
+      "day": 20453.5,
+      "start": 20450,
+      "length": 7,
+      "shown": true
+    },
+    {
+      "day": 20456.573,
+      "start": 20450,
+      "length": 7,
+      "shown": true
+    },
+    {
+      "day": 20456.587,
+      "start": 20450,
+      "length": 7,
+      "shown": false
+    },
+    {
+      "day": 20457,
+      "start": 20450,
+      "length": 7,
+      "shown": false
+    },
+    {
+      "day": 20072.833333333332,
+      "start": 20450,
+      "length": 377.1666666666667,
+      "shown": false
+    },
+    {
+      "day": 20450,
+      "start": 20450,
+      "length": 377.1666666666667,
+      "shown": false
+    },
+    {
+      "day": 20472.252833333332,
+      "start": 20450,
+      "length": 377.1666666666667,
+      "shown": false
+    },
+    {
+      "day": 20473.007166666666,
+      "start": 20450,
+      "length": 377.1666666666667,
+      "shown": true
+    },
+    {
+      "day": 20638.583333333332,
+      "start": 20450,
+      "length": 377.1666666666667,
+      "shown": true
+    },
+    {
+      "day": 20804.1595,
+      "start": 20450,
+      "length": 377.1666666666667,
+      "shown": true
+    },
+    {
+      "day": 20804.913833333332,
+      "start": 20450,
+      "length": 377.1666666666667,
+      "shown": false
+    },
+    {
+      "day": 20827.166666666668,
+      "start": 20450,
+      "length": 377.1666666666667,
+      "shown": false
+    }
+  ],
+  "room": [
+    {
+      "values": [],
+      "room": null
+    },
+    {
+      "values": [
+        5
+      ],
+      "room": null
+    },
+    {
+      "values": [
+        5,
+        5
+      ],
+      "room": null
+    },
+    {
+      "values": [
+        39,
+        40
+      ],
+      "room": [
+        37.525,
+        41.475
+      ]
+    },
+    {
+      "values": [
+        40,
+        39,
+        39.5
+      ],
+      "room": [
+        37.525,
+        41.475
+      ]
+    },
+    {
+      "values": [
+        80,
+        120
+      ],
+      "room": null
+    },
+    {
+      "values": [
+        95,
+        105
+      ],
+      "room": null
+    },
+    {
+      "values": [
+        95,
+        105.1
+      ],
+      "room": null
+    },
+    {
+      "values": [
+        0.57,
+        0.58
+      ],
+      "room": [
+        0.5462499999999999,
+        0.60375
+      ]
+    },
+    {
+      "values": [
+        -1,
+        1
+      ],
+      "room": null
+    },
+    {
+      "values": [
+        0,
+        0.1
+      ],
+      "room": null
+    },
+    {
+      "values": [
+        131,
+        124,
+        82,
+        78
+      ],
+      "room": null
+    }
+  ]
+}

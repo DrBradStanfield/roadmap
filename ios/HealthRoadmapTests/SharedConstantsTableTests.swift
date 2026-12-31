@@ -7,7 +7,7 @@ final class SharedConstantsTableTests: XCTestCase {
     private typealias Row = [String: Any]
     // Must match shared-constants.test.ts in CI.
     // Check each changed value against the native copies before updating.
-    static let tableSHA256 = "8da8df61f3a421bafb4ab2be687d62b387d57ecd2e54e9121a5f643e04ca4f0a"
+    static let tableSHA256 = "dfe2bb2226e09c04b76a4e13e796dfdbb7764d7801780ee3177485e03716f3c5"
 
     private func table() throws -> Row {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "shared-constants", withExtension: "json"),
@@ -147,23 +147,30 @@ final class SharedConstantsTableTests: XCTestCase {
         XCTAssertEqual(ChatLimits.edit(String(long.dropLast())).cut, false, "a question at the cap is whole")
     }
 
-    func testThePaletteLightValuesAreHealthCores_US25_AC42() throws {
+    func testThePaletteIsHealthCores_US25_AC42() throws {
+        try assertPalette("metricTint", "labTint", .light)
+        try assertPalette("metricTintDark", "labTintDark", .dark)
+        let marker = try XCTUnwrap(try table()["markerTint"] as? [String: String])
+        XCTAssertEqual([Self.hex(MetricChart.markerColor, .light), Self.hex(MetricChart.markerColor, .dark)], [marker["light"], marker["dark"]])
+    }
+
+    private func assertPalette(_ metrics: String, _ lab: String, _ style: UIUserInterfaceStyle) throws {
         let table = try table()
-        let tints = try XCTUnwrap(table["metricTint"] as? [String: String])
+        let tints = try XCTUnwrap(table[metrics] as? [String: String])
         XCTAssertFalse(tints.isEmpty)
         var expected = tints.filter { $0.key != MyData.bloodPressure && $0.key != "diastolic_bp" }.mapValues { [$0] }
         expected[MyData.bloodPressure] = [try XCTUnwrap(tints[MyData.bloodPressure]), try XCTUnwrap(tints["diastolic_bp"])]
-        expected["psa"] = [try XCTUnwrap(table["labTint"] as? String)]
+        expected["psa"] = [try XCTUnwrap(table[lab] as? String)]
         for (metric, hexes) in expected {
             let colors = try XCTUnwrap(MetricChart.palette[metric], "\(metric) has no colour on the phone")
-            XCTAssertEqual(colors.map(Self.lightHex), hexes, metric)
+            XCTAssertEqual(colors.map { Self.hex($0, style) }, hexes, "\(metric) in \(metrics)")
         }
-        XCTAssertEqual(Self.lightHex(MetricChart.labTint), table["labTint"] as? String, "the lab slate")
+        XCTAssertEqual(Self.hex(MetricChart.labTint, style), table[lab] as? String, "the lab slate")
     }
 
-    private static func lightHex(_ color: Color) -> String {
+    private static func hex(_ color: Color, _ style: UIUserInterfaceStyle) -> String {
         var (r, g, b, a): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
-        UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getRed(&r, green: &g, blue: &b, alpha: &a)
+        UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).getRed(&r, green: &g, blue: &b, alpha: &a)
         return String(format: "#%02X%02X%02X", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()))
     }
 }

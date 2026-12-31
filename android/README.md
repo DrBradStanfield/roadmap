@@ -91,14 +91,16 @@ sends My health's layout (`health-layout.ts`): its topics, cards, lines and thei
 line names and decides nothing about place. With no layout it can read, the app says it cannot show the record.
 `HealthState.on(event)` is the only place the screen changes. Controls that cannot act yet are drawn grey and off.
 
-Kotlin holds some rules, checks and words that health-core or the iPhone owns: the trend's range, the digits a number box takes, the medicine sheet's rules, the latest month a birth can have,
+Kotlin holds some rules, checks and words that health-core or the iPhone owns: the trend's range, the chart's ranges and which of its days and labels show, how a day is said, the digits a number box takes, the medicine sheet's rules, the latest month a birth can have,
 which addresses are links, which rows are blood pressure and Lp(a), and which alcohol answers it can save. `ValueWords` holds the iPhone's words on a test's
 page. `SharedWords` holds five of health-core's, the engine's for a record that changed, and the iPhone's for a record that will not open, the
-welcome and About you. `SharedRulesTest` holds each to its source. `strings.xml` holds the app's own words: its name, the
+welcome and About you. `SharedRulesTest` and `ChartViewTest` hold each to its source. `strings.xml` holds the app's own words: its name, the
 title My health, Loading, and the sentence for when nothing can be shown. Chart colours, the words of the questions, those of Delete and
 where the record is kept are read from the packed `shared-constants.json`. The symbols in `res/drawable` are Google's Material Symbols (Apache 2.0); the artery, the logo, the person, the calendar and the ruler are our own.
 
-`HealthSpeedTest` logs its times under `HealthSpeed`.
+`ChartView.on(event)` in `ChartView.kt` is the only place a chart's range, place and marked value change. Where the grid lines stand copies what Swift Charts draws.
+
+`HealthSpeedTest` and `ChartSpeedTest` log their times under `HealthSpeed`.
 
 ## What is generated
 

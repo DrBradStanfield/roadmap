@@ -3,7 +3,6 @@ package com.drstanfield.healthroadmap.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,27 +17,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.drstanfield.healthroadmap.R
 import com.drstanfield.healthroadmap.bridge.BloodTestFound
 import com.drstanfield.healthroadmap.bridge.MetricHistoryRow
 import com.drstanfield.healthroadmap.bridge.MyDataRow
 import com.drstanfield.healthroadmap.bridge.StatTile
+import com.drstanfield.healthroadmap.health.ChartView
+import com.drstanfield.healthroadmap.health.ChartWindow
 import com.drstanfield.healthroadmap.health.MeasureRead
 import com.drstanfield.healthroadmap.health.Page
 import com.drstanfield.healthroadmap.health.Part
 import com.drstanfield.healthroadmap.health.QuestionWords
 import com.drstanfield.healthroadmap.health.RowTints
 import com.drstanfield.healthroadmap.health.ValueWords
-import com.drstanfield.healthroadmap.health.counts
 import com.drstanfield.healthroadmap.health.id
-import com.drstanfield.healthroadmap.health.latest
 import com.drstanfield.healthroadmap.health.struck
 import com.drstanfield.healthroadmap.health.words
 import com.drstanfield.healthroadmap.values.Shown
@@ -65,12 +65,13 @@ fun AddValue(read: MeasureRead?, values: ValueControls) = IconButton({ read?.let
 @Composable
 fun MeasurePage(row: MyDataRow, read: MeasureRead, tints: RowTints, values: ValueControls, open: (Page) -> Unit) {
     val rows = read.history.rows
+    var chart by rememberSaveable(row.id) { mutableStateOf(ChartView()) }
     LazyColumn(Modifier.fillMaxSize().testTag(HISTORY_LIST), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
         read.due?.let { item("due") { BandRow(Part.WHOLE) { Quiet(it, Modifier.padding(16.dp)) } } }
         if (rows.isEmpty()) {
             item("none") { BandRow(Part.WHOLE) { NoValues(values.ready) { values.open(read) } } }
         } else {
-            item("chart") { BandRow(Part.TOP) { ChartCard(read, listOfNotNull(tintOf(tints, row), colourOf(tints.diastolic))) } }
+            item("chart") { BandRow(Part.TOP) { ChartCard(read, chart, tints, values.words) { event -> read.chart?.let { chart = ChartWindow(it, chart).on(event) } } } }
             item("unit") {
                 BandRow(Part.BOTTOM) {
                     UnitRow(read.history.unit, unitMenu(read.row, read.seen, values.words.lpaUnits), values.ready) { values.send(ValuesEvent.UnitTapped(Shown(read.row, null, read.seen), it)) }
@@ -100,35 +101,6 @@ private fun NoValues(ready: Boolean, add: () -> Unit) = Column(Modifier.padding(
 }
 
 const val HISTORY_LIST = "history.list"
-
-@Composable
-private fun ChartCard(read: MeasureRead, tints: List<Color>) {
-    val history = read.history
-    val dates = LocalDates.current
-    Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-        history.latest?.let { Latest(it, it.unit ?: history.unit, counts = history.counts(it)) }
-        listOfNotNull(history.unitsNote, history.singleReadingLine).forEach { Quiet(it) }
-        read.chart?.let { Chart(it, tints) }
-        history.markers.orEmpty().forEach { Text("${dates.day(it.day)}: ${it.label}", style = MaterialTheme.typography.bodySmall) }
-    }
-}
-
-@Composable
-private fun Latest(row: MetricHistoryRow, unit: String, counts: Boolean) {
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.semantics(mergeDescendants = true) {}) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                row.value,
-                Modifier.alignByBaseline(),
-                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = if (counts) FontWeight.SemiBold else FontWeight.Normal),
-                color = if (counts) MaterialTheme.colorScheme.onSurface else quiet,
-            )
-            Text(unit, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal), color = quiet)
-        }
-        Quiet(LocalDates.current.day(row.day))
-    }
-}
 
 @Composable
 private fun TileCard(tile: StatTile) {

@@ -26,6 +26,7 @@ struct HealthLayout: Decodable, Equatable, Sendable {
 struct HealthLayoutGroup: Decodable, Equatable, Sendable {
     var heading: String?
     var badge: String?
+    var category: String?
     let lines: [HealthLayoutLine]
     var foot: String?
 }

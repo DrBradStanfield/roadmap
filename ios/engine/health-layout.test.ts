@@ -29,7 +29,7 @@ function render({ layout, myData: data }: Answer) {
         const detail = Object.entries(fields).map(([k, v]) => v == null || String(v) === '' ? '' : ` ${k}=${typeof v === 'object' && !Array.isArray(v) ? Object.values(v).join('/') : v}`).join('');
         return `${kind} ${id}${detail}`;
       });
-      const card = [group.heading, group.badge, ...rows].filter(Boolean);
+      const card = [group.heading, group.category, group.badge, ...rows].filter(Boolean);
       const line = card.join(' | ');
       out.push(line.length > 120 ? '  • ' + card.join('\n    ') : '  • ' + line);
       if (group.foot) out.push('    ' + group.foot);
@@ -120,8 +120,8 @@ it('uses the lab eGFR page, without a second plain lab row', () => {
 
 it('groups adjacent runs on each side of a question and only badges a multi-suggestion first card', () => {
   const groups = splitCards().layout.topics[0].groups;
-  expect(groups.slice(2, 6).map(g => [g.badge, ...g.lines.map(l => l.id)])).toEqual([
-    ['Next step', 'a', 'b', 'c'], [undefined, 'protein'], [undefined, 'd', 'e'], ['Urgent', 'f', 'g'],
+  expect(groups.slice(2, 6).map(g => [g.category, g.badge, ...g.lines.map(l => l.id)])).toEqual([
+    ['Nutrition', 'Next step', 'a', 'b', 'c'], [undefined, undefined, 'protein'], [undefined, undefined, 'd', 'e'], ['Nutrition', 'Urgent', 'f', 'g'],
   ]);
 });
 
