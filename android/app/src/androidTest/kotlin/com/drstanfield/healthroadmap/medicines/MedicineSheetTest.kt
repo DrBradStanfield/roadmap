@@ -1,6 +1,7 @@
 package com.drstanfield.healthroadmap.medicines
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -28,6 +29,7 @@ import com.drstanfield.healthroadmap.record.OnFile
 import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.erases
 import com.drstanfield.healthroadmap.record.opened
+import com.drstanfield.healthroadmap.ui.MAYBE_SAVED
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -260,12 +262,41 @@ class MedicineSheetTest : MedicinePages() {
         openSheet("statin")
         choose("20 mg")
         files.disk.folderSyncFails = true
-        tapBar("Save")
-        waitFor("That could not be saved.")
+        repeat(2) {
+            tapBar("Save")
+            waitFor(MAYBE_SAVED)
+        }
         files.disk.folderSyncFails = false
         tapBar("Save")
         assertTrue(closed)
         assertEquals(rosuvastatin.copy(dose = 20.0) to 1, stored.single() to history("statin").size)
+    }
+
+    /** Its row goes with the answer, so nothing says which answer the record holds. */
+    @Test
+    fun metforminThatIsNotConfirmedIsRefusedWhenTriedAgain() {
+        show(taking(Med("metformin", "xr_1000")))
+        openSheet("metformin")
+        choose("Not taking")
+        files.disk.folderSyncFails = true
+        tapBar("Save")
+        waitFor(MAYBE_SAVED)
+        files.disk.folderSyncFails = false
+        val after = files.record.readText()
+        tapBar("Save")
+        waitFor(SharedWords.CHANGED)
+        assertEquals(after, files.record.readText())
+    }
+
+    /** The iPhone's hints. */
+    @Test
+    fun aRowSaysWhatATapDoes() {
+        show(taking(rosuvastatin))
+        for ((key, does) in listOf("statin" to "Change this medicine", "ezetimibe" to "Record this medicine")) {
+            val row = line(medicine(key))
+            toList(row)
+            assertEquals(key, does, stage.onNode(row).fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        }
     }
 
     @Test

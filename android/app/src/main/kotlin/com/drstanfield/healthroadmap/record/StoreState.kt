@@ -22,12 +22,15 @@ sealed interface StoreState {
 
     sealed interface Open : StoreState {
         val record: OpenRecord
+
+        /** False from a write the disk did not confirm until the next one it does. A power cut may still bring back an older record. */
+        val confirmed: Boolean
     }
 
-    data class Ready(override val record: OpenRecord) : Open
+    data class Ready(override val record: OpenRecord, override val confirmed: Boolean = true) : Open
 
     /** `record` is the one from before the save. */
-    data class Saving(override val record: OpenRecord) : Open
+    data class Saving(override val record: OpenRecord, override val confirmed: Boolean = true) : Open
 
     /** A file that did not load is read again. The others leave this state only when the person deletes them. `reason` is the engine's own words. */
     data class Closed(val why: Why, val reason: String? = null) : StoreState {
@@ -42,26 +45,28 @@ sealed interface StoreEvent {
     data object CreateBegan : StoreEvent
     data object SaveBegan : StoreEvent
     data object RetryBegan : StoreEvent
-    data class Landed(val record: OpenRecord) : StoreEvent
+
+    /** With no `confirmed` nothing was written, so that stays as it was. */
+    data class Landed(val record: OpenRecord, val confirmed: Boolean? = null) : StoreEvent
 
     /** The person deleted everything, and `record` is the empty one in its place. */
-    data class Erased(val record: OpenRecord) : StoreEvent
+    data class Erased(val record: OpenRecord, val confirmed: Boolean) : StoreEvent
     data object FoundNone : StoreEvent
     data class CannotOpen(val closed: StoreState.Closed) : StoreEvent
 }
 
 fun transition(state: StoreState, event: StoreEvent): StoreState = when (state) {
     StoreState.Opening, is StoreState.Saving -> when (event) {
-        is StoreEvent.Landed -> StoreState.Ready(event.record)
-        is StoreEvent.Erased -> StoreState.Ready(event.record)
+        is StoreEvent.Landed -> StoreState.Ready(event.record, event.confirmed ?: (state as? StoreState.Open)?.confirmed ?: true)
+        is StoreEvent.Erased -> StoreState.Ready(event.record, event.confirmed)
         StoreEvent.FoundNone -> StoreState.NoRecord
         is StoreEvent.CannotOpen -> event.closed
         StoreEvent.CreateBegan, StoreEvent.SaveBegan, StoreEvent.RetryBegan -> state
     }
     StoreState.NoRecord -> if (event == StoreEvent.CreateBegan) StoreState.Opening else state
-    is StoreState.Ready -> if (event == StoreEvent.SaveBegan) StoreState.Saving(state.record) else state
+    is StoreState.Ready -> if (event == StoreEvent.SaveBegan) StoreState.Saving(state.record, state.confirmed) else state
     is StoreState.Closed -> when {
-        event is StoreEvent.Erased -> StoreState.Ready(event.record)
+        event is StoreEvent.Erased -> StoreState.Ready(event.record, event.confirmed)
         event == StoreEvent.RetryBegan && state.why == StoreState.Why.DidNotLoad -> StoreState.Opening
         else -> state
     }
@@ -80,10 +85,11 @@ sealed interface SaveResult {
     data class NotSaved(val reason: RecordResult.Reason = RecordResult.Reason.Other) : SaveResult
 }
 
-/** Why it was not saved, or null when it was. */
+/** What to say when it was not saved, or may not be. Null when it was. */
 val SaveResult.problem: String?
     get() = when (this) {
         SaveResult.Saved -> null
         is SaveResult.Refused -> words
-        else -> SharedWords.NOT_SAVED
+        SaveResult.NotConfirmed -> SharedWords.NOT_CONFIRMED
+        is SaveResult.NotSaved -> SharedWords.NOT_SAVED
     }

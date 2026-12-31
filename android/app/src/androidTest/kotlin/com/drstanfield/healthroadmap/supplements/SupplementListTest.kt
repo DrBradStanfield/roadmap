@@ -20,6 +20,7 @@ import com.drstanfield.healthroadmap.record.SaveResult
 import com.drstanfield.healthroadmap.record.StoreStage
 import com.drstanfield.healthroadmap.record.opened
 import com.drstanfield.healthroadmap.ui.HealthList
+import com.drstanfield.healthroadmap.ui.MAYBE_SAVED
 import com.drstanfield.healthroadmap.ui.MedicineControls
 import com.drstanfield.healthroadmap.ui.RoadmapTheme
 import com.drstanfield.healthroadmap.ui.SupplementControls
@@ -144,6 +145,21 @@ class SupplementListTest : SupplementPages() {
         tap("Add “Invented Root”")
         rests()
         assertEquals(listOf("Invented Root"), stored.map { it.name })
+    }
+
+    @Test
+    fun aTickThatIsNotConfirmedSaysSo() {
+        show(taking())
+        files.disk.folderSyncFails = true
+        tapTick("Creatine")
+        waitFor(MAYBE_SAVED)
+        assertEquals("it may be saved, so nothing says it is not", 0, count(hasText("Not saved")))
+        tapInDialog("OK")
+        stage.waitForIdle()
+        stage.onNode(tick("Creatine")).assertIsOn()
+        files.disk.folderSyncFails = false
+        assertEquals(SaveResult.Saved, change(SupplementChange.Tick("creatine")))
+        assertEquals(1, stored.size)
     }
 
     /** This app never knows the shop's country, so it asks for the list with none: no product, link, price or ownership line can come. */

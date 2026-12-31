@@ -164,7 +164,7 @@ const healthLine = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('action'), id: text, label: text }),
   z.object({ kind: z.literal('slot'), id: text }),
 ]).check(z.meta({ id: 'HealthLayoutLine', open: true }));
-const healthGroup = z.object({ heading: word, badge: word, lines: z.array(healthLine), foot: word }).check(z.meta({ id: 'HealthLayoutGroup' }));
+const healthGroup = z.object({ heading: word, badge: word, category: word, lines: z.array(healthLine), foot: word }).check(z.meta({ id: 'HealthLayoutGroup' }));
 const healthTopic = z.object({ id: text, groups: z.array(healthGroup) }).check(z.meta({ id: 'HealthLayoutTopic' }));
 const notice = z.object({ title: text, text, action: word }).check(z.meta({ id: 'HealthLayoutNotice' }));
 const layout = z.object({

@@ -195,6 +195,24 @@ class PressureModelTest {
     }
 
     @Test
+    fun aPressureThatIsNotConfirmedSaysSoAndIsReplacedOnlyWhenAsked() {
+        run.open()
+        run.sheet(BLOOD_PRESSURE)
+        type("128", "82")
+        run.disk.folderSyncFails = true
+        run.save()
+        assertEquals(listOf("128", "82", SharedWords.NOT_CONFIRMED), run.shown.run { listOf(text, bottom, run.words) })
+        run.save()
+        run.ask(EntryEvent.Replaced)
+        assertEquals("the disk still fails", SharedWords.NOT_CONFIRMED, run.words)
+        run.disk.folderSyncFails = false
+        run.save()
+        run.ask(EntryEvent.Replaced)
+        assertTrue(run.isClosed)
+        assertEquals(listOf(listOf(128.0), listOf(82.0)), active(today))
+    }
+
+    @Test
     fun aVeryHighReadingIsSavedAndShownOnItsRow() {
         run.open()
         run.sheet(BLOOD_PRESSURE)

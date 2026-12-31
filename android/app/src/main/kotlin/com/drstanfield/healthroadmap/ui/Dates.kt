@@ -12,12 +12,16 @@ import java.util.Locale
 class Dates(private val locale: Locale) {
     private val day = formatter(locale, "dMMMy")
     private val month = formatter(locale, "MMMy")
+    private val dayAndMonth = formatter(locale, "dMMM")
+    private val monthOnly = formatter(locale, "LLL")
 
     fun day(iso: String): String = written(iso, day)
     fun month(iso: String): String = written(iso, month)
+
     /** A screening's month (YYYY-MM), or the whole day an upload gave. */
     fun screening(text: String): String = "$text-01".let { first -> month(first).takeIf { it != first } } ?: day(text)
-    fun month(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(month)
+    fun dayAndMonth(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(dayAndMonth)
+    fun monthOnly(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(monthOnly)
 
     /** A month (YYYY-MM) without its year. Anything else shows whole. */
     fun monthAlone(text: String): String = text.drop(5).toIntOrNull()?.takeIf { text.length == 7 && it in 1..12 }?.let(::monthName) ?: screening(text)
